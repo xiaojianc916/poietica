@@ -78,6 +78,13 @@
 - **工具 / 设置 / 事件漂移**：`ida` 工具与 `ida.*` 设置移除（前者并入 eval 的 `dsm` 命名空间；旧会话的 `idaView` 保留）；`tools.xdev*` → `tools.commands*`（`xd://` 设备被工具命令取代，旧会话的 `write xd://` 委派渲染保留）；`disassembler.*` 取代 IDA 设置；`codexResets.autoRedeem` / `claudeResets.autoRedeem` 各拆成 5h / Weekly（Claude 另有 Fable）；`live.voice` / `task.file` / `tui.completeScrollback` 删除；todo 去掉 `blocked` 状态与 `blocker`；新增 discovery provider `ssh-config`（读 `~/.ssh/config`）加入禁用名单；新设置条件 `unpausedProvidersNotProject` 记入忽略（`auth.unpausedProviders` 是 array，不进目录）。
 - **文档**：`docs/omp-sdk-reference.md` 版本头与 95 个引用块锚点刷新；A.1（options）、A.4（AuthStorage）、A.6（run 生命周期成员、去掉逐成员行号表）、A.13（新事件联合）、J（新 UI 上下文成员）、L（provider 清单）、P（MCP 主机与 scope 模型）按 19.1.0 重写。逐成员行号表删除：每次升级都漂，直接读 d.ts。
 
+### 升级 omp 19.1.0 → 19.1.1（2026-11-26）
+
+- **上游打包缺陷已修**：19.1.1 把三处 `browser-relay/extension/messages` 的引用改成包内 `./protocol`（`NATIVE_HOST` 与两个类型），npm 包不再依赖 monorepo 私有目录。因此删除 `patchedDependencies` 与 `patches/@oh-my-pi%2Fpi-coding-agent@19.1.0.patch`，根入口在无补丁下可直接加载。
+- **唯一的破坏性变更**是 Rust SDK 的索引变量改 `IndexedArray`（native shell API），本项目不用 Rust SDK，TS 侧无适配；typecheck、engine-omp 测试与全量闸门均直接通过。
+- **设置漂移**：新增 `computer.takeover`（enum，取代已删除的 `computer.backgroundFallback`）与 `todo.backend`（string），补了中文标签与说明；`computer.backgroundFallback` 原本就不在设置目录里，无需清理。工具、命令、事件无变化（`toolCommandHostAvailable` 是新导出，与产品无关）。
+- **文档与基线**：`docs/omp-sdk-reference.md` 版本头与锚点刷新；`check:omp-upgrade` 基线接受 19.1.1，归档 `docs/omp-upgrades/19.1.0-to-19.1.1.md`。
+
 ### 删除只读档（2026-11-22）
 
 按用户裁决：`只读` 从产品删除，Posture 由四档恢复三档（`ask` / `auto-edit` / `full-access`），策略预设同步删掉 `read-only`。

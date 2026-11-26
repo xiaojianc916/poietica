@@ -342,6 +342,8 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   'computer.display': '电脑控制显示器',
   'computer.maxWidth': '截图最大宽度',
   'computer.maxHeight': '截图最大高度',
+  'computer.takeover': '电脑控制接管方式',
+  'todo.backend': '待办后端',
   'images.questionTimeoutMs': '图片提问超时',
   'checkpoint.enabled': '检查点 / 回退',
   'fetch.enabled': '读取 URL',
@@ -570,6 +572,9 @@ export const SETTING_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'computer.display': '合成所有显示器，或选择一个原生显示器 id',
   'computer.maxWidth': '合成截图的最大宽度（像素）',
   'computer.maxHeight': '合成截图的最大高度（像素）',
+  'computer.takeover':
+    '什么时候让窗口输入接管真实指针与键盘（按 Escape 可停止），而不是在后台运行；fallback 只在后台被挡时接管，foreground 总是带到前台，always 连后台操作也接管',
+  'todo.backend': '把待办清单镜像到哪个扩展；Native 只留在会话里',
   'images.questionTimeoutMs':
     'read 的 ?q= 图片提问背后那次视觉模型调用的单次请求超时，单位毫秒。卡住的供应商会以超时错误快速失败，而不是一直阻塞到人工中止。设为 0 关闭超时。',
   'checkpoint.enabled': '启用检查点与回退工具做上下文检查点',

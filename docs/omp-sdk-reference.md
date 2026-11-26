@@ -1,6 +1,6 @@
-# @oh-my-pi/pi-coding-agent 19.1.0 — exact SDK API reference
+# @oh-my-pi/pi-coding-agent 19.1.1 — exact SDK API reference
 
-Extracted read-only from the shipped declarations and sources. `PKGROOT` = `node_modules/.bun/@oh-my-pi+pi-coding-agent@19.1.0+17530ac01dea6b83/node_modules/@oh-my-pi/pi-coding-agent`; `AIROOT` = `.../@oh-my-pi+pi-ai@19.1.0/node_modules/@oh-my-pi/pi-ai`; `UTILSROOT` = `.../@oh-my-pi+pi-utils@19.1.0/...`; `TUIROOT` = `.../@oh-my-pi+pi-tui@19.1.0/...`; `COREROOT` = `.../@oh-my-pi+pi-agent-core@19.1.0/...`.
+Extracted read-only from the shipped declarations and sources. `PKGROOT` = `node_modules/.bun/@oh-my-pi+pi-coding-agent@19.1.1+17530ac01dea6b83/node_modules/@oh-my-pi/pi-coding-agent`; `AIROOT` = `.../@oh-my-pi+pi-ai@19.1.1/node_modules/@oh-my-pi/pi-ai`; `UTILSROOT` = `.../@oh-my-pi+pi-utils@19.1.1/...`; `TUIROOT` = `.../@oh-my-pi+pi-tui@19.1.1/...`; `COREROOT` = `.../@oh-my-pi+pi-agent-core@19.1.1/...`.
 Every `// from:` path is relative to PKGROOT unless the header names another root; `:N` / `:N-M` are line ranges in that file. JSDoc and blank lines are elided; wrapped signatures are joined onto one line with the text unchanged.
 Export map: `.` -> `src/index.ts` (types `dist/types/index.d.ts`); `./*` -> `src/*.ts` (types `dist/types/*.d.ts`); explicit keys per top-level directory. **No `./cli` key** — `.../cli` resolves through `./*`. pi-utils / pi-tui / pi-ai resolve `worker-host`, `theme`, `overlays/*`, `providers/mock` through their own `./*` wildcards.
 
@@ -9,21 +9,21 @@ Export map: `.` -> `src/index.ts` (types `dist/types/index.d.ts`); `./*` -> `src
 ### A.1 createAgentSession
 
 ```ts
-// from: dist/types/sdk.d.ts:724
+// from: dist/types/sdk.d.ts:730
 export declare function createAgentSession(options?: CreateAgentSessionOptions): Promise<CreateAgentSessionResult>;
 ```
 
 ```ts
-// from: dist/types/sdk.d.ts:501-520
+// from: dist/types/sdk.d.ts:506-525
 export interface CreateAgentSessionResult { session: AgentSession; extensionsResult: LoadExtensionsResult; setToolUIContext: (uiContext: ExtensionUIContext, hasUI: boolean) => void; mcpManager?: MCPManager; modelFallbackMessage?: string; lspServers?: LspStartupServerInfo[]; startBackgroundModelDiscovery?: () => Promise<void>; eventBus: EventBus; subagentEventBus?: EventBus; }
 ```
 
 ```ts
-// from: dist/types/sdk.d.ts:41-495 (all fields, types verbatim)
+// from: dist/types/sdk.d.ts:41-500 (all fields, types verbatim)
 export interface CreateAgentSessionOptions { cwd?: string; additionalDirectories?: string[]; agentDir?: string; spawns?: string; inheritedSessionAgents?: readonly AgentDefinition[]; authStorage?: AuthStorage; modelRegistry?: ModelRegistry; getApiKey?: AgentOptions["getApiKey"]; credentialSourceSessionId?: string; oauthAccountPools?: OAuthAccountPools; model?: Model; modelRole?: string; rebindModelAfterDiscovery?: boolean; deferRetryFallbackValidation?: boolean; modelPattern?: string | string[]; modelPatternParentFallback?: string; modelPatternFallbackRole?: string; modelPatternDefaultFallbackChain?: string[]; assertDispatchModel?: (model: Model) => void; disableModelFallback?: boolean; disableServerSideFallback?: boolean; thinkingLevel?: ConfiguredThinkingLevel; thinkingLevelCeiling?: Effort; openAIServiceTier?: ServiceTier | null; cacheWarming?: CacheWarmingMode; resolveServiceTierByFamily?: (model: Model | undefined) => ServiceTierByFamily; scopedModels?: Array<{ model: Model; thinkingLevel?: ThinkingLevel; }>; prewalk?: Prewalk; deferredPrewalk?: { target: string; patterns: string[]; }; onPrewalkWarning?: (warning: string) => void; suppressAutoPrewalk?: boolean; awaitingAssignment?: boolean; planYolo?: PlanYolo; systemPrompt?: string | string[] | ((defaultPrompt: string[]) => string | string[]); systemPromptTemplate?: string; customSystemPrompt?: string; appendSystemPrompt?: string; titleSystemPrompt?: string; providerSessionId?: string; providerPromptCacheKey?: string; taskPromptCacheKey?: string; providerPromptCacheKeySource?: "explicit" | "fork"; deadline?: number; costGate?: CostGateApi; customTools?: (CustomTool | ToolDefinition)[]; extensions?: ExtensionFactory[]; topLevelExtensions?: ExtensionFactory[]; additionalExtensionPaths?: string[]; disableExtensionDiscovery?: boolean; extensionRoots?: () => EffectiveExtensionRoots; preloadedExtensions?: LoadExtensionsResult; deferredExtensionPaths?: readonly string[]; preloadedExtensionPaths?: string[]; preloadedPreparedExtensions?: readonly PreparedExtension[]; preloadedCustomToolPaths?: ToolPathWithSource[]; eventBus?: EventBus; subagentEventBus?: EventBus; skills?: Skill[]; rules?: Rule[]; contextFiles?: Array<{ path: string; content: string; }>; noContextFiles?: boolean; excludeAgentsMd?: boolean; workspaceTree?: WorkspaceTree; promptTemplates?: PromptTemplate[]; slashCommands?: FileSlashCommand[]; enableMCP?: boolean; mcpManager?: MCPManagerApi; mcpTools?: CustomTool[]; mcpToolScope?: MCPToolScope; enableLsp?: boolean; lspReadOnly?: boolean; enableIrc?: boolean; skipPythonPreflight?: boolean; toolNames?: string[]; mountedToolNames?: string[]; restrictToolNames?: boolean; allowRestrictedCustomTools?: boolean; outputSchema?: unknown; outputSchemaMode?: StructuredSubagentSchemaMode; requireYieldTool?: boolean; bindProcessState?: boolean; taskDepth?: number; parentHindsightSessionState?: HindsightSessionStateApi; parentMnemopiSessionState?: MnemopiSessionStateApi; agentId?: string; agentDisplayName?: string; agentName?: string; agentRegistry?: AgentRegistryApi; expectedAgentRef?: AgentRef | null; parentTaskPrefix?: string; asyncJobManager?: AsyncJobManagerApi; jobWidgetAuthor?: JobWidgetAuthor; jobCaptionWriter?: JobCaptionWriter; parentAgentId?: string; sessionManager?: SessionManager; localProtocolOptions?: LocalProtocolOptions; settings?: Settings; settingsManager?: Settings | Promise<Settings>; hasUI?: boolean; allowSessionModelFallback?: boolean; interactivePrompts?: boolean; advertiseHeadlessAsk?: boolean; settingsApproval?: boolean; tuiTranscript?: boolean; autoTitle?: boolean; deferHintCompression?: boolean; deferUsageReserveConfirmation?: boolean; telemetry?: AgentTelemetryConfig; onFirstChatDispatch?: () => void; autoApprove?: boolean; }
 ```
 
-Also exported by that file: `discoverExtensions:558`, `discoverSessionExtensionPaths:573`, `loadSessionExtensions:587`, `loadCliExtensionProviders:604`, `resolvePrewalkTarget:606`, `discoverContextFiles:625`, `discoverPromptTemplates:633`, `discoverSlashCommands:637`, `discoverCustomTSCommands:641`, `discoverMCPServers:646`, `buildSystemPrompt:672`, `customToolToDefinition:673`, `createAutoLearnCaptureRunner:692`, `resolveDialect:522`.
+Also exported by that file: `discoverExtensions:563`, `discoverSessionExtensionPaths:578`, `loadSessionExtensions:592`, `loadCliExtensionProviders:609`, `resolvePrewalkTarget:611`, `discoverContextFiles:630`, `discoverPromptTemplates:638`, `discoverSlashCommands:642`, `discoverCustomTSCommands:646`, `discoverMCPServers:651`, `buildSystemPrompt:677`, `customToolToDefinition:678`, `createAutoLearnCaptureRunner:697`, `resolveDialect:527`.
 
 ### A.2 Settings (class)
 
@@ -115,7 +115,7 @@ export declare function setEnabledProviders(providerIds: string[]): void;
 ### A.3 ModelRegistry
 
 ```ts
-// from: dist/types/config/model-registry.d.ts:49-447 (members, verbatim; wrapped signatures joined)
+// from: dist/types/config/model-registry.d.ts:51-454 (members, verbatim; wrapped signatures joined)
  readonly authStorage: AuthStorage;
  constructor(authStorage: AuthStorage, modelsPath?: string, options?: { /** * Gateway mode: ignore local `models.yml` entirely (provider overrides, * config API keys, custom models, custom discovery). A broker-backed * gateway serves only bundled + broker-discovered catalog metadata and * must never apply client-side credential or routing overrides. */ ignoreLocalModelConfig?: boolean; /** Settings source for availability and context-window policies. */ settings?: Settings; /** Model discovery cache database. Defaults beside an explicit models config. */ cacheDbPath?: string; fetch?: FetchImpl; });
  refresh(strategy?: ModelRefreshStrategy, options?: ModelRegistryRefreshOptions): Promise<void>;
@@ -136,17 +136,17 @@ export declare function setEnabledProviders(providerIds: string[]): void;
 ```
 
 ```ts
-// from: dist/types/config/model-registry.d.ts:31-43
+// from: dist/types/config/model-registry.d.ts:31-45
 export interface ModelRegistryRefreshOptions { refreshCommandCredentials?: boolean; }
 export type ResolvedRequestAuth = { ok: true; apiKey?: string; headers?: Record<string, string>; env?: Record<string, string>; } | { ok: false; error: string; };
 ```
 
-Also declared: `reapplyModelPolicies:131`, `refreshProvider:176`, `refreshDiscoverableProviders:183`, `hasLazyRuntimeMetadata:204`, `refreshSelectedModelMetadata:214`, `refreshRuntimeProviders:224`, `getError:228`, `getAvailableForProviders:274`, `hasConcreteAuth:312`, `hasCommandBackedApiKey:319`, `getDiscoverableProviders:320`, `getDiscoveryProviderId:322`, `getProviderDiscoveryState:333`, `isProviderDiscoveryPending:352`, `getProviderBaseUrl:378`, `getProviderHeaders:383`, `resolveModelHeaders:385`, `getApiKey:387`, `getApiKeyAndHeaders:391`, `getApiKeyForProvider:402`, `getApiKeyWithCredentialForProvider:410`, `resolver:301/:302`, `isUsingOAuth:423`, `clearSourceRegistrations:430`, `unregisterProvider:434`, `syncExtensionSources:438`, `suppressSelector:451`, `isSelectorSuppressed:455`, `clearSuppressedSelector:459`, `clearSuppressedSelectors:464`. `ModelRefreshStrategy` comes from `@oh-my-pi/pi-catalog/model-manager`; `ModelKind` from `@oh-my-pi/pi-catalog/types`.
+Also declared: `reapplyModelPolicies:131`, `refreshProvider:183`, `refreshDiscoverableProviders:190`, `hasLazyRuntimeMetadata:211`, `refreshSelectedModelMetadata:221`, `refreshRuntimeProviders:231`, `getError:235`, `getAvailableForProviders:281`, `hasConcreteAuth:319`, `hasCommandBackedApiKey:326`, `getDiscoverableProviders:327`, `getDiscoveryProviderId:329`, `getProviderDiscoveryState:340`, `isProviderDiscoveryPending:359`, `getProviderBaseUrl:385`, `getProviderHeaders:390`, `resolveModelHeaders:392`, `getApiKey:394`, `getApiKeyAndHeaders:398`, `getApiKeyForProvider:409`, `getApiKeyWithCredentialForProvider:417`, `resolver:301/:302`, `isUsingOAuth:430`, `clearSourceRegistrations:437`, `unregisterProvider:441`, `syncExtensionSources:445`, `suppressSelector:458`, `isSelectorSuppressed:462`, `clearSuppressedSelector:466`, `clearSuppressedSelectors:471`. `ModelRefreshStrategy` comes from `@oh-my-pi/pi-catalog/model-manager`; `ModelKind` from `@oh-my-pi/pi-catalog/types`.
 
 ### A.4 discoverAuthStorage + AuthStorage + credentials
 
 ```ts
-// from: dist/types/sdk.d.ts:554 (discoverAuthStorage)
+// from: dist/types/sdk.d.ts:559 (discoverAuthStorage)
 export declare function discoverAuthStorage(agentDir?: string, options?: Omit<DiscoverAuthStorageOptions, "agentDir" | "configValueResolver"> & Omit<EffectiveSettingsScope, "agentDir">): Promise<AuthStorage>;
 ```
 
@@ -210,7 +210,7 @@ export type AuthCredentialEntry = AuthCredential | AuthCredential[];
 ### A.5 SessionManager
 
 ```ts
-// from: dist/types/session/session-manager.d.ts:200-780 (members, verbatim; wrapped signatures joined)
+// from: dist/types/session/session-manager.d.ts:208-790 (members, verbatim; wrapped signatures joined)
  setSessionFile(sessionFile: string): Promise<void>;
  newSession(options?: NewSessionOptions): Promise<string | undefined>;
  ensureOnDisk(): Promise<void>;
@@ -257,7 +257,7 @@ export type AuthCredentialEntry = AuthCredential | AuthCredential[];
 ```
 
 ```ts
-// from: dist/types/session/session-manager.d.ts:17-82, :28
+// from: dist/types/session/session-manager.d.ts:18-90, :28
 export declare function mintSessionId(): string;
 export type ReadonlySessionManager = Pick<SessionManager, "getCwd" | "getRecordedCwd" | "getSessionDir" | "getSessionId" | "getSessionFile" | "getSessionName" | "getArtifactsDir" | "getArtifactManager" | "allocateArtifactPath" | "saveArtifact" | "getArtifactPath" | "getLeafId" | "getLeafEntry" | "getEntry" | "getLabel" | "getBranch" | "getHeader" | "getEntries" | "getTree" | "getUsageStatistics" | "putBlob" | "putBlobSync">;
 ```
@@ -347,7 +347,7 @@ export declare class SessionBusyError extends Error { constructor(action: string
 `initializeExtensions` and `setToolUIContext` are NOT AgentSession methods — `setToolUIContext` is a field of `CreateAgentSessionResult` (sdk.d.ts:368) and `initializeExtensions` is the free function in A.7.
 
 ```ts
-// from: dist/types/session/agent-session-types.d.ts:424-525 (PromptOptions, DroppedPrompt, FollowUp/Steer/SendUserMessage options)
+// from: dist/types/session/agent-session-types.d.ts:429-530 (PromptOptions, DroppedPrompt, FollowUp/Steer/SendUserMessage options)
 export interface PromptOptions { expandPromptTemplates?: boolean; runCommands?: boolean; throwOnDrop?: boolean; images?: ImageContent[]; streamingBehavior?: "steer" | "followUp" | "aside"; toolChoice?: ToolChoice; synthetic?: boolean; userInitiated?: boolean; attribution?: MessageAttribution; skipCompactionCheck?: boolean; solutionSpace?: string; onPromptAdmitted?: () => void; }
 export interface DroppedPrompt { text: string; images?: ImageContent[]; }
 export interface FollowUpOptions { synthetic?: boolean; expandPromptTemplates?: boolean; attribution?: MessageAttribution; }
@@ -356,7 +356,7 @@ export interface SendUserMessageOptions { deliverAs?: "steer" | "followUp" | "as
 ```
 
 ```ts
-// from: dist/types/session/agent-session-types.d.ts:547-608 (ContextUsageBreakdown, SessionStats, FreshSessionResult, RestoredQueuedMessage)
+// from: dist/types/session/agent-session-types.d.ts:552-613 (ContextUsageBreakdown, SessionStats, FreshSessionResult, RestoredQueuedMessage)
 export interface ContextUsageBreakdown { contextWindow: number; anchored: boolean; usedTokens: number; systemPromptTokens: number; systemToolsTokens: number; systemContextTokens: number; skillsTokens: number; messagesTokens: number; }
 export interface SessionStats { sessionFile: string | undefined; sessionId: string; userMessages: number; assistantMessages: number; toolCalls: number; toolResults: number; totalMessages: number; tokens: { input: number; output: number; reasoning: number; cacheRead: number; cacheWrite: number; total: number; }; premiumRequests: number; cost: number; credits?: { cost: number; committedCost: number; acuCost: number; }; routedModels?: Record<string, number>; contextUsage?: ContextUsage; }
 export interface SessionOAuthAccountList { provider: string; accounts: OAuthAccountSummary[]; }
@@ -404,7 +404,7 @@ export declare function initializeExtensions(session: AgentSession, options: Ini
 `initializeExtensions` is NOT re-exported from `dist/types/index.d.ts`, and `dist/types/modes/index.d.ts` does not re-export it either (grep `runtime-init` over that file: 0 matches). `setToolUIContext` exists only as a callback value (no exported free function):
 
 ```ts
-// from: dist/types/sdk.d.ts:507
+// from: dist/types/sdk.d.ts:512
  setToolUIContext: (uiContext: ExtensionUIContext, hasUI: boolean) => void;
 ```
 
@@ -459,7 +459,7 @@ export declare function exportFromFile(inputPath: string, options?: ExportOption
 ### A.9 discoverSkills
 
 ```ts
-// from: dist/types/sdk.d.ts:617-620
+// from: dist/types/sdk.d.ts:622-625
 export declare function discoverSkills(cwd?: string, _agentDir?: string, settings?: SkillsSettings & Pick<LoadSkillsOptions, "disabledExtensions">): Promise<{ skills: Skill[]; warnings: SkillWarning[]; }>;
 ```
 
@@ -622,7 +622,7 @@ export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
 The first arm (`AgentEvent`) expands to these pi-agent-core variants:
 
 ```ts
-// from: COREROOT/dist/types/types.d.ts:1173-1225
+// from: COREROOT/dist/types/types.d.ts:1182-1234
 export type AgentEvent = { type: "agent_start"; resumedToolCallIds?: string[]; } | { type: "agent_end"; messages: AgentMessage[]; telemetry?: AgentRunSummary; coverage?: AgentRunCoverage; } | { type: "turn_start"; } | { type: "turn_end"; message: AgentMessage; toolResults: ToolResultMessage[]; } | { type: "message_start"; message: AgentMessage; } | { type: "message_update"; message: AgentMessage; assistantMessageEvent: AssistantMessageEvent; } | { type: "message_end"; message: AgentMessage; } | { type: "tool_execution_start"; toolCallId: string; toolName: string; args: any; intent?: string; } | { type: "tool_execution_update"; toolCallId: string; toolName: string; args: any; partialResult: any; } | { type: "tool_stream_update"; toolCallId: string; toolName: string; update: unknown; } | { type: "tool_execution_end"; toolCallId: string; toolName: string; result: any; isError?: boolean; };
 ```
 
@@ -643,17 +643,17 @@ export interface AutoRetryEndEvent { type: "auto_retry_end"; success: boolean; a
 ### A.14 ToolDefinition accepted by pi.registerTool inside an extension
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:795-855
+// from: dist/types/extensibility/extensions/types.d.ts:796-856
 export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = unknown> { name: string; label: string; description: string; parameters: TParams; hidden?: boolean; defaultInactive?: boolean; loadMode?: ToolLoadMode; deferrable?: boolean; readsSkillUris?: boolean; approval?: ToolApproval; strict?: boolean; mcpServerName?: string; mcpToolName?: string; legacyName?: string; shellEnv?: ToolShellEnvironmentHook; sourcePath?: string; execute(toolCallId: string, params: Static<TParams>, signal: AbortSignal | undefined, onUpdate: AgentToolUpdateCallback<TDetails> | undefined, ctx: ExtensionContext): Promise<AgentToolResult<TDetails>>; onSession?: (event: ToolSessionEvent, ctx: ExtensionContext) => void | Promise<void>; renderCall?: (args: Static<TParams>, options: ToolRenderResultOptions, theme: Theme) => Component; renderResult?: (result: AgentToolResult<TDetails>, options: ToolRenderResultOptions, theme: Theme, args?: Static<TParams>) => Component; describeCall?: (args: Static<TParams>, options: ToolRenderResultOptions) => NativeToolView | undefined; describeResult?: (result: AgentToolResult<TDetails>, options: ToolRenderResultOptions, args?: Static<TParams>) => NativeToolView | undefined; }
 ```
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:1482 (registerTool)
+// from: dist/types/extensibility/extensions/types.d.ts:1509 (registerTool)
  registerTool<TParams extends TSchema = TSchema, TDetails = unknown>(tool: ToolDefinition<TParams, TDetails>): void;
 ```
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts (ExtensionAPI members):1418-1513 (members, verbatim; wrapped signatures joined)
+// from: dist/types/extensibility/extensions/types.d.ts (ExtensionAPI members):1445-1540 (members, verbatim; wrapped signatures joined)
  logger: typeof PiLogger;
  typebox: typeof TypeBox;
  arktype: typeof ArkType;
@@ -664,7 +664,7 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 ```
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:1427-1479 (the ExtensionAPI on(...) overload set, verbatim)
+// from: dist/types/extensibility/extensions/types.d.ts:1454-1506 (the ExtensionAPI on(...) overload set, verbatim)
 
  on(event: "resources_discover", handler: ExtensionHandler<ResourcesDiscoverEvent, ResourcesDiscoverResult>): void;
  on(event: "session_start", handler: ExtensionHandler<SessionStartEvent>): void;
@@ -717,13 +717,13 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 ```
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:1390-1818 (ExtensionHandler), :1238 (ExtensionFactory)
+// from: dist/types/extensibility/extensions/types.d.ts:1417-1852 (ExtensionHandler), :1238 (ExtensionFactory)
 export type ExtensionHandler<E, R = undefined> = (event: E, ctx: ExtensionContext) => Promise<R | void> | R | void;
 export type ExtensionFactory = (pi: ExtensionAPI) => void | Promise<void>;
 ```
 
 ```ts
-// from: COREROOT/dist/types/types.d.ts:948-995 (AgentToolResult, update callback, ToolTier/ToolLoadMode/ToolApproval)
+// from: COREROOT/dist/types/types.d.ts:950-997 (AgentToolResult, update callback, ToolTier/ToolLoadMode/ToolApproval)
 export interface AgentToolResult<T = any, _TInput = unknown> { content: (TextContent | ImageContent)[]; details?: T; isError?: boolean; providerMetadata?: ToolResultProviderMetadata; useless?: boolean; }
 export type AgentToolUpdateCallback<T = any, TInput = unknown> = (partialResult: AgentToolResult<T, TInput>) => void;
 export interface RenderResultOptions { expanded: boolean; isPartial: boolean; spinnerFrame?: number; }
@@ -734,7 +734,7 @@ export type ToolApproval = ToolApprovalDecision | ((args: unknown, context?: Age
 ```
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:769-889, :529-545 (render options, tool session event, ToolInfo, SourceInfo)
+// from: dist/types/extensibility/extensions/types.d.ts:770-890, :529-545 (render options, tool session event, ToolInfo, SourceInfo)
 export interface ToolRenderResultOptions { expanded: boolean; isPartial: boolean; spinnerFrame?: number; }
 export interface ToolSessionEvent { reason: "start" | "switch" | "branch" | "tree" | "shutdown"; previousSessionFile: string | undefined; }
 export interface ToolShellEnvironmentContext { command: string; cwd: string; env: Record<string, string | undefined>; }
@@ -744,7 +744,7 @@ export interface ToolInfo { name: string; description: string; parameters: TSche
 ```
 
 ```ts
-// from: dist/types/extensibility/extensions/runner.d.ts:234-235 (getUIContext / hasUI)
+// from: dist/types/extensibility/extensions/runner.d.ts:242-243 (getUIContext / hasUI)
  getUIContext(): ExtensionUIContext;
  hasUI(): boolean;
 ```
@@ -928,7 +928,7 @@ export declare function registerMockApi(sourceId?: string): void;
 ## H. '@oh-my-pi/pi-coding-agent/extensibility/extensions/types'
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:62-83
+// from: dist/types/extensibility/extensions/types.d.ts:63-84
 export interface ExtensionUISelectOption { label: string; description?: string; }
 export type ExtensionUISelectItem = string | ExtensionUISelectOption;
 import type { ExtensionAskDialogQuestion, ExtensionAskDialogResult, ExtensionAskDialogSubmitResult } from "@oh-my-pi/pi-tui/overlays/ask-dialog";
@@ -952,7 +952,7 @@ Side effect: the module declares only `orderedSettings()`; importing it pulls in
 ## J. ExtensionUIContext — every member
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:189-309
+// from: dist/types/extensibility/extensions/types.d.ts:190-310
 export interface ExtensionUIContext { timeoutStartsOnPresentation?: boolean; supportsEditor?: boolean; select(title: string, options: ExtensionUISelectItem[], dialogOptions?: ExtensionUIDialogOptions): Promise<string | undefined>; confirm(title: string, message: string, dialogOptions?: ExtensionUIDialogOptions): Promise<boolean>; openTerminal?(request: TerminalLaunchRequest): Promise<TerminalLaunchResult>; input(title: string, placeholder?: string, dialogOptions?: ExtensionUIDialogOptions): Promise<string | undefined>; askDialog?(questions: ExtensionAskDialogQuestion[], dialogOptions?: ExtensionUIDialogOptions): Promise<ExtensionAskDialogResult | undefined>; formDialog?(html: string, dialogOptions?: ExtensionUIDialogOptions): Promise<ExtensionFormDialogResult | undefined>; approve?(prompt: ExtensionApprovalPrompt, dialogOptions?: ExtensionUIDialogOptions): Promise<ExtensionApprovalAnswer>; notify(message: string, type?: "info" | "warning" | "error"): void; onTerminalInput(handler: TerminalInputHandler): () => void; rerenderMessage(timestamp: number): void; refreshTranscript(ids: readonly string[]): void; getLinkClicksAvailable(): boolean; setStatus(key: string, text: string | undefined): void; setWorkingMessage(message?: string): void; setWidget(key: string, content: ExtensionWidgetContent, options?: ExtensionWidgetOptions): void; setFooter(factory: ExtensionUiComponentFactory | undefined): void; setHeader(factory: ExtensionUiComponentFactory | undefined): void; setTitle(title: string): void; custom<T>(factory: (tui: TUI, theme: Theme, keybindings: KeybindingsManager, done: (result: T) => void) => ExtensionUiComponent | Promise<ExtensionUiComponent>, options?: ExtensionCustomOptions): Promise<T>; setEditorText(text: string): void; pasteToEditor(text: string): void; getEditorText(): string; editor(title: string, prefill?: string, dialogOptions?: ExtensionUIDialogOptions, editorOptions?: { promptStyle?: boolean; }): Promise<string | undefined>; addAutocompleteProvider(factory: AutocompleteProviderFactory): void; setEditorComponent(factory: ((tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => CustomEditor) | undefined): void; getEditorComponent(): ((tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => CustomEditor) | undefined; readonly theme: Theme; getAllThemes(): Promise<{ name: string; path: string | undefined; }[]>; getTheme(name: string): Promise<Theme | undefined>; setTheme(theme: string | Theme): Promise<{ success: boolean; error?: string; }>; getToolsExpanded(): boolean; setToolsExpanded(expanded: boolean): void; }
 ```
 
@@ -1037,7 +1037,7 @@ export declare function approvalOnceLabel(prompt: Pick<ExtensionApprovalPrompt, 
 How the approval dialog reaches `requestApproval`, then `uiContext.approve` or a `select` fallback (`Allow tool:`):
 
 ```ts
-// from: PKGROOT/src/extensibility/extensions/wrapper.ts:479
+// from: PKGROOT/src/extensibility/extensions/wrapper.ts:493
 const uiContext = this.runner.getUIContext(); const safetyAppendix = pendingSafetyChecks.length > 0 ? ["Provider safety checks:", ...safetyCheckLines(pendingSafetyChecks)] : []; let approved: boolean; try { const answer = await requestApproval(uiContext, this.tool, resolvedArgs, { reason: approvalCheck.reason, appendix: safetyAppendix, sessionSubject: sessionScope?.subject, grants: cacheTargets, }); approved = answer !== "deny"; if (answer === "session" && sessionScope) this.runner.grantSessionApproval(sessionScope.key); if (typeof answer === "object" && approvalGrants) { recordApprovalGrant(this.tool, resolvedArgs, approvalGrants, resolved.tier, answer); } } catch (err) { await emitApprovalResolved(false, err instanceof Error ? err.message : "approval aborted"); cancelPreflight(); throw err; } await emitApprovalResolved(approved, approved ? undefined : "denied by user"); if (!approved) { cancelPreflight(); throw new Error(`Tool call denied by user: ${this.tool.name}`); }
 ```
 
@@ -1051,7 +1051,7 @@ Compiled proof: `grep 'Allow tool:' PKGROOT/dist/cli.js` yields a single match o
 Approval events around the dialog (block anchor below is exact):
 
 ```ts
-// from: dist/types/extensibility/extensions/types.d.ts:1085-1100
+// from: dist/types/extensibility/extensions/types.d.ts:1086-1101
 export interface ToolApprovalRequestedEvent { type: "tool_approval_requested"; sessionId: string; toolCallId: string; toolName: string; reason?: string; approvalMode: ApprovalMode; }
 export interface ToolApprovalResolvedEvent { type: "tool_approval_resolved"; sessionId: string; toolCallId: string; toolName: string; approved: boolean; reason?: string; }
 ```
@@ -1131,7 +1131,7 @@ export declare function getSessionsDir(agentDir?: string): string;
 ```
 
 ```ts
-// from: PKGROOT/src/session/session-manager.ts:4290-4304 (session file name and header write)
+// from: PKGROOT/src/session/session-manager.ts:4374-4388 (session file name and header write)
 	static createEmptySessionFile(cwd: string, storage: SessionStorage = new FileSessionStorage()): string { const sessionDir = SessionManager.getDefaultSessionDir(cwd, undefined, storage); const id = mintSessionId(); const timestamp = nowIso(); const header: SessionHeader = { type: "session", version: CURRENT_SESSION_VERSION, id, timestamp, cwd: path.resolve(cwd), }; const file = path.join(sessionDir, `${fileSafeTimestamp(timestamp)}_${id}.jsonl`); storage.writeTextSync(file, `${serializeTitleSlot({ updatedAt: timestamp })}${JSON.stringify(header)}\n`); return file; }
 ```
 
@@ -1230,7 +1230,7 @@ export function runBtwTurn(
 `runBtwTurn` replays earlier turns of the topic as detached context messages (rendered through `prompts/system/btw-user.md`, which tells the model "NEVER use tools") and calls `runEphemeralTurn`. A cancelled or failed turn rotates the provider `conversationKey`, so a retry starts a fresh lineage.
 
 ```ts
-// from: src/session/agent-session.ts:14248-14451
+// from: src/session/agent-session.ts:14315-14518
 async runEphemeralTurn(args: EphemeralTurnOptions): Promise<EphemeralTurnResult> {
 ```
 
