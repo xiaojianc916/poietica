@@ -11,8 +11,10 @@
   "dependencies": {
     "@poietica/agent-model": "workspace:*",
     "@poietica/contract-kit": "workspace:*",
+    "@poietica/conversation-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
+    "@poietica/feature-composer": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",
     "@poietica/feature-platform": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",

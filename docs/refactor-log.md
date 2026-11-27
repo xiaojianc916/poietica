@@ -12,9 +12,9 @@
 - 2026-11-14 engine-omp：`interactions/ui-context.ts` 的审批文案识别现在在生产路径上不可达（策略门把 omp 审批设为 yolo，审批走产品结构化卡片）。待裁决：按死代码删除并同步删掉 `approval.ts` 与相关用例，还是保留为「策略门没装」时的降级路径。
 - 2026-11-14 engine-omp：`ports/draft-controls.ts` 的思考梯子抄了 omp 的 `resolveThinkingLevelForModel`。官方实现会原样接受 `off` / `inherit`、认 `thinking.effortMap` 别名、未知值交回 `undefined`；换成它必须同时裁决入口页胶囊如何显示 `off` / `auto`，所以暂不替换。
 - 2026-11-14 engine-omp：`ports/model-helpers.ts` 的 `enabledModels` 匹配器只做精确 + glob，omp 的 `filterAvailableModelsByEnabledPatterns` 还认角色别名与裸子串。换成官方解析会改变「某个模型算不算启用」的边角结论，需产品裁决。
-- 2026-11-22 设计系统：`features/automations/src/ui/automation-composer.css:95` 的 `var(--cp-chip)` 与
-  `features/conversation/src/ui/timeline/view/user-message.css:65` 的 `var(--ui-ink-muted)` 全仓无定义，
-  声明静默失效。修会改渲染（属发现缺陷，不是规整），需确认原意；建议按同角色令牌补齐后单独一批 + L2。
+- 2026-11-22 设计系统：`features/conversation/src/ui/timeline/view/user-message.css:65` 的 `var(--ui-ink-muted)`
+  全仓无定义，声明静默失效。修会改渲染（属发现缺陷，不是规整），需确认原意；建议按同角色令牌补齐后单独一批 + L2。
+  （同条里的 `automation-composer.css` 的 `var(--cp-chip)` 已于 2026-11-27 随自动化改用 composer 的 `PromptInput` 一并删除。）
 - 2026-11-22 设计系统：13px 是存量字号档（`style-inventory` 的 A9 132 条 CSS 字号字面量里 13px 15 次），
   没有对应工具类。是否立 `--text-body-compact` 作为独立角色需产品裁决；裁决前新代码用 `text-sm` 或 `text-caption`。
 - 2026-11-22 设计系统：`conversation-kit/primitives` 的 `tabs` / `disclosure` / `use-scroll-mask` 与 DS 的

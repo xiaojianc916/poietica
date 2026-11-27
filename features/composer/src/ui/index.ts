@@ -27,6 +27,7 @@ export { ComposerNotice } from './view/composer-notice'
 export { ContextGauge, cacheHitRate, gaugeLayout } from './view/context-gauge'
 export { useDockClearance } from './view/dock-clearance'
 export type { PermissionDockProps } from './view/permission-dock'
+export { type PostureOption, PosturePicker, type PosturePickerProps } from './view/permission-picker'
 export {
   PromptInput,
   PromptInputBody,
@@ -34,9 +35,10 @@ export {
   type PromptInputHandle,
   PromptInputSubmit,
   PromptInputToolbar,
+  PromptInputTools,
 } from './view/prompt-input'
 export { PromptQueue } from './view/prompt-queue'
-export type { ControlsOpenRequest } from './view/session-controls'
+export { type ControlsOpenRequest, SessionControls } from './view/session-controls'
 export { SwarmToggle } from './view/swarm-toggle'
 
 /* 输入框的独立 surface：没有自己的注册步骤，组件由 conversation 组合根挂载。 */

@@ -104,6 +104,8 @@ export interface SessionControlsProps {
    * 是个号而不是布尔：同一个值连敲两次 `/model` 也得开两次，开合本身仍归这一层。
    */
   readonly openRequest?: ControlsOpenRequest | undefined
+  /** 弹层从哪一侧开：输入框贴着屏幕底边时向上，自动化这种正文里的表单向下。 */
+  readonly side?: 'top' | 'bottom' | undefined
 }
 
 /** 一次「从外面打开」：`seq` 每次加一，`pane` 是落在哪一页 */
@@ -134,6 +136,7 @@ export const SessionControls = memo(function SessionControls({
   onSelect,
   openRequest,
   pending,
+  side = 'top',
 }: SessionControlsProps) {
   const rows = useMemo(() => sessionControlRows(controls), [controls])
   const [pane, setPane] = useState<string>(LEVEL)
@@ -172,6 +175,7 @@ export const SessionControls = memo(function SessionControls({
       pending={pending}
       setOpen={setOpen}
       setPane={setPane}
+      side={side}
     />
   )
 })
@@ -186,6 +190,7 @@ function SessionControlsMenu({
   pending,
   setOpen,
   setPane,
+  side,
 }: {
   readonly level: SessionConfigControl | undefined
   readonly model: SessionConfigControl | undefined
@@ -195,6 +200,7 @@ function SessionControlsMenu({
   readonly pending: boolean | undefined
   readonly setOpen: (open: boolean) => void
   readonly setPane: (pane: string) => void
+  readonly side: 'top' | 'bottom'
 }) {
   const head = useRef<HTMLDivElement>(null)
   const listing = model !== undefined && (level === undefined || pane === MODEL)
@@ -244,7 +250,7 @@ function SessionControlsMenu({
         align="end"
         className="assistant-model-select__panel"
         data-assistant-skin
-        side="top"
+        side={side}
         sideOffset={6}
       >
         {/* 清单页在档位页里面一层：进清单是往里走，Escape 退回是往回走。 */}

@@ -1,5 +1,5 @@
 import type { SessionConfigControl, SessionGoal, SessionUsage } from '@poietica/conversation-kit/model'
-import { GOAL_CONTROL_ID, GOAL_DISABLED, GOAL_ENABLED } from '@poietica/conversation-kit/model'
+import { GOAL_CONTROL_ID, GOAL_DISABLED, GOAL_ENABLED, modelThinkingControlsOf } from '@poietica/conversation-kit/model'
 import type { ContextUsage, Controls, Posture } from '@poietica/runtime-protocol'
 
 /** 计划那一档的两个取值（与产品侧 appliesOnSubmit 的选择器同词表）。 */
@@ -61,23 +61,13 @@ export function withoutHiddenModels(
 
 export function sessionConfigControlsOf(controls: Controls | null | undefined): readonly SessionConfigControl[] {
   if (controls?.model === undefined || controls?.thinking === undefined) return []
-  const model: SessionConfigControl = {
-    id: 'model',
-    label: '模型',
-    purpose: 'model',
-    current: controls.model.current === null ? '' : `${controls.model.current.provider}/${controls.model.current.id}`,
-    choices: controls.model.choices.map((choice) => ({
-      value: `${choice.ref.provider}/${choice.ref.id}`,
-      label: choice.label,
-    })),
-  }
-  const thought: SessionConfigControl = {
-    id: 'thought',
-    label: '思考',
-    purpose: 'thought',
-    current: controls.thinking.current ?? '',
-    choices: controls.thinking.choices.map((choice) => ({ value: choice.id, label: choice.label })),
-  }
+  /* 模型与思考两格的换算与自动化同一份（conversation-kit 的 modelThinkingControlsOf）：会话没有「跟随设置」那一行。 */
+  const modelThinking = modelThinkingControlsOf({
+    models: controls.model.choices.map((choice) => ({ ref: choice.ref, label: choice.label })),
+    model: controls.model.current,
+    thinkingLevels: controls.thinking.choices,
+    thinking: controls.thinking.current,
+  })
   /*
    * 这一步换算是必须的：`PermissionPicker` 认的是产品侧那三个值（manual / yolo / auto），把引擎的 ask / auto-edit / full-access 原样交过去，
    * 两组词表交集为空 —— 胶囊与它那张菜单会整颗不画（真实故障：输入框那一排没有批准方式）。
@@ -95,7 +85,7 @@ export function sessionConfigControlsOf(controls: Controls | null | undefined): 
     ],
   }
   /* 计划与目标在 agent 设置里被关掉时**整颗不画** —— 画一个点了会报错的按钮比不画更糟。`available` 缺省按不可用处置。 */
-  const controlsOut: SessionConfigControl[] = [model, thought, permission]
+  const controlsOut: SessionConfigControl[] = [...modelThinking, permission]
   if (controls.available?.plan === true) {
     controlsOut.push({
       id: PLAN_CONTROL_ID,

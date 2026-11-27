@@ -1,4 +1,3 @@
-import './automation-composer.css'
 import './automation-schedule-field.css'
 
 import {
@@ -406,8 +405,7 @@ const NOTIFY_OPTIONS = [
 
 const THREAD_HELP: Readonly<Record<ThreadMode, string>> = {
   new: '每次运行开一条新对话，互不影响。',
-  continue:
-    '第一次运行新建一条对话，之后每次都回到这条对话里接着跑，带着之前的上下文。模型与权限跟随那条对话；那条对话正忙时，这一次会跳过并记一笔。',
+  continue: '首次运行新建对话，此后均在该对话中续跑并继承上下文。该对话正忙时，本次运行跳过并记入运行记录。',
 }
 
 const NOTIFY_HELP: Readonly<Record<NotifyPolicy, string>> = {
@@ -505,13 +503,13 @@ function RunOptionsField({
 }
 
 function choicesOf(base: Controls, picked: Controls | null): ModelChoices {
-  const models = base.model.choices.map((c) => ({ ref: c.ref, label: c.label }))
-  const current = base.model.current
-  const defaultLabel =
-    current === null
-      ? null
-      : (models.find((m) => m.ref.provider === current.provider && m.ref.id === current.id)?.label ?? current.id)
-  return { models, defaultLabel, thinking: (picked ?? base).thinking.choices }
+  return {
+    models: base.model.choices.map((c) => ({ ref: c.ref, label: c.label })),
+    thinking: (picked ?? base).thinking.choices,
+    /* 草稿两格存 null 时屏幕上画的就是这两个「到点会用的」具体项。 */
+    defaultModel: base.model.current,
+    defaultThinking: (picked ?? base).thinking.current,
+  }
 }
 
 function useModelChoices(store: AutomationsStore, model: ModelRef | null): ModelChoices | null {
@@ -526,7 +524,7 @@ function useModelChoices(store: AutomationsStore, model: ModelRef | null): Model
         if (!disposed) setChoices(choicesOf(base, forModel))
       },
       () => {
-        if (!disposed) setChoices({ models: [], defaultLabel: null, thinking: [] })
+        if (!disposed) setChoices({ models: [], thinking: [], defaultModel: null, defaultThinking: null })
       },
     )
     return () => {
@@ -776,21 +774,18 @@ export function AutomationEditor({
               </Field>
               <Field label="指令">
                 {/*
-                这里放的就是编辑器的指令输入框本身：同一张卡、同一排工具条。它没有收信人
-                （不给 onSubmit），所以没有发送键、Enter 只换行 —— 它的提交键是页头那颗。
-                正文经 onPromptChange 回到 prompt 那一格，与别的字段没有分别。
+                这里放的就是编辑器的指令输入框本身：与新建对话同一张卡、同一排工具条（PromptInput，经
+                composer 的 surface 入口取）。它没有收信人（不给 onSubmit），所以没有发送键、Enter 只换行
+                —— 它的提交键是页头那颗。正文经 onPromptChange 回到 prompt 那一格，与别的字段没有分别。
 
                 「在哪跑」跟着这张卡走：工作目录是执行上下文，而执行上下文一直长在输入框
-                下沿（见 automation-composer.css 的 .composer-context）。
+                下沿（.composer-context，框体样式见 conversation-kit 的 composer-frame.css）。
                 */}
                 <div className="flex flex-col" data-assistant-skin>
                   <AutomationComposer
                     choices={choices}
                     model={model}
-                    onModelChange={(picked) => {
-                      setModel(picked)
-                      setThinking(null)
-                    }}
+                    onModelChange={setModel}
                     onPostureChange={setPosture}
                     onThinkingChange={setThinking}
                     thinking={thinking}

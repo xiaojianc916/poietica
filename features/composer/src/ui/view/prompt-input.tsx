@@ -1,3 +1,6 @@
+/* 卡片框体与书架属这张卡自己：不经 conversation 的 surface.css，取用方（自动化）才能单靠 surface 入口拿到同一副框。 */
+import '@poietica/conversation-kit/styles/composer-frame.css'
+
 import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
@@ -17,7 +20,7 @@ import {
 } from '@poietica/conversation-kit/primitives'
 import { cn } from '@poietica/design-system'
 import { invariant } from '@poietica/foundation'
-import { FeatureScope, type UiKernel, useContributions, useKernel } from '@poietica/ui-kernel'
+import { type Contributed, FeatureScope, type UiKernel, useContributions, useKernel } from '@poietica/ui-kernel'
 import {
   $createParagraphNode,
   $createTextNode,
@@ -95,6 +98,7 @@ import { slashPaletteGroups } from './slash-palette'
 
 const NO_ATTACHMENTS: readonly ComposerAsset[] = []
 const NO_GROUPS: readonly PaletteGroup[] = []
+const NO_INPUT_HANDLERS: readonly Contributed<ComposerInputHandler>[] = []
 
 interface PromptInputActions {
   readonly setText: (text: string) => void
@@ -497,8 +501,11 @@ function PromptInputShell({
     setSlashMuted,
   })
 
-  /* 贡献的输入处理器：粘贴与拖放各走一遍，谁先吃掉谁负责 —— 返回 true 就跳过内置那条路。 */
-  const inputHandlers = useContributions(composerInputHandlers)
+  /* 贡献的输入处理器：粘贴与拖放各走一遍，谁先吃掉谁负责 —— 返回 true 就跳过内置那条路。
+   * 它们目前唯一的来源是附件（conversation 的粘贴 / 拖放入库）：不收附件的字段（自动化的指令）不接，
+   * 否则往里面粘一张图会悄悄入库、再在正文里插一枚用不上的记号。 */
+  const contributedInputHandlers = useContributions(composerInputHandlers)
+  const inputHandlers = acceptsAttachments ? contributedInputHandlers : NO_INPUT_HANDLERS
   const { handleContributedDrop, handleContributedPaste } = usePromptPaste({
     contributedDraft,
     editor,
@@ -1662,7 +1669,13 @@ export function PromptInputBody({ className, ...props }: ComponentProps<'div'>) 
  * 正文那一面。contenteditable 归 Lexical：选区、组词、粘贴规范化都在内核，这里只声明壳与占位字。
  * 撤销栈不在这里挂 —— 它由 `PromptInput` 根上的 `HistoryPlugin` 提供（见那里的说明）。
  */
-export function PromptInputEditor({ placeholder }: { readonly placeholder: string }) {
+export function PromptInputEditor({
+  ariaLabel = '消息',
+  placeholder,
+}: {
+  readonly ariaLabel?: string | undefined
+  readonly placeholder: string
+}) {
   const palette = usePromptInputPalette()
 
   return (
@@ -1674,7 +1687,7 @@ export function PromptInputEditor({ placeholder }: { readonly placeholder: strin
             aria-autocomplete="list"
             aria-controls={palette?.listboxId}
             aria-expanded={palette?.expanded}
-            aria-label="消息"
+            aria-label={ariaLabel}
             className="assistant-prompt-editor__input"
             data-slot="prompt-input-editor"
             id="prompt-message"
