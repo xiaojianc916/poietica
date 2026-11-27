@@ -12,6 +12,8 @@ export interface DataLayout {
   readonly dbFile: string
   /** 迁移前的数据库在线备份（ADR-004；只保留最近几份） */
   readonly dbBackupsDir: string
+  /** Journal 大载荷的内容寻址仓库（ADR-005）：事件行里只留引用与预览 */
+  readonly journalBlobsDir: string
   /**
    * 凭据库（ADR-008 / §13.4）：Host 用 Electron safeStorage（Windows 上即 DPAPI）加密后的密文。
    * 只有 Host 读写；Core 经 secrets 契约按需取用，磁盘上任何地方都不落明文。
@@ -23,6 +25,8 @@ export interface DataLayout {
   readonly attachmentsDir: string
   /** 隔离模式的工作树；由 workspaces 创建/回收（§14.1）。 */
   readonly worktreesDir: string
+  /** 检查点的影子 git 仓库（ADR-010）：每个工作区一个裸仓库 */
+  readonly checkpointsDir: string
   readonly ompRoot: string
   readonly ompAgentDir: string
   /**
@@ -57,11 +61,13 @@ export function dataLayout(root: string): DataLayout {
     coreDir,
     dbFile: path.join(coreDir, 'poietica.db'),
     dbBackupsDir: path.join(coreDir, 'backups'),
+    journalBlobsDir: path.join(coreDir, 'journal-blobs'),
     secretsFile: path.join(r, 'secrets', 'vault.json'),
     coreCwd: path.join(coreDir, 'cwd'),
     relayTokenFile: path.join(coreDir, 'relay.token'),
     attachmentsDir: path.join(r, 'attachments'),
     worktreesDir: path.join(r, 'worktrees'),
+    checkpointsDir: path.join(r, 'checkpoints'),
     ompRoot,
     ompAgentDir: path.join(ompRoot, 'agent'),
     ompBlobsDir: path.join(ompRoot, 'agent', 'blobs'),

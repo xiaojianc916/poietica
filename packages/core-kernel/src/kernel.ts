@@ -17,7 +17,9 @@ import type { AgentEngine, RuntimeServices } from '@poietica/runtime-protocol'
 import {
   backupDatabase,
   type Database,
+  discardBackup,
   type MigrationPlan,
+  type ModuleMigrations,
   openDatabase,
   planMigrations,
   runMigrations,
@@ -184,7 +186,11 @@ function assertTierOrder(
 
 /** engine.dispose 的时间下限：即使前面把预算花光了也要给它。 */
 const ENGINE_DISPOSE_FLOOR_MS = 1_000
-const DEFAULT_BACKUP_KEEP = 3
+/**
+ * 失败路径上最多留几份迁移前备份。成功路径不经过它 —— 那份备份在迁移成功后立刻删掉
+ * （见 openStorage），所以正常情况这个目录始终是空的。
+ */
+const DEFAULT_BACKUP_KEEP = 1
 
 /** SQLite 拒绝写入只读库时的报错（query_only / SQLITE_READONLY） */
 const READONLY_WRITE = /readonly database|read-only|query_only|attempt to write/i
@@ -457,7 +463,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   /**
    * 打开数据库并把它带到当前版本（ADR-004）：
    * 1. 算迁移计划：库比程序新 → 不迁移、以只读打开；
-   * 2. 有待执行的迁移 → 先做在线备份，再整批一个事务执行；失败回滚后只读打开。
+   * 2. 有待执行的迁移 → 先做在线备份，再整批一个事务执行；失败回滚后只读打开，备份留下作人工恢复点；
+   * 3. 迁移成功 → **删掉这份备份**：它只为失败路径存在，成功之后留一份整库大小的副本没有意义。
    * 退役模块的数据保留，不能在备份前删除。
    */
   function openStorage(sorted: readonly CoreModule[]): Database {
@@ -465,7 +472,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     const file = opts.databaseFile
     /* 第一次启动（库文件还不存在）没有可备份的东西 */
     const fresh = file === ':memory:' || !existsSync(file)
-    let opened = openDatabase(file)
+    const opened = openDatabase(file)
     // Retired module data is retained: removing it before backup would risk user data.
     const plan: MigrationPlan = planMigrations(opened, modules)
     if (plan.tooNew.length > 0) {
@@ -476,19 +483,40 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       runMigrations(opened, modules)
       return opened
     }
-    if (!fresh) backupBeforeMigration(opened, plan)
+    return migrateWithBackup(opened, modules, plan, fresh)
+  }
 
+  /** 有待执行的迁移：先备份、整批执行；成功删备份，失败回滚并只读打开（备份留给人工恢复） */
+  function migrateWithBackup(
+    opened: Database,
+    modules: readonly ModuleMigrations[],
+    plan: MigrationPlan,
+    fresh: boolean,
+  ): Database {
+    const backup = fresh ? null : backupBeforeMigration(opened, plan)
     try {
       runMigrations(opened, modules, () => opts.clock.now())
     } catch (e) {
       log.error('migration failed, rolled back; opening read-only', { error: String(e) })
-      if (file === ':memory:') throw e
-      opened = reopenReadonly(opened, 'migration_failed')
+      if (opts.databaseFile === ':memory:') throw e
+      return reopenReadonly(opened, 'migration_failed')
     }
+    removeBackup(backup)
     return opened
   }
 
-  function backupBeforeMigration(opened: Database, plan: MigrationPlan): void {
+  /** 迁移成功后删掉这次备份。删不掉（Windows 上句柄没放开）不挡启动：下次升级前的 prune 会收 */
+  function removeBackup(backup: string | null): void {
+    if (backup === null) return
+    try {
+      discardBackup(backup)
+      log.info('migration finished, pre-migration backup removed', { backup })
+    } catch (error) {
+      log.warn('pre-migration backup not removed', { backup, error: String(error) })
+    }
+  }
+
+  function backupBeforeMigration(opened: Database, plan: MigrationPlan): string {
     const backup = backupDatabase(opened, {
       dir: opts.layout.dbBackupsDir,
       label: `v${opts.coreVersion}`,
@@ -496,6 +524,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       now: () => opts.clock.now(),
     })
     log.info('database backed up before migration', { backup, pending: plan.pending })
+    return backup
   }
 
   function reopenReadonly(current: Database, reason: 'data_too_new' | 'migration_failed'): Database {

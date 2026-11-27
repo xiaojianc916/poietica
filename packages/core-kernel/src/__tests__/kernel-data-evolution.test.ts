@@ -40,7 +40,7 @@ const backupsIn = (root: string): string[] => {
 }
 
 describe('内核：数据演进（ADR-004）', () => {
-  test('第一次启动不备份；有待执行的迁移时先备份再迁移', async () => {
+  test('第一次启动不备份；迁移成功之后那份备份立刻删掉', async () => {
     const dir = await tempDir('kernel-evo-')
     const first = await makeKernel([notesModule([V1])], { databaseFile: 'core.db', dataDir: dir.path })
     expect(first.failed).toBe(false)
@@ -52,12 +52,8 @@ describe('内核：数据演进（ADR-004）', () => {
     expect(second.failed).toBe(false)
     expect(await second.client.call('alpha.ping', { n: 2 })).toEqual({ n: 2 })
     await second.dispose()
-    const backups = backupsIn(dir.path)
-    expect(backups).toHaveLength(1)
-    /* 备份是升级前的样子：一行、没有 tag 列 */
-    const snap = openDatabase(`${memoryLayout(dir.path).dbBackupsDir}/${backups[0]}`, { readonly: true })
-    expect(snap.raw.query('SELECT * FROM alpha_notes').all()).toEqual([{ n: 1 }])
-    snap.close()
+    /* 备份只为失败路径存在：迁移成功就删，不留一份整库大小的副本 */
+    expect(backupsIn(dir.path)).toEqual([])
     await dir.dispose()
   })
 
@@ -79,7 +75,7 @@ describe('内核：数据演进（ADR-004）', () => {
     await dir.dispose()
   })
 
-  test('迁移失败：整批回滚、只读打开，库还是升级前的样子', async () => {
+  test('迁移失败：整批回滚、只读打开，库还是升级前的样子；备份留着当恢复点', async () => {
     const dir = await tempDir('kernel-evo-')
     const v1 = await makeKernel([notesModule([V1])], { databaseFile: 'core.db', dataDir: dir.path })
     await v1.client.call('alpha.ping', { n: 7 })
@@ -96,6 +92,12 @@ describe('内核：数据演进（ADR-004）', () => {
     expect(db.raw.query("SELECT version FROM kernel_migrations WHERE module = 'alpha'").get()).toEqual({ version: 1 })
     expect(db.raw.query('SELECT n FROM alpha_notes').all()).toEqual([{ n: 7 }])
     db.close()
+    /* 失败路径不删：这份是人工恢复点，形状与升级前一致 */
+    const backups = backupsIn(dir.path)
+    expect(backups).toHaveLength(1)
+    const snap = openDatabase(`${memoryLayout(dir.path).dbBackupsDir}/${backups[0]}`, { readonly: true })
+    expect(snap.raw.query('SELECT n FROM alpha_notes').all()).toEqual([{ n: 7 }])
+    snap.close()
     await dir.dispose()
   })
 

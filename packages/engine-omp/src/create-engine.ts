@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'
+import { reclaimBrowserRunCaches } from './bootstrap/run-cache'
 import { OmpEngine } from './engine'
 import { disableForeignProviders } from './foreign-providers'
 import { resolveSessionModel } from './model-resolve'
@@ -92,6 +93,9 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   // omp 知识 #3
   const theme = await import('@oh-my-pi/pi-tui')
   theme.ensureThemeSync()
+  /* 浏览器 daemon 的 Chrome profile 缓存只在启动这里收一次：此刻本进程还没有会话，也就没有 Chrome 在用 */
+  const reclaimed = await reclaimBrowserRunCaches(o.layout.ompRoot, o.logger)
+  if (reclaimed.dirs > 0) o.logger.info('browser run caches reclaimed', { ...reclaimed })
   const omp = await ompModules()
   const root = await omp.Settings.init()
   /* 全部会话共用一个：按图片块对象记住算过的地址，翻页不重算 */

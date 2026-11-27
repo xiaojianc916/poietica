@@ -30,6 +30,14 @@ export function backupDatabase(db: Database, opts: BackupOptions): string {
   return file
 }
 
+/**
+ * 迁移成功后删掉这一次的备份：它的用途只有「迁移没成功时手工恢复」，迁移成了就不该在磁盘上留着一份
+ * 整库大小的副本（实测一份 216 MB）。失败路径不调用它 —— 那份要留着。
+ */
+export function discardBackup(file: string): void {
+  rmSync(file, { force: true })
+}
+
 /** 目录里现有的迁移前备份，旧的在前 */
 export function listBackups(dir: string): readonly string[] {
   let names: string[]

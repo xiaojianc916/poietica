@@ -9,6 +9,9 @@
       "path": "../../../../packages/core-kernel"
     },
     {
+      "path": "../../../../packages/foundation"
+    },
+    {
       "path": "../../../../packages/storage-sqlite"
     },
     {

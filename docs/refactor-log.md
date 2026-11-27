@@ -8,6 +8,7 @@
 
 ## 待决问题
 
+- 2026-11-26 journal：压缩把空闲页还进 freelist 就停手，SQLite 文件不会自己缩；VACUUM 是整库操作，`storage-sqlite` 的模块 SQL 闸门（`sql-guard` 的 FORBIDDEN）明确禁止。是否在「迁移 / 压缩之后」由内核统一做一次 VACUUM（代价：启动多一次整库重写，需要约一倍的临时磁盘）需要裁决。
 - 2026-11-14 engine-omp：`interactions/ui-context.ts` 的审批文案识别现在在生产路径上不可达（策略门把 omp 审批设为 yolo，审批走产品结构化卡片）。待裁决：按死代码删除并同步删掉 `approval.ts` 与相关用例，还是保留为「策略门没装」时的降级路径。
 - 2026-11-14 engine-omp：`ports/draft-controls.ts` 的思考梯子抄了 omp 的 `resolveThinkingLevelForModel`。官方实现会原样接受 `off` / `inherit`、认 `thinking.effortMap` 别名、未知值交回 `undefined`；换成它必须同时裁决入口页胶囊如何显示 `off` / `auto`，所以暂不替换。
 - 2026-11-14 engine-omp：`ports/model-helpers.ts` 的 `enabledModels` 匹配器只做精确 + glob，omp 的 `filterAvailableModelsByEnabledPatterns` 还认角色别名与裸子串。换成官方解析会改变「某个模型算不算启用」的边角结论，需产品裁决。
@@ -62,6 +63,19 @@
 | 2026-11-03 | WorkBuddy 反代：三件「知道该做但这轮没做」的（对照 magpie 后判定有价值、但都要动结构）：①**模型级休息**——`workbuddy_accounts` 只有账号级 `rest_until`，一个付费模型吃 14018 会把整号 15 个模型一起歇；magpie 按 `restID`（账号+模型）休息，并在 429 正文说「可切换其他模型」时只歇那个模型。要做需加模型级休息表 + `proxyAccounts` 按模型过滤。②**per-account 并发闸门**——omp 子代理默认 32 路（`task.maxConcurrency`）、自动起名与侧边提问都会并发打到同一个号，反代目前没有并发上限；magpie 的 lane 对 WorkBuddy 默认关，但「有旋钮」与「没旋钮」不同，建议在反代里加一个按账号的极简信号量（2~3）。③**会话亲和**——顺序现在是确定性的（同一会话天然落在同一个号），缺的是 magpie 的 `Within`（一轮工具循环之内不因排序变化换号）与会话级钉号；换成真实会话头之后这条才有意义。 | 2026-11-03 magpie 对照               |
 
 ## 偏差与裁决
+
+### Journal 体积治理与存储账目（2026-11-26）
+
+起因：开发版存储页 1.16 GB，其中「Agent 数据」1,011 MB。核对下来是三类「该回收没回收」，外加一个真缺陷。
+
+- **缺陷：运行中工具的中间结果被当产品记录落库**。工具每次输出更新都发一条 `item.started` 累积快照（`durability: 'committed'`），EventRouter 原样写 Journal；实测一个 bash 调用 3.5 分钟产生 4,088 条 / 77 MB，全库 29,564 行里 13,122 条是这种快照、占 135 MB。修法：**运行中的工具帧只留「调用记录」（身份 + 入参 + 意图，一张输出都不留）**，输出是实时画面的中间帧、终态由 `item.completed` 记录；参数还在流的预览（`inputPending`）与同一 item 的后续更新都只送实时通道、不落库、不签发 seq；`journal_events` 加 `item_id` 列与索引（迁移 v3）。存量按 `journal_meta.compaction_version` 一次性压缩：同一 item 只留一条调用记录，其余折成身份帧（连入参也不留），并重算受影响分段的字节数与校验和。真机拷贝实测：首轮折叠 7,930 条、外置 53 条、少占 169 MB 载荷（3.5 s）；二轮 3,112 条、少占 3.5 MB（0.65 s）后 `item.started` 带输出的行数为 0；70 条线程全部通过 `integrity`。
+- **缺陷：分段对账把字符数当字节数**。写入记 `Buffer.byteLength`，对账用 `LENGTH(payload)`（字符），任何含中文/emoji 的段都会被判「字节数不符」并永久标成 `corrupt` —— 这个开发库 93 段里 71 段由此误标（启动日志一直在报）。改用 `LENGTH(CAST(payload AS BLOB))`；校验通过的 `corrupt` 段恢复原状态；记过校验和的段一律参与比对，否则它会「自愈」成 sealed（旧用例 `篡改已封段会被隔离` 钉着）。
+- **ADR-005 的「大载荷放 blob」**：单条事件超过 64 KiB 且是工具帧时，帧落 `core/journal-blobs/<sha 前两位>/<sha>.json`，行里只留引用与预览；读路径还原（`read` / `readTyped` / `query` 共用 `hydrate`），blob 丢失降级成「载荷丢失」错误帧并 warn（不把整页冷读变成失败）；启动时按行内引用集清扫孤儿 blob。
+- **omp 浏览器 daemon 的 profile 缓存没人回收**：`omp/run/daemons/<scope>/omp.browser.*.profile` 里的 Cache / Code Cache / GPU 与着色器缓存 / 组件 CRX / 证书吊销表实测 130 MB。引擎创建时（本进程还没有任何会话）收一次，只删缓存层，Cookies / Login Data / Local Storage / Preferences 不动；`broker.pid` 还活着的 scope 整份跳过。
+- **存储页补「检查点」一格**：`checkpoints/<hash>.git`（影子裸仓库，ADR-010）84 MB 从未计入总账。契约 `StorageEntryId` 加一格 → `PROTOCOL_VERSION` 83 → 84；`DataLayout` 补 `checkpointsDir`（checkpoints 模块不再自己拼路径）。原注释「id 由方案的表固定，执行者不得增删」随之改掉。序列色只有六档（settings.css），第七格按设计里写明的「六档轮转」回到 0 档。
+- **偏差**：存量压缩会改写 Journal 的历史载荷。这是对「已发版迁移不可改写」的一次有意例外 —— 只动自家审计日志里**运行中快照的累积输出**（保留事件身份、时刻、编号与一条调用记录），并把分段校验和按现状重算；规则版本化、幂等，跑过就不再跑。
+- **迁移前备份改成「成功即删」**：原来 keep 3，一份整库大小的副本（实测 216 MB）在迁移成功后毫无用途。现在 `runMigrations` 返回就 `discardBackup`，失败路径才保留（`DEFAULT_BACKUP_KEEP` 3 → 1，只服务失败重试）。见 ADR-004。
+- **待决**：压缩只把空闲页还进 freelist，SQLite 文件不会自己缩；VACUUM 是整库操作，`storage-sqlite` 的模块 SQL 闸门明确禁止。是否在「迁移/压缩之后」由内核做一次 VACUUM 需要裁决。本轮在真机上手工 VACUUM 一次（217 MB → 53 MB，二次压缩后 46.7 MB）。
 
 ### 升级 omp 18.16.0 → 19.1.0（2026-11-26）
 

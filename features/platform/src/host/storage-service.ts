@@ -68,6 +68,8 @@ export const STORAGE_LABELS: Readonly<Record<StorageEntryId, string>> = Object.f
   /* 数据库与 omp 的其余数据（配置、模型目录、历史库）合成一格。 */
   database: 'Agent 数据',
   attachments: '附件',
+  /* 检查点的影子 git 仓库（ADR-010）：既不在 core/ 也不在 omp/ 下，自己的格子 */
+  checkpoints: '检查点',
   'omp-other': 'Agent 数据',
   tools: '内置工具',
   logs: '日志',
@@ -80,6 +82,7 @@ export const STORAGE_CLEANABLE: Readonly<Record<StorageEntryId, 'none' | 'safe' 
   conversations: 'none',
   database: 'none',
   attachments: 'none',
+  checkpoints: 'none',
   'omp-other': 'none',
   tools: 'none',
   logs: 'safe',
@@ -92,6 +95,7 @@ const ORDER: readonly StorageEntryId[] = [
   'conversations',
   'database',
   'attachments',
+  'checkpoints',
   'omp-other',
   'tools',
   'logs',
@@ -192,6 +196,7 @@ export function createStorageService(d: StorageDeps): StorageService {
       conversations: (await sizeOf(scan, sessionsDir)) + (await sizeOf(scan, d.layout.ompBlobsDir)),
       database: await sizeOf(scan, d.layout.coreDir),
       attachments: await sizeOf(scan, d.layout.attachmentsDir),
+      checkpoints: await sizeOf(scan, d.layout.checkpointsDir),
       'omp-other':
         (await sizeOf(scan, d.layout.ompRoot, new Set([pathKey(sessionsDir), pathKey(d.layout.ompBlobsDir)]))) +
         (await sizeOf(scan, d.layout.nativeHomeDir)),

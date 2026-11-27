@@ -22,11 +22,12 @@ export const UiLogEntry = z.object({
   data: z.record(z.string(), z.unknown()).optional(),
 })
 
-/** 顺序与 id 由方案的表固定，执行者不得增删。 */
+/** 存储页的格子。增删一格是契约形状变化：要同时提升 PROTOCOL_VERSION 并重出快照。 */
 export const StorageEntryId = z.enum([
   'conversations',
   'database',
   'attachments',
+  'checkpoints',
   'omp-other',
   'tools',
   'logs',

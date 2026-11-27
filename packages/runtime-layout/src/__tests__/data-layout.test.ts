@@ -9,12 +9,14 @@ describe('dataLayout', () => {
     expect(dataLayout(ROOT)).toMatchInlineSnapshot(`
       {
         "attachmentsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\attachments",
+        "checkpointsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\checkpoints",
         "chromiumSessionDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\session",
         "coreCwd": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\cwd",
         "coreDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core",
         "coreLog": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\logs\\core.log",
         "dbBackupsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\backups",
         "dbFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\poietica.db",
+        "journalBlobsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\journal-blobs",
         "keymapFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\keymap.json",
         "logsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\logs",
         "mainLog": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\logs\\main.log",

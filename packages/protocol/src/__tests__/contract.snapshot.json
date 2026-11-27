@@ -1,5 +1,5 @@
 {
-  "version": 83,
+  "version": 84,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -17043,6 +17043,7 @@
                     "conversations",
                     "database",
                     "attachments",
+                    "checkpoints",
                     "omp-other",
                     "tools",
                     "logs",
