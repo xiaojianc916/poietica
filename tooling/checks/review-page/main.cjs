@@ -16,12 +16,12 @@ const PROBE = `(() => {
   const detail = document.querySelector('.pr-page__detail')
   const info = document.querySelector('.pr-page__info')
   const bar = document.querySelector('.pr-page__actions')
-  const list = document.querySelector('nav[aria-label="Code review list"]')
+  const list = document.querySelector('nav[aria-label="代码审查列表"]')
   const title = document.querySelector('.pr-detail h1')
   const sections = [...document.querySelectorAll('.pr-info__section')].map((s) => s.getAttribute('aria-label'))
   const running = document.querySelector('.pr-detail__tabs [role="tab"][aria-selected="true"]')
   const tabs = document.querySelector('.pr-detail__tabs')
-  const mergeButton = [...document.querySelectorAll('.pr-page__actions button')].find((b) => (b.textContent || '').includes('Merge'))
+  const mergeButton = [...document.querySelectorAll('.pr-page__actions button')].find((b) => (b.textContent || '').includes('合并'))
   const scroll = document.querySelector('.pr-detail__scroll')
   const ground = getComputedStyle(document.querySelector('.pr-page')).backgroundColor
   /* 任何一条左右分割线都不该在：把三栏边框逐个数一遍。 */
@@ -97,21 +97,17 @@ const judge = (m) => {
   push('页面整体不滚（只有中栏滚）', m.pageScrolls === false, String(m.pageScrolls))
   push('标题没被截断', m.titleClipped === false, String(m.titleClipped))
   push('标题就是这条 PR', typeof m.titleText === 'string' && m.titleText.length > 10, String(m.titleText))
-  push('选中的标签是 Summary', typeof m.activeTab === 'string' && m.activeTab.includes('Summary'), String(m.activeTab))
+  push('选中的标签是概览', typeof m.activeTab === 'string' && m.activeTab.includes('概览'), String(m.activeTab))
   push(
     '正文里有 PR 正文与操作用词',
-    m.bodyText.includes('Send to agent') && m.bodyText.includes('Merge'),
+    m.bodyText.includes('发送给 agent') && m.bodyText.includes('合并'),
     m.bodyText.slice(0, 80),
   )
-  push(
-    '右栏说了冲突',
-    m.bodyText.includes('Conflicts with main'),
-    m.bodyText.includes('Conflicts with main') ? '有' : '没有',
-  )
-  push('检查项名字都在', m.bodyText.includes('Frontend'), 'Checks 节')
+  push('右栏说了冲突', m.bodyText.includes('与 main 分支冲突'), m.bodyText.includes('与 main 分支冲突') ? '有' : '没有')
+  push('检查项名字都在', m.bodyText.includes('Frontend'), '检查 节')
   push(
     '右栏四节都在',
-    m.sections.length === 4 && m.sections.join(',') === 'Merge status,Comments,Reviews,Checks',
+    m.sections.length === 4 && m.sections.join(',') === '合并状态,评论,评审,检查',
     m.sections.join(','),
   )
   /* 用户指定：四个动作在右栏自己那一行的上方（不横跨整页，否则左中两栏会被顶下去）。 */
@@ -121,7 +117,7 @@ const judge = (m) => {
     `bar=${JSON.stringify(m.bar)} info=${String(m.columns.info?.w)}`,
   )
   push(
-    'Merge 贴在窗口右缘',
+    '「合并」贴在窗口右缘',
     m.mergeButtonRight !== null && m.mergeButtonRight >= m.viewport.w - 24,
     `right=${String(m.mergeButtonRight)} viewport=${String(m.viewport.w)}`,
   )

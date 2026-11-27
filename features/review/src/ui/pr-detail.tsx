@@ -34,7 +34,7 @@ import type { PrComments, PrFacts, PrState, PrTab } from './pr-store'
 import './pr-detail.css'
 
 /*
- * 中栏：一条 pull request 的详情。三个标签（Summary / Changes / Timeline）、右上四个动作、
+ * 中栏：一条 pull request 的详情。三个标签（概览 / 改动 / 时间线）、右上四个动作、
  * 正文（Markdown）、以及底部的评论流与输入框。
  *
  * 纯展示：markdown 由页面注入（pr-page 交的是 design-system 的 Prose，测试可以换成纯文本），
@@ -59,9 +59,9 @@ export interface PrDetailProps {
 }
 
 const TAB_LABEL: Readonly<Record<PrTab, string>> = {
-  summary: 'Summary',
-  changes: 'Changes',
-  timeline: 'Timeline',
+  summary: '概览',
+  changes: '改动',
+  timeline: '时间线',
 }
 
 const PR_TABS: readonly PrTab[] = ['summary', 'changes', 'timeline']
@@ -83,9 +83,9 @@ function nextTabIndex(key: string, from: number): number {
 const ROW_CLASS = 'min-w-0 flex-1 truncate'
 
 const REVIEW_WORD: Readonly<Record<GithubReviewState, string>> = {
-  approved: 'Approved',
-  changes_requested: 'Changes requested',
-  review_required: 'Review required',
+  approved: '已批准',
+  changes_requested: '要求改动',
+  review_required: '需要评审',
   none: '',
 }
 
@@ -93,14 +93,17 @@ const REVIEW_WORD: Readonly<Record<GithubReviewState, string>> = {
 const NOTHING: Readonly<
   Record<'idle' | 'missing' | 'unreadable', { readonly title: string; readonly detail: string }>
 > = {
-  idle: { title: 'Select a pull request', detail: 'Pick one from the list to review it here.' },
+  idle: {
+    title: '选择一条 pull request',
+    detail: '从列表里选一条，在这里审查。',
+  },
   missing: {
-    title: 'This pull request is no longer available.',
-    detail: 'It may have been closed and deleted, or the number no longer exists in this repository.',
+    title: '这条 pull request 已不存在。',
+    detail: '它可能已被关闭并删除，或者这个编号在这个仓库里已经没有了。',
   },
   unreadable: {
-    title: 'This pull request could not be read.',
-    detail: 'Check that gh can still read this repository, then try again.',
+    title: '无法读取这条 pull request。',
+    detail: '请确认 gh 仍能读取这个仓库，然后重试。',
   },
 }
 
@@ -139,9 +142,9 @@ export function PrDetail(p: PrDetailProps): ReactNode {
   )
 }
 
-/* 标签行在左、动作在右；动作里 Merge 是唯一带下拉的。 */
+/* 标签行在左、动作在右；动作里「合并」是唯一带下拉的。 */
 /*
- * 标签行：Summary / Changes / Timeline。它留在**中栏正文的上方**（它原本的位置）。
+ * 标签行：概览 / 改动 / 时间线。它留在**中栏正文的上方**（它原本的位置）。
  *
  * 四个动作**不在这里** —— 它们在页面顶层那条满宽工具条上（见 PrDetailActions），
  * 因此停在窗口最右、也就是右栏那些节的上方。这两件事本来被放在同一行里，是错的：
@@ -178,7 +181,7 @@ export function PrDetailTabs({
   return (
     <div className="pr-detail__tabs">
       <div
-        aria-label="Pull request tabs"
+        aria-label="Pull request 标签页"
         className="flex min-w-0 shrink-0 items-center gap-0.5"
         onKeyDown={onKeyDown}
         role="tablist"
@@ -215,8 +218,8 @@ export function PrDetailTabs({
 }
 
 /*
- * 页面顶层那条满宽工具条上的四个动作：复制链接、在浏览器打开、Send to agent、Merge。
- * 一行不折行（Merge 曾被挤到第二行），整体推到最右 —— 用户要求它们停在右栏那些节的上方。
+ * 页面顶层那条满宽工具条上的四个动作：复制链接、在浏览器打开、发送给 agent、合并。
+ * 一行不折行（合并钮曾被挤到第二行），整体推到最右 —— 用户要求它们停在右栏那些节的上方。
  */
 export function PrDetailActions({
   pull,
@@ -235,11 +238,11 @@ export function PrDetailActions({
   return (
     <>
       <CopyLinkButton linkUrl={pull?.url ?? null} />
-      <IconAction label="Open on GitHub" onClick={onOpenExternal}>
+      <IconAction label="在 GitHub 打开" onClick={onOpenExternal}>
         <ExternalLink aria-hidden />
       </IconAction>
       <Button onClick={onSendToAgent} size="sm" type="button" variant="outline">
-        Send to agent
+        发送给 agent
       </Button>
       <MergeButton blocked={blocked} busy={busy} onMerge={onMerge} pull={pull} />
     </>
@@ -251,7 +254,7 @@ function CopyLinkButton({ linkUrl }: { readonly linkUrl: string | null }): React
   const { copied, copy } = useCopy()
   return (
     <IconAction
-      label={copied ? 'Link copied' : 'Copy link'}
+      label={copied ? '已复制链接' : '复制链接'}
       onClick={() => {
         if (linkUrl !== null) copy(linkUrl)
       }}
@@ -297,13 +300,13 @@ function MergeButton({
 }): ReactNode {
   const disabled = pull === null || busy
   /* 冲突时不给「合并」的假入口：菜单照开，但每一项都写明为什么现在按不动。 */
-  const why = blocked ? `Resolve the conflicts with ${pull?.baseBranch ?? 'the base branch'} first` : null
+  const why = blocked ? `请先解决与 ${pull?.baseBranch ?? '基线分支'} 的冲突` : null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Merge pull request"
+        aria-label="合并 pull request"
         className={cn(
-          /* flex-nowrap + whitespace-nowrap：这一格窄一点时「Merge ▾」会折断，
+          /* flex-nowrap + whitespace-nowrap：这一格窄一点时「合并 ▾」会折断，
              按钮框还在而字形跳到第二行（真机截图里就是这么坏的）。 */
           'ml-1 flex h-[var(--ui-control-height-sm)] shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap rounded-lg border border-current/15 px-2.5 text-xs transition-colors',
           'text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50',
@@ -312,7 +315,7 @@ function MergeButton({
         title={why ?? undefined}
       >
         <GitMerge aria-hidden />
-        <span>{busy ? 'Merging…' : 'Merge'}</span>
+        <span>{busy ? '合并中…' : '合并'}</span>
         <ChevronDown aria-hidden className=" opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
@@ -328,7 +331,7 @@ function MergeButton({
             onMerge('merge')
           }}
         >
-          <span className="min-w-0 flex-1 truncate text-xs">Create a merge commit</span>
+          <span className="min-w-0 flex-1 truncate text-xs">创建合并提交</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={blocked}
@@ -336,7 +339,7 @@ function MergeButton({
             onMerge('squash')
           }}
         >
-          <span className="min-w-0 flex-1 truncate text-xs">Squash and merge</span>
+          <span className="min-w-0 flex-1 truncate text-xs">压缩并合并</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={blocked}
@@ -344,7 +347,7 @@ function MergeButton({
             onMerge('rebase')
           }}
         >
-          <span className="min-w-0 flex-1 truncate text-xs">Rebase and merge</span>
+          <span className="min-w-0 flex-1 truncate text-xs">变基并合并</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -353,7 +356,7 @@ function MergeButton({
 
 /*
  * 状态胶囊：与列表行、右栏读同一份呈现规则（词 + 色 + 字形），右侧的 chevron 打开
- * 「Draft / Ready for review」两项单选。合并/关闭的 PR 不给切换入口（GitHub 也不给）。
+ * 「草稿 / 可评审」两项单选。合并/关闭的 PR 不给切换入口（GitHub 也不给）。
  *
  * 这是参考实现里的 GitHubItemHeader 那枚胶囊；用户要求把它补上。
  */
@@ -384,7 +387,7 @@ function StatePill({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`State: ${presentation.label}. Change state`}
+        aria-label={`状态：${presentation.label}。点击更改状态`}
         className={cn(pill, 'cursor-pointer pr-1.5')}
       >
         {glyph}
@@ -401,11 +404,11 @@ function StatePill({
         >
           <DropdownMenuRadioItem value="draft">
             <GitPullRequestDraft aria-hidden />
-            <span className={ROW_CLASS}>Draft</span>
+            <span className={ROW_CLASS}>草稿</span>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="ready">
             <GitPullRequest aria-hidden />
-            <span className={ROW_CLASS}>Ready for review</span>
+            <span className={ROW_CLASS}>可评审</span>
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
@@ -481,18 +484,16 @@ function Summary({
   return (
     <>
       {pull.body.trim() === '' ? (
-        <p className="mt-4 text-sm text-muted-foreground">No description provided.</p>
+        <p className="mt-4 text-sm text-muted-foreground">没有提供正文。</p>
       ) : (
         <div className="pr-detail__prose mt-4">{markdown(pull.body)}</div>
       )}
       <section className="pr-detail__comments mt-8 pt-4">
-        <SectionTitle count={comments.items.length}>Comments</SectionTitle>
-        {comments.phase === 'loading' ? <p className="mt-3 text-xs text-muted-foreground">Loading comments…</p> : null}
-        {comments.phase === 'unreadable' ? (
-          <p className="mt-3 text-xs text-muted-foreground">Comments could not be read.</p>
-        ) : null}
+        <SectionTitle count={comments.items.length}>评论</SectionTitle>
+        {comments.phase === 'loading' ? <p className="mt-3 text-xs text-muted-foreground">正在加载评论…</p> : null}
+        {comments.phase === 'unreadable' ? <p className="mt-3 text-xs text-muted-foreground">无法读取评论。</p> : null}
         {comments.phase === 'ready' && comments.items.length === 0 ? (
-          <p className="mt-6 text-center text-xs text-muted-foreground">No comments</p>
+          <p className="mt-6 text-center text-xs text-muted-foreground">没有评论</p>
         ) : null}
         {comments.items.length === 0 ? null : (
           <div className="mt-3 flex flex-col gap-3">
@@ -509,16 +510,14 @@ function Summary({
 function Changes({ pull }: { readonly pull: GithubPullRequest }): ReactNode {
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <SectionTitle>Changes</SectionTitle>
+      <SectionTitle>改动</SectionTitle>
       <p className="flex items-center gap-1.5 text-sm tabular-nums">
-        <span className="text-muted-foreground">{pull.changedFiles} files changed</span>
+        <span className="text-muted-foreground">{pull.changedFiles} 个文件有改动</span>
         <span className="text-success">+{pull.additions}</span>
         <span className="text-destructive">−{pull.deletions}</span>
       </p>
       {/* 不假装能读 diff：这一页只报账，diff 正文在右坞的「审查」面板里读。 */}
-      <p className="pr-detail__note">
-        The file-by-file diff of this pull request is not shown here yet. Open the request on GitHub to read it.
-      </p>
+      <p className="pr-detail__note">这里暂不展示逐文件的 diff。去 GitHub 上打开这条 pull request 查看。</p>
     </div>
   )
 }
@@ -532,13 +531,11 @@ function Timeline({
 }): ReactNode {
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <SectionTitle>Activity</SectionTitle>
-      {comments.phase === 'loading' ? <p className="text-xs text-muted-foreground">Loading activity…</p> : null}
-      {comments.phase === 'unreadable' ? (
-        <p className="text-xs text-muted-foreground">Activity could not be read.</p>
-      ) : null}
+      <SectionTitle>动态</SectionTitle>
+      {comments.phase === 'loading' ? <p className="text-xs text-muted-foreground">正在加载动态…</p> : null}
+      {comments.phase === 'unreadable' ? <p className="text-xs text-muted-foreground">无法读取动态。</p> : null}
       {comments.phase === 'ready' && comments.items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No activity yet</p>
+        <p className="text-xs text-muted-foreground">暂无动态</p>
       ) : null}
       {comments.items.map((comment) => (
         <CommentCard comment={comment} key={comment.id} markdown={markdown} />
@@ -595,7 +592,7 @@ function Composer({
       <div className="mx-auto w-full max-w-[52rem]">
         <div className="pr-detail__input flex items-end gap-2 rounded-xl p-2">
           <Textarea
-            aria-label="Write a comment"
+            aria-label="写评论"
             className="max-h-40 min-h-[38px] min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-sm outline-none placeholder:text-placeholder"
             onChange={(event) => {
               onDraft(event.target.value)
@@ -609,13 +606,13 @@ function Composer({
               /* 评论框里的 Escape 交给外层，不要在这里吃掉。 */
               if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
             }}
-            placeholder={tab === 'timeline' ? 'Leave a comment' : 'Write a comment…'}
+            placeholder={tab === 'timeline' ? '留下评论' : '写评论…'}
             rows={2}
             value={draft}
             variant="bare"
           />
           <button
-            aria-label="Send comment"
+            aria-label="发送评论"
             className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity disabled:opacity-40"
             disabled={!canSend}
             onClick={submit}

@@ -17,7 +17,7 @@ import './pr-info.css'
 
 /*
  * 右栏四节：合并状态 / 评论 / 评审 / 检查项。它们和中间正文同源，但回答的是另一类问题 ——
- * 「这条 PR 现在能不能合」。四节都是只读的事实陈述，唯一的写入口是 Reviews 标题行右端那枚 Request 胶囊。
+ * 「这条 PR 现在能不能合」。四节都是只读的事实陈述，唯一的写入口是「评审」标题行右端那枚「请求评审」胶囊。
  *
  * 这里**不画卡片**：节与节之间靠留白分开（见 pr-info.css）。底是页面地色 #181818，卡片框在深色下
  * 会变成四条亮边，比内容本身还抢眼。
@@ -43,24 +43,24 @@ const TONE_TEXT: Readonly<Record<Tone, string>> = {
 }
 
 const REVIEW_LABEL: Readonly<Record<GithubReviewState, string>> = {
-  approved: 'Approved',
-  changes_requested: 'Changes requested',
-  review_required: 'Review required',
-  none: 'No reviews',
+  approved: '已批准',
+  changes_requested: '要求改动',
+  review_required: '需要评审',
+  none: '没有评审',
 }
 
 function checkWord(state: GithubCheckState): string {
   switch (state) {
     case 'success':
-      return 'passed'
+      return '通过'
     case 'failure':
-      return 'failed'
+      return '失败'
     case 'pending':
-      return 'running'
+      return '运行中'
     case 'skipped':
-      return 'skipped'
+      return '已跳过'
     default:
-      return 'neutral'
+      return '中性'
   }
 }
 
@@ -74,7 +74,7 @@ function Card({
   children,
 }: {
   readonly label: string
-  /** 标题行右端的东西（Reviews 的 Request 胶囊）。 */
+  /** 标题行右端的东西（评审那一节的「请求评审」胶囊）。 */
   readonly action?: ReactNode
   readonly children: ReactNode
 }): ReactNode {
@@ -102,7 +102,7 @@ function plainLine(body: string): string {
 function MergeStatus({ pull }: { readonly pull: GithubPullRequest }): ReactNode {
   const tone = mergeStatusTone(pull.mergeStatus)
   return (
-    <Card label="Merge status">
+    <Card label="合并状态">
       <p className="flex items-center gap-2">
         {pull.mergeStatus === 'conflicting' ? (
           <GitMergeConflict aria-hidden className={cn(TONE_TEXT.bad)} />
@@ -118,7 +118,7 @@ function MergeStatus({ pull }: { readonly pull: GithubPullRequest }): ReactNode 
         <span className="min-w-0">{mergeStatusLabel(pull.mergeStatus)}</span>
       </p>
       {pull.mergeStatus === 'conflicting' ? (
-        <p className="text-muted-foreground">Resolve the conflicts with {pull.baseBranch} before this can merge.</p>
+        <p className="text-muted-foreground">请先解决与 {pull.baseBranch} 的冲突，之后才能合并。</p>
       ) : null}
     </Card>
   )
@@ -147,9 +147,9 @@ function CommentRow({ comment }: { readonly comment: PullComment }): ReactNode {
 function CommentsSection({ comments }: { readonly comments: PrComments }): ReactNode {
   const total = comments.items.length
   return (
-    <Card label="Comments">
+    <Card label="评论">
       {total === 0 ? (
-        <p className="text-muted-foreground">No comments</p>
+        <p className="text-muted-foreground">没有评论</p>
       ) : (
         <ul className="flex min-w-0 flex-col gap-2.5">
           {comments.items.slice(0, COMMENTS_SHOWN).map((comment) => (
@@ -172,7 +172,7 @@ function ReviewsSection({
 }): ReactNode {
   const none = pull.reviewState === 'none'
   /*
-   * Request 是标题行右端的一枚胶囊（synara 也是这个位置）。它只是「去 GitHub 上请人评审」——
+   * 「请求评审」是标题行右端的一枚胶囊（synara 也是这个位置）。它只是「去 GitHub 上请人评审」——
    * 这里没有挑评审人的能力，所以它跳出去，不假装能在本地发起。
    */
   const request =
@@ -185,12 +185,12 @@ function ReviewsSection({
         type="button"
         variant="secondary"
       >
-        {busy ? 'Requesting…' : 'Request'}
+        {busy ? '请求中…' : '请求评审'}
         <ChevronRight aria-hidden />
       </Button>
     ) : null
   return (
-    <Card action={request} label="Reviews">
+    <Card action={request} label="评审">
       <p className={cn(none && 'text-muted-foreground')}>{REVIEW_LABEL[pull.reviewState]}</p>
     </Card>
   )
@@ -258,9 +258,9 @@ function ChecksCard({ checks }: { readonly checks: readonly GithubCheck[] }): Re
     return { check, key: `${check.name}#${String(nth)}` }
   })
   return (
-    <Card label="Checks">
+    <Card label="检查">
       {checks.length === 0 ? (
-        <p className="text-muted-foreground">No checks reported</p>
+        <p className="text-muted-foreground">没有检查项</p>
       ) : (
         <ul className="flex min-w-0 flex-col gap-1">
           {rows.map((row) => (
@@ -276,7 +276,7 @@ function ChecksCard({ checks }: { readonly checks: readonly GithubCheck[] }): Re
           }}
           type="button"
         >
-          {showAll ? 'Show fewer' : 'View more'}
+          {showAll ? '收起' : '查看更多'}
         </button>
       ) : null}
     </Card>
@@ -317,10 +317,10 @@ export function PrInfo({
   const loading = pull === null && comments.phase === 'loading'
   const idle = pull === null && !loading && comments.phase === 'idle'
   return (
-    <aside aria-label="Details" className="pr-info">
+    <aside aria-label="详情" className="pr-info">
       {loading ? <InfoSkeleton /> : null}
-      {idle ? <p className="pr-info__empty">Select a pull request to see its merge status.</p> : null}
-      {pull === null && !loading && !idle ? <p className="pr-info__empty">Pull request unavailable</p> : null}
+      {idle ? <p className="pr-info__empty">选择一条 pull request 查看合并状态。</p> : null}
+      {pull === null && !loading && !idle ? <p className="pr-info__empty">pull request 不可用</p> : null}
       {pull === null ? null : (
         <>
           <MergeStatus pull={pull} />

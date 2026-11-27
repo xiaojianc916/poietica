@@ -18,7 +18,7 @@ const MONTH = 30 * DAY
 const YEAR = 365 * DAY
 
 /*
- * 相对时间：与 GitHub 同一档的粗粒度（now / 5m / 3h / 2d / 1w / 1mo / 1y），一律向下取整。
+ * 相对时间：与 GitHub 同一档的粗粒度（刚刚 / 5分钟 / 3小时 / 2天 / 1周 / 1个月 / 1年），一律向下取整。
  * 两处用同一份：列表行的 meta 与详情头。传 now 只是为了测试可复现。
  */
 export function relativeTime(iso: string, now: number = Date.now()): string {
@@ -27,20 +27,20 @@ export function relativeTime(iso: string, now: number = Date.now()): string {
     return ''
   }
   const seconds = Math.max(0, Math.floor((now - then) / 1000))
-  if (seconds < 45) return 'now'
-  if (seconds < HOUR) return `${String(Math.floor(seconds / MINUTE))}m`
-  if (seconds < DAY) return `${String(Math.floor(seconds / HOUR))}h`
-  if (seconds < WEEK) return `${String(Math.floor(seconds / DAY))}d`
-  if (seconds < MONTH) return `${String(Math.floor(seconds / WEEK))}w`
-  if (seconds < YEAR) return `${String(Math.floor(seconds / MONTH))}mo`
-  return `${String(Math.floor(seconds / YEAR))}y`
+  if (seconds < 45) return '刚刚'
+  if (seconds < HOUR) return `${String(Math.floor(seconds / MINUTE))}分钟`
+  if (seconds < DAY) return `${String(Math.floor(seconds / HOUR))}小时`
+  if (seconds < WEEK) return `${String(Math.floor(seconds / DAY))}天`
+  if (seconds < MONTH) return `${String(Math.floor(seconds / WEEK))}周`
+  if (seconds < YEAR) return `${String(Math.floor(seconds / MONTH))}个月`
+  return `${String(Math.floor(seconds / YEAR))}年`
 }
 
-/** 头部与列表都写「1mo ago」这一种；刚好是刚才就写 just now。 */
+/** 头部写「1个月前」这一种；刚好是刚才就写「刚刚」。 */
 export function relativeTimeAgo(iso: string, now: number = Date.now()): string {
   const relative = relativeTime(iso, now)
   if (relative === '') return ''
-  return relative === 'now' ? 'just now' : `${relative} ago`
+  return relative === '刚刚' ? '刚刚' : `${relative}前`
 }
 
 export type StateGlyph = 'pr-open' | 'pr-draft' | 'pr-merged' | 'pr-closed' | 'pr-conflict'
@@ -80,34 +80,34 @@ export function pullStatePresentation(
   pr: Pick<GithubPullSummary, 'state' | 'draft' | 'mergeStatus'>,
 ): StatePresentation {
   if (pr.state === 'merged') {
-    return { label: 'Merged', className: MERGED_TONE, glyph: 'pr-merged' }
+    return { label: '已合并', className: MERGED_TONE, glyph: 'pr-merged' }
   }
   if (pr.state === 'closed') {
-    return { label: 'Closed', className: CLOSED_TONE, glyph: 'pr-closed' }
+    return { label: '已关闭', className: CLOSED_TONE, glyph: 'pr-closed' }
   }
   if (pr.draft) {
-    return { label: 'Draft', className: DRAFT_TONE, glyph: 'pr-draft' }
+    return { label: '草稿', className: DRAFT_TONE, glyph: 'pr-draft' }
   }
   if (pr.mergeStatus === 'conflicting') {
-    return { label: 'Has conflicts', className: CONFLICT_TONE, glyph: 'pr-conflict' }
+    return { label: '有冲突', className: CONFLICT_TONE, glyph: 'pr-conflict' }
   }
-  return { label: 'Open', className: OPEN_TONE, glyph: 'pr-open' }
+  return { label: '已开启', className: OPEN_TONE, glyph: 'pr-open' }
 }
 
 export function mergeStatusLabel(status: GithubMergeStatus): string {
   switch (status) {
     case 'clean':
-      return 'Ready to merge'
+      return '可以合并'
     case 'conflicting':
-      return 'Conflicts with main'
+      return '与 main 分支冲突'
     case 'blocked':
-      return 'Blocked by checks or reviews'
+      return '被检查或评审拦住'
     case 'behind':
-      return 'Behind the base branch'
+      return '落后于基线分支'
     case 'draft':
-      return 'Draft pull request'
+      return '草稿 pull request'
     default:
-      return 'Merge status unknown'
+      return '合并状态未知'
   }
 }
 
@@ -133,18 +133,18 @@ export function mergeStatusTone(status: GithubMergeStatus): Tone {
  */
 export function checksSummaryLabel(checks: readonly GithubCheck[]): string {
   if (checks.length === 0) {
-    return 'No checks'
+    return '没有检查'
   }
   if (checks.some((check) => check.state === 'failure')) {
-    return `${String(checks.filter((check) => check.state === 'failure').length)} failing`
+    return `${String(checks.filter((check) => check.state === 'failure').length)} 项失败`
   }
   if (checks.some((check) => check.state === 'pending')) {
-    return 'Checks running'
+    return '检查运行中'
   }
   if (checks.every((check) => check.state === 'neutral' || check.state === 'skipped')) {
-    return 'No required checks'
+    return '没有必需的检查'
   }
-  return 'All checks passed'
+  return '全部检查通过'
 }
 
 /** 失败的检查排前面：右栏那张卡片先给人看红的那几条。 */
@@ -168,7 +168,7 @@ export function pullMetaLine(pr: GithubPullSummary, repositoryName: string | nul
   return parts.join(' · ')
 }
 
-/** 详情的 meta 行：「xiaojianc916 · 1mo ago · refactor/plugin-ledger-ownership → main」。 */
+/** 详情的 meta 行：「xiaojianc916 · 1个月前 · refactor/plugin-ledger-ownership → main」。 */
 export function pullBranchLine(pr: GithubPullSummary): string {
   return `${pr.headBranch} → ${pr.baseBranch}`
 }

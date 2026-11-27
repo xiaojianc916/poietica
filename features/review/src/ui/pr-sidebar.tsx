@@ -42,9 +42,9 @@ export interface PrSidebarProps {
 }
 
 const FILTERS: readonly { readonly label: string; readonly value: PrFilter }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'PRs', value: 'prs' },
-  { label: 'Issues', value: 'issues' },
+  { label: '全部', value: 'all' },
+  { label: 'PR', value: 'prs' },
+  { label: '议题', value: 'issues' },
 ]
 
 /* 标题行右侧那两枚：安静（次要墨色），悬停才抬起底色。 */
@@ -93,7 +93,7 @@ export function PrSidebar(p: PrSidebarProps): ReactNode {
       {/* 滚动只发生在这一格：头与搜索框钉在上面，列表长短不影响另外两栏。 */}
       <nav
         aria-busy={loading}
-        aria-label="Code review list"
+        aria-label="代码审查列表"
         className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6"
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -150,9 +150,9 @@ function SidebarHead({
   return (
     <div className="shrink-0 px-3 pt-2 pb-1">
       <div className="flex h-9 items-center gap-1">
-        <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">Code review</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">代码审查</h1>
         <DropdownMenu>
-          <DropdownMenuTrigger aria-label="Filter" className={ICON_BUTTON} title="Filter">
+          <DropdownMenuTrigger aria-label="筛选" className={ICON_BUTTON} title="筛选">
             <Funnel aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
@@ -172,7 +172,7 @@ function SidebarHead({
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
-          <DropdownMenuTrigger aria-label="More code review actions" className={ICON_BUTTON} title="More">
+          <DropdownMenuTrigger aria-label="更多代码审查操作" className={ICON_BUTTON} title="更多">
             <Ellipsis aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
@@ -183,7 +183,7 @@ function SidebarHead({
               }}
             >
               <RefreshCw aria-hidden className={cn(loading && 'animate-spin')} />
-              <span className="min-w-0 flex-1 truncate text-xs">{loading ? 'Refreshing…' : 'Refresh'}</span>
+              <span className="min-w-0 flex-1 truncate text-xs">{loading ? '刷新中…' : '刷新'}</span>
             </DropdownMenuItem>
             {narrowed ? (
               <>
@@ -195,7 +195,7 @@ function SidebarHead({
                   }}
                 >
                   <X aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-xs">Clear filters</span>
+                  <span className="min-w-0 flex-1 truncate text-xs">清除筛选</span>
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -222,7 +222,7 @@ function SearchField({
     <div className="pr-sidebar__search flex h-8 min-w-0 items-center gap-1.5 rounded-full pr-1 pl-2.5">
       <Search aria-hidden className=" text-placeholder" />
       <Input
-        aria-label="Search or paste a PR link"
+        aria-label="搜索或粘贴 PR 链接"
         className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-placeholder"
         onChange={(event) => {
           onQuery(event.target.value)
@@ -233,13 +233,13 @@ function SearchField({
             onQuery('')
           }
         }}
-        placeholder="Search or paste a PR link"
+        placeholder="搜索或粘贴 PR 链接"
         value={query}
         variant="bare"
       />
       <span className={query === '' ? 'invisible' : undefined}>
         <button
-          aria-label="Clear search"
+          aria-label="清除搜索"
           className={ICON_BUTTON}
           onClick={() => {
             onQuery('')
@@ -369,9 +369,9 @@ function EmptyList({ loading, query }: { readonly loading: boolean; readonly que
   }
   return (
     <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
-      <p className="text-sm font-medium">{query.trim() === '' ? 'No pull requests' : 'No matches'}</p>
+      <p className="text-sm font-medium">{query.trim() === '' ? '没有 pull request' : '没有匹配项'}</p>
       <p className="max-w-[16rem] text-xs opacity-50">
-        {query.trim() === '' ? 'Pull requests from this repository will show up here.' : 'Nothing matches that search.'}
+        {query.trim() === '' ? '这个仓库的 pull request 会显示在这里。' : '没有符合该搜索的内容。'}
       </p>
     </div>
   )

@@ -47,18 +47,18 @@ function pull(over: Partial<GithubPullRequest> = {}): GithubPullRequest {
 
 describe('相对时间', () => {
   test('按 GitHub 的档位向下取整', () => {
-    expect(relativeTime(new Date(NOW - 10_000).toISOString(), NOW)).toBe('now')
-    expect(relativeTime(new Date(NOW - 5 * 60_000).toISOString(), NOW)).toBe('5m')
-    expect(relativeTime(new Date(NOW - 3 * 3_600_000).toISOString(), NOW)).toBe('3h')
-    expect(relativeTime(new Date(NOW - 2 * 86_400_000).toISOString(), NOW)).toBe('2d')
-    expect(relativeTime(new Date(NOW - 10 * 86_400_000).toISOString(), NOW)).toBe('1w')
-    expect(relativeTime(new Date(NOW - 40 * 86_400_000).toISOString(), NOW)).toBe('1mo')
-    expect(relativeTime(new Date(NOW - 400 * 86_400_000).toISOString(), NOW)).toBe('1y')
+    expect(relativeTime(new Date(NOW - 10_000).toISOString(), NOW)).toBe('刚刚')
+    expect(relativeTime(new Date(NOW - 5 * 60_000).toISOString(), NOW)).toBe('5分钟')
+    expect(relativeTime(new Date(NOW - 3 * 3_600_000).toISOString(), NOW)).toBe('3小时')
+    expect(relativeTime(new Date(NOW - 2 * 86_400_000).toISOString(), NOW)).toBe('2天')
+    expect(relativeTime(new Date(NOW - 10 * 86_400_000).toISOString(), NOW)).toBe('1周')
+    expect(relativeTime(new Date(NOW - 40 * 86_400_000).toISOString(), NOW)).toBe('1个月')
+    expect(relativeTime(new Date(NOW - 400 * 86_400_000).toISOString(), NOW)).toBe('1年')
   })
 
-  test('详情头写 ago，刚好是刚才写 just now', () => {
-    expect(relativeTimeAgo(new Date(NOW - 10_000).toISOString(), NOW)).toBe('just now')
-    expect(relativeTimeAgo(new Date(NOW - 40 * 86_400_000).toISOString(), NOW)).toBe('1mo ago')
+  test('详情头写「前」，刚好是刚才就写「刚刚」', () => {
+    expect(relativeTimeAgo(new Date(NOW - 10_000).toISOString(), NOW)).toBe('刚刚')
+    expect(relativeTimeAgo(new Date(NOW - 40 * 86_400_000).toISOString(), NOW)).toBe('1个月前')
   })
 
   test('读不出来的时间给空串，不写 NaN', () => {
@@ -70,24 +70,24 @@ describe('相对时间', () => {
 describe('状态呈现', () => {
   /*
    * 状态词的优先次序：草稿 > 冲突 > 开着。冲突是开着 PR 里人此刻最需要知道的那件事（参考实现也这么排），
-   * 草稿不急着合、先照实说它是草稿；被拦 / 落后归 Merge status 那张卡，不改这里的状态词。
+   * 草稿不急着合、先照实说它是草稿；被拦 / 落后归「合并状态」那张卡，不改这里的状态词。
    */
   test('状态词按草稿 > 冲突 > 开着的次序；合并与关闭各有自己的词', () => {
-    expect(pullStatePresentation(pull({ draft: true })).label).toBe('Draft')
-    expect(pullStatePresentation(pull({ draft: true, mergeStatus: 'conflicting' })).label).toBe('Draft')
-    expect(pullStatePresentation(pull({ mergeStatus: 'conflicting' })).label).toBe('Has conflicts')
-    expect(pullStatePresentation(pull({ mergeStatus: 'blocked' })).label).toBe('Open')
-    expect(pullStatePresentation(pull({ mergeStatus: 'behind' })).label).toBe('Open')
-    expect(pullStatePresentation(pull({ state: 'merged' })).label).toBe('Merged')
-    expect(pullStatePresentation(pull({ state: 'closed' })).label).toBe('Closed')
-    expect(mergeStatusLabel('conflicting')).toBe('Conflicts with main')
+    expect(pullStatePresentation(pull({ draft: true })).label).toBe('草稿')
+    expect(pullStatePresentation(pull({ draft: true, mergeStatus: 'conflicting' })).label).toBe('草稿')
+    expect(pullStatePresentation(pull({ mergeStatus: 'conflicting' })).label).toBe('有冲突')
+    expect(pullStatePresentation(pull({ mergeStatus: 'blocked' })).label).toBe('已开启')
+    expect(pullStatePresentation(pull({ mergeStatus: 'behind' })).label).toBe('已开启')
+    expect(pullStatePresentation(pull({ state: 'merged' })).label).toBe('已合并')
+    expect(pullStatePresentation(pull({ state: 'closed' })).label).toBe('已关闭')
+    expect(mergeStatusLabel('conflicting')).toBe('与 main 分支冲突')
   })
 
   test('整份检查的结论说实话', () => {
-    expect(checksSummaryLabel([])).toBe('No checks')
-    expect(checksSummaryLabel([{ name: 'Rust', state: 'failure' }])).toBe('1 failing')
-    expect(checksSummaryLabel([{ name: 'Rust', state: 'pending' }])).toBe('Checks running')
-    expect(checksSummaryLabel([{ name: 'Frontend', state: 'success' }])).toBe('All checks passed')
+    expect(checksSummaryLabel([])).toBe('没有检查')
+    expect(checksSummaryLabel([{ name: 'Rust', state: 'failure' }])).toBe('1 项失败')
+    expect(checksSummaryLabel([{ name: 'Rust', state: 'pending' }])).toBe('检查运行中')
+    expect(checksSummaryLabel([{ name: 'Frontend', state: 'success' }])).toBe('全部检查通过')
   })
 
   test('失败的检查排最前', () => {
@@ -100,9 +100,9 @@ describe('状态呈现', () => {
   })
 
   test('列表 meta 行是「作者 · 时间 · 仓库 #号」', () => {
-    /* 时间用此刻推 40 天算，别写死日期：写死的那天迟早从「1mo」走到「2mo」 */
+    /* 时间用此刻推 40 天算，别写死日期：写死的那天迟早从「1个月」走到「2个月」 */
     const recent = pull({ createdAt: new Date(Date.now() - 40 * 86_400_000).toISOString() })
-    expect(pullMetaLine(recent, 'poietica')).toBe('xiaojianc916 · 1mo ago · poietica #3')
+    expect(pullMetaLine(recent, 'poietica')).toBe('xiaojianc916 · 1个月前 · poietica #3')
   })
 })
 
