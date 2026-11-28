@@ -9,10 +9,10 @@
       "path": "../../../../packages/foundation"
     },
     {
-      "path": "../../../../packages/storage-sqlite"
+      "path": "../../../../packages/git"
     },
     {
-      "path": "../../../../packages/worktree"
+      "path": "../../../../packages/storage-sqlite"
     },
     {
       "path": "../contract"

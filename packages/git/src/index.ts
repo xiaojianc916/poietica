@@ -17,3 +17,13 @@ export {
   toChangeLists,
 } from './parse'
 export { isNoteworthy, watchRepository } from './watch'
+export {
+  applyPatch,
+  type CreateWorktreeOptions,
+  createWorktree,
+  listWorktrees,
+  removeWorktree,
+  type Worktree,
+  type WorktreeEntry,
+  worktreeDiff,
+} from './worktree'

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { defineCoreModule } from '@poietica/core-kernel'
-import { applyPatch, createWorktree, listWorktrees, removeWorktree, worktreeDiff } from '@poietica/worktree'
+import { applyPatch, createWorktree, listWorktrees, removeWorktree, worktreeDiff } from '@poietica/git/worktree'
 import { workspacesContract } from '../contract'
 import {
   WORKSPACE_REMOVED_TOPIC,

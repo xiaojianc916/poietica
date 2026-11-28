@@ -35,7 +35,7 @@ omp（Oh My Pi）经 ARP 接入独立的 Runtime Worker，随包发布，与用�
 L5  汇总与外壳   protocol · workbench · apps/core · apps/desktop
 L4  功能         features/*（垂直功能包）· conversation-kit
 L3  内核与适配   core-kernel · host-kernel · ui-kernel · design-system · engine-omp · engine-testkit · runtime-manager
-L2  运行时工具   runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win · worktree · workbuddy-client
+L2  运行时工具   runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win · workbuddy-client
 L1  契约与模型   contract-kit · rpc · agent-model · omp-types · runtime-protocol · stream-kit · diff · product-model · platform-kit
 L0  基础         foundation
 ```

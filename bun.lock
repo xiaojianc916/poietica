@@ -778,10 +778,10 @@
         "@poietica/core-kernel": "workspace:*",
         "@poietica/feature-platform": "workspace:*",
         "@poietica/foundation": "workspace:*",
+        "@poietica/git": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/storage-sqlite": "workspace:*",
         "@poietica/ui-kernel": "workspace:*",
-        "@poietica/worktree": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -1180,18 +1180,6 @@
         "@poietica/platform-kit": "workspace:*",
       },
       "devDependencies": {
-        "@types/bun": "catalog:",
-      },
-    },
-    "packages/worktree": {
-      "name": "@poietica/worktree",
-      "version": "0.0.0",
-      "dependencies": {
-        "@poietica/foundation": "workspace:*",
-        "@poietica/git": "workspace:*",
-      },
-      "devDependencies": {
-        "@poietica/process-kit": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
@@ -1641,8 +1629,6 @@
     "@poietica/workbench": ["@poietica/workbench@workspace:packages/workbench"],
 
     "@poietica/workbuddy-client": ["@poietica/workbuddy-client@workspace:packages/workbuddy-client"],
-
-    "@poietica/worktree": ["@poietica/worktree@workspace:packages/worktree"],
 
     "@preact/signals-core": ["@preact/signals-core@1.14.5", "", {}, "sha512-vcRv7Ityz5JVmeiVqIluLFzT/PDS/AlhHUpw3/aUWqcVUs6bDGIPXE/6RSC4evBNWYvnniozg5Syfj33al3gkg=="],
 

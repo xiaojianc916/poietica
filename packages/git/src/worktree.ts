@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError } from '@poietica/foundation'
-import { assertSafeRefName, createGit } from '@poietica/git'
+import { assertSafeRefName, createGit } from './git'
 
 export interface Worktree {
   readonly path: string

@@ -15,10 +15,10 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/feature-platform": "workspace:*",
     "@poietica/foundation": "workspace:*",
+    "@poietica/git": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
     "@poietica/ui-kernel": "workspace:*",
-    "@poietica/worktree": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

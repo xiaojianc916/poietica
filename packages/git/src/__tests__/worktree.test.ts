@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { run, which } from '@poietica/process-kit'
-import { applyPatch, createWorktree, listWorktrees, removeWorktree, worktreeDiff } from '../index'
+import { applyPatch, createWorktree, listWorktrees, removeWorktree, worktreeDiff } from '../worktree'
 
 const roots: string[] = []
 

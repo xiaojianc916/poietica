@@ -377,9 +377,6 @@
       "path": "packages/workbuddy-client"
     },
     {
-      "path": "packages/worktree"
-    },
-    {
       "path": "scripts"
     },
     {
