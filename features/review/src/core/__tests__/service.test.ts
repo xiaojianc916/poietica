@@ -23,21 +23,29 @@ function git(cwd: string, args: readonly string[]): string {
   return execFileSync('git', [...args], { cwd, encoding: 'utf8', windowsHide: true })
 }
 
-async function repo() {
+async function init() {
   const root = await tempDir('review-')
   const cwd = root.path
   git(cwd, ['init', '-q', '--initial-branch=main'])
   git(cwd, ['config', 'user.email', 'test@poietica.local'])
   git(cwd, ['config', 'user.name', 'Poietica Test'])
   git(cwd, ['config', 'commit.gpgsign', 'false'])
-  fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\n')
-  git(cwd, ['add', 'a.txt'])
-  git(cwd, ['commit', '-q', '-m', 'init'])
-  const service = createReviewService({
+  return { root, cwd }
+}
+
+function serviceOf(): ReturnType<typeof createReviewService> {
+  return createReviewService({
     gitFor: (dir) => createGit({ cwd: dir }),
     logger: createTestLogger(),
   })
-  return { root, cwd, service }
+}
+
+async function repo() {
+  const { root, cwd } = await init()
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\n')
+  git(cwd, ['add', 'a.txt'])
+  git(cwd, ['commit', '-q', '-m', 'init'])
+  return { root, cwd, service: serviceOf() }
 }
 
 describe('review 服务（真实临时仓库）', () => {
@@ -241,6 +249,33 @@ describe('review 服务（真实临时仓库）', () => {
     const a = files.find((f) => f.path === 'a.txt')
     expect(a?.additions).toBe(2)
     expect(a?.deletions).toBe(1)
+    await root.dispose()
+  })
+
+  maybe('空仓库（还没有第一次提交）：review("HEAD") 仍能列出未跟踪文件', async () => {
+    const { root, cwd } = await init()
+    fs.writeFileSync(path.join(cwd, 'first.txt'), 'one\ntwo\n')
+    const files = await serviceOf().review(cwd, 'HEAD')
+    const first = files.find((f) => f.path === 'first.txt')
+    expect(first?.change).toBe('untracked')
+    expect(first?.additions).toBe(2)
+    await root.dispose()
+  })
+
+  maybe('空仓库：未提交的暂存内容按新增列出，补丁也读得到', async () => {
+    const { root, cwd } = await init()
+    fs.writeFileSync(path.join(cwd, 'first.txt'), 'one\n')
+    git(cwd, ['add', 'first.txt'])
+    const service = serviceOf()
+
+    const staged = await service.review(cwd, 'index')
+    const first = staged.find((f) => f.path === 'first.txt')
+    expect(first?.change).toBe('added')
+    expect(first?.additions).toBe(1)
+
+    const patch = await service.filePatch(cwd, 'first.txt', 'HEAD')
+    expect(patch).toContain('first.txt')
+    expect(patch).toContain('+one')
     await root.dispose()
   })
 })

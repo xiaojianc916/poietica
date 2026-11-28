@@ -107,12 +107,12 @@ export function openExternal(ctx: UiFeatureContext, url: string): Promise<Record
 export function createReviewGateway(api: ReviewApi): import('./review-store').ReviewGateway {
   return {
     workspaceId: api.workspaceId,
-    async review(_base, _ignoreWhitespace) {
+    async review(base, _ignoreWhitespace) {
       const status = await api.status()
       if (!status.isRepo) {
         return null
       }
-      const [changes, branches] = await Promise.all([api.review('HEAD'), api.branches()])
+      const [changes, branches] = await Promise.all([api.review(base), api.branches()])
       return {
         status,
         changes,
@@ -120,7 +120,7 @@ export function createReviewGateway(api: ReviewApi): import('./review-store').Re
         branches: branches.branches.map((branch) => branch.name),
       }
     },
-    filePatch: (_base, path, _ignoreWhitespace) => api.filePatch(path, 'HEAD'),
+    filePatch: (base, path, _ignoreWhitespace) => api.filePatch(path, base),
     async watch(onChange) {
       const born = api.session.generation()
       await api.watch()

@@ -11,6 +11,7 @@ import {
   parseNumstat,
   toChangeLists,
 } from '@poietica/git'
+import type { RunResult } from '@poietica/process-kit'
 import type { GitStatus, ReviewFile } from '../contract/entities'
 import { reviewErrors } from '../contract/errors'
 
@@ -142,8 +143,7 @@ export function createReviewService(d: ReviewServiceDeps): ReviewService {
           const r = await git.run(['diff', '--no-index', '--', 'NUL', path], { okExitCodes: [0, 1] })
           return r.stdout
         }
-        const args = base === 'index' ? ['diff', '--cached', 'HEAD', '--', path] : ['diff', base, '--', path]
-        const r = await git.run(args)
+        const r = await diffWith(git, base, ['--', path])
         return r.stdout
       }),
 
@@ -196,12 +196,34 @@ function shortOid(oid: string | null): string | null {
   return oid.slice(0, 7)
 }
 
+/** 还没有第一次提交时 HEAD 不存在（`git diff HEAD` 直接退出 128），退到本仓库的空树当基准：
+ * 暂存区里的新增照常是一组新增，工作区里的未跟踪文件仍由下面那一路单独补。
+ * 正常仓库不多跑进程：先按 HEAD 问，只有命中「HEAD 还不存在」才重来一次。 */
+async function diffWith(git: Git, base: 'HEAD' | 'index', args: readonly string[]): Promise<RunResult> {
+  const head = base === 'index' ? ['diff', '--cached', 'HEAD'] : ['diff', 'HEAD']
+  try {
+    return await git.run([...head, ...args])
+  } catch (e) {
+    if (!isUnbornHead(e)) throw e
+    const tree = await git.run(['hash-object', '-t', 'tree', '--stdin'], { input: '' })
+    const ref = tree.stdout.trim()
+    return git.run([...(base === 'index' ? ['diff', '--cached', ref] : ['diff', ref]), ...args])
+  }
+}
+
+function isUnbornHead(e: unknown): boolean {
+  return (
+    e instanceof GitCommandError &&
+    e.exitCode === 128 &&
+    /ambiguous argument 'HEAD'|unknown revision|bad revision/iu.test(e.stderr)
+  )
+}
+
 async function reviewFiles(git: Git, base: 'HEAD' | 'index'): Promise<ReviewFile[]> {
   const cached = base === 'index'
-  const diffArgs = cached ? ['diff', '--cached', 'HEAD'] : ['diff', 'HEAD']
   const [numstat, nameStatus] = await Promise.all([
-    git.run([...diffArgs, '--numstat', '-z']),
-    git.run([...diffArgs, '--name-status', '-z']),
+    diffWith(git, base, ['--numstat', '-z']),
+    diffWith(git, base, ['--name-status', '-z']),
   ])
   const numbers = new Map(parseNumstat(numstat.stdout).map((n) => [n.path, n] as const))
   const files: ReviewFile[] = []

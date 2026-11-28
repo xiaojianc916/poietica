@@ -35,11 +35,15 @@ export default defineUiFeature({
     coreSessionOf(ctx)
 
     const report = (
-      code: 'GIT_CHANGES_UNREADABLE' | 'GIT_REVIEW_ACTION_FAILED',
+      code: 'GIT_CHANGES_UNREADABLE' | 'GIT_REVIEW_ACTION_FAILED' | 'REVIEW_COPY_FAILED',
       context: { readonly cause: unknown },
     ): void => {
       if (code === 'GIT_CHANGES_UNREADABLE') {
         ctx.logger.warn('改动读不到', { error: String(context.cause) })
+        return
+      }
+      if (code === 'REVIEW_COPY_FAILED') {
+        ctx.logger.warn('复制命令失败', { error: String(context.cause) })
         return
       }
       ctx.logger.warn('git 动作失败', { error: String(context.cause) })

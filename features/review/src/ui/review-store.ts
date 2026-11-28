@@ -10,6 +10,12 @@ import type { GitStatus, ReviewFile } from '../contract'
 
 export type SplitterActivity = 'idle' | 'hover' | 'drag'
 
+/** 清单与补丁只认同一个基准：工作区对 HEAD（未提交），或暂存区对 HEAD（已暂存）。 */
+export type ReviewBase = 'HEAD' | 'index'
+
+/** 一份已展开、正文还没回来的补丁此刻的处境；正文拿到后这一项就删掉。 */
+export type PatchWatch = 'loading' | 'failed'
+
 /** 影响 git 问法的开关要重问，只影响推导的重推即可，不白跑进程往返。 */
 export interface ReviewPresentation {
   readonly wrap: boolean
@@ -38,7 +44,7 @@ export type ReviewReading =
 export interface ReviewState {
   readonly reading: ReviewReading
   readonly presentation: ReviewPresentation
-  readonly base: string
+  readonly base: ReviewBase
 
   readonly draft: string
   readonly stageAll: boolean
@@ -46,6 +52,8 @@ export interface ReviewState {
   readonly openFiles: ReadonlySet<string>
   readonly collapsedFolders: ReadonlySet<string>
   readonly openGaps: ReadonlySet<string>
+  /** 只记「开着且正文还没回来」的文件：拿到正文、折叠或切基准后都删掉。 */
+  readonly patches: ReadonlyMap<string, PatchWatch>
   readonly treeOpen: boolean
   readonly treeWidth: number
   readonly splitter: SplitterActivity
@@ -58,7 +66,7 @@ export interface ReviewStore {
   readonly setQuery: (value: string) => void
   readonly setDraft: (value: string) => void
   readonly setStageAll: (on: boolean) => void
-  readonly setBase: (ref: string) => void
+  readonly setBase: (ref: ReviewBase) => void
   readonly toggleFile: (path: string) => void
   readonly openFile: (path: string) => void
   readonly setAllOpen: (open: boolean) => void
@@ -69,13 +77,10 @@ export interface ReviewStore {
   readonly setTreeWidth: (width: number) => void
   readonly setSplitter: (activity: SplitterActivity) => void
   readonly refresh: () => void
-  readonly commit: (intent: ReviewCommitIntent) => void
+  readonly commit: () => void
   /** 一条命令要拼全部文件的补丁，而补丁是按需取的，所以它是异步的；没有变更时交回空串。 */
   readonly applyCommand: () => Promise<string>
-  readonly hasChanges: () => boolean
 }
-
-export type ReviewCommitIntent = 'commit' | 'commit-and-push' | 'push'
 
 /* 命令体是 `git apply --3way` 读 stdin。逐行的三行上下文由 git 自己的默认值给。 */
 const APPLY_HEAD = "git apply --3way - <<'PATCH'\n"
@@ -83,22 +88,22 @@ const APPLY_TAIL = '\nPATCH\n'
 /* 一条命令要取全部文件的补丁；进程往返可重叠，但并发封顶，别把整张清单一次全打给 git。 */
 const APPLY_CONCURRENCY = 8
 
-export const WORKTREE_BASE = 'HEAD'
+export const WORKTREE_BASE: ReviewBase = 'HEAD'
 export const TREE_MIN = 180
 export const TREE_MAX = 480
 
 export type ReviewDerive = (patch: string, wordDiff: boolean) => Promise<readonly DiffFile[]>
 
 export type ReviewFailureReport = (
-  code: 'GIT_CHANGES_UNREADABLE' | 'GIT_REVIEW_ACTION_FAILED',
+  code: 'GIT_CHANGES_UNREADABLE' | 'GIT_REVIEW_ACTION_FAILED' | 'REVIEW_COPY_FAILED',
   context: { readonly cause: unknown },
 ) => void
 
 export interface ReviewGateway {
-  review(base: string, ignoreWhitespace: boolean): Promise<ReviewAnswer | null>
-  filePatch(base: string, path: string, ignoreWhitespace: boolean): Promise<string>
+  review(base: ReviewBase, ignoreWhitespace: boolean): Promise<ReviewAnswer | null>
+  filePatch(base: ReviewBase, path: string, ignoreWhitespace: boolean): Promise<string>
   watch(onChange: () => void): Promise<() => Promise<void>>
-  commit(request: { base: string; intent: ReviewCommitIntent; message: string; stageAll: boolean }): Promise<unknown>
+  commit(request: { message: string; stageAll: boolean }): Promise<unknown>
   readonly workspaceId: string
 }
 
@@ -148,6 +153,7 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
     openFiles: new Set<string>(),
     collapsedFolders: new Set<string>(),
     openGaps: new Set<string>(),
+    patches: new Map<string, PatchWatch>(),
     treeOpen: false,
     treeWidth: 240,
     splitter: 'idle',
@@ -200,16 +206,24 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
     projectionVersion += 1
     observation?.attempted.clear()
     if (answer === null) {
-      publish({ reading: { phase: trouble } })
+      listing = EMPTY_LISTING
+      publish({ reading: { phase: trouble }, patches: EMPTY_PATCHES })
       return
     }
-    /* 清单是统计的唯一来源：这一趟读回来的加减数直接写进 shown，不从上一趟的旧条目里复用。 */
-    const fresh = answer.changes.map((entry) => ({
-      binary: entry.binary,
-      path: entry.path,
-      rows: EMPTY_ROWS,
-      stat: { added: entry.additions, removed: entry.deletions },
-    }))
+    /* 清单是统计的唯一来源：加减数与二进制判定只认这一趟读回来的。对象能沿用的就沿用 ——
+     * 打开、折叠、刷新都会走这里，整批换新对象会让 memo 的卡片跟着整批重画。 */
+    const known = new Map(listing.map((file) => [file.path, file] as const))
+    const fresh = answer.changes.map((entry) => {
+      const held = known.get(entry.path)
+      return held !== undefined && held.rows === EMPTY_ROWS && sameListing(held, entry)
+        ? held
+        : {
+            binary: entry.binary,
+            path: entry.path,
+            rows: EMPTY_ROWS,
+            stat: { added: entry.additions, removed: entry.deletions },
+          }
+    })
     listing = fresh
     const livePaths = new Set(listing.map((file) => file.path))
     for (const file of wholeFiles.keys()) {
@@ -226,7 +240,14 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
       }
       return cached.key === keyFor(owner) ? cached.file : file
     })
-    publish({ reading: ready(answer, files) })
+    /* 补丁状态只对「开着、正文还没回来」的文件有意义；收起的、已有正文的都从这份读数里删掉。 */
+    const patches = new Map<string, PatchWatch>()
+    for (const [path, state] of held.patches) {
+      if (held.openFiles.has(path) && wholeFiles.get(path) === undefined) {
+        patches.set(path, state)
+      }
+    }
+    publish({ reading: ready(answer, files), patches })
     enrich()
   }
   function enrich(): void {
@@ -257,42 +278,98 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
   }
   async function enrichOne(owner: Observation, wanted: DiffFile): Promise<void> {
     const version = projectionVersion
-    const requestedBase = read().base
+    const base = read().base
     const { hideWhitespace, wordDiff } = read().presentation
     const key = keyFor(owner)
     owner.attempted.set(wanted.path, key)
-    const fresh = (): boolean => current(owner) && version === projectionVersion && read().openFiles.has(wanted.path)
+    setPatch(wanted.path, 'loading')
     try {
-      const patch = await gateway.filePatch(requestedBase, wanted.path, hideWhitespace)
-      if (!fresh()) {
+      const file = await readPatch(owner, wanted, { base, hideWhitespace, version, wordDiff })
+      if (file === null) {
         return
       }
-      const files = await derive(patch, wordDiff)
-      if (!fresh()) {
-        return
-      }
-      const derived = files.find((item) => item.path === wanted.path)
-      if (derived === undefined) {
-        invariant(false, 'Derived patch does not contain the requested file.')
-      }
-      /* 补丁只补正文：统计与二进制判定仍以清单为准，展开前后与工具条、Git 工具格因此永远是同一组数。 */
-      const file: DiffFile = { ...wanted, rows: derived.rows }
       const held = read().reading
       if (held.phase !== 'ready') {
+        abandon(owner, wanted.path)
         return
       }
       wholeFiles.set(wanted.path, { key, file })
       publish({
+        patches: withoutPatch(read().patches, wanted.path),
         reading: {
           ...held,
           files: held.files.map((item) => (item.path === wanted.path ? file : item)),
         },
       })
     } catch (cause: unknown) {
-      if (current(owner) && version === projectionVersion) {
-        report('GIT_CHANGES_UNREADABLE', { cause })
-      }
+      failPatch(owner, wanted.path, version, cause)
     }
+  }
+  /* 取补丁 → 推导行带。中途这张卡被收起或换了基准就交回 null，由调用方决定要不要放开重试。 */
+  async function readPatch(
+    owner: Observation,
+    wanted: DiffFile,
+    request: {
+      readonly base: ReviewBase
+      readonly hideWhitespace: boolean
+      readonly version: number
+      readonly wordDiff: boolean
+    },
+  ): Promise<DiffFile | null> {
+    const { base, hideWhitespace, version, wordDiff } = request
+    const patch = await gateway.filePatch(base, wanted.path, hideWhitespace)
+    if (!stillOpen(owner, wanted.path, version)) {
+      abandon(owner, wanted.path)
+      return null
+    }
+    const files = await derive(patch, wordDiff)
+    if (!stillOpen(owner, wanted.path, version)) {
+      abandon(owner, wanted.path)
+      return null
+    }
+    const derived = files.find((item) => item.path === wanted.path)
+    if (derived === undefined) {
+      invariant(false, 'Derived patch does not contain the requested file.')
+    }
+    /* 补丁只补正文：统计与二进制判定仍以清单为准，展开前后与工具条、Git 工具格因此永远是同一组数。 */
+    return { ...wanted, rows: derived.rows }
+  }
+  function failPatch(owner: Observation, path: string, version: number, cause: unknown): void {
+    if (stillOpen(owner, path, version)) {
+      setPatch(path, 'failed')
+      report('GIT_CHANGES_UNREADABLE', { cause })
+      return
+    }
+    /* 请求回来时这张卡已经收起或换了基准：连 attempted 一起撤掉，重开时才会重新取。 */
+    abandon(owner, path)
+  }
+  function stillOpen(owner: Observation, path: string, version: number): boolean {
+    return current(owner) && version === projectionVersion && read().openFiles.has(path)
+  }
+  /* 丢弃的尝试不能留下 attempted 的痕迹，否则 pending 会一直跳过这一份；停下之后不再写状态。 */
+  function abandon(owner: Observation, path: string): void {
+    if (current(owner)) {
+      dropAttempt(owner, path)
+    }
+  }
+  /* 丢弃的尝试不能留下 attempted 的痕迹，否则 pending 会一直跳过这一份。 */
+  function dropAttempt(owner: Observation, path: string): void {
+    owner.attempted.delete(path)
+    clearPatch(path)
+  }
+  function setPatch(path: string, state: PatchWatch): void {
+    const held = read().patches
+    if (held.get(path) === state) {
+      return
+    }
+    publish({ patches: new Map(held).set(path, state) })
+  }
+  function clearPatch(path: string): void {
+    const held = read().patches
+    if (!held.has(path)) {
+      return
+    }
+    publish({ patches: withoutPatch(held, path) })
   }
   async function load(owner: Observation): Promise<void> {
     const version = ++owner.queryVersion
@@ -358,7 +435,7 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
     listing = EMPTY_LISTING
     wholeFiles.clear()
     trouble = 'asking'
-    publish({ ...change, reading: { phase: 'asking' } })
+    publish({ ...change, patches: EMPTY_PATCHES, reading: { phase: 'asking' } })
     refresh()
   }
   function releaseSubscription(release: () => Promise<void>): void {
@@ -391,7 +468,6 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
 
   return {
     store,
-    hasChanges: () => listing.length > 0,
     applyCommand: async () => {
       const held = answer
       if (held === null || held.changes.length === 0) {
@@ -399,12 +475,17 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
       }
       const base = read().base
       const ignoreWhitespace = read().presentation.hideWhitespace
-      /* 每个补丁的 git 调用互不依赖，拼进同一条命令时顺序仍按清单；有界并发只压住同时在跑的进程数。 */
-      const patches = await mapLimited(held.changes, APPLY_CONCURRENCY, (change) =>
-        gateway.filePatch(base, change.path, ignoreWhitespace),
-      )
-      const joined = patches.filter((patch) => patch !== '').join('')
-      return joined === '' ? '' : APPLY_HEAD + joined + APPLY_TAIL
+      try {
+        /* 每个补丁的 git 调用互不依赖，拼进同一条命令时顺序仍按清单；有界并发只压住同时在跑的进程数。 */
+        const patches = await mapLimited(held.changes, APPLY_CONCURRENCY, (change) =>
+          gateway.filePatch(base, change.path, ignoreWhitespace),
+        )
+        const joined = patches.filter((patch) => patch !== '').join('')
+        return joined === '' ? '' : APPLY_HEAD + joined + APPLY_TAIL
+      } catch (cause: unknown) {
+        report('GIT_CHANGES_UNREADABLE', { cause })
+        return ''
+      }
     },
     refresh,
     start: () => {
@@ -440,7 +521,7 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
         }
       }
     },
-    commit: (intent) => {
+    commit: () => {
       const held = read()
       if (held.busy) {
         return
@@ -452,10 +533,14 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
         return
       }
       const writtenVersion = draftVersion
+      /* 没有草稿、也没有可以自动拼的文件时不发请求：空消息的 git commit 只会失败，还可能把改动留在暂存区。 */
+      const message = subjectFor(held.draft, held.reading)
+      if (message === '') {
+        report('GIT_REVIEW_ACTION_FAILED', { cause: new InvariantError('Commit message is empty.') })
+        return
+      }
       const request = {
-        base: held.base,
-        intent,
-        message: subjectFor(intent, held.draft, held.reading),
+        message,
         stageAll: held.stageAll,
       }
       observation.queryVersion += 1
@@ -465,7 +550,7 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
         .then(() => gateway.commit(request))
         .then(
           () => {
-            if (intent !== 'push' && draftVersion === writtenVersion) {
+            if (draftVersion === writtenVersion) {
               publish({ draft: '' })
             }
           },
@@ -549,7 +634,22 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
 /* 清单读回来的那一份在展开之前没有行带 —— 共享同一个空数组，省掉每条都新建。 */
 const EMPTY_ROWS: readonly DiffRow[] = []
 const EMPTY_LISTING: readonly DiffFile[] = []
+const EMPTY_PATCHES: ReadonlyMap<string, PatchWatch> = new Map()
 const NOTHING: DiffStat = { added: 0, removed: 0 }
+
+/* 统计与二进制判定没变就是同一份清单条目：对象沿用，memo 的卡片才不会被整批叫醒。 */
+function sameListing(file: DiffFile, entry: ReviewFile): boolean {
+  return file.binary === entry.binary && file.stat.added === entry.additions && file.stat.removed === entry.deletions
+}
+
+function withoutPatch(held: ReadonlyMap<string, PatchWatch>, path: string): ReadonlyMap<string, PatchWatch> {
+  if (!held.has(path)) {
+    return held
+  }
+  const next = new Map(held)
+  next.delete(path)
+  return next
+}
 
 /* 文件清单与它的统计都从这一份来：总账就是清单上每一处加减的和，与卡头逐字同源。处境取 git.review 的字段：
  * 暂存区里有同名条目时以那一份为准（它才是「相对 HEAD 的处境」）。 */
@@ -581,10 +681,7 @@ function ready(held: ReviewAnswer, files: readonly DiffFile[]): ReviewReading {
 }
 
 /* 确定性的，不牵进一次模型调用。 */
-function subjectFor(intent: ReviewCommitIntent, message: string, reading: ReviewReading): string {
-  if (intent === 'push') {
-    return ''
-  }
+function subjectFor(message: string, reading: ReviewReading): string {
   const written = message.trim()
   if (written !== '') {
     return written
