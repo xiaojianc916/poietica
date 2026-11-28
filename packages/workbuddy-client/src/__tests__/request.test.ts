@@ -133,3 +133,38 @@ describe('登录页用桌面端版本打开（0.2.21）', () => {
     }
   })
 })
+
+describe('kimi-k3.1-pro 的纯调用轮补一个空格（0.2.37）', () => {
+  const call = (id: string, content: string | null, model = 'kimi-k3.1-pro') =>
+    ({
+      model,
+      messages: [
+        { role: 'user', content: 'weather?' },
+        { role: 'assistant', content, tool_calls: [{ id }] },
+      ],
+    }) satisfies Chat
+
+  test('content 为 null 或空串的纯调用轮补一个空格', () => {
+    const empty = call('c1', null)
+    expect(_internal.callText(empty)).toBe(true)
+    expect(empty.messages?.[1]?.content).toBe(' ')
+
+    const blank = call('c2', '', 'kimi-k3.1-pro-highspeed')
+    expect(_internal.callText(blank)).toBe(true)
+    expect(blank.messages?.[1]?.content).toBe(' ')
+  })
+
+  test('有文本的轮、别的模型、没有工具调用的轮都不动', () => {
+    const said = call('c3', 'calling now')
+    expect(_internal.callText(said)).toBe(false)
+    expect(said.messages?.[1]?.content).toBe('calling now')
+
+    const other = call('c4', null, 'glm-5.3')
+    expect(_internal.callText(other)).toBe(false)
+    expect(other.messages?.[1]?.content).toBeNull()
+
+    const text: Chat = { model: 'kimi-k3.1-pro', messages: [{ role: 'assistant', content: null }] }
+    expect(_internal.callText(text)).toBe(false)
+    expect(text.messages?.[0]?.content).toBeNull()
+  })
+})

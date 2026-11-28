@@ -144,7 +144,8 @@ export interface Chat {
 
 export interface ChatMessage {
   role?: string
-  content?: string | ContentPart[]
+  /* OpenAI 客户端记纯调用轮时 content 是 null（dsh 就这样），协议层要能收 */
+  content?: string | ContentPart[] | null
   tool_calls?: readonly ToolCall[]
   name?: string
   reasoning_content?: string

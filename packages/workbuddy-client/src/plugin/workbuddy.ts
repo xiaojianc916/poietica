@@ -61,6 +61,13 @@ const SIGN_IN_MS = 5 * 60 * 1000
 const EARLY_MS = 60 * 1000 // a token this close to its end is refreshed before a request
 const LEAD_MS = 5 * 60 * 1000 // and this close, magpie renews it ahead of time (auth.refresh)
 const KEEP_RENEWED_MS = 60 * 1000 // how long a refresh's result answers for the old refresh token
+const AHEAD_MS = 10 * 86400 * 1000 // 登录这么接近尾声就在请求前续期：访问令牌活 28 天，刷新令牌 30 天
+const LONG_MS = 2 * AHEAD_MS // 签成这么长寿命的令牌才提前续；短令牌仍按 EARLY_MS，免得刚续完又该续
+// 长寿命登录的访问令牌发出这么久后也在请求前续一次，照 WorkBuddy 桌面端每次启动都续的做法：
+// 每次续期都给一个新窗口的刷新令牌，常驻在用的登录就永远走不到尽头（plugins#1598）。
+const AGED_MS = 86400 * 1000
+const AHEAD_RETRY_MS = 60 * 1000 // 提前续期失败等这么久，连续失败一次翻倍
+const AHEAD_RETRY_MOST = 30 * 60 * 1000
 
 // [id, name, context, efforts]
 const CN_MODELS: readonly ModelSpec[] = [
@@ -295,6 +302,46 @@ function domainOf(site: Site, a: Auth) {
   return a.domain || new URL(api(site)).host
 }
 
+/*
+ * 云托管企业（WorkBuddy 的 product.json 里的 cloudHostedDomain）的登录 domain 是企业自己的主机，
+ * 客户端把端点换成它；腾讯自己的 iOA 主机也是这个形状，但仍在 copilot.tencent.com 上服务。
+ * 不换端点的账号会一直被上游按「令牌不属于这里」拒（0.2.32 之前上游也这样，之后照客户端改了）。
+ */
+const CLOUD_HOSTED = [
+  /^[a-z0-9-]+\.sso\.copilot\.tencent\.com$/,
+  /^[a-z0-9-]+\.copilot\.qq\.com$/,
+  /^[a-z0-9-]+\.sso\.codebuddy\.cn$/,
+]
+const IOA = new Set(['tencent.sso.copilot.tencent.com', 'tencent.sso.codebuddy.cn'])
+
+/** a 的请求该发去哪：云托管企业用自己的主机，其余是站点自己的端点。 */
+function endpointOf(site: Site, a: Auth | undefined): string {
+  const d = typeof a?.domain === 'string' ? a.domain.trim().toLowerCase() : ''
+  if (!d || IOA.has(d) || a?.source === 'key') return site.endpoint
+  return CLOUD_HOSTED.some((r) => r.test(d)) ? `https://${d}` : site.endpoint
+}
+
+const atHosts = new Map<string, Site>()
+
+/** site 换成 a 的端点；同一个站点时原样返回。 */
+function at(site: Site, a: Auth | undefined): Site {
+  const end = endpointOf(site, a)
+  if (end === site.endpoint) return site
+  const key = `${site.id}\n${end}`
+  const was = atHosts.get(key)
+  if (was) return was
+  const moved = { ...site, endpoint: end }
+  atHosts.set(key, moved)
+  return moved
+}
+
+/** url 换成 a 的端点（只在它本来指向站点端点时）。 */
+function moved(site: Site, a: Auth | undefined, url: string): string {
+  const end = endpointOf(site, a)
+  if (end === site.endpoint || !url.startsWith(`${site.endpoint}/`)) return url
+  return end + url.slice(site.endpoint.length)
+}
+
 // merge takes a token WorkBuddy gave (sign-in or refresh) into the
 // stored sign-in, times given as at-ms or in-seconds.
 function merge(a: Auth, got: TokenGrant) {
@@ -312,11 +359,56 @@ function merge(a: Auth, got: TokenGrant) {
   else if (expiresIn > 0) out.expires = now + expiresIn * 1000
   if (refreshExpiresAt > 0) out.refreshExpiresAt = refreshExpiresAt
   else if (refreshExpiresIn > 0) out.refreshExpiresAt = now + refreshExpiresIn * 1000
+  else if (got.refreshToken) {
+    /*
+     * 上游没给新刷新令牌的到期时刻时，按令牌自己的 claims 推，推不出就当未知：绝不沿用旧令牌的
+     * 到期时刻——那会让一个上游仍然认的刷新令牌在本地被当成已过期（0.2.42）。
+     */
+    const exp = Number(claimsOf(got.refreshToken)?.exp)
+    if (exp > 0) out.refreshExpiresAt = exp * 1000
+    else delete out.refreshExpiresAt
+  }
   return out
 }
 
 function stale(a: Auth) {
   return !!a.expires && Date.now() >= a.expires - EARLY_MS
+}
+
+/** 一个 JWT 的 claims；不是 JWT 时 null。WorkBuddy 的令牌是带 iat / exp 的 RS256 JWT。 */
+function claimsOf(token: unknown): Record<string, unknown> | null {
+  const seg = String(token ?? '').split('.')[1]
+  if (!seg) return null
+  try {
+    const c = JSON.parse(Buffer.from(seg, 'base64url').toString('utf8'))
+    return c !== null && typeof c === 'object' && !Array.isArray(c) ? (c as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+/** 访问令牌签成多长寿命（exp − iat），毫秒；不是 JWT 或没有这一对时 0。 */
+function lifeOf(a: Auth): number {
+  const c = claimsOf(a?.access)
+  const iat = Number(c?.iat)
+  const exp = Number(c?.exp)
+  return iat > 0 && exp > iat ? (exp - iat) * 1000 : 0
+}
+
+/** 访问令牌是多久以前签的（iat 至今），毫秒；没有 iat 时 0。 */
+function ageOf(a: Auth): number {
+  const iat = Number(claimsOf(a?.access)?.iat)
+  return iat > 0 ? Math.max(0, Date.now() - iat * 1000) : 0
+}
+
+/**
+ * a 该在请求前提前续期吗：长寿命登录离到期不到 AHEAD_MS，或访问令牌已经 AGED_MS 旧。
+ * 桌面端的登录不提前续——那个刷新令牌也是桌面端的，提前花掉会把桌面端挤下线。
+ */
+function ahead(a: Auth): boolean {
+  if (!refreshable(a) || a.source === 'desktop') return false
+  const left = (a.expires ?? 0) - Date.now()
+  return left > 0 && lifeOf(a) >= LONG_MS && (left <= AHEAD_MS || ageOf(a) >= AGED_MS)
 }
 
 // renewing is each refresh under way, by site and the refresh token it
@@ -325,6 +417,21 @@ function stale(a: Auth) {
 // takes that rather than spending it again.
 const renewing = new Map<string, Promise<Auth>>()
 const renewed = new Map<string, { next: Auth; at: number }>()
+
+/*
+ * aheadHeld 记下提前续期失败的登录，按站点和它要花掉的刷新令牌：失败一次不丢账号，
+ * 登录保持原样，过一阵再试，连续失败一次翻倍（上限 AHEAD_RETRY_MOST）。
+ */
+const aheadHeld = new Map<string, { n: number; until: number }>()
+const aheadKey = (site: Site, a: Auth): string => `${site.id}\n${a.refresh ?? ''}`
+function aheadFailed(key: string): void {
+  const n = (aheadHeld.get(key)?.n ?? 0) + 1
+  aheadHeld.set(key, { n, until: Date.now() + Math.min(AHEAD_RETRY_MS * 2 ** (n - 1), AHEAD_RETRY_MOST) })
+}
+function aheadWaiting(key: string): boolean {
+  const h = aheadHeld.get(key)
+  return h !== undefined && h.until > Date.now()
+}
 
 function refreshable(a: Auth) {
   return !!a.refresh && !(a.refreshExpiresAt && Date.now() >= a.refreshExpiresAt)
@@ -340,7 +447,7 @@ function renew(site: Site, a: Auth, save?: (next: Auth) => Promise<void> | void)
   if (!r) {
     r = (async () => {
       const got = await call(
-        site,
+        at(site, a),
         'POST',
         '/v2/plugin/auth/token/refresh',
         {
@@ -371,22 +478,29 @@ function merged(a: Auth, next: Auth): Auth {
 const TOKEN_FIELDS = ['access', 'refresh', 'expires', 'refreshExpiresAt', 'domain', 'tokenType']
 
 // fresh is the sign-in with an access token that isn't about to end:
-// refreshed (and saved) when it is. A refresh that fails, or a refresh
-// token that has ended, leaves the access token there is. Its failures
-// are worded as the built-in's (wbFresh), "WorkBuddy" on both sites.
+// refreshed (and saved) when it is, or when a long-lived sign-in comes near
+// the end of its life (ahead). A refresh that fails, or a refresh token that
+// has ended, leaves the access token there is. Its failures are worded as
+// the built-in's (wbFresh), "WorkBuddy" on both sites.
 async function fresh(site: Site, client: AuthStore | null, a: Auth) {
-  if (!stale(a)) return a
+  const early = !stale(a)
+  const key = aheadKey(site, a)
+  if (early && !ahead(a)) return a
+  if (early && aheadWaiting(key)) return a
   if (!refreshable(a)) {
     if (a.access) return a
     throw new Error('this WorkBuddy account is signed out; sign in again')
   }
   try {
-    return await renew(site, a, async (next) => {
+    const next = await renew(site, a, async (n) => {
       try {
-        await client?.auth?.set?.({ path: { id: site.id }, body: next })
+        await client?.auth?.set?.({ path: { id: site.id }, body: n })
       } catch {}
     })
+    aheadHeld.delete(key)
+    return next
   } catch (e) {
+    if (early) aheadFailed(key)
     const t = thrown(e)
     if (a.access) return a
     if (t?.bare) throw e
@@ -556,7 +670,7 @@ async function enterpriseOf(site: Site, a: Auth, who: Record<string, unknown>) {
   if (own && name(who)) return { id: own, name: name(who) }
   let list: Record<string, unknown> | undefined
   try {
-    list = await call(site, 'GET', '/v2/plugin/accounts', {
+    list = await call(at(site, a), 'GET', '/v2/plugin/accounts', {
       Authorization: `Bearer ${a.access}`,
       'X-Domain': domainOf(site, a),
     })
@@ -976,6 +1090,260 @@ function reattend(headers: Headers, ids: Ids, was: string, now: string) {
   return setIds(headers, ids, now)
 }
 
+// ---- 思考签名（extra_fields） ------------------------------------------------
+//
+// WorkBuddy 像 Anthropic 签 thinking 块那样给模型的思考签名：流式的某个 delta 带
+// extra_fields（{reasoning_detail: {content_signature, text}, _meta, …}），可能在回复的任何一块上，
+// 包括最后一块。WorkBuddy 自己的客户端把每一块一层深合并（mergeExtraFields），跟思考一起留着，
+// 下一轮原样挂回那条 assistant 消息，紧挨着 reasoning 发回去。别人的客户端不保留这个未知字段
+// （omp 只读它认识的几格），下一轮签名就丢了（@Anotiaww on X，0.2.44）。
+//
+// 所以这里在反代层保存与回放：一条回复带来的 extra_fields 按会话、账号、模型存着，之后某一轮
+// 送来那条 assistant 消息时按工具调用 id 找回（没有 id 就按文本，再没有按思考文本），把签名挂回去，
+// 客户端自己带了签名的消息原样发。只在内存里：进程重启之后，早先那一轮就像以前一样不带签名。
+//
+// 存档上限 2048 轮 / 64 MB，最旧的先走；同一轮再用一次就当成最新的。
+
+/** WorkBuddy 客户端的合并，逐字照搬：记录并进记录只深一层，其他值直接替换。 */
+function mergeExtraFields(previous: unknown, incoming: unknown): Record<string, unknown> | undefined {
+  const isRecord = (v: unknown): v is Record<string, unknown> => asRecord(v) !== null
+  if (!isRecord(incoming)) return isRecord(previous) ? previous : undefined
+  const merged: Record<string, unknown> = isRecord(previous) ? { ...previous } : {}
+  for (const [key, next] of Object.entries(incoming)) {
+    const current = merged[key]
+    merged[key] = isRecord(current) && isRecord(next) ? { ...current, ...next } : next
+  }
+  return Object.keys(merged).length > 0 ? merged : undefined
+}
+
+const EXTRA_TURNS = 2048
+const EXTRA_CHARS = 64 << 20
+interface ExtraTurn {
+  readonly extra: Record<string, unknown>
+  readonly reasoning: string
+  readonly size: number
+  readonly keys: readonly string[]
+}
+const extraTurns = new Map<number, ExtraTurn>()
+const extraIndex = new Map<string, number>()
+let extraSize = 0
+let extraTurnN = 0
+
+/** 一段对话的存档名：会话 id，没有就用首条用户消息；两者都没有时不存（也不回放）。 */
+function extraConversation(chat: Chat, session: string): string {
+  const parts = conversationParts(chat, session)
+  return parts.length ? idFor('extra-conversation', parts) : ''
+}
+
+/** 一个会话、账号、模型合起来的存档作用域。 */
+function extraScope(site: Site, a: Auth, model: unknown, conversation: string): string {
+  if (!conversation || typeof model !== 'string' || !model) return ''
+  return idFor('extra', [site.id, '|', scopeOf(a), '|', model, '|', conversation])
+}
+
+function textOfContent(c: ChatMessage['content']): string {
+  if (typeof c === 'string') return c
+  if (!Array.isArray(c)) return ''
+  return c.map((p) => (typeof p === 'string' ? p : typeof p?.text === 'string' ? p.text : '')).join('')
+}
+
+/** 一轮回复能被找回的名字：工具调用 id；没有就按文本，再没有按思考文本。 */
+function extraAnchors(ids: readonly unknown[], text: string, reasoning: string): string[] {
+  const out = ids.filter((id): id is string => typeof id === 'string' && id !== '').map((id) => `c:${id}`)
+  if (!out.length && text.trim()) out.push(`t:${idFor('extra-text', text.trim())}`)
+  if (!out.length && reasoning.trim()) out.push(`r:${idFor('extra-reasoning', reasoning.trim())}`)
+  return out
+}
+
+function forgetExtraTurn(turn: number): void {
+  const t = extraTurns.get(turn)
+  if (!t) return
+  extraTurns.delete(turn)
+  extraSize -= t.size
+  for (const k of t.keys) if (extraIndex.get(k) === turn) extraIndex.delete(k)
+}
+
+/** 把一条回复的 extra_fields 存到 scope 下。 */
+function keepExtra(
+  scope: string,
+  extra: Record<string, unknown>,
+  ids: readonly unknown[],
+  text: string,
+  reasoning: string,
+): void {
+  if (!scope || !extra) return
+  const anchors = extraAnchors(ids, text, reasoning)
+  if (!anchors.length) return
+  const keys = anchors.map((x) => `${scope}\n${x}`)
+  const size = reasoning.length + JSON.stringify(extra).length
+  if (size > EXTRA_CHARS) return
+  const turn = ++extraTurnN
+  for (const k of keys) {
+    const was = extraIndex.get(k)
+    if (was !== undefined) forgetExtraTurn(was)
+  }
+  extraTurns.set(turn, { extra, reasoning, size, keys })
+  extraSize += size
+  for (const k of keys) extraIndex.set(k, turn)
+  for (;;) {
+    const oldest = extraTurns.keys().next().value
+    if (oldest === undefined || (extraTurns.size <= EXTRA_TURNS && extraSize <= EXTRA_CHARS)) break
+    forgetExtraTurn(oldest)
+  }
+}
+
+/** 读一个回复的 chunks（或它唯一那条 message），把 extra_fields、思考、文本与工具 id 收集起来。 */
+function extraTap(scope: string): { chunk(v: unknown): void; end(): void } | null {
+  if (!scope) return null
+  let extra: Record<string, unknown> | undefined
+  let reasoning = ''
+  let text = ''
+  const ids: string[] = []
+  const read = (d: unknown): void => {
+    const delta = asRecord(d)
+    if (!delta) return
+    const fields = asRecord(delta.extra_fields)
+    if (fields) extra = mergeExtraFields(extra, fields)
+    const r =
+      typeof delta.reasoning_content === 'string' && delta.reasoning_content
+        ? delta.reasoning_content
+        : typeof delta.reasoning === 'string'
+          ? delta.reasoning
+          : ''
+    if (r) reasoning += r
+    if (typeof delta.content === 'string') text += delta.content
+    for (const tc of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
+      const id = asRecord(tc)?.id
+      if (typeof id === 'string' && id && !ids.includes(id)) ids.push(id)
+    }
+  }
+  let ended = false
+  return {
+    chunk(v: unknown) {
+      const choices = asRecord(v)?.choices
+      for (const c of Array.isArray(choices) ? choices : []) {
+        const choice = asRecord(c)
+        if ((choice?.index ?? 0) !== 0) continue
+        read(choice?.delta)
+        read(choice?.message)
+      }
+    },
+    end() {
+      if (ended) return
+      ended = true
+      if (extra) keepExtra(scope, extra, ids, text, reasoning)
+    },
+  }
+}
+
+/** 把存着的签名挂回还没带签名的那条 assistant 消息；返回挂了几条。 */
+function extraFieldsOn(chat: Chat, scope: string): number {
+  if (!scope || !extraTurns.size || !Array.isArray(chat?.messages)) return 0
+  let n = 0
+  for (const m of chat.messages) {
+    if (m?.role !== 'assistant' || (m.extra_fields !== undefined && asRecord(m.extra_fields))) continue
+    const ids = (Array.isArray(m.tool_calls) ? m.tool_calls : []).map((tc) => tc?.id)
+    const said =
+      typeof m.reasoning === 'string' ? m.reasoning : typeof m.reasoning_content === 'string' ? m.reasoning_content : ''
+    let turn: number | undefined
+    for (const x of extraAnchors(ids, textOfContent(m.content), said)) {
+      turn = extraIndex.get(`${scope}\n${x}`)
+      if (turn !== undefined && extraTurns.has(turn)) break
+    }
+    if (turn === undefined) continue
+    const t = extraTurns.get(turn)
+    if (!t) continue
+    m.extra_fields = JSON.parse(JSON.stringify(t.extra)) as unknown
+    if (!said.trim() && t.reasoning) {
+      m.reasoning = t.reasoning
+      delete m.reasoning_content
+    }
+    // 再用一次就当成最新的
+    extraTurns.delete(turn)
+    extraTurns.set(turn, t)
+    n++
+  }
+  return n
+}
+
+/** 去掉 extraFieldsOn 挂上去的 extra_fields：WorkBuddy 拒了那个签名时重发一次用。 */
+function withoutExtraFields(body: string | null): string | null {
+  if (!body) return null
+  try {
+    const parsed: unknown = JSON.parse(body)
+    const chat = asRecord(parsed)
+    if (!chat) return null
+    let changed = false
+    for (const m of Array.isArray(chat.messages) ? chat.messages : []) {
+      const msg = asRecord(m)
+      if (msg?.role === 'assistant' && msg.extra_fields !== undefined) {
+        delete msg.extra_fields
+        changed = true
+      }
+    }
+    return changed ? JSON.stringify(chat) : null
+  } catch {
+    return null
+  }
+}
+
+/** 把一段 SSE 的 data 行喂给 tap；不是事件、解析不了就跳过。 */
+function tapLine(tap: { chunk(v: unknown): void }, l: string): void {
+  const m = /^data:\s?(.*)$/.exec(l)
+  const data = m?.[1]
+  if (data === undefined || data === '[DONE]') return
+  try {
+    tap.chunk(JSON.parse(data))
+  } catch {}
+}
+
+/**
+ * 把回复里带的 extra_fields 收下来（extraTap）：流式的边过边收，一条 JSON 答复在这里读完再收。
+ * 只在有存档作用域、有正文时包一层；正文原样交给客户端。
+ */
+async function extraKept(res: Response, scope: string): Promise<Response> {
+  if (!scope || !res.body) return res
+  const type = res.headers.get('content-type') ?? ''
+  const headers = new Headers(res.headers)
+  headers.delete('content-length')
+  headers.delete('content-encoding')
+  if (/event-stream/i.test(type)) {
+    const tap = extraTap(scope)
+    if (!tap) return res
+    const dec = new TextDecoder()
+    let rest = ''
+    const body = res.body.pipeThrough(
+      new TransformStream({
+        transform(chunk, ctl) {
+          rest += dec.decode(chunk, { stream: true })
+          const lines = rest.split('\n')
+          rest = lines.pop() ?? ''
+          for (const l of lines) tapLine(tap, l)
+          ctl.enqueue(chunk)
+        },
+        flush() {
+          rest += dec.decode()
+          if (rest) tapLine(tap, rest)
+          tap.end()
+        },
+      }),
+    )
+    return new Response(body, { status: res.status, statusText: res.statusText, headers })
+  }
+  if (!/json/i.test(type)) return res
+  const text = await res.text()
+  if (/"extra_fields"\s*:\s*\{/.test(text)) {
+    try {
+      const tap = extraTap(scope)
+      if (tap) {
+        tap.chunk(JSON.parse(text))
+        tap.end()
+      }
+    } catch {}
+  }
+  return new Response(text, { status: res.status, statusText: res.statusText, headers })
+}
+
 // FLAGGED are the words WorkBuddy refuses a chat for, "Illegal API
 // invocation from an unapproved channel" (magpie #182), each with words
 // that say the same and pass: tried one by one against both builds with
@@ -1088,6 +1456,36 @@ function asReasoning(messages: ChatMessage[]) {
   return changed
 }
 
+/*
+ * Kimi K3.1 Pro 拒绝「只有 tool_calls、没有文本」的 assistant 轮，而 OpenAI 客户端正是这样记一次
+ * 纯调用轮（dsh 发 "content": null），于是 agent 从第二次请求起就 400 "Invalid request parameters"
+ * （Gloria335056 on X：只有 kimi-k3.1-pro 这样，其他模型正常）。实测 2026-11-19：给它一个空格就收，
+ * 其他模型连 null 都收。所以只给这个模型（含 -highspeed）的空调用轮补一个空格，有文本的、
+ * 其他模型的，原样发。
+ */
+const CALL_TEXT = ' '
+function callTextModel(id: string | undefined): boolean {
+  return /^kimi-k3\.1-pro(?:-|$)/i.test(String(id ?? ''))
+}
+
+function emptyContent(c: ChatMessage['content']): boolean {
+  if (c === null || c === undefined || c === '') return true
+  return Array.isArray(c) && c.every((p) => p?.type === 'text' && !p.text)
+}
+
+function callText(b: Chat): boolean {
+  if (!callTextModel(b.model)) return false
+  let changed = false
+  for (const m of b.messages ?? []) {
+    if (m?.role !== 'assistant' || !Array.isArray(m.tool_calls) || !m.tool_calls.length || !emptyContent(m.content)) {
+      continue
+    }
+    m.content = CALL_TEXT
+    changed = true
+  }
+  return changed
+}
+
 function withSystem(body: unknown) {
   // a body magpie or OpenCode hands over as bytes is read as the text it is
   const bytes = bytesOf(body)
@@ -1122,6 +1520,7 @@ function systemOn(b: Chat | null) {
   // 产出同一串字节 —— 同一条路径上不该有两种形态，否则每轮变一次比不预置更糟。
   if (commaPausedOn(b)) changed = true
   if (asReasoning(b.messages)) changed = true
+  if (callText(b)) changed = true
   if (b.messages[0]?.role !== 'system') {
     b.messages.unshift({ role: 'system', content: 'You are a helpful assistant.' })
     changed = true
@@ -2336,7 +2735,7 @@ function meterAsked(
   body: Record<string, unknown> = {},
   signal: AbortSignal = AbortSignal.timeout(20000),
 ) {
-  return fetch(site.endpoint + path, {
+  return fetch(endpointOf(site, a) + path, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -2764,8 +3163,23 @@ const compact = (n: number): string =>
 // aside (see the card below): a cap gone stale costs a wrong percentage,
 // never a model wrongly rested. A refusal in force still reads the window
 // full whatever the sum says, and that card is the vendor's own.
-const FREE_WINDOW_CN = { provider: 'workbuddy', cap: 2e8, short: '~200M (est.)' }
-const FREE_WINDOW_AI = { provider: 'workbuddy-ai', cap: 1e8, short: '100M' }
+const FREE_WINDOW_CN = {
+  provider: 'workbuddy',
+  cap: 2e8,
+  name: 'deepseek-v4.1-flash tokens (est.)',
+  // 上游拒绝时卡片上的样子：拒绝是确切读数，不带估算
+  refusedName: 'deepseek-v4.1-flash tokens',
+  short: '~200M',
+  unit: '',
+}
+const FREE_WINDOW_AI = {
+  provider: 'workbuddy-ai',
+  cap: 1e8,
+  name: 'deepseek-v4.1-flash tokens (est.)',
+  refusedName: 'deepseek-v4.1-flash tokens',
+  short: '~100M',
+  unit: '',
+}
 const FREE_WINDOW_SPAN = 24 * 3600 * 1000
 // The lead: how far back of an edge the read goes on. A chain read from a row
 // that opens a window needs the window the span makes of the rows above it,
@@ -2906,13 +3320,21 @@ function freeWindowOf(rows: LedgerRow[], account: string, now: number = Date.now
   if (now >= end) return null // lapsed: nothing is exhausted, a new window opens on the next request
 
   const card = (amount: number, resetsAt: number, refused: boolean): UsageWindow => ({
-    /* 拒绝是上游给的精确值；求和出来的那格是估算，名字里就写清楚。 */
-    name: refused ? 'Free model tokens' : 'Free model tokens (est.)',
-    used: Math.min(100, (100 * amount) / win.cap),
-    amount,
-    limit: win.cap,
-    unit: 'tokens',
-    display: `${tokensShort(amount)} / ${win.short}`,
+    /*
+     * 拒绝是上游给的精确读数：窗口满了，但没说用了多少 token。卡片只说 100% 与上游给的
+     * 重置时刻，不拿 cap 冒充已用量——那会读成「估算算错了」（0.2.36，wsyfree on X）。
+     * 求和出来的那格是估算，名字里写清楚。
+     */
+    name: refused ? win.refusedName : win.name,
+    ...(refused
+      ? { used: 100, display: '' }
+      : {
+          used: Math.min(100, (100 * amount) / win.cap),
+          amount,
+          limit: win.cap,
+          unit: win.unit,
+          display: `${tokensShort(amount)} / ${win.short}`,
+        }),
     resetsAt: new Date(resetsAt).toISOString(),
     span: FREE_WINDOW_SPAN / 1000,
     models: FREE_WINDOW_MODELS.slice(),
@@ -3365,46 +3787,103 @@ function pinning(): (row: LedgerRow) => number {
 // spent and extra ones are left.
 function usageOf(sum: Record<string, unknown>, plan: string | undefined, site: Site): Usage {
   const out: Usage = { plan: plan || (sum?.IsPaidUser ? 'Pro' : 'Free plan'), windows: [] }
-  const ofPlan = planCodes(sum, site)
-  const kinds = { plan: { total: 0, used: 0 }, extra: { total: 0, used: 0 } }
-  let left = 0,
-    bags = 0
-  const listed: PackageRow[] = Array.isArray(sum?.Packages) ? (sum.Packages as PackageRow[]) : []
-  for (const p of listed) {
-    const hasTotal = p?.CycleTotalCapacity != null && p.CycleTotalCapacity !== ''
-    if (hasTotal) {
-      const k = kinds[ofPlan(p?.PackageCode) ? 'plan' : 'extra']
-      k.total += capacity(p.CycleTotalCapacity)
-      k.used += capacity(p?.CycleUsedCapacity)
-    } else if (p?.CycleRemainCapacity != null && p.CycleRemainCapacity !== '') {
-      left += capacity(p.CycleRemainCapacity)
-      bags++
-    }
+  const { plan: mine, extra, left, bags } = kindsOf(sum, site)
+  if (mine.total > 0 && extra.total > 0) {
+    const credits = creditWindow('Credits', mine)
+    const more = creditWindow('Extra credits', extra)
+    out.windows.push(credits, more, totalOf(credits, more))
+  } else {
+    const total = mine.total + extra.total
+    const used = mine.used + extra.used
+    if (total > 0) out.windows.push(creditWindow('Credits', { used, total }))
   }
-  const window = (name: string, { used, total }: { used: number; total: number }): UsageWindow => ({
+  const total = mine.total + extra.total
+  if (bags > 0 && (total === 0 || left > 0))
+    out.windows.push({ name: 'Prepaid credits', balance: left, display: `${compact(left)} credits`, unit: 'credits' })
+  return out
+}
+
+/** 一格积分：用了多少 / 一共多少。 */
+function creditWindow(name: string, { used, total }: { used: number; total: number }): UsageWindow {
+  return {
     name,
     used: (100 * used) / total,
     display: `${compact(used)} / ${compact(total)}`,
     amount: used,
     limit: total,
     unit: 'credits',
-  })
-  const { plan: mine, extra } = kinds
-  if (mine.total > 0 && extra.total > 0) {
-    const credits = window('Credits', mine),
-      more = window('Extra credits', extra)
-    if (mine.used >= mine.total && extra.used < extra.total) credits.aside = true
-    else more.aside = true
-    out.windows.push(credits, more)
-  } else {
-    const total = mine.total + extra.total,
-      used = mine.used + extra.used
-    if (total > 0) out.windows.push(window('Credits', { used, total }))
   }
-  const total = mine.total + extra.total
-  if (bags > 0 && (total === 0 || left > 0))
-    out.windows.push({ name: 'Prepaid credits', balance: left, display: `${compact(left)} credits`, unit: 'credits' })
-  return out
+}
+
+/** 整份积分那格的名字（routing 之外也按这个名字取它）。 */
+const totalCreditsName = 'Total credits'
+
+/**
+ * 账号的整份积分：套餐的与额外的两格都 aside，真正决定账号停不停的是第三格 Total credits。
+ *
+ * 以前是「哪格还能用就哪格当硬闸」：套餐用到 90%、额外积分一分没动时，号已经被排到最后了
+ * （ferock on Discord，0.2.22）。WorkBuddy 只要任一种还有就继续服务，所以两格只摆着看，
+ * 合起来那格才停号。整格跟着套餐的周期回血，并说两格里更早过期的那个（routing 不看 aside 格）。
+ */
+function totalOf(plan: UsageWindow, extra: UsageWindow): UsageWindow {
+  plan.aside = true
+  extra.aside = true
+  const w = creditWindow(totalCreditsName, {
+    used: (plan.amount ?? 0) + (extra.amount ?? 0),
+    total: (plan.limit ?? 0) + (extra.limit ?? 0),
+  })
+  if (plan.resetsAt) w.resetsAt = plan.resetsAt
+  if (plan.span) w.span = plan.span
+  const at = (x: UsageWindow): number => (x.runsOutAt ? Date.parse(x.runsOutAt) : 0)
+  const [a, b] = [at(plan), at(extra)]
+  const soon = a > 0 && (!(b > 0) || a <= b) ? plan : b > 0 ? extra : null
+  if (soon) {
+    if (soon.runsOutAt !== undefined) w.runsOutAt = soon.runsOutAt
+    w.runsOut = (soon.runsOut ?? 0) + (a > 0 && a === b ? (extra.runsOut ?? 0) : 0)
+  }
+  return w
+}
+
+interface CreditGroupRow {
+  Kind?: string
+  CycleTotalCapacity?: unknown
+  CycleUsedCapacity?: unknown
+}
+
+/**
+ * 摘要里的积分：套餐的与额外的分开（usageOf）。分组照 WorkBuddy 自己的说法：summary 的
+ * CreditGroups 里 plan_base 是套餐的，plan_bonus / addon / benefit 是额外的；没有 CreditGroups
+ * 的摘要按 package code 分（planCodes，客户端的 resolveCreditGroup 也这样）。没有总数的
+ * package 是预付余额（left），不是 0。
+ */
+function kindsOf(
+  sum: Record<string, unknown>,
+  site: Site,
+): { plan: { total: number; used: number }; extra: { total: number; used: number }; left: number; bags: number } {
+  const ofPlan = planCodes(sum, site)
+  const kinds = { plan: { total: 0, used: 0 }, extra: { total: 0, used: 0 }, left: 0, bags: 0 }
+  const hasTotal = (p: PackageRow | CreditGroupRow): boolean =>
+    p?.CycleTotalCapacity !== null && p?.CycleTotalCapacity !== undefined && p?.CycleTotalCapacity !== ''
+  const add = (k: { total: number; used: number }, p: PackageRow | CreditGroupRow): void => {
+    k.total += capacity(p.CycleTotalCapacity)
+    k.used += capacity(p?.CycleUsedCapacity)
+  }
+  const groups = (Array.isArray(sum?.CreditGroups) ? (sum.CreditGroups as CreditGroupRow[]) : []).filter(hasTotal)
+  for (const g of groups) add(g.Kind === 'plan_base' ? kinds.plan : kinds.extra, g)
+  const packages = Array.isArray(sum?.Packages) ? (sum.Packages as PackageRow[]) : []
+  for (const p of packages) {
+    if (hasTotal(p)) {
+      if (!groups.length) add(ofPlan(p?.PackageCode) ? kinds.plan : kinds.extra, p)
+    } else if (
+      p?.CycleRemainCapacity !== null &&
+      p?.CycleRemainCapacity !== undefined &&
+      p.CycleRemainCapacity !== ''
+    ) {
+      kinds.left += capacity(p.CycleRemainCapacity)
+      kinds.bags++
+    }
+  }
+  return kinds
 }
 
 // enterpriseUsageOf is an enterprise (team) account's credits, from
@@ -3923,7 +4402,7 @@ async function liveModels(site: Site, a: Auth) {
   headers.set('User-Agent', cliAgent(site))
   headers.set('X-Requested-With', 'XMLHttpRequest')
   headers.set('Accept', 'application/json')
-  const res = await fetch(`${site.endpoint}/v3/config`, { headers, signal: AbortSignal.timeout(15000) })
+  const res = await fetch(`${endpointOf(site, a)}/v3/config`, { headers, signal: AbortSignal.timeout(15000) })
   if (!res.ok) throw new Error(`${site.name}'s config: HTTP ${res.status}`)
   const env = (await res.json().catch(() => ({}))) as Envelope
   if (env.code) throw new Error(`${site.name}'s config: ${env.msg} (${env.code})`)
@@ -4112,15 +4591,67 @@ async function recoverFrom400(input: {
 }
 
 /**
+ * 一次 chat 的 400 恢复：先看是不是这里挂回去的签名被拒（摘掉 extra_fields 重发一次），
+ * 仍是 400 再交给 recoverFrom400 那几级。body 可能是字符串或字节；只有字符串才摘得动签名。
+ */
+async function recoverChat400(input: {
+  readonly res: Response
+  readonly body: RequestInit['body']
+  readonly signed: number
+  readonly sysKey: string
+  readonly model: string | undefined
+  readonly commaSystems: Set<string>
+  readonly refusedSystems: Set<string>
+  readonly endsAfterTools: Set<string | undefined>
+  readonly send: (b: string) => Promise<Response>
+  readonly shaped: (b: string) => string
+}): Promise<{ res: Response; body: RequestInit['body'] }> {
+  const refused = await input.res.text()
+  const unsigned =
+    input.signed > 0 && BAD_SIGNATURE.test(refused)
+      ? withoutExtraFields(typeof input.body === 'string' ? input.body : null)
+      : null
+  let res =
+    unsigned === null
+      ? new Response(refused, {
+          status: input.res.status,
+          statusText: input.res.statusText,
+          headers: input.res.headers,
+        })
+      : await input.send(unsigned)
+  const body = unsigned ?? input.body
+  if (res.status !== 400) return { res, body }
+  const recovered = await recoverFrom400({
+    res,
+    body: body as string,
+    sysKey: input.sysKey,
+    model: input.model,
+    commaSystems: input.commaSystems,
+    refusedSystems: input.refusedSystems,
+    endsAfterTools: input.endsAfterTools,
+    send: input.send,
+    shaped: input.shaped,
+  })
+  res = recovered.res
+  return { res, body: recovered.body as RequestInit['body'] }
+}
+
+/**
  * 一个答复的最后一道手续：错误写成带 hint 的规范 JSON；streamed 的聊天要过一遍
  * 「模型拒绝」的过滤（unsaid）、工具名还原（renamed）与 Chat 契约的形状修缮（tidied，
  * 对应 magpie 的 chattidy）；然后盖上 X-Magpie-Sign-In，说明这次登录是被保住了还是刚换过
  * （换过就要把之前的过期标记摘掉）。修形只走 chat：Messages 答复里没有那几格。
  */
-async function finish(res: Response, native: boolean, names: Map<string, string>, renewed: boolean): Promise<Response> {
+async function finish(
+  res: Response,
+  native: boolean,
+  names: Map<string, string>,
+  renewed: boolean,
+  keptFor: string,
+): Promise<Response> {
   if (res.status >= 400) return await explained(res)
   const filtered = native ? res : unsaid(await renamed(res, names))
-  const shaped = native ? filtered : await tidied(filtered)
+  const shaped = native ? filtered : await extraKept(await tidied(filtered), keptFor)
   return kept(shaped, renewed ? 'renewed' : 'kept')
 }
 /**
@@ -4137,19 +4668,19 @@ async function enrichUsage(
 ): Promise<Usage> {
   const credits = out.windows.find((w) => w.name === 'Credits')
   const extra = out.windows.find((w) => w.name === 'Extra credits')
+  const total = out.windows.find((w) => w.name === totalCreditsName)
   if (credits) {
     try {
       const packages = await packagesOf(site, a)
       Object.assign(credits, cycleOf(sum ?? {}, packages) ?? {})
       const ofPlan = planCodes(sum ?? {}, site)
-      const stops = extra && !extra.aside ? extra : credits
-      Object.assign(stops, runsOutOf(sum ?? {}, packages) ?? {})
-      const aside = extra ? (stops === credits ? extra : credits) : null
-      if (aside) {
-        Object.assign(
-          aside,
-          runsOutOf(sum ?? {}, packages, Date.now(), (code) => ofPlan(code) === (aside === credits)) ?? {},
-        )
+      if (extra && total) {
+        // 两格各说各自包里更早过期的那个，整格说两格里更早的
+        Object.assign(credits, runsOutOf(sum ?? {}, packages, Date.now(), ofPlan) ?? {})
+        Object.assign(extra, runsOutOf(sum ?? {}, packages, Date.now(), (code) => !ofPlan(code)) ?? {})
+        out.windows.splice(out.windows.indexOf(total), 1, totalOf(credits, extra))
+      } else {
+        Object.assign(credits, runsOutOf(sum ?? {}, packages) ?? {})
       }
     } catch {}
   }
@@ -4248,6 +4779,10 @@ async function prepareChat(input: {
       readonly completion: boolean
       readonly who: string
       readonly ids: Ids
+      /** 这段对话的签名存档作用域；没有可存的名字时 ""。 */
+      readonly extra: string
+      /** 这次出门挂回了几条签名。 */
+      readonly signed: number
     }
 > {
   const { site, auth, headers, session, native, target, listed, effortList } = input
@@ -4279,10 +4814,14 @@ async function prepareChat(input: {
   // goes as it came.
   const completion = !native && isCompletion(target, chat)
   if (completion && !namesEffort(chat) && withDefaultEffort(chat, await effortList(auth))) changed = true
+  // 早先几轮带来的思考签名挂回各自的消息（extraFieldsOn），这一轮回复自己的留给下一轮（extraTap）
+  const extra = completion ? extraConversation(chat, session) : ''
+  const signed = extra ? extraFieldsOn(chat, extraScope(site, auth, chat.model, extra)) : 0
+  if (signed) changed = true
   chatHeaders(site, headers)
   const who = scopeOf(auth)
   const ids = attendChat(headers, chat, session, who)
-  return { kind: 'ready', body, chat, changed, names, completion, who, ids }
+  return { kind: 'ready', body, chat, changed, names, completion, who, ids, extra, signed }
 }
 
 function makePlugin(site: Site) {
@@ -4500,7 +5039,7 @@ function makePlugin(site: Site) {
                 else headers.delete('Content-Encoding')
                 const sent = (z ?? b) as RequestInit['body']
                 const method = init?.method ?? req?.method
-                const target = req ?? String(input)
+                const target = req ? moved(site, a, req.url) : moved(site, a, String(input))
                 return fetch(target, { ...init, ...(method ? { method } : {}), headers, body: sent }).catch((e) => {
                   return unanswered(site, a, z ?? b, e, init?.signal)
                 })
@@ -4587,9 +5126,10 @@ function makePlugin(site: Site) {
                 res = await retryWithoutThinking(res, body, send)
               }
               if (res.status === 400 && !native) {
-                const recovered = await recoverFrom400({
+                const recovered = await recoverChat400({
                   res,
-                  body: body as string,
+                  body,
+                  signed: prep.signed,
                   sysKey,
                   model,
                   commaSystems,
@@ -4599,11 +5139,11 @@ function makePlugin(site: Site) {
                   shaped,
                 })
                 res = recovered.res
-                body = recovered.body as RequestInit['body']
+                body = recovered.body
               }
               if (ours.has(res)) return res
               // renewed here: a mark the account had comes off
-              return await finish(res, native, names, renewed)
+              return await finish(res, native, names, renewed, prep.extra)
             },
           }
         },
@@ -4864,6 +5404,12 @@ export const _internal = {
   browserSignIn,
   withSystem,
   asReasoning,
+  callText,
+  callTextModel,
+  emptyContent,
+  endpointOf,
+  at,
+  moved,
   normalizeToolChoice,
   fitTools,
   fitted,
@@ -4875,6 +5421,9 @@ export const _internal = {
   FILTER_SAYS,
   unflagged,
   usageOf,
+  creditWindow,
+  totalOf,
+  kindsOf,
   desktopHeld,
   explained,
   REFUSED_HINT,
@@ -4888,6 +5437,26 @@ export const _internal = {
   creditsOf,
   priceOf,
   fresh,
+  merge,
+  merged,
+  claimsOf,
+  lifeOf,
+  ageOf,
+  ahead,
+  aheadHeld,
+  AHEAD_MS,
+  AGED_MS,
+  mergeExtraFields,
+  extraConversation,
+  extraScope,
+  extraAnchors,
+  keepExtra,
+  extraTurns,
+  extraIndex,
+  extraTap,
+  extraFieldsOn,
+  withoutExtraFields,
+  extraKept,
   SITES,
   renewing,
   renewed,

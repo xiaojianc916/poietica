@@ -65,7 +65,7 @@ describe('WorkBuddy 会话', () => {
     }
   })
 
-  test('积分窗口带上 0.2.13 的 aside / runsOut / notModels', async () => {
+  test('积分窗口：套餐与额外积分都摆着看，Total credits 才决定账号停不停', async () => {
     const stub = stubFetch((path) => {
       if (path.endsWith('/billing/meter/get-user-resource-summary')) {
         return Response.json({
@@ -91,14 +91,17 @@ describe('WorkBuddy 会话', () => {
       const extra = usage.windows.find((window) => window.name === 'Extra credits')
       expect(credits).toBeDefined()
       expect(extra).toBeDefined()
-      /* 0.2.13 把套餐与额外积分拆成两格，只有一格会拦住账号 */
-      expect([credits?.aside, extra?.aside]).toContain(true)
-      expect([credits?.aside, extra?.aside]).toContain(false)
-      /* 契约里这三格是必填：漏了就是 undefined 走进界面 */
-      for (const window of usage.windows) {
-        expect(typeof window.aside).toBe('boolean')
-        expect(window).toHaveProperty('runsOut')
+      /* 0.2.22 / 0.2.24：两格都不停号，合起来那格才停 */
+      expect(credits?.aside).toBe(true)
+      expect(extra?.aside).toBe(true)
+      const total = usage.windows.find((window) => window.name === 'Total credits')
+      expect(total).toBeDefined()
+      expect(total?.amount).toBe(160)
+      expect(total?.limit).toBe(200)
+      /* 契约里 runsOut / notModels 是卡片上的可选格：有就必须是数，不是 undefined 走进界面 */
+      for (const window of [credits, extra, total]) {
         expect(window).toHaveProperty('notModels')
+        expect(window?.runsOut == null || typeof window.runsOut === 'number').toBe(true)
       }
     } finally {
       stub.restore()
@@ -144,7 +147,11 @@ describe('免费模型窗口的两种读法', () => {
     const card = _internal.freeWindowOf(rows, 'acct', NOW, _internal.FREE_WINDOW_CN)
     expect(card?.refused).toBe(true)
     expect(card?.aside).toBeUndefined()
-    expect(card?.name).toBe('Free model tokens')
+    expect(card?.name).toBe('deepseek-v4.1-flash tokens')
+    /* 拒绝只说窗口满了与何时重置，不拿 cap 冒充用掉的 token 数（0.2.36） */
+    expect(card?.used).toBe(100)
+    expect(card?.display).toBe('')
+    expect(card?.amount).toBeUndefined()
     /* 重置时刻就是上游写的那一个 */
     expect(card?.resetsAt).toBe(new Date(Date.UTC(2026, 10, 15, 7, 0, 0)).toISOString())
   })
