@@ -39,8 +39,9 @@ export function Switch({ className, children, size = 'md', ...props }: SwitchPro
         'shrink-0',
         ROOT_SIZE[size],
         'cursor-pointer items-center',
-        'rounded-full border',
-        '',
+        'rounded-full',
+        /* 不画描边：轨道是半透明的 --ui-input，全局那条 `* { border-color: --ui-divider }` 会在它
+         * 外面压出一圈比轨道本身还亮的 1px 轮廓，读成胶囊套了第二个框。开与关都只该是实心胶囊。 */
         'bg-input/70',
         'outline-none',
         'transition-colors',
