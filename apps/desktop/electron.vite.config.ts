@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -61,6 +62,28 @@ function cspPlugin(isDev: boolean): Plugin {
     name: 'poietica:csp',
     transformIndexHtml(html) {
       return html.replace('%POIETICA_CSP%', isDev ? DEV_CSP : PROD_CSP)
+    },
+  }
+}
+
+/**
+ * 层序声明必须排在所有分块样式表之前（v0.6.0 安装版整屏样式错位的根因）。打包把 CSS 按分块拆成多个
+ * <link>，HTML 里的先后由模块图决定 —— 实测 review-store-holder 等分块排在入口样式表之前；而 @layer 的
+ * 顺序由「第一个声明它的样式表」定死，分块先跑时 components.* 与 overrides 就被钉在 base 之下：base 的
+ * `:where(svg)` 压掉组件自己的尺寸，overrides 不再覆盖任何东西（开发版按模块求值顺序注入样式，所以只有
+ * 安装版翻车）。把 styles.css 顶部那份声明提前注入 HTML，谁先被解析都按这一份排序。
+ */
+function layerOrderPlugin(): Plugin {
+  return {
+    name: 'poietica:layer-order',
+    transformIndexHtml: {
+      order: 'pre',
+      handler() {
+        const styles = readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8')
+        const statement = /^@layer [^;]+;/m.exec(styles)?.[0]
+        if (statement === undefined) throw new Error('styles.css 顶部缺少 @layer 层序声明')
+        return [{ tag: 'style', children: statement, injectTo: 'head-prepend' }]
+      },
     },
   }
 }
@@ -194,7 +217,7 @@ export default defineConfig(({ mode }) => {
       // 少了它，styles.css 只剩 tokens 与手写 CSS —— 界面上所有 .flex / .items-center /
       // .bg-sidebar 这类类名全部失效，整屏退化成没有样式的裸 HTML（真实故障）。
       // legacy 的 apps/desktop/electron.vite.config.ts 里同样是 react() + tailwindcss() 两个。
-      plugins: [react(), tailwindcss(), cspPlugin(isDev), entryBudgetPlugin()],
+      plugins: [layerOrderPlugin(), react(), tailwindcss(), cspPlugin(isDev), entryBudgetPlugin()],
       // 不加 alias：工作区包的 exports 直接指向 TS 源码，vite 通过 node_modules 软链解析即可；
       // 加 alias 会把 `@poietica/design-system/styles.css` 这类子路径也重写成 index.ts。
       build: {
