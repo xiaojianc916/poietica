@@ -188,7 +188,9 @@
     outline: var(--ui-focus-ring-width) solid var(--cp-accent);
     outline-offset: -2px;
   }
+}
 
+@layer overrides {
   /* 正本 .viewOptionsMenu 的 min-width: 200px；选项 13px，比默认菜单的 14px 小一档。 */
   .threads-header__menu {
     min-inline-size: 200px;
