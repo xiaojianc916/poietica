@@ -15,6 +15,7 @@ import { Banner, WorkspacePicker, type WorkspacePickerProps } from '@poietica/de
 import type { PermissionDockProps, PromptInputHandle, PromptInputMessage } from '@poietica/feature-composer/surface'
 import {
   AssistantComposer,
+  type ComposerAsset,
   ComposerDraftKeyContext,
   ComposerNotice,
   PromptQueue,
@@ -36,7 +37,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { Thread } from '../../contract'
+import type { SubmissionAttachment, Thread } from '../../contract'
 import { slashCommands, threadHeaderItems } from '../../ui-api'
 import { takeComposerFocus } from '../composer-handoff'
 import {
@@ -372,6 +373,19 @@ function ComposerPreconditions({
     <ComposerNotice detail={controlsFailure} message={DISCONNECTED} onRetry={onRetryControls} />
   )
 }
+
+/** 气泡在 Core 回显之前先按这一份画：大小与图片预览都在，换上 Core 那条时附件不闪。 */
+function submissionAttachmentOf(asset: ComposerAsset): SubmissionAttachment {
+  return {
+    id: asset.assetToken,
+    name: asset.filename,
+    mime: asset.mediaType,
+    kind: asset.kind,
+    size: asset.size,
+    previewUrl: asset.url === '' ? null : asset.url,
+  }
+}
+
 /* 提交这一句：搬出组件是为了让表面本体只留装配（复杂度上限 20）。 */
 function useSubmit({
   assistant,
@@ -401,8 +415,11 @@ function useSubmit({
         return
       }
       setPhase('live')
-      /* 失败由横幅说：正常发送不看回执。 */
-      void assistant.send(message, queued === true ? 'followUp' : undefined)
+      /* 失败由横幅说：正常发送不看回执。附件另带一份（带大小与预览地址）：Core 回显之前气泡就按它画。 */
+      void assistant.send(
+        { ...message, attachments: message.assets.map(submissionAttachmentOf) },
+        queued === true ? 'followUp' : undefined,
+      )
     },
     [assistant.send, onBlocked, routeCommand, workspaceRequired, setPhase],
   )

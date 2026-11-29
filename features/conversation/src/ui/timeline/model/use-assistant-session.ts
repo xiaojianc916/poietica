@@ -16,6 +16,7 @@ import type {
 } from '@poietica/conversation-kit/model'
 import type { BackgroundTaskItem, SubagentItem, TimelineState, TodoItem } from '@poietica/conversation-kit/timeline'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import type { SubmissionAttachment } from '../../../contract'
 import type { PendingInteractions } from '../timeline-queries'
 import { activeScope, pendingInteractions } from '../timeline-queries'
 import type { PreparedThread, Transcript } from './transcript-store'
@@ -30,6 +31,11 @@ export interface AssistantSubmission {
    * 这一句带的图片已经在原生的交付注册表里。不是 File：字节在用户放手的那一刻就入了库，所以发送这条路上再没有要读、要编码、要等的东西。
    */
   readonly assets: readonly PromptAsset[]
+  /**
+   * 提交行的附件（与 Core 落库同形）：本机先画的那条气泡按它画，Core 回显替换时附件不闪。
+   * 缺省时转录 store 按 `assets` 兜底（只有名字与种类）。
+   */
+  readonly attachments?: readonly SubmissionAttachment[] | undefined
   readonly configuration: readonly PromptConfiguration[]
   readonly skills: readonly PromptSkill[]
 }

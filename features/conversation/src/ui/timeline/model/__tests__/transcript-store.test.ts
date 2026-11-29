@@ -356,6 +356,82 @@ describe('待发提交按 clientTurnId 收口（发送键不再空转）', () =>
 })
 
 /*
+ * 发送那一帧的可见性：气泡由本机先画、Core 回显替换。从前要等 `turns.submit` 往返，屏幕上先空一拍；
+ * 这里钉住三件事：先画、不重复、失败退场。
+ */
+describe('发送即画：气泡不等 Core 回显', () => {
+  const saidRows = (store: TranscriptStore, key: string) =>
+    store
+      .read(key)
+      .timeline.active.items.flatMap((item) => (item.type === 'user_message' ? [{ id: item.id, text: item.text }] : []))
+
+  /** 记下发出去的那一份请求（号是 UI 铸的，回显靠它认回同一条）。 */
+  function capturingPort(threadId: string) {
+    const base = fakePort(threadId)
+    const requests: AgentPromptRequest[] = []
+    const port: AgentSessionPort = {
+      ...base.port,
+      prompt: async (request) => {
+        requests.push(request)
+        return { sessionId: threadId, promptId: 'p1' }
+      },
+    }
+    return { port, requests }
+  }
+
+  test('端口还没回执时，转录里已经有这一句', async () => {
+    const { port } = capturingPort('t1')
+    const store = new TranscriptStore({ sessions: () => port })
+    store.open('t1')
+
+    const pending = store.send({ ...submit('刚说的一句'), threadId: 't1' })
+
+    expect(saidRows(store, 't1').map((row) => row.text)).toEqual(['刚说的一句'])
+    await pending
+  })
+
+  test('Core 回显带同一个号：替换而不是再画一条', async () => {
+    const { port, requests } = capturingPort('t1')
+    const store = new TranscriptStore({ sessions: () => port })
+    store.open('t1')
+    await store.send({ ...submit('刚说的一句'), threadId: 't1' })
+    const clientTurnId = requests[0]?.clientTurnId
+    expect(clientTurnId).toBeDefined()
+
+    store.upsertSubmission('t1', {
+      clientTurnId: clientTurnId ?? '',
+      threadId: 't1',
+      text: '刚说的一句',
+      origin: 'user',
+      attachments: [],
+      skills: [],
+      deliverAs: 'turn',
+      status: 'started',
+      turnId: 'turn-1',
+      error: null,
+      rev: 1,
+      createdAt: 1,
+    })
+
+    expect(saidRows(store, 't1').map((row) => row.id)).toEqual([`submission:${clientTurnId ?? ''}`])
+  })
+
+  test('发送失败：先画的那条退场，正文留给「取回文字」', async () => {
+    const store = new TranscriptStore({ sessions: () => fakePort('t1').port })
+    store.open('t1')
+
+    await store.send({
+      ...submit('这句话要取回来'),
+      threadId: 't1',
+      prepare: () => Promise.reject(new Error('network down')),
+    })
+
+    expect(saidRows(store, 't1')).toEqual([])
+    expect(store.read('t1').submissions.map((entry) => entry.phase)).toEqual(['failed'])
+  })
+})
+
+/*
  * Core 换代之后：正在显示的对话立即重读，其余等下次打开。旧实现没有这两口 —— 重启后 UI 侧没有任何路径知道
  * 「副本的游标属于旧进程」，时间线于是冻结（新进程 seq 从 1 重来，副本按旧水位判成重复）。
  */

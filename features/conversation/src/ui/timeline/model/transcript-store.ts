@@ -30,7 +30,7 @@ import {
   type TurnOutcome,
 } from '@poietica/conversation-kit/timeline'
 import { AppError, createId, InvariantError, invariant, SystemErrorCode } from '@poietica/foundation'
-import type { SubmissionView } from '../../../contract'
+import type { SubmissionAttachment, SubmissionView } from '../../../contract'
 import { conversationErrors } from '../../../contract'
 import { describeFailure } from '../../failure'
 import { delegateAddress, delegateKey } from '../delegate-channel'
@@ -140,6 +140,11 @@ interface SendOptions {
   readonly text: string
   readonly deliverAs: PromptDelivery
   readonly assets: readonly PromptAsset[]
+  /**
+   * 提交行的附件（Core 落库同形：带大小与预览地址）。本机先画的那条气泡按它画，
+   * Core 回显替换时不闪；缺省时按 `assets` 兜底（只有名字与种类）。
+   */
+  readonly attachments?: readonly SubmissionAttachment[] | undefined
   readonly configuration: readonly PromptConfiguration[]
   readonly skills: readonly PromptSkill[]
   /* 号由 Core 铸，键只能在 prepare 之后才知道，**先后顺序不能反**；交回 null 表示这一刻开不出对话。 */
@@ -166,21 +171,6 @@ export interface PreparedThread {
 /** 提交行在时间线里的条目 id 前缀：换真实 turn 时靠它把上一份剔掉。 */
 const SUBMISSION_ITEM_PREFIX = 'submission:'
 
-/**
- * 这一条用户消息属于哪一次「本机提交」：真实行自带 `clientTurnId`；提交行的 id 就是
- * `submission:<clientTurnId>`。两行说的是同一句话 —— 气泡的进场补间靠它从提交行接到真实行上，
- * 不必在换行那一帧把动画从头再放一遍。
- */
-export function clientTurnIdOfMessage(item: TimelineItem): string | null {
-  if (item.type !== 'user_message') {
-    return null
-  }
-  if (item.clientTurnId !== undefined) {
-    return item.clientTurnId
-  }
-  return item.id.startsWith(SUBMISSION_ITEM_PREFIX) ? item.id.slice(SUBMISSION_ITEM_PREFIX.length) : null
-}
-
 /** 提交行带的附件与真实 turn 投影出来的同形：换的那一帧气泡上的图与文件记号不闪。 */
 function rowAttachments(row: SubmissionView): { images?: MessageImage[]; files?: MessageFile[] } {
   if (row.attachments.length === 0) {
@@ -196,6 +186,53 @@ function rowAttachments(row: SubmissionView): { images?: MessageImage[]; files?:
     }
   }
   return { ...(images.length === 0 ? {} : { images }), ...(files.length === 0 ? {} : { files }) }
+}
+
+/** 没有更细的附件信息时的兜底：名字与种类够把气泡里的记号画出来。 */
+function attachmentOfAsset(asset: PromptAsset): SubmissionAttachment {
+  return { id: asset.assetToken, name: asset.filename, mime: '', kind: asset.kind, size: 0, previewUrl: null }
+}
+
+/**
+ * 本机先画出来的那一条提交行：按下发送的那一帧就进转录，不等 `turns.submit` 往返。
+ *
+ * 它与 Core 落库的那一条同形，回显按 `clientTurnId` 认回同一条 —— 替换那一帧附件、记号、
+ * 正文都不变，人看不出换过。`rev` 取 0（Core 的每条回显都带更大的 rev），所以只用于本机占位表。
+ */
+function optimisticRowOf({
+  assets,
+  attachments,
+  clientTurnId,
+  createdAt,
+  deliverAs,
+  skills,
+  text,
+  threadId,
+}: {
+  readonly assets: readonly PromptAsset[]
+  readonly attachments: readonly SubmissionAttachment[] | undefined
+  readonly clientTurnId: string
+  readonly createdAt: number
+  readonly deliverAs: PromptDelivery
+  readonly skills: readonly PromptSkill[]
+  readonly text: string
+  readonly threadId: string
+}): SubmissionView {
+  return {
+    clientTurnId,
+    threadId,
+    text,
+    origin: 'user',
+    attachments: attachments === undefined ? assets.map(attachmentOfAsset) : [...attachments],
+    /* 与 session-port 交给 Core 的写法一致：名字与参数合成一条。 */
+    skills: skills.map((skill) => (skill.args === undefined ? skill.name : `${skill.name} ${skill.args}`)),
+    deliverAs,
+    status: 'pending',
+    turnId: null,
+    error: null,
+    rev: 0,
+    createdAt,
+  }
 }
 
 /**
@@ -318,6 +355,13 @@ export class TranscriptStore implements TranscriptSink {
   readonly #memos = new WeakMap<TranscriptReplica, Map<string, ProjectionMemo>>()
   /* 提交行**独立于 `#held` 存**：`submissions.changed` 常在转录格子建出来之前就到，靠格子存在才收会把那一条永远丢掉（真机故障：要等 AI 回复才出现气泡）。 */
   readonly #submissions = new Map<string, SubmissionView[]>()
+  /**
+   * 本机先画、Core 还没回显的那一句（按对话分格，号是 `clientTurnId`）。
+   *
+   * 只活在一次 `turns.submit` 的往返里：回显到了就退场（`upsertSubmission`），发失败就收掉（`send` 的 catch），
+   * 真实 turn 画出来时也一并清（`#put` 的 `seen`）。它不是第二份事实 —— Core 的那条一到就顶掉它。
+   */
+  readonly #optimistic = new Map<string, Map<string, SubmissionView>>()
   readonly #factory: SessionPortFactory | null
   /* 已绑过会话、Core 换代后还没重读过的对话。不能立刻整读所有对话 —— R-03 之后整读会 acquire 会话，那会一口气冷启动 N 个 AgentSession。 */
   readonly #stale = new Set<string>()
@@ -533,15 +577,21 @@ export class TranscriptStore implements TranscriptSink {
     if (from !== '') {
       this.#aliases.set(from, to)
     }
-    const held = this.#held.get(from)
-    if (held !== undefined) {
-      this.#held.delete(from)
-      this.#put(to, held)
-    }
+    /* 提交行与尚未回显的占位先搬过去：`#put(to, held)` 会按新键现取这两张表，后搬就会在转场那一帧少画一条气泡。 */
     const rows = this.#submissions.get(from)
     if (rows !== undefined) {
       this.#submissions.delete(from)
       this.#submissions.set(to, rows)
+    }
+    const echoed = this.#optimistic.get(from)
+    if (echoed !== undefined) {
+      this.#optimistic.delete(from)
+      this.#optimistic.set(to, echoed)
+    }
+    const held = this.#held.get(from)
+    if (held !== undefined) {
+      this.#held.delete(from)
+      this.#put(to, held)
     }
     const queue = this.#queues.get(from)
     if (queue !== undefined) {
@@ -782,6 +832,8 @@ export class TranscriptStore implements TranscriptSink {
   upsertSubmission = (threadId: string, view: SubmissionView): void => {
     if (this.#disposed) return
     const key = this.#resolveKey(threadId)
+    /* 回显到了：本机先画的那一条退场，改画 Core 这一条。 */
+    this.#dropOptimistic(key, view.clientTurnId)
     const held = this.#submissions.get(key) ?? []
     const at = held.findIndex((row) => row.clientTurnId === view.clientTurnId)
     if (at >= 0 && held[at] !== undefined && held[at].rev > view.rev) return
@@ -804,7 +856,10 @@ export class TranscriptStore implements TranscriptSink {
     const held = this.#held.get(key)
     const local = held?.submissions.filter((entry) => entry.phase === 'failed' || entry.promptId !== clientTurnId)
     const localChanged = held !== undefined && local !== undefined && local.length !== held.submissions.length
-    if (!rowsChanged && !localChanged) return
+    /* 还在等回显、Core 却已经把这一条删了：本机占位同样得退场，否则气泡会一直挂着。 */
+    const echoed = this.#optimistic.get(key)?.has(clientTurnId) === true
+    if (!rowsChanged && !localChanged && !echoed) return
+    if (echoed) this.#dropOptimistic(key, clientTurnId)
     if (rowsChanged) this.#submissions.set(key, next)
     if (localChanged) this.#put(key, { ...held, submissions: local })
     else this.#render(key)
@@ -846,6 +901,11 @@ export class TranscriptStore implements TranscriptSink {
       }
     }
     this.#submissions.delete(threadId)
+    for (const key of [...this.#optimistic.keys()]) {
+      if (addressOf(key).conversation === threadId) {
+        this.#optimistic.delete(key)
+      }
+    }
     this.#stamped.delete(threadId)
     this.#stale.delete(threadId)
     /* 别名一并清掉：把旧键解析到一条已不存在的对话上等于给幽灵续命（新对话拿到同一个 id、或旧回调晚到一步时都会写进不存在的格）。 */
@@ -952,6 +1012,7 @@ export class TranscriptStore implements TranscriptSink {
 
   send = async ({
     assets,
+    attachments,
     configuration,
     deliverAs,
     onUserMessage,
@@ -977,16 +1038,36 @@ export class TranscriptStore implements TranscriptSink {
         threadId,
       })
     }
+    const submittedAt = this.#now()
     const submission: PendingSubmission = {
       id: this.#serial++,
       text,
-      submittedAt: this.#now(),
+      submittedAt,
       phase: 'submitting',
       promptId: null,
     }
+    /* 提交号由**界面铸**：Core 回显的那条记录带着同一个号，界面靠它把本机先画的那条与 Core 那条认成同一条。 */
+    const clientTurnId = createId()
     /* **没出去**的失败是确定的（没有轮在跑），**出去了**的失败结果不明（回执可能只是没回来）。判据是「有没有走到 port.prompt」，不靠错误文案反推。 */
     let leftTheMachine = false
     const before = this.read(entryKey)
+    /*
+     * **先画再发**：气泡在按键这一帧就进转录，不等 `turns.submit` 往返。Core 回显带同一个号，
+     * 到了就顶掉这条占位（`upsertSubmission`）；发失败则收掉（下面的 catch）—— 屏幕上不留一句没出去的话。
+     */
+    this.#echo(
+      entryKey,
+      optimisticRowOf({
+        assets,
+        attachments,
+        clientTurnId,
+        createdAt: submittedAt,
+        deliverAs,
+        skills,
+        text,
+        threadId: entryKey,
+      }),
+    )
     this.#put(entryKey, {
       ...before,
       operation: { kind: 'ready' },
@@ -1012,8 +1093,6 @@ export class TranscriptStore implements TranscriptSink {
       this.#mountPort(key, port)
       onUserMessage?.(key, text)
       leftTheMachine = true
-      /* 提交号由**界面铸**：Core 回显的那条记录带着同一个号，界面上那一条与真实 turn 靠它认成同一条。 */
-      const clientTurnId = createId()
       const handle = await port.prompt({
         threadId: key,
         text,
@@ -1050,6 +1129,8 @@ export class TranscriptStore implements TranscriptSink {
       return handle
     } catch (cause) {
       if (!lifetime.signal.aborted) {
+        /* 没被 Core 接住：本机先画的那条退场。失败由横幅与「取回文字」说，屏幕上不留一句自说自话的气泡。 */
+        this.#dropOptimistic(this.#resolveKey(key), clientTurnId)
         const current = this.read(key)
         this.#put(key, {
           ...current,
@@ -1313,12 +1394,16 @@ export class TranscriptStore implements TranscriptSink {
     if (this.#disposed || this.#held.get(target) === next) {
       return
     }
-    /* 提交行按对话存在 `#submissions`（它先于格子存在）：每次写格子时从那张表取**当前应有的一份**，不信调用方带进来的。 */
-    const rows = this.#submissions.get(target) ?? []
-    const withRows: Transcript = { ...next, submissionRows: rows }
+    /*
+     * 提交行按对话存在两张表里（它先于格子存在）：`#submissions` 是 Core 的记录，`#optimistic` 是本机
+     * 先画的那条。每次写格子时按当前应有的一份重取，不信调用方带进来的。
+     */
     const seen = this.#stamped.get(target) ?? new Set<string>()
-    for (const id of clientTurnIdsOf(withRows.timeline)) seen.add(id)
+    for (const id of clientTurnIdsOf(next.timeline)) seen.add(id)
+    /* 真实 turn 已经画出来：本机那条占位与提交行都不再有画的必要，表里的一并收掉。 */
+    this.#forgetEchoed(target, seen)
     this.#stamped.set(target, seen)
+    const withRows: Transcript = { ...next, submissionRows: this.#rowsOf(target) }
     /*
      * 提交行合进时间线：真实 turn 画出来之前，屏幕上那一条用户消息就是 Core 存下的**真实记录**（不是界面造的）。
      * 合并点选在唯一写入口，投影、通知、失败回滚三条路都覆盖到；真实 turn 带上同一个 clientTurnId 后它自然消失。
@@ -1326,6 +1411,57 @@ export class TranscriptStore implements TranscriptSink {
     const merged = withSubmissionRows(withRows, seen)
     this.#held.set(target, { ...merged, status: activityOf(merged) })
     this.#fire(target)
+  }
+
+  /** 当前该画的提交行：Core 的记录在前；同号的本机占位被 Core 那条顶掉，只留一份。 */
+  #rowsOf(key: string): readonly SubmissionView[] {
+    const confirmed = this.#submissions.get(key) ?? []
+    const optimistic = this.#optimistic.get(key)
+    if (optimistic === undefined || optimistic.size === 0) {
+      return confirmed
+    }
+    const known = new Set(confirmed.map((row) => row.clientTurnId))
+    const pending = [...optimistic.values()].filter((row) => !known.has(row.clientTurnId))
+    return pending.length === 0 ? confirmed : [...confirmed, ...pending]
+  }
+
+  /** 本机先画的一行入表（同号再画一次时用新的顶掉）。渲染由调用方的 `#put` 一并完成。 */
+  #echo(key: string, row: SubmissionView): void {
+    const target = this.#resolveKey(key)
+    const held = this.#optimistic.get(target)
+    if (held === undefined) {
+      this.#optimistic.set(target, new Map([[row.clientTurnId, row]]))
+      return
+    }
+    held.set(row.clientTurnId, row)
+  }
+
+  /** 本机占位退场（Core 回显、删行、发送失败都走这里）：没人再画它，表也不能留着。 */
+  #dropOptimistic(key: string, clientTurnId: string): void {
+    const held = this.#optimistic.get(key)
+    if (held === undefined) {
+      return
+    }
+    held.delete(clientTurnId)
+    if (held.size === 0) {
+      this.#optimistic.delete(key)
+    }
+  }
+
+  /** 真实 turn 已经带着这些号画出来了：本机占位一律收掉（只增不减就是泄漏）。 */
+  #forgetEchoed(key: string, seen: ReadonlySet<string>): void {
+    const held = this.#optimistic.get(key)
+    if (held === undefined) {
+      return
+    }
+    for (const clientTurnId of [...held.keys()]) {
+      if (seen.has(clientTurnId)) {
+        held.delete(clientTurnId)
+      }
+    }
+    if (held.size === 0) {
+      this.#optimistic.delete(key)
+    }
   }
 
   #render(key: string): void {

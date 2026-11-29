@@ -166,8 +166,8 @@ export const conversationContract = defineContract({
       }),
       /*
        * 「Core 即时回显」：这里只做查表级检查就返回（**不打开会话、不读附件文件**），
-       * 交回 Core 已经存下的那条记录。界面拿到它就能立刻画出用户气泡 —— 气泡是 Core 的
-       * 事实，不是界面自己造的。
+       * 交回 Core 已经存下的那条记录。界面按下发送时先按同一形状在本机画一条占位气泡，
+       * 拿到它按 `clientTurnId` 换成这一条 —— 最终画的是 Core 的事实，不是界面自己造的。
        */
       result: z.object({ submission: SubmissionView }),
       timeoutMs: 60_000,
