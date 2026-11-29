@@ -65,6 +65,15 @@
 
 ## 偏差与裁决
 
+### 2026-11-29 WorkBuddy 签到的断线分类（Bun 的 fetch 错误带字符串 code）
+
+- **现象**：设置页偶尔显示「今日签到：失败 · ECONNRESET: The socket connection was closed unexpectedly…」；两个号同时失败（本机记录 2026-11-29 10:21:09 / 10:21:16），半小时后读积分、对话都正常。
+- **归因**：①那次确实是断线 —— 本机把 `HTTP(S)_PROXY`（用户环境变量，指向 127.0.0.1:7897）交给 Bun 的 fetch，签到请求经本地代理出去，代理换节点 / 收连接就以 ECONNRESET 收场；复查时直连与走代理都正常（`/v3/config` 200、签到状态 401），属偶发。②界面把断线写成「这一天的签到结论」是本仓的缺陷：上游插件跑在 magpie 的宿主里，fetch 失败不带 `code`，`t.status !== undefined || t.code !== undefined` 只认「上游答过的错」；Bun 的 SystemError 自带字符串 `code`（`"ECONNRESET"`），同一条判据把断线错认成答复，于是签到的失败文案是原始 socket 文案、并排 30 分钟后重试。
+- **改法**：判据收成 `answered()`（只认数字 `status` —— meter 与 WBError 抛的错都带它）与 `offline()`（字符串 `code` = 没拿到答复）。断线的活动状态请求按调用方的 `waits`（生产 2s / 4s）重问两次再抛出，领取请求同样进 transient 重问；仍失败才按宿主原有退避记一条 failed（文案是「WorkBuddy 签到失败」）。宿主侧的 30 分钟退避与这条「不做」的裁决不变。
+- **通用性（同一根因的另一半）**：用户机器上的代理是环境变量（`HTTP(S)_PROXY`），Bun 的 `fetch` 会采纳；VPN 一关端口没人听就全线 ECONNREFUSED，VPN 一开国内站又绕海外出口。所以不给每台机器改环境变量，而是新增 `packages/workbuddy-client/src/net.ts` 的 `upstreamFetch()`：**先直连（Bun 的 `proxy: false`），只在连接层失败且环境里配了代理时按代理兜底一发**（请求体可重读、未取消才兜底；代理这一发尊重 `NO_PROXY`）。四类上游请求统一走它：`call()`（登录/刷新/插件 API）、`meterAsked()`（积分与签到）、`liveModels()`、loader 的 `post()`（chat/消息）。代价是「直连不通、必须靠代理」的网络里，每发请求先付一次直连失败的时间——国内站直连本是常态，判定为可接受；若以后出现真实的抱怨，再按站点加「直连失败后一段时间内代理优先」。
+- **测试**：新增 `checkin.test.ts`（正常领取、状态断线、领取断线、上游失败码仍算结论）与 `net.test.ts`（默认直连、断线后代理兜底、无代理不重发、取消与超时不重发、流式请求体不重发）；`checkin.test.ts` 清掉代理环境变量再数请求次数，免得计数随开发机环境漂。
+- **验证**：`bun test packages/workbuddy-client features/workbuddy` 101 pass；`bun run  all` 2862 pass / 1 skip。真机连 `copilot.tencent.com` 复核过：环境里代理指向死端口（模拟 VPN 关）与指向活端口（VPN 开）时 `upstreamFetch` 都返回 200 —— 都是直连那条路。
+
 ### 审查面板：修「控件没接通」与重渲染（2026-11-28）
 
 - **只做 bug 与性能**：按用户要求未拆模块、未改文案/提示体系、未扩契约、未做列表虚拟化，CSS 一行未动。

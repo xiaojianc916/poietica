@@ -26,6 +26,7 @@ import { isAbsolute, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { osFamily, sdkOsLabel } from '@poietica/platform-kit'
+import { upstreamFetch } from '../net'
 import type {
   Auth,
   AuthStore,
@@ -200,6 +201,16 @@ const api = (site: Site): string => `${site.endpoint}/v2`
 /** catch 里接住的东西收窄成 Thrown：插件一路上抛的都带这几格。 */
 const thrown = (e: unknown): Thrown => e as Thrown
 
+/*
+ * answered 是「上游答过一嘴」：meter() 抛的错与 WBError 都带数字 status（envelope 的 code 若在，
+ * 也一定是数字）。网络层失败没有 status —— 但 Bun 的 fetch 错误自带字符串 code（"ECONNRESET"），
+ * 只看「code 在不在」会把它当成上游的答复，把一次断线记成这一天签到的结论。
+ */
+const answered = (t: Thrown | undefined): boolean => typeof t?.status === 'number'
+
+/** offline 是请求根本没拿到答复：socket 被对端关掉、主机连不上（Bun 用字符串 code 说这件事）。 */
+const offline = (t: Thrown | undefined): boolean => typeof t?.code === 'string'
+
 // MESSAGES is the API SDK package for Anthropic's Messages shape, which
 // WorkBuddy serves the Claude models on, beside its chat completions:
 // <endpoint>/v1/messages. Those models are Anthropic's own, and their
@@ -254,7 +265,7 @@ async function call(
   headers: Record<string, string> = {},
   body?: unknown,
 ): Promise<Record<string, unknown>> {
-  const res = await fetch(site.endpoint + path, {
+  const res = await upstreamFetch(site.endpoint + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
@@ -2735,7 +2746,7 @@ function meterAsked(
   body: Record<string, unknown> = {},
   signal: AbortSignal = AbortSignal.timeout(20000),
 ) {
-  return fetch(endpointOf(site, a) + path, {
+  return upstreamFetch(endpointOf(site, a) + path, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -2996,13 +3007,13 @@ async function meter(
 async function checkinOf(site: Site, a: Auth, { waits = [0, 0] } = {}) {
   let status: Record<string, unknown> | null
   try {
-    status = await meter(site, a, '/v2/billing/meter/checkin-activity-status')
+    status = await activityOf(site, a, waits)
   } catch (e) {
     const t = thrown(e)
     if (t?.code === 1001) return { outcome: 'done' }
     // a reply WorkBuddy sent is the day's failed answer; only a request
-    // that got no answer leaves as a throw, for magpie's offline backoff
-    if (t?.status !== undefined || t?.code !== undefined) return { outcome: 'failed', message: t.message }
+    // that got no answer leaves as a throw, for the host's offline backoff
+    if (answered(t)) return { outcome: 'failed', message: t.message }
     throw e
   }
   if (!status?.active) return { outcome: 'inactive' }
@@ -3029,12 +3040,27 @@ async function checkinOf(site: Site, a: Auth, { waits = [0, 0] } = {}) {
       const decided = await decideClaimError(site, a, e)
       if (decided.outcome !== null) return decided.outcome
       const t = thrown(e)
-      const transient = (t?.status ?? 0) >= 500 || t?.code === 10000
+      const transient = (t?.status ?? 0) >= 500 || t?.code === 10000 || offline(t)
       if (transient && attempt < waits.length) {
         await sleep(waits[attempt])
         continue
       }
       throw e
+    }
+  }
+}
+
+/**
+ * 签到活动状态。网络层没拿到答复（socket 被关掉一类）时按调用方给的间隔重问 ——
+ * 断线不是「今天签到失败」，重问两次通常就接上了；别的失败照旧立刻抛出，交给宿主退避。
+ */
+async function activityOf(site: Site, a: Auth, waits: readonly number[]) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await meter(site, a, '/v2/billing/meter/checkin-activity-status')
+    } catch (e) {
+      if (!offline(thrown(e)) || attempt >= waits.length) throw e
+      await sleep(waits[attempt])
     }
   }
 }
@@ -3059,8 +3085,8 @@ async function decideClaimError(site: Site, a: Auth, e: unknown): Promise<{ outc
   }
   if (t?.unreadable) return { outcome: { outcome: 'failed', message: `check-in: ${t.message}` } }
   // a reply WorkBuddy sent is the day's failed answer; only a request
-  // that got no answer leaves as a throw, for magpie's offline backoff
-  if (t?.status !== undefined || t?.code !== undefined) return { outcome: { outcome: 'failed', message: t.message } }
+  // that got no answer leaves as a throw, for the host's offline backoff
+  if (answered(t)) return { outcome: { outcome: 'failed', message: t.message } }
   return { outcome: null }
 }
 // capacity is a capacity the billing API sends, as a string ("438.88")
@@ -4402,7 +4428,7 @@ async function liveModels(site: Site, a: Auth) {
   headers.set('User-Agent', cliAgent(site))
   headers.set('X-Requested-With', 'XMLHttpRequest')
   headers.set('Accept', 'application/json')
-  const res = await fetch(`${endpointOf(site, a)}/v3/config`, { headers, signal: AbortSignal.timeout(15000) })
+  const res = await upstreamFetch(`${endpointOf(site, a)}/v3/config`, { headers, signal: AbortSignal.timeout(15000) })
   if (!res.ok) throw new Error(`${site.name}'s config: HTTP ${res.status}`)
   const env = (await res.json().catch(() => ({}))) as Envelope
   if (env.code) throw new Error(`${site.name}'s config: ${env.msg} (${env.code})`)
@@ -5040,9 +5066,11 @@ function makePlugin(site: Site) {
                 const sent = (z ?? b) as RequestInit['body']
                 const method = init?.method ?? req?.method
                 const target = req ? moved(site, a, req.url) : moved(site, a, String(input))
-                return fetch(target, { ...init, ...(method ? { method } : {}), headers, body: sent }).catch((e) => {
-                  return unanswered(site, a, z ?? b, e, init?.signal)
-                })
+                return upstreamFetch(target, { ...init, ...(method ? { method } : {}), headers, body: sent }).catch(
+                  (e) => {
+                    return unanswered(site, a, z ?? b, e, init?.signal)
+                  },
+                )
               }
               // a 401 is answered once, on whichever try meets it: by a
               // sign-in with another access token (reissued), the request

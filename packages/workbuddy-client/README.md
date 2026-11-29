@@ -4,12 +4,13 @@ WorkBuddy（腾讯 CodeBuddy 桌面端）的账号通道与本地反代适配层
 
 ## 结构
 
-| 路径                      | 内容                                                                                                                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/plugin/workbuddy.ts` | WorkBuddy 协议本身：鉴权、令牌续期、请求头与请求体改写、模型目录、积分、签到。纯函数 + 一个 `WorkBuddyAuthPlugin` 工厂，不认识 Poietica。 |
-| `src/plugin/types.ts`     | 协议用到的形状（`Auth`、`Chat`、`Usage`、`JsonSchema` 等）。                                                                              |
-| `src/session.ts`          | 把一个账号包成 `WorkBuddySession`：`fetch` / `usage` / `checkin` / `validate`。                                                           |
-| `src/proxy.ts`            | 本机反代：只监听 `127.0.0.1`，只转发带随机口令路径的 chat 请求。                                                                          |
+| 路径                      | 内容                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/plugin/workbuddy.ts` | WorkBuddy 协议本身：鉴权、令牌续期、请求头与请求体改写、模型目录、积分、签到。纯函数 + 一个 `WorkBuddyAuthPlugin` 工厂，不认识 Poietica。   |
+| `src/plugin/types.ts`     | 协议用到的形状（`Auth`、`Chat`、`Usage`、`JsonSchema` 等）。                                                                                |
+| `src/session.ts`          | 把一个账号包成 `WorkBuddySession`：`fetch` / `usage` / `checkin` / `validate`。                                                             |
+| `src/net.ts`              | 上游请求的走法：默认直连（`proxy: false`），连接层失败才按环境代理兜底一发 —— VPN 关着时的死代理与开着时绕海外出口被 reset 都不再打断业务。 |
+| `src/proxy.ts`            | 本机反代：只监听 `127.0.0.1`，只转发带随机口令路径的 chat 请求。                                                                            |
 
 ## 对外能力
 
