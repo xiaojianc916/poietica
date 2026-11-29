@@ -76,8 +76,6 @@
       "version": "0.5.20",
       "dependencies": {
         "@lydell/node-pty": "catalog:",
-        "@poietica/feature-composer": "workspace:*",
-        "@poietica/platform-kit": "workspace:*",
         "electron-updater": "^6.8.11",
       },
       "devDependencies": {
@@ -87,6 +85,7 @@
         "@poietica/feature-attachments": "workspace:*",
         "@poietica/feature-automations": "workspace:*",
         "@poietica/feature-browser": "workspace:*",
+        "@poietica/feature-composer": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
         "@poietica/feature-extensions": "workspace:*",
         "@poietica/feature-files": "workspace:*",
@@ -104,6 +103,7 @@
         "@poietica/feature-workbuddy": "workspace:*",
         "@poietica/feature-workspaces": "workspace:*",
         "@poietica/host-kernel": "workspace:*",
+        "@poietica/platform-kit": "workspace:*",
         "@poietica/protocol": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/runtime-protocol": "workspace:*",
