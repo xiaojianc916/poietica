@@ -17,9 +17,16 @@ export class ModelCatalogStore {
   #loading: Promise<void> | null = null
   #dispose: (() => void) | null = null
   #disposed = false
+  /** 首帧那份来自缓存：这一次挂载仍要补一趟新鲜的（缓存命中不等于不用刷新）。 */
+  #seeded = false
 
   constructor(port: ModelCatalogPort) {
     this.#port = port
+    const cached = port.peek?.()
+    if (cached !== undefined) {
+      this.#snapshot = Object.freeze({ data: freezeData(cached), loading: false, mutating: false, error: null })
+      this.#seeded = true
+    }
     void port
       .subscribeInvalidation(() => {
         if (!this.#disposed) {
@@ -73,11 +80,11 @@ export class ModelCatalogStore {
     if (this.#disposed) {
       return Promise.reject(stoppedCatalog())
     }
-    if (this.#snapshot.data !== null) {
-      return Promise.resolve()
-    }
     if (this.#loading !== null) {
       return this.#loading
+    }
+    if (this.#snapshot.data !== null && !this.#seeded) {
+      return Promise.resolve()
     }
     const pending = this.refresh()
     this.#loading = pending
@@ -139,6 +146,7 @@ export class ModelCatalogStore {
     if (generation !== this.#generation) {
       return
     }
+    this.#seeded = false
     this.#publish({ data: freezeData(data), loading: false, mutating: false, error: null })
     for (const listener of this.#committed) {
       listener()

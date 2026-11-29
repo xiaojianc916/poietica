@@ -1,30 +1,8 @@
-import type { ProviderInfo } from '../contract'
 import type { ModelsApi } from './api'
-import type {
-  CatalogProviderDto,
-  ModelCatalogData,
-  ModelCatalogOperation,
-  ModelCatalogPort,
-  ModelDto,
-  ProviderDto,
-} from './model-catalog'
+import type { ModelCatalogData, ModelCatalogOperation, ModelCatalogPort } from './model-catalog'
 
-/* ModelCatalogPort 在 models 契约上的实现：**新架构里唯一换掉的那一层**。legacy 那份由原生侧的 catalog 命令实现（含 agent-CLI 安装、六种 provider
- * 类型、联网目录）。新架构里数据来自引擎端口的两张表，所以这里把两张表折成组件在用的读法：providers ← 已配置/自定义的服务商；models ← 属于上面
- * 那些服务商的模型；catalog ← 还没配的内置服务商（「从目录添加」那一页列它）。 */
-function toProvider(provider: ProviderInfo): ProviderDto {
-  return {
-    id: provider.id,
-    providerType: provider.custom ? 'custom' : 'builtin',
-    baseUrl: null,
-    defaultModel: null,
-    hasApiKey: provider.configured,
-    status: provider.configured ? 'configured' : 'unconfigured',
-    models: null,
-  }
-}
-
-/* 自定义服务商的新建与改名保存：写 models.yml，Key 另存（只写不读） */
+/* ModelCatalogPort 在 models 契约上的实现：读写都落在 models 契约上，快照的取数与缓存由 `ModelsApi` 统一管
+ * （每一次进入这一页都会新建一个 store，缓存放在 api 那一层才能跨挂载复用）。 */
 async function saveCustomProvider(
   api: ModelsApi,
   operation: Extract<ModelCatalogOperation, { readonly kind: 'create' | 'replace' }>,
@@ -71,60 +49,13 @@ async function removeProvider(api: ModelsApi, target: string): Promise<void> {
 }
 
 export function createCatalogPort(api: ModelsApi): ModelCatalogPort {
-  const read = async (): Promise<ModelCatalogData> => {
-    const [providers, models, defaults] = await Promise.all([api.providers(), api.catalog(), api.defaults()])
-    const configured = providers.filter((provider) => provider.custom || provider.configured)
-    const ids = new Set(configured.map((provider) => provider.id))
-
-    const wireModels: ModelDto[] = models
-      .filter((model) => ids.has(model.provider))
-      .map((model) => ({
-        provider: model.provider,
-        model: model.id,
-        displayName: model.name,
-        maxContextSize: model.contextWindow ?? 0,
-        capabilities: null,
-        maxOutputSize: null,
-        supportEfforts: null,
-        adaptiveThinking: model.reasoning,
-        defaultEffort: null,
-      }))
-
-    const catalog: CatalogProviderDto[] = providers
-      .filter((provider) => !provider.custom && !provider.configured)
-      .map((provider) => ({
-        id: provider.id,
-        name: provider.name,
-        wireType: null,
-        guessed: false,
-        needsBaseUrl: false,
-        rejected: false,
-        rejectReason: null,
-        envKey: null,
-        models: models
-          .filter((model) => model.provider === provider.id)
-          .map((model) => ({
-            id: model.id,
-            name: model.name,
-            maxContextSize: model.contextWindow ?? 0,
-            capabilities: null,
-            reasoning: model.reasoning,
-          })),
-      }))
-
-    return {
-      providers: configured.map(toProvider),
-      models: wireModels,
-      catalog,
-      defaultModel: defaults.model === null ? null : `${defaults.model.provider}/${defaults.model.id}`,
-    }
-  }
-
   const execute = async (operation: ModelCatalogOperation): Promise<ModelCatalogData> => {
     switch (operation.kind) {
       case 'snapshot':
+        return api.catalogSnapshot()
       case 'refreshProviders':
-        break
+        /* 用户按的是「从模型来源刷新元数据」：必须绕过缓存去问一次 omp 的目录。 */
+        return api.refreshCatalog()
       case 'delete':
         await removeProvider(api, operation.providerId)
         break
@@ -149,11 +80,13 @@ export function createCatalogPort(api: ModelsApi): ModelCatalogPort {
         break
       }
     }
-    return read()
+    /* 写完的一次读不能命中写之前的缓存：先作废，再取新的一张。 */
+    return api.refreshCatalog()
   }
 
   return {
     execute,
+    peek: () => api.peekCatalog(),
     // 契约的 models.changed 通知到了要重取。
     subscribeInvalidation: async (listener) => {
       const subscription = api.onChanged(listener)

@@ -110,6 +110,8 @@ export type ModelCatalogOperation =
 
 export interface ModelCatalogPort {
   readonly execute: (operation: ModelCatalogOperation) => Promise<ModelCatalogData>
+  /** 上一次读到的快照（同步、不看 TTL）：store 用它做首帧，挂载后再刷新。 */
+  readonly peek?: () => ModelCatalogData | undefined
   readonly subscribeInvalidation: (listener: () => void) => Promise<() => void>
 }
 

@@ -35,8 +35,10 @@ const SOURCE_LABELS: Record<Exclude<SourceFilter, 'all'>, string> = {
 const SOURCE_ORDER: readonly Exclude<SourceFilter, 'all'>[] = ['builtin', 'managed', 'project']
 
 export function SkillsSettingsPage({ api }: { readonly api: ExtensionsApi }) {
-  const [skills, setSkills] = useState<readonly SkillInfo[]>([])
-  const [loaded, setLoaded] = useState(false)
+  /* 进入设置时已经预取过名册：先画缓存里那一份（连加载态都不闪），挂载后的 list 再把它刷新。 */
+  const seeded = api.skills.peek(null)
+  const [skills, setSkills] = useState<readonly SkillInfo[]>(seeded ?? [])
+  const [loaded, setLoaded] = useState(seeded !== undefined)
   const [failure, setFailure] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [source, setSource] = useState<SourceFilter>('all')
@@ -130,10 +132,6 @@ export function SkillsSettingsPage({ api }: { readonly api: ExtensionsApi }) {
     })()
   }
 
-  if (!loaded && skills.length === 0) {
-    return <LoadingState label="正在扫描技能…" />
-  }
-
   return (
     <div className="skill-page">
       {failure === null ? null : <ErrorState message={failure} onRetry={reload} title="技能操作失败" />}
@@ -213,7 +211,9 @@ export function SkillsSettingsPage({ api }: { readonly api: ExtensionsApi }) {
       </div>
 
       <div className="skill-list">
-        {filtered.length === 0 ? (
+        {!loaded && filtered.length === 0 ? (
+          <LoadingState label="正在扫描技能…" />
+        ) : filtered.length === 0 ? (
           <p className="skill-list__empty">没有匹配的技能。</p>
         ) : (
           filtered.map((skill) => (

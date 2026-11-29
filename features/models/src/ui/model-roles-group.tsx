@@ -4,6 +4,7 @@ import {
   AccordionItem,
   AccordionPanel,
   AccordionTrigger,
+  InlineSpinner,
   Select,
   type SelectOption,
   SettingRow,
@@ -25,11 +26,15 @@ const DEFAULT_ROLE = 'default'
 const PANEL = 'roles'
 
 export function ModelRolesGroup({ api }: { readonly api: ModelsApi }): React.ReactElement {
-  const [roles, setRoles] = useState<readonly ModelRoleInfo[] | null>(null)
+  /* 进入设置时已经预取过：先画缓存里那一份，挂载后的 roles() 再补新鲜。 */
+  const [roles, setRoles] = useState<readonly ModelRoleInfo[] | null>(() => api.peekRoles() ?? null)
   const [open, setOpen] = useState(false)
 
   const load = useCallback((): void => {
-    void api.roles().then(setRoles)
+    void api.roles().then(setRoles, () => {
+      /* 读不到就收起占位的转圈，别让它永远转下去；已经有旧数据时保留旧数据。 */
+      setRoles((previous) => previous ?? [])
+    })
   }, [api])
 
   useEffect(() => {
@@ -38,7 +43,19 @@ export function ModelRolesGroup({ api }: { readonly api: ModelsApi }): React.Rea
     return () => sub.dispose()
   }, [api, load])
 
-  if (roles === null) return <SettingsGroup title="模型">{null}</SettingsGroup>
+  /*
+   * 等数据的那一下把「默认模型」那一行先占住（同一行高、同一块组），等回来只换控件不换版式 ——
+   * 否则这一组会整块后补，它下面的「重置」跟着往下跳。
+   */
+  if (roles === null) {
+    return (
+      <SettingsGroup title="模型">
+        <SettingRow description="新对话使用的模型" label="默认模型">
+          <InlineSpinner />
+        </SettingRow>
+      </SettingsGroup>
+    )
+  }
 
   const change = (role: string, selector: string | null): void => {
     setRoles((all) => all?.map((r) => (r.role === role ? { ...r, selector } : r)) ?? all)

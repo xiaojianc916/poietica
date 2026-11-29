@@ -1,17 +1,53 @@
+import { LoadingState } from '@poietica/design-system'
 import { composerToolkitSources } from '@poietica/feature-composer/ui-api'
 import { slashCommands } from '@poietica/feature-conversation/ui-api'
-import { BannersToken, builtinPoints, defineUiFeature, NavigationToken, SETTINGS_GROUPS } from '@poietica/ui-kernel'
+import {
+  BannersToken,
+  builtinPoints,
+  createDeferredModule,
+  type DeferredModule,
+  defineUiFeature,
+  NavigationToken,
+  SETTINGS_GROUPS,
+  useDeferredModule,
+} from '@poietica/ui-kernel'
 import { PackageOpen, Plug } from 'lucide-react'
-import { lazy } from 'react'
-import { createExtensionsApi } from './api'
+import { createExtensionsApi, type ExtensionsApi } from './api'
 import { createComposerToolkitSource } from './composer-toolkit'
 import { SKILLS_SETTINGS_PAGE } from './skill-document-store'
 
 /* 两个设置页只在设置里出现，按需加载：MCP 面板与技能名册 / 文档编辑器都不进首屏入口。 */
-const McpSettingsPage = lazy(() => import('./mcp-settings').then((module) => ({ default: module.McpSettingsPage })))
-const SkillsSettingsPage = lazy(() =>
-  import('./skills-settings').then((module) => ({ default: module.SkillsSettingsPage })),
-)
+const loadMcpPage = () => import('./mcp-settings')
+const loadSkillsPage = () => import('./skills-settings')
+type SkillsPageModule = Awaited<ReturnType<typeof loadSkillsPage>>
+type McpPageModule = Awaited<ReturnType<typeof loadMcpPage>>
+
+/*
+ * 页面组件直接读已取回的模块（`createDeferredModule`），不再让 `React.lazy` 在点击那一刻挂起再重试：
+ * 实测首次打开技能 / MCP 的 ~340ms 正好是这一趟挂起重试（分块早已空闲预取到内存里也照旧），
+ * 而模块到了之后挂载只要 ~20ms。冷路径（进设置时还没取回）先画一个加载态，取回后自动换页。
+ */
+function SkillsSettingsPageSlot({
+  api,
+  page,
+}: {
+  readonly api: ExtensionsApi
+  readonly page: DeferredModule<SkillsPageModule>
+}) {
+  const module = useDeferredModule(page)
+  return module === undefined ? <LoadingState label="正在打开技能…" /> : <module.SkillsSettingsPage api={api} />
+}
+
+function McpSettingsPageSlot({
+  api,
+  page,
+}: {
+  readonly api: ExtensionsApi
+  readonly page: DeferredModule<McpPageModule>
+}) {
+  const module = useDeferredModule(page)
+  return module === undefined ? <LoadingState label="正在打开 MCP…" /> : <module.McpSettingsPage api={api} />
+}
 
 export default defineUiFeature({
   id: 'extensions',
@@ -27,14 +63,43 @@ export default defineUiFeature({
      * mcp.statusChanged 整份替换 MCP；Core 重启后两边都清空重来。 */
     const composerToolkit = createComposerToolkitSource({ api, logger: ctx.logger })
     ctx.contribute(composerToolkitSources, composerToolkit)
-    ctx.lifecycle.onCoreReady(() => {
-      composerToolkit.reset()
-    })
     ctx.lifecycle.onDispose(api.skills.onChanged(() => composerToolkit.skillsChanged()).dispose)
     ctx.lifecycle.onDispose(api.mcp.onStatusChanged((rows) => composerToolkit.mcpChanged(rows)).dispose)
     ctx.lifecycle.onDispose(() => {
       composerToolkit.stop()
     })
+
+    const reportPrefetchFailure = (cause: unknown): void => {
+      ctx.logger.warn('settings page prefetch failed', { pages: 'extensions', error: cause })
+    }
+
+    const skillsPage = createDeferredModule(loadSkillsPage, { onFailure: reportPrefetchFailure })
+    const mcpPage = createDeferredModule(loadMcpPage, { onFailure: reportPrefetchFailure })
+
+    /* 首帧与 Core 就绪之后把两张页面的分块取回来：它们在设置里才出现，不该占首屏，也不该等点击那一刻才下载。 */
+    const warmPages = (): void => {
+      void skillsPage.load().catch(() => undefined)
+      void mcpPage.load().catch(() => undefined)
+    }
+    ctx.lifecycle.onCoreReady(() => {
+      composerToolkit.reset()
+      /* 进程内的名册缓存可能来自上一个 Core：换代后一律作废，等下一次读重新问。 */
+      api.invalidate()
+      /* Core 就绪（首屏已画完）之后再把设置页分块取回：不占首屏，也不等点击那一刻。 */
+      warmPages()
+    })
+
+    /* 设置一打开就预取两张页面的数据：切过去时首帧直接有内容，没有加载态闪烁。 */
+    const warmSettings = (): void => {
+      api.warm()
+      warmPages()
+    }
+    ctx.lifecycle.onDispose(
+      navigation.subscribe(() => {
+        if (navigation.current().route.surface === 'workbench.settings') warmSettings()
+      }),
+    )
+    if (navigation.current().route.surface === 'workbench.settings') warmSettings()
 
     ctx.contribute(builtinPoints.settingsPages, {
       id: SKILLS_SETTINGS_PAGE,
@@ -42,7 +107,7 @@ export default defineUiFeature({
       order: 500,
       title: '技能',
       icon: PackageOpen,
-      component: () => <SkillsSettingsPage api={api} />,
+      component: () => <SkillsSettingsPageSlot api={api} page={skillsPage} />,
     })
 
     ctx.contribute(builtinPoints.settingsPages, {
@@ -51,7 +116,7 @@ export default defineUiFeature({
       order: 520,
       title: 'MCP',
       icon: Plug,
-      component: () => <McpSettingsPage api={api} />,
+      component: () => <McpSettingsPageSlot api={api} page={mcpPage} />,
     })
 
     /* 输入框里的 `/mcp`、`/skills`：omp 的同名命令在终端里是子命令，GUI 里这两样都有自己的设置页 —— 命令就是「打开那一页」。 */

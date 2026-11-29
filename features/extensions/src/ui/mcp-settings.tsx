@@ -14,7 +14,7 @@ import {
   Textarea,
 } from '@poietica/design-system'
 import { Check, ChevronDown, Download, Monitor, Plus, RotateCw, Search } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type ReactElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { McpCatalogEntry, McpServerInfo, McpStatus } from '../contract'
 import type { ExtensionsApi } from './api'
 import { builtinServerRows, groupRows, matches, registryServerRows } from './catalog'
@@ -60,9 +60,11 @@ function transportOfBody(body: Record<string, unknown>): McpTransport {
 }
 
 export function McpSettingsPage({ api }: { readonly api: ExtensionsApi }) {
-  const [servers, setServers] = useState<readonly McpServerInfo[]>([])
-  const [statuses, setStatuses] = useState<readonly McpStatus[]>([])
-  const [loaded, setLoaded] = useState(false)
+  /* 进入设置时已经预取过配置与状态：先画缓存里那一份，挂载后的 reload 在后台刷新。 */
+  const seeded = api.mcp.peek()
+  const [servers, setServers] = useState<readonly McpServerInfo[]>(seeded.servers ?? [])
+  const [statuses, setStatuses] = useState<readonly McpStatus[]>(seeded.statuses ?? [])
+  const [loaded, setLoaded] = useState(seeded.servers !== undefined)
   const [failure, setFailure] = useState<string | null>(null)
   const [needle, setNeedle] = useState('')
   const [tab, setTab] = useState<CreateTab | null>(null)
@@ -78,26 +80,31 @@ export function McpSettingsPage({ api }: { readonly api: ExtensionsApi }) {
     setFailure(cause instanceof Error ? cause.message : String(cause))
   }, [])
 
-  const reload = useCallback(() => {
-    setBusy(true)
-    return Promise.all([api.mcp.list(), api.mcp.status()]).then(
-      ([rows, states]) => {
-        setServers(rows)
-        setStatuses(states)
-        setFailure(null)
-        setLoaded(true)
-        setBusy(false)
-      },
-      (cause: unknown) => {
-        report(cause)
-        setLoaded(true)
-        setBusy(false)
-      },
-    )
-  }, [api, report])
+  /* `silent`：已有可画的数据（首屏缓存）时后台刷新，不把整页按成 busy。 */
+  const reload = useCallback(
+    (silent = false) => {
+      if (!silent) setBusy(true)
+      return Promise.all([api.mcp.list(), api.mcp.status()]).then(
+        ([rows, states]) => {
+          setServers(rows)
+          setStatuses(states)
+          setFailure(null)
+          setLoaded(true)
+          setBusy(false)
+        },
+        (cause: unknown) => {
+          report(cause)
+          setLoaded(true)
+          setBusy(false)
+        },
+      )
+    },
+    [api, report],
+  )
 
   useEffect(() => {
-    void reload()
+    /* 挂载后的这一趟是「补新鲜」：有缓存时屏幕已经画出来了，没有时下面的文案自己会说正在读。 */
+    void reload(true)
     return api.mcp.onStatusChanged(setStatuses).dispose
   }, [api, reload])
 
@@ -222,47 +229,19 @@ export function McpSettingsPage({ api }: { readonly api: ExtensionsApi }) {
         </p>
       )}
 
-      {!loaded ? (
-        <p className="mcp__muted" role="status">
-          正在读取 MCP 配置…
-        </p>
-      ) : query !== '' && installedServers.length === 0 ? (
-        <div className="mcp__empty">
-          <strong>没有匹配的 MCP 服务器</strong>
-          <p>试试其他名称，或清空搜索。</p>
-        </div>
-      ) : installedServers.length === 0 && query === '' ? (
-        <div className="mcp__empty">
-          <strong>尚未安装 MCP 服务器</strong>
-          <p>手动新建服务器，或导入已有配置。</p>
-          <div className="mcp__empty-actions">
-            <button className="mcp__primary mcp__primary--lg" onClick={() => setTab('form')} type="button">
-              <Plus aria-hidden="true" />
-              新建 MCP 服务器
-            </button>
-            <button className="mcp__outline" onClick={() => setTab('json')} type="button">
-              <Download aria-hidden="true" />
-              导入
-            </button>
-          </div>
-        </div>
-      ) : (
-        <ul className="mcp__cards">
-          {installedServers.map((server) => (
-            <ServerCard
-              busy={busy}
-              key={server.name}
-              live={server.enabled && statuses.find((state) => state.name === server.name)?.state === 'connected'}
-              onRemove={() => setRemoving(server.name)}
-              onToggle={(enabled) => {
-                void api.mcp.upsert({ ...server, enabled }).then(reload, report)
-              }}
-              removable={!BUILTIN_MANAGED_SERVERS.includes(server.name as (typeof BUILTIN_MANAGED_SERVERS)[number])}
-              server={server}
-            />
-          ))}
-        </ul>
-      )}
+      <InstalledServers
+        busy={busy}
+        installed={installedServers}
+        loaded={loaded}
+        onImport={() => setTab('json')}
+        onNew={() => setTab('form')}
+        onRemove={setRemoving}
+        onToggle={(server, enabled) => {
+          void api.mcp.upsert({ ...server, enabled }).then(() => reload(), report)
+        }}
+        query={query}
+        statuses={statuses}
+      />
 
       {registryFailure === null ? null : (
         <p className="mcp__error" role="alert">
@@ -340,6 +319,77 @@ function ScopePill() {
         <DropdownMenuItem disabled>当前仅支持用户作用域</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/* 已装列表的四种面孔：读配置、没有匹配、一台都没有、正常一排卡片。抽成一块，主页面只管工具栏与目录。 */
+function InstalledServers({
+  busy,
+  installed,
+  loaded,
+  onImport,
+  onNew,
+  onRemove,
+  onToggle,
+  query,
+  statuses,
+}: {
+  readonly busy: boolean
+  readonly installed: readonly McpServerInfo[]
+  readonly loaded: boolean
+  readonly onImport: () => void
+  readonly onNew: () => void
+  readonly onRemove: (name: string) => void
+  readonly onToggle: (server: McpServerInfo, enabled: boolean) => void
+  readonly query: string
+  readonly statuses: readonly McpStatus[]
+}): ReactElement {
+  if (!loaded) {
+    return (
+      <p className="mcp__muted" role="status">
+        正在读取 MCP 配置…
+      </p>
+    )
+  }
+
+  if (installed.length === 0) {
+    return query === '' ? (
+      <div className="mcp__empty">
+        <strong>尚未安装 MCP 服务器</strong>
+        <p>手动新建服务器，或导入已有配置。</p>
+        <div className="mcp__empty-actions">
+          <button className="mcp__primary mcp__primary--lg" onClick={onNew} type="button">
+            <Plus aria-hidden="true" />
+            新建 MCP 服务器
+          </button>
+          <button className="mcp__outline" onClick={onImport} type="button">
+            <Download aria-hidden="true" />
+            导入
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div className="mcp__empty">
+        <strong>没有匹配的 MCP 服务器</strong>
+        <p>试试其他名称，或清空搜索。</p>
+      </div>
+    )
+  }
+
+  return (
+    <ul className="mcp__cards">
+      {installed.map((server) => (
+        <ServerCard
+          busy={busy}
+          key={server.name}
+          live={server.enabled && statuses.find((state) => state.name === server.name)?.state === 'connected'}
+          onRemove={() => onRemove(server.name)}
+          onToggle={(enabled) => onToggle(server, enabled)}
+          removable={!BUILTIN_MANAGED_SERVERS.includes(server.name as (typeof BUILTIN_MANAGED_SERVERS)[number])}
+          server={server}
+        />
+      ))}
+    </ul>
   )
 }
 

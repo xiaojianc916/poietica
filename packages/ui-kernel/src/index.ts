@@ -24,6 +24,12 @@ export { createUiChannel, type UiChannel } from './channel'
 export { type Contributed, type ContributionPoint, ContributionRegistry, defineContributionPoint } from './contribution'
 export { type CoreReadyContext, defineUiFeature, type UiFeature, type UiFeatureContext } from './feature'
 export { createUiKernel, type UiKernel, type UiKernelOptions } from './kernel'
+export {
+  createDeferredModule,
+  type DeferredModule,
+  type DeferredModuleOptions,
+  useDeferredModule,
+} from './react/deferred-module'
 export { FeatureErrorBoundary } from './react/error-boundary'
 export { useContributions, useCoreStatus, useLayout, useNavigation, useObservable, useService } from './react/hooks'
 export { FeatureScope, KernelProvider, useFeatureId, useKernel } from './react/kernel-context'
