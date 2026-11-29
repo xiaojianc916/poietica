@@ -14,6 +14,7 @@ import type {
   ModelRef,
   ModelRoleInfo,
   PluginInfo,
+  ProviderApi,
   ProviderInfo,
   SettingDescriptor,
   SideTopic,
@@ -188,7 +189,7 @@ export interface LoginIO {
 export interface CustomProviderDef {
   readonly id: string
   readonly name: string
-  readonly api: 'openai-completions' | 'openai-responses' | 'anthropic-messages'
+  readonly api: ProviderApi
   readonly baseUrl: string
   /**
    * 让引擎在每个请求上带一个「这次对话是谁」的头（写进 models.yml 的

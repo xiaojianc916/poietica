@@ -3,6 +3,8 @@
 export interface ProviderDto {
   readonly id: string
   readonly providerType: string
+  /** 旧界面的 API 格式 id（PROVIDER_TYPES 的 value）：自定义服务商回读 models.yml 的 api，其余为 null */
+  readonly wireType: string | null
   readonly baseUrl: string | null
   readonly defaultModel: string | null
   readonly hasApiKey: boolean
@@ -80,6 +82,30 @@ export type CatalogProvider = ModelCatalogData['catalog'][number]
 
 export function modelAlias(providerId: string, modelId: string): string {
   return `${providerId}/${modelId}`
+}
+
+/*
+ * API 格式的两套词汇一份产地：契约（models.yml 里 provider 那一格的 api）与旧界面（PROVIDER_TYPES 的
+ * value）。写只支持这三档 —— 界面上另外三档（kimi / google-genai / vertexai）没有对应的 api，一律按默认
+ * 档写；读回来因此只会是这三个值之一，选项卡上显示的正是实际生效的那一档。
+ */
+const PROVIDER_TYPE_BY_API = {
+  'openai-completions': 'openai',
+  'openai-responses': 'openai_responses',
+  'anthropic-messages': 'anthropic',
+} as const
+
+export type ProviderApiName = keyof typeof PROVIDER_TYPE_BY_API
+
+/** 写路径：界面选的格式 id → models.yml 的 api 名。 */
+export function apiOfProviderType(providerType: string): ProviderApiName {
+  const found = Object.entries(PROVIDER_TYPE_BY_API).find(([, type]) => type === providerType)
+  return (found?.[0] as ProviderApiName | undefined) ?? 'openai-completions'
+}
+
+/** 读路径：models.yml 存的 api 名 → 界面格式 id（编辑已有服务商时那张选项卡要显示的当前值）。 */
+export function providerTypeOfApi(api: ProviderApiName): string {
+  return PROVIDER_TYPE_BY_API[api]
 }
 
 export interface ModelCatalogSnapshot {

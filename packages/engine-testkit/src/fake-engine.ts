@@ -1300,7 +1300,17 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async upsertCustomProvider(def: CustomProviderDef) {
         providers = [
           ...providers.filter((p) => p.id !== def.id),
-          { id: def.id, name: def.name, configured: true, custom: true, authKind: 'api_key', docsUrl: null },
+          {
+            id: def.id,
+            name: def.name,
+            configured: true,
+            custom: true,
+            authKind: 'api_key',
+            docsUrl: null,
+            /* 与 OmpModelsPort 同一条回读语义：定义里写了什么，providers() 就还什么 */
+            api: def.api,
+            baseUrl: def.baseUrl,
+          },
         ]
         change.fire()
       },

@@ -133,23 +133,29 @@ export class OmpModelsPort implements ModelsPort {
       }
       const sorted = [...models].sort(([left], [right]) => left.localeCompare(right))
       /* models.yml 只读一次：逐家 await defined(id) 会把同一份文件读 N 遍 */
-      const custom = await this.d.customProviders.definedMany(sorted.map(([id]) => id))
-      return sorted.map(([id, model]) => ({
-        id,
-        /** omp 的内置目录没有单独的 provider 显示名，官方 TUI 画的也是 id */
-        name: id,
-        /*
-         * omp 知识 #18：`configured` 必须与 omp 自己「这家能不能用」的判据同源，否则界面会把 models.yml
-         * 里写死 apiKey、或声明 `auth: none` 的免密钥服务商误报成没配 —— 真机上入口页因此挂着「还没有配置
-         * 任何模型服务商」，而模型选择器一条不少地列着它们。hasConfiguredAuth 认四类来源，只查 credentials.has 就只认了凭据表这一类。
-         */
-        configured: this.d.registry.hasConfiguredAuth(model),
-        custom: custom.has(id),
-        /** 钥匙那条路；账号登录另走 loginProviders / login（一家可以两条都有） */
-        authKind: 'api_key',
-        /** omp 的目录里没有「文档地址」这一格，如实交 null，不编一个 */
-        docsUrl: null,
-      }))
+      const custom = await this.d.customProviders.entriesMany(sorted.map(([id]) => id))
+      return sorted.map(([id, model]) => {
+        const endpoint = custom.get(id)
+        return {
+          id,
+          /** omp 的内置目录没有单独的 provider 显示名，官方 TUI 画的也是 id */
+          name: id,
+          /*
+           * omp 知识 #18：`configured` 必须与 omp 自己「这家能不能用」的判据同源，否则界面会把 models.yml
+           * 里写死 apiKey、或声明 `auth: none` 的免密钥服务商误报成没配 —— 真机上入口页因此挂着「还没有配置
+           * 任何模型服务商」，而模型选择器一条不少地列着它们。hasConfiguredAuth 认四类来源，只查 credentials.has 就只认了凭据表这一类。
+           */
+          configured: this.d.registry.hasConfiguredAuth(model),
+          custom: endpoint !== undefined,
+          /** 钥匙那条路；账号登录另走 loginProviders / login（一家可以两条都有） */
+          authKind: 'api_key' as const,
+          /** omp 的目录里没有「文档地址」这一格，如实交 null，不编一个 */
+          docsUrl: null,
+          /* 编辑界面靠这两格回填：models.yml 里写的是什么，这里就还什么；内置服务商没有这一格 */
+          api: endpoint?.api ?? null,
+          baseUrl: endpoint?.baseUrl ?? null,
+        }
+      })
     } catch (error) {
       throw toEngineError(error)
     }

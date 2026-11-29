@@ -109,6 +109,7 @@ export {
   ModelRoleInfo,
   PluginInfo,
   Posture,
+  ProviderApi,
   ProviderInfo,
   QueueItem,
   QueueSnapshot,

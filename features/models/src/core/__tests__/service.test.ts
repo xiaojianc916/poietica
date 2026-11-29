@@ -48,8 +48,26 @@ function make(providers: ProviderInfo[] = [], models: ModelInfo[] = [], vault = 
 }
 
 const PROVIDERS: ProviderInfo[] = [
-  { id: 'anthropic', name: 'Anthropic', configured: false, custom: false, authKind: 'api_key', docsUrl: null },
-  { id: 'mine', name: 'Mine', configured: true, custom: true, authKind: 'api_key', docsUrl: null },
+  {
+    id: 'anthropic',
+    name: 'Anthropic',
+    configured: false,
+    custom: false,
+    authKind: 'api_key',
+    docsUrl: null,
+    api: null,
+    baseUrl: null,
+  },
+  {
+    id: 'mine',
+    name: 'Mine',
+    configured: true,
+    custom: true,
+    authKind: 'api_key',
+    docsUrl: null,
+    api: 'openai-completions',
+    baseUrl: 'https://mine.test/v1',
+  },
 ]
 
 describe('models 服务（14 页 §6.5）', () => {

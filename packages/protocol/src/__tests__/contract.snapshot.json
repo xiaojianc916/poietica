@@ -1,5 +1,5 @@
 {
-  "version": 84,
+  "version": 85,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -13488,6 +13488,27 @@
                     "string",
                     "null"
                   ]
+                },
+                "api": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "openai-completions",
+                        "openai-responses",
+                        "anthropic-messages"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "baseUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -13496,7 +13517,9 @@
                 "configured",
                 "custom",
                 "authKind",
-                "docsUrl"
+                "docsUrl",
+                "api",
+                "baseUrl"
               ],
               "additionalProperties": false
             }

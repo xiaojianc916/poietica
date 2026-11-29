@@ -120,12 +120,22 @@ describe('models.yml 的读改写', () => {
     expect(await port.defined('nope')).toBe(true)
   })
 
-  test('definedMany 与 defined 同一判据：一次读文件，只报点名里存在的那些', async () => {
+  test('entriesMany 与 defined 同一判据，并读回端点：一次读文件，只报点名里存在的那些', async () => {
     const dir = tempDir()
     const file = modelsFilePath(dir)
     const port = new CustomProvidersFile({ file, logger: noopLogger, reload: () => undefined })
     await port.upsert({ id: 'have', name: 'Have', api: 'anthropic-messages', baseUrl: 'https://h.test', models: [] })
-    expect([...(await port.definedMany(['have', 'nope']))]).toEqual(['have'])
-    expect((await port.definedMany(['nope'])).size).toBe(0)
+    const entries = await port.entriesMany(['have', 'nope'])
+    expect([...entries.keys()]).toEqual(['have'])
+    expect(entries.get('have')).toEqual({ api: 'anthropic-messages', baseUrl: 'https://h.test' })
+    expect((await port.entriesMany(['nope'])).size).toBe(0)
+  })
+
+  test('entriesMany 把认不得的 api 当成没写', async () => {
+    const dir = tempDir()
+    const file = modelsFilePath(dir)
+    writeFileSync(file, 'providers:\n  odd:\n    api: not-a-real-api\n    baseUrl: https://o.test/v1\n', 'utf8')
+    const port = new CustomProvidersFile({ file, logger: noopLogger, reload: () => undefined })
+    expect((await port.entriesMany(['odd'])).get('odd')).toEqual({ api: null, baseUrl: 'https://o.test/v1' })
   })
 })

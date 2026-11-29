@@ -3,7 +3,8 @@ import path from 'node:path'
 import { stringifyYamlConfig } from '@oh-my-pi/pi-utils'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
 import { writeFileAtomic } from '@poietica/fs-kit'
-import type { CustomProviderDef } from '@poietica/runtime-protocol'
+import type { CustomProviderDef, ProviderApi } from '@poietica/runtime-protocol'
+import { ProviderApi as ProviderApiSchema } from '@poietica/runtime-protocol'
 
 /*
  * models.yml 的读写：用户自建的 provider 定义住在那里（<ompAgentDir>/models.yml）。omp 的 SDK 只给了读者，
@@ -14,6 +15,23 @@ import type { CustomProviderDef } from '@poietica/runtime-protocol'
 interface ModelsFile {
   readonly [key: string]: unknown
   readonly providers?: Record<string, unknown>
+}
+
+/** 一家自定义 provider 在文件里声明的端点（界面回填 API 格式与 Base URL 用）；没写的那一栏是 null */
+export interface CustomProviderEndpoint {
+  readonly api: ProviderApi | null
+  readonly baseUrl: string | null
+}
+
+/* 手写的 api 可能是契约认不得的值：那一格按「没写」处理，不让一条怪值把整张 provider 表打掉。 */
+function endpointOf(entry: unknown): CustomProviderEndpoint {
+  const record =
+    entry !== null && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>) : {}
+  const api = ProviderApiSchema.safeParse(record.api)
+  return {
+    api: api.success ? api.data : null,
+    baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : null,
+  }
 }
 
 /** omp 的 models.yml 路径（model-registry.ts：path.join(getAgentDir(), 'models.yml')） */
@@ -71,19 +89,19 @@ export class CustomProvidersFile {
   }
 
   /**
-   * 一批 id 的「自定义 provider」判据：整份 models.yml 只读一次。
+   * 一批 id 的「自定义 provider」判据与端点：整份 models.yml 只读一次。
    * providers() 是逐家渲染的，逐家调 defined() 会把同一份文件读 N 遍。
    */
-  async definedMany(ids: readonly string[]): Promise<ReadonlySet<string>> {
+  async entriesMany(ids: readonly string[]): Promise<ReadonlyMap<string, CustomProviderEndpoint>> {
     const document = await readModelsFile(this.d.file)
-    const custom = new Set<string>()
+    const found = new Map<string, CustomProviderEndpoint>()
     const providers = document.providers
-    if (providers === undefined) return custom
+    if (providers === undefined) return found
     for (const id of ids) {
       /* 与 defined() 同一条 `in` 判据，只是不再为每个 id 各读一遍文件 */
-      if (id in providers) custom.add(id)
+      if (id in providers) found.set(id, endpointOf(providers[id]))
     }
-    return custom
+    return found
   }
 
   /** 规则 2 + 规则 3：原子写，然后让 registry 重读 */

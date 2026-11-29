@@ -36,7 +36,7 @@ const ADD_PROVIDER = '__add_provider__'
 const PROVIDER_TYPES: SelectOption[] = [
   { value: 'openai', label: 'OpenAI Chat' },
   { value: 'openai_responses', label: 'OpenAI Responses' },
-  { value: 'anthropic', label: 'Anthropic Messages (/v1/messages)' },
+  { value: 'anthropic', label: 'Anthropic Messages' },
   { value: 'kimi', label: 'Kimi' },
   { value: 'google-genai', label: 'Google GenAI' },
   { value: 'vertexai', label: 'Vertex AI' },
@@ -798,7 +798,8 @@ function ProviderForm({
   readonly onDelete?: () => void
 }) {
   const [name, setName] = useState(current?.provider.id ?? '')
-  const [providerType, setProviderType] = useState(current?.provider.providerType ?? 'openai')
+  /* 回填的是 models.yml 里实际存着的那一档（providerType 只是「自定义 / 内置」的分类，不是 API 格式） */
+  const [providerType, setProviderType] = useState(current?.provider.wireType ?? 'openai')
   const [apiKey, setApiKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(current?.provider.baseUrl ?? '')
   const [models, setModels] = useState<ModelDraft[]>(() =>

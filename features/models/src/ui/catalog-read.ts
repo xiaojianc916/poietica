@@ -1,5 +1,11 @@
 import type { ModelInfo, ProviderInfo } from '../contract'
-import type { CatalogProviderDto, ModelCatalogData, ModelDto, ProviderDto } from './model-catalog'
+import {
+  type CatalogProviderDto,
+  type ModelCatalogData,
+  type ModelDto,
+  type ProviderDto,
+  providerTypeOfApi,
+} from './model-catalog'
 
 /*
  * 「模型」页要的那一张表（providers / models / catalog / defaultModel）由三条契约方法折出来。
@@ -9,7 +15,9 @@ function toProvider(provider: ProviderInfo): ProviderDto {
   return {
     id: provider.id,
     providerType: provider.custom ? 'custom' : 'builtin',
-    baseUrl: null,
+    /* 编辑表单要用它回填「API 格式」：那一格显示的是 models.yml 里实际存着的格式，不是占位符 */
+    wireType: provider.api === null ? null : providerTypeOfApi(provider.api),
+    baseUrl: provider.baseUrl,
     defaultModel: null,
     hasApiKey: provider.configured,
     status: provider.configured ? 'configured' : 'unconfigured',

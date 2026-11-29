@@ -206,6 +206,10 @@ export const UsageSample = z.object({
 })
 export type UsageSample = z.infer<typeof UsageSample>
 
+/** 服务商的 API 格式（models.yml 里 provider 那一格的 api）：契约能表达的只有这三档。 */
+export const ProviderApi = z.enum(['openai-completions', 'openai-responses', 'anthropic-messages'])
+export type ProviderApi = z.infer<typeof ProviderApi>
+
 export const ProviderInfo = z.object({
   id: z.string(),
   name: z.string(),
@@ -213,6 +217,10 @@ export const ProviderInfo = z.object({
   custom: z.boolean(),
   authKind: z.enum(['api_key', 'none']),
   docsUrl: z.string().nullable(),
+  /** 自定义服务商在 models.yml 里声明的 API 格式；内置服务商（或那一格没写）为 null */
+  api: ProviderApi.nullable(),
+  /** 自定义服务商在 models.yml 里声明的端点；内置服务商（或那一格没写）为 null */
+  baseUrl: z.string().nullable(),
 })
 /**
  * 一家可以用账号登录的服务商（omp 的 getOAuthProviders：Claude Pro/Max、ChatGPT/Codex、GitHub Copilot、Gemini CLI……）。

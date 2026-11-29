@@ -1,5 +1,10 @@
 import type { ModelsApi } from './api'
-import type { ModelCatalogData, ModelCatalogOperation, ModelCatalogPort } from './model-catalog'
+import {
+  apiOfProviderType,
+  type ModelCatalogData,
+  type ModelCatalogOperation,
+  type ModelCatalogPort,
+} from './model-catalog'
 
 /* ModelCatalogPort 在 models 契约上的实现：读写都落在 models 契约上，快照的取数与缓存由 `ModelsApi` 统一管
  * （每一次进入这一页都会新建一个 store，缓存放在 api 那一层才能跨挂载复用）。 */
@@ -12,12 +17,7 @@ async function saveCustomProvider(
   await api.upsertCustomProvider({
     id,
     name: id,
-    api:
-      source.providerType === 'anthropic'
-        ? 'anthropic-messages'
-        : source.providerType === 'openai_responses'
-          ? 'openai-responses'
-          : 'openai-completions',
+    api: apiOfProviderType(source.providerType),
     baseUrl: source.baseUrl ?? '',
     models: source.models.map((model) => {
       const capabilities = new Set(model.capabilities ?? [])
