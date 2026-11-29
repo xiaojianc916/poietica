@@ -34,6 +34,7 @@ function recordingLogger(): Logger & { readonly records: LogRecord[] } {
     error: (msg, data) => {
       records.push({ level: 'error', msg, data: data ?? {} })
     },
+    enabled: () => true,
     child: () => logger,
   }
   return logger
@@ -90,7 +91,8 @@ describe('omp notice 上屏规则（R-09）', () => {
     const logged = logger.records.find((record) => record.msg === 'omp notice')
     expect(logged?.level).toBe('debug')
     expect(logged?.data.source).toBe('xdev')
-    expect(String(logged?.data.message)).toContain('mounted')
+    expect(logged?.data.chars).toBe('xd://: mounted mcp__chrome_devtools_click'.length)
+    expect(logged?.data).not.toHaveProperty('message')
   })
 
   test('N2 warning 级 notice 照常上屏', async () => {

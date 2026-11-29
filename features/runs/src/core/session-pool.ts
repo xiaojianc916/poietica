@@ -89,7 +89,14 @@ type Slot = OpeningSlot | LiveSlot
     }
     this.slots.delete(threadId)
     slot.subscription.dispose()
+    const sessionId = slot.session.sessionId
     await this.disposeQuietly(threadId, slot.session)
+    this.d.logger.info('session closed', {
+      event: 'session.closed',
+      traceId: threadId,
+      sessionId,
+      status: 'closed',
+    })
     this.d.onReleased(threadId)
   }
 
@@ -168,6 +175,12 @@ type Slot = OpeningSlot | LiveSlot
       lastUsed: this.d.clock.now(),
     }
     this.slots.set(threadId, live)
+    this.d.logger.info('session opened', {
+      event: 'session.opened',
+      traceId: threadId,
+      sessionId: session.sessionId,
+      status: 'opened',
+    })
     await this.evictOverflow(threadId)
     return session
   }
@@ -194,9 +207,14 @@ type Slot = OpeningSlot | LiveSlot
   }
 
   private async disposeQuietly(threadId: string, session: EngineSession): Promise<void> {
-    await session
-      .dispose()
-      .catch((err: unknown) => this.d.logger.warn('session dispose failed', { threadId, error: String(err) }))
+    await session.dispose().catch((err: unknown) =>
+      this.d.logger.warn('session dispose failed', {
+        event: 'session.dispose_failed',
+        traceId: threadId,
+        sessionId: session.sessionId,
+        error: err,
+      }),
+    )
   }
 
   private async sweep(): Promise<void> {

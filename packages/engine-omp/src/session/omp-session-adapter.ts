@@ -207,10 +207,10 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
   const broker = new InteractionBroker(
     () => systemClock.now(),
     (error) =>
-      input.logger.error('interaction listener threw', {
+      input.logger.warn('interaction listener threw', {
+        event: 'interaction.listener.failed',
         sessionId: session.sessionId,
-        error: error instanceof Error ? error.message : String(error),
-        ...(error instanceof Error && error.stack !== undefined ? { stack: error.stack } : {}),
+        error,
       }),
   )
   /*
@@ -273,13 +273,16 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
     try {
       breakdown = computeSessionContextBreakdown(session as unknown as BreakdownSession)
     } catch (cause) {
-      input.logger.warn('context breakdown failed', { error: String(cause) })
+      input.logger.warn('context breakdown failed', { event: 'session.context_breakdown.failed', error: cause })
     }
     let stats: OmpUsageStatisticsLike | undefined
     try {
       stats = session.sessionManager.getUsageStatistics?.()
     } catch (cause) {
-      input.logger.warn('session usage statistics failed', { error: String(cause) })
+      input.logger.warn('session usage statistics failed', {
+        event: 'session.usage_statistics.failed',
+        error: cause,
+      })
     }
     return toContextUsage(session.getContextUsage(), breakdown, stats)
   }
@@ -488,7 +491,11 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
       pendingWrites.set(toolCallId, {
         turn: projector.turnOrdinal,
         before: captureBefore(cwd, paths).catch((error: unknown) => {
-          input.logger.warn('file change capture failed', { tool: toolName, error: describeError(error) })
+          input.logger.warn('file change capture failed', {
+            event: 'tool.file_change.capture_failed',
+            tool: toolName,
+            error: describeError(error),
+          })
           return new Map<string, string | null | undefined>()
         }),
       })
@@ -501,7 +508,11 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
         const changes = await changesOf(session.sessionManager.getCwd(), toolName, result, await held.before)
         for (const change of changes) ompSession.emitFileChanged({ turn: held.turn, ...change })
       } catch (error) {
-        input.logger.warn('file change settle failed', { tool: toolName, error: describeError(error) })
+        input.logger.warn('file change settle failed', {
+          event: 'tool.file_change.settle_failed',
+          tool: toolName,
+          error: describeError(error),
+        })
       }
     },
   }
@@ -530,7 +541,7 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
     try {
       ompSession.requestTimeline(todos.sync(session.getTodoPhases()))
     } catch (error) {
-      input.logger.warn('todo sync failed', { error: describeError(error) })
+      input.logger.warn('todo sync failed', { event: 'session.todo_sync.failed', error: describeError(error) })
     }
   }
   let jobTimer: ReturnType<typeof setTimeout> | null = null
@@ -541,7 +552,10 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
       /* null = 作业管理器没开：没有快照不等于作业都没了，不对账（否则会把跑着的全标成 lost） */
       if (snapshot !== null && snapshot !== undefined) ompSession.requestTimeline(jobs.reconcile(snapshot))
     } catch (error) {
-      input.logger.warn('background job sync failed', { error: describeError(error) })
+      input.logger.warn('background job sync failed', {
+        event: 'session.background_jobs.sync_failed',
+        error: describeError(error),
+      })
     }
     if (jobTimer === null && jobs.hasRunning && !closed) {
       const timer = setTimeout(() => {
@@ -955,7 +969,7 @@ async function autosaveApprovedPlanOf(
       planContent,
     })
   } catch (error) {
-    d.logger.warn('plan autosave failed', { error: String(error) })
+    d.logger.warn('plan autosave failed', { event: 'plan.autosave.failed', error })
   }
 }
 
@@ -1101,7 +1115,13 @@ function dispatchOmpEvent(event: Record<string, unknown>, pump: EventPump): void
       session.requestTimeline(projector.retryStart(retryStartOf(event)))
       break
     case 'auto_retry_end':
-      if (event.success === true) pump.logger.info('omp auto retry succeeded', { attempt: event.attempt ?? null })
+      if (event.success === true) {
+        pump.logger.info('omp auto retry succeeded', {
+          event: 'engine.auto_retry.succeeded',
+          attempt: event.attempt ?? null,
+          status: 'completed',
+        })
+      }
       session.requestTimeline(projector.retryEnd(retryEndOf(event)))
       break
     default:
@@ -1125,8 +1145,25 @@ function applyMessageUpdate(event: Record<string, unknown>, pump: EventPump): vo
   if (typeof delta !== 'string') return
   /* 块在这条助手消息 content 里的下标：帧号由它派生，重开之后历史那条路给出同一个号（frame-ids.ts） */
   const index = typeof assistant?.contentIndex === 'number' ? assistant.contentIndex : undefined
+  if (pump.logger.enabled('debug')) {
+    pump.logger.debug('stream delta', {
+      event: 'stream.delta',
+      kind: deltaType,
+      chars: delta.length,
+      ...(index === undefined ? {} : { contentIndex: index }),
+    })
+  }
   if (deltaType === 'text_delta') session.requestTimeline(projector.textDelta(delta, index))
   else if (deltaType === 'thinking_delta') session.requestTimeline(projector.thinkingDelta(delta, index))
+}
+
+/** 工具的 debug 事件名与状态：与时间线的开始 / 增量 / 结束三态一一对应（不写参数或结果） */
+function toolLogFields(eventType: string, event: Record<string, unknown>): { event: string; status: string } {
+  if (eventType === 'tool_execution_start') return { event: 'tool.started', status: 'started' }
+  if (eventType === 'tool_execution_update') return { event: 'tool.updated', status: 'running' }
+  return event.isError === true
+    ? { event: 'tool.failed', status: 'failed' }
+    : { event: 'tool.completed', status: 'completed' }
 }
 
 /** 工具开始 / 增量 / 结束：同一格按 toolCallId 整格替换 */
@@ -1134,6 +1171,9 @@ function applyToolEvent(eventType: string, event: Record<string, unknown>, pump:
   const { session, projector } = pump
   const toolCallId = String(event.toolCallId)
   const toolName = String(event.toolName)
+  if (pump.logger.enabled('debug')) {
+    pump.logger.debug('tool event', { ...toolLogFields(eventType, event), toolName, toolCallId })
+  }
   if (eventType === 'tool_execution_start') {
     /* 抢在工具动文件之前抄下旧正文（file-changes.ts 的头注）：这个 await 不能省，写完之后就拿不到了 */
     pump.fileChanges.capture(toolCallId, toolName, event.args)
@@ -1175,7 +1215,12 @@ function applyNotice(event: Record<string, unknown>, pump: EventPump): void {
   const message = String(event.message)
   const source = typeof event.source === 'string' ? event.source : undefined
   if (level === 'info') {
-    pump.logger.debug('omp notice', { source: source ?? null, message })
+    /* omp 的 info notice 是 TUI 状态栏文本，可能带正文片段：只留来源与长度 */
+    pump.logger.debug('omp notice', {
+      event: 'engine.notice',
+      source: source ?? null,
+      chars: message.length,
+    })
     return
   }
   pump.session.requestTimeline(pump.projector.notice(level, message, source))

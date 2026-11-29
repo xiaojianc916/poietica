@@ -23,7 +23,8 @@ export class EventFaults {
     }
     this.#reported.add(eventType)
     this.logger.warn('omp event projection failed', {
-      eventType,
+      event: 'engine.event_projection.failed',
+      ompEvent: eventType,
       turn: this.turnOrdinal(),
       ...detail,
       error: describeError(error),
@@ -34,6 +35,7 @@ export class EventFaults {
   settle(): void {
     if (this.#suppressed > 0) {
       this.logger.warn('omp event projection failures suppressed', {
+        event: 'engine.event_projection.suppressed',
         turn: this.turnOrdinal(),
         count: this.#suppressed,
       })

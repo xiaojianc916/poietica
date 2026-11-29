@@ -52,7 +52,7 @@ export interface CoreSupervisorOptions {
   readonly baseEnv: () => Readonly<Record<string, string | undefined>>
   readonly protocolVersion: number
   readonly logger: Logger
-  /** Core 的意外输出（stderr 行、stdout 杂散文本）；Core 的结构化日志由 Core 自己写 core.log */
+  /** Core 的意外输出（stderr 行、stdout 杂散文本）；Core 的结构化日志由 Core 自己写 `logs/core-YYYY-MM-DD.jsonl` */
   readonly coreOutput: CoreOutputSink
   readonly onRequest: (method: string, params: unknown, ctx: InboundContext) => Promise<unknown>
   readonly onNotification: (method: string, params: unknown) => void
@@ -162,7 +162,7 @@ export class CoreSupervisor {
         ...(this.o.kill === undefined ? {} : { kill: this.o.kill }),
       })
     } catch (e) {
-      this.o.logger.warn('残留进程清理失败，继续启动', { error: String(e) })
+      this.o.logger.warn('残留进程清理失败，继续启动', { event: 'core.reap.failed', error: e })
       this.reaped = []
     }
   }
@@ -199,7 +199,7 @@ export class CoreSupervisor {
       /* 走注入的 clock：默认是 systemClock（生产行为不变），测试注入 fakeClock 时不必真等满 10 秒 */
       await withTimeout(this.stopped.promise, STOP_GRACE_MS, () => new Error('stop timeout'), this.clock)
     } catch {
-      this.o.logger.warn('core did not exit in time, killing')
+      this.o.logger.warn('core did not exit in time, killing', { event: 'core.stop_timeout' })
       if (child.pid !== undefined) await (this.o.kill ?? killTree)(child.pid)
       await withTimeout(this.stopped.promise, 2_000, () => new Error('kill timeout'), this.clock).catch(() => undefined)
     }
@@ -215,7 +215,10 @@ export class CoreSupervisor {
    */
   async reapOrphans(): Promise<void> {
     if (this.state !== 'stopped') {
-      this.o.logger.warn('reapOrphans 只能在 stop() 之后调用，跳过', { state: this.state })
+      this.o.logger.error('reapOrphans 只能在 stop() 之后调用，跳过', {
+        event: 'core.reap_orphans_too_early',
+        state: this.state,
+      })
       return
     }
     const list = this.o.listProcesses ?? (() => listCoreProcesses(this.o.coreExe))
@@ -224,18 +227,20 @@ export class CoreSupervisor {
       const stale = findStaleCoreProcesses(processes, undefined, this.o.coreExe)
       if (stale.length === 0) return
       this.o.logger.info('清理 Core 派发的 omp 后台进程', {
-        processes: stale.map((s) => ({ pid: s.pid, what: s.what })),
+        event: 'core.orphans.cleanup',
+        count: stale.length,
+        pids: stale.map((s) => s.pid),
       })
       const kill = this.o.kill ?? killTree
       await Promise.all(
         stale.map((s) =>
           kill(s.pid).catch((e: unknown) =>
-            this.o.logger.warn('清理 omp 后台进程失败', { pid: s.pid, error: String(e) }),
+            this.o.logger.warn('清理 omp 后台进程失败', { event: 'core.orphans.kill_failed', pid: s.pid, error: e }),
           ),
         ),
       )
     } catch (e) {
-      this.o.logger.warn('清点 omp 后台进程失败', { error: String(e) })
+      this.o.logger.warn('清点 omp 后台进程失败', { event: 'core.orphans.list_failed', error: e })
     }
   }
 
@@ -316,7 +321,7 @@ export class CoreSupervisor {
       await this.launch()
     } catch (e) {
       if (this.stale(gen)) return
-      this.o.logger.error('core launch failed', { error: String(e) })
+      this.o.logger.error('core launch failed', { event: 'core.launch_failed', error: e })
       /* 进程已经 spawn 出来（抛错发生在接线阶段）：杀掉它，由它的 'exit' 走 onExit；否则直接记一次崩溃 */
       const child = this.child
       if (child?.pid !== undefined && child.exitCode === null) {
@@ -385,7 +390,11 @@ export class CoreSupervisor {
       this.onExit(gen, code, signal)
     }
     child.once('error', (err) => {
-      this.o.logger.error('core spawn error', { error: String(err), spawned: child.pid !== undefined })
+      this.o.logger.error('core spawn error', {
+        event: 'core.spawn_failed',
+        error: err,
+        spawned: child.pid !== undefined,
+      })
       ready.reject(err)
       if (child.pid === undefined) end(null, null)
     })
@@ -404,7 +413,7 @@ export class CoreSupervisor {
         await this.killChild(child)
         return
       }
-      this.o.logger.error('core did not become ready', { error: String(e) })
+      this.o.logger.error('core did not become ready', { event: 'core.ready_timeout', error: e })
       /* 只有真的等满了才是 start_timeout；spawn 失败已经由上面的出口按崩溃处理过了 */
       if (child.pid !== undefined && this.reason === null) this.reason = 'start_timeout'
       await this.killChild(child)
@@ -415,7 +424,11 @@ export class CoreSupervisor {
       return
     }
     if (payload.protocolVersion !== this.o.protocolVersion) {
-      this.o.logger.error('protocol mismatch', { core: payload.protocolVersion, host: this.o.protocolVersion })
+      this.o.logger.error('protocol mismatch', {
+        event: 'core.protocol_mismatch',
+        core: payload.protocolVersion,
+        host: this.o.protocolVersion,
+      })
       this.fail('protocol_mismatch')
       if (child.pid !== undefined) await (this.o.kill ?? killTree)(child.pid)
       return
@@ -425,11 +438,14 @@ export class CoreSupervisor {
      * （崩溃退避重启不清残留，记 null）；hostUptimeMs = Host 进程起来到此刻 —— 用户眼里「界面什么时候有内容」就是它。
      */
     this.o.logger.info('core ready', {
+      event: 'core.ready',
       ...payload,
       pid: child.pid,
+      durationMs: this.clock.now() - spawnedAt,
       readyMs: this.clock.now() - spawnedAt,
       reapMs: this.reapMs,
       hostUptimeMs: Math.round(process.uptime() * 1000),
+      status: 'ready',
     })
     this.reason = null
     this.consecutiveCrashes = 0
@@ -455,7 +471,7 @@ export class CoreSupervisor {
     this.peer?.dispose()
     this.peer = undefined
     this.child = undefined
-    this.o.logger.info('core exited', { code, signal, state: this.state })
+    this.o.logger.info('core exited', { event: 'core.exited', code, signal, state: this.state })
     if (this.state === 'stopping') {
       this.stopped?.resolve()
       return
@@ -499,6 +515,13 @@ export class CoreSupervisor {
     const delay = BACKOFF_MS[Math.min(attempt - 1, BACKOFF_MS.length - 1)]!
     this.reapMs = null
     if (this.reason === null) this.reason = 'crashed'
+    this.o.logger.warn('core crashed; restarting after backoff', {
+      event: 'core.crashed',
+      attempt,
+      delayMs: delay,
+      crashesInWindow: this.crashes.length,
+      reason: this.reason,
+    })
     this.setState('restarting')
     this.restartTimer = this.clock.setTimeout(() => {
       this.restartTimer = undefined
@@ -508,6 +531,7 @@ export class CoreSupervisor {
 
   private fail(reason: CoreFailureReason): void {
     this.reason = reason
+    this.o.logger.error('core failed', { event: 'core.failed', reason })
     this.setState('failed')
   }
 

@@ -106,7 +106,7 @@ export class WindowRegistry {
         })
       } catch (e) {
         // 非 Windows、或系统不认这个组合：图标退化可以接受，但日志里要留一条
-        this.o.logger.warn('setAppDetails failed', { error: String(e) })
+        this.o.logger.warn('setAppDetails failed', { event: 'host.window.app_details_failed', error: e })
       }
     }
     /* 安装版走 poietica-app://shell（P-06：file:// 没有 V8 代码缓存）；导航守卫与加载用同一个地址 */
@@ -121,7 +121,7 @@ export class WindowRegistry {
     })
     win.on('unresponsive', () => {
       this.unresponsive = true
-      this.o.logger.warn('renderer unresponsive')
+      this.o.logger.warn('renderer unresponsive', { event: 'host.window.unresponsive' })
     })
     win.on('responsive', () => {
       this.unresponsive = false
@@ -142,7 +142,11 @@ export class WindowRegistry {
     wc.on('will-attach-webview', (event) => event.preventDefault())
     // 渲染进程崩溃：记录并在 1 秒后重新加载（RpcHub 会因为导航而换新的对端）
     wc.on('render-process-gone', (_event, details) => {
-      this.o.logger.error('render process gone', { reason: details.reason, exitCode: details.exitCode })
+      this.o.logger.error('render process gone', {
+        event: 'host.renderer.crashed',
+        reason: details.reason,
+        exitCode: details.exitCode,
+      })
       if (details.reason !== 'clean-exit') {
         setTimeout(() => {
           if (!win.isDestroyed()) win.reload()

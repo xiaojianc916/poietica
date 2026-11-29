@@ -29,7 +29,7 @@ export function createCommandService(
       try {
         await c.run(args)
       } catch (e) {
-        logger.error('command failed', { id, error: String(e) })
+        logger.warn('command failed', { event: 'ui.command.failed', id, error: e })
         banners.error(e, `命令“${c.title}”执行失败`)
       }
     },

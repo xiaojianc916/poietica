@@ -132,9 +132,9 @@ async function startPersistentWorkers(o: {
       handlers: o.workflowHandlers,
       logger: o.logger,
     })
-    if (resumed > 0) o.logger.info('workflows resumed', { count: resumed })
+    if (resumed > 0) o.logger.info('workflows resumed', { event: 'core.workflows.resumed', count: resumed })
   } catch (error) {
-    o.logger.warn('workflow resume failed', { error: String(error) })
+    o.logger.warn('workflow resume failed', { event: 'core.workflows.resume_failed', error })
   }
   if (o.jobHandlers.length === 0) return undefined
   const runner = createJobRunner({
@@ -144,7 +144,9 @@ async function startPersistentWorkers(o: {
     clock: o.clock,
   })
   runner.start()
-  void runner.tick().catch((error: unknown) => o.logger.warn('job tick failed', { error: String(error) }))
+  void runner
+    .tick()
+    .catch((error: unknown) => o.logger.warn('job tick failed', { event: 'core.jobs.tick_failed', error }))
   return runner
 }
 
@@ -308,7 +310,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         await h.fn()
       } catch (e) {
         if (aborted()) return
-        log.error('onReady hook failed', { module: h.moduleId, error: String(e) })
+        log.warn('onReady hook failed', { event: 'core.on_ready.failed', module: h.moduleId, error: e })
         getPeer().notify('core.notice', { level: 'error', message: `${h.moduleId} 初始化未完成：${String(e)}` })
       }
     }
@@ -322,17 +324,25 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       budget,
       () => new Error('startup abort timeout'),
       opts.clock,
-    ).catch(() => log.warn('startup step did not yield before shutdown'))
+    ).catch(() => log.warn('startup step did not yield before shutdown', { event: 'core.startup.abort_timeout' }))
   }
 
   async function startModules(): Promise<void> {
     // 先建立 RPC 对端：setup 期间模块就可以 emit 通知（Host 会照常广播）
+    const strayNotifications = new Map<string, number>()
     peer = new RpcPeer({
       name: 'core',
       transport: opts.transport,
       logger: opts.logger.child({ scope: 'rpc' }),
       onRequest,
-      onNotification: (method) => log.warn('unexpected notification from host', { method }),
+      onNotification: (method) => {
+        /* 不该出现的通知按方法去重：对端有 bug 时不该按消息条数刷日志 */
+        const count = (strayNotifications.get(method) ?? 0) + 1
+        strayNotifications.set(method, count)
+        if (count === 1 || count % 100 === 0) {
+          log.warn('unexpected notification from host', { event: 'core.stray_notification', method, count })
+        }
+      },
     })
     opts.transport.onClose((reason) => {
       void shutdown(`transport closed: ${reason}`)
@@ -410,7 +420,14 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await m.setup(ctx)
       if (aborted()) return
-      log.info('module ready', { module: m.id, ms: opts.clock.now() - t0 })
+      const durationMs = opts.clock.now() - t0
+      log.info('module ready', {
+        event: 'core.module.ready',
+        module: m.id,
+        durationMs,
+        ms: durationMs,
+        status: 'ready',
+      })
     }
     if (opts.outboxDispatch !== false && outboxHandlerMap.size > 0 && dataMode.mode !== 'readOnly') {
       outboxDispatcher = createOutboxDispatcher({
@@ -420,7 +437,9 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         clock: opts.clock,
       })
       outboxDispatcher.start()
-      void outboxDispatcher.tick().catch((error: unknown) => log.warn('outbox tick failed', { error: String(error) }))
+      void outboxDispatcher
+        .tick()
+        .catch((error: unknown) => log.warn('outbox tick failed', { event: 'core.outbox.tick_failed', error }))
     }
     if (dataMode.mode !== 'readOnly') {
       jobRunner = await startPersistentWorkers({
@@ -443,7 +462,15 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       protocolVersion: opts.protocolVersion,
       engineVersion: opts.engineVersion,
     })
-    log.info('core ready', { modules: sorted.length, dataMode: dataMode.mode })
+    log.info('core ready', {
+      event: 'core.ready',
+      coreVersion: opts.coreVersion,
+      engineVersion: opts.engineVersion,
+      protocolVersion: opts.protocolVersion,
+      modules: sorted.length,
+      dataMode: dataMode.mode,
+      status: 'ready',
+    })
     notifyReadOnly()
   }
 
@@ -476,7 +503,11 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     // Retired module data is retained: removing it before backup would risk user data.
     const plan: MigrationPlan = planMigrations(opened, modules)
     if (plan.tooNew.length > 0) {
-      log.warn('database is newer than this build, opening read-only', { modules: plan.tooNew })
+      log.error('database is newer than this build, opening read-only', {
+        event: 'data.too_new',
+        modules: plan.tooNew,
+        status: 'failed',
+      })
       return reopenReadonly(opened, 'data_too_new')
     }
     if (plan.pending.length === 0) {
@@ -497,7 +528,11 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     try {
       runMigrations(opened, modules, () => opts.clock.now())
     } catch (e) {
-      log.error('migration failed, rolled back; opening read-only', { error: String(e) })
+      log.error('migration failed, rolled back; opening read-only', {
+        event: 'data.migration.failed',
+        error: e,
+        status: 'failed',
+      })
       if (opts.databaseFile === ':memory:') throw e
       return reopenReadonly(opened, 'migration_failed')
     }
@@ -510,9 +545,13 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     if (backup === null) return
     try {
       discardBackup(backup)
-      log.info('migration finished, pre-migration backup removed', { backup })
+      log.info('migration finished, pre-migration backup removed', {
+        event: 'data.migration.completed',
+        backup,
+        status: 'completed',
+      })
     } catch (error) {
-      log.warn('pre-migration backup not removed', { backup, error: String(error) })
+      log.warn('pre-migration backup not removed', { event: 'data.migration.backup_kept', backup, error })
     }
   }
 
@@ -523,7 +562,11 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       keep: opts.backupKeep ?? DEFAULT_BACKUP_KEEP,
       now: () => opts.clock.now(),
     })
-    log.info('database backed up before migration', { backup, pending: plan.pending })
+    log.info('database backed up before migration', {
+      event: 'data.migration.backup',
+      backup,
+      pending: plan.pending,
+    })
     return backup
   }
 
@@ -542,7 +585,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     outboxDispatcher = undefined
     jobRunner?.stop()
     jobRunner = undefined
-    log.info('shutting down', { reason })
+    log.info('shutting down', { event: 'core.stopping', reason, status: 'stopping' })
     // 总截止时间：所有分阶段预算都必须从这里算，Host 的宽限期比它更长（R-05 §3.3）
     const deadline = opts.clock.now() + CORE_SHUTDOWN_BUDGET_MS
     const remaining = (cap: number): number => Math.max(0, Math.min(cap, deadline - opts.clock.now()))
@@ -566,12 +609,15 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   async function drainInflight(budget: number): Promise<void> {
     if (inflight <= 0) return
     if (budget <= 0) {
-      log.warn('shutdown budget exhausted, skipping inflight drain', { inflight })
+      log.warn('shutdown budget exhausted, skipping inflight drain', {
+        event: 'core.shutdown.budget_exhausted',
+        inflight,
+      })
       return
     }
     drained = new Deferred<void>()
     await withTimeout(drained.promise, budget, () => new Error('drain timeout'), opts.clock).catch(() =>
-      log.warn('in-flight requests did not finish', { inflight }),
+      log.warn('in-flight requests did not finish', { event: 'core.shutdown.inflight_timeout', inflight }),
     )
   }
 
@@ -581,13 +627,17 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     for (const h of [...shutdownHooks].reverse()) {
       const budget = remaining(SHUTDOWN_HOOK_TIMEOUT_MS)
       if (budget === 0) {
-        log.warn('shutdown budget exhausted, skipping hook', { module: h.moduleId })
+        log.warn('shutdown budget exhausted, skipping hook', {
+          event: 'core.shutdown.hook_skipped',
+          module: h.moduleId,
+        })
         continue
       }
       /* 逆拓扑序串行：依赖方先收、被依赖方后收；并发会让预算与依赖顺序都失去意义。 */
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await withTimeout(Promise.resolve().then(h.fn), budget, () => new Error('timeout'), opts.clock).catch(
-        (e: unknown) => log.warn('onShutdown hook failed', { module: h.moduleId, error: String(e) }),
+        (e: unknown) =>
+          log.warn('onShutdown hook failed', { event: 'core.shutdown.hook_failed', module: h.moduleId, error: e }),
       )
     }
   }
@@ -598,7 +648,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       try {
         d.dispose()
       } catch (e) {
-        log.warn('dispose failed', { error: String(e) })
+        log.warn('dispose failed', { event: 'core.dispose.failed', error: e })
       }
     }
   }
@@ -607,7 +657,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   async function disposeEngine(remaining: (cap: number) => number): Promise<void> {
     const budget = Math.max(ENGINE_DISPOSE_FLOOR_MS, remaining(Number.POSITIVE_INFINITY))
     await withTimeout(opts.engine.dispose(), budget, () => new Error('engine dispose timeout'), opts.clock).catch(
-      (e: unknown) => log.warn('engine dispose failed', { error: String(e) }),
+      (e: unknown) => log.warn('engine dispose failed', { event: 'core.engine.dispose_failed', error: e }),
     )
   }
 

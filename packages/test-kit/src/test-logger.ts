@@ -32,6 +32,7 @@ export function createTestLogger(): TestLogger {
       info: (msg, data) => emit('info', msg, data),
       warn: (msg, data) => emit('warn', msg, data),
       error: (msg, data) => emit('error', msg, data),
+      enabled: () => true,
       child: (more) => make({ ...bindings, ...more }),
     }
   }

@@ -197,13 +197,18 @@ export function createScheduler(d: {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await launch(a)
         } catch (e) {
-          logger.error('automation tick failed', { automationId: a.id, error: String(e) })
+          logger.warn('automation tick failed', {
+            event: 'automations.tick.failed',
+            automationId: a.id,
+            error: e,
+          })
           try {
             failedToDispatch(a, e instanceof Error ? e.message : String(e))
           } catch (settleError) {
             logger.error('automation dispatch failure settlement failed', {
+              event: 'automations.settle.failed',
               automationId: a.id,
-              error: String(settleError),
+              error: settleError,
             })
             repo.releaseClaim(a.id, clock.now())
           }
@@ -213,7 +218,7 @@ export function createScheduler(d: {
     start() {
       return clock.setInterval(() => {
         void this.tick().catch((e: unknown) => {
-          logger.error('automation tick failed', { error: String(e) })
+          logger.error('automation tick failed', { event: 'automations.tick.failed', error: e })
         })
       }, TICK_MS)
     },

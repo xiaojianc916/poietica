@@ -28,9 +28,21 @@ function log(message: string): void {
 
 function fail(message: string): never {
   console.error(`[smoke] ❌ ${message}`)
-  dumpTail(path.join(APP_DATA, 'logs', 'main.log'))
-  dumpTail(path.join(APP_DATA, 'logs', 'core.log'))
+  dumpLatestLogs('main')
+  dumpLatestLogs('core')
+  dumpLatestLogs('runtime')
   process.exit(1)
+}
+
+/** 日志按天分文件：失败时打当天（或最近一天）的那一份，不猜固定文件名 */
+function dumpLatestLogs(prefix: 'main' | 'core' | 'runtime'): void {
+  const dir = path.join(APP_DATA, 'logs')
+  if (!existsSync(dir)) return
+  const latest = readdirSync(dir)
+    .filter((name) => name.startsWith(`${prefix}-`) && name.endsWith('.jsonl'))
+    .sort()
+    .at(-1)
+  if (latest !== undefined) dumpTail(path.join(dir, latest))
 }
 
 function dumpTail(file: string): void {
@@ -148,12 +160,18 @@ log('4/7 隔离成立：数据根之外的用户目录零新增')
 // ── 5. 日志 ─────────────────────────────────────────────────────────────────
 log('5/7 检查日志')
 {
-  const coreLog = path.join(APP_DATA, 'logs', 'core.log')
-  if (existsSync(coreLog)) {
-    const text = readFileSync(coreLog, 'utf8')
+  const logsDir = path.join(APP_DATA, 'logs')
+  const latest = existsSync(logsDir)
+    ? readdirSync(logsDir)
+        .filter((name) => /^core-\d{4}-\d{2}-\d{2}\.jsonl$/.test(name))
+        .sort()
+        .at(-1)
+    : undefined
+  if (latest !== undefined) {
+    const text = readFileSync(path.join(logsDir, latest), 'utf8')
     const errors = text.split('\n').filter((line) => line.includes('"level":"error"'))
-    if (errors.length > 0) fail(`core.log 里有 ${String(errors.length)} 条 error：\n${errors.slice(0, 3).join('\n')}`)
-    if (text.includes('isolation self-check failed')) fail('core.log 里有 isolation self-check failed')
+    if (errors.length > 0) fail(`${latest} 里有 ${String(errors.length)} 条 error：\n${errors.slice(0, 3).join('\n')}`)
+    if (text.includes('isolation self-check failed')) fail(`${latest} 里有 isolation self-check failed`)
   }
 }
 log('5/7 日志干净')

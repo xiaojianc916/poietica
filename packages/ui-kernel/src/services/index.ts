@@ -1,4 +1,4 @@
-import { defineServiceToken, KERNEL_OWNER, type ServiceRegistry } from '@poietica/foundation'
+import { defineServiceToken, KERNEL_OWNER, type LogLevel, type ServiceRegistry } from '@poietica/foundation'
 import { builtinPoints } from '../builtin-points'
 import type { ContributionRegistry } from '../contribution'
 import { type BannerService, createBannerService } from './banners'
@@ -37,8 +37,10 @@ export function registerKernelServices(o: {
   defaultRoute: Route
   /** 换路由的外层过渡，组合根注入（内核不认识 design-system）。缺省即直落。 */
   routeTransition?: RouteTransition
+  /** UI 日志最低级别；打包版由组合根传 info，debug 不生成也不经 IPC。缺省 debug。 */
+  logLevel?: LogLevel
 }): KernelServices {
-  const logging = createUiLogging()
+  const logging = createUiLogging({ ...(o.logLevel === undefined ? {} : { level: o.logLevel }) })
   const banners = createBannerService(o.errorMessages)
   const commands = createCommandService(o.registry, banners, logging.logger)
   const s: KernelServices = {

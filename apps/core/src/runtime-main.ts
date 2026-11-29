@@ -1,4 +1,6 @@
-import { createLogger } from '@poietica/logging'
+import path from 'node:path'
+import { LOG_LEVELS, type LogLevel } from '@poietica/foundation'
+import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import { createStdioTransport } from '@poietica/rpc/stdio'
 import { dataLayout } from '@poietica/runtime-layout'
 import {
@@ -23,18 +25,33 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
     process.stderr.write('poietica-core runtime: 缺少 --data-root\n')
     process.exit(2)
   }
-  const level = flagValue(args, '--log-level') ?? 'info'
+  const rawLevel = flagValue(args, '--log-level') ?? 'info'
+  const level: LogLevel = LOG_LEVELS.includes(rawLevel as LogLevel) ? (rawLevel as LogLevel) : 'info'
   const layout = dataLayout(root)
   prepareIsolation(layout)
   const scrubbed = await launchEnv.scrubInjected()
+  /*
+   * runtime 写自己的日志文件（前缀带 pid）：RuntimePool 可能同时跑多个 worker，共用一个文件会让行交错。
+   * 清理按 `runtime-*` 整族匹配，不留下已退出进程的旧文件。
+   */
+  const runtimeLog = dailyJsonlFileSink({
+    prefix: path.join(layout.logsDir, `runtime-${process.pid}`),
+    retentionPattern: /^runtime-.*-\d{4}-\d{2}-\d{2}\.jsonl$/,
+  })
+  process.on('exit', () => runtimeLog.close())
   const logger = createLogger({
-    level: level as 'debug' | 'info' | 'warn' | 'error',
-    sinks: [{ write: (record) => process.stderr.write(`${JSON.stringify(record)}\n`) }],
-    base: { proc: 'runtime' },
+    level,
+    sinks: [runtimeLog],
+    base: { proc: 'runtime', pid: process.pid, version: CORE_VERSION },
+  })
+  logger.info('runtime starting', {
+    event: 'runtime.starting',
+    runtimeVersion: CORE_VERSION,
+    dataRoot: layout.root,
   })
   const check = await runIsolationSelfCheck(layout)
   if (!check.ok) {
-    logger.error('isolation self-check failed', { violations: check.violations })
+    logger.error('isolation self-check failed', { event: 'runtime.isolation_violated', violations: check.violations })
     process.exit(3)
   }
   const { createOmpEngine, createOmpRuntimeWorker } = await import('@poietica/runtime-protocol-omp')
@@ -43,12 +60,27 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
     logger: logger.child({ module: 'engine' }),
     appVersion: CORE_VERSION,
   })
+  logger.info('runtime ready', {
+    event: 'runtime.ready',
+    engineVersion: engine.info.version,
+    status: 'ready',
+  })
+  let strayCount = 0
   const worker = createOmpRuntimeWorker({
     engine,
     transport: createStdioTransport({
       input: process.stdin,
       writeFrame,
-      onStray: (line) => logger.warn('stray stdin', { line }),
+      onStray: (line) => {
+        strayCount += 1
+        if (strayCount <= 3 || strayCount % 100 === 0) {
+          logger.warn('stray stdin', {
+            event: 'runtime.stray_stdin',
+            bytes: Buffer.byteLength(line),
+            count: strayCount,
+          })
+        }
+      },
     }),
     logger,
     info: { runtimeVersion: CORE_VERSION, engineVersion: engine.info.version },
@@ -59,12 +91,14 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
   const stop = async (): Promise<void> => {
     await worker.dispose()
     await engine.dispose()
+    logger.info('runtime stopped', { event: 'runtime.stopped', status: 'stopped' })
+    runtimeLog.close()
     process.exit(0)
   }
   process.on('SIGTERM', () => void stop())
   process.on('SIGINT', () => void stop())
   process.stdin.on('end', () => void stop())
-  if (scrubbed.length > 0) logger.info('scrubbed injected env', { keys: scrubbed })
+  if (scrubbed.length > 0) logger.info('scrubbed injected env', { event: 'runtime.env.scrubbed', keys: scrubbed })
   return new Promise<never>(() => undefined)
 }
 

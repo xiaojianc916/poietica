@@ -59,14 +59,16 @@ describe('poietica-asset:// 分派', () => {
     expect(called).toBe(false)
   })
 
-  test('处理器抛错 → 500 并记 error', async () => {
+  test('处理器抛错 → 500，按模块去重记 warn（单次资源失败可恢复）', async () => {
     const logger = createTestLogger()
     const d = createAssetDispatcher(logger)
     d.register('a', 'attachment', () => {
       throw new Error('坏了')
     })
     expect((await d.dispatch(new Request(`${ASSET_SCHEME}://attachment/x`))).status).toBe(500)
-    expect(logger.at('error').some((r) => r.msg === 'asset handler failed')).toBe(true)
+    expect(logger.at('error')).toHaveLength(0)
+    expect(logger.at('warn').some((r) => r.msg === 'asset handler failed')).toBe(true)
+    expect(logger.at('warn')[0]?.data.event).toBe('asset.handler_failed')
   })
 
   test('坏的百分号编码、NUL → 400，处理器不被调用（旧代码 URIError 直接让 dispatch 拒绝）', async () => {

@@ -46,13 +46,21 @@ export class LoginFlows {
     void this.d.models
       .login(providerId, io)
       .then((identity) => {
-        this.d.logger.info('account login done', { provider: providerId })
+        this.d.logger.info('account login done', {
+          event: 'models.account.login.completed',
+          provider: providerId,
+          status: 'completed',
+        })
         this.d.emit(loginId, { kind: 'done', identity })
         this.d.emitChanged()
       })
       .catch((error: unknown) => {
         const reason = error instanceof Error ? error.message : String(error)
-        this.d.logger.warn('account login failed', { provider: providerId, error: reason })
+        this.d.logger.warn('account login failed', {
+          event: 'models.account.login.failed',
+          provider: providerId,
+          error,
+        })
         this.d.emit(loginId, { kind: 'failed', message: flow.abort.signal.aborted ? '登录已取消' : reason })
       })
       .finally(() => {

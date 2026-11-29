@@ -18,10 +18,14 @@ export default defineCoreModule({
       try {
         const result = await restoreApiKeys({ vault, models: ctx.agentRuntime.models, logger: ctx.logger })
         if (result.remaining.length > 0) {
-          ctx.logger.error('api keys still stored in plaintext by the engine', { providers: result.remaining })
+          ctx.logger.error('api keys still stored in plaintext by the engine', {
+            event: 'models.api_key.plaintext_left',
+            count: result.remaining.length,
+            providers: result.remaining,
+          })
         }
       } catch (e) {
-        ctx.logger.error('api key restore failed', { error: String(e) })
+        ctx.logger.error('api key restore failed', { event: 'models.api_key.restore_failed', error: e })
       }
     }
     await adoptKeys()

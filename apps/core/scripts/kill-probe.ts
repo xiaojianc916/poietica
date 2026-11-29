@@ -40,6 +40,7 @@ const peer = new RpcPeer({
     info: () => undefined,
     warn: () => undefined,
     error: () => undefined,
+    enabled: () => false,
     child() {
       return this
     },

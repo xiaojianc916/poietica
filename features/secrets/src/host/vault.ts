@@ -54,7 +54,12 @@ export function createSecretVault(o: { file: string; cipher: SecretCipher; logge
           out[key] = o.cipher.decrypt(cipherText)
         } catch (e) {
           /* 只记命名空间与键：值（密文也一样）不进日志 */
-          o.logger.warn('secret could not be decrypted, skipped', { namespace, key, error: String(e) })
+          o.logger.error('secret could not be decrypted, skipped', {
+            event: 'secrets.vault.decrypt_failed',
+            namespace,
+            key,
+            error: e,
+          })
         }
       }
       return out

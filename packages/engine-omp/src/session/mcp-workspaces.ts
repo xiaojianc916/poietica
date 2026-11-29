@@ -96,9 +96,12 @@ export class McpWorkspaces {
       }),
       listenSetting(o.root, 'mcp.enableProjectConfig', (enabled) => {
         for (const ws of this.#live) {
-          void ws.manager
-            .reconcileProjectConfig(enabled !== false)
-            .catch((error: unknown) => this.o.logger.warn('mcp project config reconcile failed', errorOf(error)))
+          void ws.manager.reconcileProjectConfig(enabled !== false).catch((error: unknown) =>
+            this.o.logger.warn('mcp project config reconcile failed', {
+              event: 'mcp.project_config.reconcile_failed',
+              ...errorOf(error),
+            }),
+          )
         }
       }),
     ]
@@ -162,7 +165,9 @@ export class McpWorkspaces {
         if (tools.length === 0) return
         await session
           .refreshMCPTools(tools)
-          .catch((error: unknown) => this.o.logger.warn('mcp tool refresh failed', errorOf(error)))
+          .catch((error: unknown) =>
+            this.o.logger.warn('mcp tool refresh failed', { event: 'mcp.tools.refresh_failed', ...errorOf(error) }),
+          )
       },
     }
   }
@@ -282,10 +287,17 @@ export class McpWorkspaces {
       /* omp 的 applyMCPEnvironment：被过滤掉的 Exa 服务器把钥匙交给原生集成 */
       const exaKey = result.exaApiKeys[0]
       if (exaKey !== undefined && !Bun.env.EXA_API_KEY) Bun.env.EXA_API_KEY = exaKey
-      for (const [server, error] of result.errors) this.o.logger.warn('mcp server failed', { server, error })
+      for (const [server, error] of result.errors) {
+        this.o.logger.warn('mcp server failed', { event: 'mcp.server.failed', server, error })
+      }
       await ws.manager.waitForStartup(this.o.runtime.turnWaitMs)
+      this.o.logger.info('mcp discovery completed', {
+        event: 'mcp.discovery.completed',
+        failed: result.errors.size,
+        status: 'completed',
+      })
     } catch (error) {
-      this.o.logger.warn('mcp discovery failed', errorOf(error))
+      this.o.logger.warn('mcp discovery failed', { event: 'mcp.discovery.failed', ...errorOf(error) })
     } finally {
       ws.settled = true
       this.#notifyStatus()
@@ -350,7 +362,9 @@ export class McpWorkspaces {
         await ws.discovery
         await ws.manager.disconnectAll()
       }
-    })().catch((error: unknown) => this.o.logger.warn('mcp disconnect failed', errorOf(error)))
+    })().catch((error: unknown) =>
+      this.o.logger.warn('mcp disconnect failed', { event: 'mcp.disconnect_failed', ...errorOf(error) }),
+    )
     this.#teardowns.add(teardown)
     void teardown.finally(() => this.#teardowns.delete(teardown))
     this.#notifyStatus()

@@ -65,6 +65,16 @@
 
 ## 偏差与裁决
 
+### 日志系统升级（2026-11-29）
+
+- **参考**：ZCode 的 structured log 契约 —— 固定字段（event / traceId / sessionId / turnId / toolCallId / durationMs / status）、error cause 链、键名 + 值级脱敏、按本地日历日 JSONL + 保留窗口、写日志永不打断主流程。
+- **级别裁决**：`debug` 只用于协议帧、流式 chunk、逐条工具增量等高频诊断，打包版把日志级别钳到 `info`（Host 在 `features/preferences` 的 `syncLogLevel` 里钳，Core 与 Runtime 收同一份级别），所以生产不落 debug；`info` 记进程 / 会话生命周期、权限结果、一次性初始化；`warn` 记可恢复异常（单 handler / 监听器 / 请求失败）；`error` 只留给崩溃、握手失败、鉴权丢失、数据只读 / 丢失。
+- **记录 schema**：`ts/level/msg` 之外，`event/proc/module/scope/traceId/spanId/parentSpanId/sessionId/turnId/toolCallId/durationMs/status` 有值即提升到顶层；其余字段仍平铺。`traceId = threadId`（Core、runtime、engine、UI 用同一个号），`sessionId` 是 omp 会话号。
+- **落盘**：`logs/main-YYYY-MM-DD.jsonl` / `logs/core-YYYY-MM-DD.jsonl` / `logs/runtime-<pid>-YYYY-MM-DD.jsonl`，本地日历日分文件、保留最近 7 天，启动后延迟 60 秒清理。Runtime 前缀带 pid，因为 RuntimePool 可能同时跑多个 worker；清理按 `runtime-*` 整族匹配。`DataLayout` 的 `mainLog/coreLog` 换成 `mainLogPrefix/coreLogPrefix`。
+- **脱敏**：键名之外增加值级规则 —— URL 类字段只留 origin、任意字符串里的地址缩到 origin、查询串里的 key/token/secret/signature 换值、Bearer/常见 API key/JWT 形状替换、用户主目录替换为 `~`；Error 保留 `name/message/code/type/stack/context/data` 与递归 `cause`。不写完整 prompt、消息正文、工具输入输出、文件内容、终端输出、凭据值、内部服务地址。
+- **偏差**：存储页文案由「满 5 MB 轮换、留 3 份」改为「每天一个文件、保留最近 7 天」；设置页的日志级别描述注明 Debug 仅开发版落盘；runtime 意外 stderr/stdout 不再整段以 warn 落盘，改为 debug 元数据 + 命中崩溃形态时 error 有界尾巴。
+- **测试**：`packages/logging` 新增 daily sink / 值级脱敏 / cause 链用例；`packages/rpc` 钉住 debug 帧只含元数据；`storage-service` 与 `runtime-layout` 快照同步；`bun run  all` 2884 pass / 1 skip。`core:build` / `core:probe` 在本机被 Bun 1.4.4 baseline 单文件编译的 `failed to copy bun executable into temporary file: ENOENT` 挡住（最小 baseline 复现同样失败，native target 正常；与本次改动无关，需重装 Bun 或换 baseline 缓存后再验）。
+
 ### 2026-11-29 WorkBuddy 签到的断线分类（Bun 的 fetch 错误带字符串 code）
 
 - **现象**：设置页偶尔显示「今日签到：失败 · ECONNRESET: The socket connection was closed unexpectedly…」；两个号同时失败（本机记录 2026-11-29 10:21:09 / 10:21:16），半小时后读积分、对话都正常。

@@ -7,6 +7,8 @@ export interface UiChannel extends RpcChannel {
 
 export function createUiChannel(peer: RpcPeer, logger: Logger): UiChannel {
   const listeners = new Map<string, Set<(params: unknown) => void>>()
+  /* 监听器抛错按通知名去重：一类通知坏了不该按条数刷日志（timeline 增量就是通知） */
+  const failures = new Map<string, number>()
   return {
     request: (method, params, opts) =>
       peer.request(method, params, {
@@ -29,7 +31,16 @@ export function createUiChannel(peer: RpcPeer, logger: Logger): UiChannel {
         try {
           l(params)
         } catch (e) {
-          logger.error('通知监听器抛错', { method, error: String(e) })
+          const count = (failures.get(method) ?? 0) + 1
+          failures.set(method, count)
+          if (count === 1 || count % 100 === 0) {
+            logger.warn('通知监听器抛错', {
+              event: 'ui.notification.listener_failed',
+              method,
+              count,
+              error: e,
+            })
+          }
         }
       }
     },

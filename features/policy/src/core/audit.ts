@@ -38,7 +38,12 @@ export function createPolicyAudit(d: PolicyAuditDeps): PolicyAudit {
     try {
       d.journal.append(threadId, 'main', [event])
     } catch (error) {
-      d.logger.warn('policy audit not journaled', { error: String(error), type: event.type })
+      d.logger.warn('policy audit not journaled', {
+        event: 'policy.audit.failed',
+        eventType: event.type,
+        traceId: threadId,
+        error,
+      })
     }
   }
   const at = (): string => new Date(d.now()).toISOString()

@@ -14,7 +14,7 @@ export default defineCoreModule({
     /* 在任何会话打开之前把凭据类设置注入引擎（ADR-008：Core 不持久化凭据） */
     await restoreSecretSettings({ vault, settings: ctx.agentRuntime.settings, logger: ctx.logger }).catch(
       (e: unknown) => {
-        ctx.logger.error('secret settings restore failed', { error: String(e) })
+        ctx.logger.error('secret settings restore failed', { event: 'agent_settings.restore_failed', error: e })
       },
     )
     ctx.services.get(SettingsServiceToken).registerProvider(createOmpSettingsProvider(ctx.agentRuntime.settings))

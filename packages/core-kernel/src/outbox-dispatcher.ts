@@ -56,7 +56,12 @@ export function createOutboxDispatcher(o: OutboxDispatcherOptions): OutboxDispat
       o.outbox.complete(record.id)
     } catch (error) {
       o.outbox.fail(record.id, error instanceof Error ? error.message : String(error), o.retryDelayMs ?? 30_000)
-      o.logger.warn('outbox handler failed', { topic: record.topic, id: record.id, error: String(error) })
+      o.logger.warn('outbox handler failed', {
+        event: 'core.outbox.handler_failed',
+        topic: record.topic,
+        id: record.id,
+        error,
+      })
     }
   }
 

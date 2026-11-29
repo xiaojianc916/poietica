@@ -65,6 +65,16 @@ export default defineCoreModule({
         ...(input.context?.workspaceRoot === undefined ? {} : { workspaceRoot: input.context.workspaceRoot }),
         ...(input.toolCallId === undefined ? {} : { toolCallId: input.toolCallId }),
       })
+      /* 权限结果属于生产可用事件：只记工具名与裁决，不记命令正文/路径等入参 */
+      ctx.logger.info('policy decision', {
+        event: 'policy.decided',
+        traceId: input.sessionKey,
+        toolName: input.toolName,
+        action: decision.action,
+        rule: decision.rule,
+        risk: decision.classification.risk,
+        ...(input.toolCallId === undefined ? {} : { toolCallId: input.toolCallId }),
+      })
       return decision
     }
 

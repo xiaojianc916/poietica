@@ -12,6 +12,9 @@
       "path": "../../../../packages/host-kernel"
     },
     {
+      "path": "../../../../packages/logging"
+    },
+    {
       "path": "../../../../packages/platform-kit"
     },
     {

@@ -355,9 +355,12 @@ describe('core-kernel 启动', () => {
       expect((e as AppError).code).toBe(SystemErrorCode.internal)
       expect((e as AppError).message).toContain('handler 里抛的裸错误')
     }
-    const failure = h.log.records.find((r) => r.level === 'error' && r.msg === 'request failed')
+    const failure = h.log.records.find((r) => r.level === 'warn' && r.msg === 'request failed')
     expect(failure).toBeDefined()
-    expect(String(failure?.data.stack ?? '')).toContain('handler 里抛的裸错误')
+    expect(failure?.data.event).toBe('rpc.request_failed')
+    const original = failure?.data.error
+    expect(original).toBeInstanceOf(Error)
+    expect(String((original as Error).stack ?? '')).toContain('handler 里抛的裸错误')
     await h.dispose()
   })
 
@@ -434,9 +437,9 @@ describe('core-kernel 启动', () => {
         },
       }),
     ])
-    // onReady 钩子里的抛错被内核捕获 → core.notice + error 日志
+    // onReady 钩子里的抛错被内核捕获 → core.notice + warn 日志
     expect(h.received.some((r) => r.method === 'core.notice')).toBe(true)
-    expect(h.log.at('error').some((r) => r.msg === 'onReady hook failed')).toBe(true)
+    expect(h.log.at('warn').some((r) => r.msg === 'onReady hook failed')).toBe(true)
     // 直接调用注册接口验证冻结后的行为
     const tool = {
       name: 'alpha_tool2',
@@ -557,7 +560,7 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  test('onReady 钩子抛错只记 error 并发 core.notice，不阻止启动', async () => {
+  test('onReady 钩子抛错只记 warn 并发 core.notice，不阻止启动', async () => {
     const h = await makeKernel([
       defineCoreModule({
         id: 'alpha',
@@ -569,7 +572,7 @@ describe('core-kernel 启动', () => {
       }),
     ])
     expect(h.received.some((r) => r.method === 'core.notice')).toBe(true)
-    expect(h.log.at('error').some((r) => r.msg === 'onReady hook failed')).toBe(true)
+    expect(h.log.at('warn').some((r) => r.msg === 'onReady hook failed')).toBe(true)
     await h.dispose()
   })
 

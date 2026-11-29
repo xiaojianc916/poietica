@@ -637,6 +637,12 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     repository.setStatus(accountId, 'expired', 'WorkBuddy 拒绝了这次登录，请重新登录', at)
     repository.clearRest(accountId, at)
     sessions.delete(accountId)
+    /* 鉴权真的丢了：账号要重新登录，这是不可恢复错误（不是一次可重试的请求失败） */
+    logger.error('WorkBuddy account sign-in expired', {
+      event: 'workbuddy.auth.lost',
+      account: accountId,
+      status: failure.status,
+    })
   }
 
   /**

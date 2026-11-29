@@ -25,18 +25,31 @@ function recordingPair(): { a: Transport; b: Transport; sentA: RpcMessage[]; sen
 
 const pair = recordingPair
 
-function recordingLogger(): { logger: Logger; errors: string[] } {
-  const errors: string[] = []
+function recordingLogger(): { logger: Logger; warnings: string[] } {
+  const warnings: string[] = []
   return {
-    errors,
+    warnings,
     logger: {
       ...noopLogger,
-      error: (msg: string) => {
-        errors.push(msg)
+      warn: (msg: string) => {
+        warnings.push(msg)
       },
       child: () => noopLogger,
     } as Logger,
   }
+}
+
+function debugLogger(): { logger: Logger; records: Array<{ msg: string; data: Record<string, unknown> }> } {
+  const records: Array<{ msg: string; data: Record<string, unknown> }> = []
+  const logger: Logger = {
+    ...noopLogger,
+    debug: (msg, data) => {
+      records.push({ msg, data: data ?? {} })
+    },
+    enabled: () => true,
+    child: () => logger,
+  }
+  return { logger, records }
 }
 
 describe('RpcPeer', () => {
@@ -154,9 +167,9 @@ describe('RpcPeer', () => {
     expect(() => client.notify('x.y', {})).not.toThrow()
   })
 
-  test('通知 handler 抛错 → 记一条 error 日志，后续消息仍正常', async () => {
+  test('通知 handler 抛错 → 记一条 warn 日志，后续消息仍正常', async () => {
     const { a, b } = pair()
-    const { logger, errors } = recordingLogger()
+    const { logger, warnings } = recordingLogger()
     const received: string[] = []
     const server = new RpcPeer({
       name: 'b',
@@ -171,7 +184,7 @@ describe('RpcPeer', () => {
     const client = new RpcPeer({ name: 'a', transport: a, logger: noopLogger })
     client.notify('n.one', {})
     await Bun.sleep(1)
-    expect(errors.length).toBe(1)
+    expect(warnings.length).toBe(1)
     expect(await client.request('x.y', {})).toBe('ok')
     client.notify('n.two', {})
     await Bun.sleep(1)
@@ -197,6 +210,40 @@ describe('RpcPeer', () => {
     expect(seen).toEqual({ traceId: 't1', origin: 'ui' })
     client.dispose()
     server.dispose()
+  })
+
+  test('debug 帧只记元数据；tracePayloads 才带原始 params', async () => {
+    const { a, b } = pair()
+    const { logger, records } = debugLogger()
+    const server = new RpcPeer({ name: 'b', transport: b, logger: noopLogger, onRequest: async () => ({ ok: 1 }) })
+    const client = new RpcPeer({ name: 'a', transport: a, logger })
+    await client.request('x.y', { secret: 'payload' })
+    const frame = records.find((r) => r.msg === 'rpc request')
+    expect(frame?.data).toMatchObject({ event: 'rpc.frame', dir: 'out', kind: 'request', method: 'x.y' })
+    expect(frame?.data).not.toHaveProperty('params')
+    expect(records.some((r) => r.msg === 'rpc completed')).toBe(true)
+    client.dispose()
+    server.dispose()
+
+    const traced = pair()
+    const { logger: tracedLogger, records: tracedRecords } = debugLogger()
+    const tracedServer = new RpcPeer({
+      name: 'b',
+      transport: traced.b,
+      logger: noopLogger,
+      onRequest: async () => null,
+    })
+    const tracedClient = new RpcPeer({
+      name: 'a',
+      transport: traced.a,
+      logger: tracedLogger,
+      tracePayloads: true,
+    })
+    await tracedClient.request('x.y', { secret: 'payload' })
+    const tracedFrame = tracedRecords.find((r) => r.msg === 'rpc request')
+    expect(tracedFrame?.data.params).toEqual({ secret: 'payload' })
+    tracedClient.dispose()
+    tracedServer.dispose()
   })
 
   test('$/cancelRequest 的 params 是 RawJson（Host 收 Core 的取消）也能取消对应的入站请求', async () => {

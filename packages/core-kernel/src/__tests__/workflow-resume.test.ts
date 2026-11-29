@@ -9,6 +9,7 @@ const logger = {
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
+  enabled: () => false,
   child() {
     return this
   },

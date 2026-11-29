@@ -97,6 +97,7 @@ function makePort(): Harness {
     info: (message, data) => logged.push(`${message} ${JSON.stringify(data ?? null)}`),
     warn: (message, data) => logged.push(`${message} ${JSON.stringify(data ?? null)}`),
     error: () => undefined,
+    enabled: () => true,
     child: () => logger,
   }
   const reloads: number[] = []

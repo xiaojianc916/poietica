@@ -11,6 +11,7 @@ const logger: Logger = {
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
+  enabled: () => false,
   child: () => logger,
 }
 

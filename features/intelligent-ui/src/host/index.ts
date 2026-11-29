@@ -43,7 +43,11 @@ export default defineHostModule({
       try {
         await writeFile(filePath, standaloneHtml(params), 'utf8')
       } catch (cause) {
-        ctx.logger.warn('intelligent ui export failed', { title: params.title, path: filePath, error: String(cause) })
+        ctx.logger.warn('intelligent ui export failed', {
+          event: 'intelligent_ui.export_failed',
+          path: filePath,
+          error: cause,
+        })
         throw new AppError(intelligentUiErrors.export_failed, '没能导出界面文件', { cause: String(cause) })
       }
       return { path: filePath }

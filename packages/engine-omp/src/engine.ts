@@ -167,8 +167,15 @@ export class OmpEngine implements AgentEngine {
       await session.dispose().catch(() => undefined)
       throw new AppError(SystemErrorCode.cancelled, '引擎已关闭')
     }
-    this.track(session)
-    this.o.logger.info('session opened', { key: spec.key, sessionFile: session.sessionFile })
+    this.track(session, spec.key)
+    this.o.logger.info('session opened', {
+      event: 'session.opened',
+      traceId: spec.key,
+      sessionId: session.sessionId,
+      key: spec.key,
+      sessionFile: session.sessionFile,
+      status: 'opened',
+    })
     return session
   }
 
@@ -181,7 +188,7 @@ export class OmpEngine implements AgentEngine {
    * 登记会话，并包一层 dispose：无论谁关闭它（会话池、线程删除、引擎自己），
    * 都从登记表里移除；同一会话重复 dispose 只走一次原实现（R-05）。
    */
-  private track(session: EngineSession): void {
+  private track(session: EngineSession, traceId: string): void {
     this.sessions.add(session)
     const original = session.dispose.bind(session)
     let disposing: Promise<void> | undefined
@@ -189,6 +196,12 @@ export class OmpEngine implements AgentEngine {
       dispose: (): Promise<void> => {
         disposing ??= original().finally(() => {
           this.sessions.delete(session)
+          this.o.logger.info('session closed', {
+            event: 'session.closed',
+            traceId,
+            sessionId: session.sessionId,
+            status: 'closed',
+          })
         })
         return disposing
       },
@@ -201,9 +214,7 @@ export class OmpEngine implements AgentEngine {
     await Promise.all(
       [...this.sessions].map((session) =>
         session.dispose().catch((error: unknown) => {
-          this.o.logger.warn('session dispose failed', {
-            error: error instanceof Error ? error.message : String(error),
-          })
+          this.o.logger.warn('session dispose failed', { event: 'session.dispose_failed', error })
         }),
       ),
     )

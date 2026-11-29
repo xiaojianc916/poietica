@@ -25,6 +25,8 @@ const HOST = /^[a-z][a-z0-9-]*$/
 
 export function createAssetDispatcher(logger: Logger): AssetDispatcher {
   const handlers = new Map<string, { moduleId: string; handler: AssetHandler }>()
+  /* 单个模块的资源请求失败按模块去重：一次渲染坏掉会连着刷几十条 */
+  const failures = new Map<string, number>()
   return {
     register(moduleId, host, handler) {
       if (!HOST.test(host)) throw new AppError(SystemErrorCode.invalidParams, `asset host 不合法：${host}`)
@@ -49,7 +51,16 @@ export function createAssetDispatcher(logger: Logger): AssetDispatcher {
       try {
         return withAssetHeaders(await entry.handler(segments, request))
       } catch (e) {
-        logger.error('asset handler failed', { host: url.hostname, error: String(e) })
+        const count = (failures.get(entry.moduleId) ?? 0) + 1
+        failures.set(entry.moduleId, count)
+        if (count === 1 || count % 100 === 0) {
+          logger.warn('asset handler failed', {
+            event: 'asset.handler_failed',
+            moduleId: entry.moduleId,
+            count,
+            error: e,
+          })
+        }
         return new Response(null, { status: 500 })
       }
     },

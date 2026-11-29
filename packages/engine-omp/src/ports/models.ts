@@ -181,7 +181,7 @@ export class OmpModelsPort implements ModelsPort {
   async setApiKey(provider: string, key: string): Promise<void> {
     await this.loadApiKeys([{ provider, key }])
     /* 这一行与上面都不许出现 key：端口不记日志、不回传、不放进任何事件 */
-    this.d.logger.info('api key set', { provider })
+    this.d.logger.info('api key set', { event: 'models.api_key.set', provider })
   }
 
   async loadApiKeys(entries: readonly ApiKeyEntry[]): Promise<void> {
@@ -205,7 +205,7 @@ export class OmpModelsPort implements ModelsPort {
       this.d.runtimeKeys.remove(provider)
       await this.#removeStoredApiKeys(provider)
       await this.#refreshCredentials()
-      this.d.logger.info('api key cleared', { provider })
+      this.d.logger.info('api key cleared', { event: 'models.api_key.cleared', provider })
       this.#change.fire()
     } catch (error) {
       throw toEngineError(error)
@@ -268,7 +268,7 @@ export class OmpModelsPort implements ModelsPort {
       await this.d.oauth.logout(provider)
       await this.d.registry.refreshProvider(provider)
       await this.#refreshCredentials()
-      this.d.logger.info('account logout', { provider })
+      this.d.logger.info('account logout', { event: 'models.account.logout', provider })
       this.#change.fire()
     } catch (error) {
       throw toEngineError(error)
@@ -301,7 +301,7 @@ export class OmpModelsPort implements ModelsPort {
       })
       await this.d.registry.refreshProvider(known.storeCredentialsAs ?? known.id)
       await this.#refreshCredentials()
-      this.d.logger.info('account login stored', { provider: providerId })
+      this.d.logger.info('account login stored', { event: 'models.account.login', provider: providerId })
       this.#change.fire()
       if (identity === undefined) return null
       return { kind: identity.type, email: identity.email ?? null, orgName: identity.orgName ?? null }
@@ -454,7 +454,7 @@ export class OmpModelsPort implements ModelsPort {
     this.d.registry.refreshInBackground()
     /* 写完凭据让 omp 自己重扫：只刷内存快照的话，agent.db 里那把钥匙要等下次启动才被认到 */
     await this.d.reload().catch((error: unknown) => {
-      this.d.logger.warn('model registry reload failed', { error: String(error) })
+      this.d.logger.warn('model registry reload failed', { event: 'models.registry.reload_failed', error })
     })
   }
 

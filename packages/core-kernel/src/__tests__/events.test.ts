@@ -68,7 +68,7 @@ describe('core 进程内事件', () => {
     expect(order).toEqual(['first', 'second'])
   })
 
-  test('订阅方的异常不影响发出方，只记 error 日志', () => {
+  test('订阅方的异常不影响发出方，只记 warn 日志', () => {
     const hub = createEventHub()
     const log = createTestLogger()
     const bus = hub.scoped('alpha', [], log)
@@ -81,10 +81,13 @@ describe('core 进程内事件', () => {
     })
     bus.emit(alphaTick, { n: 1 })
     expect(reached).toBe(true)
-    expect(log.at('error').some((r) => r.msg === 'event handler threw')).toBe(true)
+    const warn = log.at('warn').find((r) => r.msg === 'event handler failed')
+    expect(warn?.data.event).toBe('core.event_handler.failed')
+    expect(warn?.data.kind).toBe('threw')
+    expect(warn?.data.coreEvent).toBe('tick')
   })
 
-  test('异步订阅方 reject 时记 error 而不影响发出方', async () => {
+  test('异步订阅方 reject 时记 warn 而不影响发出方', async () => {
     const hub = createEventHub()
     const log = createTestLogger()
     const bus = hub.scoped('alpha', [], log)
@@ -93,7 +96,9 @@ describe('core 进程内事件', () => {
     })
     bus.emit(alphaTick, { n: 1 })
     await new Promise((r) => setTimeout(r, 5))
-    expect(log.at('error').some((r) => r.msg === 'event handler rejected')).toBe(true)
+    const warn = log.at('warn').find((r) => r.msg === 'event handler failed')
+    expect(warn?.data.kind).toBe('rejected')
+    expect(warn?.data.coreEvent).toBe('tick')
   })
 
   test('发出方不等待异步处理完成', () => {

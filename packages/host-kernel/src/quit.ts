@@ -53,7 +53,7 @@ export function createQuitCoordinator(o: QuitDeps): QuitCoordinator {
   const runHostHooks = async (): Promise<void> => {
     for (const h of [...hooks].reverse()) {
       await withTimeout(Promise.resolve().then(h.fn), 5_000, () => new Error('timeout')).catch((e: unknown) =>
-        o.logger.warn('onShutdown hook failed', { module: h.moduleId, error: String(e) }),
+        o.logger.warn('onShutdown hook failed', { event: 'host.shutdown_hook.failed', module: h.moduleId, error: e }),
       )
     }
   }
@@ -63,7 +63,7 @@ export function createQuitCoordinator(o: QuitDeps): QuitCoordinator {
     try {
       o.windows.hideAll()
     } catch (e) {
-      o.logger.warn('hide windows failed', { error: String(e) })
+      o.logger.warn('hide windows failed', { event: 'host.quit.hide_failed', error: e })
     }
   }
 
@@ -73,7 +73,7 @@ export function createQuitCoordinator(o: QuitDeps): QuitCoordinator {
       try {
         s.dispose()
       } catch (e) {
-        o.logger.warn('dispose failed', { error: String(e) })
+        o.logger.warn('dispose failed', { event: 'host.quit.dispose_failed', error: e })
       }
     }
   }
@@ -92,7 +92,7 @@ export function createQuitCoordinator(o: QuitDeps): QuitCoordinator {
     try {
       opts.finalize()
     } catch (e) {
-      o.logger.error('quit finalize failed', { error: String(e) })
+      o.logger.error('quit finalize failed', { event: 'host.quit.finalize_failed', error: e })
       exit(0)
     }
   }
@@ -115,14 +115,20 @@ export function createQuitCoordinator(o: QuitDeps): QuitCoordinator {
       if (running !== undefined) return running
       running = (async () => {
         const t0 = systemClock.now()
-        o.logger.info('quitting', { reason })
+        o.logger.info('quitting', { event: 'host.quitting', reason, status: 'stopping' })
         hideWindows()
         await o.supervisor.stop()
         const coreStoppedMs = systemClock.now() - t0
         await Promise.all([o.supervisor.reapOrphans(), runHostHooks()])
         disposeStores()
         o.windows.destroyAll()
-        o.logger.info('bye', { coreStoppedMs, totalMs: systemClock.now() - t0 })
+        o.logger.info('bye', {
+          event: 'host.exited',
+          durationMs: systemClock.now() - t0,
+          coreStoppedMs,
+          totalMs: systemClock.now() - t0,
+          status: 'stopped',
+        })
         finish(opts)
       })()
       return running

@@ -65,7 +65,11 @@ export function createTerminalService(d: TerminalServiceDeps) {
       if (d.killTree !== undefined) await d.killTree(e.pty.pid)
       else e.pty.kill()
     } catch (err) {
-      d.logger.warn('terminal kill failed', { terminalId: e.info.terminalId, error: String(err) })
+      d.logger.warn('terminal kill failed', {
+        event: 'terminal.kill_failed',
+        terminalId: e.info.terminalId,
+        error: err,
+      })
     }
   }
 
@@ -79,7 +83,7 @@ export function createTerminalService(d: TerminalServiceDeps) {
       }
       entries.delete(id)
       e.channel.dispose()
-      d.logger.info('terminal entry reaped', { terminalId: id })
+      d.logger.info('terminal entry reaped', { event: 'terminal.reaped', terminalId: id })
     }
   }
 
@@ -100,7 +104,7 @@ export function createTerminalService(d: TerminalServiceDeps) {
       try {
         pty = d.spawn(shell, { cwd, cols: clampSize(p.cols, 500), rows: clampSize(p.rows, 200), env: terminalEnv(env) })
       } catch (e) {
-        d.logger.error('pty spawn failed', { shell: shell.file, error: String(e) })
+        d.logger.warn('pty spawn failed', { event: 'terminal.spawn_failed', shell: shell.title, error: e })
         throw new AppError(terminalErrors.spawn_failed, '无法启动终端程序')
       }
       const terminalId = `t${++seq}`
@@ -135,7 +139,7 @@ export function createTerminalService(d: TerminalServiceDeps) {
         entry.exitedAt = clock.now()
         d.emitExited(terminalId, exitCode)
       })
-      d.logger.info('terminal opened', { terminalId, shell: shell.file, pid: pty.pid })
+      d.logger.info('terminal opened', { event: 'terminal.opened', terminalId, shell: shell.title, pid: pty.pid })
       return entry.info
     },
     write(id: string, data: string): void {

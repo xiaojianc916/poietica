@@ -45,7 +45,12 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
       o.jobs.complete(job.id)
     } catch (error) {
       o.jobs.fail(job.id, error instanceof Error ? error.message : String(error), o.retryDelayMs ?? 30_000)
-      o.logger.warn('job handler failed', { kind: job.kind, id: job.id, error: String(error) })
+      o.logger.warn('job handler failed', {
+        event: 'core.job.failed',
+        kind: job.kind,
+        id: job.id,
+        error,
+      })
     }
   }
 

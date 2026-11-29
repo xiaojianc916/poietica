@@ -338,7 +338,7 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
       try {
         return { ...parsed, frame: JSON.parse(text) as TranscriptFrame }
       } catch (error) {
-        logger.warn('journal blob unreadable', { hash: ref.$journalBlob, error: String(error) })
+        logger.error('journal blob unreadable', { event: 'journal.blob.unreadable', hash: ref.$journalBlob, error })
       }
     }
     const lost: ToolFrame = {
@@ -868,9 +868,13 @@ export default defineCoreModule({
     ctx.lifecycle.onReady(async () => {
       if (ctx.runtime.dataMode.mode === 'readOnly') return
       const compaction = await repository.compact()
-      if (compaction.trimmed > 0 || compaction.spilled > 0) ctx.logger.info('journal compacted', { ...compaction })
+      if (compaction.trimmed > 0 || compaction.spilled > 0) {
+        ctx.logger.info('journal compacted', { event: 'journal.compacted', ...compaction, status: 'completed' })
+      }
       const swept = repository.sweepBlobs()
-      if (swept.deleted > 0) ctx.logger.info('journal blobs swept', { ...swept })
+      if (swept.deleted > 0) {
+        ctx.logger.info('journal blobs swept', { event: 'journal.blobs.swept', ...swept, status: 'completed' })
+      }
     })
   },
 })

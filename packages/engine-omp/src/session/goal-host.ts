@@ -97,7 +97,7 @@ export function createGoalHost(input: {
         await controller.reconcile()
       } catch (error) {
         // 接不回来只是没有目标：不能因此打不开这条对话
-        logger.warn('goal reconcile failed', { error: error instanceof Error ? error.message : String(error) })
+        logger.warn('goal reconcile failed', { event: 'goal.reconcile.failed', error })
       }
     },
     async create(objective) {

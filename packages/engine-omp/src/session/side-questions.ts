@@ -115,7 +115,10 @@ export class SideQuestions {
     try {
       await this.controller.close()
     } catch (error) {
-      this.d.logger.warn('side question history not saved on close', { error: describeError(error) })
+      this.d.logger.error('side question history not saved on close', {
+        event: 'side_question.history_lost',
+        error: describeError(error),
+      })
     }
   }
 
@@ -143,7 +146,8 @@ export class SideQuestions {
         break
       }
       case 'notice':
-        this.d.logger.warn('side question notice', { message: frame.message })
+        /* 通知正文上屏；日志只留长度，避免把模型/用户文本落盘 */
+        this.d.logger.debug('side question notice', { event: 'side_question.notice', chars: frame.message.length })
         this.d.emit({ type: 'sideNotice', message: frame.message })
         break
     }

@@ -55,9 +55,11 @@ export async function restoreApiKeys(d: {
       moved.push(entry.provider)
     } catch (e) {
       remaining.push(entry.provider)
-      d.logger.warn('legacy api key not moved to vault, left in engine store', {
+      /* 明文 key 留在引擎存储里是安全债：记 error，等下次启动再搬 */
+      d.logger.error('legacy api key not moved to vault, left in engine store', {
+        event: 'models.api_key.plaintext_left',
         provider: entry.provider,
-        error: String(e),
+        error: e,
       })
     }
   }
@@ -65,13 +67,26 @@ export async function restoreApiKeys(d: {
   try {
     leased = await d.vault.all()
   } catch (e) {
-    d.logger.error('api keys could not be read from vault', { error: String(e) })
+    d.logger.error('api keys could not be read from vault', {
+      event: 'models.api_key.vault_unavailable',
+      error: e,
+    })
     return { moved, remaining, delivered: [] }
   }
   const entries: ApiKeyEntry[] = Object.entries(leased).map(([provider, key]) => ({ provider, key }))
   await d.models.loadApiKeys(entries)
   const delivered = entries.map((entry) => entry.provider)
-  if (moved.length > 0) d.logger.info('legacy api keys moved to vault', { providers: moved })
-  d.logger.info('api keys restored', { providers: delivered })
+  if (moved.length > 0) {
+    d.logger.info('legacy api keys moved to vault', {
+      event: 'models.api_key.migrated',
+      count: moved.length,
+      providers: moved,
+    })
+  }
+  d.logger.info('api keys restored', {
+    event: 'models.api_key.restored',
+    count: delivered.length,
+    providers: delivered,
+  })
   return { moved, remaining, delivered }
 }

@@ -63,7 +63,12 @@ export function createCheckpointScheduler(d: CheckpointSchedulerDeps): Checkpoin
     try {
       d.journal.append(threadId, 'main', [event])
     } catch (error) {
-      d.logger.warn('checkpoint event not journaled', { threadId, error: String(error) })
+      /* checkpoint 事件没进 journal = 这一轮的回滚能力缺失，按不可恢复错误记 */
+      d.logger.error('checkpoint event not journaled', {
+        event: 'checkpoint.journal.failed',
+        traceId: threadId,
+        error,
+      })
     }
   }
 
@@ -77,7 +82,11 @@ export function createCheckpointScheduler(d: CheckpointSchedulerDeps): Checkpoin
           journalCheckpoint(threadId, checkpoint.id, workspaceRoot, CHECKPOINT_TURN_END_LABEL, 'turn_end'),
         )
         .catch((error: unknown) => {
-          d.logger.warn('turn end checkpoint failed', { threadId, error: String(error) })
+          d.logger.warn('turn end checkpoint failed', {
+            event: 'checkpoint.turn_end.failed',
+            traceId: threadId,
+            error,
+          })
         })
     },
     atStep(p) {
@@ -89,7 +98,12 @@ export function createCheckpointScheduler(d: CheckpointSchedulerDeps): Checkpoin
           journalCheckpoint(p.threadId, checkpoint.id, workspaceRoot, CHECKPOINT_STEP_LABEL, 'step', p.stepId),
         )
         .catch((error: unknown) => {
-          d.logger.warn('step checkpoint failed', { threadId: p.threadId, stepId: p.stepId, error: String(error) })
+          d.logger.warn('step checkpoint failed', {
+            event: 'checkpoint.step.failed',
+            traceId: p.threadId,
+            stepId: p.stepId,
+            error,
+          })
         })
     },
   }

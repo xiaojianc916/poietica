@@ -68,8 +68,9 @@ export function createSubagentHost(o: SubagentHostOptions): SubagentHost {
         return (await readRpcSubagentTranscript(file)).messages as unknown as readonly OmpMessage[]
       } catch (error) {
         o.logger.warn('subagent transcript read failed', {
+          event: 'subagent.transcript.read_failed',
           agentId,
-          error: error instanceof Error ? error.message : String(error),
+          error,
         })
         return []
       }
@@ -89,7 +90,7 @@ export function createSubagentHost(o: SubagentHostOptions): SubagentHost {
         ? await (await rpcHandlers()).handleRpcSteerSubagent(registry, agentId, text)
         : 'unknown subagent'
       if (refused === undefined) return
-      o.logger.info('subagent steer refused', { agentId, reason: refused })
+      o.logger.info('subagent steer refused', { event: 'subagent.steer_refused', agentId, reason: refused })
       throw new AppError(EngineErrorCode.subagentNotRunning, '这个子代理已经结束了')
     },
     dispose: () => {

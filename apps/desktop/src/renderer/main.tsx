@@ -29,6 +29,8 @@ const kernel = createUiKernel({
   features: [workbenchFeature, ...uiFeatures],
   errorMessages: { ...engineErrorMessages, ...appContract.errorMessages },
   validateResults: import.meta.env.DEV,
+  /* 打包版只生成 info 及以上：debug 是高频诊断，不经 IPC、也不落盘 */
+  logLevel: import.meta.env.DEV ? 'debug' : 'info',
   /*
    * 换路由的补间：浏览器先拍旧画面，再在 update 里把路由落地（helper 内部 flushSync，
    * 否则新快照拍在旧 DOM 上，补出来是同一张脸）。内核只认这个签名，实现在 design-system，

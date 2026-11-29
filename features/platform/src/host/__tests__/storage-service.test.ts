@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { linkSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { localLogDate } from '@poietica/logging'
 import { dataLayout } from '@poietica/runtime-layout'
 import { tempDir } from '@poietica/test-kit'
 import { type ChromiumSessionLike, createStorageService, STORAGE_CLEANABLE, STORAGE_LABELS } from '../storage-service'
 
 const MB = 1024 * 1024
 const BROWSER_PARTITION = 'poietica-browser'
+/* 固定「今天」：按天文件的清理边界与测试跑在几点无关 */
+const FIXED_NOW = new Date(2026, 4, 8, 12, 0).getTime()
+const TODAY = localLogDate(new Date(FIXED_NOW))
 
 function write(dir: string, name: string, bytes: number): void {
   mkdirSync(dir, { recursive: true })
@@ -70,9 +74,9 @@ async function makeTree(options: { maxFiles?: number } = {}) {
   // 检查点：影子 git 仓库（一个工作区一个目录）
   write(path.join(layout.checkpointsDir, 'abc.git'), 'HEAD', 2 * MB)
   write(layout.toolsDir, 't.bin', 2 * MB)
-  write(layout.logsDir, 'main.log', 1 * MB)
-  write(layout.logsDir, 'main.log.1', 2 * MB)
-  write(layout.logsDir, 'main.log.2', 3 * MB)
+  write(layout.logsDir, `main-${TODAY}.jsonl`, 1 * MB)
+  write(layout.logsDir, 'main-2000-01-01.jsonl', 2 * MB)
+  write(layout.logsDir, 'main-2000-01-02.jsonl', 3 * MB)
   // 主窗口会话 = session/ 本身
   write(path.join(layout.chromiumSessionDir, 'Cache', 'Cache_Data'), 'c.bin', 5 * MB)
   write(path.join(layout.chromiumSessionDir, 'Code Cache', 'js'), 'cc.bin', 1 * MB)
@@ -93,6 +97,7 @@ async function makeTree(options: { maxFiles?: number } = {}) {
     appSession: () => app,
     browserSession: () => browser,
     budget: { httpCacheBytes: 4 * MB, codeCacheBytes: 1.5 * MB },
+    now: () => FIXED_NOW,
     ...options,
   })
   /** 断言「现在的真实字节」时一律显式 refresh：默认那条路给的是缓存。 */
@@ -162,7 +167,7 @@ describe('storage-service', () => {
   test('缓存文件没有 → 第一次 report() 自己补一次扫描，并把时刻写下来', async () => {
     const dir = await tempDir('storage-cold-')
     const layout = dataLayout(dir.path)
-    write(layout.logsDir, 'main.log', 2 * MB)
+    write(layout.logsDir, `main-${TODAY}.jsonl`, 2 * MB)
     const app = fakeSession(layout.chromiumSessionDir)
     const browser = fakeSession(null)
     const service = createStorageService({
@@ -178,7 +183,7 @@ describe('storage-service', () => {
 
     /* 回归：量完必须把结果收回内存缓存。旧实现只写文件、不更新 usageLoaded，
      * 「从没量过」于是每次都成立 —— 每切回设置页就重扫一遍，一直卡在「正在测量…」。 */
-    write(layout.logsDir, 'main.log.9', 5 * MB)
+    write(layout.logsDir, 'main-2000-01-01.jsonl', 5 * MB)
     expect(await service.report()).toEqual(usage)
     await dir.dispose()
   })
@@ -186,7 +191,7 @@ describe('storage-service', () => {
   test('refresh: true 才重扫；并发的两次 refresh 共用同一次扫描', async () => {
     const t = await makeTree()
     const first = await t.service.report({ refresh: true })
-    write(t.layout.logsDir, 'main.log.9', 3 * MB)
+    write(t.layout.logsDir, 'main-2000-01-03.jsonl', 3 * MB)
 
     // 不 refresh：还是旧读数。
     const stale = await t.service.report()
@@ -206,7 +211,7 @@ describe('storage-service', () => {
     await t.dispose()
   })
 
-  test("clear('logs') 只删除 *.log.N，当前 *.log 保留；freedBytes 正确", async () => {
+  test("clear('logs') 只删今天以前的按天文件，今天的保留；freedBytes 正确", async () => {
     const t = await makeTree()
     const { freedBytes } = await t.service.clear('logs')
     expect(freedBytes).toBe(5 * MB)

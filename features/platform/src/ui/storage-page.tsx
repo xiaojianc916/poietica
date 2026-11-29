@@ -10,7 +10,7 @@ import { StorageOverview } from './storage-usage'
  * 进页面直接就画上一份结果，不再每次白屏等一遍目录扫描；只有「重新测量」才真的重扫。
  * 契约里的 id 在界面上按「谁的数据」合成几格（数据库、omp 的其余数据都是「Agent 数据」）：类多了没人看得懂。
  * 每一格都有主人和上限：聊天里的图片随对话由 Core 回收，浏览器缓存有预算（runtime-layout 的 storage-budget），
- * 日志按大小轮换；这里的文案照实写这些规则，不许诺做不到的（比如「按天保留」）。 */
+ * 日志按本地日历日分文件、只保留最近 7 天；这里的文案照实写这些规则，不许诺做不到的。 */
 /*
  * 上一次拿到的结果留在模块里：设置页每切走一次就卸载一次，Host 的缓存虽然还在，
  * 但这一趟 RPC 仍要往返、首次还要等扫描。组件重挂时先用这一份画出来，页面不再回到「正在测量…」。
@@ -118,7 +118,7 @@ export function StoragePage({ api }: { readonly api: PlatformApi }): ReactElemen
           </Button>
         </SettingRow>
 
-        <SettingRow description="排障用；每个日志满 5 MB 就轮换，另外只留 3 份旧的。清理只删旧的那几份。" label="日志">
+        <SettingRow description="排障用；每天一个文件，只保留最近 7 天。清理会删掉今天以前的日志。" label="日志">
           <Button disabled={busy} onClick={() => void clear('logs', false)} size="xs" type="button" variant="soft">
             清理日志
           </Button>

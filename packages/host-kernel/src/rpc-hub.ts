@@ -47,6 +47,9 @@ export class RpcHub {
   private readonly coreListeners = new Map<string, Set<(params: unknown) => void>>()
   /** 窗口 → 已订阅的时间线主题；窗口重载时清空（ADR-006 的主题路由） */
   private readonly topics = new Map<number, Set<string>>()
+  /** 对端 bug 造成的杂散通知 / 监听器抛错按方法去重，不按条数刷日志 */
+  private readonly strayNotifications = new Map<string, number>()
+  private readonly listenerFailures = new Map<string, number>()
 
   constructor(private readonly o: RpcHubOptions) {}
 
@@ -59,7 +62,17 @@ export class RpcHub {
         transport,
         logger: this.o.logger,
         onRequest: (method, params, ctx) => this.route(method, params, ctx, wc.id),
-        onNotification: (method) => this.o.logger.warn('unexpected notification from ui', { method }),
+        onNotification: (method) => {
+          const count = (this.strayNotifications.get(method) ?? 0) + 1
+          this.strayNotifications.set(method, count)
+          if (count === 1 || count % 100 === 0) {
+            this.o.logger.warn('unexpected notification from ui', {
+              event: 'host.stray_notification',
+              method,
+              count,
+            })
+          }
+        },
         defaultTimeoutMs: 30_000,
       })
       this.windows.set(wc.id, peer)
@@ -94,7 +107,16 @@ export class RpcHub {
         try {
           l(jsonValue(params))
         } catch (e) {
-          this.o.logger.error('core notification listener threw', { method, error: String(e) })
+          const count = (this.listenerFailures.get(method) ?? 0) + 1
+          this.listenerFailures.set(method, count)
+          if (count === 1 || count % 100 === 0) {
+            this.o.logger.warn('core notification listener threw', {
+              event: 'host.core_notification.failed',
+              method,
+              count,
+              error: e,
+            })
+          }
         }
       }
     }

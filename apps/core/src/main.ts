@@ -3,12 +3,13 @@
  * 再以退出码退出 —— Host 见到 1 当崩溃退避重启，见到 4 / 5 当确定性失败直接进 failed。
  */
 function fatal(scope: string, error: unknown): void {
-  // code 必须带上：判据是 core.log 里能看到 kernel.unhandled_method
+  // code 必须带上：判据是 core 日志里能看到 kernel.unhandled_method
   const code =
     typeof (error as { code?: unknown } | null)?.code === 'string' ? (error as { code: string }).code : undefined
   const record = {
     ts: Date.now(),
     level: 'error',
+    event: 'core.fatal',
     proc: 'core',
     scope,
     msg: 'fatal',
@@ -25,7 +26,7 @@ function fatal(scope: string, error: unknown): void {
 
 /*
  * 06 页 §2.7：顶层兜底 —— 任何未捕获异常 / 未处理拒绝写一条 fatal 日志（stderr JSONL：
- * 这一刻 core.log 的写入器可能还没建好，Host 把 stderr 记进 main.log），随后退出码 1，
+ * 这一刻 core 日志的写入器可能还没建好，Host 把 stderr 记进 main 日志），随后退出码 1，
  * Host 按崩溃处理（退避重启）。
  */
 process.on('uncaughtException', (error) => {

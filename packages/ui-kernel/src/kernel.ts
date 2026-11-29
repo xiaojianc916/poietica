@@ -1,5 +1,12 @@
 import { type Contract, SYSTEM_CONTRACT_ID } from '@poietica/contract-kit'
-import { AppError, createServiceRegistry, DisposableStore, SystemErrorCode, sortModules } from '@poietica/foundation'
+import {
+  AppError,
+  createServiceRegistry,
+  DisposableStore,
+  type LogLevel,
+  SystemErrorCode,
+  sortModules,
+} from '@poietica/foundation'
 import {
   BRIDGE_GLOBAL,
   createTypedClient,
@@ -24,6 +31,8 @@ export interface UiKernelOptions {
   readonly defaultRoute?: Route
   /** 换路由的外层过渡（组合根给 design-system 的实现）；不给就直落，测试与其它宿主不需要它。 */
   readonly routeTransition?: RouteTransition
+  /** UI 日志最低级别；打包版传 info，debug 不生成也不经 IPC。缺省 debug。 */
+  readonly logLevel?: LogLevel
   /** 测试注入用。 */
   readonly bridge?: WindowBridge
 }
@@ -58,12 +67,16 @@ export function createUiKernel(opts: UiKernelOptions): UiKernel {
     errorMessages: opts.errorMessages,
     defaultRoute,
     ...(opts.routeTransition === undefined ? {} : { routeTransition: opts.routeTransition }),
+    ...(opts.logLevel === undefined ? {} : { logLevel: opts.logLevel }),
   })
   const logger = kernelServices.logging.logger
   const bridge: WindowBridge =
     opts.bridge ??
     windowBridgeFromPreload(preload as PreloadBridge, (sample) =>
-      logger.warn('丢弃一条无法解析的 Host 消息', { sample }),
+      logger.warn('丢弃一条无法解析的 Host 消息', {
+        event: 'ui.message.unparsable',
+        bytes: typeof sample === 'string' ? sample.length : undefined,
+      }),
     )
   const transport = createWindowBridgeTransport(bridge)
   // channel 只会在 start() 之后被通知引用，那时一定已赋值
@@ -105,7 +118,7 @@ export function createUiKernel(opts: UiKernelOptions): UiKernel {
       try {
         h.fn()
       } catch (e) {
-        logger.error('onCoreLost failed', { feature: h.featureId, error: String(e) })
+        logger.warn('onCoreLost failed', { event: 'ui.core_lost_hook.failed', feature: h.featureId, error: e })
       }
     }
   }
@@ -136,7 +149,7 @@ export function createUiKernel(opts: UiKernelOptions): UiKernel {
             await h.fn({ signal })
           } catch (e) {
             if (signal.aborted) return
-            logger.error('onCoreReady failed', { feature: h.featureId, error: String(e) })
+            logger.warn('onCoreReady failed', { event: 'ui.core_ready_hook.failed', feature: h.featureId, error: e })
             kernelServices.banners.error(e, `${h.featureId} 数据加载失败`)
           }
         }
@@ -194,7 +207,7 @@ export function createUiKernel(opts: UiKernelOptions): UiKernel {
       const err = e instanceof Error ? e : new Error(String(e))
       failures.set(f.id, err)
       releaseFeature(f.id, resources)
-      logger.error('feature setup failed', { feature: f.id, error: err.message })
+      logger.warn('feature setup failed', { event: 'ui.feature.setup_failed', feature: f.id, error: err })
     }
   }
 
@@ -215,8 +228,17 @@ export function createUiKernel(opts: UiKernelOptions): UiKernel {
         if (s.state !== 'ready') invalidateReady()
         kernelServices.coreStatus.set(s)
         /* 丢掉 Core：同步清掉依赖进程内状态的 UI 缓存，必须早于新 Core 的任何通知。 */
-        if (wasReady && s.state !== 'ready') runCoreLost()
+        if (wasReady && s.state !== 'ready') {
+          logger.info('ui core lost', {
+            event: 'ui.core.lost',
+            state: s.state,
+            reason: s.reason,
+            attempt: s.attempt,
+          })
+          runCoreLost()
+        }
         if (s.state === 'ready' && !wasReady) {
+          logger.info('ui core ready', { event: 'ui.core.ready', attempt: s.attempt })
           readyScope = new AbortController()
           void runCoreReady(readyScope.signal)
         }

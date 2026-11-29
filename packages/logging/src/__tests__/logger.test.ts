@@ -67,4 +67,55 @@ describe('createLogger', () => {
     }).not.toThrow()
     expect(records.map((r) => r.msg)).toEqual(['kept'])
   })
+
+  test('enabled 与当前级别一致；级别函数变化后跟着变', () => {
+    let level: LogLevel = 'warn'
+    const logger = createLogger({ level: () => level, sinks: [] })
+    expect(logger.enabled('debug')).toBe(false)
+    expect(logger.enabled('warn')).toBe(true)
+    level = 'debug'
+    expect(logger.enabled('debug')).toBe(true)
+  })
+
+  test('event 与关联字段提升为顶层，顺序固定；data 覆盖同名绑定', () => {
+    const records: Array<Readonly<Record<string, unknown>>> = []
+    const logger = createLogger({
+      level: 'debug',
+      base: { proc: 'core', event: 'base.event' },
+      sinks: [collectingSink(records)],
+    })
+    logger.child({ module: 'session' }).info('opened', {
+      event: 'session.opened',
+      traceId: 'thread-1',
+      sessionId: 's-1',
+      turnId: 'turn-1',
+      toolCallId: 'tool-1',
+      durationMs: 12,
+      status: 'completed',
+      extra: 1,
+    })
+    expect(Object.keys(records[0] ?? {})).toEqual([
+      'ts',
+      'level',
+      'event',
+      'proc',
+      'module',
+      'traceId',
+      'sessionId',
+      'turnId',
+      'toolCallId',
+      'durationMs',
+      'status',
+      'msg',
+      'extra',
+    ])
+    expect(records[0]?.event).toBe('session.opened')
+  })
+
+  test('undefined 字段丢弃，不会写进 JSONL', () => {
+    const records: Array<Readonly<Record<string, unknown>>> = []
+    const logger = createLogger({ level: 'debug', sinks: [collectingSink(records)] })
+    logger.info('x', { a: undefined, b: null, c: 0 })
+    expect(records[0]).toEqual({ ts: expect.any(Number), level: 'info', msg: 'x', b: null, c: 0 })
+  })
 })

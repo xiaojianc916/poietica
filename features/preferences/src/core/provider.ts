@@ -39,7 +39,7 @@ const FIELDS: readonly Field[] = [
   {
     path: 'logLevel',
     label: '日志级别',
-    description: '写入应用日志的最低级别',
+    description: '写入应用日志的最低级别（Debug 仅开发版落盘）',
     type: 'select',
     options: [
       { value: 'debug', label: 'Debug' },

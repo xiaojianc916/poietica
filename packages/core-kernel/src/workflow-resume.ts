@@ -24,7 +24,12 @@ export async function resumeWorkflows(o: ResumeWorkflowsOptions): Promise<number
   for (const record of o.workflows.unfinished(o.limit ?? 100)) {
     const handler = handlers.get(record.kind)
     if (handler === undefined) {
-      o.logger.warn('workflow has no handler', { kind: record.kind, id: record.id, step: record.step })
+      o.logger.warn('workflow has no handler', {
+        event: 'core.workflow.handler_missing',
+        kind: record.kind,
+        id: record.id,
+        step: record.step,
+      })
       continue
     }
     try {
@@ -34,10 +39,11 @@ export async function resumeWorkflows(o: ResumeWorkflowsOptions): Promise<number
       resumed += 1
     } catch (error) {
       o.logger.warn('workflow resume failed', {
+        event: 'core.workflow.resume_failed',
         kind: record.kind,
         id: record.id,
         step: record.step,
-        error: String(error),
+        error,
       })
     }
   }

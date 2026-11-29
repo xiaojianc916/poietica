@@ -1,7 +1,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import path from 'node:path'
-import type { LogSink } from './logger'
-import { redactSecrets } from './redact'
+import { createJsonlBatcher, type PendingLine } from './jsonl-batch'
+import type { LogRecord, LogSink } from './logger'
 
 export interface JsonlFileSinkOptions {
   readonly file: string
@@ -22,38 +22,18 @@ export interface JsonlFileSink extends LogSink {
   close(): void
 }
 
-/** 攒到这么多字节就不等定时器了：一次突发不至于在内存里堆太多 */
-const FLUSH_BYTES = 64 * 1024
-
-interface PendingLine {
-  readonly text: string
-  readonly bytes: number
-}
-
 /**
- * 追加写 JSONL，**按批同步落盘**：普通记录攒 `flushMs` 再一次 writeSync，error 级记录立刻连同
- * 前面攒着的一起写。Host 的 sink 跑在 Electron 主线程上，每条日志一次系统调用（杀软实时扫描时更慢），
- * 突发几百条就是界面卡顿；崩溃安全的取舍是 error 级当场落盘、flush() 交给退出钩子，只有被强杀
- * 才可能丢掉最后 250ms 的 info / debug。
- * 轮转：file → file.1 → file.2 …，超出 keep 删最旧；一批记录跨过上限时在行边界切开，当前文件不超过
+ * 追加写 JSONL，**按批同步落盘**（批量写内核见 jsonl-batch.ts）。轮转：
+ * file → file.1 → file.2 …，超出 keep 删最旧；一批记录跨过上限时在行边界切开，当前文件不超过
  * maxBytes。写入失败（磁盘满、文件被占用）丢弃这一批并在 stderr 提示一次，之后静默。
+ *
+ * 应用默认用 `dailyJsonlFileSink`（按本地日历日 + 保留窗口）；这个 sink 留给需要按大小封顶的场景。
  */
 export function jsonlFileSink(o: JsonlFileSinkOptions): JsonlFileSink {
   const maxBytes = o.maxBytes ?? 5 * 1024 * 1024
   const keep = o.keep ?? 3
-  const flushMs = o.flushMs ?? 250
   let fd: number | null = null
   let size = 0
-  let warned = false
-  let pending: PendingLine[] = []
-  let pendingBytes = 0
-  let timer: ReturnType<typeof setTimeout> | null = null
-
-  const warnOnce = (e: unknown): void => {
-    if (warned) return
-    warned = true
-    process.stderr.write(`[logging] 无法写入 ${o.file}：${String(e)}\n`)
-  }
 
   const open = (): number => {
     mkdirSync(path.dirname(o.file), { recursive: true })
@@ -100,45 +80,20 @@ export function jsonlFileSink(o: JsonlFileSinkOptions): JsonlFileSink {
     if (segmentBytes > 0) append(segment, segmentBytes)
   }
 
-  const drain = (): void => {
-    if (timer !== null) {
-      clearTimeout(timer)
-      timer = null
-    }
-    if (pending.length === 0) return
-    const lines = pending
-    pending = []
-    pendingBytes = 0
-    try {
-      writeLines(lines)
-    } catch (e) {
-      warnOnce(e)
-    }
-  }
+  const batcher = createJsonlBatcher({
+    flushMs: o.flushMs ?? 250,
+    onLines: writeLines,
+    onError: () => undefined,
+    label: o.file,
+  })
 
   return {
-    write(record) {
-      let text: string
-      try {
-        text = `${JSON.stringify(redactSecrets(record))}\n`
-      } catch (e) {
-        warnOnce(e)
-        return
-      }
-      const bytes = Buffer.byteLength(text)
-      pending.push({ text, bytes })
-      pendingBytes += bytes
-      if (flushMs === 0 || record.level === 'error' || pendingBytes >= FLUSH_BYTES) {
-        drain()
-      } else if (timer === null) {
-        timer = setTimeout(drain, flushMs)
-        // 定时器不挂住进程：退出时由 flush() / close() 收尾
-        timer.unref()
-      }
+    write(record: LogRecord) {
+      batcher.write(record)
     },
-    flush: drain,
+    flush: batcher.flush,
     close() {
-      drain()
+      batcher.close()
       if (fd !== null) {
         closeSync(fd)
         fd = null

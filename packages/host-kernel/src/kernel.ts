@@ -11,7 +11,7 @@ import {
   SystemErrorCode,
   sortModules,
 } from '@poietica/foundation'
-import { consoleSink, createLogger, jsonlFileSink } from '@poietica/logging'
+import { consoleSink, createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import type { ProcessInfo } from '@poietica/process-kit'
 import { Router } from '@poietica/rpc'
 import { app, dialog, net, protocol, shell, type WebContents } from 'electron'
@@ -73,16 +73,21 @@ export function runHostKernel(opts: HostKernelOptions): void {
   // 目录与日志
   mkdirSync(identity.layout.logsDir, { recursive: true })
   let level: 'debug' | 'info' | 'warn' | 'error' = identity.isPackaged ? 'info' : 'debug'
-  const mainLog = jsonlFileSink({ file: identity.layout.mainLog })
-  // 按批落盘（见 jsonl-file-sink.ts）：退出时把攒着的写完；error 级记录本来就当场落盘
+  const mainLog = dailyJsonlFileSink({ prefix: identity.layout.mainLogPrefix })
+  // 按批落盘（见 logging 的 jsonl-batch.ts）：退出时把攒着的写完；error 级记录本来就当场落盘
   process.on('exit', () => mainLog.close())
   const logger = createLogger({
     level: () => level,
     sinks: identity.isPackaged ? [mainLog] : [mainLog, consoleSink()],
-    base: { proc: 'host' },
+    base: { proc: 'host', pid: process.pid, version: opts.appVersion },
   })
-  process.on('uncaughtException', (e) => logger.error('uncaughtException', { error: String(e), stack: e.stack }))
-  process.on('unhandledRejection', (e) => logger.error('unhandledRejection', { error: String(e) }))
+  logger.info('host starting', {
+    event: 'host.starting',
+    packaged: identity.isPackaged,
+    dataRoot: identity.layout.root,
+  })
+  process.on('uncaughtException', (e) => logger.error('uncaughtException', { event: 'host.crash', error: e }))
+  process.on('unhandledRejection', (e) => logger.error('unhandledRejection', { event: 'host.crash', error: e }))
   /*
    * 启动前清残留要的进程表，现在就去查（不等 app ready）：它是一次子进程往返，与 Electron 初始化、模块 setup、
    * 建窗互不相干。以前排在建窗与全部 onReady 之后才开始，整段串在「Core 什么时候能用」的关键路径上。
@@ -111,7 +116,7 @@ export function runHostKernel(opts: HostKernelOptions): void {
         coreProcesses,
       ),
     )
-    .catch((e: unknown) => fatal(logger, identity.layout.mainLog, 'kernel', e))
+    .catch((e: unknown) => fatal(logger, identity.layout.logsDir, 'kernel', e))
 }
 
 /**
@@ -258,7 +263,7 @@ async function boot(
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await m.setup(ctx)
     } catch (e) {
-      fatal(logger, identity.layout.mainLog, m.id, e)
+      fatal(logger, identity.layout.logsDir, m.id, e)
       return
     }
   }
@@ -267,7 +272,7 @@ async function boot(
   if (missing.length > 0) {
     fatal(
       logger,
-      identity.layout.mainLog,
+      identity.layout.logsDir,
       'kernel',
       new AppError(SystemErrorCode.unhandledMethod, `未实现的 Host 方法：${missing.join(', ')}`),
     )
@@ -303,7 +308,7 @@ async function boot(
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await fn()
     } catch (e) {
-      log.error('onReady hook failed', { error: String(e) })
+      log.warn('onReady hook failed', { event: 'host.on_ready.failed', error: e })
     }
   }
   // 应用级事件
@@ -323,15 +328,18 @@ async function boot(
   })
   /* uptimeMs：进程起来到这里多久（真机核对启动耗时用，与 supervisor 的 'core ready' 日志对照着看） */
   log.info('host ready', {
+    event: 'host.ready',
     version: opts.appVersion,
     dataRoot: identity.layout.root,
+    durationMs: Math.round(process.uptime() * 1000),
     uptimeMs: Math.round(process.uptime() * 1000),
+    status: 'ready',
   })
 }
 
-function fatal(logger: Logger, logFile: string, where: string, error: unknown): void {
+function fatal(logger: Logger, logsDir: string, where: string, error: unknown): void {
   const message = error instanceof Error ? error.message : String(error)
-  logger.error('fatal startup error', { where, error: message })
-  dialog.showErrorBox('Poietica 无法启动', `${where}：${message}\n\n日志：${logFile}`)
+  logger.error('fatal startup error', { event: 'host.start_failed', where, error })
+  dialog.showErrorBox('Poietica 无法启动', `${where}：${message}\n\n日志目录：${logsDir}`)
   app.exit(1)
 }

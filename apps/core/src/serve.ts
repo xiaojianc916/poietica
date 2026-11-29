@@ -4,7 +4,7 @@ import { createCoreKernel } from '@poietica/core-kernel'
 import { PolicyServiceToken } from '@poietica/feature-policy/core-api'
 import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
 import { systemClock } from '@poietica/foundation'
-import { createLogger, jsonlFileSink } from '@poietica/logging'
+import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import { appContract, PROTOCOL_VERSION } from '@poietica/protocol'
 import { createStdioTransport } from '@poietica/rpc/stdio'
 import { CORE_EXIT_CODES, dataLayout, parseCoreArgs } from '@poietica/runtime-layout'
@@ -33,17 +33,29 @@ export async function serve(): Promise<void> {
   /* runtime 进程自己在 runtime-entry 里快照并清洗环境；Core 不引 omp 的 .env 加载器。 */
   const scrubbed: readonly string[] = []
   let logLevel = args.logLevel //    级别可在运行时由 diagnostics.setLogLevel 调整
-  //    Core 自己写 logs/core.log（按批落盘、error 当场落盘）：不再把每条日志序列化到 stderr、让 Host 在 Electron
-  //    主线程上逐行解析再写一遍。stderr 只剩意外输出，Host 记进 main.log（host-kernel/src/core-output.ts）。
-  const coreLog = jsonlFileSink({ file: layout.coreLog })
+  //    Core 自己写 logs/core-YYYY-MM-DD.jsonl（按本地日历日、按批落盘、error 当场落盘）：不再把每条日志
+  //    序列化到 stderr、让 Host 在 Electron 主线程上逐行解析再写一遍。stderr 只剩意外输出，Host 记进 main 日志。
+  const coreLog = dailyJsonlFileSink({ prefix: layout.coreLogPrefix })
   process.on('exit', () => coreLog.close())
-  const logger = createLogger({ level: () => logLevel, sinks: [coreLog], base: { proc: 'core' } })
+  const logger = createLogger({
+    level: () => logLevel,
+    sinks: [coreLog],
+    base: { proc: 'core', pid: process.pid, version: CORE_VERSION },
+  })
+  logger.info('core starting', {
+    event: 'core.starting',
+    coreVersion: CORE_VERSION,
+    protocolVersion: PROTOCOL_VERSION,
+    dataRoot: layout.root,
+    strict: args.strict,
+  })
   const check = await runIsolationSelfCheck(layout) // 6. 所有 omp 目录必须在 layout.ompRoot 之下
   if (!check.ok) {
-    logger.error('isolation self-check failed', { violations: check.violations })
+    logger.error('isolation self-check failed', { event: 'core.isolation_violated', violations: check.violations })
     process.exit(CORE_EXIT_CODES.isolationViolated) //    退出码 3：Host 不重启，横幅提示
   }
-  const engine = await createRealEngine(layout, logger)
+  const engine = await createRealEngine(layout, logger, args.logLevel)
+  let strayCount = 0
   const kernel = createCoreKernel({
     modules: coreModules,
     moduleDescriptors: Object.values(featureDescriptors),
@@ -56,7 +68,16 @@ export async function serve(): Promise<void> {
     transport: createStdioTransport({
       input: process.stdin,
       writeFrame,
-      onStray: (line) => logger.warn('stray stdin', { line }),
+      onStray: (line) => {
+        strayCount += 1
+        if (strayCount <= 3 || strayCount % 100 === 0) {
+          logger.warn('stray stdin', {
+            event: 'core.stray_stdin',
+            bytes: Buffer.byteLength(line),
+            count: strayCount,
+          })
+        }
+      },
     }),
     appContract,
     protocolVersion: PROTOCOL_VERSION,
@@ -186,14 +207,19 @@ async function resolveSandbox(logger: Parameters<typeof createCoreKernel>[0]['lo
   if (requested === 'off') return { level: 'off' }
   const check = await sandboxSelfCheck(requested)
   if (check.ok) return { level: requested }
-  /* 自检失败不静默降级：明确记一条，降级行为本身可审计。 */
-  logger.warn('sandbox self-check failed; falling back to off', { level: requested, reason: check.reason })
+  /* 自检失败不静默降级：沙箱关掉是安全降级，按不可恢复错误留一条，降级行为本身可审计。 */
+  logger.error('sandbox self-check failed; falling back to off', {
+    event: 'sandbox.unavailable',
+    level: requested,
+    reason: check.reason,
+  })
   return { level: 'off' }
 }
 
 async function createRealEngine(
   layout: Parameters<typeof createCoreKernel>[0]['layout'],
   logger: Parameters<typeof createCoreKernel>[0]['logger'],
+  logLevel: 'debug' | 'info' | 'warn' | 'error',
 ) {
   if (process.env.POIETICA_RUNTIME_ARP !== '0') {
     const { ArpEngine } = await import('@poietica/runtime-manager')
@@ -201,14 +227,15 @@ async function createRealEngine(
     const bun = path.basename(process.execPath).toLowerCase().startsWith('bun')
     const runtimeExe = path.join(path.dirname(process.execPath), ['poietica-runtime', 'exe'].join('.'))
     const standalone = !bun && existsSync(runtimeExe)
+    logger.info('connecting runtime worker', { event: 'core.engine.connecting', standalone, sandbox: sandbox.level })
     return ArpEngine.connect({
       launch: {
         command: standalone ? runtimeExe : process.execPath,
         args: standalone
-          ? ['--data-root', layout.root]
+          ? ['--data-root', layout.root, '--log-level', logLevel]
           : bun
-            ? [process.argv[1]!, 'runtime', '--data-root', layout.root]
-            : ['runtime', '--data-root', layout.root],
+            ? [process.argv[1]!, 'runtime', '--data-root', layout.root, '--log-level', logLevel]
+            : ['runtime', '--data-root', layout.root, '--log-level', logLevel],
       },
       logger: logger.child({ module: 'runtime' }),
       sandbox,

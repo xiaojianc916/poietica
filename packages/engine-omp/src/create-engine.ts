@@ -95,7 +95,9 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   theme.ensureThemeSync()
   /* 浏览器 daemon 的 Chrome profile 缓存只在启动这里收一次：此刻本进程还没有会话，也就没有 Chrome 在用 */
   const reclaimed = await reclaimBrowserRunCaches(o.layout.ompRoot, o.logger)
-  if (reclaimed.dirs > 0) o.logger.info('browser run caches reclaimed', { ...reclaimed })
+  if (reclaimed.dirs > 0) {
+    o.logger.info('browser run caches reclaimed', { event: 'engine.browser.caches_reclaimed', ...reclaimed })
+  }
   const omp = await ompModules()
   const root = await omp.Settings.init()
   /* 全部会话共用一个：按图片块对象记住算过的地址，翻页不重算 */
@@ -104,7 +106,9 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   // disableProvider 落进一个「未绑定」的进程级集合，配置一刷就被丢掉，外来 provider 会照常被读进隔离根。
   omp.initializeWithSettings(root)
   const disabled = await disableForeignProviders(root, () => root.flush(), omp.disableProvider)
-  if (disabled.length > 0) o.logger.info('foreign providers disabled', { count: disabled.length })
+  if (disabled.length > 0) {
+    o.logger.info('foreign providers disabled', { event: 'engine.providers.disabled', count: disabled.length })
+  }
   // omp 知识 #11：只有这一格从来没被谁配过才落一次默认值
   const unset = PRODUCT_DEFAULTS.filter(([path]) => !isConfiguredSetting(root, path))
   for (const [path, value] of unset) writeGlobalSetting(root, path, value)
@@ -184,6 +188,7 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
     },
   })
   const tools = engine.toolSpecs()
+  o.logger.info('engine tools ready', { event: 'engine.tools.ready', count: tools.size, status: 'ready' })
   /* 生产才写：omp 的 task 子会话按路径继承文件扩展，inline factory 不会。 */
   const policyExtensionPath = seams === null ? ensurePolicyExtensionFile(o.layout.coreDir) : undefined
   factory = new SessionFactory({
@@ -212,10 +217,16 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
         selector,
       ),
     modelRoles: () => root.getModelRoles(),
-    wrapSession: (sessionInput) =>
-      wrapOmpSession({
+    wrapSession: (sessionInput) => {
+      /*
+       * 会话级日志绑定：traceId = 调用方的线程号（spec.key），sessionId = omp 会话号。
+       * 这条线程在 Core、runtime、engine 里写出的日志因此能按同两个号串起来。
+       */
+      const sessionId = (sessionInput.agentSession as { sessionId?: string }).sessionId
+      const logger = sessionId === undefined ? o.logger : o.logger.child({ traceId: sessionInput.spec.key, sessionId })
+      return wrapOmpSession({
         ...sessionInput,
-        logger: o.logger,
+        logger,
         mediaRef,
         subagentBus:
           (
@@ -230,8 +241,13 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
             mode: 'print',
             uiContext: uiContext as never,
             reportSendError: (action, error) =>
-              o.logger.warn('extension send failed', { action, error: error.message }),
-            reportRuntimeError: (error) => o.logger.warn('extension runtime error', { error: String(error) }),
+              o.logger.warn('extension send failed', {
+                event: 'engine.extension.send_failed',
+                action,
+                error: error.message,
+              }),
+            reportRuntimeError: (error) =>
+              o.logger.warn('extension runtime error', { event: 'engine.extension.runtime_error', error }),
           })
         },
         model: sessionInput.model,
@@ -246,7 +262,8 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
             defaultLevel: found.thinking?.defaultLevel ?? null,
           }
         },
-      }),
+      })
+    },
   })
   return engine
 }

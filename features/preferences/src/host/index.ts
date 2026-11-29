@@ -24,12 +24,20 @@ export default defineHostModule({
 
     const resolvedTheme = (): 'light' | 'dark' => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
 
+    /**
+     * 生产版不落 debug：即使偏好里存着 debug，Host 与 Core 都钳到 info。
+     * 这个钳制必须住在同步日志级别这一处 —— 它是唯一把偏好送进两个进程的路径。
+     */
+    const effectiveLogLevel = (level: 'debug' | 'info' | 'warn' | 'error'): 'debug' | 'info' | 'warn' | 'error' =>
+      ctx.isPackaged && level === 'debug' ? 'info' : level
+
     /** 日志级别要同步两边：Host 自己 setLevel，Core ready 时调 diagnostics.setLogLevel；每次重新 ready 都要再同步一次。 */
-    const syncLogLevel = (level: 'debug' | 'info' | 'warn' | 'error'): void => {
+    const syncLogLevel = (requested: 'debug' | 'info' | 'warn' | 'error'): void => {
+      const level = effectiveLogLevel(requested)
       logging.setLevel(level)
       if (ctx.core.status().state === 'ready') {
         void ctx.core.call(platformContract, 'diagnostics.setLogLevel', { level }).catch((e: unknown) => {
-          ctx.logger.warn('failed to sync core log level', { error: String(e) })
+          ctx.logger.warn('failed to sync core log level', { event: 'preferences.log_level.sync_failed', error: e })
         })
       }
     }
@@ -70,7 +78,7 @@ export default defineHostModule({
       ctx.windows.configureMain({
         backgroundColor: resolvedTheme() === 'dark' ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light,
       })
-      logging.setLevel(current.logLevel)
+      logging.setLevel(effectiveLogLevel(current.logLevel))
     })
 
     ctx.lifecycle.onReady(async () => {

@@ -39,7 +39,7 @@ export function createJsonDocument<S extends z.ZodTypeAny>(o: {
   const write = (v: T): Promise<void> => {
     const run = chain.then(() => writeFileAtomic(o.file, `${JSON.stringify(v, null, 2)}\n`))
     chain = run.catch((e: unknown) => {
-      o.logger.error('json document write failed', { file: o.file, error: String(e) })
+      o.logger.error('json document write failed', { event: 'fs.json_document.write_failed', file: o.file, error: e })
     })
     return run
   }
@@ -69,7 +69,11 @@ export function createJsonDocument<S extends z.ZodTypeAny>(o: {
       }
       const corrupt = `${o.file}.corrupt-${Date.now()}`
       await rename(o.file, corrupt).catch(() => undefined)
-      o.logger.warn('json document invalid, using defaults', { file: o.file, movedTo: corrupt })
+      o.logger.warn('json document invalid, using defaults', {
+        event: 'fs.json_document.corrupt',
+        file: o.file,
+        movedTo: corrupt,
+      })
       value = o.defaults()
       return value
     },

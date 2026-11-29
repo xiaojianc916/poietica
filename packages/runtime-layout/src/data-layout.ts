@@ -38,8 +38,10 @@ export interface DataLayout {
   readonly toolsDir: string
   readonly pythonDir: string
   readonly logsDir: string
-  readonly mainLog: string
-  readonly coreLog: string
+  /** Host 主日志的文件前缀：实际文件是 `<mainLogPrefix>-YYYY-MM-DD.jsonl`（本地日历日） */
+  readonly mainLogPrefix: string
+  /** Core 日志的文件前缀：实际文件是 `<coreLogPrefix>-YYYY-MM-DD.jsonl`（本地日历日） */
+  readonly coreLogPrefix: string
   readonly chromiumSessionDir: string
 }
 
@@ -75,8 +77,8 @@ export function dataLayout(root: string): DataLayout {
     toolsDir,
     pythonDir: path.join(toolsDir, 'python'),
     logsDir,
-    mainLog: path.join(logsDir, 'main.log'),
-    coreLog: path.join(logsDir, 'core.log'),
+    mainLogPrefix: path.join(logsDir, 'main'),
+    coreLogPrefix: path.join(logsDir, 'core'),
     chromiumSessionDir: path.join(r, 'session'),
   })
 }

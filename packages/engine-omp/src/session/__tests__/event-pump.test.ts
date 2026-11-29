@@ -37,6 +37,7 @@ function recordingLogger(): { readonly records: LogRecord[] } & Logger {
     info: (msg, data) => records.push({ level: 'info', msg, data: { ...bindings, ...(data ?? {}) } }),
     warn: (msg, data) => records.push({ level: 'warn', msg, data: { ...bindings, ...(data ?? {}) } }),
     error: (msg, data) => records.push({ level: 'error', msg, data: { ...bindings, ...(data ?? {}) } }),
+    enabled: () => true,
     child: (more) => make({ ...bindings, ...more }),
   })
   return make({})
@@ -240,7 +241,12 @@ function appendsOf(events: readonly AgentEvent[]): readonly DeltaEvent[] {
 }
 
 function warningsOf(logs: readonly LogRecord[], eventType: string): readonly LogRecord[] {
-  return logs.filter((entry) => entry.msg === 'omp event projection failed' && entry.data.eventType === eventType)
+  return logs.filter(
+    (entry) =>
+      entry.msg === 'omp event projection failed' &&
+      entry.data.ompEvent === eventType &&
+      entry.data.event === 'engine.event_projection.failed',
+  )
 }
 
 /** 降级帧正文的形状（omp 工具结果那一套：{ content: [text 块] }） */

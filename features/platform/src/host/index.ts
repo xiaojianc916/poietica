@@ -34,7 +34,8 @@ export default defineHostModule({
         openExternal: async (url) => {
           // 不用 rundll32：它启动成功并返回 0 也不代表系统浏览器真的打开了 URL。
           await shell.openExternal(url)
-          ctx.logger.info('opened in default browser', { host: new URL(url).host })
+          /* 打开的是用户地址：只在 debug 里留 host（生产不落盘） */
+          ctx.logger.debug('opened in default browser', { event: 'platform.open_external', host: new URL(url).host })
         },
         openPath: (path) => shell.openPath(path),
         showItemInFolder: (path) => shell.showItemInFolder(path),

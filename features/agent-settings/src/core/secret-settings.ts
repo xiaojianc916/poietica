@@ -45,15 +45,29 @@ export async function restoreSecretSettings(d: {
       await d.settings.reset(stored.path)
       moved.push(stored.path)
     } catch (e) {
-      d.logger.warn('legacy secret setting not moved to vault', { path: stored.path, error: String(e) })
+      /* 明文凭据留在 config.yml 是安全债：记 error，等用户/后续启动再搬 */
+      d.logger.error('legacy secret setting not moved to vault', {
+        event: 'agent_settings.secret.plaintext_left',
+        path: stored.path,
+        error: e,
+      })
     }
   }
-  if (moved.length > 0) d.logger.info('legacy secret settings moved to vault', { paths: moved })
+  if (moved.length > 0) {
+    d.logger.info('legacy secret settings moved to vault', {
+      event: 'agent_settings.secret.migrated',
+      count: moved.length,
+      paths: moved,
+    })
+  }
   let leased: Record<string, string>
   try {
     leased = await d.vault.all()
   } catch (e) {
-    d.logger.error('secret settings could not be read from vault', { error: String(e) })
+    d.logger.error('secret settings could not be read from vault', {
+      event: 'agent_settings.secret.vault_unavailable',
+      error: e,
+    })
     return
   }
   for (const [path, value] of Object.entries(leased)) {
@@ -63,7 +77,7 @@ export async function restoreSecretSettings(d: {
       await d.settings.injectSecret(path, value)
     } catch (e) {
       /* omp 换版本后这一格可能不存在了：跳过，不挡其它格 */
-      d.logger.warn('secret setting not injected', { path, error: String(e) })
+      d.logger.warn('secret setting not injected', { event: 'agent_settings.secret.inject_failed', path, error: e })
     }
   }
 }

@@ -217,18 +217,25 @@ export default defineCoreModule({
       void core.threads
         .reclaimPending()
         .catch((err: unknown) => {
-          ctx.logger.warn('session file reclaim failed', { error: String(err) })
+          ctx.logger.warn('session file reclaim failed', { event: 'session.file_reclaim.failed', error: err })
         })
         .then(() =>
           maintenance.signal.aborted ? null : ctx.agentRuntime.sessions.sessionFiles.collectGarbage(maintenance.signal),
         )
         .then((gc) => {
           if (gc !== null && (gc.deletedFiles > 0 || gc.errors.length > 0)) {
-            ctx.logger.info('session media collected', { ...gc })
+            ctx.logger.info('session media collected', {
+              event: 'session.media_gc',
+              deletedFiles: gc.deletedFiles,
+              failedFiles: gc.errors.length,
+              status: 'completed',
+            })
           }
         })
         .catch((err: unknown) => {
-          if (!maintenance.signal.aborted) ctx.logger.warn('session media gc failed', { error: String(err) })
+          if (!maintenance.signal.aborted) {
+            ctx.logger.warn('session media gc failed', { event: 'session.media_gc.failed', error: err })
+          }
         })
     })
 

@@ -171,7 +171,10 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
         const result = await deps.run(installer, INSTALL_ARGS, INSTALL_TIMEOUT_MS)
         /* 3010 = 安装成功但要重启；Python 安装器实际不会要求，预留只为了避免把成功报成失败。 */
         if (result.code !== 0 && result.code !== 3010) {
-          deps.log('error', 'Python 安装器失败', { code: result.code, stderr: result.stderr.slice(0, 2000) })
+          deps.log('error', 'Python 安装器失败', {
+            code: result.code,
+            stderrLines: result.stderr === '' ? 0 : result.stderr.split('\n').length,
+          })
           throw new AppError(pythonErrors.install_failed, `安装器退出码 ${result.code}`, { exitCode: result.code })
         }
         setState({ kind: 'idle' })

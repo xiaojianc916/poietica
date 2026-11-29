@@ -215,22 +215,28 @@ omp 的版本锁在根 `package.json` 的 catalog（四个 `@oh-my-pi/*` 同一�
 
 ## 7. 数据与存储
 
-| 数据                                             | 唯一主人      | 落点                                                                                                                                                                                                       |
-| ------------------------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 对话内容                                         | omp           | `omp/agent/sessions/*.jsonl`                                                                                                                                                                               |
-| 线程/工作区/附件/自动化/用量的元数据             | 各功能的 core | `core/poietica.db`（SQLite）                                                                                                                                                                               |
-| 产品记录（运行、交互、策略、检查点、用量、中断） | journal       | `core/poietica.db` 的 `journal_events` / `journal_segments`（按 `(thread_id, agent_id, seq)` 追加并分段校验）；超过 64 KiB 的工具帧外置到 `core/journal-blobs/<sha 前两位>/<sha>.json`，行里只留引用与预览 |
-| 附件内容                                         | attachments   | `attachments/<sha 前两位>/<sha>`                                                                                                                                                                           |
-| 检查点                                           | checkpoints   | `checkpoints/<工作区哈希>.git`（影子裸仓库，ADR-010）                                                                                                                                                      |
-| 用户偏好 / 布局记忆 / 快捷键                     | preferences   | `preferences.json` / `ui-state.json` / `keymap.json`                                                                                                                                                       |
-| 窗口位置                                         | platform      | `window-state.json`                                                                                                                                                                                        |
-| 旧版内置 Python（已废弃）                        | python        | `tools/python/`（启动时删除，不再写入）                                                                                                                                                                    |
-| 内置浏览器                                       | browser       | `session/Partitions/persist:poietica-browser`                                                                                                                                                              |
-| 日志                                             | Host / Core   | `logs/main.log` / `logs/core.log`（各只有一个写者：Host 写 main，Core 自己写 core；stderr 只留意外输出）                                                                                                   |
+| 数据                                             | 唯一主人              | 落点                                                                                                                                                                                                                |
+| ------------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 对话内容                                         | omp                   | `omp/agent/sessions/*.jsonl`                                                                                                                                                                                        |
+| 线程/工作区/附件/自动化/用量的元数据             | 各功能的 core         | `core/poietica.db`（SQLite）                                                                                                                                                                                        |
+| 产品记录（运行、交互、策略、检查点、用量、中断） | journal               | `core/poietica.db` 的 `journal_events` / `journal_segments`（按 `(thread_id, agent_id, seq)` 追加并分段校验）；超过 64 KiB 的工具帧外置到 `core/journal-blobs/<sha 前两位>/<sha>.json`，行里只留引用与预览          |
+| 附件内容                                         | attachments           | `attachments/<sha 前两位>/<sha>`                                                                                                                                                                                    |
+| 检查点                                           | checkpoints           | `checkpoints/<工作区哈希>.git`（影子裸仓库，ADR-010）                                                                                                                                                               |
+| 用户偏好 / 布局记忆 / 快捷键                     | preferences           | `preferences.json` / `ui-state.json` / `keymap.json`                                                                                                                                                                |
+| 窗口位置                                         | platform              | `window-state.json`                                                                                                                                                                                                 |
+| 旧版内置 Python（已废弃）                        | python                | `tools/python/`（启动时删除，不再写入）                                                                                                                                                                             |
+| 内置浏览器                                       | browser               | `session/Partitions/persist:poietica-browser`                                                                                                                                                                       |
+| 日志                                             | Host / Core / Runtime | `logs/main-YYYY-MM-DD.jsonl` / `logs/core-YYYY-MM-DD.jsonl` / `logs/runtime-<pid>-YYYY-MM-DD.jsonl`（各只有一个写者；按本地日历日分文件、保留最近 7 天；debug 只在高频诊断中使用且生产不落盘；stderr 只留意外输出） |
 
 规则：数据路径只来自 `DataLayout`；SQL 只写在功能的 `core/repository.ts`，表名以功能 id
 （`-` 换 `_`）为前缀，内核启动时校验。JSON 文件统一走 `@poietica/fs-kit` 的
 `createJsonDocument`（坏文件改名保留，不静默吞掉）。
+
+日志是**诊断索引**，不是会话事实来源（会话事实在 omp 会话文件与 Journal 里）。级别语义：
+`debug` 只用于协议帧、流式 chunk、逐条工具增量等高频诊断，打包版不落盘；`info` 记进程与会话生命周期、
+权限结果、一次性初始化；`warn` 记可恢复异常；`error` 只留给崩溃、握手失败、鉴权丢失等不可恢复错误。
+记录 schema、关联字段（`traceId = threadId`、`sessionId`、`turnId`、`toolCallId`）与脱敏边界见
+[`packages/logging/README.md`](../packages/logging/README.md)；日志不写凭据、用户内容或内部服务地址。
 
 **随客户端发布的内置默认配置**放在仓库顶层 `config/`（只读 JSON，包名 `@poietica/config`）：
 代码在构建期导入，`apps/desktop/electron-builder.yml` 的 `extraResources` 再把它原样复制到

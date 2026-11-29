@@ -75,7 +75,8 @@ describe('真实模块在只读库上启动（ADR-004）', () => {
     expect(second.notices).toContainEqual(
       expect.objectContaining({ level: 'warn', data: { dataMode: 'readOnly', reason: 'data_too_new' } }),
     )
-    expect(second.log.at('error')).toEqual([])
+    /* 只读降级本身是一条不可恢复的 error（data.too_new / 自动化停摆）；除此之外启动路径上不应再有任何 error */
+    expect(second.log.at('error').map((r) => r.data.event)).toEqual(['data.too_new', 'automations.paused.read_only'])
     await second.dispose()
     await dir.dispose()
   }, 30_000)

@@ -42,7 +42,7 @@ function removeOrphan(file: string, logger: Logger): number | null {
     rmSync(file, { force: true })
     return size
   } catch (error) {
-    logger.warn('journal blob sweep failed', { file, error: String(error) })
+    logger.warn('journal blob sweep failed', { event: 'journal.blob.sweep_failed', file, error })
     return null
   }
 }
@@ -89,7 +89,8 @@ export function journalBlobStore(dir: string, logger: Logger): JournalBlobStore 
         writeFileSync(file, text, 'utf8')
         return { hash, bytes }
       } catch (error) {
-        logger.warn('journal blob write failed', { hash, error: String(error) })
+        /* 外置载荷写失败 = 这一帧的历史内容永久丢失，按不可恢复错误记 */
+        logger.error('journal blob write failed', { event: 'journal.blob.write_failed', hash, error })
         return null
       }
     },
@@ -99,7 +100,7 @@ export function journalBlobStore(dir: string, logger: Logger): JournalBlobStore 
       try {
         return readFileSync(fileOf(hash), 'utf8')
       } catch (error) {
-        logger.warn('journal blob missing', { hash, error: String(error) })
+        logger.error('journal blob missing', { event: 'journal.blob.missing', hash, error })
         return null
       }
     },

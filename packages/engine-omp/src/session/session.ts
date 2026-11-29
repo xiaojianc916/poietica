@@ -1,5 +1,5 @@
 import type { AgentEvent, TranscriptInteraction, TranscriptPage } from '@poietica/agent-model'
-import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type ThreadState } from '@poietica/agent-model'
+import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type ThreadState, turnId } from '@poietica/agent-model'
 import { AppError, createId, Emitter, type Logger, SystemErrorCode } from '@poietica/foundation'
 import {
   type ContextUsage,
@@ -219,6 +219,10 @@ export class OmpSession implements EngineSession {
   private modelRef: ModelRef | null
   private thinkingValue: string | null
   private disposed = false
+  /** 本轮开始的读数：收口时算 durationMs；没有开着的一轮就是 null */
+  private turnStartedAt: number | null = null
+  /** 会话监听者抛错的条数：只在前几条与每 100 条记 warn，别让一条坏订阅刷满日志 */
+  private listenerFailures = 0
   /** 还没有订阅者时收到的会话名先存着（见 subscribe 的补发） */
   private seededTitle: { readonly title: string; readonly source: 'auto' | 'user' } | null = null
   /**
@@ -248,12 +252,17 @@ export class OmpSession implements EngineSession {
     this.sessionId = ids.sessionId
     this.sessionFile = ids.sessionFile
     this.events = new Emitter<EngineSessionEvent>({
-      onListenerError: (error) =>
-        o.logger.error('session listener threw', {
-          sessionId: ids.sessionId,
-          error: error instanceof Error ? error.message : String(error),
-          ...(error instanceof Error && error.stack !== undefined ? { stack: error.stack } : {}),
-        }),
+      onListenerError: (error) => {
+        this.listenerFailures += 1
+        if (this.listenerFailures <= 3 || this.listenerFailures % 100 === 0) {
+          o.logger.warn('session listener threw', {
+            event: 'session.listener.failed',
+            sessionId: ids.sessionId,
+            count: this.listenerFailures,
+            error,
+          })
+        }
+      },
     })
     this.postureValue = o.spec.posture
     this.modelRef = o.spec.model
@@ -276,7 +285,7 @@ export class OmpSession implements EngineSession {
 
   subscribe(listener: (event: EngineSessionEvent) => void): { dispose(): void } {
     const subscription = this.events.event(listener)
-    /* 监听者异常带上下文记一条 error —— Core 的 stderr 会被 Host 收进 core.log，裸文本看不出是哪条会话 */
+    /* 监听者异常带会话上下文记 warn —— 一条坏订阅不该把整轮日志刷满，也不该按 error 同步落盘 */
     if (this.seededTitle !== null) {
       const seeded = this.seededTitle
       this.seededTitle = null
@@ -341,6 +350,7 @@ export class OmpSession implements EngineSession {
 
   private async runTurn(input: SubmitInput): Promise<void> {
     try {
+      this.turnStartedAt = this.o.now()
       const images = input.images.length === 0 ? [] : await this.o.loadImages(input.images)
       /* 号只签一次：attachment.upsert 与轮头引用同一批（投影按号查附件），两者由 userTurn 一起发 */
       this.timeline(
@@ -376,7 +386,10 @@ export class OmpSession implements EngineSession {
       /* 失败 / 未送达的一轮没进会话文件（omp 没接这条输入），轮号要按文件回摆，见 settleTurn。 */
       this.settleTurn(outcome, message, error, { reseat: true })
     } catch (projectionError) {
-      this.o.logger.warn('turn end projection failed', { error: describeError(projectionError) })
+      this.o.logger.warn('turn end projection failed', {
+        event: 'turn.projection_failed',
+        error: describeError(projectionError),
+      })
     }
   }
 
@@ -390,6 +403,9 @@ export class OmpSession implements EngineSession {
     error: { code: string; message: string } | null,
     opts: { readonly reseat?: boolean } = {},
   ): void {
+    const ordinal = this.o.projector.turnOrdinal
+    const startedAt = this.turnStartedAt
+    this.turnStartedAt = null
     try {
       this.timeline(this.o.projector.turnEnd(outcome, message))
     } finally {
@@ -404,6 +420,18 @@ export class OmpSession implements EngineSession {
       if (opts.reseat === true) this.reseatProjector()
       this.settleIdle(error)
       this.closeCommandRun()
+      /* 一轮一条 info/warn：生产日志按 thread/session/turn 能直接定位；失败可恢复，按 warn 记 */
+      const failed = outcome === 'failed' || error !== null
+      const durationMs = startedAt === null ? undefined : this.o.now() - startedAt
+      const data = {
+        event: failed ? 'turn.failed' : 'turn.completed',
+        ...(ordinal > 0 ? { turnId: turnId(ordinal) } : {}),
+        status: outcome,
+        ...(durationMs === undefined ? {} : { durationMs }),
+        ...(error === null ? {} : { error }),
+      }
+      if (failed) this.o.logger.warn('turn failed', data)
+      else this.o.logger.info('turn completed', data)
     }
   }
 
@@ -412,7 +440,10 @@ export class OmpSession implements EngineSession {
     try {
       this.o.reseat()
     } catch (error) {
-      this.o.logger.warn('reseat after failed turn failed', { error: describeError(error) })
+      this.o.logger.warn('reseat after failed turn failed', {
+        event: 'turn.reseat_failed',
+        error: describeError(error),
+      })
     }
   }
 
@@ -431,7 +462,10 @@ export class OmpSession implements EngineSession {
     try {
       this.reportContextUsage()
     } catch (error) {
-      this.o.logger.warn('context usage after command failed', { error: describeError(error) })
+      this.o.logger.warn('context usage after command failed', {
+        event: 'session.context_usage.failed',
+        error: describeError(error),
+      })
     }
   }
 
@@ -469,6 +503,7 @@ export class OmpSession implements EngineSession {
   /** omp 开始跑续跑那一轮（message_start 认出续跑消息）：时间线开一轮 */
   startGoalContinuationTurn(): void {
     if (this.o.projector.isTurnOpen) return
+    this.turnStartedAt = this.o.now()
     this.goalRun = 'running'
     if (this.stateValue !== 'running') this.setState('running')
     this.timeline(this.o.projector.goalContinuationTurn())
@@ -477,7 +512,12 @@ export class OmpSession implements EngineSession {
   /** 预留的续跑没开出来：还没开轮 → 按 settleIdle 收；已经开了轮又抛错 → 这一轮按 failed 收 */
   releaseGoalContinuation(error: unknown): void {
     if (this.goalRun === 'reserved') {
-      if (error !== null) this.o.logger.warn('goal continuation failed', { error: describeError(error) })
+      if (error !== null) {
+        this.o.logger.warn('goal continuation failed', {
+          event: 'goal.continuation_failed',
+          error: describeError(error),
+        })
+      }
       this.settleIdle(null)
       return
     }
@@ -1080,7 +1120,7 @@ export class OmpSession implements EngineSession {
       outcome = outcomeOf(this.o.lastAssistant())
     } catch (error) {
       /** 读不到结局时按 completed 收：omp 自己已经正常结束了这一轮，标成 failed 会让定时任务记假失败、屏幕出现红轮 */
-      this.o.logger.warn('turn outcome unavailable', { error: describeError(error) })
+      this.o.logger.warn('turn outcome unavailable', { event: 'turn.outcome_unavailable', error: describeError(error) })
       outcome = { outcome: 'completed', message: null }
     }
     this.settleTurn(
@@ -1115,9 +1155,7 @@ export class OmpSession implements EngineSession {
     try {
       await this.o.disposeSession()
     } catch (error) {
-      this.o.logger.warn('omp session dispose failed', {
-        error: error instanceof Error ? error.message : String(error),
-      })
+      this.o.logger.warn('omp session dispose failed', { event: 'session.dispose_failed', error })
     }
     this.events.dispose()
   }

@@ -64,7 +64,12 @@ async function executeTool(
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    o.logger.warn('tool execution failed', { tool: spec.name, error: message })
+    o.logger.warn('tool execution failed', {
+      event: 'tool.execution_failed',
+      tool: spec.name,
+      error: message,
+      status: 'failed',
+    })
     return { content: [{ type: 'text', text: `工具执行失败：${message}` }], isError: true }
   }
 }

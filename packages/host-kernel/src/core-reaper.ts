@@ -86,7 +86,7 @@ export async function reapStaleCoreProcesses(o: ReapOptions): Promise<StaleProce
   try {
     processes = await list()
   } catch (e) {
-    o.logger.warn('进程表读不到，跳过残留检查', { error: String(e) })
+    o.logger.warn('进程表读不到，跳过残留检查', { event: 'host.reaper.list_failed', error: e })
     return []
   }
   const find = o.find ?? findStaleCoreProcesses
@@ -94,7 +94,9 @@ export async function reapStaleCoreProcesses(o: ReapOptions): Promise<StaleProce
   const stale = find(processes, o.ownPid, o.coreExe)
   if (stale.length === 0) return []
   o.logger.warn('发现上一代 Core / omp 后台进程，启动前清理', {
-    processes: stale.map((s) => ({ pid: s.pid, what: s.what })),
+    event: 'host.reaper.stale_processes',
+    count: stale.length,
+    pids: stale.map((s) => s.pid),
   })
   /*
    * 逐个杀、逐个记账：taskkill 同一映像的多个 pid 并发会放大 Windows 上的进程表竞争，
@@ -106,7 +108,7 @@ export async function reapStaleCoreProcesses(o: ReapOptions): Promise<StaleProce
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await kill(s.pid)
     } catch (e) {
-      o.logger.warn('清理残留进程失败', { pid: s.pid, what: s.what, error: String(e) })
+      o.logger.warn('清理残留进程失败', { event: 'host.reaper.kill_failed', pid: s.pid, error: e })
     }
   }
   return stale

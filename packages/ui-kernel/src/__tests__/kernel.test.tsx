@@ -392,7 +392,7 @@ describe('ui-kernel', () => {
         })
       },
     })
-    const spy = spyOn(console, 'error').mockImplementation(() => {})
+    const spy = spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const { bridge } = await startKernel({ features: [bad, good] })
       bridge.emit({ jsonrpc: '2.0', method: 'core.status', params: { state: 'ready', reason: null, attempt: 0 } })

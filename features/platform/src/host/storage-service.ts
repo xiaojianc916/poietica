@@ -3,6 +3,7 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { type Logger, mapLimited, noopLogger } from '@poietica/foundation'
 import { createJsonDocument } from '@poietica/fs-kit'
+import { isDailyLogFile, localLogDate } from '@poietica/logging'
 import { pathKey } from '@poietica/platform-kit'
 import { CHROMIUM_CODE_CACHE_BYTES, CHROMIUM_HTTP_CACHE_BYTES, type DataLayout } from '@poietica/runtime-layout'
 import { type StorageEntryId, StorageUsage } from '../contract/entities'
@@ -285,10 +286,12 @@ export function createStorageService(d: StorageDeps): StorageService {
         })
       }
       if (kind === 'logs') {
-        // 只删轮转副本（*.log.N），当前的 *.log 保留。
+        // 按天文件：今天的保留（Host/Core/Runtime 的写者还开着它），旧日期删掉；非日志文件不动。
+        const today = localLogDate(new Date(now()))
         return await freed(
           (scan) => sizeOf(scan, d.layout.logsDir),
-          () => removeDirContents(d.layout.logsDir, (name) => !/\.log\.\d+$/.test(name)),
+          () =>
+            removeDirContents(d.layout.logsDir, (name) => !isDailyLogFile(name) || name.endsWith(`-${today}.jsonl`)),
         )
       }
       return await freed(browserDataBytes, () => d.browserSession().clearStorageData())

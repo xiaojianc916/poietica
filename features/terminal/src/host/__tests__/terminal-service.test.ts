@@ -290,7 +290,7 @@ describe('terminal-service 的其余规则', () => {
     try {
       const err = await service.open({ cwd, cols: 80, rows: 24 }).catch((e: unknown) => e)
       expect((err as AppError).code).toBe(terminalErrors.spawn_failed)
-      expect(logger.at('error').map((r) => r.msg)).toContain('pty spawn failed')
+      expect(logger.at('warn').map((r) => r.msg)).toContain('pty spawn failed')
     } finally {
       rmSync(cwd, { recursive: true, force: true })
     }
