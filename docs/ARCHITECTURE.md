@@ -232,6 +232,10 @@ omp 的版本锁在根 `package.json` 的 catalog（四个 `@oh-my-pi/*` 同一�
 （`-` 换 `_`）为前缀，内核启动时校验。JSON 文件统一走 `@poietica/fs-kit` 的
 `createJsonDocument`（坏文件改名保留，不静默吞掉）。
 
+**随客户端发布的内置默认配置**放在仓库顶层 `config/`（只读 JSON，包名 `@poietica/config`）：
+代码在构建期导入，`apps/desktop/electron-builder.yml` 的 `extraResources` 再把它原样复制到
+安装包的 `resources/config`。它不属于用户数据，运行时不写；用户可改的设置仍归各功能自己的存储。
+
 ## 8. 测试策略
 
 | 层     | 位置                                                                         | 说明                                                      |

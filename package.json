@@ -17,7 +17,8 @@
     "packages": [
       "packages/*",
       "features/*",
-      "apps/*"
+      "apps/*",
+      "config"
     ],
     "catalog": {
       "@base-ui/react": "1.9.0",

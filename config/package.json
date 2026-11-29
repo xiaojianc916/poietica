@@ -1,0 +1,10 @@
+{
+  "name": "@poietica/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./default.json": "./default.json",
+    "./mcp-servers.json": "./mcp-servers.json"
+  }
+}

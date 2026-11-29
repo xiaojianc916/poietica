@@ -54,6 +54,7 @@ L0  foundation
 - 功能包 `features/<id>/src/` 的子入口：`contract`（zod 契约，三进程共享）、`core-api` / `ui-api`（给别的功能用的接口）、`core`（Bun）、`host`（Electron 主进程）、`ui`（DOM）。包名是 `@poietica/feature-<id>`，子入口用 `exports` 暴露。
 - `apps/*` 只做组装：三份清单由 `bun run assembly:core` / `assembly:modules` 生成（`*.generated.ts`），不要手改。
 - `tooling/`：tsconfig 预设（`base/bun/node/dom/electron-main/neutral`）、depcruise 规则、refs 同步、脚手架、发布脚本、自定义闸门（`tooling/checks/`）。`scripts/`：一次性维护脚本。
+- `config/`：随客户端发布的内置默认配置（只读 JSON，包名 `@poietica/config`，代码经构建期导入）。工具链配置（biome / bunfig / tsconfig）仍留在仓库根与 `tooling/`，两者不混。
 
 ## 4. 边界铁律（全部有闸门，违反就是 check 红）
 
@@ -77,6 +78,7 @@ L0  foundation
 | 给别的功能在同进程内调用的服务和事件                   | `core-api`（Core 侧）/ `ui-api`（UI 侧）                                           |
 | 和 omp 打交道                                          | 先在 `packages/runtime-protocol` 加端口，再在 `packages/engine-omp` 实现（见 5.5） |
 | 与具体功能无关、多处复用的能力                         | 平台包，按层级放                                                                   |
+| 随客户端发布的内置默认配置（产品链接、精选名单等）     | 顶层 `config/`（经 `@poietica/config/<文件>.json` 导入）                           |
 | 把功能装进应用                                         | `bun run assembly:core` / `assembly:modules` 生成装配清单                          |
 
 拿不准放哪时，先问「它属于哪个功能」，再问「它必须在哪个进程跑」。答不上来的，就是待决问题。
@@ -146,6 +148,7 @@ L0  foundation
 - **日志**只用注入的 logger（`ctx.logger` 或依赖里传进来的 `Logger`），产品代码禁止 `console.*`。
 - **路径**：数据路径只来自 `DataLayout`（`@poietica/runtime-layout`）；拼路径一律用 `node:path`，禁止手写 `\\` 或 `/`。
 - **存储**：SQL 只写在功能 `core/` 下的仓储文件（`repository.ts` / `*-repository.ts` / `repo.ts`）和 `migrations.ts` 里；表名以功能 id 为前缀（`-` 换成 `_`），内核会校验。JSON 文件统一走 `@poietica/fs-kit` 的 `createJsonDocument`。每份事实只存一处：对话正文只在 omp 会话文件里，其余数据各有唯一主人（见 ARCHITECTURE §7）。
+- **内置默认配置**：只读数据放顶层 `config/`，经 `@poietica/config/<文件>.json` 构建期导入，不要散在功能源码里；新增文件要同步 `config/package.json` 的 `exports` 与 `electron-builder.yml` 的 `extraResources` 清单。
 - **系统能力**（文件对话框、开链接、通知等）走 platform 功能的契约，不在功能里重复实现。
 - 注释、界面文案、提交说明用**中文**。注释写「为什么」，不写「做了什么」，代码风格：简洁、陈述式，使用破折号连接从句。
 

@@ -37,6 +37,14 @@ extraResources:
       - core-manifest.json
   - from: resources/icon.ico
     to: icon.ico
+  # 顶层 config/ 是随客户端发布的内置默认配置。代码构建时已从同一份 JSON 内联，
+  # 这里再原样放一份到 resources/config：运行期读取与现场排查都用得上，且与源码逐字一致。
+  # 新增配置文件要同时加进这个过滤清单（那里没有通配，避免把 package.json 也带进安装包）。
+  - from: ../../config
+    to: config
+    filter:
+      - default.json
+      - mcp-servers.json
 
 # 界面只有中文，en-US 是 Chromium 的回退语言；不写会多出 48 MB 的 locale 文件。
 electronLanguages:

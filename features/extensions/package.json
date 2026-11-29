@@ -9,6 +9,7 @@
     "./ui": "./src/ui/index.tsx"
   },
   "dependencies": {
+    "@poietica/config": "workspace:*",
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",

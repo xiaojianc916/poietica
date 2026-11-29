@@ -123,6 +123,10 @@
         "vite": "catalog:",
       },
     },
+    "config": {
+      "name": "@poietica/config",
+      "version": "0.0.0",
+    },
     "features/agent-settings": {
       "name": "@poietica/feature-agent-settings",
       "version": "0.0.0",
@@ -336,6 +340,7 @@
       "name": "@poietica/feature-extensions",
       "version": "0.0.0",
       "dependencies": {
+        "@poietica/config": "workspace:*",
         "@poietica/contract-kit": "workspace:*",
         "@poietica/core-kernel": "workspace:*",
         "@poietica/design-system": "workspace:*",
@@ -1164,6 +1169,7 @@
       "name": "@poietica/workbench",
       "version": "0.0.0",
       "dependencies": {
+        "@poietica/config": "workspace:*",
         "@poietica/design-system": "workspace:*",
         "@poietica/ui-kernel": "workspace:*",
         "lucide-react": "catalog:",
@@ -1513,6 +1519,8 @@
     "@poietica/agent-model": ["@poietica/agent-model@workspace:packages/agent-model"],
 
     "@poietica/app-core": ["@poietica/app-core@workspace:apps/core"],
+
+    "@poietica/config": ["@poietica/config@workspace:config"],
 
     "@poietica/contract-kit": ["@poietica/contract-kit@workspace:packages/contract-kit"],
 

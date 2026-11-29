@@ -1,3 +1,4 @@
+import appDefaults from '@poietica/config/default.json'
 import {
   Button,
   DropdownMenu,
@@ -15,8 +16,6 @@ import { builtinPoints, FeatureScope, useContributions, useKernel } from '@poiet
 import { BookOpen, CircleQuestionMark, Code, Settings } from 'lucide-react'
 import { type ReactNode, Suspense } from 'react'
 import { PartSkeleton } from './part-skeleton'
-
-const REPOSITORY_URL = 'https://github.com/xiaojianc916/poietica'
 
 /*
  * 侧栏底部行。菜单条目由 `helpMenuItems` 贡献点来，外壳不认识任何具体功能。
@@ -91,7 +90,7 @@ function HelpMenu(): ReactNode {
 
       <DropdownMenuContent align="end" className="min-w-40" side="top">
         <DropdownMenuGroup>
-          <HelpMenuItem href={`${REPOSITORY_URL}/tree/main/docs`} icon={BookOpen} label="项目文档" />
+          <HelpMenuItem href={appDefaults.docsUrl} icon={BookOpen} label="项目文档" />
 
           {rows.map((c) => (
             <FeatureScope featureId={c.featureId} key={c.item.id}>
@@ -101,7 +100,7 @@ function HelpMenu(): ReactNode {
             </FeatureScope>
           ))}
 
-          <HelpMenuItem href={REPOSITORY_URL} icon={GithubMark} label="GitHub" />
+          <HelpMenuItem href={appDefaults.repositoryUrl} icon={GithubMark} label="GitHub" />
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />

@@ -1,7 +1,9 @@
-/* MCP 名单页的数据层：**精选**（下面那 6 条，产品意图，离线可用）与**在线目录**（omp 的 Smithery
- * registry，实时检索）并存。精选不是「过时的硬编码」—— 它给的是「装上就能用、不用挑」的那几条，
- * 目录给的是长尾。两处的 `group` 一起进同一张分组表，界面不为它们写第二套。 */
+/* MCP 名单页的数据层：**精选**（config/mcp-servers.json 里那 6 条，产品意图，离线可用）与**在线目录**
+ * （omp 的 Smithery registry，实时检索）并存。精选不是「过时的硬编码」—— 它给的是「装上就能用、
+ * 不用挑」的那几条，目录给的是长尾。两处的 `group` 一起进同一张分组表，界面不为它们写第二套。 */
 
+import builtinServersConfig from '@poietica/config/mcp-servers.json'
+import { z } from 'zod'
 import type { McpCatalogEntry } from '../contract'
 
 export interface HttpTransport {
@@ -35,76 +37,25 @@ export interface BuiltinServer {
   readonly input: ServerInput | undefined
 }
 
-export const BUILTIN_SERVERS: readonly BuiltinServer[] = [
-  {
-    id: 'context7',
-    displayName: 'Context7',
-    description: '按库名取回最新的官方文档片段，止住模型对着过时 API 编用法。',
-    group: '精选',
-    homepage: 'https://context7.com',
-    transport: { kind: 'http', url: 'https://mcp.context7.com/mcp' },
-    needs: undefined,
-    input: undefined,
-  },
-  {
-    id: 'deepwiki',
-    displayName: 'DeepWiki',
-    description: '对任意公开 GitHub 仓库提问：读目录、读正文、直接问一句。',
-    group: '精选',
-    homepage: 'https://deepwiki.com',
-    transport: { kind: 'http', url: 'https://mcp.deepwiki.com/mcp' },
-    needs: undefined,
-    input: undefined,
-  },
-  {
-    id: 'playwright',
-    displayName: 'Playwright',
-    description: '用可访问性树而不是截图驱动浏览器：导航、点击、填表、断言。',
-    group: '浏览器与自动化',
-    homepage: 'https://github.com/microsoft/playwright-mcp',
-    transport: { kind: 'stdio', command: 'npx', args: ['@playwright/mcp@latest'] },
-    needs: undefined,
-    input: undefined,
-  },
-  {
-    id: 'chrome-devtools',
-    displayName: 'Chrome DevTools',
-    description: '接上 Chrome 调试协议：录性能轨迹、看网络请求、读控制台。',
-    group: '浏览器与自动化',
-    homepage: 'https://github.com/ChromeDevTools/chrome-devtools-mcp',
-    transport: { kind: 'stdio', command: 'npx', args: ['chrome-devtools-mcp@latest'] },
-    needs: undefined,
-    input: undefined,
-  },
-  {
-    id: 'memory',
-    displayName: 'Memory',
-    description: '一张跨会话的知识图：把事实记下来，下一次接着用。',
-    group: '本机能力',
-    homepage: 'https://github.com/modelcontextprotocol/servers',
-    transport: {
-      kind: 'stdio',
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-memory'],
-    },
-    needs: undefined,
-    input: undefined,
-  },
-  {
-    id: 'sequential-thinking',
-    displayName: 'Sequential Thinking',
-    description: '把一个复杂问题拆成可以回头修正的思考步骤。',
-    group: '本机能力',
-    homepage: 'https://github.com/modelcontextprotocol/servers',
-    transport: {
-      kind: 'stdio',
-      command: 'npx',
-      args: ['-y', '@modelcontextprotocol/server-sequential-thinking'],
-    },
-    needs: undefined,
-    input: undefined,
-  },
-]
+/* config 里只放数据；`input.apply` 这类行为留在代码里，解析时补成 undefined。
+ * 用 zod 校验而不是断言：随包 JSON 写坏了要在启动时炸出来，不能带着错形状一路渲染。 */
+const BuiltinServerConfig = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  description: z.string(),
+  group: z.string(),
+  homepage: z.string(),
+  transport: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('http'), url: z.string() }),
+    z.object({ kind: z.literal('stdio'), command: z.string(), args: z.array(z.string()) }),
+  ]),
+  needs: z.string().optional(),
+})
+
+export const BUILTIN_SERVERS: readonly BuiltinServer[] = z
+  .array(BuiltinServerConfig)
+  .parse(builtinServersConfig)
+  .map((server) => ({ ...server, needs: server.needs, input: undefined }))
 
 /** 写进 mcp.json 的那一条正文：远端一条 url，本地一条 command 加 args。新架构没有 launcher_resolve 通道，交出去的 command 就是
  * 名单里的逻辑程序名。 */
