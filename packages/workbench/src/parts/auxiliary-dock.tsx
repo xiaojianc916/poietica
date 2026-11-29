@@ -260,7 +260,7 @@ function PanelBody({
 }): ReactNode {
   const content = (
     <FeatureScope featureId={contribution.featureId} key={contribution.item.id}>
-      <Suspense fallback={<PartSkeleton quiet />}>
+      <Suspense fallback={<PartSkeleton />}>
         <contribution.item.component />
       </Suspense>
     </FeatureScope>

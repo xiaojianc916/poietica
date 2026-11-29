@@ -311,7 +311,7 @@ export function PrInfo({
 }): ReactNode {
   /*
    * 这一块拿不到 facts.phase，只能从两样东西推出该画什么：pull 在不在手上、评论那一份读没读完。
-   * 三种情形要分开：还在读（骨架）、读完了但没选任何一条（请选一条，不是错误）、
+   * 三种情形要分开：还在读（骨架）、读完了但没选任何一条（右栏留空）、
    * 选了但读不到（这一条已经不在 GitHub 上了）。
    */
   const loading = pull === null && comments.phase === 'loading'
@@ -319,7 +319,6 @@ export function PrInfo({
   return (
     <aside aria-label="详情" className="pr-info">
       {loading ? <InfoSkeleton /> : null}
-      {idle ? <p className="pr-info__empty">选择一条 pull request 查看合并状态。</p> : null}
       {pull === null && !loading && !idle ? <p className="pr-info__empty">pull request 不可用</p> : null}
       {pull === null ? null : (
         <>

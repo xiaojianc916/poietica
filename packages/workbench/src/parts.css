@@ -77,19 +77,12 @@
     overflow: hidden;
   }
 
+  /*
+ * 懒加载兜底只占盒子，不画颜色：格子的地色各不相同（主内容区 #181818、侧栏、标题栏、右坞），
+ * 外壳不知道自己在哪一格，画什么都可能和功能加载后的底色对不上。透明恒等于正确底色。
+ */
   .workbench__skeleton {
     height: 100%;
-    background: var(--ui-muted);
-    opacity: 0.4;
-  }
-
-  /*
- * 右坞的内容格：兜底只当地色。灰块（--ui-muted 40%）叠在 --ui-background 的 #181818 上就是 #212121，
- * 首次打开懒加载的审查 / 文件格时会先闪一帧这个颜色，与功能自己铺的地色对不上。
- */
-  .workbench__skeleton[data-quiet='true'] {
-    background: transparent;
-    opacity: 1;
   }
 
   .workbench__unknown {
