@@ -16,13 +16,12 @@ type Phase = 'idle' | 'loading' | 'ready' | 'failed'
 
 const loadImpl = (): Promise<ProseModule> => import('./prose')
 
-let load = loadImpl
+const load = loadImpl
 let impl: ProseModule | undefined
 let phase: Phase = 'idle'
 let pending: Promise<void> | undefined
 /* 第一次加载有了结果（到了或到不了）就置真、此后不回落：失败后的重试不能把已经放行的那一层再收回去。 */
 let settledOnce = false
-let generation = 0
 let prefetchScheduled = false
 const listeners = new Set<() => void>()
 
@@ -38,20 +37,15 @@ function settle(next: Phase): void {
  */
 export function preloadProse(): Promise<void> {
   if (pending !== undefined) return pending
-  const at = generation
   phase = 'loading'
   pending = load().then(
     (module) => {
-      /* 复位后晚到的结果作废，不把清过的状态写回来（同 loadMath）。 */
-      if (at !== generation) return
       impl = module
       settle('ready')
     },
     (cause: unknown) => {
-      if (at === generation) {
-        pending = undefined
-        settle('failed')
-      }
+      pending = undefined
+      settle('failed')
       throw cause
     },
   )
@@ -123,17 +117,3 @@ export const Prose = memo(function Prose(props: ProseProps) {
 })
 
 export type { ProseProps } from './prose'
-
-/**
- * 测试用复位：bun test 各测试文件共享同一份模块实例，别的文件先渲染过正文会让「到达之前」看见脏状态。
- * `loader` 换掉动态 import，用来造「加载失败」「迟到」这些真机上难以复现的时序。
- */
-export function resetProseForTests(loader: () => Promise<ProseModule> = loadImpl): void {
-  generation += 1
-  load = loader
-  impl = undefined
-  phase = 'idle'
-  pending = undefined
-  settledOnce = false
-  prefetchScheduled = false
-}

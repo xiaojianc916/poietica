@@ -24,11 +24,7 @@
     "@poietica/runtime-protocol": "workspace:*",
     "lexical": "catalog:",
     "lucide-react": "catalog:",
-    "motion": "catalog:",
     "react": "catalog:",
     "yet-another-react-lightbox": "catalog:"
-  },
-  "devDependencies": {
-    "@testing-library/react": "catalog:"
   }
 }

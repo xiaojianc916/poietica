@@ -3,7 +3,6 @@ import type { ConversationService } from '@poietica/feature-conversation/core-ap
 import type { Workspace } from '@poietica/feature-workspaces/contract'
 import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { createId } from '@poietica/foundation'
-import { createFakeEngine, type FakeEngine, type ScenarioScript } from '@poietica/runtime-protocol-testkit'
 import { type Database, openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, type FakeClock, fakeClock } from '@poietica/test-kit'
 import type { AutomationAttention, AutomationDraft, AutomationRun } from '../../contract/entities'
@@ -113,8 +112,6 @@ export function unitDeps(o: { readonly clock?: FakeClock; readonly workspaces?: 
     workspaces: o.workspaces ?? stubWorkspaces(),
   }
 }
-
-export { createFakeEngine, type FakeEngine, type ScenarioScript }
 
 export function fullDraft(overrides: Partial<AutomationDraft> = {}): AutomationDraft {
   return {

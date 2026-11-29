@@ -61,8 +61,6 @@ export interface DailyJsonlFileSink extends LogSink {
   /** 把攒着的记录同步写盘 */
   flush(): void
   close(): void
-  /** 当前日期对应的文件（用于启动失败时在界面上指路） */
-  currentFile(): string
   /** 立即执行一次保留窗口清理（定时器与测试共用） */
   cleanup(): void
 }
@@ -127,7 +125,6 @@ export function dailyJsonlFileSink(o: DailyJsonlFileSinkOptions): DailyJsonlFile
   const batcher = createJsonlBatcher({
     flushMs: o.flushMs ?? 250,
     onLines: writeLines,
-    onError: () => undefined,
     date: () => localLogDate(now()),
     label: o.prefix,
   })
@@ -163,9 +160,6 @@ export function dailyJsonlFileSink(o: DailyJsonlFileSinkOptions): DailyJsonlFile
         fd = null
         openPath = null
       }
-    },
-    currentFile() {
-      return openPath ?? fileNameOf(localLogDate(now()))
     },
     cleanup,
   }

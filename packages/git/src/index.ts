@@ -4,6 +4,7 @@ export {
   BRANCH_FORMAT,
   type BranchEntry,
   type ChangeEntry,
+  changeKindOf,
   type FileChangeKind,
   type NameStatusEntry,
   type NumstatEntry,

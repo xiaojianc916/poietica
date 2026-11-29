@@ -6,7 +6,7 @@ import type { TranscriptItem } from './model/item'
 import type { TranscriptTask } from './model/task'
 import type { TranscriptTurn } from './model/turn'
 import type { AgentState } from './ops/apply'
-import { appendAtOffset, applyOperation, EMPTY_AGENT_STATE } from './ops/apply'
+import { appendAtOffset, applyOperation, EMPTY_AGENT_STATE, getTurn } from './ops/apply'
 import type { StepHeader, TranscriptOperation, TurnHeader } from './ops/operation'
 
 /*
@@ -204,7 +204,7 @@ function applySideCommitted(state: ThreadState, event: CommittedAgentEvent): Thr
 }
 
 function completeRun(state: ThreadState, event: Extract<CommittedAgentEvent, { type: 'run.completed' }>): ThreadState {
-  const turn = findTurn(state.committed, event.runId)
+  const turn = getTurn(state.committed, event.runId)
   if (turn === undefined) return state
   const header: TurnHeader = {
     ...turnHeaderOf(turn),
@@ -238,13 +238,13 @@ function upsertFrame(
 }
 
 function startRun(state: ThreadState, run: TurnHeader): ThreadState {
-  const existing = findTurn(state.committed, run.turnId)
+  const existing = getTurn(state.committed, run.turnId)
   if (existing !== undefined && existing.state !== 'running' && existing.state !== 'queued') return state
   return withPatch(state, { op: 'turn.upsert', turn: run })
 }
 
 function startStep(state: ThreadState, turnIdValue: string, step: StepHeader): ThreadState {
-  const turn = findTurn(state.committed, turnIdValue)
+  const turn = getTurn(state.committed, turnIdValue)
   const existing = turn?.steps.find((entry) => entry.stepId === step.stepId)
   if (existing !== undefined && existing.state !== 'running') return state
   return withPatch(state, { op: 'step.upsert', turnId: turnIdValue, step })
@@ -333,12 +333,6 @@ function withoutFrame(overlay: ThreadOverlay, frameId: string): ThreadOverlay {
 
 function sameFrameOverlay(a: FrameOverlay, b: FrameOverlay): boolean {
   return a.text === b.text && a.input === b.input && a.output === b.output && a.progress === b.progress
-}
-
-function findTurn(state: AgentState, turnId: string): TranscriptTurn | undefined {
-  const at = state.turnIndex.get(turnId)
-  const item = at === undefined ? undefined : state.items[at]
-  return item?.kind === 'turn' ? item : undefined
 }
 
 function turnHeaderOf(turn: TranscriptTurn): TurnHeader {

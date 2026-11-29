@@ -1,6 +1,5 @@
 export { consoleSink } from './console-sink'
 export { type DailyJsonlFileSink, type DailyJsonlFileSinkOptions, dailyJsonlFileSink } from './daily-jsonl-sink'
-export { type JsonlFileSink, type JsonlFileSinkOptions, jsonlFileSink } from './jsonl-file-sink'
 export { isDailyLogFile, localLogDate, logDateOfName } from './log-date'
 export { type CreateLoggerOptions, createLogger, type LogRecord, type LogSink } from './logger'
 export { redactSecrets } from './redact'

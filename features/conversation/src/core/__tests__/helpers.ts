@@ -9,7 +9,6 @@ import workspaces from '@poietica/feature-workspaces/core'
 import type { EngineSession, OpenSessionSpec } from '@poietica/runtime-protocol'
 import { createFakeEngine, type FakeEngine, type ScenarioScript } from '@poietica/runtime-protocol-testkit'
 import { fakeClock } from '@poietica/test-kit'
-import { conversationContract } from '../../contract'
 import conversation from '../index'
 
 /**
@@ -95,5 +94,3 @@ export function deferredOpenEngine(base: FakeEngine = createFakeEngine()): Defer
     },
   }
 }
-
-export { conversationContract }

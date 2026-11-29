@@ -129,7 +129,7 @@ function turnIndexIn(items: readonly TranscriptItem[]): ReadonlyMap<TurnId, numb
   return turnIndex
 }
 
-function getTurn(state: AgentState, turnId: TurnId): TranscriptTurn | undefined {
+export function getTurn(state: AgentState, turnId: TurnId): TranscriptTurn | undefined {
   const at = state.turnIndex.get(turnId)
   const item = at === undefined ? undefined : state.items[at]
   return item?.kind === 'turn' ? item : undefined

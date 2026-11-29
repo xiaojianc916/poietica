@@ -7,7 +7,7 @@ const FLUSH_BYTES = 64 * 1024
 export interface PendingLine {
   readonly text: string
   readonly bytes: number
-  /** 本地日历日（`localLogDate`）；大小轮换的 sink 忽略它 */
+  /** 本地日历日（`localLogDate`） */
   readonly date: string
 }
 
@@ -15,11 +15,10 @@ export interface JsonlBatcherOptions {
   /** 普通记录攒多久落一次盘（毫秒）；0 = 每条同步写。error 级记录永远当场落盘。 */
   readonly flushMs: number
   readonly onLines: (lines: readonly PendingLine[]) => void
-  readonly onError: (error: unknown) => void
-  /** 记录写入时的本地日期；缺省为空串（大小轮换用不到日期） */
-  readonly date?: () => string
+  /** 记录写入时的本地日期 */
+  readonly date: () => string
   /** 写失败时 stderr 提示里带上的文件/前缀名 */
-  readonly label?: string
+  readonly label: string
 }
 
 export interface JsonlBatcher {
@@ -36,7 +35,6 @@ export interface JsonlBatcher {
  * 只有被强杀才可能丢掉最后 250ms 的 info / debug。
  */
 export function createJsonlBatcher(o: JsonlBatcherOptions): JsonlBatcher {
-  const date = o.date ?? (() => '')
   let pending: PendingLine[] = []
   let pendingBytes = 0
   let warned = false
@@ -45,7 +43,7 @@ export function createJsonlBatcher(o: JsonlBatcherOptions): JsonlBatcher {
   const warnOnce = (e: unknown): void => {
     if (warned) return
     warned = true
-    process.stderr.write(`[logging] 无法写入${o.label === undefined ? '日志' : ` ${o.label}`}：${String(e)}\n`)
+    process.stderr.write(`[logging] 无法写入 ${o.label}：${String(e)}\n`)
   }
 
   const drain = (): void => {
@@ -61,7 +59,6 @@ export function createJsonlBatcher(o: JsonlBatcherOptions): JsonlBatcher {
       o.onLines(lines)
     } catch (e) {
       warnOnce(e)
-      o.onError(e)
     }
   }
 
@@ -72,11 +69,10 @@ export function createJsonlBatcher(o: JsonlBatcherOptions): JsonlBatcher {
         text = `${JSON.stringify(redactSecrets(record))}\n`
       } catch (e) {
         warnOnce(e)
-        o.onError(e)
         return
       }
       const bytes = Buffer.byteLength(text)
-      pending.push({ text, bytes, date: date() })
+      pending.push({ text, bytes, date: o.date() })
       pendingBytes += bytes
       if (o.flushMs === 0 || record.level === 'error' || pendingBytes >= FLUSH_BYTES) {
         drain()

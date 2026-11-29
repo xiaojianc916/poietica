@@ -57,7 +57,6 @@
 - Sink：
   - `dailyJsonlFileSink({ prefix })`：应用默认。`<prefix>-YYYY-MM-DD.jsonl`（本机本地日历日），
     批量落盘、error 当场落盘，启动后延迟 60 秒清理本前缀族里超过 7 天的文件。
-  - `jsonlFileSink({ file })`：按大小轮换（5 MB × 3），留给需要按大小封顶的场景。
   - `consoleSink`：开发版控制台；`stderrJsonSink`：探针等短命进程。
 - `redactSecrets`：键名 + 值级脱敏（URL origin、查询串、Bearer/API key/JWT 形状、用户主目录 → `~`），
   处理循环引用、超长字符串与 Error cause 链。

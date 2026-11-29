@@ -44,17 +44,6 @@ export interface OmpModel {
   readonly thinking?: { readonly efforts?: readonly string[]; readonly defaultLevel?: string } | undefined
 }
 
-/** omp 的 AuthStorage：credentials 子 API 是端口唯一写凭据的地方（omp 知识 #12）。 */
-export interface OmpAuthStorage {
-  readonly credentials: {
-    has(provider: string): boolean
-    get(provider: string): { type: string; key?: string } | undefined
-    /** 写一把钥匙（异步：真身落在 agent.db） */
-    set(provider: string, value: { type: 'api_key'; key: string; source: string }): Promise<void>
-    remove(provider: string): Promise<void>
-  }
-}
-
 /**
  * omp 的 MCPManager（mcp/manager.ts）里端口用得着的那几格。
  * 它只有逐个名字问的三件（getAllServerNames / getConnectionStatus / getConnection），没有批量状态接口。

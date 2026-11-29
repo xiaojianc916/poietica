@@ -47,7 +47,3 @@ export function permissionControlOf(controls: readonly SessionConfigControl[]): 
 export function permissionPosturesOf(control: SessionConfigControl): readonly PermissionPosture[] {
   return POSTURES.filter((posture) => control.choices.some((choice) => choice.value === posture.value))
 }
-
-export function permissionPostureOf(value: string): PermissionPosture | undefined {
-  return POSTURES.find((posture) => posture.value === value)
-}

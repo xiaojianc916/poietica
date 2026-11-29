@@ -75,7 +75,6 @@ export interface ComposerToolkit {
   readonly skills: readonly ToolkitSkill[]
   readonly mcpServers: readonly ToolkitMcpServer[]
 }
-export const EMPTY_TOOLKIT: ComposerToolkit = Object.freeze({ skills: [], mcpServers: [] })
 export interface ComposerToolkitSource {
   readonly id: string
   ensure(workspaceId: string | null): void

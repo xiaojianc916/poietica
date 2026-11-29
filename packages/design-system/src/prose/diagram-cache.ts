@@ -12,18 +12,6 @@ export function svgKey(code: string): string {
   return code
 }
 
-/** 命中即算一次使用：挪到最近端，淘汰最后才轮到它。 */
-export function cachedSvg(key: string): string | undefined {
-  const found = svgs.get(key)
-
-  if (found !== undefined) {
-    svgs.delete(key)
-    svgs.set(key, found)
-  }
-
-  return found
-}
-
 /** 只看一眼，不动使用顺序：渲染期读缓存必须是纯的（真正的使用由随后的 effect 记）。 */
 export function peekSvg(key: string): string | undefined {
   return svgs.get(key)
@@ -54,10 +42,4 @@ export function keepSvg(key: string, svg: string): void {
     svgs.delete(oldest)
     chars -= value.length
   }
-}
-
-/** 仅测试使用：模块级缓存跨用例留着，淘汰顺序就不可预期。 */
-export function resetDiagramCacheForTests(): void {
-  svgs.clear()
-  chars = 0
 }

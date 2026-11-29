@@ -1,6 +1,4 @@
 import type { ModelRef } from '@poietica/runtime-protocol'
-import type { ThreadId } from './address'
-import type { SessionGoal } from './goal'
 
 export type SessionConfigPurpose = 'model' | 'thought' | 'permission' | 'mode' | 'other'
 
@@ -18,22 +16,6 @@ export interface SessionConfigControl {
   readonly appliesOnSubmit?: true
   readonly current: string
   readonly choices: readonly SessionConfigChoice[]
-}
-
-export interface SessionConfigReport {
-  readonly sessionId: string
-  readonly controls: readonly SessionConfigControl[]
-  readonly goal: SessionGoal | null
-}
-
-export interface SessionConfigPort {
-  readonly select: (
-    threadId: ThreadId,
-    configId: string,
-    value: string,
-    input?: string,
-  ) => Promise<readonly SessionConfigControl[]>
-  readonly subscribe: (handler: (report: SessionConfigReport) => void) => () => void
 }
 
 /**

@@ -33,12 +33,9 @@
     "tailwind-merge": "catalog:"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "catalog:",
-    "@testing-library/react": "catalog:",
     "@types/hast": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "react": "catalog:",
-    "tailwindcss": "catalog:"
+    "react": "catalog:"
   }
 }

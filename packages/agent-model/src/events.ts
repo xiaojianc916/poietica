@@ -211,7 +211,6 @@ export type AgentEvent =
 export type AgentEventType = AgentEvent['type']
 export type CommittedAgentEvent = Extract<AgentEvent, { durability: 'committed' }>
 export type EphemeralAgentEvent = Extract<AgentEvent, { durability: 'ephemeral' }>
-export type ItemEvent = Extract<AgentEvent, { type: 'item.started' | 'item.completed' | 'item.failed' }>
 
 const envelope = {
   schema: z.number().int().positive(),

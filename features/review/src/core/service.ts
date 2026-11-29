@@ -2,6 +2,7 @@ import path from 'node:path'
 import { AppError, type Logger, mapLimited } from '@poietica/foundation'
 import {
   assertSafeRefName,
+  changeKindOf,
   type Git,
   GitCommandError,
   GitNotFoundError,
@@ -176,21 +177,6 @@ export function createReviewService(d: ReviewServiceDeps): ReviewService {
   }
 }
 
-function changeOf(code: string): ReviewFile['change'] {
-  switch (code) {
-    case 'A':
-      return 'added'
-    case 'D':
-      return 'deleted'
-    case 'R':
-      return 'renamed'
-    case 'C':
-      return 'copied'
-    default:
-      return 'modified'
-  }
-}
-
 function shortOid(oid: string | null): string | null {
   if (oid === null) return null
   return oid.slice(0, 7)
@@ -234,7 +220,7 @@ async function reviewFiles(git: Git, base: 'HEAD' | 'index'): Promise<ReviewFile
     files.push({
       path: s.path,
       oldPath: s.oldPath,
-      change: changeOf(s.status),
+      change: changeKindOf(s.status),
       additions: n?.additions ?? 0,
       deletions: n?.deletions ?? 0,
       binary: n?.binary ?? false,

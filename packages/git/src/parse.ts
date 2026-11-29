@@ -98,7 +98,8 @@ export interface ChangeEntry {
   readonly oldPath: string | null
 }
 
-function changeOf(code: string): FileChangeKind {
+/** git 的单个状态字母 → 界面用的变更种类（M/T 与未来新增的其它字符都算修改） */
+export function changeKindOf(code: string): FileChangeKind {
   switch (code) {
     case 'A':
       return 'added'
@@ -122,8 +123,8 @@ export function toChangeLists(entries: readonly PorcelainEntry[]): { staged: Cha
   const unstaged: ChangeEntry[] = []
   for (const e of entries) {
     if (e.kind === 'ordinary' || e.kind === 'renamed') {
-      if (e.index !== '.') staged.push({ path: e.path, change: changeOf(e.index), oldPath: oldPathOf(e) })
-      if (e.worktree !== '.') unstaged.push({ path: e.path, change: changeOf(e.worktree), oldPath: null })
+      if (e.index !== '.') staged.push({ path: e.path, change: changeKindOf(e.index), oldPath: oldPathOf(e) })
+      if (e.worktree !== '.') unstaged.push({ path: e.path, change: changeKindOf(e.worktree), oldPath: null })
       continue
     }
     const change = unstagedChangeOf(e)

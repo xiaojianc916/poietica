@@ -47,12 +47,9 @@
     "@poietica/runtime-protocol-testkit": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
     "@poietica/test-kit": "workspace:*",
-    "@testing-library/react": "catalog:",
     "@types/bun": "catalog:",
     "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "electron": "catalog:",
-    "react-dom": "catalog:"
+    "electron": "catalog:"
   },
   "poietica": {
     "kind": "domain"
