@@ -229,6 +229,15 @@
     view-transition-name: ui-route-content;
   }
 
+  /* 控件骑在主区卡片上，换路由时会被主区快照盖住一瞬（图标先消失后出现）：给它自己的名字并抬到内容快照之上。[data-slot] 只为特异性升序。 */
+  html:active-view-transition-type(ui-route) .workspace-shell__conversation-control[data-slot] {
+    view-transition-name: ui-route-controls;
+  }
+
+  ::view-transition-group(ui-route-controls) {
+    z-index: 1;
+  }
+
   .workspace-shell__auxiliary {
     grid-area: auxiliary;
   }
