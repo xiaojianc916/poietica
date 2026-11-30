@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { approvalDetailOf, approvalOf, approvalToolOf } from '../approval'
+import { approvalDetailOf, approvalToolOf } from '../approval'
 import { planInteraction, planOutcomeOf } from '../plan'
 import { askQuestionsOf, askResultOf } from '../questions'
 
@@ -227,85 +227,30 @@ describe('答复往返（迁移自 answer-parity）', () => {
 })
 
 /*
- * 授权那一次对话框：判据、工具名、以及「将做什么」。
+ * 授权那一次对话框的文案：工具名与「将做什么」。
  *
  * 标题是上游 tools/approval.ts 的 formatApprovalPrompt 拼出来的原文，形状固定：
  * 第一行 Allow tool: <name>，其后是工具自报的细节。这里逐字照抄那个形状。
  */
 const APPROVAL_TITLE = ['Allow tool: bash', 'Command: rm -rf build'].join('\n')
 
-describe('授权闸门的识别（迁移自 questions.test.ts）', () => {
-  test('选项集认出这一次授权，并交出工具名', () => {
-    expect(approvalOf(APPROVAL_TITLE, ['Approve', 'Deny'])?.tool).toBe('bash')
-    // 次序无关：认的是选项集，不是按钮的位置
-    expect(approvalOf(APPROVAL_TITLE, ['Deny', 'Approve'])?.tool).toBe('bash')
-  })
-
-  test('工具将要做的那件事随行 —— 只说工具名回答不了任何问题', () => {
+describe('授权文案的识别（approve 入口）', () => {
+  test('工具名与将要做的事各归各格', () => {
+    expect(approvalToolOf(APPROVAL_TITLE)).toBe('bash')
     // 「要不要允许 Bash」回答不了任何问题；人要知道的是将跑哪条命令
-    expect(approvalOf(APPROVAL_TITLE, ['Approve', 'Deny'])?.detail).toBe('Command: rm -rf build')
     expect(approvalDetailOf(APPROVAL_TITLE)).toBe('Command: rm -rf build')
-  })
-
-  test('不是闸门的对话框不会被误认', () => {
-    // 选项集不对：这是普通 select，不是闸门（上游靠选项集区分，没有独立 method）
-    expect(approvalOf('Which one?', ['a', 'b'])).toBeNull()
-    expect(approvalOf('Which one?', ['Approve'])).toBeNull()
-    expect(approvalOf('Which one?', ['Approve', 'Deny', 'Other'])).toBeNull()
-    // 没有 Allow tool: 行的（计划提交那类）不是工具授权
-    expect(approvalOf('计划待批准：重构输入层', ['Approve', 'Deny'])).toBeNull()
-    expect(approvalToolOf('计划待批准：重构输入层')).toBeNull()
   })
 
   test('认不出工具名就是不认，不编一个', () => {
     // 那一格只用于说法与设置键，编一个就是撒谎
     expect(approvalToolOf('Allow tool:')).toBeNull()
     expect(approvalToolOf('Allow tool:   ')).toBeNull()
-    expect(approvalOf('Allow tool:', ['Approve', 'Deny'])).toBeNull()
-  })
-
-  /*
-   * 18.11.3 起 omp 的回退选项**不再恒为两颗按钮**（wrapper 改走 requestApproval → approvalChoiceLabels）。
-   * 三种真实形状都得认成审批卡；认不出就等于把「要不要允许这条命令」降级成一次普通单选，屏幕上没有审批卡、
-   * 「本次会话都放行」也写不进会话设置。
-   */
-  test('18.12.6 的回退选项集：session / Approve Once / grants 混排都认得出', () => {
-    // 有 sessionSubject：三颗按钮，中间那颗是「本次会话都放行」
-    const session = approvalOf(APPROVAL_TITLE, ['Approve bash for this session', 'Approve', 'Deny'])
-    expect(session?.tool).toBe('bash')
-    expect(session?.onceLabel).toBe('Approve')
-    expect(session?.sessionLabel).toBe('Approve bash for this session')
-
-    // 有 grants：只批一次那颗叫 Approve Once，grant 标签排在前面
-    const grants = approvalOf(APPROVAL_TITLE, ['Approve File', 'Always Approve File', 'Approve Once', 'Deny'])
-    expect(grants?.onceLabel).toBe('Approve Once')
-    expect(grants?.sessionLabel).toBeNull()
-
-    // 两者都有：once 用 Approve Once，session 用带主语的那颗
-    const both = approvalOf(APPROVAL_TITLE, [
-      'Approve File',
-      'Always Approve File',
-      'Approve Once',
-      'Approve bash for this session',
-      'Deny',
-    ])
-    expect(both?.onceLabel).toBe('Approve Once')
-    expect(both?.sessionLabel).toBe('Approve bash for this session')
-
-    // 只有 grants、既没有 once 也没有 session：我们表达不了 { grant, always }，如实不认，不伪造答复
-    expect(approvalOf(APPROVAL_TITLE, ['Approve File', 'Always Approve File', 'Deny'])).toBeNull()
-  })
-
-  test('没有「只批这一次」按钮的对话框不认成审批卡：不把一次批准冒充成会话放行', () => {
-    // 真实回退集里 approvalChoiceLabels 恒给 once；这里钉的是防御性判据，形状变了就交回 null
-    expect(approvalOf(APPROVAL_TITLE, ['Approve bash for this session', 'Deny'])).toBeNull()
+    // 没有 Allow tool: 行的（计划提交那类）不是工具授权
+    expect(approvalToolOf('计划待批准：重构输入层')).toBeNull()
   })
 
   test('没有细节那一行就不印，不编一句', () => {
-    // Allow tool: 之后空无一字：没有细节可说，如实缺席而不是编一句
     expect(approvalDetailOf('Allow tool: read')).toBeNull()
-    // 标题本身就是被批准的东西：整句都要印出来，丢掉它等于把带子变成一句没有内容的确认
-    expect(approvalDetailOf('计划待批准：重构输入层')).toBe('计划待批准：重构输入层')
   })
 })
 

@@ -1253,24 +1253,3 @@ describe('删除与会话文件回收（先记账，后动手）', () => {
     await dir.dispose()
   })
 })
-
-describe('R-08-7: 门面的形状', () => {
-  test('三份服务可从门面直接取到，且是同一批实例（跨服务的惰性闭包还接得上）', async () => {
-    const { core, dir, db } = await makeCore()
-
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    await core.turns.open(row.id)
-
-    /* threads 认得出刚才开出来的会话（它内部的 stateOf 走的是同一份池子） */
-    expect(core.threads.threadOf(core.threads.requireRow(row.id)).hasSession).toBe(true)
-    /* turns 的池子里也确实有一条（两条路读的是同一个 SessionPool） */
-    expect(core.turns.peek(row.id)).toBeDefined()
-    /* 提交服务共享同一份库：提交后能按线程读出这一条 */
-    await submit(core, row.id, 'hi')
-    expect(core.submissions.viewOfThread(row.id, new Set())).toHaveLength(1)
-
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-})

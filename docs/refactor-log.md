@@ -9,7 +9,6 @@
 ## 待决问题
 
 - 2026-11-26 journal：压缩把空闲页还进 freelist 就停手，SQLite 文件不会自己缩；VACUUM 是整库操作，`storage-sqlite` 的模块 SQL 闸门（`sql-guard` 的 FORBIDDEN）明确禁止。是否在「迁移 / 压缩之后」由内核统一做一次 VACUUM（代价：启动多一次整库重写，需要约一倍的临时磁盘）需要裁决。
-- 2026-11-14 engine-omp：`interactions/ui-context.ts` 的审批文案识别现在在生产路径上不可达（策略门把 omp 审批设为 yolo，审批走产品结构化卡片）。待裁决：按死代码删除并同步删掉 `approval.ts` 与相关用例，还是保留为「策略门没装」时的降级路径。
 - 2026-11-14 engine-omp：`ports/draft-controls.ts` 的思考梯子抄了 omp 的 `resolveThinkingLevelForModel`。官方实现会原样接受 `off` / `inherit`、认 `thinking.effortMap` 别名、未知值交回 `undefined`；换成它必须同时裁决入口页胶囊如何显示 `off` / `auto`，所以暂不替换。
 - 2026-11-14 engine-omp：`ports/model-helpers.ts` 的 `enabledModels` 匹配器只做精确 + glob，omp 的 `filterAvailableModelsByEnabledPatterns` 还认角色别名与裸子串。换成官方解析会改变「某个模型算不算启用」的边角结论，需产品裁决。
 - 2026-11-22 设计系统：`features/conversation/src/ui/timeline/view/user-message.css:65` 的 `var(--ui-ink-muted)`
@@ -64,6 +63,13 @@
 | 2026-11-03 | WorkBuddy 反代：三件「知道该做但这轮没做」的（对照 magpie 后判定有价值、但都要动结构）：①**模型级休息**——`workbuddy_accounts` 只有账号级 `rest_until`，一个付费模型吃 14018 会把整号 15 个模型一起歇；magpie 按 `restID`（账号+模型）休息，并在 429 正文说「可切换其他模型」时只歇那个模型。要做需加模型级休息表 + `proxyAccounts` 按模型过滤。②**per-account 并发闸门**——omp 子代理默认 32 路（`task.maxConcurrency`）、自动起名与侧边提问都会并发打到同一个号，反代目前没有并发上限；magpie 的 lane 对 WorkBuddy 默认关，但「有旋钮」与「没旋钮」不同，建议在反代里加一个按账号的极简信号量（2~3）。③**会话亲和**——顺序现在是确定性的（同一会话天然落在同一个号），缺的是 magpie 的 `Within`（一轮工具循环之内不因排序变化换号）与会话级钉号；换成真实会话头之后这条才有意义。 | 2026-11-03 magpie 对照               |
 
 ## 偏差与裁决
+
+### 2026-11-30 第三轮清理：死回退分支、测试专用导出与零引用组件
+
+- **engine-omp 审批回退**：`ui-context` 的 `select` 曾把 `Allow tool:` 选项集认成审批卡。bundled omp 19.1.1 的 wrapper 在 `e.approve` 存在时直接 return，只有宿主没实现 approve 才退回 select；本仓始终实现 approve，所以这条回退走不到。删除 `approvalOf` / `approvalLabelOf` / 会话标签解析与 `select` 的审批分支，保留正式 `approve`（策略门缺席时仍要问人）和 `approvalToolOf` / `approvalDetailOf` / `approvalInteraction` / `approvalGrantsSession`；broker / questions / event-pump 用例改走 approve。原「审批文案识别不可达」待决项随之关闭。
+- **测试专用导出**：protocol `ownerOf` 只有快照用例在 import，删除函数与那条断言；review `createCoreSession` 只给单测用，收回为模块私有，用例改走 `coreSessionOf`。
+- **零引用组件**：design-system `Checkbox` / `Radio` 全仓无 import 或 JSX，连同文件与导出删除。
+- **结构性用例**：删掉 conversation 的 `R-08-7: 门面的形状` —— 它只钉三份服务取到同一批实例，共享池与库已被其余行为用例间接覆盖。
 
 ### 2026-11-30 清理：测试撑着的死函数、纯转发与恒空字段
 

@@ -12,8 +12,3 @@ export { contractSnapshot } from '@poietica/contract-kit'
  * 并重新生成快照（Host 与 Core 总是一起发布，版本号只用来发现安装损坏或忘了重建 Core）。
  */
 export { PROTOCOL_VERSION } from './version'
-
-/** 方法或通知的 owner；查不到返回 undefined（05 页 §8）。 */
-export function ownerOf(name: string): 'core' | 'host' | undefined {
-  return appContract.methods.get(name)?.owner ?? appContract.notifications.get(name)?.owner
-}

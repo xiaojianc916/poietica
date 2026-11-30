@@ -46,9 +46,10 @@ function recordingLogger(): { readonly records: LogRecord[] } & Logger {
 type AssistantMessage = { readonly stopReason?: string; readonly errorMessage?: string }
 type ContextUsage = { readonly tokens?: number; readonly contextWindow?: number } | undefined
 
-/** omp 的 UI 面：审批闸门经它的 select 进来（认 `Allow tool:` 与那两颗按钮） */
+/** omp 的 UI 面：审批闸门经 approve 进来，其余对话框走 select */
 interface UiLike {
   select(title: string, options: string[]): Promise<string | undefined>
+  approve(prompt: { full: string; compact: string; session?: string }): Promise<string>
 }
 
 interface Fixture {
@@ -432,7 +433,7 @@ describe('omp 事件泵（R-02 §4）', () => {
   test('E9 待答交互跨过 agent_end：答完之后收成 idle，中间不回到 running', async () => {
     const f = await fixture()
     await f.session.submit(submit('第一句'))
-    const asked = f.ui.select('Allow tool: bash\nCommand: ls', ['Approve', 'Deny'])
+    const asked = f.ui.approve({ full: 'Allow tool: bash\nCommand: ls', compact: 'bash: ls' })
     expect(f.session.state()).toBe('awaiting')
 
     f.feed({ type: 'agent_end' })

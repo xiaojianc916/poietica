@@ -298,25 +298,6 @@ describe('取消一轮时的清场（迁移自 cancel-drains-dialogs）', () => 
 })
 
 describe('uiContext：omp 的对话框走 broker（12 页 §8.3）', () => {
-  test('授权闸门的 select 变成审批交互，答复折回那颗按钮的字面量', async () => {
-    const { broker } = brokerWithRecorder()
-    const granted: string[] = []
-    const ui = createUiContext(broker, { grantTool: (tool) => granted.push(tool) })
-
-    const pending = ui.select('Allow tool: bash\nCommand: rm -rf build', ['Approve', 'Deny'])
-    const asked = broker.pending()[0]
-
-    expect(asked?.kind).toBe('approval')
-    expect(asked?.kind === 'approval' && asked.title).toBe('允许使用工具：bash')
-    expect(asked?.kind === 'approval' && asked.detail).toBe('Command: rm -rf build')
-
-    broker.answer(asked!.id, { kind: 'approval', decision: 'approve', scope: 'session', feedback: null })
-
-    expect(await pending).toBe('Approve')
-    // 「本次会话都批准」是另一条设置，落点由 hook 交给会话（写 overlay，不落盘）
-    expect(granted).toEqual(['bash'])
-  })
-
   /*
    * 18.11.3 起 omp 有了正式的 approve 入口（wrapper / eval prelude 都先试它）。它收 full/compact/session/grants，
    * 我们只答 once / session / deny：port 的 InteractionAnswer.scope 只有 once|session，表达不了 { grant, always }。
@@ -383,21 +364,6 @@ describe('uiContext：omp 的对话框走 broker（12 页 §8.3）', () => {
     const pending = ui.approve!({ full: 'Which one?', compact: 'which' })
     expect(await pending).toBe('deny')
     expect(broker.pendingCount()).toBe(0)
-  })
-
-  test('拒绝与没人答都折成 Deny（fail closed）', async () => {
-    const { broker } = brokerWithRecorder()
-    const granted: string[] = []
-    const ui = createUiContext(broker, { grantTool: (tool) => granted.push(tool) })
-    const title = 'Allow tool: read'
-
-    const rejected = ui.select(title, ['Approve', 'Deny'])
-    broker.answer(broker.pending()[0]!.id, { kind: 'approval', decision: 'reject', scope: 'once', feedback: null })
-    expect(await rejected).toBe('Deny')
-
-    const timedOut = ui.select(title, ['Approve', 'Deny'], { timeout: 5 })
-    expect(await timedOut).toBe('Deny')
-    expect(granted).toEqual([])
   })
 
   test('普通 select 交出选中的标签，没人答是 undefined', async () => {

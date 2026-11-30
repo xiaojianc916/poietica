@@ -35,8 +35,6 @@ import {
   approvalDetailOf,
   approvalGrantsSession,
   approvalInteraction,
-  approvalLabelOf,
-  approvalOf,
   approvalToolOf,
 } from './approval'
 import type { AskOptions, InteractionBroker } from './broker'
@@ -94,26 +92,12 @@ class OmpUiContext implements ExtensionUIContext {
   ): Promise<string | undefined> {
     /* 选项可以是字符串也可以是带说明的对象：标签只能问 omp 要，不能自己拼（SDK 参考 §H） */
     const labels = options.map((option) => getExtensionUISelectOptionLabel(option))
-    const approval = approvalOf(title, labels)
-
-    if (approval !== null) {
-      return await this.broker.ask(
-        approvalInteraction(approval),
-        (answer) => {
-          // 批准并选了「本次会话都放行」：把这一格写进会话设置；答复照旧是那颗按钮的字面量
-          if (approvalGrantsSession(answer)) this.hooks.grantTool?.(approval.tool)
-          return approvalLabelOf(answer, approval)
-        },
-        askOptions(dialogOptions),
-      )
-    }
-
     return await this.broker.ask({ kind: 'select', title, options: labels }, selectValueOf, askOptions(dialogOptions))
   }
 
   /**
-   * 18.11.3 起的正式授权入口。prompt.full 的第一行就是 `Allow tool: <name>`，与 select 回退那条
-   * 同一个产地（tools/approval.ts 的 requestApproval），工具名与细节复用同一组解析。
+   * 授权入口。prompt.full 的第一行就是 `Allow tool: <name>`（正本 tools/approval.ts 的
+   * requestApproval），工具名与细节由 approval.ts 拆开。
    * 答复只走三档：approve + session → `"session"`（并写会话 overlay）；approve → `"once"`；
    * 拒绝、超时、中止 → `"deny"`（fail closed）。
    * prompt.grants（长期授权）**刻意忽略**：端口的 InteractionAnswer.scope 只有 once|session，
@@ -125,15 +109,11 @@ class OmpUiContext implements ExtensionUIContext {
   ): Promise<ExtensionApprovalAnswer> {
     const tool = approvalToolOf(prompt.full)
     if (tool === null) return 'deny'
-    const parsed: ApprovalPrompt = {
-      tool,
-      detail: approvalDetailOf(prompt.full),
-      onceLabel: 'Approve',
-      sessionLabel: prompt.session ?? null,
-    }
+    const parsed: ApprovalPrompt = { tool, detail: approvalDetailOf(prompt.full) }
+    const sessionScope = prompt.session !== undefined && prompt.session !== null
     const answer = await this.broker.ask(
       /* 产品这颗「本次会话都放行」只在 omp 明确给了 session 档时画：多画一颗上游不认的按钮就是撒谎 */
-      approvalInteraction(parsed, { allowSessionScope: parsed.sessionLabel !== null }),
+      approvalInteraction(parsed, { allowSessionScope: sessionScope }),
       (held) => {
         if (approvalGrantsSession(held)) this.hooks.grantTool?.(parsed.tool)
         return held
@@ -141,7 +121,7 @@ class OmpUiContext implements ExtensionUIContext {
       askOptions(dialogOptions),
     )
     if (answer.kind !== 'approval' || answer.decision !== 'approve') return 'deny'
-    return answer.scope === 'session' && parsed.sessionLabel !== null ? 'session' : 'once'
+    return answer.scope === 'session' && sessionScope ? 'session' : 'once'
   }
 
   async confirm(title: string, message: string, dialogOptions?: ExtensionUIDialogOptions): Promise<boolean> {

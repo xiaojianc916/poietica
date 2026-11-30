@@ -13,7 +13,7 @@ export interface CoreSession {
 
 type Lifecycle = Pick<UiFeatureContext['lifecycle'], 'onCoreLost' | 'onCoreReady'>
 
-export function createCoreSession(lifecycle: Lifecycle): CoreSession {
+function createCoreSession(lifecycle: Lifecycle): CoreSession {
   let generation = 0
   let announced = 0
   const listeners = new Set<() => void>()

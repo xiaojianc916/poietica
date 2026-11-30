@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { CoreReadyContext } from '@poietica/ui-kernel'
-import { coreSessionOf, createCoreSession } from '../core-session'
+import { coreSessionOf } from '../core-session'
 
 function lifecycle() {
   const ready: (() => void)[] = []
@@ -26,7 +26,7 @@ function lifecycle() {
 describe('CoreSession：Core 的第几世', () => {
   test('首次就绪不算换世；丢一次再就绪才通知，且只通知一次', () => {
     const core = lifecycle()
-    const session = createCoreSession(core.lifecycle)
+    const session = coreSessionOf({ lifecycle: core.lifecycle })
     let renewed = 0
     session.onRenewed(() => {
       renewed += 1
@@ -42,7 +42,7 @@ describe('CoreSession：Core 的第几世', () => {
 
   test('退订之后不再通知', () => {
     const core = lifecycle()
-    const session = createCoreSession(core.lifecycle)
+    const session = coreSessionOf({ lifecycle: core.lifecycle })
     let renewed = 0
     const off = session.onRenewed(() => {
       renewed += 1

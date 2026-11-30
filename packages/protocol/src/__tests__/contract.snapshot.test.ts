@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { contractSnapshot } from '@poietica/contract-kit'
-import { appContract, ownerOf } from '../index'
+import { appContract } from '../index'
 import { PROTOCOL_VERSION } from '../version'
 
 const file = path.join(import.meta.dir, 'contract.snapshot.json')
@@ -28,12 +28,5 @@ describe('T-PROTO-SNAPSHOT', () => {
     expect(appContract.contracts.map((c) => c.id)).toContain('system')
     expect(appContract.methods.has('core.shutdown')).toBe(true)
     expect(appContract.notifications.has('core.ready')).toBe(true)
-  })
-
-  test('ownerOf 按方法或通知查 owner，查不到返回 undefined（05 §8）', () => {
-    expect(ownerOf('turns.submit')).toBe('core')
-    expect(ownerOf('app.info')).toBe('host')
-    expect(ownerOf('core.ready')).toBe('core')
-    expect(ownerOf('nope.nope')).toBeUndefined()
   })
 })

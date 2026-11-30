@@ -12,7 +12,6 @@ export { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTri
 export { Banner } from './control/banner'
 export { GitBranchPicker, type GitBranchPickerProps } from './control/branch-picker'
 export { Button } from './control/button'
-export { Checkbox } from './control/checkbox'
 export { ConfirmationDialog } from './control/confirmation-dialog'
 export { Dialog } from './control/dialog'
 export {
@@ -30,7 +29,6 @@ export {
 } from './control/dropdown-menu'
 export { ErrorState, InlineSpinner, LoadingState } from './control/feedback'
 export { Input } from './control/input'
-export { Radio } from './control/radio'
 export { RowButton } from './control/row-button'
 export { SegmentedControl, type SegmentedOption } from './control/segmented-control'
 export { Select, type SelectOption } from './control/select'
