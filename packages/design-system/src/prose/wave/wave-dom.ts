@@ -21,29 +21,18 @@ interface Fresh {
   readonly isMarker: boolean
 }
 
-/**
- * 提交之后、绘制之前调用（useLayoutEffect）。只扫本段正文的子树，按文档顺序。
- * 每个动画的 startTime 钉在小段的绝对启动时刻：节点被 React 复用给另一段、或被挪动，
- * 进度立即对上，不重播、不截断。
- *
- * 全量扫描：子树里有多少标记就查多少个。流式中每帧都调用时用 createWaveSync，只查本次提交变了的节点。
- */
-export function syncWave(host: Element, options: WaveOptions = WAVE): void {
-  pin(host.querySelectorAll(SELECTOR), options)
-}
-
 export interface WaveSync {
-  /** 给自上次 sync 以来新增或改了标记的元素挂淡入；返回这次检查了多少个候选（测试用来钉住「只查增量」） */
-  sync(): number
+  /** 给自上次 sync 以来新增或改了标记的元素挂淡入 */
+  sync(): void
   dispose(): void
 }
 
 /**
- * syncWave 的增量版。被 Streamdown memo 住的旧块不再重渲，但它们的标记要到流式结束才摘 ——
+ * 提交之后、绘制之前调用（useLayoutEffect）。被 Streamdown memo 住的旧块不再重渲，但它们的标记要到流式结束才摘 ——
  * 每帧全量 querySelectorAll 的成本随回复长度线性涨，整段回复就是 O(n²)，长回复后半段每帧多出几毫秒。
- * 这里用 MutationObserver 只收本次提交新插入的子树和改了标记的元素；判定规则与 syncWave 完全相同
- * （同一对 WeakMap、同样按文档顺序截取最后 maxFreshPerCommit 个），所以结果一致，只是不再重看旧块。
- * 第一次 sync 做一遍全量：观察器建立之前就在 DOM 里的标记也要被看到。
+ * 这里用 MutationObserver 只收本次提交新插入的子树和改了标记的元素；同一对 WeakMap、同样按文档顺序截取
+ * 最后 maxFreshPerCommit 个。第一次 sync 做一遍全量：观察器建立之前就在 DOM 里的标记也要被看到。
+ * 每个动画的 startTime 钉在小段的绝对启动时刻：节点被 React 复用给另一段、或被挪动，进度立即对上，不重播、不截断。
  */
 export function createWaveSync(host: Element, options: WaveOptions = WAVE): WaveSync {
   /* 不经 React 提交的 DOM 变动会在微任务里送到回调：先攒着，下一次 sync 一并处理，不能丢 */
@@ -63,13 +52,10 @@ export function createWaveSync(host: Element, options: WaveOptions = WAVE): Wave
       const records = pending.splice(0).concat(observer.takeRecords())
       if (!primed) {
         primed = true
-        const all = host.querySelectorAll(SELECTOR)
-        pin(all, options)
-        return all.length
+        pin(host.querySelectorAll(SELECTOR), options)
+        return
       }
-      const changed = changedMarkers(host, records)
-      pin(changed, options)
-      return changed.length
+      pin(changedMarkers(host, records), options)
     },
     dispose() {
       observer.disconnect()
@@ -134,7 +120,7 @@ function pin(candidates: Iterable<Element>, options: WaveOptions): void {
 }
 
 /**
- * 给一段新字挂淡入，startTime 钉在它的绝对启动时刻：回复正文（syncWave）与思考行（ticker-engine）共用这一条 ——
+ * 给一段新字挂淡入，startTime 钉在它的绝对启动时刻：回复正文（createWaveSync）与思考行（ticker-engine）共用这一条 ——
  * 同一套关键帧、时长与曲线，两处的「新字出现」是同一个样子。
  */
 export function waveFadeIn(el: Element, start: number, options: WaveOptions = WAVE, isMarker = false): Animation {

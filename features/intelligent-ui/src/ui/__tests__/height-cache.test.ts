@@ -13,14 +13,13 @@ describe('量过的高度', () => {
     expect(cache.get('c')).toBe(300)
     cache.set('c', 320)
     expect(cache.get('c')).toBe(320)
-    expect(cache.size()).toBe(2)
   })
 
   test('H2 缺省上限', () => {
     const cache = createHeightCache()
     for (let i = 0; i < HEIGHT_CACHE_LIMIT + 10; i++) cache.set(`k${i}`, i)
-    expect(cache.size()).toBe(HEIGHT_CACHE_LIMIT)
-    expect(cache.get('k0')).toBeUndefined()
+    expect(cache.get('k9')).toBeUndefined()
+    expect(cache.get('k10')).toBe(10)
     expect(cache.get(`k${HEIGHT_CACHE_LIMIT + 9}`)).toBe(HEIGHT_CACHE_LIMIT + 9)
   })
 })

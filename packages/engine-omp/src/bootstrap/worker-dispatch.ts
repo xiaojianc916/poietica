@@ -29,12 +29,9 @@ export const EARLY_MESSAGE_HOLD_MS = 30_000
  *
  * 第一个经 `port.on('message', l)` 挂上来的监听者（omp 自派发时 installWorkerInbox 挂的那个）先按到达顺序收到
  * 全部缓存，然后我们的缓存监听者摘掉、`on` 换回原样 —— 之后的消息只走它自己的路。`EARLY_MESSAGE_HOLD_MS` 内没人来接
- * 就同样摘掉并清空缓存。返回值只给测试用：立刻放手。
+ * 就同样摘掉并清空缓存。
  */
-export function holdEarlyMessages(
-  port: EarlyMessagePort,
-  holdMs: number = EARLY_MESSAGE_HOLD_MS,
-): { readonly release: () => void } {
+export function holdEarlyMessages(port: EarlyMessagePort, holdMs: number = EARLY_MESSAGE_HOLD_MS): void {
   const queue: unknown[] = []
   const buffer = (value: unknown): void => {
     queue.push(value)
@@ -60,7 +57,6 @@ export function holdEarlyMessages(
   }
   original.call(port, 'message', buffer)
   const timer = setTimeout(release, holdMs)
-  /* 这根计时器不能把 worker 撑着不退 */
-  ;(timer as { unref?: () => void }).unref?.()
-  return { release }
+  /* 这根计时器不能把 worker 撑着不退（DOM 与 Bun 的 setTimeout 返回类型不同，按能力探测） */
+  if ('unref' in timer && typeof timer.unref === 'function') timer.unref()
 }

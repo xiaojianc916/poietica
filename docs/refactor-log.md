@@ -72,6 +72,14 @@
 - **恒空字段**：`diagnostics.core.scrubbedEnvKeys` 删掉 —— Core 早已不引 omp 的 `.env` 加载器，环境清洗只在 runtime 进程发生，这个字段从生产路径到契约一直是空数组。契约形状变化，协议 85→86，快照已重生成。
 - **保留**：review 的 `react-dom`（`scripts/harness.tsx` 真机冒烟要用，knip 看不见脚本入口）；`schema-snapshot.ts` 的 `upgradeSnapshot`（测试用它重放已发布库的升级，属于 ADR-004 的验证面）。
 
+### 2026-11-30 第二轮清理：死实现、测试专用返回面与结构性用例
+
+- **生产死代码**：`wave-dom.ts` 的 `syncWave`（全量扫描旧实现，唯一调用方 `useWaveReveal` 已改用 `createWaveSync`）；audit 契约的 `AuditQueryResult`（契约内联同名形状，无人 import）。
+- **测试专用面**：`WaveSync.sync()` 只返回计数给已删除的增量测试看、`holdEarlyMessages` 的 `release` 没有调用方、`DraftPinView.restored()` 与 `SessionRegistry.size()` / `releaseAll()` 没有调用方、`RecentCache.size()` 只给测试看 —— 一并删掉；行为断言改用 `ids()` / 淘汰结果。
+- **纯转发**：`apps/desktop` 的 `renderer/features.ts` 与 `main/modules.ts` 都是生成清单的一行再导出，入口直接 import `*.generated`。
+- **用例**：删掉两条只钉重构形状的断言（review 的 migrations / 方法名单、conversation 门面方法 / 字段名单）；其余行为断言未动。
+- **未动**：`scripts/color.ts`（Q51 待裁决还要用）、`upgradeSnapshot`（ADR-004 验证面）、engine-omp 的测试观察口（仍在钉会话释放与状态泄漏）。
+
 ### 日志系统升级（2026-11-29）
 
 - **参考**：ZCode 的 structured log 契约 —— 固定字段（event / traceId / sessionId / turnId / toolCallId / durationMs / status）、error cause 链、键名 + 值级脱敏、按本地日历日 JSONL + 保留窗口、写日志永不打断主流程。

@@ -13,7 +13,6 @@ import { WorkspacesServiceToken } from '@poietica/feature-workspaces/core-api'
 import { DisposableStore } from '@poietica/foundation'
 import { openDatabase, runMigrations } from '@poietica/storage-sqlite'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
-import { reviewContract } from '../../contract'
 import review from '../index'
 import { migrations } from '../migrations'
 
@@ -166,18 +165,6 @@ const fact = {
 }
 
 describe('review 模块装配', () => {
-  test('migrations 挂在模块上，且是 init + reverted_turns 两条；三个方法与通知都在契约里', () => {
-    expect(review.migrations).toBe(migrations)
-    expect(migrations).toHaveLength(2)
-    expect(migrations.map((m) => m.name)).toEqual(['init', 'reverted_turns'])
-    expect(review.dependsOn).toEqual(['workspaces', 'conversation', 'checkpoints'])
-    const names = reviewContract.methods.map((m) => m.name)
-    expect(names).toContain('review.turnChanges')
-    expect(names).toContain('review.previewTurnRewind')
-    expect(names).toContain('review.applyTurnRewind')
-    expect(reviewContract.notifications.map((n) => n.name)).toContain('review.turnChangesChanged')
-  })
-
   test('三个方法都注册了；没有账时 turnChanges 报空、preview 报 rewind_not_available', async () => {
     const w = await wire()
     expect(await w.call('review.turnChanges', { threadId: 't1' })).toEqual({ turns: [] })

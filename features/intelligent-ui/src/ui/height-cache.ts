@@ -10,7 +10,6 @@
 export interface RecentCache<T> {
   get(key: string): T | undefined
   set(key: string, value: T): void
-  readonly size: () => number
 }
 
 export type HeightCache = RecentCache<number>
@@ -40,6 +39,5 @@ export function createRecentCache<T>(limit: number): RecentCache<T> {
         entries.delete(oldest)
       }
     },
-    size: () => entries.size,
   }
 }

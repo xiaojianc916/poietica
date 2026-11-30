@@ -5,7 +5,7 @@ import { engineErrorMessages } from '@poietica/runtime-protocol'
 import { createUiKernel, KernelProvider } from '@poietica/ui-kernel'
 import { Workbench, workbenchFeature } from '@poietica/workbench'
 import { createRoot } from 'react-dom/client'
-import { uiFeatures } from './features'
+import { uiFeatures } from './features.generated'
 
 /*
  * 量一次系统滚动条多宽，写成 --desktop-scrollbar-size：surface.css 两处 inset-inline

@@ -34,6 +34,3 @@ export const AuditEntry = z.object({
   event: z.unknown(),
 })
 export type AuditEntry = z.infer<typeof AuditEntry>
-
-export const AuditQueryResult = z.object({ entries: z.array(AuditEntry) })
-export type AuditQueryResult = z.infer<typeof AuditQueryResult>

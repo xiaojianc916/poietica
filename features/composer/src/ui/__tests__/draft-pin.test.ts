@@ -22,7 +22,6 @@ describe('草稿附件视图（R-07 §3.4）', () => {
     expect(pin.view.ids()).toBeNull()
     pin.markRestored()
     expect(pin.view.ids()).toEqual(['a', 'b'])
-    expect(pin.restored()).toBe(true)
   })
 
   test('D2 打字不通知；增删附件与恢复各通知一次', () => {

@@ -15,8 +15,6 @@ export interface DraftPinView {
   onChange(): void
   /** 草稿从盘上恢复完成：一定通知一次（attachments 等的是「现在可以登记了」） */
   markRestored(): void
-  /** 测试用：当前是否已恢复 */
-  restored(): boolean
 }
 
 export function createDraftPin(composer: ComposerStore): DraftPinView {
@@ -54,6 +52,5 @@ export function createDraftPin(composer: ComposerStore): DraftPinView {
       lastKey = keyOf(collect())
       emit()
     },
-    restored: () => restored,
   }
 }

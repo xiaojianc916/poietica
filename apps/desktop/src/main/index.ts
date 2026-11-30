@@ -3,7 +3,7 @@ import { runHostKernel } from '@poietica/host-kernel'
 import { windowsExecutable } from '@poietica/platform-kit'
 import { appContract, PROTOCOL_VERSION } from '@poietica/protocol'
 import { app } from 'electron'
-import { hostModules } from './modules'
+import { hostModules } from './modules.generated'
 
 // 构建产物位于 apps/desktop/out/main/index.cjs，因此 __dirname = apps/desktop/out/main
 const resourcesDir = app.isPackaged ? process.resourcesPath : path.join(__dirname, '../../resources')

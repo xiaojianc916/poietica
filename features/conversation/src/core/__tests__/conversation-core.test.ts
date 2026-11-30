@@ -1189,13 +1189,6 @@ describe('conversation core（不经内核的直连测试）', () => {
 })
 
 /*
- * R-08-7：门面只留真正的编排，三份服务以只读属性公开。
- *
- * 这条用例钉住的是**接线形状**而不是某个行为：handlers / conversation-service 直接调
- * `core.threads` / `core.turns` / `core.submissions`，所以这三个属性必须是活的对象；
- * 反过来，谁再往门面上加一个纯转发方法，这里就会红 —— 那正是这条审查要防的。
- */
-/*
  * 真实故障：归档里一部分对话怎么都删不掉（「删除失败，请重试。」）。删除要动两处存储 —— 库里的行与 omp 的会话文件，
  * 原先先删文件再删行，文件那一步一抛（omp 从没落过盘 → session_file_missing），行就永远删不掉。
  */
@@ -1275,19 +1268,6 @@ describe('R-08-7: 门面的形状', () => {
     /* 提交服务共享同一份库：提交后能按线程读出这一条 */
     await submit(core, row.id, 'hi')
     expect(core.submissions.viewOfThread(row.id, new Set())).toHaveLength(1)
-
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
-  test('门面上只剩编排与测试观察口：没有纯转发方法', async () => {
-    const { core, dir, db } = await makeCore()
-    const facade = Object.getOwnPropertyNames(Object.getPrototypeOf(core)).filter((n) => n !== 'constructor')
-
-    expect(facade.sort()).toEqual(['dispose', 'hasThreadState', 'onEvent'])
-    /* 三份服务是构造期就装好的实例属性（不是每次访问现造的） */
-    expect(Object.getOwnPropertyNames(core).sort()).toEqual(['pool', 'router', 'submissions', 'threads', 'turns'])
 
     await core.dispose()
     db.close()

@@ -16,9 +16,6 @@ export interface SessionRegistry {
   /** 给「此刻能不能提交」这类判断用：它不该在问一句的时候顺手建出一根端口。 */
   peek(threadId: string): AgentSessionPort | undefined
   release(threadId: string): void
-  releaseAll(): void
-  /** 当前握着几条对话的端口。测试用它钉「订阅数没有泄漏」。 */
-  size(): number
 }
 
 export interface SessionRegistryOptions {
@@ -53,9 +50,5 @@ export function createSessionRegistry({ api, onSubmissions }: SessionRegistryOpt
     release(threadId) {
       held.delete(threadId)
     },
-    releaseAll() {
-      held.clear()
-    },
-    size: () => held.size,
   }
 }
