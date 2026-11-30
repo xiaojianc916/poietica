@@ -13,7 +13,7 @@ export type SandboxLevel = 'off' | 'job' | 'restricted'
 
 export interface SandboxOptions {
   readonly level: SandboxLevel
-  /** L1 的 Job 内存上限（字节）；缺省 4 GiB。 */
+  /** L1 的 Job 内存上限（字节）；缺省 8 GiB。 */
   readonly memoryLimitBytes?: number
   /** L1 的 Job 内最大进程数；缺省 64。 */
   readonly activeProcessLimit?: number
@@ -79,13 +79,21 @@ function invalid(handle: unknown): boolean {
   return handle === null || handle === undefined || handle === 0 || handle === 0n
 }
 
+/**
+ * Job 提交内存上限。本仓 `bun check -b` 单独就能把 Job 提交内存推到约 3.9 GB（实测
+ * QueryInformationJobObject 峰值），加上 Runtime 自身约 0.7 GB 后已越过 4 GiB 上限；
+ * 越界后分配失败，Bun / pi_natives 走 abort（0xc0000409 fastfail 7），Runtime 随之退出，
+ * 会话恢复时只剩「Previous OMP process exited…」。
+ */
+const DEFAULT_MEMORY_LIMIT_BYTES = 8 * 1024 * 1024 * 1024
+
 function openJob(o: SandboxOptions): unknown {
   const k = kernel32()
   const job = k.CreateJobObjectW(null, null)
   if (invalid(job)) throw new Error('CreateJobObjectW 失败')
   const info = Buffer.alloc(EXTENDED_LIMIT_SIZE)
   let flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-  const memory = o.memoryLimitBytes ?? 4 * 1024 * 1024 * 1024
+  const memory = o.memoryLimitBytes ?? DEFAULT_MEMORY_LIMIT_BYTES
   info.writeUInt32LE(flags, BASIC_LIMIT_FLAGS_OFFSET)
   info.writeBigUInt64LE(BigInt(memory), PROCESS_MEMORY_OFFSET)
   info.writeBigUInt64LE(BigInt(memory), JOB_MEMORY_OFFSET)

@@ -64,6 +64,15 @@
 
 ## 偏差与裁决
 
+### 2026-11-30 沙箱 Job 内存上限 4 GiB → 8 GiB
+
+- **现象**：桌面端跑 `bun run typecheck` / `bun check -b` 时 Runtime 偶发消失；恢复后工具结果只剩「Previous OMP process exited before this tool returned; its outcome is unknown.」。四次崩溃都落在命令开始后 6–11 秒。
+- **证据**：Windows 应用日志同一时刻记录 `poietica-runtime.exe` 以 `0xc0000409`（fastfail 7）退出，故障模块是 exe 自身或 `pi_natives.win32-x64-baseline.node`；Core 日志随后 `runtime.exited code 9` 并按退避重启。用 `QueryInformationJobObject` 在同样上限的 Job 里实测：`bun check -b` 单独就把 Job 提交内存推到 3981 MB，而上限是 4096 MB。
+- **原因**：Runtime 自身约 0.7 GB，Job 在检查命令期间没有余量；越界后 Windows 让分配失败，Bun / pi_natives 在原生代码里直接 abort，整个 Runtime 退出。
+- **裁决**：默认上限改为 8 GiB，保留 64 进程上限与 kill-on-close；`memoryLimitBytes` 的显式传入路径不变。
+- **更省内存的做法**：`bun check` 默认按逻辑核数开线程，20 核时峰值 4.1–4.2 GB；实测 `--threads=4` 只要 1.1 GB 且在本机更快（22s → 11s），`--threads=2` 814 MB / 12.6s，`--threads=8` 2.3 GB / 12.6s。`typecheck` 脚本的三处 `bun check` 因此固定 `--threads=4`；8 GiB 的沙箱上限留给测试、构建等其它重命令。
+- **未做**：没有把该 abort 变成可恢复错误（发生在 Bun / pi_natives 内部）；再遇到同类退出先查 Windows 应用日志的异常代码与故障模块。
+
 ### 2026-11-30 第三轮清理：死回退分支、测试专用导出与零引用组件
 
 - **engine-omp 审批回退**：`ui-context` 的 `select` 曾把 `Allow tool:` 选项集认成审批卡。bundled omp 19.1.1 的 wrapper 在 `e.approve` 存在时直接 return，只有宿主没实现 approve 才退回 select；本仓始终实现 approve，所以这条回退走不到。删除 `approvalOf` / `approvalLabelOf` / 会话标签解析与 `select` 的审批分支，保留正式 `approve`（策略门缺席时仍要问人）和 `approvalToolOf` / `approvalDetailOf` / `approvalInteraction` / `approvalGrantsSession`；broker / questions / event-pump 用例改走 approve。原「审批文案识别不可达」待决项随之关闭。

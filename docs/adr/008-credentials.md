@@ -16,7 +16,7 @@ P4 第一道防线（2026-11-14）：
 
 P4 第二道防线 L1（2026-11-15）：
 
-- 新增 `packages/sandbox-win`：Runtime Worker 启动后立即放进 Job Object，限制进程数（默认 64）与内存（默认 4 GiB），`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 保证 Core 退出或 Job 关闭时进程树一起结束。
+- 新增 `packages/sandbox-win`：Runtime Worker 启动后立即放进 Job Object，限制进程数（默认 64）与内存（默认 8 GiB，2026-11-30 从 4 GiB 上调：4 GiB 低于本仓 `bun check -b` 的峰值加上 Runtime 自身占用，越界会让 Runtime abort；证据见 refactor-log），`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 保证 Core 退出或 Job 关闭时进程树一起结束。
 - `TerminateJobObject` 取代单独依赖 `taskkill /T`：omp 的 detached daemon 等脱离父子关系的进程也在 Job 里，能被一起收掉。
 - 启动时 `sandboxSelfCheck` 起一个短命进程验证 `IsProcessInJob`；自检失败明确记 warn 并降级到 off，不静默降级。`POIETICA_SANDBOX=off` 可显式关闭。
 - `restricted` 级别会明确报「尚未实现」，不会假装成已沙箱。
