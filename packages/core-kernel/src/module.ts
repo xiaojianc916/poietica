@@ -90,8 +90,6 @@ export interface CoreRuntimeInfo {
   readonly coreVersion: string
   readonly engineVersion: string
   readonly dataMode: CoreDataMode
-  /** 启动时从环境中清掉的变量名（只有名字，没有值） */
-  readonly scrubbedEnvKeys: readonly string[]
   setLogLevel(level: 'debug' | 'info' | 'warn' | 'error'): void
 }
 

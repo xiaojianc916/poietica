@@ -254,7 +254,7 @@ describe('core-kernel 启动', () => {
       coreVersion: 'x',
       engineVersion: 'y',
       strict: true,
-      runtime: { scrubbedEnvKeys: [], setLogLevel: () => undefined },
+      runtime: { setLogLevel: () => undefined },
     })
     const starting = kernel.start()
     const hostPeer = new RpcPeer({ name: 'probe', transport: hostSide, logger: createTestLogger() })
@@ -308,7 +308,7 @@ describe('core-kernel 启动', () => {
       coreVersion: 'x',
       engineVersion: 'y',
       strict: true,
-      runtime: { scrubbedEnvKeys: [], setLogLevel: () => undefined },
+      runtime: { setLogLevel: () => undefined },
     })
     await kernel.start()
     const exits: number[] = []
@@ -652,7 +652,7 @@ describe('core-kernel 启动', () => {
       coreVersion: 'x',
       engineVersion: 'y',
       strict: true,
-      runtime: { scrubbedEnvKeys: [], setLogLevel: () => undefined },
+      runtime: { setLogLevel: () => undefined },
     })
     await kernel.start()
     const hostPeer = new RpcPeer({ name: 'probe', transport: hostSide, logger: createTestLogger() })

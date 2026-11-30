@@ -17,7 +17,7 @@ import type { AstGrepToolDetails } from '@oh-my-pi/pi-tui/tools/ast-grep'
 import type { BashToolDetails } from '@oh-my-pi/pi-tui/tools/bash'
 import type { DebugToolDetails } from '@oh-my-pi/pi-tui/tools/debug'
 import type { EditToolDetails } from '@oh-my-pi/pi-tui/tools/edit'
-import type { EvalCellResult, EvalStatusEvent, EvalToolDetails } from '@oh-my-pi/pi-tui/tools/eval'
+import type { EvalStatusEvent, EvalToolDetails } from '@oh-my-pi/pi-tui/tools/eval'
 import type { ReadUrlToolDetails } from '@oh-my-pi/pi-tui/tools/fetch'
 import type { FindToolDetails } from '@oh-my-pi/pi-tui/tools/find'
 import type { GhToolDetails } from '@oh-my-pi/pi-tui/tools/github'
@@ -69,7 +69,6 @@ export interface OmpEditToolInput {
 
 /** 浏览器卡片直接读的 eval 细节：cells / statusEvents / images 都是 omp 的公开形状。 */
 export type OmpEvalDetails = EvalToolDetails
-export type OmpEvalCellResult = EvalCellResult
 export type OmpEvalStatusEvent = EvalStatusEvent
 
 /** `eval` 与 `js` / `python` / `notebook` 别名：一次调用一个 cell。 */

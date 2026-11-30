@@ -89,7 +89,7 @@ export class SubagentChannels {
     return channel
   }
 
-  private push(id: string, _channel: Channel, events: readonly AgentEvent[]): void {
+  private push(id: string, events: readonly AgentEvent[]): void {
     if (events.length === 0) return
     this.o.emit(id, events)
   }
@@ -109,20 +109,20 @@ export class SubagentChannels {
       case 'tool_execution_start':
       case 'tool_execution_update':
       case 'tool_execution_end':
-        this.push(id, channel, toolOps(channel.projector, event))
+        this.push(id, toolOps(channel.projector, event))
         break
       case 'notice':
         if (event.level === 'error' || event.level === 'warning') {
           const source = typeof event.source === 'string' ? event.source : undefined
-          this.push(id, channel, channel.projector.notice(event.level, String(event.message), source))
+          this.push(id, channel.projector.notice(event.level, String(event.message), source))
         }
         break
       /* 与主会话同一套：一次重试过程只占一格，原地改写 */
       case 'auto_retry_start':
-        this.push(id, channel, channel.projector.retryStart(retryStartOf(event)))
+        this.push(id, channel.projector.retryStart(retryStartOf(event)))
         break
       case 'auto_retry_end':
-        this.push(id, channel, channel.projector.retryEnd(retryEndOf(event)))
+        this.push(id, channel.projector.retryEnd(retryEndOf(event)))
         break
       case 'agent_end':
         this.agentEnd(id, channel)
@@ -136,28 +136,28 @@ export class SubagentChannels {
   private messageStart(id: string, channel: Channel, message: Record<string, unknown> | null): void {
     const { projector } = channel
     if (message?.role === 'assistant') {
-      this.push(id, channel, projector.assistantMessageStart())
+      this.push(id, projector.assistantMessageStart())
       return
     }
     if (message?.role !== 'user') return
     const text = userTextOf(message.content)
     if (text === '') return
     /* 开着一轮时是插话（父代理或人引导的那一句），否则开新的一轮：历史那条路按同一个口径分轮 */
-    this.push(id, channel, projector.isTurnOpen ? projector.steeredFrame(text) : projector.userTurn({ text }))
+    this.push(id, projector.isTurnOpen ? projector.steeredFrame(text) : projector.userTurn({ text }))
   }
 
   private messageUpdate(id: string, channel: Channel, assistant: Record<string, unknown> | null): void {
     const delta = assistant?.delta
     if (typeof delta !== 'string') return
     const index = typeof assistant?.contentIndex === 'number' ? assistant.contentIndex : undefined
-    if (assistant?.type === 'text_delta') this.push(id, channel, channel.projector.textDelta(delta, index))
-    else if (assistant?.type === 'thinking_delta') this.push(id, channel, channel.projector.thinkingDelta(delta, index))
+    if (assistant?.type === 'text_delta') this.push(id, channel.projector.textDelta(delta, index))
+    else if (assistant?.type === 'thinking_delta') this.push(id, channel.projector.thinkingDelta(delta, index))
   }
 
   private agentEnd(id: string, channel: Channel): void {
     const { outcome, message } = outcomeOf(channel.last)
     try {
-      this.push(id, channel, channel.projector.turnEnd(outcome, message))
+      this.push(id, channel.projector.turnEnd(outcome, message))
     } finally {
       /* 投影成不成功都复位：否则下一句引导会落进已经结束的那一轮 */
       channel.projector.abandonTurn()

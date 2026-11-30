@@ -128,7 +128,6 @@ async function wire(
       coreVersion: 'test',
       engineVersion: 'test',
       dataMode: { mode: 'readWrite' },
-      scrubbedEnvKeys: [],
       setLogLevel: () => undefined,
     },
     lifecycle: { onReady: () => undefined, onShutdown: () => undefined },

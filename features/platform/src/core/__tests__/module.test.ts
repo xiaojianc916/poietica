@@ -5,7 +5,7 @@ import { platformContract } from '../../contract'
 import platform from '../index'
 
 describe('platform core（diagnostics）', () => {
-  test('diagnostics.core 的 dirs 每一项都在 dataRoot 之下；scrubbedEnvKeys 来自 ctx.runtime', async () => {
+  test('diagnostics.core 的 dirs 每一项都在 dataRoot 之下', async () => {
     const h = await createCoreHarness({ modules: [platform], engine: createFakeEngine() })
     const api = h.client(platformContract)
     const diag = await api.call('diagnostics.core', {})
@@ -13,7 +13,6 @@ describe('platform core（diagnostics）', () => {
     for (const [name, dir] of Object.entries(diag.dirs)) {
       expect({ name, inside: dir.startsWith(h.dataRoot) }).toEqual({ name, inside: true })
     }
-    expect(diag.scrubbedEnvKeys).toEqual([])
     expect(diag.coreVersion).toBe('test')
     expect(diag.engineVersion).toBe('test')
     expect(diag.dataMode).toEqual({ mode: 'readWrite' })

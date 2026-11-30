@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { createSessionPool } from '@poietica/feature-runs/core'
+import { SessionPool } from '@poietica/feature-runs/core'
 import { createThreadsRepository } from '@poietica/feature-threads/core'
-import { createEventRouter, TimelineHub } from '@poietica/feature-timeline/core'
+import { EventRouter, TimelineHub } from '@poietica/feature-timeline/core'
 import { createId, systemClock } from '@poietica/foundation'
 import type { ContextUsage, Controls } from '@poietica/runtime-protocol'
 import { createFakeEngine, type FakeEngine } from '@poietica/runtime-protocol-testkit'
@@ -39,8 +39,8 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     db: moduleDb,
     submissionsService: createTestSubmissionService(moduleDb, systemClock),
     turnService: createTestTurnService(systemClock),
-    createEventRouter,
-    createSessionPool,
+    createEventRouter: (deps) => new EventRouter(deps),
+    createSessionPool: (deps) => new SessionPool(deps),
     repo: createThreadsRepository(moduleDb),
     threads: createTestThreads(moduleDb, clock),
     journal: fakeJournal(),

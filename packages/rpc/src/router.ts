@@ -1,12 +1,7 @@
-import type { AnyMethod, Contract, MethodName, ParamsOut, ResultOf } from '@poietica/contract-kit'
+import type { AnyMethod } from '@poietica/contract-kit'
 import { AppError, type Disposable, SystemErrorCode } from '@poietica/foundation'
 import { z } from 'zod'
 import type { InboundContext } from './peer'
-
-export type TypedHandler<C extends Contract, N extends MethodName<C>> = (
-  params: ParamsOut<C, N>,
-  ctx: InboundContext,
-) => Promise<ResultOf<C, N>> | ResultOf<C, N>
 
 export class Router {
   private readonly handlers = new Map<

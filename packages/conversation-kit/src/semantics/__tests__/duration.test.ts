@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { formatRunDuration, runDurationText } from '../duration'
+import { formatRunDuration } from '../duration'
 
 /*
  * 运行状态行与封条的用时口径（DSH formatRunDuration）：
@@ -9,22 +9,27 @@ import { formatRunDuration, runDurationText } from '../duration'
  * 分格形状单独一组。
  */
 
+const textOf = (span: number): string =>
+  formatRunDuration(span)
+    .map((part) => part.text)
+    .join('')
+
 describe('运行用时', () => {
   test('整秒向下取整；六十秒起才带分、一小时起才带小时，秒永远在场', () => {
-    expect(runDurationText(1_999)).toBe('1秒')
-    expect(runDurationText(2_000)).toBe('2秒')
-    expect(runDurationText(4_000)).toBe('4秒')
-    expect(runDurationText(59_999)).toBe('59秒')
-    expect(runDurationText(60_000)).toBe('1分0秒')
-    expect(runDurationText(90_000)).toBe('1分30秒')
-    expect(runDurationText(3_599_000)).toBe('59分59秒')
-    expect(runDurationText(3_600_000)).toBe('1小时0分0秒')
-    expect(runDurationText(3_661_000)).toBe('1小时1分1秒')
+    expect(textOf(1_999)).toBe('1秒')
+    expect(textOf(2_000)).toBe('2秒')
+    expect(textOf(4_000)).toBe('4秒')
+    expect(textOf(59_999)).toBe('59秒')
+    expect(textOf(60_000)).toBe('1分0秒')
+    expect(textOf(90_000)).toBe('1分30秒')
+    expect(textOf(3_599_000)).toBe('59分59秒')
+    expect(textOf(3_600_000)).toBe('1小时0分0秒')
+    expect(textOf(3_661_000)).toBe('1小时1分1秒')
   })
 
   test('负数与非法值当 0：宁可少报，也不要一个负的时长上屏', () => {
-    expect(runDurationText(-1)).toBe('0秒')
-    expect(runDurationText(Number.NaN)).toBe('0秒')
+    expect(textOf(-1)).toBe('0秒')
+    expect(textOf(Number.NaN)).toBe('0秒')
   })
 })
 

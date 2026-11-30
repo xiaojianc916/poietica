@@ -80,7 +80,6 @@ export const ThreadsServiceToken = defineServiceToken<ThreadsService>('threads',
 
 /** 附件引用的 ownerKey 拼法：'<功能 id>:<实体>:<id>' */
 export const ownerKeyOf = attachmentOwnerKeyOf
-export const OWNER_KEY = ownerKeyOf
 
 /** 错误码沿用已发布契约，迁移模块不改变 UI 识别的 code。 */
 export const ThreadsErrorCode = {

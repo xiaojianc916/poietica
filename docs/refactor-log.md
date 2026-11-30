@@ -65,6 +65,13 @@
 
 ## 偏差与裁决
 
+### 2026-11-30 清理：测试撑着的死函数、纯转发与恒空字段
+
+- **为什么删**：下列生产函数/别名在全仓没有调用方，只有测试在 import —— 测试把死代码钉住，删除时连同断言一起收掉。`resolveScrollMaskState` 还与 `useScrollMask` 内联的四态映射重复；`pinned` 已被增量版 `pinning` 取代；`createEventRouter` / `createSessionPool` 是 `new` 的纯转发，按「一跳」规则在装配处直接构造。
+- **删掉的面**：review `checksSummaryLabel` / `pullMetaLine`；conversation-kit `runDurationText` / `resolveScrollMaskState`（含 `scroll-mask.test.ts`）；platform-kit `platformLabel` / `isExecutableName`；foundation `idTime` / `isId`；engine-omp `interactionRequested` / `interactionResolved` / `taskOutput`；workbuddy-client `pinned`；`OWNER_KEY`、`CompletionUnreadStoreApi`、`svgKey`、`TypedHandler`；`SubagentChannels.push` 的未用 channel 参数、`viewHostOf` 的未用 logger 参数、`upgradeSnapshot` 的未用 retired 参数；`omp-types` 只留仍被 import 的 18 个类型，随之去掉 `@oh-my-pi/pi-agent-core` / `@oh-my-pi/pi-ai` 两条依赖（`pi-agent-core` 还是唯一绕过 catalog 的字面版本）；根 `electron-vite` 未使用，删除。
+- **恒空字段**：`diagnostics.core.scrubbedEnvKeys` 删掉 —— Core 早已不引 omp 的 `.env` 加载器，环境清洗只在 runtime 进程发生，这个字段从生产路径到契约一直是空数组。契约形状变化，协议 85→86，快照已重生成。
+- **保留**：review 的 `react-dom`（`scripts/harness.tsx` 真机冒烟要用，knip 看不见脚本入口）；`schema-snapshot.ts` 的 `upgradeSnapshot`（测试用它重放已发布库的升级，属于 ADR-004 的验证面）。
+
 ### 日志系统升级（2026-11-29）
 
 - **参考**：ZCode 的 structured log 契约 —— 固定字段（event / traceId / sessionId / turnId / toolCallId / durationMs / status）、error cause 链、键名 + 值级脱敏、按本地日历日 JSONL + 保留窗口、写日志永不打断主流程。

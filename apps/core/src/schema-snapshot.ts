@@ -1,4 +1,4 @@
-import type { CoreModule, RetiredCoreModule } from '@poietica/core-kernel'
+import type { CoreModule } from '@poietica/core-kernel'
 import { type Database, migrationChecksum, openDatabase, planMigrations, runMigrations } from '@poietica/storage-sqlite'
 
 /**
@@ -58,11 +58,7 @@ export function restoreSchemaSnapshot(snapshot: SchemaSnapshot): Database {
  * 内核启动时对旧库做的那几步（保留退役数据 → 算计划 → 整批迁移），返回升级后的结构。
  * 计划里有「库比程序新」就直接抛：已发布的库永远不该比后来的程序新。
  */
-export function upgradeSnapshot(
-  snapshot: SchemaSnapshot,
-  modules: readonly CoreModule[],
-  _retired: readonly RetiredCoreModule[],
-): readonly SchemaObject[] {
+export function upgradeSnapshot(snapshot: SchemaSnapshot, modules: readonly CoreModule[]): readonly SchemaObject[] {
   const db = restoreSchemaSnapshot(snapshot)
   try {
     const plan = planMigrations(db, toPlan(modules))

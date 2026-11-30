@@ -1,14 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { GithubComment, GithubPullRequest } from '../../contract'
-import {
-  checksSummaryLabel,
-  mergeStatusLabel,
-  pullMetaLine,
-  pullStatePresentation,
-  relativeTime,
-  relativeTimeAgo,
-  sortChecks,
-} from '../pr-format'
+import { mergeStatusLabel, pullStatePresentation, relativeTime, relativeTimeAgo, sortChecks } from '../pr-format'
 import { createPrStore, FRESH_MS, filterCounts, PREFETCH_DELAY_MS, type PrGateway, visiblePulls } from '../pr-store'
 
 /* 纯函数与状态机的行为契约。UI 三块各自渲染，但它们对「多久以前」「哪几条可见」的判断
@@ -83,13 +75,6 @@ describe('状态呈现', () => {
     expect(mergeStatusLabel('conflicting')).toBe('与 main 分支冲突')
   })
 
-  test('整份检查的结论说实话', () => {
-    expect(checksSummaryLabel([])).toBe('没有检查')
-    expect(checksSummaryLabel([{ name: 'Rust', state: 'failure' }])).toBe('1 项失败')
-    expect(checksSummaryLabel([{ name: 'Rust', state: 'pending' }])).toBe('检查运行中')
-    expect(checksSummaryLabel([{ name: 'Frontend', state: 'success' }])).toBe('全部检查通过')
-  })
-
   test('失败的检查排最前', () => {
     const sorted = sortChecks([
       { name: 'Frontend', state: 'success' },
@@ -97,12 +82,6 @@ describe('状态呈现', () => {
       { name: 'Windows Desktop', state: 'pending' },
     ])
     expect(sorted.map((c) => c.name)).toEqual(['Rust', 'Windows Desktop', 'Frontend'])
-  })
-
-  test('列表 meta 行是「作者 · 时间 · 仓库 #号」', () => {
-    /* 时间用此刻推 40 天算，别写死日期：写死的那天迟早从「1个月」走到「2个月」 */
-    const recent = pull({ createdAt: new Date(Date.now() - 40 * 86_400_000).toISOString() })
-    expect(pullMetaLine(recent, 'poietica')).toBe('xiaojianc916 · 1个月前 · poietica #3')
   })
 })
 

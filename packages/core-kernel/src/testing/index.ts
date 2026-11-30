@@ -69,7 +69,7 @@ export async function createCoreHarness(opts: CoreHarnessOptions): Promise<CoreH
     engineVersion: 'test',
     strict: true,
     outboxDispatch: opts.outboxDispatch ?? false,
-    runtime: { scrubbedEnvKeys: [], setLogLevel: () => undefined },
+    runtime: { setLogLevel: () => undefined },
   })
   await kernel.start()
   return {

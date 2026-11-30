@@ -3684,53 +3684,6 @@ function readLedgerTail(
   }
 }
 
-// pinned is where the chain of account's own rows (latest first) is read
-// from: the time below which nothing is kept. 0 while the rows say nothing
-// about it yet, and the read then goes to the file's start.
-//
-// A row whose time cannot be read is passed over rather than ending the
-// chain there: one corrupt line used to cut it wherever it sat.
-function pinned(rows: LedgerRow[], _account: string) {
-  const at = (r: LedgerRow): number => Date.parse(String(r?.t ?? ''))
-  const apart = (a: number, b: number): boolean => a - b >= FREE_WINDOW_GAP
-  // A refusal names where a window ended, and the next request opened
-  // another. The loop walks oldest to newest and overwrites `denied`, so the
-  // one kept is the *newest* readable refusal in the chain, not the earliest:
-  // a later refusal is nearer to now, and its reset is the tighter bound on
-  // where the chain can be read from. A refusal whose reset has already been
-  // passed by a newer one therefore loses, which is what we want — the old
-  // `reset < newest` test that used to guard this is gone, the overwrite does
-  // the same job and keeps the latest.
-  let denied: number | null = null
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const row = rows[i]
-    const reset = row !== undefined && Number(row.status) === 429 ? windowReset(String(row.err ?? '')) : NaN
-    if (Number.isFinite(reset)) denied = reset
-  }
-  if (denied !== null) return denied - FREE_WINDOW_LEAD
-  // A day's gap between two answered rows ended every window before it, and
-  // the day before the later row is where the span's reading of the rows
-  // above it begins. The rows come latest first, so each is compared with the
-  // one read before it — the row after it in time, `later`.
-  let later: number | null = null
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const r = rows[i]
-    if (r === undefined) continue
-    const t = at(r)
-    if (!Number.isFinite(t)) continue
-    if (Number(r.status) !== 200) continue
-    if (later === null) {
-      later = t
-      continue
-    }
-    if (apart(t, later)) return later - FREE_WINDOW_LEAD
-    later = t
-  }
-  // no edge among these rows: the read goes on to the file's start, which is
-  // the whole ledger — the only place a chain needs nothing before it
-  return 0
-}
-
 // pinning is pinned read a row at a time: it is handed the account's own
 // rows latest first, as readLedgerTail reads them, and answers each with what
 // pinned would answer for every row handed so far — in constant time.
@@ -5507,7 +5460,6 @@ export const _internal = {
   freeWindowRows,
   freeWindowLedger,
   readLedgerTail,
-  pinned,
   pinning,
   rowTime,
   rowAccount,

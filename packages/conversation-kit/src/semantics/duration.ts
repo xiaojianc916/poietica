@@ -48,10 +48,3 @@ export function formatRunDuration(span: number): readonly RunDurationPart[] {
 
   return parts
 }
-
-/** 拼回一个字符串：给那些不需要分格的地方用（title、读屏播报）。 */
-export function runDurationText(span: number): string {
-  return formatRunDuration(span)
-    .map((part) => part.text)
-    .join('')
-}

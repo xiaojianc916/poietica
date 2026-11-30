@@ -1,19 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { createId, idTime, isId } from '../id'
+import { createId } from '../id'
 
 describe('createId', () => {
-  // 单调状态是模块级的（同一进程里只会前进），所以往返用例必须用一个比“已经铸过的最大值”还大的时间戳；
-  // 用一个未来时刻即可，且不依赖本文件内用例的执行顺序。
-  test('idTime 还原毫秒时间戳', () => {
-    const at = Date.now() + 86_400_000
-    expect(idTime(createId(at))).toBe(at)
-  })
-
-  test('长度 26 且 isId 为真', () => {
-    const id = createId()
-    expect(id.length).toBe(26)
-    expect(isId(id)).toBe(true)
-    expect(isId('nope')).toBe(false)
+  test('长度 26', () => {
+    expect(createId().length).toBe(26)
   })
 
   test('同一 now 连续生成 1000 个严格递增', () => {

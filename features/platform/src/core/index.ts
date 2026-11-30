@@ -22,7 +22,6 @@ export default defineCoreModule({
         logsDir: ctx.layout.logsDir,
         chromiumSessionDir: ctx.layout.chromiumSessionDir,
       },
-      scrubbedEnvKeys: [...ctx.runtime.scrubbedEnvKeys],
       dataMode: ctx.runtime.dataMode,
     }))
     ctx.rpc.handle('diagnostics.setLogLevel', ({ level }) => {

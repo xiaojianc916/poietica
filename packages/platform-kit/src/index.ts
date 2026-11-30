@@ -17,20 +17,6 @@ export const osFamily: OsFamily = familyOf(process.platform)
 export const windowsPlatform = 'win32' as const
 export const isWindows = osFamily === 'windows'
 
-/** 给人看的平台名（工作台遥测、诊断）。 */
-export function platformLabel(platform: string = process.platform): string {
-  switch (familyOf(platform)) {
-    case 'windows':
-      return 'Windows'
-    case 'macos':
-      return 'macOS'
-    case 'linux':
-      return 'Linux'
-    case 'other':
-      return `Other:${platform}`
-  }
-}
-
 /** 产品随包的可执行文件名固定带 `.exe`（Windows 发布物），不随宿主进程平台变化。 */
 export function windowsExecutable(base: string): string {
   return base.toLowerCase().endsWith('.exe') ? base : `${base}.exe`
@@ -39,11 +25,6 @@ export function windowsExecutable(base: string): string {
 /** 去掉可执行扩展名（比较映像名、拼标题用）。 */
 export function stripExecutable(name: string): string {
   return name.toLowerCase().endsWith('.exe') ? name.slice(0, -4) : name
-}
-
-/** 是不是一个可执行映像名。 */
-export function isExecutableName(name: string): boolean {
-  return name.toLowerCase().endsWith('.exe')
 }
 
 /** 系统目录里的固定路径：不走 PATH（PATH 是用户环境，安装器与卸载场景不可信）。 */

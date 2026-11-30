@@ -127,26 +127,6 @@ export function mergeStatusTone(status: GithubMergeStatus): Tone {
   }
 }
 
-/*
- * 整份检查的结论：GitHub 只给「最坏的那一格」。没有检查项时按状态说实话 ——
- * 开着的 PR 是「没有检查」而不是「通过」。
- */
-export function checksSummaryLabel(checks: readonly GithubCheck[]): string {
-  if (checks.length === 0) {
-    return '没有检查'
-  }
-  if (checks.some((check) => check.state === 'failure')) {
-    return `${String(checks.filter((check) => check.state === 'failure').length)} 项失败`
-  }
-  if (checks.some((check) => check.state === 'pending')) {
-    return '检查运行中'
-  }
-  if (checks.every((check) => check.state === 'neutral' || check.state === 'skipped')) {
-    return '没有必需的检查'
-  }
-  return '全部检查通过'
-}
-
 /** 失败的检查排前面：右栏那张卡片先给人看红的那几条。 */
 export function sortChecks(checks: readonly GithubCheck[]): readonly GithubCheck[] {
   const rank: Readonly<Record<GithubCheckState, number>> = {
@@ -157,15 +137,6 @@ export function sortChecks(checks: readonly GithubCheck[]): readonly GithubCheck
     skipped: 4,
   }
   return [...checks].sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name))
-}
-
-/** 列表的 meta 行（含仓库与编号）；列表把编号单独摆，所以它主要用于别处的整行展示。 */
-export function pullMetaLine(pr: GithubPullSummary, repositoryName: string | null): string {
-  const parts = [pr.author, relativeTimeAgo(pr.createdAt)]
-  if (repositoryName !== null) {
-    parts.push(`${repositoryName} #${String(pr.number)}`)
-  }
-  return parts.join(' · ')
 }
 
 /** 详情的 meta 行：「xiaojianc916 · 1个月前 · refactor/plugin-ledger-ownership → main」。 */

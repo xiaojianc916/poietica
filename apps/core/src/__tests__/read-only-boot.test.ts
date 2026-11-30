@@ -44,7 +44,7 @@ async function boot(dataDir: string) {
     coreVersion: 'test',
     engineVersion: 'test',
     strict: true,
-    runtime: { scrubbedEnvKeys: [], setLogLevel: () => undefined },
+    runtime: { setLogLevel: () => undefined },
   })
   await kernel.start()
   await new Promise((r) => setTimeout(r, 20))

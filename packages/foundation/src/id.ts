@@ -51,16 +51,3 @@ export function createId(now: number = Date.now()): string {
   for (let i = 0; i < RANDOM_LEN; i++) random += ENCODING[lastRandom[i]!]
   return encodeTime(lastTime) + random
 }
-
-const ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/
-
-export function isId(value: string): boolean {
-  return ID_PATTERN.test(value)
-}
-
-export function idTime(id: string): number {
-  if (!isId(id)) throw new RangeError(`不是 ULID：${id}`)
-  let t = 0
-  for (let i = 0; i < TIME_LEN; i++) t = t * 32 + ENCODING.indexOf(id[i]!)
-  return t
-}

@@ -73,7 +73,6 @@ export interface CoreKernelOptions {
   /** 测试可关掉 outbox 定时器（假时钟推进大跨度时不必空转）；默认开。 */
   readonly outboxDispatch?: boolean
   readonly runtime: {
-    readonly scrubbedEnvKeys: readonly string[]
     setLogLevel(level: 'debug' | 'info' | 'warn' | 'error'): void
   }
 }

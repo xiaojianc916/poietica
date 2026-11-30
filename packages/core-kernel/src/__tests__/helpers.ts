@@ -226,7 +226,7 @@ export async function makeKernel(modules: readonly CoreModule[], opts: MakeKerne
     strict: opts.strict ?? true,
     outboxDispatch: opts.outboxDispatch ?? false,
     ...(opts.moduleDescriptors === undefined ? {} : { moduleDescriptors: opts.moduleDescriptors }),
-    runtime: { scrubbedEnvKeys: ['OPENAI_API_KEY'], setLogLevel: () => undefined },
+    runtime: { setLogLevel: () => undefined },
   })
   const channel = {
     request: (method: string, params: unknown, o: { timeoutMs?: number; signal?: AbortSignal }) =>

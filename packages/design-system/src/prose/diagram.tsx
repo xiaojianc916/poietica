@@ -2,7 +2,7 @@ import { invariant } from '@poietica/foundation'
 import { code as painter } from '@streamdown/code'
 import { type RenderResult, render } from 'pele'
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
-import { keepSvg, peekSvg, svgKey } from './diagram-cache'
+import { keepSvg, peekSvg } from './diagram-cache'
 
 /* 自定义渲染器排在上游的 mermaid 分支之前，接管 mermaid 围栏；面板样式归 prose.css。
    isIncomplete 由上游给（围栏未闭合）：期间屏幕上是源码 —— pele 对半截源码一律抛 syntax，逐字重画只会闪错误。 */
@@ -68,7 +68,7 @@ function useDiagramSvg(
       return undefined
     }
 
-    const hit = peekSvg(svgKey(code))
+    const hit = peekSvg(code)
 
     return hit === undefined ? draw(code) : { code, kind: 'svg' as const, svg: hit }
   }, [code, isIncomplete])
@@ -76,7 +76,7 @@ function useDiagramSvg(
   /* 缓存是副作用，只在这里写：渲染期只能读（React 可能把同一次渲染跑两遍）。 */
   useEffect(() => {
     if (drawn?.kind === 'svg') {
-      keepSvg(svgKey(drawn.code), drawn.svg)
+      keepSvg(drawn.code, drawn.svg)
     }
   }, [drawn])
 

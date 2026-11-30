@@ -1,4 +1,4 @@
-import { scrollEndsOf, useScrollEnds } from '@poietica/design-system'
+import { useScrollEnds } from '@poietica/design-system'
 
 /**
  * 自己滚的盒子两端那道雾：内容被切掉时断口会读成坏掉的排版，有雾才是「下面还有」，滚到那一端雾就消失。
@@ -9,22 +9,6 @@ import { scrollEndsOf, useScrollEnds } from '@poietica/design-system'
 
 /** 四态：两端都还藏着、只藏住上端、只藏住下端、全露出来了。 */
 export type ScrollMaskState = 'both' | 'bottom' | 'none' | 'top'
-
-export interface ScrollMetrics {
-  readonly clientHeight: number
-  readonly scrollHeight: number
-  readonly scrollTop: number
-}
-
-export function resolveScrollMaskState({ clientHeight, scrollHeight, scrollTop }: ScrollMetrics): ScrollMaskState {
-  const { start, end } = scrollEndsOf({ clientSize: clientHeight, scrollSize: scrollHeight, position: scrollTop })
-
-  if (start) {
-    return end ? 'both' : 'top'
-  }
-
-  return end ? 'bottom' : 'none'
-}
 
 export function useScrollMask(): {
   readonly mask: ScrollMaskState

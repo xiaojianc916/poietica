@@ -5,7 +5,6 @@
   "type": "module",
   "dependencies": {
     "@oh-my-pi/pi-coding-agent": "catalog:",
-    "@oh-my-pi/pi-utils": "catalog:",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/feature-agent-settings": "workspace:*",
     "@poietica/feature-attachments": "workspace:*",

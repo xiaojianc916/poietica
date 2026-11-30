@@ -22,7 +22,7 @@ describe('已发布版本的库升级到当前代码（ADR-004）', () => {
   for (const file of released) {
     test(`${file} → 当前：升级成功，结构与全新安装相同`, () => {
       const snapshot = JSON.parse(readFileSync(path.join(releasedDir, file), 'utf8')) as SchemaSnapshot
-      const upgraded = upgradeSnapshot(snapshot, coreModules, retiredCoreModules)
+      const upgraded = upgradeSnapshot(snapshot, coreModules)
       const active = upgraded.filter(
         (o) => !retiredCoreModules.some((r) => o.name.startsWith(`${r.id.replace(/-/g, '_')}_`)),
       )
@@ -32,7 +32,7 @@ describe('已发布版本的库升级到当前代码（ADR-004）', () => {
 
   test('退役模块的数据保留以避免升级丢失', () => {
     const snapshot = JSON.parse(readFileSync(path.join(releasedDir, 'v0.5.20.json'), 'utf8')) as SchemaSnapshot
-    const names = upgradeSnapshot(snapshot, coreModules, retiredCoreModules).map((o) => o.name)
+    const names = upgradeSnapshot(snapshot, coreModules).map((o) => o.name)
     for (const retired of retiredCoreModules) {
       expect(names.some((n) => n.startsWith(`${retired.id.replace(/-/g, '_')}_`))).toBe(true)
     }

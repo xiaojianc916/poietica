@@ -68,7 +68,7 @@ describe('Core 装配清单（真实模块 + 真实描述符）', () => {
       coreVersion: 'test',
       engineVersion: 'test',
       strict: true,
-      runtime: { scrubbedEnvKeys: [], setLogLevel: () => undefined },
+      runtime: { setLogLevel: () => undefined },
     })
     await kernel.start()
     expect(log.at('error')).toEqual([])

@@ -1,5 +1,5 @@
 {
-  "version": 85,
+  "version": 86,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -9400,12 +9400,6 @@
               "type": "string"
             }
           },
-          "scrubbedEnvKeys": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "dataMode": {
             "oneOf": [
               {
@@ -9451,7 +9445,6 @@
           "dataRoot",
           "ompRoot",
           "dirs",
-          "scrubbedEnvKeys",
           "dataMode"
         ],
         "additionalProperties": false

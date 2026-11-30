@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { AgentToolRegistry } from '@poietica/core-kernel'
 import type { AttachmentsService } from '@poietica/feature-attachments/core-api'
-import { OWNER_KEY } from '@poietica/feature-threads/core-api'
+import { ownerKeyOf } from '@poietica/feature-threads/core-api'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { isInside } from '@poietica/fs-kit'
 import { z } from 'zod'
@@ -78,7 +78,7 @@ export function registerImageTool(d: {
         throw new AppError(SystemErrorCode.internal, `图片导入之后没有可显示的地址：${file}`)
       }
       // 挂到这条对话名下：不挂的话 24 小时后会被回收；删对话、分支对话都按这把 key 处理
-      attachments.retain([imported.id], OWNER_KEY(ctx.sessionKey))
+      attachments.retain([imported.id], ownerKeyOf(ctx.sessionKey))
       return {
         text: `![${altOf(params.caption, imported.name)}](${imported.previewUrl})`,
         details: { attachmentId: imported.id },

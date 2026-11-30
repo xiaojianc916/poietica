@@ -36,7 +36,7 @@ export {
   type RpcPeerOptions,
   toErrorObject,
 } from './peer'
-export { Router, type TypedHandler } from './router'
+export { Router } from './router'
 export type { Transport } from './transport'
 export { isRpcMessage, TransportCore } from './transport-core'
 export { type CallOptions, createTypedClient, type RpcChannel, type TypedRpcClient } from './typed-client'

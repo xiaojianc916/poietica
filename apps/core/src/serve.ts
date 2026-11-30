@@ -18,23 +18,20 @@ import { coreModules, featureDescriptors, retiredCoreModules } from './modules'
 import { CORE_VERSION } from './version'
 
 export async function serve(): Promise<void> {
-  const writeFrame = installStdoutGuard() // 1. 此后 stdout 只允许写帧；杂散输出全部改到 stderr
+  const writeFrame = installStdoutGuard() // 此后 stdout 只允许写帧；杂散输出全部改到 stderr
   let args: ReturnType<typeof parseCoreArgs>
   try {
-    args = parseCoreArgs(process.argv) // 2. --data-root、--log-level、--strict（缺必填参数：退出码 2）
+    args = parseCoreArgs(process.argv) // --data-root、--log-level、--strict（缺必填参数：退出码 2）
   } catch (e) {
     process.stderr.write(`poietica-core: ${e instanceof Error ? e.message : String(e)}\n`)
     process.exit(CORE_EXIT_CODES.badArguments)
   }
-  const layout = dataLayout(args.dataRoot) // 3. 与 Host 共用同一份布局定义
-  prepareIsolation(layout) // 4. 再次强制隔离变量；chdir 到 core/cwd（空目录）
-  // 5. scrubInjected 内部先导入 pi-utils 触发 .env 加载，随即删除注入的键 + omp 认识的凭据变量
-  //    （只返回键名）。本文件不 import 任何 @oh-my-pi/*（03 页 §9 omp-confined）。
+  const layout = dataLayout(args.dataRoot) // 与 Host 共用同一份布局定义
+  prepareIsolation(layout) // 再次强制隔离变量；chdir 到 core/cwd（空目录）
   /* runtime 进程自己在 runtime-entry 里快照并清洗环境；Core 不引 omp 的 .env 加载器。 */
-  const scrubbed: readonly string[] = []
-  let logLevel = args.logLevel //    级别可在运行时由 diagnostics.setLogLevel 调整
-  //    Core 自己写 logs/core-YYYY-MM-DD.jsonl（按本地日历日、按批落盘、error 当场落盘）：不再把每条日志
-  //    序列化到 stderr、让 Host 在 Electron 主线程上逐行解析再写一遍。stderr 只剩意外输出，Host 记进 main 日志。
+  let logLevel = args.logLevel // 级别可在运行时由 diagnostics.setLogLevel 调整
+  // Core 自己写 logs/core-YYYY-MM-DD.jsonl（按本地日历日、按批落盘、error 当场落盘）：不再把每条日志
+  // 序列化到 stderr、让 Host 在 Electron 主线程上逐行解析再写一遍。stderr 只剩意外输出，Host 记进 main 日志。
   const coreLog = dailyJsonlFileSink({ prefix: layout.coreLogPrefix })
   process.on('exit', () => coreLog.close())
   const logger = createLogger({
@@ -49,10 +46,10 @@ export async function serve(): Promise<void> {
     dataRoot: layout.root,
     strict: args.strict,
   })
-  const check = await runIsolationSelfCheck(layout) // 6. 所有 omp 目录必须在 layout.ompRoot 之下
+  const check = await runIsolationSelfCheck(layout) // 所有 omp 目录必须在 layout.ompRoot 之下
   if (!check.ok) {
     logger.error('isolation self-check failed', { event: 'core.isolation_violated', violations: check.violations })
-    process.exit(CORE_EXIT_CODES.isolationViolated) //    退出码 3：Host 不重启，横幅提示
+    process.exit(CORE_EXIT_CODES.isolationViolated) // 退出码 3：Host 不重启，横幅提示
   }
   const engine = await createRealEngine(layout, logger, args.logLevel)
   let strayCount = 0
@@ -85,15 +82,14 @@ export async function serve(): Promise<void> {
     engineVersion: engine.info.version,
     strict: args.strict,
     runtime: {
-      scrubbedEnvKeys: scrubbed,
       setLogLevel: (level) => {
         logLevel = level
       },
     },
   })
-  // 8. 先挂退出回调再启动：启动途中 Host 断开 / 要求关停时，关停跑完就得退出，不能等 start 返回才挂
-  kernel.onExit((code) => process.exit(code)) //    core.shutdown 或 stdin 关闭 → kernel.shutdown → 退出码 0
-  await kernel.start() // 9. 迁移 → 模块 setup → freezeTools → onReady → 发 core.ready
+  // 先挂退出回调再启动：启动途中 Host 断开 / 要求关停时，关停跑完就得退出，不能等 start 返回才挂
+  kernel.onExit((code) => process.exit(code)) // core.shutdown 或 stdin 关闭 → kernel.shutdown → 退出码 0
+  await kernel.start() // 迁移 → 模块 setup → freezeTools → onReady → 发 core.ready
   if (hasToolPolicy(engine)) {
     const policy = kernel.services.get(PolicyServiceToken)
     const settings = kernel.services.get(SettingsServiceToken)

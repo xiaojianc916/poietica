@@ -129,7 +129,6 @@
     "@biomejs/biome": "catalog:",
     "electron": "catalog:",
     "electron-builder": "catalog:",
-    "electron-vite": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "@happy-dom/global-registrator": "catalog:",

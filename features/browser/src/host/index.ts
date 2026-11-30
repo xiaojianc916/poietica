@@ -50,7 +50,7 @@ export default defineHostModule({
 
       const win = ctx.windows.main()
 
-      tabs = createBrowserTabs(viewHostOf(win, ctx.logger), {
+      tabs = createBrowserTabs(viewHostOf(win), {
         logger: ctx.logger,
         onPickerCallback: (tabId, url) => {
           finishPick(tabId, url)
@@ -289,7 +289,7 @@ function relayTabsPort(tabs: BrowserTabs): RelayTabsPort {
   }
 }
 
-function viewHostOf(win: ReturnType<WindowRegistry['main']>, _logger: Logger) {
+function viewHostOf(win: ReturnType<WindowRegistry['main']>) {
   return {
     createView(): WebContentsViewLike {
       return new WebContentsView({

@@ -3,7 +3,6 @@ import type {
   StepHeader,
   TranscriptAttachment,
   TranscriptFrame,
-  TranscriptInteraction,
   TranscriptMarker,
   TranscriptMetaMerge,
   TranscriptTask,
@@ -115,28 +114,6 @@ export function attachmentAdded(
   return { type: 'attachment.added', durability: 'committed', schema: SCHEMA, at, attachment }
 }
 
-export function interactionRequested(interaction: TranscriptInteraction, at: string): AgentEvent {
-  return {
-    type: 'interaction.requested',
-    durability: 'committed',
-    schema: SCHEMA,
-    at,
-    itemId: interaction.interactionId,
-    interaction,
-  }
-}
-
-export function interactionResolved(interaction: TranscriptInteraction, at: string): AgentEvent {
-  return {
-    type: 'interaction.resolved',
-    durability: 'committed',
-    schema: SCHEMA,
-    at,
-    itemId: interaction.interactionId,
-    interaction,
-  }
-}
-
 export function compacted(item: TranscriptMarker, at: string, beforeTurn?: number): AgentEvent {
   return {
     type: 'context.compacted',
@@ -168,18 +145,6 @@ export function taskEvent(task: TranscriptTask, at: string): AgentEvent {
     schema: SCHEMA,
     at,
     task,
-  }
-}
-
-export function taskOutput(taskId: string, offset: number, text: string, at: string): AgentEvent {
-  return {
-    type: 'task.output',
-    durability: 'ephemeral',
-    schema: SCHEMA,
-    at,
-    taskId,
-    offset,
-    text,
   }
 }
 
