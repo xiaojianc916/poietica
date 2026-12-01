@@ -3,7 +3,6 @@ import type { TimelineService } from '@poietica/feature-timeline/core-api'
 import { MAIN_AGENT_ID } from '@poietica/product-model'
 import type { conversationContract } from '../contract'
 import type { ConversationCore } from './conversation'
-import type { SideTopicHub } from './side-topic-hub'
 
 type Ctx = CoreModuleContext<typeof conversationContract>
 
@@ -19,7 +18,7 @@ function turnIdsOf(page: import('@poietica/agent-model').TranscriptPage): Readon
 }
 
 /** 契约方法 → 服务调用（每个 handler 一行） */
-export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: TimelineService, sideHub: SideTopicHub): void {
+export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: TimelineService): void {
   /* 三份服务直接调（R-08-7 撤掉了门面上的纯转发）：这里只认它们各自的公开方法 */
   const { threads, turns, submissions } = core
 
@@ -118,10 +117,6 @@ export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: Timeline
   }))
   ctx.rpc.handle('side.cancel', ({ threadId, topicId }) => ({ cancelled: turns.cancelSide(threadId, topicId) }))
   ctx.rpc.handle('side.list', async ({ threadId }) => ({ topics: [...(await turns.sideTopics(threadId))] }))
-  ctx.rpc.handle('side.catchUp', ({ threadId, topicId, epoch, sinceSeq }) => {
-    const result = sideHub.catchUp(threadId, topicId, epoch, sinceSeq)
-    return { ...result, batches: [...result.batches] }
-  })
 
   ctx.rpc.handle('controls.draft', (p) => turns.draftControls(p))
   ctx.rpc.handle('controls.setDraft', async (p) => {
@@ -150,7 +145,6 @@ export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: Timeline
     return {}
   })
 
-  ctx.rpc.handle('interactions.list', ({ threadId }) => ({ interactions: [...turns.interactions(threadId)] }))
   ctx.rpc.handle('interactions.respond', async ({ threadId, interactionId, answer }) => {
     await turns.respond(threadId, interactionId, answer)
     return {}

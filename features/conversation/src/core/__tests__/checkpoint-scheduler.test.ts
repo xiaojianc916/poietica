@@ -20,7 +20,6 @@ function harness() {
       }
     },
     list: async () => [],
-    diff: async () => '',
     diffPaths: async () => [],
     diffNumstat: async () => [],
     changedPaths: async () => [],

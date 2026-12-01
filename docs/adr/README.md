@@ -10,7 +10,7 @@
 | [004](004-data-migrations.md)        | 数据迁移                     | 通过                                                |
 | [005](005-journal.md)                | Thread Journal               | 已实施；时间线独立索引重建待做                      |
 | [006](006-stream.md)                 | 流原语与主题路由             | 已实施；时间线 / 终端 / 侧问已迁移，浏览器标签待做  |
-| [007](007-runtime.md)                | omp Runtime 外置与 ARP       | 已实施；心跳与中断收尾待做                          |
+| [007](007-runtime.md)                | omp Runtime 外置与 ARP       | 已实施；中断收尾待做                                |
 | [008](008-credentials.md)            | 执行安全模型：凭据与策略     | 凭据通过；P4 策略门与 L1 已落地；L2 待做            |
 | [009](009-workbuddy.md)              | WorkBuddy 去留               | 暂缓：用户决定本轮不动                              |
 | [010](010-workspaces-checkpoints.md) | 工作区与 Checkpoint          | 已实施；逐文件三方合并待做                          |

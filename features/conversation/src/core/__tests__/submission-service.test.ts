@@ -37,7 +37,6 @@ function serviceOf(
   } = {},
 ): {
   service: SubmissionService
-  findCalls: () => number
   repo: SubmissionsRepository
 } {
   const db = openDatabase(':memory:')
@@ -52,15 +51,7 @@ function serviceOf(
               ('t2', 'ws1', 't', 'auto', 'auto-edit', 'user', 0, 0, 0, 0)`,
     )
     .run()
-  const inner = createSubmissionsRepository(db.forModule('conversation'))
-  let calls = 0
-  const repo: SubmissionsRepository = {
-    ...inner,
-    findByTurnId: (threadId, turnId) => {
-      calls += 1
-      return inner.findByTurnId(threadId, turnId)
-    },
-  }
+  const repo = createSubmissionsRepository(db.forModule('conversation'))
   const workspaces = { requireUsable: () => undefined } as unknown as WorkspacesService
   const attachments = {
     describe: () => [],
@@ -90,7 +81,7 @@ function serviceOf(
     ...(overrides.collectContext === undefined ? {} : { collectContext: overrides.collectContext }),
     ...(overrides.lease === undefined ? {} : { writeLease: overrides.lease }),
   })
-  return { service, findCalls: () => calls, repo }
+  return { service, repo }
 }
 
 function rowOf(clientTurnId: string, turnId: string | null): SubmissionRow {
@@ -132,41 +123,14 @@ function fakeSession(submits: SubmitInput[], busy = false): EngineSession {
   } as unknown as EngineSession
 }
 
-describe('R-08-2 turn 号缓存', () => {
-  test('同一 turn 连续 100 次查询只查库一次', () => {
-    const { service, findCalls, repo } = serviceOf()
-    repo.insert(rowOf('c1', 'turn-1'))
+describe('turn 号映射', () => {
+  test('先查到 null 的号在认领后能覆盖成真号', () => {
+    const { service, repo } = serviceOf()
+    expect(service.clientTurnIdOf('t1', 'turn-9')).toBeNull()
 
-    for (let i = 0; i < 100; i += 1) {
-      expect(service.clientTurnIdOf('t1', 'turn-1')).toBe('c1')
-    }
-    expect(findCalls()).toBe(1)
-  })
-
-  test('查过没有的号也缓存（null 命中不再查库），markTurn 能把 null 覆盖掉', () => {
-    const { service, findCalls, repo } = serviceOf()
-
-    for (let i = 0; i < 100; i += 1) {
-      expect(service.clientTurnIdOf('t1', 'turn-9')).toBeNull()
-    }
-    expect(findCalls()).toBe(1)
-
-    /* 先查后认领是真实顺序：认领必须覆盖那一格 null，否则界面永远拿不到号 */
     repo.insert(rowOf('c9', null))
     service.markTurn('t1', 'c9', 'turn-9')
     expect(service.clientTurnIdOf('t1', 'turn-9')).toBe('c9')
-    expect(findCalls()).toBe(1)
-  })
-
-  test('线程删除后缓存跟着走：再问同一个号重新查库', () => {
-    const { service, findCalls, repo } = serviceOf()
-    repo.insert(rowOf('c1', 'turn-1'))
-    expect(service.clientTurnIdOf('t1', 'turn-1')).toBe('c1')
-    expect(findCalls()).toBe(1)
-
-    service.forget('t1')
-    expect(service.clientTurnIdOf('t1', 'turn-1')).toBe('c1')
-    expect(findCalls()).toBe(2)
   })
 })
 

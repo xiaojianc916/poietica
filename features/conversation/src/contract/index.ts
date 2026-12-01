@@ -328,29 +328,6 @@ export const conversationContract = defineContract({
       description: '停止订阅一个侧边话题的增量',
     }),
     defineMethod({
-      name: 'side.catchUp',
-      owner: 'core',
-      params: z.object({
-        threadId: z.string().min(1),
-        topicId: z.string().min(1),
-        epoch: z.number().int().positive(),
-        sinceSeq: z.number().int().nonnegative(),
-      }),
-      result: z.object({
-        batches: z.array(
-          z.object({
-            seq: z.number().int().positive(),
-            turn: z.number().int().nonnegative(),
-            offset: z.number().int().nonnegative(),
-            delta: z.string(),
-          }),
-        ),
-        latestSeq: z.number().int().nonnegative(),
-        complete: z.boolean(),
-      }),
-      description: '补发断线期间的侧边提问增量',
-    }),
-    defineMethod({
       name: 'side.list',
       owner: 'core',
       params: z.object({ threadId: z.string().min(1) }),
@@ -493,13 +470,6 @@ export const conversationContract = defineContract({
       description: '执行一条斜杠命令：开始即返回；对话忙时抛 engine.busy，不认识的命令抛 engine.command_unknown',
     }),
 
-    defineMethod({
-      name: 'interactions.list',
-      owner: 'core',
-      params: z.object({ threadId: z.string().min(1) }),
-      result: z.object({ interactions: z.array(Interaction) }),
-      description: '列出待答交互',
-    }),
     defineMethod({
       name: 'interactions.respond',
       owner: 'core',

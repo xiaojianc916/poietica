@@ -10,7 +10,7 @@ import { createArpHandlers } from '../handlers'
 import { createOmpRuntimeWorker } from '../runtime'
 
 describe('omp ARP over runtime-kernel', () => {
-  test('run.submit 后的 AgentEvent 经 runtime.event 流出', async () => {
+  test('session.call submit 后的 AgentEvent 经 runtime.event 流出', async () => {
     const clock = fakeClock()
     const engine = createFakeEngine({ clock })
     engine.freezeTools()
@@ -42,13 +42,18 @@ describe('omp ARP over runtime-kernel', () => {
         model: null,
         thinking: null,
       })
-      await core.request(arpMethods.runSubmit, {
+      await core.request(arpMethods.sessionCall, {
         key: 'k',
-        text: '你好',
-        images: [],
-        files: [],
-        skills: [],
-        deliverAs: 'turn',
+        method: 'submit',
+        args: [
+          {
+            text: '你好',
+            images: [],
+            files: [],
+            skills: [],
+            deliverAs: 'turn',
+          },
+        ],
       })
       for (let i = 0; i < 10; i += 1) await clock.advanceAsync(20)
       expect(events.some((entry) => entry.key === 'k' && entry.event.type === 'timeline')).toBe(true)

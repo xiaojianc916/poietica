@@ -1,5 +1,5 @@
 export { type AgentToolRegistry, createAgentToolRegistry } from './agent-tools'
-export { describeCoreModule, describeCoreModules } from './descriptor'
+export { describeCoreModules } from './descriptor'
 export { type CoreEvent, type CoreEventBus, createEventHub, defineCoreEvent, type EventHub } from './events'
 export { createIdempotency, type IdempotencyService } from './idempotency'
 export { createJobRunner, type JobHandler, type JobRunner, type JobRunnerOptions } from './job-runner'

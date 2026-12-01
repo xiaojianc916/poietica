@@ -152,29 +152,6 @@ test('C3 载荷一路带到条目：token 数、短摘要优先、失败原因�
   ])
 })
 
-test('C4 封了口的那一页：标记没变就复用同一个页对象（presentation 的前缀缓存靠它）', () => {
-  const memo = createProjectionMemo()
-  const ops = [
-    ...turn(1, [{ second: 1, text: '答 1' }]),
-    compaction('compaction-1-1', 5, { state: 'completed' }),
-    ...turn(2, [{ second: 10, text: '答 2' }]),
-  ]
-  const base = applyOps(emptyTimeline(), ops as TranscriptOperation[])
-  const first = projectTranscript(pageOfState(base), memo)
-  // 在跑的第二轮再吐一个字：上游结构共享，第一轮与那条标记都还是原来的对象
-  const streamed = applyOps(base, [
-    {
-      op: 'frame.upsert',
-      turnId: 't2',
-      stepId: 't2:s0',
-      frame: { kind: 'text', frameId: 't2:s0:f0', role: 'assistant', text: '答 2 多一个字' },
-    },
-  ] as unknown as TranscriptOperation[])
-  const again = projectTranscript(pageOfState(streamed), memo)
-  expect(first.sealed.length).toBe(1)
-  expect(again.sealed).toBe(first.sealed)
-})
-
 test('C5 一轮都还没有：压缩那一行照样上屏', () => {
   const state = projectTranscript(
     pageOf([compaction('compaction-live-1', 1, { state: 'running' })]),

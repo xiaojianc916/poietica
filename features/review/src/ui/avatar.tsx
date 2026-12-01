@@ -13,19 +13,17 @@ import { type ReactNode, useState } from 'react'
 const SIZE_CLASS = {
   sm: 'size-4 text-[8px]',
   md: 'size-5 text-[10px]',
-  lg: 'size-7 text-xs',
 } as const
 
 export interface AvatarProps {
   readonly login: string
   readonly url: string | null
   readonly size?: keyof typeof SIZE_CLASS
-  readonly className?: string
 }
 
-export function Avatar({ login, url, size = 'sm', className }: AvatarProps): ReactNode {
+export function Avatar({ login, url, size = 'sm' }: AvatarProps): ReactNode {
   const [broken, setBroken] = useState<string | null>(null)
-  const shell = cn(SIZE_CLASS[size], 'shrink-0 rounded-full ring-1 ring-border/50', className)
+  const shell = cn(SIZE_CLASS[size], 'shrink-0 rounded-full ring-1 ring-border/50')
   if (url !== null && url !== broken) {
     return (
       <img

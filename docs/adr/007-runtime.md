@@ -16,9 +16,9 @@
 
 - `packages/runtime-protocol/src/arp.ts`：`ARP_VERSION`、`runtime.hello` / `runtime.ping` / `runtime.shutdown`、握手 schema 与错误码。
 - `packages/runtime-kernel`：通用 Worker 外壳，负责传输、握手、方法查表、关停；不 import 任何引擎类型。
-- ARP 会话/Run 第一批 schema：`session.open` / `session.page` / `run.submit`，参数形状与 `OpenSessionSpec`、`SubmitInput` 对齐。
-- `packages/runtime-manager`：`RuntimeProcess` 起子进程、建 stdio 传输、ARP 握手、转发请求、停止/退出检测；测试用真实子进程验证握手、注入方法与崩溃标记 failed。
-- `packages/engine-omp/src/arp`：`createArpHandlers` 把 `session.open/page/close`、`run.submit/cancel` 映射到 AgentEngine；`createOmpRuntimeWorker` 把引擎装成 ARP Worker。测试用 FakeEngine 走通 kernel → ARP → engine。
+- ARP 会话 schema：`session.open` / `session.page` / `session.call`，参数形状与 `OpenSessionSpec` 对齐；提交与取消走 `session.call` 的 `submit` / `cancel`。
+- `packages/runtime-manager`：`RuntimeProcess` 起子进程、建 stdio 传输、ARP 握手、转发请求、停止/退出检测与崩溃退避重启；测试用真实子进程验证握手、注入方法与崩溃标记 failed。
+- `packages/engine-omp/src/arp`：`createArpHandlers` 把 `session.open/page/call/close` 映射到 AgentEngine；`createOmpRuntimeWorker` 把引擎装成 ARP Worker。测试用 FakeEngine 走通 kernel → ARP → engine。
 - `poietica-core.exe runtime --data-root <路径>`：独立进程建 omp 引擎并挂 ARP；`bun run core:runtime-probe` 真实拉起该进程，完成 hello / session.open / session.page / session.close。
 - Core 默认启用 ARP Runtime；`POIETICA_RUNTIME_ARP=0` 可退回进程内 engine。
 - `bun run core:kill-probe`：强杀 runtime 子进程后 Core 存活，Worker 自动重启并恢复 ArpSession，Thread 可继续冷读（约 2 秒）。
@@ -26,4 +26,4 @@
 
 ## 待落地
 
-- Runtime Manager：`RuntimePool` 已做工作树键复用与失败重建；`RuntimeProcess` 已做崩溃退避重启（默认关闭，由上层开启）与心跳。非终态 Run 记 `run.interrupted`、待送文件补收仍待做。
+- Runtime Manager：Core 只起一个 Worker（工作树路由未接，不做池化）；`RuntimeProcess` 的崩溃退避重启由 `ArpEngine.connect` 打开。非终态 Run 记 `run.interrupted`、待送文件补收仍待做。

@@ -38,7 +38,7 @@ export function DelegateChannelIcon({ type }: { readonly type?: string }) {
   return (
     <AgentFace
       className="delegate-channel__face"
-      color={type === undefined ? 'var(--cp-ink-subtle)' : agentColor(undefined, type)}
+      color={type === undefined ? 'var(--cp-ink-subtle)' : agentColor(type)}
       idle
       name={type ?? ''}
       status={undefined}

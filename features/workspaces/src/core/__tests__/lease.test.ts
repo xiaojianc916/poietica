@@ -17,15 +17,14 @@ describe('写租约', () => {
     expect(denied).toMatchObject({ granted: false, holder: { threadId: 't1' } })
   })
 
-  test('租约过期自动释放；续租延长', () => {
+  test('租约过期自动释放', () => {
     const clock = fakeClock(1_000)
     const leases = createWriteLeaseService({ clock, ttlMs: 5_000 })
     const first = leases.acquire({ workspaceId: 'w', threadId: 't1' })
     if (!first.granted) throw new Error('应当授予')
     clock.advance(4_000)
-    expect(leases.renew(first.lease.id, 5_000)?.expiresAt).toBe(10_000)
-    clock.advance(6_000)
-    expect(leases.current('w')).toBeNull()
+    expect(leases.acquire({ workspaceId: 'w', threadId: 't2' })).toMatchObject({ granted: false })
+    clock.advance(2_000)
     expect(leases.acquire({ workspaceId: 'w', threadId: 't2' }).granted).toBe(true)
   })
 })

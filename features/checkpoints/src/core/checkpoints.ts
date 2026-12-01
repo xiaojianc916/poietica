@@ -41,8 +41,6 @@ const IDENTITY = [
   'core.bare=false',
 ] as const
 
-const DIFF_LIMIT = 64 * 1024 * 1024
-
 /** 影子检查点：每个工作区一个独立 git 仓库，以用户工作树为 work-tree（§14.2）。 */
 export function createCheckpointService(o: CreateCheckpointServiceOptions): CheckpointService {
   let resolved = o.gitPath
@@ -192,14 +190,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
       })
   }
 
-  const diff = async (input: CheckpointDiffParams): Promise<string> => {
-    const workspaceRoot = path.resolve(input.workspaceRoot)
-    const result = await shadow(workspaceRoot, ['diff', '--no-color', '--binary', input.from, input.to, '--'], {
-      maxOutputBytes: DIFF_LIMIT,
-    })
-    return result.stdout
-  }
-
   const diffPaths = async (input: CheckpointDiffParams): Promise<string[]> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
     const result = await shadow(workspaceRoot, ['diff', '--name-only', '-z', input.from, input.to, '--'])
@@ -281,7 +271,7 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     return { restored: paths }
   }
 
-  return { create, list, diff, diffPaths, diffNumstat, changedPaths, readFile, restore }
+  return { create, list, diffPaths, diffNumstat, changedPaths, readFile, restore }
 }
 
 /** git 的 `-z` 输出：NUL 分隔、路径原样（不转义空格与中文）。 */

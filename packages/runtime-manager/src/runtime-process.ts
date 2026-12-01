@@ -7,8 +7,8 @@ import { ARP_VERSION, arpMethods } from '@poietica/runtime-protocol'
 import { isSandboxedChild, type SandboxedChild, type SandboxOptions, spawnSandboxed } from '@poietica/sandbox-win'
 
 /**
- * 单个 Runtime Worker 的生命周期（架构设计 §10）。只管「起进程、握手、停进程」，
- * 工作树路由、崩溃退避与 Run 对账由上层 Manager 组合。传输与控制面共用 rpc 的分帧。
+ * 单个 Runtime Worker 的生命周期（架构设计 §10）。只管「起进程、握手、停进程与崩溃重启」，
+ * Run 对账由上层组合。传输与控制面共用 rpc 的分帧。
  */
 export interface RuntimeLaunch {
   readonly command: string
@@ -23,15 +23,12 @@ export interface RuntimeProcessOptions {
   readonly readyTimeoutMs?: number
   readonly protocolVersion?: number
   readonly spawn?: typeof nodeSpawn
-  /** 意外退出后自动重启；默认关闭，由上层（RuntimePool/工作树路由）决定。 */
+  /** 意外退出后自动重启；默认关闭。 */
   readonly autoRestart?: boolean
   /** Windows 沙箱（Job Object）；缺省 off（测试与开发），生产由 Core 显式打开。 */
   readonly sandbox?: SandboxOptions
   readonly backoffMs?: readonly number[]
   readonly restartWindowMs?: number
-  /** 心跳间隔；0/缺省 = 关闭。心跳失败会杀掉 Worker，并按 autoRestart 决定是否重启。 */
-  readonly heartbeatMs?: number
-  readonly heartbeatTimeoutMs?: number
   /** Worker 反向请求（产品工具执行、策略裁决等）。 */
   readonly onRequest?: (method: string, params: unknown, ctx: InboundContext) => Promise<unknown>
   /** 状态变化（starting/ready/failed/restarting/stopped），用于上层做会话恢复。 */
@@ -49,8 +46,6 @@ export class RuntimeProcess {
   private attempts = 0
   private stopping = false
   private restartTimer: ReturnType<typeof setTimeout> | undefined
-  private heartbeatTimer: ReturnType<typeof setInterval> | undefined
-  private pinging = false
   private readyAt = 0
   private helloInfo: {
     protocolVersion: number
@@ -199,7 +194,6 @@ export class RuntimeProcess {
       this.helloInfo = info
       this.setState('ready')
       this.readyAt = Date.now()
-      this.startHeartbeat()
       this.o.logger.info('runtime ready', {
         event: 'runtime.ready',
         pid: child.pid,
@@ -229,7 +223,6 @@ export class RuntimeProcess {
 
   async stop(): Promise<void> {
     this.stopping = true
-    this.stopHeartbeat()
     if (this.restartTimer !== undefined) {
       clearTimeout(this.restartTimer)
       this.restartTimer = undefined
@@ -249,38 +242,6 @@ export class RuntimeProcess {
     this.sandboxedChild = undefined
     this.setState('stopped')
     if (pid !== undefined) this.o.logger.info('runtime stopped', { event: 'runtime.stopped', pid })
-  }
-
-  private startHeartbeat(): void {
-    this.stopHeartbeat()
-    const interval = this.o.heartbeatMs ?? 0
-    if (interval <= 0) return
-    this.heartbeatTimer = setInterval(() => {
-      if (this.pinging || this.peer === undefined || this.state !== 'ready') return
-      this.pinging = true
-      void this.peer
-        .request(arpMethods.ping, {}, { timeoutMs: this.o.heartbeatTimeoutMs ?? 2_000 })
-        .then(
-          () => undefined,
-          async () => {
-            this.lastError = 'Runtime Worker 心跳失败'
-            this.o.logger.warn('runtime heartbeat failed', { event: 'runtime.heartbeat_failed' })
-            await this.kill()
-            if (this.o.autoRestart !== true) this.setState('failed')
-          },
-        )
-        .finally(() => {
-          this.pinging = false
-        })
-    }, interval)
-    this.heartbeatTimer.unref?.()
-  }
-
-  private stopHeartbeat(): void {
-    if (this.heartbeatTimer !== undefined) {
-      clearInterval(this.heartbeatTimer)
-      this.heartbeatTimer = undefined
-    }
   }
 
   private scheduleRestart(): void {
@@ -308,11 +269,5 @@ export class RuntimeProcess {
   async kill(): Promise<void> {
     const pid = this.child?.pid
     if (pid !== undefined) await killTree(pid).catch(() => undefined)
-  }
-
-  async restart(): Promise<void> {
-    await this.stop()
-    this.setState('idle')
-    await this.start()
   }
 }

@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 
 /** 原样照抄方案的表。 */
 export const FAILURE_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  crashed: 'Agent 引擎意外退出',
   crash_loop: 'Agent 引擎反复崩溃，已停止自动重启',
   isolation_violated: '隔离检查失败：Agent 数据目录可能被外部配置改写',
   protocol_mismatch: '安装文件不一致，请重新安装',

@@ -33,19 +33,15 @@ function pinSpinner(element: SVGSVGElement): void {
 
 /**
  * 一枚状态点。装饰性图形，状态文字由调用方放在同一行的读屏文本里。
- *
- * @param size 外径；ongoing 默认 14px，其余默认 10px
  */
 export function StateDot({
   state,
-  size,
   className,
 }: {
   readonly state: StateDotState
-  readonly size?: number | undefined
   readonly className?: string | undefined
 }) {
-  const edge = size ?? (state === 'ongoing' ? 14 : 10)
+  const edge = state === 'ongoing' ? 14 : 10
 
   if (state === 'ongoing') {
     return (

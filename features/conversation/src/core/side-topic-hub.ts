@@ -14,12 +14,6 @@ export interface SideDeltaNotice extends SideDelta {
   readonly seq: number
 }
 
-export interface SideCatchUp {
-  readonly batches: readonly { seq: number; turn: number; offset: number; delta: string }[]
-  readonly latestSeq: number
-  readonly complete: boolean
-}
-
 interface HubDeps {
   readonly clock: Clock
   readonly emit: (p: SideDeltaNotice) => void
@@ -60,24 +54,6 @@ export class SideTopicHub implements Disposable {
 
   push(delta: SideDelta): void {
     this.channel(delta.threadId, delta.topicId).push([delta])
-  }
-
-  catchUp(threadId: string, topicId: string, epoch: number, sinceSeq: number): SideCatchUp {
-    const result = this.channel(threadId, topicId).catchUp(epoch, sinceSeq)
-    return {
-      batches: result.batches.map((batch) => {
-        const first = batch.items[0]
-        const last = batch.items.at(-1)
-        return {
-          seq: batch.seq,
-          turn: last?.turn ?? 0,
-          offset: first?.offset ?? 0,
-          delta: batch.items.map((item) => item.delta).join(''),
-        }
-      }),
-      latestSeq: result.latestSeq,
-      complete: result.complete,
-    }
   }
 
   dispose(): void {

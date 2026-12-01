@@ -13,7 +13,6 @@ import {
   type Controls,
   EngineErrorCode,
   type EngineSession,
-  type Interaction,
   type InteractionAnswer,
   type ModelRef,
   type Posture,
@@ -455,11 +454,7 @@ export class TurnService {
     return await this.p.runtime.sessionFiles.sideTopics(sessionFile)
   }
 
-  // ── 交互（07 页 §5C 的 interactions 两方法）───────────────────────────────
-  interactions(threadId: string): readonly Interaction[] {
-    return this.p.pool.peek(threadId)?.interactions() ?? []
-  }
-
+  // ── 交互（07 页 §5C）─────────────────────────────────────────────────────
   async respond(threadId: string, interactionId: string, answer: InteractionAnswer): Promise<void> {
     const session = this.p.pool.peek(threadId)
     if (session === undefined) {

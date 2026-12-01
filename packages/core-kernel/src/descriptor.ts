@@ -18,7 +18,7 @@ function tablesOf(descriptor: CoreModuleDescriptor): readonly string[] {
  * 事件与设置来自模块声明。生成的 featureDescriptors 只提供 id/kind/tier/进程/实现，
  * 其余字段在这里核对，避免再维护一份会漂移的清单。
  */
-export function describeCoreModule(descriptor: CoreModuleDescriptor): CoreModuleDescriptorView {
+function describeCoreModule(descriptor: CoreModuleDescriptor): CoreModuleDescriptorView {
   const module = descriptor.module
   return {
     ...descriptor,

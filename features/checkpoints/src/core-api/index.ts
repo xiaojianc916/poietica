@@ -32,7 +32,6 @@ export interface CheckpointReadFileParams {
 export interface CheckpointService {
   create(input: CheckpointCreateParams): Promise<Checkpoint>
   list(workspaceRoot: string, limit?: number): Promise<Checkpoint[]>
-  diff(input: CheckpointDiffParams): Promise<string>
   /** 两个检查点之间真正变过的路径（相对工作区根、正斜杠）。 */
   diffPaths(input: CheckpointDiffParams): Promise<string[]>
   /** 两个检查点之间每个文件的行数变化；用于检查点优先的审查列表。 */

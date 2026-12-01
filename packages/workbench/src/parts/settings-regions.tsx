@@ -23,9 +23,9 @@ export interface SettingsNavGroup {
 
 /**
  * 按段切开设置页：段按 `settingsGroups` 的 order 排，空段不渲染，`group` 找不到对应段的页进末尾兜底段。
- * 抽成导出函数是为了单测能脱离渲染钉住判据；兜底段的 warn 由调用方负责（渲染期不做副作用）。
+ * 兜底段的 warn 由调用方负责（渲染期不做副作用）。
  */
-export function groupSettingsPages(
+function groupSettingsPages(
   groups: readonly { readonly id: string; readonly order: number }[],
   pages: readonly NavItem[],
 ): readonly SettingsNavGroup[] {
@@ -56,7 +56,7 @@ export function groupSettingsPages(
   return out
 }
 
-export const UNKNOWN_SETTINGS_GROUP = '__unknown__'
+const UNKNOWN_SETTINGS_GROUP = '__unknown__'
 
 /** 设置导航：返回键 + 分类列表 + 底部行，占外壳的侧栏那一格，不是主区里的一列。 */
 export function SettingsNavigation({

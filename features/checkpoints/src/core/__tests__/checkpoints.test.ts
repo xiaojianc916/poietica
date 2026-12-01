@@ -17,7 +17,7 @@ afterEach(async () => {
 })
 
 describe('影子检查点', () => {
-  test('shell 造成的改动进入检查点，可 diff、可恢复', async () => {
+  test('shell 造成的改动进入检查点，可恢复', async () => {
     const root = await workspace()
     const service = createCheckpointService({ dir: path.join(root, '.shadow') })
     const file = path.join(root, 'a.txt')
@@ -27,9 +27,7 @@ describe('影子检查点', () => {
     await writeFile(file, 'two')
     const second = await service.create({ workspaceRoot: root, threadId: 't1', stepId: 's1' })
 
-    const patch = await service.diff({ workspaceRoot: root, from: first.id, to: second.id })
-    expect(patch).toContain('-one')
-    expect(patch).toContain('+two')
+    expect(await service.diffPaths({ workspaceRoot: root, from: first.id, to: second.id })).toEqual(['a.txt'])
 
     // 最新检查点之后工作树是干净的：可以安全回到上一版
     const restored = await service.restore({ workspaceRoot: root, checkpoint: first.id, paths: ['a.txt'] })

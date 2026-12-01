@@ -22,12 +22,6 @@ export const CheckpointCreateParams = z.object({
 })
 export type CheckpointCreateParams = z.infer<typeof CheckpointCreateParams>
 
-export const CheckpointListParams = z.object({
-  workspaceRoot: z.string().min(1),
-  limit: z.number().int().min(1).max(200).optional(),
-})
-export type CheckpointListParams = z.infer<typeof CheckpointListParams>
-
 export const CheckpointDiffParams = z.object({
   workspaceRoot: z.string().min(1),
   from: z.string().min(1),

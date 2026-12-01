@@ -11,7 +11,6 @@ import {
   arpLoginProgressParams,
   arpLoginPromptParams,
   arpMethods,
-  arpRunSubmitParams,
   arpSessionCallParams,
   arpSessionOpenParams,
   arpSessionPageParams,
@@ -202,28 +201,6 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
           throw new AppError(SystemErrorCode.methodNotFound, `会话方法不存在：${input.method}`)
         }
         return (await Reflect.apply(method, held.session, input.args)) ?? {}
-      },
-      [arpMethods.runSubmit]: async (params) => {
-        const input = parse(arpRunSubmitParams, params)
-        const held = sessions.get(input.key)
-        if (held === undefined) throw new AppError(SystemErrorCode.notFound, `会话未打开：${input.key}`)
-        await held.session.submit({
-          text: input.text,
-          images: input.images,
-          files: input.files,
-          skills: input.skills,
-          deliverAs: input.deliverAs,
-          ...(input.ref === undefined ? {} : { ref: input.ref }),
-          ...(input.context === undefined ? {} : { context: input.context }),
-        })
-        return {}
-      },
-      [arpMethods.runCancel]: async (params) => {
-        const input = parse(arpSessionOpenParams.pick({ key: true }), params)
-        const held = sessions.get(input.key)
-        if (held === undefined) throw new AppError(SystemErrorCode.notFound, `会话未打开：${input.key}`)
-        await held.session.cancel()
-        return {}
       },
       [arpMethods.sessionClose]: async (params) => {
         const input = parse(arpSessionOpenParams.pick({ key: true }), params)

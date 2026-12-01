@@ -12,7 +12,6 @@ import {
   menuItemCustomClassName,
   menuItemDangerClassName,
   menuLabelClassName,
-  menuScrollableClassName,
   menuSeparatorClassName,
   popupPositionerClassName,
   popupSurfaceClassName,
@@ -45,12 +44,6 @@ type DropdownMenuPopupProps = ComponentProps<typeof Menu.Popup> & {
   readonly sideOffset?: number
   readonly side?: ComponentProps<typeof Menu.Positioner>['side']
   readonly align?: ComponentProps<typeof Menu.Positioner>['align']
-  /** 正本的 dense：行 34 → 30，只压行距，排版与卡宽不动。 */
-  readonly dense?: boolean
-  /** 正本的 compact：整档缩小（行 24、字 11/17、图标与勾 12、卡 156 起）。 */
-  readonly compact?: boolean
-  /** 名单长到超过视口时在卡内滚（正本 .scrollable）。短名单不必戴。 */
-  readonly scrollable?: boolean
 }
 
 /*
@@ -60,10 +53,7 @@ type DropdownMenuPopupProps = ComponentProps<typeof Menu.Popup> & {
 export function DropdownMenuContent({
   align = 'start',
   className,
-  compact = false,
-  dense = false,
   ref,
-  scrollable = false,
   side = 'bottom',
   sideOffset = 4,
   ...props
@@ -73,18 +63,7 @@ export function DropdownMenuContent({
   return (
     <Menu.Portal>
       <Menu.Positioner align={align} className={popupPositionerClassName} side={side} sideOffset={sideOffset}>
-        <Menu.Popup
-          className={cn(
-            popupSurfaceClassName,
-            menuCardClassName,
-            dense && 'ds-menu-dense',
-            compact && 'ds-menu-compact',
-            scrollable && menuScrollableClassName,
-            className,
-          )}
-          ref={overlayRef}
-          {...props}
-        />
+        <Menu.Popup className={cn(popupSurfaceClassName, menuCardClassName, className)} ref={overlayRef} {...props} />
       </Menu.Positioner>
     </Menu.Portal>
   )

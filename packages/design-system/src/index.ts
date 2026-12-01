@@ -68,5 +68,5 @@ export { FileTree, type FileTreeProps, type FileTreeRow } from './tree/file-tree
 export { type PathTreeFile, type PathTreeFolder, type PathTreeNode, pathTreeRows } from './tree/path-tree'
 export { TruncatedText } from './truncated-text'
 export { useCopy } from './use-copy'
-export { type ScrollEnds, scrollEndsOf, useScrollEnds } from './use-scroll-ends'
+export { useScrollEnds } from './use-scroll-ends'
 export { type ViewTransitionOptions, withViewTransition } from './view-transition'

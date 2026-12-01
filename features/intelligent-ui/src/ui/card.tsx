@@ -35,7 +35,7 @@ import {
   performAsk,
   tweakingAfterGroups,
 } from './frame-session'
-import { createHeightCache, createRecentCache, HEIGHT_CACHE_LIMIT } from './height-cache'
+import { createRecentCache, HEIGHT_CACHE_LIMIT } from './height-cache'
 
 /*
  * iframe 装 poietica-asset://intelligent-ui 外壳，sandbox 只给 allow-scripts allow-forms —— 不同源，碰不到这个窗口；
@@ -80,7 +80,7 @@ const ASK_PREVIEW_MAX = 120
 const EMPTY_STATE: IntelligentUiState = { model: null, view: null, tweaks: null }
 
 /* 模块级：跨行的卸载与重建都在（虚拟列表回收的就是组件实例） */
-const heights = createHeightCache()
+const heights = createRecentCache<number>(HEIGHT_CACHE_LIMIT)
 const states = createRecentCache<IntelligentUiState>(HEIGHT_CACHE_LIMIT)
 
 function themeNow(): 'dark' | 'light' {

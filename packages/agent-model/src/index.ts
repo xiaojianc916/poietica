@@ -22,7 +22,6 @@ export {
   type OmpRef,
   ompRefSchema,
   type ThreadSnapshot,
-  threadSnapshotSchema,
 } from './events'
 export type { TranscriptAttachment } from './model/attachment'
 export {
@@ -107,7 +106,6 @@ export {
   stateFromSnapshot,
   type ThreadOverlay,
   type ThreadState,
-  taskOf,
 } from './reducer'
 export {
   applyOps,

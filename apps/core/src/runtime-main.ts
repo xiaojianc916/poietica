@@ -31,7 +31,7 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
   prepareIsolation(layout)
   const scrubbed = await launchEnv.scrubInjected()
   /*
-   * runtime 写自己的日志文件（前缀带 pid）：RuntimePool 可能同时跑多个 worker，共用一个文件会让行交错。
+   * runtime 写自己的日志文件（前缀带 pid）：Core 与 Worker 都写日志，共用一个文件会让行交错。
    * 清理按 `runtime-*` 整族匹配，不留下已退出进程的旧文件。
    */
   const runtimeLog = dailyJsonlFileSink({

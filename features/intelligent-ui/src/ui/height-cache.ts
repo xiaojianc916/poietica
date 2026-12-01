@@ -12,13 +12,7 @@ export interface RecentCache<T> {
   set(key: string, value: T): void
 }
 
-export type HeightCache = RecentCache<number>
-
 export const HEIGHT_CACHE_LIMIT = 256
-
-export function createHeightCache(limit = HEIGHT_CACHE_LIMIT): HeightCache {
-  return createRecentCache<number>(limit)
-}
 
 export function createRecentCache<T>(limit: number): RecentCache<T> {
   const entries = new Map<string, T>()

@@ -3,7 +3,7 @@ import type { WriteLease, WriteLeaseService } from '../core-api'
 
 export interface CreateWriteLeaseServiceOptions {
   readonly clock: Clock
-  /** 默认 60 秒；心跳由持有者在到期前续租 */
+  /** 默认 60 秒；持有者不再续租，到期即视为释放 */
   readonly ttlMs?: number
 }
 
@@ -43,23 +43,10 @@ export function createWriteLeaseService(o: CreateWriteLeaseServiceOptions): Writ
       leases.set(input.workspaceId, lease)
       return { granted: true, lease }
     },
-    renew(leaseId, ttlMs) {
-      const found = [...leases.values()].find((lease) => lease.id === leaseId)
-      if (found === undefined || found.expiresAt <= o.clock.now()) return null
-      const nextLease: WriteLease = {
-        ...found,
-        expiresAt: o.clock.now() + Math.max(ttlMs ?? ttl, 1_000),
-      }
-      leases.set(found.workspaceId, nextLease)
-      return nextLease
-    },
     release(leaseId) {
       for (const [workspaceId, lease] of leases) {
         if (lease.id === leaseId) leases.delete(workspaceId)
       }
-    },
-    current(workspaceId) {
-      return live(workspaceId)
     },
   }
 }

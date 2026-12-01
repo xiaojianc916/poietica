@@ -16,7 +16,6 @@ export const checkpointsTestModule = defineCoreModule({
         ...(input.label === undefined ? {} : { label: input.label }),
       }),
       list: async () => [],
-      diff: async () => '',
       diffPaths: async () => [],
       diffNumstat: async () => [],
       changedPaths: async () => [],

@@ -6,12 +6,12 @@ import { type AgentFaceStatus, BASE_EXPRESSION, faceState, startFaceMotion } fro
 
 /*
  * 瓦片脸（照 ZCode 的 WorkflowAgentFace，zai-org/ZCode @ fec9759）：20×20 的圆角方块 + 两只眼。
- * 身份是机身色：九个固定色按 avatarIndex 取、第十个起循环；没有编号时退回名字散列。
+ * 身份是机身色：按名字散列取九色板里的一格；同名同色，同一次派发的行与标签同色。
  * 状态只改表情，机身始终静止；动效在 agent-face-motion 里，按帧不进 React。
  */
 
 /** 身份色板。九个固定 HEX 与 ZCode 逐格同值（那里是 FACE_COLORS，两种主题同色）。 */
-export const AGENT_FACE_COLORS = [
+const AGENT_FACE_COLORS = [
   '#54B9A6',
   '#F19D38',
   '#6464EF',
@@ -23,18 +23,11 @@ export const AGENT_FACE_COLORS = [
   '#EA4045',
 ] as const
 
-/** 名字散列选色（31 进制取模 360 后映射到九色板）；只在没有 avatarIndex 时兜底。 */
-export function agentFaceColor(name: string): string {
+/** 名字散列选身份色（31 进制取模 360 后映射到九色板）；同名同色，同一次派发的行与标签共用一个 key。 */
+export function agentColor(name: string): string {
   let hash = 0
   for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360
   return AGENT_FACE_COLORS[hash % AGENT_FACE_COLORS.length] ?? AGENT_FACE_COLORS[0]
-}
-
-/** 编号优先（九色环循环），缺席时退回名字散列 —— 同名同色，同一次派发的行与标签同色。 */
-export function agentColor(avatarIndex: number | undefined, name: string): string {
-  if (avatarIndex === undefined) return agentFaceColor(name)
-  const ring = AGENT_FACE_COLORS.length
-  return AGENT_FACE_COLORS[((avatarIndex % ring) + ring) % ring] ?? AGENT_FACE_COLORS[0]
 }
 
 const EXPRESSIONS = ['pill', 'happy', 'sleepy', 'focused', 'sad', 'confused'] as const
@@ -89,7 +82,6 @@ function Eyes() {
 }
 
 export interface AgentFaceProps {
-  readonly avatarIndex?: number | undefined
   readonly className?: string | undefined
   readonly name: string
   /** 缺席 = 还没报出状态（脸停在等待那一档）。 */
@@ -98,12 +90,11 @@ export interface AgentFaceProps {
   readonly idle?: boolean
   /** 完成时在左下角外叠一枚勾。 */
   readonly showCompletionMark?: boolean
-  /** 显式机身色；不传则按 avatarIndex / 名字取身份色。 */
+  /** 显式机身色；不传则按名字取身份色。 */
   readonly color?: string
 }
 
 export const AgentFace = memo(function AgentFace({
-  avatarIndex,
   className,
   color,
   idle = false,
@@ -119,7 +110,7 @@ export const AgentFace = memo(function AgentFace({
     }
     return startFaceMotion(ref.current, state)
   }, [state, showCompletionMark])
-  const style = { '--agent-face-body': color ?? agentColor(avatarIndex, name) } as CSSProperties
+  const style = { '--agent-face-body': color ?? agentColor(name) } as CSSProperties
 
   return (
     <svg

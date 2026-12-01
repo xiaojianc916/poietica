@@ -20,5 +20,5 @@
 
 - 时间线：`TimelineChannel`（stream-kit），主题 `(threadId, agentId)`；`timeline.subscribe/page/catchUp`。
 - 终端输出：Host 每个终端一个 `StreamChannel`（8ms 合批），通知带 `epoch/seq`，`terminal.catchUp` 补发；`offset` 保留给 xterm 对齐，`terminal.replay` 返回 `epoch/seq`。
-- 侧边提问：`SideTopicHub` 每个 `(threadId, topicId)` 一个 `StreamChannel`，通知带 `epoch/seq`，`side.catchUp` 补发；`offset` 保留给现有追加逻辑。
+- 侧边提问：`SideTopicHub` 每个 `(threadId, topicId)` 一个 `StreamChannel`，通知带 `epoch/seq`；增量没有补发入口，重连后整读 `side.list`（消费方只按通知追加，没有客户端调用补发）。
 - UI ↔ Core 直连：默认不启用；先测量数据面延迟，未达目标再开。控制面仍走 Host。

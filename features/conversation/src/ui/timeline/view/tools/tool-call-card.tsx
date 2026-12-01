@@ -158,7 +158,7 @@ function DelegateLine({ row, onOpen }: { readonly row: DelegateRow; readonly onO
         status={row.status}
       />
 
-      <span className="timeline-delegate__type" style={{ color: agentColor(undefined, row.type) }}>
+      <span className="timeline-delegate__type" style={{ color: agentColor(row.type) }}>
         {row.type}
       </span>
 

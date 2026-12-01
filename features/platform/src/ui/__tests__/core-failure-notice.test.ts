@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { CORE_FAILURE_REASONS } from '@poietica/contract-kit'
 import type { CoreStatus } from '@poietica/ui-kernel'
 import { coreFailureVisible, FAILURE_TEXT } from '../core-failure-notice'
 
@@ -20,11 +21,9 @@ describe('入口提示：Core 起不来', () => {
     expect(coreFailureVisible(status('failed', null))).toBe(true)
   })
 
-  test('每一个 reason 都有一句给人看的话，认不出的退回泛称', () => {
-    for (const reason of Object.keys(FAILURE_TEXT)) {
-      expect(FAILURE_TEXT[reason]).not.toBe('Agent 引擎不可用')
+  test('契约列出的每一种失败原因都有给人看的话', () => {
+    for (const reason of CORE_FAILURE_REASONS) {
+      expect(FAILURE_TEXT[reason]).toBeString()
     }
-    const byReason: Record<string, string> = FAILURE_TEXT
-    expect(byReason.not_a_reason).toBeUndefined()
   })
 })

@@ -8,7 +8,7 @@ import { Controls, Interaction, QueueSnapshot, SessionState } from './values'
  * 协议版本只用来检测「半更新」，不一致就重启 Worker。这里先放握手与生命周期，
  * 会话/Run/审批方法随 Worker 外壳一起长。
  */
-export const ARP_VERSION = 2
+export const ARP_VERSION = 3
 
 export const arpMethods = {
   hello: 'runtime.hello',
@@ -31,8 +31,6 @@ export const arpMethods = {
   loginProgress: 'login.progress',
   loginPrompt: 'login.prompt',
   loginCancel: 'login.cancel',
-  runSubmit: 'run.submit',
-  runCancel: 'run.cancel',
 } as const
 
 export const arpHelloParams = z.object({
@@ -84,18 +82,6 @@ export const arpSessionPageParams = z.object({
   throughTurnId: z.string().min(1).optional(),
 })
 export type ArpSessionPageParams = z.infer<typeof arpSessionPageParams>
-
-export const arpRunSubmitParams = z.object({
-  key: z.string().min(1),
-  text: z.string(),
-  images: z.array(z.object({ path: z.string().min(1), mime: z.string().min(1) })),
-  files: z.array(z.object({ path: z.string().min(1), name: z.string().min(1) })),
-  skills: z.array(z.string()),
-  deliverAs: z.enum(['turn', 'steer', 'followUp']),
-  ref: z.string().optional(),
-  context: z.array(z.object({ source: z.string().min(1), text: z.string() })).optional(),
-})
-export type ArpRunSubmitParams = z.infer<typeof arpRunSubmitParams>
 
 export const arpEventParams = z.object({ key: z.string().min(1), event: z.unknown() })
 export type ArpEventParams = z.infer<typeof arpEventParams>

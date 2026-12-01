@@ -94,9 +94,6 @@ export default defineCoreModule({
     ctx.rpc.handle('git.review', (p) =>
       service.review(pathOf(p.workspaceId), p.base).then((files) => ({ files: [...files] })),
     )
-    ctx.rpc.handle('git.checkpointDiff', (p) =>
-      checkpoints.diff({ workspaceRoot: pathOf(p.workspaceId), from: p.from, to: p.to }).then((patch) => ({ patch })),
-    )
     ctx.rpc.handle('git.filePatch', (p) =>
       service.filePatch(pathOf(p.workspaceId), p.path, p.base).then((patch) => ({ patch })),
     )

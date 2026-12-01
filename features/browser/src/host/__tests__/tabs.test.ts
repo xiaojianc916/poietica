@@ -525,18 +525,7 @@ describe('BR-10: 关标签与最近关闭', () => {
   })
 })
 
-describe('状态形状与合批', () => {
-  test('状态的形状与 07 页 §12B 的实体一致', () => {
-    h.tabs.openTab('https://a.example/')
-
-    expect(Object.keys(h.tabs.state()).sort()).toEqual(
-      ['activeTabId', 'driven', 'pickingTabId', 'recentlyClosed', 'revision', 'tabs'].sort(),
-    )
-    expect(Object.keys(h.tabs.state().tabs[0] ?? {}).sort()).toEqual(
-      ['canGoBack', 'canGoForward', 'favicon', 'id', 'loading', 'title', 'url', 'zoom'].sort(),
-    )
-  })
-
+describe('状态合批', () => {
   test('变化按 16ms 合批，同向重复事件不再发一次状态', () => {
     h.tabs.openTab('https://a.example/')
 

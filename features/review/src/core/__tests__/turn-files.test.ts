@@ -393,7 +393,6 @@ describe('checkpoint 撤销（覆盖 shell / 脚本写入）', () => {
         throw new Error('测试不创建检查点')
       },
       list: async () => [end, start],
-      diff: async () => '',
       diffPaths: async () => [...paths],
       diffNumstat: async () =>
         paths.map((path) =>

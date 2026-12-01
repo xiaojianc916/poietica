@@ -532,8 +532,3 @@ export function stateFromSnapshot(snapshot: ThreadSnapshot): ThreadState {
 export function committedOnly(events: readonly AgentEvent[]): CommittedAgentEvent[] {
   return events.filter((event): event is CommittedAgentEvent => event.durability === 'committed')
 }
-
-/** 侧表里的一条任务；供选择器使用，避免调用方自己遍历 Map */
-export function taskOf(state: ThreadState, taskId: string): TranscriptTask | undefined {
-  return state.committed.tasks.get(taskId)
-}

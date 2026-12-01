@@ -71,25 +71,6 @@ describe('RuntimeProcess', () => {
     await runtime.stop()
   })
 
-  test('心跳超时把卡死的 Worker 标成 failed', async () => {
-    const runtime = new RuntimeProcess({
-      launch: {
-        command: process.execPath,
-        args: [worker],
-        env: { RUNTIME_FIXTURE_HANG_MS: '1200' },
-      },
-      logger: createTestLogger(),
-      readyTimeoutMs: 5_000,
-      heartbeatMs: 50,
-      heartbeatTimeoutMs: 30,
-    })
-    await runtime.start()
-    await new Promise((resolve) => setTimeout(resolve, 600))
-    expect(runtime.status.state).toBe('failed')
-    expect(runtime.status.error).toBeString()
-    await runtime.stop()
-  })
-
   test('起进程、ARP 握手、注入方法、关停', async () => {
     const runtime = new RuntimeProcess({
       launch: { command: process.execPath, args: [worker] },

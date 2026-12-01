@@ -11,7 +11,6 @@ import type {
 import type {
   Controls,
   EngineSession,
-  Interaction,
   InteractionAnswer,
   ModelRef,
   Posture,
@@ -122,7 +121,6 @@ export interface TurnService {
   askSide(threadId: string, question: string, topicId: string | null): Promise<SideTopic>
   cancelSide(threadId: string, topicId: string | null): boolean
   sideTopics(threadId: string): Promise<readonly SideTopic[]>
-  interactions(threadId: string): readonly Interaction[]
   respond(threadId: string, interactionId: string, answer: InteractionAnswer): Promise<void>
   stateOf(threadId: string): TurnState['state']
 }

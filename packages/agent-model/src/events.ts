@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import {
-  agentTranscriptSnapshotSchema,
   attachmentSchema,
   interactionSchema,
   noticeFrameSchema,
@@ -431,9 +430,7 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   }),
 ]) as unknown as z.ZodType<AgentEvent>
 
-/** 状态快照 + 实时覆盖的分页载荷（P1 传输用；P2 换成 Journal 快照） */
-export const threadSnapshotSchema: z.ZodType<ThreadSnapshot> =
-  agentTranscriptSnapshotSchema as unknown as z.ZodType<ThreadSnapshot>
+/** 状态快照 + 实时覆盖的分页载荷 */
 export type ThreadSnapshot = AgentTranscriptSnapshot
 
 export function isCommitted(event: AgentEvent): event is CommittedAgentEvent {

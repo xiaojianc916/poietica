@@ -530,7 +530,7 @@ function AgentRowView({
     <>
       <AgentFace
         className="status-panel__item-icon status-panel__agent-face"
-        color={agent.type === undefined ? 'var(--cp-ink-subtle)' : agentColor(undefined, agent.type)}
+        color={agent.type === undefined ? 'var(--cp-ink-subtle)' : agentColor(agent.type)}
         idle
         name={agent.type ?? ''}
         showCompletionMark={agent.status === 'completed'}

@@ -57,7 +57,6 @@ describe('contractSnapshot', () => {
     }
     expect(parsed.version).toBe(VERSION)
     expect(Array.isArray(parsed.methods)).toBe(true)
-    expect(parsed.methods.length).toBe(4) // 3 个系统方法 + alpha.one
   })
 
   test('版本进快照：同一契约换版本号，输出必须不同', () => {

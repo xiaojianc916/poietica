@@ -153,9 +153,3 @@ export const menuSeparatorClassName = 'ds-menu-separator -mx-1 my-1 h-[0.5px] sh
  * 选中那枚勾（正本 .check）：16 一格，颜色跟随行字，自己顶到行尾。
  */
 export const menuCheckClassName = 'ds-menu-check ml-auto'
-
-/*
- * 名单超过视口时在卡内滚（正本 .scrollable）：上限写进 control/menu.css 的 .ds-menu-scrollable，
- * 这里只做挂点。调用点在内容可能很长时戴上它。
- */
-export const menuScrollableClassName = 'ds-menu-scrollable'

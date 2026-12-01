@@ -152,7 +152,7 @@ export default defineCoreModule({
       turnContext,
     })
 
-    registerHandlers(ctx, core, hub, sideHub)
+    registerHandlers(ctx, core, hub)
     // R-13：agent 往对话里展示图片的正式入口。工具集在全部 setup 之后冻结，只能在这里注册
     registerImageTool({ tools: ctx.agentTools, attachments })
     ctx.services.provide(ConversationServiceToken, conversationService(core))

@@ -72,7 +72,7 @@ function mergeByName(entries: readonly StorageEntry[]): { id: StorageEntryId; la
  * 账上的格子：合并同名、只留真占了地方的、从大到小读。等量时保持契约顺序（sort 是稳定的）。
  * 返回空数组的意思是「这一台机器上什么都没占」—— 调用方不再画条。
  */
-export function storageSegments(entries: readonly StorageEntry[], total: number): StorageSegment[] {
+function storageSegments(entries: readonly StorageEntry[], total: number): StorageSegment[] {
   const list = mergeByName(entries).filter((item) => item.bytes > 0)
   const sum = list.reduce((acc, item) => acc + item.bytes, 0)
   /* 各格按读数里的占比摊到实测总量上：实测比读数多出来的字节（扫描没走到的）按大小分摊。 */
@@ -160,7 +160,7 @@ export function StorageOverview({
 }
 
 /** 有账才画：从没量过的空白由 StorageOverview 那一行「正在测量…」承担，这里不重复。 */
-export function StorageBar({ usage }: { readonly usage: StorageUsage }): ReactElement {
+function StorageBar({ usage }: { readonly usage: StorageUsage }): ReactElement {
   const segments = storageSegments(usage.entries, totalOf(usage.entries))
 
   /* 一台机器上什么都没占时不留一条空轨道。 */
@@ -225,7 +225,7 @@ function sameDay(a: Date, b: Date): boolean {
  * 「上次测量」写成人话：今天 / 昨天带时刻，更早的写月日带时刻 —— 精确到分钟就够，秒没有信息量。
  * 昨天按日历日减一天算，不用 24 小时：跨零点时「24 小时前」会把昨天读成今天。
  */
-export function measuredLabel(at: number | null, now: number): string {
+function measuredLabel(at: number | null, now: number): string {
   if (at === null) return '还没有量过'
 
   const stamp = new Date(at)

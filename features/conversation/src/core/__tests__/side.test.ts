@@ -52,14 +52,6 @@ describe('side.*（侧边提问）', () => {
     expect(deltas.map((d) => d.offset)).toEqual([0])
     expect(deltas.map((d) => d.delta).join('')).toBe('先说结论')
     expect(deltas[0]?.seq).toBe(1)
-    const caught = await api.call('side.catchUp', {
-      threadId: thread.id,
-      topicId: topic.id,
-      epoch: deltas[0]!.epoch,
-      sinceSeq: 0,
-    })
-    expect(caught.complete).toBe(true)
-    expect(caught.batches).toEqual([{ seq: 1, turn: 0, offset: 0, delta: '先说结论' }])
     const snapshots = h.notifications(conversationContract, 'side.topic').filter((n) => n.topic.id === topic.id)
     expect(snapshots.at(-1)?.topic.turns[0]).toMatchObject({ answer: '先说结论', status: 'complete' })
 

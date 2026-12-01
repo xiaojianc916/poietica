@@ -52,7 +52,7 @@ export default defineHostModule({
     const notify = createNotifyService({
       isMainFocused: () => ctx.windows.main().isFocused(),
       focusMain: () => ctx.windows.focusMain(),
-      createNotification: (o) => new Notification({ title: o.title, body: o.body, silent: o.silent ?? false }),
+      createNotification: (o) => new Notification({ title: o.title, body: o.body, silent: false }),
       emitClicked: (threadId) => ctx.rpc.emit('notify.clicked', { threadId }),
     })
     const storage = createStorageService({

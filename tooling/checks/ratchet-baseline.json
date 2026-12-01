@@ -31,7 +31,7 @@
     "features/platform/src/host/storage-service.ts": 2,
     "features/review/src/core/github-http.ts": 1,
     "features/workbuddy/src/ui/workbuddy-page.tsx": 2,
-    "packages/engine-omp/src/interactions/approval.ts": 5,
+    "packages/engine-omp/src/interactions/approval.ts": 1,
     "packages/engine-omp/src/ports/login-text.ts": 14,
     "packages/engine-omp/src/ports/settings-catalog.ts": 13,
     "packages/engine-omp/src/projector/retry.ts": 2,

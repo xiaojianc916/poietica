@@ -1,4 +1,4 @@
-export { type BackupOptions, backupDatabase, discardBackup, listBackups } from './backup'
+export { type BackupOptions, backupDatabase, discardBackup } from './backup'
 export { type Database, type ModuleDatabase, type OpenDatabaseOptions, openDatabase, type SqlValue } from './database'
 export {
   DataTooNewError,

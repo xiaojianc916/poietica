@@ -1,6 +1,5 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { Check, ChevronDown } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { cn } from '../class-names'
 import { useOverlayRef } from '../overlay-presence'
 import './menu.css'
@@ -10,13 +9,6 @@ import { menuCardClassName, popupPositionerClassName, popupSurfaceClassName } fr
 export interface SelectOption<TValue extends string = string> {
   readonly value: TValue
   readonly label: string
-  /**
-   * 行首图标。
-   *
-   * 名字彼此只差一个序号时（字段列表就是「字段 1」「字段 2」），图标是唯一一眼能分出种类的
-   * 东西。触发器与清单画同一份。
-   */
-  readonly mark?: ReactNode
 }
 
 export interface SelectProps<TValue extends string = string> {
@@ -70,8 +62,6 @@ const TRIGGER = cn(
 const VALUE = cn('min-w-0 flex-1', 'overflow-hidden text-ellipsis whitespace-nowrap')
 
 const TRIGGER_VALUE = cn('flex min-w-0 flex-1', 'items-center gap-1.5')
-
-const MARK = cn('flex shrink-0', 'items-center', 'text-muted-foreground')
 
 /*
  * ChevronDown 而不是 ChevronsUpDown：双向箭头说的是「有一根轴能上下走」，那是步进器与可搜索
@@ -158,17 +148,7 @@ export function Select<TValue extends string = string>({
               return <span className={VALUE}>{`选择${type}…`}</span>
             }
 
-            return (
-              <>
-                {held.mark === undefined ? null : (
-                  <span aria-hidden="true" className={MARK}>
-                    {held.mark}
-                  </span>
-                )}
-
-                <span className={VALUE}>{held.label}</span>
-              </>
-            )
+            return <span className={VALUE}>{held.label}</span>
           }}
         </BaseSelect.Value>
 
@@ -200,12 +180,6 @@ export function Select<TValue extends string = string>({
             <BaseSelect.List className={LIST}>
               {data.map((option) => (
                 <BaseSelect.Item className={ITEM} key={option.value} value={option.value}>
-                  {option.mark === undefined ? null : (
-                    <span aria-hidden="true" className={MARK}>
-                      {option.mark}
-                    </span>
-                  )}
-
                   <BaseSelect.ItemText className={VALUE}>{option.label}</BaseSelect.ItemText>
 
                   <BaseSelect.ItemIndicator className="ml-auto shrink-0">

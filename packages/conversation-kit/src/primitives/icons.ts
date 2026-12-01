@@ -1,4 +1,4 @@
-import { createElement, type FunctionComponent, type SVGProps } from 'react'
+import type { FunctionComponent, SVGProps } from 'react'
 
 /* 语义命名到字形的映射表，手工维护：库里改名或删掉某个字形，下面的 re-export 会直接编译失败。 */
 
@@ -9,15 +9,6 @@ import { createElement, type FunctionComponent, type SVGProps } from 'react'
 export type IconProps = SVGProps<SVGSVGElement> & { readonly size?: number }
 
 export type Icon = FunctionComponent<IconProps>
-
-/* 按「没有就不传」转发：显式传 undefined 与压根不传在 exactOptionalPropertyTypes 之下是两件事。 */
-export function asIcon(glyph: FunctionComponent<{ className?: string; size?: number }>): Icon {
-  return ({ className, size }) =>
-    createElement(glyph, {
-      ...(className === undefined ? {} : { className }),
-      ...(size === undefined ? {} : { size }),
-    })
-}
 
 export {
   Archive as ArchiveIcon,

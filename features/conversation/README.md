@@ -12,14 +12,14 @@ Agent 对话主干：线程、提交、时间线、运行控制与交互，统�
 
 ## 子入口
 
-| 入口       | 内容                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract` | 上述方法与通知；`Thread`、`SubmissionView`、`TimelineSnapshot`、`mediaAssetUrl`                                                                           |
-| `core`     | 线程与提交服务、会话池、时间线 hub、事件路由、`show_image` 工具、迁移与回收                                                                               |
-| `core-api` | `ConversationServiceToken`、`TurnContextRegistryToken` 与 `turnSettled`、`submissionFailed`、`threadRemoved`、`usageSampled`、`userMessageSubmitted` 事件 |
-| `host`     | 注册 `poietica-asset://media/`，从 omp blob 目录流式读取图片；无 Host 契约方法                                                                            |
-| `ui`       | 入口页与线程页、输入框、时间线渲染、右坞辅助对话与子代理、命令与快捷键                                                                                    |
-| `ui-api`   | `ConversationUiToken` 与贡献点：工具卡、输入框处理器、草稿动作、线程动作、正文文件链接等                                                                  |
+| 入口       | 内容                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `contract` | 上述方法与通知；`Thread`、`SubmissionView`、`TimelineSnapshot`、`mediaAssetUrl`                                               |
+| `core`     | 线程与提交服务、会话池、时间线 hub、事件路由、`show_image` 工具、迁移与回收                                                   |
+| `core-api` | `ConversationServiceToken` 与 `turnSettled`、`submissionFailed`、`threadRemoved`、`usageSampled`、`userMessageSubmitted` 事件 |
+| `host`     | 注册 `poietica-asset://media/`，从 omp blob 目录流式读取图片；无 Host 契约方法                                                |
+| `ui`       | 入口页与线程页、输入框、时间线渲染、右坞辅助对话与子代理、命令与快捷键                                                        |
+| `ui-api`   | `ConversationUiToken` 与贡献点：工具卡、输入框处理器、草稿动作、线程动作、正文文件链接等                                      |
 
 ## 时间线区（`ui/timeline`）
 
@@ -37,7 +37,7 @@ Agent 对话主干：线程、提交、时间线、运行控制与交互，统�
 
 ## 对外接口
 
-`ConversationServiceToken` 供 Core 内其它功能建线程、提交一句、取消与读取线程；`TurnContextRegistryToken` 让提供方在每次交接时同步交出下一句的上下文，送达后回调 `delivered`，排队项被丢弃或撤回时回调 `undelivered`。`ConversationUiToken` 提供 `activeThreadId`、`activeComposer`、`composerOf`、`openThread`、`sendText` 等跨功能入口。
+`ConversationServiceToken` 供 Core 内其它功能建线程、提交一句、取消与读取线程；轮次上下文登记处归 runs（`@poietica/feature-runs/core-api` 的 `TurnContextRegistryToken`），提供方在每次交接时同步交出下一句的上下文。`ConversationUiToken` 提供 `activeThreadId`、`activeComposer`、`composerOf`、`openThread`、`sendText` 等跨功能入口。
 
 错误码包括 `conversation.thread_not_found`、`thread_busy`、`thread_empty`、`interaction_not_found`、`thread_start_failed`，以及提交结局 `submit_dropped`、`submit_cancelled`、`core_restarted`。
 

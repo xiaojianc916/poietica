@@ -14,7 +14,6 @@ export interface DialogProps {
   readonly footer?: ReactNode
   /** 表头右侧、关闭钮之前的一组操作（图标钮）；与关闭钮同一行、同一个高度 */
   readonly actions?: ReactNode
-  readonly showHeader?: boolean
   readonly showCloseButton?: boolean
   readonly className?: string
   readonly contentClassName?: string
@@ -40,7 +39,6 @@ export function Dialog({
   children,
   footer,
   actions,
-  showHeader = true,
   showCloseButton = true,
   className,
   contentClassName,
@@ -143,39 +141,31 @@ export function Dialog({
               'data-[ending-style]:opacity-0',
               className,
             )}
-            initialFocus={showHeader && showCloseButton ? closeButtonRef : undefined}
+            initialFocus={showCloseButton ? closeButtonRef : undefined}
             ref={overlayRef}
           >
-            {showHeader ? (
-              <header className={cn('flex shrink-0', 'items-start', 'justify-between gap-4')}>
-                <div className="min-w-0">
-                  <BaseDialog.Title className={cn('text-sm font-medium', titleClassName)}>{title}</BaseDialog.Title>
+            <header className={cn('flex shrink-0', 'items-start', 'justify-between gap-4')}>
+              <div className="min-w-0">
+                <BaseDialog.Title className={cn('text-sm font-medium', titleClassName)}>{title}</BaseDialog.Title>
 
-                  {description ? (
-                    <BaseDialog.Description
-                      className={cn('mt-1 text-sm', 'leading-relaxed', 'text-muted-foreground', descriptionClassName)}
-                    >
-                      {description}
-                    </BaseDialog.Description>
-                  ) : null}
+                {description ? (
+                  <BaseDialog.Description
+                    className={cn('mt-1 text-sm', 'leading-relaxed', 'text-muted-foreground', descriptionClassName)}
+                  >
+                    {description}
+                  </BaseDialog.Description>
+                ) : null}
+              </div>
+
+              {actions === undefined || actions === null ? (
+                closeButton
+              ) : (
+                <div className={cn('flex shrink-0', 'items-center gap-1')}>
+                  {actions}
+                  {closeButton}
                 </div>
-
-                {actions === undefined || actions === null ? (
-                  closeButton
-                ) : (
-                  <div className={cn('flex shrink-0', 'items-center gap-1')}>
-                    {actions}
-                    {closeButton}
-                  </div>
-                )}
-              </header>
-            ) : (
-              /*
-               * 模态对话框必须有名称。隐藏视觉表头不等于放弃无障碍名称：showHeader 为 false 时
-               * header 整块不渲染，BaseDialog.Title 也随之消失，对话框就没有任何可访问名称了。
-               */
-              <BaseDialog.Title className={cn('sr-only', titleClassName)}>{title}</BaseDialog.Title>
-            )}
+              )}
+            </header>
 
             {children !== undefined && children !== null ? (
               <div className={cn('min-h-0 flex-1', 'overflow-auto', contentClassName)}>{children}</div>
