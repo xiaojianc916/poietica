@@ -24,12 +24,9 @@
     overscroll-behavior: contain;
     contain: layout paint;
     padding-block-start: var(--cp-gutter);
-    --assistant-feed-inline-padding: max(
-      var(--cp-gutter),
-      calc((100% - var(--assistant-surface-inline-end-clearance, 0px) - var(--cp-grid)) / 2)
-    );
+    --assistant-feed-inline-padding: max(var(--cp-gutter), calc((100% - var(--cp-grid)) / 2));
     padding-inline-start: var(--assistant-feed-inline-padding);
-    padding-inline-end: calc(var(--assistant-feed-inline-padding) + var(--assistant-surface-inline-end-clearance, 0px));
+    padding-inline-end: var(--assistant-feed-inline-padding);
     /* 条常驻，此刻不改任何一帧；防的是将来改回自动隐藏时内容宽度横向跳动。 */
     scrollbar-gutter: stable;
   }
@@ -74,7 +71,7 @@
     position: absolute;
     inset-block-end: calc(var(--cp-dock-clearance) + var(--cp-dock-runway));
     inset-inline-start: 0;
-    inset-inline-end: var(--assistant-surface-inline-end-clearance, 0px);
+    inset-inline-end: 0;
     display: flex;
     align-items: center;
     justify-content: center;

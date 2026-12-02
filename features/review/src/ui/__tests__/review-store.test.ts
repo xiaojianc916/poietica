@@ -13,6 +13,7 @@ const STATUS: GitStatus = {
   staged: [],
   unstaged: [],
   upstream: null,
+  upstreamStat: null,
 }
 
 interface Fixture {
@@ -21,6 +22,7 @@ interface Fixture {
     readonly commit: { message: string; stageAll: boolean }[]
     readonly patch: { base: ReviewBase; path: string }[]
     readonly review: ReviewBase[]
+    pushes: number
   }
   deferPatch: boolean
   failPatch: boolean
@@ -32,7 +34,7 @@ interface Fixture {
 
 function fixture(): Fixture {
   const held: Fixture = {
-    calls: { commit: [], patch: [], review: [] },
+    calls: { commit: [], patch: [], pushes: 0, review: [] },
     deferPatch: false,
     failPatch: false,
     failReview: false,
@@ -49,6 +51,10 @@ function fixture(): Fixture {
     gateway: {
       commit: async (request) => {
         held.calls.commit.push(request)
+        return {}
+      },
+      push: async () => {
+        held.calls.pushes += 1
         return {}
       },
       filePatch: async (base, path) => {
@@ -284,6 +290,26 @@ describe('审查清单与按需补丁', () => {
       store.commit()
       await waitFor(() => held.calls.commit.length === 2)
       expect(held.calls.commit[1]?.message).toBe('update new.ts')
+    } finally {
+      stop()
+    }
+  })
+
+  test('提交并推送先提交再推送；单独的推送不改草稿', async () => {
+    const held = fixture()
+    const store = storeOf(held.gateway)
+    const stop = store.start()
+    try {
+      await waitFor(() => store.store.getState().reading.phase === 'ready')
+      store.setDraft('同步一下')
+      store.commit(true)
+      await waitFor(() => held.calls.pushes === 1)
+      expect(held.calls.commit[0]).toEqual({ message: '同步一下', stageAll: true })
+      expect(held.calls.pushes).toBe(1)
+
+      store.push()
+      await waitFor(() => held.calls.pushes === 2)
+      expect(held.calls.commit).toHaveLength(1)
     } finally {
       stop()
     }

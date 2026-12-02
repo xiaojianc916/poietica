@@ -38,6 +38,7 @@ export function createReviewApi(ctx: UiFeatureContext, workspaceId: string) {
       rpc.call('git.unstage', { workspaceId, paths: [...paths] }),
     commit: (message: string, stageAll: boolean): Promise<{ commit: string }> =>
       rpc.call('git.commit', { workspaceId, message, stageAll }),
+    push: (): Promise<GitStatus> => rpc.call('git.push', { workspaceId }),
     watch: (): Promise<Record<string, never>> => rpc.call('git.watch', { workspaceId }),
     unwatch: (): Promise<Record<string, never>> => rpc.call('git.unwatch', { workspaceId }),
     githubAvailability: (): Promise<GithubAvailability> => rpc.call('github.availability', {}),
@@ -143,6 +144,7 @@ export function createReviewGateway(api: ReviewApi): import('./review-store').Re
       }
     },
     commit: (request) => api.commit(request.message, request.stageAll),
+    push: () => api.push(),
   }
 }
 /** 代码审查页那一份：契约里 github.* 的薄封装。 */

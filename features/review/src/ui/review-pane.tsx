@@ -96,7 +96,6 @@ const SWITCHES: readonly SwitchEntry[] = [
   },
 ]
 const COMPARISON_UNAVAILABLE = '这个比较基准尚未实现'
-const PUSH_UNAVAILABLE = '推送尚未接入'
 const NO_FILES: readonly DiffFile[] = []
 const ICON_CLASS =
   'review-toolbar-action flex size-6 shrink-0 items-center justify-center rounded-md opacity-60 hover:opacity-100'
@@ -517,12 +516,24 @@ const Commit = memo(function Commit({ reading, store }: { readonly reading: Read
           <span className="min-w-0 flex-1 truncate text-xs">提交</span>
           <span className="review-commit-kbd">Ctrl+↵</span>
         </DropdownMenuItem>
-        {/* 推送要 core 有 git 方法，本轮没接：置灰并写明原因，免得按下去反而把改动暂存后又失败。 */}
-        <DropdownMenuItem className="rounded-xl px-3" disabled title={PUSH_UNAVAILABLE}>
+        {/* 推送要 core 有 git.push，本轮已接：没有上游时 Core 会推到 origin 同名分支并设置上游。 */}
+        <DropdownMenuItem
+          className="rounded-xl px-3"
+          disabled={!canCommit}
+          onClick={() => {
+            store.commit(true)
+          }}
+        >
           <ArrowUp aria-hidden />
           <span className="min-w-0 flex-1 truncate text-xs">提交并推送</span>
         </DropdownMenuItem>
-        <DropdownMenuItem className="rounded-xl px-3" disabled title={PUSH_UNAVAILABLE}>
+        <DropdownMenuItem
+          className="rounded-xl px-3"
+          disabled={busy}
+          onClick={() => {
+            store.push()
+          }}
+        >
           <Upload aria-hidden />
           <span className="min-w-0 flex-1 truncate text-xs">推送</span>
         </DropdownMenuItem>

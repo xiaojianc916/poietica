@@ -33,6 +33,8 @@ export type ReviewReading =
       readonly upstream: string | null
       readonly ahead: number
       readonly behind: number
+      /** 本地 HEAD 相对上游的逐行增删；没有上游时为 null。 */
+      readonly upstreamStat: { readonly added: number; readonly removed: number } | null
       readonly branches: readonly string[]
       readonly files: readonly DiffFile[]
       readonly staged: ReadonlySet<string>
@@ -77,7 +79,11 @@ export interface ReviewStore {
   readonly setTreeWidth: (width: number) => void
   readonly setSplitter: (activity: SplitterActivity) => void
   readonly refresh: () => void
-  readonly commit: () => void
+  readonly commit: (push?: boolean) => void
+  /** 推送已提交的本地提交；没有上游时 Core 会推到 origin 同名分支并设置上游。 */
+  readonly push: () => void
+  /** 用当前文件清单拼一条提交信息放进草稿框（ZCode 的 ✨ 自动生成）。 */
+  readonly suggest: () => void
   /** 一条命令要拼全部文件的补丁，而补丁是按需取的，所以它是异步的；没有变更时交回空串。 */
   readonly applyCommand: () => Promise<string>
 }
@@ -104,6 +110,7 @@ export interface ReviewGateway {
   filePatch(base: ReviewBase, path: string, ignoreWhitespace: boolean): Promise<string>
   watch(onChange: () => void): Promise<() => Promise<void>>
   commit(request: { message: string; stageAll: boolean }): Promise<unknown>
+  push(): Promise<unknown>
   readonly workspaceId: string
 }
 
@@ -521,7 +528,7 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
         }
       }
     },
-    commit: () => {
+    commit: (push = false) => {
       const held = read()
       if (held.busy) {
         return
@@ -548,14 +555,17 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
       publish({ busy: true })
       void Promise.resolve()
         .then(() => gateway.commit(request))
-        .then(
-          () => {
-            if (draftVersion === writtenVersion) {
-              publish({ draft: '' })
-            }
-          },
-          (cause: unknown) => report('GIT_REVIEW_ACTION_FAILED', { cause }),
-        )
+        .then(async () => {
+          if (draftVersion === writtenVersion) {
+            publish({ draft: '' })
+          }
+          if (push) {
+            await gateway.push()
+          }
+        })
+        .catch((cause: unknown) => {
+          report('GIT_REVIEW_ACTION_FAILED', { cause })
+        })
         .finally(() => {
           publish({ busy: false })
           if (observation !== null) {
@@ -563,9 +573,44 @@ export function createReviewStore(options: ReviewStoreOptions): ReviewStore {
           }
           refresh()
         })
+    },
+    push: () => {
+      const held = read()
+      if (held.busy) {
+        return
+      }
+      if (observation === null) {
+        report('GIT_REVIEW_ACTION_FAILED', {
+          cause: new InvariantError('Review observation is not started.'),
+        })
+        return
+      }
+      observation.queryVersion += 1
+      projectionVersion += 1
+      publish({ busy: true })
+      void Promise.resolve()
+        .then(() => gateway.push())
         .catch((cause: unknown) => {
           report('GIT_REVIEW_ACTION_FAILED', { cause })
         })
+        .finally(() => {
+          publish({ busy: false })
+          if (observation !== null) {
+            observation.queryVersion += 1
+          }
+          refresh()
+        })
+    },
+    suggest: () => {
+      const held = read()
+      if (held.reading.phase !== 'ready') {
+        return
+      }
+      const message = autoSubject(held.reading.files)
+      if (message !== '') {
+        draftVersion += 1
+        publish({ draft: message })
+      }
     },
     setBase: (base) => {
       if (base !== read().base) {
@@ -677,6 +722,7 @@ function ready(held: ReviewAnswer, files: readonly DiffFile[]): ReviewReading {
     statuses,
     unstaged: diffStatOf(files.filter((file) => !staged.has(file.path))) ?? NOTHING,
     upstream: held.status.upstream,
+    upstreamStat: held.status.upstreamStat,
   }
 }
 

@@ -38,12 +38,6 @@ const EXCEPTIONS: readonly Exception[] = [
   // S1：属性值里的字面色（受既有声明或上游迁移保护）。
   {
     rule: 'S1',
-    path: 'features/conversation/src/ui/status/todo/todo-panel.css',
-    budget: 1,
-    note: '兜底里的字面，与 S9 同一处、同一既有声明',
-  },
-  {
-    rule: 'S1',
     path: 'features/conversation/src/ui/home/mascot',
     budget: 1,
     note: '吉祥物是 V-01 逐字迁移的上游运行时，逐字等价优先于套本仓规则（见 refactor-log 偏差 V-01）',
@@ -95,9 +89,9 @@ const EXCEPTIONS: readonly Exception[] = [
   },
   {
     rule: 'S9',
-    path: 'features/conversation/src/ui/status/todo/todo-panel.css',
-    budget: 5,
-    note: '文件头既有声明：换挂载点时不解析成空值',
+    path: 'features/conversation/src/ui/timeline/minimap/conversation-minimap.css',
+    budget: 1,
+    note: '--cp-rail-card-y 由 use-rail-pointer.ts 运行时写入',
   },
   // S11：未定义的 --ui-*/--cp-* 引用（拼错或漏定义时声明静默失效）。
   {

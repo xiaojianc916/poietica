@@ -18,7 +18,9 @@ import type { Thread } from '../contract'
  */
 export {
   useWorkspaceGitFacts,
+  type WorkspaceGitCommitPanelProps,
   type WorkspaceGitFacts,
+  type WorkspaceGitFile,
   type WorkspaceGitProviderItem,
   type WorkspaceGitStatus,
   workspaceGitContext,

@@ -30,7 +30,7 @@ export type CommandPlace = 'draft' | 'idle' | 'busy'
 
 /** 由 conversation 自己办的那几条（打开控件、走现成动作），不经 omp */
 export type NativeAction =
-  'new' | 'fork' | 'rename' | 'context' | 'export' | 'share' | 'plan' | 'model' | 'effort' | 'settings' | 'todo'
+  'new' | 'fork' | 'rename' | 'context' | 'export' | 'share' | 'plan' | 'model' | 'effort' | 'settings'
 
 /**
  * 选中之后怎么执行：
@@ -64,7 +64,6 @@ export interface CommandContext {
     readonly export: boolean
     readonly share: boolean
     readonly context: boolean
-    readonly todo: boolean
   }
 }
 
@@ -214,15 +213,6 @@ const BUILTINS: readonly BuiltinSpec[] = [
     places: IN_THREAD,
     effect: { kind: 'native', action: 'share' },
     blocked: unless((context) => context.can.share, '这条对话还不能分享'),
-  },
-  {
-    name: 'todo',
-    aliases: ['jobs'],
-    group: 'conversation',
-    description: '查看任务清单与后台任务',
-    places: IN_THREAD,
-    effect: { kind: 'native', action: 'todo' },
-    blocked: unless((context) => context.can.todo, '这里没有任务面板'),
   },
   {
     name: 'fresh',

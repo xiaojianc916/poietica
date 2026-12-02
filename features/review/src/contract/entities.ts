@@ -17,6 +17,8 @@ export const GitStatus = z.object({
   upstream: z.string().nullable(),
   ahead: z.number().int(),
   behind: z.number().int(),
+  /** 本地 HEAD 相对上游的逐行增删（含尚未推送的提交）；没有上游时为 null。 */
+  upstreamStat: z.object({ added: z.number().int(), removed: z.number().int() }).nullable(),
   staged: z.array(ChangeEntry),
   unstaged: z.array(ChangeEntry),
 })

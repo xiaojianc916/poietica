@@ -33,10 +33,7 @@
     gap: var(--cp-control-gap);
     /* 右缘与正文列、输入卡同一条；左缘只留一个 gutter。 */
     padding-inline-start: var(--cp-gutter);
-    padding-inline-end: max(
-      var(--cp-gutter),
-      round(calc((100% - var(--assistant-surface-inline-end-clearance, 0px) - var(--cp-grid)) / 2), var(--ui-hairline))
-    );
+    padding-inline-end: max(var(--cp-gutter), round(calc((100% - var(--cp-grid)) / 2), var(--ui-hairline)));
     background: var(--cp-ground);
   }
 
@@ -46,8 +43,6 @@
     min-block-size: 0;
     min-inline-size: 0;
     flex: 1 1 auto;
-    /* 给 todo 浮层的容器查询当参照物。 */
-    container: conversation-body / inline-size;
   }
 
   .conversation-canvas {
@@ -58,13 +53,6 @@
     flex: 1 1 auto;
     flex-direction: column;
     overflow: hidden;
-    transition: --assistant-surface-inline-end-clearance var(--workspace-layout-duration) var(--workspace-layout-ease);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .conversation-canvas {
-      transition: none;
-    }
   }
 
   /* 雾：地色 + alpha 遮罩，纯渐隐。alpha 走 smootherstep（6t⁵−15t⁴+10t³，两端导数为零），眼对折点与起止坎敏感，零斜率让它无处可锁。 */
@@ -125,17 +113,14 @@
   .assistant-surface__dock {
     --assistant-surface-inline-padding: max(
       var(--cp-gutter),
-      round(calc((100% - var(--assistant-surface-inline-end-clearance, 0px) - var(--cp-grid)) / 2), var(--ui-hairline))
+      round(calc((100% - var(--cp-grid)) / 2), var(--ui-hairline))
     );
 
     position: relative;
     flex: none;
     min-inline-size: 0;
     padding-block: var(--cp-pad-mid) var(--cp-gutter);
-    padding-inline-start: var(--assistant-surface-inline-padding);
-    padding-inline-end: calc(
-      var(--assistant-surface-inline-padding) + var(--assistant-surface-inline-end-clearance, 0px)
-    );
+    padding-inline: var(--assistant-surface-inline-padding);
   }
 
   .assistant-surface__composer {

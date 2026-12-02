@@ -103,6 +103,14 @@ export const reviewContract = defineContract({
       description: '提交（message 作为独立参数）；没有可提交内容 → nothing_to_commit',
     }),
     defineMethod({
+      name: 'git.push',
+      owner: 'core',
+      params: z.object({ workspaceId: z.string().min(1) }),
+      result: GitStatus,
+      timeoutMs: 60_000,
+      description: '推送当前分支；没有上游时推到 origin 同名分支并设置上游',
+    }),
+    defineMethod({
       name: 'git.watch',
       owner: 'core',
       params: z.object({ workspaceId: z.string().min(1) }),

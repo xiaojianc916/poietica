@@ -31,6 +31,7 @@ export interface ReviewService {
   stage(cwd: string, paths: readonly string[]): Promise<GitStatus>
   unstage(cwd: string, paths: readonly string[]): Promise<GitStatus>
   commit(cwd: string, message: string, stageAll: boolean): Promise<{ commit: string }>
+  push(cwd: string): Promise<GitStatus>
 }
 
 export interface GitBranchInfo {
@@ -50,6 +51,7 @@ const EMPTY: GitStatus = {
   upstream: null,
   ahead: 0,
   behind: 0,
+  upstreamStat: null,
   staged: [],
   unstaged: [],
 }
@@ -83,6 +85,7 @@ export function createReviewService(d: ReviewServiceDeps): ReviewService {
     const porcelain = await git.status()
     if (porcelain === null) return EMPTY
     const lists = toChangeLists(porcelain.entries)
+    const upstreamStat = porcelain.upstream === null ? null : await upstreamStatOf(git, porcelain.upstream)
     return {
       isRepo: true,
       branch: porcelain.head,
@@ -90,6 +93,7 @@ export function createReviewService(d: ReviewServiceDeps): ReviewService {
       upstream: porcelain.upstream,
       ahead: porcelain.ahead,
       behind: porcelain.behind,
+      upstreamStat,
       staged: lists.staged,
       unstaged: lists.unstaged,
     }
@@ -174,12 +178,51 @@ export function createReviewService(d: ReviewServiceDeps): ReviewService {
         const head = await git.run(['rev-parse', '--short', 'HEAD'])
         return { commit: head.stdout.trim() }
       }),
+
+    push: (cwd) =>
+      translate(logger, async () => {
+        const git = d.gitFor(cwd)
+        const porcelain = await git.status()
+        if (porcelain === null) return EMPTY
+        if (porcelain.upstream === null) {
+          const branch = porcelain.head
+          if (branch === null) {
+            throw new AppError(reviewErrors.git_failed, 'HEAD 分离，没有可推送的分支')
+          }
+          await git.run(['push', '--set-upstream', 'origin', branch])
+        } else {
+          await git.run(['push'])
+        }
+        return statusOf(cwd)
+      }),
   }
 }
 
 function shortOid(oid: string | null): string | null {
   if (oid === null) return null
   return oid.slice(0, 7)
+}
+
+/**
+ * 本地 HEAD 相对上游的逐行增删（含未推送提交）。只在上游存在时跑一次 numstat；
+ * 上游分支被删、HEAD 还不存在这类情形交回 null —— 卡里那一行就不报数，不让整个 status 失败。
+ */
+async function upstreamStatOf(git: Git, upstream: string): Promise<{ added: number; removed: number } | null> {
+  try {
+    const result = await git.run(['diff', '--numstat', '-z', `${upstream}...HEAD`], { okExitCodes: [0, 1] })
+    if (result.exitCode !== 0) {
+      return null
+    }
+    let added = 0
+    let removed = 0
+    for (const entry of parseNumstat(result.stdout)) {
+      added += entry.additions ?? 0
+      removed += entry.deletions ?? 0
+    }
+    return { added, removed }
+  } catch {
+    return null
+  }
 }
 
 /** 还没有第一次提交时 HEAD 不存在（`git diff HEAD` 直接退出 128），退到本仓库的空树当基准：

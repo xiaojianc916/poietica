@@ -4,7 +4,6 @@ import type { UiStateSlot } from '@poietica/feature-preferences/ui-api'
 import { createValue } from '@poietica/ui-kernel'
 import { rememberComposerFocus } from '../composer-handoff'
 import { shouldNotify } from '../session'
-import type { SummaryPanelPreference, SummaryPanelVariant } from '../status'
 import { leaveForArchive } from '../threads'
 import type { ConversationSetup } from './context'
 
@@ -13,7 +12,6 @@ const DRAFTS_KEY = ['conversation', 'drafts'].join('.') as SetupUiStateKey
 
 /** 活动线程、打开 / 导出 / 新建线程、侧栏折叠、归档横幅、通知。 */
 export interface ConversationActions {
-  readonly summaryPanelVariant: SummaryPanelPreference
   readonly activeThreadId: () => string | null
   readonly subscribeActive: (listener: () => void) => () => void
   readonly openThread: (threadId: string) => void
@@ -89,11 +87,6 @@ export function createConversationActions(setup: ConversationSetup): Conversatio
     }),
   )
 
-  /*
-   * 状态面板的形态偏好（ZCode 的 workspace shell 偏好）：mini = 收起胶囊（默认），panel = 展开。
-   * 不落盘、不进协议 —— 它只影响这一份 renderer 的显示；也不按容器宽度自动展开。
-   */
-  const summaryPanelVariant: SummaryPanelPreference = createValue<SummaryPanelVariant>('mini')
   /*
    * 当前线程 = **路由的派生**，不是另存的一份状态。原先它是只在 openThread 里赋值的变量：从别的路径回到入口页时没人清它，
    * 侧栏那一行于是在入口页仍然亮着（真实故障）。唯一判据是路由：停在线程页才有当前线程。
@@ -261,7 +254,6 @@ export function createConversationActions(setup: ConversationSetup): Conversatio
     exportThread,
     newThread,
     shareThread,
-    summaryPanelVariant,
     notify,
     openThread,
     runningThreadIds,

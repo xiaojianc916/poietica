@@ -78,7 +78,6 @@ export function createConversationContributions(setup: ConversationSetup, action
     openThread,
     shareThread,
     showArchived,
-    summaryPanelVariant,
   } = actions
   /*
    * 点一下就发出去的那些调用（置顶、改名、分叉、换模型……）没有人在等结果：失败至少记一条带上下文的 warn（AGENTS.md §8.1）。
@@ -485,7 +484,6 @@ export function createConversationContributions(setup: ConversationSetup, action
               }
             }}
             thread={thread}
-            summaryPanelVariant={summaryPanelVariant}
             usage={effectiveUsage(pushedUsage, controls)}
             workspace={{
               choices: view.items.map((w) => ({ id: w.id, name: w.name })),

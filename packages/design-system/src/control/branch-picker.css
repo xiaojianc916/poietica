@@ -65,6 +65,15 @@
     color: var(--cp-ink);
   }
 
+  /* row 尾部的下拉箭头：与行里其它次要图标同档墨色，自己顶到右端。 */
+  .git-branch-picker[data-variant='row'] .git-branch-picker__chevron {
+    block-size: 16px;
+    inline-size: 16px;
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--cp-ink-subtle);
+  }
+
   /* 分支名可以很长（feature/…），省略号在 chip 里断，不许把上下文栏挤开。 */
   .git-branch-picker__name {
     min-inline-size: 0;

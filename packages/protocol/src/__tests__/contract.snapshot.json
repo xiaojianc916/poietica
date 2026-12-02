@@ -1,5 +1,5 @@
 {
-  "version": 89,
+  "version": 91,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -9929,6 +9929,33 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "upstreamStat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "staged": {
             "type": "array",
             "items": {
@@ -10007,6 +10034,7 @@
           "upstream",
           "ahead",
           "behind",
+          "upstreamStat",
           "staged",
           "unstaged"
         ],
@@ -10054,6 +10082,171 @@
         },
         "required": [
           "patch"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "git.push",
+      "owner": "core",
+      "timeoutMs": 60000,
+      "description": "推送当前分支；没有上游时推到 origin 同名分支并设置上游",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "workspaceId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "isRepo": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detachedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upstream": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ahead": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "behind": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "upstreamStat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed",
+                    "copied",
+                    "untracked",
+                    "conflicted"
+                  ]
+                },
+                "oldPath": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "change",
+                "oldPath"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unstaged": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed",
+                    "copied",
+                    "untracked",
+                    "conflicted"
+                  ]
+                },
+                "oldPath": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "change",
+                "oldPath"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "isRepo",
+          "branch",
+          "detachedAt",
+          "upstream",
+          "ahead",
+          "behind",
+          "upstreamStat",
+          "staged",
+          "unstaged"
         ],
         "additionalProperties": false
       }
@@ -10207,6 +10400,33 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "upstreamStat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "staged": {
             "type": "array",
             "items": {
@@ -10285,6 +10505,7 @@
           "upstream",
           "ahead",
           "behind",
+          "upstreamStat",
           "staged",
           "unstaged"
         ],
@@ -10344,6 +10565,33 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "upstreamStat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "staged": {
             "type": "array",
             "items": {
@@ -10422,6 +10670,7 @@
           "upstream",
           "ahead",
           "behind",
+          "upstreamStat",
           "staged",
           "unstaged"
         ],
@@ -10486,6 +10735,33 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "upstreamStat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "staged": {
             "type": "array",
             "items": {
@@ -10564,6 +10840,7 @@
           "upstream",
           "ahead",
           "behind",
+          "upstreamStat",
           "staged",
           "unstaged"
         ],
@@ -10631,6 +10908,33 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "upstreamStat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "staged": {
             "type": "array",
             "items": {
@@ -10709,6 +11013,7 @@
           "upstream",
           "ahead",
           "behind",
+          "upstreamStat",
           "staged",
           "unstaged"
         ],

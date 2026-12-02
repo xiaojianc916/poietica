@@ -26,6 +26,7 @@ function ready(over: Partial<Ready> = {}): Ready {
     upstream: 'origin/main',
     ahead: 0,
     behind: 0,
+    upstreamStat: null,
     branches: ['main'],
     files: [],
     staged: new Set<string>(),
@@ -59,6 +60,18 @@ describe('Git 工具那一格的事实', () => {
   test('还没读到 / 读失败 → 没有事实，不拿 0 冒充', () => {
     expect(workspaceGitFactsOf({ phase: 'asking' }, picker)).toBeNull()
     expect(workspaceGitFactsOf({ phase: 'unreadable' }, picker)).toBeNull()
+  })
+
+  test('文件清单逐条带加减行数，并原样交出 openFile', () => {
+    const openFile = () => undefined
+    const facts = workspaceGitFactsOf(
+      ready({ files: [{ binary: false, path: 'a.ts', rows: [], stat: { added: 2, removed: 1 } }] }),
+      picker,
+      openFile,
+    )
+
+    expect(facts?.files).toEqual([{ added: 2, path: 'a.ts', removed: 1 }])
+    expect(facts?.openFile).toBe(openFile)
   })
 
   test('分支与改动数来自同一份读数', () => {

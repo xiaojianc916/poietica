@@ -100,6 +100,7 @@ export default defineCoreModule({
     ctx.rpc.handle('git.stage', (p) => service.stage(pathOf(p.workspaceId), p.paths))
     ctx.rpc.handle('git.unstage', (p) => service.unstage(pathOf(p.workspaceId), p.paths))
     ctx.rpc.handle('git.commit', (p) => service.commit(pathOf(p.workspaceId), p.message, p.stageAll))
+    ctx.rpc.handle('git.push', (p) => service.push(pathOf(p.workspaceId)))
     ctx.rpc.handle('git.watch', (p) => {
       watcher.watch(p.workspaceId, pathOf(p.workspaceId))
       return {}

@@ -1,0 +1,551 @@
+@layer components.features {
+  /*
+ * 输入框上沿的状态胶囊（ZCode 的那一排）：整排水平居中，与输入卡隔一道 8px 的缝。
+ * 壳与输入卡同族 —— 底取 --ui-input-surface、边取 --ui-input-border，深浅两套主题都
+ * 跟着输入卡走，不在组件里另写颜色。
+ */
+  .conversation-status-bar {
+    display: flex;
+    min-inline-size: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-block-end: 8px;
+  }
+
+  .conversation-status-bar__chip {
+    display: inline-flex;
+    block-size: var(--cp-control);
+    max-inline-size: 100%;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--ui-input-border);
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-input-surface);
+    color: var(--cp-timeline-body-ink);
+    font: inherit;
+    font-size: var(--cp-font-label);
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease-in-out,
+      border-color 150ms ease-in-out;
+  }
+
+  .conversation-status-bar__chip:hover,
+  .conversation-status-bar__chip[data-popup-open] {
+    border-color: var(--ui-input-border-hover);
+    background: var(--cp-input-hover);
+  }
+
+  .conversation-status-bar__chip:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: 2px;
+  }
+
+  .conversation-status-bar__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .conversation-status-bar__added {
+    flex: none;
+    color: var(--cp-diff-added-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .conversation-status-bar__removed {
+    flex: none;
+    color: var(--cp-diff-removed-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 叠起来的瓦片脸：外圈用胶囊底色，头像之间自然断开一格。 */
+  .conversation-status-bar__avatars {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
+  /* 圆形容器自己裁切：AgentFace 的 SVG 带 overflow-visible 工具类，直接给 SVG 圆角裁不掉。 */
+  .conversation-status-bar__avatar {
+    display: inline-flex;
+    block-size: 20px;
+    inline-size: 20px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--ui-input-surface);
+    border-radius: var(--ui-radius-full);
+  }
+
+  .conversation-status-bar__avatar > .agent-face {
+    block-size: 100%;
+    inline-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  .conversation-status-bar__avatar + .conversation-status-bar__avatar {
+    margin-inline-start: -6px;
+  }
+
+  /*
+ * 状态卡（点开胶囊的那一张）：ZCode 的 480px 实色卡，圆角 12、内边距 16。
+ * 壳的圆角、宽、底色与边由 PopoverContent 的基类与 Tailwind 那几格给；这里只排内容。
+ */
+  .conversation-status-card__body {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+  }
+
+  .conversation-status-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px 6px;
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-label);
+    line-height: 1.4;
+  }
+
+  .conversation-status-card__link {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--cp-timeline-body-ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .conversation-status-card__link:hover {
+    color: var(--cp-ink-subtle);
+  }
+
+  .conversation-status-card__link:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .conversation-status-card__link svg {
+    block-size: 14px;
+    inline-size: 14px;
+  }
+
+  .conversation-status-card__scroll {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  /* 上下两道雾：贴在文件列表的滚动口上，滚到哪一端，那一端的行就化进卡里。 */
+  .conversation-status-card__scroll::before,
+  .conversation-status-card__scroll::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0 5px;
+    z-index: 1;
+    block-size: 14px;
+    pointer-events: none;
+  }
+
+  .conversation-status-card__scroll::before {
+    inset-block-start: 0;
+    background: linear-gradient(var(--ui-menu), transparent);
+  }
+
+  .conversation-status-card__scroll::after {
+    inset-block-end: 0;
+    background: linear-gradient(transparent, var(--ui-menu));
+  }
+
+  .conversation-status-card__files {
+    display: flex;
+    max-block-size: 264px;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0;
+    padding: 10px 8px 14px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .conversation-status-card__file {
+    display: grid;
+    inline-size: 100%;
+    min-block-size: 32px;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--cp-ink);
+    font: inherit;
+    font-size: var(--cp-font-label);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .conversation-status-card__file:hover {
+    background: var(--ui-menu-hover);
+  }
+
+  .conversation-status-card__file:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: -2px;
+  }
+
+  .conversation-status-card__file-mark {
+    block-size: 16px;
+    inline-size: 16px;
+  }
+
+  .conversation-status-card__file-path {
+    display: flex;
+    min-inline-size: 0;
+    align-items: baseline;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .conversation-status-card__file-name {
+    flex: none;
+    max-inline-size: 10ch;
+    overflow: hidden;
+    color: var(--cp-timeline-body-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conversation-status-card__file-dir {
+    max-inline-size: 22ch;
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conversation-status-card__stats {
+    display: inline-flex;
+    flex: none;
+    gap: 6px;
+    font-size: var(--cp-font-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .conversation-status-card__rule {
+    block-size: 1px;
+    margin-block: 4px 8px;
+    background: var(--ui-menu-border);
+  }
+
+  .conversation-status-card__git {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 8px 8px;
+  }
+
+  .conversation-status-card__repo {
+    display: flex;
+    min-block-size: 52px;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 6px 8px;
+  }
+
+  .conversation-status-card__repo-text {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .conversation-status-card__repo-name {
+    color: var(--cp-ink);
+    font-size: var(--cp-font-label);
+    line-height: 1.4;
+  }
+
+  .conversation-status-card__repo-path {
+    overflow: hidden;
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-caption);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conversation-status-card__row {
+    display: flex;
+    inline-size: 100%;
+    min-block-size: 36px;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--cp-ink);
+    font: inherit;
+    font-size: var(--cp-font-label);
+    text-align: start;
+  }
+
+  .conversation-status-card__row--action {
+    cursor: pointer;
+  }
+
+  .conversation-status-card__row--action:hover {
+    background: var(--ui-menu-hover);
+  }
+
+  .conversation-status-card__row--action:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: -2px;
+  }
+
+  .conversation-status-card__row-icon {
+    block-size: 16px;
+    inline-size: 16px;
+    flex: none;
+    color: var(--cp-ink-subtle);
+  }
+
+  .conversation-status-card__row-icon--repo {
+    block-size: 20px;
+    inline-size: 20px;
+  }
+
+  .conversation-status-card__branch {
+    min-inline-size: 0;
+  }
+
+  .conversation-status-card__trailing {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+    font-size: var(--cp-font-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .conversation-status-card__quiet {
+    color: var(--cp-placeholder);
+  }
+
+  /* 待办卡：一行一项，完成项划线退到占位墨；当前项用正文墨与箭头。 */
+  .conversation-status-card__todos {
+    display: flex;
+    max-block-size: 360px;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .conversation-status-card__todo {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-label);
+    line-height: 1.5;
+  }
+
+  .conversation-status-card__todo-glyph {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-block-start: 2px;
+  }
+
+  .conversation-status-card__todo-glyph svg {
+    block-size: 16px;
+    inline-size: 16px;
+  }
+
+  .conversation-status-card__todo[data-status='done'] {
+    color: var(--cp-placeholder);
+  }
+
+  .conversation-status-card__todo[data-status='done'] .conversation-status-card__todo-glyph {
+    color: var(--cp-diff-added-text);
+  }
+
+  .conversation-status-card__todo[data-status='done'] .conversation-status-card__todo-text {
+    text-decoration: line-through;
+  }
+
+  .conversation-status-card__todo[data-status='in_progress'] {
+    color: var(--cp-timeline-body-ink);
+  }
+
+  .conversation-status-card__todo[data-status='in_progress'] .conversation-status-card__todo-glyph {
+    color: var(--cp-timeline-body-ink);
+  }
+
+  .conversation-status-card__todos .conversation-status-card__todo:first-child {
+    padding-block-start: 8px;
+  }
+
+  /* 子代理卡：32px 的圆脸 + 标题 / 类型 / 状态三行，行高与 ZCode 的 Agent 摘要一致。 */
+  .conversation-status-card__agents {
+    display: flex;
+    max-block-size: 380px;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .conversation-status-card__agent-row {
+    display: flex;
+    inline-size: 100%;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+
+  .conversation-status-card__agent-row--action {
+    cursor: pointer;
+  }
+
+  .conversation-status-card__agent-row--action:hover {
+    background: var(--ui-menu-hover);
+  }
+
+  .conversation-status-card__agent-row--action:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: -2px;
+  }
+
+  .conversation-status-card__agent-face {
+    display: inline-flex;
+    block-size: 32px;
+    inline-size: 32px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--ui-radius-full);
+  }
+
+  .conversation-status-card__agent-face > .agent-face {
+    block-size: 100%;
+    inline-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  .conversation-status-card__agent-face--task {
+    border-radius: 10px;
+    background: var(--cp-tile-face);
+    color: var(--cp-ink);
+  }
+
+  .conversation-status-card__agent-face--task svg {
+    block-size: 18px;
+    inline-size: 18px;
+  }
+
+  .conversation-status-card__agent-body {
+    display: flex;
+    min-inline-size: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .conversation-status-card__agent-title {
+    overflow: hidden;
+    color: var(--cp-timeline-body-ink);
+    font-size: var(--cp-font);
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conversation-status-card__agent-subtitle {
+    overflow: hidden;
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-label);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .conversation-status-card__agent-meta {
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-caption);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .conversation-status-card__stop {
+    display: inline-flex;
+    block-size: 24px;
+    inline-size: 24px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-full);
+    background: transparent;
+    color: var(--cp-ink-subtle);
+    cursor: pointer;
+  }
+
+  .conversation-status-card__stop:hover {
+    background: var(--ui-menu-hover);
+    color: var(--cp-ink);
+  }
+
+  .conversation-status-card__stop svg {
+    block-size: 14px;
+    inline-size: 14px;
+  }
+
+  .conversation-status-card__stop:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .conversation-status-bar__chip {
+      transition: none;
+    }
+  }
+}

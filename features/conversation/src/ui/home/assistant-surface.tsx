@@ -24,7 +24,7 @@ import {
   useDockClearance,
 } from '@poietica/feature-composer/surface'
 import { composerContextItems } from '@poietica/feature-composer/ui-api'
-import { FeatureScope, useContributions, useKernel, useObservable } from '@poietica/ui-kernel'
+import { FeatureScope, useContributions, useKernel } from '@poietica/ui-kernel'
 import {
   memo,
   type ReactNode,
@@ -40,15 +40,7 @@ import {
 import type { SubmissionAttachment, Thread } from '../../contract'
 import { slashCommands, threadHeaderItems } from '../../ui-api'
 import { takeComposerFocus } from '../composer-handoff'
-import {
-  CONVERSATION_STATUS_PANEL_LAYOUT_STYLE,
-  ConversationStatusPanel,
-  EntryNotices,
-  type GoalActions,
-  GoalBar,
-  type SummaryPanelPreference,
-  useGoalActions,
-} from '../status'
+import { ConversationStatusBar, EntryNotices, type GoalActions, GoalBar, useGoalActions } from '../status'
 import { ThreadTitleMenu } from '../threads'
 import type { PreparedThread } from '../timeline'
 import { type AssistantSession, TranscriptView, useAssistantInteractions, useAssistantSession } from '../timeline'
@@ -102,43 +94,9 @@ export interface AssistantSurfaceProps {
   /** 这条对话的斜杠命令（omp 的表与执行）；入口页没有会话，缺席 */
   readonly commands?: ThreadCommands | undefined
   readonly thread?: Thread | undefined
-  /** 状态面板形态偏好（mini 收起 / panel 展开）；草稿态不传，面板因此不挂载。 */
-  readonly summaryPanelVariant?: SummaryPanelPreference | undefined
 }
 
 const NO_GOAL_ACTIONS: GoalActionHandler = () => Promise.resolve({ ok: false, error: '这条对话还没有会话' })
-
-/* 包一层是因为钩子不能写在三目里：useObservable 必须无条件调用。 */
-function StatusPanelLayer({
-  endpoint,
-  goal,
-  goalActions,
-  summaryPanelVariant,
-}: {
-  readonly endpoint: string
-  readonly goal: SessionGoal | undefined
-  readonly goalActions: GoalActions
-  readonly summaryPanelVariant: SummaryPanelPreference
-}): ReactNode {
-  const variant = useObservable(summaryPanelVariant)
-
-  return (
-    <ConversationStatusPanel
-      goal={goal}
-      onPauseGoal={() => {
-        void goalActions.run({ kind: 'pause' })
-      }}
-      onResumeGoal={() => {
-        void goalActions.run({ kind: 'resume' })
-      }}
-      onVariantChange={(next) => {
-        summaryPanelVariant.set(next)
-      }}
-      threadId={endpoint}
-      variant={variant}
-    />
-  )
-}
 
 /*
  * 输入区一整块：目标条、失败横幅、队列、前置条件与输入框。表面本体只负责相位与装配，
@@ -169,8 +127,10 @@ function AssistantDock({
   slash,
   submit,
   submitDisabled,
+  threadId,
   toolkit,
   usage,
+  workspaceId,
 }: {
   readonly approval: PermissionDockProps | null
   readonly assistant: AssistantSession
@@ -196,8 +156,10 @@ function AssistantDock({
   readonly slash: SlashCommandsView
   readonly submit: (message: PromptInputMessage) => void
   readonly submitDisabled: boolean
+  readonly threadId: string
   readonly toolkit: AgentToolkit
   readonly usage: SessionUsage | undefined
+  readonly workspaceId: string | undefined
 }) {
   const { mcpServers, skills } = toolkit
 
@@ -221,6 +183,9 @@ function AssistantDock({
 
       {/* 输入区上沿的两条前置条件：连不上 agent / 还没选项目。 */}
       <ComposerPreconditions controlsFailure={controlsFailure} onRetryControls={onRetryControls} />
+
+      {/* ZCode 的同一排状态胶囊：只在会话态出现，收在输入卡正上方。 */}
+      {live ? <ConversationStatusBar threadId={threadId} workspaceId={workspaceId} /> : null}
 
       <AssistantComposer
         approval={approval}
@@ -450,7 +415,6 @@ export const AssistantSurface = memo(function AssistantSurface({
   prefill,
   prepare,
   session,
-  summaryPanelVariant,
   thread,
   usage,
   workspace,
@@ -513,7 +477,6 @@ export const AssistantSurface = memo(function AssistantSurface({
     contributed: useContributedCommands(),
     controls,
     controlsPending,
-    endpoint,
     isNew,
     onExportThread,
     onRenameThread,
@@ -522,7 +485,6 @@ export const AssistantSurface = memo(function AssistantSurface({
     restore: restoreDraft,
     services: kernel.kernelServices,
     status: assistant.status,
-    statusPanel: summaryPanelVariant,
     thread,
     usage,
   })
@@ -595,8 +557,10 @@ export const AssistantSurface = memo(function AssistantSurface({
       slash={slash}
       submit={submit}
       submitDisabled={workspaceRequired}
+      threadId={endpoint}
       toolkit={toolkit}
       usage={usage}
+      workspaceId={thread?.workspaceId}
     />
   )
 
@@ -629,9 +593,7 @@ export const AssistantSurface = memo(function AssistantSurface({
         正文列。结构与 workbench 的 workspace.tsx 逐字相同（就是 conversation-body /
         conversation-canvas 这两层，形状照抄别处、改它有风险）：输入框浮起时以画布为包含块。
       */}
-      {/* 几何常量（--conversation-status-panel-width 320px / -gap 16px）写在正文列上：
-          浮层本体与 @container 那条让位规则都从这一层继承。 */}
-      <div className="conversation-body" style={CONVERSATION_STATUS_PANEL_LAYOUT_STYLE}>
+      <div className="conversation-body">
         <div className="conversation-canvas">
           {/* 页头与转录之间的雾，是正文盒顶部那一条。 */}
           <div className="conversation-veil" data-assistant-skin />
@@ -662,20 +624,6 @@ export const AssistantSurface = memo(function AssistantSurface({
                 />
               </header>
             </div>
-          )}
-
-          {/*
-            状态面板：没有内容时组件自己返回 null（包括干净仓库 + 空待办）；让位走
-            --assistant-surface-inline-end-clearance 的容器查询。形态偏好由 /todo 命令或面板
-            自身的展开 / 收起按钮写入，这里只读。
-          */}
-          {summaryPanelVariant === undefined ? null : (
-            <StatusPanelLayer
-              endpoint={endpoint}
-              goal={goal}
-              goalActions={goalActions}
-              summaryPanelVariant={summaryPanelVariant}
-            />
           )}
 
           <div className="assistant-surface__dock" ref={clearance.ref}>

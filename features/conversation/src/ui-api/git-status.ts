@@ -35,6 +35,8 @@ export interface WorkspaceGitStatus {
   /** 领先/落后上游的提交数。 */
   readonly ahead: number
   readonly behind: number
+  /** 本地 HEAD 相对上游的逐行增删；没有上游时为 null。 */
+  readonly upstreamStat: { readonly added: number; readonly removed: number } | null
   /** 本地分支名单，按最近提交排序。 */
   readonly branches: readonly string[]
   /** 有一次切换或创建还在路上。 */
@@ -44,7 +46,22 @@ export interface WorkspaceGitStatus {
 }
 
 /**
- * 面板那一格要的整副事实：正文那两行读 status，分支那一行读 picker。
+ * 状态卡「最近一次文件修改」的一行：工作区里这一个文件的加减行数。
+ * 与 status 的合计同出一份读数，所以卡片上每一行的和就是胶囊里的 +N -M。
+ */
+export interface WorkspaceGitFile {
+  readonly path: string
+  readonly added: number
+  readonly removed: number
+}
+
+/** 提交卡：分支、提交信息、包含未暂存与三条动作。宿主只给一个“办完了”的出口。 */
+export interface WorkspaceGitCommitPanelProps {
+  readonly onDone: () => void
+}
+
+/**
+ * 面板那一格要的整副事实：正文那两行读 status，分支那一行读 picker，文件清单读 files。
  *
  * 两者同出一份快照：分支与改动数是同一次读到的，不会出现「分支已经切了、数字还是上一个
  * 分支的」。
@@ -53,6 +70,12 @@ export interface WorkspaceGitFacts {
   readonly status: WorkspaceGitStatus
   /** 分支名单读不到时缺席：那一行退成只读的分支名（不画切换入口）。 */
   readonly picker?: GitBranchPickerProps | undefined
+  /** 工作区里此刻有改动的文件，按 review 清单的次序。 */
+  readonly files: readonly WorkspaceGitFile[]
+  /** 点文件行在审查面打开这一份改动；没有 review 出口时缺席，行画成纯文本。 */
+  readonly openFile?: ((path: string) => void) | undefined
+  /** 「提交并推送」那张卡；由 review 实现，conversation 只负责在 Git 卡里换页。 */
+  readonly commitPanel?: ComponentType<WorkspaceGitCommitPanelProps> | undefined
 }
 
 /**

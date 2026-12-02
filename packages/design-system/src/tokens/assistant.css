@@ -643,7 +643,7 @@
   --cp-turn-seal-rule: #2b2b2b;
 
   /*
-   * 增删数字的深色那一支：状态面板那一对（ZCode 的 diff 色，见 todo-panel.css）。
+   * 增删数字的深色那一支：输入框上沿状态胶囊那一对（ZCode 的 diff 色）。
    *
    * 不复用 --ui-success / --ui-destructive：那两个还要管按钮、横幅与焦点环，明度是照大块
    * 面定的，压在这一对 13px 的小字上发灰。这一支只服务这对数字。

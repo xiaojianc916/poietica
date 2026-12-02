@@ -1,6 +1,6 @@
 import './branch-picker.css'
 
-import { Check, GitBranch, Plus, Search } from 'lucide-react'
+import { Check, ChevronDown, GitBranch, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { focusOnMount } from '../focus-on-mount'
 import {
@@ -92,6 +92,9 @@ export function GitBranchPicker({
           <GitBranch aria-hidden="true" />
 
           <span className="git-branch-picker__name">{label}</span>
+
+          {/* row 是状态卡里那一行：右侧的箭头说「点它可以换一条」，与其它下拉行同一个落点。 */}
+          {variant === 'row' ? <ChevronDown aria-hidden="true" className="git-branch-picker__chevron" /> : null}
         </DropdownMenuTrigger>
 
         <DropdownMenuContent

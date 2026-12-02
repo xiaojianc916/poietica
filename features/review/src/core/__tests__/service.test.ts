@@ -49,6 +49,42 @@ async function repo() {
 }
 
 describe('review 服务（真实临时仓库）', () => {
+  maybe('有上游时 upstreamStat 报本地相对上游的逐行增删', async () => {
+    const origin = await tempDir('review-origin-')
+    git(origin.path, ['init', '-q', '--bare', '--initial-branch=main'])
+    const { root, cwd, service } = await repo()
+    git(cwd, ['remote', 'add', 'origin', origin.path])
+    git(cwd, ['push', '-q', '-u', 'origin', 'main'])
+    fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\nfour\n')
+    git(cwd, ['add', 'a.txt'])
+    git(cwd, ['commit', '-q', '-m', 'second'])
+
+    const status = await service.status(cwd)
+    expect(status.upstream).toBe('origin/main')
+    expect(status.upstreamStat).toEqual({ added: 1, removed: 0 })
+
+    await root.dispose()
+    await origin.dispose()
+  })
+
+  maybe('push 把本地提交推到上游（没有上游时补上 origin 同名分支）', async () => {
+    const origin = await tempDir('review-origin-push-')
+    git(origin.path, ['init', '-q', '--bare', '--initial-branch=main'])
+    const { root, cwd, service } = await repo()
+    git(cwd, ['remote', 'add', 'origin', origin.path])
+    git(cwd, ['push', '-q', '-u', 'origin', 'main'])
+    fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\nfour\n')
+    git(cwd, ['add', 'a.txt'])
+    git(cwd, ['commit', '-q', '-m', 'second'])
+
+    const pushed = await service.push(cwd)
+    expect(pushed.ahead).toBe(0)
+    expect(git(origin.path, ['rev-parse', 'refs/heads/main']).trim()).toBe(git(cwd, ['rev-parse', 'HEAD']).trim())
+
+    await root.dispose()
+    await origin.dispose()
+  })
+
   maybe('不是仓库的目录：status.isRepo === false，不抛错', async () => {
     const dir = await tempDir('review-plain-')
     const service = createReviewService({

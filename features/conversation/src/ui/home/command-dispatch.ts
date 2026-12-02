@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Thread } from '../../contract'
 import type { SlashCommandContribution } from '../../ui-api'
 import { PLAN_CONTROL_ID, PLAN_DISABLED, PLAN_ENABLED } from '../session'
-import type { SummaryPanelPreference } from '../status'
 import {
   type AvailableCommand,
   availableCommands,
@@ -42,8 +41,6 @@ export interface SlashCommandsInput {
   readonly controlsPending: boolean | undefined
   readonly thread: Thread | undefined
   readonly usage: SessionUsage | undefined
-  readonly endpoint: string
-  readonly statusPanel: SummaryPanelPreference | undefined
   readonly onRenameThread: ((threadId: string, title: string) => void) | undefined
   readonly onExportThread: ((threadId: string) => void) | undefined
   readonly onShareThread: ((threadId: string) => void) | undefined
@@ -191,19 +188,16 @@ export function useSlashCommands(input: SlashCommandsInput): SlashCommandsView {
         export: thread !== undefined && input.onExportThread !== undefined,
         share: thread !== undefined && input.onShareThread !== undefined,
         context: input.usage !== undefined && input.usage.size > 0,
-        todo: input.statusPanel !== undefined && input.endpoint !== '',
       },
     }),
     [
       commands?.list,
       input.contributed,
       input.controls,
-      input.endpoint,
       input.onExportThread,
       input.onRenameThread,
       input.onShareThread,
       input.status,
-      input.statusPanel,
       input.usage,
       place,
       thread,
@@ -279,8 +273,7 @@ function useNativeActions(
   },
 ): (action: NativeAction, args: string) => void {
   const { banners, commands: kernelCommands, dialogs } = input.services
-  const { commands, controls, onExportThread, onRenameThread, onSelectControl, onShareThread, statusPanel, thread } =
-    input
+  const { commands, controls, onExportThread, onRenameThread, onSelectControl, onShareThread, thread } = input
   const { openControls, openRename, setRequests, titling } = tools
 
   const rename = useCallback(
@@ -368,23 +361,8 @@ function useNativeActions(
         case 'share':
           void share()
           return
-        case 'todo':
-          statusPanel?.set('panel')
-          return
       }
     },
-    [
-      banners,
-      choose,
-      controls,
-      kernelCommands,
-      onExportThread,
-      onSelectControl,
-      rename,
-      setRequests,
-      share,
-      statusPanel,
-      thread,
-    ],
+    [banners, choose, controls, kernelCommands, onExportThread, onSelectControl, rename, setRequests, share, thread],
   )
 }

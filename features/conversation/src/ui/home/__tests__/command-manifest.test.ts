@@ -46,7 +46,7 @@ const context = (extra: Partial<CommandContext> = {}): CommandContext => ({
   contributed: [MCP],
   controls: [MODEL],
   status: 'ready',
-  can: { rename: true, export: true, share: true, context: true, todo: true },
+  can: { rename: true, export: true, share: true, context: true },
   ...extra,
 })
 

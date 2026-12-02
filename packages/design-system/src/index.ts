@@ -29,6 +29,7 @@ export {
 } from './control/dropdown-menu'
 export { ErrorState, InlineSpinner, LoadingState } from './control/feedback'
 export { Input } from './control/input'
+export { Popover, PopoverContent, PopoverTrigger } from './control/popover'
 export { RowButton } from './control/row-button'
 export { SegmentedControl, type SegmentedOption } from './control/segmented-control'
 export { Select, type SelectOption } from './control/select'
