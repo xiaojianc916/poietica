@@ -1,7 +1,7 @@
 import './flow-row.css'
 
+import { ProseWithLightbox } from '@poietica/conversation-kit/media'
 import type { TimelineItem } from '@poietica/conversation-kit/timeline'
-import { Prose } from '@poietica/design-system/prose'
 import { FeatureScope, useContributions } from '@poietica/ui-kernel'
 import { memo, Suspense } from 'react'
 import { type ToolCallRendererProps, toolCallRenderers } from '../../../ui-api'
@@ -104,7 +104,7 @@ export const TimelineRow = memo(function TimelineRow({ isOpen, onToggle, row, th
       )
 
     case 'agent_text':
-      return <Prose className="timeline-message" streaming={row.isStreamingTail} text={item.text} />
+      return <ProseWithLightbox className="timeline-message" streaming={row.isStreamingTail} text={item.text} />
 
     // 推理从不落成一行：它只在它那条过程组头上一闪（tool-group-card），这里没有它的位置。
     case 'agent_thought':

@@ -65,6 +65,12 @@
 
 ## 偏差与裁决
 
+### 2026-12-02 会话正文图片：缩略图尺寸与点击预览
+
+- 参考 zcode：正文单图最多半栏宽、最高 22.5rem，点开走会话已有的 `ImageLightbox`；同一段正文的全部图作为一组，方向键切换。尺寸只挂在 `timeline-prose--image-preview` 上，由 conversation-kit 的 `ProseWithLightbox` 加类，技能文档 / 文件预览不受影响。
+- `Prose` 新增可选 `onImagePreview`：没给回调时图片按原样渲染；给了才把图装进可聚焦的 `button`。这样灯箱的实现留在 conversation-kit，design-system 不反向依赖它。
+- 未做：zcode 的多图网格（窄屏一列、小屏两列、桌面 `h-44` 横排）需要按段落识别连续纯图片块并改写 Streamdown 的分块，先把单图尺寸与预览入口收口；多图目前仍纵向排列，灯箱内可切换。
+
 ### 2026-12-02 第五轮清理：死方法、恒空状态与零客户端终端补发
 
 - **死方法（接口声明 + 实现都在，零调用点）**：`AutomationsRepository.allOpenRuns`、`LayoutService.setAuxiliaryFullscreen/splitter/splitterRegion`（外壳读 `splitterState` Observable，不读这两个 getter）、`UiLogging.level/setLevel`（UI 日志级别只在创建时定一次，运行中没有写者）、`HostLogging.level`（`CoreSupervisor` 直接用内核的 `levelRef`）、`ComposerStore.setSubmitting` 与 `ComposerState.submitting`、`ThreadsStore.setWorkspace` 与 `ThreadsState.workspaceId`（线程列表一直按全部工作区分组，筛选在归档页本地做）、`SessionRegistry.peek`。删接口与实现；`PolicyService.evaluate/evaluateClassification` 只有 `check` 内部在用，改成直接调 `policy.ts` 的两个函数，服务面只留 `check`。

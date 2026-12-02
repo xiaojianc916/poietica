@@ -2,7 +2,16 @@ import { invariant } from '@poietica/foundation'
 import { cjk } from '@streamdown/cjk'
 import { code } from '@streamdown/code'
 import { clsx } from 'clsx'
-import { memo, useEffect, useSyncExternalStore } from 'react'
+import {
+  type ComponentProps,
+  createContext,
+  type MouseEvent,
+  memo,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   type ControlsConfig,
   defaultRehypePlugins,
@@ -60,7 +69,89 @@ const ICONS: Partial<IconMap> = {
 const LINK_SAFETY: LinkSafetyConfig = { enabled: false }
 const CODE_CAP = 'var(--cp-timeline-code-cap)'
 const TABLE_CAP = 0
-const COMPONENTS = { a: ProseLink, table: ExportableTable }
+
+/** 正文里一张可预览的图：Prose 只交地址与替代文字，怎么放大由宿主决定（灯箱、预览页……）。 */
+export type ProsePreviewImage = {
+  readonly src: string
+  readonly alt: string
+}
+
+/** 点开一张正文图片：`images` 是同一段正文里的全部图片，`index` 是点中的那张。 */
+export type ProseImagePreview = (images: readonly ProsePreviewImage[], index: number) => void
+
+const ProseImagePreviewContext = createContext<ProseImagePreview | null>(null)
+
+type ProseImageProps = ComponentProps<'img'> & { readonly node?: unknown }
+
+/*
+ * 图片自己画，不用 Streamdown 的默认 img：默认组件的外观全在 Tailwind 工具类里（本仓不扫 node_modules），
+ * 且没有键盘可到的放大入口。这里保留 data 属性与兜底文案；只有宿主给了 onImagePreview 才把图装进 button，
+ * 技能文档、文件预览这类没给回调的正文仍按原样渲染。
+ */
+function ProseImage({ alt, className, node: _node, onError, onLoad, src, ...props }: ProseImageProps) {
+  const preview = useContext(ProseImagePreviewContext)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const failed = failedSrc !== null && failedSrc === src
+
+  if (src === undefined || src === '') {
+    return null
+  }
+
+  const openPreview = (event: MouseEvent<HTMLButtonElement>): void => {
+    if (preview === null) return
+
+    const root = event.currentTarget.closest('[data-prose-root]')
+    const images = root === null ? [] : Array.from(root.querySelectorAll<HTMLImageElement>('img[data-prose-image]'))
+    const current = event.currentTarget.querySelector('img')
+    const index = current === null ? -1 : images.indexOf(current)
+
+    preview(
+      images.map((image) => ({ alt: image.alt, src: image.src })),
+      Math.max(0, index),
+    )
+  }
+
+  const image = (
+    <img
+      {...props}
+      alt={alt ?? ''}
+      className={className}
+      data-prose-image=""
+      data-streamdown="image"
+      decoding="async"
+      loading="lazy"
+      onError={(event) => {
+        setFailedSrc(src)
+        onError?.(event)
+      }}
+      onLoad={(event) => {
+        onLoad?.(event)
+      }}
+      src={src}
+    />
+  )
+
+  return (
+    <div data-streamdown="image-wrapper">
+      {preview === null ? (
+        image
+      ) : (
+        <button
+          aria-label="查看大图"
+          className="prose-image-trigger"
+          data-prose-image-trigger=""
+          onClick={openPreview}
+          type="button"
+        >
+          {image}
+        </button>
+      )}
+      {failed ? <span data-streamdown="image-fallback">图片无法显示</span> : null}
+    </div>
+  )
+}
+
+const COMPONENTS = { a: ProseLink, img: ProseImage, table: ExportableTable }
 
 /* 图片走资产协议：streamdown 的默认净化链只放行 http/https 的 src，这里补的是**协议名**，
  * 不是放行任意地址：file://、data:、javascript: 仍在白名单之外。
@@ -116,12 +207,15 @@ export interface ProseProps {
   readonly className?: string
   readonly mode?: StreamdownProps['mode']
   readonly codeBlockMaxHeight?: StreamdownProps['codeBlockMaxHeight']
+  /** 给了就把正文图片交给宿主预览；图片默认渲染成可聚焦的 button。 */
+  readonly onImagePreview?: ProseImagePreview | undefined
 }
 
 export const Prose = memo(function Prose({
   className,
   codeBlockMaxHeight = CODE_CAP,
   mode = 'streaming',
+  onImagePreview,
   streaming = false,
   text,
 }: ProseProps) {
@@ -129,25 +223,27 @@ export const Prose = memo(function Prose({
   /* 流式淡入是批次波浪（use-wave-reveal.ts），不用 Streamdown 自带的逐字 animated */
   const wave = useWaveReveal(REHYPE_PLUGINS, streaming)
   return (
-    <div className="timeline-prose-host" ref={wave.hostRef}>
-      <Streamdown
-        className={clsx('timeline-prose', wave.active && 'timeline-prose--wave', className)}
-        codeBlockMaxHeight={codeBlockMaxHeight}
-        components={COMPONENTS}
-        controls={CONTROLS}
-        icons={ICONS}
-        isAnimating={streaming}
-        lineNumbers={false}
-        linkSafety={LINK_SAFETY}
-        mode={mode}
-        plugins={plugins}
-        rehypePlugins={wave.rehypePlugins}
-        remarkPlugins={REMARK_PLUGINS}
-        tableMaxHeight={TABLE_CAP}
-        translations={TRANSLATIONS}
-      >
-        {text}
-      </Streamdown>
-    </div>
+    <ProseImagePreviewContext.Provider value={onImagePreview ?? null}>
+      <div className="timeline-prose-host" data-prose-root="" ref={wave.hostRef}>
+        <Streamdown
+          className={clsx('timeline-prose', wave.active && 'timeline-prose--wave', className)}
+          codeBlockMaxHeight={codeBlockMaxHeight}
+          components={COMPONENTS}
+          controls={CONTROLS}
+          icons={ICONS}
+          isAnimating={streaming}
+          lineNumbers={false}
+          linkSafety={LINK_SAFETY}
+          mode={mode}
+          plugins={plugins}
+          rehypePlugins={wave.rehypePlugins}
+          remarkPlugins={REMARK_PLUGINS}
+          tableMaxHeight={TABLE_CAP}
+          translations={TRANSLATIONS}
+        >
+          {text}
+        </Streamdown>
+      </div>
+    </ProseImagePreviewContext.Provider>
   )
 })

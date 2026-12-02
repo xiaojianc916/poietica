@@ -476,6 +476,37 @@
     border-radius: var(--ui-radius-md);
   }
 
+  /* 对话正文里的图是缩略图（与 zcode 的会话图同构）：单张最多半栏宽、最高 22.5rem，点开进灯箱。
+   限定在 --image-preview 这一类：技能文档、文件预览仍按原文尺寸铺开。 */
+  .timeline-prose.timeline-prose--image-preview [data-streamdown='image-wrapper'] {
+    inline-size: fit-content;
+    max-inline-size: 50%;
+  }
+
+  .timeline-prose--image-preview [data-streamdown='image'] {
+    max-block-size: 22.5rem;
+    outline: 1px solid var(--cp-hairline);
+    outline-offset: -1px;
+    background: var(--cp-timeline-output-surface);
+  }
+
+  /* 缩略图是 button：键盘能到、读屏能报；line-height: 0 去掉行内图片底下的基线留白。 */
+  .timeline-prose [data-prose-image-trigger] {
+    display: block;
+    max-inline-size: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: none;
+    line-height: 0;
+    cursor: zoom-in;
+  }
+
+  .timeline-prose [data-prose-image-trigger]:focus-visible {
+    outline: 2px solid var(--cp-accent);
+    outline-offset: 2px;
+  }
+
   /* 兜底文案在 img 之后，所以由包裹层来判：破图不占位，只留那一句话。 */
   .timeline-prose [data-streamdown='image-wrapper']:has([data-streamdown='image-fallback']) [data-streamdown='image'] {
     display: none;
