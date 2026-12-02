@@ -167,22 +167,6 @@ export function createTerminalService(d: TerminalServiceDeps) {
       const data = clipReplay(batches.flatMap((batch) => batch.items.map((item) => item.data)).join(''), REPLAY_BYTES)
       return { data, endOffset: e.offset, epoch, seq: latest }
     },
-    catchUp(id: string, epoch: number, sinceSeq: number) {
-      const e = get(id)
-      const result = e.channel.catchUp(epoch, sinceSeq)
-      return {
-        batches: result.batches.map((batch) => {
-          const first = batch.items[0]
-          return {
-            seq: batch.seq,
-            data: batch.items.map((item) => item.data).join(''),
-            offset: first?.offset ?? 0,
-          }
-        }),
-        latestSeq: result.latestSeq,
-        complete: result.complete,
-      }
-    },
     async disposeAll(): Promise<void> {
       const all = [...entries.values()]
       entries.clear()

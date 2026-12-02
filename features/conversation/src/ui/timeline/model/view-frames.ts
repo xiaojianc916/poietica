@@ -6,12 +6,8 @@
  */
 
 /** 请求一帧；交回取消函数。 */
-export type FrameRequest = (run: () => void) => () => void
-
-/**
- * 在**调用时**查全局，而不是模块加载时 —— 测试的 DOM 预加载、或测试里临时替换帧函数，都可能晚于本模块加载。没有帧的环境退到 16ms 定时器。
- */
-export const animationFrame: FrameRequest = (run) => {
+function frame(run: () => void): () => void {
+  /* 在调用时查全局，而不是模块加载时：测试的 DOM 预加载可能晚于本模块加载。没有帧的环境退到 16ms 定时器。 */
   if (typeof globalThis.requestAnimationFrame === 'function') {
     const handle = globalThis.requestAnimationFrame(() => run())
     return () => globalThis.cancelAnimationFrame(handle)
@@ -25,7 +21,8 @@ export interface ViewFrames {
   forget(listener: () => void): void
 }
 
-export function createViewFrames(frame: FrameRequest = animationFrame): ViewFrames {
+/** 全应用共用一道闸门：所有转录切片在同一帧里一起渲染，React 把它们合成一次提交。 */
+export const VIEW_FRAMES: ViewFrames = (() => {
   const dirty = new Set<() => void>()
   let cancel: (() => void) | null = null
 
@@ -52,7 +49,4 @@ export function createViewFrames(frame: FrameRequest = animationFrame): ViewFram
       }
     },
   }
-}
-
-/** 全应用共用一道闸门：所有转录切片在同一帧里一起渲染，React 把它们合成一次提交。 */
-export const VIEW_FRAMES: ViewFrames = createViewFrames()
+})()

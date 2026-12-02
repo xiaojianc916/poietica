@@ -5,7 +5,6 @@ import type { TurnStatesStore } from './turn-states'
 
 export interface ThreadsState {
   readonly items: readonly Thread[]
-  readonly workspaceId: string | null
   readonly includeArchived: boolean
   readonly isLoading: boolean
   readonly failure: string | null
@@ -14,7 +13,6 @@ export interface ThreadsState {
 export interface ThreadsStore {
   readonly store: FeatureStore<ThreadsState>
   refresh(): Promise<void>
-  setWorkspace(workspaceId: string | null): void
   setIncludeArchived(v: boolean): void
   /** 通知与本地写入都走它：同一个 id 就替换，新的就按 pinned/updatedAt 排进去 */
   upsert(thread: Thread): void
@@ -40,7 +38,6 @@ export function orderThreads(items: readonly Thread[]): readonly Thread[] {
 export function createThreadsStore(api: ConversationApi, turnStates: TurnStatesStore): ThreadsStore {
   const store = createFeatureStore<ThreadsState>(() => ({
     items: [],
-    workspaceId: null,
     includeArchived: false,
     isLoading: true,
     failure: null,
@@ -57,14 +54,11 @@ export function createThreadsStore(api: ConversationApi, turnStates: TurnStatesS
     remove: (threadId) => {
       store.setState((s) => ({ items: s.items.filter((t) => t.id !== threadId) }))
     },
-    setWorkspace: (workspaceId) => {
-      store.setState({ workspaceId })
-    },
     setIncludeArchived: (includeArchived) => {
       store.setState({ includeArchived })
     },
     async refresh() {
-      const { workspaceId, includeArchived } = store.getState()
+      const { includeArchived } = store.getState()
       store.setState({ isLoading: true })
       /*
        * 版本在**发请求之前**取：往返期间到达的通知版本更高，hydrate 会跳过那些线程，
@@ -72,10 +66,7 @@ export function createThreadsStore(api: ConversationApi, turnStates: TurnStatesS
        */
       const mark = turnStates.mark()
       try {
-        const items = await api.listThreads({
-          ...(workspaceId === null ? {} : { workspaceId }),
-          includeArchived,
-        })
+        const items = await api.listThreads({ includeArchived })
         store.setState({ items: orderThreads(items), isLoading: false, failure: null })
         turnStates.hydrate(
           items.map((thread) => ({ id: thread.id, state: thread.state })),

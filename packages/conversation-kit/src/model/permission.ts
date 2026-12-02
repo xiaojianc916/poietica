@@ -6,7 +6,6 @@ export type ApprovalScope = 'session'
 export interface ApprovalAnswer {
   readonly decision: Exclude<ApprovalDecision, 'cancelled'>
   readonly scope?: ApprovalScope
-  readonly selectedLabel?: string
   readonly feedback?: string
 }
 

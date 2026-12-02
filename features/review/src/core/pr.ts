@@ -419,7 +419,7 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
       }
     },
 
-    repository: (cwd) => repositoryOf(cwd),
+    repository: repositoryOf,
 
     async pullRequests(cwd, includeClosed) {
       const repository = await repositoryOf(cwd)

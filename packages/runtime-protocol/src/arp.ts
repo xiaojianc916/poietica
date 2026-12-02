@@ -53,7 +53,6 @@ export type ArpPingResult = z.infer<typeof arpPingResult>
 
 export const arpErrors = {
   protocolMismatch: 'runtime.protocol_mismatch',
-  protocolUnsupported: 'runtime.protocol_unsupported',
 } as const
 
 /* ── 会话与 Run（P3 第一批只定形状，Worker 逐组实现） ─────────────────── */

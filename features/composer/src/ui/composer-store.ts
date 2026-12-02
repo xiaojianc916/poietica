@@ -39,7 +39,6 @@ export function isDraft(value: unknown): value is Draft {
 export interface ComposerState {
   /** threadId 为键；home 页的新对话用 '__new__' */
   readonly drafts: Readonly<Record<string, Draft>>
-  readonly submitting: boolean
   /**
    * 入口页那一格「可以读控件表了」：盘上的草稿（含选择器）已经读回来，或者确定读不回来。
    * 在这之前入口页**不**向 Core 要草稿控件表 —— 空草稿换来的是兜底模型，先画出来再被盘上的选择盖掉，
@@ -82,7 +81,6 @@ export interface ComposerStore {
   restore(threadId: string | null, draft: Draft): void
   /** Core 回报 missing 时清理（R-07 §3.4）。内容没变不换引用；返回实际移除的条数。 */
   dropAttachments(ids: readonly string[]): number
-  setSubmitting(v: boolean): void
   /** 启动时把 uiState 里那份草稿读回来（持久化用）。 */
   hydrate(drafts: Readonly<Record<string, Draft>>): void
   /** 草稿恢复这一步结束（成功或确定失败）：只翻一次，之后恒为 true。 */
@@ -98,7 +96,7 @@ function sameModel(left: ModelRef | null | undefined, right: ModelRef | null): b
 }
 
 export function createComposerStore(initial: Readonly<Record<string, Draft>> = {}): ComposerStore {
-  const store = createFeatureStore<ComposerState>(() => ({ drafts: initial, submitting: false, entryReady: false }))
+  const store = createFeatureStore<ComposerState>(() => ({ drafts: initial, entryReady: false }))
   const read = (threadId: string | null): Draft => store.getState().drafts[draftKeyOf(threadId)] ?? EMPTY_DRAFT
 
   /** 清空正文、附件与配置，但**保住入口页的选择器**（发送后草稿的 init 保留）。 */
@@ -169,9 +167,6 @@ export function createComposerStore(initial: Readonly<Record<string, Draft>> = {
       if (removed === 0) return 0
       store.setState({ drafts: next })
       return removed
-    },
-    setSubmitting: (submitting) => {
-      store.setState({ submitting })
     },
     hydrate: (drafts) => {
       store.setState((s) => ({ drafts: { ...s.drafts, ...drafts } }))

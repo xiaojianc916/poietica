@@ -178,13 +178,10 @@ export interface LayoutService extends Observable<LayoutState> {
   focusPane(owner: string, paneId: string): void
   /** 归属消失（对话被删等）：清掉它那一份坞与前台 / 内容引用，并作废全屏。 */
   forgetOwner(owner: string): void
-  setAuxiliaryFullscreen(fullscreen: boolean): void
   toggleAuxiliaryFullscreen(): void
 
   /** 拖拽中不插值、悬停 50ms 后浮现。 */
   setSplitterActivity(activity: SplitterActivity, region: SplitterRegion): void
-  splitter(): SplitterActivity
-  splitterRegion(): SplitterRegion
   readonly splitterState: Observable<SplitterState>
   /** 外壳此刻多宽（CSS 像素）。非有限或非正的读数（还没布局、最小化）不算数。 */
   setViewportWidth(width: number): void
@@ -388,9 +385,6 @@ export function createLayoutService(options: LayoutServiceOptions = {}): LayoutS
     closePane,
     focusPane,
     forgetOwner,
-    setAuxiliaryFullscreen: (fullscreen) => {
-      setFullscreen(() => fullscreen)
-    },
     toggleAuxiliaryFullscreen: () => {
       setFullscreen((current) => !current)
     },
@@ -402,8 +396,6 @@ export function createLayoutService(options: LayoutServiceOptions = {}): LayoutS
       splitterRegion = region
       splitterValue.set({ activity, region })
     },
-    splitter: () => splitter,
-    splitterRegion: () => splitterRegion,
     splitterState: splitterValue,
     setViewportWidth: (width) => {
       /* 非有限的数会把整条上限算式变成 NaN；0 是还没布局（或窗口最小化）时的读数，按它算会把两侧压到下限。 */

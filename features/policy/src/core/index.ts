@@ -39,12 +39,6 @@ export default defineCoreModule({
       now: () => ctx.clock.now(),
     })
 
-    const evaluate = (
-      preset: Parameters<typeof evaluatePolicy>[0],
-      tool: string,
-      context?: Parameters<typeof evaluatePolicy>[2],
-    ) => evaluatePolicy(preset, tool, context)
-
     /*
      * 「本会话已放行」是策略自己的最后一道覆盖：裁决要求询问，而这张会话已经批准过同一把工具 ——
      * 放行并写明是哪条规则放的行，审计里才看得出这次没问人是因为早先批准过。
@@ -52,7 +46,7 @@ export default defineCoreModule({
     const check = (input: PolicyCheckInput) => {
       const raw =
         input.classification === undefined
-          ? evaluate(input.preset, input.toolName, input.context)
+          ? evaluatePolicy(input.preset, input.toolName, input.context)
           : evaluateClassification(input.preset, input.classification, input.context)
       const decision =
         raw.action === 'ask' && grants.isGranted(input.sessionKey, input.toolName, ctx.clock.now())
@@ -79,12 +73,6 @@ export default defineCoreModule({
     }
 
     const service = {
-      evaluate,
-      evaluateClassification: (
-        preset: Parameters<typeof evaluateClassification>[0],
-        classification: Parameters<typeof evaluateClassification>[1],
-        context?: Parameters<typeof evaluateClassification>[2],
-      ) => evaluateClassification(preset, classification, context),
       check,
       grant: (input: { sessionKey: string; toolName: string }) => {
         const grant = grants.grant({ ...input, now: ctx.clock.now(), ttlMs: GRANT_TTL_MS })

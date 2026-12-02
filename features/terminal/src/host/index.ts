@@ -39,7 +39,6 @@ export default defineHostModule({
     })
     ctx.rpc.handle('terminal.list', () => ({ terminals: service.list() }))
     ctx.rpc.handle('terminal.replay', (p) => service.replay(p.terminalId))
-    ctx.rpc.handle('terminal.catchUp', (p) => service.catchUp(p.terminalId, p.epoch, p.sinceSeq))
     ctx.lifecycle.onShutdown(() => service.disposeAll())
   },
 })

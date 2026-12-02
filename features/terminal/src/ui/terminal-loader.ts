@@ -8,12 +8,6 @@ import type { TerminalRuntime, TerminalRuntimeDeps } from './terminal-store'
  * 标签条与面板读的是**这一层**的 snapshot / subscribe，而不是运行时的 store：右坞的标签条要在 xterm 到之前就画出新开的那一格
  * （否则点了「终端」要干等一个分块才有反应），所以加载前的新建先记成排队的标签，加载完用同一个 id 交给运行时建 —— 标签不换人。 */
 
-type TerminalStoreModule = typeof import('./terminal-store')
-
-export interface LazyTerminalDeps extends TerminalRuntimeDeps {
-  readonly loadModule?: () => Promise<TerminalStoreModule>
-}
-
 export interface LazyTerminalRuntime {
   current(): TerminalRuntime | undefined
   load(): Promise<TerminalRuntime>
@@ -36,8 +30,7 @@ export interface LazyTerminalRuntime {
   dispose(): void
 }
 
-export function createLazyTerminalRuntime(d: LazyTerminalDeps): LazyTerminalRuntime {
-  const { loadModule = () => import('./terminal-store'), ...deps } = d
+export function createLazyTerminalRuntime(d: TerminalRuntimeDeps): LazyTerminalRuntime {
   let runtime: TerminalRuntime | undefined
   let pending: Promise<TerminalRuntime> | undefined
   let disposed = false
@@ -63,9 +56,9 @@ export function createLazyTerminalRuntime(d: LazyTerminalDeps): LazyTerminalRunt
   }
 
   const load = (): Promise<TerminalRuntime> => {
-    pending ??= loadModule().then(
+    pending ??= import('./terminal-store').then(
       (module) => {
-        const created = module.createTerminalRuntime(deps)
+        const created = module.createTerminalRuntime(d)
         /* 加载途中功能已被拆掉：建出来就立刻收尾，不留 PTY 与定时器。 */
         if (disposed) {
           created.dispose()

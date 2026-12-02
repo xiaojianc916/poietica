@@ -75,23 +75,6 @@ export const terminalContract = defineContract({
       result: empty,
       description: '停止订阅这台终端的输出',
     }),
-    defineMethod({
-      name: 'terminal.catchUp',
-      owner: 'host',
-      params: z.object({
-        terminalId: TerminalId,
-        epoch: z.number().int().positive(),
-        sinceSeq: z.number().int().nonnegative(),
-      }),
-      result: z.object({
-        batches: z.array(
-          z.object({ seq: z.number().int().positive(), data: z.string(), offset: z.number().int().nonnegative() }),
-        ),
-        latestSeq: z.number().int().nonnegative(),
-        complete: z.boolean(),
-      }),
-      description: '补发断线期间的终端输出批次',
-    }),
   ],
   notifications: [
     defineNotification({

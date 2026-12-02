@@ -157,7 +157,6 @@ interface OmpAgentSessionLike {
   waitForIdle?(): Promise<void>
   hasPendingAsyncWork?(): boolean
   settleAsyncWork?(): Promise<void>
-  readonly hasPostPromptWork?: boolean
   readonly hasAdmittedSubmission?: boolean
   readonly queuedMessageCount?: number
   /* 命令表变化（插件装卸、技能 / 命令目录重扫、MCP 提示词上线）；RPC / ACP 宿主靠它重发命令表 */
@@ -826,7 +825,7 @@ async function deliverPrompt(
   images?: readonly { readonly path: string; readonly mime: string; readonly base64: string }[],
 ): Promise<boolean> {
   /* 准备是**同步**的，所以下面那句 prompt 在同一个刻度里发出 —— 晚一个刻度屏幕就多等一帧才真的开始 */
-  const prepared = prepareFor(session, submit, 'turn', images)
+  const prepared = prepareFor(submit, 'turn', images)
   if (skillMessage !== null) {
     return await session.promptCustomMessage(skillMessage as unknown as Record<string, unknown>)
   }
@@ -838,7 +837,6 @@ async function deliverPrompt(
 
 /** SubmitInput → omp 输入：图片 / 普通文件只有这一处（技能展开见 expandSkillMessage） */
 function prepareFor(
-  _session: OmpAgentSessionLike,
   submit: {
     readonly text: string
     readonly images: readonly { readonly path: string; readonly mime: string }[]

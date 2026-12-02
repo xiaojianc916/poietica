@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createCoreKernel } from '@poietica/core-kernel'
+import type { PolicyPreset } from '@poietica/feature-policy/contract'
 import { PolicyServiceToken } from '@poietica/feature-policy/core-api'
 import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
 import { systemClock } from '@poietica/foundation'
@@ -98,7 +99,7 @@ export async function serve(): Promise<void> {
      * 这里只把引擎的入参翻译成它要的形状。产品工具带 spec.approval（分类由它自报），内置工具按名字查表。
      */
     engine.setToolPolicy((tool) => {
-      const preset = (tool.preset ?? settings.get('policy.preset').value) as Parameters<typeof policy.evaluate>[0]
+      const preset = (tool.preset ?? settings.get('policy.preset').value) as PolicyPreset
       const decision =
         tool.approval === undefined
           ? policy.check({

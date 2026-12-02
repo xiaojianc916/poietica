@@ -37,11 +37,11 @@ export default defineCoreModule({
         isDirectory: (p) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false,
       },
       worktree: {
-        create: (input) => createWorktree(input),
-        remove: (input) => removeWorktree(input),
-        list: (repoPath) => listWorktrees(repoPath),
-        diff: (input) => worktreeDiff(input),
-        apply: (input) => applyPatch(input),
+        create: createWorktree,
+        remove: removeWorktree,
+        list: listWorktrees,
+        diff: worktreeDiff,
+        apply: applyPatch,
       },
       worktreesDir: ctx.layout.worktreesDir,
     })

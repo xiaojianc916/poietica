@@ -178,7 +178,7 @@ async function boot(
   const strict = !identity.isPackaged
   const hostRouter = new Router()
   const registry = createServiceRegistry()
-  registry.kernelScope().provide(HostLoggingToken, { level: levelRef.get, setLevel: levelRef.set })
+  registry.kernelScope().provide(HostLoggingToken, { setLevel: levelRef.set })
   const windows = createWindows(logger, identity, opts.paths.resourcesDir)
   const assets = createAssetDispatcher(logger.child({ scope: 'asset' }))
 

@@ -15,8 +15,6 @@ export interface UiLogging {
   readonly logger: Logger
   /** platform 的 ui 功能在 setup 时接上；接上之前的日志先缓存（最多 500 条）。 */
   setSink(sink: (entries: readonly UiLogEntry[]) => void): void
-  level(): LogLevel
-  setLevel(level: LogLevel): void
 }
 export interface UiLoggingOptions {
   /** 打包版由宿主传 info：debug 只在开发版生成，不占 IPC、也不落盘 */
@@ -27,7 +25,7 @@ const FLUSH_MS = 1_000
 const ORDER: Readonly<Record<LogLevel, number>> = { debug: 10, info: 20, warn: 30, error: 40 }
 
 export function createUiLogging(o: UiLoggingOptions = {}): UiLogging {
-  let level: LogLevel = o.level ?? 'debug'
+  const level: LogLevel = o.level ?? 'debug'
   let sink: ((entries: readonly UiLogEntry[]) => void) | undefined
   let buffer: UiLogEntry[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -65,10 +63,6 @@ export function createUiLogging(o: UiLoggingOptions = {}): UiLogging {
     setSink: (s) => {
       sink = s
       flush()
-    },
-    level: () => level,
-    setLevel: (next) => {
-      level = next
     },
   }
 }

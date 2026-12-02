@@ -65,6 +65,15 @@
 
 ## 偏差与裁决
 
+### 2026-12-02 第五轮清理：死方法、恒空状态与零客户端终端补发
+
+- **死方法（接口声明 + 实现都在，零调用点）**：`AutomationsRepository.allOpenRuns`、`LayoutService.setAuxiliaryFullscreen/splitter/splitterRegion`（外壳读 `splitterState` Observable，不读这两个 getter）、`UiLogging.level/setLevel`（UI 日志级别只在创建时定一次，运行中没有写者）、`HostLogging.level`（`CoreSupervisor` 直接用内核的 `levelRef`）、`ComposerStore.setSubmitting` 与 `ComposerState.submitting`、`ThreadsStore.setWorkspace` 与 `ThreadsState.workspaceId`（线程列表一直按全部工作区分组，筛选在归档页本地做）、`SessionRegistry.peek`。删接口与实现；`PolicyService.evaluate/evaluateClassification` 只有 `check` 内部在用，改成直接调 `policy.ts` 的两个函数，服务面只留 `check`。
+- **纯转发**：workspaces 的 `worktree` 端口五个箭头函数改成直接引用 `@poietica/git/worktree` 的函数；review 的 `repository: (cwd) => repositoryOf(cwd)` 改成 `repository: repositoryOf`。
+- **零客户端契约**：`terminal.catchUp` 只有 Host handler 与自己的测试在用；终端界面重连走 `terminal.replay`（返回 `epoch/seq` 与最近 256 KB 输出），从不补批。删契约方法、handler、`TerminalService.catchUp` 与那条测试；协议 88 → 89，快照已重建。
+- **死字段与死参数**：`ApprovalAnswer.selectedLabel`（从未写入或读出）、`OmpAgentSessionLike.hasPostPromptWork`（omp 会话形状里有，但我们从不读）、`prepareFor` 的 `_session` 参数（准备过程不需要会话）。
+- **从未被覆盖的测试缝**：`createViewFrames(frame)` 的注入参数（没有任何测试传过帧函数）收成模块内一次性的 `VIEW_FRAMES`；`terminal-loader` 的 `loadModule` 注入同样零调用，直接 `import('./terminal-store')`。
+- **验证**：`bun run typecheck`、`bun run format:check`、`bun run lint`、受影响包测试与全量 `bun test` 全绿。
+
 ### 2026-12-01 第四轮清理：未接线的运行时机制、零客户端契约与重构化石
 
 - **RuntimePool**：`packages/runtime-manager/src/pool.ts` 全仓只有它自己的测试在用；生产 `ArpEngine.connect` 只起一个 `RuntimeProcess`，工作树路由从未接线。删池、`ManagedRuntime`、`RuntimeProcess.restart()` 与 `pool.test.ts`；ADR-007 的「已做键复用」改为「只起一个 Worker」。

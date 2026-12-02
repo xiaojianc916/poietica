@@ -325,23 +325,6 @@ describe('R-08-15: 输出序号', () => {
     }
   })
 
-  test('catchUp 按 stream-kit 的 epoch/seq 补发', async () => {
-    const { service, ptys } = make()
-    const cwd = tempDir()
-    try {
-      const info = await service.open({ cwd, cols: 80, rows: 24 })
-      ptys[0]!.emitData('a')
-      ptys[0]!.emitData('b')
-      const replay = service.replay(info.terminalId)
-      const caught = service.catchUp(info.terminalId, replay.epoch, 0)
-      expect(caught.complete).toBe(true)
-      expect(caught.batches).toEqual([{ seq: 1, data: 'ab', offset: 0 }])
-      expect(service.catchUp(info.terminalId, replay.epoch, 1).batches).toEqual([])
-    } finally {
-      rmSync(cwd, { recursive: true, force: true })
-    }
-  })
-
   test('replay 的 endOffset 是累计输出长度，不随 256 KB 环裁剪回退', async () => {
     const { service, ptys } = make()
     const cwd = tempDir()

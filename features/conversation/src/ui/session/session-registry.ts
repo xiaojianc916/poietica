@@ -13,8 +13,6 @@ import { createSessionPort } from './session-port'
 export interface SessionRegistry {
   /** 这条对话的端口；已经有就交回同一个对象。 */
   port(threadId: string): AgentSessionPort
-  /** 给「此刻能不能提交」这类判断用：它不该在问一句的时候顺手建出一根端口。 */
-  peek(threadId: string): AgentSessionPort | undefined
   release(threadId: string): void
 }
 
@@ -46,7 +44,6 @@ export function createSessionRegistry({ api, onSubmissions }: SessionRegistryOpt
       held.set(threadId, created)
       return created
     },
-    peek: (threadId) => held.get(threadId),
     release(threadId) {
       held.delete(threadId)
     },

@@ -14,13 +14,6 @@ export interface PolicyCheckInput {
 }
 
 export interface PolicyService {
-  /** 纯裁决，不留痕（要留痕走 check） */
-  evaluate(preset: PolicyPreset, toolName: string, context?: PolicyContext): PolicyDecision
-  evaluateClassification(
-    preset: PolicyPreset,
-    classification: ToolClassification,
-    context?: PolicyContext,
-  ): PolicyDecision
   /**
    * 裁决 + 本会话放行覆盖 + 审计：引擎钩子与 RPC 都走这一条。
    * 「本会话已放行」是策略自己的一条规则（不是调用方的事），所以理由与规则码在这里定。

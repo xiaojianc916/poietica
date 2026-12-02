@@ -81,9 +81,8 @@ export function defineHostModule<C extends Contract>(m: HostModule<C>): HostModu
   return m
 }
 
-/** 内核服务：日志级别。preferences 的 host 模块写，CoreSupervisor 启动 Core 时读。 */
+/** 内核服务：日志级别。preferences 的 host 模块改偏好时调它。 */
 export interface HostLogging {
-  level(): 'debug' | 'info' | 'warn' | 'error'
   setLevel(level: 'debug' | 'info' | 'warn' | 'error'): void
 }
 export const HostLoggingToken: ServiceToken<HostLogging> = defineServiceToken<HostLogging>(KERNEL_OWNER, 'HostLogging')

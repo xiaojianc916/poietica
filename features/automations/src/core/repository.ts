@@ -169,7 +169,6 @@ export interface AutomationsRepository {
   latestRun(automationId: string): AutomationRun | null
   openRun(automationId: string): AutomationRun | null
   openRunsByThread(threadId: string): AutomationRun[]
-  allOpenRuns(): AutomationRun[]
   failOpenRuns(message: string, settledAt: number): void
   listEnabled(): Automation[]
   trimRuns(automationId: string): void
@@ -492,12 +491,6 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
            WHERE thread_id = ? AND outcome IN ('running','awaiting')`,
         )
         .all(threadId) as RunRow[]
-      return rows.map(toRun)
-    },
-    allOpenRuns() {
-      const rows = db
-        .prepare<RunRow>(`SELECT ${RUN_COLUMNS} FROM automations_runs WHERE outcome IN ('running','awaiting')`)
-        .all() as RunRow[]
       return rows.map(toRun)
     },
     failOpenRuns(message, settledAt) {
