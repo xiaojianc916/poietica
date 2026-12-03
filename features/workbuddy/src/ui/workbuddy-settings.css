@@ -24,22 +24,6 @@
     gap: 10px;
   }
 
-  .workbuddy-account__mark {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    inline-size: 18px;
-    block-size: 18px;
-    margin-block-start: 1px;
-  }
-
-  .workbuddy-account__mark svg {
-    inline-size: 16px;
-    block-size: 16px;
-    color: var(--ui-success);
-  }
-
   .workbuddy-account__identity {
     display: flex;
     flex: 1;
@@ -129,7 +113,6 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin-inline-start: 28px;
   }
 
   .workbuddy-account__muted,
@@ -287,5 +270,19 @@
 
   .workbuddy-login__waiting {
     color: var(--ui-muted-foreground);
+  }
+}
+
+@layer overrides {
+  /*
+   * 首选只由右侧星标表达：选中态填实（图标自己的 fill）并取琥珀色。它同时是
+   * aria-disabled（再点没有意义），所以这里收回禁用态的降透明，颜色才读得出已选中。
+   * 这一条必须在 utilities 之后：按钮的 ghost 悬停字色是工具类，功能层压不住它。
+   */
+  .workbuddy-account__action[aria-pressed='true'],
+  .workbuddy-account__action[aria-pressed='true']:hover,
+  .workbuddy-account__action[aria-pressed='true']:focus-visible {
+    color: var(--ui-warning);
+    opacity: 1;
   }
 }

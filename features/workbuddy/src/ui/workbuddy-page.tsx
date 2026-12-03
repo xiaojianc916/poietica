@@ -15,7 +15,7 @@ import {
 } from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
 import { useFeatureStore } from '@poietica/ui-kernel'
-import { CalendarCheck, CheckCircle2, LoaderCircle, LogIn, Plus, Star, Trash2 } from 'lucide-react'
+import { CalendarCheck, LoaderCircle, LogIn, Plus, Star, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkBuddyAccount, WorkBuddyCheckinOutcome, WorkBuddySnapshot, WorkBuddyUsageWindow } from '../contract'
 import type { WorkBuddyApi } from './api'
@@ -62,63 +62,6 @@ function usageLine(window: WorkBuddyUsageWindow): string {
           .filter((part) => part !== null)
           .join(' / ')
   return [window.name, value].filter((part) => part !== null).join(' · ')
-}
-
-const CREDITS_WINDOW = 'Credits'
-const EXTRA_CREDITS_WINDOW = 'Extra credits'
-
-/** 套餐积分与额外积分在界面上合成一格；Core 仍保留两格，选号要读各自的消耗与到期。 */
-function isCreditWindow(window: WorkBuddyUsageWindow): boolean {
-  return window.name === CREDITS_WINDOW || window.name === EXTRA_CREDITS_WINDOW
-}
-
-/** 只有每一格都给得出这个数才相加 —— 缺一格就说明总账算不出来，不拿 0 冒充。 */
-function sumIfKnown(values: readonly (number | null)[]): number | null {
-  let total = 0
-  for (const value of values) {
-    if (value === null) return null
-    total += value
-  }
-  return total
-}
-
-/** 决定账号停不停的那一格先说话：它上面的到期批次是整号最早作废的那批。 */
-function blockingCredit(windows: readonly WorkBuddyUsageWindow[]): WorkBuddyUsageWindow | undefined {
-  return windows.find((window) => !window.aside) ?? windows[0]
-}
-
-function mergeCreditWindows(windows: readonly WorkBuddyUsageWindow[]): readonly WorkBuddyUsageWindow[] {
-  const credits = windows.filter(isCreditWindow)
-  const primary = credits[0]
-  if (credits.length < 2 || primary === undefined) return windows
-  const remaining = sumIfKnown(credits.map(remainingOf))
-  const limit = sumIfKnown(credits.map((window) => window.limit))
-  const displays = credits.map((window) => window.display)
-  const display = displays.every((value) => value !== null) ? displays.join(' + ') : null
-  /* amount 是已用，界面的 remainingOf 从 limit - amount 倒推剩余；两格都算得出时才给。 */
-  const amount = remaining === null || limit === null ? null : Math.max(0, limit - remaining)
-  const blocking = blockingCredit(credits)
-  const merged: WorkBuddyUsageWindow = {
-    ...primary,
-    name: CREDITS_WINDOW,
-    used: null,
-    amount,
-    limit,
-    balance: remaining !== null && amount === null ? remaining : null,
-    display: amount === null ? display : null,
-    runsOutAt: blocking?.runsOutAt ?? primary.runsOutAt,
-    runsOut: blocking?.runsOut ?? null,
-    refused: blocking?.refused ?? false,
-    aside: false,
-    notModels: null,
-  }
-  let inserted = false
-  return windows.flatMap((window) => {
-    if (!isCreditWindow(window)) return [window]
-    if (inserted) return []
-    inserted = true
-    return [merged]
-  })
 }
 
 /** 还要等多久：冷却中的号在徽标里说人话，而不是只挂一个「不可用」。 */
@@ -169,35 +112,36 @@ function CreditsView({ account }: { readonly account: WorkBuddyAccount }) {
       account.kind === 'api_key' ? 'API Key 账号不提供积分读数。' : (usage.error ?? '上游没有返回积分窗口。')
     return <p className="workbuddy-account__muted">{empty}</p>
   }
+
+  /*
+   * 一个账号只画一格积分：先画决定停号的那格（有 Total credits 时就是它，本身已是
+   * 套餐与额外积分的合计），其余明细不再重复；单格账号、老缓存也只会画这一格。
+   */
+  const primary = usage.windows.find((window) => !window.aside) ?? usage.windows[0]
+  if (primary === undefined) return null
+  const percent = windowPercent(primary)
   return (
-    <>
-      {mergeCreditWindows(usage.windows).map((window) => {
-        const percent = windowPercent(window)
-        return (
-          <div className="workbuddy-credit" key={window.name}>
-            <div className="workbuddy-credit__line">
-              <span>{usageLine(window)}</span>
-              <span className="workbuddy-credit__marks">
-                {window.runsOut === null ? null : <span>{`${CREDIT_FORMAT.format(window.runsOut)} 积分即将到期`}</span>}
-                {window.refused ? <span className="workbuddy-badge workbuddy-badge--warning">已用尽</span> : null}
-              </span>
-            </div>
-            {percent === null ? null : (
-              <div
-                aria-label={`${window.name} 剩余 ${String(Math.round(percent))}%`}
-                aria-valuemax={100}
-                aria-valuemin={0}
-                aria-valuenow={Math.round(percent)}
-                className="workbuddy-credit__track"
-                role="progressbar"
-              >
-                <span style={{ inlineSize: `${String(percent)}%` }} />
-              </div>
-            )}
-          </div>
-        )
-      })}
-    </>
+    <div className="workbuddy-credit">
+      <div className="workbuddy-credit__line">
+        <span>{usageLine(primary)}</span>
+        <span className="workbuddy-credit__marks">
+          {primary.runsOut === null ? null : <span>{`${CREDIT_FORMAT.format(primary.runsOut)} 积分即将到期`}</span>}
+          {primary.refused ? <span className="workbuddy-badge workbuddy-badge--warning">已用尽</span> : null}
+        </span>
+      </div>
+      {percent === null ? null : (
+        <div
+          aria-label={`${primary.name} 剩余 ${String(Math.round(percent))}%`}
+          aria-valuemax={100}
+          aria-valuemin={0}
+          aria-valuenow={Math.round(percent)}
+          className="workbuddy-credit__track"
+          role="progressbar"
+        >
+          <span style={{ inlineSize: `${String(percent)}%` }} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -320,13 +264,6 @@ function AccountRow({
   return (
     <article className="workbuddy-account">
       <div className="workbuddy-account__head">
-        <span
-          aria-hidden="true"
-          className="workbuddy-account__mark"
-          data-preferred={account.preferred ? 'true' : undefined}
-        >
-          {account.preferred ? <CheckCircle2 /> : null}
-        </span>
         <div className="workbuddy-account__identity">
           <strong>{account.label}</strong>
           <span className="workbuddy-badge">
