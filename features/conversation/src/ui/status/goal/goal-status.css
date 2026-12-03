@@ -1,0 +1,83 @@
+@layer components.features {
+  /* 卡面那圈线照 ZCode 的 --color-border：#414141（浅色 #e6e6e6）。
+     写在这里而不是只靠 menu.css 的 .ds-menu-card：那份 CSS 是菜单的分块，状态胶囊只用
+     Popover 时那块不一定已经加载，border 会退回 base 的 --ui-divider。 */
+  .conversation-status-goal-popover {
+    border-color: var(--ui-menu-border);
+  }
+
+  .goal-status-card {
+    padding: 8px;
+    background: var(--cp-goal-bar-surface);
+  }
+
+  .goal-status-card__objective {
+    margin: 0;
+    padding: 8px 8px 0;
+    color: var(--cp-goal-bar-primary);
+    font-size: var(--cp-font-label);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .goal-status-card__footer {
+    display: flex;
+    min-block-size: 32px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px;
+    color: var(--cp-goal-bar-tertiary);
+    font-size: var(--cp-font-micro);
+    line-height: 1.4;
+  }
+
+  .goal-status-card__elapsed {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .goal-status-card__action {
+    display: inline-flex;
+    block-size: 24px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--cp-goal-bar-secondary);
+    font: inherit;
+    font-size: var(--cp-font-label);
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .goal-status-card__action svg {
+    flex: none;
+  }
+
+  .goal-status-card__action:focus-visible {
+    outline: var(--cp-px) solid var(--cp-accent);
+    outline-offset: var(--cp-px);
+  }
+
+  .goal-status-card__action:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .goal-status-card__action:hover:not(:disabled) {
+    background: var(--cp-goal-bar-hover);
+    color: var(--cp-goal-bar-primary);
+  }
+
+  .goal-status-card__error {
+    margin: 0;
+    padding: 0 8px 8px;
+    color: var(--cp-goal-bar-error);
+    font-size: var(--cp-font-micro);
+    line-height: 1.4;
+  }
+}

@@ -35,10 +35,15 @@
       border-color 150ms ease-in-out;
   }
 
+  /* ZCode 的触发器：悬停/展开只把输入卡底兑成 50% 墨，卡面下方的输入卡透出来，
+     不是换一块更亮的实色（截图里展开后的胶囊比输入卡更暗，不是更亮）。 */
+  .conversation-status-bar__chip:hover {
+    border-color: var(--ui-input-border-hover);
+  }
+
   .conversation-status-bar__chip:hover,
   .conversation-status-bar__chip[data-popup-open] {
-    border-color: var(--ui-input-border-hover);
-    background: var(--cp-input-hover);
+    background: color-mix(in srgb, var(--ui-input-surface) 50%, transparent);
   }
 
   .conversation-status-bar__chip:focus-visible {
@@ -50,6 +55,29 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* 目标胶囊：ZCode 的三格 —— 图标、目标正文（超出淡出）、状态副字；最宽 16rem。 */
+  .conversation-status-bar__chip--goal {
+    max-inline-size: 16rem;
+    padding-inline: 8px 10px;
+  }
+
+  .conversation-status-bar__goal-label {
+    flex: 0 1 auto;
+    text-overflow: clip;
+  }
+
+  .conversation-status-bar__goal-label--overflow {
+    mask-image: linear-gradient(to right, black calc(100% - 1rem), transparent);
+  }
+
+  .conversation-status-bar__secondary {
+    flex: none;
+    color: var(--cp-ink-subtle);
+    font-size: var(--cp-font-micro);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
   }
 
   .conversation-status-bar__added {

@@ -40,7 +40,7 @@ import {
 import type { SubmissionAttachment, Thread } from '../../contract'
 import { slashCommands, threadHeaderItems } from '../../ui-api'
 import { takeComposerFocus } from '../composer-handoff'
-import { ConversationStatusBar, EntryNotices, type GoalActions, GoalBar, useGoalActions } from '../status'
+import { ConversationStatusBar, EntryNotices, type GoalActions, useGoalActions } from '../status'
 import { ThreadTitleMenu } from '../threads'
 import type { PreparedThread } from '../timeline'
 import { type AssistantSession, TranscriptView, useAssistantInteractions, useAssistantSession } from '../timeline'
@@ -165,8 +165,6 @@ function AssistantDock({
 
   return (
     <div className="assistant-surface__composer">
-      {live && goal !== undefined ? <GoalBar actions={goalActions} goal={goal} /> : null}
-
       {failure === null || dismissed ? null : (
         <Banner
           {...(recoverable === null
@@ -184,8 +182,15 @@ function AssistantDock({
       {/* 输入区上沿的两条前置条件：连不上 agent / 还没选项目。 */}
       <ComposerPreconditions controlsFailure={controlsFailure} onRetryControls={onRetryControls} />
 
-      {/* ZCode 的同一排状态胶囊：只在会话态出现，收在输入卡正上方。 */}
-      {live ? <ConversationStatusBar threadId={threadId} workspaceId={workspaceId} /> : null}
+      {/* ZCode 的同一排状态胶囊：只在会话态出现，收在输入卡正上方；目标排在最前。 */}
+      {live ? (
+        <ConversationStatusBar
+          goal={goal}
+          goalActions={goalActions}
+          threadId={threadId}
+          workspaceId={workspaceId}
+        />
+      ) : null}
 
       <AssistantComposer
         approval={approval}

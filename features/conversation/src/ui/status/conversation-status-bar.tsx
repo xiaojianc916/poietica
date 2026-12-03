@@ -1,12 +1,10 @@
+import type { SessionGoal } from '@poietica/conversation-kit/model'
 import { AgentFace, agentColor, useSecond } from '@poietica/conversation-kit/primitives'
 import type { BackgroundTaskItem, BackgroundTaskStatus, TodoItem } from '@poietica/conversation-kit/timeline'
 import {
   FileTypeMark,
   GitBranchPicker,
   type GitBranchPickerProps,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
 } from '@poietica/design-system'
 import { fileNameOf } from '@poietica/design-system/prose'
 import { useWorkspacesView, WorkspacesUiToken } from '@poietica/feature-workspaces/ui-api'
@@ -25,7 +23,7 @@ import {
   SquareTerminal,
   Upload,
 } from 'lucide-react'
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   useWorkspaceGitFacts,
   type WorkspaceGitFacts,
@@ -44,6 +42,8 @@ import {
 } from '../timeline'
 import { type AgentRow, agentRows } from './agent-rows'
 import './conversation-status-bar.css'
+import { type GoalActions, GoalStatusChip } from './goal/goal-status'
+import { StatusChipPopover } from './status-chip'
 import { type StatusChip, statusChipsOf } from './status-chips'
 
 /*
@@ -62,9 +62,13 @@ const AGENT_STATUS_LABEL: Record<BackgroundTaskStatus, string> = {
 }
 
 export function ConversationStatusBar({
+  goal,
+  goalActions,
   threadId,
   workspaceId,
 }: {
+  readonly goal: SessionGoal | undefined
+  readonly goalActions: GoalActions
   readonly threadId: string
   readonly workspaceId: string | undefined
 }) {
@@ -94,12 +98,14 @@ export function ConversationStatusBar({
     void commands.execute('review.openChanges').catch(() => undefined)
   }, [commands])
 
-  if (chips.length === 0) {
+  const showGoal = goal !== undefined && goal.status !== 'complete'
+  if (!showGoal && chips.length === 0) {
     return null
   }
 
   return (
     <div className="conversation-status-bar">
+      {showGoal ? <GoalStatusChip actions={goalActions} goal={goal} /> : null}
       {chips.map((chip) => {
         switch (chip.kind) {
           case 'git':
@@ -127,41 +133,6 @@ export function ConversationStatusBar({
         }
       })}
     </div>
-  )
-}
-
-/*
- * 胶囊与卡的共同外壳：触发器就是胶囊本身；卡传送到 body，挂上 data-assistant-skin 才拿得到
- * --cp-* 字阶与墨色。children 收到 close，动作办完就收起卡。
- */
-function StatusChipPopover({
-  ariaLabel,
-  children,
-  trigger,
-}: {
-  readonly ariaLabel: string
-  readonly children: (close: () => void) => ReactNode
-  readonly trigger: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const close = useCallback(() => {
-    setOpen(false)
-  }, [])
-
-  return (
-    <Popover onOpenChange={setOpen} open={open}>
-      <PopoverTrigger aria-label={ariaLabel} className="conversation-status-bar__chip" type="button">
-        {trigger}
-      </PopoverTrigger>
-      <PopoverContent
-        className="ds-menu-card conversation-status-card w-[23rem] max-w-[calc(100vw-2rem)] rounded-xl p-0"
-        data-assistant-skin
-        side="top"
-        sideOffset={8}
-      >
-        {children(close)}
-      </PopoverContent>
-    </Popover>
   )
 }
 
