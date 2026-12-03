@@ -63,9 +63,17 @@ function argPhases(input: OmpToolInput<'todo'> | undefined): readonly OmpTodoPha
   }))
 }
 
+/* `done` / `rm` / `drop` 的 task 可以是单个字符串，也可以是一串；一串只说数量，别把整张清单塞进折叠行。 */
+function todoTargetLabel(input: OmpToolInput<'todo'> | undefined): string {
+  const target = input?.task
+  const targets = (typeof target === 'string' ? [target] : (target ?? [])).filter((one) => one !== '')
+  if (targets.length > 1) return `${String(targets.length)} 项任务`
+  return targets[0] ?? given(input?.phase) ?? ''
+}
+
 export const todoView: Handler<'todo'> = (ctx) => {
   const op = given(ctx.input?.op) ?? 'view'
-  const task = given(ctx.input?.task) ?? ctx.input?.phase ?? ''
+  const task = todoTargetLabel(ctx.input)
   // 产出的 phases 是落定后的清单（正本）；还没有产出时才照入参画。
   const board = checklistOf(ctx.details?.phases ?? [])
   const drawn = board === '' ? checklistOf(argPhases(ctx.input)) : board

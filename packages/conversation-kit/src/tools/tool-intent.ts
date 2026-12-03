@@ -23,6 +23,12 @@ const VERB: Record<ToolKind, string | null> = {
 
 const CLAMP = 160
 
+/* 工具入参来自模型，字段类型偶尔会和 omp 的 schema 不一致（真实故障：todo 的 task 给了数组）。
+ * 折叠行是兜底界面，不能因为一个畸形字段把整块时间线换成错误页 —— 非字符串一律当作没写。 */
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
 export function clampToLine(full: string): string | null {
   const cut = full.indexOf('\n')
   const said = (cut === -1 ? full : full.slice(0, cut)).trim()
@@ -40,11 +46,12 @@ type ToolLineSource = Pick<ToolCallTimelineItem, 'kind' | 'locations' | 'subject
 }
 
 export function sayToolLine(item: ToolLineSource): string | null {
-  const said = item.subject.trim()
+  const said = textOf(item.subject).trim()
   const tail = said === item.locations[0]?.path ? basename(said) : said
+  const headline = textOf(item.headline)
 
-  if (item.headline !== undefined && item.headline !== '') {
-    return clampToLine(item.headline)
+  if (headline !== '') {
+    return clampToLine(headline)
   }
 
   const verb = VERB[item.kind]
@@ -67,7 +74,7 @@ export function readToolLine(item: ToolLineSource): string {
   if (item.kind === 'fetch') {
     return '抓取网页'
   }
-  return item.title || '调用工具'
+  return textOf(item.title) || '调用工具'
 }
 
 export function sayToolCount(kind: ToolKind, count: number): string {

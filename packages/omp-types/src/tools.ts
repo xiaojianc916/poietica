@@ -121,7 +121,8 @@ export interface OmpLspToolInput {
 
 export interface OmpTodoToolInput {
   readonly op?: string
-  readonly task?: string
+  /** `done` / `rm` / `drop` 可一次点一串任务；omp 的 schema 是 `string | string[]`。 */
+  readonly task?: string | readonly string[]
   readonly phase?: string
   readonly items?: readonly string[]
   /** init 的分段清单：每段一组任务。 */

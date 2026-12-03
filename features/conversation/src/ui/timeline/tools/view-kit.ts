@@ -87,7 +87,7 @@ export const at = (value: string): string => `\`${value}\``
  * 判据与 omp 的 schema 一致：空串等于没写。
  */
 export const given = (value: string | undefined): string | undefined =>
-  value === undefined || value === '' ? undefined : value
+  typeof value !== 'string' || value === '' ? undefined : value
 
 /** 「一个或一串」的入参写法（`pr`、`changes`、`type`）：字符串与数组都收成非空列表。 */
 export function listOf(value: string | readonly string[] | undefined): readonly string[] {
