@@ -387,6 +387,22 @@ describe('WorkBuddy 账号休息状态机', () => {
     h.close()
   })
 
+  test('模型侧状态（400 11133）不休息：换号试一次就够，谁都别歇', async () => {
+    const h = seed()
+    const options = await started(h)
+    options.onAccountFailure?.('a1', {
+      kind: 'model_state',
+      status: 400,
+      signIn: 'kept',
+      resetAt: NOW + 30 * 60 * 1000,
+      model: 'deepseek-v4.1-flash',
+    })
+    /* 上游就算写了重置时刻也不歇：这不是这个号的额度或状态 */
+    expect(h.repository.get('a1')?.restUntil).toBe(0)
+    expect((await options.accounts()).accounts.map((account) => account.id)).toEqual(['a1'])
+    h.close()
+  })
+
   test('限流 1 分钟起、连续命中翻倍，封顶 30 分钟；成功一次就清零', async () => {
     const h = seed()
     const options = await started(h)

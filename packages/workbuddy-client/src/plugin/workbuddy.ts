@@ -62,6 +62,12 @@ const SIGN_IN_MS = 5 * 60 * 1000
 const EARLY_MS = 60 * 1000 // a token this close to its end is refreshed before a request
 const LEAD_MS = 5 * 60 * 1000 // and this close, magpie renews it ahead of time (auth.refresh)
 const KEEP_RENEWED_MS = 60 * 1000 // how long a refresh's result answers for the old refresh token
+/*
+ * 另一个进程可能正在存它刚换到的令牌：WorkBuddy 把刷新令牌按「已花掉」拒了之后，
+ * 按这几个间隔再读一遍库（0.2.52 / plugins#1909）。两个进程同时花掉了同一个令牌，
+ * 被 WorkBuddy 答的那一个稍后才把结果存下去。
+ */
+const SETTLE_MS = [250, 500, 750]
 const AHEAD_MS = 10 * 86400 * 1000 // 登录这么接近尾声就在请求前续期：访问令牌活 28 天，刷新令牌 30 天
 const LONG_MS = 2 * AHEAD_MS // 签成这么长寿命的令牌才提前续；短令牌仍按 EARLY_MS，免得刚续完又该续
 // 长寿命登录的访问令牌发出这么久后也在请求前续一次，照 WorkBuddy 桌面端每次启动都续的做法：
@@ -450,7 +456,7 @@ function refreshable(a: Auth) {
 
 // renew spends a's refresh token, once: those who come while it runs, or
 // within KEEP_RENEWED_MS of it, get what it gave. save keeps the result.
-function renew(site: Site, a: Auth, save?: (next: Auth) => Promise<void> | void) {
+function renew(site: Site, a: Auth, save?: (next: Auth) => Promise<unknown>) {
   const key = `${site.id}\n${a.refresh}`
   const done = renewed.get(key)
   if (done && Date.now() - done.at < KEEP_RENEWED_MS) return Promise.resolve(merged(a, done.next))
@@ -472,12 +478,75 @@ function renew(site: Site, a: Auth, save?: (next: Auth) => Promise<void> | void)
       if (!got?.accessToken) throw Object.assign(new Error('WorkBuddy gave no refreshed token'), { bare: true })
       const next = merge(a, got)
       renewed.set(key, { next, at: Date.now() })
-      await save?.(next)
+      // 只有 WorkBuddy 给了另一个令牌才落库：换回来的还是同一个，存了也没有新东西，
+      // 而一次存会让宿主把每份登录重读一遍（插件 0.2.46 / plugins#1670）
+      if (renewedTokens(a, next)) await save?.(next)
       return next
     })().finally(() => renewing.delete(key))
     renewing.set(key, r)
   }
   return r.then((next) => merged(a, next))
+}
+
+/** next 里有没有另一个令牌：只重新算出来的到期时刻不算一次新登录（0.2.46）。 */
+function renewedTokens(a: Auth, next: Auth): boolean {
+  return (['access', 'refresh', 'domain', 'tokenType'] as const).some((k) => (a[k] ?? '') !== (next[k] ?? ''))
+}
+
+/** 刷新结果没存下去的续期，按站点与它花掉的那个刷新令牌记（0.2.52 / plugins#1909）。 */
+const unsavedSignIns = new Map<string, Auth>()
+
+/**
+ * 把续期结果存进宿主，试三次：WorkBuddy 已经把被替换的刷新令牌花掉了，一次没存进去，
+ * 下一次续期就会被拒、账号被标成掉线（plugins#1909）。存不下的写一行日志，并按花掉的
+ * 刷新令牌留着，下一次使用时再存。true = 存下了。
+ */
+async function saveRenewed(
+  site: Site,
+  client: AuthStore | null | undefined,
+  next: Auth,
+  spent?: string,
+): Promise<boolean | undefined> {
+  if (typeof client?.auth?.set !== 'function') return undefined
+  let why: unknown
+  for (let i = 0; i < 3; i++) {
+    if (i) await sleep(100 * i)
+    try {
+      await client.auth.set({ path: { id: site.id }, body: next })
+      return true
+    } catch (e) {
+      why = e
+    }
+  }
+  try {
+    await client.app?.log?.({
+      body: {
+        service: site.id,
+        level: 'error',
+        message: `saving the renewed ${site.name} sign-in: ${why instanceof Error ? why.message : String(why)}; tried again at its next use`,
+      },
+    })
+  } catch {}
+  if (spent) {
+    unsavedSignIns.set(`${site.id}\n${spent}`, next)
+    if (unsavedSignIns.size > 32) unsavedSignIns.delete(unsavedSignIns.keys().next().value as string)
+  }
+  return false
+}
+
+/** 从 a（库里那份登录）起、没存下的最新续期，以及它记在哪几个键下；没有就是 undefined。 */
+function unsavedFor(site: Site, a: Auth): { next: Auth; keys: string[] } | undefined {
+  let next: Auth | undefined
+  const keys: string[] = []
+  for (let r = a.refresh, i = 0; r && i < 16; i++) {
+    const k = `${site.id}\n${r}`
+    const got = unsavedSignIns.get(k)
+    if (!got) break
+    keys.push(k)
+    next = got
+    r = got.refresh
+  }
+  return next && { next, keys }
 }
 
 // merged is a with the tokens another's refresh gave over it.
@@ -494,6 +563,12 @@ const TOKEN_FIELDS = ['access', 'refresh', 'expires', 'refreshExpiresAt', 'domai
 // has ended, leaves the access token there is. Its failures are worded as
 // the built-in's (wbFresh), "WorkBuddy" on both sites.
 async function fresh(site: Site, client: AuthStore | null, a: Auth) {
+  // 一次没存下的续期：接着用它，并在这次把它存下来 —— 库里还是它花掉的那个令牌
+  const unsaved = client && a.source !== 'desktop' ? unsavedFor(site, a) : undefined
+  if (unsaved) {
+    a = merged(a, unsaved.next)
+    if (await saveRenewed(site, client, a)) for (const k of unsaved.keys) unsavedSignIns.delete(k)
+  }
   const early = !stale(a)
   const key = aheadKey(site, a)
   if (early && !ahead(a)) return a
@@ -503,12 +578,11 @@ async function fresh(site: Site, client: AuthStore | null, a: Auth) {
     throw new Error('this WorkBuddy account is signed out; sign in again')
   }
   try {
-    const next = await renew(site, a, async (n) => {
-      try {
-        await client?.auth?.set?.({ path: { id: site.id }, body: n })
-      } catch {}
-    })
-    aheadHeld.delete(key)
+    const next = await renew(site, a, (n) => saveRenewed(site, client, n, a.refresh))
+    // 提前续期换回来的还是同一个访问令牌，就什么也没续：按失败那样按住它，
+    // 免得下一次使用（列目录、发请求）立刻又去问 WorkBuddy（0.2.46）
+    if (early && next.access === a.access) aheadFailed(key)
+    else aheadHeld.delete(key)
     return next
   } catch (e) {
     if (early) aheadFailed(key)
@@ -526,14 +600,23 @@ async function refreshed(site: Site, auth: Auth) {
   if (auth?.type !== 'oauth' || auth.source === 'desktop' || !auth.access || !auth.refresh) return undefined
   // a refresh token that has ended is said plainly, never as signIn
   // "expired": the built-in never marked a WorkBuddy account
-  if (!refreshable(auth)) throw new Error('this WorkBuddy account is signed out; sign in again')
-  let next: Auth
-  try {
-    next = await renew(site, auth)
-  } catch (e) {
-    const t = thrown(e)
-    if (t?.bare) throw e
-    throw new Error(`WorkBuddy token refresh: ${t?.said ?? t?.message ?? e}`)
+  //
+  // a renewal whose save failed, the store still holding the token it
+  // spent (plugins#1909): given as it is, or renewed from its own token
+  // when near its end. magpie saves what this gives.
+  const unsaved = unsavedFor(site, auth)
+  let next: Auth | undefined = unsaved && merged(auth, unsaved.next)
+  if (unsaved) for (const k of unsaved.keys) unsavedSignIns.delete(k)
+  if (!next || (next.expires && next.expires - Date.now() <= LEAD_MS)) {
+    const a = next ?? auth
+    if (!refreshable(a)) throw new Error('this WorkBuddy account is signed out; sign in again')
+    try {
+      next = await renew(site, a)
+    } catch (e) {
+      const t = thrown(e)
+      if (t?.bare) throw e
+      throw new Error(`WorkBuddy token refresh: ${t?.said ?? t?.message ?? e}`)
+    }
   }
   const out: Auth = {}
   for (const k of TOKEN_FIELDS) if (k in next && next[k] !== auth[k]) out[k] = next[k]
@@ -2882,15 +2965,22 @@ async function reissued(
     }
     return { why: `${site.name} desktop's own sign-in is the one refused`, kind: 'unknown' }
   }
-  const newer = async () => {
-    const now = await getAuth().catch(() => null)
-    return now?.type === 'oauth' &&
-      now.source !== 'desktop' &&
-      now.access &&
-      now.access !== began &&
-      now.access !== a.access
-      ? now
-      : null
+  // settle：WorkBuddy 刚把刷新令牌按已花掉拒了，另一个进程可能正在存它换到的结果，
+  // 所以先把库再读一会儿（SETTLE_MS），再把这个登录当成没了（0.2.52 / plugins#1909）
+  const newer = async (settle = false) => {
+    for (const ms of settle ? [0, ...SETTLE_MS] : [0]) {
+      if (ms) await sleep(ms)
+      const now = await getAuth().catch(() => null)
+      if (
+        now?.type === 'oauth' &&
+        now.source !== 'desktop' &&
+        now.access &&
+        now.access !== began &&
+        now.access !== a.access
+      )
+        return now
+    }
+    return null
   }
   const saved = await newer()
   if (saved) return { a: saved }
@@ -2900,17 +2990,13 @@ async function reissued(
       kind: 'nothing to renew with',
     }
   try {
-    const next = await renew(site, a, async (n) => {
-      try {
-        await client?.auth?.set?.({ path: { id: site.id }, body: n })
-      } catch {}
-    })
+    const next = await renew(site, a, (n) => saveRenewed(site, client, n, a.refresh))
     return next.access !== a.access ? { a: next } : { why: 'renewing it gave the same token', kind: 'unknown' }
   } catch (e) {
     const t = thrown(e)
     if (refreshRefused(e)) {
-      // spent by someone else, who saved what it gave
-      const saved = await newer()
+      // 被别的进程花掉了，那一个正在把它换到的存下来
+      const saved = await newer(true)
       if (saved) return { a: saved }
       return { why: `it refused the refresh token too (${t.said ?? t.message})`, kind: 'refresh refused' }
     }
@@ -3177,35 +3263,67 @@ const compact = (n: number): string =>
 // ~/.config/magpie otherwise. No endpoint reports the window; a ledger that
 // cannot be read yields no window rather than a made-up one.
 
-// A window: the build's ledger rows it counts (provider), the cap it reports
-// against, and how deep its display rounds. Two builds, two windows, two
-// caps: the same phone number can be signed in to both, and their ledgers
-// stay apart — one build's spending must not fill the other's window.
+// A window: the build's ledger rows it counts (provider), the model and the
+// ids that share its window (model, aliases), the cap it reports against, and
+// how deep its display rounds. Two builds, two windows, two caps: the same
+// phone number can be signed in to both, and their ledgers stay apart — one
+// build's spending must not fill the other's window.
 //
-// The China cap is measured, not the vendor's word: about 2e8, from two
-// accounts refused at 200.39M and 200.49M on 2026-11-02. It is an estimate —
-// this ledger is one machine's, so an account also spent elsewhere reads
-// short — and the card says so (a tilde, "(est.)"). It is shown only, set
-// aside (see the card below): a cap gone stale costs a wrong percentage,
-// never a model wrongly rested. A refusal in force still reads the window
-// full whatever the sum says, and that card is the vendor's own.
+// WorkBuddy AI's window is the ledger's sum against 1e8, shown as an estimate
+// and set aside. The China build's shows only WorkBuddy's refusal (0.2.49):
+// the sum against the measured 2e8 read wrong for the accounts it was shown
+// to, and the credits meter is the vendor's exact count there. A refusal in
+// force still reads the window full whatever the sum says, and that card is
+// the vendor's own.
+// the model the window is counted for; -sg shares it (each window names both
+// in its card, so magpie's exact match finds every id it limits)
+const FREE_WINDOW_MODEL = 'deepseek-v4.1-flash'
+
+/** 一格免费窗口的规格：数哪个站的行、哪些 id 共用、上限与显示。 */
+interface FreeWindow {
+  readonly provider: string
+  readonly model: string
+  readonly aliases: readonly string[]
+  readonly cap: number
+  readonly name: string
+  readonly refusedName: string
+  readonly short: string
+  readonly unit: string
+  /** 只认上游的拒绝，不拿账本求和出卡片（国内站，0.2.49）。 */
+  readonly refusedOnly?: boolean
+}
+
 const FREE_WINDOW_CN = {
   provider: 'workbuddy',
+  model: FREE_WINDOW_MODEL,
+  aliases: ['deepseek-v4.1-flash-sg'],
   cap: 2e8,
   name: 'deepseek-v4.1-flash tokens (est.)',
   // 上游拒绝时卡片上的样子：拒绝是确切读数，不带估算
   refusedName: 'deepseek-v4.1-flash tokens',
   short: '~200M',
   unit: '',
-}
+  /*
+   * 国内站只认上游的拒绝，不拿本机账本的求和当卡片（0.2.49）：
+   *   - 账本漏掉账号在 WorkBuddy 自己的客户端或别的机器上的用量（#641：一个号被读到 99%，
+   *     其实还有 2,457 积分，从没被拒绝过）；
+   *   - 2026-11-30 两个积分全花光的号被求和卡片读成「还剩 40%」（Dazzle_sys on X）。
+   * 国内站这个模型是按积分计费的，积分表才是 WorkBuddy 自己的精确读数；只有拒绝时，
+   * 卡片说 100% 与上游给的重置时刻。求和卡片从 0.2.12 到 0.2.48 存在过，现在只在
+   * 服务商开关打开时才有（0.2.50），本产品没有本机账本，所以没有这一格开关。
+   */
+  refusedOnly: true,
+} satisfies FreeWindow
 const FREE_WINDOW_AI = {
   provider: 'workbuddy-ai',
+  model: FREE_WINDOW_MODEL,
+  aliases: ['deepseek-v4.1-flash-sg'],
   cap: 1e8,
   name: 'deepseek-v4.1-flash tokens (est.)',
   refusedName: 'deepseek-v4.1-flash tokens',
   short: '~100M',
   unit: '',
-}
+} satisfies FreeWindow
 const FREE_WINDOW_SPAN = 24 * 3600 * 1000
 // The lead: how far back of an edge the read goes on. A chain read from a row
 // that opens a window needs the window the span makes of the rows above it,
@@ -3218,10 +3336,6 @@ const FREE_WINDOW_LEAD = 86400 * 1000
 // earlier row began at most 24h before it, and so ended 24h after it at the
 // latest. This is one of the two edges the ledger itself spells out.
 const FREE_WINDOW_GAP = FREE_WINDOW_SPAN
-// the model the window is counted for; -sg shares it
-const FREE_WINDOW_MODEL = 'deepseek-v4.1-flash'
-// both ids, so magpie's exact match finds the -sg one too
-const FREE_WINDOW_MODELS = ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-sg']
 
 // windowOffset is the UTC offset a refusal spells out, in minutes, from
 // "UTC+8", "UTC+08:00", "UTC-5" or "GMT+8". null when it spells out none,
@@ -3263,7 +3377,7 @@ function windowReset(text: string) {
 // before it. A window ends at a refusal's reset when the ledger holds one,
 // and otherwise a day after it began. readLedgerTail (which see) stops on
 // both, so that these rows read the same as the whole ledger.
-function freeWindowOf(rows: LedgerRow[], account: string, now: number = Date.now(), win = FREE_WINDOW_AI) {
+function freeWindowOf(rows: LedgerRow[], account: string, now: number = Date.now(), win: FreeWindow = FREE_WINDOW_AI) {
   const mine = (Array.isArray(rows) ? rows : []).filter(
     (r) =>
       r?.provider === win.provider &&
@@ -3345,7 +3459,33 @@ function freeWindowOf(rows: LedgerRow[], account: string, now: number = Date.now
   const end = start + FREE_WINDOW_SPAN
   if (now >= end) return null // lapsed: nothing is exhausted, a new window opens on the next request
 
-  const card = (amount: number, resetsAt: number, refused: boolean): UsageWindow => ({
+  const card = (amount: number, resetsAt: number, refused: boolean): UsageWindow =>
+    windowCard(win, amount, resetsAt, refused)
+
+  // A refusal still in force is exact: the account is spending this window
+  // from elsewhere too, so the sum undercounts it, and the refusal is the
+  // answer the vendor would give again. Its reset is the window's end,
+  // named by the vendor rather than derived from start.
+  let live = null
+  for (const r of mine) {
+    if (Number(r.status) !== 429) continue
+    const t = windowReset(String(r.err ?? ''))
+    if (!Number.isFinite(t) || t <= now || t <= start) continue
+    if (live === null || t > live) live = t
+  }
+  if (live !== null) return card(0, live, true)
+
+  // 国内站的求和不出卡片，只出上游的拒绝（0.2.49 / CN_WINDOWS）
+  if (win.refusedOnly) return null
+  return card(used ?? 0, end, false)
+}
+
+/**
+ * 一格免费窗口的卡片：开着的窗口的求和（amount，窗口结束于 resetsAt），
+ * 或者上游的拒绝（refused，resetsAt 是它给的重置时刻，不带用量读数）。
+ */
+function windowCard(win: FreeWindow, amount: number, resetsAt: number, refused: boolean): UsageWindow {
+  return {
     /*
      * 拒绝是上游给的精确读数：窗口满了，但没说用了多少 token。卡片只说 100% 与上游给的
      * 重置时刻，不拿 cap 冒充已用量——那会读成「估算算错了」（0.2.36，wsyfree on X）。
@@ -3363,7 +3503,8 @@ function freeWindowOf(rows: LedgerRow[], account: string, now: number = Date.now
         }),
     resetsAt: new Date(resetsAt).toISOString(),
     span: FREE_WINDOW_SPAN / 1000,
-    models: FREE_WINDOW_MODELS.slice(),
+    // 窗口自己的模型与共用它的 id，宿主按精确 id 找得到每一个
+    models: [win.model, ...win.aliases],
     /*
      * 账本求和是**估算**：它是本机的账本，账号在别的机器上用掉的不在里面。只有上游的
      * 真实拒绝才算数（0.2.14 / 0.2.24）。所以估出来的这一格标 aside —— 只是摆着看，
@@ -3371,22 +3512,7 @@ function freeWindowOf(rows: LedgerRow[], account: string, now: number = Date.now
      * 99%、其实还有 2,457 积分，从没被拒绝过。
      */
     ...(refused ? { refused: true } : { aside: true }),
-  })
-
-  // A refusal still in force is exact: the account is spending this window
-  // from elsewhere too, so the sum undercounts it, and the refusal is the
-  // answer the vendor would give again. Its reset is the window's end,
-  // named by the vendor rather than derived from start.
-  let live = null
-  for (const r of mine) {
-    if (Number(r.status) !== 429) continue
-    const t = windowReset(String(r.err ?? ''))
-    if (!Number.isFinite(t) || t <= now || t <= start) continue
-    if (live === null || t > live) live = t
   }
-  if (live !== null) return card(win.cap, live, true)
-
-  return card(used ?? 0, end, false)
 }
 
 // tokensShort says a token count small: 11.9M, 812k. The credits card's
@@ -3458,7 +3584,7 @@ function freeWindowRows(
   cwd = process.cwd(),
   env = process.env,
   home = homedir(),
-  win = FREE_WINDOW_AI,
+  win: FreeWindow = FREE_WINDOW_AI,
 ) {
   if (!account) return null
   let found = null
@@ -3542,7 +3668,7 @@ function rowAccount(line: string) {
 // account's own row of the build's free model, either id. A refusal of
 // another account's, of the other build, or of a paid model says nothing
 // about where this chain opens.
-function ofAccount(row: LedgerRow, account: string, win = FREE_WINDOW_AI) {
+function ofAccount(row: LedgerRow, account: string, win: FreeWindow = FREE_WINDOW_AI) {
   return (
     row?.provider === win.provider &&
     row.providerAccount === account &&
@@ -3597,7 +3723,7 @@ function readLedgerTail(
   now: number,
   chunks: ((n: number) => void) | null,
   account: string,
-  win = FREE_WINDOW_AI,
+  win: FreeWindow = FREE_WINDOW_AI,
 ): { rows: LedgerRow[]; bad: number } {
   const CHUNK = 1 << 16
   const lapsed = now - FREE_WINDOW_SPAN // a read past this holds no window now
@@ -4421,18 +4547,33 @@ async function liveModels(site: Site, a: Auth) {
     }
   }
   // tell apart models the config names alike: deepseek-v4.1-flash and
-  // deepseek-v4.1-flash-sg are both "Deepseek-V4.1-Flash"
-  const first = new Map()
-  for (const m of out) {
-    const id = first.get(m.name)
-    if (id === undefined) {
-      first.set(m.name, m.id)
-      continue
-    }
-    const rest = m.id.startsWith(`${id}-`) ? m.id.slice(id.length + 1) : ''
-    m.name = `${m.name} (${rest ? rest.toUpperCase() : m.id})`
-  }
+  // deepseek-v4.1-flash-sg are both "Deepseek-V4.1-Flash". The bare name goes
+  // to the model whose id the others' start with, whatever the config's order
+  // (0.2.51 / plugins#1881): with -sg listed first, the plain model read
+  // "Deepseek-V4.1-Flash (deepseek-v4.1-flash)" and looked like the variant.
+  // The others are named by the rest of their id ("(SG)"). With no such id,
+  // the first in order keeps the name and the rest show their id.
+  tellApartAlike(out)
   return out
+}
+
+/** 把配置里同名的模型按 id 前缀分开（0.2.51）：裸名给 id 是其他 id 前缀的那个。 */
+function tellApartAlike(out: ModelItem[]): void {
+  const alike = new Map<string, ModelItem[]>()
+  for (const m of out) {
+    const key = m.name ?? m.id
+    alike.set(key, [...(alike.get(key) ?? []), m])
+  }
+  for (const [name, ms] of alike) {
+    if (ms.length < 2) continue
+    const base = ms.find((b) => ms.every((m) => m === b || m.id.startsWith(`${b.id}-`))) ?? ms[0]
+    if (base === undefined) continue
+    for (const m of ms) {
+      if (m === base) continue
+      const rest = m.id.startsWith(`${base.id}-`) ? m.id.slice(base.id.length + 1) : ''
+      m.name = `${name} (${rest ? rest.toUpperCase() : m.id})`
+    }
+  }
 }
 
 // ---- the plugins --------------------------------------------------------------
@@ -5291,6 +5432,54 @@ function kept(res: Response, said: string = 'kept') {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
 }
 
+// SAID_MAX is how much of one thing extError says goes into a message: a model
+// provider's own words run long, and the agent reads the first sentence or so.
+const SAID_MAX = 300
+
+/**
+ * WorkBuddy 自己的错误信封（{code, msg, requestId, extError, displayMsg}）里，
+ * extError 在 msg 之外还说了什么：模型供应商的原话、它点名的参数、它的错误码，
+ * 都照 WorkBuddy 的原话说。宿主只读 msg（magpie 的 provider.apiError），所以 400 11133
+ * 到 agent 手上只剩一句 "Invalid request parameters"，别的都丢了（0.2.47 / plugins#1697）。
+ * 11133 不止一个原因（工具 schema、空 tool call id、被自己客户端剥掉的图片），
+ * 所以这里一个原因都不猜：WorkBuddy 没说的就不说。extError 没在 msg 之外多说什么时返回 null，
+ * 那时整个错误体原样发回去。extError 自己的 code（见过的都是 400001）单独不说明什么，
+ * 只在有 message 或 param 时跟着走。每一段都截到 SAID_MAX；extError 的 Request 与 Response 永不外发。
+ */
+function saidOf(v: ErrorEnvelope | null): string | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || v.error !== undefined) return null
+  if (typeof v.msg !== 'string' || !v.msg.trim()) return null
+  const x = v.extError
+  if (!x || typeof x !== 'object') return null
+  const clip = (s: unknown): string => {
+    const r = [...String(s).trim().replace(/\s+/g, ' ')]
+    return r.length > SAID_MAX ? `${r.slice(0, SAID_MAX).join('')}…` : r.join('')
+  }
+  const msg = v.msg.trim()
+  const said = typeof x.message === 'string' ? clip(x.message) : ''
+  const more = said && !msg.toLowerCase().includes(said.toLowerCase()) ? said : ''
+  const named: string[] = []
+  if (typeof x.param === 'string' && x.param.trim()) named.push(`param ${clip(x.param)}`)
+  const code = typeof x.code === 'string' || typeof x.code === 'number' ? clip(x.code) : ''
+  if (!more && !named.length) return null
+  if (code && code !== String(v.code)) named.push(`model provider's code ${code}`)
+  return msg + (more ? `: ${more}` : '') + (named.length ? ` (${named.join(', ')})` : '')
+}
+
+/** 这次失败的请求在 WorkBuddy 那边叫什么，按它给的信封取（0.2.47）：用户拿它去问 WorkBuddy。 */
+function requestIdOf(v: ErrorEnvelope | null, at: ErrorEnvelope['error'] | null): string {
+  const fields = [
+    v?.requestId,
+    v?.request_id,
+    at && typeof at === 'object' ? at.requestId : undefined,
+    at && typeof at === 'object' ? at.request_id : undefined,
+    at && typeof at === 'object' ? at.data?.requestId : undefined,
+    v?.data?.requestId,
+  ]
+  for (const id of fields) if (typeof id === 'string' && id.trim()) return id.trim()
+  return ''
+}
+
 // explained is res with REFUSED_HINT, RESTRICTED_HINT or EXHAUSTED_HINT added to that refusal's message.
 // Each refusal says the sign-in is kept: a 401 never comes here, it is
 // signedOut's.
@@ -5317,12 +5506,17 @@ async function explained(res: Response) {
   const isRefused = REFUSED.test(text)
   const isRestricted = !isRefused && (codes.includes(RESTRICTED_CODE) || RESTRICTED_TEXT.test(text))
   const isExhausted = !isRestricted && (codes.includes(14018) || EXHAUSTED_TEXT.test(text))
-  if (!isRefused && !isRestricted && !isExhausted) return again(text)
+  const said = saidOf(v)
+  // 原样的信封，只是 msg 里补上 extError 说的话（saidOf）
+  if (!isRefused && !isRestricted && !isExhausted) {
+    return again(said ? JSON.stringify({ ...v, msg: said }) : text)
+  }
 
   let msg = text.trim()
   if (at && typeof at.message === 'string') msg = at.message
   else if (typeof at?.data?.msg === 'string') msg = at.data.msg
   else if (typeof v?.error === 'string') msg = v.error
+  else if (said) msg = said
   else if (typeof v?.msg === 'string' && v.msg)
     msg = v.msg // WorkBuddy's own {"code", "msg"}
   else if (typeof v?.data?.msg === 'string') msg = v.data.msg
@@ -5340,17 +5534,27 @@ async function explained(res: Response) {
   headers.delete('content-length')
   headers.delete('content-encoding')
   headers.set('X-Magpie-Sign-In', 'kept')
-  return new Response(JSON.stringify({ error: { message: msg, type, code: errCode } }), {
-    status: res.status,
-    statusText: res.statusText,
-    headers,
-  })
+  // 请求 id 也带上，用户拿它去问 WorkBuddy
+  const requestId = requestIdOf(v, at)
+  return new Response(
+    JSON.stringify({ error: { message: msg, type, code: errCode, ...(requestId ? { request_id: requestId } : {}) } }),
+    {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    },
+  )
 }
 
 export const WorkBuddyAuthPlugin = makePlugin(SITES.workbuddy as Site)
 
 // for tests
 export const _internal = {
+  unsavedSignIns,
+  renewedTokens,
+  saidOf,
+  requestIdOf,
+  reissued,
   planCodes,
   idFor,
   OFF_TAKEN,
@@ -5466,7 +5670,6 @@ export const _internal = {
   ofAccount,
   windowOffset,
   windowReset,
-  FREE_WINDOW_MODELS,
   FREE_WINDOW_CN,
   FREE_WINDOW_AI,
   FREE_WINDOW_SPAN,

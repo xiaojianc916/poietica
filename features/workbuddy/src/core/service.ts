@@ -394,6 +394,10 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
         /* 插件把令牌换新了，这个号刚证明自己是好的 */
         noteAnswered(record.id)
       },
+      /* 续期结果存不下：插件已经试了三次，下一次使用会再存（0.2.52 / plugins#1909） */
+      onLog(entry) {
+        logger.warn('WorkBuddy 续期结果没能落库', { account: record.id, level: entry.level, message: entry.message })
+      },
     })
     sessions.set(record.id, created)
     created.catch(() => {
@@ -659,6 +663,8 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     if (failure.kind === 'restricted') return atLeast(REST_RESTRICTED_MS)
     if (failure.kind === 'exhausted') return atLeast(REST_EXHAUSTED_MS)
     if (failure.kind === 'unknown') return unknownRestMs(accountId, at)
+    /* 11133 是模型侧的状态：换号试一次，不休息（magpie 的 wbModelState） */
+    if (failure.kind === 'model_state') return null
     if (named !== null) return named
     return rateLimitRestMs(accountId, at)
   }
@@ -669,6 +675,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     exhausted: '这个账号的积分用完了，等回血',
     rate_limit: '请求太密，先缓一缓',
     unknown: '上游这次没答上来，先跳过它',
+    model_state: '这个模型此刻在模型侧不可用，换一个账号试',
   }
 
   function noteAccountFailure(accountId: string, failure: AccountFailure): void {

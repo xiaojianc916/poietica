@@ -88,4 +88,6 @@ export interface WorkBuddySignIn {
 export interface WorkBuddySessionHooks {
   /** 插件刷新 token 后回调；宿主负责落盘。 */
   onUpdate(credentials: WorkBuddyCredentials): Promise<void> | void
+  /** 续期结果存不下时插件的日志（level 是 error）：宿主记到自己的日志里。 */
+  onLog?(entry: { readonly service: string; readonly level: string; readonly message: string }): void
 }

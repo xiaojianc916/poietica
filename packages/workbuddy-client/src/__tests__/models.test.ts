@@ -87,6 +87,29 @@ describe('WorkBuddy 模型目录', () => {
     }
   })
 
+  test('同名模型按 id 前缀取名：配置里 -sg 排在前面，plain 仍拿裸名（0.2.51）', async () => {
+    const stub = stubFetch({
+      code: 0,
+      data: {
+        agents: [{ name: 'cli', models: ['deepseek-v4.1-flash-sg', 'deepseek-v4.1-flash', 'glm-6-preview'] }],
+        models: [
+          { id: 'deepseek-v4.1-flash-sg', name: 'Deepseek-V4.1-Flash', maxInputTokens: 1000000 },
+          { id: 'deepseek-v4.1-flash', name: 'Deepseek-V4.1-Flash', maxInputTokens: 1000000 },
+          { id: 'glm-6-preview', name: 'GLM-6 Preview', maxInputTokens: 800000 },
+        ],
+      },
+    })
+    try {
+      const models = await listModels(CREDENTIALS)
+      const name = (id: string) => models.find((model) => model.id === id)?.name
+      expect(name('deepseek-v4.1-flash')).toBe('Deepseek-V4.1-Flash')
+      expect(name('deepseek-v4.1-flash-sg')).toBe('Deepseek-V4.1-Flash (SG)')
+      expect(name('glm-6-preview')).toBe('GLM-6 Preview')
+    } finally {
+      stub.restore()
+    }
+  })
+
   test('上游答不上来时退回静态表，不把目录读空', async () => {
     const stub = stubFetch(() => Response.json({ code: 500, msg: 'boom' }, { status: 500 }))
     try {

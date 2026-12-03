@@ -141,7 +141,7 @@ describe('WorkBuddy 本地反代', () => {
     expect(await models.json()).toMatchObject({ data: [{ id: 'deepseek-v4.1-flash' }] })
   })
 
-  test('403 受限与 429 额度用尽都换号，并报出失败种类', async () => {
+  test('403 受限不转给别的号（风险控制会连坐），429 额度用尽照旧换号', async () => {
     const restricted = harnessOf(
       (id) =>
         new Response(id === 'one' ? '{"code":11140,"msg":"account has been restricted"}' : 'ok', {
@@ -149,8 +149,9 @@ describe('WorkBuddy 本地反代', () => {
         }),
       ['one', 'two'],
     )
-    expect((await restricted.handler(chatRequest())).status).toBe(200)
-    expect(restricted.asked).toEqual(['one', 'two'])
+    /* 同一个请求发给别的号会把它们一个个也限制掉：停在这个号，403 如实交回 */
+    expect((await restricted.handler(chatRequest())).status).toBe(403)
+    expect(restricted.asked).toEqual(['one'])
     expect(restricted.failures[0]?.failure.kind).toBe('restricted')
 
     const exhausted = harnessOf(
@@ -163,6 +164,30 @@ describe('WorkBuddy 本地反代', () => {
     expect((await exhausted.handler(chatRequest())).status).toBe(200)
     expect(exhausted.asked).toEqual(['one', 'two'])
     expect(exhausted.failures[0]?.failure.kind).toBe('exhausted')
+  })
+
+  test('400 11133 是模型侧状态：换下一个号试一次，但不报失败、不休息', async () => {
+    const h = harnessOf(
+      (id) =>
+        new Response(id === 'one' ? '{"code":11133,"msg":"Invalid request parameters"}' : 'ok', {
+          status: id === 'one' ? 400 : 200,
+        }),
+      ['one', 'two'],
+    )
+    const response = await h.handler(chatRequest())
+    expect(response.status).toBe(200)
+    expect(h.asked).toEqual(['one', 'two'])
+    expect(h.failures).toEqual([])
+
+    /* 最后一个号的 11133 仍原样交给客户端 */
+    const last = harnessOf(
+      () => new Response('{"code":11133,"msg":"Invalid request parameters"}', { status: 400 }),
+      ['one'],
+    )
+    const alone = await last.handler(chatRequest())
+    expect(alone.status).toBe(400)
+    expect(await alone.json()).toMatchObject({ code: 11133 })
+    expect(last.failures).toEqual([])
   })
 
   test('渠道拒绝（permission_error 但没有 11140）不算账号受限', async () => {

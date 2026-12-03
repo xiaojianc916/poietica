@@ -109,8 +109,8 @@ describe('WorkBuddy 会话', () => {
   })
 })
 
-/* 免费模型那一格（0.2.14 / 0.2.24）：本机账本求和出来的读数是估算，标 aside 只摆着看；
- * 上游真写过拒绝的那一格才是精确的，才参与「这个号停不停」（XiaoFeiyu9 #641）。 */
+/* 免费模型那一格（0.2.14 / 0.2.24 / 0.2.49）：WorkBuddy AI 的账本求和是估算，标 aside 只摆着看；
+ * 国内站只认上游的拒绝——积分表才是 WorkBuddy 自己的精确读数，求和卡片会读错（#641、Dazzle_sys）。 */
 describe('免费模型窗口的两种读法', () => {
   const NOW = Date.UTC(2026, 10, 15, 6, 0, 0)
   const row = (extra: Record<string, unknown>) => ({
@@ -124,15 +124,20 @@ describe('免费模型窗口的两种读法', () => {
     ...extra,
   })
 
-  test('只有账本求和时，这一格是估算且不拦账号', () => {
+  test('国内站只有账本求和时不出卡片（0.2.49）', () => {
     const rows = [row({ status: 200 })]
-    const card = _internal.freeWindowOf(rows, 'acct', NOW, _internal.FREE_WINDOW_CN)
+    expect(_internal.freeWindowOf(rows, 'acct', NOW, _internal.FREE_WINDOW_CN)).toBeNull()
+  })
+
+  test('WorkBuddy AI 的账本求和仍是估算，且不拦账号', () => {
+    const rows = [row({ provider: 'workbuddy-ai', status: 200 })]
+    const card = _internal.freeWindowOf(rows, 'acct', NOW, _internal.FREE_WINDOW_AI)
     expect(card).not.toBeNull()
     expect(card?.aside).toBe(true)
     expect(card?.refused).toBeUndefined()
-    /* 估算的名字自己说是估算；上限是中国站实测出来的 2e8 */
+    /* 估算的名字自己说是估算；上限是 WorkBuddy AI 实测出来的 1e8 */
     expect(card?.name).toContain('est.')
-    expect(card?.limit).toBe(2e8)
+    expect(card?.limit).toBe(1e8)
   })
 
   test('上游写过拒绝时，那一格是精确的，且不当成估算', () => {

@@ -7,7 +7,7 @@ export interface WorkBuddyProxyAccount {
 }
 
 /** 一个账号这次为什么没答出来；宿主据此决定休息多久、要不要标成需要重新登录。 */
-export type WorkBuddyFailureKind = 'sign_in' | 'restricted' | 'exhausted' | 'rate_limit' | 'unknown'
+export type WorkBuddyFailureKind = 'sign_in' | 'restricted' | 'exhausted' | 'rate_limit' | 'unknown' | 'model_state'
 
 export interface WorkBuddyAccountFailure {
   readonly kind: WorkBuddyFailureKind
@@ -79,6 +79,12 @@ const RESTRICTED_CODE = 11140
 /** 额度用尽：code 14018。同样以结构化 code 为准。 */
 const EXHAUSTED = /credits exhausted|额度已用尽/i
 const EXHAUSTED_CODE = 14018
+/**
+ * 模型侧状态：code 11133（"Invalid request parameters"）。WorkBuddy 自己的错误码表把它
+ * 归在「多与模型侧状态有关，优先切换模型重试」：同一个模型刚才还答得出来，换一个号可能就答了，
+ * 所以换下一个账号试一次，但谁都不休息（magpie 0c9492f75 / #8096）。
+ */
+const MODEL_STATE_CODE = 11133
 /** 上游自己在拒绝里写的恢复时刻：「将在 2026-11-02 19:17:02 UTC+8 重置」/「will reset at …」。 */
 const RESET_AT = /(?:reset at|将在|将于)\s*(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})/i
 const RESET_OFFSET = /\b(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?\b/i
@@ -204,10 +210,15 @@ function kindOf(status: number, text: string): WorkBuddyFailureKind | null {
   if (status === 429) {
     return codes.includes(EXHAUSTED_CODE) || EXHAUSTED.test(text) ? 'exhausted' : 'rate_limit'
   }
-  if (status === 400) {
-    return codes.includes(EXHAUSTED_CODE) || EXHAUSTED.test(text) ? 'exhausted' : null
-  }
+  if (status === 400) return badRequestKind(codes, text)
   if (status >= 500 || status === 408) return 'unknown'
+  return null
+}
+
+/** 400 里能判出来的两类：额度用尽（14018）与模型侧状态（11133）；其余是请求本身的问题。 */
+function badRequestKind(codes: readonly number[], text: string): WorkBuddyFailureKind | null {
+  if (codes.includes(EXHAUSTED_CODE) || EXHAUSTED.test(text)) return 'exhausted'
+  if (codes.includes(MODEL_STATE_CODE)) return 'model_state'
   return null
 }
 
@@ -289,7 +300,13 @@ function upstreamHeaders(session: string | undefined): Record<string, string> {
  * 那份应答带回来：最后一个账号没有下一个可换了，它手上这份就是该如实交回去的答复。
  */
 type Attempt =
-  { readonly done: Response } | { readonly done: null; readonly response: Response; readonly reason: string }
+  | { readonly done: Response }
+  | {
+      readonly done: null
+      readonly response: Response
+      readonly reason: string
+      readonly kind: WorkBuddyFailureKind
+    }
 
 async function askAccount(
   options: WorkBuddyProxyOptions,
@@ -316,6 +333,7 @@ async function askAccount(
       done: null,
       response: failure(502, 'WorkBuddy 上游没有应答', 'upstream_unavailable'),
       reason: 'WorkBuddy 上游没有应答',
+      kind: 'unknown',
     }
   }
   if (response.status < 400) {
@@ -325,8 +343,12 @@ async function askAccount(
   }
   const judged = await judgeFailure(response, at, model)
   if (judged.failure === null) return { done: judged.response }
-  options.onAccountFailure?.(account.id, judged.failure)
-  return { done: null, response: judged.response, reason: 'WorkBuddy 没有可用账号' }
+  /*
+   * 11133 是模型侧的状态，不是这个号的：换下一个号试一次，但谁的休息时间都不记
+   * （magpie 的 wbModelState 让 nobody rests）。其余失败照旧交给宿主记账。
+   */
+  if (judged.failure.kind !== 'model_state') options.onAccountFailure?.(account.id, judged.failure)
+  return { done: null, response: judged.response, reason: 'WorkBuddy 没有可用账号', kind: judged.failure.kind }
 }
 
 async function sendToAccounts(
@@ -347,6 +369,12 @@ async function sendToAccounts(
     const attempt = await askAccount(options, account, upstream, headers, body, model, signal, now(), session)
     if (attempt.done !== null) return attempt.done
     reason = attempt.reason
+    /*
+     * 风险控制把这个号限制了（403 11140）：WorkBuddy 的风险控制看的是请求本身，
+     * 同一个请求发给别的号会把它们一个个也限制掉（magpie 2f726b1f9，_teamtaylor_）。
+     * 所以这一发就停在这个号，把它手上那份 403 如实交回去；它已经交给宿主休息。
+     */
+    if (attempt.kind === 'restricted') return attempt.response
     /* 最后一个也换过了：把它手上那份应答如实交回去，不再空转 */
     if (index === last) return attempt.response
     await attempt.response.body?.cancel().catch(() => undefined)

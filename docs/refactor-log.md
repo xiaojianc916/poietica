@@ -65,6 +65,19 @@
 
 ## 偏差与裁决
 
+### 2026-12-03 WorkBuddy 反代对齐 magpie 插件 0.2.52 与 magpie 网关两条规则（第六轮）
+
+- **底本与差距**：上一轮对齐到插件 0.2.44。上游 2026-11-28 至 12-03 又发了 0.2.46 / 0.2.47 / 0.2.49 / 0.2.51 / 0.2.52（0.2.48 与 0.2.50 见下），magpie 网关同期有两条 WorkBuddy 失败分类的裁决。本轮全部对照两仓逐条核过。
+- **续期落库（0.2.46 / 0.2.52）**：刷新换回来的还是同一个访问令牌时不写库（写一次会让宿主把每份登录重读一遍，且提前续期会每分钟重问一次上游）；续期结果写库失败时重试三次、留一行日志、按花掉的刷新令牌留着，下一次使用再写；刷新令牌被另一个进程花掉（12153 / `invalid_grant`）时，按 0/250/500/750 ms 再读几遍库，等那一个把结果存下来，再判这个号掉线。最后一条是「用得好好的突然要重登」的另一个来源（plugins#1909）。
+- **错误细节（0.2.47）**：WorkBuddy 的 `{code,msg,requestId,extError}` 里，`extError` 在 msg 之外说的话（模型供应商原话、点名的参数、它的错误码，各截 300 字）并进 msg，信封其余字段原样保留；带提示的拒绝把 WorkBuddy 的 request id 放进 `error.request_id`。`extError` 的 Request / Response 永不外发。11133 有多个成因，一个都不猜（plugins#1697）。
+- **同名模型（0.2.51）**：配置里同名的模型，裸名给 id 是其他 id 前缀的那个，其余按 id 余段取名（`-sg` → `(SG)`）；`-sg` 排在前面时不再让 plain 模型看起来像变体（plugins#1881）。
+- **国内站免费窗口（0.2.49）**：只认上游的拒绝（100% + 它给的重置时刻），不再拿本机账本求和出估算卡。求和卡在 #641 与 Dazzle_sys 两次实测里都读错；国内站这个模型按积分计费，积分表才是精确读数。
+- **未移植（判定）**：0.2.48 的 `outlasts` 只被 magpie 的「先用快到期」与 Quota-first 消费，本仓没有这两个调度器，加了就是死字段；0.2.50 的 `cn_flash_estimate` 开关要把本机账本变成可路由的卡片，而本仓没有写账本的一方（见下），开关打开也是空的。0.2.47 的 `messagesHint` 属于 Messages 路，本仓反代只挂 chat。`coalesced` 仍不移植：omp 自己把 delta 累进一个流式帧，不产生逐 delta 的 part（上一轮判定不变）。
+- **magpie 网关（2f726b1f9）**：403 11140 是风险控制对这个**请求**的裁决，同一个请求转给别的号会把它们一个个也限制掉（_teamtaylor_ 实测）。反代现在停在这个号，把 403 如实交回，由宿主歇 2 小时；不再换号。
+- **magpie 网关（0c9492f75 / #8096）**：400 11133 是模型侧状态（WorkBuddy 自己的错误码表这么归类）。反代换下一个号试一次，但谁都不休息；最后一个号的 11133 原样交给客户端。新增失败种类 `model_state`（宿主对它的休息时长为 0，反代也不把它交给 `onAccountFailure`）。
+- **已知缺口（本轮不改，需单独立项）**：免费窗口的账本仍读 magpie 的 `usage.jsonl`，本仓没有写它的一方 —— 单跑 Poietica 时这一格永远不出现，0.2.49 的语义因此只在同时装了 magpie 的机器上可见。要接上得让反代按账号、模型、状态写自己的账本（`features/usage` 的 `usage_events` 没有账号列，也没有拒绝行），属于新功能，不在对齐范围内。
+- **验证**：`bun test packages/workbuddy-client/src/__tests__ features/workbuddy/src/core/__tests__` 114 pass；`bun check -p packages/workbuddy-client/tsconfig.json`、`features/workbuddy/src/core/tsconfig.json` 与 `tsconfig.tests.json` 无类型错误；改动文件 biome lint 通过、`bun fmt` 已格式化。
+
 ### 2026-12-02 会话正文图片：缩略图尺寸与点击预览
 
 - 参考 zcode：正文单图最多半栏宽、最高 22.5rem，点开走会话已有的 `ImageLightbox`；同一段正文的全部图作为一组，方向键切换。尺寸只挂在 `timeline-prose--image-preview` 上，由 conversation-kit 的 `ProseWithLightbox` 加类，技能文档 / 文件预览不受影响。

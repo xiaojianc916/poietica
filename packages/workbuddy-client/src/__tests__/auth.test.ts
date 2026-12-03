@@ -162,3 +162,95 @@ describe('云托管企业端点（0.2.32）', () => {
     ).toBe('https://acme.copilot.qq.com/v2/chat/completions')
   })
 })
+
+describe('续期结果落库（0.2.46 / 0.2.52）', () => {
+  const now = Date.now()
+  const store = (saved: Auth[]) => ({
+    auth: {
+      set: async (input: { path: { id: string }; body: Auth }) => {
+        saved.push(input.body)
+      },
+    },
+  })
+
+  test('换回来的还是同一个令牌：不落库，退避期内也不再问上游（0.2.46 / plugins#1670）', async () => {
+    const token = jwt({ iat: Math.floor((now - 2 * DAY) / 1000), exp: Math.floor((now + 26 * DAY) / 1000) })
+    const stub = stubFetch(() =>
+      Response.json({ code: 0, data: { accessToken: token, refreshToken: 'refresh-1', expiresIn: 26 * 86400 } }),
+    )
+    try {
+      const saved: Auth[] = []
+      const a = auth({ access: token, expires: now + 26 * DAY, refresh: 'refresh-1' })
+      const first = await _internal.fresh(SITE, store(saved), a)
+      expect(first.access).toBe(token)
+      expect(saved).toHaveLength(0)
+      expect(stub.seen).toHaveLength(1)
+      /* 同一个令牌不算续期：按失败按住，下一次使用不再打上游 */
+      await _internal.fresh(SITE, store(saved), a)
+      expect(stub.seen).toHaveLength(1)
+    } finally {
+      stub.restore()
+    }
+  })
+
+  test('续期存不下：试三次、留日志，下一次使用再存（0.2.52 / plugins#1909）', async () => {
+    const stub = stubFetch(() =>
+      Response.json({ code: 0, data: { accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 3600 } }),
+    )
+    try {
+      const logs: { service: string; level: string; message: string }[] = []
+      const busy = {
+        auth: {
+          set: async () => {
+            throw new Error('EBUSY: resource busy or locked')
+          },
+        },
+        app: {
+          log: async (input: { body: { service: string; level: string; message: string } }) =>
+            void logs.push(input.body),
+        },
+      }
+      const a = auth({ access: 'access-1', expires: now + 30_000, refresh: 'refresh-1' })
+      const next = await _internal.fresh(SITE, busy, a)
+      expect(next.access).toBe('access-2')
+      expect(logs).toHaveLength(1)
+      expect(logs[0]?.level).toBe('error')
+      expect(logs[0]?.message).toContain('EBUSY')
+      expect(_internal.unsavedSignIns.size).toBe(1)
+
+      /* 库还是那份旧登录：接着用没存下的续期，并在这次存下来 */
+      const saved: Auth[] = []
+      const again = await _internal.fresh(SITE, store(saved), a)
+      expect(again.access).toBe('access-2')
+      expect(saved).toHaveLength(1)
+      expect(saved[0]?.refresh).toBe('refresh-2')
+      expect(_internal.unsavedSignIns.size).toBe(0)
+      /* 存下了就不再问上游 */
+      expect(stub.seen).toHaveLength(1)
+    } finally {
+      stub.restore()
+      _internal.unsavedSignIns.clear()
+    }
+  })
+
+  test('刷新令牌被另一个进程花掉：等它把结果存下来再判（0.2.52 / plugins#1909）', async () => {
+    const stub = stubFetch(() =>
+      Response.json(
+        { code: 12153, msg: '12153:refresh token failed: invalid_grant: Invalid refresh token' },
+        { status: 401 },
+      ),
+    )
+    const old = auth({ access: 'old', refresh: 'r1', expires: now + 30_000 })
+    const theirs = auth({ access: 'theirs', refresh: 'r3', expires: now + 3600_000 })
+    /* 另一个进程在这一发之后把结果存了下来：第二次读库看到的就是它 */
+    let reads = 0
+    const getAuth = async () => (++reads > 1 ? theirs : old)
+    try {
+      const result = await _internal.reissued(SITE, store([]), getAuth, old, 'old')
+      expect(result.a?.access).toBe('theirs')
+      expect(stub.seen).toHaveLength(1)
+    } finally {
+      stub.restore()
+    }
+  })
+})

@@ -241,6 +241,12 @@ export async function createSession(
         await hooks.onUpdate(current)
       },
     },
+    /* 续期结果三次都存不下时，插件留一行日志：下一次使用会再存（0.2.52） */
+    app: {
+      log(input) {
+        hooks.onLog?.(input.body)
+      },
+    },
   }
   const plugin = await pluginFor(store)
   const getAuth = async (): Promise<Auth> => vendorAuthOf(current)

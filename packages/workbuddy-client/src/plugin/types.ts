@@ -276,6 +276,12 @@ export interface AuthStore {
   readonly auth?: {
     readonly set?: (input: { readonly path: { readonly id: string }; readonly body: Auth }) => Promise<void> | void
   }
+  /** 宿主的日志：刷新结果存不下时留一行，下一次使用会再存（magpie 的 client.app.log）。 */
+  readonly app?: {
+    readonly log?: (input: {
+      readonly body: { readonly service: string; readonly level: string; readonly message: string }
+    }) => Promise<void> | void
+  }
 }
 
 /** 宿主自己的会话 id（插件用它派生 X-Conversation-ID）。 */
@@ -394,13 +400,28 @@ export interface ErrorEnvelope {
         message?: string
         code?: string | number
         internal_code?: string | number
-        data?: { code?: string | number; msg?: string }
+        requestId?: string
+        request_id?: string
+        data?: { code?: string | number; msg?: string; requestId?: string; request_id?: string }
       }
   code?: string | number
   msg?: string
   message?: string
   internal_code?: string | number
-  data?: { code?: string | number; msg?: string }
+  requestId?: string
+  request_id?: string
+  /** WorkBuddy 在 msg 之外说的话：模型供应商的原话、它点名的参数与错误码（plugins#1697）。 */
+  extError?: {
+    code?: string | number
+    message?: string
+    param?: string | null
+    type?: string
+    StatusCode?: number
+    Request?: unknown
+    Response?: unknown
+    [key: string]: unknown
+  }
+  data?: { code?: string | number; msg?: string; requestId?: string; request_id?: string }
   [key: string]: unknown
 }
 
