@@ -490,7 +490,9 @@ describe('React 绑定', () => {
     )
     expect(screen.getByText('一切正常')).toBeDefined()
     expect(document.querySelector('[data-feature-error="alpha"]')).not.toBeNull()
-    expect(screen.getByText(/alpha.*出现错误/)).toBeDefined()
+    expect(screen.getByText('无法打开该页面')).toBeDefined()
+    expect(screen.getByText(/alpha.*渲染失败/)).toBeDefined()
+    expect(screen.getByRole('button', { name: '重新加载' })).toBeDefined()
     kernel.dispose()
   })
 
