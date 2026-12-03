@@ -116,8 +116,8 @@ describe('storage-service', () => {
     expect(byId.database).toBe(2 * MB)
     expect(byId.attachments).toBe(4 * MB)
     expect(byId.checkpoints).toBe(2 * MB)
-    expect(byId['omp-other']).toBe(2 * MB) // config 1 + native-home 1，不含 sessions / blobs
-    expect(byId.tools).toBe(2 * MB)
+    expect(byId['omp-other']).toBe(1 * MB) // omp 根里的 config，不含 sessions / blobs / native-home
+    expect(byId.tools).toBe(3 * MB) // tools 下的 t.bin 2 + native-home 的原生模块 1
     expect(byId.logs).toBe(6 * MB)
     expect(byId['kernel-cache']).toBe(10 * MB) // 两会话的 Cache + Code Cache
     expect(byId['browser-data']).toBe(4 * MB) // 分区里除缓存外的：Local Storage 3 + GPUCache 1

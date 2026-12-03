@@ -66,12 +66,13 @@ const REMOVE_CONCURRENCY = 8
 export const STORAGE_LABELS: Readonly<Record<StorageEntryId, string>> = Object.freeze({
   /* 聊天 = omp 的会话文件 + 会话里的图片（omp 的 blob 目录）：图片是对话内容，跟着对话生、跟着对话回收（Core 的 omp gc）。 */
   conversations: '聊天',
-  /* 数据库与 omp 的其余数据（配置、模型目录、历史库）合成一格。 */
+  /* 数据库与 omp 的其余数据（配置、模型目录、运行缓存）合成一格。omp 的原生模块不算在这里，见 tools。 */
   database: 'Agent 数据',
   attachments: '附件',
   /* 检查点的影子 git 仓库（ADR-010）：既不在 core/ 也不在 omp/ 下，自己的格子 */
   checkpoints: '检查点',
   'omp-other': 'Agent 数据',
+  /* 产品自带的二进制：tools/ 下的工具，以及 native-home 里 omp 的本地原生模块（.node） */
   tools: '内置工具',
   logs: '日志',
   'kernel-cache': '浏览器缓存',
@@ -198,10 +199,12 @@ export function createStorageService(d: StorageDeps): StorageService {
       database: await sizeOf(scan, d.layout.coreDir),
       attachments: await sizeOf(scan, d.layout.attachmentsDir),
       checkpoints: await sizeOf(scan, d.layout.checkpointsDir),
-      'omp-other':
-        (await sizeOf(scan, d.layout.ompRoot, new Set([pathKey(sessionsDir), pathKey(d.layout.ompBlobsDir)]))) +
+      'omp-other': await sizeOf(scan, d.layout.ompRoot, new Set([pathKey(sessionsDir), pathKey(d.layout.ompBlobsDir)])),
+      tools:
+        (await sizeOf(scan, d.layout.toolsDir)) +
+        /* native-home 只有 omp 的本地原生模块（pi-natives 的 .node 实测 ~140 MB）：产品自带的二进制，
+           与内置工具同类。算进「Agent 数据」的话，那一格会永远压着一块与用户数据无关的常数。 */
         (await sizeOf(scan, d.layout.nativeHomeDir)),
-      tools: await sizeOf(scan, d.layout.toolsDir),
       logs: await sizeOf(scan, d.layout.logsDir),
       'kernel-cache': await cacheBytes(scan),
       'browser-data': await browserDataBytes(scan),
