@@ -6,6 +6,7 @@ import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { SettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { ReviewPage } from '@poietica/feature-review/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
+import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
 import { effect, openUrl, Text, View } from 'nsh'
@@ -94,6 +95,7 @@ function mainOf(data: AppData) {
   if (surface === 'settings') return settingsOf(data)
   if (surface === 'review') return reviewOf(data)
   if (surface === 'files') return filesOf(data)
+  if (surface === 'usage') return usageOf(data)
   if (surface === 'automations') return automationsOf(data)
   return homeOf(data)
 }
@@ -142,6 +144,11 @@ function filesOf(data: AppData) {
   const files = data.files()
   if (files === null) return centered('先添加一个项目。')
   return <FilesPage session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
+}
+
+function usageOf(data: AppData) {
+  const usage = data.usage()
+  return usage === null ? centered('正在读取用量…') : <UsagePage session={usage} />
 }
 
 function automationsOf(data: AppData) {

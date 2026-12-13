@@ -40,6 +40,10 @@ test('feature pages navigate', async () => {
     { timeout: 10000 },
   )
 
+  await app.press('id:nav-usage')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('概览')), { timeout: 10000 })
+  expect(app.layout('id:usage-page')).not.toBeNull()
+
   await app.press('id:nav-automations')
   await app.waitUntil(() => app.layout('id:automations-page') !== null, { timeout: 10000 })
 
