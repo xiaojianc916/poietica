@@ -131,6 +131,33 @@ export class ReviewSession {
       this.error.set(messageOf(error))
     }
   }
+
+  /** 提交：消息留空由 Core 自动生成；push 为 true 时提交完接着推送。 */
+  async commit(message: string, stageAll: boolean, push: boolean): Promise<void> {
+    try {
+      await this.#core.request('git.commit', { workspaceId: this.#workspaceId, message, stageAll })
+      if (push) await this.#core.request('git.push', { workspaceId: this.#workspaceId })
+      this.selected.set(null)
+      this.patch.set(null)
+      await this.refresh()
+      this.error.set(null)
+    } catch (error) {
+      if (this.#closed) return
+      this.error.set(`提交失败：${messageOf(error)}`)
+    }
+  }
+
+  /** 只推送（不提交）。 */
+  async push(): Promise<void> {
+    try {
+      await this.#core.request('git.push', { workspaceId: this.#workspaceId })
+      await this.refresh()
+      this.error.set(null)
+    } catch (error) {
+      if (this.#closed) return
+      this.error.set(`推送失败：${messageOf(error)}`)
+    }
+  }
 }
 
 function messageOf(error: unknown): string {

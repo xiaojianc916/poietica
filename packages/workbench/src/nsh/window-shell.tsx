@@ -521,15 +521,17 @@ function WindowButton(props: { readonly id: 'minimize' | 'maximize' | 'close'; r
     else if (props.id === 'close') props.win.close()
     else props.win.setMode(maximized() ? 'normal' : 'maximized')
   }
-  const hover = isClose ? { backgroundColor: '#c42b1c' } : { backgroundColor: windowHover() }
-  const active = isClose ? { backgroundColor: '#b3251a' } : { backgroundColor: windowActive() }
+  /*
+   * 悬停/按下底**必须在 JSX 里求值**：组件体只跑一次，体里算好的颜色会冻结在挂载那一刻的主题上
+   * （偏好异步到达、随后 setColorScheme 切深色，那一份浅色的墨压在深色底上就看不见了 —— 表现为「时好时坏」）。
+   */
   return (
     <View
       testID={`window-${props.id}`}
       desktop={{ windowDrag: false }}
       onPress={press}
-      hoverStyle={hover}
-      activeStyle={active}
+      hoverStyle={{ backgroundColor: isClose ? '#c42b1c' : windowHover() }}
+      activeStyle={{ backgroundColor: isClose ? '#b3251a' : windowActive() }}
       style={{
         width: isClose ? WINDOW_CLOSE_WIDTH : WINDOW_MIN_WIDTH,
         height: CHROME_HEIGHT,

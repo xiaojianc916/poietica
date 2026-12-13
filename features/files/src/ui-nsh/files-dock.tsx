@@ -187,8 +187,7 @@ function TreeRows(props: {
     const text = needle()
     return text === '' ? held : held.filter((entry) => entry.name.toLowerCase().includes(text))
   }
-  const isOpen = (path: string): boolean =>
-    props.session.expanded().has(path) && !props.collapsed().has(path)
+  const isOpen = (path: string): boolean => props.session.expanded().has(path) && !props.collapsed().has(path)
   return (
     <Each of={entries()} key={(entry) => entry.path}>
       {(entry) => (

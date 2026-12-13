@@ -46,12 +46,12 @@ function ShellApp() {
         }
         dock={
           <Dock
-            activeId={panel()}
+            activeId={() => panel()}
             offers={[
               { id: 'files', title: '文件', icon: 'FolderTree' },
               { id: 'review', title: '审查', icon: 'FileDiff' },
             ]}
-            tabs={[
+            tabs={() => [
               { id: 'files', title: '文件', icon: 'FolderTree' },
               { id: 'review', title: '审查', icon: 'FileDiff' },
             ]}
@@ -68,11 +68,13 @@ function ShellApp() {
               note.set(`panel ${id}`)
             }}
           >
-            <View testID="fixture-dock-body" style={{ flex: 1 }}>
-              <Text testID="fixture-dock-panel" style={{ fontSize: 12, lineHeight: 16, color: '#111111' }}>
-                {`面板 ${panel()}`}
-              </Text>
-            </View>
+            {() => (
+              <View testID="fixture-dock-body" style={{ flex: 1 }}>
+                <Text testID="fixture-dock-panel" style={{ fontSize: 12, lineHeight: 16, color: '#111111' }}>
+                  {`面板 ${panel()}`}
+                </Text>
+              </View>
+            )}
           </Dock>
         }
       />

@@ -4,6 +4,7 @@ import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
+import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxiliary'
 import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
 import { McpPage } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
@@ -19,6 +20,7 @@ import { KeymapPage } from '@poietica/feature-preferences/ui-nsh/keymap'
 import { PythonKernelGroup } from '@poietica/feature-python/ui-nsh'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { CodeReviewPage } from '@poietica/feature-review/ui-nsh/pr'
+import { TerminalDockPanel } from '@poietica/feature-terminal/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
@@ -242,10 +244,9 @@ function isDockPane(id: string): id is (typeof DOCK_OFFERS)[number]['id'] {
 type DockTabIcon = (typeof DOCK_OFFERS)[number]['icon'] | 'FileText'
 
 function dockOf(data: AppData) {
-  const panes = () => data.dockPanes()
   /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面。 */
   const tabs = () => {
-    const held = panes()
+    const held = data.dockPanes()
     const views: { id: string; title: string; icon: DockTabIcon }[] = []
     for (const offer of DOCK_OFFERS) {
       if (!held.includes(offer.id)) continue
@@ -258,10 +259,10 @@ function dockOf(data: AppData) {
   }
   return (
     <Dock
-      activeId={data.dockPanel()}
+      activeId={() => data.dockPanel()}
       fullscreen={data.dockFullscreen()}
       offers={DOCK_OFFERS}
-      tabs={tabs()}
+      tabs={tabs}
       onClose={(id) => data.closeDockPane(id as DockPaneId)}
       onOpenOffer={(id) => {
         if (isDockPane(id)) data.openDockPanel(id)
@@ -272,7 +273,7 @@ function dockOf(data: AppData) {
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
     >
-      {dockBody(data)}
+      {() => dockBody(data)}
     </Dock>
   )
 }
@@ -291,7 +292,11 @@ function dockBody(data: AppData) {
     if (files === null) return null
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <FilesDockPanel session={files} workspaceName={workspaceName} onOpenFile={(path) => data.openFilePreview(path)} />
+        <FilesDockPanel
+          session={files}
+          workspaceName={workspaceName}
+          onOpenFile={(path) => data.openFilePreview(path)}
+        />
       </View>
     )
   }
@@ -310,12 +315,29 @@ function dockBody(data: AppData) {
       </View>
     )
   }
-  if (review === null) return null
-  return (
-    <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-      <ReviewDockPanel session={review} workspaceName={workspaceName} />
-    </View>
-  )
+  if (panel === 'terminal') {
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <TerminalDockPanel />
+      </View>
+    )
+  }
+  if (panel === 'auxiliary') {
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <AuxiliaryChatPanel session={data.session()} />
+      </View>
+    )
+  }
+  if (panel === 'review') {
+    if (review === null) return null
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <ReviewDockPanel session={review} workspaceName={workspaceName} />
+      </View>
+    )
+  }
+  return null
 }
 
 function modelsOf(data: AppData) {

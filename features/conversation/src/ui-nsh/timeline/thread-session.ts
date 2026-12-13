@@ -123,6 +123,14 @@ export class ThreadSession {
     }
   }
 
+  /**
+   * 向 Core 发一条与时间线无关的请求（右坞「辅助对话」的 side.* 走这里）。
+   * 会话自己只认时间线，别的方法不在这里造第二套连接。
+   */
+  call<T>(method: string, params: unknown = {}): Promise<T> {
+    return this.#core.request<T>(method, params)
+  }
+
   dispose(): void {
     this.#closed = true
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()

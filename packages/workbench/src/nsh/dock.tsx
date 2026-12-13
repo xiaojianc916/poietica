@@ -1,4 +1,4 @@
-import { color, Icon, type IconName, points } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, color, Icon, type IconName, points } from '@poietica/design-system/nsh'
 import { type JSX, signal, Text, View } from 'nsh'
 
 /*
@@ -12,7 +12,11 @@ import { type JSX, signal, Text, View } from 'nsh'
  *   右让位 = 圆角 + 控件 24 + 4 = 44（全屏时收回成圆角 16）。
  * - 标签：min-w 96 / max-w 176、内边距 4/6、圆角 6、间距 2、12px；活动底 #262626（两套主题同值）。
  * - 标签图标 16：指针压在图标那 16pt 上时字形让位给叉（整行悬停不触发）。
- * - 条右端两枚 24 见方：加号（回启动器）与全屏开关。收起整个坞的那一枚在主区右上角（conversation-control），不在这里。
+ * - 条右端两枚 24 见方：加号（开新格菜单）与全屏开关。收起整个坞的那一枚在主区右上角（conversation-control），不在这里。
+ *
+ * nsh 的硬规则：组件体只跑一次，体里读到的值从此是快照。所以这里**一切会变的值都写成取值函数**
+ * （`tabs={() => …}`、`empty()`、`active()`），在 JSX 里求值才是 binding。早先 `const empty = props.tabs.length === 0`
+ * 冻结在挂载时的空数组上 —— 坞因此永远停在启动器，点启动器里的行也不会离开它。
  */
 
 const STRIP_HEIGHT = 40
@@ -24,6 +28,8 @@ const TAB_MIN = 96
 const TAB_MAX = 176
 const TAB_RADIUS = 6
 const LAUNCHER_ROW_MIN = 40
+/* 加号与全屏之间、以及它们与标签之间的间距（DOM 的 gap-1）。 */
+const STRIP_GAP = 4
 
 export interface DockTabItem {
   readonly id: string
@@ -35,38 +41,46 @@ export interface DockOffer {
   readonly id: string
   readonly title: string
   readonly icon: IconName
+  /** 启动器第二行说明（DOM 的 offer.description）。没有就只画标题一行。 */
+  readonly description?: string
 }
 
 export interface DockProps {
-  /** 已开的格；空数组即启动器。 */
-  readonly tabs: readonly DockTabItem[]
-  readonly activeId: string | null
+  /** 已开的格（取值函数：坞开着时随 Core 与用户操作变）。 */
+  readonly tabs: () => readonly DockTabItem[]
+  readonly activeId: () => string | null
   readonly offers: readonly DockOffer[]
   readonly fullscreen?: boolean
   readonly onSelect: (id: string) => void
   readonly onClose: (id: string) => void
   readonly onOpenOffer: (id: string) => void
   readonly onToggleFullscreen?: () => void
-  readonly children: JSX.Element
+  /** 内容：按当前活动的格画（取值函数，切格时重算）。 */
+  readonly children: () => JSX.Element
 }
 
 export function Dock(props: DockProps) {
   const leftInset = CARD_RADIUS - 4
   /* 右让位：圆角 + 两枚控件（加号 / 全屏）+ 间距，再加一枚 24 给外壳钉在卡片右上角的开关。 */
   const rightInset = CARD_RADIUS + CARD_CONTROL * 2 + 8
-  const empty = props.tabs.length === 0
 
   return (
     <View testID="auxiliary-dock" style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
       {/*
        * 启动器与内容是**二选一**：没有格时整格只有启动器（垂直居中），
        * 有格时才是「标签条 + 那一格」。两者同画会留下半屏空白和上一格的残影。
+       * `props.tabs()` 在这里（JSX 里）读，才是 binding；体里读一次会冻结。
        */}
-      <If when={empty} else={<TabStrip {...props} leftInset={leftInset} rightInset={rightInset} />}>
-        <Launcher offers={props.offers} onOpen={(id) => props.onOpenOffer(id)} />
+      <If
+        when={props.tabs().length > 0}
+        else={<Launcher offers={props.offers} onOpen={(id) => props.onOpenOffer(id)} />}
+      >
+        <TabStrip {...props} leftInset={leftInset} rightInset={rightInset} />
       </If>
 
-      {empty ? null : <View style={{ flex: 1, minHeight: 0 }}>{props.children}</View>}
+      <If when={props.tabs().length > 0}>
+        <View style={{ flex: 1, minHeight: 0 }}>{props.children()}</View>
+      </If>
     </View>
   )
 }
@@ -97,18 +111,31 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
               <View style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={offer().icon} color={color('foreground')} />
               </View>
-              <Text
-                style={{
-                  flexShrink: 1,
-                  minWidth: 0,
-                  fontSize: 14,
-                  lineHeight: 20,
-                  fontWeight: '500',
-                  color: color('foreground'),
-                }}
-              >
-                {offer().title}
-              </Text>
+              <View style={{ flexShrink: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    lineHeight: 20,
+                    fontWeight: '500',
+                    numberOfLines: 1,
+                    color: color('foreground'),
+                  }}
+                >
+                  {offer().title}
+                </Text>
+                <If when={(offer().description ?? '') !== ''}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      numberOfLines: 1,
+                      color: color('muted-foreground'),
+                    }}
+                  >
+                    {offer().description ?? ''}
+                  </Text>
+                </If>
+              </View>
             </View>
           )}
         </Each>
@@ -117,7 +144,10 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
   )
 }
 
-/* 启动器行悬停：浅色是 currentColor 7% 的墨；深色压在 #1f1f1f 上抬一档（#2a2a2a）。 */
+/*
+ * 启动器行悬停：浅色是 currentColor 7% 的墨；深色压在 #1f1f1f 上抬一档（#2a2a2a）。
+ * 在 JSX 里求值（hoverStyle 的属性值），才是 binding —— 体里求值会冻结在挂载时的主题上。
+ */
 function launcherHover(): string {
   return `color-mix(in srgb, ${color('foreground')} 7%, transparent)`
 }
@@ -131,17 +161,19 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
         flexShrink: 0,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: STRIP_GAP,
         paddingLeft: props.leftInset,
         paddingRight: props.rightInset,
       }}
     >
-      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, overflow: 'hidden' }}>
-        <Each of={props.tabs} key={(tab) => tab.id}>
+      <View
+        style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: STRIP_GAP, overflow: 'hidden' }}
+      >
+        <Each of={props.tabs()} key={(tab) => tab.id}>
           {(tab) => (
             <DockTab
               tab={tab()}
-              active={props.activeId === tab().id}
+              active={props.activeId() === tab().id}
               onSelect={() => props.onSelect(tab().id)}
               onClose={() => props.onClose(tab().id)}
             />
@@ -150,17 +182,11 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
       </View>
 
       {/*
-       * 条右端两枚：加号（回到启动器）与全屏开关，各 24 见方、间距 4。
+       * 条右端两枚：加号（开新格菜单）与全屏开关，各 24 见方、间距 4。
        * 再往右留出 24 的让位 —— 那一格是外壳钉在主区/坞卡片右上角的辅助面板开关（栅格家具），
        * 它压在卡片上、不在这条标签条里。少了这段让位，加号会钻到它底下。
        */}
-      <StripButton
-        icon="Plus"
-        label="打开面板"
-        onPress={() => {
-          if (props.activeId !== null) props.onClose(props.activeId)
-        }}
-      />
+      <NewTabMenu offers={props.offers} onOpen={(id) => props.onOpenOffer(id)} />
       <If when={props.onToggleFullscreen !== undefined}>
         <StripButton
           icon={props.fullscreen === true ? 'Minimize2' : 'Maximize2'}
@@ -171,6 +197,50 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
       </If>
       <View style={{ width: CARD_CONTROL, flexShrink: 0 }} />
     </View>
+  )
+}
+
+/*
+ * 加号：下拉出全部可开的格（DOM 的 AuxiliaryNewTabMenu，ToolbarMenu 24 见方、静息六成）。
+ * 这里按同一条度量自绘触发器（nsh 侧没有 DOM 那套 ToolbarMenu），菜单本体走设计系统的 AppMenu。
+ */
+function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onOpen: (id: string) => void }) {
+  const hovering = signal(false)
+  const lit = (): boolean => hovering()
+  return (
+    <AppMenu
+      testID="dock-new-tab"
+      align="end"
+      trigger={
+        <View
+          role="button"
+          accessibilityLabel="新建标签页"
+          onMouseEnter={() => hovering.set(true)}
+          onMouseLeave={() => hovering.set(false)}
+          hoverStyle={{ backgroundColor: color('launcher') }}
+          style={{
+            width: CARD_CONTROL,
+            height: CARD_CONTROL,
+            flexShrink: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: points('radius-md'),
+            opacity: lit() ? 1 : 0.6,
+          }}
+        >
+          <Icon name="Plus" color={lit() ? color('foreground') : color('muted-foreground')} />
+        </View>
+      }
+    >
+      <Each of={props.offers} key={(offer) => offer.id}>
+        {(offer) => (
+          <AppMenuItem testID={`dock-new-${offer().id}`} onSelect={() => props.onOpen(offer().id)}>
+            <Icon name={offer().icon} color={color('muted-foreground')} size={14} />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{offer().title}</Text>
+          </AppMenuItem>
+        )}
+      </Each>
+    </AppMenu>
   )
 }
 
