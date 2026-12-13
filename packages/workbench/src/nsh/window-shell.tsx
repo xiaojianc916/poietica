@@ -21,10 +21,14 @@ const WINDOW_CONTROL_HOVER = '#e8e8e8'
 const WINDOW_CONTROL_ACTIVE = '#dfdfdf'
 const WINDOW_CLOSE_HOVER = '#c42b1c'
 const WINDOW_CLOSE_ACTIVE = '#b3251a'
+const DOCK_WIDTH = 560
 
 export interface WindowShellProps {
   sidebar: JSX.Element
   main: JSX.Element
+  /** 右坞：给了就在主区右侧按 dockWidth 画一张独立的卡片（默认 560）。 */
+  dock?: JSX.Element
+  dockWidth?: number
 }
 
 export function WindowShell(props: WindowShellProps) {
@@ -85,6 +89,23 @@ export function WindowShell(props: WindowShellProps) {
             {props.main}
           </View>
         </View>
+        {props.dock === undefined ? null : (
+          <View testID="dock-column" style={{ width: props.dockWidth ?? DOCK_WIDTH, flexShrink: 0, minWidth: 0 }}>
+            <View
+              testID="dock-panel"
+              style={{
+                flex: 1,
+                marginRight: CARD_GAP,
+                marginBottom: CARD_GAP,
+                borderRadius: CARD_RADIUS,
+                overflow: 'hidden',
+                backgroundColor: color('background'),
+              }}
+            >
+              {props.dock}
+            </View>
+          </View>
+        )}
       </View>
       <ResizeEdges />
     </View>

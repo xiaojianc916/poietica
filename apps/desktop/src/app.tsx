@@ -119,6 +119,7 @@ export function PoieticaApp() {
           )
         }
         main={mainOf(data)}
+        dock={data.activeThreadId() !== null && data.dockOpen() ? dockOf(data) : undefined}
       />
       <WorkspaceDialog
         open={data.addWorkspaceOpen()}
@@ -167,7 +168,89 @@ function threadOf(data: AppData, session: ThreadSession) {
       error={data.error()}
       draft={data.draft()}
       onDraftChange={(text) => data.setDraft(text)}
+      dockOpen={data.dockOpen()}
+      onToggleDock={() => data.toggleDock()}
     />
+  )
+}
+
+function dockOf(data: AppData) {
+  const panel = data.dockPanel()
+  const files = data.files()
+  const review = data.review()
+  return (
+    <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+      <View
+        style={{
+          height: 36,
+          flexShrink: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+          paddingHorizontal: 8,
+          borderBottomWidth: 1,
+          borderBottomColor: color('cp-hairline'),
+        }}
+      >
+        <DockTab label="文件" active={panel === 'files'} onPress={() => data.openDockPanel('files')} />
+        <DockTab label="浏览器" active={panel === 'browser'} onPress={() => data.openDockPanel('browser')} />
+        <DockTab label="审查" active={panel === 'review'} onPress={() => data.openDockPanel('review')} />
+        <View style={{ flex: 1 }} />
+        <View
+          role="button"
+          accessibilityLabel="收起辅助面板"
+          onPress={() => data.toggleDock()}
+          hoverStyle={{ backgroundColor: color('control-hover') }}
+          style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 14, lineHeight: 16, color: color('muted-foreground') }}>×</Text>
+        </View>
+      </View>
+      <View style={{ flex: 1, minHeight: 0 }}>
+        {panel === 'files' ? (
+          files === null ? (
+            centered('先添加一个项目。')
+          ) : (
+            <FilesPage session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
+          )
+        ) : panel === 'browser' ? (
+          <BrowserPage />
+        ) : review === null ? (
+          centered('先添加一个项目。')
+        ) : (
+          <ReviewPage session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
+        )}
+      </View>
+    </View>
+  )
+}
+
+function DockTab(props: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      hoverStyle={{ backgroundColor: color('control-hover') }}
+      style={{
+        height: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 8,
+        borderRadius: 6,
+        backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 12,
+          lineHeight: 16,
+          color: props.active ? color('foreground') : color('muted-foreground'),
+        }}
+      >
+        {props.label}
+      </Text>
+    </View>
   )
 }
 

@@ -71,6 +71,8 @@ export class AppData {
   readonly activeWorkspaceId = signal<string | null>(null)
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
+  readonly dockOpen = signal(false)
+  readonly dockPanel = signal<'files' | 'browser' | 'review'>('files')
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly activeThreadId = signal<string | null>(null)
@@ -303,6 +305,19 @@ export class AppData {
     const session = new UsageSession(this.core)
     this.usage.set(session)
     void session.start()
+  }
+
+  toggleDock = (): void => {
+    const next = !this.dockOpen()
+    this.dockOpen.set(next)
+    if (next) this.openDockPanel(this.dockPanel())
+  }
+
+  openDockPanel = (panel: 'files' | 'browser' | 'review'): void => {
+    this.dockPanel.set(panel)
+    this.dockOpen.set(true)
+    if (panel === 'files') this.#ensureFiles()
+    if (panel === 'review') this.#ensureReview()
   }
 
   #ensureFiles(): void {
