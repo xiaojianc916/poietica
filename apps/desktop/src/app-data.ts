@@ -6,6 +6,7 @@ import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
 import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
 import { PolicyGrantsSession } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
+import { PythonSession } from '@poietica/feature-python/ui-nsh'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
 import { setColorScheme, signal } from 'nsh'
@@ -90,6 +91,7 @@ export class AppData {
   readonly archived = signal<ArchivedSession | null>(null)
   readonly policyGrants = signal<PolicyGrantsSession | null>(null)
   readonly storage = signal<StorageSession | null>(null)
+  readonly python = signal<PythonSession | null>(null)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -139,6 +141,7 @@ export class AppData {
     this.archived()?.dispose()
     this.policyGrants()?.dispose()
     this.storage()?.dispose()
+    this.python()?.dispose()
     this.core.dispose()
   }
 
@@ -373,6 +376,14 @@ export class AppData {
     if (held !== null) return held
     const session = new PolicyGrantsSession(this.core)
     this.policyGrants.set(session)
+    return session
+  }
+
+  ensurePython(): PythonSession {
+    const held = this.python()
+    if (held !== null) return held
+    const session = new PythonSession(this.core)
+    this.python.set(session)
     return session
   }
 

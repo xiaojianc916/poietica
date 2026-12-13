@@ -7,7 +7,7 @@ import {
   SettingsSelect,
   ToggleRow,
 } from '@poietica/design-system/nsh'
-import { Text } from 'nsh'
+import { type JSX, Text } from 'nsh'
 import type { Preferences, PreferencesPatch } from '../contract/entities'
 
 /*
@@ -17,6 +17,8 @@ import type { Preferences, PreferencesPatch } from '../contract/entities'
 
 export interface GeneralSettingsPagesProps {
   readonly preferences: Preferences
+  /** 别的功能贡献到本页的组（nsh 侧目前只有「运行时」）：按 order 排在通用页末尾。 */
+  readonly sections?: readonly { readonly id: string; readonly node: JSX.Element }[]
   readonly models: readonly {
     readonly provider: string
     readonly id: string
@@ -117,6 +119,10 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
             </Button>
           </SettingsRow>
         </SettingsGroup>
+
+        <Each of={props.sections ?? []} key={(section) => section.id}>
+          {(section) => section().node}
+        </Each>
       </SettingsPage>
     </SettingsContent>
   )

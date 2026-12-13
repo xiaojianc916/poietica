@@ -987,3 +987,6 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **修测试偶发**：`feature pages navigate` 里「选择项目」菜单偶尔落在工作区表刷新的那一帧（菜单被重挂载收掉），改为「按到开为止，最多三次」。另记一条环境坑：Windows 目标跑测试时残留的 `nsh.exe` / `poietica-runtime.exe` 会占住窗口，后续运行全部按不到控件 —— 先杀进程再跑。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 21/21（新增 `settings.test.tsx`：撤销授权、取消归档、存储账与清除、关于版本与引擎状态）；`bun run all` 2872 pass / 1 skip / 0 fail。
 - **仍未迁**：技能、MCP、反向代理、Python、模型角色组、子代理（右坞标签，非设置页）、代码审查整页（`review.code` 是 GitHub PR 列表/详情，与右坞 diff 不是同一面）、软件更新组。
+- **设置页：Python 运行时组**（照 python/src/ui/python-settings.tsx 与 python-kernel.css）：按原版位置落在**通用页**末尾（不单占导航一格）。六档状态的文案逐条照原版（缺席 / 版本过低 / 下载中（带百分比）/ 安装中 / 已就绪（带版本）/ 失败），动作按状态给「安装」或「重新安装」；下载与安装阶段按秒重读 `python.status`；不确定进度条 2 高、三分之一宽的色块 1.2s ease-in-out 往返（`Animated.loop`，与 CSS keyframes 同一行程）；只有用户自己点出来的「就绪」才报一声「Python 安装成功」，可关。
+- **通用页开了贡献槽**：`GeneralSettingsPagesProps.sections`（`{id, node}[]`）排在「重置」组之后，装配层把 `PythonKernelGroup` 传进去；nsh 侧没有 `settingsSections` 贡献点，这一槽是显式装配（不做第二个贡献点机制）。
+- **偏差 E-13（Python 组的忙碌标记）**：原版的 `InlineSpinner` 是转圈；nsh 用静态 `LoaderCircle`（`Animated.loop` 转图标也可以，但与设计系统其它地方的静态图标不一致，先留静态）。

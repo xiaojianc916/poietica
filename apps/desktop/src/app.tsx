@@ -12,6 +12,7 @@ import { PolicyGrantsPage } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences } from '@poietica/feature-preferences/contract'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { KeymapPage } from '@poietica/feature-preferences/ui-nsh/keymap'
+import { PythonKernelGroup } from '@poietica/feature-python/ui-nsh'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
@@ -310,6 +311,7 @@ function settingsOf(data: AppData) {
       defaultModel={data.defaultModel()}
       onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
       onUpdate={(patch) => void data.updatePreferences(patch)}
+      sections={[{ id: 'python.runtime', node: <PythonKernelGroup session={data.ensurePython()} /> }]}
     />
   )
 }
