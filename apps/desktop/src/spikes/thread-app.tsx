@@ -50,6 +50,18 @@ const SNAPSHOT = {
                 output: '{"extends":"./.nsh/tsconfig.json"}',
               },
               {
+                kind: 'tool',
+                frameId: 'tool-3',
+                toolCallId: 'call-3',
+                name: 'edit',
+                state: 'done',
+                input: {
+                  path: 'apps/desktop/tsconfig.json',
+                  old_string: '  "references": []',
+                  new_string: '  "references": ["../packages/design-system"]',
+                },
+              },
+              {
                 kind: 'text',
                 frameId: 'text-1',
                 role: 'assistant',

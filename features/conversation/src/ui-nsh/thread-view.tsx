@@ -1,10 +1,11 @@
 import { color, Icon, points } from '@poietica/design-system/nsh'
 import { Composer } from '@poietica/feature-composer/ui-nsh'
-import { List, Text, View } from 'nsh'
-import { TextView } from 'nsh/base'
-import type { InteractionJSON, Row } from './timeline/model'
+import { Image, List, Scroll, signal, Text, View } from 'nsh'
+import { DiffView, TextView } from 'nsh/base'
+import type { InteractionJSON, Row, ToolRow } from './timeline/model'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
+import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
 
 /*
  * 对话页：40 页头（标题在左）、时间线、底部输入卡。
@@ -18,6 +19,20 @@ const PROSE_GAP = 11.55
 const GLYPH_GAP = 4
 /* 输入卡盖在转录上：末尾留出它的高度，最后一行不会被压住（Electron 实测由 useDockClearance 量）。 */
 const DOCK_CLEARANCE = 160
+/* 工具抽屉：38rem 量度减掉 22pt 缩进，上限 14rem 产出 / 20rem 差异（assistant.css）。 */
+const TOOL_MAX = 608
+const TOOL_INDENT = 22
+const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
+const TOOL_OUTPUT_MAX = 224
+const TOOL_DIFF_MAX = 320
+
+/** 一帧工具行的界面态：展开与当前页签都按行存，List 的格子会被复用。 */
+interface ToolUIState {
+  readonly open: boolean
+  readonly tab: 'request' | 'response'
+}
+
+const CLOSED_TOOL: ToolUIState = { open: false, tab: 'response' }
 
 export interface ThreadViewProps {
   readonly session: ThreadSession | null
@@ -31,6 +46,19 @@ export function ThreadView(props: ThreadViewProps) {
   const rows = () => props.session?.rows() ?? []
   const running = () => props.session?.running() === true
   const error = () => props.error
+
+  /* 展开态与悬停都按行键存在这一层：List 的格子会被下一行复用，状态不能放在格子里。 */
+  const toolState = signal<Readonly<Record<string, ToolUIState>>>({})
+  const hoveredTool = signal<string | null>(null)
+  const stateOf = (key: string): ToolUIState => toolState()[key] ?? CLOSED_TOOL
+  const toggleTool = (key: string) => {
+    const current = stateOf(key)
+    toolState.update((all) => ({ ...all, [key]: { open: !current.open, tab: current.tab } }))
+  }
+  const chooseToolTab = (key: string, tab: 'request' | 'response') => {
+    const current = stateOf(key)
+    toolState.update((all) => ({ ...all, [key]: { open: current.open, tab } }))
+  }
 
   return (
     <View testID="thread" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
@@ -81,7 +109,16 @@ export function ThreadView(props: ThreadViewProps) {
           footer={() => <View style={{ height: DOCK_CLEARANCE }} />}
           style={{ flex: 1, minHeight: 0 }}
         >
-          {(row) => <TranscriptRow row={row()} />}
+          {(row) => (
+            <TranscriptRow
+              row={row()}
+              toolState={toolState}
+              hoveredTool={hoveredTool}
+              onToggleTool={toggleTool}
+              onChooseToolTab={chooseToolTab}
+              onHoverTool={(key) => hoveredTool.set(key)}
+            />
+          )}
         </List>
 
         <View
@@ -314,17 +351,388 @@ function stringField(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-function TranscriptRow(props: { row: Row }) {
+/*
+ * 工具行：收起时 24 高的一句话，点开就地展开抽屉。
+ * 展开态按行键存（List 复用格子），箭头与文字颜色跟悬停/展开走，与 Electron 的 button.timeline-row 一致。
+ */
+function ToolCard(props: ToolRowProps & { readonly row: ToolRow }) {
+  const facets = () => facetsOf(props.row)
+  const state = () => props.toolState()[props.row.key] ?? CLOSED_TOOL
+  const open = () => state().open
+  const hovered = () => props.hoveredTool() === props.row.key
+  const ink = () =>
+    props.row.state === 'error'
+      ? color('cp-timeline-danger-text')
+      : hovered()
+        ? color('cp-ink')
+        : color('cp-timeline-quiet-text')
+
+  return (
+    <View style={{ paddingVertical: GLYPH_GAP }}>
+      <View
+        testID={`tool-${props.row.key}`}
+        role="button"
+        focusable
+        accessibilityLabel={toolLine(props.row.name, props.row.input)}
+        accessibilityState={{ expanded: open() }}
+        onPress={() => props.onToggleTool(props.row.key)}
+        onMouseEnter={() => props.onHoverTool(props.row.key)}
+        onMouseLeave={() => props.onHoverTool(null)}
+        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+      >
+        <Icon name={toolIcon(props.row.name)} color={ink()} />
+        <Text
+          testID={`tool-label-${props.row.key}`}
+          style={{ flexShrink: 1, fontSize: 14, lineHeight: 24, numberOfLines: 1, color: ink() }}
+        >
+          {toolLine(props.row.name, props.row.input)}
+        </Text>
+        <View
+          testID={`tool-chevron-${props.row.key}`}
+          style={{
+            width: 16,
+            height: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: open() || hovered() ? 1 : 0,
+            rotate: open() ? 0 : -90,
+          }}
+        >
+          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+        </View>
+      </View>
+
+      {open() ? (
+        <ToolDrawer row={props.row} facets={facets()} state={state()} onChooseTab={props.onChooseToolTab} />
+      ) : null}
+    </View>
+  )
+}
+
+function ToolDrawer(props: {
+  readonly row: ToolRow
+  readonly facets: ToolFacets
+  readonly state: ToolUIState
+  readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
+}) {
+  const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
+  const response = () => props.facets.response ?? emptyNote()
+
+  return (
+    <View
+      testID={`tool-drawer-${props.row.key}`}
+      style={{
+        marginTop: points('cp-control-gap'),
+        marginLeft: TOOL_INDENT,
+        maxWidth: TOOL_BODY_MAX,
+        borderRadius: points('cp-radius-item'),
+        backgroundColor: color('cp-timeline-drawer-surface'),
+        overflow: 'hidden',
+      }}
+    >
+      {props.facets.diffs.length > 0 ? (
+        <Each of={props.facets.diffs} key={(file) => file.path}>
+          {(file) => <DiffFilePanel file={file()} />}
+        </Each>
+      ) : props.facets.patch !== null ? (
+        <PatchPanel patch={props.facets.patch} />
+      ) : props.facets.shape === 'tabs' ? (
+        <TabsDrawer facets={props.facets} state={props.state} row={props.row} onChooseTab={props.onChooseTab} />
+      ) : props.facets.shape === 'flow' ? (
+        <>
+          <ToolPanel row={props.row} part="request" text={props.facets.request ?? emptyNote()} />
+          <ToolPanel row={props.row} part="response" text={response()} images={props.facets.images} seam />
+        </>
+      ) : (
+        <ToolPanel row={props.row} part="response" text={response()} images={props.facets.images} />
+      )}
+    </View>
+  )
+}
+
+function TabsDrawer(props: {
+  readonly row: ToolRow
+  readonly facets: ToolFacets
+  readonly state: ToolUIState
+  readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
+}) {
+  const active = () => (props.facets.response === null ? 'request' : props.state.tab)
+  const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12 }}>
+        <TabButton
+          label="输入"
+          selected={active() === 'request'}
+          onPress={() => props.onChooseTab(props.row.key, 'request')}
+        />
+        <TabButton
+          label="输出"
+          selected={active() === 'response'}
+          onPress={() => props.onChooseTab(props.row.key, 'response')}
+        />
+      </View>
+      <ToolPanel
+        row={props.row}
+        part={active()}
+        text={active() === 'request' ? (props.facets.request ?? '') : (props.facets.response ?? emptyNote())}
+        images={active() === 'response' ? props.facets.images : undefined}
+      />
+    </>
+  )
+}
+
+function TabButton(props: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <View
+      role="tab"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: props.selected }}
+      onPress={props.onPress}
+      hoverStyle={{ backgroundColor: color('cp-timeline-output-surface') }}
+      style={{
+        height: points('cp-control-sm'),
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 10,
+        borderRadius: points('cp-radius-item'),
+        backgroundColor: props.selected ? color('cp-timeline-tabs-active') : 'transparent',
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 13,
+          lineHeight: 13,
+          color: props.selected ? color('cp-ink') : color('cp-ink-subtle'),
+        }}
+      >
+        {props.label}
+      </Text>
+    </View>
+  )
+}
+
+function ToolPanel(props: {
+  readonly row: ToolRow
+  readonly part: string
+  readonly text: string
+  readonly images?: readonly ToolImage[]
+  readonly seam?: boolean
+}) {
+  const panel = (
+    <Scroll testID={`tool-scroll-${props.row.key}-${props.part}`} style={{ maxHeight: TOOL_OUTPUT_MAX }}>
+      <View style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
+        <TextView
+          testID={`tool-panel-${props.row.key}-${props.part}`}
+          markdown={props.text}
+          selectable
+          codeBlockLanguageLabel={false}
+          codeBlockScrollbar={false}
+          styles={toolProseStyles()}
+        />
+        {props.images === undefined || props.images.length === 0 ? null : (
+          <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
+            <Each of={props.images} key="index">
+              {(image) => (
+                <Image
+                  src={`data:${image().mimeType};base64,${image().data}`}
+                  accessibilityLabel="截图"
+                  style={{
+                    alignSelf: 'flex-start',
+                    maxWidth: '100%',
+                    maxHeight: TOOL_OUTPUT_MAX,
+                    borderRadius: points('cp-radius-item'),
+                  }}
+                />
+              )}
+            </Each>
+          </View>
+        )}
+      </View>
+    </Scroll>
+  )
+  /* 上下相接的第二面隔一条发丝线：Electron 用 inset box-shadow 不占高度，这里用绝对定位的同一条线。 */
+  if (props.seam !== true) return panel
+  return (
+    <View style={{ position: 'relative' }}>
+      {panel}
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 1,
+          backgroundColor: color('cp-timeline-seam'),
+          pointerEvents: 'none',
+        }}
+      />
+    </View>
+  )
+}
+
+/** 一处改动：文件名一行 + 行带；与 Electron 的 timeline-tool__file/__path 同量。 */
+function DiffFilePanel(props: {
+  readonly file: { readonly path: string; readonly oldText: string; readonly newText: string }
+}) {
+  const height = () => diffHeight(visibleRows(props.file.oldText, props.file.newText))
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: color('cp-hairline') }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12 }}>
+        <Icon name="FileText" color={color('cp-ink-subtle')} />
+        <Text
+          style={{
+            fontFamily: MONO,
+            fontSize: 12,
+            lineHeight: 18,
+            color: color('cp-timeline-quiet-text'),
+            numberOfLines: 1,
+          }}
+        >
+          {baseName(props.file.path)}
+        </Text>
+      </View>
+      <DiffView
+        testID={`tool-diff-${props.file.path}`}
+        oldValue={props.file.oldText}
+        newValue={props.file.newText}
+        language={props.file.path}
+        layout="unified"
+        fontSize={12}
+        lineHeight={20}
+        contentInset={{ top: 6, bottom: 6 }}
+        style={{ height: height() }}
+      />
+    </View>
+  )
+}
+
+function PatchPanel(props: { readonly patch: string }) {
+  const height = () => diffHeight(patchRows(props.patch))
+  return (
+    <DiffView
+      testID="tool-patch"
+      patch={props.patch}
+      layout="unified"
+      fontSize={12}
+      lineHeight={20}
+      contentInset={{ top: 6, bottom: 6 }}
+      style={{ height: height() }}
+    />
+  )
+}
+
+/** DiffView 必须拿到高度（它自己滚）；按折叠后的行数算，超过 20rem 就封顶。 */
+function diffHeight(rows: number): number {
+  return Math.min(TOOL_DIFF_MAX, Math.max(20, rows * 20 + 12))
+}
+
+function linesOf(text: string): string[] {
+  const lines = text.split(/\r?\n/u)
+  if (lines.length > 1 && lines.at(-1) === '') lines.pop()
+  return lines
+}
+
+/**
+ * 两段文本折起来后占几行：首尾相同的行对比出改动区间，上下各留 3 行上下文。
+ * 多处分离的改动会被低估 —— DiffView 自己还能滚，宁可少算也不留一片空白。
+ */
+function visibleRows(oldText: string, newText: string): number {
+  const before = linesOf(oldText)
+  const after = linesOf(newText)
+  let first = 0
+  while (first < before.length && first < after.length && before[first] === after[first]) first += 1
+  let lastBefore = before.length - 1
+  let lastAfter = after.length - 1
+  while (lastBefore >= first && lastAfter >= first && before[lastBefore] === after[lastAfter]) {
+    lastBefore -= 1
+    lastAfter -= 1
+  }
+  if (lastBefore < first && lastAfter < first) return 0
+  const above = Math.min(3, first)
+  const below = Math.min(3, before.length - 1 - lastBefore, after.length - 1 - lastAfter)
+  const rows = above + (lastBefore - first + 1) + (lastAfter - first + 1) + below
+  const gaps = (first > 3 ? 1 : 0) + (before.length - 1 - lastBefore > 3 ? 1 : 0)
+  return rows + gaps
+}
+
+/** 一份统一补丁的行数：hunk 头算一条分隔，文件头与元信息不占行。 */
+function patchRows(patch: string): number {
+  let rows = 0
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('@@')) rows += 1
+    else if (line.startsWith('+') || line.startsWith('-') || line.startsWith(' ')) {
+      if (line.startsWith('+++') || line.startsWith('---')) continue
+      rows += 1
+    }
+  }
+  return rows
+}
+
+/** 只取路径末段：抽屉里文件名比全路径好读（与 Electron basename 一致）。 */
+function baseName(path: string): string {
+  const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return cut === -1 ? path : path.slice(cut + 1)
+}
+
+const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
+
+/** 抽屉里的 Markdown：比回答小一档，围栏不画框（tool-prose-overrides 的同一条规则）。 */
+function toolProseStyles() {
+  return {
+    root: { fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-body-ink') },
+    paragraph: { marginTop: 0 },
+    heading: { marginTop: 0, fontWeight: '600' as const },
+    code: {
+      fontFamily: MONO,
+      fontSize: '0.857em' as const,
+      backgroundColor: color('cp-hover'),
+      borderRadius: 4,
+      paddingHorizontal: 4,
+    },
+    codeBlock: {
+      marginTop: 0,
+      marginBottom: 0,
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 0,
+      backgroundColor: 'transparent',
+    },
+    codeBlockScroll: { padding: 0, margin: 0, backgroundColor: 'transparent' },
+    codeBlockCode: { padding: 0, margin: 0, fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
+  }
+}
+
+interface ToolRowProps {
+  readonly toolState: () => Readonly<Record<string, ToolUIState>>
+  readonly hoveredTool: () => string | null
+  readonly onToggleTool: (key: string) => void
+  readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
+  readonly onHoverTool: (key: string | null) => void
+}
+
+function TranscriptRow(
+  props: ToolRowProps & {
+    readonly row: Row
+  },
+) {
   return (
     <View style={{ width: '100%', paddingHorizontal: GUTTER, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: GRID }}>
-        <RowBody row={props.row} />
+        <RowBody
+          row={props.row}
+          toolState={props.toolState}
+          hoveredTool={props.hoveredTool}
+          onToggleTool={props.onToggleTool}
+          onChooseToolTab={props.onChooseToolTab}
+          onHoverTool={props.onHoverTool}
+        />
       </View>
     </View>
   )
 }
 
-function RowBody(props: { row: Row }) {
+function RowBody(props: ToolRowProps & { readonly row: Row }) {
   const row = props.row
   switch (row.kind) {
     case 'user':
@@ -357,6 +765,7 @@ function RowBody(props: { row: Row }) {
               markdown={row.text}
               selectable
               options={{ streaming: row.streaming }}
+              codeBlockActions={[{ id: 'copy' }]}
               styles={proseStyles()}
             />
           </View>
@@ -381,23 +790,14 @@ function RowBody(props: { row: Row }) {
       )
     case 'tool':
       return (
-        <View style={{ paddingVertical: GLYPH_GAP }}>
-          <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name={toolIcon(row.name)} color={color('cp-timeline-quiet-text')} />
-            <Text
-              testID={`tool-${row.key}`}
-              style={{
-                flexShrink: 1,
-                fontSize: 14,
-                lineHeight: 24,
-                numberOfLines: 1,
-                color: row.state === 'error' ? color('cp-timeline-danger-text') : color('cp-timeline-quiet-text'),
-              }}
-            >
-              {toolLine(row.name, row.input)}
-            </Text>
-          </View>
-        </View>
+        <ToolCard
+          row={row}
+          toolState={props.toolState}
+          hoveredTool={props.hoveredTool}
+          onToggleTool={props.onToggleTool}
+          onChooseToolTab={props.onChooseToolTab}
+          onHoverTool={props.onHoverTool}
+        />
       )
     case 'notice':
       return (

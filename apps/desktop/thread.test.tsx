@@ -1,4 +1,4 @@
-import { applyEvent, stateFromPage } from '@poietica/feature-conversation/ui-nsh'
+import { applyEvent, facetsOf, stateFromPage } from '@poietica/feature-conversation/ui-nsh'
 import { expect, open, test } from 'nsh/test'
 
 /*
@@ -46,6 +46,82 @@ test('projection folds snapshot and deltas', () => {
   const reply = streamed.rows.find((row) => row.key === 'f1')
   expect(reply?.kind === 'assistant' ? reply.text : '').toBe('第一段！')
 })
+
+test('tool facets fold frame payload into panels', () => {
+  const state = stateFromPage({
+    items: [
+      {
+        kind: 'turn',
+        turnId: 't1',
+        ordinal: 1,
+        state: 'completed',
+        origin: { kind: 'user' },
+        steps: [
+          {
+            stepId: 's1',
+            state: 'completed',
+            frames: [
+              {
+                kind: 'tool',
+                frameId: 'a',
+                toolCallId: 'a',
+                name: 'bash',
+                state: 'done',
+                input: { command: 'pwd' },
+                output: '/repo',
+              },
+              {
+                kind: 'tool',
+                frameId: 'b',
+                toolCallId: 'b',
+                name: 'edit',
+                state: 'done',
+                input: { path: 'src/a.ts', oldText: 'const a = 1', newText: 'const a = 2' },
+              },
+              {
+                kind: 'tool',
+                frameId: 'c',
+                toolCallId: 'c',
+                name: 'mcp__example__thing',
+                state: 'done',
+                input: { query: 'x' },
+                output: { content: [{ type: 'text', text: 'ok' }] },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  })
+  const toolRows = state.rows.flatMap((row) => (row.kind === 'tool' ? [row] : []))
+  const [bash, edit, unknown] = toolRows
+  if (bash === undefined || edit === undefined || unknown === undefined) throw new Error('missing tool rows')
+  expect(facetsOf(bash).shape).toBe('flow')
+  expect(facetsOf(bash).request?.includes('pwd')).toBe(true)
+  expect(facetsOf(bash).response?.includes('/repo')).toBe(true)
+  expect(facetsOf(edit).diffs[0]).toMatchObject({ path: 'src/a.ts', oldText: 'const a = 1' })
+  expect(facetsOf(unknown).shape).toBe('tabs')
+  expect(facetsOf(unknown).response?.includes('ok')).toBe(true)
+})
+
+test('tool drawer expands and shows panels', async () => {
+  const app = await open('./src/spikes/thread-app.tsx')
+  await app.setViewport(1280, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('入口页的排版为什么偏左')), {
+    timeout: 20000,
+  })
+
+  await app.press('id:tool-tool-1')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('git status --short')), { timeout: 5000 })
+  expect(app.layout('id:tool-drawer-tool-1')).not.toBeNull()
+
+  await app.press('id:tool-tool-3')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('tsconfig.json')), { timeout: 5000 })
+  expect(app.layout('id:tool-drawer-tool-3')).not.toBeNull()
+
+  const png = await app.screenshot('.artifacts/pixel/nsh-tool-drawer.png')
+  expect(png.byteLength).toBeGreaterThan(0)
+}, 120_000)
 
 test('thread fixture geometry', async () => {
   const app = await open('./src/spikes/thread-app.tsx')

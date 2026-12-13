@@ -938,3 +938,7 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **M3 发送链路打通**：入口页 Enter 由 `RichEditorPlugin.captureKeys` 接管 → `threads.create` → `timeline.subscribe` → `turns.submit`；真实 Core 自检（`send.test.tsx`）收到 `user` 行；对话页 `List` 时间线 + `TextView` 正文 + 工具行 + 底部浮起输入卡。夹具测试（`thread.test.tsx`）断言页头 40、气泡 `#f4f4f4`、正文 14/23.1。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 14/14；`bun run all` 2872 pass / 1 skip / 0 fail。
 - **M3 续**：对话页补齐批准带（approval/plan 三键与 `interactions.respond`）、队列条（`queue.get` / `queue.changed` / `queue.withdraw`）、顶部渐隐（`maskImage` 52pt）与吉祥物上下浮动（`Animated` 4pt / 4.8s）。旧 Electron/React 代码一律未删；删除前先逐页确认对应界面已在 nsh 侧有等价实现并通过 `nsh test` 与像素对拍。
+- **M3 续：工具抽屉与代码块**：工具折叠行点开就地展开抽屉（38rem 量度、22pt 缩进、6pt 上距、8 圆角、drawer 底色；产出面 14rem / 差异面 20rem 封顶）。形状照 `tool-call-panels` 分发：edit/apply_patch 有新旧正文时画 `DiffView`（文件名一行 + 行带），已知工具按 flow 摞两面（中间一条发丝线），`read/grep/fetch/...` 只画产出，认不出名字的两页签（输入/输出）。展开态与页签按行键存在 `ThreadView`（List 会复用格子），悬停经 `onMouseEnter/onMouseLeave` 驱动箭头与文字颜色，与 Electron 的 `button.timeline-row` 同态。回答里的围栏补了内置 `copy` 动作。
+- **偏差 E-05 工具抽屉内容来源**：nsh 时间线拿到的是帧上的 `input/output`，没有 Electron 投影层的 `requestContent/content`；抽屉按工具名与载荷重算：bash/eval/write 出围栏源码，omp `content` 文本块出产出，edit 的 `details/input` 出新旧正文。set 外的工具退成 JSON 包展示（Electron 是逐工具处理器），差异后续按需要补处理器。
+- **偏差 E-06 DiffView 高度**：nsh `DiffView` 自己不撑高（文档要求 `flex-1` 或显式高度），而 Electron 的差异面是 `max-block-size` + 自适应。这里按首尾公共行折叠后估算可见行数（3 行上下文），`min(20rem, 行数×20+12)`；多处分离改动会低估，DiffView 仍可滚。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 15/15（新增抽屉展开与 facets 单测）；下一步：代码块抬头/语言标签、文件引用与灯箱、回答围栏像素对拍。
