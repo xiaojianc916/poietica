@@ -2,8 +2,8 @@ import { color, Icon, points } from '@poietica/design-system/nsh'
 import { Composer } from '@poietica/feature-composer/ui-nsh'
 import { List, Text, View } from 'nsh'
 import { TextView } from 'nsh/base'
-import type { Row } from './timeline/model'
-import type { ThreadSession } from './timeline/thread-session'
+import type { InteractionJSON, Row } from './timeline/model'
+import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
 
 /*
@@ -85,6 +85,22 @@ export function ThreadView(props: ThreadViewProps) {
         </List>
 
         <View
+          testID="thread-veil"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: points('cp-line') * 2,
+            backgroundColor: color('cp-ground'),
+            maskImage:
+              'linear-gradient(to bottom, rgb(0 0 0 / 1), rgb(0 0 0 / 0.942) 20%, rgb(0 0 0 / 0.683) 40%, rgb(0 0 0 / 0.317) 60%, rgb(0 0 0 / 0.058) 80%, rgb(0 0 0 / 0) 100%)',
+            pointerEvents: 'none',
+            zIndex: 1,
+          }}
+        />
+
+        <View
           testID="thread-dock"
           style={{
             position: 'absolute',
@@ -108,6 +124,7 @@ export function ThreadView(props: ThreadViewProps) {
             }}
           />
           <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center', pointerEvents: 'auto' }}>
+            <ExtraBars session={session()} />
             {error() === null ? null : (
               <Text
                 testID="thread-error"
@@ -129,6 +146,172 @@ export function ThreadView(props: ThreadViewProps) {
       </View>
     </View>
   )
+}
+
+function ExtraBars(props: { session: ThreadSession | null }) {
+  const approval = () => props.session?.approval() ?? null
+  const queue = () => props.session?.queue() ?? []
+  if (props.session === null) return null
+  return (
+    <>
+      {approval() === null ? null : <ApprovalBar session={props.session} interaction={approval() as InteractionJSON} />}
+      {queue().length === 0 ? null : <QueueBar session={props.session} items={queue()} />}
+    </>
+  )
+}
+
+function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJSON }) {
+  const request = (props.interaction.request ?? {}) as {
+    title?: unknown
+    detail?: unknown
+    message?: unknown
+    toolName?: unknown
+    planMarkdown?: unknown
+  }
+  const title = stringField(request.title) ?? stringField(request.toolName) ?? '需要批准'
+  const detail = stringField(request.detail) ?? stringField(request.message) ?? stringField(request.planMarkdown)
+  const kind = props.interaction.interactionKind
+
+  return (
+    <View
+      testID="approval-bar"
+      style={{
+        width: '100%',
+        maxWidth: GRID - 32,
+        alignSelf: 'center',
+        marginBottom: -3,
+        minHeight: 36,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingTop: 4,
+        paddingBottom: 4,
+        paddingLeft: 12,
+        paddingRight: 5,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
+        backgroundColor: color('cp-dock-glass'),
+      }}
+    >
+      <Icon name="ShieldAlert" color={color('cp-ink-muted')} />
+      <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: color('cp-ink') }}>
+        {detail === undefined ? title : `${title}：${detail}`}
+      </Text>
+      {kind === 'approval' ? (
+        <>
+          <ActionPill
+            label="批准"
+            lead
+            onPress={() =>
+              void props.session.respond({ kind: 'approval', decision: 'approve', scope: 'once', feedback: null })
+            }
+          />
+          <ActionPill
+            label="本次会话都批准"
+            onPress={() =>
+              void props.session.respond({ kind: 'approval', decision: 'approve', scope: 'session', feedback: null })
+            }
+          />
+          <ActionPill
+            label="拒绝"
+            onPress={() =>
+              void props.session.respond({ kind: 'approval', decision: 'reject', scope: 'once', feedback: null })
+            }
+          />
+        </>
+      ) : kind === 'plan' ? (
+        <>
+          <ActionPill
+            label="批准"
+            lead
+            onPress={() => void props.session.respond({ kind: 'plan', decision: 'approve', feedback: null })}
+          />
+          <ActionPill
+            label="拒绝"
+            onPress={() => void props.session.respond({ kind: 'plan', decision: 'reject', feedback: null })}
+          />
+        </>
+      ) : (
+        <ActionPill label="知道了" lead onPress={() => void props.session.respond({ kind: 'dismiss' })} />
+      )}
+    </View>
+  )
+}
+
+function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView[] }) {
+  return (
+    <View
+      testID="queue-bar"
+      style={{
+        width: '100%',
+        maxWidth: GRID - 32,
+        alignSelf: 'center',
+        marginBottom: -3,
+        paddingTop: 4,
+        paddingBottom: 4,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
+        backgroundColor: color('cp-dock-glass'),
+        gap: 2,
+      }}
+    >
+      <Each of={props.items} key={(item) => item.id}>
+        {(item) => (
+          <View
+            style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 5 }}
+          >
+            <Icon name="Clock" color={color('cp-ink-muted')} />
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: color('cp-ink-muted') }}>
+              {item().text}
+            </Text>
+            <View
+              role="button"
+              accessibilityLabel="撤回"
+              onPress={() => void props.session.withdraw(item().id)}
+              hoverStyle={{ backgroundColor: color('cp-hover') }}
+              style={{ width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="X" color={color('cp-ink-muted')} size={14} />
+            </View>
+          </View>
+        )}
+      </Each>
+    </View>
+  )
+}
+
+function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+      style={{
+        height: 28,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 10,
+        borderRadius: 999,
+        backgroundColor: props.lead === true ? color('sidebar-accent') : color('cp-hover'),
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 13,
+          lineHeight: 13,
+          fontWeight: props.lead === true ? '600' : '500',
+          color: color('cp-ink'),
+        }}
+      >
+        {props.label}
+      </Text>
+    </View>
+  )
+}
+
+function stringField(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined
 }
 
 function TranscriptRow(props: { row: Row }) {

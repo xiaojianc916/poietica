@@ -937,3 +937,4 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **修掉一个真 bug**：`CoreClient#onResponse` 原按 Host→Core 的 `{ result }` 形状读 Core 应答，实际载荷就是结果本身；此前 threads/providers/workspaces 三张表全是 0 而界面不报错。修正后 `workspaces.list` 返回真实项目。
 - **M3 发送链路打通**：入口页 Enter 由 `RichEditorPlugin.captureKeys` 接管 → `threads.create` → `timeline.subscribe` → `turns.submit`；真实 Core 自检（`send.test.tsx`）收到 `user` 行；对话页 `List` 时间线 + `TextView` 正文 + 工具行 + 底部浮起输入卡。夹具测试（`thread.test.tsx`）断言页头 40、气泡 `#f4f4f4`、正文 14/23.1。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 14/14；`bun run all` 2872 pass / 1 skip / 0 fail。
+- **M3 续**：对话页补齐批准带（approval/plan 三键与 `interactions.respond`）、队列条（`queue.get` / `queue.changed` / `queue.withdraw`）、顶部渐隐（`maskImage` 52pt）与吉祥物上下浮动（`Animated` 4pt / 4.8s）。旧 Electron/React 代码一律未删；删除前先逐页确认对应界面已在 nsh 侧有等价实现并通过 `nsh test` 与像素对拍。

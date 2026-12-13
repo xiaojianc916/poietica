@@ -1,6 +1,6 @@
 import { Button, color } from '@poietica/design-system/nsh'
 import { Composer } from '@poietica/feature-composer/ui-nsh'
-import { colorScheme, Image, Text, View } from 'nsh'
+import { Animated, colorScheme, createAnimatedValue, Easing, effect, Image, Text, View } from 'nsh'
 import { MASCOT_DARK, MASCOT_LIGHT } from './assets/mascot.generated'
 
 /*
@@ -63,9 +63,20 @@ export function Home(props: HomeProps) {
 }
 
 function Mascot() {
-  /* 静态帧取自 Electron 运行时（含渐变、睁眼与浮动的 z）；动效在 M3 用 nsh 动画重做。 */
+  /* 静态帧取自 Electron 运行时（含渐变与睁眼），上下浮动在 nsh 侧重做：幅度 4pt、4.8s 一往返。 */
+  const bob = createAnimatedValue(0)
+  effect(() => {
+    const float = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bob, { toValue: -4, duration: 2400, easing: Easing.inOut(Easing.ease) }),
+        Animated.timing(bob, { toValue: 0, duration: 2400, easing: Easing.inOut(Easing.ease) }),
+      ]),
+    )
+    float.start()
+    return () => float.stop()
+  })
   return (
-    <View testID="mascot" style={{ width: 144, height: 144 }}>
+    <View testID="mascot" style={{ width: 144, height: 144, transform: [{ translateY: bob }] }}>
       <Image src={colorScheme() === 'dark' ? MASCOT_DARK : MASCOT_LIGHT} style={{ width: 144, height: 144 }} />
     </View>
   )

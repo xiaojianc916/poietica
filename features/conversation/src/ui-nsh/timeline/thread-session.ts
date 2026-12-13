@@ -55,12 +55,43 @@ interface SubmissionChanged {
   readonly submission: SubmissionJSON
 }
 
+export interface QueueItemView {
+  readonly id: string
+  readonly text: string
+  readonly deliverAs: 'steer' | 'followUp'
+  readonly createdAt: number
+}
+
+interface QueueView {
+  readonly items: readonly QueueItemView[]
+}
+
+/** 回答一个待答交互；形状与 `interactions.respond` 的 `InteractionAnswer` 一致。 */
+export type InteractionAnswer =
+  | {
+      readonly kind: 'approval'
+      readonly decision: 'approve' | 'reject'
+      readonly scope: 'once' | 'session'
+      readonly feedback: string | null
+    }
+  | { readonly kind: 'plan'; readonly decision: 'approve' | 'reject' | 'revise'; readonly feedback: string | null }
+  | { readonly kind: 'confirm'; readonly value: boolean }
+  | { readonly kind: 'select'; readonly value: string | null }
+  | { readonly kind: 'input'; readonly value: string | null }
+  | {
+      readonly kind: 'question'
+      readonly answers: Record<string, { readonly selected: readonly string[]; readonly custom: string | null }>
+    }
+  | { readonly kind: 'dismiss' }
+
 export class ThreadSession {
   readonly threadId: string
   readonly status = signal<Status>('loading')
   readonly rows = signal<readonly Row[]>([])
   readonly running = signal(false)
   readonly error = signal<string | null>(null)
+  readonly queue = signal<readonly QueueItemView[]>([])
+  readonly approval = signal<InteractionJSON | null>(null)
   #transcript = signal<TranscriptState>(emptyState())
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
@@ -123,6 +154,32 @@ export class ThreadSession {
     await this.#core.request('turns.cancel', { threadId: this.threadId })
   }
 
+  /** 回答待答交互（批准带 / 计划卡）。 */
+  async respond(answer: InteractionAnswer): Promise<void> {
+    const interaction = this.approval()
+    if (interaction === null) return
+    await this.#core.request('interactions.respond', {
+      threadId: this.threadId,
+      interactionId: interaction.interactionId,
+      answer,
+    })
+  }
+
+  /** 撤回一条排队中的输入。 */
+  async withdraw(itemId: string): Promise<void> {
+    const result = await this.#core.request<QueueView>('queue.withdraw', { threadId: this.threadId, itemId })
+    this.queue.set(result.items)
+  }
+
+  async #refreshQueue(): Promise<void> {
+    try {
+      const result = await this.#core.request<QueueView>('queue.get', { threadId: this.threadId })
+      this.queue.set(result.items)
+    } catch (error) {
+      this.#log.warn('queue read failed', { threadId: this.threadId, error: messageOf(error) })
+    }
+  }
+
   #listen(): void {
     const core = this.#core
     this.#unsubscribes.push(
@@ -142,6 +199,11 @@ export class ThreadSession {
         if (removed.threadId !== this.threadId || removed.clientTurnId === undefined) return
         this.#submissions.update((items) => items.filter((item) => item.clientTurnId !== removed.clientTurnId))
         this.#recompute()
+      }),
+      core.on('queue.changed', (params) => {
+        const changed = params as { threadId?: string; queue?: QueueView }
+        if (changed.threadId !== this.threadId || changed.queue === undefined) return
+        this.queue.set(changed.queue.items)
       }),
       core.on('turns.state', (params) => {
         const state = params as { threadId?: string; state?: string }
@@ -170,6 +232,8 @@ export class ThreadSession {
     this.#transcript.set(state)
     this.#submissions.set(snapshot.submissions)
     this.#interactions.set(snapshot.page.interactions ?? [])
+    this.#pickApproval()
+    void this.#refreshQueue()
     this.status.set('ready')
     this.error.set(null)
     this.#recompute()
@@ -234,6 +298,12 @@ export class ThreadSession {
     } else {
       this.#interactions.update((items) => items.filter((item) => item.interactionId !== interaction.interactionId))
     }
+    this.#pickApproval()
+  }
+
+  /** 只把「还需要人答」的第一条挂到批准带；已解决/已关闭的不上屏。 */
+  #pickApproval(): void {
+    this.approval.set(this.#interactions().find((item) => item.state === 'pending') ?? null)
   }
 
   #upsertSubmission(submission: SubmissionJSON): void {
