@@ -10,6 +10,9 @@ dist-release/
 *.tsbuildinfo
 .vite/
 
+# Cargo 构建缓存（CARGO_TARGET_DIR 指向仓库根）
+target/
+
 # 测试
 coverage/
 
