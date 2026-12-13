@@ -66,6 +66,8 @@ test('feature pages navigate', async () => {
   await app.waitUntil(() => app.layout('id:agent-settings-capabilities') !== null, { timeout: 10000 })
   expect(app.texts().join(' | ')).toContain('电脑操控')
 
+  await app.press('id:settings-page-workbuddy.accounts')
+  await app.waitUntil(() => app.layout('id:settings-workbuddy') !== null, { timeout: 10000 })
   await app.press('id:settings-page-extensions.skills')
   await app.waitUntil(() => app.layout('id:settings-skills') !== null, { timeout: 10000 })
   await app.press('id:settings-page-extensions.mcp')

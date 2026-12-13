@@ -19,6 +19,7 @@ import { PythonKernelGroup } from '@poietica/feature-python/ui-nsh'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
+import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
 import { effect, Notifications, openUrl, Picker, signal, Text, View } from 'nsh'
@@ -40,6 +41,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'preferences.general', title: '通用', icon: 'Settings', group: 'app', order: 100 },
   { id: 'preferences.appearance', title: '外观', icon: 'Sun', group: 'app', order: 110 },
   { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
+  { id: 'workbuddy.accounts', title: '反向代理', icon: 'Component', group: 'agent', order: 310 },
   { id: 'agent-settings.memory', title: '记忆', icon: 'Brain', group: 'agent', order: 400 },
   { id: 'agent-settings.persona', title: '个性化', icon: 'Wand', group: 'agent', order: 410 },
   { id: 'extensions.skills', title: '技能', icon: 'PackageOpen', group: 'agent', order: 500 },
@@ -173,6 +175,7 @@ function openSettingsPage(data: AppData, pageId: string): void {
   if (pageId === 'conversation.archived') data.ensureArchived()
   if (pageId === 'extensions.skills') data.ensureSkills()
   if (pageId === 'extensions.mcp') data.ensureMcp()
+  if (pageId === 'workbuddy.accounts') data.ensureWorkBuddy()
   if (pageId === 'policy.grants') data.ensurePolicyGrants()
   if (pageId === 'platform.storage') data.ensureStorage()
 }
@@ -311,6 +314,7 @@ function settingsOf(data: AppData) {
   if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
   if (page === 'extensions.skills') return skillsOf(data)
   if (page === 'extensions.mcp') return <McpPage session={data.ensureMcp()} />
+  if (page === 'workbuddy.accounts') return <WorkBuddyPage session={data.ensureWorkBuddy()} />
   if (page === 'conversation.archived') return archivedOf(data)
   if (page === 'policy.grants') return grantsOf(data)
   if (page === 'platform.storage') return storageOf(data)
