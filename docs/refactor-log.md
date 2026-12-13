@@ -952,3 +952,4 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **代码审查页**：`git.review` / `git.filePatch` / `git.stage` / `git.unstage` 的清单 + 行带；全部改动/已暂存两档。**自动化页**：`automations.list` / `setEnabled` / `runNow`。
 - **修宿主路由缺口**：`CoreClient.request` 原先把所有方法都发给 Core，而 `prefs.*` / `uiState.*` / `theme.set` 是 Host 自有方法（Electron 主进程那一半），设置页因此永远停在「正在读取设置…」。现由 CoreClient 本地应答这三组并发出 `prefs.changed` / `theme.changed`。
 - **当前门禁**：`nsh check` 绿；`nsh test` 16/16（新增功能页导航用例）；`bun run all` 2872 pass / 1 skip / 0 fail。
+- **M4 续：添加项目与项目切换**：侧栏项目头加号打开「添加项目」对话框（nsh 的 Picker 没有目录选择，先用绝对路径输入；路径校验交给 Core 的 `workspaces.add`），成功后切到该项目；项目行可点选，当前项目高亮；打开线程时把当前项目切到它的工作区。`currentWorkspace` 从「固定第一个」改为「选中项，缺省第一个」。

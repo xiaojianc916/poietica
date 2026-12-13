@@ -8,10 +8,12 @@
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts"
+    "./ui-api": "./src/ui-api/index.ts",
+    "./ui-nsh": "./src/ui-nsh/workspace-dialog.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
+    "@poietica/design-system": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/feature-platform": "workspace:*",
     "@poietica/foundation": "workspace:*",

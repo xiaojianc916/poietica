@@ -36,10 +36,13 @@ export interface SidebarProps {
   readonly workspaces: readonly SidebarWorkspace[]
   readonly threads: readonly SidebarThread[]
   readonly activeThreadId: string | null
+  readonly activeWorkspaceId?: string | null
   /** 当前停在哪一面（新建对话/代码审查/自动化/模型/设置）。 */
   readonly surface?: string
   readonly onOpenThread: (threadId: string) => void
   readonly onNewThread: () => void
+  readonly onSelectWorkspace?: (workspaceId: string) => void
+  readonly onAddWorkspace?: () => void
   readonly onNavigate?: (surface: 'review' | 'automations' | 'models' | 'settings') => void
 }
 
@@ -81,7 +84,15 @@ export function Sidebar(props: SidebarProps) {
         <View style={{ width: 6 }} />
         <Icon name="ListFilter" color={color('muted-foreground')} size={14} />
         <View style={{ width: 6 }} />
-        <Icon name="Plus" color={color('muted-foreground')} size={14} />
+        <View
+          role="button"
+          accessibilityLabel="添加项目"
+          onPress={() => props.onAddWorkspace?.()}
+          hoverStyle={{ backgroundColor: color('control-hover') }}
+          style={{ width: 20, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="Plus" color={color('muted-foreground')} size={14} />
+        </View>
       </View>
 
       <ScrollArea style={{ flex: 1, minHeight: 0 }} showBar={false}>
@@ -89,7 +100,11 @@ export function Sidebar(props: SidebarProps) {
           <Each of={groups()} key={(group) => group.workspace.id}>
             {(group) => (
               <View style={{ gap: 1 }}>
-                <WorkspaceItem workspace={group().workspace} />
+                <WorkspaceItem
+                  workspace={group().workspace}
+                  active={(props.activeWorkspaceId ?? null) === group().workspace.id}
+                  onPress={() => props.onSelectWorkspace?.(group().workspace.id)}
+                />
                 <Each of={group().threads} key={(thread) => thread.id}>
                   {(thread) => (
                     <ThreadItem
@@ -140,12 +155,15 @@ function NavItem(props: { row: NavRow; active: boolean; onPress: () => void }) {
   )
 }
 
-function WorkspaceItem(props: { workspace: SidebarWorkspace }) {
+function WorkspaceItem(props: { workspace: SidebarWorkspace; active?: boolean; onPress?: () => void }) {
   return (
     <View
       testID={`workspace-${props.workspace.id}`}
+      role="button"
+      onPress={props.onPress}
       hoverStyle={{ backgroundColor: color('sidebar-accent') }}
       style={{
+        backgroundColor: props.active === true ? color('sidebar-accent') : 'transparent',
         height: 32,
         flexDirection: 'row',
         alignItems: 'center',

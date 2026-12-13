@@ -5,6 +5,7 @@ import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { SettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { ReviewPage } from '@poietica/feature-review/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
+import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
 import { effect, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
@@ -56,13 +57,21 @@ export function PoieticaApp() {
             workspaces={data.workspaces()}
             threads={data.threads()}
             activeThreadId={data.activeThreadId()}
+            activeWorkspaceId={data.currentWorkspace()?.id ?? null}
             surface={data.surface()}
             onOpenThread={(threadId) => void data.openThread(threadId)}
             onNewThread={() => void data.closeThread()}
+            onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
+            onAddWorkspace={() => data.openAddWorkspace()}
             onNavigate={(surface) => data.navigate(surface)}
           />
         }
         main={mainOf(data)}
+      />
+      <WorkspaceDialog
+        open={data.addWorkspaceOpen()}
+        onClose={() => data.closeAddWorkspace()}
+        onAdd={(path) => void data.addWorkspace(path)}
       />
     </Window>
   )

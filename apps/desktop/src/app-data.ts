@@ -64,6 +64,8 @@ export class AppData {
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
   readonly surface = signal<Surface>('home')
+  readonly activeWorkspaceId = signal<string | null>(null)
+  readonly addWorkspaceOpen = signal(false)
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
   readonly review = signal<ReviewSession | null>(null)
@@ -243,7 +245,36 @@ export class AppData {
     void session.start()
   }
 
-  currentWorkspace = (): WorkspaceRow | null => this.workspaces()[0] ?? null
+  currentWorkspace = (): WorkspaceRow | null => {
+    const active = this.activeWorkspaceId()
+    if (active !== null) {
+      const found = this.workspaces().find((workspace) => workspace.id === active)
+      if (found !== undefined) return found
+    }
+    return this.workspaces()[0] ?? null
+  }
+
+  selectWorkspace = (workspaceId: string): void => {
+    this.activeWorkspaceId.set(workspaceId)
+    this.review()?.setWorkspace(workspaceId)
+  }
+
+  openAddWorkspace = (): void => this.addWorkspaceOpen.set(true)
+
+  closeAddWorkspace = (): void => this.addWorkspaceOpen.set(false)
+
+  /** 添加项目：Core 判存在与去重；成功后切到它。 */
+  async addWorkspace(path: string): Promise<void> {
+    try {
+      const workspace = await this.core.request<WorkspaceRow>('workspaces.add', { path })
+      this.addWorkspaceOpen.set(false)
+      await this.refreshWorkspaces()
+      this.selectWorkspace(workspace.id)
+      this.error.set(null)
+    } catch (error) {
+      this.error.set(`添加项目失败：${stringify(error)}`)
+    }
+  }
 
   activeThread = (): ThreadRow | null => {
     const id = this.activeThreadId()
@@ -270,6 +301,8 @@ export class AppData {
     if (this.activeThreadId() === threadId) return
     this.#disposeSession()
     this.activeThreadId.set(threadId)
+    const thread = this.threads().find((row) => row.id === threadId)
+    if (thread !== undefined) this.activeWorkspaceId.set(thread.workspaceId)
     const session = new ThreadSession(this.core, threadId, logger)
     this.session.set(session)
     await session.start()

@@ -766,6 +766,7 @@
       "dependencies": {
         "@poietica/contract-kit": "workspace:*",
         "@poietica/core-kernel": "workspace:*",
+        "@poietica/design-system": "workspace:*",
         "@poietica/feature-platform": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/git": "workspace:*",
