@@ -26,8 +26,9 @@ export interface MessageDayView {
 }
 
 export class UsageSession {
-  readonly days = signal(30)
+  readonly days = signal(7)
   readonly tokens = signal<readonly TokenDayView[]>([])
+  readonly ledger = signal<readonly TokenDayView[]>([])
   readonly models = signal<readonly ModelDayView[]>([])
   readonly messages = signal<readonly MessageDayView[]>([])
   readonly error = signal<string | null>(null)
@@ -55,15 +56,18 @@ export class UsageSession {
   async refresh(): Promise<void> {
     const range = rangeOf(this.days())
     try {
-      const [tokens, models, messages] = await Promise.all([
+      const ledgerRange = rangeOf(26 * 7)
+      const [tokens, models, messages, ledger] = await Promise.all([
         this.#core.request<{ days: readonly TokenDayView[] }>('usage.tokenDays', range),
         this.#core.request<{ rows: readonly ModelDayView[] }>('usage.modelDays', range),
         this.#core.request<{ days: readonly MessageDayView[] }>('usage.messageCount', range),
+        this.#core.request<{ days: readonly TokenDayView[] }>('usage.tokenDays', ledgerRange),
       ])
       if (this.#closed) return
       this.tokens.set(tokens.days)
       this.models.set(models.rows)
       this.messages.set(messages.days)
+      this.ledger.set(ledger.days)
       this.error.set(null)
     } catch (error) {
       if (this.#closed) return

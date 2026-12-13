@@ -41,6 +41,8 @@ test('feature pages navigate', async () => {
   await app.press('id:settings-page-usage.overview')
   await app.waitUntil(() => app.texts().some((text) => text.includes('概览')), { timeout: 10000 })
   expect(app.layout('id:usage-page')).not.toBeNull()
+  const usageShot = await app.screenshot('.artifacts/pixel/nsh-settings-usage.png')
+  expect(usageShot.byteLength).toBeGreaterThan(0)
 
   await app.press('id:settings-back')
   await app.waitUntil(() => app.layout('id:home') !== null, { timeout: 10000 })

@@ -228,7 +228,11 @@ function filesOf(data: AppData) {
 
 function usageOf(data: AppData) {
   const usage = data.usage()
-  return usage === null ? centered('正在读取用量…') : <UsagePage session={usage} />
+  return usage === null ? (
+    centered('正在读取用量…')
+  ) : (
+    <UsagePage session={usage} threadTimes={data.threads().map((thread) => thread.updatedAt)} />
+  )
 }
 
 function automationsOf(data: AppData) {
