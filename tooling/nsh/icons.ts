@@ -28,8 +28,10 @@ function iconNames(): string[] {
     for (const file of new Bun.Glob(pattern).scanSync({ cwd: ROOT, onlyFiles: true })) {
       if (SKIP.test(file)) continue
       const text = readFileSync(path.join(ROOT, file), 'utf8')
-      const imports = text.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]lucide-react['"]/g)
-      for (const match of imports) {
+      /* 两种写法都收：`import { X } from 'lucide-react'` 与 `export { X as Y } from 'lucide-react'`
+       * （语义图标表用的是后者 —— 只认 import 会漏掉那整张表里的字形）。 */
+      const fromLucide = text.matchAll(/(?:import|export)\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]lucide-react['"]/g)
+      for (const match of fromLucide) {
         for (const part of match[1]!.split(',')) {
           const cleaned = part.trim().replace(/^type\s+/, '')
           if (cleaned === '' || cleaned === 'LucideIcon') continue

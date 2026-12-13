@@ -304,7 +304,6 @@ async function boot(
   /* onReady 按模块注册顺序串行：后一个可能读前一个声明的状态；单个失败只记日志，不挡后面。 */
   for (const fn of onReady) {
     try {
-      /* 按模块注册顺序串行：后一个可能读前一个声明的状态。 */
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await fn()
     } catch (e) {

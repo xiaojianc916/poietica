@@ -1,10 +1,11 @@
 import { color, Icon, points, TextField } from '@poietica/design-system/nsh'
 import { Composer } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
-import { Clipboard, colorScheme, Image, List, Overlay, Scroll, signal, Text, View } from 'nsh'
+import { Clipboard, colorScheme, Image, List, type ListRef, Overlay, Scroll, signal, Text, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import type { InteractionJSON, Row, SealRow, ToolRow } from './timeline/model'
+import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
@@ -68,6 +69,9 @@ export function ThreadView(props: ThreadViewProps) {
   const hoveredTool = signal<string | null>(null)
   const sealOpen = signal<Readonly<Record<number, boolean>>>({})
   const lightbox = signal<string | null>(null)
+  /* 「回到最新」：列表引用与「是否贴底」两个信号。 */
+  const listRef = signal<ListRef | null>(null)
+  const atLatest = signal(true)
   const openImage = (src: string) => lightbox.set(src)
   const toggleSeal = (turn: number) => {
     sealOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? CLOSED_SEAL) }))
@@ -128,6 +132,12 @@ export function ThreadView(props: ThreadViewProps) {
           each={groupRows(visibleRows(rows(), sealOpen()))}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
+          ref={(node) => listRef.set(node)}
+          onScroll={(event) => {
+            /* 贴底判定：留 32pt 容差，滚轮惯性停在末行附近也算「在最新」。 */
+            const distance = event.contentSize.height - event.size.height - event.offset.y
+            atLatest.set(distance <= 32)
+          }}
           header={() => <View style={{ height: GUTTER }} />}
           footer={() => (
             <View style={{ flexDirection: 'column' }}>
@@ -158,6 +168,43 @@ export function ThreadView(props: ThreadViewProps) {
             />
           )}
         </List>
+
+        {/*
+         * 「回到最新」：离开末尾时浮在转录底部（原版 agent-activity-feed 的 to-latest）。
+         * 32 见方、圆角 50%、一圈 --cp-to-latest-edge 的框、底读 --cp-surface；贴底时收起。
+         */}
+        <If when={!atLatest()}>
+          <View
+            testID="thread-to-latest"
+            role="button"
+            accessibilityLabel="回到最新"
+            onPress={() => listRef()?.scrollToEnd({ animated: true })}
+            hoverStyle={{ backgroundColor: color('cp-overlay-hover') }}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: DOCK_CLEARANCE + 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: points('cp-control'),
+                height: points('cp-control'),
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: color('cp-to-latest-edge'),
+                backgroundColor: color('cp-surface'),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="ArrowDown" color={color('cp-ink')} />
+            </View>
+          </View>
+        </If>
 
         <View
           testID="thread-veil"
@@ -1243,18 +1290,27 @@ function ProcessGroupRow(
         }}
       >
         <Icon name={glyph()} color={color('cp-timeline-quiet-text')} />
-        <Text
-          testID={`group-label-${group.key.split(':').join('-')}`}
-          style={{
-            flexShrink: 1,
-            fontSize: 14,
-            lineHeight: 23.1,
-            numberOfLines: 1,
-            color: hovering() || group.live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text'),
-          }}
-        >
-          {summary()}
-        </Text>
+        {/*
+         * 思考在流时组头显示模型原话并滚动（原版 RollingLine）；否则报账目。
+         * 放得下时滚动行自己不动，与「从头显示、末尾省略号」同一档观感。
+         */}
+        <If when={group.live && group.thought !== ''}>
+          <RollingThought contentKey={group.key} text={group.thought} following={group.live} />
+        </If>
+        <If when={!group.live || group.thought === ''}>
+          <Text
+            testID={`group-label-${group.key.split(':').join('-')}`}
+            style={{
+              flexShrink: 1,
+              fontSize: 14,
+              lineHeight: 23.1,
+              numberOfLines: 1,
+              color: hovering() || group.live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text'),
+            }}
+          >
+            {summary()}
+          </Text>
+        </If>
         <If when={additions() > 0}>
           <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-added-text') }}>+{additions()}</Text>
         </If>
@@ -1276,7 +1332,11 @@ function ProcessGroupRow(
       </View>
 
       <If when={state().open}>
-        <View style={{ marginTop: 4, marginLeft: TOOL_INDENT, maxWidth: TOOL_BODY_MAX }}>
+        {/*
+         * 成员与组头**同一起点、不缩进**（原版 tool-group.css 的注释：从属关系已由展开这个动作说清）。
+         * 早先按工具抽屉那 22pt 缩进，成员就整体偏右、与组头对不齐。
+         */}
+        <View style={{ marginTop: 4, maxWidth: TOOL_BODY_MAX, gap: 2 }}>
           <Each of={group.tools} key={(tool) => tool.key}>
             {(tool) => (
               <ToolCard

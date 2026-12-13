@@ -28,6 +28,11 @@ export interface ProcessGroup {
   readonly tools: readonly ToolRow[]
   /** 这一组还在流：组头借思考句那一闪，或工具正在跑。 */
   readonly live: boolean
+  /**
+   * 组头要滚动显示的那句思考（最近一条还在流的思考；没有就是空串）。
+   * 原版组头在思考流式时显示模型原话并滚动，落定后退回账目。
+   */
+  readonly thought: string
 }
 
 export type TimelineRow = Row | ProcessGroup
@@ -144,11 +149,21 @@ export function groupRows(rows: readonly Row[]): readonly TimelineRow[] {
     const members = rows.slice(cursor, end)
     const tools = members.filter((member): member is ToolRow => member.kind === 'tool')
     const streamingThought = members.some((member) => member.kind === 'thinking' && member.streaming)
+    /* 组头显示的那句思考：最近一条还在流的（没有就用最后一条思考）。 */
+    const thoughts = members.filter((member) => member.kind === 'thinking')
+    const thought = thoughts.at(-1)?.text ?? ''
 
     /* 纯思考：还在流就留一枚组头（一闪），流完整段丢掉。 */
     if (tools.length === 0) {
       if (streamingThought) {
-        out.push({ kind: 'group', key: `group:${row.key}`, family: PROCESS_FAMILY, tools: [], live: true })
+        out.push({
+          kind: 'group',
+          key: `group:${row.key}`,
+          family: PROCESS_FAMILY,
+          tools: [],
+          live: true,
+          thought,
+        })
       }
       cursor = end
       continue
@@ -167,6 +182,7 @@ export function groupRows(rows: readonly Row[]): readonly TimelineRow[] {
       family: groupFamily(tools),
       tools,
       live: streamingThought || tools.some((tool) => tool.state === 'running'),
+      thought,
     })
     cursor = end
   }

@@ -339,7 +339,12 @@ export class ThreadSession {
       .sort((left, right) => left.createdAt - right.createdAt)
       .map(submissionRow)
       .filter((row): row is NonNullable<ReturnType<typeof submissionRow>> => row !== undefined)
-    this.rows.set([...base, ...pending])
+    /*
+     * 提交气泡插在**开头**，不是贴在末尾（原版 withSubmissionRows 的 `[...items, ...active.items]`）。
+     * 贴末尾会让「我刚发的那句话」跑到上一轮的过程与回答下面 —— 读起来像时间倒流。
+     * 它在最前也与真实投影里「用户消息放最前」同形，换成真轮的那一帧 DOM 才不跳。
+     */
+    this.rows.set([...pending, ...base])
   }
 }
 

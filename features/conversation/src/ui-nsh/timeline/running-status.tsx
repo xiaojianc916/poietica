@@ -99,7 +99,7 @@ function durationLabel(elapsed: number | null): string {
   return `深度求索中，用时 ${formatDuration(elapsed)}${TAIL}`
 }
 
-/** 与 conversation-kit 的 formatRunDuration 同一档：小时/分/秒，不足一秒按一秒。 */
+/** 与 conversation-kit 的 formatRunDuration 同一档：小时/分/秒。 */
 function formatDuration(ms: number): string {
   const total = Math.max(1, Math.floor(ms / 1000))
   const hours = Math.floor(total / 3600)

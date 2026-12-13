@@ -307,7 +307,6 @@ export function interactionRowsOf(
     }))
 }
 
-/** 提交行的气泡：只在正文里还没有同一句的真实轮次时出现。 */
 /*
  * 提交行的气泡：只在正文里还没有同一句的真实轮次时出现（去重由 thread-session 的 #recompute 做）。
  *

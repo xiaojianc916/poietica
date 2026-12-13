@@ -960,7 +960,6 @@ export class Engine {
 
   /** 弹簧整步（子步 1/120 保稳定）：形变 / 开合 / 自旋 */
   private _stepSprings(dt: number): void {
-    /* ---- 弹簧整步（子步 1/120 保稳定）：形变 / 开合 / 自旋 ---- */
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)))
     const j = dt / steps
     for (let si = 0; si < steps; si++) {
@@ -977,7 +976,6 @@ export class Engine {
 
   /** 弹跳位移：-4·h·n(1-n) 抛物线 */
   private _applyBounce(now: number, pose: Pose): void {
-    /* ---- 弹跳位移：-4·h·n(1-n) 抛物线 ---- */
     if (this._bounceAt >= 0) {
       const be = (now - this._bounceAt) / 1000
       if (be >= BOUNCE_TOTAL) {

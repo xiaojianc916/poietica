@@ -4672,10 +4672,6 @@ async function recoverFrom400(input: {
   // The roles the comma went into are kept: one set in the system
   // prompt is what its next chats go with, one set in an assistant
   // message alone says nothing about the next chat's.
-  // that is tried before the system prompt is moved out of its slot.
-  // The roles the comma went into are kept: one set in the system
-  // prompt is what its next chats go with, one set in an assistant
-  // message alone says nothing about the next chat's.
   const roles = new Set<string>()
   const paused = REFUSED.test(text) ? commaPaused(body, roles) : null
   if (paused) {

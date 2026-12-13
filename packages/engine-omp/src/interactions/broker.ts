@@ -44,7 +44,7 @@ export class InteractionBroker {
    */
   private readonly changes: Emitter<InteractionChange>
 
-  /** 变化订阅。omp 在自己的事件循环里调它；监听器异常由 Emitter 吞掉并交给注入的那条日志 */
+  /** 变化订阅。omp 在自己的事件循环里调它。 */
   readonly onChange: Event<InteractionChange>
 
   constructor(

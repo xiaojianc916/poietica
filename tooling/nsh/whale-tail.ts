@@ -24,11 +24,9 @@ const uri = `data:image/png;base64,${bytes.toString('base64')}`
 writeFileSync(
   OUT,
   `// 由 tooling/nsh/whale-tail.ts 生成；不要手改。
-//
-// 「深度求索中」那一行的鲸鱼尾：原版 assets/whale-tail.png 的同一份 60 帧 APNG，
-// 内嵌成 data URI 交给 Image（nsh 只打包应用目录内的文件；上色走 tintColor）。
 
-export const WHALE_TAIL = '${uri}'
+export const WHALE_TAIL =
+  '${uri}'
 `,
 )
 console.log(`wrote ${OUT} (${String(bytes.length)} bytes -> ${String(uri.length)} chars)`)
