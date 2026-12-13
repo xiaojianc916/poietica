@@ -1004,3 +1004,9 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **设置页：反向代理**（照 workbuddy/src/ui/workbuddy-page.tsx 与 workbuddy-settings.css）：设置导航新增「反向代理」（agent 段 order 310，Component）。「账号」组：右上「刷新积分」、逐行账号卡（名称 + 套餐/状态徽标 + 星标/重新登录/签到/移除四枚图标动作 + 积分条与「N 积分即将到期」/「已用尽」+ 签到文案 + 失败原因 + 冷却原因），底部虚线「添加 WorkBuddy 账号」；「反代」组：启用开关、本地端点（等宽、可省略）、模型服务商状态（冲突时把原因挂 warning 并给「重新注册」）、每日自动签到。登录对话框给地址 + 说明 +「打开浏览器 / 复制地址 / 取消」，等待中与失败各有文案；`workbuddy.changed` 重读、`workbuddy.loginEvent` 落到当前那次登录。
 - **偏差 E-17（反向代理的三处降级）**：① 原版用 Tooltip 解释四枚图标按钮，nsh 侧只留 `accessibilityLabel`（悬停提示要 `Tooltip` 包一层，这一页先不铺）。② 积分条百分比用 `width: 'N%'`（nsh 的 `DimensionValue` 不含模板字符串类型，做了显式断言）。③ 「复制地址」走 `Clipboard.writeText`，没有原版 `useCopy` 的对勾回落（只在本页内记一次状态）。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 25/25（新增 `workbuddy.test.tsx`：账号卡与积分/签到/徽标文案、设为首选、登录对话框、移除确认）；`bun run all` 2872 pass / 1 skip / 0 fail。
+- **侧栏「代码审查」归位到 GitHub PR 整页**（照 review/src/ui 的 pr-page / pr-sidebar / pr-detail / pr-info 与三份 CSS）：侧栏那一行不再画 git 改动，改成**左列表 / 中详情 / 右信息栏**三栏，git 改动与 diff 留在右坞的「审查」格。
+  - **左栏**：标题「代码审查」+ 筛选菜单（全部 / PR / 议题）+ 更多菜单（刷新 / 清除筛选）+ 搜索药丸（`搜索或粘贴 PR 链接`，有字才出清除键）+ 三档过滤带计数；PR 行是标题（两行）+ 状态字形 + 作者 · 相对时间 · `#编号`，选中/悬停走 accent。
+  - **中栏**：三个标签（概览 / 改动，改动上带 `+N −N`）+ 状态胶囊（已开启/草稿/有冲突/已合并/已关闭）+ `仓库 #n` + 28 号标题 + `作者 · 相对时间 · head → base`；概览是正文（TextView）+「评论 N」+ 评论卡；改动只报账并说明「去 GitHub 上看 diff」；时间线是动态列表；底部是评论输入条（回车不提交，按钮发送）。
+  - **右栏**：动作行（复制链接 / 在 GitHub 打开 / 发送给 agent / 合并菜单：创建合并提交 / 压缩并合并 / 变基并合并，冲突时整组置灰并写明原因），下面是合并状态 / 评论（前三条摘要）/ 评审 / 检查（失败优先、最多 6 条）四节，节间 28 留白、不画卡片。
+- **偏差 E-18（代码审查页的四处降级）**：① 左栏的过滤把「议题」当 0 条（契约 `github.pullRequests` 只回 pull request，GitHub Issues 的读法还没进契约）。② 搜索只按标题与编号过滤，不解析粘贴的 PR 链接。③ 右栏没有容器查询折叠（窄窗时仍占 352）；nsh 侧没有 `@container`，要按窗口宽度自己算，留到有真实窄窗需求时做。④ 头像用首字母圆片，不拉 GitHub 头像图（资源通道 M5）。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 26/26（新增 `pr.test.tsx`：列表、详情三标签、评论发送、合并菜单、发送给 agent）；`bun run all` 2872 pass / 1 skip / 0 fail。

@@ -10,6 +10,7 @@ import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
 import { PolicyGrantsSession } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
 import { PythonSession } from '@poietica/feature-python/ui-nsh'
+import { PrSession } from '@poietica/feature-review/ui-nsh/pr'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
 import { WorkBuddySession } from '@poietica/feature-workbuddy/ui-nsh'
@@ -88,6 +89,7 @@ export class AppData {
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
   readonly review = signal<ReviewSession | null>(null)
+  readonly pr = signal<PrSession | null>(null)
   readonly automations = signal<AutomationsSession | null>(null)
   readonly files = signal<FilesSession | null>(null)
   readonly usage = signal<UsageSession | null>(null)
@@ -148,6 +150,7 @@ export class AppData {
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#disposeSession()
     this.review()?.dispose()
+    this.pr()?.dispose()
     this.automations()?.dispose()
     this.files()?.dispose()
     this.usage()?.dispose()
@@ -379,6 +382,19 @@ export class AppData {
     const session = new UsageSession(this.core)
     this.usage.set(session)
     void session.start()
+  }
+
+  /** 代码审查整页（GitHub PR）：按工作区换一份，选中项与标签页由页面自己持有。 */
+  ensurePr(workspaceId: string): PrSession {
+    const held = this.pr()
+    if (held !== null) {
+      held.setWorkspace(workspaceId)
+      return held
+    }
+    const session = new PrSession(this.core)
+    session.setWorkspace(workspaceId)
+    this.pr.set(session)
+    return session
   }
 
   ensureArchived(): ArchivedSession {

@@ -17,6 +17,7 @@ import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-p
 import { KeymapPage } from '@poietica/feature-preferences/ui-nsh/keymap'
 import { PythonKernelGroup } from '@poietica/feature-python/ui-nsh'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
+import { CodeReviewPage } from '@poietica/feature-review/ui-nsh/pr'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
@@ -401,10 +402,28 @@ function appearanceOf(data: AppData, prefs: Preferences) {
   )
 }
 
+/* 侧栏「代码审查」落到 GitHub PR 整页（左列表 / 中详情 / 右信息栏）；git 改动与 diff 在右坞的「审查」格。 */
 function reviewOf(data: AppData) {
-  const review = data.review()
-  if (review === null) return centered('先添加一个项目。')
-  return <ReviewDockPanel session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
+  const workspace = data.currentWorkspace()
+  if (workspace === null) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+          还没有工作区
+        </Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+          先添加一个工作区，这里会展示它远端仓库上的 pull request。
+        </Text>
+      </View>
+    )
+  }
+  return (
+    <CodeReviewPage
+      session={data.ensurePr(workspace.id)}
+      onSendToAgent={(text) => data.setDraft(text)}
+      onOpenExternal={(url) => void openUrl(url)}
+    />
+  )
 }
 
 function filesOf(data: AppData) {

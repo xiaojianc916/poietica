@@ -9,7 +9,8 @@
     "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/review-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/review-session.ts",
-    "./ui-nsh/dock": "./src/ui-nsh/review-dock.tsx"
+    "./ui-nsh/dock": "./src/ui-nsh/review-dock.tsx",
+    "./ui-nsh/pr": "./src/ui-nsh/pr-page.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

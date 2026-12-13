@@ -90,7 +90,9 @@ test('feature pages navigate', async () => {
 
   await app.press('id:nav-review')
   await app.waitUntil(
-    () => app.layout('id:review-page') !== null || app.texts().some((text) => text.includes('先添加一个项目')),
+    () =>
+      app.layout('id:review-page') !== null ||
+      app.texts().some((text) => text.includes('先添加一个工作区') || text.includes('还没有工作区')),
     { timeout: 10000 },
   )
 
