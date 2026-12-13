@@ -5,6 +5,7 @@ import { Clipboard, colorScheme, Image, List, Overlay, Scroll, signal, Text, Vie
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import type { InteractionJSON, Row, SealRow, ToolRow } from './timeline/model'
+import { RunningStatus } from './timeline/running-status'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
@@ -53,6 +54,14 @@ export function ThreadView(props: ThreadViewProps) {
   const rows = () => props.session?.rows() ?? []
   const running = () => props.session?.running() === true
   const error = () => props.error
+  /*
+   * 运行状态行上面那道分隔线的判据（原版 presentation.ts 的 divided）：上方那一格有**看得见的产出**、
+   * 且不是「我说的话」才画 —— 直接跟在自己的气泡后面时不画，那一行本来就是「我说完了，它开始动」。
+   */
+  const hasProduced = (): boolean => {
+    const last = rows().at(-1)
+    return last !== undefined && last.kind !== 'user'
+  }
 
   /* 展开态与悬停都按行键存在这一层：List 的格子会被下一行复用，状态不能放在格子里。 */
   const toolState = signal<Readonly<Record<string, ToolUIState>>>({})
@@ -120,7 +129,19 @@ export function ThreadView(props: ThreadViewProps) {
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           header={() => <View style={{ height: GUTTER }} />}
-          footer={() => <View style={{ height: DOCK_CLEARANCE }} />}
+          footer={() => (
+            <View style={{ flexDirection: 'column' }}>
+              {/* 「深度求索中」那一行：只在真在跑时挂上，不住在虚拟列表里（高度不参与行测量）。 */}
+              <If when={running()}>
+                <View style={{ paddingHorizontal: GUTTER }}>
+                  <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
+                    <RunningStatus startedAt={session()?.startedAt() ?? null} divided={hasProduced()} />
+                  </View>
+                </View>
+              </If>
+              <View style={{ height: DOCK_CLEARANCE }} />
+            </View>
+          )}
           style={{ flex: 1, minHeight: 0 }}
         >
           {(row) => (

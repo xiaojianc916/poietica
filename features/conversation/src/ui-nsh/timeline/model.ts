@@ -308,9 +308,19 @@ export function interactionRowsOf(
 }
 
 /** 提交行的气泡：只在正文里还没有同一句的真实轮次时出现。 */
+/*
+ * 提交行的气泡：只在正文里还没有同一句的真实轮次时出现（去重由 thread-session 的 #recompute 做）。
+ *
+ * 三种状态都要画，别在 started 时就摘掉 —— 那会让气泡「先显示后消失再出现」：
+ * Core 收到提交后 status 变 started、turnId 也填上，但真实轮次要等时间线快照/增量到达才进正文，
+ * 中间那段空隙里气泡就没了。原版（transcript-store 的 withSubmissionRows）对 deliverAs='turn'
+ * 只排除 queued，pending / started 都保留，直到 seen 里出现同一条 clientTurnId。
+ *
+ * 定时任务投进来的那段话（origin === 'automation'）一律不画：它不是人打的字。
+ */
 export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
   if (submission.origin === 'automation') return undefined
-  if (submission.status === 'started' && submission.turnId !== null) return undefined
+  if (submission.status === 'queued') return undefined
   return {
     kind: 'user',
     key: `submission:${submission.clientTurnId}`,

@@ -89,6 +89,8 @@ export class ThreadSession {
   readonly status = signal<Status>('loading')
   readonly rows = signal<readonly Row[]>([])
   readonly running = signal(false)
+  /** 本轮开始时刻（idle 时为 null）：「深度求索中，用时 N秒」那一行按它报时长。 */
+  readonly startedAt = signal<number | null>(null)
   readonly error = signal<string | null>(null)
   readonly queue = signal<readonly QueueItemView[]>([])
   readonly approval = signal<InteractionJSON | null>(null)
@@ -214,9 +216,10 @@ export class ThreadSession {
         this.queue.set(changed.queue.items)
       }),
       core.on('turns.state', (params) => {
-        const state = params as { threadId?: string; state?: string }
+        const state = params as { threadId?: string; state?: string; startedAt?: number | null }
         if (state.threadId !== this.threadId) return
         this.running.set(state.state !== undefined && state.state !== 'idle')
+        this.startedAt.set(typeof state.startedAt === 'number' ? state.startedAt : null)
       }),
       core.on('core.ready', () => void this.#resubscribe()),
     )
