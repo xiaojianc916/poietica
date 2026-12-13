@@ -954,3 +954,4 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **当前门禁**：`nsh check` 绿；`nsh test` 16/16（新增功能页导航用例）；`bun run all` 2872 pass / 1 skip / 0 fail。
 - **M4 续：添加项目与项目切换**：侧栏项目头加号打开「添加项目」对话框（nsh 的 Picker 没有目录选择，先用绝对路径输入；路径校验交给 Core 的 `workspaces.add`），成功后切到该项目；项目行可点选，当前项目高亮；打开线程时把当前项目切到它的工作区。`currentWorkspace` 从「固定第一个」改为「选中项，缺省第一个」。
 - **M4 续：入口页项目选择器**：输入卡的上下文栏从静态文件名换成菜单（当前项目打勾、其余可切、底部「添加项目…」），与侧栏的项目选择同一份状态；`Home` 只收表与回调，菜单本身归 Composer。
+- **M4 续：线程右键菜单**：侧栏线程行 `onContextMenu` 在指针处开菜单（重命名 / 置顶 / 归档 / 删除），重命名走输入对话框，其余直接 `threads.rename` / `setPinned` / `setArchived` / `delete`；删除运行中的线程由 Core 的 `thread_busy` 拒绝并显示错误。夹具 `sidebar-app` + `sidebar.test` 覆盖三条动作与重命名对话框。

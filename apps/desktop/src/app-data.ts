@@ -297,6 +297,44 @@ export class AppData {
     }
   }
 
+  async renameThread(threadId: string, title: string): Promise<void> {
+    try {
+      await this.core.request('threads.rename', { threadId, title })
+      await this.refreshThreads()
+    } catch (error) {
+      this.error.set(`重命名失败：${stringify(error)}`)
+    }
+  }
+
+  async setThreadPinned(threadId: string, pinned: boolean): Promise<void> {
+    try {
+      await this.core.request('threads.setPinned', { threadId, pinned })
+      await this.refreshThreads()
+    } catch (error) {
+      this.error.set(`置顶失败：${stringify(error)}`)
+    }
+  }
+
+  async archiveThread(threadId: string): Promise<void> {
+    try {
+      await this.core.request('threads.setArchived', { threadId, archived: true })
+      if (this.activeThreadId() === threadId) await this.closeThread()
+      await this.refreshThreads()
+    } catch (error) {
+      this.error.set(`归档失败：${stringify(error)}`)
+    }
+  }
+
+  async deleteThread(threadId: string): Promise<void> {
+    try {
+      await this.core.request('threads.delete', { threadId })
+      if (this.activeThreadId() === threadId) await this.closeThread()
+      await this.refreshThreads()
+    } catch (error) {
+      this.error.set(`删除失败：${stringify(error)}`)
+    }
+  }
+
   async openThread(threadId: string): Promise<void> {
     if (this.activeThreadId() === threadId) return
     this.#disposeSession()

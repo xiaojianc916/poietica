@@ -65,6 +65,10 @@ export function PoieticaApp() {
             onNewThread={() => void data.closeThread()}
             onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
             onAddWorkspace={() => data.openAddWorkspace()}
+            onRename={(threadId, title) => void data.renameThread(threadId, title)}
+            onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
+            onArchive={(threadId) => void data.archiveThread(threadId)}
+            onDelete={(threadId) => void data.deleteThread(threadId)}
             onHelp={() => void openUrl(DOCS_URL)}
             onNavigate={(surface) => data.navigate(surface)}
           />
