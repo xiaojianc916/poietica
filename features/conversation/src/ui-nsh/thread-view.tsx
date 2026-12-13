@@ -45,8 +45,6 @@ export interface ThreadViewProps {
   readonly error: string | null
   readonly draft?: string
   readonly onDraftChange?: (text: string) => void
-  readonly dockOpen?: boolean
-  readonly onToggleDock?: () => void
 }
 
 export function ThreadView(props: ThreadViewProps) {
@@ -113,25 +111,6 @@ export function ThreadView(props: ThreadViewProps) {
           </View>
         </View>
         <View style={{ flex: 1 }} />
-        <View
-          testID="thread-dock-toggle"
-          role="button"
-          accessibilityLabel={props.dockOpen === true ? '收起辅助面板' : '打开辅助面板'}
-          accessibilityState={{ expanded: props.dockOpen === true }}
-          onPress={() => props.onToggleDock?.()}
-          hoverStyle={{ backgroundColor: color('control-hover') }}
-          style={{
-            width: 24,
-            height: 24,
-            marginBottom: 4,
-            borderRadius: points('radius-md'),
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: 0.6,
-          }}
-        >
-          <Icon name="PanelRight" color={color('muted-foreground')} />
-        </View>
       </View>
 
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>

@@ -26,6 +26,10 @@ import { logger } from './host/log'
  * 项目选择暂取第一个工作区（M4 换成真正的项目选择器，选择结果也由它持久化）。
  */
 
+/** 右坞能开的格：与启动器清单同一份（辅助对话 / 文件 / 审查 / 终端 / 浏览器）。 */
+/** 坞能画的格：启动器那五格，外加「文件预览」（offer: false 的标签组，点文件时开）。 */
+export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | 'files.viewer'
+
 export interface ThreadRow {
   readonly id: string
   readonly title: string
@@ -82,7 +86,14 @@ export class AppData {
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
   readonly dockOpen = signal(false)
-  readonly dockPanel = signal<'files' | 'browser' | 'review'>('files')
+  /**
+   * 坞里**已开**的格（与 DOM 的 paneSet.ids 同一份语义）：空数组 = 启动器。
+   * 早先只有一个 dockPanel，所以「关掉最后一格」退不回启动器 —— 那正是坞该有的形状。
+   */
+  readonly dockPanes = signal<readonly DockPaneId[]>([])
+  readonly dockPanel = signal<DockPaneId>('files')
+  /** 右坞全屏（瞬时态，不落盘）：坞铺满主列，标签条右让位收回。 */
+  readonly dockFullscreen = signal(false)
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
@@ -473,14 +484,47 @@ export class AppData {
   toggleDock = (): void => {
     const next = !this.dockOpen()
     this.dockOpen.set(next)
-    if (next) this.openDockPanel(this.dockPanel())
+    if (next) {
+      /* 再打开时回到上次那一格；一格格都没开过就落在启动器上，让用户自己挑。 */
+      if (this.dockPanes().length > 0) this.openDockPanel(this.dockPanel())
+    } else this.dockFullscreen.set(false)
   }
 
-  openDockPanel = (panel: 'files' | 'browser' | 'review'): void => {
+  /** 全屏：坞铺满主列那一格（标签条右让位同时收回）。收起时作废。 */
+  toggleDockFullscreen = (): void => {
+    if (!this.dockOpen()) return
+    this.dockFullscreen.update((full) => !full)
+  }
+
+  openDockPanel = (panel: DockPaneId): void => {
     this.dockPanel.set(panel)
+    this.dockPanes.update((held) => (held.includes(panel) ? held : [...held, panel]))
     this.dockOpen.set(true)
     if (panel === 'files') this.#ensureFiles()
     if (panel === 'review') this.#ensureReview()
+  }
+
+  /**
+   * 在树里点了一个文件：预览是**另一个格**（DOM 的 files.viewer，`offer: false` 的标签组），
+   * 开成「文件预览」标签并选中它 —— 目录树那一格保持原样，两个标签并排。
+   */
+  openFilePreview = (path: string): void => {
+    void this.files()?.openFile(path)
+    this.dockPanel.set('files.viewer')
+    this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
+    this.dockOpen.set(true)
+    this.#ensureFiles()
+  }
+
+  /** 关一格：关掉最后一格就退回启动器（坞本身还开着）。 */
+  closeDockPane = (panel: DockPaneId): void => {
+    const held = this.dockPanes().filter((id) => id !== panel)
+    this.dockPanes.set(held)
+    if (held.length === 0) {
+      this.dockFullscreen.set(false)
+      return
+    }
+    if (this.dockPanel() === panel) this.dockPanel.set(held[held.length - 1] ?? 'files')
   }
 
   #ensureFiles(): void {

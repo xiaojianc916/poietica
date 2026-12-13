@@ -7,6 +7,7 @@ import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
 import { McpPage } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
+import { FilesViewerPanel } from '@poietica/feature-files/ui-nsh/viewer'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { ModelRolesGroup } from '@poietica/feature-models/ui-nsh/roles'
 import { AboutPage } from '@poietica/feature-platform/ui-nsh/about'
@@ -22,11 +23,11 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
-import { SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
+import { Dock, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
 import { effect, Notifications, openUrl, Picker, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
-import { AppData } from './app-data'
+import { AppData, type DockPaneId } from './app-data'
 import { KEYMAP_COMMANDS } from './keymap-commands'
 
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
@@ -124,7 +125,14 @@ export function PoieticaApp() {
           ) : (
             <Sidebar
               workspaces={data.workspaces()}
-              threads={data.threads()}
+              threads={data.threads().map((thread) => ({
+                id: thread.id,
+                title: thread.title,
+                workspaceId: thread.workspaceId,
+                archived: thread.archived,
+                pinned: thread.pinned,
+                elapsed: relativeTime(thread.updatedAt),
+              }))}
               activeThreadId={data.activeThreadId()}
               activeWorkspaceId={data.currentWorkspace()?.id ?? null}
               surface={data.surface()}
@@ -142,7 +150,16 @@ export function PoieticaApp() {
           )
         }
         main={mainOf(data)}
-        dock={data.activeThreadId() !== null && data.dockOpen() ? dockOf(data) : undefined}
+        /*
+         * 坞与开关都只在**对话页**出现（DOM 的 ConversationAuxiliaryToggle 判据是路由
+         * conversation.thread；入口页还没有线程，也就没有右坞）。坞始终挂载（收起只是列宽到 0、
+         * 内容被裁），开合才不重排、滚动位置也不丢。
+         */
+        dock={data.activeThreadId() === null ? undefined : dockOf(data)}
+        dockOpen={data.dockOpen()}
+        dockFullscreen={data.dockFullscreen()}
+        dockToggle={data.activeThreadId() !== null}
+        onToggleDock={() => data.toggleDock()}
       />
       <WorkspaceDialog
         open={data.addWorkspaceOpen()}
@@ -204,88 +221,99 @@ function threadOf(data: AppData, session: ThreadSession) {
       error={data.error()}
       draft={data.draft()}
       onDraftChange={(text) => data.setDraft(text)}
-      dockOpen={data.dockOpen()}
-      onToggleDock={() => data.toggleDock()}
     />
   )
 }
 
+/* 坞的启动器清单：与 DOM 的 panels 贡献同序（辅助对话 5 / 文件 8 / 审查 10 / 终端 15 / 浏览器 20）。 */
+const DOCK_OFFERS = [
+  { id: 'auxiliary', title: '辅助对话', icon: 'MessageSquareText' },
+  { id: 'files', title: '文件', icon: 'FolderTree' },
+  { id: 'review', title: '审查', icon: 'FileDiff' },
+  { id: 'terminal', title: '终端', icon: 'SquareTerminal' },
+  { id: 'browser', title: '浏览器', icon: 'Globe' },
+] as const
+
+function isDockPane(id: string): id is (typeof DOCK_OFFERS)[number]['id'] {
+  return DOCK_OFFERS.some((offer) => offer.id === id)
+}
+
+/* 标签图标：启动器那几格各自的字形，外加「文件预览」的文档字形。 */
+type DockTabIcon = (typeof DOCK_OFFERS)[number]['icon'] | 'FileText'
+
 function dockOf(data: AppData) {
-  const panel = data.dockPanel()
-  const files = data.files()
-  const review = data.review()
+  const panes = () => data.dockPanes()
+  /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面。 */
+  const tabs = () => {
+    const held = panes()
+    const views: { id: string; title: string; icon: DockTabIcon }[] = []
+    for (const offer of DOCK_OFFERS) {
+      if (!held.includes(offer.id)) continue
+      views.push({ id: offer.id, title: offer.title, icon: offer.icon })
+      if (offer.id === 'files' && held.includes('files.viewer')) {
+        views.push({ id: 'files.viewer', title: '文件预览', icon: 'FileText' })
+      }
+    }
+    return views
+  }
   return (
-    <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-      <View
-        style={{
-          height: 36,
-          flexShrink: 0,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 4,
-          paddingHorizontal: 8,
-          borderBottomWidth: 1,
-          borderBottomColor: color('cp-hairline'),
-        }}
-      >
-        <DockTab label="文件" active={panel === 'files'} onPress={() => data.openDockPanel('files')} />
-        <DockTab label="浏览器" active={panel === 'browser'} onPress={() => data.openDockPanel('browser')} />
-        <DockTab label="审查" active={panel === 'review'} onPress={() => data.openDockPanel('review')} />
-        <View style={{ flex: 1 }} />
-        <View
-          role="button"
-          accessibilityLabel="收起辅助面板"
-          onPress={() => data.toggleDock()}
-          hoverStyle={{ backgroundColor: color('control-hover') }}
-          style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text style={{ fontSize: 14, lineHeight: 16, color: color('muted-foreground') }}>×</Text>
-        </View>
-      </View>
-      <View style={{ flex: 1, minHeight: 0 }}>
-        {panel === 'files' ? (
-          files === null ? (
-            centered('先添加一个项目。')
-          ) : (
-            <FilesDockPanel session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
-          )
-        ) : panel === 'browser' ? (
-          <BrowserPage />
-        ) : review === null ? (
-          centered('先添加一个项目。')
-        ) : (
-          <ReviewDockPanel session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
-        )}
-      </View>
-    </View>
+    <Dock
+      activeId={data.dockPanel()}
+      fullscreen={data.dockFullscreen()}
+      offers={DOCK_OFFERS}
+      tabs={tabs()}
+      onClose={(id) => data.closeDockPane(id as DockPaneId)}
+      onOpenOffer={(id) => {
+        if (isDockPane(id)) data.openDockPanel(id)
+      }}
+      onSelect={(id) => {
+        if (id === 'files.viewer') data.openFilePreview(data.files()?.file()?.path ?? '')
+        else if (isDockPane(id)) data.openDockPanel(id)
+      }}
+      onToggleFullscreen={() => data.toggleDockFullscreen()}
+    >
+      {dockBody(data)}
+    </Dock>
   )
 }
 
-function DockTab(props: { label: string; active: boolean; onPress: () => void }) {
+/*
+ * 坞里画哪一格：读的是**当前**面板与会话，不是快照。
+ * 早先这里把 panel/files/review 在函数体里各取一次，切换格或关掉格之后这块不重算 ——
+ * 关掉最后一格退回启动器时底下仍留着上一格的空白和「先添加一个项目。」。
+ */
+function dockBody(data: AppData) {
+  const panel = data.dockPanel()
+  const files = data.files()
+  const review = data.review()
+  const workspaceName = data.currentWorkspace()?.name ?? null
+  if (panel === 'files') {
+    if (files === null) return null
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <FilesDockPanel session={files} workspaceName={workspaceName} onOpenFile={(path) => data.openFilePreview(path)} />
+      </View>
+    )
+  }
+  if (panel === 'files.viewer') {
+    if (files === null) return null
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <FilesViewerPanel session={files} />
+      </View>
+    )
+  }
+  if (panel === 'browser') {
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <BrowserPage />
+      </View>
+    )
+  }
+  if (review === null) return null
   return (
-    <View
-      role="button"
-      accessibilityLabel={props.label}
-      onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('control-hover') }}
-      style={{
-        height: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 8,
-        borderRadius: 6,
-        backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
-      }}
-    >
-      <Text
-        style={{
-          fontSize: 12,
-          lineHeight: 16,
-          color: props.active ? color('foreground') : color('muted-foreground'),
-        }}
-      >
-        {props.label}
-      </Text>
+    <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+      <ReviewDockPanel session={review} workspaceName={workspaceName} />
     </View>
   )
 }
@@ -467,4 +495,16 @@ function centered(text: string) {
       <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>{text}</Text>
     </View>
   )
+}
+
+/* 侧栏行尾那一格：与审查页同一档粗粒度（刚刚 / N分钟 / N小时 / N天 / N周 / N个月 / N年）。 */
+function relativeTime(at: number, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.floor((now - at) / 1000))
+  if (seconds < 45) return '刚刚'
+  if (seconds < 3600) return `${String(Math.floor(seconds / 60))}分钟`
+  if (seconds < 86_400) return `${String(Math.floor(seconds / 3600))}小时`
+  if (seconds < 604_800) return `${String(Math.floor(seconds / 86_400))}天`
+  if (seconds < 2_592_000) return `${String(Math.floor(seconds / 604_800))}周`
+  if (seconds < 31_536_000) return `${String(Math.floor(seconds / 2_592_000))}个月`
+  return `${String(Math.floor(seconds / 31_536_000))}年`
 }

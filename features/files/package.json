@@ -10,7 +10,8 @@
     "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/files-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/files-session.ts",
-    "./ui-nsh/dock": "./src/ui-nsh/files-dock.tsx"
+    "./ui-nsh/dock": "./src/ui-nsh/files-dock.tsx",
+    "./ui-nsh/viewer": "./src/ui-nsh/files-viewer.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

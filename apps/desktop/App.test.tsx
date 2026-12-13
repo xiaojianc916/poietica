@@ -96,7 +96,7 @@ test('feature pages navigate', async () => {
     { timeout: 10000 },
   )
 
-  await app.press('label:添加项目')
+  await app.press('label:添加工作区')
   await app.waitUntil(() => app.texts().some((text) => text.includes('输入项目文件夹的绝对路径')), { timeout: 5000 })
 }, 120_000)
 
