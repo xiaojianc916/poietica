@@ -2,7 +2,7 @@ import { ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
-import { FilesPage } from '@poietica/feature-files/ui-nsh'
+import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { ReviewPage } from '@poietica/feature-review/ui-nsh'
@@ -211,7 +211,7 @@ function dockOf(data: AppData) {
           files === null ? (
             centered('先添加一个项目。')
           ) : (
-            <FilesPage session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
+            <FilesDockPanel session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
           )
         ) : panel === 'browser' ? (
           <BrowserPage />
@@ -306,7 +306,7 @@ function reviewOf(data: AppData) {
 function filesOf(data: AppData) {
   const files = data.files()
   if (files === null) return centered('先添加一个项目。')
-  return <FilesPage session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
+  return <FilesDockPanel session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
 }
 
 function usageOf(data: AppData) {

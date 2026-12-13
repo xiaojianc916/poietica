@@ -30,6 +30,8 @@ export class FilesSession {
   readonly binary = signal(false)
   readonly image = signal(false)
   readonly error = signal<string | null>(null)
+  readonly dirs = signal<ReadonlyMap<string, readonly FileEntryView[]>>(new Map())
+  readonly expanded = signal<ReadonlySet<string>>(new Set())
   readonly #core: FilesCore
   #workspaceId: string
   #closed = false
@@ -40,7 +42,42 @@ export class FilesSession {
   }
 
   async start(): Promise<void> {
+    await this.loadDir('')
     await this.open('')
+  }
+
+  /** 树：读一个目录并记进 dirs；展开/收起只在这一层做，不动预览。 */
+  async loadDir(path: string): Promise<void> {
+    try {
+      const result = await this.#core.request<{
+        path: string
+        entries: readonly FileEntryView[]
+        truncated: boolean
+      }>('files.list', { workspaceId: this.#workspaceId, path })
+      if (this.#closed) return
+      const next = new Map(this.dirs())
+      next.set(path, result.entries)
+      this.dirs.set(next)
+    } catch (error) {
+      if (this.#closed) return
+      this.error.set(messageOf(error))
+    }
+  }
+
+  async toggleDir(path: string): Promise<void> {
+    const held = new Set(this.expanded())
+    if (held.has(path)) {
+      held.delete(path)
+      this.expanded.set(held)
+      return
+    }
+    if (!this.dirs().has(path)) await this.loadDir(path)
+    held.add(path)
+    this.expanded.set(held)
+  }
+
+  entriesOf(path: string): readonly FileEntryView[] {
+    return this.dirs().get(path) ?? []
   }
 
   dispose(): void {

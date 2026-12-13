@@ -9,7 +9,8 @@
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/files-page.tsx",
-    "./ui-nsh/session": "./src/ui-nsh/files-session.ts"
+    "./ui-nsh/session": "./src/ui-nsh/files-session.ts",
+    "./ui-nsh/dock": "./src/ui-nsh/files-dock.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
