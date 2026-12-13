@@ -1,10 +1,6 @@
 import {
-  AppMenu,
-  AppMenuItem,
   Button,
   color,
-  Icon,
-  points,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
@@ -50,13 +46,6 @@ export interface ModelsPageProps {
 export function ModelsPage(props: ModelsPageProps) {
   const editing = signal<string | null>(null)
   const keyText = signal('')
-  const enabled = () => props.models.filter((model) => model.enabled)
-  const defaultName = () => {
-    const held = props.defaultModel
-    if (held === null) return '未选择'
-    const found = props.models.find((model) => model.provider === held.provider && model.id === held.id)
-    return found?.name ?? `${held.provider}/${held.id}`
-  }
 
   return (
     <SettingsContent testID="models-page" title="模型">
@@ -64,51 +53,6 @@ export function ModelsPage(props: ModelsPageProps) {
         {props.error === null ? null : (
           <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('destructive') }}>{props.error}</Text>
         )}
-
-        <SettingsGroup title="默认">
-          <SettingsRow label="默认模型" description="新对话先用这一只">
-            <AppMenu
-              testID="models-default-menu"
-              align="end"
-              trigger={
-                <View
-                  role="button"
-                  accessibilityLabel="选择默认模型"
-                  style={{
-                    width: 190,
-                    height: 28,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 6,
-                    paddingLeft: 8,
-                    paddingRight: 4,
-                    borderWidth: 1,
-                    borderColor: color('input-border'),
-                    borderRadius: points('radius-md'),
-                    backgroundColor: color('input-surface'),
-                  }}
-                >
-                  <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('foreground') }}>
-                    {defaultName()}
-                  </Text>
-                  <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
-                </View>
-              }
-            >
-              <Each of={enabled()} key={(model) => `${model.provider}/${model.id}`}>
-                {(model) => (
-                  <AppMenuItem
-                    checked={props.defaultModel?.provider === model().provider && props.defaultModel.id === model().id}
-                    onSelect={() => props.onSetDefault(model().provider, model().id)}
-                  >
-                    <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{model().name}</Text>
-                  </AppMenuItem>
-                )}
-              </Each>
-            </AppMenu>
-          </SettingsRow>
-        </SettingsGroup>
 
         <SettingsGroup title="服务商">
           <Each of={props.providers} key={(provider) => provider.id}>

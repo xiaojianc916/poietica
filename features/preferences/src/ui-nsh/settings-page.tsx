@@ -17,6 +17,14 @@ import type { Preferences, PreferencesPatch } from '../contract/entities'
 
 export interface GeneralSettingsPagesProps {
   readonly preferences: Preferences
+  readonly models: readonly {
+    readonly provider: string
+    readonly id: string
+    readonly name: string
+    readonly enabled: boolean
+  }[]
+  readonly defaultModel: { readonly provider: string; readonly id: string } | null
+  readonly onSetDefaultModel: (provider: string, model: string) => void
   readonly onUpdate: (patch: PreferencesPatch) => void
 }
 
@@ -43,6 +51,17 @@ const DEFAULT_PREFERENCES: PreferencesPatch = {
   appearance: { density: 'comfortable', reduceMotion: false, messageTimestamps: false },
 }
 
+function modelOptions(props: GeneralSettingsPagesProps) {
+  return props.models
+    .filter((model) => model.enabled)
+    .map((model) => ({ value: `${model.provider}::${model.id}`, label: model.name }))
+}
+
+function defaultModelValue(props: GeneralSettingsPagesProps): string {
+  const held = props.defaultModel
+  return held === null ? '' : `${held.provider}::${held.id}`
+}
+
 export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
   const general = () => props.preferences.general
   return (
@@ -62,6 +81,24 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
             divided
             onChange={(notifyOnCompletion) => props.onUpdate({ general: { notifyOnCompletion } })}
           />
+        </SettingsGroup>
+
+        <SettingsGroup title="模型">
+          {modelOptions(props).length === 0 && props.defaultModel === null ? (
+            <SettingsRow label="默认模型" description="还没有可用的模型，先在「模型」页添加服务商" />
+          ) : (
+            <SettingsRow label="默认模型" description="新对话使用的模型">
+              <SettingsSelect
+                value={defaultModelValue(props)}
+                options={modelOptions(props)}
+                accessibilityLabel="默认模型"
+                onChange={(value) => {
+                  const [provider, id] = value.split('::')
+                  if (provider !== undefined && id !== undefined) props.onSetDefaultModel(provider, id)
+                }}
+              />
+            </SettingsRow>
+          )}
         </SettingsGroup>
 
         <SettingsGroup title="安全">
@@ -85,10 +122,12 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
   )
 }
 
-export interface AppearanceSettingsProps extends GeneralSettingsPagesProps {
+export interface AppearanceSettingsProps {
+  readonly preferences: Preferences
   readonly autoTour: boolean
   readonly followPointer: boolean
   readonly onUiState: (key: 'mascot.autoTour' | 'mascot.followPointer', value: boolean) => void
+  readonly onUpdate: (patch: PreferencesPatch) => void
 }
 
 export function AppearanceSettingsPage(props: AppearanceSettingsProps) {

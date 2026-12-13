@@ -203,7 +203,15 @@ function settingsOf(data: AppData) {
       />
     )
   }
-  return <GeneralSettingsPage preferences={prefs} onUpdate={(patch) => void data.updatePreferences(patch)} />
+  return (
+    <GeneralSettingsPage
+      preferences={prefs}
+      models={data.models()}
+      defaultModel={data.defaultModel()}
+      onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
+      onUpdate={(patch) => void data.updatePreferences(patch)}
+    />
+  )
 }
 
 function reviewOf(data: AppData) {
