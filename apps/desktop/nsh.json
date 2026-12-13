@@ -27,14 +27,32 @@
     "application": true,
     "openUrl": true,
     "notifications": true,
-    "webview": { "hosts": ["*"] },
+    "webview": {
+      "hosts": [
+        "*"
+      ]
+    },
     "fs": {
-      "read": ["${dataDir}", "${homeDir}"],
-      "write": ["${dataDir}"]
+      "read": [
+        "${dataDir}",
+        "${homeDir}"
+      ],
+      "write": [
+        "${dataDir}"
+      ]
     },
     "process": {
-      "execute": ["cmd.exe", "D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica-core.exe"],
-      "env": ["APPDATA", "LOCALAPPDATA", "USERPROFILE", "TEMP", "TMP"]
+      "execute": [
+        "cmd.exe",
+        "D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica-core.exe"
+      ],
+      "env": [
+        "APPDATA",
+        "LOCALAPPDATA",
+        "USERPROFILE",
+        "TEMP",
+        "TMP"
+      ]
     }
   },
   "theme": {
@@ -563,8 +581,14 @@
       "mono": "Consolas, \"SFMono-Regular\", Menlo, \"Liberation Mono\", monospace"
     },
     "fontSize": {
-      "micro": [10, 16],
-      "caption": [11, 16]
+      "micro": [
+        10,
+        16
+      ],
+      "caption": [
+        11,
+        16
+      ]
     },
     "radius": {
       "sm": 6,
@@ -575,9 +599,27 @@
       "full": 9999
     },
     "ease": {
-      "standard": [0.2, 0, 0, 1],
-      "emphasized": [0.2, 0.8, 0.2, 1],
-      "exit": [0.4, 0, 1, 1]
+      "standard": [
+        0.2,
+        0,
+        0,
+        1
+      ],
+      "emphasized": [
+        0.2,
+        0.8,
+        0.2,
+        1
+      ],
+      "exit": [
+        0.4,
+        0,
+        1,
+        1
+      ]
     }
+  },
+  "dependencies": {
+    "nsh-o11y": "^0.3.0"
   }
 }
