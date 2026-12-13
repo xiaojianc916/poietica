@@ -15,6 +15,10 @@ const GUTTER = 24
 export interface HomeProps {
   readonly providerConfigured: readonly boolean[]
   readonly workspaceName: string | null
+  readonly workspaces: readonly { readonly id: string; readonly name: string }[]
+  readonly activeWorkspaceId: string | null
+  readonly onSelectWorkspace: (workspaceId: string) => void
+  readonly onAddWorkspace: () => void
   readonly onSend: (text: string) => void
 }
 
@@ -52,7 +56,14 @@ export function Home(props: HomeProps) {
 
         <View style={{ flexShrink: 0, paddingTop: 8, paddingBottom: GUTTER, paddingHorizontal: GUTTER }}>
           <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
-            <Composer workspaceName={props.workspaceName} onSubmit={props.onSend} />
+            <Composer
+              workspaceName={props.workspaceName}
+              workspaces={props.workspaces}
+              activeWorkspaceId={props.activeWorkspaceId}
+              onSelectWorkspace={props.onSelectWorkspace}
+              onAddWorkspace={props.onAddWorkspace}
+              onSubmit={props.onSend}
+            />
           </View>
         </View>
 

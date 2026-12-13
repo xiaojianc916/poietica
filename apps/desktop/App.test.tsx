@@ -22,6 +22,10 @@ test('feature pages navigate', async () => {
     timeout: 40000,
   })
 
+  await app.press('label:选择项目')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('添加项目…')), { timeout: 5000 })
+  await app.keyboard.press('Escape')
+
   await app.press('id:nav-models')
   await app.waitUntil(() => app.texts().some((text) => text.includes('服务商')), { timeout: 10000 })
   expect(app.layout('id:models-page')).not.toBeNull()

@@ -1,4 +1,4 @@
-import { color, Icon, points, raw } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points, raw } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 import { createRichEditor, RichEditor, RichEditorPlugin, starterKit } from 'nsh/base'
 
@@ -21,6 +21,11 @@ export interface ComposerProps {
   /** 这条输入属于哪条线程：换线程时把编辑器内容换成那一条的草稿。 */
   readonly threadId?: string | null
   readonly draft?: string
+  /** 项目选择：给了这张表就把上下文栏换成可点的项目菜单。 */
+  readonly workspaces?: readonly { readonly id: string; readonly name: string }[]
+  readonly activeWorkspaceId?: string | null
+  readonly onSelectWorkspace?: (workspaceId: string) => void
+  readonly onAddWorkspace?: () => void
   readonly onSubmit?: (text: string) => void
   readonly onStop?: () => void
   readonly onDraftChange?: (text: string) => void
@@ -167,13 +172,66 @@ export function Composer(props: ComposerProps) {
             borderBottomRightRadius: points('cp-radius'),
           }}
         >
-          <Icon name="FolderClosed" color={color('muted-foreground')} />
-          <Text
-            testID="composer-context-label"
-            style={{ fontSize: 13, lineHeight: 19.5, color: color('muted-foreground') }}
-          >
-            {props.workspaceName ?? '选择项目'}
-          </Text>
+          {props.workspaces === undefined ? (
+            <>
+              <Icon name="FolderClosed" color={color('muted-foreground')} />
+              <Text
+                testID="composer-context-label"
+                style={{ fontSize: 13, lineHeight: 19.5, color: color('muted-foreground') }}
+              >
+                {props.workspaceName ?? '选择项目'}
+              </Text>
+            </>
+          ) : (
+            <AppMenu
+              testID="composer-workspace-menu"
+              trigger={
+                <View
+                  role="button"
+                  accessibilityLabel="选择项目"
+                  hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+                  style={{
+                    height: 26,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 6,
+                    borderRadius: 6,
+                  }}
+                >
+                  <Icon name="FolderClosed" color={color('muted-foreground')} />
+                  <Text
+                    testID="composer-context-label"
+                    style={{ fontSize: 13, lineHeight: 19.5, color: color('muted-foreground') }}
+                  >
+                    {props.workspaceName ?? '选择项目'}
+                  </Text>
+                  <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+                </View>
+              }
+            >
+              <Each of={props.workspaces ?? []} key={(workspace) => workspace.id}>
+                {(workspace) => (
+                  <AppMenuItem
+                    onSelect={() => props.onSelectWorkspace?.(workspace().id)}
+                    testID={`workspace-option-${workspace().id}`}
+                  >
+                    <Icon
+                      name={workspace().id === props.activeWorkspaceId ? 'Check' : 'FolderClosed'}
+                      color={color('muted-foreground')}
+                      size={14}
+                    />
+                    <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{workspace().name}</Text>
+                  </AppMenuItem>
+                )}
+              </Each>
+              <AppMenuSeparator />
+              <AppMenuItem onSelect={() => props.onAddWorkspace?.()} testID="workspace-option-add">
+                <Icon name="Plus" color={color('muted-foreground')} size={14} />
+                <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>添加项目…</Text>
+              </AppMenuItem>
+            </AppMenu>
+          )}
         </View>
       )}
     </View>

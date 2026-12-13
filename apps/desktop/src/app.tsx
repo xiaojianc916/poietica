@@ -139,6 +139,10 @@ function homeOf(data: AppData) {
     <Home
       providerConfigured={data.providers().map((provider) => provider.configured)}
       workspaceName={data.currentWorkspace()?.name ?? null}
+      workspaces={data.workspaces()}
+      activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
+      onAddWorkspace={() => data.openAddWorkspace()}
       onSend={(text) => void data.startThread(text)}
     />
   )
