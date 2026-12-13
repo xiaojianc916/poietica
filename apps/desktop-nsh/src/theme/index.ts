@@ -13,8 +13,17 @@ export function color(name: ThemeToken): string {
   return token(name) as string
 }
 
+export function css(name: ThemeToken): string {
+  return token(name) as string
+}
+
 export function points(name: ThemeToken): number {
   return token(name) as number
+}
+
+export function raw(name: keyof typeof TOKEN_LIGHT_ALL): string {
+  const table = colorScheme() === 'dark' ? TOKEN_DARK_ALL : TOKEN_LIGHT_ALL
+  return table[name]
 }
 
 /* 阴影不是 nsh theme 的值类型，按外观从生成物里取（两份 CSS 令牌的唯一产地）。 */

@@ -53,7 +53,12 @@ const SKIP_DIRS = new Set([
 ])
 
 /** 平台能力模块：只有这里可以写平台判断（sandbox-win 是 Windows 沙箱能力包）。 */
-const PLATFORM_MODULES: readonly string[] = ['packages/sandbox-win', 'packages/platform-kit']
+const PLATFORM_MODULES: readonly string[] = [
+  'packages/sandbox-win',
+  'packages/platform-kit',
+  /* nsh 外壳的 Core 启动适配：cmd.exe 拉起独立可执行文件 */
+  'apps/desktop-nsh/src/shell/platform.ts',
+]
 
 /** 不是平台判断：文件类型图标名、线协议里的固定字面量。 */
 const PLATFORM_DATA = new Set([

@@ -1,0 +1,208 @@
+import { mkdir } from 'fs/promises'
+import { type Signal, signal } from 'nsh'
+import type { Logger } from './log'
+import { spawnCore } from './platform'
+
+/*
+ * Core 客户端：nsh 外壳 ↔ poietica-core.exe 的 stdio JSON-RPC。
+ *
+ * 帧：Core → Host 为 `\x1e` + 信封 + `\x1f` + 载荷；Host → Core 为纯 JSON 行。
+ * 方向：带 method 的是 Core 的请求/通知（请求要应答），只有 id 的是对我们的应答。
+ * 生命周期：退出后按退避重启；dispose 之后不再拉起。
+ */
+
+const DEFAULT_PREFS = {
+  theme: 'system',
+  language: 'zh-CN',
+  logLevel: 'info',
+  general: { sendWithModifier: false, confirmBeforeDelete: true, notifyOnCompletion: true },
+  appearance: { density: 'comfortable', reduceMotion: false, messageTimestamps: false },
+  modelPicker: { hiddenModels: [], providerOrder: [] },
+  updates: { autoCheck: true },
+}
+
+export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped'
+
+interface CoreFrame {
+  method?: string
+  id?: unknown
+  params?: unknown
+  result?: unknown
+  error?: { code?: number; message?: string; data?: unknown }
+}
+
+interface Pending {
+  resolve: (value: unknown) => void
+  reject: (error: Error) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+export class CoreClient {
+  readonly status: Signal<CoreStatus>
+  readonly version: Signal<string>
+  readonly #dataRoot: string
+  readonly #pending = new Map<number, Pending>()
+  readonly #listeners = new Map<string, Set<(params: unknown) => void>>()
+  readonly #prefs = { ...DEFAULT_PREFS }
+  readonly #uiState = new Map<string, unknown>()
+  #child: ReturnType<typeof process.spawn> | undefined
+  #nextId = 1000
+  #closed = false
+  #attempt = 0
+  #retry: ReturnType<typeof setTimeout> | undefined
+  readonly #log: Logger
+
+  constructor(options: { dataRoot?: string; log: Logger }) {
+    this.status = signal<CoreStatus>('starting')
+    this.version = signal('')
+    this.#dataRoot = options.dataRoot ?? `${process.dataDir}\\core-data`
+    this.#log = options.log
+  }
+
+  async start(): Promise<void> {
+    this.#closed = false
+    await mkdir(this.#dataRoot, { recursive: true })
+    this.#spawn()
+  }
+
+  dispose(): void {
+    this.#closed = true
+    if (this.#retry !== undefined) clearTimeout(this.#retry)
+    this.#child?.kill()
+    for (const pending of this.#pending.values()) {
+      clearTimeout(pending.timer)
+      pending.reject(new Error('core client disposed'))
+    }
+    this.#pending.clear()
+    this.#listeners.clear()
+    this.status.set('stopped')
+  }
+
+  on(method: string, listener: (params: unknown) => void): () => void {
+    const set = this.#listeners.get(method) ?? new Set()
+    set.add(listener)
+    this.#listeners.set(method, set)
+    return () => set.delete(listener)
+  }
+
+  request<T>(method: string, params: unknown = {}): Promise<T> {
+    if (this.#closed) return Promise.reject(new Error('core client disposed'))
+    const child = this.#child
+    if (child === undefined) return Promise.reject(new Error('core is not running'))
+    const id = this.#nextId++
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#pending.delete(id)
+        reject(new Error(`core request timed out: ${method}`))
+      }, 30_000)
+      this.#pending.set(id, {
+        resolve: (value) => resolve(value as T),
+        reject,
+        timer,
+      })
+      child.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    })
+  }
+
+  #spawn(): void {
+    const child = spawnCore(this.#dataRoot)
+    this.#child = child
+    this.status.set(this.#attempt === 0 ? 'starting' : 'restarting')
+    child.on('stdout', (line) => this.#onLine(line))
+    child.on('stderr', (line) => this.#log.warn('core stderr', line.slice(0, 300)))
+    child.on('exit', (result) => this.#onExit(result.code ?? result.signal ?? '?'))
+  }
+
+  #onLine(line: string): void {
+    if (this.#closed) return
+    const frameText = line.charCodeAt(0) === 0x1e ? line.slice(1) : line
+    const separator = frameText.indexOf('\u001f')
+    const envelopeText = separator === -1 ? frameText : frameText.slice(0, separator)
+    let envelope: CoreFrame
+    try {
+      envelope = JSON.parse(envelopeText) as CoreFrame
+    } catch {
+      this.#log.warn('core bad frame', envelopeText.slice(0, 200))
+      return
+    }
+    const payload = separator === -1 ? undefined : JSON.parse(frameText.slice(separator + 1))
+    if (envelope.method !== undefined) this.#onRequest(envelope, payload)
+    else if (typeof envelope.id === 'number') this.#onResponse(envelope, payload as CoreFrame | undefined)
+  }
+
+  #onRequest(envelope: CoreFrame, payload: unknown): void {
+    const method = envelope.method
+    if (method === undefined) return
+    if (method === 'core.ready') {
+      const info = (payload ?? envelope.params ?? {}) as { coreVersion?: string; protocolVersion?: number }
+      this.#attempt = 0
+      this.version.set(`${info.coreVersion ?? ''} / protocol ${info.protocolVersion ?? '?'}`)
+      this.status.set('ready')
+    }
+    if (typeof envelope.id !== 'number') {
+      for (const listener of this.#listeners.get(method) ?? []) listener(payload ?? envelope.params)
+      return
+    }
+    try {
+      const result = this.#hostCall(method, payload ?? envelope.params)
+      this.#child?.write(`${JSON.stringify({ jsonrpc: '2.0', id: envelope.id, result })}\n`)
+    } catch (error) {
+      this.#child?.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: envelope.id, error: { code: -32601, message: String(error) } })}\n`,
+      )
+    }
+  }
+
+  #onResponse(envelope: CoreFrame, payload: CoreFrame | undefined): void {
+    const pending = this.#pending.get(envelope.id as number)
+    if (pending === undefined) return
+    this.#pending.delete(envelope.id as number)
+    clearTimeout(pending.timer)
+    const error = payload?.error ?? envelope.error
+    if (error !== undefined) pending.reject(new Error(error.message ?? 'core request failed'))
+    else pending.resolve(payload?.result ?? envelope.result)
+  }
+
+  #hostCall(method: string, params: unknown): unknown {
+    const value = params as Record<string, unknown> | undefined
+    switch (method) {
+      case 'secrets.lease':
+        return { entries: {} }
+      case 'secrets.put':
+      case 'secrets.delete':
+        return {}
+      case 'prefs.get':
+        return this.#prefs
+      case 'prefs.update': {
+        const patch = (value?.patch ?? {}) as Record<string, unknown>
+        Object.assign(this.#prefs, patch)
+        return this.#prefs
+      }
+      case 'uiState.get':
+        return { value: this.#uiState.get(String(value?.key ?? '')) ?? null }
+      case 'uiState.set':
+        this.#uiState.set(String(value?.key ?? ''), value?.value)
+        return {}
+      default:
+        throw new Error(`unhandled host call: ${method}`)
+    }
+  }
+
+  #onExit(reason: number | string): void {
+    if (this.#closed) return
+    this.#child = undefined
+    for (const pending of this.#pending.values()) {
+      clearTimeout(pending.timer)
+      pending.reject(new Error('core exited'))
+    }
+    this.#pending.clear()
+    this.#attempt += 1
+    if (this.#attempt > 5) {
+      this.status.set('failed')
+      return
+    }
+    this.status.set('restarting')
+    this.#retry = setTimeout(() => this.#spawn(), Math.min(4000, 250 * 2 ** this.#attempt))
+    this.#log.warn('core exited; restarting', { reason, attempt: this.#attempt })
+  }
+}

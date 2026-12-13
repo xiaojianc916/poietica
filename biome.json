@@ -370,6 +370,26 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/desktop-nsh/src/shell/core-client.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNodejsImportProtocol": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop-nsh/src/shell/log.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     }
   ],
   "assist": {

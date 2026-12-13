@@ -919,3 +919,12 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **当前门禁**：`bun run lint` 通过（biome + depcruise + 装配 + ratchet）；`bun run all` 尚未跑全量测试。下一步 M1-3 原语，然后 M2 外壳/首页/输入器。
 - **测试闸门**：`bunfig.toml` 的 `[test].pathIgnorePatterns` 排除 `apps/desktop-nsh/**`——nsh 的 `*.test.tsx` 由 `nsh test` 跑，根目录 `bun test` 没有 `nsh/test` 运行时。`bun run all` 全绿（2872 pass / 1 skip / 0 fail）。
 - **M1-3 原语**：`src/ui/{button,input,scroll-area,tooltip,menu,dialog}.tsx` 按现有设计系统的变体/尺寸/四态落地；颜色统一走 theme 令牌类，阴影走 `shadow()` 双主题值。`primitives-app` 画廊覆盖 7 变体 × 5 尺寸、单/多行输入、菜单/对话框/提示/滚动条，测试覆盖菜单选择与对话框开关。令牌生成器补了 `bun fmt` 后处理与 `--check`（临时目录比对，避免生成物格式漂移）。`bun run lint` 绿。
+
+## nsh 迁移 M2：外壳与入口页（2026-12-13）
+
+- **数据链路**：`src/shell/core-client.ts` 正式化 Core stdio JSON-RPC（请求/通知分流、Host 反向调用 `secrets.lease`/`prefs`/`uiState` 应答、退出退避重启）；`src/shell/data.ts` 在 `core.ready` 后整读 threads/providers/workspaces，订阅 `threads.updated`、`models.changed` 增量刷新。已实测 `protocol 91` + 三张表。
+- **外壳/首页**：`window-shell` 三列几何沿用 M0 零差参数；`sidebar` 导航/项目头/工作区线程列表/底部钮；`home` 照 assistant-surface 的 header(40)/entry/dock/ballast 结构，输入卡 768 宽、垂直居中。
+- **几何对拍**（Electron 全新数据根、DPR 1.5）：mascot 704,188.33,144；composer 392,379.33,768×116.33；submit 1117.33,453；context 392,477.67,768×58；nav row 8,44,264×32；banner 按钮 832,100,56×26。nsh 全部在 0.67pt 内（提交/上下文差 0.33pt，来自 1.625 行高小数）。
+- **吉祥物**：运行时是 DOM/SVG 动画引擎，M2 先用同一帧精灵（浅/深两套 216px PNG，`colorScheme()` 切换），像素差 0；动效在 M3 重做。
+- **剩余像素差**（浅 1.03% / 深 0.75%）：全部集中在字形与图标 AA（CJK 合成加粗、nsh tintColor 图标略重），无布局错位；用户已同意细差后调。
+- **未完成**：输入器发送/停止/队列（M3）、设置页入口、侧栏宽度/主题的 `uiState` 持久化、IME 真人手测。
