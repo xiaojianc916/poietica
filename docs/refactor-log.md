@@ -990,3 +990,7 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **设置页：Python 运行时组**（照 python/src/ui/python-settings.tsx 与 python-kernel.css）：按原版位置落在**通用页**末尾（不单占导航一格）。六档状态的文案逐条照原版（缺席 / 版本过低 / 下载中（带百分比）/ 安装中 / 已就绪（带版本）/ 失败），动作按状态给「安装」或「重新安装」；下载与安装阶段按秒重读 `python.status`；不确定进度条 2 高、三分之一宽的色块 1.2s ease-in-out 往返（`Animated.loop`，与 CSS keyframes 同一行程）；只有用户自己点出来的「就绪」才报一声「Python 安装成功」，可关。
 - **通用页开了贡献槽**：`GeneralSettingsPagesProps.sections`（`{id, node}[]`）排在「重置」组之后，装配层把 `PythonKernelGroup` 传进去；nsh 侧没有 `settingsSections` 贡献点，这一槽是显式装配（不做第二个贡献点机制）。
 - **偏差 E-13（Python 组的忙碌标记）**：原版的 `InlineSpinner` 是转圈；nsh 用静态 `LoaderCircle`（`Animated.loop` 转图标也可以，但与设计系统其它地方的静态图标不一致，先留静态）。
+- **设置页：模型角色组**（照 models/src/ui/model-roles-group.tsx 与 models-settings.css 的 `model-roles` 段）：按原版位置落在**通用页**（`settingsSections` 的 `models.roles`，order 400）。默认模型一行；其余 omp 角色收进「按用途指定」折叠条（标题 + 说明 + 右侧「已指定 N 项」+ 180° 箭头），展开后按「对话与任务 / 专用能力」两节排。清单、名字、候选、没配时的去向全由 Core 问 omp（`models.roles` / `models.setRole`）；没配的格写「跟随默认模型」「自动（X）」这类实际去向；当前值不在候选里时（`@smol`、停用的模型）原样补一项并标「不可用」。
+- **踩到 nsh 的一条渲染规则（重要）**：组件体**只跑一次**，顶层的 `if (…) return <加载态>` 不会随信号重渲染 —— 模型角色组最初就卡在加载态，信号明明已到 3 条也还是画占位。修法是把加载态与内容态放进**同一个 JSX 的三元**。已按这条复核 `ui-nsh` 现有页面：其余页面的加载态本来就在 JSX 里（`agent-settings` / `usage` / `storage` 等），只有这一处是新写的提前 return。
+- **偏差 E-14（模型角色折叠面板没有高度过渡）**：原版用 Base UI Accordion 的 `--accordion-panel-height` 做 160ms 展开；nsh 侧是条件渲染（瞬时出现），折叠条上的箭头仍随开合旋转。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 22/22（新增 `sections.test.tsx`：折叠条、`跟随默认模型` 去向文案、改角色写回、Python 缺席→安装→就绪）；`bun run all` 2872 pass / 1 skip / 0 fail。

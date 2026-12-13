@@ -6,6 +6,7 @@ import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversa
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
+import { ModelRolesGroup } from '@poietica/feature-models/ui-nsh/roles'
 import { AboutPage } from '@poietica/feature-platform/ui-nsh/about'
 import { StoragePage } from '@poietica/feature-platform/ui-nsh/storage'
 import { PolicyGrantsPage } from '@poietica/feature-policy/ui-nsh'
@@ -311,7 +312,10 @@ function settingsOf(data: AppData) {
       defaultModel={data.defaultModel()}
       onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
       onUpdate={(patch) => void data.updatePreferences(patch)}
-      sections={[{ id: 'python.runtime', node: <PythonKernelGroup session={data.ensurePython()} /> }]}
+      sections={[
+        { id: 'models.roles', node: <ModelRolesGroup session={data.ensureModelRoles()} /> },
+        { id: 'python.runtime', node: <PythonKernelGroup session={data.ensurePython()} /> },
+      ]}
     />
   )
 }

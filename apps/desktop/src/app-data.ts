@@ -3,6 +3,7 @@ import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session
 import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
 import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
+import { ModelRolesSession } from '@poietica/feature-models/ui-nsh/roles'
 import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
 import { PolicyGrantsSession } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
@@ -92,6 +93,7 @@ export class AppData {
   readonly policyGrants = signal<PolicyGrantsSession | null>(null)
   readonly storage = signal<StorageSession | null>(null)
   readonly python = signal<PythonSession | null>(null)
+  readonly modelRoles = signal<ModelRolesSession | null>(null)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -142,6 +144,7 @@ export class AppData {
     this.policyGrants()?.dispose()
     this.storage()?.dispose()
     this.python()?.dispose()
+    this.modelRoles()?.dispose()
     this.core.dispose()
   }
 
@@ -376,6 +379,14 @@ export class AppData {
     if (held !== null) return held
     const session = new PolicyGrantsSession(this.core)
     this.policyGrants.set(session)
+    return session
+  }
+
+  ensureModelRoles(): ModelRolesSession {
+    const held = this.modelRoles()
+    if (held !== null) return held
+    const session = new ModelRolesSession(this.core)
+    this.modelRoles.set(session)
     return session
   }
 
