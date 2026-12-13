@@ -2,7 +2,7 @@
  * M0/S7 spike：nsh 外壳用 cmd 拉起真实 Core，按 0x1e 帧 + 0x1f 信封收发 JSON-RPC。
  * biome.json 的精确路径例外：单文件演示帧解析/宿主应答的完整分支。
  */
-import { mkdir } from 'node:fs/promises'
+import { mkdir } from 'fs/promises'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 

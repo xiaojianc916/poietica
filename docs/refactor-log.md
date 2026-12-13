@@ -918,3 +918,4 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
   - `biome.json`：对 `toolling/pixel/png.ts`、`tooling/nsh/{tokens,icons}.ts`、`app/.../spikes/rpc-app.tsx` 精确路径放宽认知复杂度，文件头已注明原因。
 - **当前门禁**：`bun run lint` 通过（biome + depcruise + 装配 + ratchet）；`bun run all` 尚未跑全量测试。下一步 M1-3 原语，然后 M2 外壳/首页/输入器。
 - **测试闸门**：`bunfig.toml` 的 `[test].pathIgnorePatterns` 排除 `apps/desktop-nsh/**`——nsh 的 `*.test.tsx` 由 `nsh test` 跑，根目录 `bun test` 没有 `nsh/test` 运行时。`bun run all` 全绿（2872 pass / 1 skip / 0 fail）。
+- **M1-3 原语**：`src/ui/{button,input,scroll-area,tooltip,menu,dialog}.tsx` 按现有设计系统的变体/尺寸/四态落地；颜色统一走 theme 令牌类，阴影走 `shadow()` 双主题值。`primitives-app` 画廊覆盖 7 变体 × 5 尺寸、单/多行输入、菜单/对话框/提示/滚动条，测试覆盖菜单选择与对话框开关。令牌生成器补了 `bun fmt` 后处理与 `--check`（临时目录比对，避免生成物格式漂移）。`bun run lint` 绿。
