@@ -15,6 +15,31 @@ test('shell geometry', async () => {
   expect(app.layout('id:window-close')).toMatchObject({ width: 48, height: 36 })
 })
 
+test('feature pages navigate', async () => {
+  const app = await open('./App.tsx')
+  await app.setViewport(1280, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('还没有配置任何模型服务商')), {
+    timeout: 40000,
+  })
+
+  await app.press('id:nav-models')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('服务商')), { timeout: 10000 })
+  expect(app.layout('id:models-page')).not.toBeNull()
+
+  await app.press('label:设置')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('外观')), { timeout: 10000 })
+  expect(app.layout('id:settings-page')).not.toBeNull()
+
+  await app.press('id:nav-automations')
+  await app.waitUntil(() => app.layout('id:automations-page') !== null, { timeout: 10000 })
+
+  await app.press('id:nav-review')
+  await app.waitUntil(
+    () => app.layout('id:review-page') !== null || app.texts().some((text) => text.includes('先添加一个项目')),
+    { timeout: 10000 },
+  )
+}, 120_000)
+
 test('home screenshot', async () => {
   const app = await open('./App.tsx')
   await app.setViewport(1280, 800)

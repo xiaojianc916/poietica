@@ -1,5 +1,8 @@
+import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
-import { signal } from 'nsh'
+import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
+import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
+import { setColorScheme, signal } from 'nsh'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
@@ -37,6 +40,19 @@ export interface WorkspaceRow {
   readonly lastOpenedAt: number
 }
 
+export interface ModelRow {
+  readonly provider: string
+  readonly id: string
+  readonly name: string
+  readonly enabled: boolean
+  readonly contextWindow: number | null
+  readonly reasoning: boolean
+  readonly vision: boolean
+}
+
+/** 侧栏与主区停在哪个面：对话之外的页由外壳路由，功能自己的界面入口在各自包里。 */
+export type Surface = 'home' | 'models' | 'review' | 'automations' | 'settings'
+
 export class AppData {
   readonly core: CoreClient
   readonly status: () => CoreStatus
@@ -44,9 +60,14 @@ export class AppData {
   readonly threads = signal<readonly ThreadRow[]>([])
   readonly providers = signal<readonly ProviderRow[]>([])
   readonly workspaces = signal<readonly WorkspaceRow[]>([])
+  readonly models = signal<readonly ModelRow[]>([])
+  readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
+  readonly surface = signal<Surface>('home')
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
+  readonly review = signal<ReviewSession | null>(null)
+  readonly automations = signal<AutomationsSession | null>(null)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -67,6 +88,11 @@ export class AppData {
         void this.refreshThreads()
       }),
       this.core.on('models.changed', () => void this.refreshProviders()),
+      this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
+      this.core.on('theme.changed', (params) => {
+        const theme = (params as { resolved?: 'light' | 'dark' }).resolved
+        if (theme !== undefined) setColorScheme(theme)
+      }),
     )
     await this.core.start()
   }
@@ -74,11 +100,19 @@ export class AppData {
   dispose(): void {
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#disposeSession()
+    this.review()?.dispose()
+    this.automations()?.dispose()
     this.core.dispose()
   }
 
   async refresh(): Promise<void> {
-    await Promise.allSettled([this.refreshThreads(), this.refreshProviders(), this.refreshWorkspaces()])
+    await Promise.allSettled([
+      this.refreshThreads(),
+      this.refreshProviders(),
+      this.refreshWorkspaces(),
+      this.refreshModels(),
+      this.refreshPreferences(),
+    ])
   }
 
   async refreshThreads(): Promise<void> {
@@ -107,6 +141,106 @@ export class AppData {
     } catch (error) {
       this.error.set(`workspaces: ${stringify(error)}`)
     }
+  }
+
+  async refreshModels(): Promise<void> {
+    try {
+      const result = await this.core.request<{ models: ModelRow[] }>('models.catalog')
+      this.models.set(result.models)
+    } catch (error) {
+      this.error.set(`models: ${stringify(error)}`)
+    }
+  }
+
+  async refreshPreferences(): Promise<void> {
+    try {
+      this.applyPreferences(await this.core.request<Preferences>('prefs.get'))
+    } catch (error) {
+      this.error.set(`preferences: ${stringify(error)}`)
+    }
+  }
+
+  applyPreferences(preferences: Preferences): void {
+    this.preferences.set(preferences)
+    setColorScheme(preferences.theme)
+  }
+
+  /** 写偏好：主题立刻生效，其余交给宿主（nsh host 目前只在内存里保留）。 */
+  async updatePreferences(patch: PreferencesPatch): Promise<void> {
+    try {
+      this.applyPreferences(await this.core.request<Preferences>('prefs.update', { patch }))
+    } catch (error) {
+      this.error.set(`偏好保存失败：${stringify(error)}`)
+    }
+  }
+
+  async setApiKey(provider: string, apiKey: string): Promise<void> {
+    try {
+      await this.core.request('models.setApiKey', { provider, apiKey })
+      await Promise.allSettled([this.refreshProviders(), this.refreshModels()])
+      this.error.set(null)
+    } catch (error) {
+      this.error.set(`保存失败：${stringify(error)}`)
+    }
+  }
+
+  async clearApiKey(provider: string): Promise<void> {
+    try {
+      await this.core.request('models.clearApiKey', { provider })
+      await Promise.allSettled([this.refreshProviders(), this.refreshModels()])
+    } catch (error) {
+      this.error.set(`清除失败：${stringify(error)}`)
+    }
+  }
+
+  async logout(provider: string): Promise<void> {
+    try {
+      await this.core.request('models.logout', { provider })
+      await this.refreshProviders()
+    } catch (error) {
+      this.error.set(`退出失败：${stringify(error)}`)
+    }
+  }
+
+  async setModelEnabled(provider: string, model: string, enabled: boolean): Promise<void> {
+    try {
+      await this.core.request('models.setEnabled', { model: { provider, id: model }, enabled })
+      await this.refreshModels()
+    } catch (error) {
+      this.error.set(`模型开关失败：${stringify(error)}`)
+    }
+  }
+
+  /** 切到哪个面；对话打开时优先显示对话（会话本身就是那一面）。 */
+  navigate(surface: Surface): void {
+    this.surface.set(surface)
+    if (surface !== 'home' && this.activeThreadId() !== null) {
+      this.#disposeSession()
+      this.activeThreadId.set(null)
+      this.session.set(null)
+    }
+    if (surface === 'review') this.#ensureReview()
+    if (surface === 'automations') this.#ensureAutomations()
+  }
+
+  #ensureAutomations(): void {
+    if (this.automations() !== null) return
+    const session = new AutomationsSession(this.core)
+    this.automations.set(session)
+    void session.start()
+  }
+
+  #ensureReview(): void {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    const held = this.review()
+    if (held !== null) {
+      held.setWorkspace(workspace.id)
+      return
+    }
+    const session = new ReviewSession(this.core, workspace.id)
+    this.review.set(session)
+    void session.start()
   }
 
   currentWorkspace = (): WorkspaceRow | null => this.workspaces()[0] ?? null
@@ -145,6 +279,7 @@ export class AppData {
     this.#disposeSession()
     this.activeThreadId.set(null)
     this.session.set(null)
+    this.surface.set('home')
   }
 
   /** 当前线程的草稿（入口页没有草稿归属，返回空串）。 */

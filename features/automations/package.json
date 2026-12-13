@@ -6,7 +6,9 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui": "./src/ui/index.tsx"
+    "./ui": "./src/ui/index.tsx",
+    "./ui-nsh": "./src/ui-nsh/automations-page.tsx",
+    "./ui-nsh/session": "./src/ui-nsh/automations-session.ts"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",

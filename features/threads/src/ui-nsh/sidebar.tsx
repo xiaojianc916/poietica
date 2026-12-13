@@ -14,9 +14,10 @@ interface NavRow {
 }
 
 const NAV_ROWS: readonly NavRow[] = [
-  { id: 'new', label: '新建对话', icon: 'SquarePen', active: true },
+  { id: 'new', label: '新建对话', icon: 'SquarePen' },
   { id: 'review', label: '代码审查', icon: 'GitPullRequest' },
   { id: 'automations', label: '自动化', icon: 'AlarmClock' },
+  { id: 'models', label: '模型', icon: 'Cpu' },
 ]
 
 export interface SidebarThread {
@@ -35,8 +36,11 @@ export interface SidebarProps {
   readonly workspaces: readonly SidebarWorkspace[]
   readonly threads: readonly SidebarThread[]
   readonly activeThreadId: string | null
+  /** 当前停在哪一面（新建对话/代码审查/自动化/模型/设置）。 */
+  readonly surface?: string
   readonly onOpenThread: (threadId: string) => void
   readonly onNewThread: () => void
+  readonly onNavigate?: (surface: 'review' | 'automations' | 'models' | 'settings') => void
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -54,9 +58,15 @@ export function Sidebar(props: SidebarProps) {
           {(row) => (
             <NavItem
               row={row()}
-              active={row().id === 'new' ? activeId() === null : row().active === true}
+              active={
+                row().id === 'new'
+                  ? activeId() === null && (props.surface ?? 'home') === 'home'
+                  : row().id === props.surface
+              }
               onPress={() => {
-                if (row().id === 'new') props.onNewThread()
+                const id = row().id
+                if (id === 'new') props.onNewThread()
+                else if (id === 'review' || id === 'automations' || id === 'models') props.onNavigate?.(id)
               }}
             />
           )}
@@ -98,8 +108,8 @@ export function Sidebar(props: SidebarProps) {
       <View
         style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4, paddingHorizontal: 16, paddingBottom: 12 }}
       >
-        <FooterButton icon="CircleQuestionMark" label="帮助" />
-        <FooterButton icon="Settings" label="设置" />
+        <FooterButton icon="CircleQuestionMark" label="帮助" onPress={() => props.onNavigate?.('review')} />
+        <FooterButton icon="Settings" label="设置" onPress={() => props.onNavigate?.('settings')} />
       </View>
     </View>
   )
@@ -188,11 +198,12 @@ function ThreadItem(props: { thread: SidebarThread; active: boolean; onPress: ()
   )
 }
 
-function FooterButton(props: { icon: IconName; label: string }) {
+function FooterButton(props: { icon: IconName; label: string; onPress?: () => void }) {
   return (
     <View
       role="button"
       accessibilityLabel={props.label}
+      onPress={props.onPress}
       hoverStyle={{ backgroundColor: color('control-hover') }}
       style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
     >

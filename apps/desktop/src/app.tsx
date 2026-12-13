@@ -1,15 +1,19 @@
 import { color } from '@poietica/design-system/nsh'
-import { Home, ThreadView } from '@poietica/feature-conversation/ui-nsh'
+import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
+import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
+import { ModelsPage } from '@poietica/feature-models/ui-nsh'
+import { SettingsPage } from '@poietica/feature-preferences/ui-nsh'
+import { ReviewPage } from '@poietica/feature-review/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
-import { effect } from 'nsh'
+import { effect, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
 
 /*
  * 应用装配：只把宿主数据接到各功能自己的界面入口上。
- * 外壳/首页/时间线/输入器的实现都在各自的包里，这里不再摆实现。
+ * 外壳/首页/时间线/输入器/功能页的实现都在各自的包里，这里不再摆实现。
  */
 
 export function PoieticaApp() {
@@ -37,8 +41,6 @@ export function PoieticaApp() {
     return () => Scrollbar.setTheme(null)
   })
 
-  const active = () => (data.activeThreadId() === null ? null : data.session())
-
   return (
     <Window
       id="main"
@@ -54,29 +56,89 @@ export function PoieticaApp() {
             workspaces={data.workspaces()}
             threads={data.threads()}
             activeThreadId={data.activeThreadId()}
+            surface={data.surface()}
             onOpenThread={(threadId) => void data.openThread(threadId)}
             onNewThread={() => void data.closeThread()}
+            onNavigate={(surface) => data.navigate(surface)}
           />
         }
-        main={
-          active() === null ? (
-            <Home
-              providerConfigured={data.providers().map((provider) => provider.configured)}
-              workspaceName={data.currentWorkspace()?.name ?? null}
-              onSend={(text) => void data.startThread(text)}
-            />
-          ) : (
-            <ThreadView
-              session={active()}
-              title={data.activeThread()?.title ?? '新对话'}
-              workspaceName={data.currentWorkspace()?.name ?? null}
-              error={data.error()}
-              draft={data.draft()}
-              onDraftChange={(text) => data.setDraft(text)}
-            />
-          )
-        }
+        main={mainOf(data)}
       />
     </Window>
+  )
+}
+
+/** 主区的面：对话优先；其余按侧栏选中的功能页。 */
+function mainOf(data: AppData) {
+  const session = data.activeThreadId() === null ? null : data.session()
+  if (session !== null) return threadOf(data, session)
+  const surface = data.surface()
+  if (surface === 'models') return modelsOf(data)
+  if (surface === 'settings') return settingsOf(data)
+  if (surface === 'review') return reviewOf(data)
+  if (surface === 'automations') return automationsOf(data)
+  return homeOf(data)
+}
+
+function threadOf(data: AppData, session: ThreadSession) {
+  return (
+    <ThreadView
+      session={session}
+      title={data.activeThread()?.title ?? '新对话'}
+      workspaceName={data.currentWorkspace()?.name ?? null}
+      error={data.error()}
+      draft={data.draft()}
+      onDraftChange={(text) => data.setDraft(text)}
+    />
+  )
+}
+
+function modelsOf(data: AppData) {
+  return (
+    <ModelsPage
+      providers={data.providers()}
+      models={data.models()}
+      error={data.error()}
+      onSetApiKey={(provider, apiKey) => void data.setApiKey(provider, apiKey)}
+      onClearApiKey={(provider) => void data.clearApiKey(provider)}
+      onSetEnabled={(provider, model, enabled) => void data.setModelEnabled(provider, model, enabled)}
+    />
+  )
+}
+
+function settingsOf(data: AppData) {
+  const prefs = data.preferences()
+  if (prefs === null) return centered('正在读取设置…')
+  return (
+    <SettingsPage preferences={prefs} error={data.error()} onUpdate={(patch) => void data.updatePreferences(patch)} />
+  )
+}
+
+function reviewOf(data: AppData) {
+  const review = data.review()
+  if (review === null) return centered('先添加一个项目。')
+  return <ReviewPage session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
+}
+
+function automationsOf(data: AppData) {
+  const automations = data.automations()
+  return automations === null ? centered('正在读取自动化…') : <AutomationsPage session={automations} />
+}
+
+function homeOf(data: AppData) {
+  return (
+    <Home
+      providerConfigured={data.providers().map((provider) => provider.configured)}
+      workspaceName={data.currentWorkspace()?.name ?? null}
+      onSend={(text) => void data.startThread(text)}
+    />
+  )
+}
+
+function centered(text: string) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>{text}</Text>
+    </View>
   )
 }

@@ -946,3 +946,9 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **偏差 E-07 文件引用**：Electron 的行内代码文件引用在没有宿主打开器时原样画回代码，nsh 目前没有文件打开功能（M4 files 页），所以保持代码字形，等文件功能落地后再接图标与点击。
 - **偏差 E-08 流式波浪**：Electron 的正文按批波浪淡入依赖 DOM 逐段动画；TextView 不支持对已有文本段落挂动画，nsh 目前只保留流式追加本身，不伪造一个不同的动效。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 15/15；下一步进入 M4：项目/工作区选择与线程列表页、模型设置页，再按计划顺序逐页迁移。
+- **M4 起步：功能页与外壳路由**：`AppData.surface` 成为侧栏的功能面（home/models/review/automations/settings），对话打开时优先显示对话；侧栏导航行接上模型/代码审查/自动化，设置钮打开设置页。新增设计系统原语的 nsh 版：`Switch`（18/24 轨道、140ms 滑块）、`Segmented`（透明 3px 轨道 + 卡面滑块）、`Page/Section/SettingRow`（40 页头 + 768 阅读列 + 分节卡片）。
+- **模型页**：服务商列表（配置/清除 API Key，输入框就地展开）+ 模型目录（启用开关）—— 直接接 `models.providers` / `models.catalog` / `models.setApiKey` / `models.clearApiKey` / `models.setEnabled`。
+- **设置页**：主题（跟随系统/浅/深，立刻 `setColorScheme`）、语言、密度、减少动效、消息时间戳、发送修饰键、删除确认、完成通知、自动更新、日志级别，全部走 `prefs.get` / `prefs.update`。
+- **代码审查页**：`git.review` / `git.filePatch` / `git.stage` / `git.unstage` 的清单 + 行带；全部改动/已暂存两档。**自动化页**：`automations.list` / `setEnabled` / `runNow`。
+- **修宿主路由缺口**：`CoreClient.request` 原先把所有方法都发给 Core，而 `prefs.*` / `uiState.*` / `theme.set` 是 Host 自有方法（Electron 主进程那一半），设置页因此永远停在「正在读取设置…」。现由 CoreClient 本地应答这三组并发出 `prefs.changed` / `theme.changed`。
+- **当前门禁**：`nsh check` 绿；`nsh test` 16/16（新增功能页导航用例）；`bun run all` 2872 pass / 1 skip / 0 fail。

@@ -43,7 +43,13 @@ export class CoreClient {
   readonly #dataRoot: string
   readonly #pending = new Map<number, Pending>()
   readonly #listeners = new Map<string, Set<(params: unknown) => void>>()
-  readonly #prefs = { ...DEFAULT_PREFS }
+  readonly #prefs = {
+    ...DEFAULT_PREFS,
+    general: { ...DEFAULT_PREFS.general },
+    appearance: { ...DEFAULT_PREFS.appearance },
+    modelPicker: { hiddenModels: [], providerOrder: [] },
+    updates: { ...DEFAULT_PREFS.updates },
+  }
   readonly #uiState = new Map<string, unknown>()
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
@@ -86,6 +92,9 @@ export class CoreClient {
   }
 
   request<T>(method: string, params: unknown = {}): Promise<T> {
+    /* 宿主自有方法（偏好、界面记忆）不进 Core：Electron 主进程那一半在这里补上。 */
+    const local = this.#localRequest(method, params)
+    if (local !== undefined) return Promise.resolve(local as T)
     if (this.#closed) return Promise.reject(new Error('core client disposed'))
     const child = this.#child
     if (child === undefined) return Promise.reject(new Error('core is not running'))
@@ -102,6 +111,51 @@ export class CoreClient {
       })
       child.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
     })
+  }
+
+  #localRequest(method: string, params: unknown): unknown {
+    switch (method) {
+      case 'prefs.get':
+        return this.#prefs
+      case 'prefs.update':
+        return this.#updatePrefs(params)
+      case 'theme.set':
+        return this.#setTheme(params)
+      case 'uiState.get':
+        return { value: this.#uiState.get(String(recordOf(params, 'key') ?? '')) ?? null }
+      case 'uiState.set': {
+        this.#uiState.set(String(recordOf(params, 'key') ?? ''), fieldOf(params, 'value'))
+        return {}
+      }
+      case 'keymap.get':
+        return { overrides: {} }
+      default:
+        return undefined
+    }
+  }
+
+  #updatePrefs(params: unknown): unknown {
+    const patch = recordOf(params, 'patch') ?? {}
+    Object.assign(this.#prefs, patch)
+    for (const key of ['general', 'appearance', 'modelPicker', 'updates'] as const) {
+      const next = patch[key]
+      if (next !== null && typeof next === 'object') Object.assign(this.#prefs[key], next)
+    }
+    this.#emitLocal('prefs.changed', this.#prefs)
+    return this.#prefs
+  }
+
+  #setTheme(params: unknown): unknown {
+    const mode = fieldOf(params, 'mode')
+    if (mode === 'light' || mode === 'dark' || mode === 'system') this.#prefs.theme = mode
+    this.#emitLocal('prefs.changed', this.#prefs)
+    const resolved = mode === 'dark' ? 'dark' : 'light'
+    this.#emitLocal('theme.changed', { resolved })
+    return { resolved }
+  }
+
+  #emitLocal(method: string, params: unknown): void {
+    for (const listener of this.#listeners.get(method) ?? []) listener(params)
   }
 
   #spawn(): void {
@@ -209,4 +263,15 @@ export class CoreClient {
     this.#retry = setTimeout(() => this.#spawn(), Math.min(4000, 250 * 2 ** this.#attempt))
     this.#log.warn('core exited; restarting', { reason, attempt: this.#attempt })
   }
+}
+
+function recordOf(value: unknown, key: string): Record<string, unknown> | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const found = Reflect.get(value, key)
+  return found !== null && typeof found === 'object' ? (found as Record<string, unknown>) : undefined
+}
+
+function fieldOf(value: unknown, key: string): unknown {
+  if (value === null || typeof value !== 'object') return undefined
+  return Reflect.get(value, key)
 }

@@ -8,7 +8,8 @@
     "./core": "./src/core/index.ts",
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts"
+    "./ui-api": "./src/ui-api/index.ts",
+    "./ui-nsh": "./src/ui-nsh/settings-page.tsx"
   },
   "poietica": {
     "kind": "domain"
