@@ -1,20 +1,34 @@
 import { ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
+import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { FilesPage } from '@poietica/feature-files/ui-nsh'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
-import { SettingsPage } from '@poietica/feature-preferences/ui-nsh'
+import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { ReviewPage } from '@poietica/feature-review/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
-import { WindowShell } from '@poietica/workbench/nsh'
+import { SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
 import { effect, Notifications, openUrl, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
 
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
+
+/* 设置导航照 Electron 的段与 order：应用段（通用/外观）在前，agent 段（模型/用量）在后。 */
+const SETTINGS_GROUPS = [
+  { id: 'app', order: 0 },
+  { id: 'agent', order: 1 },
+] as const
+
+const SETTINGS_PAGES: readonly SettingsNavPage[] = [
+  { id: 'preferences.general', title: '通用', icon: 'Settings', group: 'app', order: 100 },
+  { id: 'preferences.appearance', title: '外观', icon: 'Sun', group: 'app', order: 110 },
+  { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
+  { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
+]
 
 /*
  * 应用装配：只把宿主数据接到各功能自己的界面入口上。
@@ -73,23 +87,36 @@ export function PoieticaApp() {
     >
       <WindowShell
         sidebar={
-          <Sidebar
-            workspaces={data.workspaces()}
-            threads={data.threads()}
-            activeThreadId={data.activeThreadId()}
-            activeWorkspaceId={data.currentWorkspace()?.id ?? null}
-            surface={data.surface()}
-            onOpenThread={(threadId) => void data.openThread(threadId)}
-            onNewThread={() => void data.closeThread()}
-            onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
-            onAddWorkspace={() => data.openAddWorkspace()}
-            onRename={(threadId, title) => void data.renameThread(threadId, title)}
-            onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
-            onArchive={(threadId) => void data.archiveThread(threadId)}
-            onDelete={askDelete}
-            onHelp={() => void openUrl(DOCS_URL)}
-            onNavigate={(surface) => data.navigate(surface)}
-          />
+          data.surface() === 'settings' ? (
+            <SettingsNavigation
+              pages={SETTINGS_PAGES}
+              groups={SETTINGS_GROUPS}
+              activeId={data.settingsPage()}
+              onSelect={(pageId) => {
+                data.settingsPage.set(pageId)
+                if (pageId === 'usage.overview') data.ensureUsage()
+              }}
+              onBack={() => data.navigate('home')}
+            />
+          ) : (
+            <Sidebar
+              workspaces={data.workspaces()}
+              threads={data.threads()}
+              activeThreadId={data.activeThreadId()}
+              activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+              surface={data.surface()}
+              onOpenThread={(threadId) => void data.openThread(threadId)}
+              onNewThread={() => void data.closeThread()}
+              onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
+              onAddWorkspace={() => data.openAddWorkspace()}
+              onRename={(threadId, title) => void data.renameThread(threadId, title)}
+              onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
+              onArchive={(threadId) => void data.archiveThread(threadId)}
+              onDelete={askDelete}
+              onHelp={() => void openUrl(DOCS_URL)}
+              onNavigate={(surface) => data.navigate(surface)}
+            />
+          )
         }
         main={mainOf(data)}
       />
@@ -126,6 +153,7 @@ function mainOf(data: AppData) {
   if (surface === 'review') return reviewOf(data)
   if (surface === 'files') return filesOf(data)
   if (surface === 'usage') return usageOf(data)
+  if (surface === 'browser') return <BrowserPage />
   if (surface === 'automations') return automationsOf(data)
   return homeOf(data)
 }
@@ -161,9 +189,21 @@ function modelsOf(data: AppData) {
 function settingsOf(data: AppData) {
   const prefs = data.preferences()
   if (prefs === null) return centered('正在读取设置…')
-  return (
-    <SettingsPage preferences={prefs} error={data.error()} onUpdate={(patch) => void data.updatePreferences(patch)} />
-  )
+  const page = data.settingsPage()
+  if (page === 'models.catalog') return modelsOf(data)
+  if (page === 'usage.overview') return usageOf(data)
+  if (page === 'preferences.appearance') {
+    return (
+      <AppearanceSettingsPage
+        preferences={prefs}
+        autoTour={data.mascotAutoTour()}
+        followPointer={data.mascotFollowPointer()}
+        onUiState={(key, value) => data.setMascotUiState(key, value)}
+        onUpdate={(patch) => void data.updatePreferences(patch)}
+      />
+    )
+  }
+  return <GeneralSettingsPage preferences={prefs} onUpdate={(patch) => void data.updatePreferences(patch)} />
 }
 
 function reviewOf(data: AppData) {

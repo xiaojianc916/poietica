@@ -4,18 +4,19 @@ import {
   Button,
   color,
   Icon,
-  Page,
   points,
-  Section,
-  SettingRow,
+  SettingsContent,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
 import { signal, Text, View } from 'nsh'
 
 /*
- * 模型页：服务商（配置 API Key / 清除）与模型目录（启用开关）。
- * 视图只拿外壳传来的表，不发请求：方法由宿主装配层注入，页面本身不认 RPC。
+ * 模型页：服务商（配置 API Key / 清除）、默认模型与模型目录（启用开关）。
+ * 排版走设置页词汇（720 居中、卡 10 圆角、行 11/14、标题 13/说明 11）。
  */
 
 export interface ModelProviderView {
@@ -58,80 +59,87 @@ export function ModelsPage(props: ModelsPageProps) {
   }
 
   return (
-    <Page testID="models-page" title="模型" subtitle={`${String(props.providers.length)} 家服务商`}>
-      <View style={{ gap: 20 }}>
+    <SettingsContent testID="models-page" title="模型">
+      <SettingsPage>
         {props.error === null ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{props.error}</Text>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('destructive') }}>{props.error}</Text>
         )}
 
-        <Section title="默认">
-          <SettingRow title="默认模型" description="新对话先用这一只" last>
+        <SettingsGroup title="默认">
+          <SettingsRow label="默认模型" description="新对话先用这一只">
             <AppMenu
               testID="models-default-menu"
+              align="end"
               trigger={
                 <View
                   role="button"
                   accessibilityLabel="选择默认模型"
-                  hoverStyle={{ backgroundColor: color('accent') }}
                   style={{
-                    height: 26,
+                    width: 190,
+                    height: 28,
                     flexDirection: 'row',
                     alignItems: 'center',
+                    justifyContent: 'space-between',
                     gap: 6,
-                    paddingHorizontal: 8,
+                    paddingLeft: 8,
+                    paddingRight: 4,
                     borderWidth: 1,
                     borderColor: color('input-border'),
                     borderRadius: points('radius-md'),
+                    backgroundColor: color('input-surface'),
                   }}
                 >
-                  <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{defaultName()}</Text>
+                  <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('foreground') }}>
+                    {defaultName()}
+                  </Text>
                   <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
                 </View>
               }
             >
               <Each of={enabled()} key={(model) => `${model.provider}/${model.id}`}>
                 {(model) => (
-                  <AppMenuItem onSelect={() => props.onSetDefault(model().provider, model().id)}>
-                    <Icon name="Cpu" color={color('muted-foreground')} size={14} />
+                  <AppMenuItem
+                    checked={props.defaultModel?.provider === model().provider && props.defaultModel.id === model().id}
+                    onSelect={() => props.onSetDefault(model().provider, model().id)}
+                  >
                     <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{model().name}</Text>
                   </AppMenuItem>
                 )}
               </Each>
             </AppMenu>
-          </SettingRow>
-        </Section>
+          </SettingsRow>
+        </SettingsGroup>
 
-        <Section title="服务商">
+        <SettingsGroup title="服务商">
           <Each of={props.providers} key={(provider) => provider.id}>
             {(provider) => (
               <View>
-                <SettingRow
-                  title={provider().name}
+                <SettingsRow
+                  label={provider().name}
                   description={provider().custom ? '自定义服务商' : provider().configured ? '已配置' : '未配置'}
+                  divided={props.providers[0]?.id !== provider().id}
                 >
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onPress={() => {
+                      editing.set(provider().id)
+                      keyText.set('')
+                    }}
+                  >
+                    <Text>配置</Text>
+                  </Button>
+                  {provider().configured ? (
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="xs"
-                      onPress={() => {
-                        editing.set(provider().id)
-                        keyText.set('')
-                      }}
+                      onPress={() => props.onClearApiKey(provider().id)}
+                      accessibilityLabel={`清除 ${provider().name} 的 API Key`}
                     >
-                      <Text>配置</Text>
+                      <Text>清除</Text>
                     </Button>
-                    {provider().configured ? (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        onPress={() => props.onClearApiKey(provider().id)}
-                        accessibilityLabel={`清除 ${provider().name} 的 API Key`}
-                      >
-                        <Text>清除</Text>
-                      </Button>
-                    ) : null}
-                  </View>
-                </SettingRow>
+                  ) : null}
+                </SettingsRow>
                 {editing() !== provider().id ? null : (
                   <View
                     style={{
@@ -139,7 +147,7 @@ export function ModelsPage(props: ModelsPageProps) {
                       alignItems: 'center',
                       gap: 8,
                       paddingHorizontal: 14,
-                      paddingBottom: 10,
+                      paddingBottom: 11,
                     }}
                   >
                     <View style={{ flex: 1 }}>
@@ -176,25 +184,29 @@ export function ModelsPage(props: ModelsPageProps) {
               </View>
             )}
           </Each>
-        </Section>
+        </SettingsGroup>
 
-        <Section title={`模型（${String(props.models.length)}）`}>
+        <SettingsGroup title={`模型（${String(props.models.length)}）`}>
           <Each of={props.models} key={(model) => `${model.provider}/${model.id}`}>
             {(model) => (
-              <SettingRow title={model().name} description={modelDescription(model())}>
+              <SettingsRow
+                label={model().name}
+                description={modelDescription(model())}
+                divided={props.models[0]?.provider !== model().provider || props.models[0]?.id !== model().id}
+              >
                 <Switch
                   testID={`model-enabled-${model().provider}-${model().id}`}
                   size="sm"
                   value={model().enabled}
                   accessibilityLabel={`${model().name} 启用`}
-                  onChange={(enabled) => props.onSetEnabled(model().provider, model().id, enabled)}
+                  onChange={(value) => props.onSetEnabled(model().provider, model().id, value)}
                 />
-              </SettingRow>
+              </SettingsRow>
             )}
           </Each>
-        </Section>
-      </View>
-    </Page>
+        </SettingsGroup>
+      </SettingsPage>
+    </SettingsContent>
   )
 }
 

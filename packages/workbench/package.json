@@ -7,7 +7,7 @@
     "**/*.css"
   ],
   "exports": {
-    "./nsh": "./src/nsh/window-shell.tsx",
+    "./nsh": "./src/nsh/index.ts",
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css"
   },

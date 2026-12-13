@@ -53,7 +53,7 @@ export interface ModelRow {
 }
 
 /** 侧栏与主区停在哪个面：对话之外的页由外壳路由，功能自己的界面入口在各自包里。 */
-export type Surface = 'home' | 'models' | 'review' | 'files' | 'usage' | 'automations' | 'settings'
+export type Surface = 'home' | 'models' | 'review' | 'files' | 'usage' | 'browser' | 'automations' | 'settings'
 
 export class AppData {
   readonly core: CoreClient
@@ -69,6 +69,9 @@ export class AppData {
   readonly surface = signal<Surface>('home')
   readonly activeWorkspaceId = signal<string | null>(null)
   readonly addWorkspaceOpen = signal(false)
+  readonly settingsPage = signal('preferences.general')
+  readonly mascotAutoTour = signal(true)
+  readonly mascotFollowPointer = signal(true)
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
   readonly review = signal<ReviewSession | null>(null)
@@ -122,6 +125,7 @@ export class AppData {
       this.refreshModels(),
       this.refreshPreferences(),
       this.refreshDrafts(),
+      this.refreshMascot(),
     ])
   }
 
@@ -178,6 +182,25 @@ export class AppData {
   }
 
   /** 草稿住在 Host 的 uiState 里（Electron 的 conversation.drafts 同一个键）。 */
+  async refreshMascot(): Promise<void> {
+    try {
+      const autoTour = await this.core.request<{ value: unknown }>('uiState.get', { key: 'mascot.autoTour' })
+      if (typeof autoTour.value === 'boolean') this.mascotAutoTour.set(autoTour.value)
+      const follow = await this.core.request<{ value: unknown }>('uiState.get', { key: 'mascot.followPointer' })
+      if (typeof follow.value === 'boolean') this.mascotFollowPointer.set(follow.value)
+    } catch (error) {
+      logger.warn('mascot prefs restore failed', { error: stringify(error) })
+    }
+  }
+
+  setMascotUiState = (key: 'mascot.autoTour' | 'mascot.followPointer', value: boolean): void => {
+    if (key === 'mascot.autoTour') this.mascotAutoTour.set(value)
+    else this.mascotFollowPointer.set(value)
+    void this.core
+      .request('uiState.set', { key, value })
+      .catch((error: unknown) => logger.warn('mascot pref save failed', { error: stringify(error) }))
+  }
+
   async refreshDrafts(): Promise<void> {
     try {
       const result = await this.core.request<{ value: unknown }>('uiState.get', { key: 'conversation.drafts' })
@@ -263,10 +286,10 @@ export class AppData {
     if (surface === 'review') this.#ensureReview()
     if (surface === 'automations') this.#ensureAutomations()
     if (surface === 'files') this.#ensureFiles()
-    if (surface === 'usage') this.#ensureUsage()
+    if (surface === 'usage') this.ensureUsage()
   }
 
-  #ensureUsage(): void {
+  ensureUsage(): void {
     if (this.usage() !== null) return
     const session = new UsageSession(this.core)
     this.usage.set(session)

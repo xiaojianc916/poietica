@@ -1,146 +1,163 @@
-import { color, Page, Section, Segmented, SettingRow, Switch } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import {
+  Button,
+  SettingsContent,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsSelect,
+  ToggleRow,
+} from '@poietica/design-system/nsh'
+import { Text } from 'nsh'
 import type { Preferences, PreferencesPatch } from '../contract/entities'
 
 /*
- * 设置页：只做偏好本身（外观、语言、通用、更新、日志级别）。
- * 每一项写入都交给装配层，页面不发 RPC，也不自己落盘。
+ * 设置页：通用与外观两页，组名、行文案、说明与选项顺序照 Electron 的 settings-pages.tsx。
+ * 页面只收偏好与写回回调；吉祥物两项走 uiState，同样由装配层注入。
  */
 
-export interface SettingsPageProps {
+export interface GeneralSettingsPagesProps {
   readonly preferences: Preferences
-  readonly error: string | null
   readonly onUpdate: (patch: PreferencesPatch) => void
 }
 
-const THEME_OPTIONS = [
-  { value: 'system', label: '跟随系统' },
+const COLOR_MODES = [
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
+  { value: 'system', label: '跟随系统' },
 ] as const
 
-const LANGUAGE_OPTIONS = [
-  { value: 'zh-CN', label: '中文' },
+const LANGUAGES = [
+  { value: 'zh-CN', label: '简体中文' },
   { value: 'en', label: 'English' },
 ] as const
 
-const DENSITY_OPTIONS = [
-  { value: 'comfortable', label: '舒适' },
+const DENSITIES = [
+  { value: 'comfortable', label: '宽松' },
   { value: 'compact', label: '紧凑' },
 ] as const
 
-const LOG_OPTIONS = [
-  { value: 'debug', label: '调试' },
-  { value: 'info', label: '信息' },
-  { value: 'warn', label: '警告' },
-  { value: 'error', label: '错误' },
-] as const
+const DEFAULT_PREFERENCES: PreferencesPatch = {
+  theme: 'system',
+  language: 'zh-CN',
+  general: { sendWithModifier: false, confirmBeforeDelete: true, notifyOnCompletion: true },
+  appearance: { density: 'comfortable', reduceMotion: false, messageTimestamps: false },
+}
 
-export function SettingsPage(props: SettingsPageProps) {
+export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
   const general = () => props.preferences.general
+  return (
+    <SettingsContent testID="settings-general" title="通用">
+      <SettingsPage>
+        <SettingsGroup title="对话">
+          <ToggleRow
+            label="用修饰键发送"
+            description="开启后 Enter 换行，Ctrl / ⌘ + Enter 发送；关闭时相反"
+            checked={general().sendWithModifier}
+            onChange={(sendWithModifier) => props.onUpdate({ general: { sendWithModifier } })}
+          />
+          <ToggleRow
+            label="完成时通知"
+            description="长任务结束时发一条系统通知；窗口在前台时只留屏幕上那一条"
+            checked={general().notifyOnCompletion}
+            divided
+            onChange={(notifyOnCompletion) => props.onUpdate({ general: { notifyOnCompletion } })}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup title="安全">
+          <ToggleRow
+            label="删除前确认"
+            description="删除对话前再确认一次"
+            checked={general().confirmBeforeDelete}
+            onChange={(confirmBeforeDelete) => props.onUpdate({ general: { confirmBeforeDelete } })}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup title="重置">
+          <SettingsRow label="恢复默认设置" description="把全部设置项还原为初始值">
+            <Button variant="soft" size="xs" onPress={() => props.onUpdate(DEFAULT_PREFERENCES)}>
+              <Text>恢复默认</Text>
+            </Button>
+          </SettingsRow>
+        </SettingsGroup>
+      </SettingsPage>
+    </SettingsContent>
+  )
+}
+
+export interface AppearanceSettingsProps extends GeneralSettingsPagesProps {
+  readonly autoTour: boolean
+  readonly followPointer: boolean
+  readonly onUiState: (key: 'mascot.autoTour' | 'mascot.followPointer', value: boolean) => void
+}
+
+export function AppearanceSettingsPage(props: AppearanceSettingsProps) {
   const appearance = () => props.preferences.appearance
   return (
-    <Page testID="settings-page" title="设置">
-      <View style={{ gap: 20 }}>
-        <Section title="外观">
-          <SettingRow title="主题" description="跟随系统时随系统的深浅色切换">
-            <Segmented
-              testID="settings-theme"
+    <SettingsContent testID="settings-appearance" title="外观">
+      <SettingsPage>
+        <SettingsGroup title="主题与语言">
+          <SettingsRow label="颜色模式" description="浅色、深色或跟随系统">
+            <SettingsSelect
               value={props.preferences.theme}
-              options={THEME_OPTIONS}
-              onChange={(theme) => props.onUpdate({ theme })}
+              options={COLOR_MODES}
+              accessibilityLabel="颜色模式"
+              onChange={(theme) => props.onUpdate({ theme: theme as Preferences['theme'] })}
             />
-          </SettingRow>
-          <SettingRow title="密度" description="紧凑会收紧列表与侧栏的行高">
-            <Segmented
-              testID="settings-density"
-              value={appearance().density}
-              options={DENSITY_OPTIONS}
-              onChange={(density) => props.onUpdate({ appearance: { density } })}
-            />
-          </SettingRow>
-          <SettingRow title="减少动效" description="关掉界面里的过渡与浮动">
-            <Switch
-              testID="settings-reduce-motion"
-              size="sm"
-              value={appearance().reduceMotion}
-              onChange={(reduceMotion) => props.onUpdate({ appearance: { reduceMotion } })}
-            />
-          </SettingRow>
-          <SettingRow title="消息时间戳" description="在每条消息旁显示发送时间" last>
-            <Switch
-              testID="settings-timestamps"
-              size="sm"
-              value={appearance().messageTimestamps}
-              onChange={(messageTimestamps) => props.onUpdate({ appearance: { messageTimestamps } })}
-            />
-          </SettingRow>
-        </Section>
-
-        <Section title="语言">
-          <SettingRow title="界面语言" description="切换后立即生效" last>
-            <Segmented
-              testID="settings-language"
+          </SettingsRow>
+          <SettingsRow label="界面语言" description="界面文案使用的语言" divided>
+            <SettingsSelect
               value={props.preferences.language}
-              options={LANGUAGE_OPTIONS}
-              onChange={(language) => props.onUpdate({ language })}
+              options={LANGUAGES}
+              accessibilityLabel="界面语言"
+              onChange={(language) => props.onUpdate({ language: language as Preferences['language'] })}
             />
-          </SettingRow>
-        </Section>
+          </SettingsRow>
+        </SettingsGroup>
 
-        <Section title="通用">
-          <SettingRow title="仅用修饰键发送" description="Enter 换行，Ctrl+Enter 发送">
-            <Switch
-              testID="settings-send-modifier"
-              size="sm"
-              value={general().sendWithModifier}
-              onChange={(sendWithModifier) => props.onUpdate({ general: { sendWithModifier } })}
+        <SettingsGroup title="界面">
+          <SettingsRow label="显示密度" description="列表与消息之间的留白">
+            <SettingsSelect
+              value={appearance().density}
+              options={DENSITIES}
+              accessibilityLabel="显示密度"
+              onChange={(density) =>
+                props.onUpdate({ appearance: { density: density as Preferences['appearance']['density'] } })
+              }
             />
-          </SettingRow>
-          <SettingRow title="删除前确认">
-            <Switch
-              testID="settings-confirm-delete"
-              size="sm"
-              value={general().confirmBeforeDelete}
-              onChange={(confirmBeforeDelete) => props.onUpdate({ general: { confirmBeforeDelete } })}
-            />
-          </SettingRow>
-          <SettingRow title="完成时通知" last>
-            <Switch
-              testID="settings-notify"
-              size="sm"
-              value={general().notifyOnCompletion}
-              onChange={(notifyOnCompletion) => props.onUpdate({ general: { notifyOnCompletion } })}
-            />
-          </SettingRow>
-        </Section>
+          </SettingsRow>
+          <ToggleRow
+            label="减少动效"
+            description="关掉过渡与位移动画，只保留状态变化"
+            checked={appearance().reduceMotion}
+            divided
+            onChange={(reduceMotion) => props.onUpdate({ appearance: { reduceMotion } })}
+          />
+          <ToggleRow
+            label="消息时间戳"
+            description="在每条消息旁显示发生时间"
+            checked={appearance().messageTimestamps}
+            divided
+            onChange={(messageTimestamps) => props.onUpdate({ appearance: { messageTimestamps } })}
+          />
+        </SettingsGroup>
 
-        <Section title="更新">
-          <SettingRow title="自动检查更新" last>
-            <Switch
-              testID="settings-auto-check"
-              size="sm"
-              value={props.preferences.updates.autoCheck}
-              onChange={(autoCheck) => props.onUpdate({ updates: { autoCheck } })}
-            />
-          </SettingRow>
-        </Section>
-
-        <Section title="日志">
-          <SettingRow title="日志级别" description="只影响本地日志的详细程度" last>
-            <Segmented
-              testID="settings-log-level"
-              value={props.preferences.logLevel}
-              options={LOG_OPTIONS}
-              onChange={(logLevel) => props.onUpdate({ logLevel })}
-            />
-          </SettingRow>
-        </Section>
-
-        {props.error === null ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{props.error}</Text>
-        )}
-      </View>
-    </Page>
+        <SettingsGroup title="吉祥物">
+          <ToggleRow
+            label="自动巡演"
+            description="欢迎页的吉祥物自动在各个场景之间巡演"
+            checked={props.autoTour}
+            onChange={(value) => props.onUiState('mascot.autoTour', value)}
+          />
+          <ToggleRow
+            label="跟随指针"
+            description="吉祥物的目光与身体跟随鼠标指针"
+            checked={props.followPointer}
+            divided
+            onChange={(value) => props.onUiState('mascot.followPointer', value)}
+          />
+        </SettingsGroup>
+      </SettingsPage>
+    </SettingsContent>
   )
 }

@@ -27,6 +27,7 @@
     "application": true,
     "openUrl": true,
     "notifications": true,
+    "webview": { "hosts": ["*"] },
     "fs": {
       "read": ["${dataDir}", "${homeDir}"],
       "write": ["${dataDir}"]

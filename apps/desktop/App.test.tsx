@@ -26,23 +26,22 @@ test('feature pages navigate', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('添加项目…')), { timeout: 5000 })
   await app.keyboard.press('Escape')
 
-  await app.press('id:nav-models')
-  await app.waitUntil(() => app.texts().some((text) => text.includes('服务商')), { timeout: 10000 })
-  expect(app.layout('id:models-page')).not.toBeNull()
-
   await app.press('label:设置')
-  await app.waitUntil(() => app.texts().some((text) => text.includes('外观')), { timeout: 10000 })
-  expect(app.layout('id:settings-page')).not.toBeNull()
+  await app.waitUntil(() => app.layout('id:settings-general') !== null, { timeout: 10000 })
+  expect(app.layout('id:settings-nav')).not.toBeNull()
+  await app.setViewport(1280, 800)
+  const settingsShot = await app.screenshot('.artifacts/pixel/nsh-settings-general.png')
+  expect(settingsShot.byteLength).toBeGreaterThan(0)
 
-  await app.press('id:nav-files')
-  await app.waitUntil(
-    () => app.layout('id:files-page') !== null || app.texts().some((text) => text.includes('先添加一个项目')),
-    { timeout: 10000 },
-  )
+  await app.press('id:settings-page-models.catalog')
+  await app.waitUntil(() => app.layout('id:models-page') !== null, { timeout: 10000 })
 
-  await app.press('id:nav-usage')
+  await app.press('id:settings-page-usage.overview')
   await app.waitUntil(() => app.texts().some((text) => text.includes('概览')), { timeout: 10000 })
   expect(app.layout('id:usage-page')).not.toBeNull()
+
+  await app.press('id:settings-back')
+  await app.waitUntil(() => app.layout('id:home') !== null, { timeout: 10000 })
 
   await app.press('id:nav-automations')
   await app.waitUntil(() => app.layout('id:automations-page') !== null, { timeout: 10000 })
