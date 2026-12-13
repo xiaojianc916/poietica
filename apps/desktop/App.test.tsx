@@ -35,6 +35,8 @@ test('feature pages navigate', async () => {
 
   await app.press('id:settings-page-models.catalog')
   await app.waitUntil(() => app.layout('id:models-page') !== null, { timeout: 10000 })
+  const modelsShot = await app.screenshot('.artifacts/pixel/nsh-settings-models.png')
+  expect(modelsShot.byteLength).toBeGreaterThan(0)
 
   await app.press('id:settings-page-usage.overview')
   await app.waitUntil(() => app.texts().some((text) => text.includes('概览')), { timeout: 10000 })

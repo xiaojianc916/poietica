@@ -176,12 +176,12 @@ function modelsOf(data: AppData) {
     <ModelsPage
       providers={data.providers()}
       models={data.models()}
-      defaultModel={data.defaultModel()}
+      hiddenModels={data.preferences()?.modelPicker.hiddenModels ?? []}
       error={data.error()}
-      onSetDefault={(provider, model) => void data.setDefaultModel(provider, model)}
       onSetApiKey={(provider, apiKey) => void data.setApiKey(provider, apiKey)}
       onClearApiKey={(provider) => void data.clearApiKey(provider)}
-      onSetEnabled={(provider, model, enabled) => void data.setModelEnabled(provider, model, enabled)}
+      onVisibilityChange={(alias, visible) => void data.setModelVisibility(alias, visible)}
+      onRefresh={() => void Promise.allSettled([data.refreshProviders(), data.refreshModels()])}
     />
   )
 }

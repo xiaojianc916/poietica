@@ -46,11 +46,19 @@ export function SettingsPage(props: { children: JSX.Element }) {
   return <View style={{ gap: 24 }}>{props.children}</View>
 }
 
-export function SettingsGroup(props: { title?: string; children: JSX.Element }) {
+export function SettingsGroup(props: { title?: string; headerAction?: JSX.Element; children: JSX.Element }) {
   return (
     <View style={{ gap: 8 }}>
       {props.title === undefined ? null : (
-        <View style={{ paddingRight: 15 }}>
+        <View
+          style={{
+            paddingRight: 15,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
           <Text
             style={{
               fontSize: 11,
@@ -62,6 +70,7 @@ export function SettingsGroup(props: { title?: string; children: JSX.Element }) 
           >
             {props.title.toUpperCase()}
           </Text>
+          {props.headerAction}
         </View>
       )}
       <View

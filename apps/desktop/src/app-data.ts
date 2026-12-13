@@ -32,6 +32,7 @@ export interface ProviderRow {
   readonly name: string
   readonly configured: boolean
   readonly custom: boolean
+  readonly authKind?: 'api_key' | 'none'
 }
 
 export interface WorkspaceRow {
@@ -264,6 +265,14 @@ export class AppData {
     } catch (error) {
       this.error.set(`退出失败：${stringify(error)}`)
     }
+  }
+
+  /** 模型在输入框里显不显示：写 preferences.modelPicker.hiddenModels，与 models.setEnabled 不是一件事。 */
+  async setModelVisibility(alias: string, visible: boolean): Promise<void> {
+    const hidden = new Set(this.preferences()?.modelPicker.hiddenModels ?? [])
+    if (visible) hidden.delete(alias)
+    else hidden.add(alias)
+    await this.updatePreferences({ modelPicker: { hiddenModels: [...hidden].sort() } })
   }
 
   async setModelEnabled(provider: string, model: string, enabled: boolean): Promise<void> {
