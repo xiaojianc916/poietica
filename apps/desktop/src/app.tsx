@@ -5,7 +5,7 @@ import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversa
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
-import { ReviewPage } from '@poietica/feature-review/ui-nsh'
+import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
@@ -218,7 +218,7 @@ function dockOf(data: AppData) {
         ) : review === null ? (
           centered('先添加一个项目。')
         ) : (
-          <ReviewPage session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
+          <ReviewDockPanel session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
         )}
       </View>
     </View>
@@ -300,7 +300,7 @@ function settingsOf(data: AppData) {
 function reviewOf(data: AppData) {
   const review = data.review()
   if (review === null) return centered('先添加一个项目。')
-  return <ReviewPage session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
+  return <ReviewDockPanel session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
 }
 
 function filesOf(data: AppData) {
