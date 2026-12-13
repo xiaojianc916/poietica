@@ -9,7 +9,9 @@
     "./core-api": "./src/core-api/index.ts",
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts"
+    "./ui-api": "./src/ui-api/index.ts",
+    "./ui-nsh": "./src/ui-nsh/index.ts",
+    "./ui-nsh/model": "./src/ui-nsh/timeline/model.ts"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",

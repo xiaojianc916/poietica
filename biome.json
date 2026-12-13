@@ -343,7 +343,7 @@
     },
     {
       "includes": [
-        "apps/desktop-nsh/src/spikes/rpc-app.tsx",
+        "apps/desktop/src/spikes/rpc-app.tsx",
         "tooling/nsh/icons.ts",
         "tooling/nsh/tokens.ts",
         "tooling/pixel/png.ts"
@@ -362,7 +362,7 @@
       }
     },
     {
-      "includes": ["apps/desktop-nsh/src/spikes/rpc-app.tsx"],
+      "includes": ["apps/desktop/src/spikes/rpc-app.tsx"],
       "linter": {
         "rules": {
           "style": {
@@ -372,7 +372,7 @@
       }
     },
     {
-      "includes": ["apps/desktop-nsh/src/shell/core-client.ts"],
+      "includes": ["apps/desktop/src/host/core-client.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -382,7 +382,7 @@
       }
     },
     {
-      "includes": ["apps/desktop-nsh/src/shell/log.ts"],
+      "includes": ["apps/desktop/src/host/log.ts"],
       "linter": {
         "rules": {
           "suspicious": {

@@ -1,0 +1,248 @@
+/*
+ * 增量事件 → 行。只处理界面画得出来的那几类；其余（用量、策略、检查点）由各自的功能页消费。
+ * 行按 key 原地改写：同一条消息的流式追加不会换行，气泡不闪。
+ */
+
+import type { Frame, InteractionJSON, ItemJSON, Row, TurnJSON } from './model'
+import { type PageJSON, rowsFromPage } from './model'
+
+export interface TimelineEvent {
+  readonly type: string
+  readonly durability: 'committed' | 'ephemeral'
+  readonly turnId?: string
+  readonly stepId?: string
+  readonly frameId?: string
+  readonly channel?: 'text' | 'thinking' | 'tool_input' | 'tool_output' | 'progress'
+  readonly offset?: number
+  readonly text?: string
+  readonly frame?: Frame
+  readonly run?: TurnJSON
+  readonly interaction?: InteractionJSON
+  readonly item?: ItemJSON
+  readonly ids?: readonly string[]
+  readonly outcome?: string
+  readonly error?: string
+}
+
+export interface TranscriptState {
+  readonly rows: readonly Row[]
+  readonly turns: ReadonlyMap<string, number>
+  readonly turnOfFrame: ReadonlyMap<string, string>
+}
+
+export function emptyState(): TranscriptState {
+  return { rows: [], turns: new Map(), turnOfFrame: new Map() }
+}
+
+/** 快照整份替换。 */
+export function stateFromPage(page: PageJSON): TranscriptState {
+  const turns = new Map<string, number>()
+  const turnOfFrame = new Map<string, string>()
+  for (const item of page.items) {
+    if (item.kind === 'turn') {
+      turns.set(item.turnId, item.ordinal)
+      for (const step of item.steps) {
+        for (const frame of step.frames) turnOfFrame.set(frame.frameId, item.turnId)
+      }
+    }
+  }
+  return { rows: rowsFromPage(page), turns, turnOfFrame }
+}
+
+function upsert(rows: readonly Row[], row: Row): Row[] {
+  const at = rows.findIndex((candidate) => candidate.key === row.key)
+  if (at === -1) return [...rows, row]
+  const next = rows.slice()
+  next[at] = row
+  return next
+}
+
+function remove(rows: readonly Row[], ids: readonly string[]): Row[] {
+  const gone = new Set(ids)
+  return rows.filter((row) => !gone.has(row.key))
+}
+
+function turnOf(state: TranscriptState, turnId: string | undefined): number {
+  if (turnId === undefined) return 0
+  return state.turns.get(turnId) ?? 0
+}
+
+function userRowOf(run: TurnJSON): Row | undefined {
+  if (run.prompt === undefined || run.prompt === '') return undefined
+  return {
+    kind: 'user',
+    key: `turn:${run.turnId}`,
+    turn: run.ordinal,
+    text: run.prompt,
+    ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
+    skills: [],
+    files: [],
+  }
+}
+
+/** 一条帧事件（started / completed / failed）落到行上。 */
+function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const frame = event.frame
+  if (frame === undefined) return state
+  const turn = turnOf(state, event.turnId)
+  const next = applyFrame(turn, frame, event.type === 'item.failed')
+  if (next === undefined) return state
+  return {
+    ...state,
+    rows: upsert(state.rows, next),
+    turnOfFrame:
+      event.turnId === undefined ? state.turnOfFrame : new Map(state.turnOfFrame).set(frame.frameId, event.turnId),
+  }
+}
+
+function applyFrame(turn: number, frame: Frame, failed: boolean): Row | undefined {
+  switch (frame.kind) {
+    case 'text':
+      return frame.role === 'user'
+        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [] }
+        : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: false }
+    case 'thinking':
+      return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: false }
+    case 'notice':
+      return { kind: 'notice', key: frame.frameId, turn, level: frame.level, text: frame.message }
+    case 'tool':
+      return {
+        kind: 'tool',
+        key: frame.frameId,
+        turn,
+        toolCallId: frame.toolCallId,
+        name: frame.name,
+        state: failed ? 'error' : frame.state,
+        ...(frame.input === undefined ? {} : { input: frame.input }),
+        ...(frame.output === undefined ? {} : { output: frame.output }),
+        ...(frame.error === undefined ? {} : { error: frame.error }),
+        ...(frame.progress === undefined ? {} : { progress: frame.progress }),
+      }
+  }
+}
+
+/** 流式追加：offset 缺省表示整份替换，否则从该位置续写。 */
+function deltaEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  if (event.frameId === undefined) return state
+  if (event.channel === 'text' || event.channel === 'thinking') return textDelta(state, event)
+  return toolDelta(state, event)
+}
+
+function textDelta(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const frameId = event.frameId ?? ''
+  const text = event.text ?? ''
+  const at = state.rows.findIndex((row) => row.key === frameId)
+  const kind = event.channel === 'thinking' ? 'thinking' : 'assistant'
+  if (at === -1) {
+    if (kind === 'thinking') return state
+    return {
+      ...state,
+      rows: [...state.rows, { kind, key: frameId, turn: turnOf(state, event.turnId), text, streaming: true }],
+      turnOfFrame:
+        event.turnId === undefined ? state.turnOfFrame : new Map(state.turnOfFrame).set(frameId, event.turnId),
+    }
+  }
+  const row = state.rows[at]
+  if (row === undefined || (row.kind !== 'assistant' && row.kind !== 'thinking')) return state
+  const nextText = event.offset === undefined ? text : `${row.text.slice(0, event.offset)}${text}`
+  const next = state.rows.slice()
+  next[at] = { ...row, text: nextText, streaming: true }
+  return { ...state, rows: next }
+}
+
+function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const at = state.rows.findIndex((row) => row.key === event.frameId)
+  const row = at === -1 ? undefined : state.rows[at]
+  if (row === undefined || row.kind !== 'tool') return state
+  const text = event.text ?? ''
+  const next = state.rows.slice()
+  if (event.channel === 'tool_output') {
+    const base = typeof row.output === 'string' ? row.output : ''
+    next[at] = { ...row, output: event.offset === undefined ? text : `${base.slice(0, event.offset)}${text}` }
+  } else {
+    next[at] = { ...row, progress: { kind: event.channel ?? 'progress', text } }
+  }
+  return { ...state, rows: next }
+}
+
+function interactionEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const interaction = event.interaction
+  if (interaction === undefined) return state
+  const key = interaction.interactionId
+  if (interaction.state !== 'pending') {
+    const rows = remove(state.rows, [key])
+    return rows.length === state.rows.length ? state : { ...state, rows }
+  }
+  if (state.rows.some((row) => row.key === key)) return state
+  const turn = event.turnId === undefined ? 0 : turnOf(state, event.turnId)
+  return {
+    ...state,
+    rows: [
+      ...state.rows,
+      {
+        kind: 'interaction',
+        key,
+        turn,
+        interactionKinds: interaction.interactionKind,
+        state: interaction.state,
+        request: interaction.request,
+      },
+    ],
+  }
+}
+
+/** 应用一条事件；不改变状态时返回同一个对象（界面据此跳过重排）。 */
+export function applyEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  switch (event.type) {
+    case 'run.started':
+    case 'run.queued': {
+      const run = event.run
+      if (run === undefined || run.kind !== 'turn') return state
+      const turns = new Map(state.turns).set(run.turnId, run.ordinal)
+      const row = userRowOf(run)
+      return {
+        rows: row === undefined ? state.rows : upsert(state.rows, row),
+        turns,
+        turnOfFrame: state.turnOfFrame,
+      }
+    }
+    case 'item.started':
+    case 'item.completed':
+    case 'item.failed':
+      return frameEvent(state, event)
+    case 'item.delta':
+      return deltaEvent(state, event)
+    case 'item.removed':
+      return event.ids === undefined ? state : { ...state, rows: remove(state.rows, event.ids) }
+    case 'interaction.requested':
+    case 'interaction.resolved':
+      return interactionEvent(state, event)
+    case 'context.compacted':
+    case 'marker.raised': {
+      const item = event.item
+      if (item === undefined || item.kind !== 'marker') return state
+      return {
+        ...state,
+        rows: upsert(state.rows, {
+          kind: 'notice',
+          key: item.markerId,
+          turn: 0,
+          level: 'info',
+          text: item.marker === 'compaction' ? '已压缩上下文' : item.marker,
+        }),
+      }
+    }
+    default:
+      return state
+  }
+}
+
+/** 删掉已经被真实轮次接手的提交气泡。 */
+export function dropStartedSubmissions(state: TranscriptState, clientTurnIds: readonly string[]): TranscriptState {
+  if (clientTurnIds.length === 0) return state
+  const gone = new Set(clientTurnIds)
+  const rows = state.rows.filter(
+    (row) => row.kind !== 'user' || row.clientTurnId === undefined || !gone.has(row.clientTurnId),
+  )
+  return rows.length === state.rows.length ? state : { ...state, rows }
+}

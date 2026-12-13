@@ -7,7 +7,7 @@ exact = true
 [test]
 preload = ["./tooling/test/preload.ts", "./tooling/test/react-setup.ts"]
 # 不扫描参考目录与构建产物
-pathIgnorePatterns = ["**/node_modules/**", "**/out/**", "**/dist/**", "**/.tsbuild/**", "**/apps/desktop-nsh/**"]
+pathIgnorePatterns = ["**/node_modules/**", "**/out/**", "**/dist/**", "**/.tsbuild/**", "**/apps/desktop/*.test.tsx"]
 
 [fmt]
 # 格式化的唯一配置源；Biome 只保留 lint（配置见 biome.json）。

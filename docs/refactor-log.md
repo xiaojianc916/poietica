@@ -928,3 +928,12 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **吉祥物**：运行时是 DOM/SVG 动画引擎，M2 先用同一帧精灵（浅/深两套 216px PNG，`colorScheme()` 切换），像素差 0；动效在 M3 重做。
 - **剩余像素差**（浅 1.03% / 深 0.75%）：全部集中在字形与图标 AA（CJK 合成加粗、nsh tintColor 图标略重），无布局错位；用户已同意细差后调。
 - **未完成**：输入器发送/停止/队列（M3）、设置页入口、侧栏宽度/主题的 `uiState` 持久化、IME 真人手测。
+
+## nsh 迁移：目录归位与宿主切换（2026-12-13）
+
+- **不再平行造 App**：删除 `apps/desktop-nsh`，nsh 应用直接落在 `apps/desktop`（`nsh.json` + `App.tsx`）；`apps/desktop` 的 `dev/build/package/dist` 脚本改走 nsh CLI，Electron 渲染层不再参与构建。Electron 源码暂时留在树里只用于像素基线与 `bun run all` 的既有闸门，M5 随功能页迁完删除。
+- **按架构归位**：令牌/主题/图标/基础原语（Button/Input/ScrollArea/Menu/Dialog/Tooltip/Icon）→ `packages/design-system/src/nsh/`；窗口 chrome/拖拽/窗口控制 → `packages/workbench/src/nsh/`；侧栏 → `features/threads/src/ui-nsh/`；入口页/时间线/正文/投影 → `features/conversation/src/ui-nsh/`；输入卡 → `features/composer/src/ui-nsh/`；Core 客户端/启动/日志 → `apps/desktop/src/host/`，装配与 AppData → `apps/desktop/src/`。各包新增 `./nsh` / `./ui-nsh` 子入口。
+- **偏差 E-04（nsh 打包边界）**：nsh 只打包应用目录内的文件，包内 UI 引用的 PNG 会被拒绝。图标改为 `packages/design-system/src/nsh/icons/index.ts` 内嵌 1x/1.5x/2x 三档 data URI，`Icon` 按 `pixelRatio()` 选档；吉祥物同样内嵌为 `assets/mascot.generated.ts`。TS 跨包导入正常，只有非 JS 资产受此限制。
+- **修掉一个真 bug**：`CoreClient#onResponse` 原按 Host→Core 的 `{ result }` 形状读 Core 应答，实际载荷就是结果本身；此前 threads/providers/workspaces 三张表全是 0 而界面不报错。修正后 `workspaces.list` 返回真实项目。
+- **M3 发送链路打通**：入口页 Enter 由 `RichEditorPlugin.captureKeys` 接管 → `threads.create` → `timeline.subscribe` → `turns.submit`；真实 Core 自检（`send.test.tsx`）收到 `user` 行；对话页 `List` 时间线 + `TextView` 正文 + 工具行 + 底部浮起输入卡。夹具测试（`thread.test.tsx`）断言页头 40、气泡 `#f4f4f4`、正文 14/23.1。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 14/14；`bun run all` 2872 pass / 1 skip / 0 fail。

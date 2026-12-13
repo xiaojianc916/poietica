@@ -57,7 +57,7 @@ const PLATFORM_MODULES: readonly string[] = [
   'packages/sandbox-win',
   'packages/platform-kit',
   /* nsh 外壳的 Core 启动适配：cmd.exe 拉起独立可执行文件 */
-  'apps/desktop-nsh/src/shell/platform.ts',
+  'apps/desktop/src/host/platform.ts',
 ]
 
 /** 不是平台判断：文件类型图标名、线协议里的固定字面量。 */

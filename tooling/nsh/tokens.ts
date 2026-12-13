@@ -13,9 +13,9 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const TOKENS_DIR = path.join(ROOT, 'packages/design-system/src/tokens')
-const APP = path.join(ROOT, 'apps/desktop-nsh')
+const APP = path.join(ROOT, 'apps/desktop')
 const NSH_JSON = path.join(APP, 'nsh.json')
-const TS_OUT = path.join(APP, 'src/theme/tokens.generated.ts')
+const TS_OUT = path.join(ROOT, 'packages/design-system/src/nsh/theme/tokens.generated.ts')
 
 const FILES = [
   'palette.css',

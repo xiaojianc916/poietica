@@ -3,8 +3,7 @@
  *
  *   bun run tooling/nsh/icons.ts [--port 9333]
  *
- * 产物：apps/desktop-nsh/src/icons/<kebab>.png（16pt 基准）与 @1.5x / @2x 变体；
- *      apps/desktop-nsh/src/icons/index.ts（名称 → 资产）。
+ * 产物：packages/design-system/src/nsh/icons/index.ts（名称 → 三档 data URI）。
  *
  * 为什么不用 SVG 直绘：nsh 的 resvg 在 16pt/DPR 1.5 下边缘明显发虚；Chromium 预栅格化与现有
  * Electron 的覆盖完全一致，M0 已在 chrome 图标上验证（0 像素差）。生成物入库，运行期不依赖 Electron。
@@ -13,8 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
-const APP = path.join(ROOT, 'apps/desktop-nsh')
-const OUT_DIR = path.join(APP, 'src/icons')
+const OUT_DIR = path.join(ROOT, 'packages/design-system/src/nsh/icons')
 const TMP = path.join(ROOT, '.artifacts/icons')
 const PORT = (() => {
   const index = Bun.argv.indexOf('--port')
@@ -135,6 +133,7 @@ const VARIANTS = [
   ['@2x', 32],
 ] as const
 
+const urls = new Map<string, string>()
 const BATCH = 40
 for (let start = 0; start < records.length; start += BATCH) {
   const batch = records.slice(start, start + BATCH)
@@ -202,25 +201,38 @@ for (let start = 0; start < records.length; start += BATCH) {
     for (const [suffix] of VARIANTS) {
       const url = variants[suffix]
       if (url === undefined) throw new Error(`${name}${suffix} missing`)
-      const bytes = Buffer.from(url.replace(/^data:image\/png;base64,/, ''), 'base64')
-      writeFileSync(path.join(OUT_DIR, `${kebab(name)}${suffix}.png`), bytes)
+      urls.set(`${name}${suffix}`, url)
     }
   }
   console.log(`rendered ${Math.min(start + BATCH, records.length)}/${records.length}`)
 }
 
-const imports = names.map((name) => `import ${name} from './${kebab(name)}.png'`).join('\n')
-const entries = names.map((name) => `  ${name},`).join('\n')
+const entries = names
+  .map((name) => {
+    const base = urls.get(name)
+    const x15 = urls.get(`${name}@1.5x`)
+    const x2 = urls.get(`${name}@2x`)
+    if (base === undefined || x15 === undefined || x2 === undefined) throw new Error(`${name}: missing variant`)
+    return `  ${name}: { base: '${base}', x15: '${x15}', x2: '${x2}' },`
+  })
+  .join('\n')
 writeFileSync(
   path.join(OUT_DIR, 'index.ts'),
   `// 由 tooling/nsh/icons.ts 生成；不要手改。
-${imports}
+//
+// 资产内嵌为 data URI：nsh 只打包应用目录内的文件，图标又要给 design-system 共用，
+// 所以不落 PNG，按 1x / 1.5x / 2x 三档各存一份，由 Icon 按 pixelRatio 选。
 
 export const ICONS = {
 ${entries}
 } as const
 
 export type IconName = keyof typeof ICONS
+export interface IconVariants {
+  readonly base: string
+  readonly x15: string
+  readonly x2: string
+}
 `,
 )
 console.log(`wrote ${OUT_DIR}/index.ts`)

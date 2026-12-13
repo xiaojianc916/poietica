@@ -5,15 +5,15 @@
   "description": "Poietica — 本地 AI agent 桌面应用",
   "author": "Poietica",
   "type": "module",
-  "main": "out/main/index.cjs",
   "scripts": {
-    "dev": "electron-vite dev -c electron.vite.config.ts --",
-    "build": "electron-vite build -c electron.vite.config.ts",
-    "package": "bunx install-electron && electron-builder --config electron-builder.yml --win --publish never",
-    "dist": "electron-vite build -c electron.vite.config.ts && bun run package"
+    "dev": "bun run ../../tooling/nsh/nsh.ts run .",
+    "build": "bun run ../../tooling/nsh/nsh.ts build .",
+    "package": "bun run ../../tooling/nsh/nsh.ts package .",
+    "dist": "bun run build && bun run package"
   },
   "dependencies": {
     "@lydell/node-pty": "catalog:",
+    "@poietica/feature-threads": "workspace:*",
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {

@@ -7,6 +7,7 @@
     "**/*.css"
   ],
   "exports": {
+    "./nsh": "./src/nsh/index.ts",
     ".": "./src/index.ts",
     "./diff": "./src/diff/index.ts",
     "./diff/surface": "./src/diff/surface.tsx",

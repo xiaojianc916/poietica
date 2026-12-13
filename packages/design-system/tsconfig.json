@@ -8,5 +8,6 @@
     {
       "path": "../foundation"
     }
-  ]
+  ],
+  "exclude": ["src/nsh", "src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", ".tsbuild"]
 }

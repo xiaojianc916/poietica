@@ -74,6 +74,7 @@
       "version": "0.6.1",
       "dependencies": {
         "@lydell/node-pty": "catalog:",
+        "@poietica/feature-threads": "workspace:*",
         "electron-updater": "^6.8.11",
       },
       "devDependencies": {
@@ -665,6 +666,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
+        "@poietica/design-system": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/product-model": "workspace:*",
         "@poietica/runtime-protocol": "workspace:*",

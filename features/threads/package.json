@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ui-nsh": "./src/ui-nsh/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts"
   },
   "dependencies": {
     "@poietica/core-kernel": "workspace:*",
+    "@poietica/design-system": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/product-model": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",

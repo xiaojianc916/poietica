@@ -1,114 +1,20 @@
 {
-  "extends": "../../tooling/tsconfig/dom.json",
-  "include": ["src"],
+  "extends": "./.nsh/tsconfig.json",
+  "include": [
+    "App.tsx",
+    "*.test.tsx",
+    "src/shell/**/*.ts",
+    "src/shell/**/*.tsx",
+    "src/theme/**/*.ts",
+    "src/timeline/**/*.ts",
+    "src/ui/**/*.tsx",
+    "src/ui/**/*.ts",
+    "src/icons/**/*.ts",
+    "src/spikes/**/*.tsx"
+  ],
   "references": [
     {
-      "path": "../../features/agent-settings/src/ui"
-    },
-    {
-      "path": "../../features/attachments/src/host"
-    },
-    {
-      "path": "../../features/attachments/src/ui"
-    },
-    {
-      "path": "../../features/automations/src/ui"
-    },
-    {
-      "path": "../../features/browser/src/host"
-    },
-    {
-      "path": "../../features/browser/src/ui"
-    },
-    {
-      "path": "../../features/conversation/src/host"
-    },
-    {
-      "path": "../../features/conversation/src/ui"
-    },
-    {
-      "path": "../../features/extensions/src/ui"
-    },
-    {
-      "path": "../../features/files/src/host"
-    },
-    {
-      "path": "../../features/files/src/ui"
-    },
-    {
-      "path": "../../features/intelligent-ui/src/host"
-    },
-    {
-      "path": "../../features/intelligent-ui/src/ui"
-    },
-    {
-      "path": "../../features/models/src/ui"
-    },
-    {
-      "path": "../../features/platform/src/host"
-    },
-    {
-      "path": "../../features/platform/src/ui"
-    },
-    {
-      "path": "../../features/preferences/src/host"
-    },
-    {
-      "path": "../../features/preferences/src/ui"
-    },
-    {
-      "path": "../../features/python/src/ui"
-    },
-    {
-      "path": "../../features/review/src/ui"
-    },
-    {
-      "path": "../../features/secrets/src/host"
-    },
-    {
-      "path": "../../features/terminal/src/host"
-    },
-    {
-      "path": "../../features/terminal/src/ui"
-    },
-    {
-      "path": "../../features/update/src/host"
-    },
-    {
-      "path": "../../features/update/src/ui"
-    },
-    {
-      "path": "../../features/usage/src/ui"
-    },
-    {
-      "path": "../../features/workbuddy/src/ui"
-    },
-    {
-      "path": "../../features/workspaces/src/ui"
-    },
-    {
       "path": "../../packages/design-system"
-    },
-    {
-      "path": "../../packages/host-kernel"
-    },
-    {
-      "path": "../../packages/platform-kit"
-    },
-    {
-      "path": "../../packages/protocol"
-    },
-    {
-      "path": "../../packages/rpc"
-    },
-    {
-      "path": "../../packages/runtime-protocol"
-    },
-    {
-      "path": "../../packages/ui-kernel"
-    },
-    {
-      "path": "../../packages/workbench"
     }
   ]
 }

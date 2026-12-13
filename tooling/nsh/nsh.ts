@@ -1,8 +1,8 @@
 /*
  * nsh CLI 定位器：nsh 不在 PATH 上（装在 %LOCALAPPDATA%\nsh\nsh\bin\nsh.exe）。
  *
- *   bun run nsh check apps/desktop-nsh
- *   bun run nsh test apps/desktop-nsh --target windows
+ *   bun run nsh check apps/desktop
+ *   bun run nsh test apps/desktop --target windows
  *
  * 覆盖：设 NSH_BIN 指向别的 nsh。
  */

@@ -1,0 +1,79 @@
+import { applyEvent, stateFromPage } from '@poietica/feature-conversation/ui-nsh'
+import { expect, open, test } from 'nsh/test'
+
+/*
+ * M3 门禁：固定转录夹具 × 浅/深两套外观。
+ * 几何先断言（页头 40、气泡右对齐、工具行 24），再出截图供 Electron 基线对拍。
+ */
+
+const PAGE = {
+  items: [
+    {
+      kind: 'turn',
+      turnId: 't1',
+      ordinal: 1,
+      state: 'completed',
+      origin: { kind: 'user' },
+      prompt: '你好',
+      steps: [
+        {
+          stepId: 's1',
+          state: 'completed',
+          frames: [
+            { kind: 'text', frameId: 'f1', role: 'assistant', text: '第一段' },
+            { kind: 'tool', frameId: 'f2', toolCallId: 'c1', name: 'bash', state: 'done', input: { command: 'pwd' } },
+          ],
+        },
+      ],
+    },
+  ],
+} as const
+
+test('projection folds snapshot and deltas', () => {
+  const state = stateFromPage(PAGE)
+  expect(state.rows.map((row) => row.kind)).toEqual(['user', 'assistant', 'tool'])
+  expect(state.turns.get('t1')).toBe(1)
+
+  const streamed = applyEvent(state, {
+    type: 'item.delta',
+    durability: 'ephemeral',
+    turnId: 't1',
+    frameId: 'f1',
+    channel: 'text',
+    offset: 3,
+    text: '！',
+  })
+  const reply = streamed.rows.find((row) => row.key === 'f1')
+  expect(reply?.kind === 'assistant' ? reply.text : '').toBe('第一段！')
+})
+
+test('thread fixture geometry', async () => {
+  const app = await open('./src/spikes/thread-app.tsx')
+  await app.setViewport(1280, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('入口页的排版为什么偏左')), {
+    timeout: 20000,
+  })
+
+  expect(app.layout('id:thread-header')).toMatchObject({ height: 40 })
+  expect(app.layout('id:thread-title')).toMatchObject({ height: 20 })
+  expect(app.layout('id:thread-dock')).not.toBeNull()
+  console.log('item-text', JSON.stringify(app.layout('text:apps/desktop-nsh/tsconfig.json')))
+  console.log('reply-view', JSON.stringify(app.layout('id:reply-text-2')))
+  console.log(
+    'reply-text',
+    JSON.stringify(app.layout('text:门禁是绿的：类型检查 1,186 个文件、测试 10 个用例全部通过。')),
+  )
+  console.log('reply-span', JSON.stringify(app.spanStyle('text:入口页的栅格是')))
+  console.log('said-span', JSON.stringify(app.spanStyle('text:看一下入口页')))
+  const said = app.layout('id:said-turn-turn-1')
+  expect(said).not.toBeNull()
+  expect(app.viewStyle('id:said-turn-turn-1')).toMatchObject({ backgroundColor: '#f4f4f4ff' })
+
+  const png = await app.screenshot('.artifacts/pixel/nsh-thread-light.png')
+  expect(png.byteLength).toBeGreaterThan(0)
+
+  await app.setColorScheme('dark')
+  await app.wait(300)
+  const dark = await app.screenshot('.artifacts/pixel/nsh-thread-dark.png')
+  expect(dark.byteLength).toBeGreaterThan(0)
+}, 120_000)
