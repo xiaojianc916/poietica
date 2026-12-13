@@ -4,6 +4,7 @@ import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
+import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { ModelRolesGroup } from '@poietica/feature-models/ui-nsh/roles'
@@ -19,7 +20,7 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
-import { effect, Notifications, openUrl, signal, Text, View } from 'nsh'
+import { effect, Notifications, openUrl, Picker, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
@@ -40,6 +41,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
   { id: 'agent-settings.memory', title: '记忆', icon: 'Brain', group: 'agent', order: 400 },
   { id: 'agent-settings.persona', title: '个性化', icon: 'Wand', group: 'agent', order: 410 },
+  { id: 'extensions.skills', title: '技能', icon: 'PackageOpen', group: 'agent', order: 500 },
   { id: 'preferences.keymap', title: '快捷键', icon: 'Keyboard', group: 'agent', order: 530 },
   { id: 'agent-settings.capabilities', title: '电脑控制', icon: 'Monitor', group: 'agent', order: 540 },
   { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
@@ -111,14 +113,7 @@ export function PoieticaApp() {
               pages={SETTINGS_PAGES}
               groups={SETTINGS_GROUPS}
               activeId={data.settingsPage()}
-              onSelect={(pageId) => {
-                data.settingsPage.set(pageId)
-                if (pageId === 'usage.overview') data.ensureUsage()
-                if (pageId.startsWith('agent-settings.')) data.ensureAgentSettings()
-                if (pageId === 'conversation.archived') data.ensureArchived()
-                if (pageId === 'policy.grants') data.ensurePolicyGrants()
-                if (pageId === 'platform.storage') data.ensureStorage()
-              }}
+              onSelect={(pageId) => openSettingsPage(data, pageId)}
               onBack={() => data.navigate('home')}
             />
           ) : (
@@ -168,6 +163,17 @@ export function PoieticaApp() {
 }
 
 /** 主区的面：对话优先；其余按侧栏选中的功能页。 */
+/** 切设置页：先把该页的会话挂起来（各页只在自己被打开时读数据）。 */
+function openSettingsPage(data: AppData, pageId: string): void {
+  data.settingsPage.set(pageId)
+  if (pageId === 'usage.overview') data.ensureUsage()
+  if (pageId.startsWith('agent-settings.')) data.ensureAgentSettings()
+  if (pageId === 'conversation.archived') data.ensureArchived()
+  if (pageId === 'extensions.skills') data.ensureSkills()
+  if (pageId === 'policy.grants') data.ensurePolicyGrants()
+  if (pageId === 'platform.storage') data.ensureStorage()
+}
+
 function mainOf(data: AppData) {
   const session = data.activeThreadId() === null ? null : data.session()
   if (session !== null) return threadOf(data, session)
@@ -300,6 +306,7 @@ function settingsOf(data: AppData) {
   if (page === 'usage.overview') return usageOf(data)
   if (page === 'preferences.keymap') return keymapOf(data)
   if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
+  if (page === 'extensions.skills') return skillsOf(data)
   if (page === 'conversation.archived') return archivedOf(data)
   if (page === 'policy.grants') return grantsOf(data)
   if (page === 'platform.storage') return storageOf(data)
@@ -336,6 +343,19 @@ function agentSettingsOf(data: AppData, page: string) {
   if (session === null) return centered('正在读取 agent 设置…')
   if (page === 'agent-settings.capabilities') return <CapabilitiesPage session={session} />
   return <AgentSettingsPage session={session} section={page === 'agent-settings.memory' ? 'memory' : 'persona'} />
+}
+
+function skillsOf(data: AppData) {
+  const session = data.ensureSkills()
+  return (
+    <SkillsPage
+      session={session}
+      pickZip={async () => {
+        const picked = await Picker.pickFiles({ filters: [{ name: '技能包', extensions: ['zip'] }] })
+        return picked[0]?.name ?? null
+      }}
+    />
+  )
 }
 
 function archivedOf(data: AppData) {
