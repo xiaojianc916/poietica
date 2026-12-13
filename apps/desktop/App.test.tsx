@@ -68,6 +68,8 @@ test('feature pages navigate', async () => {
 
   await app.press('id:settings-page-extensions.skills')
   await app.waitUntil(() => app.layout('id:settings-skills') !== null, { timeout: 10000 })
+  await app.press('id:settings-page-extensions.mcp')
+  await app.waitUntil(() => app.layout('id:settings-mcp') !== null, { timeout: 10000 })
   await app.press('id:settings-page-conversation.archived')
   await app.waitUntil(() => app.layout('id:settings-archived') !== null, { timeout: 10000 })
   await app.press('id:settings-page-policy.grants')

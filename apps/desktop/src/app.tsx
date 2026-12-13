@@ -5,6 +5,7 @@ import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
+import { McpPage } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { ModelRolesGroup } from '@poietica/feature-models/ui-nsh/roles'
@@ -42,6 +43,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'agent-settings.memory', title: '记忆', icon: 'Brain', group: 'agent', order: 400 },
   { id: 'agent-settings.persona', title: '个性化', icon: 'Wand', group: 'agent', order: 410 },
   { id: 'extensions.skills', title: '技能', icon: 'PackageOpen', group: 'agent', order: 500 },
+  { id: 'extensions.mcp', title: 'MCP', icon: 'Plug', group: 'agent', order: 520 },
   { id: 'preferences.keymap', title: '快捷键', icon: 'Keyboard', group: 'agent', order: 530 },
   { id: 'agent-settings.capabilities', title: '电脑控制', icon: 'Monitor', group: 'agent', order: 540 },
   { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
@@ -170,6 +172,7 @@ function openSettingsPage(data: AppData, pageId: string): void {
   if (pageId.startsWith('agent-settings.')) data.ensureAgentSettings()
   if (pageId === 'conversation.archived') data.ensureArchived()
   if (pageId === 'extensions.skills') data.ensureSkills()
+  if (pageId === 'extensions.mcp') data.ensureMcp()
   if (pageId === 'policy.grants') data.ensurePolicyGrants()
   if (pageId === 'platform.storage') data.ensureStorage()
 }
@@ -307,6 +310,7 @@ function settingsOf(data: AppData) {
   if (page === 'preferences.keymap') return keymapOf(data)
   if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
   if (page === 'extensions.skills') return skillsOf(data)
+  if (page === 'extensions.mcp') return <McpPage session={data.ensureMcp()} />
   if (page === 'conversation.archived') return archivedOf(data)
   if (page === 'policy.grants') return grantsOf(data)
   if (page === 'platform.storage') return storageOf(data)
