@@ -1,5 +1,5 @@
 import { color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { effect, signal, Text, View } from 'nsh'
 import { createRichEditor, RichEditor, RichEditorPlugin, starterKit } from 'nsh/base'
 
 /*
@@ -18,8 +18,12 @@ export interface ComposerProps {
   readonly disabled?: boolean
   /** 会话态没有「在哪跑」那一排（surface.css：入口态才画）。 */
   readonly showContext?: boolean
+  /** 这条输入属于哪条线程：换线程时把编辑器内容换成那一条的草稿。 */
+  readonly threadId?: string | null
+  readonly draft?: string
   readonly onSubmit?: (text: string) => void
   readonly onStop?: () => void
+  readonly onDraftChange?: (text: string) => void
 }
 
 export function Composer(props: ComposerProps) {
@@ -31,12 +35,31 @@ export function Composer(props: ComposerProps) {
     if (text === '') return
     editor.setContent('', 'text')
     hasText.set(false)
+    props.onDraftChange?.('')
     props.onSubmit?.(text)
   }
   const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter'], () => submit())
   plugin.capturing = true
-  const editor = createRichEditor({ content: '', plugins: [starterKit(), plugin] })
-  editor.on('update', () => hasText.set(!editor.isEmpty))
+  const editor = createRichEditor({ content: props.draft ?? '', plugins: [starterKit(), plugin] })
+  editor.on('update', () => {
+    hasText.set(!editor.isEmpty)
+    props.onDraftChange?.(editor.getMarkdown())
+  })
+
+  /*
+   * 换线程时换成那一条的草稿；同一条线程里不动编辑器 —— 受控内容会在打字途中把光标推回开头。
+   * 组件只跑一次，所以这里记着上一次的线程号。
+   */
+  let mountedThread: string | null | undefined
+  effect(() => {
+    const thread = props.threadId ?? null
+    if (mountedThread === thread) return
+    const first = mountedThread === undefined
+    mountedThread = thread
+    if (first) return
+    editor.setContent(props.draft ?? '', 'text')
+    hasText.set(!editor.isEmpty)
+  })
 
   const active = () => hasText() && props.workspaceName !== null && props.disabled !== true
   const press = () => {

@@ -3,7 +3,7 @@
  * 行按 key 原地改写：同一条消息的流式追加不会换行，气泡不闪。
  */
 
-import type { Frame, InteractionJSON, ItemJSON, Row, TurnJSON } from './model'
+import type { Frame, InteractionJSON, ItemJSON, Row, SealRow, TurnJSON } from './model'
 import { type PageJSON, rowsFromPage } from './model'
 
 export interface TimelineEvent {
@@ -20,6 +20,7 @@ export interface TimelineEvent {
   readonly interaction?: InteractionJSON
   readonly item?: ItemJSON
   readonly ids?: readonly string[]
+  readonly runId?: string
   readonly outcome?: string
   readonly error?: string
 }
@@ -165,6 +166,40 @@ function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
   return { ...state, rows: next }
 }
 
+/** 一轮结束：在用户气泡后面插入封条，过程行从此折在它下面（Electron 的 TurnSeal）。 */
+function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const turnId = event.runId
+  if (turnId === undefined) return state
+  const turn = state.turns.get(turnId)
+  if (turn === undefined) return state
+  const hasProcess = state.rows.some((row) => row.turn === turn && (row.kind === 'thinking' || row.kind === 'tool'))
+  if (!hasProcess) return state
+  const key = `seal:${turnId}`
+  const seal: SealRow = {
+    kind: 'seal',
+    key,
+    turn,
+    turnId,
+    outcome: outcomeOfRun(event.outcome),
+    hasProcess,
+  }
+  const existing = state.rows.findIndex((row) => row.key === key)
+  if (existing !== -1) {
+    const rows = state.rows.slice()
+    rows[existing] = seal
+    return { ...state, rows }
+  }
+  const userAt = state.rows.findIndex((row) => row.key === `turn:${turnId}`)
+  const at = userAt === -1 ? state.rows.length : userAt + 1
+  return { ...state, rows: [...state.rows.slice(0, at), seal, ...state.rows.slice(at)] }
+}
+
+function outcomeOfRun(outcome: string | undefined): SealRow['outcome'] {
+  if (outcome === 'failed' || outcome === 'error') return 'error'
+  if (outcome === 'interrupted' || outcome === 'aborted' || outcome === 'cancelled') return 'aborted'
+  return 'completed'
+}
+
 function interactionEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const interaction = event.interaction
   if (interaction === undefined) return state
@@ -214,6 +249,8 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
       return deltaEvent(state, event)
     case 'item.removed':
       return event.ids === undefined ? state : { ...state, rows: remove(state.rows, event.ids) }
+    case 'run.completed':
+      return sealEvent(state, event)
     case 'interaction.requested':
     case 'interaction.resolved':
       return interactionEvent(state, event)

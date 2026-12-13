@@ -47,6 +47,8 @@ export class AppData {
   readonly error = signal<string | null>(null)
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
+  /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
+  readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
 
   constructor(dataRoot?: string) {
@@ -143,6 +145,23 @@ export class AppData {
     this.#disposeSession()
     this.activeThreadId.set(null)
     this.session.set(null)
+  }
+
+  /** 当前线程的草稿（入口页没有草稿归属，返回空串）。 */
+  draft = (): string => {
+    const id = this.activeThreadId()
+    return id === null ? '' : (this.#drafts().get(id) ?? '')
+  }
+
+  setDraft = (text: string): void => {
+    const id = this.activeThreadId()
+    if (id === null) return
+    const current = this.#drafts()
+    if ((current.get(id) ?? '') === text) return
+    const next = new Map(current)
+    if (text === '') next.delete(id)
+    else next.set(id, text)
+    this.#drafts.set(next)
   }
 
   #disposeSession(): void {

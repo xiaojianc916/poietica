@@ -52,6 +52,7 @@ export interface TurnJSON {
   readonly origin: { readonly kind: string }
   readonly prompt?: string
   readonly clientTurnId?: string
+  readonly durationMs?: number
   readonly steps: readonly {
     readonly stepId: string
     readonly state: string
@@ -168,7 +169,21 @@ export interface InteractionRow {
   readonly request: unknown
 }
 
-export type Row = UserRow | AssistantRow | ThinkingRow | ToolRow | NoticeRow | InteractionRow
+/**
+ * 一轮结束后的封条：过程折在它下面，点开才展开。终局决定文案与能不能折 ——
+ * 被打断与出错的那一轮永远摊开（人要看的是它坏在哪）。
+ */
+export interface SealRow {
+  readonly kind: 'seal'
+  readonly key: string
+  readonly turn: number
+  readonly turnId: string
+  readonly outcome: 'completed' | 'aborted' | 'error'
+  readonly durationMs?: number
+  readonly hasProcess: boolean
+}
+
+export type Row = UserRow | AssistantRow | ThinkingRow | ToolRow | NoticeRow | InteractionRow | SealRow
 
 function frameRow(turn: number, frame: Frame): Row | undefined {
   switch (frame.kind) {
@@ -227,11 +242,15 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
       files: [],
     })
   }
-  for (const step of turn.steps) {
-    for (const frame of step.frames) {
-      const row = frameRow(turn.ordinal, frame)
-      if (row !== undefined) rows.push(row)
-    }
+  const frames = turn.steps.flatMap((step) => step.frames)
+  const outcome = outcomeOf(turn.state)
+  if (outcome !== undefined) {
+    const seal = sealOf(turn, frames, outcome)
+    if (seal !== undefined) rows.push(seal)
+  }
+  for (const frame of frames) {
+    const row = frameRow(turn.ordinal, frame)
+    if (row !== undefined) rows.push(row)
   }
   if (turn.error !== undefined && turn.error !== '') {
     rows.push({
@@ -243,6 +262,28 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
     })
   }
   return rows
+}
+
+function outcomeOf(state: TurnJSON['state']): SealRow['outcome'] | undefined {
+  if (state === 'completed') return 'completed'
+  if (state === 'cancelled') return 'aborted'
+  if (state === 'failed') return 'error'
+  return undefined
+}
+
+/** 只有过程才有折起来的意义：没有思考与工具的一轮不画封条。 */
+function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outcome']): SealRow | undefined {
+  const hasProcess = frames.some((frame) => frame.kind === 'thinking' || frame.kind === 'tool')
+  if (!hasProcess) return undefined
+  return {
+    kind: 'seal',
+    key: `seal:${turn.turnId}`,
+    turn: turn.ordinal,
+    turnId: turn.turnId,
+    outcome,
+    hasProcess,
+    ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),
+  }
 }
 
 function noticeOfMarker(marker: MarkerJSON): NoticeRow {

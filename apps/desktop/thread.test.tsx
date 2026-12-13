@@ -31,7 +31,7 @@ const PAGE = {
 
 test('projection folds snapshot and deltas', () => {
   const state = stateFromPage(PAGE)
-  expect(state.rows.map((row) => row.kind)).toEqual(['user', 'assistant', 'tool'])
+  expect(state.rows.map((row) => row.kind)).toEqual(['user', 'seal', 'assistant', 'tool'])
   expect(state.turns.get('t1')).toBe(1)
 
   const streamed = applyEvent(state, {
@@ -111,13 +111,22 @@ test('tool drawer expands and shows panels', async () => {
     timeout: 20000,
   })
 
-  await app.press('id:tool-tool-1')
+  await app.press('id:seal-label-seal-turn-1')
   await app.waitUntil(() => app.texts().some((text) => text.includes('git status --short')), { timeout: 5000 })
+  await app.press('id:tool-tool-1')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('M apps/desktop-nsh')), { timeout: 5000 })
   expect(app.layout('id:tool-drawer-tool-1')).not.toBeNull()
 
   await app.press('id:tool-tool-3')
   await app.waitUntil(() => app.texts().some((text) => text.includes('tsconfig.json')), { timeout: 5000 })
   expect(app.layout('id:tool-drawer-tool-3')).not.toBeNull()
+
+  await app.press('id:tool-tool-4')
+  await app.waitUntil(() => app.layout('id:tool-drawer-tool-4') !== null, { timeout: 5000 })
+  await app.press('id:tool-image-tool-4-0')
+  await app.waitUntil(() => app.layout('id:image-lightbox') !== null, { timeout: 5000 })
+  await app.press('id:image-lightbox-close')
+  await app.waitUntil(() => app.layout('id:image-lightbox') === null, { timeout: 5000 })
 
   const png = await app.screenshot('.artifacts/pixel/nsh-tool-drawer.png')
   expect(png.byteLength).toBeGreaterThan(0)

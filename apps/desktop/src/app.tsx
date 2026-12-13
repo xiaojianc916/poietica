@@ -1,7 +1,9 @@
+import { color } from '@poietica/design-system/nsh'
 import { Home, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
 import { effect } from 'nsh'
+import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
 
@@ -16,6 +18,23 @@ export function PoieticaApp() {
   effect(() => {
     void data.start()
     return () => data.dispose()
+  })
+
+  /* 全应用 5px 滚动条（Electron 的 overlay 滚动条）：悬停/滚动时出现，颜色走主题的 scrollbar-thumb。 */
+  effect(() => {
+    Scrollbar.setTheme({
+      mode: 'hover',
+      motion: { idle: 1200, enter: 120, exit: 120 },
+      vertical: {
+        style: { width: 5, backgroundColor: 'transparent' },
+        thumbStyle: { width: 5, borderRadius: 999, backgroundColor: color('scrollbar-thumb') },
+      },
+      horizontal: {
+        style: { height: 5, backgroundColor: 'transparent' },
+        thumbStyle: { height: 5, borderRadius: 999, backgroundColor: color('scrollbar-thumb') },
+      },
+    })
+    return () => Scrollbar.setTheme(null)
   })
 
   const active = () => (data.activeThreadId() === null ? null : data.session())
@@ -52,6 +71,8 @@ export function PoieticaApp() {
               title={data.activeThread()?.title ?? '新对话'}
               workspaceName={data.currentWorkspace()?.name ?? null}
               error={data.error()}
+              draft={data.draft()}
+              onDraftChange={(text) => data.setDraft(text)}
             />
           )
         }

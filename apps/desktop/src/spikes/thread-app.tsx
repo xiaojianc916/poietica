@@ -21,6 +21,7 @@ const SNAPSHOT = {
         origin: { kind: 'user' },
         prompt: '看一下入口页的排版为什么偏左，顺便把 tsconfig 的引用补上。',
         clientTurnId: 'client-1',
+        durationMs: 4200,
         steps: [
           {
             stepId: 'step-1',
@@ -30,6 +31,23 @@ const SNAPSHOT = {
                 kind: 'thinking',
                 frameId: 'think-1',
                 text: '先读布局常量，再核对项目引用。',
+              },
+              {
+                kind: 'tool',
+                frameId: 'tool-4',
+                toolCallId: 'call-4',
+                name: 'show_image',
+                state: 'done',
+                input: { path: 'shot.png' },
+                output: {
+                  content: [
+                    {
+                      type: 'image',
+                      mimeType: 'image/png',
+                      data: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAG0lEQVR4nGP4EBDwnxLMMGrAaBiMpoP/wyQMALN+jx97+3E1AAAAAElFTkSuQmCC',
+                    },
+                  ],
+                },
               },
               {
                 kind: 'tool',

@@ -942,3 +942,7 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **偏差 E-05 工具抽屉内容来源**：nsh 时间线拿到的是帧上的 `input/output`，没有 Electron 投影层的 `requestContent/content`；抽屉按工具名与载荷重算：bash/eval/write 出围栏源码，omp `content` 文本块出产出，edit 的 `details/input` 出新旧正文。set 外的工具退成 JSON 包展示（Electron 是逐工具处理器），差异后续按需要补处理器。
 - **偏差 E-06 DiffView 高度**：nsh `DiffView` 自己不撑高（文档要求 `flex-1` 或显式高度），而 Electron 的差异面是 `max-block-size` + 自适应。这里按首尾公共行折叠后估算可见行数（3 行上下文），`min(20rem, 行数×20+12)`；多处分离改动会低估，DiffView 仍可滚。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 15/15（新增抽屉展开与 facets 单测）；下一步：代码块抬头/语言标签、文件引用与灯箱、回答围栏像素对拍。
+- **M3 续：封条、草稿、灯箱、5px 滚动条与交互卡**：完成轮结束后在用户气泡之后落封条（`已完成，用时 N`，过程行折在下面；被打断/出错永远摊开），`run.completed` 增量即时插封条；输入卡按线程保留草稿（进程内，M5 hostd 再落盘）；图片灯箱（回答图片与工具截图点击铺满窗口、点背景/Esc 关闭）；全应用 5px 滚动条（`Scrollbar.setTheme`，悬停/滚动时出现，颜色走 `scrollbar-thumb`）；批准带扩展到 confirm/select/input/question 四类（选择项、输入框、自定义答案与跳过，`interactions.respond` 按种类作答）。
+- **偏差 E-07 文件引用**：Electron 的行内代码文件引用在没有宿主打开器时原样画回代码，nsh 目前没有文件打开功能（M4 files 页），所以保持代码字形，等文件功能落地后再接图标与点击。
+- **偏差 E-08 流式波浪**：Electron 的正文按批波浪淡入依赖 DOM 逐段动画；TextView 不支持对已有文本段落挂动画，nsh 目前只保留流式追加本身，不伪造一个不同的动效。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test` 15/15；下一步进入 M4：项目/工作区选择与线程列表页、模型设置页，再按计划顺序逐页迁移。

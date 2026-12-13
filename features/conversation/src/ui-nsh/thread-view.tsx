@@ -1,8 +1,9 @@
-import { color, Icon, points } from '@poietica/design-system/nsh'
+import { color, Icon, points, TextField } from '@poietica/design-system/nsh'
 import { Composer } from '@poietica/feature-composer/ui-nsh'
-import { Image, List, Scroll, signal, Text, View } from 'nsh'
-import { DiffView, TextView } from 'nsh/base'
-import type { InteractionJSON, Row, ToolRow } from './timeline/model'
+import type { JSX } from 'nsh'
+import { Clipboard, colorScheme, Image, List, Overlay, Scroll, signal, Text, View } from 'nsh'
+import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
+import type { InteractionJSON, Row, SealRow, ToolRow } from './timeline/model'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
@@ -34,11 +35,16 @@ interface ToolUIState {
 
 const CLOSED_TOOL: ToolUIState = { open: false, tab: 'response' }
 
+/** 封条默认折起来（Electron 只在人点开过之后才摊开）；按轮号记。 */
+const CLOSED_SEAL = false
+
 export interface ThreadViewProps {
   readonly session: ThreadSession | null
   readonly title: string
   readonly workspaceName: string | null
   readonly error: string | null
+  readonly draft?: string
+  readonly onDraftChange?: (text: string) => void
 }
 
 export function ThreadView(props: ThreadViewProps) {
@@ -50,6 +56,12 @@ export function ThreadView(props: ThreadViewProps) {
   /* 展开态与悬停都按行键存在这一层：List 的格子会被下一行复用，状态不能放在格子里。 */
   const toolState = signal<Readonly<Record<string, ToolUIState>>>({})
   const hoveredTool = signal<string | null>(null)
+  const sealOpen = signal<Readonly<Record<number, boolean>>>({})
+  const lightbox = signal<string | null>(null)
+  const openImage = (src: string) => lightbox.set(src)
+  const toggleSeal = (turn: number) => {
+    sealOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? CLOSED_SEAL) }))
+  }
   const stateOf = (key: string): ToolUIState => toolState()[key] ?? CLOSED_TOOL
   const toggleTool = (key: string) => {
     const current = stateOf(key)
@@ -102,7 +114,7 @@ export function ThreadView(props: ThreadViewProps) {
 
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <List
-          each={rows()}
+          each={visibleRows(rows(), sealOpen())}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           header={() => <View style={{ height: GUTTER }} />}
@@ -114,6 +126,9 @@ export function ThreadView(props: ThreadViewProps) {
               row={row()}
               toolState={toolState}
               hoveredTool={hoveredTool}
+              sealOpen={sealOpen}
+              onOpenImage={openImage}
+              onToggleSeal={toggleSeal}
               onToggleTool={toggleTool}
               onChooseToolTab={chooseToolTab}
               onHoverTool={(key) => hoveredTool.set(key)}
@@ -175,12 +190,57 @@ export function ThreadView(props: ThreadViewProps) {
               placeholder="继续这条对话"
               running={running()}
               showContext={false}
+              threadId={props.session?.threadId ?? null}
+              draft={props.draft ?? ''}
+              onDraftChange={props.onDraftChange}
               onSubmit={(text) => void session()?.send(text)}
               onStop={() => void session()?.cancel()}
             />
           </View>
         </View>
       </View>
+
+      {lightbox() === null ? null : (
+        <Overlay
+          class="inset-0"
+          onPressOutside={() => lightbox.set(null)}
+          onCancel={() => lightbox.set(null)}
+          style={{ backgroundColor: 'rgb(0 0 0 / 0.88)' }}
+        >
+          {/* 灯箱：铺满窗口的深色底，图片按窗口缩放；点背景或按 Esc 关闭（缩放/翻页在后续切片）。 */}
+          <View
+            testID="image-lightbox"
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => lightbox.set(null)}
+          >
+            <Image
+              src={lightbox() ?? ''}
+              accessibilityLabel="图片预览"
+              style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: points('radius-md') }}
+            />
+          </View>
+          <View
+            testID="image-lightbox-close"
+            role="button"
+            accessibilityLabel="关闭"
+            onPress={() => lightbox.set(null)}
+            hoverStyle={{ backgroundColor: 'rgb(255 255 255 / 0.2)' }}
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              width: 32,
+              height: 32,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgb(255 255 255 / 0.12)',
+            }}
+          >
+            <Icon name="X" color="#ffffff" size={18} />
+          </View>
+        </Overlay>
+      )}
     </View>
   )
 }
@@ -208,6 +268,11 @@ function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJS
   const title = stringField(request.title) ?? stringField(request.toolName) ?? '需要批准'
   const detail = stringField(request.detail) ?? stringField(request.message) ?? stringField(request.planMarkdown)
   const kind = props.interaction.interactionKind
+
+  if (kind === 'confirm') return <ConfirmBar session={props.session} request={props.interaction.request} />
+  if (kind === 'select') return <SelectBar session={props.session} request={props.interaction.request} />
+  if (kind === 'input') return <InputBar session={props.session} request={props.interaction.request} />
+  if (kind === 'question') return <QuestionBar session={props.session} request={props.interaction.request} />
 
   return (
     <View
@@ -273,6 +338,216 @@ function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJS
       )}
     </View>
   )
+}
+
+/** 交互卡片共用的底：与批准带同一条玻璃条，纵向排内容。 */
+function InteractionShell(props: { testID: string; children: JSX.Element }) {
+  return (
+    <View
+      testID={props.testID}
+      style={{
+        width: '100%',
+        maxWidth: GRID - 32,
+        alignSelf: 'center',
+        marginBottom: -3,
+        gap: 6,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
+        backgroundColor: color('cp-dock-glass'),
+      }}
+    >
+      {props.children}
+    </View>
+  )
+}
+
+function ConfirmBar(props: { session: ThreadSession; request: unknown }) {
+  const title = stringField(props.request, 'title') ?? '确认'
+  const message = stringField(props.request, 'message')
+  return (
+    <InteractionShell testID="confirm-bar">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Icon name="ShieldAlert" color={color('cp-ink-muted')} />
+        <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>
+          {message === undefined ? title : `${title}：${message}`}
+        </Text>
+        <ActionPill label="确认" lead onPress={() => void props.session.respond({ kind: 'confirm', value: true })} />
+        <ActionPill label="取消" onPress={() => void props.session.respond({ kind: 'confirm', value: false })} />
+      </View>
+    </InteractionShell>
+  )
+}
+
+function SelectBar(props: { session: ThreadSession; request: unknown }) {
+  const title = stringField(props.request, 'title') ?? '选一项'
+  const options = stringList(props.request, 'options')
+  return (
+    <InteractionShell testID="select-bar">
+      <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>{title}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+        <Each of={options} key="index">
+          {(option) => (
+            <ActionPill
+              label={option()}
+              onPress={() => void props.session.respond({ kind: 'select', value: option() })}
+            />
+          )}
+        </Each>
+        <ActionPill label="跳过" onPress={() => void props.session.respond({ kind: 'select', value: null })} />
+      </View>
+    </InteractionShell>
+  )
+}
+
+function InputBar(props: { session: ThreadSession; request: unknown }) {
+  const text = signal('')
+  const title = stringField(props.request, 'title') ?? '输入'
+  const placeholder = stringField(props.request, 'placeholder')
+  const multiline = booleanField(props.request, 'multiline') === true
+  const answer = (value: string | null) => void props.session.respond({ kind: 'input', value })
+  return (
+    <InteractionShell testID="input-bar">
+      <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>{title}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flex: 1 }}>
+          <TextField
+            testID="input-bar-field"
+            value={text()}
+            placeholder={placeholder ?? ''}
+            multiline={multiline}
+            onChange={(value) => text.set(value)}
+            onSubmit={() => answer(text() === '' ? null : text())}
+          />
+        </View>
+        <ActionPill label="提交" lead onPress={() => answer(text() === '' ? null : text())} />
+        <ActionPill label="跳过" onPress={() => answer(null)} />
+      </View>
+    </InteractionShell>
+  )
+}
+
+interface QuestionOptionJSON {
+  readonly id: string
+  readonly label: string
+}
+
+interface QuestionJSON {
+  readonly id: string
+  readonly prompt: string
+  readonly multiple: boolean
+  readonly allowCustom: boolean
+  readonly options: readonly QuestionOptionJSON[]
+}
+
+function QuestionBar(props: { session: ThreadSession; request: unknown }) {
+  const questions = questionList(props.request)
+  const chosen = signal<Readonly<Record<string, readonly string[]>>>({})
+  const custom = signal<Readonly<Record<string, string>>>({})
+  const selectedOf = (questionId: string): readonly string[] => chosen()[questionId] ?? []
+  const toggle = (question: QuestionJSON, optionId: string) => {
+    const current = selectedOf(question.id)
+    const next = current.includes(optionId)
+      ? current.filter((id) => id !== optionId)
+      : question.multiple
+        ? [...current, optionId]
+        : [optionId]
+    chosen.update((all) => ({ ...all, [question.id]: next }))
+  }
+  const answer = (skip: boolean) => {
+    const answers: Record<string, { selected: readonly string[]; custom: string | null }> = {}
+    for (const question of questions) {
+      const selected = skip ? [] : selectedOf(question.id)
+      const text = skip ? '' : (custom()[question.id] ?? '')
+      answers[question.id] = { selected, custom: text === '' ? null : text }
+    }
+    void props.session.respond({ kind: 'question', answers })
+  }
+
+  return (
+    <InteractionShell testID="question-bar">
+      <Each of={questions} key={(question) => question.id}>
+        {(question) => (
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>{question().prompt}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <Each of={question().options} key={(option) => option.id}>
+                {(option) => (
+                  <ActionPill
+                    label={option().label}
+                    lead={selectedOf(question().id).includes(option().id)}
+                    onPress={() => toggle(question(), option().id)}
+                  />
+                )}
+              </Each>
+            </View>
+            {question().allowCustom ? (
+              <TextField
+                testID={`question-custom-${question().id}`}
+                value={custom()[question().id] ?? ''}
+                placeholder="自己写一句"
+                onChange={(value) => custom.update((all) => ({ ...all, [question().id]: value }))}
+              />
+            ) : null}
+          </View>
+        )}
+      </Each>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 6 }}>
+        <ActionPill label="跳过" onPress={() => answer(true)} />
+        <ActionPill label="提交" lead onPress={() => answer(false)} />
+      </View>
+    </InteractionShell>
+  )
+}
+
+function booleanField(value: unknown, key: string): boolean | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const found = Reflect.get(value, key)
+  return typeof found === 'boolean' ? found : undefined
+}
+
+function stringList(value: unknown, key: string): readonly string[] {
+  if (value === null || typeof value !== 'object') return []
+  const found = Reflect.get(value, key)
+  if (!Array.isArray(found)) return []
+  return found.filter((item): item is string => typeof item === 'string')
+}
+
+function questionList(value: unknown): readonly QuestionJSON[] {
+  if (value === null || typeof value !== 'object') return []
+  const found = Reflect.get(value, 'questions')
+  if (!Array.isArray(found)) return []
+  return found.flatMap((entry) => {
+    const question = questionOf(entry)
+    return question === undefined ? [] : [question]
+  })
+}
+
+function questionOf(value: unknown): QuestionJSON | undefined {
+  const id = stringField(value, 'id')
+  const prompt = stringField(value, 'prompt')
+  if (id === undefined || prompt === undefined) return undefined
+  return {
+    id,
+    prompt,
+    multiple: booleanField(value, 'multiple') === true,
+    allowCustom: booleanField(value, 'allowCustom') === true,
+    options: questionOptionsOf(value),
+  }
+}
+
+function questionOptionsOf(value: unknown): readonly QuestionOptionJSON[] {
+  if (value === null || typeof value !== 'object') return []
+  const found = Reflect.get(value, 'options')
+  if (!Array.isArray(found)) return []
+  const options: QuestionOptionJSON[] = []
+  for (const entry of found) {
+    const id = stringField(entry, 'id')
+    const label = stringField(entry, 'label')
+    if (id !== undefined && label !== undefined) options.push({ id, label })
+  }
+  return options
 }
 
 function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView[] }) {
@@ -347,15 +622,30 @@ function ActionPill(props: { label: string; lead?: boolean; onPress: () => void 
   )
 }
 
-function stringField(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined
+function stringField(value: unknown, ...keys: readonly string[]): string | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  for (const key of keys) {
+    const found = Reflect.get(value, key)
+    if (typeof found === 'string' && found !== '') return found
+  }
+  return undefined
 }
 
 /*
  * 工具行：收起时 24 高的一句话，点开就地展开抽屉。
  * 展开态按行键存（List 复用格子），箭头与文字颜色跟悬停/展开走，与 Electron 的 button.timeline-row 一致。
  */
-function ToolCard(props: ToolRowProps & { readonly row: ToolRow }) {
+interface ToolCardProps {
+  readonly row: ToolRow
+  readonly toolState: () => Readonly<Record<string, ToolUIState>>
+  readonly hoveredTool: () => string | null
+  readonly onOpenImage: (src: string) => void
+  readonly onToggleTool: (key: string) => void
+  readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
+  readonly onHoverTool: (key: string | null) => void
+}
+
+function ToolCard(props: ToolCardProps) {
   const facets = () => facetsOf(props.row)
   const state = () => props.toolState()[props.row.key] ?? CLOSED_TOOL
   const open = () => state().open
@@ -403,7 +693,13 @@ function ToolCard(props: ToolRowProps & { readonly row: ToolRow }) {
       </View>
 
       {open() ? (
-        <ToolDrawer row={props.row} facets={facets()} state={state()} onChooseTab={props.onChooseToolTab} />
+        <ToolDrawer
+          row={props.row}
+          facets={facets()}
+          state={state()}
+          onOpenImage={props.onOpenImage}
+          onChooseTab={props.onChooseToolTab}
+        />
       ) : null}
     </View>
   )
@@ -413,6 +709,7 @@ function ToolDrawer(props: {
   readonly row: ToolRow
   readonly facets: ToolFacets
   readonly state: ToolUIState
+  readonly onOpenImage: (src: string) => void
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
@@ -437,14 +734,38 @@ function ToolDrawer(props: {
       ) : props.facets.patch !== null ? (
         <PatchPanel patch={props.facets.patch} />
       ) : props.facets.shape === 'tabs' ? (
-        <TabsDrawer facets={props.facets} state={props.state} row={props.row} onChooseTab={props.onChooseTab} />
+        <TabsDrawer
+          facets={props.facets}
+          state={props.state}
+          row={props.row}
+          onOpenImage={props.onOpenImage}
+          onChooseTab={props.onChooseTab}
+        />
       ) : props.facets.shape === 'flow' ? (
         <>
-          <ToolPanel row={props.row} part="request" text={props.facets.request ?? emptyNote()} />
-          <ToolPanel row={props.row} part="response" text={response()} images={props.facets.images} seam />
+          <ToolPanel
+            row={props.row}
+            part="request"
+            text={props.facets.request ?? emptyNote()}
+            onOpenImage={props.onOpenImage}
+          />
+          <ToolPanel
+            row={props.row}
+            part="response"
+            text={response()}
+            images={props.facets.images}
+            onOpenImage={props.onOpenImage}
+            seam
+          />
         </>
       ) : (
-        <ToolPanel row={props.row} part="response" text={response()} images={props.facets.images} />
+        <ToolPanel
+          row={props.row}
+          part="response"
+          text={response()}
+          images={props.facets.images}
+          onOpenImage={props.onOpenImage}
+        />
       )}
     </View>
   )
@@ -454,6 +775,7 @@ function TabsDrawer(props: {
   readonly row: ToolRow
   readonly facets: ToolFacets
   readonly state: ToolUIState
+  readonly onOpenImage: (src: string) => void
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const active = () => (props.facets.response === null ? 'request' : props.state.tab)
@@ -477,6 +799,7 @@ function TabsDrawer(props: {
         part={active()}
         text={active() === 'request' ? (props.facets.request ?? '') : (props.facets.response ?? emptyNote())}
         images={active() === 'response' ? props.facets.images : undefined}
+        onOpenImage={props.onOpenImage}
       />
     </>
   )
@@ -517,6 +840,7 @@ function ToolPanel(props: {
   readonly part: string
   readonly text: string
   readonly images?: readonly ToolImage[]
+  readonly onOpenImage: (src: string) => void
   readonly seam?: boolean
 }) {
   const panel = (
@@ -533,17 +857,25 @@ function ToolPanel(props: {
         {props.images === undefined || props.images.length === 0 ? null : (
           <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
             <Each of={props.images} key="index">
-              {(image) => (
-                <Image
-                  src={`data:${image().mimeType};base64,${image().data}`}
-                  accessibilityLabel="截图"
-                  style={{
-                    alignSelf: 'flex-start',
-                    maxWidth: '100%',
-                    maxHeight: TOOL_OUTPUT_MAX,
-                    borderRadius: points('cp-radius-item'),
-                  }}
-                />
+              {(image, index) => (
+                <View
+                  testID={`tool-image-${props.row.key}-${index()}`}
+                  role="button"
+                  focusable
+                  accessibilityLabel="查看截图"
+                  onPress={() => props.onOpenImage(`data:${image().mimeType};base64,${image().data}`)}
+                  style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
+                >
+                  <Image
+                    src={`data:${image().mimeType};base64,${image().data}`}
+                    accessibilityLabel="截图"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: TOOL_OUTPUT_MAX,
+                      borderRadius: points('cp-radius-item'),
+                    }}
+                  />
+                </View>
               )}
             </Each>
           </View>
@@ -575,7 +907,7 @@ function ToolPanel(props: {
 function DiffFilePanel(props: {
   readonly file: { readonly path: string; readonly oldText: string; readonly newText: string }
 }) {
-  const height = () => diffHeight(visibleRows(props.file.oldText, props.file.newText))
+  const height = () => diffHeight(diffVisibleRows(props.file.oldText, props.file.newText))
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: color('cp-hairline') }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12 }}>
@@ -637,7 +969,7 @@ function linesOf(text: string): string[] {
  * 两段文本折起来后占几行：首尾相同的行对比出改动区间，上下各留 3 行上下文。
  * 多处分离的改动会被低估 —— DiffView 自己还能滚，宁可少算也不留一片空白。
  */
-function visibleRows(oldText: string, newText: string): number {
+function diffVisibleRows(oldText: string, newText: string): number {
   const before = linesOf(oldText)
   const after = linesOf(newText)
   let first = 0
@@ -676,6 +1008,103 @@ function baseName(path: string): string {
 }
 
 const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
+const CODE_BLOCK_MAX = 512
+
+/*
+ * 回答里的围栏：抬头 24（语言在左、复制在右）+ 正文 12 内边距，与 Electron 的 prose.css 同量。
+ * 代码本身仍交给 TextView 画（围栏结构与语法高亮都是它的），这里只把外框与抬头摆成产品要的样子。
+ */
+function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
+  const copied = signal(false)
+  const copy = () => {
+    void Clipboard.writeText(props.code.code)
+      .then((result) => {
+        if (result === 'failed') return
+        copied.set(true)
+        setTimeout(() => copied.set(false), 1500)
+      })
+      // 剪贴板被系统拒绝不影响阅读；平台已用返回值说了失败，这里只收掉拒绝。
+      .catch(() => copied.set(false))
+  }
+
+  return (
+    <View
+      testID="code-block"
+      style={{
+        marginTop: 9.8,
+        borderWidth: 1,
+        borderColor: color('region-divider-color'),
+        borderRadius: points('radius-xl'),
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        testID="code-block-header"
+        style={{
+          height: 24,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingLeft: 12,
+          paddingRight: 8,
+          backgroundColor: colorScheme() === 'dark' ? color('popover') : color('cp-timeline-output-surface'),
+          borderBottomWidth: 1,
+          borderBottomColor: colorScheme() === 'dark' ? 'transparent' : color('region-divider-color'),
+        }}
+      >
+        <Text style={{ fontSize: 14, lineHeight: 24, color: color('cp-timeline-quiet-text') }}>
+          {props.code.language ?? 'text'}
+        </Text>
+        <View style={{ flex: 1 }} />
+        <View
+          testID="code-block-copy"
+          role="button"
+          accessibilityLabel={copied() ? '已复制' : '复制代码'}
+          onPress={copy}
+          hoverStyle={{ backgroundColor: color('cp-hover') }}
+          style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name={copied() ? 'Check' : 'Copy'} color={color('cp-timeline-quiet-text')} size={14} />
+        </View>
+      </View>
+      <Scroll style={{ maxHeight: CODE_BLOCK_MAX }}>
+        <View style={{ padding: 12 }}>
+          <TextView
+            document={{
+              blocks: [
+                {
+                  type: 'codeBlock',
+                  code: props.code.code,
+                  ...(props.code.language === undefined ? {} : { language: props.code.language }),
+                },
+              ],
+            }}
+            selectable
+            codeBlockLanguageLabel={false}
+            codeBlockScrollbar={false}
+            styles={codeOnlyStyles()}
+          />
+        </View>
+      </Scroll>
+    </View>
+  )
+}
+
+/** 围栏内层只留代码：外框、抬头与内边距都由 CodeBlock 持有。 */
+function codeOnlyStyles() {
+  return {
+    root: { fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
+    codeBlock: {
+      marginTop: 0,
+      marginBottom: 0,
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 0,
+      backgroundColor: 'transparent',
+    },
+    codeBlockScroll: { padding: 0, margin: 0, backgroundColor: 'transparent' },
+    codeBlockCode: { padding: 0, margin: 0, fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
+  }
+}
 
 /** 抽屉里的 Markdown：比回答小一档，围栏不画框（tool-prose-overrides 的同一条规则）。 */
 function toolProseStyles() {
@@ -706,6 +1135,9 @@ function toolProseStyles() {
 interface ToolRowProps {
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
+  readonly sealOpen: () => Readonly<Record<number, boolean>>
+  readonly onOpenImage: (src: string) => void
+  readonly onToggleSeal: (turn: number) => void
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
@@ -723,6 +1155,9 @@ function TranscriptRow(
           row={props.row}
           toolState={props.toolState}
           hoveredTool={props.hoveredTool}
+          sealOpen={props.sealOpen}
+          onOpenImage={props.onOpenImage}
+          onToggleSeal={props.onToggleSeal}
           onToggleTool={props.onToggleTool}
           onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
@@ -765,7 +1200,8 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
               markdown={row.text}
               selectable
               options={{ streaming: row.streaming }}
-              codeBlockActions={[{ id: 'copy' }]}
+              renderCodeBlock={(code) => <CodeBlock code={code} />}
+              onImagePress={(event) => props.onOpenImage(event.image.src)}
               styles={proseStyles()}
             />
           </View>
@@ -794,6 +1230,7 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
           row={row}
           toolState={props.toolState}
           hoveredTool={props.hoveredTool}
+          onOpenImage={props.onOpenImage}
           onToggleTool={props.onToggleTool}
           onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
@@ -813,9 +1250,124 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
           </Text>
         </View>
       )
+    case 'seal':
+      return (
+        <SealView
+          row={row}
+          sealOpen={props.sealOpen}
+          hoveredTool={props.hoveredTool}
+          onToggleSeal={props.onToggleSeal}
+          onHoverTool={props.onHoverTool}
+        />
+      )
     case 'interaction':
       return null
   }
+}
+
+function SealView(props: {
+  readonly row: SealRow
+  readonly sealOpen: () => Readonly<Record<number, boolean>>
+  readonly hoveredTool: () => string | null
+  readonly onToggleSeal: (turn: number) => void
+  readonly onHoverTool: (key: string | null) => void
+}) {
+  const canCollapse = props.row.outcome === 'completed'
+  const open = () => canCollapse && (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
+  const hovered = () => props.hoveredTool() === props.row.key
+  const id = props.row.key.split(':').join('-')
+  return (
+    <View
+      testID={`seal-${id}`}
+      style={{
+        marginTop: 16,
+        paddingBottom: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: color('cp-turn-seal-rule'),
+      }}
+    >
+      <View
+        testID={`seal-label-${id}`}
+        role={canCollapse ? 'button' : undefined}
+        focusable={canCollapse}
+        accessibilityLabel={sealLabel(props.row)}
+        accessibilityState={{ expanded: open() }}
+        onPress={() => {
+          if (canCollapse) props.onToggleSeal(props.row.turn)
+        }}
+        onMouseEnter={() => {
+          if (canCollapse) props.onHoverTool(props.row.key)
+        }}
+        onMouseLeave={() => props.onHoverTool(null)}
+        style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
+      >
+        <Text
+          style={{
+            fontSize: 14,
+            lineHeight: 17.5,
+            color: canCollapse && hovered() ? color('cp-ink') : color('cp-timeline-quiet-text'),
+          }}
+        >
+          {sealLabel(props.row)}
+        </Text>
+        {canCollapse ? (
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+              rotate: open() ? 0 : -90,
+            }}
+          >
+            <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
+/** 封条文案：被打断与出错不报时长；不足一秒按一秒算（DSH 的 MIN_RUN_MS）。 */
+function sealLabel(row: SealRow): string {
+  if (row.outcome === 'aborted') return '已停止'
+  if (row.outcome === 'error') return '处理失败'
+  if (row.durationMs === undefined) return '已完成'
+  const total = Math.max(1, Math.floor(row.durationMs / 1000))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor(total / 60) % 60
+  const seconds = total % 60
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${hours}小时`)
+  if (total >= 60) parts.push(`${minutes}分`)
+  parts.push(`${seconds}秒`)
+  return `已完成，用时 ${parts.join('')}`
+}
+
+/** 折起来的轮只留开场、封条与回答；过程行（思考/工具）不上屏。 */
+function visibleRows(rows: readonly Row[], open: Readonly<Record<number, boolean>>): readonly Row[] {
+  const out: Row[] = []
+  let hiding: number | null = null
+  for (const row of rows) {
+    if (row.kind === 'seal') {
+      out.push(row)
+      hiding = sealHides(row, open)
+      continue
+    }
+    if (hiding !== null && row.turn === hiding && isProcessRow(row)) continue
+    if (hiding !== null && (row.turn !== hiding || !isProcessRow(row))) hiding = null
+    out.push(row)
+  }
+  return out
+}
+
+function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): number | null {
+  return row.outcome === 'completed' && (open[row.turn] ?? CLOSED_SEAL) === false ? row.turn : null
+}
+
+/** 折起来藏的是过程；回答与人的话总在屏幕上。 */
+function isProcessRow(row: Row): boolean {
+  return row.kind !== 'assistant' && row.kind !== 'user'
 }
 
 function toolIcon(name: string): Parameters<typeof Icon>[0]['name'] {
