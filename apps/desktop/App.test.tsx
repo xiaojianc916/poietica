@@ -38,6 +38,12 @@ test('feature pages navigate', async () => {
   const modelsShot = await app.screenshot('.artifacts/pixel/nsh-settings-models.png')
   expect(modelsShot.byteLength).toBeGreaterThan(0)
 
+  await app.press('id:settings-page-preferences.keymap')
+  await app.waitUntil(() => app.layout('id:settings-keymap') !== null, { timeout: 10000 })
+  await app.press('id:keymap-record-conversation.new')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('按下按键…')), { timeout: 5000 })
+  await app.press('id:keymap-record-conversation.new')
+
   await app.press('id:settings-page-usage.overview')
   await app.waitUntil(() => app.texts().some((text) => text.includes('概览')), { timeout: 10000 })
   expect(app.layout('id:usage-page')).not.toBeNull()

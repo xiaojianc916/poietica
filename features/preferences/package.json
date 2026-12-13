@@ -9,7 +9,8 @@
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
     "./ui-api": "./src/ui-api/index.ts",
-    "./ui-nsh": "./src/ui-nsh/settings-page.tsx"
+    "./ui-nsh": "./src/ui-nsh/settings-page.tsx",
+    "./ui-nsh/keymap": "./src/ui-nsh/keymap-page.tsx"
   },
   "poietica": {
     "kind": "domain"

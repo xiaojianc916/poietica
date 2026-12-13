@@ -52,6 +52,7 @@ export class CoreClient {
     updates: { ...DEFAULT_PREFS.updates },
   }
   readonly #uiState = new Map<string, unknown>()
+  readonly #keymap: Record<string, string | null> = {}
   readonly #hostFile: string
   #saveTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
@@ -136,7 +137,21 @@ export class CoreClient {
         return {}
       }
       case 'keymap.get':
-        return { overrides: {} }
+        return { overrides: this.#keymap }
+      case 'keymap.set': {
+        const commandId = String(fieldOf(params, 'commandId') ?? '')
+        const key = fieldOf(params, 'key')
+        if (commandId !== '') this.#keymap[commandId] = typeof key === 'string' ? key : null
+        this.#scheduleSave()
+        this.#emitLocal('keymap.changed', { overrides: this.#keymap })
+        return { overrides: this.#keymap }
+      }
+      case 'keymap.reset': {
+        for (const key of Object.keys(this.#keymap)) delete this.#keymap[key]
+        this.#scheduleSave()
+        this.#emitLocal('keymap.changed', { overrides: this.#keymap })
+        return { overrides: this.#keymap }
+      }
       default:
         return undefined
     }
@@ -168,17 +183,24 @@ export class CoreClient {
     try {
       const text = await readFile(this.#hostFile, 'utf8')
       const parsed: unknown = JSON.parse(text)
-      if (parsed === null || typeof parsed !== 'object') return
-      const prefs = Reflect.get(parsed, 'prefs')
-      if (prefs !== null && typeof prefs === 'object') {
-        this.#updatePrefs({ patch: prefs })
-      }
-      const uiState = Reflect.get(parsed, 'uiState')
-      if (uiState !== null && typeof uiState === 'object') {
-        for (const [key, value] of Object.entries(uiState)) this.#uiState.set(key, value)
-      }
+      if (parsed !== null && typeof parsed === 'object') this.#applyHostState(parsed)
     } catch {
       /* 第一次启动没有文件、或文件坏了：用默认值，下一次写入会覆盖它。 */
+    }
+  }
+
+  #applyHostState(parsed: object): void {
+    const prefs = Reflect.get(parsed, 'prefs')
+    if (prefs !== null && typeof prefs === 'object') this.#updatePrefs({ patch: prefs })
+    const uiState = Reflect.get(parsed, 'uiState')
+    if (uiState !== null && typeof uiState === 'object') {
+      for (const [key, value] of Object.entries(uiState)) this.#uiState.set(key, value)
+    }
+    const keymap = Reflect.get(parsed, 'keymap')
+    if (keymap !== null && typeof keymap === 'object') {
+      for (const [key, value] of Object.entries(keymap)) {
+        this.#keymap[key] = typeof value === 'string' ? value : null
+      }
     }
   }
 
@@ -191,6 +213,7 @@ export class CoreClient {
     const payload = {
       prefs: this.#prefs,
       uiState: Object.fromEntries(this.#uiState),
+      keymap: this.#keymap,
     }
     try {
       const temp = `${this.#hostFile}.tmp`

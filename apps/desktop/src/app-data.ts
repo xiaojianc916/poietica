@@ -75,6 +75,7 @@ export class AppData {
   readonly dockPanel = signal<'files' | 'browser' | 'review'>('files')
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
+  readonly keymap = signal<Readonly<Record<string, string | null>>>({})
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
   readonly review = signal<ReviewSession | null>(null)
@@ -102,6 +103,10 @@ export class AppData {
       }),
       this.core.on('models.changed', () => void this.refreshProviders()),
       this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
+      this.core.on('keymap.changed', (params) => {
+        const overrides = (params as { overrides?: Record<string, string | null> }).overrides
+        if (overrides !== undefined) this.keymap.set(overrides)
+      }),
       this.core.on('theme.changed', (params) => {
         const theme = (params as { resolved?: 'light' | 'dark' }).resolved
         if (theme !== undefined) setColorScheme(theme)
@@ -129,6 +134,7 @@ export class AppData {
       this.refreshPreferences(),
       this.refreshDrafts(),
       this.refreshMascot(),
+      this.refreshKeymap(),
     ])
   }
 
@@ -185,6 +191,36 @@ export class AppData {
   }
 
   /** 草稿住在 Host 的 uiState 里（Electron 的 conversation.drafts 同一个键）。 */
+  async refreshKeymap(): Promise<void> {
+    try {
+      const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.get')
+      this.keymap.set(result.overrides)
+    } catch (error) {
+      logger.warn('keymap restore failed', { error: stringify(error) })
+    }
+  }
+
+  async setKeymap(commandId: string, key: string | null): Promise<void> {
+    try {
+      const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.set', {
+        commandId,
+        key,
+      })
+      this.keymap.set(result.overrides)
+    } catch (error) {
+      this.error.set(`按键保存失败：${stringify(error)}`)
+    }
+  }
+
+  async resetKeymap(): Promise<void> {
+    try {
+      const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.reset')
+      this.keymap.set(result.overrides)
+    } catch (error) {
+      this.error.set(`按键重置失败：${stringify(error)}`)
+    }
+  }
+
   async refreshMascot(): Promise<void> {
     try {
       const autoTour = await this.core.request<{ value: unknown }>('uiState.get', { key: 'mascot.autoTour' })

@@ -5,6 +5,7 @@ import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversa
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
+import { KeymapPage } from '@poietica/feature-preferences/ui-nsh/keymap'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
@@ -14,6 +15,7 @@ import { effect, Notifications, openUrl, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
+import { KEYMAP_COMMANDS } from './keymap-commands'
 
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
 
@@ -27,6 +29,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'preferences.general', title: '通用', icon: 'Settings', group: 'app', order: 100 },
   { id: 'preferences.appearance', title: '外观', icon: 'Sun', group: 'app', order: 110 },
   { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
+  { id: 'preferences.keymap', title: '快捷键', icon: 'Keyboard', group: 'agent', order: 530 },
   { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
 ]
 
@@ -275,6 +278,16 @@ function settingsOf(data: AppData) {
   const page = data.settingsPage()
   if (page === 'models.catalog') return modelsOf(data)
   if (page === 'usage.overview') return usageOf(data)
+  if (page === 'preferences.keymap') {
+    return (
+      <KeymapPage
+        commands={KEYMAP_COMMANDS}
+        overrides={data.keymap()}
+        onSet={(commandId, key) => void data.setKeymap(commandId, key)}
+        onReset={() => void data.resetKeymap()}
+      />
+    )
+  }
   if (page === 'preferences.appearance') {
     return (
       <AppearanceSettingsPage
