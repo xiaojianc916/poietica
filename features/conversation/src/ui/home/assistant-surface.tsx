@@ -184,12 +184,7 @@ function AssistantDock({
 
       {/* ZCode 的同一排状态胶囊：只在会话态出现，收在输入卡正上方；目标排在最前。 */}
       {live ? (
-        <ConversationStatusBar
-          goal={goal}
-          goalActions={goalActions}
-          threadId={threadId}
-          workspaceId={workspaceId}
-        />
+        <ConversationStatusBar goal={goal} goalActions={goalActions} threadId={threadId} workspaceId={workspaceId} />
       ) : null}
 
       <AssistantComposer

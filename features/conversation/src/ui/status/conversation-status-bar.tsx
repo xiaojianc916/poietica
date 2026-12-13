@@ -1,11 +1,7 @@
 import type { SessionGoal } from '@poietica/conversation-kit/model'
 import { AgentFace, agentColor, useSecond } from '@poietica/conversation-kit/primitives'
 import type { BackgroundTaskItem, BackgroundTaskStatus, TodoItem } from '@poietica/conversation-kit/timeline'
-import {
-  FileTypeMark,
-  GitBranchPicker,
-  type GitBranchPickerProps,
-} from '@poietica/design-system'
+import { FileTypeMark, GitBranchPicker, type GitBranchPickerProps } from '@poietica/design-system'
 import { fileNameOf } from '@poietica/design-system/prose'
 import { useWorkspacesView, WorkspacesUiToken } from '@poietica/feature-workspaces/ui-api'
 import { CommandsToken, useService } from '@poietica/ui-kernel'

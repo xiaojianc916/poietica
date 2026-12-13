@@ -39,8 +39,7 @@ export function StatusChipPopover({
       </PopoverTrigger>
       <PopoverContent
         className={
-          cardClassName ??
-          'ds-menu-card conversation-status-card w-[23rem] max-w-[calc(100vw-2rem)] rounded-xl p-0'
+          cardClassName ?? 'ds-menu-card conversation-status-card w-[23rem] max-w-[calc(100vw-2rem)] rounded-xl p-0'
         }
         data-assistant-skin
         initialFocus={contentRef}

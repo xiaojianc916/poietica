@@ -1,4 +1,10 @@
-import type { GoalAction, GoalActionHandler, GoalActionResult, SessionGoal, SessionGoalStatus } from '@poietica/conversation-kit/model'
+import type {
+  GoalAction,
+  GoalActionHandler,
+  GoalActionResult,
+  SessionGoal,
+  SessionGoalStatus,
+} from '@poietica/conversation-kit/model'
 import { useSecond } from '@poietica/conversation-kit/primitives'
 import { Goal, Pause, Play } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -115,13 +121,7 @@ function GoalActionButton({
   const label = kind === 'pause' ? '暂停' : '继续'
   const Icon = kind === 'pause' ? Pause : Play
   return (
-    <button
-      aria-label={label}
-      className="goal-status-card__action"
-      disabled={disabled}
-      onClick={onClick}
-      type="button"
-    >
+    <button aria-label={label} className="goal-status-card__action" disabled={disabled} onClick={onClick} type="button">
       <Icon aria-hidden className="size-3.5" />
       {label}
     </button>
@@ -168,13 +168,7 @@ function GoalLabel({ title }: { readonly title: string }) {
  * 目标在输入框上沿只占一枚胶囊（ZCode 的 goal 状态胶囊）：图标 + 目标正文 + 状态副字。
  * 点开的那张卡里放正文、用时与暂停 / 继续；编辑与清除不在这张卡里。
  */
-export function GoalStatusChip({
-  actions,
-  goal,
-}: {
-  readonly goal: SessionGoal
-  readonly actions: GoalActions
-}) {
+export function GoalStatusChip({ actions, goal }: { readonly goal: SessionGoal; readonly actions: GoalActions }) {
   const now = useSecond(goal.status === 'active')
   const { error, pending, run } = actions
   const elapsed = goalSpan(elapsedSecondsOf(goal, now))
