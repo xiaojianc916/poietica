@@ -121,6 +121,7 @@ export class AppData {
       this.refreshWorkspaces(),
       this.refreshModels(),
       this.refreshPreferences(),
+      this.refreshDrafts(),
     ])
   }
 
@@ -173,6 +174,22 @@ export class AppData {
       await this.refreshModels()
     } catch (error) {
       this.error.set(`默认模型保存失败：${stringify(error)}`)
+    }
+  }
+
+  /** 草稿住在 Host 的 uiState 里（Electron 的 conversation.drafts 同一个键）。 */
+  async refreshDrafts(): Promise<void> {
+    try {
+      const result = await this.core.request<{ value: unknown }>('uiState.get', { key: 'conversation.drafts' })
+      const value = result.value
+      if (value === null || typeof value !== 'object') return
+      const drafts = new Map<string, string>()
+      for (const [threadId, text] of Object.entries(value)) {
+        if (typeof text === 'string' && text !== '') drafts.set(threadId, text)
+      }
+      this.#drafts.set(drafts)
+    } catch (error) {
+      logger.warn('draft restore failed', { error: stringify(error) })
     }
   }
 
@@ -413,6 +430,9 @@ export class AppData {
     if (text === '') next.delete(id)
     else next.set(id, text)
     this.#drafts.set(next)
+    void this.core
+      .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
+      .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
   }
 
   #disposeSession(): void {

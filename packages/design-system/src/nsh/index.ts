@@ -4,6 +4,7 @@
  */
 export * from './button'
 export * from './cn'
+export * from './confirm'
 export * from './dialog'
 export * from './icon'
 export * from './input'

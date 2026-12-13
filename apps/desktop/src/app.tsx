@@ -1,4 +1,4 @@
-import { color } from '@poietica/design-system/nsh'
+import { ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { FilesPage } from '@poietica/feature-files/ui-nsh'
@@ -9,7 +9,7 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
-import { effect, Notifications, openUrl, Text, View } from 'nsh'
+import { effect, Notifications, openUrl, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
@@ -23,6 +23,11 @@ const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
 
 export function PoieticaApp() {
   const data = new AppData()
+  const pendingDelete = signal<string | null>(null)
+  const askDelete = (threadId: string) => {
+    if (data.preferences()?.general.confirmBeforeDelete === true) pendingDelete.set(threadId)
+    else void data.deleteThread(threadId)
+  }
 
   effect(() => {
     void data.start()
@@ -81,7 +86,7 @@ export function PoieticaApp() {
             onRename={(threadId, title) => void data.renameThread(threadId, title)}
             onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
             onArchive={(threadId) => void data.archiveThread(threadId)}
-            onDelete={(threadId) => void data.deleteThread(threadId)}
+            onDelete={askDelete}
             onHelp={() => void openUrl(DOCS_URL)}
             onNavigate={(surface) => data.navigate(surface)}
           />
@@ -92,6 +97,20 @@ export function PoieticaApp() {
         open={data.addWorkspaceOpen()}
         onClose={() => data.closeAddWorkspace()}
         onAdd={(path) => void data.addWorkspace(path)}
+      />
+      <ConfirmDialog
+        open={pendingDelete() !== null}
+        testID="delete-thread-dialog"
+        title="删除这条对话？"
+        description={`「${data.threads().find((thread) => thread.id === pendingDelete())?.title ?? ''}」删除后不能恢复。`}
+        confirmLabel="删除"
+        destructive
+        onClose={() => pendingDelete.set(null)}
+        onConfirm={() => {
+          const threadId = pendingDelete()
+          pendingDelete.set(null)
+          if (threadId !== null) void data.deleteThread(threadId)
+        }}
       />
     </Window>
   )

@@ -1,5 +1,6 @@
-import { mkdir } from 'fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { type Signal, signal } from 'nsh'
+import path from 'path'
 import type { Logger } from './log'
 import { spawnCore } from './platform'
 
@@ -51,6 +52,8 @@ export class CoreClient {
     updates: { ...DEFAULT_PREFS.updates },
   }
   readonly #uiState = new Map<string, unknown>()
+  readonly #hostFile: string
+  #saveTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
   #closed = false
@@ -62,18 +65,22 @@ export class CoreClient {
     this.status = signal<CoreStatus>('starting')
     this.version = signal('')
     this.#dataRoot = options.dataRoot ?? `${process.dataDir}\\core-data`
+    this.#hostFile = path.join(path.dirname(this.#dataRoot), 'host.json')
     this.#log = options.log
   }
 
   async start(): Promise<void> {
     this.#closed = false
     await mkdir(this.#dataRoot, { recursive: true })
+    await this.#loadHostState()
     this.#spawn()
   }
 
   dispose(): void {
     this.#closed = true
     if (this.#retry !== undefined) clearTimeout(this.#retry)
+    if (this.#saveTimer !== undefined) clearTimeout(this.#saveTimer)
+    void this.#saveHostState()
     this.#child?.kill()
     for (const pending of this.#pending.values()) {
       clearTimeout(pending.timer)
@@ -125,6 +132,7 @@ export class CoreClient {
         return { value: this.#uiState.get(String(recordOf(params, 'key') ?? '')) ?? null }
       case 'uiState.set': {
         this.#uiState.set(String(recordOf(params, 'key') ?? ''), fieldOf(params, 'value'))
+        this.#scheduleSave()
         return {}
       }
       case 'keymap.get':
@@ -142,6 +150,7 @@ export class CoreClient {
       if (next !== null && typeof next === 'object') Object.assign(this.#prefs[key], next)
     }
     this.#emitLocal('prefs.changed', this.#prefs)
+    this.#scheduleSave()
     return this.#prefs
   }
 
@@ -151,7 +160,45 @@ export class CoreClient {
     this.#emitLocal('prefs.changed', this.#prefs)
     const resolved = mode === 'dark' ? 'dark' : 'light'
     this.#emitLocal('theme.changed', { resolved })
+    this.#scheduleSave()
     return { resolved }
+  }
+
+  async #loadHostState(): Promise<void> {
+    try {
+      const text = await readFile(this.#hostFile, 'utf8')
+      const parsed: unknown = JSON.parse(text)
+      if (parsed === null || typeof parsed !== 'object') return
+      const prefs = Reflect.get(parsed, 'prefs')
+      if (prefs !== null && typeof prefs === 'object') {
+        this.#updatePrefs({ patch: prefs })
+      }
+      const uiState = Reflect.get(parsed, 'uiState')
+      if (uiState !== null && typeof uiState === 'object') {
+        for (const [key, value] of Object.entries(uiState)) this.#uiState.set(key, value)
+      }
+    } catch {
+      /* 第一次启动没有文件、或文件坏了：用默认值，下一次写入会覆盖它。 */
+    }
+  }
+
+  #scheduleSave(): void {
+    if (this.#saveTimer !== undefined) clearTimeout(this.#saveTimer)
+    this.#saveTimer = setTimeout(() => void this.#saveHostState(), 300)
+  }
+
+  async #saveHostState(): Promise<void> {
+    const payload = {
+      prefs: this.#prefs,
+      uiState: Object.fromEntries(this.#uiState),
+    }
+    try {
+      const temp = `${this.#hostFile}.tmp`
+      await writeFile(temp, JSON.stringify(payload, null, 2))
+      await rename(temp, this.#hostFile)
+    } catch (error) {
+      this.#log.warn('host state save failed', { error: String(error) })
+    }
   }
 
   #emitLocal(method: string, params: unknown): void {
