@@ -111,9 +111,15 @@ test('tool drawer expands and shows panels', async () => {
     timeout: 20000,
   })
 
+  /* 思考与过程折进过程组（组头一句账目），封条点开才看得到组。 */
   await app.press('id:seal-label-seal-turn-1')
-  await app.waitUntil(() => app.texts().some((text) => text.includes('git status --short')), { timeout: 5000 })
+  await app.waitUntil(() => app.texts().some((text) => text.includes('运行 1 次，读取 1 次')), { timeout: 5000 })
+
+  /* 展开过程组，再点成员那一行（bash）看它的抽屉。成员就是完整工具卡。 */
+  await app.press('id:group-group-tool-1')
+  await app.waitUntil(() => app.layout('id:tool-tool-1') !== null, { timeout: 5000 })
   await app.press('id:tool-tool-1')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('git status --short')), { timeout: 5000 })
   await app.waitUntil(() => app.texts().some((text) => text.includes('M apps/desktop-nsh')), { timeout: 5000 })
   expect(app.layout('id:tool-drawer-tool-1')).not.toBeNull()
 

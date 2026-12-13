@@ -12,6 +12,7 @@
     "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh": "./src/ui-nsh/index.ts",
     "./ui-nsh/model": "./src/ui-nsh/timeline/model.ts",
+    "./ui-nsh/group": "./src/ui-nsh/timeline/group.ts",
     "./ui-nsh/auxiliary": "./src/ui-nsh/auxiliary-chat.tsx",
     "./ui-nsh/archived": "./src/ui-nsh/settings/archived-page.tsx"
   },

@@ -61,8 +61,13 @@ export interface DockProps {
 
 export function Dock(props: DockProps) {
   const leftInset = CARD_RADIUS - 4
-  /* 右让位：圆角 + 两枚控件（加号 / 全屏）+ 间距，再加一枚 24 给外壳钉在卡片右上角的开关。 */
-  const rightInset = CARD_RADIUS + CARD_CONTROL * 2 + 8
+  /*
+   * 右让位 = 圆角 16 + 外壳那枚面板开关 24 + 间距 4 = 44（DOM 的
+   * `pr-[calc(radius+control+0.25rem)]`）。外壳开关钉在卡片右上角、距窗口右缘
+   * gap+radius=24，换算到卡片右缘是 16..40，标签条的按钮必须停在这条线以内。
+   * 早先按「两枚控件 + 额外占位」算成 96，中间就空出一大截。
+   */
+  const rightInset = CARD_RADIUS + CARD_CONTROL + 4
 
   return (
     <View testID="auxiliary-dock" style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
@@ -183,8 +188,8 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
 
       {/*
        * 条右端两枚：加号（开新格菜单）与全屏开关，各 24 见方、间距 4。
-       * 再往右留出 24 的让位 —— 那一格是外壳钉在主区/坞卡片右上角的辅助面板开关（栅格家具），
-       * 它压在卡片上、不在这条标签条里。少了这段让位，加号会钻到它底下。
+       * 让位已在 paddingRight 里给足（圆角 + 外壳那枚开关 + 间距），这里不再补占位块 ——
+       * 补了会让两枚按钮离右缘更远，中间空出一截。
        */}
       <NewTabMenu offers={props.offers} onOpen={(id) => props.onOpenOffer(id)} />
       <If when={props.onToggleFullscreen !== undefined}>
@@ -195,7 +200,6 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
           onPress={() => props.onToggleFullscreen?.()}
         />
       </If>
-      <View style={{ width: CARD_CONTROL, flexShrink: 0 }} />
     </View>
   )
 }

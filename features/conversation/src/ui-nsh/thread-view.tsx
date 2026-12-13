@@ -3,6 +3,7 @@ import { Composer } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
 import { Clipboard, colorScheme, Image, List, Overlay, Scroll, signal, Text, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
+import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import type { InteractionJSON, Row, SealRow, ToolRow } from './timeline/model'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
@@ -115,7 +116,7 @@ export function ThreadView(props: ThreadViewProps) {
 
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <List
-          each={visibleRows(rows(), sealOpen())}
+          each={groupRows(visibleRows(rows(), sealOpen()))}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           header={() => <View style={{ height: GUTTER }} />}
@@ -1146,26 +1147,143 @@ interface ToolRowProps {
 
 function TranscriptRow(
   props: ToolRowProps & {
-    readonly row: Row
+    readonly row: TimelineRow
   },
 ) {
   return (
     <View style={{ width: '100%', paddingHorizontal: GUTTER, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: GRID }}>
-        <RowBody
-          row={props.row}
-          toolState={props.toolState}
-          hoveredTool={props.hoveredTool}
-          sealOpen={props.sealOpen}
-          onOpenImage={props.onOpenImage}
-          onToggleSeal={props.onToggleSeal}
-          onToggleTool={props.onToggleTool}
-          onChooseToolTab={props.onChooseToolTab}
-          onHoverTool={props.onHoverTool}
-        />
+        {isGroup(props.row) ? (
+          <ProcessGroupRow
+            group={props.row}
+            toolState={props.toolState}
+            hoveredTool={props.hoveredTool}
+            onOpenImage={props.onOpenImage}
+            onToggleTool={props.onToggleTool}
+            onChooseToolTab={props.onChooseToolTab}
+            onHoverTool={props.onHoverTool}
+            sealOpen={props.sealOpen}
+            onToggleSeal={props.onToggleSeal}
+          />
+        ) : (
+          <RowBody
+            row={props.row}
+            toolState={props.toolState}
+            hoveredTool={props.hoveredTool}
+            sealOpen={props.sealOpen}
+            onOpenImage={props.onOpenImage}
+            onToggleSeal={props.onToggleSeal}
+            onToggleTool={props.onToggleTool}
+            onChooseToolTab={props.onChooseToolTab}
+            onHoverTool={props.onHoverTool}
+          />
+        )}
       </View>
     </View>
   )
+}
+
+/*
+ * 过程组：组头一行（图标 + 一句滚动的话 + 加减数 + 箭头），点开才是成员列表。
+ *
+ * 照原版的 tool-group-card：思考从不单独上屏，只借这一行一闪（组头那一句在跑时报现场、落定后报账目）。
+ * 组头的句子在思考流式时从左往右推、最新的字永远完整（nsh 的 Text 没有逐字滚动能力，这里用
+ * 左裁剪 + 单行省略表达同一条「最新在右」；逐字滚动见 refactor-log 的偏差记录）。
+ */
+function ProcessGroupRow(
+  props: ToolRowProps & {
+    readonly group: ProcessGroup
+  },
+) {
+  const group = props.group
+  const state = () => props.toolState()[group.key] ?? CLOSED_TOOL
+  const hovering = () => props.hoveredTool() === group.key
+  const summary = () => groupSummary(group)
+  const glyph = () => (group.tools.length === 0 ? 'Brain' : toolIcon(group.tools[0]?.name ?? ''))
+  const additions = () => group.tools.reduce((sum, tool) => sum + diffCount(tool, 'add'), 0)
+  const deletions = () => group.tools.reduce((sum, tool) => sum + diffCount(tool, 'del'), 0)
+  return (
+    <View style={{ paddingVertical: GLYPH_GAP }}>
+      <View
+        testID={`group-${group.key.split(':').join('-')}`}
+        role="button"
+        accessibilityLabel={summary()}
+        accessibilityState={{ expanded: state().open }}
+        onPress={() => props.onToggleTool(group.key)}
+        onMouseEnter={() => props.onHoverTool(group.key)}
+        onMouseLeave={() => props.onHoverTool(null)}
+        style={{
+          minHeight: 24,
+          maxWidth: TOOL_MAX,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          alignSelf: 'flex-start',
+        }}
+      >
+        <Icon name={glyph()} color={color('cp-timeline-quiet-text')} />
+        <Text
+          testID={`group-label-${group.key.split(':').join('-')}`}
+          style={{
+            flexShrink: 1,
+            fontSize: 14,
+            lineHeight: 23.1,
+            numberOfLines: 1,
+            color: hovering() || group.live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text'),
+          }}
+        >
+          {summary()}
+        </Text>
+        <If when={additions() > 0}>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-added-text') }}>+{additions()}</Text>
+        </If>
+        <If when={deletions() > 0}>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-removed-text') }}>−{deletions()}</Text>
+        </If>
+        <View
+          style={{
+            width: 16,
+            height: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            rotate: state().open ? 0 : -90,
+            opacity: hovering() || state().open ? 1 : 0,
+          }}
+        >
+          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+        </View>
+      </View>
+
+      <If when={state().open}>
+        <View style={{ marginTop: 4, marginLeft: TOOL_INDENT, maxWidth: TOOL_BODY_MAX }}>
+          <Each of={group.tools} key={(tool) => tool.key}>
+            {(tool) => (
+              <ToolCard
+                row={tool()}
+                toolState={props.toolState}
+                hoveredTool={props.hoveredTool}
+                onOpenImage={props.onOpenImage}
+                onToggleTool={props.onToggleTool}
+                onChooseToolTab={props.onChooseToolTab}
+                onHoverTool={props.onHoverTool}
+              />
+            )}
+          </Each>
+        </View>
+      </If>
+    </View>
+  )
+}
+
+/* 组头那对加减数：只数带差异的工具（edit/write 的 diff）。 */
+function diffCount(tool: ToolRow, which: 'add' | 'del'): number {
+  const facets = facetsOf(tool)
+  let total = 0
+  for (const diff of facets.diffs) {
+    const lines = diff.newText.split('\n').length
+    total += which === 'add' ? Math.max(0, lines - 1) : 0
+  }
+  return total
 }
 
 function RowBody(props: ToolRowProps & { readonly row: Row }) {
@@ -1208,23 +1326,9 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
           </View>
         </View>
       )
+    /* 推理从不单独成行：它只在过程组的组头一闪（groupRows 已把它折进组里，这里兜底返回 null）。 */
     case 'thinking':
-      return (
-        <View style={{ paddingVertical: GLYPH_GAP, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-          <Icon name="Brain" color={color('cp-timeline-quiet-text')} />
-          <Text
-            style={{
-              flex: 1,
-              fontSize: 14,
-              lineHeight: 24,
-              numberOfLines: row.streaming ? 2 : 4,
-              color: color('cp-timeline-quiet-text'),
-            }}
-          >
-            {row.text}
-          </Text>
-        </View>
-      )
+      return null
     case 'tool':
       return (
         <ToolCard
@@ -1393,11 +1497,14 @@ function proseStyles() {
     heading3: { fontSize: '1em' as const, lineHeight: 17.5 },
     strong: { fontWeight: '600' as const, color: color('cp-timeline-body-ink') },
     link: { color: color('cp-timeline-link-ink'), textDecorationLine: 'underline' as const },
-    list: { marginTop: 9.8, marginLeft: -18 },
+    /*
+     * 列表照 prose.css：`ul` 缩进 1.35em（=18.9px @14px 字号），项间距 0.25em（=3.5px），marker 紧贴内容。
+     * 早先 listItemContent 又补了一遍 18.9 的左内边距，bullet 与文字之间就空出一大截。
+     */
+    list: { marginTop: 9.8, paddingLeft: 18.9 },
     listItem: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginTop: 3.5 },
-
     listMarker: { width: 18.9, textAlign: 'right' as const, color: color('cp-timeline-quiet-text') },
-    listItemContent: { flex: 1, paddingLeft: 18.9 },
+    listItemContent: { flex: 1 },
     blockquote: {
       paddingLeft: 12.3,
       borderLeftWidth: 2,
