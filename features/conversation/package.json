@@ -11,7 +11,8 @@
     "./ui": "./src/ui/index.tsx",
     "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh": "./src/ui-nsh/index.ts",
-    "./ui-nsh/model": "./src/ui-nsh/timeline/model.ts"
+    "./ui-nsh/model": "./src/ui-nsh/timeline/model.ts",
+    "./ui-nsh/archived": "./src/ui-nsh/settings/archived-page.tsx"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",

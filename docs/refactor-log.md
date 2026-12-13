@@ -976,3 +976,14 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **修设计系统两处**：`TextField` 补 `masked`/`accessibilityLabel`（凭据输入与测试选择器都要）；`SettingsSelect` 的 `testID` 从菜单根挪到触发器（原位置在菜单未展开时不可按，测试与辅助技术都够不着）。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 20/20（新增 `agent-settings.test.tsx`：只画本节、owned 不画、条件行随枚举写入出现、凭据回车提交、电脑控制开关回写）；`bun run all` 2872 pass / 1 skip / 0 fail。
 - **待补**：原版三页的加载态是 `LoadingState`（带转圈）与 `ErrorState`（带重试），nsh 用同一几何的静态图标版（`LoaderCircle` 不转）；`agentSettings.reset` 还没有界面入口（原版也没有单独的「恢复默认」行，留到需要时再加）。技能 / MCP / 授权管理 / 存储 / 关于 / 反向代理 / 已归档 / 子代理 / Python / 模型角色组仍未迁。
+- **设置页：授权管理 / 已归档 / 存储 / 关于**（照 policy 的 grants-page、conversation 的 archived-page、platform 的 storage-page + storage-usage 与 about-page）：设置导航补上 system 段（授权管理 650 / 存储 900 / 关于 1000）与 agent 段的「已归档」（710，Archive 图标），与原 `SETTINGS_GROUPS.system` 与各页 order 对齐。
+  - **授权管理**：卡里逐行 `工具名（等宽 12） / 会话前 12 位 · 到期时刻`，行尾 dangerSoft「撤销」；空态是 96 高卡面（居中、卡底 + 卡线）；失败与成功各一条可关横幅。撤销后整表重读；`revoked: false` 如实说「这条授权已经不存在了」。
+  - **已归档**：「管理」组一枚「全部删除」（dangerSoft + Trash2）；「筛选」组搜索框 + 项目下拉；下面是按项目分组的卡（组头 `项目 · N 个聊天`），行 54 高、标题 13/550 + 时间 11、行尾幽灵「永久删除」与柔和「取消归档」。删除全部逐条进行、一条失败不拦后面的，最后汇总条数；单条与全部共用同一个 `ConfirmDialog`（危险按钮 + 原版两段确认文案）。
+  - **存储**：「占用」卡是总账（22 号总量 + 「总占用 · 上次测量 今天 HH:MM」+「重新测量」）与对账单（8 高短棒 + 色签/名称/读数/占比四列），同名两格并一格、0 字节不占行、每段至少 0.2%；「清理」三行（缓存/浏览器数据/日志，浏览器数据先确认）；「位置」一行打开数据根。
+  - **关于**：版本卡（Poietica / Version / 「使用 nsh 与 Bun 构建（开发版/打包版）」）、四条架构原则（01–04，2×2）、明细表（桌面运行时 nsh / 设置存储 JSON / 软件目录 / Agent 引擎含重连次数）、「诊断」组（复制诊断信息 / 打开数据文件夹）。
+- **偏差 E-10（关于页没有软件更新组）**：DOM 版把 update 功能的「软件更新」作为 `settingsSections` 贡献进关于页；nsh 侧还没有 update 功能的界面与贡献点，这一组不画。M5 接 updater 时补。
+- **偏差 E-11（存储页没有短棒入场动画与转圈）**：原版短棒按 90ms 逐段画出、测量按钮的 RefreshCw 在忙时旋转；nsh 侧是静态条与静态图标（`Animated` 只驱动数值/位移，逐段入场要按段挂动画，收益不抵复杂度）。
+- **偏差 E-12（已归档的分组与时间格式）**：原版用 `groupByWorkspace` 与 `Intl.DateTimeFormat('zh-CN', …)`（`2026/05/29 04:26` 那种两位月日）；nsh 侧自己按 workspaceId 分组、时间手写同格式（nsh 的 `Intl` 支持不全，不赌）。
+- **修测试偶发**：`feature pages navigate` 里「选择项目」菜单偶尔落在工作区表刷新的那一帧（菜单被重挂载收掉），改为「按到开为止，最多三次」。另记一条环境坑：Windows 目标跑测试时残留的 `nsh.exe` / `poietica-runtime.exe` 会占住窗口，后续运行全部按不到控件 —— 先杀进程再跑。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 21/21（新增 `settings.test.tsx`：撤销授权、取消归档、存储账与清除、关于版本与引擎状态）；`bun run all` 2872 pass / 1 skip / 0 fail。
+- **仍未迁**：技能、MCP、反向代理、Python、模型角色组、子代理（右坞标签，非设置页）、代码审查整页（`review.code` 是 GitHub PR 列表/详情，与右坞 diff 不是同一面）、软件更新组。

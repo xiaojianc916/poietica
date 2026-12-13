@@ -3,8 +3,13 @@ import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-set
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
+import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
+import { AboutPage } from '@poietica/feature-platform/ui-nsh/about'
+import { StoragePage } from '@poietica/feature-platform/ui-nsh/storage'
+import { PolicyGrantsPage } from '@poietica/feature-policy/ui-nsh'
+import type { Preferences } from '@poietica/feature-preferences/contract'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { KeymapPage } from '@poietica/feature-preferences/ui-nsh/keymap'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
@@ -24,6 +29,7 @@ const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
 const SETTINGS_GROUPS = [
   { id: 'app', order: 0 },
   { id: 'agent', order: 1 },
+  { id: 'system', order: 2 },
 ] as const
 
 const SETTINGS_PAGES: readonly SettingsNavPage[] = [
@@ -35,6 +41,10 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'preferences.keymap', title: '快捷键', icon: 'Keyboard', group: 'agent', order: 530 },
   { id: 'agent-settings.capabilities', title: '电脑控制', icon: 'Monitor', group: 'agent', order: 540 },
   { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
+  { id: 'conversation.archived', title: '已归档', icon: 'Archive', group: 'agent', order: 710 },
+  { id: 'policy.grants', title: '授权管理', icon: 'ShieldCheck', group: 'system', order: 650 },
+  { id: 'platform.storage', title: '存储', icon: 'HardDrive', group: 'system', order: 900 },
+  { id: 'platform.about', title: '关于', icon: 'Info', group: 'system', order: 1000 },
 ]
 
 /*
@@ -103,6 +113,9 @@ export function PoieticaApp() {
                 data.settingsPage.set(pageId)
                 if (pageId === 'usage.overview') data.ensureUsage()
                 if (pageId.startsWith('agent-settings.')) data.ensureAgentSettings()
+                if (pageId === 'conversation.archived') data.ensureArchived()
+                if (pageId === 'policy.grants') data.ensurePolicyGrants()
+                if (pageId === 'platform.storage') data.ensureStorage()
               }}
               onBack={() => data.navigate('home')}
             />
@@ -283,43 +296,72 @@ function settingsOf(data: AppData) {
   const page = data.settingsPage()
   if (page === 'models.catalog') return modelsOf(data)
   if (page === 'usage.overview') return usageOf(data)
-  if (page === 'preferences.keymap') {
-    return (
-      <KeymapPage
-        commands={KEYMAP_COMMANDS}
-        overrides={data.keymap()}
-        onSet={(commandId, key) => void data.setKeymap(commandId, key)}
-        onReset={() => void data.resetKeymap()}
-      />
-    )
-  }
-  if (page === 'agent-settings.memory' || page === 'agent-settings.persona') {
-    const session = data.agentSettings()
-    if (session === null) return centered('正在读取 agent 设置…')
-    return <AgentSettingsPage session={session} section={page === 'agent-settings.memory' ? 'memory' : 'persona'} />
-  }
-  if (page === 'agent-settings.capabilities') {
-    const session = data.agentSettings()
-    if (session === null) return centered('正在读取 agent 设置…')
-    return <CapabilitiesPage session={session} />
-  }
-  if (page === 'preferences.appearance') {
-    return (
-      <AppearanceSettingsPage
-        preferences={prefs}
-        autoTour={data.mascotAutoTour()}
-        followPointer={data.mascotFollowPointer()}
-        onUiState={(key, value) => data.setMascotUiState(key, value)}
-        onUpdate={(patch) => void data.updatePreferences(patch)}
-      />
-    )
-  }
+  if (page === 'preferences.keymap') return keymapOf(data)
+  if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
+  if (page === 'conversation.archived') return archivedOf(data)
+  if (page === 'policy.grants') return grantsOf(data)
+  if (page === 'platform.storage') return storageOf(data)
+  if (page === 'platform.about') return aboutOf(data)
+  if (page === 'preferences.appearance') return appearanceOf(data, prefs)
   return (
     <GeneralSettingsPage
       preferences={prefs}
       models={data.models()}
       defaultModel={data.defaultModel()}
       onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
+      onUpdate={(patch) => void data.updatePreferences(patch)}
+    />
+  )
+}
+
+function keymapOf(data: AppData) {
+  return (
+    <KeymapPage
+      commands={KEYMAP_COMMANDS}
+      overrides={data.keymap()}
+      onSet={(commandId, key) => void data.setKeymap(commandId, key)}
+      onReset={() => void data.resetKeymap()}
+    />
+  )
+}
+
+function agentSettingsOf(data: AppData, page: string) {
+  const session = data.agentSettings()
+  if (session === null) return centered('正在读取 agent 设置…')
+  if (page === 'agent-settings.capabilities') return <CapabilitiesPage session={session} />
+  return <AgentSettingsPage session={session} section={page === 'agent-settings.memory' ? 'memory' : 'persona'} />
+}
+
+function archivedOf(data: AppData) {
+  const session = data.archived()
+  if (session === null) return centered('正在读取已归档聊天…')
+  const names = new Map(data.workspaces().map((workspace) => [workspace.id, workspace.name]))
+  return <ArchivedPage session={session} workspaceNames={names} />
+}
+
+function grantsOf(data: AppData) {
+  const session = data.policyGrants()
+  return session === null ? centered('正在读取授权记录…') : <PolicyGrantsPage session={session} />
+}
+
+function storageOf(data: AppData) {
+  const session = data.storage()
+  return session === null ? centered('正在读取存储占用…') : <StoragePage session={session} />
+}
+
+function aboutOf(data: AppData) {
+  return (
+    <AboutPage core={data.core} coreState={data.status()} coreAttempt={data.core.attempt()} dataRoot={data.dataRoot} />
+  )
+}
+
+function appearanceOf(data: AppData, prefs: Preferences) {
+  return (
+    <AppearanceSettingsPage
+      preferences={prefs}
+      autoTour={data.mascotAutoTour()}
+      followPointer={data.mascotFollowPointer()}
+      onUiState={(key, value) => data.setMascotUiState(key, value)}
       onUpdate={(patch) => void data.updatePreferences(patch)}
     />
   )

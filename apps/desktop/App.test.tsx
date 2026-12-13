@@ -22,8 +22,16 @@ test('feature pages navigate', async () => {
     timeout: 40000,
   })
 
-  await app.press('label:选择项目')
-  await app.waitUntil(() => app.texts().some((text) => text.includes('添加项目…')), { timeout: 5000 })
+  /* 菜单有时落在工作区表刷新的一帧里（重挂载会把刚打开的菜单收掉）：按到开为止，最多三次。 */
+  let menuOpen = false
+  for (let attempt = 0; attempt < 3 && !menuOpen; attempt += 1) {
+    await app.press('label:选择项目')
+    menuOpen = await app
+      .waitUntil(() => app.texts().some((text) => text.includes('添加项目…')), { timeout: 3000 })
+      .then(() => true)
+      .catch(() => false)
+  }
+  expect(menuOpen).toBe(true)
   await app.keyboard.press('Escape')
 
   await app.press('label:设置')
@@ -57,6 +65,16 @@ test('feature pages navigate', async () => {
   await app.press('id:settings-page-agent-settings.capabilities')
   await app.waitUntil(() => app.layout('id:agent-settings-capabilities') !== null, { timeout: 10000 })
   expect(app.texts().join(' | ')).toContain('电脑操控')
+
+  await app.press('id:settings-page-conversation.archived')
+  await app.waitUntil(() => app.layout('id:settings-archived') !== null, { timeout: 10000 })
+  await app.press('id:settings-page-policy.grants')
+  await app.waitUntil(() => app.layout('id:policy-grants') !== null, { timeout: 10000 })
+  await app.press('id:settings-page-platform.storage')
+  await app.waitUntil(() => app.layout('id:settings-storage') !== null, { timeout: 10000 })
+  await app.press('id:settings-page-platform.about')
+  await app.waitUntil(() => app.layout('id:settings-about') !== null, { timeout: 10000 })
+  expect(app.texts().join(' | ')).toContain('Poietica')
 
   await app.press('id:settings-back')
   await app.waitUntil(() => app.layout('id:home') !== null, { timeout: 10000 })

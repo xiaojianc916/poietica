@@ -41,6 +41,8 @@ interface Pending {
 export class CoreClient {
   readonly status: Signal<CoreStatus>
   readonly version: Signal<string>
+  /** 第几次重连（就绪时归零）：关于页把「正在重新连接」写成第几次。 */
+  readonly attempt: Signal<number>
   readonly #dataRoot: string
   readonly #pending = new Map<number, Pending>()
   readonly #listeners = new Map<string, Set<(params: unknown) => void>>()
@@ -65,9 +67,14 @@ export class CoreClient {
   constructor(options: { dataRoot?: string; log: Logger }) {
     this.status = signal<CoreStatus>('starting')
     this.version = signal('')
+    this.attempt = signal(0)
     this.#dataRoot = options.dataRoot ?? `${process.dataDir}\\core-data`
     this.#hostFile = path.join(path.dirname(this.#dataRoot), 'host.json')
     this.#log = options.log
+  }
+
+  get dataRoot(): string {
+    return this.#dataRoot
   }
 
   async start(): Promise<void> {
@@ -232,6 +239,7 @@ export class CoreClient {
     const child = spawnCore(this.#dataRoot)
     this.#child = child
     this.status.set(this.#attempt === 0 ? 'starting' : 'restarting')
+    this.attempt.set(this.#attempt)
     child.on('stdout', (line) => this.#onLine(line))
     child.on('stderr', (line) => this.#log.warn('core stderr', line.slice(0, 300)))
     child.on('exit', (result) => this.#onExit(result.code ?? result.signal ?? '?'))
@@ -260,6 +268,7 @@ export class CoreClient {
     if (method === 'core.ready') {
       const info = (payload ?? envelope.params ?? {}) as { coreVersion?: string; protocolVersion?: number }
       this.#attempt = 0
+      this.attempt.set(0)
       this.version.set(`${info.coreVersion ?? ''} / protocol ${info.protocolVersion ?? '?'}`)
       this.status.set('ready')
     }

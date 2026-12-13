@@ -1,7 +1,10 @@
 import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui-nsh/session'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
+import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
 import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
+import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
+import { PolicyGrantsSession } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
@@ -84,6 +87,9 @@ export class AppData {
   readonly files = signal<FilesSession | null>(null)
   readonly usage = signal<UsageSession | null>(null)
   readonly agentSettings = signal<AgentSettingsSession | null>(null)
+  readonly archived = signal<ArchivedSession | null>(null)
+  readonly policyGrants = signal<PolicyGrantsSession | null>(null)
+  readonly storage = signal<StorageSession | null>(null)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -92,6 +98,10 @@ export class AppData {
     this.core = new CoreClient({ dataRoot, log: logger })
     this.status = this.core.status
     this.version = this.core.version
+  }
+
+  get dataRoot(): string {
+    return this.core.dataRoot
   }
 
   async start(): Promise<void> {
@@ -126,6 +136,9 @@ export class AppData {
     this.files()?.dispose()
     this.usage()?.dispose()
     this.agentSettings()?.dispose()
+    this.archived()?.dispose()
+    this.policyGrants()?.dispose()
+    this.storage()?.dispose()
     this.core.dispose()
   }
 
@@ -345,6 +358,30 @@ export class AppData {
     const session = new UsageSession(this.core)
     this.usage.set(session)
     void session.start()
+  }
+
+  ensureArchived(): ArchivedSession {
+    const held = this.archived()
+    if (held !== null) return held
+    const session = new ArchivedSession(this.core)
+    this.archived.set(session)
+    return session
+  }
+
+  ensurePolicyGrants(): PolicyGrantsSession {
+    const held = this.policyGrants()
+    if (held !== null) return held
+    const session = new PolicyGrantsSession(this.core)
+    this.policyGrants.set(session)
+    return session
+  }
+
+  ensureStorage(): StorageSession {
+    const held = this.storage()
+    if (held !== null) return held
+    const session = new StorageSession(this.core)
+    this.storage.set(session)
+    return session
   }
 
   /** 记忆 / 个性化 / 电脑控制三页共用一个会话；目录由页面挂载时自己拉。 */

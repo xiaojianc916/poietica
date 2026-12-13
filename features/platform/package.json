@@ -8,7 +8,9 @@
     "./core": "./src/core/index.ts",
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts"
+    "./ui-api": "./src/ui-api/index.ts",
+    "./ui-nsh/storage": "./src/ui-nsh/storage-page.tsx",
+    "./ui-nsh/about": "./src/ui-nsh/about-page.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
