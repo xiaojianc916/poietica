@@ -189,8 +189,10 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
     rows[existing] = seal
     return { ...state, rows }
   }
+
   const userAt = state.rows.findIndex((row) => row.key === `turn:${turnId}`)
-  const at = userAt === -1 ? state.rows.length : userAt + 1
+  const firstOfTurn = state.rows.findIndex((row) => row.turn === turn)
+  const at = userAt !== -1 ? userAt + 1 : firstOfTurn !== -1 ? firstOfTurn : state.rows.length
   return { ...state, rows: [...state.rows.slice(0, at), seal, ...state.rows.slice(at)] }
 }
 

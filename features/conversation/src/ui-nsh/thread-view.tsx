@@ -129,14 +129,19 @@ export function ThreadView(props: ThreadViewProps) {
 
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <List
+          testID="thread-list"
           each={groupRows(visibleRows(rows(), sealOpen()))}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           ref={(node) => listRef.set(node)}
+          /*
+           * 贴底判定照原版（agent-activity-feed 的 virtualizer.isAtEnd()）：**每次滚动都采样**，
+           * 距末端 <= 8pt 就算在最新。不走 onViewableItemsChange —— 那条要最后一行整块进入可见区，
+           * 得往上滚一大段才触发，按钮就会「消失得太晚」。
+           */
           onScroll={(event) => {
-            /* 贴底判定：留 32pt 容差，滚轮惯性停在末行附近也算「在最新」。 */
             const distance = event.contentSize.height - event.size.height - event.offset.y
-            atLatest.set(distance <= 32)
+            atLatest.set(distance <= 8)
           }}
           header={() => <View style={{ height: GUTTER }} />}
           footer={() => (
@@ -172,6 +177,8 @@ export function ThreadView(props: ThreadViewProps) {
         {/*
          * 「回到最新」：离开末尾时浮在转录底部（原版 agent-activity-feed 的 to-latest）。
          * 32 见方、圆角 50%、一圈 --cp-to-latest-edge 的框、底读 --cp-surface；贴底时收起。
+         * 容器**只包住按钮本身**（绝对定位 + 水平居中），不能铺满整宽 ——
+         * 早先 left/right 都是 0、又没有高度，那一层把下面的转录整块盖住了。
          */}
         <If when={!atLatest()}>
           <View
@@ -179,17 +186,16 @@ export function ThreadView(props: ThreadViewProps) {
             role="button"
             accessibilityLabel="回到最新"
             onPress={() => listRef()?.scrollToEnd({ animated: true })}
-            hoverStyle={{ backgroundColor: color('cp-overlay-hover') }}
             style={{
               position: 'absolute',
               left: 0,
               right: 0,
               bottom: DOCK_CLEARANCE + 16,
               alignItems: 'center',
-              justifyContent: 'center',
             }}
           >
             <View
+              hoverStyle={{ backgroundColor: color('cp-overlay-hover') }}
               style={{
                 width: points('cp-control'),
                 height: points('cp-control'),
@@ -1579,13 +1585,21 @@ function proseStyles() {
     strong: { fontWeight: '600' as const, color: color('cp-timeline-body-ink') },
     link: { color: color('cp-timeline-link-ink'), textDecorationLine: 'underline' as const },
     /*
-     * 列表照 prose.css：`ul` 缩进 1.35em（=18.9px @14px 字号），项间距 0.25em（=3.5px），marker 紧贴内容。
-     * 早先 listItemContent 又补了一遍 18.9 的左内边距，bullet 与文字之间就空出一大截。
+     * 列表：缩进与项间距照 prose.css（`ul` 1.35em = 18.9px @14px、项间距 0.25em = 3.5px）。
+     *
+     * 布局不要自己写：nsh 的 listItem 本身就是「marker + 内容列」的一行，listMarker
+     * 「落在缩进之上、右对齐贴着内容」（base.d.ts 的原话）。塞 flexDirection / marker 宽度 /
+     * content flex 是 View 样式套在 TextStyle 上，会把 nsh 自己的对齐压掉。
+     *
+     * marker 要补段距：nsh 把 marker 钉在行的顶边，而项内首段的 paragraph.marginTop 把正文
+     * 推下去 9.8 —— 不补，bullet 就浮在首行上方一行处（实测 dy=10）。补上后 dy=0，且首行距
+     * 列表顶 19.3（列表上距 9.8 + 段上距 9.8），与原版 `ul` + `li > p` 的堆叠一致。
      */
-    list: { marginTop: 9.8, paddingLeft: 18.9 },
-    listItem: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginTop: 3.5 },
-    listMarker: { width: 18.9, textAlign: 'right' as const, color: color('cp-timeline-quiet-text') },
-    listItemContent: { flex: 1 },
+    list: { marginTop: 9.8 },
+    /* 项间距 nsh 自己给了 0.25em（实测两项首行相距 36.7 = 行高 23.1 + 13.6 的项内上距），
+     * 原版也是 0.25em —— 这里不再叠加。 */
+    listItem: { marginTop: 0 },
+    listMarker: { marginTop: 9.8, color: color('cp-timeline-quiet-text') },
     blockquote: {
       paddingLeft: 12.3,
       borderLeftWidth: 2,
