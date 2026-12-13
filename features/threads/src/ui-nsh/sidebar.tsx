@@ -30,6 +30,8 @@ export interface SidebarThread {
 export interface SidebarWorkspace {
   readonly id: string
   readonly name: string
+  /** 目录此刻是否还在（不存在时置灰并给一个警告字形）。 */
+  readonly exists?: boolean
 }
 
 export interface SidebarProps {
@@ -43,6 +45,7 @@ export interface SidebarProps {
   readonly onNewThread: () => void
   readonly onSelectWorkspace?: (workspaceId: string) => void
   readonly onAddWorkspace?: () => void
+  readonly onHelp?: () => void
   readonly onNavigate?: (surface: 'review' | 'automations' | 'models' | 'settings') => void
 }
 
@@ -123,7 +126,7 @@ export function Sidebar(props: SidebarProps) {
       <View
         style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4, paddingHorizontal: 16, paddingBottom: 12 }}
       >
-        <FooterButton icon="CircleQuestionMark" label="帮助" onPress={() => props.onNavigate?.('review')} />
+        <FooterButton icon="CircleQuestionMark" label="帮助" onPress={() => props.onHelp?.()} />
         <FooterButton icon="Settings" label="设置" onPress={() => props.onNavigate?.('settings')} />
       </View>
     </View>
@@ -172,7 +175,10 @@ function WorkspaceItem(props: { workspace: SidebarWorkspace; active?: boolean; o
         borderRadius: points('radius-lg'),
       }}
     >
-      <Icon name="FolderClosed" color={color('muted-foreground')} />
+      <Icon
+        name={props.workspace.exists === false ? 'AlertTriangle' : 'FolderClosed'}
+        color={color('muted-foreground')}
+      />
       <Text
         style={{
           flex: 1,
@@ -180,10 +186,10 @@ function WorkspaceItem(props: { workspace: SidebarWorkspace; active?: boolean; o
           lineHeight: 16,
           numberOfLines: 1,
           fontWeight: '500',
-          color: color('foreground'),
+          color: props.workspace.exists === false ? color('muted-foreground') : color('foreground'),
         }}
       >
-        {props.workspace.name}
+        {props.workspace.exists === false ? `${props.workspace.name}（目录缺失）` : props.workspace.name}
       </Text>
       <Icon name="ChevronRight" color={color('muted-foreground')} size={14} />
     </View>

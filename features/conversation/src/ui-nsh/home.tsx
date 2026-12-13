@@ -19,6 +19,7 @@ export interface HomeProps {
   readonly activeWorkspaceId: string | null
   readonly onSelectWorkspace: (workspaceId: string) => void
   readonly onAddWorkspace: () => void
+  readonly onOpenSettings: () => void
   readonly onSend: (text: string) => void
 }
 
@@ -45,7 +46,7 @@ export function Home(props: HomeProps) {
                 <Text testID="setup-hint" style={{ fontSize: 13, lineHeight: 19.5, color: color('muted-foreground') }}>
                   还没有配置任何模型服务商
                 </Text>
-                <Button variant="secondary" size="xs" testID="setup-button">
+                <Button variant="secondary" size="xs" testID="setup-button" onPress={() => props.onOpenSettings()}>
                   去设置
                 </Button>
               </View>

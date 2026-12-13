@@ -25,6 +25,7 @@
   "capabilities": {
     "windows": true,
     "application": true,
+    "openUrl": true,
     "fs": {
       "read": ["${dataDir}", "${homeDir}"],
       "write": ["${dataDir}"]

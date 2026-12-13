@@ -7,10 +7,12 @@ import { ReviewPage } from '@poietica/feature-review/ui-nsh'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
-import { effect, Text, View } from 'nsh'
+import { effect, openUrl, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
+
+const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
 
 /*
  * 应用装配：只把宿主数据接到各功能自己的界面入口上。
@@ -63,6 +65,7 @@ export function PoieticaApp() {
             onNewThread={() => void data.closeThread()}
             onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
             onAddWorkspace={() => data.openAddWorkspace()}
+            onHelp={() => void openUrl(DOCS_URL)}
             onNavigate={(surface) => data.navigate(surface)}
           />
         }
@@ -143,6 +146,7 @@ function homeOf(data: AppData) {
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}
       onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
       onAddWorkspace={() => data.openAddWorkspace()}
+      onOpenSettings={() => data.navigate('settings')}
       onSend={(text) => void data.startThread(text)}
     />
   )
