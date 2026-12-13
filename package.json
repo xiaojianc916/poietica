@@ -121,7 +121,13 @@
     "check:omp-upgrade:write": "bun run tooling/checks/omp-upgrade.ts --write",
     "assembly:core": "bun run tooling/assembly/core-modules.ts",
     "assembly:contracts": "bun run tooling/assembly/contracts.ts",
-    "assembly:modules": "bun run tooling/assembly/process-modules.ts"
+    "assembly:modules": "bun run tooling/assembly/process-modules.ts",
+    "nsh": "bun run tooling/nsh/nsh.ts",
+    "nsh:dev": "bun run tooling/nsh/nsh.ts run apps/desktop-nsh",
+    "nsh:test": "bun run tooling/nsh/nsh.ts test apps/desktop-nsh --target windows",
+    "nsh:tokens": "bun run tooling/nsh/tokens.ts",
+    "nsh:icons": "bun run tooling/nsh/icons.ts",
+    "pixel:diff": "bun run tooling/pixel/diff.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

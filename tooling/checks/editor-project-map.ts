@@ -38,7 +38,51 @@ interface TsConfig {
 }
 
 const posix = (p: string): string => p.split(path.sep).join('/')
-const readJson = (file: string): TsConfig => JSON.parse(readFileSync(file, 'utf8')) as TsConfig
+
+/** tsconfig 允许注释与尾逗号（nsh 生成的 .nsh/tsconfig.json 就带注释）。 */
+function skipString(text: string, start: number): number {
+  let index = start + 1
+  while (index < text.length && text[index] !== '"') {
+    if (text[index] === '\\') index += 1
+    index += 1
+  }
+  return index + 1
+}
+
+function skipLineComment(text: string, start: number): number {
+  let index = start + 2
+  while (index < text.length && text[index] !== '\n') index += 1
+  return index
+}
+
+function skipBlockComment(text: string, start: number): number {
+  let index = start + 2
+  while (index < text.length && !(text[index] === '*' && text[index + 1] === '/')) index += 1
+  return index + 2
+}
+
+function stripJsonc(text: string): string {
+  let out = ''
+  let index = 0
+  while (index < text.length) {
+    const char = text[index]!
+    if (char === '"') {
+      const end = skipString(text, index)
+      out += text.slice(index, end)
+      index = end
+    } else if (char === '/' && text[index + 1] === '/') {
+      index = skipLineComment(text, index)
+    } else if (char === '/' && text[index + 1] === '*') {
+      index = skipBlockComment(text, index)
+    } else {
+      out += char
+      index += 1
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, '$1')
+}
+
+const readJson = (file: string): TsConfig => JSON.parse(stripJsonc(readFileSync(file, 'utf8'))) as TsConfig
 
 /** extends 链合并：子配置覆盖父配置（本仓库只有单链 extends，没有数组形式） */
 function resolveConfig(file: string, seen = new Set<string>()): TsConfig {
@@ -116,7 +160,8 @@ for (const file of files) {
   const rel = posix(path.relative(ROOT, file))
   const project = coveringProject(file)
   if (project === null) failures.push(`${rel}  ← 没有任何包含它的 tsconfig 工程（编辑器会回落到推断工程）`)
-  else if (!project.types.includes(REQUIRED_TYPE))
+  /* nsh 应用的测试走 nsh/test 与 .nsh/types（nsh check 负责），不需要 bun:test 的 types。 */
+  else if (!readFileSync(file, 'utf8').includes("from 'nsh/test'") && !project.types.includes(REQUIRED_TYPE))
     failures.push(`${rel}  ← 工程 ${project.config} 的 types 里没有 "${REQUIRED_TYPE}"`)
 }
 

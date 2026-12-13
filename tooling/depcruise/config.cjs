@@ -316,8 +316,12 @@ module.exports = {
     {
       name: 'not-to-unresolvable',
       severity: 'error',
+      /* nsh 运行时不在 node_modules（类型由 nsh CLI 生成到 .nsh/types），图片/字体资产由 nsh 打包器解析。 */
       from: {},
-      to: { couldNotResolve: true, pathNot: ['^bun:', '^electron$', '\\?(raw|url|asset)$'] },
+      to: {
+        couldNotResolve: true,
+        pathNot: ['^bun:', '^electron$', '^nsh($|/)', '\\.(png|svg|woff2?|ttf|otf)$', '\\?(raw|url|asset)$'],
+      },
     },
     {
       name: 'not-to-undeclared',
@@ -341,8 +345,8 @@ module.exports = {
      *   于是针对它的规则（omp-confined / layer-order / not-to-undeclared）照常判定。
      *   node_modules 属于此类；构建产物目录同理（已由 exclude 排除）。
      */
-    doNotFollow: { path: '(^|/)(node_modules|\\.tsbuild|dist|out|release|coverage)/' },
-    exclude: { path: '(^|/)(\\.tsbuild|out|release|coverage)/' },
+    doNotFollow: { path: '(^|/)(node_modules|\\.nsh|\\.tsbuild|dist|out|release|coverage)/' },
+    exclude: { path: '(^|/)(\\.nsh|\\.tsbuild|out|release|coverage)/' },
     /*
      * 解析器是 swc：TypeScript 7 不在 dependency-cruiser 18 的兼容范围（每次启动会打一条
      * `missing-tsc-transpiler` 警告）。规则用的仍是 swc 画出的依赖图 —— 实测 type-only 边照常在图里

@@ -47,3 +47,6 @@ Project Refactoring Plan/
 
 # omp 升级报告（CI 产物）
 artifacts/
+
+# nsh 迁移的截图与栅格中间产物（每次跑都变）
+.artifacts/

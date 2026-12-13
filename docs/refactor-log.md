@@ -891,3 +891,30 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **P6 设置注册表合并**：增加 `SettingsProvider`，preferences（Host JSON）、agent-settings（omp 目录/凭据）、python 解释器与 models 角色/隐藏模型都通过 provider 出现在 `settings.describe`；`settings.set` 按 key 路由回原主人。
 - **P5 隔离工作区侧栏入口**：项目组头菜单接上创建/交付/丢弃，目录缺失显示警告。
 - **P7 升级流水线**：omp 基线加入命令与会话事件；检查失败生成报告，`--write` 归档；新增 `omp:upgrade:pull` 与每周 CI 工作流（拉版本、类型、样本、报告、Core 冒烟、开 PR）。
+
+## nsh 原生迁移 M0（2026-12-13，分支 feat/nsh-native）
+
+- **基线链路已打通**：`apps/desktop-nsh` 是 nsh 0.9.0 应用（`nsh.json` + `App.tsx` + `src/spikes`）；Electron 基线用 CDP 截图（`tooling/pixel/cdp-capture.ts`），必须先用 `tooling/pixel/restore-electron.ps1` 把窗口从最小化状态还原，否则 Chromium 的 `:hover` 会停在旧位置；nsh 侧用 `nsh test --target windows` + `app.screenshot()`。
+- **像素对比工具**：`tooling/pixel/png.ts`（无第三方 PNG 读写）+ `diff.ts`（逐像素阈值、bbox、热图）。DPR 从 nsh 截图宽高/1280 反推，当前机器为 1.5；Electron 截图按同一 DPR 覆盖。
+- **已通过**：外壳 chrome 条（1920×54、DPR 1.5、浅色）与 Electron 基线 **differentPixels 0、maxDelta 1**。覆盖 36pt 顶栏、侧栏 280、8px 留白、16px 圆角、44/48px 窗口控制与两枚图标。
+- **偏差 E-01 窗口控制**：nsh 的 `desktop={{ windowControl }}` 由平台绘制/接管，放在视图里的自绘图标不参与绘制（红色测试块也不显示）。为像素复刻 lucide 字形，改为自绘按钮 + `WindowRef.minimize/setMode/close`；代价是失去 Win11 最大化按钮的 snap 悬停面板。
+- **偏差 E-02 图标栅格化**：nsh 用 SVG `Image` 在 16pt/DPR 1.5 下边缘明显发虚（resvg 采样），与 Electron 的清晰笔画有差。正解是「Chromium 按目标 DPR 预栅格化 PNG（24px @1.5x）+ `tintColor` 重着色」；已用 Lucide 1.84 的 PanelLeft/Minus/Square/Copy/X 验证，chrome 零差。M1 按 DPR 1/1.25/1.5/2 批量生成图标资产。
+- **偏差 E-03 CJK 字重**：nsh 对中文 600 与 700 渲染完全相同，且走合成加粗（字面双描边、笔画糊）；Electron 的 CJK 600 落到微软雅黑 Bold，干净。用户已确认细微差异可接受、后续手调；暂按「记录不阻塞」处理，M1/M3 再决定是否拆 CJK 文本段或换字重映射，不静默改视觉。
+- **待决 Q-nsh-1**：nsh 0.9.0 的 CJK 字重回退是否是上游缺陷（600/700 同脸、合成加粗）——需要查 release/nightly 或在 M1 做字体 spike。
+- **待决 Q-nsh-2**：3 档 DPI × 2 主题的自动门禁如何在本机稳定复现（当前系统缩放 150%，nsh 窗口会落在 1.5 DPR 的显示器；100/125% 需要固定显示器或改缩放）。
+- **S7 Core sidecar 通过**：nsh 用 `cmd.exe /d /c call <core.exe> serve --data-root <abs> --log-level info` 拉起真实 Core；`stdin:"pipe"`、`lines:true`；`core.ready v0.6.1 protocol 91` 后成功往返 `models.providers`。帧方向要分清：Core→Host 的请求/通知带 `method`，params 在 `\x1f` 后的载荷里（不是 `{params}` 包裹）；Host→Core 的响应与请求是纯 JSON 行。Core 启动会先反向调用 `secrets.lease`（`omp-settings`、`model-api-keys`），外壳必须应答 `{entries:{}}`，否则停在 ready 前。
+- **S8/S9/S10 通过**：`TextView` 正确渲染 GFM 标题/段落/表格/代码/KaTeX/alert，流式未闭合 `**` 收尾正常；`RichEditor` + `withMention(starterSchema())` + `insertContent(mention)` 的原子 mention 节点正常显示；`onFileDrop` 收到 `file:` URI（测试用 `app.dropFiles`）；`Scrollbar` 以 5px 轨道 + 圆角拇指跟随 `Scroll` 显示。
+- **延后项**：S6 中文 IME 需要真人在 RichEditor/Input 里手测（`nsh test` 的 `compose` 仅在 headless/macOS/iOS/Android 可用）；S11 Terminal+PTY 与 M4 一起做；S12 运行期截图仍是缺口；3 档 DPI 自动门禁受本机显示器缩放限制，先以 1.5 DPR 门禁落地。
+
+## nsh 迁移 M1：令牌与图标（2026-12-13）
+
+- **令牌生成器** `tooling/nsh/tokens.ts`：扫描 `packages/design-system/src/tokens/*.css`（含 assistant.css），按选择器链区分 both/light/dark，递归展开 `var()`，生成 `nsh.json` 的 `theme.cssVars`（190 common / 160 light / 160 dark）与 `src/theme/tokens.generated.ts`；`--check` 走临时目录 + `bun fmt` 后逐字比对，防漂移。`--ui-row-lead` 依赖外壳注入的 `--ui-row-icon-center`，按运行期值排除（不是漏迁）。
+- **主题验证**：外壳颜色全部改读 `token()` 后，浅色 chrome 条仍 **0 像素差**；深色 chrome 只剩图标 270px 差（背景/分隔线/按钮底色全对）。阴影不是 nsh theme 的值类型，改由 `shadow()` 按 `colorScheme()` 取生成物里的双主题值。
+- **图标管线** `tooling/nsh/icons.ts`：从现有 UI 的 `lucide-react` 导入清单取 126 个 Lucide 1.84 图标（解析 alias 与数字名），用 Chromium 按 16/24/32px 栅格化成 PNG + `@1.5x`/`@2x` 变体（379 个文件）；组件用 `tintColor` 重着色。生成后 chrome 图标 **0 像素差**，确认 nsh 会按 DPR 选变体。
+- **闸门调整**（均为迁移必需，不是放宽存量）：
+  - `tooling/depcruise/config.cjs`：`nsh`/`nsh/*` 与图片/字体资产列为可解析例外，`.nsh/` 生成目录从图里排除；
+  - `tooling/checks/editor-project-map.ts`：tsconfig 读取支持 JSONC（nsh 生成的 `.nsh/tsconfig.json` 带注释）；`nsh/test` 文件不要求 `bun` types；
+  - `tooling/checks/ratchet.ts`：跳过 `spikes/`（M0 可行性脚本，迁移完成后删除）；
+  - `biome.json`：对 `toolling/pixel/png.ts`、`tooling/nsh/{tokens,icons}.ts`、`app/.../spikes/rpc-app.tsx` 精确路径放宽认知复杂度，文件头已注明原因。
+- **当前门禁**：`bun run lint` 通过（biome + depcruise + 装配 + ratchet）；`bun run all` 尚未跑全量测试。下一步 M1-3 原语，然后 M2 外壳/首页/输入器。
+- **测试闸门**：`bunfig.toml` 的 `[test].pathIgnorePatterns` 排除 `apps/desktop-nsh/**`——nsh 的 `*.test.tsx` 由 `nsh test` 跑，根目录 `bun test` 没有 `nsh/test` 运行时。`bun run all` 全绿（2872 pass / 1 skip / 0 fail）。

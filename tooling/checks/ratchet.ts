@@ -48,6 +48,8 @@ const SKIP_DIRS = new Set([
   'testing',
   'fixtures',
   'scripts',
+  /* nsh 迁移 M0 的可行性 spike：不是生产代码，迁移完成后删除 */
+  'spikes',
 ])
 
 /** 平台能力模块：只有这里可以写平台判断（sandbox-win 是 Windows 沙箱能力包）。 */
