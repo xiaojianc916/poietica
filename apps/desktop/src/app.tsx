@@ -1,4 +1,5 @@
 import { ConfirmDialog, color } from '@poietica/design-system/nsh'
+import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
@@ -29,7 +30,10 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'preferences.general', title: '通用', icon: 'Settings', group: 'app', order: 100 },
   { id: 'preferences.appearance', title: '外观', icon: 'Sun', group: 'app', order: 110 },
   { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
+  { id: 'agent-settings.memory', title: '记忆', icon: 'Brain', group: 'agent', order: 400 },
+  { id: 'agent-settings.persona', title: '个性化', icon: 'Wand', group: 'agent', order: 410 },
   { id: 'preferences.keymap', title: '快捷键', icon: 'Keyboard', group: 'agent', order: 530 },
+  { id: 'agent-settings.capabilities', title: '电脑控制', icon: 'Monitor', group: 'agent', order: 540 },
   { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
 ]
 
@@ -98,6 +102,7 @@ export function PoieticaApp() {
               onSelect={(pageId) => {
                 data.settingsPage.set(pageId)
                 if (pageId === 'usage.overview') data.ensureUsage()
+                if (pageId.startsWith('agent-settings.')) data.ensureAgentSettings()
               }}
               onBack={() => data.navigate('home')}
             />
@@ -287,6 +292,16 @@ function settingsOf(data: AppData) {
         onReset={() => void data.resetKeymap()}
       />
     )
+  }
+  if (page === 'agent-settings.memory' || page === 'agent-settings.persona') {
+    const session = data.agentSettings()
+    if (session === null) return centered('正在读取 agent 设置…')
+    return <AgentSettingsPage session={session} section={page === 'agent-settings.memory' ? 'memory' : 'persona'} />
+  }
+  if (page === 'agent-settings.capabilities') {
+    const session = data.agentSettings()
+    if (session === null) return centered('正在读取 agent 设置…')
+    return <CapabilitiesPage session={session} />
   }
   if (page === 'preferences.appearance') {
     return (

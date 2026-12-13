@@ -50,6 +50,14 @@ test('feature pages navigate', async () => {
   const usageShot = await app.screenshot('.artifacts/pixel/nsh-settings-usage.png')
   expect(usageShot.byteLength).toBeGreaterThan(0)
 
+  await app.press('id:settings-page-agent-settings.memory')
+  await app.waitUntil(() => app.layout('id:agent-settings-memory') !== null, { timeout: 10000 })
+  await app.press('id:settings-page-agent-settings.persona')
+  await app.waitUntil(() => app.layout('id:agent-settings-persona') !== null, { timeout: 10000 })
+  await app.press('id:settings-page-agent-settings.capabilities')
+  await app.waitUntil(() => app.layout('id:agent-settings-capabilities') !== null, { timeout: 10000 })
+  expect(app.texts().join(' | ')).toContain('电脑操控')
+
   await app.press('id:settings-back')
   await app.waitUntil(() => app.layout('id:home') !== null, { timeout: 10000 })
 

@@ -177,10 +177,10 @@ export function SettingsSelect(props: {
   const label = () => props.options.find((option) => option.value === props.value)?.label ?? props.value
   return (
     <AppMenu
-      testID={props.testID}
       align="end"
       trigger={
         <View
+          testID={props.testID}
           role="button"
           accessibilityLabel={props.accessibilityLabel}
           style={{

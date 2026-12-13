@@ -13,10 +13,12 @@ export interface TextFieldProps {
   placeholder?: string
   multiline?: boolean
   disabled?: boolean
+  masked?: boolean
   maxLength?: number
   autoFocus?: boolean
   style?: StyleProp<InputStyle>
   testID?: string
+  accessibilityLabel?: string
   onChange?: (value: string) => void
   onSubmit?: () => void
   onCompositionChange?: (event: { composing: boolean; text: string }) => void
@@ -30,9 +32,11 @@ export function TextField(props: TextFieldProps) {
       placeholder={props.placeholder}
       multiline={props.multiline}
       disabled={props.disabled}
+      masked={props.masked}
       maxLength={props.maxLength}
       autoFocus={props.autoFocus}
       testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
       onChange={(event) => props.onChange?.(event.value)}
       onSubmit={() => props.onSubmit?.()}
       onCompositionChange={props.onCompositionChange}

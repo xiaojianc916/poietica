@@ -1,3 +1,4 @@
+import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui-nsh/session'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
 import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
@@ -82,6 +83,7 @@ export class AppData {
   readonly automations = signal<AutomationsSession | null>(null)
   readonly files = signal<FilesSession | null>(null)
   readonly usage = signal<UsageSession | null>(null)
+  readonly agentSettings = signal<AgentSettingsSession | null>(null)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -111,6 +113,7 @@ export class AppData {
         const theme = (params as { resolved?: 'light' | 'dark' }).resolved
         if (theme !== undefined) setColorScheme(theme)
       }),
+      this.core.on('agentSettings.changed', () => void this.agentSettings()?.loadCatalog()),
     )
     await this.core.start()
   }
@@ -122,6 +125,7 @@ export class AppData {
     this.automations()?.dispose()
     this.files()?.dispose()
     this.usage()?.dispose()
+    this.agentSettings()?.dispose()
     this.core.dispose()
   }
 
@@ -341,6 +345,15 @@ export class AppData {
     const session = new UsageSession(this.core)
     this.usage.set(session)
     void session.start()
+  }
+
+  /** 记忆 / 个性化 / 电脑控制三页共用一个会话；目录由页面挂载时自己拉。 */
+  ensureAgentSettings(): AgentSettingsSession {
+    const held = this.agentSettings()
+    if (held !== null) return held
+    const session = new AgentSettingsSession(this.core)
+    this.agentSettings.set(session)
+    return session
   }
 
   toggleDock = (): void => {
