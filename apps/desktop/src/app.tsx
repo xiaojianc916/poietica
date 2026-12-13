@@ -1,6 +1,7 @@
 import { color } from '@poietica/design-system/nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
+import { FilesPage } from '@poietica/feature-files/ui-nsh'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { SettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { ReviewPage } from '@poietica/feature-review/ui-nsh'
@@ -92,6 +93,7 @@ function mainOf(data: AppData) {
   if (surface === 'models') return modelsOf(data)
   if (surface === 'settings') return settingsOf(data)
   if (surface === 'review') return reviewOf(data)
+  if (surface === 'files') return filesOf(data)
   if (surface === 'automations') return automationsOf(data)
   return homeOf(data)
 }
@@ -134,6 +136,12 @@ function reviewOf(data: AppData) {
   const review = data.review()
   if (review === null) return centered('先添加一个项目。')
   return <ReviewPage session={review} workspaceName={data.currentWorkspace()?.name ?? null} />
+}
+
+function filesOf(data: AppData) {
+  const files = data.files()
+  if (files === null) return centered('先添加一个项目。')
+  return <FilesPage session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
 }
 
 function automationsOf(data: AppData) {

@@ -1,5 +1,6 @@
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
+import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { setColorScheme, signal } from 'nsh'
@@ -51,7 +52,7 @@ export interface ModelRow {
 }
 
 /** 侧栏与主区停在哪个面：对话之外的页由外壳路由，功能自己的界面入口在各自包里。 */
-export type Surface = 'home' | 'models' | 'review' | 'automations' | 'settings'
+export type Surface = 'home' | 'models' | 'review' | 'files' | 'automations' | 'settings'
 
 export class AppData {
   readonly core: CoreClient
@@ -70,6 +71,7 @@ export class AppData {
   readonly session = signal<ThreadSession | null>(null)
   readonly review = signal<ReviewSession | null>(null)
   readonly automations = signal<AutomationsSession | null>(null)
+  readonly files = signal<FilesSession | null>(null)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -104,6 +106,7 @@ export class AppData {
     this.#disposeSession()
     this.review()?.dispose()
     this.automations()?.dispose()
+    this.files()?.dispose()
     this.core.dispose()
   }
 
@@ -223,6 +226,20 @@ export class AppData {
     }
     if (surface === 'review') this.#ensureReview()
     if (surface === 'automations') this.#ensureAutomations()
+    if (surface === 'files') this.#ensureFiles()
+  }
+
+  #ensureFiles(): void {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    const held = this.files()
+    if (held !== null) {
+      held.setWorkspace(workspace.id)
+      return
+    }
+    const session = new FilesSession(this.core, workspace.id)
+    this.files.set(session)
+    void session.start()
   }
 
   #ensureAutomations(): void {
@@ -257,6 +274,7 @@ export class AppData {
   selectWorkspace = (workspaceId: string): void => {
     this.activeWorkspaceId.set(workspaceId)
     this.review()?.setWorkspace(workspaceId)
+    this.files()?.setWorkspace(workspaceId)
   }
 
   openAddWorkspace = (): void => this.addWorkspaceOpen.set(true)

@@ -26,6 +26,7 @@ const NAV_ROWS: readonly NavRow[] = [
   { id: 'new', label: '新建对话', icon: 'SquarePen' },
   { id: 'review', label: '代码审查', icon: 'GitPullRequest' },
   { id: 'automations', label: '自动化', icon: 'AlarmClock' },
+  { id: 'files', label: '文件', icon: 'FolderTree' },
   { id: 'models', label: '模型', icon: 'Cpu' },
 ]
 
@@ -60,7 +61,7 @@ export interface SidebarProps {
   readonly onArchive?: (threadId: string) => void
   readonly onDelete?: (threadId: string) => void
   readonly onHelp?: () => void
-  readonly onNavigate?: (surface: 'review' | 'automations' | 'models' | 'settings') => void
+  readonly onNavigate?: (surface: 'review' | 'automations' | 'files' | 'models' | 'settings') => void
 }
 
 interface ThreadMenu {
@@ -102,7 +103,8 @@ export function Sidebar(props: SidebarProps) {
               onPress={() => {
                 const id = row().id
                 if (id === 'new') props.onNewThread()
-                else if (id === 'review' || id === 'automations' || id === 'models') props.onNavigate?.(id)
+                else if (id === 'review' || id === 'automations' || id === 'files' || id === 'models')
+                  props.onNavigate?.(id)
               }}
             />
           )}

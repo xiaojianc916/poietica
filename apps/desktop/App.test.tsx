@@ -34,6 +34,12 @@ test('feature pages navigate', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('外观')), { timeout: 10000 })
   expect(app.layout('id:settings-page')).not.toBeNull()
 
+  await app.press('id:nav-files')
+  await app.waitUntil(
+    () => app.layout('id:files-page') !== null || app.texts().some((text) => text.includes('先添加一个项目')),
+    { timeout: 10000 },
+  )
+
   await app.press('id:nav-automations')
   await app.waitUntil(() => app.layout('id:automations-page') !== null, { timeout: 10000 })
 
