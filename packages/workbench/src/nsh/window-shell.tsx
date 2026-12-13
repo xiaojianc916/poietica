@@ -332,8 +332,7 @@ export function WindowShell(props: WindowShellProps) {
             onActiveChange={(active) => dragging.set(active ? 'sidebar' : null)}
             onCollapse={toggleSidebar}
             onResize={setSidebarWidth}
-            /* 骑在侧栏列与主区卡片之间那道 8pt 缝的正中。 */
-            offset={() => sidebarColumn() + CARD_GAP / 2 - SPLITTER_HIT / 2}
+            offset={() => sidebarColumn() - SPLITTER_HIT / 2}
             side="end"
             value={sidebarSize}
           />
