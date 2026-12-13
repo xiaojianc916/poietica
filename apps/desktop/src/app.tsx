@@ -9,7 +9,7 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { WindowShell } from '@poietica/workbench/nsh'
-import { effect, openUrl, Text, View } from 'nsh'
+import { effect, Notifications, openUrl, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData } from './app-data'
@@ -44,6 +44,17 @@ export function PoieticaApp() {
       },
     })
     return () => Scrollbar.setTheme(null)
+  })
+
+  /* 完成通知：只在偏好允许、且从「在跑」跌回「不在跑」的那一次报一句。 */
+  let settledRunning = false
+  effect(() => {
+    const running = data.session()?.running() ?? false
+    const notify = data.preferences()?.general.notifyOnCompletion === true
+    if (settledRunning && !running && notify) {
+      void Notifications.show({ id: 'turn-done', title: 'Poietica', body: '这一轮已经完成' }).catch(() => undefined)
+    }
+    settledRunning = running
   })
 
   return (
@@ -118,7 +129,9 @@ function modelsOf(data: AppData) {
     <ModelsPage
       providers={data.providers()}
       models={data.models()}
+      defaultModel={data.defaultModel()}
       error={data.error()}
+      onSetDefault={(provider, model) => void data.setDefaultModel(provider, model)}
       onSetApiKey={(provider, apiKey) => void data.setApiKey(provider, apiKey)}
       onClearApiKey={(provider) => void data.clearApiKey(provider)}
       onSetEnabled={(provider, model, enabled) => void data.setModelEnabled(provider, model, enabled)}

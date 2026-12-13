@@ -956,3 +956,4 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **M4 续：入口页项目选择器**：输入卡的上下文栏从静态文件名换成菜单（当前项目打勾、其余可切、底部「添加项目…」），与侧栏的项目选择同一份状态；`Home` 只收表与回调，菜单本身归 Composer。
 - **M4 续：线程右键菜单**：侧栏线程行 `onContextMenu` 在指针处开菜单（重命名 / 置顶 / 归档 / 删除），重命名走输入对话框，其余直接 `threads.rename` / `setPinned` / `setArchived` / `delete`；删除运行中的线程由 Core 的 `thread_busy` 拒绝并显示错误。夹具 `sidebar-app` + `sidebar.test` 覆盖三条动作与重命名对话框。
 - **M4 续：文件页与用量页**：文件页走 Core 的 `files.list` / `files.read`（目录在前、忽略项淡一档、文本正文按扩展名着色、截断与二进制明确说明；图片预览等 M5 资源通道）。用量页按 30/90 天窗口读 `usage.tokenDays` / `modelDays` / `messageCount`，令牌画每日柱与按模型合计。侧栏新增「文件」「用量」两行。
+- **M4 续：默认模型与完成通知**：模型页顶部加「默认模型」选择（`models.defaults` / `models.setDefaults`，菜单列已启用模型）；线程从「在跑」回到「不在跑」且偏好允许时发一条系统通知（`Notifications.show`，需要 `notifications` 能力）。

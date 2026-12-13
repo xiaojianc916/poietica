@@ -26,6 +26,7 @@
     "windows": true,
     "application": true,
     "openUrl": true,
+    "notifications": true,
     "fs": {
       "read": ["${dataDir}", "${homeDir}"],
       "write": ["${dataDir}"]

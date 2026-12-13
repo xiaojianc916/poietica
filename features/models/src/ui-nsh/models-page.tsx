@@ -1,4 +1,16 @@
-import { Button, color, Page, Section, SettingRow, Switch, TextField } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  Button,
+  color,
+  Icon,
+  Page,
+  points,
+  Section,
+  SettingRow,
+  Switch,
+  TextField,
+} from '@poietica/design-system/nsh'
 import { signal, Text, View } from 'nsh'
 
 /*
@@ -26,7 +38,9 @@ export interface ModelEntryView {
 export interface ModelsPageProps {
   readonly providers: readonly ModelProviderView[]
   readonly models: readonly ModelEntryView[]
+  readonly defaultModel: { readonly provider: string; readonly id: string } | null
   readonly error: string | null
+  readonly onSetDefault: (provider: string, model: string) => void
   readonly onSetApiKey: (provider: string, apiKey: string) => void
   readonly onClearApiKey: (provider: string) => void
   readonly onSetEnabled: (provider: string, model: string, enabled: boolean) => void
@@ -35,6 +49,13 @@ export interface ModelsPageProps {
 export function ModelsPage(props: ModelsPageProps) {
   const editing = signal<string | null>(null)
   const keyText = signal('')
+  const enabled = () => props.models.filter((model) => model.enabled)
+  const defaultName = () => {
+    const held = props.defaultModel
+    if (held === null) return '未选择'
+    const found = props.models.find((model) => model.provider === held.provider && model.id === held.id)
+    return found?.name ?? `${held.provider}/${held.id}`
+  }
 
   return (
     <Page testID="models-page" title="模型" subtitle={`${String(props.providers.length)} 家服务商`}>
@@ -42,6 +63,43 @@ export function ModelsPage(props: ModelsPageProps) {
         {props.error === null ? null : (
           <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{props.error}</Text>
         )}
+
+        <Section title="默认">
+          <SettingRow title="默认模型" description="新对话先用这一只" last>
+            <AppMenu
+              testID="models-default-menu"
+              trigger={
+                <View
+                  role="button"
+                  accessibilityLabel="选择默认模型"
+                  hoverStyle={{ backgroundColor: color('accent') }}
+                  style={{
+                    height: 26,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 8,
+                    borderWidth: 1,
+                    borderColor: color('input-border'),
+                    borderRadius: points('radius-md'),
+                  }}
+                >
+                  <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{defaultName()}</Text>
+                  <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+                </View>
+              }
+            >
+              <Each of={enabled()} key={(model) => `${model.provider}/${model.id}`}>
+                {(model) => (
+                  <AppMenuItem onSelect={() => props.onSetDefault(model().provider, model().id)}>
+                    <Icon name="Cpu" color={color('muted-foreground')} size={14} />
+                    <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{model().name}</Text>
+                  </AppMenuItem>
+                )}
+              </Each>
+            </AppMenu>
+          </SettingRow>
+        </Section>
 
         <Section title="服务商">
           <Each of={props.providers} key={(provider) => provider.id}>
