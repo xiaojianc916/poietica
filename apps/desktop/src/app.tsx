@@ -493,7 +493,17 @@ function usageOf(data: AppData) {
 
 function automationsOf(data: AppData) {
   const automations = data.automations()
-  return automations === null ? centered('正在读取自动化…') : <AutomationsPage session={automations} />
+  return automations === null ? (
+    centered('正在读取自动化…')
+  ) : (
+    <AutomationsPage
+      session={automations}
+      workspaces={data.workspaces().map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+      activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      onOpenThread={(threadId) => void data.openThread(threadId)}
+      onAddWorkspace={() => data.openAddWorkspace()}
+    />
+  )
 }
 
 function homeOf(data: AppData) {

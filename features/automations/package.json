@@ -8,7 +8,8 @@
     "./core": "./src/core/index.ts",
     "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/automations-page.tsx",
-    "./ui-nsh/session": "./src/ui-nsh/automations-session.ts"
+    "./ui-nsh/session": "./src/ui-nsh/automations-session.ts",
+    "./ui-nsh/editor": "./src/ui-nsh/automation-editor.tsx"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",

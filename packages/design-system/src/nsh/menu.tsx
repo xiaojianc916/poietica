@@ -61,6 +61,9 @@ export interface AppMenuItemProps {
   destructive?: boolean
   checked?: boolean | null
   checkedStyle?: StyleProp<ViewStyle>
+  /** 选完不收起（时刻那两列：选完继续微调）。 */
+  closeOnSelect?: boolean
+  style?: StyleProp<ViewStyle>
   testID?: string
 }
 
@@ -72,17 +75,22 @@ export function AppMenuItem(props: AppMenuItemProps) {
       destructive={props.destructive}
       checked={props.checked}
       checkedStyle={props.checkedStyle}
+      closeOnSelect={props.closeOnSelect}
       testID={props.testID}
       class="text-sm"
-      style={{
-        minHeight: 28,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-      }}
+      style={[
+        {
+          minHeight: 28,
+          paddingHorizontal: 8,
+          paddingVertical: 4,
+          /* 原版行是 `rounded-sm`（4）：6 在 28 高的行上显得更圆，与原版对不上。 */
+          borderRadius: 4,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+        },
+        props.style,
+      ]}
       hoverStyle={{
         backgroundColor: props.destructive ? color('destructive-soft') : color('menu-hover'),
       }}

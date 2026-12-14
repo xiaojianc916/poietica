@@ -1,5 +1,5 @@
 import { color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { effect, type JSX, signal, Text, View } from 'nsh'
 import { createRichEditor, RichEditor, RichEditorPlugin, starterKit } from 'nsh/base'
 import {
   ComposerPalette,
@@ -71,6 +71,17 @@ export interface ComposerProps {
   readonly onSubmit?: (text: string) => void
   readonly onStop?: () => void
   readonly onDraftChange?: (text: string) => void
+  /**
+   * 工具条里「加号之后、批准方式之前」插一格：自动化编辑器把它的三档批准方式放这里
+   * （那三档的文案与弹层归 automations 功能，composer 不认识它）。
+   */
+  readonly leading?: JSX.Element
+  /** 字段用法不画加号（原版自动化的指令栏 `attachments={false}`，没有往这一句里加东西的入口）。 */
+  readonly addHidden?: boolean
+  /** 字段用法没有会话，也就不画上下文余量（原版自动化的指令栏只有批准方式与模型两格）。 */
+  readonly gaugeHidden?: boolean
+  /** 字段用法不画发送键（自动化的指令栏，提交键是页头那颗）。 */
+  readonly submitHidden?: boolean
 }
 
 const NO_CONTROLS: readonly SessionConfigControl[] = []
@@ -210,13 +221,17 @@ export function Composer(props: ComposerProps) {
             paddingBottom: points('cp-inset'),
           }}
         >
-          <ToolButton
-            icon="Plus"
-            label="添加内容"
-            testID="composer-plus"
-            active={paletteOpen()}
-            onPress={() => paletteOpen.update((held) => !held)}
-          />
+          {props.addHidden === true ? null : (
+            <ToolButton
+              icon="Plus"
+              label="添加内容"
+              testID="composer-plus"
+              active={paletteOpen()}
+              onPress={() => paletteOpen.update((held) => !held)}
+            />
+          )}
+
+          {props.leading}
 
           {/* 批准方式常显：按下发送前唯一还需人确认的事；同时是切换入口。 */}
           <PermissionPicker
@@ -228,7 +243,7 @@ export function Composer(props: ComposerProps) {
           <View style={{ flex: 1 }} />
 
           {/* 上下文余量在模型选择器左侧：先说这条会话还装得下多少，再说这一句由谁来答。 */}
-          <ContextGauge usage={() => props.usage?.()} />
+          {props.gaugeHidden === true ? null : <ContextGauge usage={() => props.usage?.()} />}
 
           {/* 模型选择器挨着「发」：它说的正是这一句将被谁回答。 */}
           <ModelPicker
@@ -237,7 +252,13 @@ export function Composer(props: ComposerProps) {
             onSelect={(controlId, value) => props.onSelectControl?.(controlId, value)}
           />
 
-          <SubmitButton active={active() || props.running === true} running={props.running === true} onPress={press} />
+          {props.submitHidden === true ? null : (
+            <SubmitButton
+              active={active() || props.running === true}
+              running={props.running === true}
+              onPress={press}
+            />
+          )}
         </View>
       </View>
 
