@@ -8,6 +8,7 @@ import {
   type IconName,
   points,
   ScrollArea,
+  StateDot,
   TextField,
 } from '@poietica/design-system/nsh'
 import { Overlay, signal, Text, View } from 'nsh'
@@ -60,6 +61,12 @@ export interface SidebarThread {
   readonly pinned?: boolean
   /** 相对时间那一格（「3 分钟前」）；没有就不画。 */
   readonly elapsed?: string | null
+  /** 平铺视图按最近活动倒序；缺席按 0 排在后面。 */
+  readonly updatedAt?: number
+  /** 运行时状态与待答交互（Thread 行上的真值，决定行首记号与行尾短标签）。 */
+  readonly state?: string
+  readonly pendingInteraction?: string | null
+  readonly origin?: string
 }
 
 export interface SidebarWorkspace {
@@ -104,6 +111,37 @@ interface ThreadMenu {
   readonly y: number
 }
 
+type GroupBy = 'workspace' | 'flat'
+type ArchivedFilter = 'hide' | 'show' | 'only'
+
+interface SidebarThreadGroup {
+  readonly id: string
+  /** null = 单列表那一档，整张名单没有组头。 */
+  readonly workspace: SidebarWorkspace | null
+  readonly threads: readonly SidebarThread[]
+}
+
+/* 与 thread-view.ts 的 FLAT_GROUP_ID 同值：单列表只有一个无名组。 */
+const FLAT_GROUP_ID = '__flat__'
+
+type PendingKind = 'approval' | 'plan' | 'question'
+
+const PENDING_LABEL: Readonly<Record<PendingKind, string>> = {
+  approval: '等待审批',
+  plan: '计划待审',
+  question: '等待回答',
+}
+
+const PENDING_COMPACT: Readonly<Record<PendingKind, string>> = {
+  approval: '待审批',
+  plan: '计划待审',
+  question: '待回答',
+}
+
+function pendingOf(value: string | null | undefined): PendingKind | null {
+  return value === 'approval' || value === 'plan' || value === 'question' ? value : null
+}
+
 interface RenameTarget {
   readonly threadId: string
   readonly title: string
@@ -117,19 +155,53 @@ export function Sidebar(props: SidebarProps) {
   const searching = signal(false)
   const query = signal('')
   const collapsed = signal<ReadonlySet<string>>(new Set())
+  const groupBy = signal<GroupBy>('workspace')
+  /* 默认隐藏已归档：与原版 ARCHIVED_FILTER.hide 同一档。 */
+  const archivedFilter = signal<ArchivedFilter>('hide')
   const activeId = () => props.activeThreadId
 
-  const groups = () => {
+  const groups = (): readonly SidebarThreadGroup[] => {
     const needle = query().trim().toLowerCase()
-    return props.workspaces.map((workspace) => ({
-      workspace,
-      threads: props.threads.filter(
-        (thread) =>
-          thread.workspaceId === workspace.id &&
-          !thread.archived &&
-          (needle === '' || thread.title.toLowerCase().includes(needle)),
-      ),
-    }))
+    const filter = archivedFilter()
+    const visibleThreads = props.threads.filter(
+      (thread) =>
+        (filter === 'only' ? thread.archived : filter === 'show' ? true : !thread.archived) &&
+        (needle === '' || thread.title.toLowerCase().includes(needle)),
+    )
+
+    if (groupBy() === 'flat') {
+      if (visibleThreads.length === 0) return []
+      return [
+        {
+          id: FLAT_GROUP_ID,
+          workspace: null,
+          threads: [...visibleThreads].sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0)),
+        },
+      ]
+    }
+
+    /* 组序 = 组内最近活动倒序，空项目按工作区表原序接在后面（原版 groupByWorkspace + 空项目补齐）。 */
+    const allByWorkspace = new Map<string, SidebarThread[]>()
+    for (const thread of props.threads) {
+      const held = allByWorkspace.get(thread.workspaceId)
+      if (held === undefined) allByWorkspace.set(thread.workspaceId, [thread])
+      else held.push(thread)
+    }
+    const latestOf = (workspaceId: string): number =>
+      Math.max(0, ...(allByWorkspace.get(workspaceId) ?? []).map((thread) => thread.updatedAt ?? 0))
+    const ordered = [
+      ...props.workspaces
+        .filter((workspace) => (allByWorkspace.get(workspace.id)?.length ?? 0) > 0)
+        .sort((left, right) => latestOf(right.id) - latestOf(left.id)),
+      ...props.workspaces.filter((workspace) => (allByWorkspace.get(workspace.id)?.length ?? 0) === 0),
+    ]
+    return ordered
+      .map((workspace) => ({
+        id: workspace.id,
+        workspace,
+        threads: visibleThreads.filter((thread) => thread.workspaceId === workspace.id),
+      }))
+      .filter((group) => group.threads.length > 0 || needle === '')
   }
 
   const toggleGroup = (workspaceId: string): void => {
@@ -247,7 +319,12 @@ export function Sidebar(props: SidebarProps) {
         <If when={!searching()}>
           <View style={{ flex: 1 }} />
           <HeaderButton icon="Search" label="搜索" active={false} onPress={() => searching.set(true)} />
-          <ViewOptionsButton />
+          <ViewOptionsButton
+            groupBy={() => groupBy()}
+            archivedFilter={() => archivedFilter()}
+            onGroupByChange={(value) => groupBy.set(value)}
+            onArchivedFilterChange={(value) => archivedFilter.set(value)}
+          />
           <HeaderButton icon="Plus" label="添加工作区" active={false} onPress={() => props.onAddWorkspace?.()} />
         </If>
       </View>
@@ -255,17 +332,21 @@ export function Sidebar(props: SidebarProps) {
       {/* 会话列表：唯一滚动盒（滚动条只作用于它，「项目」那一栏在它外面）。 */}
       <ScrollArea style={{ flex: 1, minHeight: 0 }} showBar={false}>
         <View style={{ paddingHorizontal: ROW_INSET, paddingBottom: 8 }}>
-          <Each of={groups()} key={(group) => group.workspace.id}>
+          <Each of={groups()} key={(group) => group.id}>
             {(group) => (
               <View style={{ gap: SECTION_GAP }}>
-                <WorkspaceHeader
-                  workspace={group().workspace}
-                  open={!collapsed().has(group().workspace.id)}
-                  active={(props.activeWorkspaceId ?? null) === group().workspace.id}
-                  onToggle={() => toggleGroup(group().workspace.id)}
-                  onPress={() => props.onSelectWorkspace?.(group().workspace.id)}
-                />
-                <If when={!collapsed().has(group().workspace.id)}>
+                <If when={group().workspace}>
+                  {(workspace) => (
+                    <WorkspaceHeader
+                      workspace={workspace()}
+                      open={!collapsed().has(group().id)}
+                      active={(props.activeWorkspaceId ?? null) === workspace().id}
+                      onToggle={() => toggleGroup(group().id)}
+                      onPress={() => props.onSelectWorkspace?.(workspace().id)}
+                    />
+                  )}
+                </If>
+                <If when={group().workspace === null || !collapsed().has(group().id)}>
                   <View style={{ gap: SECTION_GAP }}>
                     <Each of={group().threads} key={(thread) => thread.id}>
                       {(thread) => (
@@ -273,6 +354,8 @@ export function Sidebar(props: SidebarProps) {
                           thread={thread()}
                           active={activeId() === thread().id}
                           onPress={() => props.onOpenThread(thread().id)}
+                          onPin={(pinned) => props.onSetPinned?.(thread().id, pinned)}
+                          onArchive={() => props.onArchive?.(thread().id)}
                           onMenu={(x, y) =>
                             menu.set({
                               threadId: thread().id,
@@ -464,13 +547,19 @@ function HeaderButton(props: {
   )
 }
 
-/* 视图选项：分组方式（按工作区 / 单列表）。菜单开着与指针压着共用一块底。 */
-function ViewOptionsButton() {
+/* 视图选项：分组方式与归档筛选（照 threads-header.tsx 与 thread-view.ts）。 */
+function ViewOptionsButton(props: {
+  readonly groupBy: () => GroupBy
+  readonly archivedFilter: () => ArchivedFilter
+  readonly onGroupByChange: (value: GroupBy) => void
+  readonly onArchivedFilterChange: (value: ArchivedFilter) => void
+}) {
   const open = signal(false)
-  const groupBy = signal<'workspace' | 'flat'>('workspace')
   return (
     <AppMenu
       testID="threads-view-options"
+      align="end"
+      popupStyle={{ minWidth: 200 }}
       onOpenChange={(event) => open.set(event.open)}
       trigger={
         <View
@@ -492,13 +581,35 @@ function ViewOptionsButton() {
         </View>
       }
     >
-      <AppMenuItem checked={groupBy() === 'workspace'} onSelect={() => groupBy.set('workspace')}>
+      <MenuLabel text="分组方式" />
+      <AppMenuItem checked={props.groupBy() === 'workspace'} onSelect={() => props.onGroupByChange('workspace')}>
         <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>按工作区</Text>
       </AppMenuItem>
-      <AppMenuItem checked={groupBy() === 'flat'} onSelect={() => groupBy.set('flat')}>
+      <AppMenuItem checked={props.groupBy() === 'flat'} onSelect={() => props.onGroupByChange('flat')}>
         <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>单列表</Text>
       </AppMenuItem>
+      <MenuLabel text="筛选会话" />
+      <AppMenuItem checked={props.archivedFilter() === 'hide'} onSelect={() => props.onArchivedFilterChange('hide')}>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>隐藏已归档</Text>
+      </AppMenuItem>
+      <AppMenuItem checked={props.archivedFilter() === 'show'} onSelect={() => props.onArchivedFilterChange('show')}>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>全部对话（显示已归档）</Text>
+      </AppMenuItem>
+      <AppMenuItem checked={props.archivedFilter() === 'only'} onSelect={() => props.onArchivedFilterChange('only')}>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>仅显示已归档</Text>
+      </AppMenuItem>
     </AppMenu>
+  )
+}
+
+/* 菜单组标题：更弱的一级（11px / 常规字重），与 13px 的选项一眼分得开。 */
+function MenuLabel(props: { readonly text: string }) {
+  return (
+    <View style={{ paddingVertical: 4, paddingHorizontal: 8 }}>
+      <Text style={{ fontSize: 11, lineHeight: 16, fontWeight: '400', color: color('muted-foreground') }}>
+        {props.text}
+      </Text>
+    </View>
   )
 }
 
@@ -561,9 +672,12 @@ function ThreadItem(props: {
   readonly thread: SidebarThread
   readonly active: boolean
   readonly onPress: () => void
+  readonly onPin: (pinned: boolean) => void
+  readonly onArchive: () => void
   readonly onMenu: (x: number, y: number) => void
 }) {
   const hovering = signal(false)
+  const pending = (): PendingKind | null => pendingOf(props.thread.pendingInteraction)
   return (
     <View
       testID={`thread-${props.thread.id}`}
@@ -574,6 +688,7 @@ function ThreadItem(props: {
       onMouseLeave={() => hovering.set(false)}
       hoverStyle={{ backgroundColor: color('sidebar-accent') }}
       style={{
+        position: 'relative',
         height: ROW_HEIGHT,
         flexDirection: 'row',
         alignItems: 'center',
@@ -583,6 +698,7 @@ function ThreadItem(props: {
         backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
       }}
     >
+      <ThreadLeadMark thread={props.thread} />
       <Text
         style={{
           flexShrink: 1,
@@ -601,13 +717,30 @@ function ThreadItem(props: {
             <RowAction
               icon={props.thread.pinned === true ? 'PinOff' : 'Pin'}
               label={props.thread.pinned === true ? '取消固定' : '固定'}
-              onPress={() => undefined}
+              onPress={() => props.onPin(props.thread.pinned !== true)}
             />
-            <RowAction icon="Archive" label="归档" onPress={() => undefined} />
+            <RowAction icon="Archive" label="归档" onPress={props.onArchive} />
           </View>
         </If>
         <If when={!hovering()}>
-          <If when={(props.thread.elapsed ?? '') !== ''}>
+          <If when={pending()}>
+            {(current) => (
+              <Text
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  fontSize: 12,
+                  lineHeight: ROW_ACTION,
+                  color: color('warning'),
+                }}
+              >
+                {PENDING_COMPACT[current()]}
+              </Text>
+            )}
+          </If>
+          <If when={pending() === null && (props.thread.elapsed ?? '') !== ''}>
             <Text
               style={{
                 position: 'absolute',
@@ -625,6 +758,39 @@ function ThreadItem(props: {
         </If>
       </View>
     </View>
+  )
+}
+
+/* 行首状态记号：待答 > 运行中 > 定时任务来历；done / unread 的绿点等未读表接入后再补。 */
+function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
+  const pending = (): PendingKind | null => pendingOf(props.thread.pendingInteraction)
+  const running = (): boolean =>
+    pending() === null && (props.thread.state === 'running' || props.thread.state === 'awaiting')
+  const automation = (): boolean => pending() === null && !running() && props.thread.origin === 'automation'
+
+  return (
+    <>
+      <If when={pending()}>
+        {(current) => (
+          <View
+            accessibilityLabel={PENDING_LABEL[current()]}
+            style={{ position: 'absolute', left: 11, top: 11, width: 10, height: 10 }}
+          >
+            <StateDot state="warning" testID="thread-status-pending" />
+          </View>
+        )}
+      </If>
+      <If when={running()}>
+        <View accessibilityLabel="进行中" style={{ position: 'absolute', left: 9, top: 9, width: 14, height: 14 }}>
+          <StateDot state="ongoing" testID="thread-status-running" />
+        </View>
+      </If>
+      <If when={automation()}>
+        <View accessibilityLabel="定时任务" style={{ position: 'absolute', left: 8, top: 8, width: 16, height: 16 }}>
+          <Icon name="AlarmClock" color={color('cp-ink-subtle')} />
+        </View>
+      </If>
+    </>
   )
 }
 

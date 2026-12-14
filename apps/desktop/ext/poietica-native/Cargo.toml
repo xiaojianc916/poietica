@@ -1,0 +1,10 @@
+[package]
+name = "poietica-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.9.0"

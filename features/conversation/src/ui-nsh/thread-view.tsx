@@ -3,6 +3,7 @@ import { Composer } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
 import { Clipboard, colorScheme, Image, List, type ListRef, Overlay, Scroll, signal, Text, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
+import { ThreadTitleMenu } from './thread-title-menu'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import type { InteractionJSON, Row, SealRow, ToolRow } from './timeline/model'
 import { RollingThought } from './timeline/rolling-thought'
@@ -48,6 +49,15 @@ export interface ThreadViewProps {
   readonly error: string | null
   readonly draft?: string
   readonly onDraftChange?: (text: string) => void
+  /* 页头标题菜单（原版 ThreadTitleMenu）：动作缺省就不画那一项，绝不摆空按钮。 */
+  readonly pinned?: boolean
+  readonly sessionId?: string | null
+  readonly onRename?: (title: string) => void
+  readonly onSetPinned?: (pinned: boolean) => void
+  readonly onExport?: () => void
+  readonly onShare?: () => void
+  readonly onCopySessionId?: () => void
+  readonly onCreateAutomation?: () => void
 }
 
 export function ThreadView(props: ThreadViewProps) {
@@ -99,31 +109,17 @@ export function ThreadView(props: ThreadViewProps) {
           backgroundColor: color('cp-ground'),
         }}
       >
-        <View
-          style={{ height: points('cp-control'), flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '55%' }}
-        >
-          <Icon name="Laptop" color={color('cp-ink-muted')} />
-          <View
-            style={{ flexShrink: 1, height: points('cp-control-sm'), justifyContent: 'center', paddingHorizontal: 6 }}
-          >
-            <Text
-              testID="thread-title"
-              style={{ fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('cp-ink') }}
-            >
-              {props.title}
-            </Text>
-          </View>
-          <View
-            style={{
-              width: points('cp-control-sm'),
-              height: points('cp-control-sm'),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="ChevronDown" color={color('cp-ink-subtle')} />
-          </View>
-        </View>
+        <ThreadTitleMenu
+          title={props.title}
+          pinned={props.pinned ?? false}
+          sessionId={props.sessionId ?? null}
+          onRename={props.onRename}
+          onSetPinned={props.onSetPinned}
+          onExport={props.onExport}
+          onShare={props.onShare}
+          onCopySessionId={props.onCopySessionId}
+          onCreateAutomation={props.onCreateAutomation}
+        />
         <View style={{ flex: 1 }} />
       </View>
 

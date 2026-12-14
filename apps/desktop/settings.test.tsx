@@ -34,4 +34,18 @@ test('settings pages', async () => {
   expect(aboutText).toContain('nsh')
   expect(aboutText).toContain('已就绪')
   expect(aboutText).toContain('本地优先')
+  expect(aboutText).toContain('诊断与更新')
+  expect(aboutText).toContain('自动检查软件更新')
+  expect(app.accessibility('id:about-auto-check')?.checked).toBe('true')
+  const aboutLight = await app.screenshot('.artifacts/pixel/nsh-settings-about.png')
+  expect(aboutLight.byteLength).toBeGreaterThan(0)
+  await app.setColorScheme('dark')
+  const aboutDark = await app.screenshot('.artifacts/pixel/nsh-settings-about-dark.png')
+  expect(aboutDark.byteLength).toBeGreaterThan(0)
+  await app.setColorScheme('light')
+
+  /* 开关写回偏好：夹具用一枚信号承接，屏幕上应立刻翻到关。 */
+  await app.press('id:about-auto-check')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('auto-check-off')), { timeout: 5000 })
+  expect(app.accessibility('id:about-auto-check')?.checked).toBe('false')
 }, 60_000)

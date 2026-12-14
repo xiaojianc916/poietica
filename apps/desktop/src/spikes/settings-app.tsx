@@ -76,6 +76,7 @@ type Page = 'grants' | 'archived' | 'storage' | 'about'
 function SettingsApp() {
   const core = new FixtureCore()
   const page = signal<Page>('grants')
+  const autoCheck = signal(true)
   const archived = new ArchivedSession(core)
   const grants = new PolicyGrantsSession(core)
   const storage = new StorageSession(core)
@@ -97,6 +98,9 @@ function SettingsApp() {
           <Text testID="fixture-cleared" style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}>
             {core.cleared()}
           </Text>
+          <Text testID="fixture-auto-check" style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}>
+            {autoCheck() ? 'auto-check-on' : 'auto-check-off'}
+          </Text>
         </View>
         <View style={{ flex: 1, minHeight: 0 }}>
           {page() === 'grants' ? (
@@ -106,7 +110,16 @@ function SettingsApp() {
           ) : page() === 'storage' ? (
             <StoragePage session={storage} />
           ) : (
-            <AboutPage core={core} coreState="ready" coreAttempt={0} dataRoot="C:\\data" />
+            <AboutPage
+              core={core}
+              coreState="ready"
+              coreAttempt={0}
+              dataRoot="C:\\data"
+              updates={{
+                autoCheck: () => autoCheck(),
+                onAutoCheckChange: (checked) => autoCheck.set(checked),
+              }}
+            />
           )}
         </View>
       </View>

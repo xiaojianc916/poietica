@@ -1,5 +1,5 @@
 import { color } from '@poietica/design-system/nsh'
-import { Scroll, signal, Text, View } from 'nsh'
+import { effect, Scroll, signal, Text, View } from 'nsh'
 import { AutomationEditor } from './automation-editor'
 import { AutomationList } from './automation-list'
 import { type AutomationDraftView, localTimeZone } from './automation-view'
@@ -7,6 +7,12 @@ import type { AutomationsSession } from './automations-session'
 import type { AutomationTemplateView } from './templates'
 
 export type { AutomationRunView, AutomationView } from './automation-view'
+
+/** 外层（对话页头的「创建定时任务」）送进来的一次打开请求；id 递增，避免同一份草稿重开。 */
+export interface AutomationOpenRequest {
+  readonly id: number
+  readonly draft: AutomationDraftView
+}
 
 /*
  * 自动化页：列表与编辑器两面（原版是同一组件里的 list / editor 内部状态，新架构是两个路由面）。
@@ -24,6 +30,10 @@ export interface AutomationsPageProps {
   readonly activeWorkspaceId: string | null
   readonly onOpenThread: (threadId: string) => void
   readonly onAddWorkspace: () => void
+  /** 带预填草稿的打开请求；取值函数才是响应式的（组件体只跑一次）。 */
+  readonly request?: () => AutomationOpenRequest | null
+  /** 请求已消费：外层清掉信号，离开再回来不重复弹编辑器。 */
+  readonly onRequestConsumed?: (id: number) => void
 }
 
 type Screen = { readonly kind: 'list' } | { readonly kind: 'edit'; readonly automationId: string }
@@ -64,6 +74,16 @@ export function AutomationsPage(props: AutomationsPageProps) {
       schedule: { cron: template.schedule, at: null, timeZone: localTimeZone() },
     })
   }
+
+  /* 对话页头「创建定时任务」：首条用户消息与标题已经由装配层读好，这里只负责进新建编辑器。 */
+  let handledRequest = 0
+  effect(() => {
+    const request = props.request?.() ?? null
+    if (request === null || request.id === handledRequest) return
+    handledRequest = request.id
+    openEditor('new', request.draft)
+    props.onRequestConsumed?.(request.id)
+  })
 
   return (
     <If

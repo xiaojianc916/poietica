@@ -1,4 +1,11 @@
 {
   "version": 2,
-  "packages": []
+  "packages": [
+    {
+      "name": "poietica-native",
+      "version": "0.1.0",
+      "path": "ext/poietica-native",
+      "module": "poietica-native"
+    }
+  ]
 }

@@ -1046,3 +1046,59 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **踩到的 nsh 渲染规则（第三条同源，第一次栽在页面上）**：`schedule={schedule()}` 这种把**求值结果**当 props 传给子组件，子组件读到的是首帧快照 —— 选了「每天」屏幕上还写着「添加计划」。凡是会变的值，一律传信号或取值函数：调度栏的 `schedule` / `preview` / `error`、运行方式的 `threadMode` / `notify` / `catchUp` / `hasSchedule` / `threadId` 全部改成 `() => …`。同理，夹具里的 `core.saved` 这类普通数组不是响应式的，屏幕上读它永远不更新，夹具已改成 `signal`。
 - **测试**：`apps/desktop/automations.test.tsx`（列表四档筛选、卡片计划行与运行次数、保持唤醒开关、模板画廊、菜单「立即运行」、新建流程含调度与运行方式、编辑打开、历史两条、删除确认）+ `automations-shots.test.tsx`（列表浅/深、编辑器、历史四张截图 `nsh-automations-*.png`）；夹具 `src/spikes/automations-app.tsx`（两条任务 + 两条运行记录 + 一份控件表）。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 37/37；`bun run all` 2872 pass / 1 skip / 0 fail。
+
+## nsh 迁移：关于页补软件更新组与启动自动检查（2026-12-14）
+
+帮助菜单与横幅之后，把 update 功能在关于页剩下的那一格补齐，并接上原版的启动自动检查。
+
+- **「诊断与更新」组**（`features/platform/src/ui-nsh/about-page.tsx`）：放在明细表之后、诊断组之前，组名、开关行标题与说明照 `features/update/src/ui/update-settings.tsx`（「自动检查软件更新」/「启动时向更新服务查询新版本」）；开关值走取值函数读偏好，改动经装配层 `prefs.update` 写回。原 E-10 关闭。
+- **启动自动检查**（`apps/desktop/src/update-controller.ts`、`src/app.tsx`）：偏好读回后、`updates.autoCheck` 为真时排一次 10 秒定时（原版 `FIRST_CHECK_DELAY_MS`），到点只在状态机仍 `idle` 时查一次；开关来回拨不重排，退出时清掉未到点的定时器。
+- **测试**：`settings.test.tsx` 断言关于页出现「诊断与更新」与开关，点开关后夹具偏好从开翻到关；同时留浅/深两张 `nsh-settings-about*.png` 供对拍。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 39/39；`bun run all` 全绿。
+
+## nsh 迁移：侧栏视图选项、状态记号与行内动作（2026-12-14）
+
+侧栏此前只画了「按工作区 / 单列表」两项，且组选项没有落到列表上；这一轮按 `threads-header.tsx`、`thread-view.ts`、`assistant-thread-list.tsx` 补齐。
+
+- **视图选项**：菜单补「分组方式」与「筛选会话」两组（隐藏已归档 / 全部对话（显示已归档）/ 仅显示已归档），宽 200、组标题 11px、选项 13px；单列表把工作区合成一个无名组、组内按 `updatedAt` 倒序；按工作区分组按最近活动排组、空项目接在后面并按原序保留，搜索时去掉空组。
+- **归档取数**：`threads.list` 改为一次带 `includeArchived: true`，侧栏本地切归档档不再需要换查询（原版按档换查询，见 E-22，纯实现差异）。
+- **行内动作**：悬停的图钉与归档不再空回调，分别接到 `onSetPinned` / `onArchive`；`ThreadItem` 把这两个动作上报给侧栏。
+- **行首记号与行尾短标签**：照 `ThreadLeadMark` 的优先级补待答（warning 点）/ 运行中（ongoing 环）/ 定时任务来历（AlarmClock）；待答时行尾短标签（待审批 / 计划待审 / 待回答）替换相对时间，完整说法做读图/读屏标签。
+- **新增原语** `packages/design-system/src/nsh/state-dot.tsx`（done / warning / ongoing / error / idle）：尺寸、60% 实心点、onscreen 14pt 环与 25% 底环照 DOM 版；ongoing 目前静态（见 E-23）。
+- **测试**：`sidebar.test.tsx` 新增视图选项三档归档/单列表、悬停图钉与归档、待答/运行中/定时任务三类记号；夹具加归档行、空项目、三类状态行与 `updatedAt`。截图 `nsh-sidebar-thread-status.png`、`nsh-sidebar-view-options.png`。
+- **仍缺**：doneUnread 绿点需要完成未读表（nsh 侧还没建）；组头缺原版「在此项目新建对话」与项目操作菜单；线程右键菜单仍是简化版，未接贡献动作。这些留待下一轮，旧 Electron 代码继续保留。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 42/42；`bun run all` 全绿。
+
+## nsh 迁移：对话页头标题菜单与操作反馈（2026-12-14）
+
+对话页头的机器图标、标题与下拉箭头此前只有观感（点它什么也不发生）；这一轮照 `thread-title-menu.tsx` / `thread-title-menu.css` 补成真正可用的标题菜单。
+
+- **新增 `features/conversation/src/ui-nsh/thread-title-menu.tsx`**：机器图标 + 点标题就地改名（14/20、32 高、256 最小宽度、`selectTextOnFocus`、Enter 提交、Escape 取消）+ 下拉菜单（184 最小宽、sideOffset 6）。菜单次序与原版一致：置顶会话 / 取消置顶 → 重命名 → 导出会话 → 复制会话链接 → 复制 Session ID → 分隔线 → 创建定时任务；没有回调的动作不画。
+- **对话页头接线**（`thread-view.tsx`、`app.tsx`）：`ThreadView` 收 `pinned` / `sessionId` 与动作回调；装配层把当前线程的改名、置顶、复制链接、复制 Session ID 接上。导出与「创建定时任务」暂未传入，留待 E-24 / E-25。
+- **剪贴板与提示**（`app-data.ts`）：新增 `shareThread`（`threads.share` 生成加密链接后写剪贴板）、`copySessionId`（复制 omp 会话 id）、`notify` + `notice` 信号；根组件用设计系统 `Banner` 播报「会话链接已复制 / Session ID 已复制 / 失败原因」，不占用红色 `error` 通道。空会话分享前先看 `hasSession`，不拿空链接冒充成功。
+- **测试**：新增 `thread-menu.test.tsx` 与 `thread-menu-app.tsx`；六条菜单项按标签逐条点，置顶态翻转；点标题与菜单「重命名」两条路都进同一只编辑框，输入提交后标题就地更新。截图 `nsh-thread-title-menu.png`。
+- **偏差 E-24**：nsh 0.9 的 `Picker` 只有打开文件、没有保存路径，原版「导出会话」的 `dialog.pickSavePath` 在纯 nsh 侧缺一件系统能力；菜单项保留为空缺（装配层不传回调），等保存对话框补齐再接。
+- **偏差 E-25**：「创建定时任务」需要把线程预填进自动化编辑器（原版 `prefillFromThread`）；`AutomationsPage` 的 `pendingDraft` 目前只在本组件内部，需要提升成可注入的打开动作后再接，本轮不画假按钮。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 44/44；`bun run all` 全绿。
+
+## nsh 迁移：从对话创建定时任务（2026-12-14，E-25 关闭）
+
+对话页头菜单里的「创建定时任务」与原版 `threadActions` 的 `prefillFromThread` 对齐，上一轮留下的 E-25 关闭。
+
+- **预填规则**（`apps/desktop/src/app-data.ts` 的 `createAutomationFromThread`）：标题取线程标题（空串写「未命名定时任务」、截到 80 字）；指令取首条用户消息（`timeline.subscribe` 起读，`hasMoreOlder` 时最多往前翻 10 页，读完务必 `timeline.unsubscribe`；读不到写空串，不挡编辑器打开）；调度用默认「每天 09:00」、时区取 `localTimeZone()`；姿态沿用线程的姿态（`ask / auto-edit / full-access`，缺席退 `auto-edit`）；其余格与原版一致（模型/思考跟随设置、新对话、首次新建、仅需关注时通知、开启补跑）。
+- **打开通道**（`features/automations/src/ui-nsh/automations-page.tsx`）：`AutomationsPage` 收 `request: () => { id, draft } | null` 与 `onRequestConsumed(id)`；effect 只认新的 id，进新建编辑器后立刻回调消费，离开再回来不会重复弹。`AutomationsSession` 与编辑器本身的接口不动。
+- **装配**（`app.tsx`）：`ThreadView` 传入 `onCreateAutomation`；`automationsOf` 把 `AppData.automationRequest` 接进页面。包的导出表补 `./ui-nsh/view` 给装配层取 `DEFAULT_SCHEDULE / localTimeZone`。
+- **测试**：`automations.test.tsx` 新增 `automation prefill request opens the editor`，夹具点「预填」按钮后编辑器打开且标题为预填值；`automations` 全部用例（8 个含 shots）通过。
+- **仍缺**：E-24（导出会话需要保存路径对话框）仍未关闭；旧 Electron/React 实现继续保留。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿；`nsh test --target windows` 45/45。
+
+## nsh 迁移：导出会话保存框（2026-12-14，E-24 关闭）与 Cargo 构建缓存
+
+导出会话需要系统保存路径对话框，而 nsh 0.9 的 TSX `Picker` 只有打开文件/图片，`nsh-core::file_dialog::pick_save_path` 只向 Rust 开放；因此新增了一个只转发这一件事的 nshm 模块，E-24 关闭。
+
+- **最小原生模块** `apps/desktop/ext/poietica-native`（Cargo.toml + 29 行 lib.rs）：`#[native_module("poietica-native")]` 只注册 `NativeDialog.pickMarkdownPath(title, defaultName): Promise<string | null>`，内部构造 `SaveDialog`（Markdown 过滤）并 `pick_save_path(dialog).await`，不画 UI、不持状态、不放业务。`nsh.json` 的 `dependencies` 与 `nsh.lock` 登记该路径依赖；Cargo.lock 一并入库。
+- **导出链路**（`app-data.ts` / `app.tsx`）：`exportThread` 先弹系统保存框（默认文件名把 `\ / : * ? " < > |` 换成 `_`、截 80 字、空标题退「对话」），用户取消就结束；选了路径再调 Core 的 `threads.export`（markdown）并用成功/失败 Banner 报结果。线程页头菜单的 `onExport` 已接上。
+- **构建慢点**：加 nshm 后第一次 `nsh run` 要编译 NSH 自己的 `nsh-base`（opt-level=3、editor/math/plot/term 全特性，单 rustc 约 2.3GB 内存与十多分钟 CPU）；业务模块本身只用了 403ms。缓存完成后 `nsh check` 的第二次运行是 **1.8s**。
+- **Cargo 优化**：本机安装 [huacnlee/cargo](https://huacnlee.github.io/cargo/) `0.103.0-3`（cargo 1.102.0，替换 `~/.cargo/bin/cargo.exe`，原代理备份为 `cargo.rustup.exe`）。实测 `nsh check apps/desktop` 第一次填充共享缓存 110.7s，第二次 1.8s；共享缓存 `~/.cargo/targets/poietica*` **1.38GB**，替换前项目 `./target` **5.44GB**。旧 `./target` 里还有正在运行的 dev host，关闭 dev 后由 fork 自动回收或手动删除。安装脚本按上游做法关掉了 rustup 自更新（`rustup self update` 会换回官方代理）；卸载用同脚本 `-Uninstall`。
+- **闸门**：depcruise 的 `not-to-unresolvable` 放行 `^poietica-native$`（与 `nsh` 同一类：运行时和类型都由 nsh CLI 提供，不在 node_modules）。
+- **验证**：`nsh check apps/desktop` 绿（含 Rust crate 与 TS 声明）；`bun run all` 全绿。NSH 全量 Windows 套件在 E-24 改动前是 45/45；改动后未在 `nsh:dev` 运行期间强行复跑（运行中的宿主占用窗口，headless 又会另编一套测试宿主），等 dev 关闭后再补跑。

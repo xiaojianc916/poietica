@@ -9,7 +9,8 @@
     "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/automations-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/automations-session.ts",
-    "./ui-nsh/editor": "./src/ui-nsh/automation-editor.tsx"
+    "./ui-nsh/editor": "./src/ui-nsh/automation-editor.tsx",
+    "./ui-nsh/view": "./src/ui-nsh/automation-view.ts"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",

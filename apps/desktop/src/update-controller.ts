@@ -40,6 +40,9 @@ export class UpdateController {
   readonly state = signal<UpdateState>(INITIAL)
   /** 手动检查的答复是否已被横幅播过（播过就不再重播同一条）。 */
   #announced = false
+  /** 一次运行只在偏好允许时排一次自动检查；10 秒让首屏先画完（同原版 FIRST_CHECK_DELAY_MS）。 */
+  #autoCheckScheduled = false
+  #autoCheckTimer: ReturnType<typeof setTimeout> | null = null
 
   phase = (): UpdatePhase => this.state().phase
 
@@ -124,6 +127,23 @@ export class UpdateController {
     if (!allowed) return
     if (this.state().phase !== 'idle') return
     await this.check(false)
+  }
+
+  /** 偏好读回后由外壳调用：允许就排一次启动检查，之后开关来回拨不再重排。 */
+  scheduleAutoCheck(allowed: boolean): void {
+    if (!allowed || this.#autoCheckScheduled) return
+    this.#autoCheckScheduled = true
+    this.#autoCheckTimer = setTimeout(() => {
+      this.#autoCheckTimer = null
+      void this.autoCheckIfIdle(true)
+    }, 10_000)
+  }
+
+  /** 应用退出时收掉还没到点的自动检查。 */
+  dispose(): void {
+    if (this.#autoCheckTimer === null) return
+    clearTimeout(this.#autoCheckTimer)
+    this.#autoCheckTimer = null
   }
 
   /**

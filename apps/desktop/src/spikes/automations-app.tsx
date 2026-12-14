@@ -1,4 +1,4 @@
-import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
+import { type AutomationOpenRequest, AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import type { AutomationRunView, AutomationView } from '@poietica/feature-automations/ui-nsh/editor'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { effect, mount, signal, Text, View } from 'nsh'
@@ -210,6 +210,7 @@ const core = new FixtureCore()
 const session = new AutomationsSession(core)
 
 function AutomationsApp() {
+  const request = signal<AutomationOpenRequest | null>(null)
   effect(() => {
     void session.start()
     return () => session.dispose()
@@ -227,6 +228,32 @@ function AutomationsApp() {
           <Text testID="fixture-removed" style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}>
             {core.removed().join('|')}
           </Text>
+          <Text
+            testID="fixture-request"
+            role="button"
+            accessibilityLabel="预填定时任务"
+            onPress={() => {
+              request.set({
+                id: 1,
+                draft: {
+                  title: '从对话预填',
+                  prompt: '第一条用户消息',
+                  schedule: { cron: '0 9 * * *', at: null, timeZone: 'Asia/Shanghai' },
+                  workspaceId: 'w1',
+                  posture: 'auto-edit',
+                  model: null,
+                  thinking: null,
+                  threadMode: 'new',
+                  threadId: null,
+                  notify: 'attention',
+                  catchUp: true,
+                },
+              })
+            }}
+            style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}
+          >
+            预填
+          </Text>
         </View>
         <View style={{ flex: 1, minHeight: 0 }}>
           <AutomationsPage
@@ -238,6 +265,10 @@ function AutomationsApp() {
             activeWorkspaceId="w1"
             onOpenThread={() => undefined}
             onAddWorkspace={() => undefined}
+            request={() => request()}
+            onRequestConsumed={(id) => {
+              if (request()?.id === id) request.set(null)
+            }}
           />
         </View>
       </View>

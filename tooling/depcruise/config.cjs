@@ -316,11 +316,18 @@ module.exports = {
     {
       name: 'not-to-unresolvable',
       severity: 'error',
-      /* nsh 运行时不在 node_modules（类型由 nsh CLI 生成到 .nsh/types），图片/字体资产由 nsh 打包器解析。 */
+      /* nsh 运行时与本地 nshm 模块不在 node_modules（类型由 nsh CLI 生成到 .nsh/types），图片/字体资产由 nsh 打包器解析。 */
       from: {},
       to: {
         couldNotResolve: true,
-        pathNot: ['^bun:', '^electron$', '^nsh($|/)', '\\.(png|svg|woff2?|ttf|otf)$', '\\?(raw|url|asset)$'],
+        pathNot: [
+          '^bun:',
+          '^electron$',
+          '^nsh($|/)',
+          '^poietica-native$',
+          '\\.(png|svg|woff2?|ttf|otf)$',
+          '\\?(raw|url|asset)$',
+        ],
       },
     },
     {

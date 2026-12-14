@@ -33,3 +33,81 @@ test('thread context menu actions', async () => {
 
   expect(true).toBe(true)
 }, 60_000)
+
+test('thread view options filter archived and flatten groups', async () => {
+  const app = await open('./src/spikes/sidebar-app.tsx')
+  await app.setViewport(320, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('第一条对话')), { timeout: 10000 })
+
+  /* 默认隐藏已归档（原版 ARCHIVED_FILTER.hide），空项目仍留在按工作区分组里。 */
+  expect(app.texts().join(' | ')).not.toContain('已归档对话')
+  expect(app.layout('id:workspace-w2')).not.toBeNull()
+
+  await app.press('label:视图选项')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('筛选会话')), { timeout: 5000 })
+  const menuText = app.texts().join(' | ')
+  expect(menuText).toContain('分组方式')
+  expect(menuText).toContain('隐藏已归档')
+  expect(menuText).toContain('全部对话（显示已归档）')
+  expect(menuText).toContain('仅显示已归档')
+  const shot = await app.screenshot('.artifacts/pixel/nsh-sidebar-view-options.png')
+  expect(shot.byteLength).toBeGreaterThan(0)
+
+  await app.press('text:全部对话（显示已归档）')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('已归档对话')), { timeout: 5000 })
+  expect(app.texts().join(' | ')).toContain('第一条对话')
+
+  await app.press('label:视图选项')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('仅显示已归档')), { timeout: 5000 })
+  await app.press('text:仅显示已归档')
+  await app.waitUntil(() => !app.texts().some((text) => text.includes('第一条对话')), { timeout: 5000 })
+  expect(app.texts().join(' | ')).toContain('已归档对话')
+
+  await app.press('label:视图选项')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('隐藏已归档')), { timeout: 5000 })
+  await app.press('text:隐藏已归档')
+  await app.waitUntil(() => !app.texts().some((text) => text.includes('已归档对话')), { timeout: 5000 })
+
+  /* 单列表：合掉工作区组头，只留一列。 */
+  await app.press('label:视图选项')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('单列表')), { timeout: 5000 })
+  await app.press('text:单列表')
+  await app.waitUntil(() => app.layout('id:workspace-w1') === null, { timeout: 5000 })
+  expect(app.layout('id:workspace-w2')).toBeNull()
+  expect(app.texts().join(' | ')).toContain('第二条对话')
+}, 60_000)
+
+test('thread row hover actions pin and archive', async () => {
+  const app = await open('./src/spikes/sidebar-app.tsx')
+  await app.setViewport(320, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('第一条对话')), { timeout: 10000 })
+
+  await app.hover('id:thread-a')
+  await app.waitUntil(() => app.accessibility('label:固定') !== null, { timeout: 5000 })
+  await app.press('label:固定')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('pin a true')), { timeout: 5000 })
+
+  await app.hover('id:thread-b')
+  await app.waitUntil(() => app.accessibility('label:归档') !== null, { timeout: 5000 })
+  await app.press('label:归档')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('archive b')), { timeout: 5000 })
+}, 60_000)
+
+test('thread rows show pending, running and automation marks', async () => {
+  const app = await open('./src/spikes/sidebar-app.tsx')
+  await app.setViewport(320, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('等待审批的对话')), { timeout: 10000 })
+
+  /* 待答：[Warning dot] + 行尾短标签；短标签替换相对时间。 */
+  expect(app.accessibility('label:等待审批')?.label).toBe('等待审批')
+  const texts = app.texts().join(' | ')
+  expect(texts).toContain('待审批')
+  expect(texts).not.toContain('1 分钟前')
+
+  /* 运行中：环；定时任务来历：闹钟。 */
+  expect(app.accessibility('label:进行中')?.label).toBe('进行中')
+  expect(app.accessibility('label:定时任务')?.label).toBe('定时任务')
+
+  const shot = await app.screenshot('.artifacts/pixel/nsh-sidebar-thread-status.png')
+  expect(shot.byteLength).toBeGreaterThan(0)
+}, 60_000)

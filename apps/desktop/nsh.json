@@ -3,6 +3,11 @@
   "id": "com.poietica.Poietica",
   "version": "0.6.1",
   "build": 1,
+  "dependencies": {
+    "poietica-native": {
+      "path": "ext/poietica-native"
+    }
+  },
   "nsh": "0.9",
   "singleInstance": true,
   "appearance": "system",

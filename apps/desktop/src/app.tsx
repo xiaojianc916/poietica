@@ -1,4 +1,4 @@
-import { ConfirmDialog, color } from '@poietica/design-system/nsh'
+import { Banner, ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
@@ -80,7 +80,16 @@ export function PoieticaApp() {
 
   effect(() => {
     void data.start()
-    return () => data.dispose()
+    return () => {
+      updates.dispose()
+      data.dispose()
+    }
+  })
+
+  /* 偏好读回后按原版的 10 秒延迟排自动检查；开关值真假都不在这里重试。 */
+  effect(() => {
+    const preferences = data.preferences()
+    if (preferences !== null) updates.scheduleAutoCheck(preferences.updates.autoCheck)
   })
 
   /* 全应用 5px 滚动条（Electron 的 overlay 滚动条）：悬停/滚动时出现，颜色走主题的 scrollbar-thumb。 */
@@ -139,6 +148,10 @@ export function PoieticaApp() {
                 workspaceId: thread.workspaceId,
                 archived: thread.archived,
                 pinned: thread.pinned,
+                updatedAt: thread.updatedAt,
+                state: thread.state,
+                pendingInteraction: thread.pendingInteraction,
+                origin: thread.origin,
                 elapsed: relativeTime(thread.updatedAt),
               }))}
               activeThreadId={data.activeThreadId()}
@@ -194,6 +207,17 @@ export function PoieticaApp() {
         onAdd={(path) => void data.addWorkspace(path)}
       />
       <UpdateBanner updates={updates} />
+      <If when={data.notice()}>
+        {(notice) => (
+          <Banner
+            text={() => notice().text}
+            tone={() => notice().tone}
+            onDone={() => {
+              if (data.notice()?.id === notice().id) data.notice.set(null)
+            }}
+          />
+        )}
+      </If>
       <ConfirmDialog
         open={pendingRestart()}
         testID="restart-update-dialog"
@@ -254,13 +278,34 @@ function mainOf(data: AppData) {
 }
 
 function threadOf(data: AppData, session: ThreadSession) {
+  const thread = data.activeThread()
   return (
     <ThreadView
       session={session}
-      title={data.activeThread()?.title ?? '新对话'}
+      title={thread?.title ?? '新对话'}
       workspaceName={data.currentWorkspace()?.name ?? null}
       error={data.error()}
       draft={data.draft()}
+      pinned={thread?.pinned === true}
+      sessionId={thread?.sessionId ?? null}
+      onRename={(title) => {
+        if (thread !== null) void data.renameThread(thread.id, title)
+      }}
+      onSetPinned={(pinned) => {
+        if (thread !== null) void data.setThreadPinned(thread.id, pinned)
+      }}
+      onShare={() => {
+        if (thread !== null) void data.shareThread(thread.id)
+      }}
+      onExport={() => {
+        if (thread !== null) void data.exportThread(thread.id)
+      }}
+      onCopySessionId={() => {
+        if (thread !== null) void data.copySessionId(thread.id)
+      }}
+      onCreateAutomation={() => {
+        if (thread !== null) void data.createAutomationFromThread(thread.id)
+      }}
       onDraftChange={(text) => data.setDraft(text)}
     />
   )
@@ -475,7 +520,16 @@ function storageOf(data: AppData) {
 
 function aboutOf(data: AppData) {
   return (
-    <AboutPage core={data.core} coreState={data.status()} coreAttempt={data.core.attempt()} dataRoot={data.dataRoot} />
+    <AboutPage
+      core={data.core}
+      coreState={data.status()}
+      coreAttempt={data.core.attempt()}
+      dataRoot={data.dataRoot}
+      updates={{
+        autoCheck: () => data.preferences()?.updates.autoCheck ?? true,
+        onAutoCheckChange: (autoCheck) => void data.updatePreferences({ updates: { autoCheck } }),
+      }}
+    />
   )
 }
 
@@ -541,6 +595,10 @@ function automationsOf(data: AppData) {
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}
       onOpenThread={(threadId) => void data.openThread(threadId)}
       onAddWorkspace={() => data.openAddWorkspace()}
+      request={() => data.automationRequest()}
+      onRequestConsumed={(id) => {
+        if (data.automationRequest()?.id === id) data.automationRequest.set(null)
+      }}
     />
   )
 }

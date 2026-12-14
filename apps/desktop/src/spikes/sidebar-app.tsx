@@ -13,10 +13,45 @@ function SidebarApp() {
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 320, height: 800 }} restoreBounds={false}>
       <View style={{ width: 280, height: 800 }}>
         <Sidebar
-          workspaces={[{ id: 'w1', name: 'poietica', exists: true }]}
+          workspaces={[
+            { id: 'w1', name: 'poietica', exists: true },
+            { id: 'w2', name: '其他项目', exists: true },
+          ]}
           threads={[
-            { id: 'a', title: '第一条对话', workspaceId: 'w1', archived: false },
-            { id: 'b', title: '第二条对话', workspaceId: 'w1', archived: false },
+            { id: 'a', title: '第一条对话', workspaceId: 'w1', archived: false, updatedAt: 100 },
+            { id: 'b', title: '第二条对话', workspaceId: 'w1', archived: false, updatedAt: 200 },
+            { id: 'c', title: '已归档对话', workspaceId: 'w1', archived: true, updatedAt: 300 },
+            {
+              id: 'd',
+              title: '等待审批的对话',
+              workspaceId: 'w1',
+              archived: false,
+              updatedAt: 400,
+              state: 'awaiting',
+              pendingInteraction: 'approval',
+              origin: 'user',
+              elapsed: '1 分钟前',
+            },
+            {
+              id: 'e',
+              title: '运行中的对话',
+              workspaceId: 'w1',
+              archived: false,
+              updatedAt: 500,
+              state: 'running',
+              pendingInteraction: null,
+              origin: 'user',
+            },
+            {
+              id: 'f',
+              title: '定时任务对话',
+              workspaceId: 'w1',
+              archived: false,
+              updatedAt: 50,
+              state: 'idle',
+              pendingInteraction: null,
+              origin: 'automation',
+            },
           ]}
           activeThreadId={null}
           surface="home"

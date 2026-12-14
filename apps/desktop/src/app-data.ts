@@ -1,5 +1,7 @@
 import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui-nsh/session'
+import type { AutomationOpenRequest } from '@poietica/feature-automations/ui-nsh'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
+import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui-nsh/view'
 import {
   type ControlsPayload,
   type PaletteMcpServer,
@@ -22,7 +24,8 @@ import { PrSession } from '@poietica/feature-review/ui-nsh/pr'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
 import { WorkBuddySession } from '@poietica/feature-workbuddy/ui-nsh'
-import { setColorScheme, signal } from 'nsh'
+import { Clipboard, setColorScheme, signal } from 'nsh'
+import { NativeDialog } from 'poietica-native'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
@@ -46,7 +49,18 @@ export interface ThreadRow {
   readonly archived: boolean
   readonly updatedAt: number
   readonly state: string
+  readonly pendingInteraction?: string | null
+  readonly origin?: string
+  readonly posture?: string
+  readonly sessionId?: string | null
   readonly hasSession: boolean
+}
+
+/** 页面级一句话提示（原版 banners 的轻形状）：成功/失败各有语气，自己走。 */
+export interface AppNotice {
+  readonly id: number
+  readonly text: string
+  readonly tone?: 'success' | 'error'
 }
 
 export interface ProviderRow {
@@ -89,6 +103,9 @@ export class AppData {
   readonly defaultModel = signal<{ readonly provider: string; readonly id: string } | null>(null)
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
+  readonly notice = signal<AppNotice | null>(null)
+  /** 对话页头「创建定时任务」交给自动化页的一次预填打开请求。 */
+  readonly automationRequest = signal<AutomationOpenRequest | null>(null)
   readonly surface = signal<Surface>('home')
   readonly activeWorkspaceId = signal<string | null>(null)
   readonly addWorkspaceOpen = signal(false)
@@ -134,6 +151,8 @@ export class AppData {
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
+  #noticeSeq = 0
+  #automationRequestSeq = 0
 
   constructor(dataRoot?: string) {
     this.core = new CoreClient({ dataRoot, log: logger })
@@ -355,7 +374,8 @@ export class AppData {
 
   async refreshThreads(): Promise<void> {
     try {
-      const result = await this.core.request<{ threads: ThreadRow[] }>('threads.list', { includeArchived: false })
+      /* 侧栏的「隐藏 / 全部 / 只看已归档」在本地切换，一次拿全才能切档不掉行（原版按档换查询）。 */
+      const result = await this.core.request<{ threads: ThreadRow[] }>('threads.list', { includeArchived: true })
       this.threads.set(result.threads)
       this.error.set(null)
     } catch (error) {
@@ -796,6 +816,127 @@ export class AppData {
     }
   }
 
+  /** 一句话提示：同一时刻只挂一条，新的顶掉旧的就从 Banner 自己走。 */
+  notify(text: string, tone?: 'success' | 'error'): void {
+    this.#noticeSeq += 1
+    this.notice.set({ id: this.#noticeSeq, text, ...(tone === undefined ? {} : { tone }) })
+  }
+
+  /** 分享这一条：Core 用 omp /share 生成加密快照链接，生成后进剪贴板。 */
+  async shareThread(threadId: string): Promise<void> {
+    const thread = this.threads().find((row) => row.id === threadId)
+    if (thread === undefined) return
+    if (thread.hasSession !== true) {
+      this.notify('对话还没有内容，先把第一句话说出去')
+      return
+    }
+    try {
+      const result = await this.core.request<{ url: string; truncated: boolean }>('threads.share', { threadId })
+      await Clipboard.writeText(result.url)
+      this.notify(result.truncated ? '会话链接已复制（内容较大，分享时已裁掉部分内容）' : '会话链接已复制', 'success')
+    } catch (error) {
+      logger.warn('thread share failed', { threadId, error: stringify(error) })
+      this.notify(`分享会话失败：${stringify(error)}`, 'error')
+    }
+  }
+
+  /** 导出会话为 Markdown：系统保存框（TSX 没有保存路径 API，走 poietica-native 的一行转发），写文件交 Core。 */
+  async exportThread(threadId: string): Promise<void> {
+    const thread = this.threads().find((row) => row.id === threadId)
+    if (thread === undefined) return
+    let targetPath: string | null
+    try {
+      targetPath = await NativeDialog.pickMarkdownPath('导出会话', markdownFileName(thread.title))
+    } catch (error) {
+      logger.warn('export thread: save dialog failed', { threadId, error: stringify(error) })
+      this.notify(`打开保存对话框失败：${stringify(error)}`, 'error')
+      return
+    }
+    if (targetPath === null) return
+    try {
+      await this.core.request('threads.export', { threadId, format: 'markdown', targetPath })
+      this.notify('已导出', 'success')
+    } catch (error) {
+      logger.warn('export thread failed', { threadId, error: stringify(error) })
+      this.notify(`导出会话失败：${stringify(error)}`, 'error')
+    }
+  }
+
+  /** 复制 omp 签发的 Session ID（omp --resume <id> 认它）。 */
+  async copySessionId(threadId: string): Promise<void> {
+    const thread = this.threads().find((row) => row.id === threadId)
+    const sessionId = thread?.sessionId ?? null
+    if (sessionId === null || sessionId === '') {
+      this.notify('这条对话还没有 Session ID，先发一句话')
+      return
+    }
+    try {
+      await Clipboard.writeText(sessionId)
+      this.notify('Session ID 已复制', 'success')
+    } catch (error) {
+      logger.warn('session id copy failed', { threadId, error: stringify(error) })
+      this.notify('复制失败，请重试', 'error')
+    }
+  }
+
+  /** 从这条对话派生一个定时任务草稿（照原版 prefillFromThread），再切到自动化页的编辑器。 */
+  async createAutomationFromThread(threadId: string): Promise<void> {
+    const thread = this.threads().find((row) => row.id === threadId)
+    if (thread === undefined) return
+    const prompt = await this.#firstUserPrompt(threadId)
+    this.#automationRequestSeq += 1
+    this.automationRequest.set({
+      id: this.#automationRequestSeq,
+      draft: {
+        title: thread.title === '' ? '未命名定时任务' : thread.title.slice(0, 80),
+        prompt: prompt ?? '',
+        schedule: { cron: DEFAULT_SCHEDULE, at: null, timeZone: localTimeZone() },
+        workspaceId: thread.workspaceId,
+        posture: postureOf(thread.posture),
+        model: null,
+        thinking: null,
+        threadMode: 'new',
+        threadId: null,
+        notify: 'attention',
+        catchUp: true,
+      },
+    })
+    this.navigate('automations')
+  }
+
+  /** 读首条用户消息：最多往前翻 10 页，读不到就写空串（预填失败不挡编辑器打开）。 */
+  async #firstUserPrompt(threadId: string): Promise<string | null> {
+    const args = { threadId, agentId: 'main' }
+    let subscribed = false
+    try {
+      const first = await this.core.request<{ page: TimelinePageLike }>('timeline.subscribe', args)
+      subscribed = true
+      let page = first.page
+      for (let turn = 0; turn < 10; turn += 1) {
+        const prompt = promptIn(page.items)
+        if (prompt !== null || page.hasMoreOlder !== true) return prompt
+        const beforeTurnId = firstTurnIdOf(page.items)
+        if (beforeTurnId === undefined) return null
+        const older = await this.core.request<{ page: TimelinePageLike }>('timeline.page', {
+          ...args,
+          beforeTurnId,
+        })
+        page = older.page
+      }
+    } catch (error) {
+      logger.warn('automation prefill: first user prompt failed', { threadId, error: stringify(error) })
+    } finally {
+      if (subscribed) {
+        try {
+          await this.core.request('timeline.unsubscribe', args)
+        } catch (error) {
+          logger.warn('automation prefill: timeline unsubscribe failed', { threadId, error: stringify(error) })
+        }
+      }
+    }
+    return null
+  }
+
   async archiveThread(threadId: string): Promise<void> {
     try {
       await this.core.request('threads.setArchived', { threadId, archived: true })
@@ -857,6 +998,48 @@ export class AppData {
   #disposeSession(): void {
     this.session()?.dispose()
   }
+}
+
+interface TimelinePageLike {
+  readonly items: readonly unknown[]
+  readonly hasMoreOlder?: boolean
+}
+
+function promptIn(items: readonly unknown[]): string | null {
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null) continue
+    const record = item as { kind?: unknown; origin?: unknown; prompt?: unknown }
+    if (record.kind !== 'turn') continue
+    const origin = record.origin
+    const kind = typeof origin === 'object' && origin !== null ? (origin as { kind?: unknown }).kind : undefined
+    if ((kind === undefined || kind === 'user') && typeof record.prompt === 'string' && record.prompt.trim() !== '') {
+      return record.prompt
+    }
+  }
+  return null
+}
+
+function firstTurnIdOf(items: readonly unknown[]): string | undefined {
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null) continue
+    const record = item as { kind?: unknown; turnId?: unknown }
+    if (record.kind === 'turn' && typeof record.turnId === 'string') return record.turnId
+  }
+  return undefined
+}
+
+function postureOf(value: string | undefined): 'ask' | 'auto-edit' | 'full-access' {
+  return value === 'ask' || value === 'full-access' ? value : 'auto-edit'
+}
+
+/** 保存框的默认文件名：Windows 文件名里不能出现的字符换成下划线，空标题退「对话」。 */
+function markdownFileName(title: string): string {
+  const base =
+    title
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .trim()
+      .slice(0, 80) || '对话'
+  return `${base}.md`
 }
 
 function stringify(error: unknown): string {
