@@ -2,6 +2,8 @@
  * nsh 设计系统入口：基础原语、令牌读取与图标资产。
  * 与 DOM 版共用同一份颜色令牌（由 tooling/nsh/tokens.ts 生成到 ./theme）。
  */
+export * from './banner'
+export * from './brand-mark'
 export * from './button'
 export * from './cn'
 export * from './confirm'

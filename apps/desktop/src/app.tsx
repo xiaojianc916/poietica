@@ -26,13 +26,16 @@ import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { Dock, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
-import { effect, Notifications, openUrl, Picker, signal, Text, View } from 'nsh'
+import { appInfo, effect, fpsEnabled, Notifications, openUrl, Picker, setFpsEnabled, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData, type DockPaneId } from './app-data'
 import { KEYMAP_COMMANDS } from './keymap-commands'
+import { UpdateBanner } from './update-banner'
+import { UpdateController } from './update-controller'
 
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
+const REPOSITORY_URL = 'https://github.com/xiaojianc916/poietica'
 
 /* 设置导航照 Electron 的段与 order：应用段（通用/外观）在前，agent 段（模型/用量）在后。 */
 const SETTINGS_GROUPS = [
@@ -66,11 +69,14 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 
 export function PoieticaApp() {
   const data = new AppData()
+  const updates = new UpdateController()
   const pendingDelete = signal<string | null>(null)
   const askDelete = (threadId: string) => {
     if (data.preferences()?.general.confirmBeforeDelete === true) pendingDelete.set(threadId)
     else void data.deleteThread(threadId)
   }
+  /* 「重启并安装」在有对话运行时先问一句：重启会掐断它们，这个代价必须由人确认。 */
+  const pendingRestart = signal(false)
 
   effect(() => {
     void data.start()
@@ -146,7 +152,26 @@ export function PoieticaApp() {
               onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
               onArchive={(threadId) => void data.archiveThread(threadId)}
               onDelete={askDelete}
-              onHelp={() => void openUrl(DOCS_URL)}
+              docsUrl={DOCS_URL}
+              repositoryUrl={REPOSITORY_URL}
+              updatePhase={() => updates.phase()}
+              onCheckUpdate={() => {
+                /* 待重启那一档点下去就是安装（存档好的字节就在盘上，重新检查只会拿到同一个版本）；
+                 * 其余一律重新检查。 */
+                if (updates.phase() === 'ready') {
+                  if ((data.session()?.running() ?? false) === false) void updates.install()
+                  else pendingRestart.set(true)
+                  return
+                }
+                void updates.check(true)
+              }}
+              onOpenDevtools={() => {
+                /* nsh 没有 Electron 的 DevTools。开发运行把性能监视器打开（帧率、丢帧、内存），
+                 * 那是这个运行时唯一的内建诊断面；打包版里这一行什么都不做。 */
+                if (!appInfo().development) return
+                setFpsEnabled(!fpsEnabled())
+              }}
+              onOpenUrl={(url) => void openUrl(url)}
               onNavigate={(surface) => data.navigate(surface)}
             />
           )
@@ -167,6 +192,20 @@ export function PoieticaApp() {
         open={data.addWorkspaceOpen()}
         onClose={() => data.closeAddWorkspace()}
         onAdd={(path) => void data.addWorkspace(path)}
+      />
+      <UpdateBanner updates={updates} />
+      <ConfirmDialog
+        open={pendingRestart()}
+        testID="restart-update-dialog"
+        title="重启并安装"
+        description="有对话正在运行，重启将中断它们。"
+        confirmLabel="重启并安装"
+        destructive
+        onClose={() => pendingRestart.set(false)}
+        onConfirm={() => {
+          pendingRestart.set(false)
+          void updates.install()
+        }}
       />
       <ConfirmDialog
         open={pendingDelete() !== null}

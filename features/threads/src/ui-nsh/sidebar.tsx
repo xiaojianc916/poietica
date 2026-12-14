@@ -11,6 +11,7 @@ import {
   TextField,
 } from '@poietica/design-system/nsh'
 import { Overlay, signal, Text, View } from 'nsh'
+import { HelpMenu, type UpdatePhase } from './help-menu'
 
 /*
  * 侧栏：导航行、项目栏（标题 + 搜索/视图选项/添加）、工作区组头与会话行、底部帮助/设置。
@@ -83,7 +84,13 @@ export interface SidebarProps {
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
   readonly onDelete?: (threadId: string) => void
-  readonly onHelp?: () => void
+  /** 帮助菜单那四行（原版 sidebar-footer.tsx 的 HelpMenu）。 */
+  readonly docsUrl?: string
+  readonly repositoryUrl?: string
+  readonly updatePhase?: () => UpdatePhase
+  readonly onCheckUpdate?: () => void
+  readonly onOpenDevtools?: () => void
+  readonly onOpenUrl?: (url: string) => void
   readonly onNavigate?: (
     surface: 'review' | 'automations' | 'files' | 'usage' | 'browser' | 'models' | 'settings',
   ) => void
@@ -324,7 +331,14 @@ export function Sidebar(props: SidebarProps) {
         }}
       >
         <View style={{ flex: 1 }} />
-        <HeaderButton icon="CircleQuestionMark" label="帮助" active={false} onPress={() => props.onHelp?.()} />
+        <HelpMenu
+          docsUrl={props.docsUrl ?? ''}
+          repositoryUrl={props.repositoryUrl ?? ''}
+          updatePhase={() => props.updatePhase?.() ?? 'idle'}
+          onCheckUpdate={() => props.onCheckUpdate?.()}
+          onOpenDevtools={() => props.onOpenDevtools?.()}
+          onOpenUrl={(url) => props.onOpenUrl?.(url)}
+        />
         <HeaderButton
           icon="Settings"
           label="设置"

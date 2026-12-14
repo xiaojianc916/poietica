@@ -64,6 +64,13 @@ export interface AppMenuItemProps {
   /** 选完不收起（时刻那两列：选完继续微调）。 */
   closeOnSelect?: boolean
   style?: StyleProp<ViewStyle>
+  /**
+   * 行间那 2px（原版卡面 `gap-0.5`）。默认给；一张卡里的最后一行报 false，免得卡底多一条。
+   *
+   * 为什么不是卡面的 `gap`：nsh 的 Menu 弹层不认 popupStyle 上的 `gap`（实测行间恒为 0），
+   * 那份呼吸只能落在行自己身上。
+   */
+  spacing?: boolean
   testID?: string
 }
 
@@ -88,6 +95,7 @@ export function AppMenuItem(props: AppMenuItemProps) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 8,
+          ...(props.spacing === false ? {} : { marginBottom: 1 }),
         },
         props.style,
       ]}
@@ -100,6 +108,17 @@ export function AppMenuItem(props: AppMenuItemProps) {
   )
 }
 
-export function AppMenuSeparator() {
-  return <MenuSeparator style={{ height: 0.5, backgroundColor: color('menu-border'), marginVertical: 4 }} />
+/*
+ * 分隔线：0.5 高、横贯整卡（原版 `-mx-1` 抹掉卡面那 4px 内边距）。
+ *
+ * 上 4 / 下 6：原版是 `my-1`（4）；下方那 2 是卡面 `gap-0.5` 的一半 —— nsh 的 Menu 弹层不认
+ * popupStyle 的 `gap`（实测行间恒为 0），那份呼吸由 `AppMenuItem` 的 marginBottom 补，
+ * 而线两侧各要一份，所以下边多给 2。
+ */
+export function AppMenuSeparator(props: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <MenuSeparator
+      style={[{ height: 0.5, backgroundColor: color('menu-border'), marginTop: 4, marginBottom: 6 }, props.style]}
+    />
+  )
 }
