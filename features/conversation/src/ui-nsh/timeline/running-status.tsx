@@ -1,5 +1,6 @@
 import { color } from '@poietica/design-system/nsh'
-import { effect, Image, pixelRatio, signal, Text, View } from 'nsh'
+import { effect, Image, pixelRatio, signal, View } from 'nsh'
+import { ShimmerText } from './shimmer-text'
 import { WHALE_TAIL } from './whale-tail.generated'
 
 /*
@@ -57,16 +58,14 @@ export function RunningStatus(props: RunningStatusProps) {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: pointsGap() }}>
         <WhaleTail />
-        <Text
+        <ShimmerText
+          active
+          base={color('cp-deep-diving')}
+          sweep={color('cp-deep-diving-shimmer')}
           testID="running-status-text"
-          style={{
-            fontSize: 12,
-            lineHeight: 15,
-            color: color('cp-deep-diving'),
-          }}
-        >
-          {durationLabel(elapsed())}
-        </Text>
+          text={durationLabel(elapsed())}
+          textStyle={{ fontSize: 12, lineHeight: 15, fontVariant: ['tabular-nums'] }}
+        />
       </View>
     </View>
   )

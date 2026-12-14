@@ -454,11 +454,11 @@ export class ThreadSession {
       .map(submissionRow)
       .filter((row): row is NonNullable<ReturnType<typeof submissionRow>> => row !== undefined)
     /*
-     * 提交气泡插在**开头**，不是贴在末尾（原版 withSubmissionRows 的 `[...items, ...active.items]`）。
-     * 贴末尾会让「我刚发的那句话」跑到上一轮的过程与回答下面 —— 读起来像时间倒流。
-     * 它在最前也与真实投影里「用户消息放最前」同形，换成真轮的那一帧 DOM 才不跳。
+     * 原版插在**当前活跃轮的开头**（withSubmissionRows 的 `[...items, ...active.items]`）：active 只装尚未封口的
+     * 那一轮，之前的历史轮早已在 sealed 前缀里，所以视觉上是接在旧对话后面。这里的 rows 把历史与当前轮摊平了，
+     * 待落地的提交就是当前轮的第一格 —— 接在末尾才是同一个位置；放最前面会跑到整段历史之前、滚到底根本看不见。
      */
-    this.rows.set([...pending, ...base])
+    this.rows.set([...base, ...pending])
   }
 }
 

@@ -1149,3 +1149,22 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
   - 无网络场景由单测钉住：阻塞 `/v3/config` 时 `service.start()` 仍 <500ms 返回，后台刷新完成后模型目录才更新。
 - **窗口记忆实测**：用 Win32 `MoveWindow` 把窗口挪到 120/80、1100×720 后退出重开，恢复为同一组边界（120/80、1100×720），随后改回 207/107、1280×861。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` **47/47** 通过；`bun run core:build` 通过（新 Core 已替换 dist）；`bun run all` 全绿（2873 pass / 1 skip / 0 fail）。
+
+## timeline 复刻修复：流式 / 思考扫光 / 过程组 / 气泡（2026-12-15）
+
+用户指出用户气泡不显示、思考没有扫光且多出脑袋图标、流式不到位、命令首次点击不展开、组内行距过松、异常停止不收起。逐条查到底层后修的是同一类根因加各自动画/几何问题。
+
+- **根因一：List 格子里的组件每次更新被重建**（`thread-view.tsx`）：`TranscriptRow` 用普通三元 `isGroup(props.row) ? <ProcessGroupRow/> : <RowBody/>`。NSH 文档明确：JSX 里的普通 JavaScript 表达式每次依赖变化都会重建元素；`If` / `Each` 才保留同一分支。结果每个流式 delta 都把 `RowBody` → `AssistantMessageRow` → `StreamingProse` / `RollingThought` 连同状态一起重挂，波淡入、滚动、换句都不可能活过一帧。改成 `<If when={isGroup(props.row)} else={<RowBody/>}>` 后，`timeline.test.tsx` 单用例从 17s 降到 3.7s（不再反复挂载），流式命令进同一实例更新。
+- **根因二：List 复用时不能抄 props 到局部**：`RowBody` 的 `const row = props.row` + `switch(row.kind)` 改为 `If` 按 kind 渲染的 `UserMessageRow / AssistantMessageRow / NoticeRowView / ToolCard / SealView`，每一支都读响应式 `props.row`；`ProcessGroupRow` 的 `const group = props.group`、`SealView` 的 `canCollapse/id` 同样改成现读。组从「只有思考」原地长成「思考 + 两条工具」时成员第一次点击就能展开。
+- **用户气泡**（`timeline/thread-session.ts` / `thread-view.tsx`）：待落地的提交行原来插在**整条 rows 的最前**，旧对话一长，新气泡跑到历史顶部、视口底部看不到。原版 `withSubmissionRows` 插在 `active` 当前轮的开头，历史轮在 sealed 前缀里；NSH 摊平后就是接在 `base` 之后。现改为 `[...base, ...pending]`；气泡本体保持 14/23.1、padding 10×14、radius-xl、max 512、用户底色，另补上定时任务系统条。动态测试断言新消息 y 坐标在旧回答之后。
+- **思考组头**（`timeline/group.ts` / `ProcessGroupRow`）：纯思考组现在是原版那一条**不可点、无箭头、无图标**的 `RollingThought` 行 —— 去掉自加的 `Brain` 图标；组有工具且当前 live 成员是思考时同样不画图标，落在运行中的工具上才用首条工具的字形。组模型新增 `liveThought/liveTool`，按原版 `liveMemberOf` 倒找最后一条 streaming thought 或在飞工具，不再拿最后一段已落定思考冒充现场。落定账目按原版 `sayFamilySummary` 口径：「读取 1 个文件，运行 1 条命令」。
+- **思考滚动 + 换句 + 扫光**（`timeline/rolling-thought.tsx` / `wave-plan.ts` / `shimmer-text.tsx`）：
+  - 通过 `@poietica/conversation-kit/thought-sentence`（新增纯子路径导出，无 React 依赖）用原版按句切分：同一句 key 不变、原地增长；出现下一句才换。
+  - 用 `width: 'max-content'` 的隐藏测量副本量自然宽度（之前量到的是被容器夹断的 768，导致直接省略号 + 裁掉开头），容器裁切，溢出时 baseX 把右端连同 2.5em 尾巴钉在右边；新字拉长时用原生 `translateX` 把布局左移补回再滑完；换句时旧句上移淡出、新句自下移入（260ms 原生 View 动画）。
+  - **扫光**：当前 Windows dev host 上 GPU Shader 实测不画（最小红 Shader 探针截图全白），`ShaderEffect` 不可用；改为纯原生 View 叠层：底字 base 色 + 同字形 sweep 色副本，副本放在 50% 字宽的移动窗口里，窗口用 `maskImage: linear-gradient(transparent → black → transparent)` 裁出光带，由 AnimatedValue 每 2s 从 -50% 扫到 100%。思考占位、运行中工具行、组头运行行、底部「深度求索中」共用此组件；测试隔 900ms 两张截图不同像素，证明扫光在动。
+- **流式正文波浪**（`timeline/streaming-prose.tsx`）：新写 `StreamingProse`，用 `TextView.parse` 得到同一份文档结构；段落 / 标题 / 列表 / 引用 / 围栏代码用自绘原生 Text + 现有 CodeBlock，新到的字按与思考同一套 `planWave` 参数（fade 320ms、step 30ms、spread 240ms、每批 ≤24 段）错开淡入；`AssistantMessageRow` 在流式期间（及结束后的 420ms lingering）挂它，平时仍用完整能力 TextView。
+  - **实测约束**：NSH 原生 Text 的嵌套 span 忽略 `opacity` / `AnimatedNode` 颜色（探针截图可复现），且 `Each` 放在 Text 内不会可靠重绘已存在的 span。所以波浪用 33ms 的间隔更新静态 `color-mix(… alpha%, transparent)`（令牌是 oklch/color-mix，不能按 hex 拆），Text 内一律用普通 `.map()` 重建带 key 的 span，不用 `Each`；淡完整批字符并回普通文本。段进度以定时 tick 累计而非墙钟，手动时钟测试也可推进。
+  - 复杂块（表格 / 图片 / 公式 / details / custom）在流式期间退回 TextView 直出，不冒自绘的风险；流式文本无表格/图片时与完成后 TextView 切换无功能缺口。
+- **工具展开与间距**（`ToolCard` / `ProcessGroupRow`）：组内成员不再套 feed 行的上下 4pt `paddingVertical`，组间距按原版 `--cp-timeline-group-gap` 收紧为 2pt、首成员上距 2pt、上限 15rem 自滚动；展开状态仍在 `ThreadView` 外部按 key 存，`If` 分支稳定后第一次点组头→成员、第一次点成员→抽屉即生效（动态测试断言两条工具行间隙 ≤3pt）。
+- **异常停止也收起**（`events.ts` / `thread-view.tsx`）：按用户本轮验收要求，`sealHides` 不再只管 `completed`，`aborted/error` 也默认收起，点封条再展开；同时 `sealEvent` 把本轮仍 running 的工具改为 done/error、把 streaming 帧停下，避免封条后组头还停在「运行 echo …」的残余在飞态。这是相对原版 `pinnedOpen`（aborted/error 永远摊开）的有意偏差，以用户明确反馈为准，记在此处。
+- **门禁**：新增 `apps/desktop/timeline.test.tsx`（真实 ThreadSession + 假 Core 逐事件驱动：发送气泡位置、动态组首次展开、流式视图挂载与淡完颜色、异常停止默认收起/点开、占位扫光两帧像素不同）与 `timeline-live-app.tsx` 夹具；NSH Windows 套件 **50/50** 通过；`bun run all` 全绿（2873 pass / 1 skip / 0 fail，含 typecheck、format:check、lint、Bun 测试）。

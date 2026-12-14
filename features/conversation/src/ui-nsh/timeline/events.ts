@@ -22,6 +22,7 @@ export interface TimelineEvent {
   readonly ids?: readonly string[]
   readonly runId?: string
   readonly outcome?: string
+  readonly durationMs?: number
   readonly error?: string
 }
 
@@ -86,7 +87,7 @@ function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
   const frame = event.frame
   if (frame === undefined) return state
   const turn = turnOf(state, event.turnId)
-  const next = applyFrame(turn, frame, event.type === 'item.failed')
+  const next = applyFrame(turn, frame, event.type === 'item.failed', event.type === 'item.started')
   if (next === undefined) return state
   return {
     ...state,
@@ -96,14 +97,14 @@ function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
   }
 }
 
-function applyFrame(turn: number, frame: Frame, failed: boolean): Row | undefined {
+function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolean): Row | undefined {
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
         ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [] }
-        : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: false }
+        : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: started }
     case 'thinking':
-      return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: false }
+      return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: started }
     case 'notice':
       return { kind: 'notice', key: frame.frameId, turn, level: frame.level, text: frame.message }
     case 'tool':
@@ -175,25 +176,38 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   const hasProcess = state.rows.some((row) => row.turn === turn && (row.kind === 'thinking' || row.kind === 'tool'))
   if (!hasProcess) return state
   const key = `seal:${turnId}`
+  const outcome = outcomeOfRun(event.outcome)
+  /* 轮一收口，这轮里还挂着「运行/流式」的行就地落定：封条后不能再闪，组头退回账目（原版 isInFlight 随本轮结束而灭）。 */
+  const settled = state.rows.map((row) => {
+    if (row.turn !== turn) return row
+    if (row.kind === 'tool' && row.state === 'running')
+      return { ...row, state: outcome === 'error' ? 'error' : 'done' } as const
+    if ((row.kind === 'thinking' || row.kind === 'assistant') && row.streaming)
+      return { ...row, streaming: false } as const
+    return row
+  })
+  const existing = settled.findIndex((row) => row.key === key)
+  const oldSeal = existing === -1 ? undefined : settled[existing]
+  const durationMs = event.durationMs ?? (oldSeal?.kind === 'seal' ? oldSeal.durationMs : undefined)
   const seal: SealRow = {
     kind: 'seal',
     key,
     turn,
     turnId,
-    outcome: outcomeOfRun(event.outcome),
+    outcome,
     hasProcess,
+    ...(durationMs === undefined ? {} : { durationMs }),
   }
-  const existing = state.rows.findIndex((row) => row.key === key)
   if (existing !== -1) {
-    const rows = state.rows.slice()
+    const rows = settled.slice()
     rows[existing] = seal
     return { ...state, rows }
   }
 
-  const userAt = state.rows.findIndex((row) => row.key === `turn:${turnId}`)
-  const firstOfTurn = state.rows.findIndex((row) => row.turn === turn)
-  const at = userAt !== -1 ? userAt + 1 : firstOfTurn !== -1 ? firstOfTurn : state.rows.length
-  return { ...state, rows: [...state.rows.slice(0, at), seal, ...state.rows.slice(at)] }
+  const userAt = settled.findIndex((row) => row.key === `turn:${turnId}`)
+  const firstOfTurn = settled.findIndex((row) => row.turn === turn)
+  const at = userAt !== -1 ? userAt + 1 : firstOfTurn !== -1 ? firstOfTurn : settled.length
+  return { ...state, rows: [...settled.slice(0, at), seal, ...settled.slice(at)] }
 }
 
 function outcomeOfRun(outcome: string | undefined): SealRow['outcome'] {

@@ -1,13 +1,28 @@
 import { color, Icon, points, TextField } from '@poietica/design-system/nsh'
 import { Composer } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
-import { Clipboard, colorScheme, Image, List, type ListRef, Overlay, Scroll, signal, Text, View } from 'nsh'
+import {
+  Clipboard,
+  colorScheme,
+  effect,
+  Image,
+  List,
+  type ListRef,
+  Overlay,
+  reduceMotion,
+  Scroll,
+  signal,
+  Text,
+  View,
+} from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ThreadTitleMenu } from './thread-title-menu'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
-import type { InteractionJSON, Row, SealRow, ToolRow } from './timeline/model'
+import type { AssistantRow, InteractionJSON, NoticeRow, Row, SealRow, ToolRow, UserRow } from './timeline/model'
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
+import { ShimmerText } from './timeline/shimmer-text'
+import { StreamingProse } from './timeline/streaming-prose'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
@@ -713,6 +728,8 @@ function stringField(value: unknown, ...keys: readonly string[]): string | undef
  */
 interface ToolCardProps {
   readonly row: ToolRow
+  /** 组内成员与组头同一起点、行距收紧到 2pt；单独的 feed 行才留 4pt 上下内边距。 */
+  readonly inGroup?: boolean
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
   readonly onOpenImage: (src: string) => void
@@ -734,7 +751,7 @@ function ToolCard(props: ToolCardProps) {
         : color('cp-timeline-quiet-text')
 
   return (
-    <View style={{ paddingVertical: GLYPH_GAP }}>
+    <View style={{ paddingVertical: props.inGroup === true ? 0 : GLYPH_GAP }}>
       <View
         testID={`tool-${props.row.key}`}
         role="button"
@@ -747,12 +764,15 @@ function ToolCard(props: ToolCardProps) {
         style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
         <Icon name={toolIcon(props.row.name)} color={ink()} />
-        <Text
+        <ShimmerText
+          active={props.row.state === 'running'}
+          base={props.row.state === 'running' ? color('cp-timeline-quiet-text') : ink()}
+          sweep={color('cp-ink')}
+          shrink
           testID={`tool-label-${props.row.key}`}
-          style={{ flexShrink: 1, fontSize: 14, lineHeight: 24, numberOfLines: 1, color: ink() }}
-        >
-          {toolLine(props.row.name, props.row.input)}
-        </Text>
+          text={toolLine(props.row.name, props.row.input)}
+          textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
+        />
         <View
           testID={`tool-chevron-${props.row.key}`}
           style={{
@@ -1227,9 +1247,25 @@ function TranscriptRow(
   return (
     <View style={{ width: '100%', paddingHorizontal: GUTTER, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: GRID }}>
-        {isGroup(props.row) ? (
+        {/* 用 If 而不是三元：三元在每次 row 更新时重建元素，会把过程组 / 流式子组件连同动画状态一起重挂。 */}
+        <If
+          when={isGroup(props.row)}
+          else={
+            <RowBody
+              row={props.row as Row}
+              toolState={props.toolState}
+              hoveredTool={props.hoveredTool}
+              sealOpen={props.sealOpen}
+              onOpenImage={props.onOpenImage}
+              onToggleSeal={props.onToggleSeal}
+              onToggleTool={props.onToggleTool}
+              onChooseToolTab={props.onChooseToolTab}
+              onHoverTool={props.onHoverTool}
+            />
+          }
+        >
           <ProcessGroupRow
-            group={props.row}
+            group={props.row as ProcessGroup}
             toolState={props.toolState}
             hoveredTool={props.hoveredTool}
             onOpenImage={props.onOpenImage}
@@ -1239,19 +1275,7 @@ function TranscriptRow(
             sealOpen={props.sealOpen}
             onToggleSeal={props.onToggleSeal}
           />
-        ) : (
-          <RowBody
-            row={props.row}
-            toolState={props.toolState}
-            hoveredTool={props.hoveredTool}
-            sealOpen={props.sealOpen}
-            onOpenImage={props.onOpenImage}
-            onToggleSeal={props.onToggleSeal}
-            onToggleTool={props.onToggleTool}
-            onChooseToolTab={props.onChooseToolTab}
-            onHoverTool={props.onHoverTool}
-          />
-        )}
+        </If>
       </View>
     </View>
   )
@@ -1269,94 +1293,137 @@ function ProcessGroupRow(
     readonly group: ProcessGroup
   },
 ) {
-  const group = props.group
-  const state = () => props.toolState()[group.key] ?? CLOSED_TOOL
-  const hovering = () => props.hoveredTool() === group.key
-  const summary = () => groupSummary(group)
-  const glyph = () => (group.tools.length === 0 ? 'Brain' : toolIcon(group.tools[0]?.name ?? ''))
-  const additions = () => group.tools.reduce((sum, tool) => sum + diffCount(tool, 'add'), 0)
-  const deletions = () => group.tools.reduce((sum, tool) => sum + diffCount(tool, 'del'), 0)
+  /* 不能把 props.group 抄进局部变量：格子复用或同一组原地长大时，读它要在绑定里现读。 */
+  const group = () => props.group
+  const state = () => props.toolState()[group().key] ?? CLOSED_TOOL
+  const hovering = () => props.hoveredTool() === group().key
+  const summary = () => groupSummary(group())
+  const liveThought = () => group().liveThought
+  const liveTool = () => group().liveTool
+  const thinking = () => liveThought() !== null
+  const glyph = () => toolIcon(group().tools[0]?.name ?? '')
+  const additions = () => group().tools.reduce((sum, tool) => sum + diffCount(tool, 'add'), 0)
+  const deletions = () => group().tools.reduce((sum, tool) => sum + diffCount(tool, 'del'), 0)
+  const testKey = () => group().key.split(':').join('-')
+  const rowWidth = () => (thinking() ? GRID : TOOL_MAX)
+  const labelColor = () =>
+    hovering() || group().live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text')
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
-      <View
-        testID={`group-${group.key.split(':').join('-')}`}
-        role="button"
-        accessibilityLabel={summary()}
-        accessibilityState={{ expanded: state().open }}
-        onPress={() => props.onToggleTool(group.key)}
-        onMouseEnter={() => props.onHoverTool(group.key)}
-        onMouseLeave={() => props.onHoverTool(null)}
-        style={{
-          minHeight: 24,
-          maxWidth: TOOL_MAX,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          alignSelf: 'flex-start',
-        }}
-      >
-        <Icon name={glyph()} color={color('cp-timeline-quiet-text')} />
-        {/*
-         * 思考在流时组头显示模型原话并滚动（原版 RollingLine）；否则报账目。
-         * 放得下时滚动行自己不动，与「从头显示、末尾省略号」同一档观感。
-         */}
-        <If when={group.live && group.thought !== ''}>
-          <RollingThought contentKey={group.key} text={group.thought} following={group.live} />
-        </If>
-        <If when={!group.live || group.thought === ''}>
-          <Text
-            testID={`group-label-${group.key.split(':').join('-')}`}
-            style={{
-              flexShrink: 1,
-              fontSize: 14,
-              lineHeight: 23.1,
-              numberOfLines: 1,
-              color: hovering() || group.live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text'),
-            }}
-          >
-            {summary()}
-          </Text>
-        </If>
-        <If when={additions() > 0}>
-          <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-added-text') }}>+{additions()}</Text>
-        </If>
-        <If when={deletions() > 0}>
-          <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-removed-text') }}>−{deletions()}</Text>
-        </If>
+      {/* 纯思考：原版只画 RollingLine，没有按钮、没有图标、没有箭头、不可折叠 —— 它只是一格正在刷新的现场。 */}
+      <If when={group().tools.length === 0}>
         <View
+          testID={`group-${testKey()}`}
           style={{
-            width: 16,
-            height: 16,
+            minHeight: 24,
+            maxWidth: GRID,
+            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
-            rotate: state().open ? 0 : -90,
-            opacity: hovering() || state().open ? 1 : 0,
+            alignSelf: 'flex-start',
           }}
         >
-          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+          <RollingThought frameKey={liveThought()?.key ?? ''} text={liveThought()?.text ?? ''} />
         </View>
-      </View>
+      </If>
 
-      <If when={state().open}>
+      <If when={group().tools.length > 0}>
+        <View
+          testID={`group-${testKey()}`}
+          role="button"
+          accessibilityLabel={summary()}
+          accessibilityState={{ expanded: state().open }}
+          onPress={() => props.onToggleTool(group().key)}
+          onMouseEnter={() => props.onHoverTool(group().key)}
+          onMouseLeave={() => props.onHoverTool(null)}
+          style={{
+            minHeight: 24,
+            maxWidth: rowWidth(),
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            alignSelf: 'flex-start',
+          }}
+        >
+          {/* 思考在流时原版不给图标（这行本身在换字，再挂一枚不动的字形读起来像「有东西在动」）；落在工具上才显示首条工具的字形。 */}
+          <If when={!thinking()}>
+            <Icon name={glyph()} color={color('cp-timeline-quiet-text')} />
+          </If>
+          <If when={thinking()}>
+            <RollingThought frameKey={liveThought()?.key ?? ''} text={liveThought()?.text ?? ''} />
+          </If>
+          <If when={!thinking()}>
+            <If
+              when={liveTool() !== null}
+              else={
+                <Text
+                  testID={`group-label-${testKey()}`}
+                  style={{
+                    flexShrink: 1,
+                    fontSize: 14,
+                    lineHeight: 23.1,
+                    numberOfLines: 1,
+                    color: labelColor(),
+                  }}
+                >
+                  {summary()}
+                </Text>
+              }
+            >
+              <ShimmerText
+                active
+                base={color('cp-timeline-quiet-text')}
+                sweep={color('cp-ink')}
+                shrink
+                testID={`group-label-${testKey()}`}
+                text={liveTool() === null ? summary() : toolLine(liveTool()!.name, liveTool()!.input)}
+                textStyle={{ fontSize: 14, lineHeight: 23.1, numberOfLines: 1 }}
+              />
+            </If>
+          </If>
+          <If when={additions() > 0}>
+            <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-added-text') }}>+{additions()}</Text>
+          </If>
+          <If when={deletions() > 0}>
+            <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-removed-text') }}>−{deletions()}</Text>
+          </If>
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+              rotate: state().open ? 0 : -90,
+              opacity: hovering() || state().open ? 1 : 0,
+            }}
+          >
+            <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+          </View>
+        </View>
+      </If>
+
+      <If when={group().tools.length > 0 && state().open}>
         {/*
          * 成员与组头**同一起点、不缩进**（原版 tool-group.css 的注释：从属关系已由展开这个动作说清）。
-         * 早先按工具抽屉那 22pt 缩进，成员就整体偏右、与组头对不齐。
+         * 组内行距 2pt、首成员上距 2pt，一条命令本身不再套 feed 级 4pt 内边距；上限 15rem 后自己滚。
          */}
-        <View style={{ marginTop: 4, maxWidth: TOOL_BODY_MAX, gap: 2 }}>
-          <Each of={group.tools} key={(tool) => tool.key}>
-            {(tool) => (
-              <ToolCard
-                row={tool()}
-                toolState={props.toolState}
-                hoveredTool={props.hoveredTool}
-                onOpenImage={props.onOpenImage}
-                onToggleTool={props.onToggleTool}
-                onChooseToolTab={props.onChooseToolTab}
-                onHoverTool={props.onHoverTool}
-              />
-            )}
-          </Each>
-        </View>
+        <Scroll testID={`group-members-${testKey()}`} style={{ marginTop: 2, maxHeight: 240, width: '100%' }}>
+          <View style={{ gap: 2 }}>
+            <Each of={group().tools} key={(tool) => tool.key}>
+              {(tool) => (
+                <ToolCard
+                  row={tool()}
+                  inGroup
+                  toolState={props.toolState}
+                  hoveredTool={props.hoveredTool}
+                  onOpenImage={props.onOpenImage}
+                  onToggleTool={props.onToggleTool}
+                  onChooseToolTab={props.onChooseToolTab}
+                  onHoverTool={props.onHoverTool}
+                />
+              )}
+            </Each>
+          </View>
+        </Scroll>
       </If>
     </View>
   )
@@ -1374,52 +1441,24 @@ function diffCount(tool: ToolRow, which: 'add' | 'del'): number {
 }
 
 function RowBody(props: ToolRowProps & { readonly row: Row }) {
-  const row = props.row
-  switch (row.kind) {
-    case 'user':
-      return (
-        <View style={{ paddingVertical: PROSE_GAP, alignItems: 'flex-end' }}>
-          <View
-            testID={`said-${row.key.split(':').join('-')}`}
-            style={{
-              maxWidth: 512,
-              paddingVertical: 10,
-              paddingHorizontal: 14,
-              borderRadius: points('radius-xl'),
-              backgroundColor: color('cp-timeline-user-surface'),
-              borderWidth: row.undelivered === true ? 1 : 0,
-              borderColor: color('cp-edge'),
-              borderStyle: row.undelivered === true ? 'dashed' : 'solid',
-            }}
-          >
-            <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>{row.text}</Text>
-          </View>
-        </View>
-      )
-    case 'assistant':
-      return (
-        <View style={{ paddingVertical: PROSE_GAP }}>
-          {/* 首段自带的 9.8 上距不是这一行的空白：整块上提这一个值，段间距仍在（实测 Electron 首段 margin 为 0）。 */}
-          <View style={{ marginTop: -9.8 }}>
-            <TextView
-              testID={`reply-${row.key}`}
-              markdown={row.text}
-              selectable
-              options={{ streaming: row.streaming }}
-              renderCodeBlock={(code) => <CodeBlock code={code} />}
-              onImagePress={(event) => props.onOpenImage(event.image.src)}
-              styles={proseStyles()}
-            />
-          </View>
-        </View>
-      )
-    /* 推理从不单独成行：它只在过程组的组头一闪（groupRows 已把它折进组里，这里兜底返回 null）。 */
-    case 'thinking':
-      return null
-    case 'tool':
-      return (
+  /*
+   * List 会复用格子，组件体只跑一次：这里不再 `const row = props.row` / `switch (row.kind)` 冻住首帧。
+   * 每一支都在响应式绑定里读 props.row，换行（或同一个键下从思考变成工具）时自然切到新内容。
+   */
+  return (
+    <>
+      <If when={props.row.kind === 'user'}>
+        <UserMessageRow row={props.row as UserRow} />
+      </If>
+      <If when={props.row.kind === 'assistant'}>
+        <AssistantMessageRow row={props.row as AssistantRow} onOpenImage={props.onOpenImage} />
+      </If>
+      <If when={props.row.kind === 'notice'}>
+        <NoticeRowView row={props.row as NoticeRow} />
+      </If>
+      <If when={props.row.kind === 'tool'}>
         <ToolCard
-          row={row}
+          row={props.row as ToolRow}
           toolState={props.toolState}
           hoveredTool={props.hoveredTool}
           onOpenImage={props.onOpenImage}
@@ -1427,34 +1466,124 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
           onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
         />
-      )
-    case 'notice':
-      return (
-        <View style={{ paddingVertical: PROSE_GAP }}>
-          <Text
-            style={{
-              fontSize: 14,
-              lineHeight: 23.1,
-              color: row.level === 'error' ? color('cp-timeline-danger-text') : color('cp-timeline-quiet-text'),
-            }}
-          >
-            {row.text}
-          </Text>
-        </View>
-      )
-    case 'seal':
-      return (
+      </If>
+      <If when={props.row.kind === 'seal'}>
         <SealView
-          row={row}
+          row={props.row as SealRow}
           sealOpen={props.sealOpen}
           hoveredTool={props.hoveredTool}
           onToggleSeal={props.onToggleSeal}
           onHoverTool={props.onHoverTool}
         />
-      )
-    case 'interaction':
-      return null
+      </If>
+    </>
+  )
+}
+
+function UserMessageRow(props: { readonly row: UserRow }) {
+  if (props.row.automation !== undefined) {
+    return (
+      <View
+        style={{
+          paddingVertical: PROSE_GAP,
+          paddingTop: 4,
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: color('cp-hairline'),
+          gap: 2,
+        }}
+      >
+        <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-ink-subtle') }}>定时任务触发</Text>
+        <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>
+          {props.row.automation}
+        </Text>
+      </View>
+    )
   }
+  return (
+    <View style={{ paddingVertical: PROSE_GAP, alignItems: 'flex-end' }}>
+      <View
+        testID={`said-${props.row.key.split(':').join('-')}`}
+        style={{
+          maxWidth: 512,
+          paddingVertical: 10,
+          paddingHorizontal: 14,
+          borderRadius: points('radius-xl'),
+          backgroundColor: color('cp-timeline-user-surface'),
+          borderWidth: props.row.undelivered === true ? 1 : 0,
+          borderColor: color('cp-edge'),
+          borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
+        }}
+      >
+        <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>{props.row.text}</Text>
+      </View>
+    </View>
+  )
+}
+
+function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpenImage: (src: string) => void }) {
+  /* 流式结束后再留一会儿给最后一批字的波浪淡完（原版 useWaveReveal 的 lingering≈400ms），再接回完整 TextView。 */
+  const lingering = signal(false)
+  let lastKey = props.row.key
+  effect(() => {
+    const key = props.row.key
+    const streaming = props.row.streaming
+    if (key !== lastKey) {
+      lastKey = key
+      lingering.set(streaming)
+    }
+    if (streaming) {
+      lingering.set(true)
+      return
+    }
+    if (!lingering()) return
+    const timer = setTimeout(() => lingering.set(false), 420)
+    return () => clearTimeout(timer)
+  })
+  const waveView = () => !reduceMotion() && (props.row.streaming || lingering())
+  return (
+    <View style={{ paddingVertical: PROSE_GAP }}>
+      {/* 首段自带的 9.8 上距不是这一行的空白：整块上提这一个值，段间距仍在（实测 Electron 首段 margin 为 0）。 */}
+      <View style={{ marginTop: -9.8 }}>
+        <If
+          when={waveView()}
+          else={
+            <TextView
+              testID={`reply-${props.row.key}`}
+              markdown={props.row.text}
+              selectable
+              options={{ streaming: props.row.streaming }}
+              renderCodeBlock={(code) => <CodeBlock code={code} />}
+              onImagePress={(event) => props.onOpenImage(event.image.src)}
+              styles={proseStyles()}
+            />
+          }
+        >
+          <StreamingProse
+            text={props.row.text}
+            streaming={props.row.streaming}
+            renderCodeBlock={(code) => <CodeBlock code={code} />}
+          />
+        </If>
+      </View>
+    </View>
+  )
+}
+
+function NoticeRowView(props: { readonly row: NoticeRow }) {
+  return (
+    <View style={{ paddingVertical: PROSE_GAP }}>
+      <Text
+        style={{
+          fontSize: 14,
+          lineHeight: 23.1,
+          color: props.row.level === 'error' ? color('cp-timeline-danger-text') : color('cp-timeline-quiet-text'),
+        }}
+      >
+        {props.row.text}
+      </Text>
+    </View>
+  )
 }
 
 function SealView(props: {
@@ -1464,13 +1593,14 @@ function SealView(props: {
   readonly onToggleSeal: (turn: number) => void
   readonly onHoverTool: (key: string | null) => void
 }) {
-  const canCollapse = props.row.outcome === 'completed'
-  const open = () => canCollapse && (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
+  /* 任何终局都能折叠：中途被叫停或处理失败时，过程照样先收进封条，点开再看停在哪。 */
+  const canCollapse = () => true
+  const open = () => canCollapse() && (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
   const hovered = () => props.hoveredTool() === props.row.key
-  const id = props.row.key.split(':').join('-')
+  const id = () => props.row.key.split(':').join('-')
   return (
     <View
-      testID={`seal-${id}`}
+      testID={`seal-${id()}`}
       style={{
         marginTop: 16,
         paddingBottom: 8,
@@ -1479,16 +1609,16 @@ function SealView(props: {
       }}
     >
       <View
-        testID={`seal-label-${id}`}
-        role={canCollapse ? 'button' : undefined}
-        focusable={canCollapse}
+        testID={`seal-label-${id()}`}
+        role="button"
+        focusable
         accessibilityLabel={sealLabel(props.row)}
         accessibilityState={{ expanded: open() }}
         onPress={() => {
-          if (canCollapse) props.onToggleSeal(props.row.turn)
+          props.onToggleSeal(props.row.turn)
         }}
         onMouseEnter={() => {
-          if (canCollapse) props.onHoverTool(props.row.key)
+          props.onHoverTool(props.row.key)
         }}
         onMouseLeave={() => props.onHoverTool(null)}
         style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
@@ -1497,24 +1627,22 @@ function SealView(props: {
           style={{
             fontSize: 14,
             lineHeight: 17.5,
-            color: canCollapse && hovered() ? color('cp-ink') : color('cp-timeline-quiet-text'),
+            color: hovered() ? color('cp-ink') : color('cp-timeline-quiet-text'),
           }}
         >
           {sealLabel(props.row)}
         </Text>
-        {canCollapse ? (
-          <View
-            style={{
-              width: 16,
-              height: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              rotate: open() ? 0 : -90,
-            }}
-          >
-            <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
-          </View>
-        ) : null}
+        <View
+          style={{
+            width: 16,
+            height: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            rotate: open() ? 0 : -90,
+          }}
+        >
+          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+        </View>
       </View>
     </View>
   )
@@ -1554,7 +1682,7 @@ function visibleRows(rows: readonly Row[], open: Readonly<Record<number, boolean
 }
 
 function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): number | null {
-  return row.outcome === 'completed' && (open[row.turn] ?? CLOSED_SEAL) === false ? row.turn : null
+  return (open[row.turn] ?? CLOSED_SEAL) === false ? row.turn : null
 }
 
 /** 折起来藏的是过程；回答与人的话总在屏幕上。 */

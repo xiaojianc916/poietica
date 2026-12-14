@@ -1,4 +1,4 @@
-import type { Row, ToolRow } from './model'
+import type { Row, ThinkingRow, ToolRow } from './model'
 
 /*
  * 把行折成「过程组」：思考从不单独上屏，只借过程组的组头一闪；阅读 / 搜索 / 运行命令合成一条 process 组。
@@ -26,13 +26,11 @@ export interface ProcessGroup {
   readonly family: string
   /** 组里的工具行（不含思考 —— 思考只在组头一闪）。 */
   readonly tools: readonly ToolRow[]
-  /** 这一组还在流：组头借思考句那一闪，或工具正在跑。 */
+  /** 这一组还有在动的成员。 */
   readonly live: boolean
-  /**
-   * 组头要滚动显示的那句思考（最近一条还在流的思考；没有就是空串）。
-   * 原版组头在思考流式时显示模型原话并滚动，落定后退回账目。
-   */
-  readonly thought: string
+  /** 倒着找到的最后一条还在动的成员（原版 liveMemberOf）：它在思考就借组头滚动显示，是工具就报那条调用。 */
+  readonly liveThought: ThinkingRow | null
+  readonly liveTool: ToolRow | null
 }
 
 export type TimelineRow = Row | ProcessGroup
@@ -127,88 +125,100 @@ function groupFamily(tools: readonly ToolRow[]): string {
  * 行 → 可画的时序。过程组替换掉它那一段成员；落定的纯思考整段丢掉。
  * 封条、人的话、回答、提示原样留下。
  */
+function liveMemberOf(members: readonly Row[]): Row | undefined {
+  /* 原版 liveMemberOf：倒着找最后一条还在流或在飞的那一格；思考借组头说，工具让组头报它。 */
+  for (let index = members.length - 1; index >= 0; index -= 1) {
+    const member = members[index]
+    if (member === undefined) continue
+    if (member.kind === 'thinking' && member.streaming) return member
+    if (member.kind === 'tool' && member.state === 'running') return member
+  }
+  return undefined
+}
+
+function grouped(row: Row, tools: readonly ToolRow[], liveMember: Row | undefined): ProcessGroup {
+  return {
+    kind: 'group',
+    key: `group:${row.key}`,
+    family: tools.length === 0 ? PROCESS_FAMILY : groupFamily(tools),
+    tools,
+    live: liveMember !== undefined,
+    liveThought: liveMember?.kind === 'thinking' ? liveMember : null,
+    liveTool: liveMember?.kind === 'tool' ? liveMember : null,
+  }
+}
+
+/** 一段同族相邻成员最终画什么：纯思考在流就留组头；不足两条工具且不在思考就退回单条工具；否则成组。 */
+function foldRun(row: Row, members: readonly Row[]): ProcessGroup | readonly ToolRow[] | null {
+  const tools = members.filter((member): member is ToolRow => member.kind === 'tool')
+  const liveMember = liveMemberOf(members)
+  if (tools.length === 0) return liveMember?.kind === 'thinking' ? grouped(row, [], liveMember) : null
+  const streamingThought = members.some((member) => member.kind === 'thinking' && member.streaming)
+  if (tools.length < LEAST && !streamingThought) return tools
+  return grouped(row, tools, liveMember)
+}
+
 export function groupRows(rows: readonly Row[]): readonly TimelineRow[] {
   const out: TimelineRow[] = []
   let cursor = 0
-
   while (cursor < rows.length) {
     const row = rows[cursor]
-    if (row === undefined) {
+    const flavor = row === undefined ? undefined : flavorOf(row)
+    if (row === undefined || flavor === undefined) {
+      if (row !== undefined) out.push(row)
       cursor += 1
       continue
     }
-
-    const flavor = flavorOf(row)
-    if (flavor === undefined) {
-      out.push(row)
-      cursor += 1
-      continue
-    }
-
     const end = runEnd(rows, cursor, flavor, row.turn)
-    const members = rows.slice(cursor, end)
-    const tools = members.filter((member): member is ToolRow => member.kind === 'tool')
-    const streamingThought = members.some((member) => member.kind === 'thinking' && member.streaming)
-    /* 组头显示的那句思考：最近一条还在流的（没有就用最后一条思考）。 */
-    const thoughts = members.filter((member) => member.kind === 'thinking')
-    const thought = thoughts.at(-1)?.text ?? ''
-
-    /* 纯思考：还在流就留一枚组头（一闪），流完整段丢掉。 */
-    if (tools.length === 0) {
-      if (streamingThought) {
-        out.push({
-          kind: 'group',
-          key: `group:${row.key}`,
-          family: PROCESS_FAMILY,
-          tools: [],
-          live: true,
-          thought,
-        })
-      }
-      cursor = end
-      continue
-    }
-
-    /* 少于 LEAST 条且思考不在流：不成组，只留工具（落定的思考一并丢掉）。 */
-    if (tools.length < LEAST && !streamingThought) {
-      out.push(...tools)
-      cursor = end
-      continue
-    }
-
-    out.push({
-      kind: 'group',
-      key: `group:${row.key}`,
-      family: groupFamily(tools),
-      tools,
-      live: streamingThought || tools.some((tool) => tool.state === 'running'),
-      thought,
-    })
+    const folded = foldRun(row, rows.slice(cursor, end))
+    if (folded === null) {
+      /* 落定的纯思考：整段消失。 */
+    } else if ('kind' in folded) out.push(folded)
+    else out.push(...folded)
     cursor = end
   }
-
   return out
 }
 
 /** 组头那一句：还在跑时报现场，落定后报账目（「读取 3 次，搜索 2 次」）。 */
 export function groupSummary(group: ProcessGroup): string {
   if (group.tools.length === 0) return '正在思考'
-  const counts = new Map<string, number>()
+  const counts = new Map<string, { readonly say: string; readonly rank: number; count: number }>()
   for (const tool of group.tools) {
-    const label = verbOf(tool.name)
-    counts.set(label, (counts.get(label) ?? 0) + 1)
+    const { id, say } = facetOf(tool.name)
+    const held = counts.get(id)
+    if (held !== undefined) held.count += 1
+    else counts.set(id, { count: 1, say, rank: FACET_ORDER.indexOf(id) })
   }
-  return [...counts.entries()].map(([label, count]) => `${label} ${String(count)} 次`).join('，')
+  return [...counts.values()]
+    .sort((left, right) => left.rank - right.rank)
+    .map((entry) => entry.say.replace('{n}', String(entry.count)))
+    .join('，')
 }
 
-/* 组头账目里的动词（与 tool-line.ts 的 VERBS 同一批，只取并组会用到的那几个族）。 */
-function verbOf(name: string): string {
-  if (name === 'write' || name === 'edit' || name === 'apply_patch' || name === 'ast_edit') return '编辑'
-  if (name === 'read') return '读取'
-  if (name === 'grep' || name === 'search' || name === 'ast_grep' || name === 'web_search') return '搜索'
-  if (name === 'glob' || name === 'find') return '查找'
-  if (name === 'bash' || name === 'eval' || name === 'python' || name === 'js' || name === 'notebook') return '运行'
-  if (name === 'fetch' || name === 'browser') return '访问'
-  if (name === 'todo') return '更新任务清单'
-  return name
+/* 原版 sayFamilySummary 的账目口径（conversation-kit/tools/tool-intent.ts 的 FACET_COPY）。 */
+const FACET_ORDER = ['read', 'search', 'execute', 'web_search', 'fetch', 'edit', 'write', 'browser', 'computer', 'todo']
+
+const FACET_COPY: Readonly<Record<string, string>> = {
+  read: '读取 {n} 个文件',
+  search: '搜索 {n} 次',
+  execute: '运行 {n} 条命令',
+  web_search: '搜索网络 {n} 次',
+  fetch: '抓取 {n} 个网页',
+  edit: '编辑 {n} 处',
+  write: '写入 {n} 个文件',
+  browser: '操作浏览器 {n} 次',
+  computer: '操作电脑 {n} 次',
+  todo: '更新任务清单 {n} 次',
+}
+
+function facetOf(name: string): { readonly id: string; readonly say: string } {
+  let id = name
+  if (name === 'grep' || name === 'search' || name === 'ast_grep' || name === 'glob' || name === 'find') id = 'search'
+  else if (name === 'bash' || name === 'eval' || name === 'python' || name === 'js' || name === 'notebook')
+    id = 'execute'
+  else if (name === 'edit' || name === 'apply_patch' || name === 'ast_edit') id = 'edit'
+  else if (name === 'fetch') id = 'fetch'
+  const say = FACET_COPY[id] ?? `${name} {n} 次`
+  return { id, say }
 }

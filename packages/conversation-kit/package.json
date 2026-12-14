@@ -12,6 +12,7 @@
     "./timeline": "./src/timeline/index.ts",
     "./media": "./src/media/index.ts",
     "./semantics": "./src/semantics/index.ts",
+    "./thought-sentence": "./src/semantics/thought-sentence.ts",
     "./tools": "./src/tools/index.ts",
     "./styles/*": "./src/styles/*"
   },
