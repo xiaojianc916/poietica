@@ -5,6 +5,18 @@
  * 提交行是 Core 存库后推回来的事实，界面不造乐观条目 —— 快照里的 submissions 就是全部待显示的那几句。
  */
 
+import {
+  type ControlsPayload,
+  GOAL_CONTROL_ID,
+  GOAL_DISABLED,
+  PLAN_CONTROL_ID,
+  PLAN_ENABLED,
+  postureOfControl,
+  type SessionConfigControl,
+  type SessionUsageView,
+  sessionConfigControlsOf,
+  sessionUsageOf,
+} from '@poietica/feature-composer/ui-nsh'
 import { signal } from 'nsh'
 import {
   applyEvent,
@@ -94,6 +106,12 @@ export class ThreadSession {
   readonly error = signal<string | null>(null)
   readonly queue = signal<readonly QueueItemView[]>([])
   readonly approval = signal<InteractionJSON | null>(null)
+  /** 输入卡工具条读的那张表（模型 / 档位 / 批准方式 / 计划 / 目标）。 */
+  readonly controls = signal<readonly SessionConfigControl[]>([])
+  /** 表还没被 agent 确认过（首帧、重读途中）：画得出内容，点不动。 */
+  readonly controlsPending = signal(true)
+  /** 上下文用量：圆环与面板的读数。 */
+  readonly usage = signal<SessionUsageView | undefined>(undefined)
   #transcript = signal<TranscriptState>(emptyState())
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
@@ -123,6 +141,89 @@ export class ThreadSession {
       this.error.set(messageOf(error))
       this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: messageOf(error) })
     }
+    /* 控件表与时间线各走一条路：读不到表不该拖垮转录（那一排选择器只是不画）。 */
+    void this.#refreshControls()
+  }
+
+  /**
+   * 读一次控件表并装进信号。换算与 DOM 版同一条（本地 composer-controls.ts）；
+   * 读失败保留上一份（表是「最近一次真值」，不是「这一次一定读得到」）。
+   */
+  async #refreshControls(): Promise<void> {
+    if (this.#closed) return
+    try {
+      const controls = await this.#core.request<ControlsPayload>('controls.get', { threadId: this.threadId })
+      if (this.#closed) return
+      this.#applyControls(controls)
+    } catch (error) {
+      if (this.#closed) return
+      this.#log.warn('controls read failed', { threadId: this.threadId, error: messageOf(error) })
+      this.controlsPending.set(false)
+    }
+  }
+
+  /**
+   * 点一下选择器：把改动发出去，值由答复换掉（屏幕不另存一份）。
+   * 模型 / 思考走 `controls.set*`，批准方式把产品值换回引擎档位，计划直接下发；
+   * 目标「开」跟着下一句正文走（见 UI 的说明），这里只处理「关」。
+   */
+  async selectControl(controlId: string, value: string): Promise<void> {
+    if (this.#closed) return
+    try {
+      if (controlId === 'model') {
+        const at = value.indexOf('/')
+        if (at > 0) {
+          this.#applyControls(
+            await this.#core.request<ControlsPayload>('controls.setModel', {
+              threadId: this.threadId,
+              model: { provider: value.slice(0, at), id: value.slice(at + 1) },
+            }),
+          )
+        }
+        return
+      }
+      if (controlId === 'thought') {
+        this.#applyControls(
+          await this.#core.request<ControlsPayload>('controls.setThinking', { threadId: this.threadId, level: value }),
+        )
+        return
+      }
+      if (controlId === PLAN_CONTROL_ID) {
+        this.#applyControls(
+          await this.#core.request<ControlsPayload>('controls.setPlanMode', {
+            threadId: this.threadId,
+            enabled: value === PLAN_ENABLED,
+          }),
+        )
+        return
+      }
+      if (controlId === GOAL_CONTROL_ID) {
+        if (value === GOAL_DISABLED) {
+          this.#applyControls(
+            await this.#core.request<ControlsPayload>('controls.setGoal', { threadId: this.threadId, goal: null }),
+          )
+        }
+        return
+      }
+      if (controlId === 'permission') {
+        const posture = postureOfControl(value)
+        if (posture !== undefined) {
+          this.#applyControls(
+            await this.#core.request<ControlsPayload>('controls.setPosture', { threadId: this.threadId, posture }),
+          )
+        }
+      }
+    } catch (error) {
+      this.error.set(`控件更新失败：${messageOf(error)}`)
+      this.#log.warn('control update failed', { threadId: this.threadId, controlId, error: messageOf(error) })
+    }
+  }
+
+  #applyControls(controls: ControlsPayload): void {
+    if (this.#closed) return
+    this.controls.set(sessionConfigControlsOf(controls))
+    this.usage.set(sessionUsageOf(controls.context))
+    this.controlsPending.set(false)
   }
 
   /**
@@ -221,6 +322,18 @@ export class ThreadSession {
         this.running.set(state.state !== undefined && state.state !== 'idle')
         this.startedAt.set(typeof state.startedAt === 'number' ? state.startedAt : null)
       }),
+      /* 控件表变了（换模型、agent 改了姿态、计划 / 目标被别的入口动过）：整张重读，不在本地拼。 */
+      core.on('controls.changed', (params) => {
+        const changed = params as { threadId?: string; controls?: ControlsPayload }
+        if (changed.threadId !== this.threadId || changed.controls === undefined) return
+        this.#applyControls(changed.controls)
+      }),
+      /* 用量走单独一条通道（每轮都在涨的读数）：只换圆环，不重读整张控件表。 */
+      core.on('controls.contextChanged', (params) => {
+        const changed = params as { threadId?: string; usage?: ControlsPayload['context'] }
+        if (changed.threadId !== this.threadId || changed.usage === undefined) return
+        this.usage.set(sessionUsageOf(changed.usage))
+      }),
       core.on('core.ready', () => void this.#resubscribe()),
     )
   }
@@ -229,6 +342,7 @@ export class ThreadSession {
     if (this.#closed || !this.#started) return
     this.#epoch = 0
     await this.#subscribe()
+    void this.#refreshControls()
   }
 
   async #subscribe(): Promise<void> {

@@ -68,6 +68,9 @@ const PLATFORM_DATA = new Set([
   'features/platform/src/contract/entities.ts',
   'packages/design-system/src/mark/file-mark-assets.ts',
   'packages/design-system/src/mark/file-type-mark.tsx',
+  /* nsh 侧同一份文件类型图标名表与生成物：powershell 是图标键，不是平台分支 */
+  'packages/design-system/src/nsh/file-type-mark.tsx',
+  'packages/design-system/src/nsh/file-marks.generated.ts',
 ])
 
 const DEEP_OMP = /(['"`])@oh-my-pi\/[\w.-]+\/[^'"`\s]+\1/g

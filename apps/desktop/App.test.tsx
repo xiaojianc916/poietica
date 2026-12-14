@@ -25,9 +25,9 @@ test('feature pages navigate', async () => {
   /* 菜单有时落在工作区表刷新的一帧里（重挂载会把刚打开的菜单收掉）：按到开为止，最多三次。 */
   let menuOpen = false
   for (let attempt = 0; attempt < 3 && !menuOpen; attempt += 1) {
-    await app.press('label:选择项目')
+    await app.press('label:切换项目')
     menuOpen = await app
-      .waitUntil(() => app.texts().some((text) => text.includes('添加项目…')), { timeout: 3000 })
+      .waitUntil(() => app.texts().some((text) => text.includes('新建项目')), { timeout: 3000 })
       .then(() => true)
       .catch(() => false)
   }
@@ -106,6 +106,8 @@ test('home screenshot', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('还没有配置任何模型服务商')), {
     timeout: 40000,
   })
+  /* 控件表另走一条路（controls.draft）：等工具栏真的画出来再拍，否则截到的是首帧空工具栏。 */
+  await app.waitUntil(() => app.layout('id:composer-posture') !== null, { timeout: 10000 })
   const png = await app.screenshot('.artifacts/pixel/nsh-home-light.png')
   expect(png.byteLength).toBeGreaterThan(0)
 })
@@ -118,6 +120,7 @@ test('home dark screenshot', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('还没有配置任何模型服务商')), {
     timeout: 40000,
   })
+  await app.waitUntil(() => app.layout('id:composer-posture') !== null, { timeout: 10000 })
   const png = await app.screenshot('.artifacts/pixel/nsh-home-dark.png')
   expect(png.byteLength).toBeGreaterThan(0)
 })

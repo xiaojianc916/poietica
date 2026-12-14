@@ -1,5 +1,10 @@
 import { Button, color } from '@poietica/design-system/nsh'
-import { Composer } from '@poietica/feature-composer/ui-nsh'
+import {
+  Composer,
+  type PaletteMcpServer,
+  type PaletteSkill,
+  type SessionConfigControl,
+} from '@poietica/feature-composer/ui-nsh'
 import { Animated, colorScheme, createAnimatedValue, Easing, effect, Image, Text, View } from 'nsh'
 import { MASCOT_DARK, MASCOT_LIGHT } from './assets/mascot.generated'
 
@@ -17,8 +22,24 @@ export interface HomeProps {
   readonly workspaceName: string | null
   readonly workspaces: readonly { readonly id: string; readonly name: string }[]
   readonly activeWorkspaceId: string | null
+  /**
+   * 入口页的控件表（还没有对话，读的是草稿表）。**传取值函数**：组件只跑一次，
+   * 值当 props 传进来就冻在首帧（Core 还没就绪时是空表），工具栏会永远空着。
+   */
+  readonly controls: () => readonly SessionConfigControl[]
+  readonly controlsPending: () => boolean
+  /** 当前工作区分支（没有就不画那枚 chip）。 */
+  readonly branch: () => string | null
+  /** 本地分支表（分支弹层的名单）。 */
+  readonly branches: () => readonly string[]
+  /** 加号面板的技能与 MCP 名册。 */
+  readonly skills: () => readonly PaletteSkill[]
+  readonly mcpServers: () => readonly PaletteMcpServer[]
+  readonly onSelectControl: (controlId: string, value: string) => void
   readonly onSelectWorkspace: (workspaceId: string) => void
   readonly onAddWorkspace: () => void
+  readonly onSelectBranch: (branch: string) => void
+  readonly onCreateBranch: (branch: string) => void
   readonly onOpenSettings: () => void
   readonly onSend: (text: string) => void
 }
@@ -61,8 +82,17 @@ export function Home(props: HomeProps) {
               workspaceName={props.workspaceName}
               workspaces={props.workspaces}
               activeWorkspaceId={props.activeWorkspaceId}
+              branch={props.branch}
+              branches={props.branches}
+              skills={props.skills}
+              mcpServers={props.mcpServers}
+              controls={props.controls}
+              controlsPending={props.controlsPending}
+              onSelectControl={props.onSelectControl}
               onSelectWorkspace={props.onSelectWorkspace}
               onAddWorkspace={props.onAddWorkspace}
+              onSelectBranch={props.onSelectBranch}
+              onCreateBranch={props.onCreateBranch}
               onSubmit={props.onSend}
             />
           </View>

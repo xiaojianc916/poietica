@@ -49,5 +49,7 @@
     "packages/ui-kernel/src/services/layout.ts": 3,
     "packages/ui-kernel/src/services/logging.ts": 4
   },
-  "platform-branch": {}
+  "platform-branch": {
+    "features/terminal/src/ui-nsh/terminal-dock.tsx": 1
+  }
 }

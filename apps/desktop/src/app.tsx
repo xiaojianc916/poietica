@@ -503,8 +503,17 @@ function homeOf(data: AppData) {
       workspaceName={data.currentWorkspace()?.name ?? null}
       workspaces={data.workspaces()}
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      controls={() => data.draftControls()}
+      controlsPending={() => data.draftControlsPending()}
+      branch={() => data.branch()}
+      branches={() => data.branches()}
+      skills={() => data.paletteSkills()}
+      mcpServers={() => data.paletteMcp()}
+      onSelectControl={(controlId, value) => void data.selectDraftControl(controlId, value)}
       onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
       onAddWorkspace={() => data.openAddWorkspace()}
+      onSelectBranch={(branch) => void data.switchBranch(branch)}
+      onCreateBranch={(branch) => void data.createBranch(branch)}
       onOpenSettings={() => data.navigate('settings')}
       onSend={(text) => void data.startThread(text)}
     />

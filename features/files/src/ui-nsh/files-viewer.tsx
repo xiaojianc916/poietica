@@ -1,8 +1,8 @@
 import { color, Icon } from '@poietica/design-system/nsh'
 import { Scroll, Text, View } from 'nsh'
 import { TextView } from 'nsh/base'
-import type { FilesSession } from './files-session'
 import { dockRule } from './files-dock'
+import type { FilesSession } from './files-session'
 
 /*
  * 右坞「文件预览」：开着的那个文件（与目录树是两个格，点文件时开成坞里的另一个标签）。

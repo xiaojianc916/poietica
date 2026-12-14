@@ -1010,3 +1010,22 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
   - **右栏**：动作行（复制链接 / 在 GitHub 打开 / 发送给 agent / 合并菜单：创建合并提交 / 压缩并合并 / 变基并合并，冲突时整组置灰并写明原因），下面是合并状态 / 评论（前三条摘要）/ 评审 / 检查（失败优先、最多 6 条）四节，节间 28 留白、不画卡片。
 - **偏差 E-18（代码审查页的四处降级）**：① 左栏的过滤把「议题」当 0 条（契约 `github.pullRequests` 只回 pull request，GitHub Issues 的读法还没进契约）。② 搜索只按标题与编号过滤，不解析粘贴的 PR 链接。③ 右栏没有容器查询折叠（窄窗时仍占 352）；nsh 侧没有 `@container`，要按窗口宽度自己算，留到有真实窄窗需求时做。④ 头像用首字母圆片，不拉 GitHub 头像图（资源通道 M5）。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 26/26（新增 `pr.test.tsx`：列表、详情三标签、评论发送、合并菜单、发送给 agent）；`bun run all` 2872 pass / 1 skip / 0 fail。
+
+## nsh 迁移：输入卡复刻（2026-12-14）
+
+按 `features/composer/src/ui/view/` 的 DOM 版（`prompt-input` / `composer-frame.css` / `composer-actions` / `permission-picker` / `session-controls` / `context-gauge` / `composer-palette` / `workspace-picker` / `branch-picker`）逐条复刻 nsh 侧的输入卡，几何全部走 `--cp-*` 令牌（`tooling/nsh/tokens.ts` 从 CSS 生成）。
+
+- **骨架**（`composer.tsx`）：卡 1px `cp-edge` 边、`cp-radius`(18) 圆角、`cp-input-surface` 面、`cp-input-lift` 影、overflow hidden；正文 `cp-font-editor`(14) + `cp-pad-top`/`cp-pad-x`；工具条 `cp-pad-mid` 上、`cp-inset` 左右下、`cp-control-gap` 间距；加号 `cp-pill` 见方圆钮；发送 `cp-control`(32) 圆、`cp-accent`、按下 0.96；上下文栏向上咽进一个 `cp-radius`、`cp-shelf` 底。发送键缺了原版的内阴影与 `scale(0.96)` 按下反馈（见 E-19）。
+- **批准方式**（`permission-picker.tsx`）：`cp-pill`(26) 高、`cp-pill-lead`/`trail`、13 号字、告警档橙色 `#e46620`（字形与字一起染）；弹层 336 宽（21rem）、8 圆角、两行字行（14/20 + 12/16）+ 字形 + 勾。
+- **模型与档位**（`model-picker.tsx`）：`cp-model-pill`(28) 高、两段字（`cp-model-pill-ink` 14 + `cp-model-pill-level-ink`）、弹层 224 宽、16 圆角、`cp-model-panel-lift`；档位页头部（蓝 15/600 + 名字 12 + 箭头）、200 宽 × 24 高铁轨（填充 `cp-model-rail-fill`、档位点 4、滑块 28 白面 + 边 + 影，`stopOffset` 两端各留半个滑块）；清单页 29 高行、当前打勾。
+- **用量**（`context-gauge.tsx`）：圆环 14×14、r=5.5、描边 2 圆头（`Canvas` 画，nsh 无 `<svg>`）；触发器 24×24（DOM 版 `calc(--cp-icon + 8)`）、圆角 8；面板 264 宽、12 内边距、16 圆角、玻璃底（40px 模糊 + 150% 饱和）、`popup-elevation`；**分段条是 `width: N%` 而不是弹性份数** —— 彩色总长恰好等于读数，剩下的是没用上的灰（第一版写成 `flex` 会铺满，已改）。
+- **项目与分支**（`pickers.tsx`）：两枚 chip 都 `cp-control`(32) 高、`cp-inset` 左右、`cp-radius` 圆角、13 号字；弹层最小 216 宽、搜索栏（2/4/4 外边距、下边线 `cp-picker-rule`、图标 16）+ 名单（28 高）+ 空态 + 底部动作；分支弹层搜索兼命名，匹配不到时底部动作变「创建并检出『x』」，名单最多 168 高。
+- **加号面板**（`composer-palette.tsx`）：12 圆角、`cp-menu-edge` 边、实色 `popover`（深色 `cp-menu-face` 待补）、组间 `cp-menu-line` 发丝线、组头 12 号 `cp-ink-subtle`、行 28 高、悬停 `menu-hover`；组为「添加（添加文件 Ctrl+U）/ 模式 / 技能 / MCP」，上限 290 在 `Scroll` 里滚。
+- **踩到的三条 nsh 渲染规则（都写进了代码注释）**：
+  1. **Menu / Popover 的 `children` 只在打开那一下构造一次**：直接写在 children 里的信号读取不跟随变化 —— 模型选择器的「档位页 ↔ 清单页」换页因此冻住。修法是把页体抽成子组件，让它在自己的绑定里读信号。
+  2. **普通组件传 `open={signal()}` 当 props 只在首帧读一次**：加号面板因此永远不出来。修法是 `<If when={open()}>` 包一层。
+  3. 弹层必须画在浮层里（`Popover` / `Menu`），不能绝对定位挂在输入卡里 —— 卡的 `overflow: hidden` 会把面板裁掉（用量面板因此一开始 y 为负）。
+- **偏差 E-19（输入卡的三处降级）**：① 发送键没有原版的内阴影（`inset 0 1px 0 …`）与 `active` 的 `scale(0.96)`（nsh 侧 `hoverStyle` 有、按压态要 `pressStyle`/动画，先不做）。② 铁轨只支持点按反解到最近档位，不支持按住横拖（DOM 版用 `setPointerCapture` + `pointermove`；nsh 侧要 `pan` 手势，留待后续切片）。③ 技能 / MCP 行插进草稿的是 `名字 ` / `@mcp:名字 ` 纯文本，不是 DOM 版那种带字形与底色的 `ChipNode` 记号（nsh 的 `RichEditor` 支持 `withMention` 与自定义节点视图，但记号节点要先有一份 nsh 侧 schema，属单独一次切片）。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 31/31（新增 `composer.test.tsx`：工具条三枚、批准方式三档、模型档位页/清单页、用量面板五类构成、项目菜单搜索、分支菜单创建、加号面板四组；另出 8 张截图 `nsh-composer-*.png` 供对拍）。
+- **顺带修掉的两处存量红**：① `features/files/src/ui-nsh/files-viewer.tsx` 的 import 顺序（HEAD 上就红，`bun run all` 会挂；biome autofix 一行）。② ratchet 基线：`platform-branch` 新增 `features/terminal/src/ui-nsh/terminal-dock.tsx: 1`（355d872a 引入的真实 `cmd.exe` 平台分支，手改基线并在此说明）；`packages/design-system/src/nsh/file-type-mark.tsx` 与 `file-marks.generated.ts` 的 `powershell` 是文件类型图标名（数据，不是平台分支），按 DOM 版同名文件的先例补进 `PLATFORM_DATA` 豁免表。
+- **最终门禁**：`bun run all` 全绿（typecheck / format / lint / depcruise / ratchet / 2872 pass · 1 skip · 0 fail）。

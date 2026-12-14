@@ -1,5 +1,13 @@
 import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui-nsh/session'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
+import {
+  type ControlsPayload,
+  type PaletteMcpServer,
+  type PaletteSkill,
+  postureOfControl,
+  type SessionConfigControl,
+  sessionConfigControlsOf,
+} from '@poietica/feature-composer/ui-nsh'
 import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
 import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
@@ -113,6 +121,16 @@ export class AppData {
   readonly skills = signal<SkillsSession | null>(null)
   readonly mcp = signal<McpSession | null>(null)
   readonly workbuddy = signal<WorkBuddySession | null>(null)
+  /** 入口页的控件表（还没有对话）：`controls.draft` 读一次，改选择走 `controls.setDraft`。 */
+  readonly draftControls = signal<readonly SessionConfigControl[]>([])
+  readonly draftControlsPending = signal(true)
+  /** 当前工作区的分支名（不是 git 仓库 / 读不到就 null，那枚 chip 整个不画）。 */
+  readonly branch = signal<string | null>(null)
+  /** 本地分支表（分支弹层的名单；打开弹层时再刷一次）。 */
+  readonly branches = signal<readonly string[]>([])
+  /** 加号面板的「技能」与「MCP」组（名册另存两份轻表，面板只读这两格）。 */
+  readonly paletteSkills = signal<readonly PaletteSkill[]>([])
+  readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   readonly #unsubscribes: (() => void)[] = []
@@ -137,6 +155,8 @@ export class AppData {
         void this.refreshThreads()
       }),
       this.core.on('models.changed', () => void this.refreshProviders()),
+      /* 模型目录或默认意图变了：入口页的控件表重读一次。 */
+      this.core.on('controls.draftChanged', () => void this.refreshDraftControls()),
       this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
       this.core.on('keymap.changed', (params) => {
         const overrides = (params as { overrides?: Record<string, string | null> }).overrides
@@ -187,7 +207,150 @@ export class AppData {
       this.refreshDrafts(),
       this.refreshMascot(),
       this.refreshKeymap(),
+      this.refreshDraftControls(),
+      this.refreshBranch(),
+      this.refreshPaletteToolkit(),
     ])
+  }
+
+  /**
+   * 入口页的控件表：`controls.draft` 读一次（不开会话）。读失败保留上一份 —— 表是「最近一次真值」。
+   * 表变了（`controls.draftChanged`）由订阅再读一次。
+   */
+  async refreshDraftControls(): Promise<void> {
+    try {
+      const controls = await this.core.request<ControlsPayload>('controls.draft', {
+        model: null,
+        thinking: null,
+        posture: null,
+      })
+      this.draftControls.set(sessionConfigControlsOf(controls))
+      this.draftControlsPending.set(false)
+    } catch (error) {
+      this.draftControlsPending.set(false)
+      logger.warn('draft controls read failed', { error: stringify(error) })
+    }
+  }
+
+  /**
+   * 加号面板的技能与 MCP 名册：读 `skills.list` 与 `mcp.list` / `mcp.status`，换成面板要的轻形状。
+   * 名册按工作区分层（技能有项目级），所以跟着工作区切换重读。
+   */
+  async refreshPaletteToolkit(): Promise<void> {
+    try {
+      const [skills, servers, statuses] = await Promise.all([
+        this.core.request<{ skills: readonly { name: string; description: string; enabled: boolean }[] }>(
+          'skills.list',
+          {},
+        ),
+        this.core.request<{ servers: readonly { name: string }[] }>('mcp.list'),
+        this.core.request<{
+          servers: readonly { name: string; state: string; toolCount: number; error: string | null }[]
+        }>('mcp.status'),
+      ])
+      this.paletteSkills.set(
+        skills.skills
+          .filter((skill) => skill.enabled)
+          .map((skill) => ({ name: skill.name, description: skill.description })),
+      )
+      const byName = new Map(statuses.servers.map((status) => [status.name, status]))
+      this.paletteMcp.set(
+        servers.servers.map((server) => ({
+          name: server.name,
+          detail: mcpDetailOf(byName.get(server.name)),
+        })),
+      )
+    } catch (error) {
+      logger.warn('palette toolkit read failed', { error: stringify(error) })
+    }
+  }
+
+  /** 当前工作区的分支名：不是 git 仓库 / 读不到就 null（那枚 chip 整个不画）。 */
+  async refreshBranch(): Promise<void> {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) {
+      this.branch.set(null)
+      this.branches.set([])
+      return
+    }
+    try {
+      const [status, listing] = await Promise.all([
+        this.core.request<{ isRepo: boolean; branch: string | null }>('git.status', { workspaceId: workspace.id }),
+        this.core.request<{ current: string | null; branches: readonly { name: string }[] }>('git.branches', {
+          workspaceId: workspace.id,
+        }),
+      ])
+      this.branch.set(status.isRepo ? status.branch : null)
+      this.branches.set(status.isRepo ? listing.branches.map((branch) => branch.name) : [])
+    } catch (error) {
+      this.branch.set(null)
+      this.branches.set([])
+      logger.warn('git status read failed', { error: stringify(error) })
+    }
+  }
+
+  /** 切分支：git 成功才算数，成功后重读状态（失败交给应用级错误条）。 */
+  async switchBranch(branch: string): Promise<void> {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    try {
+      await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
+      await this.refreshBranch()
+    } catch (error) {
+      this.error.set(`切换分支失败：${stringify(error)}`)
+    }
+  }
+
+  /** 新建并检出：同名 git 会拒（branch_exists），失败交给错误条。 */
+  async createBranch(branch: string): Promise<void> {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    try {
+      await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
+      await this.refreshBranch()
+    } catch (error) {
+      this.error.set(`新建分支失败：${stringify(error)}`)
+    }
+  }
+
+  /**
+   * 入口页点了模型 / 档位 / 批准方式 / 计划 / 目标：把改动写成「新对话默认」意图（`controls.setDraft`），
+   * 再把表读回来。模型 / 思考 / 批准方式跨会话持久；计划与目标只落这一份草稿表（发送时由 ThreadInit 带）。
+   */
+  async selectDraftControl(controlId: string, value: string): Promise<void> {
+    try {
+      if (controlId === 'model') {
+        const at = value.indexOf('/')
+        if (at > 0) {
+          await this.core.request('controls.setDraft', {
+            model: { provider: value.slice(0, at), id: value.slice(at + 1) },
+          })
+        }
+        await this.refreshDraftControls()
+        return
+      }
+      if (controlId === 'thought') {
+        await this.core.request('controls.setDraft', { model: null, thinking: value })
+        await this.refreshDraftControls()
+        return
+      }
+      if (controlId === 'permission') {
+        /* 胶囊给的是产品值（manual / yolo / auto）；入口页把它当默认意图记在本地，发送时随 ThreadInit 带。 */
+        const posture = postureOfControl(value)
+        if (posture !== undefined) {
+          this.draftControls.update((held) =>
+            held.map((control) => (control.id === 'permission' ? { ...control, current: value } : control)),
+          )
+        }
+        return
+      }
+      /* 计划 / 目标：只改这一份草稿表（下一句发送时生效）。 */
+      this.draftControls.update((held) =>
+        held.map((control) => (control.id === controlId ? { ...control, current: value } : control)),
+      )
+    } catch (error) {
+      this.error.set(`控件更新失败：${stringify(error)}`)
+    }
   }
 
   async refreshThreads(): Promise<void> {
@@ -573,6 +736,8 @@ export class AppData {
     this.activeWorkspaceId.set(workspaceId)
     this.review()?.setWorkspace(workspaceId)
     this.files()?.setWorkspace(workspaceId)
+    void this.refreshBranch()
+    void this.refreshPaletteToolkit()
   }
 
   openAddWorkspace = (): void => this.addWorkspaceOpen.set(true)
@@ -696,4 +861,19 @@ export class AppData {
 
 function stringify(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** MCP 状态说人话：连没连上与有几个工具是两格话，不让人从数字反推状态（照 DOM 版 mcpDetail）。 */
+function mcpDetailOf(status: { state: string; toolCount: number; error: string | null } | undefined): string {
+  if (status === undefined) return '未连接'
+  switch (status.state) {
+    case 'connected':
+      return status.toolCount === 0 ? '已连接 · 暂无工具' : `已连接 · ${status.toolCount} 个工具`
+    case 'connecting':
+      return '连接中'
+    case 'failed':
+      return status.error === null ? '起不来' : `起不来：${status.error}`
+    default:
+      return '未连接'
+  }
 }

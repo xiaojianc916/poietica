@@ -268,7 +268,11 @@ export function ThreadView(props: ThreadViewProps) {
               showContext={false}
               threadId={props.session?.threadId ?? null}
               draft={props.draft ?? ''}
-              onDraftChange={props.onDraftChange}
+              controls={() => session()?.controls() ?? []}
+              controlsPending={() => session()?.controlsPending() ?? true}
+              usage={() => session()?.usage()}
+              onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
+              onDraftChange={(text) => props.onDraftChange?.(text)}
               onSubmit={(text) => void session()?.send(text)}
               onStop={() => void session()?.cancel()}
             />

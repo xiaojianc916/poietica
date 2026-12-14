@@ -1,2 +1,42 @@
 /* 输入卡的 nsh 界面入口。 */
 export { Composer, type ComposerProps } from './composer'
+export {
+  ComposerPalette,
+  type PaletteGroup,
+  type PaletteMcpServer,
+  type PaletteRow,
+  type PaletteSkill,
+} from './composer-palette'
+export { ContextGauge } from './context-gauge'
+export {
+  type ContextBreakdownView,
+  type ControlsPayload,
+  cacheHitRate,
+  chosen,
+  formatTokens,
+  GAUGE_ROWS,
+  type GaugeLayout,
+  GOAL_CONTROL_ID,
+  GOAL_DISABLED,
+  GOAL_ENABLED,
+  gaugeLayout,
+  isToggleControl,
+  labelOf,
+  levelOf,
+  PLAN_CONTROL_ID,
+  PLAN_DISABLED,
+  PLAN_ENABLED,
+  POSTURE_TO_CONTROL,
+  postureOfControl,
+  type SessionConfigChoice,
+  type SessionConfigControl,
+  type SessionConfigPurpose,
+  type SessionTokensView,
+  type SessionUsageView,
+  sessionConfigControlsOf,
+  sessionControlRows,
+  sessionUsageOf,
+} from './controls'
+export { ModelPicker } from './model-picker'
+export { PermissionPicker } from './permission-picker'
+export { BranchPicker, type WorkspaceOption, WorkspacePicker } from './pickers'
