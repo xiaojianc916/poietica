@@ -64,7 +64,7 @@ export interface ModelsPortDeps {
   readonly root: SettingsScope
   readonly customProviders: CustomProvidersFile
   readonly logger: Logger
-  /** 写完参数目录后让 omp 重新读取（组合根传 registry.refreshIfStale；omp 知识 #18 没有 reload） */
+  /** 写完参数目录后让 omp 重新读取（组合根传 registry.refresh('offline')；omp 知识 #18 没有 reload） */
   readonly reload: () => Promise<void>
 }
 

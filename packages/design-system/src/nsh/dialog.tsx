@@ -29,6 +29,7 @@ export function AppDialog(props: AppDialogProps) {
       backdropStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.24)' }}
       style={[
         {
+          margin: 'auto',
           width: '100%',
           maxWidth: 512,
           padding: 16,

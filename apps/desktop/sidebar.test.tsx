@@ -107,7 +107,27 @@ test('thread rows show pending, running and automation marks', async () => {
   /* 运行中：环；定时任务来历：闹钟。 */
   expect(app.accessibility('label:进行中')?.label).toBe('进行中')
   expect(app.accessibility('label:定时任务')?.label).toBe('定时任务')
+  expect(app.accessibility('label:已完成，尚未查看')?.label).toBe('已完成，尚未查看')
 
   const shot = await app.screenshot('.artifacts/pixel/nsh-sidebar-thread-status.png')
   expect(shot.byteLength).toBeGreaterThan(0)
+}, 60_000)
+
+test('workspace header creates a thread in that project and asks to remove it', async () => {
+  const app = await open('./src/spikes/sidebar-app.tsx')
+  await app.setViewport(320, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('第一条对话')), { timeout: 10000 })
+
+  /* 组内新建只在组头被介入时出现；点它上报 workspace id（不是 ID）。 */
+  await app.hover('id:workspace-w1')
+  await app.waitUntil(() => app.accessibility('label:在poietica中新建对话') !== null, { timeout: 5000 })
+  await app.press('id:workspace-create-w1')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('new-in w1')), { timeout: 5000 })
+
+  await app.hover('id:workspace-w1')
+  await app.waitUntil(() => app.accessibility('label:项目操作：poietica') !== null, { timeout: 5000 })
+  await app.press('label:项目操作：poietica')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('删除项目')), { timeout: 5000 })
+  await app.press('id:workspace-remove-w1')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('remove-workspace w1')), { timeout: 5000 })
 }, 60_000)

@@ -18,6 +18,8 @@ export interface OmpModelRegistry {
    * 旧代码的 `registry.reload?.()` 每次都静默落到 undefined，写完的 provider 要等下次启动才被认到）。
    */
   refreshIfStale(): Promise<boolean>
+  /** 本地写入后的静态目录重读；`offline` 不发起在线发现，也不等启动时那轮后台在线发现。 */
+  refresh(strategy?: string): Promise<void>
   refreshInBackground(strategy?: string): void
   /** 只刷一家（omp rpc-mode 登录成功后用的那一条：新凭据要重跑这家的模型发现，不复用缓存） */
   refreshProvider(providerId: string, strategy?: 'online' | 'offline'): Promise<void>

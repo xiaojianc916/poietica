@@ -58,10 +58,12 @@ export async function ompPorts(o: OmpPortsOptions): Promise<{
   /*
    * omp 知识 #18：ModelRegistry **没有** `reload()` —— 旧代码的 `registry.reload?.()` 每次都
    * 静默落到 undefined，写完 models.yml 之后内存目录保持旧样，用户新加的服务商要等下次启动才出现。
-   * 官方那条路是 refreshIfStale()（按 models.yml 的 mtime 决定要不要重读，目录没变就不动）。
+   * 写完本地配置走 refresh('offline') 直接重读磁盘：refreshIfStale() 会先 await 启动时发起的
+   * 后台在线发现（网络慢时可达十几秒），把本地写配置（尤其 WorkBuddy 启动时刷新反代地址）拖死；
+   * 离线刷新仍会从缓存恢复其余运行期发现结果，不等网络。
    */
   const reload = async (): Promise<void> => {
-    await o.registry.refreshIfStale()
+    await o.registry.refresh('offline')
   }
   const customProviders = new CustomProvidersFile({
     file: modelsFilePath(o.layout.ompAgentDir),

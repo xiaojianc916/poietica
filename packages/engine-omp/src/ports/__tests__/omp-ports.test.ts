@@ -40,6 +40,9 @@ function registryOf(): { registry: OmpModelRegistry; calls: string[] } {
       calls.push('refreshIfStale')
       return true
     },
+    refresh: async (strategy) => {
+      calls.push(`refresh:${strategy ?? 'default'}`)
+    },
     refreshInBackground: () => {
       calls.push('refreshInBackground')
     },
@@ -76,7 +79,7 @@ async function portsOf(): Promise<{
 }
 
 describe('ompPorts 的 reload 回调', () => {
-  test('写完自定义服务商后按 mtime 重读目录', async () => {
+  test('写完自定义服务商后离线重读目录，不等在线发现', async () => {
     const { models, calls } = await portsOf()
     await models.upsertCustomProvider({
       id: 'mine',
@@ -85,12 +88,13 @@ describe('ompPorts 的 reload 回调', () => {
       baseUrl: 'https://mine.test/v1',
       models: [{ id: 'm1', name: 'M1', contextWindow: null, reasoning: false, vision: false }],
     })
-    expect(calls).toContain('refreshIfStale')
+    expect(calls).toContain('refresh:offline')
+    expect(calls).not.toContain('refreshIfStale')
   })
 
   test('写掉 key 之后也重读（凭据换了目录要跟着重算）', async () => {
     const { models, calls } = await portsOf()
     await models.setApiKey('anthropic', 'sk-test')
-    expect(calls).toContain('refreshIfStale')
+    expect(calls).toContain('refresh:offline')
   })
 })

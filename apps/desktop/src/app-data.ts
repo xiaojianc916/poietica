@@ -98,12 +98,16 @@ export class AppData {
   readonly version: () => string
   readonly threads = signal<readonly ThreadRow[]>([])
   readonly providers = signal<readonly ProviderRow[]>([])
+  /** 第一次 `models.providers` 成功回来之前，UI 不能把「空表」当成「没有配置服务商」。 */
+  readonly providersLoaded = signal(false)
   readonly workspaces = signal<readonly WorkspaceRow[]>([])
   readonly models = signal<readonly ModelRow[]>([])
   readonly defaultModel = signal<{ readonly provider: string; readonly id: string } | null>(null)
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
   readonly notice = signal<AppNotice | null>(null)
+  /** 跑完但还没点开看的对话（侧栏绿点）；打开即消，Core 重启后重新积累。 */
+  readonly doneUnread = signal<ReadonlySet<string>>(new Set())
   /** 对话页头「创建定时任务」交给自动化页的一次预填打开请求。 */
   readonly automationRequest = signal<AutomationOpenRequest | null>(null)
   readonly surface = signal<Surface>('home')
@@ -153,6 +157,9 @@ export class AppData {
   readonly #unsubscribes: (() => void)[] = []
   #noticeSeq = 0
   #automationRequestSeq = 0
+  #startedAt = Date.now()
+  #threadsLoaded = false
+  #startupLogged = false
 
   constructor(dataRoot?: string) {
     this.core = new CoreClient({ dataRoot, log: logger })
@@ -376,8 +383,20 @@ export class AppData {
     try {
       /* 侧栏的「隐藏 / 全部 / 只看已归档」在本地切换，一次拿全才能切档不掉行（原版按档换查询）。 */
       const result = await this.core.request<{ threads: ThreadRow[] }>('threads.list', { includeArchived: true })
+      const before = new Map(this.threads().map((thread) => [thread.id, thread.state]))
+      const finished = result.threads
+        .filter((thread) => {
+          const was = before.get(thread.id)
+          return (
+            thread.id !== this.activeThreadId() && (was === 'running' || was === 'awaiting') && thread.state === 'idle'
+          )
+        })
+        .map((thread) => thread.id)
       this.threads.set(result.threads)
+      this.#threadsLoaded = true
+      if (finished.length > 0) this.doneUnread.update((held) => new Set([...held, ...finished]))
       this.error.set(null)
+      this.#logStartupReady()
     } catch (error) {
       this.error.set(`threads: ${stringify(error)}`)
     }
@@ -387,6 +406,8 @@ export class AppData {
     try {
       const result = await this.core.request<{ providers: ProviderRow[] }>('models.providers')
       this.providers.set(result.providers)
+      this.providersLoaded.set(true)
+      this.#logStartupReady()
     } catch (error) {
       this.error.set(`providers: ${stringify(error)}`)
     }
@@ -777,6 +798,28 @@ export class AppData {
     }
   }
 
+  /** 组头「新建对话」：先切到那个项目，再回入口页；不预先铸一条空线程（同原版 newThread）。 */
+  newThreadIn = (workspaceId: string): void => {
+    this.selectWorkspace(workspaceId)
+    void this.closeThread()
+  }
+
+  /** 删除项目：移除记录与其中对话，不动磁盘文件夹；当前页属于它就先回入口页。 */
+  async removeWorkspace(workspaceId: string): Promise<void> {
+    const current = this.activeThread()
+    if (current?.workspaceId === workspaceId || this.activeWorkspaceId() === workspaceId) {
+      await this.closeThread()
+    }
+    try {
+      await this.core.request('workspaces.remove', { workspaceId })
+      if (this.activeWorkspaceId() === workspaceId) this.activeWorkspaceId.set(null)
+      await Promise.all([this.refreshWorkspaces(), this.refreshThreads()])
+      this.error.set(null)
+    } catch (error) {
+      this.error.set(`删除项目失败：${stringify(error)}`)
+    }
+  }
+
   activeThread = (): ThreadRow | null => {
     const id = this.activeThreadId()
     return id === null ? null : (this.threads().find((thread) => thread.id === id) ?? null)
@@ -959,6 +1002,10 @@ export class AppData {
 
   async openThread(threadId: string): Promise<void> {
     if (this.activeThreadId() === threadId) return
+    this.doneUnread.update((held) => {
+      if (!held.has(threadId)) return held
+      return new Set([...held].filter((id) => id !== threadId))
+    })
     this.#disposeSession()
     this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
@@ -993,6 +1040,17 @@ export class AppData {
     void this.core
       .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
       .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
+  }
+
+  /** 启动后首次同时拿到线程表与服务商表时记一行，给启动性能对比留一份现场（只记一次）。 */
+  #logStartupReady(): void {
+    if (this.#startupLogged || !this.#threadsLoaded || !this.providersLoaded()) return
+    this.#startupLogged = true
+    logger.info('startup data ready', {
+      durationMs: Date.now() - this.#startedAt,
+      threads: this.threads().length,
+      providers: this.providers().length,
+    })
   }
 
   #disposeSession(): void {

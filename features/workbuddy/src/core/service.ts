@@ -1044,7 +1044,35 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     async start() {
       if (started) return
       started = true
-      await syncProxy().catch((cause) => logger.warn('WorkBuddy 反代启动失败', { error: errorMessageOf(cause) }))
+      if (enabled && repository.list().length > 0) {
+        /*
+         * 启动时先用本地静态目录把反代与模型服务商立起来：在线模型目录要走网络，慢的时候能拖十几秒，
+         * 不能让它挡住 core.ready 与首轮请求。目录刷新完再走一次同步，把上游新模型补进 models.yml。
+         */
+        try {
+          const fastStarted = Date.now()
+          if (modelsCache === null) modelsCache = await listModels()
+          const afterList = Date.now()
+          await startServer()
+          const afterServer = Date.now()
+          await ensureProvider()
+          logger.info('WorkBuddy fast start', {
+            event: 'workbuddy.start.fast',
+            listMs: afterList - fastStarted,
+            serverMs: afterServer - afterList,
+            providerMs: Date.now() - afterServer,
+            accounts: repository.list().length,
+          })
+        } catch (cause) {
+          logger.warn('WorkBuddy 反代快速启动失败', { error: errorMessageOf(cause) })
+          await syncProxy().catch((cause) => logger.warn('WorkBuddy 反代启动失败', { error: errorMessageOf(cause) }))
+        }
+        void loadCatalogue()
+          .then(() => syncProxy())
+          .catch((cause) => logger.warn('WorkBuddy 在线目录刷新失败', { error: errorMessageOf(cause) }))
+      } else {
+        await syncProxy().catch((cause) => logger.warn('WorkBuddy 反代启动失败', { error: errorMessageOf(cause) }))
+      }
       void autoCheckinAll().catch((cause) => logger.warn('WorkBuddy 自动签到失败', { error: errorMessageOf(cause) }))
       timer = setInterval(() => {
         void autoCheckinAll().catch((cause) => logger.warn('WorkBuddy 定时签到失败', { error: errorMessageOf(cause) }))

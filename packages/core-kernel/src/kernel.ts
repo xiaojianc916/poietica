@@ -298,11 +298,17 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     return starting
   }
 
+  const noteSlowReadyHook = (moduleId: string, started: number): void => {
+    const durationMs = Date.now() - started
+    if (durationMs >= 500) log.info('onReady hook slow', { event: 'core.on_ready.slow', module: moduleId, durationMs })
+  }
+
   /** 顺序执行 onReady；单个失败只记录并发 core.notice。每一步前后都重查是否已被叫停。 */
   async function runReadyHooks(): Promise<void> {
     /* 注册顺序就是模块的拓扑序：后一个 onReady 可能依赖前一个已就绪，不能并发。 */
     for (const h of readyHooks) {
       if (aborted()) return
+      const started = Date.now()
       try {
         /* 注册顺序 = 拓扑序，后一个 onReady 可能依赖前一个已就绪。 */
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -311,6 +317,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         if (aborted()) return
         log.warn('onReady hook failed', { event: 'core.on_ready.failed', module: h.moduleId, error: e })
         getPeer().notify('core.notice', { level: 'error', message: `${h.moduleId} 初始化未完成：${String(e)}` })
+      } finally {
+        noteSlowReadyHook(h.moduleId, started)
       }
     }
   }

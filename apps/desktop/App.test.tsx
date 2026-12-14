@@ -15,6 +15,22 @@ test('shell geometry', async () => {
   expect(app.layout('id:window-close')).toMatchObject({ width: 48, height: 36 })
 })
 
+test('keymap shortcuts open settings and return to a new conversation', async () => {
+  const app = await open('./App.tsx')
+  await app.setViewport(1280, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('还没有配置任何模型服务商')), {
+    timeout: 40000,
+  })
+
+  /* 默认键位 Ctrl+, 打开设置；键位页里改过的 override 也走同一条绑定。 */
+  await app.keyboard.press('mod+,')
+  await app.waitUntil(() => app.layout('id:settings-general') !== null, { timeout: 10000 })
+  expect(app.layout('id:settings-nav')).not.toBeNull()
+
+  await app.keyboard.press('mod+n')
+  await app.waitUntil(() => app.layout('id:home') !== null, { timeout: 10000 })
+}, 120_000)
+
 test('feature pages navigate', async () => {
   const app = await open('./App.tsx')
   await app.setViewport(1280, 800)

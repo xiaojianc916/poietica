@@ -1102,3 +1102,50 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **Cargo 优化**：本机安装 [huacnlee/cargo](https://huacnlee.github.io/cargo/) `0.103.0-3`（cargo 1.102.0，替换 `~/.cargo/bin/cargo.exe`，原代理备份为 `cargo.rustup.exe`）。实测 `nsh check apps/desktop` 第一次填充共享缓存 110.7s，第二次 1.8s；共享缓存 `~/.cargo/targets/poietica*` **1.38GB**，替换前项目 `./target` **5.44GB**。旧 `./target` 里还有正在运行的 dev host，关闭 dev 后由 fork 自动回收或手动删除。安装脚本按上游做法关掉了 rustup 自更新（`rustup self update` 会换回官方代理）；卸载用同脚本 `-Uninstall`。
 - **闸门**：depcruise 的 `not-to-unresolvable` 放行 `^poietica-native$`（与 `nsh` 同一类：运行时和类型都由 nsh CLI 提供，不在 node_modules）。
 - **验证**：`nsh check apps/desktop` 绿（含 Rust crate 与 TS 声明）；`bun run all` 全绿。NSH 全量 Windows 套件在 E-24 改动前是 45/45；改动后未在 `nsh:dev` 运行期间强行复跑（运行中的宿主占用窗口，headless 又会另编一套测试宿主），等 dev 关闭后再补跑。
+
+## nsh 迁移：快捷键命令真正绑定（2026-12-14）
+
+快捷键设置页此前只有录制与落盘，按下去不会触发任何动作；这一轮把命令表接到 `nsh` 的 `keymap`。
+
+- **键位换算**（`apps/desktop/src/keymap-commands.ts`）：新增 `keyOfCommand`（override 优先，`null` 解绑）、`nshKeystroke`（`Ctrl+N` → `mod+n`、`Ctrl+Shift+G` → `mod+shift+g`、`Ctrl+,` → `mod+,`、`Ctrl+\`` → `mod+\``；坏键位返回 `null`）与 `keyBindingsOf`。
+- **app 装配**（`apps/desktop/src/app.tsx`）：`effect` 订阅 `data.keymap()`，对每个命令 `keymap.bind`，override 变化时整组解绑重绑；坏键位只 warn 跳过，不炸整个外壳。动作：新建对话回入口、打开设置进 `preferences.general`、代码审查进 review 面、文件/终端/浏览器仅在对话页打开对应右坞格（入口页没有右坞，和坞开关同一条规则）。未接动作的 id 不绑定。
+- **测试**：`App.test.tsx` 新增 `keymap shortcuts open settings and return to a new conversation`（`mod+,` 进设置、`mod+n` 回入口）；等 `nsh:dev` 关闭后跑 Windows 目标的一轮。纯换算已用 Bun 一次性校验（`mod+n / mod+, / mod+shift+g ...`）。
+- **仍缺**：命令表仍只有 6 条外壳命令，原版各功能的完整命令注册（焦点输入框 / 停止运行 / 工作区隔离 / 浏览器地址栏等）尚未迁齐；快捷键页的行数会少于原版，下一步补。
+- **当前门禁**：`nsh check apps/desktop` 2.9s 通过（缓存命中）；`bun run all` 全绿（2872 pass / 1 skip / 0 fail）；NSH Windows 测试待 dev 关闭后补跑。
+
+## nsh 迁移：项目组头新建对话与删除项目（2026-12-14）
+
+侧栏项目组头此前只能折叠/切换，原版的组内新建与项目操作菜单没有迁过来；这一轮补上。
+
+- **组头布局**（`features/threads/src/ui-nsh/sidebar.tsx`）：行拆成「折叠/切换主区 + 20 见方新建钮 + 20 见方更多钮」，两钮静息 `opacity 0` 仍占位，悬停/焦点介入时现身；图标用 `SquarePen` 与 `MoreHorizontal`，颜色读 `cp-ink-muted`，圆角 `radius-md`。
+- **新建对话**：`Sidebar` 新 prop `onCreateThreadIn(workspaceId)`；组头新建钮先选中该项目再回入口页（`AppData.newThreadIn`，不预先铸空线程，与原版 `newThread(workspaceId)` 同一条规则）。
+- **项目操作**：`AppMenu` 弹出「删除项目」（`Trash2`，危险色，184 最小宽，end 对齐，offset 6）；删除前在 `app.tsx` 弹 `ConfirmDialog`（标题「删除项目？」，说明「…会从侧栏移除，其中的对话会一起删除。磁盘上的文件夹不会被删除。」，确认钮「删除项目」）。`AppData.removeWorkspace` 先离开属于该项目的当前对话，再 `workspaces.remove` 并重读工作区与线程；不动磁盘目录。原版的隔离副本三项（创建/交付/丢弃）在 nsh 侧尚未有工作区 mode 模型，暂不画。
+- **测试**：`sidebar.test.tsx` 新增组头悬停新建、打开项目菜单并点删除的用例；夹具补 `onCreateThreadIn` / `onRemoveWorkspace` 回执。仍因 `nsh:dev` 运行中，NSH Windows 套件本轮未执行；`nsh check` 已覆盖 TS 与 Rust。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2872 pass / 1 skip / 0 fail）。
+
+## nsh 迁移：跑完未看的绿点（2026-12-14，E-23 关闭）
+
+侧栏行首的 done 状态此前缺一份完成未读表，上一轮记下的 E-23 这一轮补上。
+
+- **完成未读表**（`apps/desktop/src/app-data.ts`）：`doneUnread` 信号记录「跑完但还没点开看」的线程 id。`refreshThreads` 对比上一次线程表的 `state`，只在 `running / awaiting → idle`、且不是当前打开的那一条时加入；`openThread` 消费（打开即消）；Core 重启后整表按线程快照重建，不补记历史。
+- **行首绿点**（`features/threads/src/ui-nsh/sidebar.tsx`）：`ThreadLeadMark` 优先级补齐为待答 > 运行中 > 跑完未看 > 定时任务来历；绿点用 `StateDot state="done"` 10pt，读屏标签「已完成，尚未查看」。
+- **装配**：`app.tsx` 的线程映射新增 `doneUnread`；夹具补一条 `doneUnread` 行，`sidebar.test.tsx` 的状态记号用例断言绿点的读屏标签。
+- **当前门禁**：`nsh check apps/desktop` 2.5s 通过；`bun run all` 全绿（2872 pass / 1 skip / 0 fail）；NSH Windows 套件待 `nsh:dev` 关闭后随快捷键/组头新用例一起复跑。
+
+## nsh 修复：确认框、窗口位置与启动慢（2026-12-14）
+
+用户截图反馈三件事同轮修掉：确认框贴左上角、重启后窗口停在左上角、启动时先假报「没有模型服务商」且侧栏标题迟迟不出。
+
+- **确认框居中**（`packages/design-system/src/nsh/dialog.tsx`）：`AppDialog` 的卡片补 `margin: auto`（与 nsh 官方 Dialog 示例的 `m-auto` 同一招），不再落在弹层左上角。`confirm.tsx` 按 DOM `confirmation-dialog.tsx` 对齐：最大宽 448、内边距 20、无边框、`shadow xl`、标题 16/600、说明 14/24 且上距 10、页脚右对齐间距 8、按钮默认高度并覆盖 `rounded-lg shadow-none`。`primitives.test.tsx` 增补居中误差 ≤2pt 的断言与 `nsh-dialog-open.png` 截图（47/47 套件里通过）。
+- **窗口位置记忆**（`apps/desktop/src/app.tsx`）：主窗口从 `restoreBounds={false}` 改为 `restoreBounds` + `defaultPosition="center"`。首次启动居中，之后由 NSH 按窗口 id 记住大小与位置；不再固定在桌面左上角。
+- **启动慢的原因一（WorkBuddy onReady 等在线目录）**：`features/workbuddy/src/core/service.ts` 的 `onReady` 以前 `await syncProxy()`，而 `syncProxy` 会 `loadCatalogue()` 走网络请求 `/v3/config`；网络慢时等 10 秒才返回，整个 `core.ready` 被拖住。用户机器 `core-2026-12-14.jsonl` 里的实测：`core.starting → core.ready` 有多轮 10.77–11.53s，而所有模块 setup 其实在 ~1.2s 已 ready（如 22:53:12.792 → 22:53:24.319，差 11.527s，其中 10.3s 卡在 onReady）。`start()` 改为启用且有账号时先用本地静态目录起反代并写 provider，把在线 `loadCatalogue()` + 第二次 `syncProxy()` 放到后台；没有账号/禁用时仍走原快速分支。新增单测用被 promise 卡住的 `/v3/config` 验证 `service.start()` 不等待网络、随后后台目录仍能把新模型写回。
+- **启动慢的原因二（写 provider 触发在线发现）**：只改目录等待后，加日志又抓到 `workbuddy.start.fast` 的 `providerMs: 10031` —— `ensureProvider → writeProvider → OmpModelsPort.upsertCustomProvider → CustomProvidersFile` 的 reload 用的是 `registry.refreshIfStale()`，它会先 await 引擎启动时发起的后台在线发现（网络慢时又是 10 秒）。修复在 `packages/engine-omp/src/ports/omp-ports.ts`：本地写完模型配置改走 `registry.refresh('offline')`，只重读磁盘静态目录并从缓存恢复运行期发现结果，不等网络；`omp-context.ts` 补最小接口，`omp-ports.test.ts` 改为断言离线 refresh、不再调用 `refreshIfStale`。
+- **假警告**（`app-data.ts` / `home.tsx`）：新增 `providersLoaded` 信号；只有在 `models.providers` 成功回来后才允许 `providerConfigured.every(!configured)` 触发「还没有配置任何模型服务商」。加载中不再把空表当「一个都没配」。
+- **性能对比**（本机实测）：
+  - 修复前用户真实 Core 日志：慢启动 **10.77–11.53s** 到 `core.ready`；期间侧栏没有线程标题、首页错误显示未配置服务商。
+  - 只修原因一的中间态实测（真实 Core 日志）：`workbuddy.start.fast listMs=1 serverMs=3 providerMs=10031`、`core.on_ready.slow workbuddy durationMs=10036`、`startup data ready durationMs=11047`，证明第二个 10 秒卡在 provider 写入。
+  - 最终修复后三次真实 NSH 应用启动（新 Core dist + 用户数据根）：`workbuddy.start.fast providerMs=280 / 312 / 565`，`startup data ready` **1510 / 1540 / 1549 ms**（线程 3 条、服务商 81 个）；NSH Windows 套件里的测试 App 启动日志 `startup data ready` 为 **1022 / 1057 / 1061 / 1084 ms**。
+  - 真实数据根副本探针（新 Core）启动到 `core.ready` 为 **1.41 / 1.42 / 1.95s**；旧 Core 同条件 3 次为 3.27 / 1.94 / 1.86s（网络快时差距小，慢目录/慢在线发现从 10s+ 降到不阻塞）。
+  - 无网络场景由单测钉住：阻塞 `/v3/config` 时 `service.start()` 仍 <500ms 返回，后台刷新完成后模型目录才更新。
+- **窗口记忆实测**：用 Win32 `MoveWindow` 把窗口挪到 120/80、1100×720 后退出重开，恢复为同一组边界（120/80、1100×720），随后改回 207/107、1280×861。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` **47/47** 通过；`bun run core:build` 通过（新 Core 已替换 dist）；`bun run all` 全绿（2873 pass / 1 skip / 0 fail）。

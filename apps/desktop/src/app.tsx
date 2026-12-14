@@ -26,11 +26,24 @@ import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { Dock, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
-import { appInfo, effect, fpsEnabled, Notifications, openUrl, Picker, setFpsEnabled, signal, Text, View } from 'nsh'
+import {
+  appInfo,
+  effect,
+  fpsEnabled,
+  keymap,
+  Notifications,
+  openUrl,
+  Picker,
+  setFpsEnabled,
+  signal,
+  Text,
+  View,
+} from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { AppData, type DockPaneId } from './app-data'
-import { KEYMAP_COMMANDS } from './keymap-commands'
+import { logger } from './host/log'
+import { KEYMAP_COMMANDS, keyBindingsOf } from './keymap-commands'
 import { UpdateBanner } from './update-banner'
 import { UpdateController } from './update-controller'
 
@@ -71,6 +84,7 @@ export function PoieticaApp() {
   const data = new AppData()
   const updates = new UpdateController()
   const pendingDelete = signal<string | null>(null)
+  const pendingWorkspaceDelete = signal<{ readonly id: string; readonly name: string } | null>(null)
   const askDelete = (threadId: string) => {
     if (data.preferences()?.general.confirmBeforeDelete === true) pendingDelete.set(threadId)
     else void data.deleteThread(threadId)
@@ -90,6 +104,28 @@ export function PoieticaApp() {
   effect(() => {
     const preferences = data.preferences()
     if (preferences !== null) updates.scheduleAutoCheck(preferences.updates.autoCheck)
+  })
+
+  /* 快捷键：命令表的每个生效键绑到 nsh keymap；override 一改（快捷键页录制）就整组重绑。 */
+  effect(() => {
+    const bindings = keyBindingsOf(KEYMAP_COMMANDS, data.keymap())
+    const unbinds: (() => void)[] = []
+    for (const binding of bindings) {
+      const action = keymapAction(data, binding.commandId)
+      if (action === undefined) continue
+      try {
+        unbinds.push(keymap.bind(binding.keystroke, action))
+      } catch (error) {
+        logger.warn('keymap bind failed', {
+          command: binding.commandId,
+          keystroke: binding.keystroke,
+          error: String(error),
+        })
+      }
+    }
+    return () => {
+      for (const unbind of unbinds) unbind()
+    }
   })
 
   /* 全应用 5px 滚动条（Electron 的 overlay 滚动条）：悬停/滚动时出现，颜色走主题的 scrollbar-thumb。 */
@@ -127,7 +163,8 @@ export function PoieticaApp() {
       frame="none"
       defaultSize={{ width: 1280, height: 800 }}
       minSize={{ width: 960, height: 600 }}
-      restoreBounds={false}
+      defaultPosition="center"
+      restoreBounds={true}
     >
       <WindowShell
         sidebar={
@@ -152,6 +189,7 @@ export function PoieticaApp() {
                 state: thread.state,
                 pendingInteraction: thread.pendingInteraction,
                 origin: thread.origin,
+                doneUnread: data.doneUnread().has(thread.id),
                 elapsed: relativeTime(thread.updatedAt),
               }))}
               activeThreadId={data.activeThreadId()}
@@ -161,6 +199,11 @@ export function PoieticaApp() {
               onNewThread={() => void data.closeThread()}
               onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
               onAddWorkspace={() => data.openAddWorkspace()}
+              onCreateThreadIn={(workspaceId) => data.newThreadIn(workspaceId)}
+              onRemoveWorkspace={(workspaceId) => {
+                const workspace = data.workspaces().find((row) => row.id === workspaceId)
+                if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
+              }}
               onRename={(threadId, title) => void data.renameThread(threadId, title)}
               onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
               onArchive={(threadId) => void data.archiveThread(threadId)}
@@ -245,6 +288,20 @@ export function PoieticaApp() {
           if (threadId !== null) void data.deleteThread(threadId)
         }}
       />
+      <ConfirmDialog
+        open={pendingWorkspaceDelete() !== null}
+        testID="delete-workspace-dialog"
+        title="删除项目？"
+        description={`「${pendingWorkspaceDelete()?.name ?? ''}」会从侧栏移除，其中的对话会一起删除。磁盘上的文件夹不会被删除。`}
+        confirmLabel="删除项目"
+        destructive
+        onClose={() => pendingWorkspaceDelete.set(null)}
+        onConfirm={() => {
+          const workspace = pendingWorkspaceDelete()
+          pendingWorkspaceDelete.set(null)
+          if (workspace !== null) void data.removeWorkspace(workspace.id)
+        }}
+      />
     </Window>
   )
 }
@@ -261,6 +318,35 @@ function openSettingsPage(data: AppData, pageId: string): void {
   if (pageId === 'workbuddy.accounts') data.ensureWorkBuddy()
   if (pageId === 'policy.grants') data.ensurePolicyGrants()
   if (pageId === 'platform.storage') data.ensureStorage()
+}
+
+/** 快捷键命令 → 外壳动作。命令表里没有落点的 id 返回 undefined，不 bind。 */
+function keymapAction(data: AppData, commandId: string): (() => void) | undefined {
+  switch (commandId) {
+    case 'conversation.new':
+      return () => void data.closeThread()
+    case 'preferences.open':
+      return () => {
+        data.navigate('settings')
+        openSettingsPage(data, 'preferences.general')
+      }
+    case 'review.openChanges':
+      return () => data.navigate('review')
+    case 'files.toggle':
+      return () => openDockShortcut(data, 'files')
+    case 'terminal.toggle':
+      return () => openDockShortcut(data, 'terminal')
+    case 'browser.toggle':
+      return () => openDockShortcut(data, 'browser')
+    default:
+      return undefined
+  }
+}
+
+/* 文件 / 终端 / 浏览器的快捷键只在对话页有落点 —— 和坞开关一样，入口页没有右坞。 */
+function openDockShortcut(data: AppData, panel: DockPaneId): void {
+  if (data.activeThreadId() === null) return
+  data.openDockPanel(panel)
 }
 
 function mainOf(data: AppData) {
@@ -607,6 +693,7 @@ function homeOf(data: AppData) {
   return (
     <Home
       providerConfigured={data.providers().map((provider) => provider.configured)}
+      providersReady={data.providersLoaded()}
       workspaceName={data.currentWorkspace()?.name ?? null}
       workspaces={data.workspaces()}
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}

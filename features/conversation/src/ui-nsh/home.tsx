@@ -19,6 +19,8 @@ const GUTTER = 24
 
 export interface HomeProps {
   readonly providerConfigured: readonly boolean[]
+  /** 服务商列表已经真的读回来；加载中不当成「一个都没配」。 */
+  readonly providersReady: boolean
   readonly workspaceName: string | null
   readonly workspaces: readonly { readonly id: string; readonly name: string }[]
   readonly activeWorkspaceId: string | null
@@ -45,7 +47,7 @@ export interface HomeProps {
 }
 
 export function Home(props: HomeProps) {
-  const needsSetup = () => props.providerConfigured.every((configured) => !configured)
+  const needsSetup = () => props.providersReady && props.providerConfigured.every((configured) => !configured)
 
   return (
     <View testID="home" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>

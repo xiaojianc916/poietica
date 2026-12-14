@@ -67,6 +67,7 @@ export interface SidebarThread {
   readonly state?: string
   readonly pendingInteraction?: string | null
   readonly origin?: string
+  readonly doneUnread?: boolean
 }
 
 export interface SidebarWorkspace {
@@ -87,6 +88,10 @@ export interface SidebarProps {
   readonly onNewThread: () => void
   readonly onSelectWorkspace?: (workspaceId: string) => void
   readonly onAddWorkspace?: () => void
+  /** 在某个项目里新建对话：切到那个项目并回入口页（原版组头的铅笔）。 */
+  readonly onCreateThreadIn?: (workspaceId: string) => void
+  /** 删除项目：移除记录与其中对话，不动磁盘目录；确认框由外层负责。 */
+  readonly onRemoveWorkspace?: (workspaceId: string) => void
   readonly onRename?: (threadId: string, title: string) => void
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
@@ -343,6 +348,12 @@ export function Sidebar(props: SidebarProps) {
                       active={(props.activeWorkspaceId ?? null) === workspace().id}
                       onToggle={() => toggleGroup(group().id)}
                       onPress={() => props.onSelectWorkspace?.(workspace().id)}
+                      onCreate={() => props.onCreateThreadIn?.(workspace().id)}
+                      onRemove={
+                        props.onRemoveWorkspace === undefined
+                          ? undefined
+                          : () => props.onRemoveWorkspace?.(workspace().id)
+                      }
                     />
                   )}
                 </If>
@@ -623,42 +634,115 @@ function WorkspaceHeader(props: {
   readonly active: boolean
   readonly onToggle: () => void
   readonly onPress: () => void
+  readonly onCreate: () => void
+  readonly onRemove?: () => void
 }) {
   const label = props.workspace.exists === false ? `${props.workspace.name}（目录缺失）` : props.workspace.name
+  const hovering = signal(false)
   return (
     <View
       testID={`workspace-${props.workspace.id}`}
-      role="button"
-      onPress={() => {
-        props.onToggle()
-        props.onPress()
-      }}
+      onMouseEnter={() => hovering.set(true)}
+      onMouseLeave={() => hovering.set(false)}
       hoverStyle={{ backgroundColor: color('sidebar-accent') }}
       style={{
         height: ROW_HEIGHT,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: ROW_GAP,
-        paddingLeft: ROW_LEAD,
+        paddingLeft: 0,
         paddingRight: ROW_TRAIL,
+        gap: 0,
         borderRadius: points('radius-lg'),
         backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
       }}
     >
-      <Icon name={props.open ? 'FolderOpen' : 'FolderClosed'} color={color('cp-ink-muted')} />
-      <Text
+      <View
+        role="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: props.open }}
+        onPress={() => {
+          props.onToggle()
+          props.onPress()
+        }}
         style={{
-          flexShrink: 1,
-          fontSize: 13,
-          lineHeight: 17.6,
-          numberOfLines: 1,
-          color: props.workspace.exists === false ? color('cp-ink-subtle') : color('cp-ink'),
+          flex: 1,
+          minWidth: 0,
+          height: ROW_HEIGHT,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: ROW_GAP,
+          paddingLeft: ROW_LEAD,
         }}
       >
-        {label}
-      </Text>
-      <If when={props.workspace.exists === false}>
-        <Icon name="CircleAlert" color={color('cp-ink-subtle')} />
+        <Icon name={props.open ? 'FolderOpen' : 'FolderClosed'} color={color('cp-ink-muted')} />
+        <Text
+          style={{
+            flexShrink: 1,
+            fontSize: 13,
+            lineHeight: 17.6,
+            numberOfLines: 1,
+            color: props.workspace.exists === false ? color('cp-ink-subtle') : color('cp-ink'),
+          }}
+        >
+          {label}
+        </Text>
+        <If when={props.workspace.exists === false}>
+          <Icon name="CircleAlert" color={color('cp-ink-subtle')} />
+        </If>
+      </View>
+
+      {/* 组头按住/悬停才现的两枚动作：与 DOM 版读同一个 20 见方动作格，静息 opacity 0 仍占位。 */}
+      <View
+        role="button"
+        testID={`workspace-create-${props.workspace.id}`}
+        accessibilityLabel={`在${label}中新建对话`}
+        onPress={props.onCreate}
+        hoverStyle={{ backgroundColor: color('cp-hover') }}
+        style={{
+          width: ROW_ACTION,
+          height: ROW_ACTION,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: points('radius-md'),
+          opacity: hovering() ? 1 : 0,
+          pointerEvents: hovering() ? 'auto' : 'none',
+        }}
+      >
+        <Icon name="SquarePen" color={color('cp-ink-muted')} size={14} />
+      </View>
+
+      <If when={props.onRemove !== undefined}>
+        <AppMenu
+          testID={`workspace-menu-${props.workspace.id}`}
+          placement="bottom"
+          align="end"
+          offset={6}
+          popupStyle={{ minWidth: 184 }}
+          trigger={
+            <View
+              role="button"
+              testID={`workspace-more-${props.workspace.id}`}
+              accessibilityLabel={`项目操作：${props.workspace.name}`}
+              hoverStyle={{ backgroundColor: color('cp-hover') }}
+              style={{
+                width: ROW_ACTION,
+                height: ROW_ACTION,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: points('radius-md'),
+                opacity: hovering() ? 1 : 0,
+                pointerEvents: hovering() ? 'auto' : 'none',
+              }}
+            >
+              <Icon name="MoreHorizontal" color={color('cp-ink-muted')} size={14} />
+            </View>
+          }
+        >
+          <AppMenuItem testID={`workspace-remove-${props.workspace.id}`} onSelect={() => props.onRemove?.()}>
+            <Icon name="Trash2" color={color('destructive')} size={14} />
+            <Text style={{ fontSize: 13, lineHeight: 18, color: color('destructive') }}>删除项目</Text>
+          </AppMenuItem>
+        </AppMenu>
       </If>
     </View>
   )
@@ -761,12 +845,13 @@ function ThreadItem(props: {
   )
 }
 
-/* 行首状态记号：待答 > 运行中 > 定时任务来历；done / unread 的绿点等未读表接入后再补。 */
+/* 行首状态记号：待答 > 运行中 > 跑完未看 > 定时任务来历（与原版 leadMarkOf 同一条优先级）。 */
 function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
   const pending = (): PendingKind | null => pendingOf(props.thread.pendingInteraction)
   const running = (): boolean =>
     pending() === null && (props.thread.state === 'running' || props.thread.state === 'awaiting')
-  const automation = (): boolean => pending() === null && !running() && props.thread.origin === 'automation'
+  const done = (): boolean => pending() === null && !running() && props.thread.doneUnread === true
+  const automation = (): boolean => pending() === null && !running() && !done() && props.thread.origin === 'automation'
 
   return (
     <>
@@ -783,6 +868,14 @@ function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
       <If when={running()}>
         <View accessibilityLabel="进行中" style={{ position: 'absolute', left: 9, top: 9, width: 14, height: 14 }}>
           <StateDot state="ongoing" testID="thread-status-running" />
+        </View>
+      </If>
+      <If when={done()}>
+        <View
+          accessibilityLabel="已完成，尚未查看"
+          style={{ position: 'absolute', left: 11, top: 11, width: 10, height: 10 }}
+        >
+          <StateDot state="done" testID="thread-status-done" />
         </View>
       </If>
       <If when={automation()}>

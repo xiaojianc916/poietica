@@ -772,6 +772,55 @@ describe('WorkBuddy 签到退避', () => {
     expect(late.repository.get('a1')?.checkin?.nextTryAt).toBe(0)
     late.close()
   })
+
+  test('启动不等上游模型目录：慢目录期间反代与服务商先立起来', async () => {
+    const realFetch = globalThis.fetch
+    let release = (): void => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (new URL(url).pathname === '/v3/config') {
+        await gate
+        return Response.json({
+          code: 0,
+          data: {
+            agents: [{ name: 'cli', models: ['slow-live-model'] }],
+            models: [{ id: 'slow-live-model', name: 'Slow Live Model', maxInputTokens: 123456 }],
+          },
+        })
+      }
+      return Response.json({ code: 0, data: null })
+    }) as unknown as typeof fetch
+    const h = seed(
+      {},
+      {},
+      {
+        providers: [{ id: 'workbuddy', name: 'workbuddy', custom: true }],
+        settings: { provider_registered: '1' },
+      },
+    )
+    try {
+      const before = performance.now()
+      await h.service.start()
+      expect(performance.now() - before).toBeLessThan(500)
+      expect(h.service.snapshot().proxy.providerState).toBe('registered')
+      expect(h.providers.length).toBeGreaterThan(0)
+
+      release()
+      const deadline = Date.now() + 1000
+      while (Date.now() < deadline) {
+        if (h.providers.some((provider) => provider.models?.some((model) => model.id === 'slow-live-model'))) break
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      expect(h.providers.at(-1)?.models?.some((model) => model.id === 'slow-live-model')).toBe(true)
+    } finally {
+      release()
+      globalThis.fetch = realFetch
+      h.close()
+    }
+  })
 })
 
 describe('WorkBuddy 签到日期口径', () => {

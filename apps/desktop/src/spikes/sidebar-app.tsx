@@ -52,6 +52,17 @@ function SidebarApp() {
               pendingInteraction: null,
               origin: 'automation',
             },
+            {
+              id: 'g',
+              title: '已完成未看对话',
+              workspaceId: 'w1',
+              archived: false,
+              updatedAt: 60,
+              state: 'idle',
+              pendingInteraction: null,
+              origin: 'user',
+              doneUnread: true,
+            },
           ]}
           activeThreadId={null}
           surface="home"
@@ -61,6 +72,8 @@ function SidebarApp() {
           onSetPinned={(threadId, pinned) => last.set(`pin ${threadId} ${String(pinned)}`)}
           onArchive={(threadId) => last.set(`archive ${threadId}`)}
           onDelete={(threadId) => last.set(`delete ${threadId}`)}
+          onCreateThreadIn={(workspaceId) => last.set(`new-in ${workspaceId}`)}
+          onRemoveWorkspace={(workspaceId) => last.set(`remove-workspace ${workspaceId}`)}
         />
       </View>
       <Text testID="last-action" style={{ position: 'absolute', top: 0, left: 290, fontSize: 12 }}>
