@@ -22,3 +22,15 @@ test('review dock toolbar tree diff', async () => {
   await app.press('label:比较基准')
   await app.waitUntil(() => app.texts().some((text) => text.includes('已暂存')), { timeout: 5000 })
 }, 60_000)
+
+test('a commit request opens the commit menu with focus in the message field', async () => {
+  const app = await open('./src/spikes/review-app.tsx')
+  await app.setViewport(560, 800)
+  await app.waitUntil(() => app.layout('id:review-file-src/a.ts') !== null, { timeout: 10000 })
+  expect(app.layout('id:review-commit-message')).toBeNull()
+  await app.press('id:review-request-commit')
+  await app.waitUntil(() => app.layout('id:review-commit-message') !== null, { timeout: 5000 })
+  /* 不点输入框：打开菜单后直接敲字，只有自动聚焦落到提交信息上才会写进去。 */
+  await app.keyboard.press('x')
+  await app.waitUntil(() => (app.value('id:review-commit-message') ?? '').includes('x'), { timeout: 5000 })
+}, 60_000)

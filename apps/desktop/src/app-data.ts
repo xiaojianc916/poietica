@@ -1,8 +1,19 @@
 import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui-nsh/session'
+import {
+  bytesToBase64,
+  collectDraftAttachmentIds,
+  type DraftAttachmentView,
+  dropMissingDraftAttachments,
+  fileUriToPath,
+  MAX_DRAFT_ATTACHMENT_BYTES,
+  parseDraftAttachments,
+  serializeDraftAttachments,
+} from '@poietica/feature-attachments/ui-nsh'
 import type { AutomationOpenRequest } from '@poietica/feature-automations/ui-nsh'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui-nsh/view'
 import {
+  type ComposerPastedFile,
   type ControlsPayload,
   type PaletteMcpServer,
   type PaletteSkill,
@@ -24,7 +35,13 @@ import { PrSession } from '@poietica/feature-review/ui-nsh/pr'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
 import { WorkBuddySession } from '@poietica/feature-workbuddy/ui-nsh'
-import { Clipboard, setColorScheme, signal } from 'nsh'
+import {
+  deliverCurrentWorkspace,
+  discardCurrentWorkspace,
+  isolateCurrentWorkspace,
+  type WorkspaceCommandHost,
+} from '@poietica/feature-workspaces/ui-nsh/commands'
+import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
 import { NativeDialog } from 'poietica-native'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
@@ -77,7 +94,12 @@ export interface WorkspaceRow {
   readonly path: string
   readonly exists: boolean
   readonly lastOpenedAt: number
+  /** local = 用户自己的目录；isolated = 独立 worktree，可交付或丢弃。 */
+  readonly mode?: 'local' | 'isolated'
 }
+
+/** 入口页草稿还没有线程号：附件先挂在这把固定键上，铸出线程并投递成功后清空。 */
+export const HOME_ATTACHMENT_KEY = '@home'
 
 export interface ModelRow {
   readonly provider: string
@@ -128,6 +150,12 @@ export class AppData {
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
+  /** 「聚焦输入框」的请求序号：入口页与对话页各有一只 Composer，谁挂着谁响应。 */
+  readonly composerFocus = signal(0)
+  /** 「重命名对话」的请求序号：对话页标题栏进入就地编辑态。 */
+  readonly renameRequest = signal(0)
+  /** `review.commit` 快捷键：打开审查坞的提交菜单并聚焦提交信息。 */
+  readonly reviewCommitRequest = signal(0)
   readonly review = signal<ReviewSession | null>(null)
   readonly pr = signal<PrSession | null>(null)
   readonly automations = signal<AutomationsSession | null>(null)
@@ -154,6 +182,11 @@ export class AppData {
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
+  /** 每条线程（以及入口页 HOME_ATTACHMENT_KEY）未发送的附件；键在发送成功后删除。 */
+  readonly draftAttachments = signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>(new Map())
+  /** 草稿附件引用登记（Core setOwnerRefs）：请求串行，改动合并在链尾用最新名单整体替换。 */
+  #draftRefChain: Promise<void> = Promise.resolve()
+  #draftRefsQueued = false
   readonly #unsubscribes: (() => void)[] = []
   #noticeSeq = 0
   #automationRequestSeq = 0
@@ -231,6 +264,7 @@ export class AppData {
       this.refreshModels(),
       this.refreshPreferences(),
       this.refreshDrafts(),
+      this.refreshDraftAttachments(),
       this.refreshMascot(),
       this.refreshKeymap(),
       this.refreshDraftControls(),
@@ -508,6 +542,20 @@ export class AppData {
       this.#drafts.set(drafts)
     } catch (error) {
       logger.warn('draft restore failed', { error: stringify(error) })
+    }
+  }
+
+  /** 附件草稿回读：与正文草稿同住 Host uiState，但只取元数据（previewData 是输入卡的本地预览，不持久化）。 */
+  async refreshDraftAttachments(): Promise<void> {
+    try {
+      const result = await this.core.request<{ value: unknown }>('uiState.get', {
+        key: 'conversation.draftAttachments',
+      })
+      this.draftAttachments.set(parseDraftAttachments(result.value))
+      /* 回读后（含空草稿）立即向 Core 重登记：清掉上次进程留下、现已不存在的附件引用。 */
+      this.#scheduleDraftRefs()
+    } catch (error) {
+      logger.warn('draft attachments restore failed', { error: stringify(error) })
     }
   }
 
@@ -820,6 +868,34 @@ export class AppData {
     }
   }
 
+  /* 隔离副本三项：界面命令与快捷键共走这一组方法；没有当前项目或模式不对时是空操作（原版 enabled 同理）。 */
+  async isolateWorkspace(): Promise<void> {
+    await isolateCurrentWorkspace(this.#workspaceCommands())
+  }
+
+  async deliverWorkspace(): Promise<void> {
+    await deliverCurrentWorkspace(this.#workspaceCommands())
+  }
+
+  async discardWorkspace(): Promise<void> {
+    await discardCurrentWorkspace(this.#workspaceCommands())
+  }
+
+  #workspaceCommands(): WorkspaceCommandHost {
+    return {
+      current: () => this.currentWorkspace(),
+      request: <T>(method: string, params: Record<string, unknown>) => this.core.request<T>(method, params),
+      refresh: () => this.refreshWorkspaces(),
+      select: (workspaceId) => this.selectWorkspace(workspaceId),
+      clearSelection: () => {
+        this.activeWorkspaceId.set(null)
+        void this.refreshBranch()
+        void this.refreshPaletteToolkit()
+      },
+      report: (message) => this.error.set(message),
+    }
+  }
+
   activeThread = (): ThreadRow | null => {
     const id = this.activeThreadId()
     return id === null ? null : (this.threads().find((thread) => thread.id === id) ?? null)
@@ -832,10 +908,21 @@ export class AppData {
       this.error.set('先选择或新建一个项目，才能发送消息')
       return
     }
+    const attachments = this.attachmentsFor(HOME_ATTACHMENT_KEY)
     try {
       const thread = await this.core.request<ThreadRow>('threads.create', { workspaceId: workspace.id })
       await this.openThread(thread.id)
-      await this.session()?.send(prompt)
+      const session = this.session()
+      if (session === null) {
+        this.error.set('提交失败：会话没有打开')
+        return
+      }
+      await session.send(
+        prompt,
+        'turn',
+        attachments.map((attachment) => attachment.id),
+      )
+      this.#setAttachments(HOME_ATTACHMENT_KEY, [])
     } catch (error) {
       this.error.set(`提交失败：${stringify(error)}`)
     }
@@ -1010,7 +1097,7 @@ export class AppData {
     this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread !== undefined) this.activeWorkspaceId.set(thread.workspaceId)
-    const session = new ThreadSession(this.core, threadId, logger)
+    const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf)
     this.session.set(session)
     await session.start()
   }
@@ -1040,6 +1127,276 @@ export class AppData {
     void this.core
       .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
       .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
+  }
+
+  /* 附件草稿：入口页用 HOME_ATTACHMENT_KEY，对话页用线程号；名单按 key 独立，切线程/回入口都不串。 */
+  attachmentsFor = (key: string): readonly DraftAttachmentView[] => this.draftAttachments().get(key) ?? []
+
+  homeAttachments = (): readonly DraftAttachmentView[] => this.attachmentsFor(HOME_ATTACHMENT_KEY)
+
+  activeAttachments = (): readonly DraftAttachmentView[] => {
+    const id = this.activeThreadId()
+    return id === null ? [] : this.attachmentsFor(id)
+  }
+
+  #setAttachments = (key: string, attachments: readonly DraftAttachmentView[]): void => {
+    const current = this.draftAttachments()
+    if ((current.get(key)?.length ?? 0) === 0 && attachments.length === 0) return
+    const next = new Map(current)
+    if (attachments.length === 0) next.delete(key)
+    else next.set(key, attachments)
+    this.draftAttachments.set(next)
+    this.#persistAttachments(next)
+    this.#scheduleDraftRefs()
+  }
+
+  #persistAttachments = (drafts: ReadonlyMap<string, readonly DraftAttachmentView[]>): void => {
+    void this.core
+      .request('uiState.set', { key: 'conversation.draftAttachments', value: serializeDraftAttachments(drafts) })
+      .catch((error: unknown) => logger.warn('draft attachments save failed', { error: stringify(error) }))
+  }
+
+  /** 历史气泡图的本地预览：Core 附件库把文件内容存在 <dataRoot>/attachments/<sha 前2位>/<sha>；只给小图做 data URL。 */
+  #attachmentPreviewOf = async (attachment: {
+    readonly kind: 'image' | 'file'
+    readonly mime: string
+    readonly sha256?: string
+  }): Promise<string | undefined> => {
+    const sha = attachment.sha256
+    if (attachment.kind !== 'image' || sha === undefined || sha.length < 2) return undefined
+    try {
+      const bytes = await this.core.readAttachmentBytes(sha)
+      if (bytes.length > 1_500_000) return undefined
+      return `data:${attachment.mime};base64,${bytesToBase64(bytes)}`
+    } catch (error) {
+      logger.warn('attachment preview read failed', { sha256: sha, error: stringify(error) })
+      return undefined
+    }
+  }
+
+  #scheduleDraftRefs = (): void => {
+    if (this.#draftRefsQueued) return
+    this.#draftRefsQueued = true
+    this.#draftRefChain = this.#draftRefChain.then(async () => {
+      this.#draftRefsQueued = false
+      const current = this.draftAttachments()
+      const ids = collectDraftAttachmentIds(current)
+      try {
+        const result = await this.core.request<{ readonly missing: readonly string[] }>('attachments.setOwnerRefs', {
+          ownerKey: 'ui:conversation.drafts',
+          attachmentIds: ids,
+        })
+        if (result.missing.length === 0) return
+        const rows = [...current].map(([key, attachments]) => ({ key, attachments }))
+        const pruned = dropMissingDraftAttachments(rows, result.missing)
+        const removed = ids.length - collectDraftAttachmentIds(pruned).length
+        if (removed === 0) return
+        this.draftAttachments.set(pruned)
+        this.#persistAttachments(pruned)
+        this.notify(`草稿中有 ${String(removed)} 个附件已不存在，已移除`)
+        this.#scheduleDraftRefs()
+      } catch (error) {
+        logger.warn('draft attachment refs sync failed', { error: stringify(error) })
+      }
+    })
+  }
+
+  /** 已有字节的附件（选择器、粘贴）：逐枚 importData，入库成功后追加到该草稿；失败逐条提示。 */
+  async #importAttachments(
+    key: string,
+    entries: readonly { readonly name: string; readonly mime: string; readonly bytes: Uint8Array }[],
+  ): Promise<void> {
+    const added: DraftAttachmentView[] = []
+    for (const entry of entries) {
+      try {
+        const base64 = bytesToBase64(entry.bytes)
+        const attachment = await this.core.request<DraftAttachmentView>('attachments.importData', {
+          name: entry.name,
+          mime: entry.mime === '' ? 'application/octet-stream' : entry.mime,
+          base64,
+        })
+        /* 托盘缩略图只在本地小图（≤1.5 MB 原字节约 2 MB base64）时生成，不把大图副本长期挂进内存。 */
+        added.push(
+          attachment.kind === 'image' && entry.bytes.length <= 1_500_000
+            ? { ...attachment, previewData: `data:${attachment.mime};base64,${base64}` }
+            : attachment,
+        )
+      } catch (error) {
+        this.notify(`添加附件失败：${stringify(error)}`, 'error')
+      }
+    }
+    if (added.length > 0) this.#setAttachments(key, [...this.attachmentsFor(key), ...added])
+  }
+
+  /** 系统文件选择器（字节已读入）→ attachments.importData 逐枚入库 → 挂到该草稿。取消静默。 */
+  async addAttachments(key: string): Promise<void> {
+    let picked: Awaited<ReturnType<typeof Picker.pickFiles>>
+    try {
+      picked = await Picker.pickFiles({ multiple: true, maxSize: MAX_DRAFT_ATTACHMENT_BYTES })
+    } catch (error) {
+      this.notify(`选择附件失败：${stringify(error)}`, 'error')
+      return
+    }
+    const entries: { readonly name: string; readonly mime: string; readonly bytes: Uint8Array }[] = []
+    for (const pickedFile of picked) {
+      if (pickedFile.status !== 'read' || pickedFile.file === null) {
+        this.notify(`${pickedFile.name} 超过 50 MB，未添加`, 'error')
+        continue
+      }
+      entries.push({
+        name: pickedFile.name,
+        mime: pickedFile.type,
+        bytes: new Uint8Array(await pickedFile.file.arrayBuffer()),
+      })
+    }
+    await this.#importAttachments(key, entries)
+  }
+
+  /** 粘贴进编辑器的文件（图片/截图等）：RichEditor 已读入字节，走与选择器相同的入库流程。 */
+  async addPastedAttachments(
+    key: string,
+    files: readonly ComposerPastedFile[],
+    tooLarge: readonly string[],
+  ): Promise<void> {
+    for (const name of tooLarge) this.notify(`${name} 超过 50 MB，未添加`, 'error')
+    await this.#importAttachments(
+      key,
+      files.map((file) => ({ name: file.name, mime: file.mime, bytes: file.data })),
+    )
+  }
+
+  addHomePastedAttachments = async (
+    files: readonly ComposerPastedFile[],
+    tooLarge: readonly string[],
+  ): Promise<void> => {
+    await this.addPastedAttachments(HOME_ATTACHMENT_KEY, files, tooLarge)
+  }
+
+  addActivePastedAttachments = async (
+    files: readonly ComposerPastedFile[],
+    tooLarge: readonly string[],
+  ): Promise<void> => {
+    const id = this.activeThreadId()
+    if (id !== null) await this.addPastedAttachments(id, files, tooLarge)
+  }
+
+  /** 文件管理器拖入：Windows 走 file: URI，由 Core 的 importPaths 读盘入库（与界面进程的 fs 权限无关）。 */
+  async addDroppedAttachments(key: string, uris: readonly string[]): Promise<void> {
+    const paths = uris.map(fileUriToPath).filter((path): path is string => path !== null)
+    if (paths.length === 0) return
+    try {
+      const result = await this.core.request<{ readonly attachments: readonly DraftAttachmentView[] }>(
+        'attachments.importPaths',
+        { paths },
+      )
+      if (result.attachments.length > 0) {
+        this.#setAttachments(key, [...this.attachmentsFor(key), ...result.attachments])
+      }
+    } catch (error) {
+      this.notify(`添加文件失败：${stringify(error)}`, 'error')
+    }
+  }
+
+  addHomeDroppedAttachments = async (uris: readonly string[]): Promise<void> => {
+    await this.addDroppedAttachments(HOME_ATTACHMENT_KEY, uris)
+  }
+
+  addActiveDroppedAttachments = async (uris: readonly string[]): Promise<void> => {
+    const id = this.activeThreadId()
+    if (id !== null) await this.addDroppedAttachments(id, uris)
+  }
+
+  removeAttachment = (key: string, attachmentId: string): void => {
+    this.#setAttachments(
+      key,
+      this.attachmentsFor(key).filter((attachment) => attachment.id !== attachmentId),
+    )
+  }
+
+  addHomeAttachments = async (): Promise<void> => this.addAttachments(HOME_ATTACHMENT_KEY)
+
+  addActiveAttachments = async (): Promise<void> => {
+    const id = this.activeThreadId()
+    if (id !== null) await this.addAttachments(id)
+  }
+
+  /** 对话页发送：把这条线程当前草稿的附件号一起交给 turns.submit，成功后只清空附件（正文由 Composer 清）。 */
+  async sendToActiveThread(text: string): Promise<void> {
+    const id = this.activeThreadId()
+    const session = this.session()
+    if (id === null || session === null) return
+    const attachments = this.attachmentsFor(id)
+    try {
+      await session.send(
+        text,
+        'turn',
+        attachments.map((attachment) => attachment.id),
+      )
+      this.#setAttachments(id, [])
+      this.error.set(null)
+    } catch (error) {
+      this.error.set(`提交失败：${stringify(error)}`)
+    }
+  }
+
+  /** 快捷键 conversation.focusComposer：递增请求，当前挂着的输入器把光标放进去。 */
+  focusComposer = (): void => {
+    this.composerFocus.update((value) => value + 1)
+  }
+
+  /** 快捷键 conversation.renameThread：只有对话页有标题可改。 */
+  requestRenameThread = (): void => {
+    if (this.activeThreadId() !== null) this.renameRequest.update((value) => value + 1)
+  }
+
+  requestReviewCommit = (): void => {
+    if (this.activeThreadId() === null) return
+    this.openDockPanel('review')
+    this.reviewCommitRequest.update((value) => value + 1)
+  }
+
+  /** 原版 workspaces.open：先弹系统文件夹选择框，再交给 workspaces.add；取消不报错。 */
+  async openWorkspaceFromDialog(): Promise<void> {
+    try {
+      const path = await NativeDialog.pickFolder('选择工作文件夹')
+      if (path !== null) await this.addWorkspace(path)
+    } catch (error) {
+      this.error.set(`选择文件夹失败：${stringify(error)}`)
+    }
+  }
+
+  /** 原版技能安装命令：系统选择器取绝对路径（目录或 zip）→ skills.install → 成功/失败横幅。 */
+  async installSkillFrom(kind: 'directory' | 'zip'): Promise<void> {
+    let path: string | null
+    try {
+      path =
+        kind === 'directory'
+          ? await NativeDialog.pickFolder('选择技能文件夹')
+          : await NativeDialog.pickZip('选择技能包')
+    } catch (error) {
+      this.notify(`选择技能${kind === 'directory' ? '文件夹' : '包'}失败：${stringify(error)}`, 'error')
+      return
+    }
+    if (path === null) return
+    const session = this.ensureSkills()
+    await session.install(kind, path)
+    const failure = session.failure()
+    if (failure === null) this.notify('技能已安装', 'success')
+    else this.notify(`技能安装失败：${failure}`, 'error')
+  }
+
+  /** 快捷键 conversation.forkThread：整条复制成新线程，刷新名单后打开分支。 */
+  async forkThread(): Promise<void> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    try {
+      const forked = await this.core.request<{ readonly id: string }>('threads.fork', { threadId })
+      await this.refreshThreads()
+      await this.openThread(forked.id)
+      this.error.set(null)
+    } catch (error) {
+      this.error.set(`分支对话失败：${stringify(error)}`)
+    }
   }
 
   /** 启动后首次同时拿到线程表与服务商表时记一行，给启动性能对比留一份现场（只记一次）。 */

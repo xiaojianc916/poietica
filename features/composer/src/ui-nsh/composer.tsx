@@ -1,6 +1,6 @@
 import { color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { effect, type JSX, signal, Text, View } from 'nsh'
-import { createRichEditor, RichEditor, RichEditorPlugin, starterKit } from 'nsh/base'
+import { effect, Image, type JSX, Overlay, signal, Text, View } from 'nsh'
+import { createRichEditor, RichEditor, RichEditorPlugin, type RichEditorRef, starterKit } from 'nsh/base'
 import {
   ComposerPalette,
   mcpGroup,
@@ -33,6 +33,22 @@ import { BranchPicker, WorkspacePicker } from './pickers'
  * 按键：Enter 发送、Shift+Enter 换行（RichEditorPlugin.captureKeys 只报键名、认不得修饰键，
  * 所以 Enter 与 Shift+Enter 分开绑：Enter 交给 captureKeys，Shift+Enter 由 starterKit 自带的换行处理）。
  */
+
+/** 输入卡上待发送的一枚附件：只读程序号、名字、类别与体积（图片缩略图/正文记号留待后续）。 */
+export interface ComposerAttachment {
+  readonly id: string
+  readonly name: string
+  readonly kind: 'image' | 'file'
+  readonly size?: number
+  readonly previewData?: string
+}
+
+/** RichEditor onPasteFiles 交来的一枚文件：名字、MIME 与已读入的字节。 */
+export interface ComposerPastedFile {
+  readonly name: string
+  readonly mime: string
+  readonly data: Uint8Array
+}
 
 export interface ComposerProps {
   readonly workspaceName: string | null
@@ -71,6 +87,16 @@ export interface ComposerProps {
   readonly onSubmit?: (text: string) => void
   readonly onStop?: () => void
   readonly onDraftChange?: (text: string) => void
+  /** 当前草稿挂着的附件（取值函数，同上）；有附件时正文可以为空也能发送。 */
+  readonly attachments?: () => readonly ComposerAttachment[]
+  readonly onAddAttachments?: () => void
+  readonly onRemoveAttachment?: (attachmentId: string) => void
+  /** 在编辑器里粘贴了文件：交给上层入库到当前草稿；tooLarge 是超过 50 MB 的名字。 */
+  readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
+  /** 从文件管理器拖入本地文件：拿到 file: URI 列表，由上层交 Core 导入。 */
+  readonly onDropFiles?: (uris: readonly string[]) => void
+  /** 「聚焦输入框」命令的请求序号（取值函数）：变了就把光标交给编辑器。 */
+  readonly focusRequest?: () => number
   /**
    * 工具条里「加号之后、批准方式之前」插一格：自动化编辑器把它的三档批准方式放这里
    * （那三档的文案与弹层归 automations 功能，composer 不认识它）。
@@ -89,14 +115,18 @@ const NO_CONTROLS: readonly SessionConfigControl[] = []
 export function Composer(props: ComposerProps) {
   const hasText = signal(false)
   const paletteOpen = signal(false)
+  const dragOver = signal(false)
+  const previewImage = signal<string | null>(null)
+  const editorRef = signal<RichEditorRef | null>(null)
   const controls = (): readonly SessionConfigControl[] => props.controls?.() ?? NO_CONTROLS
   const pending = (): boolean => props.controlsPending?.() === true
+  const attachments = (): readonly ComposerAttachment[] => props.attachments?.() ?? []
 
   const submit = () => {
     const disabled = props.disabled === true || props.workspaceName === null
     if (disabled || props.running === true) return
     const text = editor.getMarkdown().trim()
-    if (text === '') return
+    if (text === '' && attachments().length === 0) return
     editor.setContent('', 'text')
     hasText.set(false)
     props.onDraftChange?.('')
@@ -109,6 +139,16 @@ export function Composer(props: ComposerProps) {
   editor.on('update', () => {
     hasText.set(!editor.isEmpty)
     props.onDraftChange?.(editor.getMarkdown())
+  })
+
+  /* 快捷键 conversation.focusComposer：请求序号递增时让编辑器拿键盘焦点；首帧的 0 不动作。 */
+  let handledFocus = 0
+  effect(() => {
+    const request = props.focusRequest?.() ?? 0
+    const ref = editorRef()
+    if (request === handledFocus || ref === null) return
+    handledFocus = request
+    ref.focus()
   })
 
   /*
@@ -126,7 +166,8 @@ export function Composer(props: ComposerProps) {
     hasText.set(!editor.isEmpty)
   })
 
-  const active = () => hasText() && props.workspaceName !== null && props.disabled !== true
+  const active = () =>
+    (hasText() || attachments().length > 0) && props.workspaceName !== null && props.disabled !== true
   const press = () => {
     if (props.running === true) props.onStop?.()
     else submit()
@@ -151,7 +192,10 @@ export function Composer(props: ComposerProps) {
 
   const pickRow = (row: PaletteRow) => {
     paletteOpen.set(false)
-    if (row.id === 'compose:file') return
+    if (row.id === 'compose:file') {
+      props.onAddAttachments?.()
+      return
+    }
     /* 技能 / MCP 行：把名字写进草稿（原版插一枚记号；nsh 侧先以文本落草稿，记号节点留待后续切片）。 */
     if (row.id.startsWith('skill:')) {
       editor.insertContent(`${row.id.slice('skill:'.length)} `, 'text')
@@ -183,20 +227,90 @@ export function Composer(props: ComposerProps) {
 
       <View
         testID="composer"
+        onFileDragEnter={() => dragOver.set(true)}
+        onFileDragLeave={() => dragOver.set(false)}
+        onFileDrop={(event) => {
+          dragOver.set(false)
+          const uris = event.uris.filter((uri) => uri.startsWith('file:'))
+          if (uris.length > 0) props.onDropFiles?.(uris)
+        }}
         style={{
           position: 'relative',
           zIndex: 1,
           borderWidth: 1,
-          borderColor: color('cp-edge'),
+          borderColor: dragOver() ? color('cp-accent') : color('cp-edge'),
           borderRadius: points('cp-radius'),
           backgroundColor: color('cp-input-surface'),
           boxShadow: raw('cp-input-lift'),
           overflow: 'hidden',
         }}
       >
+        {attachments().length === 0 ? null : (
+          <View
+            testID="composer-attachments"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingTop: 8 }}
+          >
+            {attachments().map((attachment) => (
+              <View
+                testID={`composer-attachment-${attachment.id}`}
+                style={{
+                  maxWidth: 220,
+                  height: 24,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingLeft: 6,
+                  paddingRight: 3,
+                  borderRadius: 6,
+                  backgroundColor: color('cp-hover'),
+                }}
+              >
+                {attachment.kind === 'image' && attachment.previewData !== undefined ? (
+                  <View
+                    testID={`composer-attachment-preview-${attachment.id}`}
+                    role="button"
+                    accessibilityLabel={`预览 ${attachment.name}`}
+                    onPress={() => previewImage.set(attachment.previewData ?? null)}
+                    style={{ width: 18, height: 18 }}
+                  >
+                    <Image src={attachment.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
+                  </View>
+                ) : (
+                  <Icon
+                    name={attachment.kind === 'image' ? 'Image' : 'Paperclip'}
+                    color={color('cp-ink-muted')}
+                    size={12}
+                  />
+                )}
+                <Text style={{ fontSize: 12, lineHeight: 16, color: color('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
+                  {attachment.name}
+                </Text>
+                <View
+                  testID={`composer-attachment-remove-${attachment.id}`}
+                  role="button"
+                  accessibilityLabel={`移除 ${attachment.name}`}
+                  onPress={() => props.onRemoveAttachment?.(attachment.id)}
+                  style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="X" color={color('cp-ink-muted')} size={11} />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
         <RichEditor
           testID="composer-editor"
           editor={editor}
+          pasteMaxSize={50 * 1024 * 1024}
+          onPasteFiles={(event) => {
+            const files = event.paste.files.map((file) => ({ name: file.name, mime: file.mime, data: file.data }))
+            props.onPasteAttachments?.(
+              files,
+              event.paste.tooLarge.map((file) => file.name),
+            )
+          }}
+          ref={(ref) => editorRef.set(ref ?? null)}
           placeholder={props.placeholder ?? '问我任何问题，输入 / 使用命令'}
           style={{ minHeight: 65, maxHeight: 208 }}
           styles={{
@@ -294,6 +408,45 @@ export function Composer(props: ComposerProps) {
             onCreateBranch={props.onCreateBranch}
           />
         </View>
+      )}
+      {previewImage() === null ? null : (
+        <Overlay
+          class="inset-0"
+          onPressOutside={() => previewImage.set(null)}
+          onCancel={() => previewImage.set(null)}
+          style={{ backgroundColor: 'rgb(0 0 0 / 0.88)' }}
+        >
+          <View
+            testID="composer-image-preview"
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => previewImage.set(null)}
+          >
+            <Image
+              src={previewImage() ?? ''}
+              accessibilityLabel="附件图片预览"
+              style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: points('radius-md') }}
+            />
+          </View>
+          <View
+            testID="composer-image-preview-close"
+            role="button"
+            accessibilityLabel="关闭图片预览"
+            onPress={() => previewImage.set(null)}
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              width: 32,
+              height: 32,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgb(255 255 255 / 0.12)',
+            }}
+          >
+            <Icon name="X" color="#ffffff" size={18} />
+          </View>
+        </Overlay>
       )}
     </View>
   )

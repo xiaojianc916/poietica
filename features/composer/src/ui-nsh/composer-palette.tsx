@@ -157,7 +157,7 @@ function groupsView(props: ComposerPaletteProps) {
           <Each of={group().rows} key={(row) => row.id}>
             {(row) => (
               <View
-                testID={`palette-row-${row().id}`}
+                testID={`palette-row-${row().id.split(':').join('-')}`}
                 role="option"
                 accessibilityLabel={row().label}
                 accessibilityState={{ selected: row().checked === true, disabled: row().disabled === true }}

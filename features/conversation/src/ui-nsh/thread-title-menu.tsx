@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { effect, signal, Text, View } from 'nsh'
 import { Input } from 'nsh/base'
 
 /*
@@ -21,6 +21,7 @@ export interface ThreadTitleMenuProps {
   readonly onShare?: () => void
   readonly onCopySessionId?: () => void
   readonly onCreateAutomation?: () => void
+  readonly renameRequest?: () => number
 }
 
 export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
@@ -40,6 +41,15 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
     const next = draft().trim()
     if (next !== '') props.onRename?.(next)
   }
+
+  /* 快捷键 conversation.renameThread：请求序号变了就进入就地编辑；autoFocus 把光标与全选带进来。 */
+  let handledRename = 0
+  effect(() => {
+    const request = props.renameRequest?.() ?? 0
+    if (request === handledRename) return
+    handledRename = request
+    beginRename()
+  })
 
   return (
     <View

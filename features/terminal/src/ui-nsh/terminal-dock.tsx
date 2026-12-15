@@ -1,66 +1,43 @@
 import { color, Icon } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 import { Terminal, type TerminalRef } from 'nsh/base'
+import type { TerminalRuntime, TerminalTab } from './terminal-runtime'
 
 /*
  * 右坞「终端」：一条 PTY 会话的画面。
  *
- * 原版（features/terminal/src/ui/terminal-panel.tsx）的 PTY 由 Electron 主进程持有（terminal.* 契约，owner=host）。
- * nsh 外壳没有 Electron 主进程，而 nsh 的 process.spawn 不分配伪终端（只给管道）—— 所以这里用 cmd.exe 直连：
- * 键盘输入写 stdin、stdout/stderr 写进 Terminal 画面。几何、底色、光标与滚动照原版：整格铺满、
+ * 进程、标签与每条标签的回滚缓冲归 TerminalRuntime（随应用存活，切坞/换标签都不丢）；
+ * 这里只画标签条与当前这一枚 Terminal 画面。几何、底色、光标与滚动照原版：整格铺满、
  * 底色读 --terminal-background、5px 滚动条由全应用 Scrollbar 主题统一。
- *
- * 已知差距（记在 refactor-log 的待决问题）：管道没有 TTY，交互式程序（vim、ssh 的密码提示）行为与真 PTY 不同；
- * 等到 nsh 侧有 ConPTY 宿主（或 nsh 补上 PTY 能力）再换。
+ * nsh 的 process.spawn 只给管道、没有 ConPTY，交互式全屏程序仍是已知差距（见 refactor-log 的 PTY 待决项）。
  */
 
-interface TerminalSession {
-  readonly id: string
-  readonly title: string
-  readonly process: ReturnType<typeof process.spawn>
+export interface TerminalDockPanelProps {
+  readonly runtime: TerminalRuntime
 }
 
-const counter = { value: 0 }
+/** 外壳启动本地 shell 的唯一入口：cmd.exe 的管道会话（没有 ConPTY，见文件头）。 */
+export function spawnLocalShell(): ReturnType<typeof process.spawn> {
+  return process.spawn('cmd.exe', [], { stdin: 'pipe' })
+}
 
-export function TerminalDockPanel() {
-  const sessions = signal<readonly TerminalSession[]>([])
-  const activeId = signal<string | null>(null)
+export function TerminalDockPanel(props: TerminalDockPanelProps) {
+  const runtime = props.runtime
   const termRef = signal<TerminalRef | null>(null)
+  const active = (): TerminalTab | null => runtime.active()
 
-  const active = (): TerminalSession | null => {
-    const id = activeId()
-    return id === null ? null : (sessions().find((session) => session.id === id) ?? null)
-  }
-
-  const open = (): void => {
-    counter.value += 1
-    const id = `terminal-${String(counter.value)}`
-    const child = process.spawn('cmd.exe', [], { stdin: 'pipe' })
-    const session: TerminalSession = { id, title: `终端 ${String(counter.value)}`, process: child }
-    sessions.update((held) => [...held, session])
-    activeId.set(id)
-    /* 输出直写当前画面：nsh 的 Terminal 自带回滚缓冲，这里只负责把字节送进去。 */
-    child.on('stdout', (text: string) => termRef()?.write(text))
-    child.on('stderr', (text: string) => termRef()?.write(text))
-    child.on('exit', (result: { code?: number | null }) => {
-      const code = result.code ?? 0
-      termRef()?.write(`\r\n[进程已退出，代码 ${String(code)}]\r\n`)
-    })
-  }
-
-  const close = (id: string): void => {
-    const target = sessions().find((session) => session.id === id)
-    target?.process.kill()
-    const held = sessions().filter((session) => session.id !== id)
-    sessions.set(held)
-    if (activeId() === id) activeId.set(held.at(-1)?.id ?? null)
-  }
-
-  /* 第一帧就开一条，与原版「坞停在终端这一格」一致。 */
+  /* 第一帧就开一条，与原版「坞停在终端这一格」一致；已有会话（例如快捷键先开过）就不再开。 */
   effect(() => {
-    if (sessions().length === 0) open()
+    if (runtime.tabs().length === 0) runtime.open()
+  })
+
+  /* 面板挂上、切标签或关闭当前标签后：把运行时的当前缓冲回放到唯一的 Terminal 画面。 */
+  effect(() => {
+    const id = runtime.activeId()
+    const ref = termRef()
+    if (id !== null && ref !== null) runtime.attach(ref)
     return () => {
-      for (const session of sessions()) session.process.kill()
+      if (ref !== null) runtime.detach(ref)
     }
   })
 
@@ -79,14 +56,14 @@ export function TerminalDockPanel() {
           borderBottomColor: color('card-divider'),
         }}
       >
-        <Each of={sessions()} key={(session) => session.id}>
-          {(session) => (
+        <Each of={runtime.tabs()} key={(tab) => tab.id}>
+          {(tab) => (
             <View
-              testID={`terminal-tab-${session().id}`}
+              testID={`terminal-tab-${tab().id}`}
               role="button"
-              accessibilityLabel={session().title}
-              accessibilityState={{ selected: activeId() === session().id }}
-              onPress={() => activeId.set(session().id)}
+              accessibilityLabel={tab().title}
+              accessibilityState={{ selected: runtime.activeId() === tab().id }}
+              onPress={() => runtime.select(tab().id)}
               hoverStyle={{ backgroundColor: color('dock-hover') }}
               style={{
                 height: 24,
@@ -95,15 +72,15 @@ export function TerminalDockPanel() {
                 gap: 4,
                 paddingHorizontal: 8,
                 borderRadius: 6,
-                backgroundColor: activeId() === session().id ? color('control-hover') : 'transparent',
+                backgroundColor: runtime.activeId() === tab().id ? color('control-hover') : 'transparent',
               }}
             >
-              <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{session().title}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{tab().title}</Text>
               <View
-                testID={`terminal-close-${session().id}`}
+                testID={`terminal-close-${tab().id}`}
                 role="button"
-                accessibilityLabel={`关闭${session().title}`}
-                onPress={() => close(session().id)}
+                accessibilityLabel={`关闭${tab().title}`}
+                onPress={() => runtime.close(tab().id)}
                 style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon name="X" color={color('muted-foreground')} size={12} />
@@ -116,7 +93,7 @@ export function TerminalDockPanel() {
           testID="terminal-new"
           role="button"
           accessibilityLabel="新建终端"
-          onPress={open}
+          onPress={() => runtime.open()}
           hoverStyle={{ backgroundColor: color('dock-hover') }}
           style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
@@ -140,7 +117,7 @@ export function TerminalDockPanel() {
           fontSize={13}
           lineHeight={18}
           style={{ flex: 1, minHeight: 0 }}
-          onData={(event) => active()?.process.write(event.data)}
+          onData={(event) => runtime.writeInput(event.data)}
         />
       </View>
     </View>

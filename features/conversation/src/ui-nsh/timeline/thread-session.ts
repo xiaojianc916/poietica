@@ -26,7 +26,20 @@ import {
   type TimelineEvent,
   type TranscriptState,
 } from './events'
-import { type InteractionJSON, type PageJSON, type Row, type SubmissionJSON, submissionRow } from './model'
+import {
+  type InteractionJSON,
+  type PageJSON,
+  type Row,
+  type SubmissionJSON,
+  submissionRow,
+  type UserRow,
+} from './model'
+
+type SubmittedAttachment = SubmissionJSON['attachments'][number] & { readonly previewData?: string }
+/** 历史附件图片的本地预览读取（由外壳注入：按 sha256 读 Core 数据根的附件 blob，返回 data URL）。 */
+export type AttachmentPreviewReader = (
+  attachment: SubmittedAttachment & { readonly sha256?: string },
+) => Promise<string | undefined>
 
 /** 外壳到 Core 的最小连接面：只要求能发请求、能收通知，不依赖宿主的实现。 */
 export interface CoreLink {
@@ -122,11 +135,22 @@ export class ThreadSession {
   #client = 0
   readonly #core: CoreLink
   readonly #log: TimelineLogger
+  readonly #previewReader: AttachmentPreviewReader | undefined
   readonly #unsubscribes: (() => void)[] = []
+  /** 本会话发出的附件：Core 的 TurnJSON.prompt 只留正文，本次运行内用 clientTurnId 把气泡里的附件补回来。 */
+  readonly #sentAttachments = new Map<string, readonly SubmittedAttachment[]>()
+  /** 历史页的轮：TurnJSON.attachmentIds → 已解析的附件事实（同一轮只取一次）。 */
+  readonly #turnAttachments = new Map<string, readonly SubmittedAttachment[]>()
 
-  constructor(core: CoreLink, threadId: string, log: TimelineLogger = { warn: () => undefined }) {
+  constructor(
+    core: CoreLink,
+    threadId: string,
+    log: TimelineLogger = { warn: () => undefined },
+    previewReader?: AttachmentPreviewReader,
+  ) {
     this.#core = core
     this.#log = log
+    this.#previewReader = previewReader
     this.threadId = threadId
     this.#listen()
   }
@@ -246,17 +270,24 @@ export class ThreadSession {
   }
 
   /** 发一句；返回 Core 存下的提交行。 */
-  async send(text: string, deliverAs: 'turn' | 'steer' | 'followUp' = 'turn'): Promise<SubmissionJSON> {
+  async send(
+    text: string,
+    deliverAs: 'turn' | 'steer' | 'followUp' = 'turn',
+    attachmentIds: readonly string[] = [],
+  ): Promise<SubmissionJSON> {
     this.#client += 1
     const clientTurnId = `turn-${Date.now().toString(36)}-${this.#client.toString(36)}`
     const result = await this.#core.request<{ submission: SubmissionJSON }>('turns.submit', {
       threadId: this.threadId,
       clientTurnId,
       text,
-      attachmentIds: [],
+      attachmentIds,
       skills: [],
       deliverAs,
     })
+    if (result.submission.attachments.length > 0) {
+      this.#sentAttachments.set(result.submission.clientTurnId, result.submission.attachments)
+    }
     this.#upsertSubmission(result.submission)
     return result.submission
   }
@@ -358,6 +389,7 @@ export class ThreadSession {
     this.#submissions.set(snapshot.submissions)
     this.#interactions.set(snapshot.page.interactions ?? [])
     this.#pickApproval()
+    void this.#loadPageAttachments(snapshot.page)
     void this.#refreshQueue()
     this.status.set('ready')
     this.error.set(null)
@@ -442,8 +474,73 @@ export class ThreadSession {
     this.#recompute()
   }
 
+  #withAttachments(row: UserRow): UserRow {
+    const id = row.clientTurnId
+    const turnId = row.key.startsWith('turn:') ? row.key.slice('turn:'.length) : undefined
+    const attachments =
+      (id === undefined ? undefined : this.#sentAttachments.get(id)) ??
+      (turnId === undefined ? undefined : this.#turnAttachments.get(turnId))
+    if (attachments === undefined) return row
+    return {
+      ...row,
+      files: attachments
+        .filter((attachment) => attachment.kind === 'file')
+        .map((attachment) => ({ name: attachment.name, meta: '' })),
+      images: attachments
+        .filter((attachment) => attachment.kind === 'image')
+        .map((attachment) => ({
+          name: attachment.name,
+          ...(attachment.previewData === undefined ? {} : { previewData: attachment.previewData }),
+        })),
+    }
+  }
+
+  #pendingAttachmentTurns(page: PageJSON): { readonly turnId: string; readonly ids: readonly string[] }[] {
+    const wanted: { readonly turnId: string; readonly ids: readonly string[] }[] = []
+    for (const item of page.items) {
+      if (item.kind !== 'turn' || item.attachmentIds === undefined || item.attachmentIds.length === 0) continue
+      if (!this.#turnAttachments.has(item.turnId)) wanted.push({ turnId: item.turnId, ids: item.attachmentIds })
+    }
+    return wanted
+  }
+
+  async #fetchTurnAttachments(ids: readonly string[]): Promise<SubmittedAttachment[]> {
+    const attachments: SubmittedAttachment[] = []
+    for (const attachmentId of ids) {
+      try {
+        const metadata = await this.#core.request<SubmittedAttachment & { readonly sha256?: string }>(
+          'attachments.get',
+          { attachmentId },
+        )
+        const previewData = await this.#previewReader?.(metadata)
+        attachments.push(previewData === undefined ? metadata : { ...metadata, previewData })
+      } catch (error) {
+        this.#log.warn('attachment metadata load failed', {
+          threadId: this.threadId,
+          attachmentId,
+          error: messageOf(error),
+        })
+      }
+    }
+    return attachments
+  }
+
+  /** 页投影只存 attachmentIds；对每个新轮按号读 attachments.get，取回后重算行（本次会话缓存，失败只记 warn）。 */
+  async #loadPageAttachments(page: PageJSON): Promise<void> {
+    const wanted = this.#pendingAttachmentTurns(page)
+    let changed = false
+    for (const turn of wanted) {
+      const attachments = await this.#fetchTurnAttachments(turn.ids)
+      if (this.#closed) return
+      if (attachments.length === 0) continue
+      this.#turnAttachments.set(turn.turnId, attachments)
+      changed = true
+    }
+    if (changed) this.#recompute()
+  }
+
   #recompute(): void {
-    const base = this.#transcript().rows
+    const base = this.#transcript().rows.map((row) => (row.kind === 'user' ? this.#withAttachments(row) : row))
     const known = new Set(
       base.filter((row) => row.kind === 'user').map((row) => (row as { clientTurnId?: string }).clientTurnId),
     )

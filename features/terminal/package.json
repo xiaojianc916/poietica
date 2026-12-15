@@ -7,7 +7,8 @@
     "./contract": "./src/contract/index.ts",
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./ui-nsh": "./src/ui-nsh/terminal-dock.tsx"
+    "./ui-nsh": "./src/ui-nsh/terminal-dock.tsx",
+    "./ui-nsh/runtime": "./src/ui-nsh/terminal-runtime.ts"
   },
   "dependencies": {
     "@lydell/node-pty": "catalog:",

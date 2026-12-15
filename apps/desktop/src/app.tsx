@@ -2,6 +2,7 @@ import { Banner, ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
+import { BrowserRuntime } from '@poietica/feature-browser/ui-nsh/runtime'
 import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxiliary'
@@ -17,33 +18,23 @@ import { PolicyGrantsPage } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences } from '@poietica/feature-preferences/contract'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui-nsh'
 import { KeymapPage } from '@poietica/feature-preferences/ui-nsh/keymap'
+import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-preferences/ui-nsh/keymap-commands'
 import { PythonKernelGroup } from '@poietica/feature-python/ui-nsh'
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { CodeReviewPage } from '@poietica/feature-review/ui-nsh/pr'
-import { TerminalDockPanel } from '@poietica/feature-terminal/ui-nsh'
+import { spawnLocalShell, TerminalDockPanel } from '@poietica/feature-terminal/ui-nsh'
+import { TerminalRuntime } from '@poietica/feature-terminal/ui-nsh/runtime'
 import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { Dock, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
-import {
-  appInfo,
-  effect,
-  fpsEnabled,
-  keymap,
-  Notifications,
-  openUrl,
-  Picker,
-  setFpsEnabled,
-  signal,
-  Text,
-  View,
-} from 'nsh'
+import { appInfo, effect, fpsEnabled, keymap, Notifications, openUrl, setFpsEnabled, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
-import { AppData, type DockPaneId } from './app-data'
+import { NativeDialog } from 'poietica-native'
+import { AppData, type DockPaneId, HOME_ATTACHMENT_KEY } from './app-data'
 import { logger } from './host/log'
-import { KEYMAP_COMMANDS, keyBindingsOf } from './keymap-commands'
 import { UpdateBanner } from './update-banner'
 import { UpdateController } from './update-controller'
 
@@ -83,6 +74,8 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 export function PoieticaApp() {
   const data = new AppData()
   const updates = new UpdateController()
+  const terminals = new TerminalRuntime(spawnLocalShell)
+  const browsers = new BrowserRuntime()
   const pendingDelete = signal<string | null>(null)
   const pendingWorkspaceDelete = signal<{ readonly id: string; readonly name: string } | null>(null)
   const askDelete = (threadId: string) => {
@@ -96,6 +89,7 @@ export function PoieticaApp() {
     void data.start()
     return () => {
       updates.dispose()
+      terminals.dispose()
       data.dispose()
     }
   })
@@ -111,7 +105,7 @@ export function PoieticaApp() {
     const bindings = keyBindingsOf(KEYMAP_COMMANDS, data.keymap())
     const unbinds: (() => void)[] = []
     for (const binding of bindings) {
-      const action = keymapAction(data, binding.commandId)
+      const action = keymapAction(data, binding.commandId, askDelete, terminals, browsers)
       if (action === undefined) continue
       try {
         unbinds.push(keymap.bind(binding.keystroke, action))
@@ -232,13 +226,13 @@ export function PoieticaApp() {
             />
           )
         }
-        main={mainOf(data)}
+        main={mainOf(data, browsers)}
         /*
          * 坞与开关都只在**对话页**出现（DOM 的 ConversationAuxiliaryToggle 判据是路由
          * conversation.thread；入口页还没有线程，也就没有右坞）。坞始终挂载（收起只是列宽到 0、
          * 内容被裁），开合才不重排、滚动位置也不丢。
          */
-        dock={data.activeThreadId() === null ? undefined : dockOf(data)}
+        dock={data.activeThreadId() === null ? undefined : dockOf(data, terminals, browsers)}
         dockOpen={data.dockOpen()}
         dockFullscreen={data.dockFullscreen()}
         dockToggle={data.activeThreadId() !== null}
@@ -321,23 +315,100 @@ function openSettingsPage(data: AppData, pageId: string): void {
 }
 
 /** 快捷键命令 → 外壳动作。命令表里没有落点的 id 返回 undefined，不 bind。 */
-function keymapAction(data: AppData, commandId: string): (() => void) | undefined {
+function keymapAction(
+  data: AppData,
+  commandId: string,
+  askDelete: (threadId: string) => void,
+  terminals: TerminalRuntime,
+  browsers: BrowserRuntime,
+): (() => void) | undefined {
   switch (commandId) {
-    case 'conversation.new':
+    case 'conversation.newThread':
       return () => void data.closeThread()
+    case 'conversation.cancelTurn':
+      return () => {
+        const session = data.session()
+        if (session === null || !session.running()) return
+        void session.cancel().catch((error: unknown) => {
+          logger.warn('keymap cancel failed', { error: String(error) })
+          data.notify('停止运行失败', 'error')
+        })
+      }
+    case 'conversation.focusComposer':
+      return () => data.focusComposer()
+    case 'conversation.renameThread':
+      return () => data.requestRenameThread()
+    case 'conversation.forkThread':
+      return () => void data.forkThread()
+    case 'conversation.exportThread':
+      return () => {
+        const threadId = data.activeThreadId()
+        if (threadId !== null) void data.exportThread(threadId)
+      }
+    case 'conversation.deleteThread':
+      return () => {
+        const threadId = data.activeThreadId()
+        if (threadId !== null) askDelete(threadId)
+      }
     case 'preferences.open':
       return () => {
         data.navigate('settings')
         openSettingsPage(data, 'preferences.general')
       }
     case 'review.openChanges':
-      return () => data.navigate('review')
-    case 'files.toggle':
+      return () => openDockShortcut(data, 'review')
+    case 'review.commit':
+      return () => data.requestReviewCommit()
+    case 'extensions.installSkillFromFolder':
+      return () => void data.installSkillFrom('directory')
+    case 'extensions.installSkillFromZip':
+      return () => void data.installSkillFrom('zip')
+    case 'files.openPanel':
       return () => openDockShortcut(data, 'files')
     case 'terminal.toggle':
       return () => openDockShortcut(data, 'terminal')
+    case 'terminal.new':
+      return () => {
+        if (data.activeThreadId() === null) return
+        terminals.open()
+        data.openDockPanel('terminal')
+      }
+    case 'terminal.closeActive':
+      return () => terminals.closeActive()
+    case 'terminal.clear':
+      return () => terminals.clearActive()
     case 'browser.toggle':
       return () => openDockShortcut(data, 'browser')
+    case 'browser.newTab':
+      return () => {
+        if (data.activeThreadId() === null) return
+        browsers.newTab()
+        data.openDockPanel('browser')
+      }
+    case 'browser.focusAddress':
+      return () => {
+        if (!browserVisible(data)) return
+        browsers.focusAddress()
+      }
+    case 'workspaces.open':
+      return () => void data.openWorkspaceFromDialog()
+    case 'workspaces.isolate':
+      return () => void data.isolateWorkspace()
+    case 'workspaces.deliver':
+      return () => void data.deliverWorkspace()
+    case 'workspaces.discard':
+      return () => void data.discardWorkspace()
+    case 'platform.openDevtools':
+      return () => {
+        if (appInfo().development) setFpsEnabled(!fpsEnabled())
+      }
+    case 'platform.openDataFolder':
+      return () => {
+        void data.core.request('storage.openDataFolder', {}).catch((error: unknown) => {
+          logger.warn('keymap open data folder failed', { error: String(error) })
+          data.notify('打开数据文件夹失败', 'error')
+        })
+      }
     default:
       return undefined
   }
@@ -349,7 +420,13 @@ function openDockShortcut(data: AppData, panel: DockPaneId): void {
   data.openDockPanel(panel)
 }
 
-function mainOf(data: AppData) {
+/** 原版 browser.focusAddress 的 enabled=visible：只在当前真的显示着浏览器那一面时抢焦点。 */
+function browserVisible(data: AppData): boolean {
+  if (data.activeThreadId() === null) return data.surface() === 'browser'
+  return data.dockOpen() && data.dockPanel() === 'browser'
+}
+
+function mainOf(data: AppData, browsers: BrowserRuntime) {
   const session = data.activeThreadId() === null ? null : data.session()
   if (session !== null) return threadOf(data, session)
   const surface = data.surface()
@@ -358,7 +435,7 @@ function mainOf(data: AppData) {
   if (surface === 'review') return reviewOf(data)
   if (surface === 'files') return filesOf(data)
   if (surface === 'usage') return usageOf(data)
-  if (surface === 'browser') return <BrowserPage />
+  if (surface === 'browser') return <BrowserPage runtime={browsers} />
   if (surface === 'automations') return automationsOf(data)
   return homeOf(data)
 }
@@ -374,6 +451,17 @@ function threadOf(data: AppData, session: ThreadSession) {
       draft={data.draft()}
       pinned={thread?.pinned === true}
       sessionId={thread?.sessionId ?? null}
+      renameRequest={() => data.renameRequest()}
+      focusRequest={() => data.composerFocus()}
+      onSubmit={(text) => void data.sendToActiveThread(text)}
+      attachments={() => data.activeAttachments()}
+      onAddAttachments={() => void data.addActiveAttachments()}
+      onRemoveAttachment={(attachmentId) => {
+        const threadId = data.activeThreadId()
+        if (threadId !== null) data.removeAttachment(threadId, attachmentId)
+      }}
+      onPasteAttachments={(files, tooLarge) => void data.addActivePastedAttachments(files, tooLarge)}
+      onDropFiles={(uris) => void data.addActiveDroppedAttachments(uris)}
       onRename={(title) => {
         if (thread !== null) void data.renameThread(thread.id, title)
       }}
@@ -413,7 +501,7 @@ function isDockPane(id: string): id is (typeof DOCK_OFFERS)[number]['id'] {
 /* 标签图标：启动器那几格各自的字形，外加「文件预览」的文档字形。 */
 type DockTabIcon = (typeof DOCK_OFFERS)[number]['icon'] | 'FileText'
 
-function dockOf(data: AppData) {
+function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
   /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面。 */
   const tabs = () => {
     const held = data.dockPanes()
@@ -443,7 +531,7 @@ function dockOf(data: AppData) {
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
     >
-      {() => dockBody(data)}
+      {() => dockBody(data, terminals, browsers)}
     </Dock>
   )
 }
@@ -453,7 +541,7 @@ function dockOf(data: AppData) {
  * 早先这里把 panel/files/review 在函数体里各取一次，切换格或关掉格之后这块不重算 ——
  * 关掉最后一格退回启动器时底下仍留着上一格的空白和「先添加一个项目。」。
  */
-function dockBody(data: AppData) {
+function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
   const panel = data.dockPanel()
   const files = data.files()
   const review = data.review()
@@ -481,14 +569,14 @@ function dockBody(data: AppData) {
   if (panel === 'browser') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <BrowserPage />
+        <BrowserPage runtime={browsers} />
       </View>
     )
   }
   if (panel === 'terminal') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <TerminalDockPanel />
+        <TerminalDockPanel runtime={terminals} />
       </View>
     )
   }
@@ -503,7 +591,11 @@ function dockBody(data: AppData) {
     if (review === null) return null
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <ReviewDockPanel session={review} workspaceName={workspaceName} />
+        <ReviewDockPanel
+          session={review}
+          workspaceName={workspaceName}
+          commitRequest={() => data.reviewCommitRequest()}
+        />
       </View>
     )
   }
@@ -579,10 +671,8 @@ function skillsOf(data: AppData) {
   return (
     <SkillsPage
       session={session}
-      pickZip={async () => {
-        const picked = await Picker.pickFiles({ filters: [{ name: '技能包', extensions: ['zip'] }] })
-        return picked[0]?.name ?? null
-      }}
+      pickDirectory={() => NativeDialog.pickFolder('选择技能文件夹')}
+      pickZip={() => NativeDialog.pickZip('选择技能包')}
     />
   )
 }
@@ -703,6 +793,12 @@ function homeOf(data: AppData) {
       branches={() => data.branches()}
       skills={() => data.paletteSkills()}
       mcpServers={() => data.paletteMcp()}
+      focusRequest={() => data.composerFocus()}
+      attachments={() => data.homeAttachments()}
+      onAddAttachments={() => void data.addHomeAttachments()}
+      onRemoveAttachment={(attachmentId) => data.removeAttachment(HOME_ATTACHMENT_KEY, attachmentId)}
+      onPasteAttachments={(files, tooLarge) => void data.addHomePastedAttachments(files, tooLarge)}
+      onDropFiles={(uris) => void data.addHomeDroppedAttachments(uris)}
       onSelectControl={(controlId, value) => void data.selectDraftControl(controlId, value)}
       onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
       onAddWorkspace={() => data.openAddWorkspace()}

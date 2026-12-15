@@ -1,5 +1,5 @@
 import { color, Icon, points, TextField } from '@poietica/design-system/nsh'
-import { Composer } from '@poietica/feature-composer/ui-nsh'
+import { Composer, type ComposerAttachment, type ComposerPastedFile } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
 import {
   Clipboard,
@@ -73,6 +73,14 @@ export interface ThreadViewProps {
   readonly onShare?: () => void
   readonly onCopySessionId?: () => void
   readonly onCreateAutomation?: () => void
+  readonly renameRequest?: () => number
+  readonly focusRequest?: () => number
+  readonly onSubmit?: (text: string) => void
+  readonly attachments?: () => readonly ComposerAttachment[]
+  readonly onAddAttachments?: () => void
+  readonly onRemoveAttachment?: (attachmentId: string) => void
+  readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
+  readonly onDropFiles?: (uris: readonly string[]) => void
 }
 
 export function ThreadView(props: ThreadViewProps) {
@@ -134,6 +142,7 @@ export function ThreadView(props: ThreadViewProps) {
           onShare={props.onShare}
           onCopySessionId={props.onCopySessionId}
           onCreateAutomation={props.onCreateAutomation}
+          renameRequest={props.renameRequest}
         />
         <View style={{ flex: 1 }} />
       </View>
@@ -284,8 +293,17 @@ export function ThreadView(props: ThreadViewProps) {
               usage={() => session()?.usage()}
               onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
               onDraftChange={(text) => props.onDraftChange?.(text)}
-              onSubmit={(text) => void session()?.send(text)}
+              onSubmit={(text) => {
+                if (props.onSubmit !== undefined) props.onSubmit(text)
+                else void session()?.send(text)
+              }}
               onStop={() => void session()?.cancel()}
+              focusRequest={props.focusRequest}
+              attachments={props.attachments}
+              onAddAttachments={props.onAddAttachments}
+              onRemoveAttachment={props.onRemoveAttachment}
+              onPasteAttachments={props.onPasteAttachments}
+              onDropFiles={props.onDropFiles}
             />
           </View>
         </View>
@@ -1448,7 +1466,7 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
   return (
     <>
       <If when={props.row.kind === 'user'}>
-        <UserMessageRow row={props.row as UserRow} />
+        <UserMessageRow row={props.row as UserRow} onOpenImage={props.onOpenImage} />
       </If>
       <If when={props.row.kind === 'assistant'}>
         <AssistantMessageRow row={props.row as AssistantRow} onOpenImage={props.onOpenImage} />
@@ -1480,7 +1498,7 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
   )
 }
 
-function UserMessageRow(props: { readonly row: UserRow }) {
+function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: (src: string) => void }) {
   if (props.row.automation !== undefined) {
     return (
       <View
@@ -1515,7 +1533,90 @@ function UserMessageRow(props: { readonly row: UserRow }) {
           borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
         }}
       >
-        <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>{props.row.text}</Text>
+        {props.row.text === '' ? null : (
+          <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>{props.row.text}</Text>
+        )}
+        {props.row.images.length === 0 && props.row.files.length === 0 ? null : (
+          <View
+            testID={`said-attachments-${props.row.key.split(':').join('-')}`}
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              gap: 4,
+              marginTop: props.row.text === '' ? 0 : 6,
+            }}
+          >
+            {props.row.images.map((image) => (
+              <View
+                style={{
+                  maxWidth: 180,
+                  height: 22,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 6,
+                  borderRadius: 6,
+                  backgroundColor: color('cp-hover'),
+                }}
+              >
+                {image.previewData === undefined ? (
+                  <Icon name="Image" color={color('cp-ink-muted')} size={12} />
+                ) : (
+                  <View
+                    testID={`said-image-${props.row.key.split(':').join('-')}-${image.name}`}
+                    role="button"
+                    accessibilityLabel={`预览 ${image.name}`}
+                    onPress={() => {
+                      if (image.previewData !== undefined) props.onOpenImage(image.previewData)
+                    }}
+                    style={{ width: 18, height: 18 }}
+                  >
+                    <Image src={image.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
+                  </View>
+                )}
+                <Text
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: color('cp-timeline-body-ink'),
+                    maxWidth: 140,
+                    numberOfLines: 1,
+                  }}
+                >
+                  {image.name}
+                </Text>
+              </View>
+            ))}
+            {props.row.files.map((file) => (
+              <View
+                style={{
+                  maxWidth: 180,
+                  height: 22,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 6,
+                  borderRadius: 6,
+                  backgroundColor: color('cp-hover'),
+                }}
+              >
+                <Icon name="Paperclip" color={color('cp-ink-muted')} size={12} />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: color('cp-timeline-body-ink'),
+                    maxWidth: 140,
+                    numberOfLines: 1,
+                  }}
+                >
+                  {file.name}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </View>
   )

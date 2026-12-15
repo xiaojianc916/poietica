@@ -8,7 +8,7 @@ import {
   type IconName,
   TextField,
 } from '@poietica/design-system/nsh'
-import { colorScheme, Scroll, signal, Text, View } from 'nsh'
+import { colorScheme, effect, Scroll, signal, Text, View } from 'nsh'
 import { DiffView } from 'nsh/base'
 import type { ReviewFileView, ReviewSession } from './review-session'
 
@@ -43,6 +43,8 @@ const ROSE = 'oklch(64.5% 0.246 16.439)'
 export interface ReviewDockPanelProps {
   readonly session: ReviewSession
   readonly workspaceName: string | null
+  /** `review.commit` 快捷键的请求序号：变了就打开提交菜单并把焦点交给提交信息。 */
+  readonly commitRequest?: () => number
 }
 
 /* 比较基准菜单：原版六档里只有「未提交 / 已暂存」两条接了契约，其余置灰。 */
@@ -131,7 +133,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
             active={treeOpen()}
             onPress={() => treeOpen.set(!treeOpen())}
           />
-          <CommitMenu session={session} />
+          <CommitMenu session={session} commitRequest={props.commitRequest} />
         </View>
       </View>
 
@@ -354,11 +356,20 @@ function MoreMenu(props: { readonly session: ReviewSession }) {
  * 提交或推送：h 24、px 8、圆角 md、一圈 currentColor 15% 的框、12px 字；图标 60% 不透明。
  * 菜单里是提交信息 + 「包含未暂存的更改」+ 提交 / 提交并推送 / 推送三行（DOM 的 Commit）。
  */
-function CommitMenu(props: { readonly session: ReviewSession }) {
+function CommitMenu(props: { readonly session: ReviewSession; readonly commitRequest?: () => number }) {
   const draft = signal('')
   const busy = signal(false)
   const stageAll = signal(false)
+  const menuOpen = signal(false)
   const canCommit = (): boolean => !busy() && props.session.files().length > 0
+
+  let handledRequest = 0
+  effect(() => {
+    const request = props.commitRequest?.() ?? 0
+    if (request === handledRequest) return
+    handledRequest = request
+    menuOpen.set(true)
+  })
 
   const run = (push: boolean): void => {
     if (!canCommit()) return
@@ -373,6 +384,8 @@ function CommitMenu(props: { readonly session: ReviewSession }) {
     <AppMenu
       testID="review-commit-menu"
       align="end"
+      open={menuOpen()}
+      onOpenChange={(event) => menuOpen.set(event.open)}
       trigger={
         <View
           role="button"
@@ -404,6 +417,7 @@ function CommitMenu(props: { readonly session: ReviewSession }) {
       <View style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
         <TextField
           testID="review-commit-message"
+          autoFocus={menuOpen()}
           value={draft()}
           placeholder="提交信息（留空将自动生成）…"
           multiline

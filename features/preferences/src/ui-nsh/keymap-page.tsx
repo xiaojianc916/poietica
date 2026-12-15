@@ -1,17 +1,13 @@
 import { Button, SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/design-system/nsh'
 import { type KeyEvent, signal, Text, View } from 'nsh'
+import type { KeymapCommand } from './keymap-model'
+
+export type { KeymapCommand } from './keymap-model'
 
 /*
  * 快捷键页（照 KeymapPage）：组头带「恢复默认」，每行 命令名 / `分类 · id` / 当前键。
  * 点键位进入录制：按下的下一枚组合键写回 keymap.set；Escape 取消。
  */
-
-export interface KeymapCommand {
-  readonly id: string
-  readonly title: string
-  readonly category: string
-  readonly defaultKey: string | null
-}
 
 export interface KeymapPageProps {
   readonly commands: readonly KeymapCommand[]

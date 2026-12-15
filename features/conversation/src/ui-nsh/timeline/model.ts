@@ -52,6 +52,8 @@ export interface TurnJSON {
   readonly origin: { readonly kind: string }
   readonly prompt?: string
   readonly clientTurnId?: string
+  /** 提交时带的附件号；Core 页载荷只回号，文件名/类型由 TimelineSession 再向 attachments.get 取。 */
+  readonly attachmentIds?: readonly string[]
   readonly durationMs?: number
   readonly steps: readonly {
     readonly stepId: string
@@ -121,6 +123,7 @@ export interface UserRow {
   readonly automation?: string
   readonly skills: readonly string[]
   readonly files: readonly { readonly name: string; readonly meta: string }[]
+  readonly images: readonly { readonly name: string; readonly previewData?: string }[]
 }
 
 export interface AssistantRow {
@@ -189,7 +192,7 @@ function frameRow(turn: number, frame: Frame): Row | undefined {
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
-        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [] }
+        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [], images: [] }
         : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: false }
     case 'thinking':
       return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: false }
@@ -240,6 +243,7 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
       ...(turn.clientTurnId === undefined ? {} : { clientTurnId: turn.clientTurnId }),
       skills: [],
       files: [],
+      images: [],
     })
   }
   const frames = turn.steps.flatMap((step) => step.frames)
@@ -331,5 +335,8 @@ export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
     files: submission.attachments
       .filter((attachment) => attachment.kind === 'file')
       .map((attachment) => ({ name: attachment.name, meta: '' })),
+    images: submission.attachments
+      .filter((attachment) => attachment.kind === 'image')
+      .map((attachment) => ({ name: attachment.name })),
   }
 }

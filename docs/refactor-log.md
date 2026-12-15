@@ -1168,3 +1168,159 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **工具展开与间距**（`ToolCard` / `ProcessGroupRow`）：组内成员不再套 feed 行的上下 4pt `paddingVertical`，组间距按原版 `--cp-timeline-group-gap` 收紧为 2pt、首成员上距 2pt、上限 15rem 自滚动；展开状态仍在 `ThreadView` 外部按 key 存，`If` 分支稳定后第一次点组头→成员、第一次点成员→抽屉即生效（动态测试断言两条工具行间隙 ≤3pt）。
 - **异常停止也收起**（`events.ts` / `thread-view.tsx`）：按用户本轮验收要求，`sealHides` 不再只管 `completed`，`aborted/error` 也默认收起，点封条再展开；同时 `sealEvent` 把本轮仍 running 的工具改为 done/error、把 streaming 帧停下，避免封条后组头还停在「运行 echo …」的残余在飞态。这是相对原版 `pinnedOpen`（aborted/error 永远摊开）的有意偏差，以用户明确反馈为准，记在此处。
 - **门禁**：新增 `apps/desktop/timeline.test.tsx`（真实 ThreadSession + 假 Core 逐事件驱动：发送气泡位置、动态组首次展开、流式视图挂载与淡完颜色、异常停止默认收起/点开、占位扫光两帧像素不同）与 `timeline-live-app.tsx` 夹具；NSH Windows 套件 **50/50** 通过；`bun run all` 全绿（2873 pass / 1 skip / 0 fail，含 typecheck、format:check、lint、Bun 测试）。
+
+## nsh 迁移：快捷键命令表按原版对齐（2026-12-15）
+
+- **命令 id / 标题 / 分类 / 默认键照原贡献**（`features/preferences/src/ui-nsh/keymap-commands.ts`）：此前 6 条自造 id（`conversation.new` / `files.toggle` 等）会让原版的快捷键 override 与肌肉记忆落空。现在 `conversation.newThread`（Ctrl+N）、`conversation.cancelTurn`（Escape，动作里判 running）、`conversation.exportThread`、`conversation.deleteThread`、`workspaces.open`（Ctrl+O）、`review.openChanges`（Ctrl+Shift+G）、`files.openPanel`（Ctrl+Shift+E）、`terminal.toggle`（Ctrl+\`）、`terminal.new`（Ctrl+Shift+\`）、`terminal.closeActive`、`terminal.clear`、`browser.toggle`（Ctrl+Shift+B）、`platform.openDevtools`（Ctrl+Shift+I）、`platform.openDataFolder` 都进入同一张表；「打开设置 Ctrl+,」是 NSH 特有补充。未绑默认键的原版命令以「未绑定」出现，仍可在键位页录制。
+- **接上真实动作**（`apps/desktop/src/app.tsx`）：停止运行走活动 `ThreadSession.cancel` 并回报失败；导出走 `AppData.exportThread`；删除走原线程删除确认流程；打开文件夹… 走项目路径对话框；打开数据文件夹走 `storage.openDataFolder`；打开开发者在开发运行下切性能监视器。**修一个落点错误**：`review.openChanges` 原先跳到侧栏的 GitHub PR 整页，现在与原版一样打开右坞的「审查」改动格（`openDockShortcut(data, 'review')`）；无活动对话时与其它坞快捷键一样由动作判活。
+- **仍未接的原版命令**（只列确有功能依赖、NSH 侧还没有对应落点的）：`browser.pickElement`（拾取网页元素）—— 依赖 agent 驱动的浏览器宿主与 Core 的拾取协议，NSH 当前只是只读 WebView 查看器，等外部浏览器宿主接入后再补。这些不画假命令，等对应界面切片补齐再进表。
+- **测试**：新增 `features/preferences/src/ui-nsh/__tests__/keymap-commands.test.ts`（纯数据单测与服务同包、在 NSH 应用目录之外，避免被 NSH 测试打包器当作原生用例；覆盖原版 id/标题/默认键、override、解绑与坏修饰键）；`App.test.tsx` 的快捷键用例改按 `conversation.newThread` 操作，并实际按 Ctrl+O 验证项目对话框、在键位页确认「停止运行 / 打开改动面板 / 打开数据文件夹」出现、键位录制可进出。
+- **当前门禁**：`nsh check apps/desktop` 绿；新增 Bun 单测 2/2；`bun run all` 全绿（2875 pass / 1 skip / 0 fail）；NSH Windows 套件 **50/50** 通过。
+
+## nsh 迁移：终端会话归运行时持有，补齐新建/关闭/清屏命令（2026-12-15）
+
+- **问题**：NSH 终端面板此前把 `cmd.exe` 子进程、标签和唯一 Terminal 画面的写入都放在组件里；切到文件/审查/浏览器坞格时面板卸载，进程被杀、标签消失，回来又是全新的「终端 1」。原版 PTY/终端实例归 Host 运行时持有，面板只是视图。
+- **新增 `features/terminal/src/ui-nsh/terminal-runtime.ts`**：`TerminalRuntime` 持有 `tabs`/`activeId` 信号、子进程表、每标签回滚缓冲和当前 TerminalRef。开放 `open / select / close / closeActive / clearActive / writeInput / outputOf / attach / detach / dispose`；进程启动函数由外壳注入（`spawnLocalShell` 仍在终端面板模块，平台闸门基线不放宽），应用挂载时创建一只、退出时统一 kill；面板只消费 `runtime` prop。`terminal-buffer.ts` 是纯字符串缓冲逻辑，上限 200,000 个 UTF-16 码元，溢出从头部裁且不拆代理对。
+- **面板重挂/切标签恢复画面**：`TerminalDockPanel` 用 `attach` 把当前标签缓冲 `reset` 后回放进 Terminal（每标签保留独立历史），切标签只换回放文本；process 的 stdout/stderr/exit 在面板不在时继续进缓冲，退出写 `[进程已退出，代码 N]` 并把标签标为 `alive:false`；旧 `TerminalRuntime` 的自动建首条行为保留在面板 effect 里（有历史标签就不重开）。
+- **应用接线**（`apps/desktop/src/app.tsx`）：`TerminalRuntime` 在 `PoieticaApp` 持有，`dockOf/dockBody` 只传引用，`TerminalDockPanel runtime={terminals}`；快捷键 `terminal.new` 需活动对话，先开标签再打开终端坞格；`terminal.closeActive` 与 `terminal.clear` 直接调用运行时（坞未开时也能关/清当前标签）。命令表补 `terminal.new`（Ctrl+Shift+\`）、`terminal.closeActive`、`terminal.clear`，上一节的「仍未接」同步删掉终端三项。
+- **测试**：`features/terminal/src/ui-nsh/__tests__/terminal-buffer.test.ts` 钉住追加上限与代理对边界（Bun，2 条）；新增 `apps/desktop/terminal.test.tsx` + `src/spikes/terminal-live-app.tsx` 用真实 cmd.exe 管道走 NSH Windows 测试：自动开「终端 1」→ 点加号得到「终端 2」→ 整块卸掉再挂回右坞等价切换后面板仍保留两枚标签 → 切回 1 关后台 2 只剩 1。
+- **已知边界**：仍是 `process.spawn('cmd.exe')` 的管道不是 ConPTY；vim/ssh 密码提示等交互式全屏程序行为与真 PTY 不同，须等 NSH/宿主提供 ConPTY。回滚文字按 UTF-16 截断，重挂会按原文回放当前缓冲（非逐单元格终端状态快照）；对应用内显示足够，但极端 ANSI 重排/超大历史可能和原 PTY 画面有细微差异。
+- **当前门禁**：`nsh check apps/desktop` 绿；Bun 单测 4/4（keymap 2 + 终端缓冲 2）；`bun run all` 全绿（2877 pass / 1 skip / 0 fail）；NSH Windows 套件 **51/51**。
+
+## nsh 迁移：隔离副本三项命令接通（2026-12-15）
+
+- **问题**：原版 workspaces 功能把 `workspaces.isolate / deliver / discard` 三条命令贡献给命令表；NSH 的 `WorkspaceRow` 丢了 `mode`，AppData 只有添加/删除，三条命令与快捷键页都缺席（上一轮「仍未接」里曾记录）。
+- **新增 `features/workspaces/src/ui-nsh/workspace-commands.ts`**（纯逻辑，不依赖 nsh）：定义 `WorkspaceCommandHost`（当前项目、request、refresh、select/clearSelection、report）与三条流程。`isolateCurrentWorkspace` 只在当前项目不是 isolated 时调 `workspaces.createIsolated {sourceWorkspaceId}`，刷新名单并选中新 worktree；`deliverCurrentWorkspace` 只在 isolated 时调 `workspaces.deliver {workspaceId}`，`applied:false` 时把 Core 的 `reason` 原样报成「交付失败：…」；`discardCurrentWorkspace` 调 `workspaces.discard` 后清当前选择并重读名单。失败都写回 `report`，不半改选择。`canIsolateCurrent / canDeliverCurrent` 对应原版命令 enabled 判据。
+- **AppData 接线**（`apps/desktop/src/app-data.ts`）：`WorkspaceRow` 补 `mode?: 'local' | 'isolated'`；新增 `isolateWorkspace / deliverWorkspace / discardWorkspace`，私有 `#workspaceCommands()` 把 `currentWorkspace / core.request / refreshWorkspaces / selectWorkspace / refreshBranch / error` 适配给纯流程。清选择后 `currentWorkspace()` 仍按原逻辑回落到名单第一个项目，重读完成后得到最新名单。
+- **命令表**（`features/preferences/src/ui-nsh/keymap-commands.ts`）：加入 `workspaces.isolate`（为当前项目创建隔离副本）、`workspaces.deliver`（交付隔离副本到主仓库）、`workspaces.discard`（丢弃隔离副本），三条原版默认都不绑键、键位页显示「未绑定」可录制；`app.tsx` 的 keymap 动作直接调 AppData 三个方法。原版这三条也只经命令贡献，不在项目菜单里另画入口，NSH 按同一方式处理。
+- **测试**：`features/workspaces/src/ui-nsh/__tests__/workspace-commands.test.ts`（Bun，4 条）覆盖本地创建（请求参数、刷新、选中、已隔离再按为空操作）、创建失败保留原项目并报错、交付成功/冲突原因/异常/本地项目空操作、丢弃后清选择与重读；keymap 单测补三个 id；`App.test.tsx` 键位页断言「为当前项目创建隔离副本」出现。
+- **当前门禁**：`nsh check apps/desktop` 绿；Bun 单测 8/8（keymap 2 + 终端缓冲 2 + 隔离副本 4）；`bun run all` 全绿（2881 pass / 1 skip / 0 fail）；NSH Windows 套件 **51/51**。
+
+## nsh 迁移：聚焦输入框、就地重命名、分支对话三条命令接通（2026-12-15）
+
+- **聚焦输入框 `conversation.focusComposer`（Ctrl+L）**：AppData 增加 `composerFocus` 请求序号与 `focusComposer()`；Home / ThreadView 把 `focusRequest={() => data.composerFocus()}` 传给 Composer；Composer 用 `RichEditorRef` 接住编辑器，在 `focusRequest` 序号递增时调 `focus()`（首帧 0 与未拿到 ref 不动作）。入口页与对话页共用同一只输入器实现，命令在任一页都落到当前挂着的编辑器。
+- **重命名对话 `conversation.renameThread`**：AppData 增加 `renameRequest` 序号，只有活动对话存在时才递增；ThreadTitleMenu 新增可选 `renameRequest`，effect 看到序号变化就调用与点标题/菜单相同的 `beginRename()`，弹出原就地编辑框并把原标题全选（复用 autoFocus/selectTextOnFocus）。ThreadView 透传请求，其它调用方不传则保持旧行为。
+- **分支对话 `conversation.forkThread`**：AppData 新增 `forkThread()`，调 Core `threads.fork { threadId }`（原版整条复制默认值），成功后先 `refreshThreads()` 再 `openThread(forked.id)`；失败写 `error`「分支对话失败：…」，不切走当前对话。keymap 动作直接调用；AppData 方法为后续线程菜单/标题栏接入留同一入口。
+- **命令表**（`features/preferences/src/ui-nsh/keymap-commands.ts`）：加入 `conversation.focusComposer`（Ctrl+L）、`conversation.renameThread`、`conversation.forkThread`（后两条默认不绑键）；上节「仍未接」同步删掉这三项。
+- **测试**：新增 `apps/desktop/composer-focus.test.tsx` + `src/spikes/composer-focus-app.tsx`，不向具体控件发键盘事件：先按夹具按钮递增聚焦请求，再以全局键盘按 `h`、`i`，断言真实 RichEditor 的正文出现 `hi`（聚焦没生效则字不会进入编辑器）；`thread-menu.test.tsx` 第三例点请求按钮后断言同一只 `thread-title-rename` 出现、值等于原标题、输入提交后标题与回执更新；keymap 单测补三个 id 与 Ctrl+L → `mod+l`。
+- **当前门禁**：`nsh check apps/desktop` 绿；Bun 单测仍 8/8（keymap 断言增多）；`bun run all` 全绿（2881 pass / 1 skip / 0 fail）；NSH Windows 套件 **53/53**。
+
+## nsh 迁移：Git「提交改动」命令接通右坞提交菜单（2026-12-15）
+
+- **问题**：原版 `review.commit` 命令只把右坞的改动面板打开、把焦点送进提交信息框（不替人提交）；NSH 的审查坞已重写提交菜单，但命令表里没有这一条，快捷键/命令调用不到。
+- **AppData**（`apps/desktop/src/app-data.ts`）：新增 `reviewCommitRequest` 序号与 `requestReviewCommit()`；无活动对话时（入口页没有右坞）空操作，否则 `openDockPanel('review')` 并递增序号。
+- **ReviewDockPanel / CommitMenu**（`features/review/src/ui-nsh/review-dock.tsx`）：审查坞收可选 `commitRequest?: () => number`；CommitMenu 的 AppMenu 改为受控 `open`，effect 见请求序号变化就打开菜单；提交用的 TextField 加 `autoFocus={menuOpen()}`，菜单弹出即把键盘焦点放进提交信息。菜单原有提交/提交并推送/推送/包含未暂存更改动作与草稿状态不动。
+- **接线**：`app.tsx` 的 keymap `review.commit` 调 `data.requestReviewCommit()`，`dockBody` 给 `ReviewDockPanel` 传 `commitRequest={() => data.reviewCommitRequest()}`；命令表补 `review.commit`「提交改动」（分类 Git、默认未绑定），上节「仍未接」删掉 Git 提交。
+- **测试**：`review.test.tsx` 新增第二例 + `review-app.tsx` 夹具加请求按钮：菜单未开时 `review-commit-message` 为空；点请求按钮后菜单自动打开；不点输入框直接发全局键盘 `x`，断言提交信息框的 value 含 `x`（焦点没自动落入就不会有字）。原工具栏/树/差异用例保持通过。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2881 pass / 1 skip / 0 fail）；NSH Windows 套件 **54/54**。
+
+## nsh 迁移：技能安装两条命令接通设置页路径面板（2026-12-15）
+
+- **问题**：原版 `extensions.installSkillFromFolder / installSkillFromZip` 是技能页的正门命令，Electron 里直接弹系统文件夹/文件选择框后安装；NSH 的 Picker 当前只返回文件名、没有文件夹选择，技能页自己的降级是「打开安装面板、粘贴绝对路径（zip 先试一次文件选择器）」。命令表此前没有这两条，键位页也看不到。
+- **AppData**（`apps/desktop/src/app-data.ts`）：新增 `skillInstallRequest` 信号（`{id, kind}`）、自增序号、`requestInstallSkill(kind)` 与 `consumeSkillInstallRequest(id)`；一次只认最新 id，消费后清空，避免切走再回来重复弹面板。
+- **SkillsPage**（`features/extensions/src/ui-nsh/skills-page.tsx`）：新增可选 `installRequest` / `onInstallRequestConsumed`；effect 看到新 id 就调用与菜单完全相同的 `startInstall(kind)`（directory 打开路径面板；zip 先调既有 `pickZip` 再开面板），随即消费请求。菜单点安装仍走原路径，行为不变。
+- **接线**（`apps/desktop/src/app.tsx`）：keymap 两条命令先 `openSettingsPage(data, 'extensions.skills')` 再 `data.requestInstallSkill(...)`；`skillsOf` 把 AppData 信号与消费回调传给 SkillsPage。命令表补两条原版 id/标题/分类（`extensions.installSkillFromFolder`「从文件夹安装技能」、`extensions.installSkillFromZip`「从 zip 安装技能」，默认未绑定）。与 Electron 的差别保持原降级说明：直接弹系统目录/文件框变成打开路径面板；zip 仍经既有 Picker 试选，目录由粘贴绝对路径输入。
+- **测试**：`skills.test.tsx` 新增第一例 + `skills-app.tsx` 夹具加「请求文件夹安装 / 请求 zip 安装」两钮并接真实 SkillsPage：初始无路径面板；请求 directory 后 `skills-install-path` 出现、value 为空、有取消钮；取消后面板消失；请求 zip 后面板再次出现，夹具 `pickZip` 返回的 `C:skillspack.zip` 异步预填进 value。原有技能页用例保持通过。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2881 pass / 1 skip / 0 fail）；NSH Windows 套件 **55/55**。
+
+## nsh 迁移：浏览器标签运行时，接通新建标签与聚焦地址栏（2026-12-15）
+
+- **问题**：NSH 的浏览器面板此前把地址、当前 URL、错误全放在组件局部信号里，单页只读；切走右坞格或切到侧栏页面就丢网址。原版 `browser.toggle`（Ctrl+Shift+B）、`browser.newTab`、`browser.focusAddress`（Ctrl+Shift+L）三件套里的后两条没有落点。
+- **新增 `features/browser/src/ui-nsh/browser-runtime.ts`**：`BrowserRuntime` 持有 `tabs` / `activeId` / `focusRequest` 信号；每枚 `BrowserTab` 独立保存 `address`（正在编辑的草稿）、`url`（已提交/页面回报的地址）、`title`、`loading`、`error`。方法 `newTab / select / close / closeActive / setAddress / go / onLoadStart / onNavigation / onError / focusAddress`；`go` 规范化 http(s) 与补协议、空白不导航；导航回报更新标题、加载与地址。侧栏「浏览器」整页与右坞浏览器格共用应用持有的同一只运行时。
+- **BrowserPage 重写**（`browser-page.tsx`）：标签条（32pt、24 高药丸、12px 标题、悬停铺坞底、`Globe`/`LoaderCircle` 与关闭 X、右侧加号）→ 原地址栏/后退/前进/刷新/前往 → 当前标签 WebView。首次挂载补一枚空白标签，用户关掉最后一枚后保持空态（重挂再补）；切换标签只把地址栏绑到该标签的草稿，WebView 仅在当前 URL 非空时挂载。导航、加载开始、出错都按当前标签写回运行时。
+- **地址栏聚焦**：设计系统 `TextField` 新增可选 `inputRef?: (ref: { focus(): void }) => void` 透传到底层 Input；BrowserPage 用 effect 监听 `focusRequest` 序号并调用 `ref.focus()`。`browser.focusAddress` 只在浏览器真的可见（入口页无活动对话时的 `surface==='browser'`，或活动对话且右坞已开并停在 browser 格）时发请求，对齐原版 `when: visible`。
+- **应用接线**（`apps/desktop/src/app.tsx`）：`PoieticaApp` 持有 `BrowserRuntime`，`mainOf / dockOf / dockBody / keymapAction` 透传；`browser.newTab` 需活动对话，先 `browsers.newTab()` 再 `openDockPanel('browser')`。命令表补 `browser.newTab`「新建浏览器标签页」、`browser.focusAddress`「聚焦地址栏」（默认绑定 Ctrl+Shift+L）。
+- **测试**：新增 `apps/desktop/browser.test.tsx` + `src/spikes/browser-live-app.tsx`（真实 BrowserPage/Runtime，不导航不触网）：首枚标签自动出现；加号得到第二枚且两枚都在；在第二枚输入 `sample.org`，切回第一枚地址为空、再切回第二枚草稿仍在；整块卸掉面板再挂回两枚标签与当前草稿仍保留；发聚焦请求后全局键盘 `x` 落进地址栏 value（真焦点）；关闭当前第二枚只剩第一枚且地址为空。keymap 单测与 App 键位页断言同步。
+- **仍存偏差/边界**：NSH 的右坞页签是固定 offer 列表，浏览器标签画在 BrowserPage 内部标签条，与原版把每枚浏览器标签直接交给右坞统一页签不同；只有一个 WebView 按 active.url 切换，跨标签的后退/前进历史在切换时可能丢失（状态表仍各自保存）。`browser.pickElement` 未接：它需要 agent 驱动的外部浏览器宿主与 Core 拾取协议，当前 NSH WebView 只是只读查看器，不伪造按钮。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2881 pass / 1 skip / 0 fail）；NSH Windows 套件 **56/56**。
+
+## nsh 迁移：原生文件夹/zip 选择器，工作区打开与技能安装命令改用系统对话框（2026-12-15）
+
+- **原生能力补齐**（`apps/desktop/ext/poietica-native/src/lib.rs`）：利用 `nsh_core::file_dialog::{OpenDialog, FileFilter}` 与 `nsh_core::element::pick_paths`，在既有 nshm 模块新增 `NativeDialog.pickFolder(title)`（`OpenDialog::folders()`）与 `NativeDialog.pickZip(title)`（`OpenDialog::files().filter(zip)`，单文件）；取消返回 null，`first_path` 只取第一项并把非法/空选择归一为 null。生成的 `poietica-native.d.ts` 随 `nsh check` 自动更新；只转发系统对话框，不画 UI、不读文件、不持状态。
+- **工作区「打开文件夹…」**（`AppData.openWorkspaceFromDialog`）：`workspaces.open`（Ctrl+O）现在与 Electron 一样先弹系统文件夹选择框，取到绝对路径后走既有 `addWorkspace(path)`；取消静默返回，选择器失败写 `error`。侧栏组头加号仍保留原有路径输入对话框作为可用入口（侧栏按钮的交互不在本轮命令改动内）。
+- **技能安装命令**（`AppData.installSkillFrom(kind)`）：`extensions.installSkillFromFolder` / `extensions.installSkillFromZip` 改为与 Electron 同样的流程 —— 原生文件夹/zip 选择器取绝对路径（取消即返回）→ `skills.install {source:{kind,path}}` → 成功后 `notify('技能已安装','success')`，失败带原因报 error；选择器本身失败报「选择技能文件夹/包失败：…」。上一轮「命令先打开设置技能页路径面板」的临时接线撤销（`skillInstallRequest` 等死状态已删），但 SkillsPage 的可选 `installRequest` 触发入口保留给夹具与后续程序化调用。
+- **技能页菜单升级**：`SkillsPage` 新增可选 `pickDirectory`，与 `pickZip` 一起由 `app.tsx` 注入原生选择器；页面「从文件夹安装 / 从 zip 安装」菜单现在选完直接把真实绝对路径预填进既有安装面板（仍由用户确认安装），不再只有 zip 拿文件名或目录手贴路径。夹具不传 `pickDirectory`，原路径面板降级与测试继续覆盖。
+- **测试与人工边界**：`nsh check apps/desktop` 重新编译 nshm 并更新类型；现有 skills/ App keymap / 其它 NSH 套件保持通过。原生系统模态框无法在 headless NSH 测试里自动点选，故 `workspaces.open` 的 Ctrl+O 原「弹路径框」断言已删除；这两个对话框的真机点选（取消/选中目录/选中 zip）仍需人工验收一次，已作为未自动化风险记录。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2881 pass / 1 skip / 0 fail）；NSH Windows 套件 **56/56**。
+
+## nsh 迁移：附件第一切片 —— 选择文件入库、输入卡托盘、随提交携带并显示用户气泡（2026-12-15）
+
+- **问题**：原版输入卡支持附件导入（`attachments.importData`）、图片托盘/文件记号、发送时携带 `attachmentIds`，NSH 的 Composer 一直只有文字与技能/MCP 记号，加号面板「添加文件」是空操作、`turns.submit` 的 `attachmentIds` 恒为空，用户面板里的附件区域也不显示任何东西。
+- **纯编码模块** `features/attachments/src/ui-nsh/attachment-draft.ts`（新增 `./ui-nsh` 导出）：`DraftAttachmentView`（id/name/mime/size/kind/previewUrl）与 `bytesToBase64(bytes)`；按 3 字节一组编码、每 12 KB 拼一段再汇合，适配 QuickJS、避免逐字符拼接退化；上限常量 50 MB 与 Core 的 `MAX_ATTACHMENT_BYTES` 一致。Bun 单测覆盖 0/1/2 字节 padding、UTF-8 非 ASCII、12 KB 分块边界。
+- **AppData 附件草稿**（`apps/desktop/src/app-data.ts`）：新增 `draftAttachments`（key → 附件数组，入口页固定 `HOME_ATTACHMENT_KEY='@home'`，对话页按线程号隔离）、`attachmentsFor / homeAttachments / activeAttachments / addAttachments / removeAttachment / addHomeAttachments / addActiveAttachments / sendToActiveThread`。`addAttachments` 用 `Picker.pickFiles({multiple:true,maxSize:50MB})`（bytes 已读入 File）→ `file.arrayBuffer()` → `bytesToBase64` → `attachments.importData {name,mime,base64}` → 追加进对应草稿；取消静默；超出 50 MB 的 picked `tooLarge` 与导入失败走 `notify` 报错、不影响其它文件。
+- **提交携带附件**：`ThreadSession.send(text, deliverAs='turn', attachmentIds=[])` 把附件号交给 `turns.submit`；`startThread` 携带入口页草稿附件并在成功后清空；新增 `sendToActiveThread` 携带当前线程附件并在成功后清空，失败写「提交失败：…」且保留附件。`ThreadView` 新增可选 `onSubmit`，app 装配为 `data.sendToActiveThread`；没有传的旧夹具继续直接 `session.send(text)`。
+- **输入卡**（`features/composer/src/ui-nsh/composer.tsx`）：新增 `ComposerAttachment` 形状与 `attachments / onAddAttachments / onRemoveAttachment` 取值函数 props；加号面板「添加文件」行现在调 `onAddAttachments`（Ctrl+U 仍未接为全局快捷键）。有附件时在编辑器上方画托盘药丸：12px 图标（图片 Image / 文件 Paperclip）+ 文件名单行 + 可点移除 X，配色走 cp-hover / cp-ink / cp-ink-muted；正文为空但附件非空时发送钮激活、允许仅附件发送，提交后由 AppData 清空对应草稿附件。调色板行 testID 中的冒号改成短横（`palette-row-compose-file`），避免 NSH 测试选择器把冒号当分隔。
+- **用户气泡**：时间线 `UserRow` 增加 `images`（`SubmissionJSON.attachments` 按 kind 分流；其它构造点补空数组）；`UserMessageRow` 在正文下方按右对齐流式排附件药丸（图片 Image、文件 Paperclip），正文为空时不再画空行。动态测试：假 Core 收到 `attachmentIds:['att-1','att-2']` 返回 notes.pdf + chart.png，用户气泡同时显示两枚。
+- **测试**：`features/attachments/src/ui-nsh/__tests__/attachment-draft.test.ts`（Bun 2 条）；新增 `apps/desktop/composer-attachments.test.tsx` + `src/spikes/composer-attachments-app.tsx`（真实 Composer：托盘空 → 夹具模拟选择后两枚药丸 → 移除图片只剩 PDF → 不发正文只按发送钮得到 `已发送::1` 且托盘清空）；`timeline.test.tsx` 第 4 例验证提交 payload 的附件号在用户气泡显示。
+- **已知边界（第一切片）**：图片只画文件名药丸，没有原版的缩略图/灯箱/正文内文件记号；不支持拖拽/粘贴图片、附件草稿不落盘（重启丢）；历史回读的 `TurnJSON.prompt` 只有文字，重新打开会话后 Core 页载荷没有附件元数据可供 NSH 显示，故气泡附件药丸目前只在本次 pending submission 存在期间显示（历史恢复展示需扩展页投影契约，留待下一片）。原生 Picker 弹框无法在 headless 自动化里点选，真实选择 → importData 路径需人工验收一次。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2883 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第二切片 —— 小图本地缩略图与轮开始后的附件保留（2026-12-15）
+
+- **输入卡图片缩略图**：`DraftAttachmentView` / `ComposerAttachment` 增加可选 `previewData`；AppData 在 `attachments.importData` 返回 image 且原字节 ≤1.5 MB 时把本次导入的 base64 挂成 `data:<mime>;base64,…`。Composer 托盘在该字段存在时用 NSH `<Image>` 画 18×18 圆角 4 的缩略图，大图/非图片仍走原来的 12px 图标；避免把 50 MB 大图长期留两份内存。
+- **轮开始后不丢药丸**：`ThreadSession` 维护 `#sentAttachments`（clientTurnId → Core 返回的附件事实）。`send` 成功后登记；每次 `#recompute` 对来自 transcript 的 user 行调用 `#withAttachments`，用 `clientTurnId` 把 files/images 补回。这样待提交行被 `run.started` 收成历史行（`TurnJSON.prompt` 只有正文、没有附件字段）后，当前会话里附件仍显示；`timeline.test.tsx` 的附件用例继续按 `live-start-attached` 推进到 `t-att` 轮并等待后断言 notes.pdf/chart.png 仍在。
+- **边界修正**：上一节「只在 pending submission 存在时显示」缩小为——本次 NSH 会话生命周期内（包括 pending → started/completed 行与 Core 重同步产生的行）都保留；应用重启/重新打开会话后 Core 页投影仍不携带 attachments，无法还原（需扩展页投影契约，仍留待后续）。缩略图只覆盖本次选择的常见小图，Core 历史 `previewUrl` 的 asset 协议未接；灯箱/拖拽/粘贴/持久化草稿仍未做。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2883 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第三切片 —— 历史页按 attachmentIds 还原附件药丸（2026-12-15）
+
+- **事实纠正**：Core 的 `transcriptTurnSchema`（agent-model）本来就保留 `attachmentIds?: string[]`，页投影能回号；NSH 的 `TurnJSON` 没声明该字段，所以上一节把「页载荷没有附件元数据」说成了契约缺口。实际只差界面侧解析：号已在页里，文件名/类型/大小要向 `attachments.get` 单条取。
+- **模型**（`features/conversation/src/ui-nsh/timeline/model.ts`）：`TurnJSON` 补 `attachmentIds?: readonly string[]`。`rowsFromPage` 仍不把号塞进行（用户行只有显示用的 files/images），号由 ThreadSession 在装载页时解析。
+- **ThreadSession 历史水合**（`timeline/thread-session.ts`）：新增 `#turnAttachments`（turnId → 附件事实）；`#subscribe` 拿回页后调用 `#loadPageAttachments`，只对新轮（缓存未命中且 attachmentIds 非空）逐号请求 `attachments.get {attachmentId}`，全部成功后缓存、`#recompute()`；单号失败只记 warn 不影响其它附件与正文。`#withAttachments` 先按 clientTurnId 查本次发送缓存，再按 `turn:${id}` 查历史水合缓存，仍把 file 映射成 files、image 映射成 images。
+- **效果**：应用重启或重新订阅历史页后，只要 Core 页给的是带 attachmentIds 的轮，用户气泡仍能显示原附件药丸（文件名/种类）；本次发送路径与历史路径共用同一行渲染。历史图片仍只显示名称药丸（`previewUrl` 的 poietica-asset 协议未接），本地缩略图仅覆盖本次选择的小图。
+- **测试**：扩展 `timeline.test.tsx` 附件用例与 `timeline-live-app.tsx`：假 Core 的 `attachments.get` 返回 `history.pdf`，夹具按钮把页改成第一轮带 `attachmentIds:['hist-1']` 并触发 `core.ready` 重订阅；等待 `history.pdf` 出现在屏幕且旧回答仍在，证明页水合 → 取事实 → 行重算 → 气泡渲染链路工作。原先当前会话 pending→started 的保留断言保留。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2883 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第四切片 —— 编辑器内粘贴文件（2026-12-15）
+
+- **接入 RichEditor 的原生粘贴事件**：NSH 0.9 的 RichEditor 支持 `pasteMaxSize` 与 `onPasteFiles({paste:{files,tooLarge,uris,text,html}})`，之前 composer 完全没接。Composer 设 `pasteMaxSize={50*1024*1024}`，把 `event.paste.files`（name/mime/data:Uint8Array）与 `tooLarge` 文件名交给新可选 prop `onPasteAttachments(files, tooLarge)`；类型 `ComposerPastedFile` 随 composer UI 导出。
+- **AppData 共用入库管线**：把原 `addAttachments` 里的逐枚 `attachments.importData` 抽成 `#importAttachments(key, entries)`（picker 与 paste 共用，小图 ≤1.5MB 同样生成本地 `previewData` 缩略图）；新增 `addPastedAttachments(key, files, tooLarge)`、`addHomePastedAttachments`、`addActivePastedAttachments`。过大文件逐个 notify「超过 50 MB，未添加」，导入失败逐个报错不拦其它文件，成功后追加到该草稿附件表。
+- **装配**：Home / ThreadView 透传 `onPasteAttachments`；app.tsx 入口页接 `data.addHomePastedAttachments`，对话页接 `data.addActivePastedAttachments`。粘贴到入口或线程输入卡后，文件直接进入现有附件托盘，可与点选择器添加的附件一起移除/发送；不再需要剪贴板文本粘贴路径。
+- **测试**：`composer-attachments.test.tsx` 在第 4 步（发送并清空托盘后）用 NSH 测试 API `app.paste('id:composer-editor',{files:['C:/Windows/win.ini']})` 粘贴真实文件；真实 RichEditor 读字节触发 `onPasteFiles` → 夹具回调生成 `paste-file-0` 药丸并显示 win.ini（大小写不敏感断言）。前三步添加/移除/仅附件发送保持。
+- **仍未做**：拖拽文件到输入卡（可按 `app.dropFiles`/NSH drop 事件后续接）、正文内联文件记号（当前全部为托盘药丸）、图片灯箱与历史图片缩略图；附件草稿仍未持久化。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2883 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第五切片 —— 文件管理器拖入输入卡（2026-12-15）
+
+- **平台事实**：NSH 的 `CommonProps.onFileDrop` 在 Windows 桌面只回 `uris`（`file:` URLs）与 MIME 列表，`files` 是空数组（只有 Web 才直接给 File 字节）；因此拖入不能复用粘贴那条字节路径，改走 Core 的 `attachments.importPaths { paths }` 读盘入库。
+- **纯转换** `attachment-draft.ts` 新增 `fileUriToPath(uri)`：只认 `file:`；`file:///C:/…` 去掉盘符前的斜杠、`file://localhost/C:/…` 同本地、`file://server/share/…` 归成 `//server/share/…` UNC、`decodeURIComponent` 解中文/空格、空 URI 与非 file 链接返回 null。Bun 单测新增 1 条覆盖六种输入。
+- **AppData**：新增 `addDroppedAttachments(key, uris)`（URI → 路径交给 `attachments.importPaths`，返回附件追加进对应草稿；异常 `notify('添加文件失败：…')`）、`addHomeDroppedAttachments`、`addActiveDroppedAttachments`。拖入的图片暂用文件图标（Core importPaths 只回 asset previewUrl，本地缩略图仅限选择器/粘贴那条字节路径）。
+- **Composer**：根卡片 View 接 `onFileDragEnter / onFileDragLeave / onFileDrop`，新增 `onDropFiles(uris)` prop；拖入悬停时边框从 cp-edge 换成 cp-accent，drop 时过滤只保留 file: URI 并交上层。Home / ThreadView / app.tsx 透传，入口页接 home、对话页接 active 方法。网页链接（http/https）拖入不当作附件处理。
+- **测试**：`composer-attachments.test.tsx` 在粘贴步骤后用真实 `app.dropFiles('id:composer',['file:///C:/Windows/system.ini'])` 触发 NSH drop，夹具收到 URI 生成 `composer-attachment-drop-0` 药丸并显示 system.ini；`attachment-draft.test.ts` 覆盖 URI 转换。
+- **剩余边界**：拖入的图片无本地缩略图；拖入非本地链接/图片 URL 未处理；正文内联文件记号、灯箱、草稿持久化仍未做。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2884 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第六切片 —— 草稿附件元数据落盘与回读（2026-12-15）
+
+- **持久化**（`attachment-draft.ts` + `app-data.ts`）：新增纯函数 `serializeDraftAttachments(map)` / `parseDraftAttachments(value)`。序列化进 Host uiState 的键 `conversation.draftAttachments`（与正文 `conversation.drafts` 同级、同住 host.json）：map 的每个非空 key（`@home` 或线程号）→ 附件元数据数组；`previewData` 只写本地预览，序列化时剥掉，避免把最大约 2 MB 的 data URL 塞进 host.json。每个附件保留 id/name/mime/size/kind/previewUrl。
+- **回读防御**：parse 对非对象、数组、坏条目逐项丢弃（空 id/name、非法 kind、非有限 size、previewUrl 类型不对等），不因一份损坏草稿挡住启动或把无效附件号发给 Core；空数组的 key 不保留。
+- **AppData 接线**：`#setAttachments` 每次新增/移除/发送成功清空都会 `uiState.set {key:'conversation.draftAttachments', value:serialize(...)}`，失败只记 warn；`refresh()` 的 `Promise.allSettled` 增加 `refreshDraftAttachments()`，在 core.ready 时 `uiState.get` 回读并 `parseDraftAttachments` 填回信号。入口页草稿与每条线程草稿分别恢复；重启后点选择器/粘贴/拖入追加到已有名单，仍可移除和随提交发送。
+- **测试**：`attachment-draft.test.ts` 第 4 条（Bun）：写入含 previewData 的 image + file 草稿，断言序列化结果无 previewData、id 顺序保留；parse 回读元数据一致；null/数组回空 Map；坏条目过滤只留合法项。
+- **边界**：重启恢复的图片只有名称/图标（previewData 不落盘、Core previewUrl 的 asset 协议未接）；移除草稿附件只改本地草稿与 uiState，未调用 Core `attachments.setOwnerRefs` 释放/回收未引用附件；多窗口同时改草稿附件没有冲突合并；Host uiState 写入失败仅 warn，界面不回滚。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2885 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第七切片 —— 草稿附件引用登记与失效清理（2026-12-15）
+
+- **对齐原版引用规则**（原 Electron `attachments/ui/draft-refs.ts`：`DRAFTS_OWNER = 'ui:conversation.drafts'`、整体替换、串行、missing 回删）：NSH AppData 之前只做本地名单与 uiState，没有向 Core `attachments.setOwnerRefs` 登记，移除/发送后引用不会释放，Core 报 missing 也不清理。
+- **纯助手**（`attachment-draft.ts`）：`collectDraftAttachmentIds(drafts)` 汇总所有 key（入口页+线程）附件 id 并去重保留首次出现顺序；`dropMissingDraftAttachments(rows, missing)` 从各草稿过滤失效 id、空 key 丢弃。Bun 第 5 条用例覆盖跨草稿去重、空 Map、missing 清理后的分组。
+- **AppData 串行同步**：新增 `#draftRefChain` 与 `#draftRefsQueued`；每次 `#setAttachments` 改名单（增/删/发送清空）及 `refreshDraftAttachments` 回读后（含空草稿）调度 `#scheduleDraftRefs`。链尾任务读**最新** `draftAttachments`，取 id 并集调 `attachments.setOwnerRefs { ownerKey:'ui:conversation.drafts', attachmentIds }`；请求期间再改名单会自动在链上再排一次，避免旧整体替换覆盖新状态。
+- **missing 清理**：Core 返回 `missing` 且确有移除时，更新内存名单、写回 `conversation.draftAttachments`、neutral notify「草稿中有 N 个附件已不存在，已移除」，再排一次登记；`setOwnerRefs` 调用失败只 warn（不破坏草稿）。发送成功后清空草稿 → 自动登记空集合释放 UI 持有引用（turn 自己的 ownerRefs 不动）。
+- **仍未做**：多窗口同时改附件草稿没有冲突合并/版本号；uiState 写入失败仅 warn，界面不回滚；登记请求失败后的重试依赖下一次名单变动/下次启动回读；`previewData` 不落盘导致重启缩略图丢失；历史图片 asset previewUrl 仍未接。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2886 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第八切片 —— 输入卡小图缩略图点开全屏预览（2026-12-15）
+
+- **Composer 灯箱**：有 `previewData` 的图片附件把 18×18 缩略图包成可点按钮（testID `composer-attachment-preview-<id>`，accessibilityLabel「预览 <name>」）；点击设置 `previewImage` 信号并渲染 NSH `<Overlay class="inset-0">`：88% 深底、居中 Image 自适应 92%、右上关闭钮（testID `composer-image-preview-close`）。点背景、右上 X 或 Esc（onCancel）都清空预览；只读预览，不改草稿附件或引用登记。
+- **适用范围**：只有本次会话里选择器/粘贴产生的 ≤1.5 MB 图片有 `previewData` 才能点开；重启回读的草稿、拖入图片与历史 Core 附件（asset previewUrl）仍只有名称/图标，等 asset 协议或本地 blob 预览接入后再补。
+- **测试**：`composer-attachments-app.tsx` 的 image 附件加 1×1 PNG 的 data URL；`composer-attachments.test.tsx` 在添加两枚后点 `composer-attachment-preview-att-png` → 断言 `composer-image-preview` 出现 → 点关闭 → 断言 overlay 消失且 attach-png 药丸仍在 → 再走原移除/发送/粘贴/拖入流程。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2886 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第九切片 —— 历史气泡图片本地缩略图与灯箱（2026-12-15）
+
+- **数据来源**：Core `attachments.get` 返回的 `Attachment` 含 `sha256`（既有契约），附件 blob 存在 `<dataRoot>/attachments/<sha 前两位>/<sha>`（attachments service 既有布局；AppData 的 `dataRoot` 正是 Core 数据根）。历史页水合不再只取名字：ThreadSession 可接收外壳注入的 `AttachmentPreviewReader`，解析附件后请它生成小图 data URL。
+- **ThreadSession**：`SubmittedAttachment` 增加可选 `previewData`；构造器新增可选第 4 参 `previewReader?: AttachmentPreviewReader`（旧夹具/旧调用不传即保持图标降级）。`#loadPageAttachments` 调 `attachments.get` 后 `await previewReader(metadata)`，有结果就并入 `previewData` 存入 `#turnAttachments`；`#withAttachments` 映射 images 时带上它。
+- **AppData 读取器**：`#attachmentPreviewOf` 只处理 `kind==='image'` 且有 `sha256` 的附件；读取走既有 Host 边界 `CoreClient.readAttachmentBytes(sha256)`（core-client 原本已持有 fs 访问与 Biome 例外；新方法先校验 64 位十六进制 sha、再按 `<dataRoot>/attachments/<前两位>/<sha>` 读盘），字节数 ≤1.5 MB 才转 `data:<mime>;base64,…`（与选择器/粘贴生成缩略图同阈值），读失败/过大只 warn 返回 undefined。构造 `ThreadSession` 时注入该 reader。
+- **用户气泡**：`UserRow.images` 可带 `previewData`；有图时药丸左侧 12px 图标换成 18×18 圆角缩略图按钮（testID `said-image-<rowKey>-<name>`，accessibilityLabel「预览 <name>」），点按调 ThreadView 既有的 `lightbox` 信号；正文图片/工具截图共用的原 `image-lightbox` 深底全屏与关闭钮直接复用。没有预览的图片仍显示 Image 图标。
+- **测试**：`timeline-live-app.tsx` 的 `attachments.get` 对 `hist-img` 返回 history.png + sha256，构造 ThreadSession 注入夹具 previewReader（仅 `hist-sha` 返回 1×1 PNG data URL）；历史页带 `attachmentIds:['hist-1','hist-img']`。`timeline.test.tsx` 等 history.pdf 与 history.png 出现，断言 `said-image-turn-t0-history.png` 存在→点开 `image-lightbox`→关闭→旧回答仍在。
+- **边界**：重启后的草稿图片仍只有图标（previewData 不落盘、草稿回读用的是 uiState 元数据而非 blob 读取）；拖入图片与本次会话 pending/started 气泡仍无缩略图（没有走历史水合 reader）；读取上限 1.5 MB；依赖附件 blob 目录布局与 dataRoot 读权限，真实应用路径需在真机再验收一次。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2886 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。

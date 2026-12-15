@@ -1,5 +1,24 @@
 import { expect, open, test } from 'nsh/test'
 
+test('skill install commands open the matching path panel', async () => {
+  const app = await open('./src/spikes/skills-app.tsx')
+  await app.setViewport(800, 900)
+  await app.waitUntil(() => app.layout('id:settings-skills') !== null, { timeout: 10000 })
+  expect(app.layout('id:skills-install-path')).toBeNull()
+  await app.press('id:skills-request-directory')
+  await app.waitUntil(() => app.layout('id:skills-install-path') !== null, { timeout: 5000 })
+  expect(app.value('id:skills-install-path')).toBe('')
+  expect(app.texts()).toContain('取消')
+  await app.press('text:取消')
+  await app.waitUntil(() => app.layout('id:skills-install-path') === null, { timeout: 5000 })
+
+  /* zip 命令走同一入口：系统文件选择器（夹具返回固定路径）预填到 zip 输入框。 */
+  await app.press('id:skills-request-zip')
+  await app.waitUntil(() => app.layout('id:skills-install-path') !== null, { timeout: 5000 })
+  await app.waitUntil(() => app.value('id:skills-install-path') === 'C:skillspack.zip', { timeout: 5000 })
+  expect(app.texts()).toContain('取消')
+}, 60_000)
+
 /*
  * 技能页：三来源筛选、可写性（只有本机能停用/移除）、SKILL.md 预览。
  */

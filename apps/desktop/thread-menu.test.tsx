@@ -70,3 +70,18 @@ test('thread title click renames in place', async () => {
   expect(app.texts()).toContain('新的标题')
   expect(app.layout('id:thread-title-rename')).toBeNull()
 }, 60_000)
+
+test('a rename request from the command table opens the same inline editor', async () => {
+  const app = await open('./src/spikes/thread-menu-app.tsx')
+  await app.setViewport(520, 260)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('入口页排版与项目引用')), { timeout: 10000 })
+  expect(app.layout('id:thread-title-rename')).toBeNull()
+  await app.press('id:thread-menu-request-rename')
+  await app.waitUntil(() => app.layout('id:thread-title-rename') !== null, { timeout: 5000 })
+  expect(app.value('id:thread-title-rename')).toBe('入口页排版与项目引用')
+  await app.keyboard.press('mod+a')
+  await app.type('id:thread-title-rename', '快捷键改名')
+  await app.submit('id:thread-title-rename')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('rename 快捷键改名')), { timeout: 5000 })
+  expect(app.layout('id:thread-title-rename')).toBeNull()
+}, 60_000)

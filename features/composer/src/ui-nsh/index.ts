@@ -1,5 +1,5 @@
 /* 输入卡的 nsh 界面入口。 */
-export { Composer, type ComposerProps } from './composer'
+export { Composer, type ComposerAttachment, type ComposerPastedFile, type ComposerProps } from './composer'
 export {
   ComposerPalette,
   type PaletteGroup,

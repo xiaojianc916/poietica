@@ -66,6 +66,12 @@ const core = new FixtureCore()
 const session = new SkillsSession(core)
 
 function SkillsApp() {
+  const installRequest = signal<{ readonly id: number; readonly kind: 'directory' | 'zip' } | null>(null)
+  let nextRequest = 0
+  const request = (kind: 'directory' | 'zip'): void => {
+    nextRequest += 1
+    installRequest.set({ id: nextRequest, kind })
+  }
   effect(() => () => session.dispose())
   return (
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 800, height: 900 }} restoreBounds={false}>
@@ -77,9 +83,32 @@ function SkillsApp() {
           <Text testID="fixture-enabled" style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}>
             {core.enabledChange()}
           </Text>
+          <View
+            testID="skills-request-directory"
+            role="button"
+            onPress={() => request('directory')}
+            style={{ height: 22, width: 100, backgroundColor: '#e8e8e8ff' }}
+          >
+            <Text style={{ fontSize: 11 }}>请求文件夹安装</Text>
+          </View>
+          <View
+            testID="skills-request-zip"
+            role="button"
+            onPress={() => request('zip')}
+            style={{ height: 22, width: 100, backgroundColor: '#e8e8e8ff' }}
+          >
+            <Text style={{ fontSize: 11 }}>请求 zip 安装</Text>
+          </View>
         </View>
         <View style={{ flex: 1, minHeight: 0 }}>
-          <SkillsPage session={session} pickZip={async () => 'C:skillspack.zip'} />
+          <SkillsPage
+            session={session}
+            pickZip={async () => 'C:skillspack.zip'}
+            installRequest={() => installRequest()}
+            onInstallRequestConsumed={(id) => {
+              if (installRequest()?.id === id) installRequest.set(null)
+            }}
+          />
         </View>
       </View>
     </Window>

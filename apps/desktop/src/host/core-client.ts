@@ -77,6 +77,12 @@ export class CoreClient {
     return this.#dataRoot
   }
 
+  /** 附件库 blob（attachments service 既有布局）：sha 必须是契约里的 64 位十六进制，防路径越界。 */
+  async readAttachmentBytes(sha256: string): Promise<Uint8Array> {
+    if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('invalid attachment sha256')
+    return readFile(path.join(this.#dataRoot, 'attachments', sha256.slice(0, 2), sha256))
+  }
+
   async start(): Promise<void> {
     this.#closed = false
     await mkdir(this.#dataRoot, { recursive: true })

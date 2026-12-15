@@ -1,6 +1,8 @@
 import { Button, color } from '@poietica/design-system/nsh'
 import {
   Composer,
+  type ComposerAttachment,
+  type ComposerPastedFile,
   type PaletteMcpServer,
   type PaletteSkill,
   type SessionConfigControl,
@@ -44,6 +46,12 @@ export interface HomeProps {
   readonly onCreateBranch: (branch: string) => void
   readonly onOpenSettings: () => void
   readonly onSend: (text: string) => void
+  readonly focusRequest?: () => number
+  readonly attachments?: () => readonly ComposerAttachment[]
+  readonly onAddAttachments?: () => void
+  readonly onRemoveAttachment?: (attachmentId: string) => void
+  readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
+  readonly onDropFiles?: (uris: readonly string[]) => void
 }
 
 export function Home(props: HomeProps) {
@@ -96,6 +104,12 @@ export function Home(props: HomeProps) {
               onSelectBranch={props.onSelectBranch}
               onCreateBranch={props.onCreateBranch}
               onSubmit={props.onSend}
+              focusRequest={props.focusRequest}
+              attachments={props.attachments}
+              onAddAttachments={props.onAddAttachments}
+              onRemoveAttachment={props.onRemoveAttachment}
+              onPasteAttachments={props.onPasteAttachments}
+              onDropFiles={props.onDropFiles}
             />
           </View>
         </View>

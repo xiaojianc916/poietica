@@ -123,3 +123,25 @@ test('timeline live: 「正在思考」占位在运行时持续扫光，且不�
   expect(after.byteLength).toBeGreaterThan(0)
   expect(Array.from(before).join(',')).not.toBe(Array.from(after).join(','))
 }, 120_000)
+
+test('timeline live: user bubble shows file and image attachment chips for a submission', async () => {
+  const app = await launch()
+  await app.press('id:live-send-attached')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('带附件的问题')), { timeout: 5000 })
+  await app.waitUntil(() => app.texts().includes('notes.pdf') && app.texts().includes('chart.png'), { timeout: 5000 })
+  /* 轮一旦开始，pending submission 收进历史行（TurnJSON.prompt 只有正文）；本会话的附件缓存按 clientTurnId 把药丸补回来。 */
+  await app.press('id:live-start-attached')
+  await app.wait(400)
+  expect(app.texts()).toContain('notes.pdf')
+  expect(app.texts()).toContain('chart.png')
+  /* 重新订阅一份只有 attachmentIds 的页：ThreadSession 向 attachments.get 解析后补回历史附件药丸。 */
+  await app.press('id:live-load-history-attachments')
+  await app.waitUntil(() => app.texts().includes('history.pdf'), { timeout: 5000 })
+  await app.waitUntil(() => app.texts().includes('history.png'), { timeout: 5000 })
+  await app.waitUntil(() => app.layout('id:said-image-turn-t0-history.png') !== null, { timeout: 5000 })
+  await app.press('id:said-image-turn-t0-history.png')
+  await app.waitUntil(() => app.layout('id:image-lightbox') !== null, { timeout: 5000 })
+  await app.press('id:image-lightbox-close')
+  await app.waitUntil(() => app.layout('id:image-lightbox') === null, { timeout: 5000 })
+  expect(app.texts()).toContain('旧回答在这里。')
+}, 60_000)

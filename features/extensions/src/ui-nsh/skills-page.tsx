@@ -124,6 +124,11 @@ export interface SkillsPageProps {
   readonly session: SkillsSession
   /** 安装技能要选路径：nsh 的 Picker 只能选文件（zip），目录由宿主对话框给（M5）。 */
   readonly pickZip: () => Promise<string | null>
+  /** 目录选择（NativeDialog.pickFolder）：不给时保留粘贴绝对路径面板的降级。 */
+  readonly pickDirectory?: () => Promise<string | null>
+  /** 命令表「从文件夹/zip 安装技能」的请求：打开相应路径面板（NSH 的对话框降级沿用页面自己的入口）。 */
+  readonly installRequest?: () => { readonly id: number; readonly kind: 'directory' | 'zip' } | null
+  readonly onInstallRequestConsumed?: (id: number) => void
 }
 
 export function SkillsPage(props: SkillsPageProps) {
@@ -150,6 +155,11 @@ export function SkillsPage(props: SkillsPageProps) {
         if (path !== null) installPath.set(path)
       })
     }
+    if (kind === 'directory' && props.pickDirectory !== undefined) {
+      void props.pickDirectory().then((path) => {
+        if (path !== null) installPath.set(path)
+      })
+    }
   }
 
   const submitInstall = () => {
@@ -159,6 +169,16 @@ export function SkillsPage(props: SkillsPageProps) {
     installKind.set(null)
     void session.install(kind, path)
   }
+
+  /* 命令表请求：每次只认新 id，打开路径面板后立刻消费；从菜单点安装仍走同一条 startInstall。 */
+  let handledInstallRequest = 0
+  effect(() => {
+    const request = props.installRequest?.() ?? null
+    if (request === null || request.id === handledInstallRequest) return
+    handledInstallRequest = request.id
+    startInstall(request.kind)
+    props.onInstallRequestConsumed?.(request.id)
+  })
 
   return (
     <SettingsContent testID="settings-skills" title="技能">

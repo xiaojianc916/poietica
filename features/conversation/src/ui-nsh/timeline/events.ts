@@ -79,6 +79,7 @@ function userRowOf(run: TurnJSON): Row | undefined {
     ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
     skills: [],
     files: [],
+    images: [],
   }
 }
 
@@ -101,7 +102,7 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
-        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [] }
+        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [], images: [] }
         : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: started }
     case 'thinking':
       return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: started }

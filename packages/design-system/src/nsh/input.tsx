@@ -8,6 +8,8 @@ import { color, points } from './theme'
  */
 
 export interface TextFieldProps {
+  /** 打开后要主动聚焦地址栏等场景：把底层 Input 的 ref 交出来（只需 focus）。 */
+  inputRef?: (ref: { focus(): void }) => void
   value?: string
   defaultValue?: string
   placeholder?: string
@@ -27,6 +29,7 @@ export interface TextFieldProps {
 export function TextField(props: TextFieldProps) {
   return (
     <Input
+      ref={props.inputRef}
       value={props.value}
       defaultValue={props.defaultValue}
       placeholder={props.placeholder}

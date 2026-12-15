@@ -10,7 +10,9 @@
     "./ui": "./src/ui/index.tsx",
     "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh": "./src/ui-nsh/settings-page.tsx",
-    "./ui-nsh/keymap": "./src/ui-nsh/keymap-page.tsx"
+    "./ui-nsh/keymap": "./src/ui-nsh/keymap-page.tsx",
+    "./ui-nsh/keymap-model": "./src/ui-nsh/keymap-model.ts",
+    "./ui-nsh/keymap-commands": "./src/ui-nsh/keymap-commands.ts"
   },
   "poietica": {
     "kind": "domain"

@@ -11,6 +11,7 @@ function ThreadMenuApp() {
   const title = signal('入口页排版与项目引用')
   const pinned = signal(false)
   const last = signal('无动作')
+  const renameRequest = signal(0)
 
   return (
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 520, height: 260 }} restoreBounds={false}>
@@ -32,6 +33,7 @@ function ThreadMenuApp() {
             onShare={() => last.set('share')}
             onCopySessionId={() => last.set('copy-session')}
             onCreateAutomation={() => last.set('automation')}
+            renameRequest={() => renameRequest()}
           />
         </View>
         <Text testID="thread-title-now" style={{ fontSize: 14, lineHeight: 20 }}>
@@ -40,6 +42,14 @@ function ThreadMenuApp() {
         <Text testID="thread-title-last" style={{ fontSize: 12, lineHeight: 16 }}>
           {last()}
         </Text>
+        <View
+          testID="thread-menu-request-rename"
+          role="button"
+          onPress={() => renameRequest.update((value) => value + 1)}
+          style={{ height: 24, width: 140, backgroundColor: '#e8e8e8ff' }}
+        >
+          <Text style={{ fontSize: 12 }}>触发重命名命令</Text>
+        </View>
       </View>
     </Window>
   )

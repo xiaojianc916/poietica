@@ -20,6 +20,7 @@ function basePage() {
         state: 'completed',
         origin: { kind: 'user' },
         prompt: '先读一下旧问题',
+        attachmentIds: [] as string[],
         steps: [
           {
             stepId: 's0',
@@ -41,6 +42,7 @@ class LiveCore {
   seq = 0
   page = basePage()
   submissions: unknown[] = []
+  lastSubmit: { readonly clientTurnId: string; readonly text: string } | null = null
 
   on(method: string, listener: Listener): () => void {
     const held = this.listeners.get(method) ?? new Set<Listener>()
@@ -64,7 +66,8 @@ class LiveCore {
     }
     if (method === 'timeline.unsubscribe' || method === 'turns.cancel') return {}
     if (method === 'turns.submit') {
-      const input = params as { clientTurnId: string; text: string }
+      const input = params as { clientTurnId: string; text: string; attachmentIds?: readonly string[] }
+      this.lastSubmit = { clientTurnId: input.clientTurnId, text: input.text }
       const submission = {
         clientTurnId: input.clientTurnId,
         threadId: THREAD,
@@ -75,11 +78,33 @@ class LiveCore {
         error: null,
         rev: 1,
         createdAt: Date.now(),
-        attachments: [],
+        attachments: (input.attachmentIds ?? []).map((id, index) => ({
+          id,
+          name: index === 0 ? 'notes.pdf' : 'chart.png',
+          mime: index === 0 ? 'application/pdf' : 'image/png',
+          kind: index === 0 ? 'file' : 'image',
+          size: 1024,
+          previewUrl: null,
+        })),
         skills: [],
       }
       this.emit('submissions.changed', { threadId: THREAD, submission })
       return { submission }
+    }
+    if (method === 'attachments.get') {
+      const { attachmentId } = params as { attachmentId?: string }
+      if (attachmentId === 'hist-img') {
+        return {
+          id: 'hist-img',
+          name: 'history.png',
+          mime: 'image/png',
+          kind: 'image',
+          size: 68,
+          previewUrl: null,
+          sha256: 'hist-sha',
+        }
+      }
+      return { id: 'hist-1', name: 'history.pdf', mime: 'application/pdf', kind: 'file', size: 42, previewUrl: null }
     }
     throw new Error(`live fixture: ${method}`)
   }
@@ -87,7 +112,13 @@ class LiveCore {
 
 function LiveApp() {
   const core = new LiveCore()
-  const session = new ThreadSession(core as unknown as CoreClient, THREAD)
+  const previewReader = async (attachment: { readonly sha256?: string }): Promise<string | undefined> =>
+    Promise.resolve(
+      attachment.sha256 === 'hist-sha'
+        ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+        : undefined,
+    )
+  const session = new ThreadSession(core as unknown as CoreClient, THREAD, { warn: () => undefined }, previewReader)
   effect(() => {
     void session.start()
     return () => session.dispose()
@@ -149,6 +180,43 @@ function LiveApp() {
 
   const buttons: readonly (readonly [string, string, () => void])[] = [
     ['live-send', '发送新消息', () => void session.send('新消息')],
+    ['live-send-attached', '发送带附件消息', () => void session.send('带附件的问题', 'turn', ['att-1', 'att-2'])],
+    [
+      'live-start-attached',
+      '附件轮开始',
+      () => {
+        const last = core.lastSubmit
+        if (last === null) return
+        core.push([
+          {
+            type: 'run.started',
+            durability: 'committed',
+            turnId: 't-att',
+            run: {
+              kind: 'turn',
+              turnId: 't-att',
+              ordinal: 2,
+              state: 'running',
+              origin: { kind: 'user' },
+              prompt: last.text,
+              clientTurnId: last.clientTurnId,
+              steps: [],
+            },
+          },
+        ])
+      },
+    ],
+    [
+      'live-load-history-attachments',
+      '重读带附件历史',
+      () => {
+        core.page = {
+          ...basePage(),
+          items: [{ ...basePage().items[0], attachmentIds: ['hist-1', 'hist-img'] }],
+        }
+        core.emit('core.ready', {})
+      },
+    ],
     ['live-start', '开始第二轮', () => startTurn('t2', 2, '第二个问题')],
     ['live-thought-start', '思考开始', () => thoughtStart('t2', 'think-2')],
     ['live-thought-delta', '思考写入', () => delta('t2', 'think-2', 'thinking', 0, thought)],

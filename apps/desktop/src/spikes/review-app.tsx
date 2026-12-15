@@ -1,6 +1,6 @@
 import { ReviewDockPanel } from '@poietica/feature-review/ui-nsh/dock'
 import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
-import { effect, mount, View } from 'nsh'
+import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
 /*
@@ -44,6 +44,7 @@ class FixtureCore {
 
 function ReviewApp() {
   const session = new ReviewSession(new FixtureCore(), 'w1')
+  const commitRequest = signal(0)
   effect(() => {
     void session.start()
     return () => session.dispose()
@@ -51,7 +52,15 @@ function ReviewApp() {
   return (
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 560, height: 800 }} restoreBounds={false}>
       <View style={{ width: 560, height: 800 }}>
-        <ReviewDockPanel session={session} workspaceName="poietica" />
+        <View
+          testID="review-request-commit"
+          role="button"
+          onPress={() => commitRequest.update((value) => value + 1)}
+          style={{ height: 24, width: 120, backgroundColor: '#e8e8e8ff' }}
+        >
+          <Text style={{ fontSize: 12 }}>触发提交改动命令</Text>
+        </View>
+        <ReviewDockPanel session={session} workspaceName="poietica" commitRequest={() => commitRequest()} />
       </View>
     </Window>
   )
