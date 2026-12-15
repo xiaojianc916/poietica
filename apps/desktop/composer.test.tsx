@@ -38,6 +38,8 @@ test('composer toolbar geometry and popups', async () => {
   await app.screenshot('.artifacts/pixel/nsh-composer-level.png')
   await app.press('id:composer-model-head')
   await app.waitUntil(() => app.texts().some((text) => text.includes('MiniMax-M4')), { timeout: 5000 })
+  /* 模型列表限高：不把 4 行的夹具撑满——有 maxHeight；真实的长名单在本例足够。 */
+  expect(app.layout('id:composer-model-list')?.height ?? 0).toBeLessThanOrEqual(300)
   await app.screenshot('.artifacts/pixel/nsh-composer-models.png')
   await app.press('id:model-option-minimax/minimax-m4')
   /* 同理：清单里那一行也叫 MiniMax-M4，等菜单收掉再看胶囊上的字。 */
@@ -76,6 +78,33 @@ test('composer toolbar geometry and popups', async () => {
   await app.screenshot('.artifacts/pixel/nsh-composer-palette.png')
   await app.press('id:palette-row-plan')
   await app.waitUntil(() => app.texts().some((text) => text.includes('plan=on')), { timeout: 5000 })
+  /* 选上模式后工具条留下可退出的胶囊：计划 chip 出现，再选目标是两枚都在。 */
+  await app.waitUntil(() => app.layout('id:composer-mode-chip-plan') !== null, { timeout: 5000 })
+  await app.press('id:composer-plus')
+  await app.waitUntil(() => app.layout('id:composer-palette') !== null, { timeout: 5000 })
+  await app.press('id:palette-row-goal')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('goal=on')), { timeout: 5000 })
+  await app.waitUntil(() => app.layout('id:composer-mode-chip-goal') !== null, { timeout: 5000 })
+  await app.press('id:composer-mode-chip-plan')
+  await app.waitUntil(() => app.layout('id:composer-mode-chip-plan') === null, { timeout: 5000 })
+
+  /* 技能从加号面板选上后是一枚 chip（不再是写进正文的纯文字），图标是原版的 Zap。 */
+  await app.press('id:composer-plus')
+  await app.waitUntil(() => app.layout('id:composer-palette') !== null, { timeout: 5000 })
+  await app.press('id:palette-row-skill-code-review')
+  await app.waitUntil(() => app.layout('id:composer-skill-chip-code-review') !== null, { timeout: 5000 })
+  expect(app.texts()).toContain('code-review')
+  await app.press('id:composer-skill-chip-remove-code-review')
+  await app.waitUntil(() => app.layout('id:composer-skill-chip-code-review') === null, { timeout: 5000 })
+  /* 再选一枚、打一句、提交：skills 真正走 onSubmit 的第二参（→ turns.submit 的 skills 字段），chip 随发送清掉。 */
+  await app.press('id:composer-plus')
+  await app.waitUntil(() => app.layout('id:composer-palette') !== null, { timeout: 5000 })
+  await app.press('id:palette-row-skill-code-review')
+  await app.waitUntil(() => app.layout('id:composer-skill-chip-code-review') !== null, { timeout: 5000 })
+  await app.type('id:composer-editor', 'review this')
+  await app.press('id:composer-submit')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('skills=code-review')), { timeout: 5000 })
+  expect(app.layout('id:composer-skill-chip-code-review')).toBeNull()
 }, 120_000)
 
 test('composer dark screenshot', async () => {

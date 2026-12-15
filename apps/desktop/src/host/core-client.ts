@@ -3,6 +3,7 @@ import { type Signal, signal } from 'nsh'
 import path from 'path'
 import type { Logger } from './log'
 import { spawnCore } from './platform'
+import { stdinSlices } from './stdin-slices'
 
 /*
  * Core 客户端：nsh 外壳 ↔ poietica-core.exe 的 stdio JSON-RPC。
@@ -130,8 +131,41 @@ export class CoreClient {
         reject,
         timer,
       })
-      child.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+      const line = `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`
+      if (line.length <= 256 * 1024) {
+        child.write(line)
+      } else {
+        void this.#writeLarge(child, line, id, reject)
+      }
     })
+  }
+
+  /** 大请求（base64 附件）按 256 KB 切片写 stdin：nsh 的等待队列只有 1 MiB，片间留一拍给它消化。 */
+  async #writeLarge(
+    child: ReturnType<typeof process.spawn>,
+    line: string,
+    id: number,
+    reject: (reason: unknown) => void,
+  ): Promise<void> {
+    for (const slice of stdinSlices(line)) {
+      let attempts = 0
+      for (;;) {
+        try {
+          child.write(slice)
+          break
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          if (attempts >= 200 || !/queue/i.test(message)) {
+            this.#pending.delete(id)
+            reject(error)
+            return
+          }
+          attempts += 1
+          await new Promise<void>((resolve) => setTimeout(resolve, 10))
+        }
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    }
   }
 
   #localRequest(method: string, params: unknown): unknown {

@@ -9,6 +9,7 @@ import {
   type ControlsPayload,
   GOAL_CONTROL_ID,
   GOAL_DISABLED,
+  GOAL_ENABLED,
   PLAN_CONTROL_ID,
   PLAN_ENABLED,
   postureOfControl,
@@ -133,6 +134,8 @@ export class ThreadSession {
   #started = false
   #closed = false
   #client = 0
+  /** 在输入卡里点了「目标」还没发送：下一句 send 时用这一句的正文作为 goal 设下去（原版 appliesOnSubmit）。 */
+  #goalArmed = false
   readonly #core: CoreLink
   readonly #log: TimelineLogger
   readonly #previewReader: AttachmentPreviewReader | undefined
@@ -223,8 +226,15 @@ export class ThreadSession {
       }
       if (controlId === GOAL_CONTROL_ID) {
         if (value === GOAL_DISABLED) {
+          this.#goalArmed = false
           this.#applyControls(
             await this.#core.request<ControlsPayload>('controls.setGoal', { threadId: this.threadId, goal: null }),
+          )
+        } else {
+          /* 目标「发送时生效」：先把这一格画成已选（模式胶囊），下一句 send 时用正文把 goal 设下去。 */
+          this.#goalArmed = true
+          this.controls.update((held) =>
+            held.map((control) => (control.id === GOAL_CONTROL_ID ? { ...control, current: GOAL_ENABLED } : control)),
           )
         }
         return
@@ -274,7 +284,15 @@ export class ThreadSession {
     text: string,
     deliverAs: 'turn' | 'steer' | 'followUp' = 'turn',
     attachmentIds: readonly string[] = [],
+    previews?: ReadonlyMap<string, string>,
+    skills: readonly string[] = [],
   ): Promise<SubmissionJSON> {
+    if (this.#goalArmed && text.trim() !== '') {
+      this.#goalArmed = false
+      this.#applyControls(
+        await this.#core.request<ControlsPayload>('controls.setGoal', { threadId: this.threadId, goal: text }),
+      )
+    }
     this.#client += 1
     const clientTurnId = `turn-${Date.now().toString(36)}-${this.#client.toString(36)}`
     const result = await this.#core.request<{ submission: SubmissionJSON }>('turns.submit', {
@@ -282,14 +300,25 @@ export class ThreadSession {
       clientTurnId,
       text,
       attachmentIds,
-      skills: [],
+      skills,
       deliverAs,
     })
-    if (result.submission.attachments.length > 0) {
-      this.#sentAttachments.set(result.submission.clientTurnId, result.submission.attachments)
+    /* 草稿里的本地小图缩略图随本次提交带进内存中的 SubmissionJSON（Core 不存这一项），pending 气泡也能看。 */
+    const submission: SubmissionJSON =
+      previews === undefined || previews.size === 0
+        ? result.submission
+        : {
+            ...result.submission,
+            attachments: result.submission.attachments.map((attachment) => {
+              const previewData = previews.get(attachment.id)
+              return previewData === undefined ? attachment : { ...attachment, previewData }
+            }),
+          }
+    if (submission.attachments.length > 0) {
+      this.#sentAttachments.set(submission.clientTurnId, submission.attachments)
     }
-    this.#upsertSubmission(result.submission)
-    return result.submission
+    this.#upsertSubmission(submission)
+    return submission
   }
 
   async cancel(): Promise<void> {

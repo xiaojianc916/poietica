@@ -84,7 +84,7 @@ export interface ComposerProps {
   readonly onAddWorkspace?: () => void
   readonly onSelectBranch?: (branch: string) => void
   readonly onCreateBranch?: (branch: string) => void
-  readonly onSubmit?: (text: string) => void
+  readonly onSubmit?: (text: string, skills?: readonly string[]) => void
   readonly onStop?: () => void
   readonly onDraftChange?: (text: string) => void
   /** 当前草稿挂着的附件（取值函数，同上）；有附件时正文可以为空也能发送。 */
@@ -116,6 +116,8 @@ export function Composer(props: ComposerProps) {
   const hasText = signal(false)
   const paletteOpen = signal(false)
   const dragOver = signal(false)
+  /** 从加号面板选上的技能：在输入卡上画成可移除的 chip，提交时走 turns.submit 的 skills（原版 prompt-chip）。 */
+  const chosenSkills = signal<readonly string[]>([])
   const previewImage = signal<string | null>(null)
   const editorRef = signal<RichEditorRef | null>(null)
   const controls = (): readonly SessionConfigControl[] => props.controls?.() ?? NO_CONTROLS
@@ -126,11 +128,13 @@ export function Composer(props: ComposerProps) {
     const disabled = props.disabled === true || props.workspaceName === null
     if (disabled || props.running === true) return
     const text = editor.getMarkdown().trim()
-    if (text === '' && attachments().length === 0) return
+    if (text === '' && attachments().length === 0 && chosenSkills().length === 0) return
     editor.setContent('', 'text')
     hasText.set(false)
     props.onDraftChange?.('')
-    props.onSubmit?.(text)
+    const skills = chosenSkills()
+    chosenSkills.set([])
+    props.onSubmit?.(text, skills)
   }
 
   const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter'], () => submit())
@@ -164,10 +168,13 @@ export function Composer(props: ComposerProps) {
     if (first) return
     editor.setContent(props.draft ?? '', 'text')
     hasText.set(!editor.isEmpty)
+    chosenSkills.set([])
   })
 
   const active = () =>
-    (hasText() || attachments().length > 0) && props.workspaceName !== null && props.disabled !== true
+    (hasText() || attachments().length > 0 || chosenSkills().length > 0) &&
+    props.workspaceName !== null &&
+    props.disabled !== true
   const press = () => {
     if (props.running === true) props.onStop?.()
     else submit()
@@ -198,8 +205,9 @@ export function Composer(props: ComposerProps) {
     }
     /* 技能 / MCP 行：把名字写进草稿（原版插一枚记号；nsh 侧先以文本落草稿，记号节点留待后续切片）。 */
     if (row.id.startsWith('skill:')) {
-      editor.insertContent(`${row.id.slice('skill:'.length)} `, 'text')
-      hasText.set(!editor.isEmpty)
+      /* 原版在正文里插一枚 prompt-chip；nsh 版用输入卡上的技能 chip：可移除、提交时经 turns.submit 的 skills 带下去。 */
+      const name = row.id.slice('skill:'.length)
+      chosenSkills.update((held) => (held.includes(name) ? held : [...held, name]))
       return
     }
     if (row.id.startsWith('mcp:')) {
@@ -245,6 +253,44 @@ export function Composer(props: ComposerProps) {
           overflow: 'hidden',
         }}
       >
+        {chosenSkills().length === 0 ? null : (
+          <View
+            testID="composer-skill-chips"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingTop: 8 }}
+          >
+            {chosenSkills().map((name) => (
+              <View
+                testID={`composer-skill-chip-${name}`}
+                style={{
+                  maxWidth: 220,
+                  height: 24,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingLeft: 6,
+                  paddingRight: 3,
+                  borderRadius: 6,
+                  backgroundColor: color('cp-hover'),
+                }}
+              >
+                <Icon name="Zap" color={color('cp-ink-muted')} size={12} />
+                <Text style={{ fontSize: 12, lineHeight: 16, color: color('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
+                  {name}
+                </Text>
+                <View
+                  testID={`composer-skill-chip-remove-${name}`}
+                  role="button"
+                  accessibilityLabel={`移除 ${name}`}
+                  onPress={() => chosenSkills.update((held) => held.filter((skill) => skill !== name))}
+                  style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="X" color={color('cp-ink-muted')} size={11} />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
         {attachments().length === 0 ? null : (
           <View
             testID="composer-attachments"
@@ -354,6 +400,9 @@ export function Composer(props: ComposerProps) {
             onSelect={(controlId, value) => props.onSelectControl?.(controlId, value)}
           />
 
+          {/* 选上的模式（计划 / 目标）留在工具条上：原版 ComposerChips 的胶囊，点一下退出。 */}
+          <ModeChips controls={controls} onSelect={(controlId, value) => props.onSelectControl?.(controlId, value)} />
+
           <View style={{ flex: 1 }} />
 
           {/* 上下文余量在模型选择器左侧：先说这条会话还装得下多少，再说这一句由谁来答。 */}
@@ -397,11 +446,11 @@ export function Composer(props: ComposerProps) {
           }}
         >
           <ContextBar
-            workspaceName={props.workspaceName}
-            workspaces={props.workspaces}
-            activeWorkspaceId={props.activeWorkspaceId ?? null}
-            branch={props.branch?.() ?? null}
-            branches={props.branches?.() ?? []}
+            workspaceName={() => props.workspaceName}
+            workspaces={() => props.workspaces}
+            activeWorkspaceId={() => props.activeWorkspaceId ?? null}
+            branch={() => props.branch?.() ?? null}
+            branches={() => props.branches?.() ?? []}
             onSelectWorkspace={props.onSelectWorkspace}
             onAddWorkspace={props.onAddWorkspace}
             onSelectBranch={props.onSelectBranch}
@@ -510,14 +559,52 @@ function ToolButton(props: {
   )
 }
 
+/* ── 模式胶囊：计划 / 目标被选上后留在工具条上（原版 ComposerChips），点一下退出。 ─────────────── */
+
+function ModeChips(props: {
+  readonly controls: () => readonly SessionConfigControl[]
+  readonly onSelect: (controlId: string, value: string) => void
+}) {
+  const active = () => props.controls().filter((control) => control.purpose === 'mode' && control.current === 'on')
+  return (
+    <>
+      {active().length === 0 ? null : (
+        <View style={{ width: 1, height: 16, alignSelf: 'center', backgroundColor: color('cp-hairline') }} />
+      )}
+      {active().map((control) => (
+        <View
+          testID={`composer-mode-chip-${control.id}`}
+          role="button"
+          accessibilityLabel={`退出${control.label}`}
+          onPress={() => props.onSelect(control.id, 'off')}
+          hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+          style={{
+            height: points('cp-pill'),
+            flexShrink: 0,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: points('cp-pill-gap'),
+            paddingLeft: points('cp-pill-lead'),
+            paddingRight: points('cp-pill-trail'),
+            borderRadius: 999,
+          }}
+        >
+          <Icon name={control.id === 'goal' ? 'Goal' : 'Siren'} color={color('cp-ink-muted')} />
+          <Text style={{ fontSize: 13, lineHeight: 13, color: color('cp-ink-muted') }}>{control.label}</Text>
+        </View>
+      ))}
+    </>
+  )
+}
+
 /* ── 上下文栏：项目胶囊 + 分支 chip（与 DOM 版 composer-context 同一编排）。 ─────────────────── */
 
 function ContextBar(props: {
-  readonly workspaceName: string | null
-  readonly workspaces: readonly { readonly id: string; readonly name: string }[] | undefined
-  readonly activeWorkspaceId: string | null
-  readonly branch: string | null
-  readonly branches: readonly string[]
+  readonly workspaceName: () => string | null
+  readonly workspaces: () => readonly { readonly id: string; readonly name: string }[] | undefined
+  readonly activeWorkspaceId: () => string | null
+  readonly branch: () => string | null
+  readonly branches: () => readonly string[]
   readonly onSelectWorkspace: ((workspaceId: string) => void) | undefined
   readonly onAddWorkspace: (() => void) | undefined
   readonly onSelectBranch: ((branch: string) => void) | undefined
@@ -525,30 +612,30 @@ function ContextBar(props: {
 }) {
   return (
     <>
-      {props.workspaces === undefined ? (
+      {props.workspaces() === undefined ? (
         <>
           <Icon name="FolderClosed" color={color('cp-ink-muted')} />
           <Text
             testID="composer-context-label"
             style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-ink-muted') }}
           >
-            {props.workspaceName ?? '选择项目'}
+            {props.workspaceName() ?? '选择项目'}
           </Text>
         </>
       ) : (
         <WorkspacePicker
-          currentId={props.activeWorkspaceId}
-          choices={props.workspaces}
+          currentId={props.activeWorkspaceId()}
+          choices={props.workspaces() ?? []}
           onChoose={(workspaceId) => props.onSelectWorkspace?.(workspaceId)}
           onBrowse={() => props.onAddWorkspace?.()}
         />
       )}
 
       {/* 分支不是 git 仓库时整个不存在（上游不交 props 就不渲染）。 */}
-      {props.branch === null ? null : (
+      {props.branch() === null ? null : (
         <BranchPicker
-          branch={props.branch}
-          branches={props.branches}
+          branch={props.branch() ?? ''}
+          branches={props.branches()}
           onSwitch={(branch) => props.onSelectBranch?.(branch)}
           onCreate={(branch) => props.onCreateBranch?.(branch)}
         />

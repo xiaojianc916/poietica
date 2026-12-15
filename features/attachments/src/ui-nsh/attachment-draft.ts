@@ -142,3 +142,28 @@ export function dropMissingDraftAttachments(
   }
   return out
 }
+
+/** 回读后给「没有 previewData 但带 sha256」的图片附件补本地预览（reader 由外壳按 sha256 读 Core 附件 blob）；没变化返回原 map。 */
+export async function hydrateDraftAttachmentPreviews(
+  drafts: ReadonlyMap<string, readonly DraftAttachmentView[]>,
+  read: (attachment: DraftAttachmentView) => Promise<string | undefined>,
+): Promise<ReadonlyMap<string, readonly DraftAttachmentView[]>> {
+  let changed = false
+  const next = new Map<string, readonly DraftAttachmentView[]>()
+  for (const [key, list] of drafts) {
+    const patched: DraftAttachmentView[] = []
+    for (const attachment of list) {
+      if (attachment.kind === 'image' && attachment.previewData === undefined && attachment.sha256 !== undefined) {
+        const previewData = await read(attachment)
+        if (previewData !== undefined) {
+          patched.push({ ...attachment, previewData })
+          changed = true
+          continue
+        }
+      }
+      patched.push(attachment)
+    }
+    next.set(key, patched)
+  }
+  return changed ? next : drafts
+}

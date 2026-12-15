@@ -180,7 +180,22 @@ function LiveApp() {
 
   const buttons: readonly (readonly [string, string, () => void])[] = [
     ['live-send', '发送新消息', () => void session.send('新消息')],
-    ['live-send-attached', '发送带附件消息', () => void session.send('带附件的问题', 'turn', ['att-1', 'att-2'])],
+    [
+      'live-send-attached',
+      '发送带附件消息',
+      () =>
+        void session.send(
+          '带附件的问题',
+          'turn',
+          ['att-1', 'att-2'],
+          new Map([
+            [
+              'att-2',
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            ],
+          ]),
+        ),
+    ],
     [
       'live-start-attached',
       '附件轮开始',

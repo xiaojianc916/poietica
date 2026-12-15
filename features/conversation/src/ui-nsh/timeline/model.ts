@@ -109,6 +109,8 @@ export interface SubmissionJSON {
     readonly kind: 'image' | 'file'
     readonly size: number
     readonly previewUrl: string | null
+    /** 本地图片缩略图（仅本次会话发送时由草稿带过来的预览，线路上没有）。 */
+    readonly previewData?: string
   }[]
   readonly skills: readonly string[]
 }
@@ -337,6 +339,9 @@ export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
       .map((attachment) => ({ name: attachment.name, meta: '' })),
     images: submission.attachments
       .filter((attachment) => attachment.kind === 'image')
-      .map((attachment) => ({ name: attachment.name })),
+      .map((attachment) => ({
+        name: attachment.name,
+        ...(attachment.previewData === undefined ? {} : { previewData: attachment.previewData }),
+      })),
   }
 }

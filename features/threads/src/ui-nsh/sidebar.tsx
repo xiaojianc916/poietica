@@ -345,7 +345,6 @@ export function Sidebar(props: SidebarProps) {
                     <WorkspaceHeader
                       workspace={workspace()}
                       open={!collapsed().has(group().id)}
-                      active={(props.activeWorkspaceId ?? null) === workspace().id}
                       onToggle={() => toggleGroup(group().id)}
                       onPress={() => props.onSelectWorkspace?.(workspace().id)}
                       onCreate={() => props.onCreateThreadIn?.(workspace().id)}
@@ -631,7 +630,6 @@ function MenuLabel(props: { readonly text: string }) {
 function WorkspaceHeader(props: {
   readonly workspace: SidebarWorkspace
   readonly open: boolean
-  readonly active: boolean
   readonly onToggle: () => void
   readonly onPress: () => void
   readonly onCreate: () => void
@@ -653,7 +651,6 @@ function WorkspaceHeader(props: {
         paddingRight: ROW_TRAIL,
         gap: 0,
         borderRadius: points('radius-lg'),
-        backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
       }}
     >
       <View

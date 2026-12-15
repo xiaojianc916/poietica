@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { type Signal, signal, Text, View } from 'nsh'
+import { Scroll, type Signal, signal, Text, View } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
 /*
@@ -308,22 +308,27 @@ function ModelPane(props: {
 }) {
   return (
     <View style={{ width: '100%', paddingVertical: 6 }}>
-      <Each of={props.model.choices} key={(choice) => choice.value}>
-        {(choice) => (
-          <AppMenuItem
-            testID={`model-option-${choice().value}`}
-            onSelect={() => {
-              if (choice().value !== props.model.current) props.onSelect(props.model.id, choice().value)
-            }}
-          >
-            <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 19, numberOfLines: 1, color: color('foreground') }}>
-              {choice().label}
-            </Text>
-            <View style={{ flex: 1 }} />
-            {choice().value === props.model.current ? <Icon name="Check" color={color('foreground')} /> : null}
-          </AppMenuItem>
-        )}
-      </Each>
+      {/* 模型列表限高：最多 10 行（cp-model-list-rows × cp-model-item-row = 290）之内，超出在列表里上下滚。 */}
+      <Scroll testID="composer-model-list" style={{ maxHeight: 290 }}>
+        <Each of={props.model.choices} key={(choice) => choice.value}>
+          {(choice) => (
+            <AppMenuItem
+              testID={`model-option-${choice().value}`}
+              onSelect={() => {
+                if (choice().value !== props.model.current) props.onSelect(props.model.id, choice().value)
+              }}
+            >
+              <Text
+                style={{ flexShrink: 1, fontSize: 14, lineHeight: 19, numberOfLines: 1, color: color('foreground') }}
+              >
+                {choice().label}
+              </Text>
+              <View style={{ flex: 1 }} />
+              {choice().value === props.model.current ? <Icon name="Check" color={color('foreground')} /> : null}
+            </AppMenuItem>
+          )}
+        </Each>
+      </Scroll>
     </View>
   )
 }

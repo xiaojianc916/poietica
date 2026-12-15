@@ -75,7 +75,7 @@ export interface ThreadViewProps {
   readonly onCreateAutomation?: () => void
   readonly renameRequest?: () => number
   readonly focusRequest?: () => number
-  readonly onSubmit?: (text: string) => void
+  readonly onSubmit?: (text: string, skills?: readonly string[]) => void
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
   readonly onRemoveAttachment?: (attachmentId: string) => void
@@ -293,9 +293,9 @@ export function ThreadView(props: ThreadViewProps) {
               usage={() => session()?.usage()}
               onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
               onDraftChange={(text) => props.onDraftChange?.(text)}
-              onSubmit={(text) => {
-                if (props.onSubmit !== undefined) props.onSubmit(text)
-                else void session()?.send(text)
+              onSubmit={(text, skills) => {
+                if (props.onSubmit !== undefined) props.onSubmit(text, skills)
+                else void session()?.send(text, 'turn', [], undefined, skills ?? [])
               }}
               onStop={() => void session()?.cancel()}
               focusRequest={props.focusRequest}

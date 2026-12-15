@@ -453,7 +453,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       sessionId={thread?.sessionId ?? null}
       renameRequest={() => data.renameRequest()}
       focusRequest={() => data.composerFocus()}
-      onSubmit={(text) => void data.sendToActiveThread(text)}
+      onSubmit={(text, skills) => void data.sendToActiveThread(text, skills)}
       attachments={() => data.activeAttachments()}
       onAddAttachments={() => void data.addActiveAttachments()}
       onRemoveAttachment={(attachmentId) => {
@@ -805,7 +805,7 @@ function homeOf(data: AppData) {
       onSelectBranch={(branch) => void data.switchBranch(branch)}
       onCreateBranch={(branch) => void data.createBranch(branch)}
       onOpenSettings={() => data.navigate('settings')}
-      onSend={(text) => void data.startThread(text)}
+      onSend={(text, skills) => void data.startThread(text, skills)}
     />
   )
 }

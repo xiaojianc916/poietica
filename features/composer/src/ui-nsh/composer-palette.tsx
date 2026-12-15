@@ -70,7 +70,7 @@ export function skillsGroup(skills: readonly PaletteSkill[]): PaletteGroup | und
     heading: '技能',
     rows: skills.map((skill) => ({
       id: `skill:${skill.name}`,
-      icon: 'Sparkles',
+      icon: 'Zap',
       label: skill.name,
       ...(skill.description === '' ? {} : { detail: skill.description }),
     })),

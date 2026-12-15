@@ -129,6 +129,11 @@ test('timeline live: user bubble shows file and image attachment chips for a sub
   await app.press('id:live-send-attached')
   await app.waitUntil(() => app.texts().some((text) => text.includes('带附件的问题')), { timeout: 5000 })
   await app.waitUntil(() => app.texts().includes('notes.pdf') && app.texts().includes('chart.png'), { timeout: 5000 })
+  /* 发送时草稿的本地小图缩略图进了内存 SubmissionJSON：pending 气泡即可点开灯箱。 */
+  await app.press('label:预览 chart.png')
+  await app.waitUntil(() => app.layout('id:image-lightbox') !== null, { timeout: 5000 })
+  await app.press('id:image-lightbox-close')
+  await app.waitUntil(() => app.layout('id:image-lightbox') === null, { timeout: 5000 })
   /* 轮一旦开始，pending submission 收进历史行（TurnJSON.prompt 只有正文）；本会话的附件缓存按 clientTurnId 把药丸补回来。 */
   await app.press('id:live-start-attached')
   await app.wait(400)

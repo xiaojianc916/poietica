@@ -5,6 +5,7 @@ import {
   type DraftAttachmentView,
   dropMissingDraftAttachments,
   fileUriToPath,
+  hydrateDraftAttachmentPreviews,
   MAX_DRAFT_ATTACHMENT_BYTES,
   parseDraftAttachments,
   serializeDraftAttachments,
@@ -15,8 +16,12 @@ import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/u
 import {
   type ComposerPastedFile,
   type ControlsPayload,
+  GOAL_CONTROL_ID,
+  GOAL_ENABLED,
   type PaletteMcpServer,
   type PaletteSkill,
+  PLAN_CONTROL_ID,
+  PLAN_ENABLED,
   postureOfControl,
   type SessionConfigControl,
   sessionConfigControlsOf,
@@ -173,6 +178,8 @@ export class AppData {
   /** 入口页的控件表（还没有对话）：`controls.draft` 读一次，改选择走 `controls.setDraft`。 */
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
+  /** 批准方式的持久意图（uiState `conversation.permissionPosture`）：新对话与入口草稿的默认档。 */
+  readonly postureIntent = signal<string | null>(null)
   /** 当前工作区的分支名（不是 git 仓库 / 读不到就 null，那枚 chip 整个不画）。 */
   readonly branch = signal<string | null>(null)
   /** 本地分支表（分支弹层的名单；打开弹层时再刷一次）。 */
@@ -193,6 +200,8 @@ export class AppData {
   #startedAt = Date.now()
   #threadsLoaded = false
   #startupLogged = false
+  #branchSeq = 0
+  #draftControlsSeq = 0
 
   constructor(dataRoot?: string) {
     this.core = new CoreClient({ dataRoot, log: logger })
@@ -267,8 +276,7 @@ export class AppData {
       this.refreshDraftAttachments(),
       this.refreshMascot(),
       this.refreshKeymap(),
-      this.refreshDraftControls(),
-      this.refreshBranch(),
+      this.refreshPostureIntent().then(() => this.refreshDraftControls()),
       this.refreshPaletteToolkit(),
     ])
   }
@@ -277,16 +285,30 @@ export class AppData {
    * 入口页的控件表：`controls.draft` 读一次（不开会话）。读失败保留上一份 —— 表是「最近一次真值」。
    * 表变了（`controls.draftChanged`）由订阅再读一次。
    */
+  async refreshPostureIntent(): Promise<void> {
+    try {
+      const result = await this.core.request<{ value: unknown }>('uiState.get', {
+        key: 'conversation.permissionPosture',
+      })
+      if (typeof result.value === 'string' && result.value !== '') this.postureIntent.set(result.value)
+    } catch (error) {
+      logger.warn('permission posture restore failed', { error: stringify(error) })
+    }
+  }
+
   async refreshDraftControls(): Promise<void> {
+    const seq = ++this.#draftControlsSeq
     try {
       const controls = await this.core.request<ControlsPayload>('controls.draft', {
         model: null,
         thinking: null,
-        posture: null,
+        posture: postureOfControl(this.postureIntent() ?? '') ?? null,
       })
+      if (seq !== this.#draftControlsSeq) return
       this.draftControls.set(sessionConfigControlsOf(controls))
       this.draftControlsPending.set(false)
     } catch (error) {
+      if (seq !== this.#draftControlsSeq) return
       this.draftControlsPending.set(false)
       logger.warn('draft controls read failed', { error: stringify(error) })
     }
@@ -327,6 +349,7 @@ export class AppData {
 
   /** 当前工作区的分支名：不是 git 仓库 / 读不到就 null（那枚 chip 整个不画）。 */
   async refreshBranch(): Promise<void> {
+    const seq = ++this.#branchSeq
     const workspace = this.currentWorkspace()
     if (workspace === null) {
       this.branch.set(null)
@@ -340,9 +363,12 @@ export class AppData {
           workspaceId: workspace.id,
         }),
       ])
+      /* 连撕两次（换项目、名单刷新）时只认最后发出的那一次，旧应答晚到不许把新分支盖回去。 */
+      if (seq !== this.#branchSeq || this.currentWorkspace()?.id !== workspace.id) return
       this.branch.set(status.isRepo ? status.branch : null)
       this.branches.set(status.isRepo ? listing.branches.map((branch) => branch.name) : [])
     } catch (error) {
+      if (seq !== this.#branchSeq) return
       this.branch.set(null)
       this.branches.set([])
       logger.warn('git status read failed', { error: stringify(error) })
@@ -398,9 +424,17 @@ export class AppData {
         /* 胶囊给的是产品值（manual / yolo / auto）；入口页把它当默认意图记在本地，发送时随 ThreadInit 带。 */
         const posture = postureOfControl(value)
         if (posture !== undefined) {
+          /* 作废在飞的旧草稿表读（它的默认档不许回来盖掉刚点的新档）。 */
+          this.#draftControlsSeq += 1
           this.draftControls.update((held) =>
             held.map((control) => (control.id === 'permission' ? { ...control, current: value } : control)),
           )
+          /* 和原版一样写进 uiState：重启/下次冷启动还按这一档，不只活在这次进程的草稿表里。 */
+          this.postureIntent.set(value)
+          void this.core
+            .request('uiState.set', { key: 'conversation.permissionPosture', value })
+            .catch((error: unknown) => logger.warn('permission posture save failed', { error: stringify(error) }))
+          void this.refreshDraftControls()
         }
         return
       }
@@ -451,6 +485,8 @@ export class AppData {
     try {
       const result = await this.core.request<{ workspaces: WorkspaceRow[] }>('workspaces.list')
       this.workspaces.set(result.workspaces)
+      /* 名单到了才知道当前项目是谁：在这里补读分支（放在 refresh() 的并行列表里会先读到空名单，芯片整截丢）。 */
+      void this.refreshBranch()
     } catch (error) {
       this.error.set(`workspaces: ${stringify(error)}`)
     }
@@ -554,6 +590,12 @@ export class AppData {
       this.draftAttachments.set(parseDraftAttachments(result.value))
       /* 回读后（含空草稿）立即向 Core 重登记：清掉上次进程留下、现已不存在的附件引用。 */
       this.#scheduleDraftRefs()
+      /* 重启后的草稿图片没带 previewData：有 sha256 的按附件库 blob 重建缩略图（读取失败保持图标）。 */
+      const restored = this.draftAttachments()
+      const hydrated = await hydrateDraftAttachmentPreviews(restored, (attachment) =>
+        this.#attachmentPreviewOf(attachment),
+      )
+      if (this.draftAttachments() === restored && hydrated !== restored) this.draftAttachments.set(hydrated)
     } catch (error) {
       logger.warn('draft attachments restore failed', { error: stringify(error) })
     }
@@ -902,25 +944,46 @@ export class AppData {
   }
 
   /** 入口页发话：先铸一条线程，再挂时间线，最后把这一句投出去。 */
-  async startThread(prompt: string): Promise<void> {
+  async startThread(prompt: string, skills: readonly string[] = []): Promise<void> {
     const workspace = this.currentWorkspace()
     if (workspace === null) {
       this.error.set('先选择或新建一个项目，才能发送消息')
       return
     }
     const attachments = this.attachmentsFor(HOME_ATTACHMENT_KEY)
+    const draftControls = this.draftControls()
+    const modelAlias = draftControls.find((control) => control.id === 'model')?.current ?? ''
+    const modelAt = modelAlias.indexOf('/')
+    const model =
+      modelAt > 0 ? { provider: modelAlias.slice(0, modelAt), id: modelAlias.slice(modelAt + 1) } : undefined
+    const thinking = draftControls.find((control) => control.id === 'thought')?.current ?? ''
+    const postureValue = draftControls.find((control) => control.id === 'permission')?.current
+    const posture = postureValue === undefined ? undefined : postureOfControl(postureValue)
+    const planOn = draftControls.some((control) => control.id === PLAN_CONTROL_ID && control.current === PLAN_ENABLED)
+    const goalOn = draftControls.some((control) => control.id === GOAL_CONTROL_ID && control.current === GOAL_ENABLED)
     try {
-      const thread = await this.core.request<ThreadRow>('threads.create', { workspaceId: workspace.id })
+      /* 入口页那张草稿表就是这个新线程的初始化（原版 entryThreadInitOf）：模型 / 档位 / 批准方式随 ThreadInit 带过去。 */
+      const thread = await this.core.request<ThreadRow>('threads.create', {
+        workspaceId: workspace.id,
+        ...(posture === undefined ? {} : { posture }),
+        ...(model === undefined ? {} : { model }),
+        ...(thinking === '' ? {} : { thinking }),
+      })
       await this.openThread(thread.id)
       const session = this.session()
       if (session === null) {
         this.error.set('提交失败：会话没有打开')
         return
       }
+      /* 计划在发送前先按下去；目标走 session 的「发送时生效」（arming）—— send 时拿这一句正文设 goal。 */
+      if (planOn) await session.selectControl(PLAN_CONTROL_ID, PLAN_ENABLED)
+      if (goalOn) await session.selectControl(GOAL_CONTROL_ID, GOAL_ENABLED)
       await session.send(
         prompt,
         'turn',
         attachments.map((attachment) => attachment.id),
+        attachmentPreviewsOf(attachments),
+        skills,
       )
       this.#setAttachments(HOME_ATTACHMENT_KEY, [])
     } catch (error) {
@@ -1290,7 +1353,11 @@ export class AppData {
         { paths },
       )
       if (result.attachments.length > 0) {
-        this.#setAttachments(key, [...this.attachmentsFor(key), ...result.attachments])
+        /* 拖入的图片 Core 只回 previewUrl（asset 协议 NSH 未接）：有 sha256 的本地读 blob 生成小图缩略图。 */
+        const hydrated = await hydrateDraftAttachmentPreviews(new Map([[key, result.attachments]]), (attachment) =>
+          this.#attachmentPreviewOf(attachment),
+        )
+        this.#setAttachments(key, [...this.attachmentsFor(key), ...(hydrated.get(key) ?? result.attachments)])
       }
     } catch (error) {
       this.notify(`添加文件失败：${stringify(error)}`, 'error')
@@ -1321,7 +1388,7 @@ export class AppData {
   }
 
   /** 对话页发送：把这条线程当前草稿的附件号一起交给 turns.submit，成功后只清空附件（正文由 Composer 清）。 */
-  async sendToActiveThread(text: string): Promise<void> {
+  async sendToActiveThread(text: string, skills: readonly string[] = []): Promise<void> {
     const id = this.activeThreadId()
     const session = this.session()
     if (id === null || session === null) return
@@ -1331,6 +1398,8 @@ export class AppData {
         text,
         'turn',
         attachments.map((attachment) => attachment.id),
+        attachmentPreviewsOf(attachments),
+        skills,
       )
       this.#setAttachments(id, [])
       this.error.set(null)
@@ -1459,6 +1528,15 @@ function markdownFileName(title: string): string {
 
 function stringify(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** 草稿附件里带本地预览的小图 → 提交时带进内存 SubmissionJSON，pending 气泡当场可看缩略图。 */
+function attachmentPreviewsOf(attachments: readonly DraftAttachmentView[]): ReadonlyMap<string, string> {
+  return new Map(
+    attachments.flatMap((attachment) =>
+      attachment.previewData === undefined ? [] : [[attachment.id, attachment.previewData] as const],
+    ),
+  )
 }
 
 /** MCP 状态说人话：连没连上与有几个工具是两格话，不让人从数字反推状态（照 DOM 版 mcpDetail）。 */

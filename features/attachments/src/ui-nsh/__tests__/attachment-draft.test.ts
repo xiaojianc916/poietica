@@ -5,6 +5,7 @@ import {
   type DraftAttachmentView,
   dropMissingDraftAttachments,
   fileUriToPath,
+  hydrateDraftAttachmentPreviews,
   MAX_DRAFT_ATTACHMENT_BYTES,
   parseDraftAttachments,
   serializeDraftAttachments,
@@ -74,7 +75,15 @@ test('draft attachment metadata persists without local preview bytes and parses 
           previewData: 'data:image/png;base64,AAAA',
           sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         },
-        { id: 'a2', name: 'notes.pdf', mime: 'application/pdf', size: 456, kind: 'file', previewUrl: null, sha256: 'not-a-hash' },
+        {
+          id: 'a2',
+          name: 'notes.pdf',
+          mime: 'application/pdf',
+          size: 456,
+          kind: 'file',
+          previewUrl: null,
+          sha256: 'not-a-hash',
+        },
       ],
     ],
     ['empty', []],
@@ -151,4 +160,38 @@ test('draft owner refs collect unique ids across home and threads and drop missi
   )
   expect(Array.from(pruned.keys())).toEqual(['@home'])
   expect(pruned.get('@home')?.map((item) => item.id)).toEqual(['a2'])
+})
+
+test('restored draft images get previewData from the sha256-backed blob reader', async () => {
+  const sha = 'b'.repeat(64)
+  const withSha: DraftAttachmentView = {
+    id: 'a1',
+    name: 'p.png',
+    mime: 'image/png',
+    size: 10,
+    kind: 'image',
+    previewUrl: null,
+    sha256: sha,
+  }
+  const noSha: DraftAttachmentView = {
+    id: 'a2',
+    name: 'q.png',
+    mime: 'image/png',
+    size: 10,
+    kind: 'image',
+    previewUrl: null,
+  }
+  const drafts = new Map<string, readonly DraftAttachmentView[]>([['t1', [withSha, noSha]]])
+  const called: string[] = []
+  const hydrated = await hydrateDraftAttachmentPreviews(drafts, async (attachment) => {
+    called.push(attachment.id)
+    return attachment.id === 'a1' ? 'data:image/png;base64,AA==' : undefined
+  })
+  expect(called).toEqual(['a1'])
+  expect(hydrated.get('t1')?.[0]?.previewData).toBe('data:image/png;base64,AA==')
+  expect(hydrated.get('t1')?.[1]).toBe(noSha)
+  expect(hydrated).not.toBe(drafts)
+  /* 什么都不用补时返回原 map，不改引用（外层据此判断是否 set）。 */
+  const unchanged = await hydrateDraftAttachmentPreviews(new Map([['t1', [noSha]]]), async () => undefined)
+  expect(unchanged.get('t1')).toEqual([noSha])
 })

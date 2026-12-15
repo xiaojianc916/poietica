@@ -45,7 +45,7 @@ export interface HomeProps {
   readonly onSelectBranch: (branch: string) => void
   readonly onCreateBranch: (branch: string) => void
   readonly onOpenSettings: () => void
-  readonly onSend: (text: string) => void
+  readonly onSend: (text: string, skills?: readonly string[]) => void
   readonly focusRequest?: () => number
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void

@@ -129,7 +129,7 @@ function ComposerApp() {
           onAddWorkspace={() => last.set('add-workspace')}
           onSelectBranch={(branch) => last.set(`branch=${branch}`)}
           onCreateBranch={(branch) => last.set(`create-branch=${branch}`)}
-          onSubmit={(text) => last.set(`send=${text}`)}
+          onSubmit={(text, skills) => last.set(`send=${text}|skills=${(skills ?? []).join(',')}`)}
         />
         <View style={{ flex: 1 }} />
       </View>

@@ -1324,3 +1324,35 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **测试**：`timeline-live-app.tsx` 的 `attachments.get` 对 `hist-img` 返回 history.png + sha256，构造 ThreadSession 注入夹具 previewReader（仅 `hist-sha` 返回 1×1 PNG data URL）；历史页带 `attachmentIds:['hist-1','hist-img']`。`timeline.test.tsx` 等 history.pdf 与 history.png 出现，断言 `said-image-turn-t0-history.png` 存在→点开 `image-lightbox`→关闭→旧回答仍在。
 - **边界**：重启后的草稿图片仍只有图标（previewData 不落盘、草稿回读用的是 uiState 元数据而非 blob 读取）；拖入图片与本次会话 pending/started 气泡仍无缩略图（没有走历史水合 reader）；读取上限 1.5 MB；依赖附件 blob 目录布局与 dataRoot 读权限，真实应用路径需在真机再验收一次。
 - **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2886 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第十切片 —— 草稿/拖入图片按 sha256 重建缩略图（2026-12-15）
+
+- **草稿元数据带 sha256**：`DraftAttachmentView` 新增可选 `sha256`；`parseDraftAttachments` 只接受 64 位小写十六进制的值（非法值丢弃该字段，不整条拒）；`serializeDraftAttachments` 原样保留（只剥 `previewData`）。上一轮历史气泡的 `sha256` 来源与 `CoreClient.readAttachmentBytes` 读取路径复用。
+- **`hydrateDraftAttachmentPreviews(drafts, read)`**（attachment-draft.ts 纯异步助手）：遍历各 key 的附件，对 `kind==='image' && previewData === undefined && sha256 !== undefined` 调 reader；返回带 previewData 的新 Map（一个都没补时返回原 Map 引用，外层据此跳过 set）。Bun 第 6 条用例覆盖：有 sha 的图片补出 data URL、无 sha 的保持原对象、无变化返回原 map。
+- **重启回读**：`refreshDraftAttachments` 在 `uiState.get` → `parseDraftAttachments` → `draftAttachments.set` → `#scheduleDraftRefs()` 之后，以 `#attachmentPreviewOf` 作 reader 调 `hydrateDraftAttachmentPreviews`；仅当 `draftAttachments()` 仍是刚恢复的那份引用时 set 水合后的 Map（等待读取期间被打断改动就不覆盖）。重启后的草稿图片（≤1.5 MB）恢复为 18×18 缩略图并可点开灯箱。
+- **拖入图片**：`addDroppedAttachments` 的 `attachments.importPaths` 结果同样经 `hydrateDraftAttachmentPreviews` 补本地 `previewData`（拖入的 image 之前只有 Image 图标）。
+- **仍未做**：本次会话 pending/started 用户气泡的图片附件仍只显示名称药丸（SubmissionJSON 的 attachments 没带 previewData，未接草稿预览回填）；读取上限 1.5 MB；依赖附件 blob 目录布局与 dataRoot 读权限；重启后的草稿缩略图需真机再验收一次。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2886 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 迁移：附件第十一切片 —— pending/started 气泡图片缩略图（2026-12-15）
+
+- **问题**：上一节边界指出「本次会话 pending/started 用户气泡的图片附件仍只显示名称药丸（SubmissionJSON 的 attachments 没带 previewData，未接草稿预览回填）」。
+- **模型**：`SubmissionJSON.attachments` 元素加可选 `previewData`（仅界面内存字段，不走 `turns.submit` 线）；`submissionRow` 的 images 映射带 `previewData`（有才带）。`ThreadSession.send(text, deliverAs, attachmentIds, previews?)` 新增第 4 参 `previews?: ReadonlyMap<string,string>`：拿到 Core 回执后按附件 id 把预览并入内存里的 SubmissionJSON，再入 `#sentAttachments` 并 `#upsertSubmission`。
+- **AppData 接线**：新增 `attachmentPreviewsOf(attachments)`（筛选有 `previewData` 的草稿附件 → id→dataURL Map）。`sendToActiveThread` 与 `startThread` 调 `session.send(..., attachmentPreviewsOf(attachments))`——把草稿里本地小图的预览带进本次提交的内存回执；Core 落盘数据不变，pending 气泡的图片药丸即显示 18×18 缩略图、可点 `label:预览 <name>` 开既有灯箱。
+- **测试**：`timeline-live-app.tsx` 的 `live-send-attached` 按钮给 `session.send` 传含 `att-2`（chart.png）1×1 PNG 的 previews Map；`timeline.test.tsx` 在点发送后先按 `label:预览 chart.png` → 断言 `image-lightbox` 出现 → 关 → 继续原「轮开始后仍保留附件」「历史页水合」断言。
+- **仍未做**：`previewData` 不落盘（重启后的草稿缩略图靠 sha256 重建，但发送时的 SubmissionJSON 不再带）；读取上限 1.5 MB；真实附件 blob 路径仍需真机验收。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）；NSH Windows 套件 **58/58**。
+
+## nsh 修复：输入卡八处用户验收问题（2026-12-15）
+
+1. **模型选择弹层太高 → 限高可滚**（`model-picker.tsx`）：ModelPane 的 choices 名单包进 `<Scroll testID="composer-model-list" style={{ maxHeight: 290 }}>`（cp-model-list-rows 10 × cp-model-item-row 29），超过 10 行在列表里上下滚，面板本体不再顶着屏幕。
+2. **批准方式没有持久化**（`app-data.ts`）：新增 `postureIntent` 信号与 `refreshPostureIntent`（uiState `conversation.permissionPosture`，同 Electron 的 posture-intent）；`refreshDraftControls` 的 `controls.draft` 带 `posture: postureOfControl(intent) ?? null`；`selectDraftControl('permission')` 写 uiState。`startThread` 的 `threads.create` 现在带 `ThreadInit` 的 model/thinking/posture（之前只给 workspaceId，入口页选的全丢）。`refresh()` 先 `refreshPostureIntent().then(refreshDraftControls)` 防读草稿表早于意图回读。
+3. **输入框底部 git 分支 chip 时有时无**：① `refresh()` 的并行列表里 refreshBranch 在 refreshWorkspaces 写完前就先跑（workspaces 为空 → branch null 后没人再读）；改由 `refreshWorkspaces` 设置名单后 `void refreshBranch()`（从 refresh() 列表移除），并给 refreshBranch 加 `#branchSeq` 序号 + currentWorkspace 校验，丢弃过期应答。② `ContextBar` 的 branch/branches/activeWorkspaceId/workspaceName/workspaces 原先是快照值（组件只跑一次，branch 后到就不画）；全部改 getter，在 ContextBar 的 JSX 绑定里 `props.branch()` 现读。
+4. **Ctrl+V 粘贴图片 → stdin queue exceeded 1 MB**：nsh ChildProcess.write 的 stdin 等待队列上限 1 MiB（ERR_NSH_QUOTA_EXCEEDED）。新增 `apps/desktop/src/host/stdin-slices.ts`（`STDIN_SLICE=256KB`，不拆 UTF-16 代理对）；CoreClient.request 的 JSON 行 >256KB 时走 `#writeLarge` 逐片写、片间 `await` 让出循环 + 遇 queue 报错等待重试（最多 200 次 10ms），小行仍一次写。`attachments.importData` 的 2 MB 图片（base64≈2.7MB）现可导入。
+5. **工作区 hover 一直显示**：`WorkspaceHeader` 把 `active`（activeWorkspaceId === id）判断成 `backgroundColor: sidebar-accent` 常亮；而 `currentWorkspace()` 在没有 active 时回落第一个 workspace → 第一项永远像被 hover。删掉 WorkspaceHeader 的 active prop 及常亮底色（原版组头没有 active 底色，只有 hoverStyle 的 hover 背景）；悬停仍走 hoverStyle/onMouseEnter 的 actions 显示不受影响。
+6. **选了计划/目标没有 UI**：Composer 在 PermissionPicker 后新增 `ModeChips`：`purpose==='mode' && current==='on'` 的控件 → 1px 分隔线 + 26 高胶囊（图标 Goal/Siren + 13px label），点击调 `onSelect(control.id,'off')` 退出；testID `composer-mode-chip-<id>`。同时补上模式语义：`ThreadSession.selectControl(GOAL_CONTROL_ID,'on')` 记 `#goalArmed=true` 并把 controls 里的 goal current 置 on（chip 显示），`send()` 前用这一句正文 `controls.setGoal`（原版 appliesOnSubmit 的“目标发送时生效”）；`GOAL_DISABLED` 清 flag 并 setGoal(null)。`startThread` 在 send 前对 draftControls 的 planOn 调 `session.selectControl(PLAN_CONTROL_ID, PLAN_ENABLED)`、goalOn 走同样 arming。
+7. **技能图标 + chip**：`composer-palette.tsx` skillsGroup 的 icon 从 `Sparkles` 改回原版 `SkillIcon`=lucide `Zap`；选技能不再把名字 insertContent 成正文纯文本，而是 `chosenSkills` 信号 → 编辑器上方 skill chip（`composer-skill-chips`，`composer-skill-chip-<name>`，Zap + 名字 + X 移除）。`ThreadSession.send` 第 5 参 skills，`turns.submit` 的 `skills` 真正带上（之前恒 []）；`onSubmit(text, skills)`、Home onSend、app `startThread(text, skills)`、`sendToActiveThread(text, skills)` 一路透传。chosenSkills 空但仅技能也可发送；换线程清空。
+8. **点「添加附件」报 picker not granted**：`apps/desktop/nsh.json` 的 capabilities 补 `"picker": true`（nsh 0.9 的 Picker 权限，此前从未声明）——`Picker.pickFiles` 的 `选择附件失败：the picker is not granted…` 不再出现。
+
+- **测试**：`composer.test.tsx` 补断言：`composer-model-list` 高 ≤300（限高），选计划/目标后 `composer-mode-chip-plan/goal` 出现、点 plan chip 退出；选 `code-review` 出现 `composer-skill-chip-code-review`、点 X 移除。新增 `attach-large.test.tsx` + `src/spikes/attach-large-app.tsx`：真实 AppData+Core 勾 2 MB 的 `addPastedAttachments`，等 `count:1` 且无「添加附件失败」；新增 `permission-persist.test.tsx` + `src/spikes/permission-persist-app.tsx`：选完全访问 → intent:auto / current:auto → 重读草稿表仍 auto。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）；NSH Windows 套件 **60/60**。
