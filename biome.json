@@ -342,12 +342,7 @@
       }
     },
     {
-      "includes": [
-        "apps/desktop/src/spikes/rpc-app.tsx",
-        "tooling/nsh/icons.ts",
-        "tooling/nsh/tokens.ts",
-        "tooling/pixel/png.ts"
-      ],
+      "includes": ["apps/desktop/src/spikes/rpc-app.tsx", "tooling/nsh/tokens.ts", "tooling/pixel/png.ts"],
       "linter": {
         "rules": {
           "complexity": {

@@ -324,6 +324,7 @@ module.exports = {
           '^bun:',
           '^electron$',
           '^nsh($|/)',
+          '^nsh-icon($|/|-)',
           '^poietica-native$',
           '\\.(png|svg|woff2?|ttf|otf)$',
           '\\?(raw|url|asset)$',

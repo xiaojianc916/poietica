@@ -6,7 +6,9 @@
   "dependencies": {
     "poietica-native": {
       "path": "ext/poietica-native"
-    }
+    },
+    "nsh-icon": "^0.2.5",
+    "nsh-icon-lucide": "^0.2.5"
   },
   "nsh": "0.9",
   "singleInstance": true,

@@ -6,7 +6,7 @@
  *
  * 产物：packages/design-system/src/nsh/brand-marks.generated.ts（id → 三档 data URI）。
  *
- * 与 icons.ts 同一条理由：nsh 的 resvg 在 16pt/DPR 1.5 下发虚，Chromium 预栅格化才零差；
+ * 同一条理由：nsh 的 resvg 在 16pt/DPR 1.5 下发虚，Chromium 预栅格化才零差；
  * 而且 nsh 只打包应用目录内的文件，跨包资产只能内嵌。
  *
  * 字形本身不在这里重画：直接读 local-glyphs.tsx 里 GithubMark 那一枚 path —— 品牌标记只有
@@ -25,7 +25,7 @@ const PORT = (() => {
   return index === -1 ? 9333 : Number(Bun.argv[index + 1])
 })()
 
-/* 与 icons.ts 同三档：16 / 24 / 32 像素，由 BrandMark 按 pixelRatio 选。 */
+/* 同三档：16 / 24 / 32 像素，由 BrandMark 按 pixelRatio 选。 */
 const VARIANTS = [
   ['', 16],
   ['@1.5x', 24],

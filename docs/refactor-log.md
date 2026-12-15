@@ -1356,3 +1356,10 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 
 - **测试**：`composer.test.tsx` 补断言：`composer-model-list` 高 ≤300（限高），选计划/目标后 `composer-mode-chip-plan/goal` 出现、点 plan chip 退出；选 `code-review` 出现 `composer-skill-chip-code-review`、点 X 移除。新增 `attach-large.test.tsx` + `src/spikes/attach-large-app.tsx`：真实 AppData+Core 勾 2 MB 的 `addPastedAttachments`，等 `count:1` 且无「添加附件失败」；新增 `permission-persist.test.tsx` + `src/spikes/permission-persist-app.tsx`：选完全访问 → intent:auto / current:auto → 重读草稿表仍 auto。
 - **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）；NSH Windows 套件 **60/60**。
+
+## nsh 迁移：图标改用 nsh-icon 的 Lucide（2026-12-15）
+
+- **依赖**：按用户指定，图标改用 https://github.com/native-shell/nsh-icon 的 Lucide。`nsh add nsh-icon` / `nsh add nsh-icon-lucide` 写进 `apps/desktop/nsh.json`，`nsh.lock` 钉 0.2.5 的版本与校验和。
+- **图标组件**：`packages/design-system/src/nsh/icon.tsx` 的 `Icon` 改包 nsh-icon 的 TSX `<Icon>`（默认 16pt，颜色经 `style.color` 跟随 token 文字色）。`packages/design-system/src/nsh/icons/index.ts` 从 147 个三档 PNG data URI（358 KB）换成 147 个 `nsh-icon-lucide` 常量的名称表，导出的 `IconName` 不变（147 个旧名都有 Lucide 1.43 对应导出）。
+- **清理**：删掉旧图标管线 `tooling/nsh/icons.ts` 与 `nsh:icons` 脚本，`biome.json` 对应认知复杂度例外一并去掉；`file-marks.ts` / `brand-marks.ts` 的旧注释引用改平。`tooling/depcruise/config.cjs` 的 `not-to-unresolvable` nsh 白名单补 `^nsh-icon($|/-)`（nshm 不在 node_modules，与 `nsh` / `poietica-native` 同一条理由）。
+- **当前门禁**：`nsh check apps/desktop` 绿；`nsh build` 通过（bundle.js 1.49 MB / bytecode 3.83 MB）；NSH Windows 套件 **60/60**；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）。
