@@ -219,6 +219,7 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
       align="end"
       trigger={
         <View
+          testID="dock-new-tab-trigger"
           role="button"
           accessibilityLabel="新建标签页"
           onMouseEnter={() => hovering.set(true)}

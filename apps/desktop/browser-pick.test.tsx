@@ -8,7 +8,6 @@ test('browser pick toolbar toggles and rejects stale picker tokens', async () =>
   const app = await open('./src/spikes/browser-pick-app.tsx')
   await app.setViewport(900, 620)
   await app.waitUntil(() => app.layout('id:browser-page') !== null, { timeout: 10000 })
-  await app.waitUntil(() => app.layout('id:browser-tab-browser-1') !== null, { timeout: 10000 })
 
   /* 空白标签不能拾取：拾取钮禁用。 */
   expect(app.accessibility('label:选择网页元素')?.disabled).toBe(true)

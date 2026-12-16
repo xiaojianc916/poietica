@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, Banner, ConfirmDialog, color } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, Banner, ConfirmDialog, color, Icon } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui-nsh/tool-card'
@@ -401,11 +401,15 @@ function keymapAction(
     case 'terminal.clear':
       return () => terminals.clearActive()
     case 'browser.toggle':
-      return () => openDockShortcut(data, 'browser')
+      return () => {
+        if (data.activeThreadId() === null) return
+        if (browsers.tabs().length === 0) openBrowserTab(browsers)
+        data.openDockPanel('browser')
+      }
     case 'browser.newTab':
       return () => {
         if (data.activeThreadId() === null) return
-        browsers.newTab()
+        openBrowserTab(browsers)
         data.openDockPanel('browser')
       }
     case 'browser.focusAddress':
@@ -446,6 +450,13 @@ function keymapAction(
 function openDockShortcut(data: AppData, panel: DockPaneId): void {
   if (data.activeThreadId() === null) return
   data.openDockPanel(panel)
+}
+
+/** 界面新建浏览器标签：先把上一枚的地址编辑态收掉（与旧面板的新建钮同口径），免得失焦定时器留下编辑标记。 */
+function openBrowserTab(browsers: BrowserRuntime): void {
+  const previous = browsers.activeId()
+  if (previous !== null) browsers.setEditing(previous, false)
+  browsers.newTab()
 }
 
 /** 原版 browser.focusAddress 的 enabled=visible：只在当前真的显示着浏览器那一面时抢焦点。 */
@@ -584,6 +595,16 @@ function isDockPane(id: string): id is (typeof DOCK_OFFERS)[number]['id'] {
   return DOCK_OFFERS.some((offer) => offer.id === id)
 }
 
+/** 每枚浏览器标签直接成为坞里的一格：图标跟装载态在转圈/地球之间切，悬停让位给叉由 Dock 自己管。 */
+function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
+  return browsers.tabs().map((tab) => ({
+    id: tab.id,
+    title: tab.title,
+    icon: 'Globe',
+    iconNode: () => <Icon name={tab.loading ? 'LoaderCircle' : 'Globe'} color={color('foreground')} size={16} />,
+  }))
+}
+
 function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
   /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面，子代理标签排在末尾。 */
   const tabs = (): DockTabItem[] => {
@@ -591,6 +612,11 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
     const views: DockTabItem[] = []
     for (const offer of DOCK_OFFERS) {
       if (!held.includes(offer.id)) continue
+      if (offer.id === 'browser') {
+        /* 浏览器这一组不在坞里占一格：每枚浏览器标签本身就是一条页签（照原版 dockTabs 统一进右坞标签条）。 */
+        views.push(...browserDockTabs(browsers))
+        continue
+      }
       views.push({ id: offer.id, title: offer.title, icon: offer.icon })
       if (offer.id === 'files' && held.includes('files.viewer')) {
         views.push({ id: 'files.viewer', title: '文件预览', icon: 'FileText' })
@@ -617,21 +643,41 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
     return views
   }
   const closePane = (id: string): void => {
+    if (browsers.tabs().some((tab) => tab.id === id)) {
+      browsers.close(id)
+      if (browsers.tabs().length === 0) data.closeDockPane('browser')
+      return
+    }
     if (id.startsWith('subagent:')) data.closeSubagentTab(id.slice('subagent:'.length))
     else data.closeDockPane(id as DockPaneId)
   }
+  const activeId = (): string | null => {
+    const panel = data.dockPanel()
+    if (panel === 'browser') return browsers.activeId() ?? panel
+    return panel
+  }
   return (
     <Dock
-      activeId={() => data.dockPanel()}
+      activeId={activeId}
       fullscreen={data.dockFullscreen()}
       offers={DOCK_OFFERS}
       tabs={tabs}
       onClose={closePane}
       onOpenOffer={(id) => {
+        if (id === 'browser') {
+          openBrowserTab(browsers)
+          data.openDockPanel('browser')
+          return
+        }
         if (isDockPane(id)) data.openDockPanel(id)
       }}
       onSelect={(id) => {
-        if (id.startsWith('subagent:')) data.openDockPanel(id as DockPaneId)
+        if (browsers.tabs().some((tab) => tab.id === id)) {
+          const previous = browsers.activeId()
+          if (previous !== null && previous !== id) browsers.setEditing(previous, false)
+          browsers.select(id)
+          data.openDockPanel('browser')
+        } else if (id.startsWith('subagent:')) data.openDockPanel(id as DockPaneId)
         else if (id === 'files.viewer') data.openFilePreview(data.files()?.file()?.path ?? '')
         else if (isDockPane(id)) data.openDockPanel(id)
       }}

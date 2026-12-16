@@ -1,11 +1,13 @@
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { BrowserRuntime } from '@poietica/feature-browser/ui-nsh/runtime'
+import { Dock } from '@poietica/workbench/nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 浏览器动态夹具：真实 BrowserPage + BrowserRuntime；不导航，只验证多标签、每标签地址与聚焦请求。 */
+/* 浏览器动态夹具：真实 BrowserPage + BrowserRuntime + workbench 右坞标签条；不导航，只验证每枚标签成为坞页签、独立地址草稿与聚焦请求。 */
 function BrowserLiveApp() {
   const runtime = new BrowserRuntime()
+  runtime.newTab()
   const shown = signal(true)
   const report = signal('')
   return (
@@ -33,9 +35,37 @@ function BrowserLiveApp() {
           </Text>
         </View>
         <If when={shown()} else={<View testID="browser-hidden" style={{ height: 20 }} />}>
-          <View style={{ flex: 1, minHeight: 0 }}>
-            <BrowserPage runtime={runtime} onReport={(message, cause) => report.set(`${message}:${String(cause)}`)} />
-          </View>
+          <Dock
+            activeId={() => runtime.activeId()}
+            offers={[{ id: 'browser', title: '浏览器', icon: 'Globe' }]}
+            tabs={() =>
+              runtime.tabs().map((tab) => ({
+                id: tab.id,
+                title: tab.title,
+                icon: 'Globe' as const,
+              }))
+            }
+            onClose={(id) => {
+              runtime.close(id)
+            }}
+            onOpenOffer={() => {
+              runtime.newTab()
+            }}
+            onSelect={(id) => {
+              const previous = runtime.activeId()
+              if (previous !== null && previous !== id) runtime.setEditing(previous, false)
+              runtime.select(id)
+            }}
+          >
+            {() => (
+              <View style={{ flex: 1, minHeight: 0 }}>
+                <BrowserPage
+                  runtime={runtime}
+                  onReport={(message, cause) => report.set(`${message}:${String(cause)}`)}
+                />
+              </View>
+            )}
+          </Dock>
         </If>
       </View>
     </Window>

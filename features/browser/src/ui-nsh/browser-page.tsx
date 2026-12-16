@@ -8,7 +8,8 @@ import type { PickedElementView } from './picker-message'
 import { zoomScript } from './zoom'
 
 /*
- * 浏览器面板：标签条 + 原版工具栏（后退/前进/刷新·停止 + 地址栏 + 元素拾取）+ 当前标签的 WebView。
+ * 浏览器面板：原版工具栏（后退/前进/刷新·停止 + 地址栏 + 元素拾取）+ 当前标签的 WebView。
+ * 标签条归 workbench 右坞统一画（每枚浏览器标签就是坞里的一格），这里不再自己画第二条。
  * 工具栏几何照 `features/browser/src/ui/panel.tsx` 的 `auxiliary-toolbar`：高 40、左右 8、间距 4、
  * 下缘一条 dock-rule 发丝线；装载中底部一条 2pt 脉冲进度条；按钮 24 见方圆角 8，静息 .6、悬停铺
  * launcher 并提亮、按下铺 10% 墨、禁用 .3。地址栏是原文的 bare 输入：高 28、透明底、1px divider 框、
@@ -108,18 +109,6 @@ export function BrowserPage(props: BrowserPageProps) {
     }, 180)
   }
 
-  const cancelBlurReset = (): void => {
-    if (blurTimer === undefined) return
-    clearTimeout(blurTimer)
-    blurTimer = undefined
-  }
-
-  const switchTab = (id: string): void => {
-    const previous = runtime.activeId()
-    if (previous !== null && previous !== id) runtime.setEditing(previous, false)
-    runtime.select(id)
-  }
-
   const navigate = (event: Parameters<BrowserRuntime['onNavigation']>[1]): void => {
     const id = runtime.activeId()
     if (id !== null) runtime.onNavigation(id, event)
@@ -188,73 +177,6 @@ export function BrowserPage(props: BrowserPageProps) {
 
   return (
     <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
-      {/* 标签条：与终端同款的 32pt 药丸栏，每枚标签自己的标题与关闭键。 */}
-      <View
-        onMouseUp={cancelBlurReset}
-        style={{
-          height: 32,
-          flexShrink: 0,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 4,
-          paddingHorizontal: 10,
-          borderBottomWidth: hairline(),
-          borderBottomColor: dockRule(),
-        }}
-      >
-        <Each of={runtime.tabs()} key={(tab) => tab.id}>
-          {(tab) => (
-            <View
-              testID={`browser-tab-${tab().id}`}
-              role="button"
-              accessibilityLabel={tab().title}
-              accessibilityState={{ selected: runtime.activeId() === tab().id }}
-              onPress={() => switchTab(tab().id)}
-              hoverStyle={{ backgroundColor: color('dock-hover') }}
-              style={{
-                height: 24,
-                maxWidth: 180,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 8,
-                borderRadius: 6,
-                backgroundColor: runtime.activeId() === tab().id ? color('control-hover') : 'transparent',
-              }}
-            >
-              <Icon name={tab().loading ? 'LoaderCircle' : 'Globe'} color={color('muted-foreground')} size={12} />
-              <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground'), numberOfLines: 1 }}>
-                {tab().title}
-              </Text>
-              <View
-                testID={`browser-close-${tab().id}`}
-                role="button"
-                accessibilityLabel={`关闭${tab().title}`}
-                onPress={() => runtime.close(tab().id)}
-                style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="X" color={color('muted-foreground')} size={12} />
-              </View>
-            </View>
-          )}
-        </Each>
-        <View style={{ flex: 1 }} />
-        <View
-          testID="browser-new"
-          role="button"
-          accessibilityLabel="新建浏览器标签页"
-          onPress={() => {
-            const previous = runtime.activeId()
-            if (previous !== null) runtime.setEditing(previous, false)
-            runtime.newTab()
-          }}
-          hoverStyle={{ backgroundColor: color('dock-hover') }}
-          style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Icon name="Plus" color={color('muted-foreground')} size={14} />
-        </View>
-      </View>
-
       {/* 原版 auxiliary-toolbar：h-10 / gap-1 / px-2，下缘 dock-rule。 */}
       <View
         style={{
