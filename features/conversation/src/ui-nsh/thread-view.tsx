@@ -17,13 +17,16 @@ import {
 } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ThreadTitleMenu } from './thread-title-menu'
+import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
 import { DelegateRows } from './timeline/delegate-rows'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
+import { LinkCard } from './timeline/link-card'
 import type {
   AssistantRow,
   CompactionRow,
   InteractionJSON,
+  LinkRow,
   NoticeRow,
   RetryRow,
   Row,
@@ -32,6 +35,7 @@ import type {
   ToolRow,
   UserRow,
 } from './timeline/model'
+import type { TurnMarkView } from './timeline/outline'
 import { MONO, toolProseStyles } from './timeline/prose-styles'
 import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
 import { endsInError, latestReplyTurn, type ReplyPlan, replyPlansOf } from './timeline/reply-plan'
@@ -246,6 +250,53 @@ export function ThreadView(props: ThreadViewProps) {
     props.onRetry !== undefined &&
     session()?.retryAvailable() === true &&
     endsInError(rows())
+  const activeTurnId = signal<string | null>(null)
+  const outlineMarks = (): readonly TurnMarkView[] => session()?.outline() ?? []
+  const fallbackActiveId = (): string | undefined => {
+    const infos = turnInfos()
+    let latest: { readonly turn: number; readonly turnId: string } | undefined
+    for (const info of infos) {
+      if (latest === undefined || info.turn > latest.turn) latest = { turn: info.turn, turnId: info.turnId }
+    }
+    return latest?.turnId
+  }
+  const minimapActiveId = (): string | undefined => {
+    const current = activeTurnId()
+    if (current !== null && outlineMarks().some((mark) => mark.turnId === current)) return current
+    return fallbackActiveId()
+  }
+  const trackVisibleRows = (info: {
+    readonly viewableItems: readonly {
+      readonly item: TimelineRow
+      readonly index: number
+      readonly isViewable: boolean
+    }[]
+  }) => {
+    const visible = info.viewableItems.filter((token) => token.isViewable).sort((a, b) => a.index - b.index)
+    if (visible.length === 0) return
+    const probe = visible[Math.min(visible.length - 1, Math.floor(visible.length / 3))] ?? visible[0]
+    if (probe === undefined) return
+    const turn = rowTurnOf(probe.item)
+    if (turn <= 0) return
+    const found = turnInfos().find((entry) => entry.turn === turn)
+    if (found !== undefined && activeTurnId() !== found.turnId) activeTurnId.set(found.turnId)
+  }
+  const scrollToTurn = (ordinal: number): void => {
+    const index = timelineRows().findIndex((row) => rowTurnOf(row) === ordinal)
+    if (index >= 0) listRef()?.scrollToIndex({ index, animated: true, viewPosition: 0 })
+  }
+  const selectMinimapMark = (mark: TurnMarkView): void => {
+    const current = session()
+    if (current === null) return
+    void current.revealTurn(mark).then(() => {
+      if (!alive()) return
+      setTimeout(() => {
+        if (!alive()) return
+        scrollToTurn(mark.ordinal)
+        activeTurnId.set(mark.turnId)
+      }, 0)
+    })
+  }
 
   return (
     <View testID="thread" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
@@ -293,6 +344,7 @@ export function ThreadView(props: ThreadViewProps) {
             const distance = event.contentSize.height - event.size.height - event.offset.y
             atLatest.set(distance <= 8)
           }}
+          onViewableItemsChange={trackVisibleRows}
           header={() => <View style={{ height: GUTTER }} />}
           footer={() => (
             <View style={{ flexDirection: 'column' }}>
@@ -330,6 +382,7 @@ export function ThreadView(props: ThreadViewProps) {
               onHoverTool={(key) => hoveredTool.set(key)}
               toolRenderer={props.toolRenderer}
               onOpenSubagent={props.onOpenSubagent}
+              live={running}
               replyPlans={replyPlans}
               latestReply={latestReply}
               replyAnchors={replyAnchors}
@@ -382,6 +435,13 @@ export function ThreadView(props: ThreadViewProps) {
             </View>
           </View>
         </If>
+
+        <ConversationMinimap
+          marks={outlineMarks}
+          activeId={minimapActiveId}
+          busyId={() => session()?.revealing() ?? null}
+          onSelect={selectMinimapMark}
+        />
 
         <View
           testID="thread-veil"
@@ -1506,6 +1566,7 @@ interface ToolContentProps {
   readonly onHoverTool: (key: string | null) => void
   readonly toolRenderer?: ToolCardRenderer
   readonly onOpenSubagent?: ThreadViewProps['onOpenSubagent']
+  readonly live: () => boolean
 }
 
 interface ToolRowProps extends ToolContentProps {
@@ -1599,6 +1660,7 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
           onHoverTool={props.onHoverTool}
           toolRenderer={props.toolRenderer}
           onOpenSubagent={props.onOpenSubagent}
+          live={props.live}
         />
       }
     >
@@ -1615,6 +1677,7 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
         onToggleSeal={props.onToggleSeal}
         toolRenderer={props.toolRenderer}
         onOpenSubagent={props.onOpenSubagent}
+        live={props.live}
       />
     </If>
   )
@@ -1812,6 +1875,16 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
           row={props.row as RetryRow}
           open={() => props.toolState()[props.row.key]?.open === true}
           hovered={() => props.hoveredTool() === props.row.key}
+          onToggle={() => props.onToggleTool(props.row.key)}
+          onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
+        />
+      </If>
+      <If when={props.row.kind === 'link'}>
+        <LinkCard
+          row={props.row as LinkRow}
+          open={() => props.toolState()[props.row.key]?.open === true}
+          hovered={() => props.hoveredTool() === props.row.key}
+          live={props.live}
           onToggle={() => props.onToggleTool(props.row.key)}
           onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
         />
@@ -2117,7 +2190,13 @@ function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): numbe
 
 /** 折起来藏的是过程；回答、人的话、错误提示与重试状态总在屏幕上（原版 ASIDE）。 */
 function isProcessRow(row: Row): boolean {
-  return row.kind !== 'assistant' && row.kind !== 'user' && row.kind !== 'notice' && row.kind !== 'retry'
+  return (
+    row.kind !== 'assistant' &&
+    row.kind !== 'user' &&
+    row.kind !== 'notice' &&
+    row.kind !== 'retry' &&
+    row.kind !== 'link'
+  )
 }
 
 function toolIcon(name: string): Parameters<typeof Icon>[0]['name'] {

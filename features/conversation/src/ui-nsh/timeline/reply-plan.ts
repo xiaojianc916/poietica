@@ -29,7 +29,7 @@ export function isTurnSettled(state: TurnState): boolean {
 }
 
 function isAside(row: Row): boolean {
-  return row.kind === 'notice' || row.kind === 'retry' || row.kind === 'interaction'
+  return row.kind === 'notice' || row.kind === 'retry' || row.kind === 'interaction' || row.kind === 'link'
 }
 
 function isAnswerRow(row: Row): boolean {

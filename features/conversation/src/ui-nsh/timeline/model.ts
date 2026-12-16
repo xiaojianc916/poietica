@@ -47,7 +47,29 @@ interface NoticeFrame {
   readonly message: string
   readonly detail?: unknown
 }
-export type Frame = TextFrame | ThinkingFrame | ToolFrame | NoticeFrame
+export interface SessionLinkJSON {
+  readonly state: 'retrying' | 'recovered' | 'severed'
+  readonly reason: string
+  readonly attempt?: number
+  readonly of?: number
+  readonly retryAt?: number
+  readonly attempts?: number
+}
+
+export interface LinkRow {
+  readonly kind: 'link'
+  readonly key: string
+  readonly turn: number
+  readonly link: SessionLinkJSON
+}
+
+export interface LinkFrame {
+  readonly kind: 'link'
+  readonly frameId: string
+  readonly link: SessionLinkJSON
+}
+
+export type Frame = TextFrame | ThinkingFrame | ToolFrame | NoticeFrame | LinkFrame
 
 export interface TranscriptUsageJSON {
   readonly inputTokens?: number
@@ -65,6 +87,7 @@ export interface TurnJSON {
   readonly state: TurnState
   readonly origin: { readonly kind: string }
   readonly prompt?: string
+  readonly triggerPromptId?: string
   readonly clientTurnId?: string
   /** 提交时带的附件号；Core 页载荷只回号，文件名/类型由 TimelineSession 再向 attachments.get 取。 */
   readonly attachmentIds?: readonly string[]
@@ -209,6 +232,23 @@ export interface PageJSON {
   readonly tasks?: readonly TaskJSON[]
   readonly todos?: readonly TodoJSON[]
   readonly hasMoreOlder?: boolean
+  /** 整条对话的轮次目录（rigid / cold entries）：minimap 用，尚未载入的轮也在里面。 */
+  readonly outline?: readonly OutlineEntryJSON[]
+}
+
+export interface OutlineEntryJSON {
+  readonly turnId: string
+  readonly ordinal: number
+  readonly prompt: string
+  readonly reply?: string | null
+}
+
+/** 已载入轮次在目录里的身份与题面（正文答复由行现算）。 */
+export interface TurnOutlineJSON {
+  readonly ordinal: number
+  readonly prompt: string
+  readonly admissionId: string
+  readonly isUser: boolean
 }
 
 export interface SubmissionJSON {
@@ -335,7 +375,16 @@ export interface SealRow {
 }
 
 export type Row =
-  UserRow | AssistantRow | ThinkingRow | ToolRow | NoticeRow | CompactionRow | RetryRow | InteractionRow | SealRow
+  | UserRow
+  | AssistantRow
+  | ThinkingRow
+  | ToolRow
+  | NoticeRow
+  | CompactionRow
+  | RetryRow
+  | InteractionRow
+  | LinkRow
+  | SealRow
 
 const COMPACTION_STATES = new Set(['running', 'completed', 'cancelled', 'failed'])
 
@@ -432,6 +481,8 @@ function frameRow(turn: number, frame: Frame): Row | null | undefined {
       return toolRow(turn, frame)
     case 'notice':
       return noticeRowOf(turn, frame)
+    case 'link':
+      return { kind: 'link', key: frame.frameId, turn, link: frame.link }
   }
 }
 

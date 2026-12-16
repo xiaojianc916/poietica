@@ -13,6 +13,7 @@ import type {
   TodoJSON,
   TranscriptUsageJSON,
   TurnJSON,
+  TurnOutlineJSON,
   TurnState,
 } from './model'
 import { compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage } from './model'
@@ -47,6 +48,7 @@ export interface TranscriptState {
   readonly turnOfFrame: ReadonlyMap<string, string>
   readonly turnStates: ReadonlyMap<string, TurnState>
   readonly turnUsage: ReadonlyMap<string, TranscriptUsageJSON>
+  readonly turnOutline: ReadonlyMap<string, TurnOutlineJSON>
   readonly tasks: ReadonlyMap<string, TaskJSON>
   readonly todos: ReadonlyMap<string, TodoJSON>
 }
@@ -58,6 +60,7 @@ export function emptyState(): TranscriptState {
     turnOfFrame: new Map(),
     turnStates: new Map(),
     turnUsage: new Map(),
+    turnOutline: new Map(),
     tasks: new Map(),
     todos: new Map(),
   }
@@ -68,6 +71,7 @@ interface TurnCollections {
   readonly turnOfFrame: Map<string, string>
   readonly turnStates: Map<string, TurnState>
   readonly turnUsage: Map<string, TranscriptUsageJSON>
+  readonly turnOutline: Map<string, TurnOutlineJSON>
 }
 
 function collectTurns(items: PageJSON['items']): TurnCollections {
@@ -75,16 +79,24 @@ function collectTurns(items: PageJSON['items']): TurnCollections {
   const turnOfFrame = new Map<string, string>()
   const turnStates = new Map<string, TurnState>()
   const turnUsage = new Map<string, TranscriptUsageJSON>()
+  const turnOutline = new Map<string, TurnOutlineJSON>()
   for (const item of items) {
     if (item.kind !== 'turn') continue
     turns.set(item.turnId, item.ordinal)
     turnStates.set(item.turnId, item.state)
     if (item.usage !== undefined) turnUsage.set(item.turnId, item.usage)
+    const kind = item.origin.kind
+    turnOutline.set(item.turnId, {
+      ordinal: item.ordinal,
+      prompt: item.prompt ?? '',
+      admissionId: item.triggerPromptId ?? item.turnId,
+      isUser: kind === 'user' || kind === 'cron',
+    })
     for (const step of item.steps) {
       for (const frame of step.frames) turnOfFrame.set(frame.frameId, item.turnId)
     }
   }
-  return { turns, turnOfFrame, turnStates, turnUsage }
+  return { turns, turnOfFrame, turnStates, turnUsage, turnOutline }
 }
 
 /** 快照整份替换。 */
@@ -100,8 +112,24 @@ export function stateFromPage(page: PageJSON): TranscriptState {
     turnOfFrame: collected.turnOfFrame,
     turnStates: collected.turnStates,
     turnUsage: collected.turnUsage,
+    turnOutline: collected.turnOutline,
     tasks,
     todos,
+  }
+}
+
+/** 往前翻了一页：更早的行接在前面，元数据表按当前优先合并（同键以现在的为准）。 */
+export function mergeOlderState(current: TranscriptState, older: TranscriptState): TranscriptState {
+  const known = new Set(current.rows.map((row) => row.key))
+  return {
+    rows: [...older.rows.filter((row) => !known.has(row.key)), ...current.rows],
+    turns: new Map([...older.turns, ...current.turns]),
+    turnOfFrame: new Map([...older.turnOfFrame, ...current.turnOfFrame]),
+    turnStates: new Map([...older.turnStates, ...current.turnStates]),
+    turnUsage: new Map([...older.turnUsage, ...current.turnUsage]),
+    turnOutline: new Map([...older.turnOutline, ...current.turnOutline]),
+    tasks: current.tasks,
+    todos: current.todos,
   }
 }
 
@@ -177,6 +205,8 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
         ...(frame.progress === undefined ? {} : { progress: frame.progress }),
         ...(frame.agentRefs === undefined ? {} : { agentRefs: frame.agentRefs }),
       }
+    case 'link':
+      return { kind: 'link', key: frame.frameId, turn, link: frame.link }
   }
 }
 
@@ -323,6 +353,13 @@ function runStartedEvent(state: TranscriptState, event: TimelineEvent): Transcri
   const turns = new Map(state.turns).set(run.turnId, run.ordinal)
   const turnStates = new Map(state.turnStates).set(run.turnId, run.state)
   const turnUsage = run.usage === undefined ? state.turnUsage : new Map(state.turnUsage).set(run.turnId, run.usage)
+  const kind = run.origin.kind
+  const turnOutline = new Map(state.turnOutline).set(run.turnId, {
+    ordinal: run.ordinal,
+    prompt: run.prompt ?? '',
+    admissionId: run.triggerPromptId ?? run.turnId,
+    isUser: kind === 'user' || kind === 'cron',
+  })
   const row = userRowOf(run)
   return {
     ...state,
@@ -330,6 +367,7 @@ function runStartedEvent(state: TranscriptState, event: TimelineEvent): Transcri
     turns,
     turnStates,
     turnUsage,
+    turnOutline,
   }
 }
 

@@ -25,6 +25,7 @@ import {
   applyEvent,
   dropStartedSubmissions,
   emptyState,
+  mergeOlderState,
   stateFromPage,
   type TimelineEvent,
   type TranscriptState,
@@ -34,6 +35,7 @@ import {
   backgroundTasksOf,
   type InteractionJSON,
   latestTodoItemsOf,
+  type OutlineEntryJSON,
   type PageJSON,
   type Row,
   type SubagentView,
@@ -43,6 +45,7 @@ import {
   type TodoItemJSON,
   type UserRow,
 } from './model'
+import { outlineMarksOf, type TurnMarkView } from './outline'
 import type { TurnInfo } from './reply-plan'
 
 type SubmittedAttachment = SubmissionJSON['attachments'][number] & { readonly previewData?: string }
@@ -139,7 +142,12 @@ export class ThreadSession {
   readonly goal = signal<SessionGoalView | undefined>(undefined)
   /** 命令表里有没有 `/retry`（末轮报错时尾部「重试」按钮的门）。 */
   readonly retryAvailable = signal(false)
+  /** 正在加载更早页面准备跳转的那一轮（minimap 忙碌态，存 admissionId）。 */
+  readonly revealing = signal<string | null>(null)
   #transcript = signal<TranscriptState>(emptyState())
+  #coldOutline = signal<readonly OutlineEntryJSON[]>([])
+  #earlier: string | null = null
+  #readingEarlier = false
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
   #epoch = 0
@@ -200,6 +208,73 @@ export class ThreadSession {
   promptOfTurn = (turn: number): string => {
     const row = this.rows().find((candidate) => candidate.kind === 'user' && candidate.turn === turn)
     return row !== undefined && row.kind === 'user' ? row.text : ''
+  }
+
+  /** 时间线目录（minimap 一格一轮）：未载入的冷条目 + 已载入的 user/cron 轮次。 */
+  outline = (): readonly TurnMarkView[] => outlineMarksOf(this.#transcript(), this.#coldOutline())
+
+  /** 往前翻页，把更早的一页接在时间线前面（到顶时直接返回）。 */
+  async readEarlier(): Promise<void> {
+    if (this.#closed || this.#earlier === null || this.#readingEarlier) return
+    this.#readingEarlier = true
+    try {
+      const page = await this.#core.request<PageJSON>('timeline.page', {
+        threadId: this.threadId,
+        agentId: this.agentId,
+        beforeTurnId: this.#earlier,
+      })
+      if (this.#closed) return
+      this.#mergeOlderPage(page)
+    } catch (error) {
+      if (this.#closed) return
+      this.#log.warn('timeline earlier page failed', { threadId: this.threadId, error: messageOf(error) })
+    } finally {
+      this.#readingEarlier = false
+    }
+  }
+
+  /**
+   * 跳到目录里某一轮：已经载入直接返回；还没载入（冷条目）就一次 `timeline.page` 读到它（throughTurnId），
+   * 期间 minimap 报这一格忙碌。失败不抛，只记 warn。
+   */
+  async revealTurn(mark: Pick<TurnMarkView, 'turnId' | 'admissionId'>): Promise<void> {
+    if (this.#closed || this.#transcript().turns.has(mark.turnId)) return
+    if (this.#earlier === null || this.#readingEarlier) return
+    this.#readingEarlier = true
+    this.revealing.set(mark.admissionId)
+    try {
+      let guard = 0
+      while (!this.#closed && !this.#transcript().turns.has(mark.turnId) && this.#earlier !== null && guard < 64) {
+        const before = this.#earlier
+        const page = await this.#core.request<PageJSON>('timeline.page', {
+          threadId: this.threadId,
+          agentId: this.agentId,
+          beforeTurnId: before,
+          throughTurnId: mark.turnId,
+        })
+        if (this.#closed) return
+        const hadTurn = page.items.some((item) => item.kind === 'turn')
+        this.#mergeOlderPage(page)
+        if (!hadTurn) break
+        guard += 1
+      }
+    } catch (error) {
+      if (this.#closed) return
+      this.#log.warn('reveal turn failed', { threadId: this.threadId, turnId: mark.turnId, error: messageOf(error) })
+    } finally {
+      this.#readingEarlier = false
+      if (this.revealing() === mark.admissionId) this.revealing.set(null)
+    }
+  }
+
+  #mergeOlderPage(page: PageJSON): void {
+    const older = stateFromPage(page)
+    const current = this.#transcript()
+    const merged = mergeOlderState(current, older)
+    this.#transcript.set(merged)
+    if (page.outline !== undefined) this.#coldOutline.set(page.outline)
+    this.#earlier = page.hasMoreOlder === true ? earliestTurnId(merged) : null
+    this.#recompute()
   }
 
   /** 读一次命令表，记下有没有 `/retry`（旧会话没有命令也不影响其它部分）。 */
@@ -358,6 +433,8 @@ export class ThreadSession {
 
   dispose(): void {
     this.#closed = true
+    this.#earlier = null
+    this.revealing.set(null)
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     if (this.#epoch > 0) {
       void this.#core
@@ -510,6 +587,8 @@ export class ThreadSession {
     this.#seq = snapshot.seq
     const state = stateFromPage(snapshot.page)
     this.#transcript.set(state)
+    this.#coldOutline.set(snapshot.page.outline ?? [])
+    this.#earlier = snapshot.page.hasMoreOlder === true ? earliestTurnId(state) : null
     this.#submissions.set(snapshot.submissions)
     this.#interactions.set(snapshot.page.interactions ?? [])
     this.#pickApproval()
@@ -685,4 +764,16 @@ export class ThreadSession {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+function earliestTurnId(state: TranscriptState): string | null {
+  let earliest: string | null = null
+  let ordinal = Number.POSITIVE_INFINITY
+  for (const [turnId, at] of state.turns) {
+    if (at < ordinal) {
+      ordinal = at
+      earliest = turnId
+    }
+  }
+  return earliest
 }
