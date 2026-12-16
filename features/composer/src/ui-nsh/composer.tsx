@@ -1,6 +1,6 @@
 import { color, Icon, points, raw } from '@poietica/design-system/nsh'
 import { effect, Image, type JSX, Overlay, signal, Text, View } from 'nsh'
-import { createRichEditor, RichEditor, RichEditorPlugin, type RichEditorRef, starterKit } from 'nsh/base'
+import { createRichEditor, RichEditor, RichEditorPlugin, type RichEditorRef } from 'nsh/base'
 import {
   ComposerPalette,
   mcpGroup,
@@ -16,6 +16,7 @@ import type { SessionConfigControl, SessionUsageView } from './controls'
 import { ModelPicker } from './model-picker'
 import { PermissionPicker } from './permission-picker'
 import { BranchPicker, WorkspacePicker } from './pickers'
+import { type ComposerDraftRead, composerExtensions, insertPromptChip, readComposerDraft } from './prompt-chip'
 
 /*
  * 输入卡：RichEditor + 工具条 + 上下文栏。
@@ -116,33 +117,36 @@ export function Composer(props: ComposerProps) {
   const hasText = signal(false)
   const paletteOpen = signal(false)
   const dragOver = signal(false)
-  /** 从加号面板选上的技能：在输入卡上画成可移除的 chip，提交时走 turns.submit 的 skills（原版 prompt-chip）。 */
-  const chosenSkills = signal<readonly string[]>([])
   const previewImage = signal<string | null>(null)
   const editorRef = signal<RichEditorRef | null>(null)
   const controls = (): readonly SessionConfigControl[] => props.controls?.() ?? NO_CONTROLS
   const pending = (): boolean => props.controlsPending?.() === true
   const attachments = (): readonly ComposerAttachment[] => props.attachments?.() ?? []
 
+  const syncDraft = (): ComposerDraftRead => {
+    const draft = readComposerDraft(editor)
+    hasText.set(draft.text.trim().length > 0)
+    props.onDraftChange?.(draft.text)
+    return draft
+  }
+
   const submit = () => {
     const disabled = props.disabled === true || props.workspaceName === null
     if (disabled || props.running === true) return
-    const text = editor.getMarkdown().trim()
-    if (text === '' && attachments().length === 0 && chosenSkills().length === 0) return
+    const draft = readComposerDraft(editor)
+    const text = draft.text.trim()
+    if (text === '' && attachments().length === 0) return
     editor.setContent('', 'text')
     hasText.set(false)
     props.onDraftChange?.('')
-    const skills = chosenSkills()
-    chosenSkills.set([])
-    props.onSubmit?.(text, skills)
+    props.onSubmit?.(text, draft.skills)
   }
 
   const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter'], () => submit())
   plugin.capturing = true
-  const editor = createRichEditor({ content: props.draft ?? '', plugins: [starterKit(), plugin] })
+  const editor = createRichEditor({ content: props.draft ?? '', extensions: composerExtensions(), plugins: [plugin] })
   editor.on('update', () => {
-    hasText.set(!editor.isEmpty)
-    props.onDraftChange?.(editor.getMarkdown())
+    syncDraft()
   })
 
   /* 快捷键 conversation.focusComposer：请求序号递增时让编辑器拿键盘焦点；首帧的 0 不动作。 */
@@ -167,14 +171,11 @@ export function Composer(props: ComposerProps) {
     mountedThread = thread
     if (first) return
     editor.setContent(props.draft ?? '', 'text')
-    hasText.set(!editor.isEmpty)
-    chosenSkills.set([])
+    syncDraft()
   })
 
   const active = () =>
-    (hasText() || attachments().length > 0 || chosenSkills().length > 0) &&
-    props.workspaceName !== null &&
-    props.disabled !== true
+    (hasText() || attachments().length > 0) && props.workspaceName !== null && props.disabled !== true
   const press = () => {
     if (props.running === true) props.onStop?.()
     else submit()
@@ -203,16 +204,19 @@ export function Composer(props: ComposerProps) {
       props.onAddAttachments?.()
       return
     }
-    /* 技能 / MCP 行：把名字写进草稿（原版插一枚记号；nsh 侧先以文本落草稿，记号节点留待后续切片）。 */
+    /* 技能 / MCP 行：在正文里插一枚内联记号（字形 + 标签，技能进提交载荷的 skills，MCP 留 @mcp:<id> 文本）。 */
     if (row.id.startsWith('skill:')) {
-      /* 原版在正文里插一枚 prompt-chip；nsh 版用输入卡上的技能 chip：可移除、提交时经 turns.submit 的 skills 带下去。 */
       const name = row.id.slice('skill:'.length)
-      chosenSkills.update((held) => (held.includes(name) ? held : [...held, name]))
+      insertPromptChip(editor, 'skill', name, name)
+      syncDraft()
+      editor.focus()
       return
     }
     if (row.id.startsWith('mcp:')) {
-      editor.insertContent(`@mcp:${row.id.slice('mcp:'.length)} `, 'text')
-      hasText.set(!editor.isEmpty)
+      const name = row.id.slice('mcp:'.length)
+      insertPromptChip(editor, 'mcp', name, name)
+      syncDraft()
+      editor.focus()
       return
     }
     /* 模式组的一行：点一下就是切换它（on / off）。 */
@@ -253,44 +257,6 @@ export function Composer(props: ComposerProps) {
           overflow: 'hidden',
         }}
       >
-        {chosenSkills().length === 0 ? null : (
-          <View
-            testID="composer-skill-chips"
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingTop: 8 }}
-          >
-            {chosenSkills().map((name) => (
-              <View
-                testID={`composer-skill-chip-${name}`}
-                style={{
-                  maxWidth: 220,
-                  height: 24,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingLeft: 6,
-                  paddingRight: 3,
-                  borderRadius: 6,
-                  backgroundColor: color('cp-hover'),
-                }}
-              >
-                <Icon name="Zap" color={color('cp-ink-muted')} size={12} />
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
-                  {name}
-                </Text>
-                <View
-                  testID={`composer-skill-chip-remove-${name}`}
-                  role="button"
-                  accessibilityLabel={`移除 ${name}`}
-                  onPress={() => chosenSkills.update((held) => held.filter((skill) => skill !== name))}
-                  style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Icon name="X" color={color('cp-ink-muted')} size={11} />
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-
         {attachments().length === 0 ? null : (
           <View
             testID="composer-attachments"
@@ -510,7 +476,8 @@ function SubmitButton(props: { readonly active: boolean; readonly running: boole
       role="button"
       accessibilityLabel={props.running ? '停止' : '发送'}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-accent-hover') }}
+      hoverStyle={props.active ? { backgroundColor: color('cp-accent-hover') } : undefined}
+      activeStyle={props.active ? { transform: [{ scale: 0.96 }] } : undefined}
       style={{
         width: points('cp-control'),
         height: points('cp-control'),
@@ -519,7 +486,13 @@ function SubmitButton(props: { readonly active: boolean; readonly running: boole
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: props.active ? color('cp-accent') : color('cp-accent-idle'),
-        opacity: props.active ? 1 : 0.5,
+        boxShadow: props.active
+          ? `inset 0 1px 0 color-mix(in srgb, ${color('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${color('cp-accent')} 32%, transparent)`
+          : 'none',
+        cursor: props.active ? 'pointer' : 'default',
+        transitionProperty: 'background-color, transform',
+        transitionDuration: 140,
+        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
       <Icon name={props.running ? 'Square' : 'ArrowUp'} color={color('cp-accent-foreground')} />

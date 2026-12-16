@@ -198,7 +198,7 @@ function BandPane(props: {
   )
 }
 
-/* 铁轨：填充 + 档位点 + 滑块 + 一层透明命中面（点击反解到最近的档位）。 */
+/* 铁轨：填充 + 档位点 + 滑块 + 一层透明命中面（点按 / 按住横拖都反解到最近的档位）。 */
 function Rail(props: {
   readonly level: SessionConfigControl
   readonly onSelect: (controlId: string, value: string) => void
@@ -213,22 +213,23 @@ function Rail(props: {
     if (next === undefined || next.value === props.level.current) return
     props.onSelect(props.level.id, next.value)
   }
+  const selectAt = (x: number) => {
+    pick(levelAt(x, count))
+  }
 
   /*
-   * 点一下按落点反解到最近的档位：nsh 的 onPress 给的是视图内坐标，宽由布局给出。
-   * 一次按压就算一次（拖动不在这一版：DOM 版用 pointer capture，nsh 侧用 pan 后补）。
+   * 点一下按落点反解到最近档位；按住拖动期间 `onMouseMove` 带着按下的左键连续反解
+   * （不靠会延迟约 100ms 的 onPressDown，否则它会在拖动末尾把落点拉回按下时的中点）。
    */
   return (
     <View
       testID="composer-model-rail"
       accessibilityLabel={props.level.label}
       accessibilityValue={{ min: 0, max: count - 1, now: at }}
-      onPress={(event) => {
-        const width = RAIL_WIDTH
-        const travel = width - THUMB
-        const ratio = (event.position.x - THUMB / 2) / travel
-        pick(Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1)))))
+      onMouseMove={(event) => {
+        if (event.pressedButton === 'left') selectAt(event.position.x)
       }}
+      onPress={(event) => selectAt(event.position.x)}
       style={{
         width: RAIL_WIDTH,
         height: RAIL,
@@ -248,6 +249,9 @@ function Rail(props: {
           width: stopOffset(at, count),
           borderRadius: 999,
           backgroundColor: color('cp-model-rail-fill'),
+          transitionProperty: 'all',
+          transitionDuration: 140,
+          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
 
@@ -263,6 +267,7 @@ function Rail(props: {
               marginLeft: -DOT / 2,
               marginTop: -DOT / 2,
               borderRadius: 999,
+              pointerEvents: 'none',
               backgroundColor:
                 index() <= at ? 'rgb(255 255 255 / 30%)' : 'color-mix(in srgb, #c3c3c3 26%, transparent)',
             }}
@@ -285,6 +290,9 @@ function Rail(props: {
           borderColor: color('cp-model-thumb-edge'),
           backgroundColor: color('cp-model-thumb-face'),
           boxShadow: raw('cp-model-thumb-lift'),
+          transitionProperty: 'all',
+          transitionDuration: 140,
+          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
     </View>
@@ -293,6 +301,13 @@ function Rail(props: {
 
 /* 200 = 面板 224 − 两侧留白 24（DOM 版：cp-model-panel − cp-model-panel-pad × 2）。 */
 const RAIL_WIDTH = PANEL - PANEL_PAD * 2
+
+/* 指针落点反解到最近的档位：中心落在行程上，两端取边界档。 */
+function levelAt(x: number, count: number): number {
+  const travel = RAIL_WIDTH - THUMB
+  const ratio = (x - THUMB / 2) / travel
+  return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))))
+}
 
 /* 轨道两端各留半个滑块：档位点、滑块中心与填充终点是同一条式子。 */
 function stopOffset(position: number, count: number): number {

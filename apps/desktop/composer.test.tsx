@@ -17,6 +17,8 @@ test('composer toolbar geometry and popups', async () => {
   expect(app.texts()).toContain('完全访问')
   expect(app.texts()).toContain('DeepSeek-V4.1-Flash')
   expect(app.texts()).toContain('Max')
+  /* 发送键禁用态只换底色、不整颗变淡：原版 disabled 没有 opacity。 */
+  expect(app.viewStyle('id:composer-submit')?.opacity).toBe(1)
 
   await app.screenshot('.artifacts/pixel/nsh-composer-light.png')
 
@@ -36,6 +38,11 @@ test('composer toolbar geometry and popups', async () => {
   await app.press('id:composer-model')
   await app.waitUntil(() => app.layout('id:composer-model-rail') !== null, { timeout: 5000 })
   await app.screenshot('.artifacts/pixel/nsh-composer-level.png')
+  /* 铁轨按住横拖：从中点向左拖到「快速」，再向右拖回「Max」。 */
+  await app.drag('id:composer-model-rail', { x: -80 })
+  await app.waitUntil(() => app.texts().some((text) => text.includes('thought=fast')), { timeout: 5000 })
+  await app.drag('id:composer-model-rail', { x: 80 })
+  await app.waitUntil(() => app.texts().some((text) => text.includes('thought=max')), { timeout: 5000 })
   await app.press('id:composer-model-head')
   await app.waitUntil(() => app.texts().some((text) => text.includes('MiniMax-M4')), { timeout: 5000 })
   /* 模型列表限高：不把 4 行的夹具撑满——有 maxHeight；真实的长名单在本例足够。 */
@@ -88,23 +95,42 @@ test('composer toolbar geometry and popups', async () => {
   await app.press('id:composer-mode-chip-plan')
   await app.waitUntil(() => app.layout('id:composer-mode-chip-plan') === null, { timeout: 5000 })
 
-  /* 技能从加号面板选上后是一枚 chip（不再是写进正文的纯文字），图标是原版的 Zap。 */
+  /* 技能从加号面板选上后是正文里的内联记号（Zap + 标签），不再是卡上另起一排 chip。 */
   await app.press('id:composer-plus')
   await app.waitUntil(() => app.layout('id:composer-palette') !== null, { timeout: 5000 })
   await app.press('id:palette-row-skill-code-review')
   await app.waitUntil(() => app.layout('id:composer-skill-chip-code-review') !== null, { timeout: 5000 })
+  expect(app.layout('id:composer-skill-chips')).toBeNull()
+  const skillChip = app.layout('id:composer-skill-chip-code-review')
+  expect(Math.abs((skillChip?.height ?? 0) - 22.75)).toBeLessThan(0.5)
+  expect(skillChip?.width ?? 0).toBeLessThan(240)
+  expect(skillChip?.width ?? 0).toBeGreaterThan(40)
   expect(app.texts()).toContain('code-review')
-  await app.press('id:composer-skill-chip-remove-code-review')
-  await app.waitUntil(() => app.layout('id:composer-skill-chip-code-review') === null, { timeout: 5000 })
-  /* 再选一枚、打一句、提交：skills 真正走 onSubmit 的第二参（→ turns.submit 的 skills 字段），chip 随发送清掉。 */
+  /* 重复选同一枚不再插第二枚。 */
   await app.press('id:composer-plus')
   await app.waitUntil(() => app.layout('id:composer-palette') !== null, { timeout: 5000 })
   await app.press('id:palette-row-skill-code-review')
-  await app.waitUntil(() => app.layout('id:composer-skill-chip-code-review') !== null, { timeout: 5000 })
+  await app.wait(200)
+  expect(app.count('id:composer-skill-chip-code-review')).toBe(1)
+  /* 打一句、提交：skills 走 onSubmit 的第二参（→ turns.submit 的 skills 字段），chip 随发送清掉。 */
   await app.type('id:composer-editor', 'review this')
+  await app.screenshot('.artifacts/pixel/nsh-composer-chips.png')
   await app.press('id:composer-submit')
-  await app.waitUntil(() => app.texts().some((text) => text.includes('skills=code-review')), { timeout: 5000 })
+  await app.waitUntil(() => app.texts().some((text) => text.includes('send=review this|skills=code-review')), {
+    timeout: 5000,
+  })
   expect(app.layout('id:composer-skill-chip-code-review')).toBeNull()
+  /* MCP 行插的是带字形与标签的记号，提交正文仍保留 @mcp:<id>。 */
+  await app.press('id:composer-plus')
+  await app.waitUntil(() => app.layout('id:composer-palette') !== null, { timeout: 5000 })
+  await app.press('id:palette-row-mcp-github')
+  await app.waitUntil(() => app.layout('id:composer-mcp-chip-github') !== null, { timeout: 5000 })
+  await app.type('id:composer-editor', 'use tools')
+  await app.press('id:composer-submit')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('send=@mcp:github use tools|skills=')), {
+    timeout: 5000,
+  })
+  expect(app.layout('id:composer-mcp-chip-github')).toBeNull()
 }, 120_000)
 
 test('composer dark screenshot', async () => {
