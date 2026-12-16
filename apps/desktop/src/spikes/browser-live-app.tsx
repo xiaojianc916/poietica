@@ -7,6 +7,7 @@ import { Window } from 'nsh/desktop'
 function BrowserLiveApp() {
   const runtime = new BrowserRuntime()
   const shown = signal(true)
+  const report = signal('')
   return (
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 900, height: 620 }} restoreBounds={false}>
       <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
@@ -27,10 +28,13 @@ function BrowserLiveApp() {
           >
             <Text style={{ fontSize: 11 }}>触发聚焦地址栏</Text>
           </View>
+          <Text testID="browser-report" style={{ width: 240, fontSize: 10, numberOfLines: 1 }}>
+            {report()}
+          </Text>
         </View>
         <If when={shown()} else={<View testID="browser-hidden" style={{ height: 20 }} />}>
           <View style={{ flex: 1, minHeight: 0 }}>
-            <BrowserPage runtime={runtime} />
+            <BrowserPage runtime={runtime} onReport={(message, cause) => report.set(`${message}:${String(cause)}`)} />
           </View>
         </If>
       </View>

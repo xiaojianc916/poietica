@@ -1405,7 +1405,7 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **运行时**（`features/browser/src/ui-nsh/browser-runtime.ts`）：标签补 `canGoBack` / `canGoForward` / `editing`；`onLoadStart` / `onNavigation` 同步前后退状态、标题与 URL；编辑中的地址草稿不被导航回报覆盖，结束编辑退回已提交 URL；`reload` / `stop` 维护装载态；关闭带 URL 的标签进入最多 10 条 `recentlyClosed` 环，空白标签不进；`reopenClosed(index)` 新开一枚恢复地址/标题的标签。
 - **工具栏与地址栏**（`browser-page.tsx`）：换成原版 `auxiliary-toolbar` 几何（高 40、左右 8、间距 4、下缘 `dock-rule` 发丝线）；装载中底部 2pt 脉冲进度条（减弱动效时不闪）；后退/前进按 `canGoBack`/`canGoForward` + 有无 URL 禁用；刷新/停止同钮两态（停止调 `WebViewRef.stopLoading`）；按钮 24 见方圆角 8，静息 .6 / 悬停铺 `launcher` 提亮 / 按下铺 10% 墨 / 禁用 .3；地址栏改回原文 bare `Input`（高 28、透明底、1px `divider` 框、12 号字、聚焦全选、失焦退回已提交 URL、回车 trim 后按协议规范化提交、空串不导航）；空态文案与图标/字号照原版（「粘贴或输入 URL 以打开网页。」）。
 - **更多操作菜单**（新增 `ui-nsh/overflow-menu.tsx`）：256 宽、对齐 end；原版行清单（查找/打印/设备工具栏/截图/导入凭据/密码与自动填充/下载/历史/清除浏览数据/浏览器设置，全部禁用，与原版空 commands 一致）+ 分隔线 +「没有最近关闭的标签页」占位或最近关闭列表（点行重开）。
-- **仍缺（nsh WebView 能力边界，已记偏差）**：① 缩放行与 `browser.setZoom` —— `WebViewRef` 无 setZoom/evaluate 的等价缩放接口，不放假控件；② 元素拾取按钮与 `browser.pickElement` —— 原版依赖 Electron 主进程隔离世界脚本 + 页内拾取面板 + `browser.elementPicked` 回调，nsh 侧未接隔离脚本注入与交付链路；③ agent 驱动流光环 —— nsh 侧 agent 操控走外部 Chromium，与面板内 WebView2 不是同一实例；④ 标签条仍是页内 32 高条，不是原版 workbench 标签条里的浏览器标签。（② 元素拾取已于 2026-12-16（十二）关闭：见末节。）
+- **仍缺（nsh WebView 能力边界，已记偏差）**：① 缩放行与 `browser.setZoom` —— `WebViewRef` 无 setZoom/evaluate 的等价缩放接口，不放假控件；② 元素拾取按钮与 `browser.pickElement` —— 原版依赖 Electron 主进程隔离世界脚本 + 页内拾取面板 + `browser.elementPicked` 回调，nsh 侧未接隔离脚本注入与交付链路；③ agent 驱动流光环 —— nsh 侧 agent 操控走外部 Chromium，与面板内 WebView2 不是同一实例；④ 标签条仍是页内 32 高条，不是原版 workbench 标签条里的浏览器标签。（② 元素拾取已于 2026-12-16（十二）关闭；① 缩放已于 2026-12-16（十四）关闭：见末节。）（② 元素拾取已于 2026-12-16（十二）关闭：见末节。）
 - **测试**：`apps/desktop/browser-runtime.test.tsx` + 夹具 `src/spikes/browser-runtime-app.tsx`（导航前后退标志、草稿保护、刷新/停止、最近关闭/重开、空白标签不入环）；`browser.test.tsx` 增补工具栏几何（24 钮/28 输入）、禁用态、空态文案、更多操作菜单与地址回车提交。地址栏失焦退回已提交 URL 时延迟 180ms 并在标签条 `onMouseUp` 取消——Windows 实测点标签先失焦再按压，直接复位会把刚切换走的标签草稿抹掉。关闭 `nsh:dev` 后补跑 `nsh test --target windows` 全量：**73/73** 全过。
 - **当前门禁**：`nsh check apps/desktop` 绿；无头 `browser.test.tsx` 2/2、`browser-runtime.test.tsx` 1/1；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）。
 
@@ -1495,3 +1495,11 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **测试**：`apps/desktop/terminal.test.tsx` 增真实 ConPTY 交互——按 `terminal-send-echo` 向 shell 写 `echo POIETICA_PTY_OK
 `，断言回传输出含 `POIETICA_PTY_OK` 且无「无法启动终端」；再按 `terminal-resize` 验证 `ResizePseudoConsole` 路径；夹具 `src/spikes/terminal-live-app.tsx` 增加探针条显示当前输出尾部与输入/尺寸调试动作；`terminal-buffer.test.ts` 2 条 Bun 单测保持。
 - **当前门禁**：`bun run all` 全绿（2950 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **85/85**；`check:ratchet` 收紧 platform-branch 基线至 0。
+
+## 2026-12-16（十四）：浏览器缩放关闭（更多操作菜单缩放行 + 每标签档位 + 页面应用）
+
+- **档位与脚本**：新增 `features/browser/src/ui-nsh/zoom.ts`（`ZOOM_MIN=-3` / `ZOOM_MAX=5` / `ZOOM_STEP=1`、`clampZoom`、`zoomFactor`、`zoomPercent`、`zoomScript`）。档位按旧面板 1.2^level 显示百分比；`zoomScript(level)` 在页面根元素写 `zoom`（非 0 带 `important`），首次应用缓存页面原有内联 `zoom` 值/优先级，重置回 0 时恢复原值；nsh WebView 未提供原生 `setZoomLevel`，经 `WebViewRef.evaluate` 应用。
+- **运行时与页面**：`BrowserTab` 增 `zoom`（每标签独立，默认 0），`BrowserRuntime` 增 `setZoom` / `zoomOfActive` / `setActiveZoom`；`BrowserPage` 在切标签、缩放档位变化与 `onLoad` 时经 `evaluate(zoomScript(level))` 重放，失败走 `onReport`。
+- **更多操作菜单**：`overflow-menu.tsx` 在原版位置（打印分隔线之后、设备工具栏之前）补回缩放行：`缩放` 标签 + 缩小（Minus）+ 40 宽等宽百分比（opacity .7）+ 放大（Plus）+ 重置（RotateCcw），按钮 24×24、圆角 6、悬停 `menu-hover`；点击不收起菜单；空活动标签/无 WebView 时仅记档位。
+- **测试**：新增 `ui-nsh/__tests__/zoom.test.ts` 2 条 Bun 单测（档位/百分比/越界夹取、脚本恢复原值与写入 1.44）；`apps/desktop/browser.test.tsx` 菜单用例断言缩放行 100% → 120% → 100% → 重置、导航后仍保持 120% 且无 `缩放没能应用` 报错；夹具 `browser-live-app.tsx` 显示 `onReport` 探针。
+- **当前门禁**：`bun run all` 全绿（2952 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **85/85**。

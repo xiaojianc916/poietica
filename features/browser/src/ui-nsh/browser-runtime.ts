@@ -18,6 +18,8 @@ export interface BrowserTab {
   readonly canGoForward: boolean
   /** 地址栏正在编辑：页面导航回报不覆盖草稿（原版 AddressInput 的 editing ref）。 */
   readonly editing: boolean
+  /** 每标签独立缩放档位（-3…5，0 为 100%，旧宿主的 zoom 字段）。 */
+  readonly zoom: number
 }
 
 export interface ClosedBrowserTab {
@@ -84,6 +86,7 @@ export class BrowserRuntime {
       canGoBack: false,
       canGoForward: false,
       editing: false,
+      zoom: 0,
     }
     this.tabs.update((held) => [...held, tab])
     this.activeId.set(id)
@@ -187,6 +190,25 @@ export class BrowserRuntime {
 
   onError(id: string, message: string): void {
     this.#patch(id, { loading: false, error: message })
+  }
+
+  /** 设置某标签的缩放档位（范围 -3…5，越界夹住；未知标签不动）。 */
+  setZoom(id: string, level: number): void {
+    if (!this.tabs().some((tab) => tab.id === id)) return
+    const next = Math.max(-3, Math.min(5, Math.round(Number.isFinite(level) ? level : 0)))
+    const tab = this.tabs().find((candidate) => candidate.id === id)
+    if (tab === undefined || tab.zoom === next) return
+    this.#patch(id, { zoom: next })
+  }
+
+  /** 当前活动标签的缩放档位；面板菜单用。 */
+  zoomOfActive(): number {
+    return this.active()?.zoom ?? 0
+  }
+
+  setActiveZoom(level: number): void {
+    const id = this.activeId()
+    if (id !== null) this.setZoom(id, level)
   }
 
   focusAddress(): void {

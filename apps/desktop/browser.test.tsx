@@ -65,7 +65,21 @@ test('browser toolbar geometry, empty state and address submit', async () => {
   const menuText = app.texts().join(' | ')
   expect(menuText).toContain('打印')
   expect(menuText).toContain('浏览器设置')
+  expect(menuText).toContain('缩放')
+  expect(app.texts()).toContain('100%')
   expect(menuText).toContain('没有最近关闭的标签页')
+
+  /* 缩放行：档位 -3…5，100% → 120% → 100% 重置，菜单不因按缩放钮收起。 */
+  await app.press('id:browser-zoom-in')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('120%')), { timeout: 5000 })
+  await app.press('id:browser-zoom-out')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('100%')), { timeout: 5000 })
+  await app.press('id:browser-zoom-in')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('120%')), { timeout: 5000 })
+  await app.press('id:browser-zoom-reset')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('100%')), { timeout: 5000 })
+  await app.press('id:browser-zoom-in')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('120%')), { timeout: 5000 })
   await app.keyboard.press('Escape')
   await app.waitUntil(() => !app.texts().some((text) => text.includes('在页面中查找')), { timeout: 5000 })
 
@@ -74,4 +88,13 @@ test('browser toolbar geometry, empty state and address submit', async () => {
   await app.keyboard.press('Return')
   await app.waitUntil(() => app.value('id:browser-address') === 'about:blank', { timeout: 5000 })
   await app.waitUntil(() => app.layout('id:browser-empty') === null, { timeout: 5000 })
+  await app.wait(100)
+  expect(app.texts().join(' | ')).not.toContain('缩放没能应用')
+
+  /* 页面加载完成后沿用该标签的 120% 档位，重置回 100%。 */
+  await app.press('label:更多操作')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('120%')), { timeout: 5000 })
+  await app.press('id:browser-zoom-reset')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('100%')), { timeout: 5000 })
+  await app.keyboard.press('Escape')
 }, 60_000)

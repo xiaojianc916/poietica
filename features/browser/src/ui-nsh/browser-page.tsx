@@ -5,6 +5,7 @@ import { Input } from 'nsh/base'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
 import { BrowserOverflowMenu } from './overflow-menu'
 import type { PickedElementView } from './picker-message'
+import { zoomScript } from './zoom'
 
 /*
  * 浏览器面板：标签条 + 原版工具栏（后退/前进/刷新·停止 + 地址栏 + 元素拾取）+ 当前标签的 WebView。
@@ -130,6 +131,23 @@ export function BrowserPage(props: BrowserPageProps) {
     runtime.onError(id, message)
     if (runtime.isPicking(id)) runtime.cancelPick()
   }
+
+  /* 缩放：nsh 没有原生 setZoomLevel，经 evaluate 写页面根 zoom；切标签/改档位/加载完成时应用。 */
+  let appliedZoom = ''
+  const applyZoom = (view: WebViewRef, level: number): void => {
+    void view.evaluate(zoomScript(level)).catch((error: unknown) => {
+      props.onReport?.('缩放没能应用', error)
+    })
+  }
+  effect(() => {
+    const id = runtime.activeId()
+    const level = runtime.zoomOfActive()
+    const key = `${id ?? ''}:${String(level)}`
+    if (key === appliedZoom) return
+    appliedZoom = key
+    const view = webview()
+    if (view !== null) applyZoom(view, level)
+  })
 
   /* 拾取：运行时发注入/取消命令，这里交给当前 WebView；卸载时收掉拾取态（旧版面板藏起也 cancelPick）。 */
   let handledPick = runtime.pickCommand()?.seq ?? 0
@@ -392,7 +410,11 @@ export function BrowserPage(props: BrowserPageProps) {
             const id = runtime.activeId()
             if (id !== null) runtime.onLoadStart(id, event)
           }}
-          onLoad={navigate}
+          onLoad={(event) => {
+            navigate(event)
+            const view = webview()
+            if (view !== null) applyZoom(view, runtime.zoomOfActive())
+          }}
           onNavigationStateChange={navigate}
           onMessage={(event) => {
             const id = runtime.activeId()
