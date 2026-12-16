@@ -54,6 +54,22 @@ export interface SessionUsageView {
   readonly tokens: SessionTokensView | null
 }
 
+export type SessionGoalStatus = 'active' | 'paused' | 'blocked' | 'complete'
+
+/** 目标快照：`receivedAt` 是这份快照到手的本地时刻，用来走「已运行」的秒针。 */
+export interface SessionGoalSnapshotView {
+  readonly objective: string
+  readonly completionCriterion: string | null
+  readonly status: SessionGoalStatus
+  readonly turnsUsed: number
+  readonly tokensUsed: number
+  readonly wallClockMs: number
+}
+
+export interface SessionGoalView extends SessionGoalSnapshotView {
+  readonly receivedAt: number
+}
+
 /** Core `controls.*` 应答里真的会读的那几格（契约 `Controls` 的子集）。 */
 export interface ControlsPayload {
   readonly model: {
@@ -70,6 +86,7 @@ export interface ControlsPayload {
   readonly posture: 'ask' | 'auto-edit' | 'full-access'
   readonly planMode: boolean
   readonly goal: string | null
+  readonly goalSnapshot?: SessionGoalSnapshotView | null
   readonly available: { readonly plan: boolean; readonly goal: boolean }
   readonly context: {
     readonly usedTokens: number
@@ -180,6 +197,23 @@ export function sessionUsageOf(context: ControlsPayload['context']): SessionUsag
     size: context.windowTokens,
     breakdown: context.breakdown,
     tokens: context.session,
+  }
+}
+
+/** 目标快照：没有（null / 旧载荷缺这一格）返回 undefined，整枚胶囊不画。 */
+export function sessionGoalOf(
+  snapshot: ControlsPayload['goalSnapshot'],
+  receivedAt: number,
+): SessionGoalView | undefined {
+  if (snapshot === null || snapshot === undefined) return undefined
+  return {
+    objective: snapshot.objective,
+    completionCriterion: snapshot.completionCriterion,
+    status: snapshot.status,
+    turnsUsed: snapshot.turnsUsed,
+    tokensUsed: snapshot.tokensUsed,
+    wallClockMs: snapshot.wallClockMs,
+    receivedAt,
   }
 }
 

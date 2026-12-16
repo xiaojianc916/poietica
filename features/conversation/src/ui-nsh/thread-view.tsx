@@ -17,6 +17,7 @@ import {
 } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ThreadTitleMenu } from './thread-title-menu'
+import { GoalStatusBar } from './timeline/goal-status'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import type {
   AssistantRow,
@@ -307,6 +308,11 @@ export function ThreadView(props: ThreadViewProps) {
             }}
           />
           <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center', pointerEvents: 'auto' }}>
+            <GoalStatusBar
+              goal={() => session()?.goal()}
+              onPause={() => session()?.pauseGoal() ?? Promise.resolve(null)}
+              onResume={() => session()?.resumeGoal() ?? Promise.resolve(null)}
+            />
             <ExtraBars session={session()} />
             {error() === null ? null : (
               <Text

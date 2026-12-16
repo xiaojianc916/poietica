@@ -1408,3 +1408,14 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **仍缺（nsh WebView 能力边界，已记偏差）**：① 缩放行与 `browser.setZoom` —— `WebViewRef` 无 setZoom/evaluate 的等价缩放接口，不放假控件；② 元素拾取按钮与 `browser.pickElement` —— 原版依赖 Electron 主进程隔离世界脚本 + 页内拾取面板 + `browser.elementPicked` 回调，nsh 侧未接隔离脚本注入与交付链路；③ agent 驱动流光环 —— nsh 侧 agent 操控走外部 Chromium，与面板内 WebView2 不是同一实例；④ 标签条仍是页内 32 高条，不是原版 workbench 标签条里的浏览器标签。
 - **测试**：`apps/desktop/browser-runtime.test.tsx` + 夹具 `src/spikes/browser-runtime-app.tsx`（导航前后退标志、草稿保护、刷新/停止、最近关闭/重开、空白标签不入环）；`browser.test.tsx` 增补工具栏几何（24 钮/28 输入）、禁用态、空态文案、更多操作菜单与地址回车提交。地址栏失焦退回已提交 URL 时延迟 180ms 并在标签条 `onMouseUp` 取消——Windows 实测点标签先失焦再按压，直接复位会把刚切换走的标签草稿抹掉。关闭 `nsh:dev` 后补跑 `nsh test --target windows` 全量：**73/73** 全过。
 - **当前门禁**：`nsh check apps/desktop` 绿；无头 `browser.test.tsx` 2/2、`browser-runtime.test.tsx` 1/1；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）。
+
+## nsh 迁移：输入卡上沿目标状态胶囊与卡片（2026-12-16）
+
+- **数据链路**：`features/composer/src/ui-nsh/controls.ts` 的 `ControlsPayload` 补可选 `goalSnapshot`（`SessionGoalSnapshotView`：objective / completionCriterion / status active|paused|blocked|complete / turnsUsed / tokensUsed / wallClockMs），新增 `sessionGoalOf(snapshot, receivedAt)` 与 `SessionGoalView`；`ThreadSession` 新增 `goal` 信号，`#applyControls` 每次快照到场都重算 `receivedAt`，新增 `pauseGoal()` / `resumeGoal()`（调 `controls.pauseGoal` / `controls.resumeGoal`，失败折成字符串返回，永不 reject，对齐原版 `runGoalAction`）。
+- **视图**（新增 `timeline/goal-status.tsx`）：照 `ui/status/goal/goal-status.tsx` + `conversation-status-bar.css` 复刻：
+  - 胶囊：高 32 / 最多 256 宽 / 圆角 999 / 1px `input-border`（悬停或展开转 `input-border-hover`）+ `input-surface`（悬停/展开兑 50% 透明）；Goal 图标 16 + 目标正文 14 + 状态副字 12 等宽（active 写「已运行 N分 N秒」，暂停/受阻写状态词）；正文溢出时右侧 1rem 渐隐（隐藏同字体副本量自然宽度判断，不溢出不裁字）。
+  - 展开卡：Popover 宽 320、12 圆角、`menu-border` 1px 边、`cp-goal-bar-surface` 底、shadow md；正文 14/21 `cp-goal-bar-primary`；底栏 32 最小高、padding 8，左侧 elapsed、右侧动作钮（24 高、圆角 6、Pause/Play + 暂停/继续，悬停底 `cp-goal-bar-hover`、禁用 .4）；失败红字 `cp-goal-bar-error` 4.5s 自退。
+  - 秒针只在 active 时用 1s interval 走本地时间 + 引擎 `wallClockMs`；无目标或 complete 时整条不画（外层 `If` 包住，避免组件只跑一次的冻结）。
+- **装配**：`ThreadView` 的输入卡容器内在 `ExtraBars` 之前挂 `GoalStatusBar`（传 `session()?.goal()` 与 pause/resume 回调）。
+- **测试**：`apps/desktop/goal-status.test.tsx` 3 条 + 夹具 `src/spikes/goal-status-app.tsx`（胶囊文案/32 高/秒针走动、展开卡与暂停→继续、失败红字后仍可再按、`controls.changed` 置完成后胶囊退场）。**未迁**：状态栏里其余胶囊（Git 变更 / 待办 / 运行中子代理 / 已结束子代理）仍缺，子代理委派行与右坞子代理格未做。
+- **当前门禁**：`nsh check apps/desktop` 绿；无头 `goal-status.test.tsx` 3/3；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **76/76**。

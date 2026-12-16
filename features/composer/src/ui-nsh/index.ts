@@ -31,10 +31,14 @@ export {
   type SessionConfigChoice,
   type SessionConfigControl,
   type SessionConfigPurpose,
+  type SessionGoalSnapshotView,
+  type SessionGoalStatus,
+  type SessionGoalView,
   type SessionTokensView,
   type SessionUsageView,
   sessionConfigControlsOf,
   sessionControlRows,
+  sessionGoalOf,
   sessionUsageOf,
 } from './controls'
 export { ModelPicker } from './model-picker'

@@ -14,8 +14,10 @@ import {
   PLAN_ENABLED,
   postureOfControl,
   type SessionConfigControl,
+  type SessionGoalView,
   type SessionUsageView,
   sessionConfigControlsOf,
+  sessionGoalOf,
   sessionUsageOf,
 } from '@poietica/feature-composer/ui-nsh'
 import { signal } from 'nsh'
@@ -126,6 +128,8 @@ export class ThreadSession {
   readonly controlsPending = signal(true)
   /** 上下文用量：圆环与面板的读数。 */
   readonly usage = signal<SessionUsageView | undefined>(undefined)
+  /** 目标快照：输入卡上方那枚目标胶囊的读数；没有目标为 undefined。 */
+  readonly goal = signal<SessionGoalView | undefined>(undefined)
   #transcript = signal<TranscriptState>(emptyState())
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
@@ -257,7 +261,27 @@ export class ThreadSession {
     if (this.#closed) return
     this.controls.set(sessionConfigControlsOf(controls))
     this.usage.set(sessionUsageOf(controls.context))
+    this.goal.set(sessionGoalOf(controls.goalSnapshot, Date.now()))
     this.controlsPending.set(false)
+  }
+
+  /** 目标卡的暂停 / 继续：失败折成文字交给卡片显示（原版 runGoalAction 永不 reject）。 */
+  pauseGoal(): Promise<string | null> {
+    return this.#goalAction('controls.pauseGoal')
+  }
+
+  resumeGoal(): Promise<string | null> {
+    return this.#goalAction('controls.resumeGoal')
+  }
+
+  async #goalAction(method: string): Promise<string | null> {
+    try {
+      const controls = await this.#core.request<ControlsPayload>(method, { threadId: this.threadId })
+      this.#applyControls(controls)
+      return null
+    } catch (error) {
+      return messageOf(error)
+    }
   }
 
   /**
