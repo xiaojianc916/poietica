@@ -254,6 +254,17 @@ function AutomationsApp() {
           >
             预填
           </Text>
+          <Text
+            testID="fixture-open-existing"
+            role="button"
+            accessibilityLabel="打开已有任务"
+            onPress={() => {
+              request.set({ id: 2, draft: null, automationId: 'a1' })
+            }}
+            style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}
+          >
+            打开已有
+          </Text>
         </View>
         <View style={{ flex: 1, minHeight: 0 }}>
           <AutomationsPage

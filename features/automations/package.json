@@ -10,6 +10,7 @@
     "./ui-nsh": "./src/ui-nsh/automations-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/automations-session.ts",
     "./ui-nsh/editor": "./src/ui-nsh/automation-editor.tsx",
+    "./ui-nsh/tool-card": "./src/ui-nsh/automation-tool-card.tsx",
     "./ui-nsh/view": "./src/ui-nsh/automation-view.ts"
   },
   "dependencies": {

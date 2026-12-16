@@ -1380,3 +1380,13 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **修法**：`@poietica/design-system/nsh` 的主题读取新增 `hairline() = 1 / pixelRatio()`（设备像素换回布局点数）；`SettingsGroup` 卡框、`SettingsRow` 分隔线，以及已归档、用量、模型（含表单/登录）、授权管理、关于、存储、反向代理、技能、MCP、Python、电脑控制、个性化等设置页的卡片边框/行间分隔线全部改用 `hairline()`。输入框/下拉触发器/复选框等控件边框保持 1pt 不动。改后暗色截图逐像素核对：卡片框为单行 `#2a2a2a`、卡内分隔线为单行 `#353535`（此前为两行）。
 - **授权管理空态**：`EmptyState` 原在 `SettingsGroup` 卡片内又叠了一层 `border + 圆角 + 卡底`，两条 `#2a2a2a` 边框重合/错位显得更粗且颜色不对；去掉内层边框，由 `SettingsGroup` 的 1px `#2a2a2a` 单框承担。
 - **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）；NSH Windows 套件 **63/63**。
+
+## nsh 迁移：对话里的定时任务工具卡与侧栏启用数（2026-12-16）
+
+- **纯模型**：`features/automations/src/ui-nsh/tool-card-model.ts` 逐字搬自 `ui/tool-card-model.ts`（新建/修改/列表/运行记录/汇报/立即运行/可选项；计划人话与相对时间复用同目录 `automation-view.ts`，不把契约拖进 nsh 类型图）；`ui-nsh/__tests__/tool-card-model.test.ts` 覆盖原 R-16 的 C1–C13（Bun 13 条）。
+- **工具卡**：`features/automations/src/ui-nsh/automation-tool-card.tsx` 照 `ui/automation-tool-card.tsx` + `.css` 复刻：24 高折叠行（闹钟/旋转 Loader、标签、进行中/失败/数量胶囊、悬停提亮、展开箭头、行尾「查看这次运行」）、错误红行；展开面是 38rem − 22 缩进、6 上距、8 圆角、drawer 底的纸（标题 14/560 + 状态点、计划行含 `· 下次 MM-DD HH:mm（相对时间）`、已修改、两行指令、告警、两列元信息网格、接下来三次与「立即运行 / 打开任务」）；列表/运行记录/汇报及空态、已删除（`已删除`，不给动作）齐备；卡片分隔线按原版固定 `#3b3b3b`（`inset 0 1px 0` 阴影，不随主题换）。
+- **贡献口**：`features/conversation/src/ui-nsh/thread-view.tsx` 新增 `ToolCardRenderer` / `ToolCardRenderArgs`（handles + render，行/悬停/展开/事件全是取值函数），`ToolCard` 按 `handles` 分流到外部卡，组内成员同样生效；装配层 `apps/desktop/src/app.tsx` 把 `/^automation_/` 接到 `AutomationToolCard`。
+- **打开已有任务**：`AutomationOpenRequest` 从「只带预填草稿」扩成 `draft: AutomationDraftView | null` + 可选 `automationId`；`AutomationsPage` 收到任务号时进对应编辑面，`AppData.openAutomation` 切到自动化页；`runAutomation` / `automationExists` 走同一只 `AutomationsSession`。
+- **侧栏启用数**：`Sidebar` 新增 `automationCount?: () => number`（`NavItem` 行尾 12 号等宽 `ml-auto`，>0 才画，照原版 `AutomationsNavRow`）；`AppData.refresh()` 在 Core 就绪后常驻拉起 `AutomationsSession`（首次创建、core 重启后重读），侧栏与工具卡的 `exists` 不必等打开设置页。
+- **测试**：`apps/desktop/automation-tool.test.tsx` 3 条（折叠行/胶囊/错误、展开面与两枚动作、列表/运行记录直达对话/已删除；另含 running→done 原地更新为可展开任务卡的动态断言），夹具 `src/spikes/automation-tool-app.tsx`；`automations.test.tsx` 新增「打开已有任务」请求用例；`sidebar.test.tsx` 新增启用数落位用例。无头下三套通过；Windows 目标因本机 `nsh run apps/desktop` 占用开发宿主 exe 暂未能重建（未强杀用户 dev 实例）。
+- **当前门禁**：`nsh check apps/desktop` 绿；Bun 模型单测 13/13；`bun run all` 全绿（2900 pass / 1 skip / 0 fail）。

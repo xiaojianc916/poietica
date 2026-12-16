@@ -106,6 +106,8 @@ export interface SidebarProps {
   readonly onNavigate?: (
     surface: 'review' | 'automations' | 'files' | 'usage' | 'browser' | 'models' | 'settings',
   ) => void
+  /** 「自动化」导航行右侧的启用数（原版只画大于 0 的）。 */
+  readonly automationCount?: () => number
 }
 
 interface ThreadMenu {
@@ -225,6 +227,7 @@ export function Sidebar(props: SidebarProps) {
           {(row) => (
             <NavItem
               row={row()}
+              count={row().id === 'automations' ? props.automationCount : undefined}
               active={
                 row().id === 'new'
                   ? activeId() === null && (props.surface ?? 'home') === 'home'
@@ -489,7 +492,13 @@ export function Sidebar(props: SidebarProps) {
 }
 
 /* 导航行：32 高、圆角 lg、前导 8 / 行尾 8、间距 8、12px 字重 500、悬停 sidebar-accent。 */
-function NavItem(props: { readonly row: NavRow; readonly active: boolean; readonly onPress: () => void }) {
+function NavItem(props: {
+  readonly row: NavRow
+  readonly count?: () => number
+  readonly active: boolean
+  readonly onPress: () => void
+}) {
+  const count = () => (props.count === undefined ? 0 : props.count())
   return (
     <View
       testID={`nav-${props.row.id}`}
@@ -520,6 +529,21 @@ function NavItem(props: { readonly row: NavRow; readonly active: boolean; readon
       >
         {props.row.label}
       </Text>
+      <If when={count() > 0}>
+        <Text
+          testID={`nav-count-${props.row.id}`}
+          style={{
+            marginLeft: 'auto',
+            flexShrink: 0,
+            fontSize: 12,
+            lineHeight: 16,
+            fontVariant: ['tabular-nums'],
+            color: color('muted-foreground'),
+          }}
+        >
+          {String(count())}
+        </Text>
+      </If>
     </View>
   )
 }

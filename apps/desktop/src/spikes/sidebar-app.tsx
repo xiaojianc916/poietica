@@ -66,6 +66,7 @@ function SidebarApp() {
           ]}
           activeThreadId={null}
           surface="home"
+          automationCount={() => 2}
           onOpenThread={(threadId) => last.set(`open ${threadId}`)}
           onNewThread={() => last.set('new')}
           onRename={(threadId, title) => last.set(`rename ${threadId} ${title}`)}

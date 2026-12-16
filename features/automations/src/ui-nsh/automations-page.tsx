@@ -8,10 +8,13 @@ import type { AutomationTemplateView } from './templates'
 
 export type { AutomationRunView, AutomationView } from './automation-view'
 
-/** 外层（对话页头的「创建定时任务」）送进来的一次打开请求；id 递增，避免同一份草稿重开。 */
+/** 外层（对话页头的「创建定时任务」或工具卡的「打开任务」）送进来的一次打开请求；id 递增，避免同一份草稿重开。 */
 export interface AutomationOpenRequest {
   readonly id: number
-  readonly draft: AutomationDraftView
+  /** 新建时带进来的预填草稿；打开已有任务时为 null。 */
+  readonly draft: AutomationDraftView | null
+  /** 打开已有的某个任务；缺席 / null 表示新建（用 draft）。 */
+  readonly automationId?: string | null
 }
 
 /*
@@ -75,13 +78,17 @@ export function AutomationsPage(props: AutomationsPageProps) {
     })
   }
 
-  /* 对话页头「创建定时任务」：首条用户消息与标题已经由装配层读好，这里只负责进新建编辑器。 */
+  /* 对话页头「创建定时任务」/ 工具卡「打开任务」：外层把预填草稿或任务号送进来，这里只负责进对应编辑面。 */
   let handledRequest = 0
   effect(() => {
     const request = props.request?.() ?? null
     if (request === null || request.id === handledRequest) return
     handledRequest = request.id
-    openEditor('new', request.draft)
+    if (typeof request.automationId === 'string' && request.automationId !== '') {
+      openEditor(request.automationId, null)
+    } else {
+      openEditor('new', request.draft)
+    }
     props.onRequestConsumed?.(request.id)
   })
 

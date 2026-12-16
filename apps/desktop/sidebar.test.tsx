@@ -93,6 +93,22 @@ test('thread row hover actions pin and archive', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('archive b')), { timeout: 5000 })
 }, 60_000)
 
+test('automation nav row shows the enabled count at the trailing edge', async () => {
+  const app = await open('./src/spikes/sidebar-app.tsx')
+  await app.setViewport(320, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('第一条对话')), { timeout: 10000 })
+
+  const nav = app.layout('id:nav-automations')
+  const count = app.layout('id:nav-count-automations')
+  expect(nav).not.toBeNull()
+  expect(count).not.toBeNull()
+  if (nav !== null && count !== null) {
+    expect(count.x).toBeGreaterThan(nav.x + nav.width / 2)
+    expect(count.y).toBeGreaterThanOrEqual(nav.y)
+  }
+  expect(app.texts()).toContain('2')
+}, 60_000)
+
 test('thread rows show pending, running and automation marks', async () => {
   const app = await open('./src/spikes/sidebar-app.tsx')
   await app.setViewport(320, 800)

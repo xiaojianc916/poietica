@@ -113,3 +113,14 @@ test('automation prefill request opens the editor', async () => {
   await app.waitUntil(() => app.value('id:automation-title') === '从对话预填', { timeout: 5000 })
   expect(app.texts()).toContain('新建定时任务')
 }, 60_000)
+
+test('automation open-existing request opens that task in the editor', async () => {
+  const app = await open('./src/spikes/automations-app.tsx')
+  await app.setViewport(1100, 900)
+  await app.waitUntil(() => app.layout('id:automation-a1') !== null, { timeout: 10000 })
+
+  await app.press('id:fixture-open-existing')
+  await app.waitUntil(() => app.layout('id:automation-editor') !== null, { timeout: 5000 })
+  await app.waitUntil(() => app.value('id:automation-title') === '每日 CI 巡检', { timeout: 5000 })
+  expect(app.texts()).toContain('编辑定时任务')
+}, 60_000)

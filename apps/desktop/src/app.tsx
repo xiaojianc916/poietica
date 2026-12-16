@@ -1,9 +1,10 @@
 import { Banner, ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
+import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui-nsh/tool-card'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { BrowserRuntime } from '@poietica/feature-browser/ui-nsh/runtime'
-import { Home, type ThreadSession, ThreadView } from '@poietica/feature-conversation/ui-nsh'
+import { Home, type ThreadSession, ThreadView, type ToolCardRenderer } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxiliary'
 import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
@@ -189,6 +190,7 @@ export function PoieticaApp() {
               activeThreadId={data.activeThreadId()}
               activeWorkspaceId={data.currentWorkspace()?.id ?? null}
               surface={data.surface()}
+              automationCount={() => data.automationEnabledCount()}
               onOpenThread={(threadId) => void data.openThread(threadId)}
               onNewThread={() => void data.closeThread()}
               onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
@@ -440,6 +442,27 @@ function mainOf(data: AppData, browsers: BrowserRuntime) {
   return homeOf(data)
 }
 
+function automationToolRenderer(data: AppData): ToolCardRenderer {
+  return {
+    handles: (name) => AUTOMATION_TOOL_NAME.test(name),
+    render: (args) => (
+      <AutomationToolCard
+        row={args.row}
+        open={args.open}
+        hovered={args.hovered}
+        hoveredLink={args.hoveredLink}
+        onToggle={args.onToggle}
+        onHover={args.onHover}
+        onHoverLink={args.onHoverLink}
+        exists={(id) => data.automationExists(id)}
+        onOpenAutomation={(id) => data.openAutomation(id)}
+        onRunNow={(id) => data.runAutomation(id)}
+        onOpenThread={(threadId) => void data.openThread(threadId)}
+      />
+    ),
+  }
+}
+
 function threadOf(data: AppData, session: ThreadSession) {
   const thread = data.activeThread()
   return (
@@ -453,6 +476,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       sessionId={thread?.sessionId ?? null}
       renameRequest={() => data.renameRequest()}
       focusRequest={() => data.composerFocus()}
+      toolRenderer={automationToolRenderer(data)}
       onSubmit={(text, skills) => void data.sendToActiveThread(text, skills)}
       attachments={() => data.activeAttachments()}
       onAddAttachments={() => void data.addActiveAttachments()}

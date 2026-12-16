@@ -57,6 +57,27 @@ const CLOSED_TOOL: ToolUIState = { open: false, tab: 'response' }
 /** 封条默认折起来（Electron 只在人点开过之后才摊开）；按轮号记。 */
 const CLOSED_SEAL = false
 
+/** 工具行的外部渲染器拿到的绑定：全是取值函数/回调，行更新与悬停都跟着驱动。 */
+export interface ToolCardRenderArgs {
+  readonly row: () => ToolRow
+  readonly open: () => boolean
+  readonly hovered: () => boolean
+  readonly hoveredLink: () => boolean
+  readonly onToggle: () => void
+  readonly onHover: (hovering: boolean) => void
+  readonly onHoverLink: (hovering: boolean) => void
+  readonly onOpenImage: (src: string) => void
+}
+
+/**
+ * 工具卡贡献口：某个功能的工具（如 automations 的 `/^automation_/`）自己画那一行与摊开的面。
+ * 没有贡献点机制的 nsh 侧由装配层显式传入；conversation 不认识具体工具名。
+ */
+export interface ToolCardRenderer {
+  readonly handles: (toolName: string) => boolean
+  readonly render: (args: ToolCardRenderArgs) => JSX.Element
+}
+
 export interface ThreadViewProps {
   readonly session: ThreadSession | null
   readonly title: string
@@ -64,6 +85,7 @@ export interface ThreadViewProps {
   readonly error: string | null
   readonly draft?: string
   readonly onDraftChange?: (text: string) => void
+  readonly toolRenderer?: ToolCardRenderer
   /* 页头标题菜单（原版 ThreadTitleMenu）：动作缺省就不画那一项，绝不摆空按钮。 */
   readonly pinned?: boolean
   readonly sessionId?: string | null
@@ -190,6 +212,7 @@ export function ThreadView(props: ThreadViewProps) {
               onToggleTool={toggleTool}
               onChooseToolTab={chooseToolTab}
               onHoverTool={(key) => hoveredTool.set(key)}
+              toolRenderer={props.toolRenderer}
             />
           )}
         </List>
@@ -754,9 +777,32 @@ interface ToolCardProps {
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
+  readonly toolRenderer?: ToolCardRenderer
 }
 
 function ToolCard(props: ToolCardProps) {
+  const custom = () => props.toolRenderer?.handles(props.row.name) === true
+  return (
+    <View style={{ paddingVertical: props.inGroup === true ? 0 : GLYPH_GAP }}>
+      <If when={custom()} else={<StandardToolCard {...props} />}>
+        {() =>
+          props.toolRenderer!.render({
+            row: () => props.row,
+            open: () => (props.toolState()[props.row.key] ?? CLOSED_TOOL).open,
+            hovered: () => props.hoveredTool() === props.row.key,
+            hoveredLink: () => props.hoveredTool() === `${props.row.key}:link`,
+            onToggle: () => props.onToggleTool(props.row.key),
+            onHover: (hovering) => props.onHoverTool(hovering ? props.row.key : null),
+            onHoverLink: (hovering) => props.onHoverTool(hovering ? `${props.row.key}:link` : null),
+            onOpenImage: props.onOpenImage,
+          })
+        }
+      </If>
+    </View>
+  )
+}
+
+function StandardToolCard(props: ToolCardProps) {
   const facets = () => facetsOf(props.row)
   const state = () => props.toolState()[props.row.key] ?? CLOSED_TOOL
   const open = () => state().open
@@ -769,7 +815,7 @@ function ToolCard(props: ToolCardProps) {
         : color('cp-timeline-quiet-text')
 
   return (
-    <View style={{ paddingVertical: props.inGroup === true ? 0 : GLYPH_GAP }}>
+    <>
       <View
         testID={`tool-${props.row.key}`}
         role="button"
@@ -815,7 +861,7 @@ function ToolCard(props: ToolCardProps) {
           onChooseTab={props.onChooseToolTab}
         />
       ) : null}
-    </View>
+    </>
   )
 }
 
@@ -1255,6 +1301,7 @@ interface ToolRowProps {
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
+  readonly toolRenderer?: ToolCardRenderer
 }
 
 function TranscriptRow(
@@ -1279,6 +1326,7 @@ function TranscriptRow(
               onToggleTool={props.onToggleTool}
               onChooseToolTab={props.onChooseToolTab}
               onHoverTool={props.onHoverTool}
+              toolRenderer={props.toolRenderer}
             />
           }
         >
@@ -1292,6 +1340,7 @@ function TranscriptRow(
             onHoverTool={props.onHoverTool}
             sealOpen={props.sealOpen}
             onToggleSeal={props.onToggleSeal}
+            toolRenderer={props.toolRenderer}
           />
         </If>
       </View>
@@ -1437,6 +1486,7 @@ function ProcessGroupRow(
                   onToggleTool={props.onToggleTool}
                   onChooseToolTab={props.onChooseToolTab}
                   onHoverTool={props.onHoverTool}
+                  toolRenderer={props.toolRenderer}
                 />
               )}
             </Each>
@@ -1483,6 +1533,7 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
           onToggleTool={props.onToggleTool}
           onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
+          toolRenderer={props.toolRenderer}
         />
       </If>
       <If when={props.row.kind === 'seal'}>

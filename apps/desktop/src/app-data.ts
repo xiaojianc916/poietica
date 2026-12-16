@@ -269,6 +269,9 @@ export class AppData {
   }
 
   async refresh(): Promise<void> {
+    /* 自动化目录常驻读（侧栏「自动化」启用数徽标与对话里的工具卡都要它，不等打开设置那一面）。 */
+    if (this.automations() === null) this.#ensureAutomations()
+    else void this.automations()?.refresh()
     await Promise.allSettled([
       this.refreshThreads(),
       this.refreshProviders(),
@@ -1107,6 +1110,31 @@ export class AppData {
     })
     this.navigate('automations')
   }
+
+  /** 工具卡「打开任务」：切到自动化页并打开那一条的编辑面（不存在则由编辑器按新建/缺失流程处理）。 */
+  openAutomation(automationId: string): void {
+    this.#automationRequestSeq += 1
+    this.automationRequest.set({ id: this.#automationRequestSeq, draft: null, automationId })
+    this.navigate('automations')
+  }
+
+  /** 工具卡「立即运行」：复用自动化会话的同一套回执与错误处理。 */
+  runAutomation(automationId: string): void {
+    this.#ensureAutomations()
+    void this.automations()?.runNow(automationId)
+  }
+
+  /** 工具卡判断任务还在不在（已删除的任务显示「已删除」）。 */
+  automationExists = (automationId: string): boolean =>
+    this.automations()
+      ?.items()
+      .some((row) => row.id === automationId) ?? false
+
+  /** 侧栏「自动化」行尾的启用数（原版只画大于 0 的）。 */
+  automationEnabledCount = (): number =>
+    this.automations()
+      ?.items()
+      .filter((row) => row.enabled).length ?? 0
 
   /** 读首条用户消息：最多往前翻 10 页，读不到就写空串（预填失败不挡编辑器打开）。 */
   async #firstUserPrompt(threadId: string): Promise<string | null> {
