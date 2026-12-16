@@ -1,7 +1,8 @@
 import { color, hairline, Icon, points } from '@poietica/design-system/nsh'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
-import { colorScheme, effect, reduceMotion, signal, Text, View, WebView, type WebViewRef } from 'nsh'
+import { colorScheme, effect, reduceMotion, signal, Text, View, type ViewStyle, WebView, type WebViewRef } from 'nsh'
 import { Input } from 'nsh/base'
+import { AGENT_RING_WIDTH, AgentRing } from './agent-ring'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
 import { BrowserOverflowMenu } from './overflow-menu'
 import type { PickedElementView } from './picker-message'
@@ -10,6 +11,7 @@ import { zoomScript } from './zoom'
 /*
  * 浏览器面板：原版工具栏（后退/前进/刷新·停止 + 地址栏 + 元素拾取）+ 当前标签的 WebView。
  * 标签条归 workbench 右坞统一画（每枚浏览器标签就是坞里的一格），这里不再自己画第二条。
+ * agent 附着了标签时视口四周让出 3px，画 `AgentRing` 流光环（照原版 data-browser-agent-ring）。
  * 工具栏几何照 `features/browser/src/ui/panel.tsx` 的 `auxiliary-toolbar`：高 40、左右 8、间距 4、
  * 下缘一条 dock-rule 发丝线；装载中底部一条 2pt 脉冲进度条；按钮 24 见方圆角 8，静息 .6、悬停铺
  * launcher 并提亮、按下铺 10% 墨、禁用 .3。地址栏是原文的 bare 输入：高 28、透明底、1px divider 框、
@@ -33,6 +35,16 @@ function tint(css: string, percent: number): string {
 function dockRule(): string {
   if (colorScheme() !== 'dark') return color('card-divider')
   return tint(color('foreground'), 10)
+}
+
+/* 视口占位：agent 驾驶时四周让出环形描边的宽度，页面缩进去，环才露得出来。 */
+function viewportStyle(runtime: BrowserRuntime): ViewStyle {
+  return {
+    flex: 1,
+    minHeight: 0,
+    position: 'relative',
+    padding: runtime.driven() ? AGENT_RING_WIDTH : 0,
+  }
 }
 
 export function BrowserPage(props: BrowserPageProps) {
@@ -294,59 +306,65 @@ export function BrowserPage(props: BrowserPageProps) {
         <BrowserOverflowMenu runtime={runtime} />
       </View>
 
-      {active()?.error == null ? null : (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{active()?.error ?? ''}</Text>
-        </View>
-      )}
+      <View testID="browser-viewport" style={viewportStyle(runtime)}>
+        <If when={runtime.driven()}>
+          <AgentRing />
+        </If>
 
-      {active() === null || active()?.url === '' ? (
-        <View
-          testID="browser-empty"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            paddingHorizontal: 24,
-          }}
-        >
-          <View style={{ opacity: 0.3 }}>
-            <Icon name="Globe" color={color('foreground')} size={24} />
+        {active()?.error == null ? null : (
+          <View style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{active()?.error ?? ''}</Text>
           </View>
-          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>浏览器</Text>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground'), opacity: 0.5 }}>
-            粘贴或输入 URL 以打开网页。
-          </Text>
-        </View>
-      ) : (
-        <WebView
-          testID="browser-webview"
-          ref={(ref) => {
-            webview.set(ref)
-          }}
-          src={active()?.url ?? ''}
-          style={{ flex: 1, minHeight: 0 }}
-          onLoadStart={(event) => {
-            const id = runtime.activeId()
-            if (id !== null) runtime.onLoadStart(id, event)
-          }}
-          onLoad={(event) => {
-            navigate(event)
-            const view = webview()
-            if (view !== null) applyZoom(view, runtime.zoomOfActive())
-          }}
-          onNavigationStateChange={navigate}
-          onMessage={(event) => {
-            const id = runtime.activeId()
-            if (id === null) return
-            const picked = runtime.receivePickMessage(id, event.data)
-            if (picked !== null) props.onPickElement?.(picked)
-          }}
-          onError={(event) => fail(event.message)}
-        />
-      )}
+        )}
+
+        {active() === null || active()?.url === '' ? (
+          <View
+            testID="browser-empty"
+            style={{
+              flex: 1,
+              minHeight: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              paddingHorizontal: 24,
+            }}
+          >
+            <View style={{ opacity: 0.3 }}>
+              <Icon name="Globe" color={color('foreground')} size={24} />
+            </View>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>浏览器</Text>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground'), opacity: 0.5 }}>
+              粘贴或输入 URL 以打开网页。
+            </Text>
+          </View>
+        ) : (
+          <WebView
+            testID="browser-webview"
+            ref={(ref) => {
+              webview.set(ref)
+            }}
+            src={active()?.url ?? ''}
+            style={{ flex: 1, minHeight: 0 }}
+            onLoadStart={(event) => {
+              const id = runtime.activeId()
+              if (id !== null) runtime.onLoadStart(id, event)
+            }}
+            onLoad={(event) => {
+              navigate(event)
+              const view = webview()
+              if (view !== null) applyZoom(view, runtime.zoomOfActive())
+            }}
+            onNavigationStateChange={navigate}
+            onMessage={(event) => {
+              const id = runtime.activeId()
+              if (id === null) return
+              const picked = runtime.receivePickMessage(id, event.data)
+              if (picked !== null) props.onPickElement?.(picked)
+            }}
+            onError={(event) => fail(event.message)}
+          />
+        )}
+      </View>
     </View>
   )
 }

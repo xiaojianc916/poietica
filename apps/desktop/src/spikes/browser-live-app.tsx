@@ -30,6 +30,18 @@ function BrowserLiveApp() {
           >
             <Text style={{ fontSize: 11 }}>触发聚焦地址栏</Text>
           </View>
+          <View
+            testID="browser-drive-toggle"
+            role="button"
+            onPress={() => {
+              const id = runtime.activeId()
+              if (id === null) return
+              runtime.setDriven(runtime.driven() ? [] : [id])
+            }}
+            style={{ width: 120, height: 20 }}
+          >
+            <Text style={{ fontSize: 11 }}>切换 agent 驾驶</Text>
+          </View>
           <Text testID="browser-report" style={{ width: 240, fontSize: 10, numberOfLines: 1 }}>
             {report()}
           </Text>

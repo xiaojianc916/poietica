@@ -62,6 +62,8 @@ export class BrowserRuntime {
   readonly pickCommand = signal<BrowserPickCommand | null>(null)
   /** 正在拾取的标签（同时只租给一枚标签，与旧宿主一致）。 */
   readonly pickingTabId = signal<string | null>(null)
+  /** 挂着 agent 调试器的标签（relay 附着时由宿主侧调用 setDriven 写入；至少一枚即画流光环）。 */
+  readonly drivenTabs = signal<readonly string[]>([])
   #serial = 0
   #pickSeq = 0
   #pickToken: string | null = null
@@ -104,6 +106,7 @@ export class BrowserRuntime {
     const held = this.tabs().filter((tab) => tab.id !== id)
     if (closing === undefined || held.length === this.tabs().length) return
     if (this.pickingTabId() === id) this.cancelPick()
+    if (this.drivenTabs().includes(id)) this.drivenTabs.set(this.drivenTabs().filter((tabId) => tabId !== id))
     if (closing.url !== '') {
       this.recentlyClosed.update((recent) =>
         [{ url: closing.url, title: closing.title }, ...recent].slice(0, RECENTLY_CLOSED_MAX),
@@ -217,6 +220,20 @@ export class BrowserRuntime {
 
   isPicking(id: string): boolean {
     return this.pickingTabId() === id
+  }
+
+  /** 宿主报告当前挂着 AI 调试器的标签；只保留本运行时真的开着的标签，重复与陈旧 id 丢掉。 */
+  setDriven(tabIds: readonly string[]): void {
+    const open = new Set(this.tabs().map((tab) => tab.id))
+    const next = [...new Set(tabIds)].filter((id) => open.has(id))
+    const current = this.drivenTabs()
+    if (next.length === current.length && next.every((id, index) => id === current[index])) return
+    this.drivenTabs.set(next)
+  }
+
+  /** 至少一张标签挂着 AI 调试器（旧 BrowserState.driven 的同一口径）。 */
+  driven(): boolean {
+    return this.drivenTabs().length > 0
   }
 
   /** 在当前活动标签上开始拾取（空白标签不能开始）；已有拾取会被新租约顶掉。 */

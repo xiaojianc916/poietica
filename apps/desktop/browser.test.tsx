@@ -7,6 +7,20 @@ test('browser tabs keep independent address drafts across switches and unmounts'
   await app.waitUntil(() => app.layout('id:dock-tab-browser-1') !== null, { timeout: 10000 })
   expect(app.value('id:browser-address')).toBe('')
 
+  /* agent 驱动流光环：默认不画，driven 打开后铺满视口占位（3px 内缩让出页面的边），关掉即退场。 */
+  expect(app.layout('id:browser-agent-ring')).toBeNull()
+  await app.press('id:browser-drive-toggle')
+  await app.waitUntil(() => app.layout('id:browser-agent-ring') !== null, { timeout: 5000 })
+  expect(app.layout('id:browser-agent-ring')).toMatchObject(app.layout('id:browser-viewport') ?? {})
+  const ringShot = await app.screenshot('.artifacts/pixel/nsh-browser-agent-ring.png')
+  expect(ringShot.byteLength).toBeGreaterThan(0)
+  /* 两道波光沿周长走：隔一小段再截一帧，环上的像素必须变了（静止描边不算流光）。 */
+  await app.wait(350)
+  const ringLater = await app.screenshot(null)
+  expect(ringLater.some((byte, index) => byte !== ringShot[index])).toBe(true)
+  await app.press('id:browser-drive-toggle')
+  await app.waitUntil(() => app.layout('id:browser-agent-ring') === null, { timeout: 5000 })
+
   await app.press('id:dock-new-tab-trigger')
   await app.waitUntil(() => app.layout('id:dock-new-browser') !== null, { timeout: 5000 })
   await app.press('id:dock-new-browser')
