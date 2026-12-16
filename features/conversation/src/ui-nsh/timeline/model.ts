@@ -49,17 +49,27 @@ interface NoticeFrame {
 }
 export type Frame = TextFrame | ThinkingFrame | ToolFrame | NoticeFrame
 
+export interface TranscriptUsageJSON {
+  readonly inputTokens?: number
+  readonly outputTokens?: number
+  readonly cachedTokens?: number
+  readonly cost?: number
+}
+
+export type TurnState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+
 export interface TurnJSON {
   readonly kind: 'turn'
   readonly turnId: string
   readonly ordinal: number
-  readonly state: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+  readonly state: TurnState
   readonly origin: { readonly kind: string }
   readonly prompt?: string
   readonly clientTurnId?: string
   /** 提交时带的附件号；Core 页载荷只回号，文件名/类型由 TimelineSession 再向 attachments.get 取。 */
   readonly attachmentIds?: readonly string[]
   readonly durationMs?: number
+  readonly usage?: TranscriptUsageJSON
   readonly steps: readonly {
     readonly stepId: string
     readonly state: string

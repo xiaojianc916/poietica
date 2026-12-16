@@ -22,11 +22,22 @@ export interface FileTextView {
   readonly size: number
 }
 
+/** 右坞「文件预览」里的一格改动：这一轮把这个文件从 before 改成 after（before/after 为 null 表示那时不存在 / 已删除）。 */
+export interface TurnDiffView {
+  readonly turn: number
+  readonly path: string
+  readonly before: string | null
+  readonly after: string | null
+  readonly binary: boolean
+}
+
 export class FilesSession {
   readonly path = signal('')
   readonly entries = signal<readonly FileEntryView[]>([])
   readonly truncated = signal(false)
   readonly file = signal<FileTextView | null>(null)
+  /** 由回合改动条打开的那一格 diff；在场时查看器画改动而不是文件全文。 */
+  readonly turnDiff = signal<TurnDiffView | null>(null)
   readonly binary = signal(false)
   readonly image = signal(false)
   readonly error = signal<string | null>(null)
@@ -87,7 +98,13 @@ export class FilesSession {
   setWorkspace(workspaceId: string): void {
     if (this.#workspaceId === workspaceId) return
     this.#workspaceId = workspaceId
+    this.turnDiff.set(null)
     void this.open('')
+  }
+
+  /** 由状态/回合改动入口放进一格的差量；查看器优先画它。 */
+  setTurnDiff(diff: TurnDiffView | null): void {
+    this.turnDiff.set(diff)
   }
 
   /** 打开一个目录（空串是工作区根），并清掉选中的文件。 */
@@ -121,6 +138,7 @@ export class FilesSession {
   }
 
   async openFile(path: string): Promise<void> {
+    this.turnDiff.set(null)
     try {
       const result = await this.#core.request<
         | { kind: 'text'; path: string; text: string; truncated: boolean; size: number }

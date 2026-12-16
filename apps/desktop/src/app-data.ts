@@ -26,7 +26,12 @@ import {
   type SessionConfigControl,
   sessionConfigControlsOf,
 } from '@poietica/feature-composer/ui-nsh'
-import { type StatusGitData, ThreadSession } from '@poietica/feature-conversation/ui-nsh'
+import {
+  type StatusGitData,
+  ThreadSession,
+  type TurnChangesView,
+  type TurnRewindPreview,
+} from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
 import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
 import { McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
@@ -199,6 +204,8 @@ export class AppData {
   /** 状态条 Git 胶囊的事实（与审查面板同一份 git.review / git.status 读数；不是仓库为 null）。 */
   readonly gitFacts = signal<StatusGitData | null>(null)
   readonly gitBusy = signal(false)
+  /** 当前对话每轮的文件改动账（review.turnChanges；撤销后刷新为 reverted）。 */
+  readonly turnChanges = signal<readonly TurnChangesView[]>([])
   /** 加号面板的「技能」与「MCP」组（名册另存两份轻表，面板只读这两格）。 */
   readonly paletteSkills = signal<readonly PaletteSkill[]>([])
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
@@ -219,6 +226,7 @@ export class AppData {
   #startupLogged = false
   #branchSeq = 0
   #gitSeq = 0
+  #turnChangesSeq = 0
   #watchedWorkspaceId: string | null = null
   #draftControlsSeq = 0
 
@@ -238,6 +246,13 @@ export class AppData {
         /* Core 重启后 git.watch 的引用计数清零：重发一次 watch，再整份重读事实。 */
         this.#watchedWorkspaceId = null
         void this.refresh()
+        if (this.activeThreadId() !== null) void this.refreshTurnChanges()
+      }),
+      this.core.on('review.turnChangesChanged', (params) => {
+        const changed = params as { threadId?: string }
+        if (changed.threadId !== undefined && changed.threadId === this.activeThreadId()) {
+          void this.refreshTurnChanges(changed.threadId)
+        }
       }),
       this.core.on('git.changed', (params) => {
         const changed = params as { workspaceId?: string }
@@ -561,6 +576,73 @@ export class AppData {
 
   openReviewPane = (): void => {
     if (this.activeThreadId() !== null) this.openDockPanel('review')
+  }
+
+  /** 读当前（或指定）对话每轮的文件改动账；切对话后旧应答不许盖回来。 */
+  refreshTurnChanges = async (threadId?: string | null): Promise<void> => {
+    const target = threadId === undefined ? this.activeThreadId() : threadId
+    const seq = ++this.#turnChangesSeq
+    if (target === null) {
+      this.turnChanges.set([])
+      return
+    }
+    try {
+      const result = await this.core.request<{ readonly turns: readonly TurnChangesView[] }>('review.turnChanges', {
+        threadId: target,
+      })
+      if (seq !== this.#turnChangesSeq || this.activeThreadId() !== target) return
+      this.turnChanges.set(result.turns)
+    } catch (error) {
+      if (seq !== this.#turnChangesSeq) return
+      logger.warn('turn changes read failed', { threadId: target, error: stringify(error) })
+    }
+  }
+
+  /** 撤销前先向 review 问清哪些文件能回、哪些不能（失败报到横幅并交回 null，不开确认框）。 */
+  previewTurnRewind = async (turn: number): Promise<TurnRewindPreview | null> => {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return null
+    try {
+      return await this.core.request<TurnRewindPreview>('review.previewTurnRewind', { threadId, turn })
+    } catch (error) {
+      this.notify(`撤销检查失败：${stringify(error)}`, 'error')
+      return null
+    }
+  }
+
+  /** 确认后回退这一轮的工作区文件（聊天历史不动），办完重读改动账。 */
+  applyTurnRewind = async (turn: number): Promise<void> => {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    try {
+      await this.core.request('review.applyTurnRewind', { threadId, turn })
+      await this.refreshTurnChanges(threadId)
+    } catch (error) {
+      this.notify(`撤销失败：${stringify(error)}`, 'error')
+    }
+  }
+
+  /** 回合改动条里点一个文件：向 review 取这一轮改前/改后的正文，开进右坞的文件预览格做 diff。 */
+  openTurnDiff = async (turn: number, path: string): Promise<void> => {
+    const threadId = this.activeThreadId()
+    if (threadId === null || this.currentWorkspace() === null) return
+    try {
+      const patch = await this.core.request<{
+        readonly before: string | null
+        readonly after: string | null
+        readonly binary: boolean
+      }>('review.turnFilePatch', { threadId, turn, path })
+      if (this.activeThreadId() !== threadId) return
+      this.#ensureFiles()
+      const files = this.files()
+      if (files === null) return
+      files.setTurnDiff({ turn, path, before: patch.before, after: patch.after, binary: patch.binary })
+      this.dockPanel.set('files.viewer')
+      this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
+      this.dockOpen.set(true)
+    } catch (error) {
+      this.notify(`打开改动失败：${stringify(error)}`, 'error')
+    }
   }
 
   /** 切分支：git 成功才算数，成功后重读状态（失败交给应用级错误条）。 */
@@ -1497,6 +1579,8 @@ export class AppData {
     if (thread !== undefined) this.activeWorkspaceId.set(thread.workspaceId)
     const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf)
     this.session.set(session)
+    this.turnChanges.set([])
+    void this.refreshTurnChanges(threadId)
     this.#syncSubagentPanes(threadId)
     this.#reconcileGit()
     await session.start()
@@ -1505,6 +1589,8 @@ export class AppData {
   async closeThread(): Promise<void> {
     this.#disposeSubagentSessions()
     this.#disposeSession()
+    this.#turnChangesSeq += 1
+    this.turnChanges.set([])
     this.activeThreadId.set(null)
     this.session.set(null)
     this.#syncSubagentPanes(null)
@@ -1795,16 +1881,55 @@ export class AppData {
 
   /** 快捷键 conversation.forkThread：整条复制成新线程，刷新名单后打开分支。 */
   async forkThread(): Promise<void> {
+    await this.forkThreadAt()
+  }
+
+  /** 从某一轮分叉：keepTurns = 这一轮的轮号（缺省整条复制）。 */
+  async forkThreadAt(keepTurns?: number): Promise<void> {
     const threadId = this.activeThreadId()
     if (threadId === null) return
     try {
-      const forked = await this.core.request<{ readonly id: string }>('threads.fork', { threadId })
+      const forked = await this.core.request<{ readonly id: string }>('threads.fork', {
+        threadId,
+        ...(keepTurns === undefined ? {} : { keepTurns }),
+      })
       await this.refreshThreads()
       await this.openThread(forked.id)
       this.error.set(null)
     } catch (error) {
       this.error.set(`分支对话失败：${stringify(error)}`)
     }
+  }
+
+  /** 从某一轮重写：留下这一轮之前的历史另开一条，并把这一轮那句话放回输入框（原对话不动）。 */
+  async rewriteThread(turn: number): Promise<void> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    const text = this.session()?.promptOfTurn(turn) ?? ''
+    try {
+      const forked = await this.core.request<{ readonly id: string }>('threads.fork', {
+        threadId,
+        keepTurns: Math.max(0, turn - 1),
+      })
+      await this.refreshThreads()
+      if (text !== '') {
+        this.#drafts.update((held) => new Map(held).set(forked.id, text))
+        this.turnChanges.set([])
+      }
+      await this.openThread(forked.id)
+      this.error.set(null)
+    } catch (error) {
+      this.error.set(`重写对话失败：${stringify(error)}`)
+    }
+  }
+
+  /** 末轮报错后的「重试这一轮」：走会话的 omp `/retry` 命令。 */
+  retryActiveThread = (): void => {
+    const session = this.session()
+    if (session === null) return
+    void session.runRetry().catch((error: unknown) => {
+      this.notify(`重试失败：${stringify(error)}`, 'error')
+    })
   }
 
   /** 启动后首次同时拿到线程表与服务商表时记一行，给启动性能对比留一份现场（只记一次）。 */

@@ -43,6 +43,7 @@ import {
   type TodoItemJSON,
   type UserRow,
 } from './model'
+import type { TurnInfo } from './reply-plan'
 
 type SubmittedAttachment = SubmissionJSON['attachments'][number] & { readonly previewData?: string }
 /** 历史附件图片的本地预览读取（由外壳注入：按 sha256 读 Core 数据根的附件 blob，返回 data URL）。 */
@@ -136,6 +137,8 @@ export class ThreadSession {
   readonly usage = signal<SessionUsageView | undefined>(undefined)
   /** 目标快照：输入卡上方那枚目标胶囊的读数；没有目标为 undefined。 */
   readonly goal = signal<SessionGoalView | undefined>(undefined)
+  /** 命令表里有没有 `/retry`（末轮报错时尾部「重试」按钮的门）。 */
+  readonly retryAvailable = signal(false)
   #transcript = signal<TranscriptState>(emptyState())
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
@@ -181,6 +184,45 @@ export class ThreadSession {
   /** 这条通道最近一次待办清单（状态条的待办胶囊与清单卡读它）。 */
   todoItems = (): readonly TodoItemJSON[] => latestTodoItemsOf(this.#transcript().todos)
 
+  /** 各轮的轮号、状态与用量（回复操作行判分叉与显示 token 用）。 */
+  turnInfos = (): readonly TurnInfo[] => {
+    const transcript = this.#transcript()
+    const out: TurnInfo[] = []
+    for (const [turnId, turn] of transcript.turns) {
+      const state = transcript.turnStates.get(turnId) ?? 'completed'
+      const usage = transcript.turnUsage.get(turnId)
+      out.push({ turn, turnId, state, ...(usage === undefined ? {} : { usage }) })
+    }
+    return out
+  }
+
+  /** 某一轮的提问正文（重写分叉时放回新对话的输入框）。 */
+  promptOfTurn = (turn: number): string => {
+    const row = this.rows().find((candidate) => candidate.kind === 'user' && candidate.turn === turn)
+    return row !== undefined && row.kind === 'user' ? row.text : ''
+  }
+
+  /** 读一次命令表，记下有没有 `/retry`（旧会话没有命令也不影响其它部分）。 */
+  async #refreshCommands(): Promise<void> {
+    if (this.#closed || this.agentId !== 'main') return
+    try {
+      const result = await this.#core.request<{ readonly commands: readonly { readonly name: string }[] }>(
+        'commands.list',
+        { threadId: this.threadId },
+      )
+      if (this.#closed) return
+      this.retryAvailable.set(result.commands.some((command) => command.name === 'retry'))
+    } catch (error) {
+      if (this.#closed) return
+      this.#log.warn('commands list failed', { threadId: this.threadId, error: messageOf(error) })
+    }
+  }
+
+  /** 末轮报错尾部「重试这一轮」：就是 omp 的 `/retry`，由 Core 命令通道执行。 */
+  async runRetry(): Promise<void> {
+    await this.#core.request('commands.run', { threadId: this.threadId, text: '/retry' })
+  }
+
   async start(): Promise<void> {
     if (this.#started || this.#closed) return
     this.#started = true
@@ -192,7 +234,10 @@ export class ThreadSession {
       this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: messageOf(error) })
     }
     /* 控件表与时间线各走一条路：读不到表不该拖垮转录（那一排选择器只是不画）。 */
-    if (this.agentId === 'main') void this.#refreshControls()
+    if (this.agentId === 'main') {
+      void this.#refreshControls()
+      void this.#refreshCommands()
+    }
   }
 
   /**
@@ -437,6 +482,10 @@ export class ThreadSession {
         if (changed.threadId !== this.threadId || changed.usage === undefined) return
         this.usage.set(sessionUsageOf(changed.usage))
       }),
+      core.on('commands.changed', (params) => {
+        const changed = params as { threadId?: string }
+        if (changed.threadId === this.threadId) void this.#refreshCommands()
+      }),
       core.on('core.ready', () => void this.#resubscribe()),
     )
   }
@@ -445,7 +494,10 @@ export class ThreadSession {
     if (this.#closed || !this.#started) return
     this.#epoch = 0
     await this.#subscribe()
-    if (this.agentId === 'main') void this.#refreshControls()
+    if (this.agentId === 'main') {
+      void this.#refreshControls()
+      void this.#refreshCommands()
+    }
   }
 
   async #subscribe(): Promise<void> {

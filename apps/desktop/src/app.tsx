@@ -496,6 +496,13 @@ function threadOf(data: AppData, session: ThreadSession) {
       onCommitGit={data.commitGit}
       onPushGit={data.pushGit}
       onCancelBackgroundTask={data.cancelBackgroundTask}
+      turnChanges={() => data.turnChanges()}
+      onOpenTurnDiff={(turn, path) => void data.openTurnDiff(turn, path)}
+      onPreviewRewind={data.previewTurnRewind}
+      onApplyRewind={data.applyTurnRewind}
+      onFork={(keepTurns) => void data.forkThreadAt(keepTurns)}
+      onRewrite={(turn) => void data.rewriteThread(turn)}
+      onRetry={() => data.retryActiveThread()}
       toolRenderer={automationToolRenderer(data)}
       onSubmit={(text, skills) => void data.sendToActiveThread(text, skills)}
       attachments={() => data.activeAttachments()}

@@ -16,3 +16,14 @@ export {
 } from './timeline/status-bar'
 export { ThreadSession } from './timeline/thread-session'
 export { facetsOf, type ToolFacets, type ToolShape } from './timeline/tool-view'
+export {
+  addedLabel,
+  baseNameOf,
+  describeRewind,
+  directoryOf,
+  fileCountLabel,
+  removedLabel,
+  type TurnChangesFile,
+  type TurnChangesView,
+  type TurnRewindPreview,
+} from './timeline/turn-changes-model'

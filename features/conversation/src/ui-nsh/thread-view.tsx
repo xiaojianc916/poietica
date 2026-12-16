@@ -1,4 +1,4 @@
-import { color, Icon, points, TextField } from '@poietica/design-system/nsh'
+import { AppDialog, Button, ConfirmDialog, color, Icon, points, TextField } from '@poietica/design-system/nsh'
 import { Composer, type ComposerAttachment, type ComposerPastedFile } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
 import {
@@ -33,6 +33,8 @@ import type {
   UserRow,
 } from './timeline/model'
 import { MONO, toolProseStyles } from './timeline/prose-styles'
+import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
+import { endsInError, latestReplyTurn, type ReplyPlan, replyPlansOf } from './timeline/reply-plan'
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
@@ -42,6 +44,8 @@ import { StreamingProse } from './timeline/streaming-prose'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
+import { TurnChangesBar } from './timeline/turn-changes'
+import { describeRewind, type TurnChangesView, type TurnRewindPreview } from './timeline/turn-changes-model'
 
 /*
  * 对话页：40 页头（标题在左）、时间线、底部输入卡。
@@ -116,6 +120,16 @@ export interface ThreadViewProps {
   readonly onCommitGit?: (message: string, stageAll: boolean, push: boolean) => Promise<void>
   readonly onPushGit?: () => Promise<void>
   readonly onCancelBackgroundTask?: (taskId: string) => Promise<boolean>
+  /** 每轮回复下方的文件改动账（review.turnChanges 注入；缺省不画那条）。 */
+  readonly turnChanges?: () => readonly TurnChangesView[]
+  readonly onOpenTurnDiff?: (turn: number, path: string) => void
+  readonly onPreviewRewind?: (turn: number) => Promise<TurnRewindPreview | null>
+  readonly onApplyRewind?: (turn: number) => Promise<void>
+  /** 回复操作：从这一轮分叉 / 从这一轮重写；缺省时对应按钮按原版不可用或隐藏。 */
+  readonly onFork?: (keepTurns: number) => void
+  readonly onRewrite?: (turn: number) => void
+  /** 末轮报错尾部的「重试这一轮」（omp `/retry`）；缺省不画。 */
+  readonly onRetry?: () => void
   readonly workspaceName: string | null
   readonly error: string | null
   readonly draft?: string
@@ -178,6 +192,60 @@ export function ThreadView(props: ThreadViewProps) {
     const current = stateOf(key)
     toolState.update((all) => ({ ...all, [key]: { open: current.open, tab } }))
   }
+  const changesOpen = signal<Readonly<Record<number, boolean>>>({})
+  const rewinding = signal<number | null>(null)
+  const pendingRewind = signal<{
+    readonly turn: number
+    readonly preview: TurnRewindPreview
+    readonly applying: boolean
+  } | null>(null)
+  const alive = signal(true)
+  effect(() => () => alive.set(false))
+  const turnInfos = () => session()?.turnInfos() ?? []
+  const replyPlans = () => replyPlansOf(rows(), turnInfos(), running())
+  const latestReply = () => latestReplyTurn(replyPlans(), turnInfos())
+  const changesFor = (turn: number): TurnChangesView | undefined =>
+    props.turnChanges?.().find((view) => view.turn === turn)
+  const timelineRows = () => groupRows(visibleRows(rows(), sealOpen()))
+  const replyAnchors = () => lastRowKeysOf(timelineRows())
+  const toggleChanges = (turn: number) => {
+    changesOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? false) }))
+  }
+  const requestRewind = (turn: number) => {
+    if (props.onPreviewRewind === undefined || rewinding() !== null || pendingRewind() !== null) return
+    rewinding.set(turn)
+    void props
+      .onPreviewRewind(turn)
+      .then((preview) => {
+        if (!alive() || preview === null) return
+        pendingRewind.set({ turn, preview, applying: false })
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive() && rewinding() === turn) rewinding.set(null)
+      })
+  }
+  const confirmRewind = () => {
+    const pending = pendingRewind()
+    if (pending === null || pending.applying || !pending.preview.canApply || props.onApplyRewind === undefined) return
+    pendingRewind.set({ ...pending, applying: true })
+    void props
+      .onApplyRewind(pending.turn)
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive()) pendingRewind.set(null)
+      })
+  }
+  const cancelRewind = () => {
+    const pending = pendingRewind()
+    if (pending !== null && !pending.applying) pendingRewind.set(null)
+  }
+  const retryVisible = () =>
+    !embedded() &&
+    !running() &&
+    props.onRetry !== undefined &&
+    session()?.retryAvailable() === true &&
+    endsInError(rows())
 
   return (
     <View testID="thread" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
@@ -212,7 +280,7 @@ export function ThreadView(props: ThreadViewProps) {
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <List
           testID="thread-list"
-          each={groupRows(visibleRows(rows(), sealOpen()))}
+          each={timelineRows()}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           ref={(node) => listRef.set(node)}
@@ -236,6 +304,13 @@ export function ThreadView(props: ThreadViewProps) {
                   </View>
                 </View>
               </If>
+              <If when={retryVisible()}>
+                <View style={{ paddingHorizontal: GUTTER }}>
+                  <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
+                    <RetryTurn onRetry={() => props.onRetry?.()} />
+                  </View>
+                </View>
+              </If>
               <View style={{ height: clearance() }} />
             </View>
           )}
@@ -255,6 +330,17 @@ export function ThreadView(props: ThreadViewProps) {
               onHoverTool={(key) => hoveredTool.set(key)}
               toolRenderer={props.toolRenderer}
               onOpenSubagent={props.onOpenSubagent}
+              replyPlans={replyPlans}
+              latestReply={latestReply}
+              replyAnchors={replyAnchors}
+              changesFor={changesFor}
+              changesOpen={changesOpen}
+              rewinding={rewinding}
+              onToggleChanges={toggleChanges}
+              onRewindTurn={requestRewind}
+              onOpenTurnDiff={props.onOpenTurnDiff}
+              onFork={props.onFork}
+              onRewrite={props.onRewrite}
             />
           )}
         </List>
@@ -435,7 +521,78 @@ export function ThreadView(props: ThreadViewProps) {
           </View>
         </Overlay>
       )}
+      <If when={pendingRewind() !== null}>
+        <RewindDialog pending={pendingRewind} onCancel={cancelRewind} onConfirm={confirmRewind} />
+      </If>
     </View>
+  )
+}
+
+function RewindDialog(props: {
+  readonly pending: () => {
+    readonly turn: number
+    readonly preview: TurnRewindPreview
+    readonly applying: boolean
+  } | null
+  readonly onCancel: () => void
+  readonly onConfirm: () => void
+}) {
+  const pending = (): { readonly turn: number; readonly preview: TurnRewindPreview; readonly applying: boolean } =>
+    props.pending() ?? { turn: 0, preview: { safe: [], unsafe: [], canApply: false }, applying: false }
+  const description = (): string => describeRewind(pending().preview)
+  return (
+    <If
+      when={pending().preview.canApply}
+      else={
+        <AppDialog
+          open
+          title="撤销本轮文件改动"
+          testID="turn-rewind-dialog"
+          onOpenChange={(event) => {
+            if (!event.open) props.onCancel()
+          }}
+          style={{
+            maxWidth: 448,
+            padding: 20,
+            gap: 20,
+            borderWidth: 0,
+            backgroundColor: color('popover'),
+            boxShadow: '0 20px 40px rgb(0 0 0 / 20%)',
+          }}
+        >
+          <View style={{ gap: 10 }}>
+            <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: '600', color: color('foreground') }}>
+              撤销本轮文件改动
+            </Text>
+            <Text style={{ fontSize: 14, lineHeight: 24, color: color('muted-foreground') }}>{description()}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+            <Button
+              testID="turn-rewind-blocked-cancel"
+              onPress={props.onCancel}
+              variant="ghost"
+              style={{ boxShadow: 'none' }}
+            >
+              <Text>取消</Text>
+            </Button>
+            <Button testID="turn-rewind-blocked-confirm" disabled style={{ boxShadow: 'none' }}>
+              <Text>撤销</Text>
+            </Button>
+          </View>
+        </AppDialog>
+      }
+    >
+      <ConfirmDialog
+        open
+        testID="turn-rewind-dialog"
+        title="撤销本轮文件改动"
+        description={description()}
+        confirmLabel="撤销"
+        busy={pending().applying}
+        onConfirm={props.onConfirm}
+        onClose={props.onCancel}
+      />
+    </If>
   )
 }
 
@@ -1337,7 +1494,7 @@ function codeOnlyStyles() {
   }
 }
 
-interface ToolRowProps {
+interface ToolContentProps {
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
   readonly sealOpen: () => Readonly<Record<number, boolean>>
@@ -1351,51 +1508,115 @@ interface ToolRowProps {
   readonly onOpenSubagent?: ThreadViewProps['onOpenSubagent']
 }
 
+interface ToolRowProps extends ToolContentProps {
+  readonly replyPlans: () => ReadonlyMap<number, ReplyPlan>
+  readonly latestReply: () => number | null
+  readonly replyAnchors: () => ReadonlySet<string>
+  readonly changesFor: (turn: number) => TurnChangesView | undefined
+  readonly changesOpen: () => Readonly<Record<number, boolean>>
+  readonly rewinding: () => number | null
+  readonly onToggleChanges: (turn: number) => void
+  readonly onRewindTurn: (turn: number) => void
+  readonly onOpenTurnDiff?: (turn: number, path: string) => void
+  readonly onFork?: (keepTurns: number) => void
+  readonly onRewrite?: (turn: number) => void
+}
+
+function rowTurnOf(row: TimelineRow): number {
+  return row.kind === 'group' ? (row.tools[0]?.turn ?? 0) : row.turn
+}
+
+/** 每个轮次在渲染行序列里的最后一行键：回复操作行与文件账挂在这一行下面。 */
+function lastRowKeysOf(rows: readonly TimelineRow[]): ReadonlySet<string> {
+  const last = new Map<number, string>()
+  for (const row of rows) {
+    const turn = rowTurnOf(row)
+    if (turn > 0) last.set(turn, row.key)
+  }
+  return new Set(last.values())
+}
+
 function TranscriptRow(
   props: ToolRowProps & {
     readonly row: TimelineRow
   },
 ) {
+  const turn = () => rowTurnOf(props.row)
+  const plan = () => props.replyPlans().get(turn())
+  const anchored = () => props.replyAnchors().has(props.row.key)
+  const changes = () => props.changesFor(turn())
+  const host = () => anchored() && plan() !== undefined
   return (
     <View style={{ width: '100%', paddingHorizontal: GUTTER, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: GRID }}>
         {/* 用 If 而不是三元：三元在每次 row 更新时重建元素，会把过程组 / 流式子组件连同动画状态一起重挂。 */}
-        <If
-          when={isGroup(props.row)}
-          else={
-            <RowBody
-              row={props.row as Row}
-              toolState={props.toolState}
-              hoveredTool={props.hoveredTool}
-              sealOpen={props.sealOpen}
-              subagents={props.subagents}
-              onOpenImage={props.onOpenImage}
-              onToggleSeal={props.onToggleSeal}
-              onToggleTool={props.onToggleTool}
-              onChooseToolTab={props.onChooseToolTab}
-              onHoverTool={props.onHoverTool}
-              toolRenderer={props.toolRenderer}
-              onOpenSubagent={props.onOpenSubagent}
-            />
-          }
-        >
-          <ProcessGroupRow
-            group={props.row as ProcessGroup}
-            toolState={props.toolState}
-            hoveredTool={props.hoveredTool}
-            subagents={props.subagents}
-            onOpenImage={props.onOpenImage}
-            onToggleTool={props.onToggleTool}
-            onChooseToolTab={props.onChooseToolTab}
-            onHoverTool={props.onHoverTool}
-            sealOpen={props.sealOpen}
-            onToggleSeal={props.onToggleSeal}
-            toolRenderer={props.toolRenderer}
-            onOpenSubagent={props.onOpenSubagent}
-          />
+        <If when={host()} else={<TimelineRowContent {...props} />}>
+          <ReplyActionHost
+            plan={() => plan()!}
+            latest={() => props.latestReply() === turn()}
+            onFork={props.onFork}
+            onRewrite={props.onRewrite}
+          >
+            {() => (
+              <>
+                <TimelineRowContent {...props} />
+                <If when={changes() !== undefined}>
+                  <TurnChangesBar
+                    view={() => changes()!}
+                    expanded={() => props.changesOpen()[turn()] === true}
+                    busy={() => props.rewinding() === turn()}
+                    onToggle={() => props.onToggleChanges(turn())}
+                    onRewind={() => props.onRewindTurn(turn())}
+                    {...(props.onOpenTurnDiff === undefined
+                      ? {}
+                      : { onOpenDiff: (path: string) => props.onOpenTurnDiff?.(turn(), path) })}
+                  />
+                </If>
+              </>
+            )}
+          </ReplyActionHost>
         </If>
       </View>
     </View>
+  )
+}
+
+function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow }) {
+  return (
+    <If
+      when={isGroup(props.row)}
+      else={
+        <RowBody
+          row={props.row as Row}
+          toolState={props.toolState}
+          hoveredTool={props.hoveredTool}
+          sealOpen={props.sealOpen}
+          subagents={props.subagents}
+          onOpenImage={props.onOpenImage}
+          onToggleSeal={props.onToggleSeal}
+          onToggleTool={props.onToggleTool}
+          onChooseToolTab={props.onChooseToolTab}
+          onHoverTool={props.onHoverTool}
+          toolRenderer={props.toolRenderer}
+          onOpenSubagent={props.onOpenSubagent}
+        />
+      }
+    >
+      <ProcessGroupRow
+        group={props.row as ProcessGroup}
+        toolState={props.toolState}
+        hoveredTool={props.hoveredTool}
+        subagents={props.subagents}
+        onOpenImage={props.onOpenImage}
+        onToggleTool={props.onToggleTool}
+        onChooseToolTab={props.onChooseToolTab}
+        onHoverTool={props.onHoverTool}
+        sealOpen={props.sealOpen}
+        onToggleSeal={props.onToggleSeal}
+        toolRenderer={props.toolRenderer}
+        onOpenSubagent={props.onOpenSubagent}
+      />
+    </If>
   )
 }
 
@@ -1407,7 +1628,7 @@ function TranscriptRow(
  * 左裁剪 + 单行省略表达同一条「最新在右」；逐字滚动见 refactor-log 的偏差记录）。
  */
 function ProcessGroupRow(
-  props: ToolRowProps & {
+  props: ToolContentProps & {
     readonly group: ProcessGroup
   },
 ) {
@@ -1561,7 +1782,7 @@ function diffCount(tool: ToolRow, which: 'add' | 'del'): number {
   return total
 }
 
-function RowBody(props: ToolRowProps & { readonly row: Row }) {
+function RowBody(props: ToolContentProps & { readonly row: Row }) {
   /*
    * List 会复用格子，组件体只跑一次：这里不再 `const row = props.row` / `switch (row.kind)` 冻住首帧。
    * 每一支都在响应式绑定里读 props.row，换行（或同一个键下从思考变成工具）时自然切到新内容。

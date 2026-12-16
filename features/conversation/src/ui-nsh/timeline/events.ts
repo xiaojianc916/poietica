@@ -3,7 +3,18 @@
  * 行按 key 原地改写：同一条消息的流式追加不会换行，气泡不闪。
  */
 
-import type { Frame, InteractionJSON, ItemJSON, Row, SealRow, TaskJSON, TodoJSON, TurnJSON } from './model'
+import type {
+  Frame,
+  InteractionJSON,
+  ItemJSON,
+  Row,
+  SealRow,
+  TaskJSON,
+  TodoJSON,
+  TranscriptUsageJSON,
+  TurnJSON,
+  TurnState,
+} from './model'
 import { compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage } from './model'
 
 export interface TimelineEvent {
@@ -26,6 +37,7 @@ export interface TimelineEvent {
   readonly runId?: string
   readonly outcome?: string
   readonly durationMs?: number
+  readonly usage?: TranscriptUsageJSON
   readonly error?: string
 }
 
@@ -33,31 +45,64 @@ export interface TranscriptState {
   readonly rows: readonly Row[]
   readonly turns: ReadonlyMap<string, number>
   readonly turnOfFrame: ReadonlyMap<string, string>
+  readonly turnStates: ReadonlyMap<string, TurnState>
+  readonly turnUsage: ReadonlyMap<string, TranscriptUsageJSON>
   readonly tasks: ReadonlyMap<string, TaskJSON>
   readonly todos: ReadonlyMap<string, TodoJSON>
 }
 
 export function emptyState(): TranscriptState {
-  return { rows: [], turns: new Map(), turnOfFrame: new Map(), tasks: new Map(), todos: new Map() }
+  return {
+    rows: [],
+    turns: new Map(),
+    turnOfFrame: new Map(),
+    turnStates: new Map(),
+    turnUsage: new Map(),
+    tasks: new Map(),
+    todos: new Map(),
+  }
+}
+
+interface TurnCollections {
+  readonly turns: Map<string, number>
+  readonly turnOfFrame: Map<string, string>
+  readonly turnStates: Map<string, TurnState>
+  readonly turnUsage: Map<string, TranscriptUsageJSON>
+}
+
+function collectTurns(items: PageJSON['items']): TurnCollections {
+  const turns = new Map<string, number>()
+  const turnOfFrame = new Map<string, string>()
+  const turnStates = new Map<string, TurnState>()
+  const turnUsage = new Map<string, TranscriptUsageJSON>()
+  for (const item of items) {
+    if (item.kind !== 'turn') continue
+    turns.set(item.turnId, item.ordinal)
+    turnStates.set(item.turnId, item.state)
+    if (item.usage !== undefined) turnUsage.set(item.turnId, item.usage)
+    for (const step of item.steps) {
+      for (const frame of step.frames) turnOfFrame.set(frame.frameId, item.turnId)
+    }
+  }
+  return { turns, turnOfFrame, turnStates, turnUsage }
 }
 
 /** 快照整份替换。 */
 export function stateFromPage(page: PageJSON): TranscriptState {
-  const turns = new Map<string, number>()
-  const turnOfFrame = new Map<string, string>()
+  const collected = collectTurns(page.items)
   const tasks = new Map<string, TaskJSON>()
   const todos = new Map<string, TodoJSON>()
-  for (const item of page.items) {
-    if (item.kind === 'turn') {
-      turns.set(item.turnId, item.ordinal)
-      for (const step of item.steps) {
-        for (const frame of step.frames) turnOfFrame.set(frame.frameId, item.turnId)
-      }
-    }
-  }
   for (const task of page.tasks ?? []) tasks.set(task.taskId, task)
   for (const todo of page.todos ?? []) todos.set(todo.todoId, todo)
-  return { rows: rowsFromPage(page), turns, turnOfFrame, tasks, todos }
+  return {
+    rows: rowsFromPage(page),
+    turns: collected.turns,
+    turnOfFrame: collected.turnOfFrame,
+    turnStates: collected.turnStates,
+    turnUsage: collected.turnUsage,
+    tasks,
+    todos,
+  }
 }
 
 function upsert(rows: readonly Row[], row: Row): Row[] {
@@ -179,6 +224,24 @@ function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
   return { ...state, rows: next }
 }
 
+/** 一轮结束：先记下这一轮的状态与用量（没有过程的轮也有终局），再按需插入封条。 */
+function runCompletedEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const turnId = event.runId
+  if (turnId === undefined) return state
+  const marked: TranscriptState = {
+    ...state,
+    turnStates: new Map(state.turnStates).set(turnId, turnStateOfOutcome(event.outcome)),
+    turnUsage: event.usage === undefined ? state.turnUsage : new Map(state.turnUsage).set(turnId, event.usage),
+  }
+  return sealEvent(marked, event)
+}
+
+function turnStateOfOutcome(outcome: string | undefined): TurnState {
+  if (outcome === 'failed' || outcome === 'error') return 'failed'
+  if (outcome === 'interrupted' || outcome === 'aborted' || outcome === 'cancelled') return 'cancelled'
+  return 'completed'
+}
+
 /** 一轮结束：在用户气泡后面插入封条，过程行从此折在它下面（Electron 的 TurnSeal）。 */
 function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const turnId = event.runId
@@ -258,13 +321,15 @@ function runStartedEvent(state: TranscriptState, event: TimelineEvent): Transcri
   const run = event.run
   if (run === undefined || run.kind !== 'turn') return state
   const turns = new Map(state.turns).set(run.turnId, run.ordinal)
+  const turnStates = new Map(state.turnStates).set(run.turnId, run.state)
+  const turnUsage = run.usage === undefined ? state.turnUsage : new Map(state.turnUsage).set(run.turnId, run.usage)
   const row = userRowOf(run)
   return {
+    ...state,
     rows: row === undefined ? state.rows : upsert(state.rows, row),
     turns,
-    turnOfFrame: state.turnOfFrame,
-    tasks: state.tasks,
-    todos: state.todos,
+    turnStates,
+    turnUsage,
   }
 }
 
@@ -306,7 +371,7 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
     case 'item.removed':
       return event.ids === undefined ? state : { ...state, rows: remove(state.rows, event.ids) }
     case 'run.completed':
-      return sealEvent(state, event)
+      return runCompletedEvent(state, event)
     case 'interaction.requested':
     case 'interaction.resolved':
       return interactionEvent(state, event)
