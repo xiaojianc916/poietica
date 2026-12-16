@@ -8,8 +8,10 @@
     "./core": "./src/core/index.ts",
     "./host": "./src/host/index.ts",
     "./ui": "./src/ui/index.tsx",
+    "./picker-runtime": "./src/host/picker-runtime.ts",
     "./ui-nsh": "./src/ui-nsh/browser-page.tsx",
-    "./ui-nsh/runtime": "./src/ui-nsh/browser-runtime.ts"
+    "./ui-nsh/runtime": "./src/ui-nsh/browser-runtime.ts",
+    "./ui-nsh/pick": "./src/ui-nsh/pick-delivery.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

@@ -61,6 +61,8 @@ export interface ComposerProps {
   /** 这条输入属于哪条线程：换线程时把编辑器内容换成那一条的草稿。 */
   readonly threadId?: string | null
   readonly draft?: string
+  /** 外部改了草稿（例如浏览器拾取把评论写进来）时递增，让编辑器同步正文而不在打字中重置光标。 */
+  readonly draftRevision?: () => number
   /**
    * 工具条那张控件表（模型 / 档位 / 批准方式 / 计划 / 目标）。
    * **传取值函数**：组件只跑一次，值当 props 传进来会冻在首帧（Core 还没就绪时是空表）。
@@ -146,6 +148,16 @@ export function Composer(props: ComposerProps) {
   plugin.capturing = true
   const editor = createRichEditor({ content: props.draft ?? '', extensions: composerExtensions(), plugins: [plugin] })
   editor.on('update', () => {
+    syncDraft()
+  })
+
+  /* 外部写草稿（浏览器拾取元素）走修订号：只有修订号变了才换编辑器正文，打字时的 prop 回流不碰光标。 */
+  let handledDraftRevision = props.draftRevision?.() ?? 0
+  effect(() => {
+    const revision = props.draftRevision?.() ?? 0
+    if (revision === handledDraftRevision) return
+    handledDraftRevision = revision
+    editor.setContent(props.draft ?? '', 'text')
     syncDraft()
   })
 

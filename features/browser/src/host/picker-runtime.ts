@@ -7,7 +7,10 @@
 export interface PickerRuntimeArgs {
   readonly token: string
   readonly theme: 'light' | 'dark'
-  readonly callbackUrl: string
+  /** Electron 宿主：把结果导航到这个回调地址，由宿主拦截。 */
+  readonly callbackUrl?: string
+  /** NSH 宿主：把结果经 `window.nsh.postMessage` 交回页面外。 */
+  readonly postMessage?: boolean
 }
 
 export function pickerRuntime(args: PickerRuntimeArgs): void {
@@ -1237,6 +1240,24 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       ).join('\n')
     }
 
+    /** 把结果交回宿主：NSH 经 window.nsh.postMessage，Electron 宿主经回调地址导航。 */
+    private emit(payload: Record<string, string>): boolean {
+      const bridge = (window as unknown as { nsh?: { postMessage?: (data: string) => void } }).nsh
+      if (args.postMessage === true && typeof bridge?.postMessage === 'function') {
+        bridge.postMessage(JSON.stringify(payload))
+        return true
+      }
+      if (args.callbackUrl === undefined || args.callbackUrl === '') {
+        return false
+      }
+      const target = new URL(args.callbackUrl)
+      for (const [key, value] of Object.entries(payload)) {
+        target.searchParams.set(key, value)
+      }
+      location.assign(target.toString())
+      return true
+    }
+
     private compose(selected: Element): string {
       return [
         '# 所选元素',
@@ -1278,15 +1299,21 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       this.note('正在收集元素上下文…')
 
       try {
-        const target = new URL(args.callbackUrl)
-        target.searchParams.set('token', token)
-        target.searchParams.set('kind', 'submitted')
-        target.searchParams.set('submission', submission)
-        target.searchParams.set('elementType', selected.tagName.toLowerCase())
-        target.searchParams.set('comment', this.comment?.value.trim() ?? '')
-        target.searchParams.set('report', this.compose(selected))
+        const sent = this.emit({
+          token,
+          kind: 'submitted',
+          submission,
+          elementType: selected.tagName.toLowerCase(),
+          comment: this.comment?.value.trim() ?? '',
+          report: this.compose(selected),
+        })
+        if (!sent) {
+          this.busy = false
+          this.arm(true)
+          this.fail('没有可用的宿主回调')
+          return
+        }
         this.teardown()
-        location.assign(target.toString())
       } catch (cause) {
         this.busy = false
         this.arm(true)
@@ -1301,11 +1328,8 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
         return
       }
 
-      const target = new URL(args.callbackUrl)
-      target.searchParams.set('token', this.token)
-      target.searchParams.set('kind', 'cancelled')
+      this.emit({ token: this.token, kind: 'cancelled' })
       this.teardown()
-      location.assign(target.toString())
     }
 
     private note(message: string): void {

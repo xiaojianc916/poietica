@@ -6,8 +6,8 @@ import type { BrowserRuntime } from './browser-runtime'
  * 浏览器工具栏右端的「更多操作」菜单（照 `ui/overflow-menu.tsx`）。
  * 原版菜单里那些浏览器命令（查找、打印、设备工具栏、截图、凭据、下载、历史、清数据、设置）
  * 在 Electron 宿主里本来就没接（commands 传空对象，全部禁用，title「此命令尚未接入」）；
- * 这里同样画出来并禁用，保持卡面与行清单一致。缩放行与拾取按钮在当前 nsh WebView 没有对应能力
- * （WebViewRef 无 setZoom，拾取依赖 Electron 宿主隔离世界脚本），不摆假控件，记在 refactor-log 偏差里。
+ * 这里同样画出来并禁用，保持卡面与行清单一致。缩放行仍因 nsh WebViewRef 无 setZoom 而不摆假控件，
+ * 记在 refactor-log 偏差里；拾取按钮已按原版摆回工具栏（BrowserPage 的 browser-pick）。
  * 真正可用的是「最近关闭」：从 BrowserRuntime.recentlyClosed 读，点了重开。
  */
 

@@ -28,6 +28,7 @@ export const KEYMAP_COMMANDS: readonly KeymapCommand[] = [
   { id: 'browser.toggle', title: '切换浏览器面板', category: '浏览器', defaultKey: 'Ctrl+Shift+B' },
   { id: 'browser.newTab', title: '新建浏览器标签页', category: '浏览器', defaultKey: null },
   { id: 'browser.focusAddress', title: '聚焦地址栏', category: '浏览器', defaultKey: 'Ctrl+Shift+L' },
+  { id: 'browser.pickElement', title: '拾取网页元素', category: '浏览器', defaultKey: null },
   { id: 'platform.openDevtools', title: '打开开发者工具', category: '应用', defaultKey: 'Ctrl+Shift+I' },
   { id: 'platform.openDataFolder', title: '打开数据文件夹', category: '应用', defaultKey: null },
   { id: 'extensions.installSkillFromFolder', title: '从文件夹安装技能', category: '技能', defaultKey: null },

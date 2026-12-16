@@ -413,6 +413,11 @@ function keymapAction(
         if (!browserVisible(data)) return
         browsers.focusAddress()
       }
+    case 'browser.pickElement':
+      return () => {
+        if (!browserVisible(data)) return
+        if (!browsers.startPick()) data.notify('请先打开一个网页，再拾取元素')
+      }
     case 'workspaces.open':
       return () => void data.openWorkspaceFromDialog()
     case 'workspaces.isolate':
@@ -449,6 +454,20 @@ function browserVisible(data: AppData): boolean {
   return data.dockOpen() && data.dockPanel() === 'browser'
 }
 
+/* 浏览器面板（整页或右坞共用）：元素拾取结果交给 AppData 落进草稿，注入/页面失败走提示。 */
+function browserOf(data: AppData, browsers: BrowserRuntime) {
+  return (
+    <BrowserPage
+      runtime={browsers}
+      onPickElement={(picked) => void data.deliverPickedElement(picked)}
+      onReport={(message, cause) => {
+        logger.warn(message, cause === undefined ? {} : { error: String(cause) })
+        data.notify(message, 'error')
+      }}
+    />
+  )
+}
+
 function mainOf(data: AppData, browsers: BrowserRuntime) {
   const session = data.activeThreadId() === null ? null : data.session()
   if (session !== null) return threadOf(data, session)
@@ -458,7 +477,7 @@ function mainOf(data: AppData, browsers: BrowserRuntime) {
   if (surface === 'review') return reviewOf(data)
   if (surface === 'files') return filesOf(data)
   if (surface === 'usage') return usageOf(data)
-  if (surface === 'browser') return <BrowserPage runtime={browsers} />
+  if (surface === 'browser') return browserOf(data, browsers)
   if (surface === 'automations') return automationsOf(data)
   return homeOf(data)
 }
@@ -494,6 +513,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       workspacePath={data.currentWorkspace()?.path ?? null}
       error={data.error()}
       draft={data.draft()}
+      draftRevision={() => data.draftRevision()}
       pinned={thread?.pinned === true}
       sessionId={thread?.sessionId ?? null}
       renameRequest={() => data.renameRequest()}
@@ -679,7 +699,7 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
   if (panel === 'browser') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <BrowserPage runtime={browsers} />
+        {browserOf(data, browsers)}
       </View>
     )
   }
@@ -941,6 +961,9 @@ function homeOf(data: AppData) {
       onCreateBranch={(branch) => void data.createBranch(branch)}
       onOpenSettings={() => data.navigate('settings')}
       onSend={(text, skills) => void data.startThread(text, skills)}
+      draft={data.homeDraft()}
+      draftRevision={() => data.draftRevision()}
+      onDraftChange={(text) => data.setHomeDraft(text)}
     />
   )
 }

@@ -13,6 +13,7 @@ import {
 import type { AutomationOpenRequest } from '@poietica/feature-automations/ui-nsh'
 import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
 import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui-nsh/view'
+import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui-nsh/pick'
 import {
   type ComposerPastedFile,
   type ControlsPayload,
@@ -211,6 +212,10 @@ export class AppData {
   /** 加号面板的「技能」与「MCP」组（名册另存两份轻表，面板只读这两格）。 */
   readonly paletteSkills = signal<readonly PaletteSkill[]>([])
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
+  /** 入口页正文草稿：浏览器拾取等外部写入口经修订号同步进输入框。 */
+  readonly homeDraft = signal('')
+  /** 外部改了当前输入卡正文（拾取写入 / 发送清空）时递增，Composer 据此重设编辑器内容。 */
+  readonly draftRevision = signal(0)
   /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   /** 每条线程（以及入口页 HOME_ATTACHMENT_KEY）未发送的附件；键在发送成功后删除。 */
@@ -1279,6 +1284,7 @@ export class AppData {
         skills,
       )
       this.#setAttachments(HOME_ATTACHMENT_KEY, [])
+      this.homeDraft.set('')
     } catch (error) {
       this.error.set(`提交失败：${stringify(error)}`)
     }
@@ -1626,6 +1632,49 @@ export class AppData {
     void this.core
       .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
       .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
+  }
+
+  setHomeDraft = (text: string): void => {
+    this.homeDraft.set(text)
+  }
+
+  /**
+   * 浏览器拾取结果交付：报告入库为当前草稿的附件，评论写进正文；submission=send 直接发送。
+   * 没有活动对话时先回入口页，落到入口草稿。
+   */
+  async deliverPickedElement(picked: PickedElementView): Promise<void> {
+    if (this.activeThreadId() === null && this.surface() !== 'home') this.navigate('home')
+    const threadId = this.activeThreadId()
+    const key = threadId ?? HOME_ATTACHMENT_KEY
+    const bumpDraft = (): void => {
+      this.draftRevision.update((value) => value + 1)
+    }
+    await deliverPickedElement(picked, {
+      addReport: async (name, mime, bytes) => {
+        await this.#importAttachments(key, [{ name, mime, bytes }])
+      },
+      currentDraft: () => (threadId === null ? this.homeDraft() : this.draft()),
+      setDraft: (text) => {
+        if (threadId === null) {
+          this.homeDraft.set(text)
+          bumpDraft()
+          return
+        }
+        this.setDraft(text)
+        bumpDraft()
+      },
+      send: async (text) => {
+        if (threadId === null) {
+          await this.startThread(text)
+          return
+        }
+        await this.sendToActiveThread(text)
+      },
+      reportError: (message, cause) => {
+        logger.warn(message, cause === undefined ? {} : { error: stringify(cause) })
+        this.notify(message, 'error')
+      },
+    })
   }
 
   /* 附件草稿：入口页用 HOME_ATTACHMENT_KEY，对话页用线程号；名单按 key 独立，切线程/回入口都不串。 */

@@ -137,6 +137,7 @@ export interface ThreadViewProps {
   readonly workspaceName: string | null
   readonly error: string | null
   readonly draft?: string
+  readonly draftRevision?: () => number
   readonly onDraftChange?: (text: string) => void
   readonly toolRenderer?: ToolCardRenderer
   /* 页头标题菜单（原版 ThreadTitleMenu）：动作缺省就不画那一项，绝不摆空按钮。 */
@@ -518,6 +519,7 @@ export function ThreadView(props: ThreadViewProps) {
                 showContext={false}
                 threadId={props.session?.threadId ?? null}
                 draft={props.draft ?? ''}
+                draftRevision={props.draftRevision}
                 controls={() => session()?.controls() ?? []}
                 controlsPending={() => session()?.controlsPending() ?? true}
                 usage={() => session()?.usage()}

@@ -1,4 +1,5 @@
 import { signal, type WebViewNavigation } from 'nsh'
+import { decodePickerMessage, type PickedElementView } from './picker-message'
 
 /*
  * 浏览器面板的标签状态：每枚标签独立的地址草稿、已提交 URL、标题、加载与错误。
@@ -22,6 +23,13 @@ export interface BrowserTab {
 export interface ClosedBrowserTab {
   readonly url: string
   readonly title: string
+}
+
+export interface BrowserPickCommand {
+  readonly seq: number
+  readonly tabId: string
+  readonly token: string
+  readonly mode: 'start' | 'cancel'
 }
 
 const RECENTLY_CLOSED_MAX = 10
@@ -48,7 +56,13 @@ export class BrowserRuntime {
   /** 「聚焦地址栏」命令的请求序号（只对当前显示中的浏览器面板生效）。 */
   readonly focusRequest = signal(0)
   readonly recentlyClosed = signal<readonly ClosedBrowserTab[]>([])
+  /** 面板据此对当前 WebView 注入/取消拾取脚本；每发一条命令序号 +1。 */
+  readonly pickCommand = signal<BrowserPickCommand | null>(null)
+  /** 正在拾取的标签（同时只租给一枚标签，与旧宿主一致）。 */
+  readonly pickingTabId = signal<string | null>(null)
   #serial = 0
+  #pickSeq = 0
+  #pickToken: string | null = null
 
   readonly active = (): BrowserTab | null => {
     const id = this.activeId()
@@ -57,6 +71,7 @@ export class BrowserRuntime {
   }
 
   newTab(): string {
+    this.cancelPick()
     this.#serial += 1
     const id = `browser-${String(this.#serial)}`
     const tab: BrowserTab = {
@@ -76,13 +91,16 @@ export class BrowserRuntime {
   }
 
   select(id: string): void {
-    if (this.tabs().some((tab) => tab.id === id)) this.activeId.set(id)
+    if (!this.tabs().some((tab) => tab.id === id)) return
+    if (this.pickingTabId() !== null && this.pickingTabId() !== id) this.cancelPick()
+    this.activeId.set(id)
   }
 
   close(id: string): void {
     const closing = this.tabs().find((tab) => tab.id === id)
     const held = this.tabs().filter((tab) => tab.id !== id)
     if (closing === undefined || held.length === this.tabs().length) return
+    if (this.pickingTabId() === id) this.cancelPick()
     if (closing.url !== '') {
       this.recentlyClosed.update((recent) =>
         [{ url: closing.url, title: closing.title }, ...recent].slice(0, RECENTLY_CLOSED_MAX),
@@ -129,11 +147,13 @@ export class BrowserRuntime {
   go(id: string, raw: string): void {
     const url = normalizeUrl(raw)
     if (url === '') return
+    if (this.pickingTabId() === id) this.cancelPick()
     this.#patch(id, { address: url, url, title: titleFor(url, ''), loading: true, error: null, editing: false })
   }
 
   /** 刷新：先标回装载中（后续导航事件会纠正）。 */
   reload(id: string): void {
+    if (this.pickingTabId() === id) this.cancelPick()
     this.#patch(id, { loading: true, error: null })
   }
 
@@ -171,5 +191,59 @@ export class BrowserRuntime {
 
   focusAddress(): void {
     this.focusRequest.update((value) => value + 1)
+  }
+
+  isPicking(id: string): boolean {
+    return this.pickingTabId() === id
+  }
+
+  /** 在当前活动标签上开始拾取（空白标签不能开始）；已有拾取会被新租约顶掉。 */
+  startPick(): boolean {
+    const tab = this.active()
+    if (tab === null || tab.url === '') return false
+    this.#pickSeq += 1
+    const token = crypto.randomUUID()
+    this.#pickToken = token
+    this.pickingTabId.set(tab.id)
+    this.pickCommand.set({ seq: this.#pickSeq, tabId: tab.id, token, mode: 'start' })
+    return true
+  }
+
+  /** 工具栏按钮的两态：正在拾取就取消，否则开始。 */
+  togglePick(): boolean {
+    const tab = this.active()
+    if (tab === null || tab.url === '') return false
+    if (this.pickingTabId() === tab.id) {
+      this.cancelPick()
+      return true
+    }
+    return this.startPick()
+  }
+
+  cancelPick(): void {
+    const tabId = this.pickingTabId()
+    if (tabId === null) return
+    this.#pickSeq += 1
+    this.#pickToken = null
+    this.pickingTabId.set(null)
+    this.pickCommand.set({ seq: this.#pickSeq, tabId, token: '', mode: 'cancel' })
+  }
+
+  /** 页面里拾取脚本发回的结果：只认当前租约的 token；取消或旧消息返回 null。 */
+  receivePickMessage(tabId: string, raw: string): PickedElementView | null {
+    if (this.pickingTabId() !== tabId) return null
+    const outcome = decodePickerMessage(raw)
+    if (outcome === null || this.#pickToken === null || outcome.token !== this.#pickToken) return null
+    this.#pickToken = null
+    this.pickingTabId.set(null)
+    if (outcome.kind === 'cancelled') return null
+    const tab = this.tabs().find((row) => row.id === tabId)
+    return {
+      url: tab?.url ?? '',
+      submission: outcome.submission,
+      elementType: outcome.elementType,
+      comment: outcome.comment,
+      report: outcome.report,
+    }
   }
 }

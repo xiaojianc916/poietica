@@ -56,6 +56,8 @@ test('browser toolbar geometry, empty state and address submit', async () => {
   expect(app.accessibility('label:后退')?.disabled).toBe(true)
   expect(app.accessibility('label:前进')?.disabled).toBe(true)
   expect(app.accessibility('label:刷新')?.disabled).toBe(true)
+  expect(app.layout('id:browser-pick')).toMatchObject({ width: 24, height: 24 })
+  expect(app.accessibility('label:选择网页元素')?.disabled).toBe(true)
 
   /* 更多操作菜单：行清单与原版一致（命令全禁用），没有最近关闭时给占位行。 */
   await app.press('label:更多操作')

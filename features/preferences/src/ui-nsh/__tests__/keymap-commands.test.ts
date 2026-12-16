@@ -25,6 +25,7 @@ test('keymap table mirrors the original command ids, labels and defaults', () =>
   expect(ids).toContain('browser.toggle')
   expect(ids).toContain('browser.newTab')
   expect(ids).toContain('browser.focusAddress')
+  expect(ids).toContain('browser.pickElement')
   expect(ids).toContain('platform.openDevtools')
   expect(ids).toContain('platform.openDataFolder')
   expect(ids).toContain('extensions.installSkillFromFolder')

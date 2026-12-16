@@ -46,6 +46,9 @@ export interface HomeProps {
   readonly onCreateBranch: (branch: string) => void
   readonly onOpenSettings: () => void
   readonly onSend: (text: string, skills?: readonly string[]) => void
+  readonly draft?: string
+  readonly draftRevision?: () => number
+  readonly onDraftChange?: (text: string) => void
   readonly focusRequest?: () => number
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
@@ -104,6 +107,9 @@ export function Home(props: HomeProps) {
               onSelectBranch={props.onSelectBranch}
               onCreateBranch={props.onCreateBranch}
               onSubmit={props.onSend}
+              draft={props.draft ?? ''}
+              draftRevision={props.draftRevision}
+              onDraftChange={props.onDraftChange}
               focusRequest={props.focusRequest}
               attachments={props.attachments}
               onAddAttachments={props.onAddAttachments}
