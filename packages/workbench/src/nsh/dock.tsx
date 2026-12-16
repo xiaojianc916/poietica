@@ -35,6 +35,8 @@ export interface DockTabItem {
   readonly id: string
   readonly title: string
   readonly icon: IconName
+  /** 自定义标签记号（子代理标签画瓦片脸）；给了它就不画 icon。 */
+  readonly iconNode?: () => JSX.Element
 }
 
 export interface DockOffer {
@@ -291,7 +293,13 @@ function DockTab(props: {
           <Icon name="X" color={color('foreground')} />
         </If>
         <If when={!hoveringIcon()}>
-          <Icon name={props.tab.icon} color={color('foreground')} />
+          {() =>
+            props.tab.iconNode === undefined ? (
+              <Icon name={props.tab.icon} color={color('foreground')} />
+            ) : (
+              props.tab.iconNode()
+            )
+          }
         </If>
       </View>
       <Text

@@ -1419,3 +1419,17 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **装配**：`ThreadView` 的输入卡容器内在 `ExtraBars` 之前挂 `GoalStatusBar`（传 `session()?.goal()` 与 pause/resume 回调）。
 - **测试**：`apps/desktop/goal-status.test.tsx` 3 条 + 夹具 `src/spikes/goal-status-app.tsx`（胶囊文案/32 高/秒针走动、展开卡与暂停→继续、失败红字后仍可再按、`controls.changed` 置完成后胶囊退场）。**未迁**：状态栏里其余胶囊（Git 变更 / 待办 / 运行中子代理 / 已结束子代理）仍缺，子代理委派行与右坞子代理格未做。
 - **当前门禁**：`nsh check apps/desktop` 绿；无头 `goal-status.test.tsx` 3/3；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **76/76**。
+
+## 2026-12-16（六）：子代理委派行、右坞子代理通道与状态条其余胶囊
+
+- **子代理模型**：`conversation/ui-nsh/timeline/model.ts` 增 `AgentRefJSON` / `TaskJSON`（subagent/shell/tool/other + 六态 + detached/description/agentId/startedAt/endedAt/outputTail）与 `SubagentView`、`subagentsOf`；`events.ts` 补 `task.started` / `task.finished` / `task.output` 处理、快照 `page.tasks` 入状态；`ThreadSession` 支持子通道 `agentId`（订阅/补拉/退订带通道号，非主通道不拉控件与队列），并暴露 `subagents()`。
+- **派发行**：`timeline/delegate.ts` 逐字迁 `ui/timeline/delegate-rows.ts`（类型名连字符换空格首字母大写、批量按序号对类型、描述优先生命周期→自己那条入参→通道号、四档状态折表情）；`timeline/delegate-rows.tsx` 照 `tool-call-card`/`tool-call.css`：每子代理一行（16px 瓦片脸 + 身份色类型名 max 9rem + placeholder 描述），有回调与通道号才可点；`ToolCard` 在自定义渲染器之前把派发调用分流给委派行（派发不并组已有规则保持）。
+- **瓦片脸**：`packages/design-system/src/nsh/agent-face.tsx` 用 nsh `Canvas`/`Path2D` 复刻 `AgentFace`（20 格圆角方块 + 眼型 dots/pill/confused/happy/sleepy/focused/sad/closed、九色身份色散列、运行扫视/眨眼、完成左下勾徽标、减弱动效时不动）。
+- **右坞子代理通道**：
+  - `workbench/nsh/dock.tsx` 的 `DockTabItem` 增 `iconNode?: () => JSX.Element`（标签记号可画自定义瓦片脸，叉替代逻辑不变）。
+  - `conversation/ui-nsh/subagent-panel.tsx` 照 `delegate-channel-view.tsx` + `.css` + `auxiliary-composer.css`：标题条 14px 脸 + 标题 + 状态词 + 运行中两段确认停止钮（`#333` 下边线 / `#4c4c4c` 框 / 确认转红、3s/失焦退回）；嵌入态 `ThreadView embedded` 不画页头与输入卡、清空底部留白；提示红字；运行中引导药丸（高 `cp-control-sm + 2*cp-pad-mid`、`cp-edge`、`cp-surface`、sm 影、无前置按钮时左内边距 `2*cp-inset`、24 见方 accent 发送钮）。
+  - `AppData`：`subagentTabs` 按对话记账、`#subagentSessions` 按 `thread#agent` 管理子通道会话并在关闭标签/切对话/退屏/销毁时释放；`openSubagent` 更新标签、确保会话、选中并开坞；`closeSubagentTab` 清理标签与会话并关坞格；`steerSubagent` / `cancelSubagent` / `cancelBackgroundTask` 走 `subagents.steer` / `subagents.cancel` / `backgroundTasks.cancel`。`app.tsx` 在初始 pane 后追加子代理标签、关闭派发、坞体渲染 `SubagentPanel`。
+- **状态条其余胶囊**：`timeline/agent-rows.ts` 迁 `ui/status/agent-rows.ts`（生命周期表优先、否则从派发调用回退；`statusChipsOf` 顺序：待办→Git（+/- 均 0 不挂）→运行中（子代理+后台作业）→已结束）；`model.ts`/`events.ts`/`ThreadSession` 补 `todos` 快照 + `todo.updated` 事件、`todoItems()` 与 `backgroundTasks()`（非 subagent 的 detached 任务）。
+  - `timeline/status-bar.tsx`：统排居中胶囊 + 顶对齐 Popover 卡（368 宽 / 12 圆角 / menu 底）：待办清单（勾/箭头/空圈与 done 删除线）；运行中（最多 3 张叠脸头像 + 数量；卡片列子代理行与后台作业行，作业带停止钮）；已结束（头像组 + 卡片子代理行，点击打开右坞通道）；Git（文件账 + 最近文件滚动清单/点击打开文件、仓库名与路径、分支行搜索/切换/新建并检出、待同步上游统计、提交并推送进入提交卡：提交信息 + 自动生成 + 包含未暂存 + 提交/提交并推送/推送）。
+  - 数据接线：`AppData` 增 `gitFacts`/`gitBusy`、`refreshGitFacts`（`git.status` + `git.review` + `git.branches`）、`git.watch`/`git.unwatch` 引用管理与 `git.changed` 刷新（Core 重启重置重挂）、`switchGitBranch`/`createGitBranch`/`commitGit`/`pushGit`/`openReviewFile`/`openReviewPane`；`ReviewSession` 增 `openFile(path)`；`app.tsx` 把 git 事实与动作注入 `ThreadView`。
+- **测试**：`timeline/__tests__/delegate-status.test.ts` 7 条 Bun 单测（派发读数、状态行/胶囊顺序、任务/待办事件）；`apps/desktop/subagent-status.test.tsx` 2 条 + 夹具 `src/spikes/subagent-status-app.tsx`（派发行点击开右坞标签/嵌入转录/引导提交/两下确认停止并推进任务完成/已结束胶囊重开；待办/运行中停后台作业/干净 Git 卡文件点击、提交卡自动生成与提交、分支弹层切换）。**当前门禁**：`bun run typecheck` 过；`bun run all` 全绿（2912 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **78/78**。

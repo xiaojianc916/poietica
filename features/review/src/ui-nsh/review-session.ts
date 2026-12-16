@@ -96,6 +96,12 @@ export class ReviewSession {
     }
   }
 
+  /** 从别的入口（状态条 Git 卡）点开一个文件：已经选中的保持不动，否则读它的补丁。 */
+  async openFile(path: string): Promise<void> {
+    if (this.selected() === path) return
+    await this.select(path)
+  }
+
   async select(path: string): Promise<void> {
     if (this.selected() === path) {
       this.selected.set(null)

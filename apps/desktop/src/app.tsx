@@ -1,10 +1,16 @@
-import { Banner, ConfirmDialog, color } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, Banner, ConfirmDialog, color } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui-nsh/tool-card'
 import { BrowserPage } from '@poietica/feature-browser/ui-nsh'
 import { BrowserRuntime } from '@poietica/feature-browser/ui-nsh/runtime'
-import { Home, type ThreadSession, ThreadView, type ToolCardRenderer } from '@poietica/feature-conversation/ui-nsh'
+import {
+  Home,
+  SubagentPanel,
+  type ThreadSession,
+  ThreadView,
+  type ToolCardRenderer,
+} from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxiliary'
 import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
@@ -29,7 +35,7 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
-import { Dock, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
+import { Dock, type DockTabItem, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
 import { appInfo, effect, fpsEnabled, keymap, Notifications, openUrl, setFpsEnabled, signal, Text, View } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
@@ -470,12 +476,26 @@ function threadOf(data: AppData, session: ThreadSession) {
       session={session}
       title={thread?.title ?? '新对话'}
       workspaceName={data.currentWorkspace()?.name ?? null}
+      workspacePath={data.currentWorkspace()?.path ?? null}
       error={data.error()}
       draft={data.draft()}
       pinned={thread?.pinned === true}
       sessionId={thread?.sessionId ?? null}
       renameRequest={() => data.renameRequest()}
       focusRequest={() => data.composerFocus()}
+      onOpenSubagent={(subagent) => data.openSubagent(subagent)}
+      git={() => {
+        const facts = data.gitFacts()
+        return facts === null ? null : { ...facts, busy: data.gitBusy() }
+      }}
+      onOpenReview={() => data.openReviewPane()}
+      onOpenReviewFile={(path) => data.openReviewFile(path)}
+      onSwitchBranch={data.switchGitBranch}
+      onCreateBranch={data.createGitBranch}
+      onRefreshGit={() => void data.refreshGitFacts()}
+      onCommitGit={data.commitGit}
+      onPushGit={data.pushGit}
+      onCancelBackgroundTask={data.cancelBackgroundTask}
       toolRenderer={automationToolRenderer(data)}
       onSubmit={(text, skills) => void data.sendToActiveThread(text, skills)}
       attachments={() => data.activeAttachments()}
@@ -522,14 +542,11 @@ function isDockPane(id: string): id is (typeof DOCK_OFFERS)[number]['id'] {
   return DOCK_OFFERS.some((offer) => offer.id === id)
 }
 
-/* 标签图标：启动器那几格各自的字形，外加「文件预览」的文档字形。 */
-type DockTabIcon = (typeof DOCK_OFFERS)[number]['icon'] | 'FileText'
-
 function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
-  /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面。 */
-  const tabs = () => {
+  /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面，子代理标签排在末尾。 */
+  const tabs = (): DockTabItem[] => {
     const held = data.dockPanes()
-    const views: { id: string; title: string; icon: DockTabIcon }[] = []
+    const views: DockTabItem[] = []
     for (const offer of DOCK_OFFERS) {
       if (!held.includes(offer.id)) continue
       views.push({ id: offer.id, title: offer.title, icon: offer.icon })
@@ -537,7 +554,29 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
         views.push({ id: 'files.viewer', title: '文件预览', icon: 'FileText' })
       }
     }
+    const active = data.activeThreadId()
+    for (const tab of data.subagentTabsOf(active)) {
+      views.push({
+        id: `subagent:${tab.agentId}`,
+        title: tab.title,
+        icon: 'MessageSquareText',
+        /* 标签上的记号就是时间线那一行的那张脸，机身色也同一个 key（类型名）。 */
+        iconNode: () => (
+          <AgentFace
+            name={tab.type}
+            color={tab.type === '' ? color('cp-ink-subtle') : agentColor(tab.type)}
+            status={undefined}
+            idle
+            size={16}
+          />
+        ),
+      })
+    }
     return views
+  }
+  const closePane = (id: string): void => {
+    if (id.startsWith('subagent:')) data.closeSubagentTab(id.slice('subagent:'.length))
+    else data.closeDockPane(id as DockPaneId)
   }
   return (
     <Dock
@@ -545,12 +584,13 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
       fullscreen={data.dockFullscreen()}
       offers={DOCK_OFFERS}
       tabs={tabs}
-      onClose={(id) => data.closeDockPane(id as DockPaneId)}
+      onClose={closePane}
       onOpenOffer={(id) => {
         if (isDockPane(id)) data.openDockPanel(id)
       }}
       onSelect={(id) => {
-        if (id === 'files.viewer') data.openFilePreview(data.files()?.file()?.path ?? '')
+        if (id.startsWith('subagent:')) data.openDockPanel(id as DockPaneId)
+        else if (id === 'files.viewer') data.openFilePreview(data.files()?.file()?.path ?? '')
         else if (isDockPane(id)) data.openDockPanel(id)
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
@@ -570,6 +610,30 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
   const files = data.files()
   const review = data.review()
   const workspaceName = data.currentWorkspace()?.name ?? null
+  if (panel.startsWith('subagent:')) {
+    const agentId = panel.slice('subagent:'.length)
+    const threadId = data.activeThreadId()
+    const tab = (): { readonly title: string; readonly type: string } | undefined =>
+      data.subagentTabsOf(threadId).find((one) => one.agentId === agentId)
+    return (
+      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+        <SubagentPanel
+          agentId={agentId}
+          title={() => tab()?.title ?? agentId}
+          type={() => tab()?.type ?? agentId}
+          status={() =>
+            data
+              .session()
+              ?.subagents()
+              .find((one) => one.agentId === agentId)?.status
+          }
+          session={() => data.subagentSession(threadId, agentId)}
+          onSteer={(id, text) => data.steerSubagent(id, text)}
+          onCancel={(id) => data.cancelSubagent(id)}
+        />
+      </View>
+    )
+  }
   if (panel === 'files') {
     if (files === null) return null
     return (

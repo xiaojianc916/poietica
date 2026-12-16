@@ -3,7 +3,7 @@
  * 行按 key 原地改写：同一条消息的流式追加不会换行，气泡不闪。
  */
 
-import type { Frame, InteractionJSON, ItemJSON, Row, SealRow, TurnJSON } from './model'
+import type { Frame, InteractionJSON, ItemJSON, Row, SealRow, TaskJSON, TodoJSON, TurnJSON } from './model'
 import { compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage } from './model'
 
 export interface TimelineEvent {
@@ -19,6 +19,9 @@ export interface TimelineEvent {
   readonly run?: TurnJSON
   readonly interaction?: InteractionJSON
   readonly item?: ItemJSON
+  readonly task?: TaskJSON
+  readonly taskId?: string
+  readonly todo?: TodoJSON
   readonly ids?: readonly string[]
   readonly runId?: string
   readonly outcome?: string
@@ -30,16 +33,20 @@ export interface TranscriptState {
   readonly rows: readonly Row[]
   readonly turns: ReadonlyMap<string, number>
   readonly turnOfFrame: ReadonlyMap<string, string>
+  readonly tasks: ReadonlyMap<string, TaskJSON>
+  readonly todos: ReadonlyMap<string, TodoJSON>
 }
 
 export function emptyState(): TranscriptState {
-  return { rows: [], turns: new Map(), turnOfFrame: new Map() }
+  return { rows: [], turns: new Map(), turnOfFrame: new Map(), tasks: new Map(), todos: new Map() }
 }
 
 /** 快照整份替换。 */
 export function stateFromPage(page: PageJSON): TranscriptState {
   const turns = new Map<string, number>()
   const turnOfFrame = new Map<string, string>()
+  const tasks = new Map<string, TaskJSON>()
+  const todos = new Map<string, TodoJSON>()
   for (const item of page.items) {
     if (item.kind === 'turn') {
       turns.set(item.turnId, item.ordinal)
@@ -48,7 +55,9 @@ export function stateFromPage(page: PageJSON): TranscriptState {
       }
     }
   }
-  return { rows: rowsFromPage(page), turns, turnOfFrame }
+  for (const task of page.tasks ?? []) tasks.set(task.taskId, task)
+  for (const todo of page.todos ?? []) todos.set(todo.todoId, todo)
+  return { rows: rowsFromPage(page), turns, turnOfFrame, tasks, todos }
 }
 
 function upsert(rows: readonly Row[], row: Row): Row[] {
@@ -121,6 +130,7 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
         ...(frame.output === undefined ? {} : { output: frame.output }),
         ...(frame.error === undefined ? {} : { error: frame.error }),
         ...(frame.progress === undefined ? {} : { progress: frame.progress }),
+        ...(frame.agentRefs === undefined ? {} : { agentRefs: frame.agentRefs }),
       }
   }
 }
@@ -244,21 +254,48 @@ function interactionEvent(state: TranscriptState, event: TimelineEvent): Transcr
   }
 }
 
+function runStartedEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const run = event.run
+  if (run === undefined || run.kind !== 'turn') return state
+  const turns = new Map(state.turns).set(run.turnId, run.ordinal)
+  const row = userRowOf(run)
+  return {
+    rows: row === undefined ? state.rows : upsert(state.rows, row),
+    turns,
+    turnOfFrame: state.turnOfFrame,
+    tasks: state.tasks,
+    todos: state.todos,
+  }
+}
+
+function taskEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const task = event.task
+  if (task === undefined) return state
+  return { ...state, tasks: new Map(state.tasks).set(task.taskId, task) }
+}
+
+function taskOutputEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const taskId = event.taskId
+  const existing = taskId === undefined ? undefined : state.tasks.get(taskId)
+  if (taskId === undefined || existing === undefined) return state
+  const text = event.text ?? ''
+  const base = existing.outputTail ?? ''
+  const outputTail = event.offset === undefined ? text : `${base.slice(0, event.offset)}${text}`
+  return { ...state, tasks: new Map(state.tasks).set(taskId, { ...existing, outputTail }) }
+}
+
+function todoEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const todo = event.todo
+  if (todo === undefined) return state
+  return { ...state, todos: new Map(state.todos).set(todo.todoId, todo) }
+}
+
 /** 应用一条事件；不改变状态时返回同一个对象（界面据此跳过重排）。 */
 export function applyEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   switch (event.type) {
     case 'run.started':
-    case 'run.queued': {
-      const run = event.run
-      if (run === undefined || run.kind !== 'turn') return state
-      const turns = new Map(state.turns).set(run.turnId, run.ordinal)
-      const row = userRowOf(run)
-      return {
-        rows: row === undefined ? state.rows : upsert(state.rows, row),
-        turns,
-        turnOfFrame: state.turnOfFrame,
-      }
-    }
+    case 'run.queued':
+      return runStartedEvent(state, event)
     case 'item.started':
     case 'item.completed':
     case 'item.failed':
@@ -276,6 +313,13 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
     case 'context.compacted':
     case 'marker.raised':
       return markerEvent(state, event)
+    case 'task.started':
+    case 'task.finished':
+      return taskEvent(state, event)
+    case 'task.output':
+      return taskOutputEvent(state, event)
+    case 'todo.updated':
+      return todoEvent(state, event)
     default:
       return state
   }

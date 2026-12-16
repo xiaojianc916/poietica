@@ -30,11 +30,17 @@ import {
   type TranscriptState,
 } from './events'
 import {
+  type BackgroundTaskView,
+  backgroundTasksOf,
   type InteractionJSON,
+  latestTodoItemsOf,
   type PageJSON,
   type Row,
+  type SubagentView,
   type SubmissionJSON,
+  subagentsOf,
   submissionRow,
+  type TodoItemJSON,
   type UserRow,
 } from './model'
 
@@ -154,13 +160,26 @@ export class ThreadSession {
     threadId: string,
     log: TimelineLogger = { warn: () => undefined },
     previewReader?: AttachmentPreviewReader,
+    agentId = 'main',
   ) {
     this.#core = core
     this.#log = log
     this.#previewReader = previewReader
     this.threadId = threadId
+    this.agentId = agentId
     this.#listen()
   }
+
+  readonly agentId: string
+
+  /** 本通道的主代理时间线里引擎报出的子代理表（派发行与右坞标签的状态都读它）。 */
+  subagents = (): readonly SubagentView[] => subagentsOf(this.#transcript().tasks)
+
+  /** 后台作业（非子代理的 detached task）：状态条的运行中列表与停止钮读它。 */
+  backgroundTasks = (): readonly BackgroundTaskView[] => backgroundTasksOf(this.#transcript().tasks)
+
+  /** 这条通道最近一次待办清单（状态条的待办胶囊与清单卡读它）。 */
+  todoItems = (): readonly TodoItemJSON[] => latestTodoItemsOf(this.#transcript().todos)
 
   async start(): Promise<void> {
     if (this.#started || this.#closed) return
@@ -173,7 +192,7 @@ export class ThreadSession {
       this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: messageOf(error) })
     }
     /* 控件表与时间线各走一条路：读不到表不该拖垮转录（那一排选择器只是不画）。 */
-    void this.#refreshControls()
+    if (this.agentId === 'main') void this.#refreshControls()
   }
 
   /**
@@ -297,7 +316,7 @@ export class ThreadSession {
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     if (this.#epoch > 0) {
       void this.#core
-        .request('timeline.unsubscribe', { threadId: this.threadId, agentId: 'main' })
+        .request('timeline.unsubscribe', { threadId: this.threadId, agentId: this.agentId })
         .catch(() => undefined)
     }
     this.#epoch = 0
@@ -426,13 +445,13 @@ export class ThreadSession {
     if (this.#closed || !this.#started) return
     this.#epoch = 0
     await this.#subscribe()
-    void this.#refreshControls()
+    if (this.agentId === 'main') void this.#refreshControls()
   }
 
   async #subscribe(): Promise<void> {
     const snapshot = await this.#core.request<Snapshot>('timeline.subscribe', {
       threadId: this.threadId,
-      agentId: 'main',
+      agentId: this.agentId,
     })
     if (this.#closed) return
     this.#epoch = snapshot.epoch
@@ -443,7 +462,7 @@ export class ThreadSession {
     this.#interactions.set(snapshot.page.interactions ?? [])
     this.#pickApproval()
     void this.#loadPageAttachments(snapshot.page)
-    void this.#refreshQueue()
+    if (this.agentId === 'main') void this.#refreshQueue()
     this.status.set('ready')
     this.error.set(null)
     this.#recompute()
@@ -467,7 +486,7 @@ export class ThreadSession {
     try {
       const result = await this.#core.request<CatchUp>('timeline.catchUp', {
         threadId: this.threadId,
-        agentId: 'main',
+        agentId: this.agentId,
         epoch: this.#epoch,
         sinceSeq: this.#seq,
       })

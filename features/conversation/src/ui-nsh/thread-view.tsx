@@ -17,7 +17,8 @@ import {
 } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ThreadTitleMenu } from './thread-title-menu'
-import { GoalStatusBar } from './timeline/goal-status'
+import { isDelegateCall } from './timeline/delegate'
+import { DelegateRows } from './timeline/delegate-rows'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import type {
   AssistantRow,
@@ -27,6 +28,7 @@ import type {
   RetryRow,
   Row,
   SealRow,
+  SubagentView,
   ToolRow,
   UserRow,
 } from './timeline/model'
@@ -34,6 +36,7 @@ import { MONO, toolProseStyles } from './timeline/prose-styles'
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
+import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
 import { StreamingProse } from './timeline/streaming-prose'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
@@ -94,6 +97,25 @@ export interface ToolCardRenderer {
 export interface ThreadViewProps {
   readonly session: ThreadSession | null
   readonly title: string
+  /** 嵌在右坞子代理格里：不画页头、不画输入卡与状态胶囊，转录占满这一格。 */
+  readonly embedded?: boolean
+  /** 打开一个子代理的右坞通道（委派行点击）；缺省时委派行不可点。 */
+  readonly onOpenSubagent?: (subagent: {
+    readonly agentId: string
+    readonly title: string
+    readonly type: string
+  }) => void
+  /** 状态条里的 Git 胶囊与卡（事实由外壳的 git.* 读数注入；缺省不画这一枚）。 */
+  readonly git?: () => StatusGitData | null
+  readonly workspacePath?: string | null
+  readonly onOpenReview?: () => void
+  readonly onOpenReviewFile?: (path: string) => void
+  readonly onSwitchBranch?: (branch: string) => Promise<boolean>
+  readonly onCreateBranch?: (branch: string) => Promise<boolean>
+  readonly onRefreshGit?: () => void
+  readonly onCommitGit?: (message: string, stageAll: boolean, push: boolean) => Promise<void>
+  readonly onPushGit?: () => Promise<void>
+  readonly onCancelBackgroundTask?: (taskId: string) => Promise<boolean>
   readonly workspaceName: string | null
   readonly error: string | null
   readonly draft?: string
@@ -121,6 +143,9 @@ export interface ThreadViewProps {
 export function ThreadView(props: ThreadViewProps) {
   const session = () => props.session
   const rows = () => props.session?.rows() ?? []
+  const subagents = () => props.session?.subagents() ?? []
+  const embedded = () => props.embedded === true
+  const clearance = () => (embedded() ? 0 : DOCK_CLEARANCE)
   const running = () => props.session?.running() === true
   const error = () => props.error
   /*
@@ -156,31 +181,33 @@ export function ThreadView(props: ThreadViewProps) {
 
   return (
     <View testID="thread" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
-      <View
-        testID="thread-header"
-        style={{
-          height: points('cp-control') + 8,
-          flexShrink: 0,
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          paddingHorizontal: GUTTER,
-          backgroundColor: color('cp-ground'),
-        }}
-      >
-        <ThreadTitleMenu
-          title={props.title}
-          pinned={props.pinned ?? false}
-          sessionId={props.sessionId ?? null}
-          onRename={props.onRename}
-          onSetPinned={props.onSetPinned}
-          onExport={props.onExport}
-          onShare={props.onShare}
-          onCopySessionId={props.onCopySessionId}
-          onCreateAutomation={props.onCreateAutomation}
-          renameRequest={props.renameRequest}
-        />
-        <View style={{ flex: 1 }} />
-      </View>
+      <If when={!embedded()}>
+        <View
+          testID="thread-header"
+          style={{
+            height: points('cp-control') + 8,
+            flexShrink: 0,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            paddingHorizontal: GUTTER,
+            backgroundColor: color('cp-ground'),
+          }}
+        >
+          <ThreadTitleMenu
+            title={props.title}
+            pinned={props.pinned ?? false}
+            sessionId={props.sessionId ?? null}
+            onRename={props.onRename}
+            onSetPinned={props.onSetPinned}
+            onExport={props.onExport}
+            onShare={props.onShare}
+            onCopySessionId={props.onCopySessionId}
+            onCreateAutomation={props.onCreateAutomation}
+            renameRequest={props.renameRequest}
+          />
+          <View style={{ flex: 1 }} />
+        </View>
+      </If>
 
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <List
@@ -209,7 +236,7 @@ export function ThreadView(props: ThreadViewProps) {
                   </View>
                 </View>
               </If>
-              <View style={{ height: DOCK_CLEARANCE }} />
+              <View style={{ height: clearance() }} />
             </View>
           )}
           style={{ flex: 1, minHeight: 0 }}
@@ -220,12 +247,14 @@ export function ThreadView(props: ThreadViewProps) {
               toolState={toolState}
               hoveredTool={hoveredTool}
               sealOpen={sealOpen}
+              subagents={subagents}
               onOpenImage={openImage}
               onToggleSeal={toggleSeal}
               onToggleTool={toggleTool}
               onChooseToolTab={chooseToolTab}
               onHoverTool={(key) => hoveredTool.set(key)}
               toolRenderer={props.toolRenderer}
+              onOpenSubagent={props.onOpenSubagent}
             />
           )}
         </List>
@@ -246,7 +275,7 @@ export function ThreadView(props: ThreadViewProps) {
               position: 'absolute',
               left: 0,
               right: 0,
-              bottom: DOCK_CLEARANCE + 16,
+              bottom: clearance() + 16,
               alignItems: 'center',
             }}
           >
@@ -284,70 +313,85 @@ export function ThreadView(props: ThreadViewProps) {
           }}
         />
 
-        <View
-          testID="thread-dock"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            paddingTop: 8,
-            paddingBottom: GUTTER,
-            paddingHorizontal: GUTTER,
-            pointerEvents: 'box-none',
-          }}
-        >
+        <If when={!embedded()}>
           <View
+            testID="thread-dock"
             style={{
               position: 'absolute',
               left: 0,
               right: 0,
               bottom: 0,
-              height: GUTTER + points('cp-radius'),
-              backgroundColor: color('cp-ground'),
+              paddingTop: 8,
+              paddingBottom: GUTTER,
+              paddingHorizontal: GUTTER,
+              pointerEvents: 'box-none',
             }}
-          />
-          <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center', pointerEvents: 'auto' }}>
-            <GoalStatusBar
-              goal={() => session()?.goal()}
-              onPause={() => session()?.pauseGoal() ?? Promise.resolve(null)}
-              onResume={() => session()?.resumeGoal() ?? Promise.resolve(null)}
-            />
-            <ExtraBars session={session()} />
-            {error() === null ? null : (
-              <Text
-                testID="thread-error"
-                style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-danger-text'), marginBottom: 8 }}
-              >
-                {error()}
-              </Text>
-            )}
-            <Composer
-              workspaceName={props.workspaceName}
-              placeholder="继续这条对话"
-              running={running()}
-              showContext={false}
-              threadId={props.session?.threadId ?? null}
-              draft={props.draft ?? ''}
-              controls={() => session()?.controls() ?? []}
-              controlsPending={() => session()?.controlsPending() ?? true}
-              usage={() => session()?.usage()}
-              onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
-              onDraftChange={(text) => props.onDraftChange?.(text)}
-              onSubmit={(text, skills) => {
-                if (props.onSubmit !== undefined) props.onSubmit(text, skills)
-                else void session()?.send(text, 'turn', [], undefined, skills ?? [])
+          >
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: GUTTER + points('cp-radius'),
+                backgroundColor: color('cp-ground'),
               }}
-              onStop={() => void session()?.cancel()}
-              focusRequest={props.focusRequest}
-              attachments={props.attachments}
-              onAddAttachments={props.onAddAttachments}
-              onRemoveAttachment={props.onRemoveAttachment}
-              onPasteAttachments={props.onPasteAttachments}
-              onDropFiles={props.onDropFiles}
             />
+            <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center', pointerEvents: 'auto' }}>
+              <ConversationStatusBar
+                session={session}
+                goal={() => session()?.goal()}
+                onPauseGoal={() => session()?.pauseGoal() ?? Promise.resolve(null)}
+                onResumeGoal={() => session()?.resumeGoal() ?? Promise.resolve(null)}
+                git={props.git}
+                workspaceName={() => props.workspaceName}
+                workspacePath={() => props.workspacePath ?? null}
+                onOpenReview={props.onOpenReview}
+                onOpenReviewFile={props.onOpenReviewFile}
+                onSwitchBranch={props.onSwitchBranch}
+                onCreateBranch={props.onCreateBranch}
+                onRefreshGit={props.onRefreshGit}
+                onCommitGit={props.onCommitGit}
+                onPushGit={props.onPushGit}
+                onOpenSubagent={props.onOpenSubagent}
+                onCancelBackgroundTask={props.onCancelBackgroundTask}
+              />
+              <ExtraBars session={session()} />
+              {error() === null ? null : (
+                <Text
+                  testID="thread-error"
+                  style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-danger-text'), marginBottom: 8 }}
+                >
+                  {error()}
+                </Text>
+              )}
+              <Composer
+                workspaceName={props.workspaceName}
+                placeholder="继续这条对话"
+                running={running()}
+                showContext={false}
+                threadId={props.session?.threadId ?? null}
+                draft={props.draft ?? ''}
+                controls={() => session()?.controls() ?? []}
+                controlsPending={() => session()?.controlsPending() ?? true}
+                usage={() => session()?.usage()}
+                onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
+                onDraftChange={(text) => props.onDraftChange?.(text)}
+                onSubmit={(text, skills) => {
+                  if (props.onSubmit !== undefined) props.onSubmit(text, skills)
+                  else void session()?.send(text, 'turn', [], undefined, skills ?? [])
+                }}
+                onStop={() => void session()?.cancel()}
+                focusRequest={props.focusRequest}
+                attachments={props.attachments}
+                onAddAttachments={props.onAddAttachments}
+                onRemoveAttachment={props.onRemoveAttachment}
+                onPasteAttachments={props.onPasteAttachments}
+                onDropFiles={props.onDropFiles}
+              />
+            </View>
           </View>
-        </View>
+        </If>
       </View>
 
       {lightbox() === null ? null : (
@@ -791,30 +835,40 @@ interface ToolCardProps {
   readonly inGroup?: boolean
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
+  readonly subagents: () => readonly SubagentView[]
   readonly onOpenImage: (src: string) => void
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
   readonly toolRenderer?: ToolCardRenderer
+  readonly onOpenSubagent?: ThreadViewProps['onOpenSubagent']
 }
 
 function ToolCard(props: ToolCardProps) {
   const custom = () => props.toolRenderer?.handles(props.row.name) === true
+  const delegate = () => isDelegateCall(props.row)
   return (
     <View style={{ paddingVertical: props.inGroup === true ? 0 : GLYPH_GAP }}>
-      <If when={custom()} else={<StandardToolCard {...props} />}>
-        {() =>
-          props.toolRenderer!.render({
-            row: () => props.row,
-            open: () => (props.toolState()[props.row.key] ?? CLOSED_TOOL).open,
-            hovered: () => props.hoveredTool() === props.row.key,
-            hoveredLink: () => props.hoveredTool() === `${props.row.key}:link`,
-            onToggle: () => props.onToggleTool(props.row.key),
-            onHover: (hovering) => props.onHoverTool(hovering ? props.row.key : null),
-            onHoverLink: (hovering) => props.onHoverTool(hovering ? `${props.row.key}:link` : null),
-            onOpenImage: props.onOpenImage,
-          })
+      <If
+        when={delegate()}
+        else={
+          <If when={custom()} else={<StandardToolCard {...props} />}>
+            {() =>
+              props.toolRenderer!.render({
+                row: () => props.row,
+                open: () => (props.toolState()[props.row.key] ?? CLOSED_TOOL).open,
+                hovered: () => props.hoveredTool() === props.row.key,
+                hoveredLink: () => props.hoveredTool() === `${props.row.key}:link`,
+                onToggle: () => props.onToggleTool(props.row.key),
+                onHover: (hovering) => props.onHoverTool(hovering ? props.row.key : null),
+                onHoverLink: (hovering) => props.onHoverTool(hovering ? `${props.row.key}:link` : null),
+                onOpenImage: props.onOpenImage,
+              })
+            }
+          </If>
         }
+      >
+        <DelegateRows row={props.row} subagents={props.subagents} onOpenSubagent={props.onOpenSubagent} />
       </If>
     </View>
   )
@@ -1287,12 +1341,14 @@ interface ToolRowProps {
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
   readonly sealOpen: () => Readonly<Record<number, boolean>>
+  readonly subagents: () => readonly SubagentView[]
   readonly onOpenImage: (src: string) => void
   readonly onToggleSeal: (turn: number) => void
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
   readonly toolRenderer?: ToolCardRenderer
+  readonly onOpenSubagent?: ThreadViewProps['onOpenSubagent']
 }
 
 function TranscriptRow(
@@ -1312,12 +1368,14 @@ function TranscriptRow(
               toolState={props.toolState}
               hoveredTool={props.hoveredTool}
               sealOpen={props.sealOpen}
+              subagents={props.subagents}
               onOpenImage={props.onOpenImage}
               onToggleSeal={props.onToggleSeal}
               onToggleTool={props.onToggleTool}
               onChooseToolTab={props.onChooseToolTab}
               onHoverTool={props.onHoverTool}
               toolRenderer={props.toolRenderer}
+              onOpenSubagent={props.onOpenSubagent}
             />
           }
         >
@@ -1325,6 +1383,7 @@ function TranscriptRow(
             group={props.row as ProcessGroup}
             toolState={props.toolState}
             hoveredTool={props.hoveredTool}
+            subagents={props.subagents}
             onOpenImage={props.onOpenImage}
             onToggleTool={props.onToggleTool}
             onChooseToolTab={props.onChooseToolTab}
@@ -1332,6 +1391,7 @@ function TranscriptRow(
             sealOpen={props.sealOpen}
             onToggleSeal={props.onToggleSeal}
             toolRenderer={props.toolRenderer}
+            onOpenSubagent={props.onOpenSubagent}
           />
         </If>
       </View>
@@ -1473,11 +1533,13 @@ function ProcessGroupRow(
                   inGroup
                   toolState={props.toolState}
                   hoveredTool={props.hoveredTool}
+                  subagents={props.subagents}
                   onOpenImage={props.onOpenImage}
                   onToggleTool={props.onToggleTool}
                   onChooseToolTab={props.onChooseToolTab}
                   onHoverTool={props.onHoverTool}
                   toolRenderer={props.toolRenderer}
+                  onOpenSubagent={props.onOpenSubagent}
                 />
               )}
             </Each>
@@ -1538,11 +1600,13 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
           row={props.row as ToolRow}
           toolState={props.toolState}
           hoveredTool={props.hoveredTool}
+          subagents={props.subagents}
           onOpenImage={props.onOpenImage}
           onToggleTool={props.onToggleTool}
           onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
           toolRenderer={props.toolRenderer}
+          onOpenSubagent={props.onOpenSubagent}
         />
       </If>
       <If when={props.row.kind === 'seal'}>

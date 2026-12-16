@@ -7,6 +7,11 @@
  * 这里不依赖 React / DOM，行是纯 JSON，便于测试与像素夹具。
  */
 
+export interface AgentRefJSON {
+  readonly agentId: string
+  readonly role?: 'child' | 'member'
+}
+
 export interface ToolFrame {
   readonly kind: 'tool'
   readonly frameId: string
@@ -18,6 +23,7 @@ export interface ToolFrame {
   readonly output?: unknown
   readonly error?: string
   readonly progress?: { readonly kind: string; readonly text?: string; readonly percent?: number }
+  readonly agentRefs?: readonly AgentRefJSON[]
 }
 
 interface TextFrame {
@@ -85,9 +91,113 @@ export interface InteractionJSON {
   readonly toolCallId?: string
 }
 
+export type TaskKind = 'shell' | 'subagent' | 'tool' | 'other'
+export type TaskState = 'running' | 'completed' | 'failed' | 'timed_out' | 'killed' | 'lost'
+
+export interface TodoItemJSON {
+  readonly title: string
+  readonly status: 'pending' | 'in_progress' | 'done'
+}
+
+export interface TodoJSON {
+  readonly todoId: string
+  readonly items: readonly TodoItemJSON[]
+  readonly updatedAt?: string
+}
+
+export interface TaskJSON {
+  readonly taskId: string
+  readonly kind: TaskKind
+  readonly state: TaskState
+  readonly detached: boolean
+  readonly description?: string
+  readonly agentId?: string
+  readonly outputTail?: string
+  readonly startedAt?: string
+  readonly endedAt?: string
+  readonly resultSummary?: string
+  readonly error?: string
+  readonly stateReason?: string
+}
+
+export interface SubagentView {
+  readonly agentId: string
+  readonly description: string
+  readonly status: TaskState
+  readonly startedAt?: number
+  readonly endedAt?: number
+}
+
+function timeOf(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined
+  const at = Date.parse(value)
+  return Number.isFinite(at) ? at : undefined
+}
+
+/** 任务表 → 子代理表（`kind === 'subagent'` 的那些，照原版 subagentOf）。 */
+export function subagentsOf(tasks: ReadonlyMap<string, TaskJSON>): readonly SubagentView[] {
+  const out: SubagentView[] = []
+  for (const task of tasks.values()) {
+    if (task.kind !== 'subagent') continue
+    const startedAt = timeOf(task.startedAt)
+    const endedAt = timeOf(task.endedAt)
+    out.push({
+      agentId: task.agentId ?? task.taskId,
+      description: task.description ?? task.taskId,
+      status: task.state,
+      ...(startedAt === undefined ? {} : { startedAt }),
+      ...(endedAt === undefined ? {} : { endedAt }),
+    })
+  }
+  return out
+}
+
+/** 后台作业（非子代理的 detached task）：状态条的「N 运行中」与停止钮读它。 */
+export interface BackgroundTaskView {
+  readonly taskId: string
+  readonly description: string
+  readonly status: TaskState
+  readonly startedAt?: number
+  readonly endedAt?: number
+}
+
+export function backgroundTaskOf(task: TaskJSON): BackgroundTaskView | null {
+  if (!task.detached || task.kind === 'subagent') return null
+  const startedAt = timeOf(task.startedAt)
+  const endedAt = timeOf(task.endedAt)
+  return {
+    taskId: task.taskId,
+    description: task.description ?? task.taskId,
+    status: task.state,
+    ...(startedAt === undefined ? {} : { startedAt }),
+    ...(endedAt === undefined ? {} : { endedAt }),
+  }
+}
+
+/** 任务表 → 后台作业表（非子代理的 detached task；子代理走 subagentsOf）。 */
+export function backgroundTasksOf(tasks: ReadonlyMap<string, TaskJSON>): readonly BackgroundTaskView[] {
+  const out: BackgroundTaskView[] = []
+  for (const task of tasks.values()) {
+    const view = backgroundTaskOf(task)
+    if (view !== null) out.push(view)
+  }
+  return out
+}
+
+/** 快照里可能有多份待办（引擎按 todoId 记账），面板只画最近更新的那一份；没有或全空为空数组。 */
+export function latestTodoItemsOf(todos: ReadonlyMap<string, TodoJSON>): readonly TodoItemJSON[] {
+  let latest: TodoJSON | undefined
+  for (const todo of todos.values()) {
+    if (latest === undefined || (todo.updatedAt ?? '') >= (latest.updatedAt ?? '')) latest = todo
+  }
+  return latest === undefined || latest.items.length === 0 ? [] : latest.items
+}
+
 export interface PageJSON {
   readonly items: readonly ItemJSON[]
   readonly interactions?: readonly InteractionJSON[]
+  readonly tasks?: readonly TaskJSON[]
+  readonly todos?: readonly TodoJSON[]
   readonly hasMoreOlder?: boolean
 }
 
@@ -154,6 +264,7 @@ export interface ToolRow {
   readonly output?: unknown
   readonly error?: string
   readonly progress?: { readonly kind: string; readonly text?: string; readonly percent?: number }
+  readonly agentRefs?: readonly AgentRefJSON[]
 }
 
 export interface NoticeRow {
@@ -326,6 +437,7 @@ function toolRow(turn: number, frame: ToolFrame): ToolRow {
     ...(frame.output === undefined ? {} : { output: frame.output }),
     ...(frame.error === undefined ? {} : { error: frame.error }),
     ...(frame.progress === undefined ? {} : { progress: frame.progress }),
+    ...(frame.agentRefs === undefined ? {} : { agentRefs: frame.agentRefs }),
   }
 }
 

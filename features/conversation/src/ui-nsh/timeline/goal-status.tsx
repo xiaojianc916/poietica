@@ -38,6 +38,15 @@ export interface GoalStatusBarProps {
 }
 
 export function GoalStatusBar(props: GoalStatusBarProps) {
+  return (
+    <View style={{ paddingBottom: 8, flexDirection: 'row', justifyContent: 'center' }}>
+      <GoalStatusChip {...props} />
+    </View>
+  )
+}
+
+/** 单枚目标胶囊（不带整排容器）：挂在状态条与其它胶囊同排、一起居中。 */
+export function GoalStatusChip(props: GoalStatusBarProps) {
   const visible = () => {
     const goal = props.goal()
     return goal !== undefined && goal.status !== 'complete'
@@ -110,107 +119,103 @@ function GoalChip(props: GoalStatusBarProps) {
   const chipBorder = (): string => (open() || hovering() ? color('input-border-hover') : color('input-border'))
 
   return (
-    <View style={{ paddingBottom: 8, flexDirection: 'row', justifyContent: 'center' }}>
-      <Popover
-        open={open()}
-        onOpenChange={(event) => open.set(event.open)}
-        placement="top"
-        align="center"
-        offset={8}
-        margin={12}
-        popupStyle={{
-          width: 320,
-          padding: 0,
-          borderWidth: 1,
-          borderColor: color('menu-border'),
-          borderRadius: 12,
-          backgroundColor: color('cp-goal-bar-surface'),
-          boxShadow: shadow('md'),
-          overflow: 'hidden',
-        }}
-        trigger={
+    <Popover
+      open={open()}
+      onOpenChange={(event) => open.set(event.open)}
+      placement="top"
+      align="center"
+      offset={8}
+      margin={12}
+      popupStyle={{
+        width: 320,
+        padding: 0,
+        borderWidth: 1,
+        borderColor: color('menu-border'),
+        borderRadius: 12,
+        backgroundColor: color('cp-goal-bar-surface'),
+        boxShadow: shadow('md'),
+        overflow: 'hidden',
+      }}
+      trigger={
+        <View
+          testID="goal-chip"
+          role="button"
+          accessibilityLabel={`目标：${props.goal()?.objective ?? ''}，${secondary()}`}
+          accessibilityState={{ expanded: open() }}
+          onMouseEnter={() => hovering.set(true)}
+          onMouseLeave={() => hovering.set(false)}
+          style={{
+            height: points('cp-control'),
+            maxWidth: 256,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingLeft: 8,
+            paddingRight: 10,
+            borderWidth: 1,
+            borderColor: chipBorder(),
+            borderRadius: 999,
+            backgroundColor: chipBackground(),
+          }}
+        >
+          <Icon name="Goal" size={16} color={color('cp-timeline-body-ink')} />
           <View
-            testID="goal-chip"
-            role="button"
-            accessibilityLabel={`目标：${props.goal()?.objective ?? ''}，${secondary()}`}
-            accessibilityState={{ expanded: open() }}
-            onMouseEnter={() => hovering.set(true)}
-            onMouseLeave={() => hovering.set(false)}
-            style={{
-              height: points('cp-control'),
-              maxWidth: 256,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              paddingLeft: 8,
-              paddingRight: 10,
-              borderWidth: 1,
-              borderColor: chipBorder(),
-              borderRadius: 999,
-              backgroundColor: chipBackground(),
-            }}
+            onLayout={(event) => available.set(event.bounds.size.width)}
+            style={{ position: 'relative', flexShrink: 1, minWidth: 0, overflow: 'hidden' }}
           >
-            <Icon name="Goal" size={16} color={color('cp-timeline-body-ink')} />
-            <View
-              onLayout={(event) => available.set(event.bounds.size.width)}
-              style={{ position: 'relative', flexShrink: 1, minWidth: 0, overflow: 'hidden' }}
-            >
-              <Text
-                style={{
-                  fontSize: 14,
-                  lineHeight: 14,
-                  numberOfLines: 1,
-                  textOverflow: 'clip',
-                  color: color('cp-timeline-body-ink'),
-                  ...(overflow()
-                    ? { maskImage: 'linear-gradient(to right, black calc(100% - 1rem), transparent)' }
-                    : {}),
-                }}
-              >
-                {props.goal()?.objective ?? ''}
-              </Text>
-              {/* 隐藏的同字体副本量自然宽度，判断是否真的溢出（够宽时不能平白裁掉最后一个字）。 */}
-              <Text
-                onLayout={(event) => natural.set(event.bounds.size.width)}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  width: 'max-content',
-                  fontSize: 14,
-                  lineHeight: 14,
-                  numberOfLines: 1,
-                  opacity: 0,
-                  pointerEvents: 'none',
-                }}
-              >
-                {props.goal()?.objective ?? ''}
-              </Text>
-            </View>
             <Text
               style={{
-                flexShrink: 0,
-                fontSize: 12,
-                lineHeight: 12,
-                fontVariant: 'tabular-nums',
-                color: color('cp-ink-subtle'),
+                fontSize: 14,
+                lineHeight: 14,
+                numberOfLines: 1,
+                textOverflow: 'clip',
+                color: color('cp-timeline-body-ink'),
+                ...(overflow() ? { maskImage: 'linear-gradient(to right, black calc(100% - 1rem), transparent)' } : {}),
               }}
             >
-              {secondary()}
+              {props.goal()?.objective ?? ''}
+            </Text>
+            {/* 隐藏的同字体副本量自然宽度，判断是否真的溢出（够宽时不能平白裁掉最后一个字）。 */}
+            <Text
+              onLayout={(event) => natural.set(event.bounds.size.width)}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: 'max-content',
+                fontSize: 14,
+                lineHeight: 14,
+                numberOfLines: 1,
+                opacity: 0,
+                pointerEvents: 'none',
+              }}
+            >
+              {props.goal()?.objective ?? ''}
             </Text>
           </View>
-        }
-      >
-        <GoalCard
-          goal={props.goal}
-          elapsed={elapsed}
-          pending={pending}
-          error={error}
-          onPause={() => run('pause')}
-          onResume={() => run('resume')}
-        />
-      </Popover>
-    </View>
+          <Text
+            style={{
+              flexShrink: 0,
+              fontSize: 12,
+              lineHeight: 12,
+              fontVariant: 'tabular-nums',
+              color: color('cp-ink-subtle'),
+            }}
+          >
+            {secondary()}
+          </Text>
+        </View>
+      }
+    >
+      <GoalCard
+        goal={props.goal}
+        elapsed={elapsed}
+        pending={pending}
+        error={error}
+        onPause={() => run('pause')}
+        onResume={() => run('resume')}
+      />
+    </Popover>
   )
 }
 

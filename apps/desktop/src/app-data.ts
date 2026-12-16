@@ -26,7 +26,7 @@ import {
   type SessionConfigControl,
   sessionConfigControlsOf,
 } from '@poietica/feature-composer/ui-nsh'
-import { ThreadSession } from '@poietica/feature-conversation/ui-nsh'
+import { type StatusGitData, ThreadSession } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
 import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
 import { McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
@@ -62,7 +62,15 @@ import { logger } from './host/log'
 
 /** 右坞能开的格：与启动器清单同一份（辅助对话 / 文件 / 审查 / 终端 / 浏览器）。 */
 /** 坞能画的格：启动器那五格，外加「文件预览」（offer: false 的标签组，点文件时开）。 */
-export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | 'files.viewer'
+export type SubagentPaneId = `subagent:${string}`
+export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | 'files.viewer' | SubagentPaneId
+
+/** 右坞「子代理」组里的一个标签：通道号、标题与类型名（脸的机身色只认类型名）。 */
+export interface SubagentTab {
+  readonly agentId: string
+  readonly title: string
+  readonly type: string
+}
 
 export interface ThreadRow {
   readonly id: string
@@ -149,6 +157,8 @@ export class AppData {
    */
   readonly dockPanes = signal<readonly DockPaneId[]>([])
   readonly dockPanel = signal<DockPaneId>('files')
+  /** 每条对话右坞里开着的子代理标签（原版 SubagentTabsStore 的按对话分账）。 */
+  readonly subagentTabs = signal<ReadonlyMap<string, readonly SubagentTab[]>>(new Map())
   /** 右坞全屏（瞬时态，不落盘）：坞铺满主列，标签条右让位收回。 */
   readonly dockFullscreen = signal(false)
   readonly mascotAutoTour = signal(true)
@@ -186,6 +196,9 @@ export class AppData {
   readonly branch = signal<string | null>(null)
   /** 本地分支表（分支弹层的名单；打开弹层时再刷一次）。 */
   readonly branches = signal<readonly string[]>([])
+  /** 状态条 Git 胶囊的事实（与审查面板同一份 git.review / git.status 读数；不是仓库为 null）。 */
+  readonly gitFacts = signal<StatusGitData | null>(null)
+  readonly gitBusy = signal(false)
   /** 加号面板的「技能」与「MCP」组（名册另存两份轻表，面板只读这两格）。 */
   readonly paletteSkills = signal<readonly PaletteSkill[]>([])
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
@@ -193,6 +206,8 @@ export class AppData {
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
   /** 每条线程（以及入口页 HOME_ATTACHMENT_KEY）未发送的附件；键在发送成功后删除。 */
   readonly draftAttachments = signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>(new Map())
+  /** 子代理自己的时间线会话：按对话#通道号索引，关闭标签 / 切对话 / 移除对话时释放。 */
+  readonly #subagentSessions = new Map<string, ThreadSession>()
   /** 草稿附件引用登记（Core setOwnerRefs）：请求串行，改动合并在链尾用最新名单整体替换。 */
   #draftRefChain: Promise<void> = Promise.resolve()
   #draftRefsQueued = false
@@ -203,6 +218,8 @@ export class AppData {
   #threadsLoaded = false
   #startupLogged = false
   #branchSeq = 0
+  #gitSeq = 0
+  #watchedWorkspaceId: string | null = null
   #draftControlsSeq = 0
 
   constructor(dataRoot?: string) {
@@ -217,7 +234,17 @@ export class AppData {
 
   async start(): Promise<void> {
     this.#unsubscribes.push(
-      this.core.on('core.ready', () => void this.refresh()),
+      this.core.on('core.ready', () => {
+        /* Core 重启后 git.watch 的引用计数清零：重发一次 watch，再整份重读事实。 */
+        this.#watchedWorkspaceId = null
+        void this.refresh()
+      }),
+      this.core.on('git.changed', (params) => {
+        const changed = params as { workspaceId?: string }
+        if (changed.workspaceId !== undefined && changed.workspaceId === this.currentWorkspace()?.id) {
+          void this.refreshGitFacts()
+        }
+      }),
       this.core.on('threads.updated', () => void this.refreshThreads()),
       this.core.on('threads.removed', (params) => {
         const removed = params as { threadId?: string }
@@ -249,6 +276,7 @@ export class AppData {
 
   dispose(): void {
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
+    this.#disposeSubagentSessions()
     this.#disposeSession()
     this.review()?.dispose()
     this.pr()?.dispose()
@@ -381,13 +409,167 @@ export class AppData {
     }
   }
 
+  /** 当前工作区的 Git 状态 + 改动清单 + 分支表：状态条 Git 胶囊与卡读这一份。 */
+  async refreshGitFacts(): Promise<void> {
+    const seq = ++this.#gitSeq
+    const workspace = this.currentWorkspace()
+    if (workspace === null) {
+      this.gitFacts.set(null)
+      return
+    }
+    try {
+      const status = await this.core.request<{
+        isRepo: boolean
+        branch: string | null
+        detachedAt: string | null
+        upstream: string | null
+        upstreamStat: { added: number; removed: number } | null
+        staged: readonly unknown[]
+        unstaged: readonly unknown[]
+      }>('git.status', { workspaceId: workspace.id })
+      if (seq !== this.#gitSeq || this.currentWorkspace()?.id !== workspace.id) return
+      if (!status.isRepo) {
+        this.gitFacts.set(null)
+        return
+      }
+      const [review, listing] = await Promise.all([
+        this.core.request<{ files: readonly { path: string; additions: number; deletions: number }[] }>('git.review', {
+          workspaceId: workspace.id,
+          base: 'HEAD',
+        }),
+        this.core.request<{ current: string | null; branches: readonly { name: string }[] }>('git.branches', {
+          workspaceId: workspace.id,
+        }),
+      ])
+      if (seq !== this.#gitSeq || this.currentWorkspace()?.id !== workspace.id) return
+      const files = review.files.map((file) => ({
+        path: file.path,
+        added: file.additions,
+        removed: file.deletions,
+      }))
+      const added = files.reduce((sum, file) => sum + file.added, 0)
+      const removed = files.reduce((sum, file) => sum + file.removed, 0)
+      this.gitFacts.set({
+        status: {
+          branch: status.branch,
+          detachedAt: status.detachedAt,
+          upstream: status.upstream,
+          upstreamStat: status.upstreamStat,
+          added,
+          removed,
+          dirtyFileCount: files.length,
+          stagedCount: status.staged.length,
+        },
+        files,
+        branches: listing.branches.map((branch) => branch.name),
+      })
+    } catch (error) {
+      if (seq !== this.#gitSeq) return
+      logger.warn('git facts read failed', { error: stringify(error) })
+    }
+  }
+
+  #watchGit(workspaceId: string | null): void {
+    if (this.#watchedWorkspaceId === workspaceId) return
+    const previous = this.#watchedWorkspaceId
+    this.#watchedWorkspaceId = workspaceId
+    if (previous !== null) {
+      void this.core.request('git.unwatch', { workspaceId: previous }).catch((error: unknown) => {
+        logger.warn('git unwatch failed', { error: stringify(error) })
+      })
+    }
+    if (workspaceId !== null) {
+      void this.core.request('git.watch', { workspaceId }).catch((error: unknown) => {
+        logger.warn('git watch failed', { error: stringify(error) })
+      })
+    }
+  }
+
+  #reconcileGit(): void {
+    const workspace = this.currentWorkspace()
+    this.#watchGit(workspace?.id ?? null)
+    void this.refreshGitFacts()
+  }
+
+  switchGitBranch = async (branch: string): Promise<boolean> => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return false
+    this.gitBusy.set(true)
+    try {
+      await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
+      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      return true
+    } catch (error) {
+      this.notify(`切换分支失败：${stringify(error)}`, 'error')
+      return false
+    } finally {
+      this.gitBusy.set(false)
+    }
+  }
+
+  createGitBranch = async (branch: string): Promise<boolean> => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return false
+    this.gitBusy.set(true)
+    try {
+      await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
+      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      return true
+    } catch (error) {
+      this.notify(`新建分支失败：${stringify(error)}`, 'error')
+      return false
+    } finally {
+      this.gitBusy.set(false)
+    }
+  }
+
+  commitGit = async (message: string, stageAll: boolean, push: boolean): Promise<void> => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    this.gitBusy.set(true)
+    try {
+      await this.core.request('git.commit', { workspaceId: workspace.id, message, stageAll })
+      if (push) await this.core.request('git.push', { workspaceId: workspace.id })
+      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+    } catch (error) {
+      this.notify(`提交失败：${stringify(error)}`, 'error')
+    } finally {
+      this.gitBusy.set(false)
+    }
+  }
+
+  pushGit = async (): Promise<void> => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    this.gitBusy.set(true)
+    try {
+      await this.core.request('git.push', { workspaceId: workspace.id })
+      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+    } catch (error) {
+      this.notify(`推送失败：${stringify(error)}`, 'error')
+    } finally {
+      this.gitBusy.set(false)
+    }
+  }
+
+  /** 状态条 Git 卡点一个文件：在右坞审查面板打开它（先确保审查会话与这一格在场）。 */
+  openReviewFile = (path: string): void => {
+    if (this.currentWorkspace() === null) return
+    this.openDockPanel('review')
+    void this.review()?.openFile(path)
+  }
+
+  openReviewPane = (): void => {
+    if (this.activeThreadId() !== null) this.openDockPanel('review')
+  }
+
   /** 切分支：git 成功才算数，成功后重读状态（失败交给应用级错误条）。 */
   async switchBranch(branch: string): Promise<void> {
     const workspace = this.currentWorkspace()
     if (workspace === null) return
     try {
       await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
-      await this.refreshBranch()
+      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
     } catch (error) {
       this.error.set(`切换分支失败：${stringify(error)}`)
     }
@@ -399,7 +581,7 @@ export class AppData {
     if (workspace === null) return
     try {
       await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
-      await this.refreshBranch()
+      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
     } catch (error) {
       this.error.set(`新建分支失败：${stringify(error)}`)
     }
@@ -491,8 +673,9 @@ export class AppData {
     try {
       const result = await this.core.request<{ workspaces: WorkspaceRow[] }>('workspaces.list')
       this.workspaces.set(result.workspaces)
-      /* 名单到了才知道当前项目是谁：在这里补读分支（放在 refresh() 的并行列表里会先读到空名单，芯片整截丢）。 */
+      /* 名单到了才知道当前项目是谁：在这里补读分支与 Git 事实（放在 refresh() 的并行列表里会先读到空名单，芯片整截丢）。 */
       void this.refreshBranch()
+      this.#reconcileGit()
     } catch (error) {
       this.error.set(`workspaces: ${stringify(error)}`)
     }
@@ -678,9 +861,11 @@ export class AppData {
   navigate(surface: Surface): void {
     this.surface.set(surface)
     if (surface !== 'home' && this.activeThreadId() !== null) {
+      this.#disposeSubagentSessions()
       this.#disposeSession()
       this.activeThreadId.set(null)
       this.session.set(null)
+      this.#syncSubagentPanes(null)
     }
     if (surface === 'review') this.#ensureReview()
     if (surface === 'automations') this.#ensureAutomations()
@@ -882,6 +1067,7 @@ export class AppData {
     this.review()?.setWorkspace(workspaceId)
     this.files()?.setWorkspace(workspaceId)
     void this.refreshBranch()
+    this.#reconcileGit()
     void this.refreshPaletteToolkit()
   }
 
@@ -1189,25 +1375,139 @@ export class AppData {
     }
   }
 
+  /** 一点某条对话里开过的子代理标签（app 层画坞标签与面板内容都用这一份）。 */
+  subagentTabsOf = (threadId: string | null = this.activeThreadId()): readonly SubagentTab[] =>
+    threadId === null ? [] : (this.subagentTabs().get(threadId) ?? [])
+
+  /** 某条对话下一个子代理标签自己的时间线会话（没开过 / 已关闭就是 null）。 */
+  subagentSession = (threadId: string | null, agentId: string): ThreadSession | null =>
+    threadId === null ? null : (this.#subagentSessions.get(`${threadId}#${agentId}`) ?? null)
+
+  #ensureSubagentSession(threadId: string, agentId: string): ThreadSession {
+    const key = `${threadId}#${agentId}`
+    const held = this.#subagentSessions.get(key)
+    if (held !== undefined) return held
+    const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf, agentId)
+    this.#subagentSessions.set(key, session)
+    void session.start()
+    return session
+  }
+
+  #disposeSubagentSessions(): void {
+    for (const session of this.#subagentSessions.values()) session.dispose()
+    this.#subagentSessions.clear()
+  }
+
+  /** 开一个子代理通道进右坞：记标签（已有就更新标题/类型并聚焦）→ 确保它的时间线会话 → 选中并开坞。 */
+  openSubagent = (subagent: { readonly agentId: string; readonly title: string; readonly type: string }): void => {
+    const threadId = this.activeThreadId()
+    if (threadId === null || subagent.agentId === '') return
+    const before = this.subagentTabs().get(threadId) ?? []
+    const tab: SubagentTab = { agentId: subagent.agentId, title: subagent.title, type: subagent.type }
+    const at = before.findIndex((one) => one.agentId === subagent.agentId)
+    const next = at === -1 ? [...before, tab] : before.map((one, index) => (index === at ? tab : one))
+    this.subagentTabs.update((held) => new Map(held).set(threadId, next))
+    this.#ensureSubagentSession(threadId, subagent.agentId)
+    const pane: SubagentPaneId = `subagent:${subagent.agentId}`
+    this.dockPanel.set(pane)
+    this.dockPanes.update((held) => (held.includes(pane) ? held : [...held, pane]))
+    this.dockOpen.set(true)
+  }
+
+  /** 关掉一个子代理标签：删掉这一条、释放它自己的会话、关坞格；最后一格关掉照常退回启动器。 */
+  closeSubagentTab = (agentId: string): void => {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    const before = this.subagentTabs().get(threadId) ?? []
+    if (before.some((one) => one.agentId === agentId)) {
+      const next = before.filter((one) => one.agentId !== agentId)
+      this.subagentTabs.update((held) => {
+        const copy = new Map(held)
+        if (next.length === 0) copy.delete(threadId)
+        else copy.set(threadId, next)
+        return copy
+      })
+    }
+    const key = `${threadId}#${agentId}`
+    const session = this.#subagentSessions.get(key)
+    if (session !== undefined) {
+      session.dispose()
+      this.#subagentSessions.delete(key)
+    }
+    this.closeDockPane(`subagent:${agentId}`)
+  }
+
+  /** 给一个运行中的子代理插一句话（经它所属会话的 Core 后端转发）。 */
+  async steerSubagent(agentId: string, text: string): Promise<void> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    await this.core.request('subagents.steer', { threadId, agentId, text })
+  }
+
+  /** 停掉一个子代理；已经不在运行时 Core 回 cancelled=false。 */
+  async cancelSubagent(agentId: string): Promise<boolean> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return false
+    const result = await this.core.request<{ readonly cancelled: boolean }>('subagents.cancel', { threadId, agentId })
+    return result.cancelled
+  }
+
+  async cancelBackgroundTask(taskId: string): Promise<boolean> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return false
+    try {
+      const result = await this.core.request<{ readonly cancelled: boolean }>('backgroundTasks.cancel', {
+        threadId,
+        taskId,
+      })
+      return result.cancelled
+    } catch (error) {
+      this.notify(`停止后台任务失败：${stringify(error)}`, 'error')
+      return false
+    }
+  }
+
+  #syncSubagentPanes(threadId: string | null): void {
+    const tabs = this.subagentTabsOf(threadId)
+    const paneIds = tabs.map((tab): SubagentPaneId => `subagent:${tab.agentId}`)
+    const wanted = new Set<string>(paneIds)
+    this.dockPanes.update((held) => [
+      ...held.filter((id): id is Exclude<DockPaneId, SubagentPaneId> => !id.startsWith('subagent:')),
+      ...paneIds,
+    ])
+    if (this.dockPanel().startsWith('subagent:') && !wanted.has(this.dockPanel())) {
+      const rest = this.dockPanes().filter((id) => !id.startsWith('subagent:'))
+      this.dockPanel.set(rest[rest.length - 1] ?? 'files')
+    }
+    if (threadId !== null) {
+      for (const tab of tabs) this.#ensureSubagentSession(threadId, tab.agentId)
+    }
+  }
+
   async openThread(threadId: string): Promise<void> {
     if (this.activeThreadId() === threadId) return
     this.doneUnread.update((held) => {
       if (!held.has(threadId)) return held
       return new Set([...held].filter((id) => id !== threadId))
     })
+    this.#disposeSubagentSessions()
     this.#disposeSession()
     this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread !== undefined) this.activeWorkspaceId.set(thread.workspaceId)
     const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf)
     this.session.set(session)
+    this.#syncSubagentPanes(threadId)
+    this.#reconcileGit()
     await session.start()
   }
 
   async closeThread(): Promise<void> {
+    this.#disposeSubagentSessions()
     this.#disposeSession()
     this.activeThreadId.set(null)
     this.session.set(null)
+    this.#syncSubagentPanes(null)
     this.surface.set('home')
   }
 
