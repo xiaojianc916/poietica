@@ -1390,3 +1390,12 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **侧栏启用数**：`Sidebar` 新增 `automationCount?: () => number`（`NavItem` 行尾 12 号等宽 `ml-auto`，>0 才画，照原版 `AutomationsNavRow`）；`AppData.refresh()` 在 Core 就绪后常驻拉起 `AutomationsSession`（首次创建、core 重启后重读），侧栏与工具卡的 `exists` 不必等打开设置页。
 - **测试**：`apps/desktop/automation-tool.test.tsx` 3 条（折叠行/胶囊/错误、展开面与两枚动作、列表/运行记录直达对话/已删除；另含 running→done 原地更新为可展开任务卡的动态断言），夹具 `src/spikes/automation-tool-app.tsx`；`automations.test.tsx` 新增「打开已有任务」请求用例；`sidebar.test.tsx` 新增启用数落位用例。无头下三套通过；Windows 目标因本机 `nsh run apps/desktop` 占用开发宿主 exe 暂未能重建（未强杀用户 dev 实例）。
 - **当前门禁**：`nsh check apps/desktop` 绿；Bun 模型单测 13/13；`bun run all` 全绿（2900 pass / 1 skip / 0 fail）。
+
+## nsh 迁移：时间线压缩 / 自动重试 / 错误提示状态行（2026-12-16）
+
+- **模型与事件**：`features/conversation/src/ui-nsh/timeline/model.ts` 新增 `CompactionRow`（读 `marker === 'compaction'` 的 payload：state/handoff/tokensBefore/After/shortSummary·summary/error/warning/superseded）与 `RetryRow`（读 `notice` 帧 `source=auto_retry` 的 `detail.retry`；`recovered` 返回 `null` 撤行）；info 帧不画；其余 error/warning 帧走 `NoticeRow`；`rowsFromPage` 把压缩标记挂到前一轮并忽略其它 marker；`events.ts` 补 `notice.raised` 帧事件（此前丢弃）、`context.compacted`/`marker.raised` 只认压缩标记并按同 markerId 原地改写，重试恢复时删行。
+- **视图**：新增 `timeline/status-rows.tsx`（照 `compaction-status` / `retry-status` / `error-notice` 的 DOM + CSS）：压缩/重试折叠行共用 24 高、16 图标（FoldVertical / Wifi·WifiOff）、14/24 标签、运行中 shimmer、悬停提亮与展开箭头；展开抽屉 38rem−22 缩进、6 上距、8 圆角、drawer 底、`Scroll maxHeight 224`、`padding 10/12`；压缩文案覆盖 handoff/取消/失败/原 token/已取代与「复制摘要」、备注 pre-wrap；重试按连续相同报错合并成「第 1–2 次请求」、「N 次请求失败」与「复制报错」；错误/告警提示是两侧渐隐发丝线夹着 14 图标 + 12 号截断原文的按钮，点击复制完整原文，复制后 2.2s 对勾。`timeline/prose-styles.ts` 抽出 `MONO` / `toolProseStyles` 供工具抽屉与压缩摘要共用。
+- **封条豁免**：`isProcessRow` 让 `notice` / `retry` 不再随封条收起（原版 ASIDE），压缩仍归过程；重试/错误提示在封条收起时仍可见。
+- **能力补齐**：`apps/desktop/nsh.json` capabilities 补 `"clipboard": true` —— 此前 `Clipboard.writeText` 会以 `the clipboard is not granted` 失败（代码块复制、工具卡复制、技能路径复制等一起恢复）。
+- **测试**：`apps/desktop/timeline-status.test.tsx` 3 条（压缩标签/展开/摘要复制/实时标记改写；重试分组/复制/恢复撤行；错误与告警提示复制与 info 不显示），夹具 `src/spikes/timeline-status-app.tsx`；`features/conversation/src/ui-nsh/timeline/__tests__/status-model.test.ts` 5 条纯模型单测（投影与增量两条路、坏载荷兜底、info/recovered 规则）。
+- **当前门禁**：`nsh check apps/desktop` 绿；Bun 单测 5/5；NSH 无头 `timeline-status.test.tsx` 3/3；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）。

@@ -41,7 +41,6 @@ interface NoticeFrame {
   readonly message: string
   readonly detail?: unknown
 }
-
 export type Frame = TextFrame | ThinkingFrame | ToolFrame | NoticeFrame
 
 export interface TurnJSON {
@@ -63,7 +62,7 @@ export interface TurnJSON {
   readonly error?: string
 }
 
-interface MarkerJSON {
+export interface MarkerJSON {
   readonly kind: 'marker'
   readonly markerId: string
   readonly marker: string
@@ -161,8 +160,34 @@ export interface NoticeRow {
   readonly kind: 'notice'
   readonly key: string
   readonly turn: number
-  readonly level: 'error' | 'warning' | 'info'
+  readonly level: 'error' | 'warning'
   readonly text: string
+}
+
+/** 一次上下文压缩（omp 的 marker `compaction`）；字段由原版 compactionMarkerPayload 的同一套词表读。 */
+export interface CompactionRow {
+  readonly kind: 'compaction'
+  readonly key: string
+  readonly turn: number
+  readonly state: 'running' | 'completed' | 'cancelled' | 'failed'
+  readonly handoff: boolean
+  readonly tokensBefore?: number
+  readonly tokensAfter?: number
+  readonly summary?: string
+  readonly error?: string
+  readonly warning?: string
+  readonly superseded?: boolean
+}
+
+/** 自动重试那一格（notice 帧 source=auto_retry，detail.retry 里带进展）；成功恢复时不画。 */
+export interface RetryRow {
+  readonly kind: 'retry'
+  readonly key: string
+  readonly turn: number
+  readonly state: 'running' | 'failed' | 'cancelled'
+  readonly attempt: number
+  readonly maxAttempts: number
+  readonly errors: readonly string[]
 }
 
 export interface InteractionRow {
@@ -188,9 +213,93 @@ export interface SealRow {
   readonly hasProcess: boolean
 }
 
-export type Row = UserRow | AssistantRow | ThinkingRow | ToolRow | NoticeRow | InteractionRow | SealRow
+export type Row =
+  UserRow | AssistantRow | ThinkingRow | ToolRow | NoticeRow | CompactionRow | RetryRow | InteractionRow | SealRow
 
-function frameRow(turn: number, frame: Frame): Row | undefined {
+const COMPACTION_STATES = new Set(['running', 'completed', 'cancelled', 'failed'])
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}
+
+function tokenCount(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/** 压缩标记 → 行；认不出的载荷按 running 兜底（与 compactionMarkerPayload 同一条规则）。 */
+export function compactionRowOf(marker: MarkerJSON, turn: number): CompactionRow {
+  const payload = recordOf(marker.payload)
+  const state =
+    typeof payload.state === 'string' && COMPACTION_STATES.has(payload.state)
+      ? (payload.state as CompactionRow['state'])
+      : 'running'
+  const summary = nonEmpty(payload.shortSummary) ?? nonEmpty(payload.summary)
+  const tokensBefore = tokenCount(payload.tokensBefore)
+  const tokensAfter = tokenCount(payload.tokensAfter)
+  const error = nonEmpty(payload.error)
+  const warning = nonEmpty(payload.warning)
+  const handoff = payload.method === 'handoff' || payload.action === 'handoff'
+  return {
+    kind: 'compaction',
+    key: marker.markerId,
+    turn,
+    state,
+    handoff,
+    ...(tokensBefore === undefined ? {} : { tokensBefore }),
+    ...(tokensAfter === undefined ? {} : { tokensAfter }),
+    ...(summary === undefined ? {} : { summary }),
+    ...(error === undefined ? {} : { error }),
+    ...(warning === undefined ? {} : { warning }),
+    ...(payload.superseded === true ? { superseded: true } : {}),
+  }
+}
+
+const RETRY_STATES = new Set(['running', 'failed', 'cancelled', 'recovered'])
+const RETRY_SOURCE = 'auto_retry'
+
+/** 自动重试的 notice 帧 → RetryRow；recovered 返回 null（这一格撤掉）；不是或形状不对返回 undefined（照普通提示）。 */
+function retryRowOf(turn: number, frame: NoticeFrame): RetryRow | null | undefined {
+  if (frame.source !== RETRY_SOURCE) return undefined
+  const detail = recordOf(frame.detail)
+  const raw = detail.retry
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+  const retry = raw as Record<string, unknown>
+  const state = retry.state
+  const attempt = retry.attempt
+  const maxAttempts = retry.maxAttempts
+  const errors = retry.errors
+  if (typeof state !== 'string' || !RETRY_STATES.has(state)) return undefined
+  if (typeof attempt !== 'number' || !Number.isInteger(attempt) || attempt < 0) return undefined
+  if (typeof maxAttempts !== 'number' || !Number.isInteger(maxAttempts) || maxAttempts < 0) return undefined
+  if (!Array.isArray(errors) || !errors.every((error) => typeof error === 'string')) return undefined
+  if (state === 'recovered') return null
+  return {
+    kind: 'retry',
+    key: frame.frameId,
+    turn,
+    state: state as RetryRow['state'],
+    attempt,
+    maxAttempts,
+    errors: errors as readonly string[],
+  }
+}
+
+/**
+ * 提示帧 → 行。info 没有样子（原版投影不收）；自动重试走 RetryRow；其余 error/warning 走 ErrorNotice。
+ * null = 这一帧要撤掉已有行（重试恢复）。
+ */
+export function noticeRowOf(turn: number, frame: NoticeFrame): Row | null | undefined {
+  if (frame.level === 'info') return undefined
+  const retry = retryRowOf(turn, frame)
+  if (retry !== undefined) return retry
+  return { kind: 'notice', key: frame.frameId, turn, level: frame.level, text: frame.message }
+}
+
+function frameRow(turn: number, frame: Frame): Row | null | undefined {
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
@@ -201,7 +310,7 @@ function frameRow(turn: number, frame: Frame): Row | undefined {
     case 'tool':
       return toolRow(turn, frame)
     case 'notice':
-      return { kind: 'notice', key: frame.frameId, turn, level: frame.level, text: frame.message }
+      return noticeRowOf(turn, frame)
   }
 }
 
@@ -220,16 +329,18 @@ function toolRow(turn: number, frame: ToolFrame): ToolRow {
   }
 }
 
-function markerText(marker: MarkerJSON): string {
-  return marker.marker === 'compaction' ? '已压缩上下文' : marker.marker
-}
-
 /** 快照 → 行。轮的顺序即 items 的顺序，帧的顺序即 steps/frames 的顺序。 */
 export function rowsFromPage(page: PageJSON): Row[] {
   const rows: Row[] = []
+  const firstTurn = page.items.find((item): item is TurnJSON => item.kind === 'turn')?.ordinal ?? 0
+  let lastTurn = firstTurn
   for (const item of page.items) {
-    if (item.kind === 'turn') rows.push(...rowsOfTurn(item))
-    else if (item.kind === 'marker') rows.push(noticeOfMarker(item))
+    if (item.kind === 'turn') {
+      lastTurn = item.ordinal
+      rows.push(...rowsOfTurn(item))
+    } else if (item.kind === 'marker' && item.marker === 'compaction') {
+      rows.push(compactionRowOf(item, lastTurn))
+    }
   }
   return rows
 }
@@ -256,7 +367,7 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
   }
   for (const frame of frames) {
     const row = frameRow(turn.ordinal, frame)
-    if (row !== undefined) rows.push(row)
+    if (row !== undefined && row !== null) rows.push(row)
   }
   if (turn.error !== undefined && turn.error !== '') {
     rows.push({
@@ -290,10 +401,6 @@ function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outc
     hasProcess,
     ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),
   }
-}
-
-function noticeOfMarker(marker: MarkerJSON): NoticeRow {
-  return { kind: 'notice', key: marker.markerId, turn: 0, level: 'info', text: markerText(marker) }
 }
 
 /** 快照里的待答交互：只画还需要人回答的那些，已解决的由正文里的那一格自己收掉。 */

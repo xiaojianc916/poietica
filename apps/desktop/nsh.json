@@ -35,6 +35,7 @@
     "openUrl": true,
     "notifications": true,
     "picker": true,
+    "clipboard": true,
     "webview": {
       "hosts": ["*"]
     },

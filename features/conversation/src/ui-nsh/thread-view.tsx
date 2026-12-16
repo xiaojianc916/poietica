@@ -18,10 +18,22 @@ import {
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ThreadTitleMenu } from './thread-title-menu'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
-import type { AssistantRow, InteractionJSON, NoticeRow, Row, SealRow, ToolRow, UserRow } from './timeline/model'
+import type {
+  AssistantRow,
+  CompactionRow,
+  InteractionJSON,
+  NoticeRow,
+  RetryRow,
+  Row,
+  SealRow,
+  ToolRow,
+  UserRow,
+} from './timeline/model'
+import { MONO, toolProseStyles } from './timeline/prose-styles'
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
+import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
 import { StreamingProse } from './timeline/streaming-prose'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
@@ -1167,7 +1179,6 @@ function baseName(path: string): string {
   return cut === -1 ? path : path.slice(cut + 1)
 }
 
-const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 const CODE_BLOCK_MAX = 512
 
 /*
@@ -1253,32 +1264,6 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
 function codeOnlyStyles() {
   return {
     root: { fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
-    codeBlock: {
-      marginTop: 0,
-      marginBottom: 0,
-      borderWidth: 0,
-      borderRadius: 0,
-      padding: 0,
-      backgroundColor: 'transparent',
-    },
-    codeBlockScroll: { padding: 0, margin: 0, backgroundColor: 'transparent' },
-    codeBlockCode: { padding: 0, margin: 0, fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
-  }
-}
-
-/** 抽屉里的 Markdown：比回答小一档，围栏不画框（tool-prose-overrides 的同一条规则）。 */
-function toolProseStyles() {
-  return {
-    root: { fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-body-ink') },
-    paragraph: { marginTop: 0 },
-    heading: { marginTop: 0, fontWeight: '600' as const },
-    code: {
-      fontFamily: MONO,
-      fontSize: '0.857em' as const,
-      backgroundColor: color('cp-hover'),
-      borderRadius: 4,
-      paddingHorizontal: 4,
-    },
     codeBlock: {
       marginTop: 0,
       marginBottom: 0,
@@ -1522,7 +1507,25 @@ function RowBody(props: ToolRowProps & { readonly row: Row }) {
         <AssistantMessageRow row={props.row as AssistantRow} onOpenImage={props.onOpenImage} />
       </If>
       <If when={props.row.kind === 'notice'}>
-        <NoticeRowView row={props.row as NoticeRow} />
+        <ErrorNoticeView row={props.row as NoticeRow} />
+      </If>
+      <If when={props.row.kind === 'compaction'}>
+        <CompactionRowView
+          row={props.row as CompactionRow}
+          open={() => props.toolState()[props.row.key]?.open === true}
+          hovered={() => props.hoveredTool() === props.row.key}
+          onToggle={() => props.onToggleTool(props.row.key)}
+          onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
+        />
+      </If>
+      <If when={props.row.kind === 'retry'}>
+        <RetryRowView
+          row={props.row as RetryRow}
+          open={() => props.toolState()[props.row.key]?.open === true}
+          hovered={() => props.hoveredTool() === props.row.key}
+          onToggle={() => props.onToggleTool(props.row.key)}
+          onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
+        />
       </If>
       <If when={props.row.kind === 'tool'}>
         <ToolCard
@@ -1722,22 +1725,6 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
   )
 }
 
-function NoticeRowView(props: { readonly row: NoticeRow }) {
-  return (
-    <View style={{ paddingVertical: PROSE_GAP }}>
-      <Text
-        style={{
-          fontSize: 14,
-          lineHeight: 23.1,
-          color: props.row.level === 'error' ? color('cp-timeline-danger-text') : color('cp-timeline-quiet-text'),
-        }}
-      >
-        {props.row.text}
-      </Text>
-    </View>
-  )
-}
-
 function SealView(props: {
   readonly row: SealRow
   readonly sealOpen: () => Readonly<Record<number, boolean>>
@@ -1837,9 +1824,9 @@ function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): numbe
   return (open[row.turn] ?? CLOSED_SEAL) === false ? row.turn : null
 }
 
-/** 折起来藏的是过程；回答与人的话总在屏幕上。 */
+/** 折起来藏的是过程；回答、人的话、错误提示与重试状态总在屏幕上（原版 ASIDE）。 */
 function isProcessRow(row: Row): boolean {
-  return row.kind !== 'assistant' && row.kind !== 'user'
+  return row.kind !== 'assistant' && row.kind !== 'user' && row.kind !== 'notice' && row.kind !== 'retry'
 }
 
 function toolIcon(name: string): Parameters<typeof Icon>[0]['name'] {

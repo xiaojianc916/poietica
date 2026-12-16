@@ -4,7 +4,7 @@
  */
 
 import type { Frame, InteractionJSON, ItemJSON, Row, SealRow, TurnJSON } from './model'
-import { type PageJSON, rowsFromPage } from './model'
+import { compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage } from './model'
 
 export interface TimelineEvent {
   readonly type: string
@@ -90,6 +90,7 @@ function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
   const turn = turnOf(state, event.turnId)
   const next = applyFrame(turn, frame, event.type === 'item.failed', event.type === 'item.started')
   if (next === undefined) return state
+  if (next === null) return { ...state, rows: remove(state.rows, [frame.frameId]) }
   return {
     ...state,
     rows: upsert(state.rows, next),
@@ -98,7 +99,7 @@ function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
   }
 }
 
-function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolean): Row | undefined {
+function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolean): Row | null | undefined {
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
@@ -107,7 +108,7 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
     case 'thinking':
       return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: started }
     case 'notice':
-      return { kind: 'notice', key: frame.frameId, turn, level: frame.level, text: frame.message }
+      return noticeRowOf(turn, frame)
     case 'tool':
       return {
         kind: 'tool',
@@ -261,6 +262,7 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
     case 'item.started':
     case 'item.completed':
     case 'item.failed':
+    case 'notice.raised':
       return frameEvent(state, event)
     case 'item.delta':
       return deltaEvent(state, event)
@@ -272,23 +274,26 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
     case 'interaction.resolved':
       return interactionEvent(state, event)
     case 'context.compacted':
-    case 'marker.raised': {
-      const item = event.item
-      if (item === undefined || item.kind !== 'marker') return state
-      return {
-        ...state,
-        rows: upsert(state.rows, {
-          kind: 'notice',
-          key: item.markerId,
-          turn: 0,
-          level: 'info',
-          text: item.marker === 'compaction' ? '已压缩上下文' : item.marker,
-        }),
-      }
-    }
+    case 'marker.raised':
+      return markerEvent(state, event)
     default:
       return state
   }
+}
+
+/** 压缩标记：挂到最近一条有轮号的行上；同一 markerId 原地改写。 */
+function markerEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const item = event.item
+  if (item === undefined || item.kind !== 'marker' || item.marker !== 'compaction') return state
+  let turn = 0
+  for (let index = state.rows.length - 1; index >= 0; index -= 1) {
+    const candidate = state.rows[index]
+    if (candidate !== undefined && candidate.turn > 0) {
+      turn = candidate.turn
+      break
+    }
+  }
+  return { ...state, rows: upsert(state.rows, compactionRowOf(item, turn)) }
 }
 
 /** 删掉已经被真实轮次接手的提交气泡。 */
