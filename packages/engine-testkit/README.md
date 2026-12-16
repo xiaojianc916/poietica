@@ -1,4 +1,4 @@
-# @poietica/engine-testkit
+# @poietica/runtime-protocol-testkit
 
 `FakeEngine` 与一致性套件：前者供功能测试离线使用，后者让同一套端口语义同时跑在替身与真实引擎上。
 
@@ -17,4 +17,4 @@
 
 本包只服务于测试与探针；替身不复刻 omp 的落盘与并发细节，新增行为应先在一致性套件中定义。
 
-详见 [§3 分层](../../docs/ARCHITECTURE.md#3-分层与依赖规则)、[§8 测试策略](../../docs/ARCHITECTURE.md#8-测试策略)。
+详见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

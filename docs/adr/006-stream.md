@@ -1,24 +1,9 @@
 # ADR-006：流原语与主题路由
 
-状态：已实施；浏览器标签与通用背压待迁移。
+状态：已实施（时间线与侧边提问）。终端与浏览器状态在 nsh 客户端本地运行，不跨进程流式传输。
 
-- 新增 `stream-kit`：快照 + 增量 + epoch + seq + 补齐 + 背压 + 取消的统一语义；时间线、终端、浏览器标签、线程列表与运行状态都迁到它上，不再各写一套流协议。
-- 服务端按主题（threadId + agentId、terminalId、tabId 等）维护环形缓冲；客户端带 epoch/seq 订阅，断号先补齐，补不齐取快照。
-- Host 的 RpcHub 维护「窗口 → 已订阅主题」，流增量只发给订阅者；普通通知仍广播。Host 只读信封里的主题键，不解析载荷。
-- 窗口重载清除订阅；Core 重启换 epoch，UI 在 `onCoreReady` 统一重新订阅。
-- P1 的 `timeline.events` 是过渡形状（单通道、16ms 合批、无通用背压）；本 ADR 在 P2 把它们收进 stream-kit，并建立 UI–Core 直连数据面。
-
-## 实施进度（2026-11-08）
-
-- 已落地 `packages/stream-kit`：通用 `StreamChannel<T>`（合批、seq、epoch、环形缓冲、补发、coalesce）与测试。
-- conversation 的 `TimelineChannel` 已改用它，工具中间结果节流留在时间线层。
-- 仍未迁移：浏览器标签与通用背压降级。
-- Host 的 `RpcHub` 已按 `(threadId, agentId)` 记录窗口订阅，`timeline.events` / `timeline.reset` 只发给订阅窗口；窗口重载清除订阅。普通通知仍广播。
-- 补发/重连已由集成用例钉住：断线期间跑完的轮次经 `timeline.catchUp` 按 seq 连续补发，重新 subscribe 的快照 turnId 不重复。
-
-## 迁移状态
-
-- 时间线：`TimelineChannel`（stream-kit），主题 `(threadId, agentId)`；`timeline.subscribe/page/catchUp`。
-- 终端输出：Host 每个终端一个 `StreamChannel`（8ms 合批），通知带 `epoch/seq`，`terminal.catchUp` 补发；`offset` 保留给 xterm 对齐，`terminal.replay` 返回 `epoch/seq`。
-- 侧边提问：`SideTopicHub` 每个 `(threadId, topicId)` 一个 `StreamChannel`，通知带 `epoch/seq`；增量没有补发入口，重连后整读 `side.list`（消费方只按通知追加，没有客户端调用补发）。
-- UI ↔ Core 直连：默认不启用；先测量数据面延迟，未达目标再开。控制面仍走 Host。
+- `packages/stream-kit` 提供 `StreamChannel<T>`：快照 + 增量 + `epoch` + `seq` + 补齐 + 合批 + 环形缓冲 + coalesce。需要补齐语义的流统一使用它。
+- 时间线主题为 `(threadId, agentId)`：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发漏批；缺号无法补齐时整页重取，`timeline.reset` 要求重置。
+- 侧边提问使用 `SideTopicHub`，每个 `(threadId, topicId)` 一个 `StreamChannel`，增量通知带 `epoch/seq`；增量没有补发入口，重连后整读 `side.list`。
+- 时间线通道的 epoch 起点随机递增，保证不同代 Core 的 epoch 不重复；通道从未发过增量时不随会话重开换代，避免无意义的整页重读。Core 重启后界面在 `core.ready` 重新订阅。
+- 普通通知不具备补齐能力，只用于可丢的刷新提示；需要可靠恢复的状态使用快照重读或 outbox / 启动对账。

@@ -11,15 +11,16 @@
 
 ## 子入口
 
-| 入口       | 内容                                                                                           |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| `contract` | `usage.tokenDays`、`usage.modelDays`、`usage.messageCount`；`from <= to` 且小于 400 天；无通知 |
-| `core`     | 迁移与三张表、订阅 conversation 事件、三个按天查询                                             |
-| `ui`       | 设置页、概览指标、Token 热力图、模型趋势图与模型名对照                                         |
+| 入口             | 内容                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `contract`       | `usage.tokenDays`、`usage.modelDays`、`usage.messageCount`；`from <= to` 且小于 400 天；无通知 |
+| `core`           | 迁移与三张表、订阅 conversation 事件、三个按天查询                                             |
+| `ui-nsh`         | 设置页、概览指标、Token 热力图、模型趋势图与模型名对照                                         |
+| `ui-nsh/session` | `UsageSession`，供装配层复用                                                                   |
 
 ## 对外接口
 
-三个方法归 Core，按 `(from, to)` 读取。本包无 `ui-api`，也无 `usage.*` 通知；数据在挂载与切换窗口时读取。
+三个方法归 Core，按 `(from, to)` 读取。本功能无跨功能 UI 接口与 `usage.*` 通知；数据在挂载与切换窗口时读取。
 
 ## 边界
 
@@ -27,4 +28,4 @@
 - `usage_daily` 以 `(day, provider, model)` 预聚合；Token 概览与图表只读这张表。
 - 未读到的 Token 用量与消息数量显示 `—`，不以 0 代替。
 
-见 [§7 数据与存储](../../docs/ARCHITECTURE.md#7-数据与存储)。
+见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

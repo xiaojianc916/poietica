@@ -13,4 +13,4 @@
 
 `waitFor` 只用于真实 I/O；使用 `fakeClock` 时以 `advanceAsync` 推进。
 
-测试分层见 [架构文档 §8](../../docs/ARCHITECTURE.md#8-测试策略)。
+测试分层见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

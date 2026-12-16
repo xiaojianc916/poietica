@@ -1,30 +1,21 @@
 # @poietica/feature-terminal
 
-右坞「终端」：在活动工作区运行 shell，`cwd` 缺省为主目录；每终端占标签条一格。
+右坞「终端」：在活动工作区运行系统 shell，每终端占右坞标签条一格。
 
 ## 职责
 
-- Host 经 `@lydell/node-pty` 启动 PTY，依次找 `pwsh.exe`、`powershell.exe`、`ComSpec`、`cmd.exe`；上限 10 条。
-- 输出进 256 KB 环形缓冲，经 8ms 合批以 `terminal.output` 发出，带累计 `offset`；退出前排空尾段。
-- `terminal.replay` 返回最近输出与 `endOffset`；渲染进程重载后经 `terminal.list` 接回，按游标去重。
-- xterm 按需加载；每终端一个常驻对象，切换标签只换可见 DOM。链接交平台打开。
+- 终端会话由客户端 `TerminalRuntime`（`ui-nsh/runtime`）持有，经 `poietica-native` 的 `LocalPty` 启动 Windows ConPTY 伪终端；shell 依次查找 `pwsh.exe`、`powershell.exe`、系统 `cmd.exe`，并处理环境清洗与工作目录。
+- `TerminalDockPanel` 只画标签条与当前 `Terminal` 画面；输出按 16ms 轮询排空，回滚文本、标签与进程随应用存活，切换面板或标签不丢。
+- 关闭终端结束对应进程与进程树；已退出条目在下次打开时清理。
 
 ## 子入口
 
-| 入口       | 内容                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| `contract` | `terminal.*`（open、write、resize、close、list、replay）；通知 `terminal.output`、`terminal.exited` |
-| `host`     | PTY、进程清理、环形缓冲与合批、shell 解析、环境清洗                                                 |
-| `ui`       | 面板、逐终端标签、加载壳、会话表、xterm 主题                                                        |
-
-## 对外接口
-
-全部方法归 Host（`owner: 'host'`），无 Core 实现与 `ui-api`。
+| 入口             | 内容                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contract`       | `terminal.*`（open、write、resize、close、list、replay、subscribe、unsubscribe 等）与 `terminal.output` / `terminal.exited` 通知；保留历史宿主接口形状 |
+| `ui-nsh`         | 终端面板、标签条、回滚缓冲与 `spawnLocalShell`                                                                                                         |
+| `ui-nsh/runtime` | `TerminalRuntime` 与 `TerminalProcess` 适配                                                                                                            |
 
 ## 边界
 
-- `terminal.close` 杀整棵进程树，Host 退出统一 `disposeAll`；已退出条目在下次 open 时清扫、10 分钟后回收。
-- 环境剔除 `ELECTRON_*` / `POIETICA_*` / `NODE_OPTIONS`，注入 `TERM`、`COLORTERM`、`TERM_PROGRAM`。
-- 全局 PTY，不属于某条对话；`cwd` 在打开时固定。
-
-快捷键 `` Ctrl+Shift+` `` 新建终端，`` Ctrl+` `` 收起或展开。见 [§4 三个进程与三个微内核](../../docs/ARCHITECTURE.md#4-三个进程与三个微内核)。
+当前终端在 nsh 客户端本地运行，不调用 `terminal.*` RPC；全局会话，不属于某条对话，`cwd` 在打开时固定。

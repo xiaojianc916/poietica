@@ -8,9 +8,10 @@ SQLite 存储层（L2）：基于 `bun:sqlite` 的模块化连接、迁移与表
 - `ModuleDatabase`：`prepare`、`exec`、`transaction`，首次使用即校验表前缀
 - `runMigrations`：版本须从 1 连续；`DataTooNewError` 表示数据库来自更新版本
 - `tablePrefix`、`assertOwnTables`：拒绝越界表名及 `ATTACH`、`PRAGMA`、`VACUUM`
+- `backupDatabase` / `discardBackup`：迁移前备份与清理
 
 ## 约束
 
-模块只经 `forModule` 访问数据库，`raw` 仅供内核；迁移版本须从 1 连续递增。项目尚未发布，各功能只保留一条 `init`，改表直接改那一条（见 `AGENTS.md` §5.2）。
+模块只经 `forModule` 访问数据库，`raw` 仅供内核；迁移版本须从 1 连续递增，已发版迁移不可改写，schema 变更追加前向迁移（ADR-004）；已发布 schema 快照位于 `apps/core/schema/released/`。
 
-数据归属见 [架构文档 §7](../../docs/ARCHITECTURE.md#7-数据与存储)。
+数据归属见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

@@ -10,4 +10,4 @@
 - 结构与标识：单调 ULID、`LineSplitter`、`sortModules`、服务令牌与注册表
 - 日志接口 `Logger`、`noopLogger`；实现位于 `@poietica/logging`
 
-层级见 [架构文档 §3](../../docs/ARCHITECTURE.md#3-分层与依赖规则)。
+层级见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

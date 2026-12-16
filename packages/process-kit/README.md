@@ -13,4 +13,4 @@ Windows 进程工具（L2）：运行子进程、查找可执行文件、枚举�
 
 仅 Windows；`run` 不经过 shell，超时或中止时结束整棵进程树。
 
-层级见 [架构文档 §3](../../docs/ARCHITECTURE.md#3-分层与依赖规则)。
+层级见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

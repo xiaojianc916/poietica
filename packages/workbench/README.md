@@ -1,9 +1,7 @@
 # @poietica/workbench
 
-应用外壳（L5）：标题栏、横幅区、侧栏、主区、面板坞、状态栏、
-全局错误边界，以及 workbench 自己的命令与快捷键（`workbenchFeature`）。
+nsh 客户端外壳（L5）：窗口框架（自绘顶栏与三列栅格）、右坞标签条与设置导航，导出 `@poietica/workbench/nsh`。
 
-**只渲染贡献点，不认识任何功能**（depcruise `workbench-agnostic`）。布局的每个区域都是贡献点，
-由功能往里填内容。
+外壳只依赖 `@poietica/design-system`，不依赖任何具体功能包；布局内容由 `apps/desktop/src/app.tsx` 装配。
 
-见 [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) §4。
+见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

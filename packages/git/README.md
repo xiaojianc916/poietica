@@ -13,4 +13,4 @@ Git 封装（L2）：经 `@poietica/process-kit` 调用系统 Git，解析输出
 
 `status` 在非仓库目录返回 `null`，其余错误上抛。
 
-层级见 [架构文档 §3](../../docs/ARCHITECTURE.md#3-分层与依赖规则)。
+层级见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

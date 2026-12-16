@@ -1,24 +1,23 @@
 # @poietica/feature-files
 
-右坞「文件」：浏览当前对话所在工作区的文件，并在右坞标签里只读预览（对标 Codex 的文件面板）。
+文件浏览与只读预览：Core 提供路径边界、列目录、读取、搜索与监听；nsh 客户端提供文件页、右坞目录树与只读预览、回合改动 diff 预览。
 
-- **文件树**（`files.tree`，进启动器，Ctrl+Shift+E）：懒加载的目录树，尊重 `.gitignore` 的筛选（`files.search`），被忽略的条目淡一档仍列出。
-  树本身是 design-system 的 `FileTree`，与审查的变更树同一份（缩进、引导线、Material 文件图标一致）；行是虚拟化的（`@tanstack/react-virtual`），
-  「在树中定位当前文件」与正文里点目录会滚到那一行。
-- **查看器**（`files.viewer`，标签组，只能由代码打开）：一个文件一个右坞标签 —— 图标是 `FileTypeMark`（项目内联的 Material Icon Theme），
-  标题是文件名，悬停是相对路径；按对话分账（与子代理那一组同一规则）。正文用审查同一份行带（`wholeFile` + `DiffBody`），Markdown 可切到正文排版，
-  图片走资源协议 `poietica-asset://workspace-file/…`（字节不进 RPC）。只读：工具条只有 Preview / Source（design-system 的 `ViewSwitch`，与技能文档同一个）、
-  自动换行与重新读取。
-- **正文里的文件链接**：design-system 的正文把本地路径（链接或行内代码）认成 `poietica-file:` 链接；conversation 经 `fileReferenceOpeners`
-  贡献点交给这里，先由 Core `files.locate` 解析并校验在工作区之内（字面 + 解开符号链接两道关），再开标签（带行号）或在树里定位目录。
+## 职责
 
-子入口：
+- **Core 能力**：`files.list` 列目录（尊重 `.gitignore` 的条目淡显）、`files.read` 读文件、`files.locate` 解析并校验工作区内路径（字面与符号链接两道校验）、`files.search` 过滤、`files.watch` 声明式监听。监听把「当前工作区与有标签开着的工作区」这一全集交给 Core，Core 重启后在 `core.ready` 重发。
+- **右坞目录树（`ui-nsh/dock`）**：懒加载目录树、折叠目录、筛选、定位当前文件、全部折叠与刷新；只画当前工作区。
+- **文件预览（`ui-nsh/viewer`）**：一个文件一个右坞标签，展示只读代码块（TextView 按扩展名着色），`TurnDiffPanel` 用 `DiffView` 展示回合补丁；支持自动换行与重新读取。
+- **文件页（`ui-nsh`）**：整页浏览当前目录与选中文件正文。
+- **会话（`ui-nsh/session`）**：`FilesSession` 持有列表、文件内容、回合 diff 与错误状态。
+
+## 子入口
 
 | 入口       | 内容                                                                                                                                   |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `contract` | `files.list` / `files.read` / `files.locate` / `files.search` / `files.watch`，通知 `files.changed`；`imageMimeOf`、`workspaceFileUrl` |
 | `core`     | 路径边界（`paths.ts`）、解码（`decode.ts`）、目录 / 读取 / 搜索（`service.ts`）、声明式监听（`watch.ts`）                              |
-| `host`     | 图片资源协议：每次经 Core `files.locate` 校验，只发图片，SVG 带 CSP sandbox                                                            |
-| `ui`       | 树模型、标签账、打开入口（`opener.ts`）、两格面板                                                                                      |
+| `ui-nsh`   | 文件整页；子入口 `./ui-nsh/session`、`./ui-nsh/dock`、`./ui-nsh/viewer`                                                                |
 
-监听是声明式的：界面把「当前工作区 ∪ 有标签开着的工作区」作为全集交给 `files.watch`，Core 重启后在 `onCoreReady` 里重发。
+## 边界
+
+文件功能只读：不负责编辑、写入或版本控制；Git 改动与检查点归 review。工作区边界校验在 Core 完成。架构见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

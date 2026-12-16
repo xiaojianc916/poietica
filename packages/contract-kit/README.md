@@ -13,4 +13,4 @@
 
 名称须以所属命名空间开头，`owner` 为 `core` 或 `host`；错误码前缀须等于契约 id（系统契约为 `kernel`）。
 
-见 [架构文档 §5](../../docs/ARCHITECTURE.md#5-契约与协议)。
+见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

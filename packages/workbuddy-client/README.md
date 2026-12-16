@@ -33,5 +33,5 @@ WorkBuddy 没有公开的 API 文档，这一层的每个常量、请求头、�
 
 ## 边界
 
-本包不认识 RPC、数据库、React 或 Electron。账号、积分缓存、首选账号、
+本包不依赖 RPC、数据库或任何界面框架。账号、积分缓存、首选账号、
 签到日程都在 `@poietica/feature-workbuddy` 的 Core 里。

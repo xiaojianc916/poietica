@@ -1,5 +1,5 @@
 # @poietica/runtime-kernel
 
-（一句话说明职责；见架构文档 03 页 §2.2。）
+Runtime Worker 的通用外壳：在 stdio 传输上建立 `RpcPeer`，处理 ARP 握手（`runtime.hello` / `runtime.ping` / `runtime.shutdown`）、方法查表与关停。具体会话、模型、工具与策略方法由 Worker 通过 `handlers` 注入，能力表写进 hello 结果。本包不 import 任何引擎类型。
 
-当前提供 ARP 握手（`runtime.hello` / `runtime.ping` / `runtime.shutdown`）与通用方法查表；omp 会话/Run 方法由后续的 `apps/runtime` 注入。
+见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) 与 [ADR-007](../../docs/adr/007-runtime.md)。

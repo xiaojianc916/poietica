@@ -11,4 +11,4 @@
 
 ## 约束
 
-数据路径只来自 `DataLayout`。omp 隔离见 [架构文档 §6](../../docs/ARCHITECTURE.md#6-引擎端口与-omp-隔离)，数据归属见 §7。
+数据路径只来自 `DataLayout`。隔离与数据归属见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

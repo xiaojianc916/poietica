@@ -1,29 +1,10 @@
 # ADR-007：omp Runtime 外置与 ARP
 
-## 状态
+状态：已实施；工作树路由未接。
 
-已实施；收尾见「待落地」
-
-## 决定
-
-- Core 与 omp Runtime Worker 之间用 **ARP**：stdio 上的 JSON-RPC 2.0，沿用 `rpc` 包分帧。
-- ARP 只因为进程边界存在（故障隔离、沙箱），不做引擎抽象；方法形状贴着 omp 会话 API，参数用 omp 公开类型。
-- 方向：Core 是客户端，Worker 是服务端；Worker 可反向请求策略、提问、产品工具与凭据。
-- 版本号只用于检测半更新：不一致就重启 Worker，不做能力协商、不做第三方兼容。
-- 未知事件不丢：Worker 以 `notice` 通用事件透传原始内容。
-
-## 已落地
-
-- `packages/runtime-protocol/src/arp.ts`：`ARP_VERSION`、`runtime.hello` / `runtime.ping` / `runtime.shutdown`、握手 schema 与错误码。
-- `packages/runtime-kernel`：通用 Worker 外壳，负责传输、握手、方法查表、关停；不 import 任何引擎类型。
-- ARP 会话 schema：`session.open` / `session.page` / `session.call`，参数形状与 `OpenSessionSpec` 对齐；提交与取消走 `session.call` 的 `submit` / `cancel`。
-- `packages/runtime-manager`：`RuntimeProcess` 起子进程、建 stdio 传输、ARP 握手、转发请求、停止/退出检测与崩溃退避重启；测试用真实子进程验证握手、注入方法与崩溃标记 failed。
-- `packages/engine-omp/src/arp`：`createArpHandlers` 把 `session.open/page/call/close` 映射到 AgentEngine；`createOmpRuntimeWorker` 把引擎装成 ARP Worker。测试用 FakeEngine 走通 kernel → ARP → engine。
-- `poietica-core.exe runtime --data-root <路径>`：独立进程建 omp 引擎并挂 ARP；`bun run core:runtime-probe` 真实拉起该进程，完成 hello / session.open / session.page / session.close。
-- Core 默认启用 ARP Runtime；`POIETICA_RUNTIME_ARP=0` 可退回进程内 engine。
-- `bun run core:kill-probe`：强杀 runtime 子进程后 Core 存活，Worker 自动重启并恢复 ArpSession，Thread 可继续冷读（约 2 秒）。
-- Worker 方法由各 Worker 注入 handlers，能力表写进 hello 结果。
-
-## 待落地
-
-- Runtime Manager：Core 只起一个 Worker（工作树路由未接，不做池化）；`RuntimeProcess` 的崩溃退避重启由 `ArpEngine.connect` 打开。非终态 Run 记 `run.interrupted`、待送文件补收仍待做。
+- Core 与 Runtime Worker 之间使用 ARP（stdio JSON-RPC 2.0，`packages/runtime-protocol/src/arp.ts`，当前版本 3）。ARP 只为进程边界存在（故障隔离与沙箱），方法形状贴着 omp 会话 API，不做引擎抽象。
+- Core 通过 `packages/runtime-manager` 的 `ArpEngine` 拉起独立 Runtime 进程（打包版为 `poietica-runtime.exe`，开发期由 Bun 以 `runtime` 模式启动同一入口）。`packages/runtime-kernel` 是通用 Worker 外壳，负责传输、握手、方法查表与关停，不 import 引擎类型；`packages/engine-omp/src/arp` 把会话、模型、设置、工具与交互调用映射到 `AgentEngine`。
+- 方向：Core 是客户端，Runtime Worker 是服务端；Worker 可反向请求策略裁决、审批与提问、产品工具执行与模型登录。握手版本不一致就重启 Worker；Runtime 崩溃按退避重启并恢复会话。
+- Runtime Worker 启动时由 `packages/sandbox-win` 放入 Job Object（见 ADR-008），关闭 Job 即结束进程树。
+- 未知事件不丢弃，以 notice 类事件透传原始内容并进入升级变更报告。
+- 待做：Core 当前只启动一个 Worker，按工作树路由 Worker 尚未接入。

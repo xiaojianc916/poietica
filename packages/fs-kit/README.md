@@ -13,4 +13,4 @@
 
 路径来自 `@poietica/runtime-layout` 的 `DataLayout`；JSON 持久化统一走 `createJsonDocument`。
 
-数据归属见 [架构文档 §7](../../docs/ARCHITECTURE.md#7-数据与存储)。
+数据归属见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。
