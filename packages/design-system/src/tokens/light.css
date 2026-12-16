@@ -13,6 +13,13 @@
   --ui-card: var(--ui-palette-white);
   --ui-card-divider: #ededed;
   --ui-card-frame: #ededed;
+  /* 设置页专用的一对：浅色下与外框/卡内线同值；深色下分隔线另给一档，见 dark.css。 */
+  --ui-settings-frame: #ededed;
+  --ui-settings-divider: #ededed;
+  /* 设置表单输入格（settings.css 的 .settings-input）：框 #e4e4e5、底白、焦点蓝 #339cff。 */
+  --ui-settings-input-border: #e4e4e5;
+  --ui-settings-input-surface: #ffffff;
+  --ui-settings-input-focus: #339cff;
   --ui-chrome: var(--ui-palette-neutral-75);
   --ui-ground: var(--ui-palette-white);
 

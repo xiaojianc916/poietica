@@ -8,6 +8,7 @@
     "./core": "./src/core/index.ts",
     "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/models-page.tsx",
+    "./ui-nsh/session": "./src/ui-nsh/models-session.ts",
     "./ui-nsh/roles": "./src/ui-nsh/model-roles.tsx"
   },
   "dependencies": {

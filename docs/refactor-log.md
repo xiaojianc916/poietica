@@ -1363,3 +1363,20 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **图标组件**：`packages/design-system/src/nsh/icon.tsx` 的 `Icon` 改包 nsh-icon 的 TSX `<Icon>`（默认 16pt，颜色经 `style.color` 跟随 token 文字色）。`packages/design-system/src/nsh/icons/index.ts` 从 147 个三档 PNG data URI（358 KB）换成 147 个 `nsh-icon-lucide` 常量的名称表，导出的 `IconName` 不变（147 个旧名都有 Lucide 1.43 对应导出）。
 - **清理**：删掉旧图标管线 `tooling/nsh/icons.ts` 与 `nsh:icons` 脚本，`biome.json` 对应认知复杂度例外一并去掉；`file-marks.ts` / `brand-marks.ts` 的旧注释引用改平。`tooling/depcruise/config.cjs` 的 `not-to-unresolvable` nsh 白名单补 `^nsh-icon($|/-)`（nshm 不在 node_modules，与 `nsh` / `poietica-native` 同一条理由）。
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh build` 通过（bundle.js 1.49 MB / bytecode 3.83 MB）；NSH Windows 套件 **60/60**；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）。
+
+## nsh 迁移：设置页样式统一、用量折线图、已归档与模型页按原版复刻（2026-12-15）
+
+- **设置页令牌收口**（`tokens/light.css`、`tokens/dark.css` + `nsh:tokens`）：新增 `--ui-settings-frame`（深色 `#2a2a2a`）、`--ui-settings-divider`（深色 `#353535`）、`--ui-settings-input-border` / `--ui-settings-input-surface` / `--ui-settings-input-focus`（照 `settings.css` 的 `.settings-input` 深色 `#4d4d4d` / `#2c2c2c` / `#6e9ecc`、浅色 `#e4e4e5` / 白 / `#339cff`）。`SettingsGroup` 卡框与 `SettingsRow` 分隔线改用 settings 令牌；已归档、模型、用量、技能、MCP、授权、存储、关于、反向代理、Python、模型角色等设置页的卡框/卡内线一并换到这两支令牌；`TextField` 改读 settings 输入令牌。深色下不再出现 16% 白的 `#464646` 分隔线或 `border` 混用。
+- **共用原语补齐**：nsh `SettingsGroup` 增 `plain`（筛选组只要表头不要卡面）、`SettingsSelect` 增 `style` 覆盖（已归档筛选下拉 88–190 自适应）、`TextField` 增 `leading`（`.settings-input--with-icon` 搜索框）、`ConfirmDialog` 增 `busy`（确认框在路上时禁用两颗钮、不可关闭）、`AppDialog` 增可见标题行/底部动作栏/关闭钮、`Segmented` 增 `tone="raised"` 与选项 `testID` 派生、`Segmented` 深浅轨色改回 DOM 版（浅色 color-mix、深色 `#262626`/`#3a3a3a`，raised `#2e2e2e`/`#424242`）。
+- **用量页**：`ui-nsh/usage-activity.ts` 逐字迁移 `ui/usage-activity.ts` + `model-labels.ts`（`summarize` 连续天数从昨天起算、`modelSeries` 降序、`spreadWeeks` 周日收尾、`levelOf` 四档 ceil、`formatTokens` K/M 大写、模型名映射 `provider/id → displayName`）；`UsageSession` 账本只读 26 周、切窗口只重读模型/消息并保留上一份；`UsagePage` 趋势图以 `Canvas` 画 5 条 1px 虚线网格与单调三次贝塞尔曲线（stroke 2、六档序列色），图例/日期轴/悬停竖虚线、圆点、数值气泡走视图层；日期轴按数据点 x 比例定位并留 44 宽防末位截断；`AppData` 的 `models.changed` 同步 `refreshModels()`，`UsagePage` 注入 `modelNames` 映射与 `threadTimes` 取值函数。
+- **已归档页**：补齐筛选组的无卡面布局（`SettingsGroup plain`）、带放大镜的搜索框、自适应项目下拉；空态/加载/错误改为 96 高卡面消息；行分隔线改 `settings-divider`、动作间距 5、删除钮 26×26 幽灵态悬停红、恢复钮处理中显示「处理中…」；删除确认框保持打开并带 `busy`，失败原因按原版追加进 description；分组名按 workspace 表解析。
+- **模型页**：新增 `models-view.ts` / `models-session.ts` / `models-form.tsx` / `models-auth.tsx`；按原版 `models-settings.tsx` 重做已配置模型卡（搜索、刷新、可见性开关写偏好、折叠 8 条与「查看全部模型」）、供应商卡（只列 custom/configured、按 `providerOrder` 排、自定义服务商表单含模型三列编辑器与校验/删除确认、内置服务商账号登录/API Key 面板）、添加供应商（从目录/手动两档、目录搜索与可账号登录排序、选中后认证并写入模型可见性）、账号登录对话框（授权网址/设备码/提示输入/备用回调/复制/重试/取消）与移除供应商确认。模型副标题照原版显示 `model.model`（如 `workbuddy/deepseek-v4.1-flash`）与千分位上下文（`1,000,000`），不再错拼 `provider/id` 或用 `1000k`；`AppData.ensureModels()` 持有会话并在 dispose 释放。
+- **测试**：新增 `apps/desktop/models.test.tsx`（默认态暗色截图、可见性写回、供应商展开、目录/手动添加、校验与保存 `upsert`、删除确认与 `remove`、账号登录对话框与取消）、`apps/desktop/usage.test.tsx`（概览 795.0K/30 天窗口、7 个日期标签、悬停 320.0K 气泡、切 30 天重读）、`apps/desktop/src/spikes/models-app.tsx` 与 `usage-app.tsx`；`settings.test.tsx` 补已归档暗色截图与删除确认流程。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）；NSH Windows 套件 **63/63**。
+
+## nsh 修复：设置页分割线与卡片边框统一为单设备像素（2026-12-16）
+
+- **根因**：分隔线用绝对定位 View + `height: 1` 背景色实现，nsh 按设备像素取整，150% 缩放下 `1pt` 被画成 2 个物理像素（实测截图为两行完整 `#353535`）；个别 `borderTopWidth: 1` 在特定坐标也会落到两行。
+- **修法**：`@poietica/design-system/nsh` 的主题读取新增 `hairline() = 1 / pixelRatio()`（设备像素换回布局点数）；`SettingsGroup` 卡框、`SettingsRow` 分隔线，以及已归档、用量、模型（含表单/登录）、授权管理、关于、存储、反向代理、技能、MCP、Python、电脑控制、个性化等设置页的卡片边框/行间分隔线全部改用 `hairline()`。输入框/下拉触发器/复选框等控件边框保持 1pt 不动。改后暗色截图逐像素核对：卡片框为单行 `#2a2a2a`、卡内分隔线为单行 `#353535`（此前为两行）。
+- **授权管理空态**：`EmptyState` 原在 `SettingsGroup` 卡片内又叠了一层 `border + 圆角 + 卡底`，两条 `#2a2a2a` 边框重合/错位显得更粗且颜色不对；去掉内层边框，由 `SettingsGroup` 的 1px `#2a2a2a` 单框承担。
+- **当前门禁**：`nsh check apps/desktop` 绿；`bun run all` 全绿（2887 pass / 1 skip / 0 fail）；NSH Windows 套件 **63/63**。

@@ -4,6 +4,7 @@ import {
   Button,
   ConfirmDialog,
   color,
+  hairline,
   Icon,
   Segmented,
   SettingsContent,
@@ -206,7 +207,7 @@ function McpToolbar(props: {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <ScopePill />
-        <View style={{ width: 1, height: 16, backgroundColor: color('card-divider') }} />
+        <View style={{ width: hairline(), height: 16, backgroundColor: color('settings-divider') }} />
         <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
           {`MCP ${String(props.count)}`}
         </Text>
@@ -315,8 +316,8 @@ function ServerCard(props: {
         gap: 10,
         paddingVertical: 12,
         paddingHorizontal: 12,
-        borderWidth: 1,
-        borderColor: color('card-frame'),
+        borderWidth: hairline(),
+        borderColor: color('settings-frame'),
         borderRadius: 10,
         backgroundColor: color('card'),
       }}
@@ -397,8 +398,8 @@ function EmptyState(props: {
         gap: 8,
         paddingVertical: 48,
         paddingHorizontal: 24,
-        borderWidth: 1,
-        borderColor: color('border'),
+        borderWidth: hairline(),
+        borderColor: color('settings-frame'),
         borderRadius: 16,
       }}
     >

@@ -2,6 +2,7 @@ import {
   Button,
   ConfirmDialog,
   color,
+  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -381,8 +382,8 @@ function AccountsGroup(props: {
           gap: 6,
           paddingVertical: 11,
           paddingHorizontal: 14,
-          borderTopWidth: 1,
-          borderTopColor: color('card-divider'),
+          borderTopWidth: hairline(),
+          borderTopColor: color('settings-divider'),
           borderStyle: 'dashed',
         }}
       >
@@ -408,8 +409,8 @@ function AccountCard(props: {
     <View
       testID={`workbuddy-account-${props.account.id}`}
       style={{
-        borderTopWidth: 1,
-        borderTopColor: color('card-divider'),
+        borderTopWidth: hairline(),
+        borderTopColor: color('settings-divider'),
         paddingVertical: 12,
         paddingHorizontal: 14,
         gap: 8,
@@ -612,8 +613,8 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
           gap: 12,
           padding: 18,
           borderRadius: 14,
-          borderWidth: 1,
-          borderColor: color('card-frame'),
+          borderWidth: hairline(),
+          borderColor: color('settings-frame'),
           backgroundColor: color('popover'),
         }}
       >
@@ -735,7 +736,7 @@ function ErrorBar(props: { readonly text: string }) {
         gap: 8,
         paddingVertical: 10,
         paddingHorizontal: 12,
-        borderWidth: 1,
+        borderWidth: hairline(),
         borderColor: color('destructive'),
         borderRadius: 10,
       }}

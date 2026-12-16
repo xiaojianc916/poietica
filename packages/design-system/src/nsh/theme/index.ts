@@ -1,4 +1,4 @@
-import { colorScheme, type Tokens, token } from 'nsh'
+import { colorScheme, pixelRatio, type Tokens, token } from 'nsh'
 import { TOKEN_DARK_ALL, TOKEN_LIGHT_ALL } from './tokens.generated'
 
 /*
@@ -30,4 +30,14 @@ export function raw(name: keyof typeof TOKEN_LIGHT_ALL): string {
 export function shadow(name: ShadowToken): string {
   const table = colorScheme() === 'dark' ? TOKEN_DARK_ALL : TOKEN_LIGHT_ALL
   return table[`shadow-${name}`]
+}
+
+/**
+ * 1 个设备像素换算成的布局点数。
+ *
+ * nsh 把布局长度按设备像素取整：150% 缩放下 1pt 会被画成 2 个物理像素（分割线看着像 2px），
+ * 而 1px 边框的语义应是一根单像素线。卡片框与分隔线统一用这个厚度。
+ */
+export function hairline(): number {
+  return 1 / pixelRatio()
 }

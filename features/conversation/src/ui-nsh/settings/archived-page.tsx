@@ -2,6 +2,7 @@ import {
   Button,
   ConfirmDialog,
   color,
+  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -13,9 +14,9 @@ import {
 import { effect, signal, Text, View } from 'nsh'
 
 /*
- * 已归档页（照 conversation 的 archived-page.tsx 与 archived-page.css）：
- * 「管理」组一枚「全部删除」；「筛选」组搜索框 + 项目下拉；下面是按项目分组的卡，行 54 高、标题 13/550 + 时间。
- * 行尾两枚：幽灵「永久删除」与柔和「取消归档」。
+ * 已归档页（照 features/conversation/src/ui/session/settings/archived-page.tsx 与 archived-page.css）：
+ * 「管理」组一枚「全部删除」；「筛选」组是无卡面的搜索框（带放大镜）+ 项目下拉；下面是按项目分组的卡，
+ * 行 54 高、标题 13/550 + 时间；行尾是幽灵删除钮（26×26）与柔和「取消归档」。空态/加载态是一块 96 高的卡面。
  */
 
 export interface ArchivedThreadView {
@@ -68,30 +69,33 @@ export class ArchivedSession {
     try {
       await this.#core.request('threads.setArchived', { threadId, archived: false })
       await this.load()
-    } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+    } catch {
+      /* 原版取消归档失败不弹界面：只把忙碌标记收回来，列表仍留在原样。 */
     } finally {
       if (!this.#closed) this.busyThreadId.set(null)
     }
   }
 
-  async deleteOne(threadId: string): Promise<void> {
+  /** 单条永久删除：成功后 true；失败把原因写进 deleteFailure 并保持 false（确认框不关）。 */
+  async deleteOne(threadId: string): Promise<boolean> {
     this.busyThreadId.set(threadId)
     this.deleteFailure.set(null)
     try {
       await this.#core.request('threads.delete', { threadId })
       await this.load()
+      return true
     } catch (error) {
       if (!this.#closed) this.deleteFailure.set(`删除失败：${messageOf(error)}`)
+      return false
     } finally {
       if (!this.#closed) this.busyThreadId.set(null)
     }
   }
 
   /** 全部删除：一条失败不拦后面的，最后汇总没删掉的条数（与原版同一条规矩）。 */
-  async deleteAll(): Promise<void> {
+  async deleteAll(): Promise<boolean> {
     const items = this.items() ?? []
-    if (items.length === 0) return
+    if (items.length === 0) return true
     this.deletingAll.set(true)
     this.deleteFailure.set(null)
     let failed = 0
@@ -104,11 +108,11 @@ export class ArchivedSession {
         if (firstFailure === undefined) firstFailure = error
       }
     }
-    if (!this.#closed) {
-      this.deletingAll.set(false)
-      if (failed > 0) this.deleteFailure.set(`有 ${String(failed)} 条没能删除：${messageOf(firstFailure)}`)
-      await this.load()
-    }
+    if (this.#closed) return false
+    this.deletingAll.set(false)
+    if (failed > 0) this.deleteFailure.set(`有 ${String(failed)} 条没能删除：${messageOf(firstFailure)}`)
+    await this.load()
+    return failed === 0
   }
 }
 
@@ -119,6 +123,12 @@ export interface ArchivedPageProps {
 
 type PendingDeletion =
   { readonly kind: 'single'; readonly threadId: string; readonly title: string } | { readonly kind: 'all' }
+
+interface ConfirmationCopy {
+  readonly title: string
+  readonly description: string
+  readonly confirmLabel: string
+}
 
 export function ArchivedPage(props: ArchivedPageProps) {
   const session = props.session
@@ -132,48 +142,81 @@ export function ArchivedPage(props: ArchivedPageProps) {
 
   const listed = () => session.items() ?? []
   const normalized = () => query().trim().toLowerCase()
-  const groups = () => {
-    const byWorkspace = new Map<string, ArchivedThreadView[]>()
-    for (const thread of listed()) {
-      const found = byWorkspace.get(thread.workspaceId)
-      if (found === undefined) byWorkspace.set(thread.workspaceId, [thread])
-      else found.push(thread)
-    }
-    return [...byWorkspace.entries()]
-      .filter(([id]) => workspaceId() === 'all' || id === workspaceId())
-      .map(([id, items]) => ({
-        id,
-        name: props.workspaceNames.get(id) ?? null,
-        items: items.filter((item) => item.title.toLowerCase().includes(normalized())),
+  const groups = () =>
+    groupByWorkspace(listed(), props.workspaceNames)
+      .filter((group) => workspaceId() === 'all' || group.id === workspaceId())
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => item.title.toLowerCase().includes(normalized())),
       }))
       .filter((group) => group.items.length > 0)
-  }
   const workspaceOptions = () => [
     { value: 'all', label: '所有项目' },
-    ...[...new Set(listed().map((thread) => thread.workspaceId))].map((id) => ({
-      value: id,
-      label: props.workspaceNames.get(id) ?? '默认项目',
+    ...groupByWorkspace(listed(), props.workspaceNames).map((group) => ({
+      value: group.id,
+      label: group.name ?? '默认项目',
     })),
   ]
 
   const busy = () => session.busyThreadId() !== null || session.deletingAll()
-  const confirmation = () => {
+  const deleteInProgress = () => session.deletingAll() || session.busyThreadId() !== null
+
+  const confirmation = (): ConfirmationCopy => {
     const target = pending()
     if (target?.kind === 'all') {
       return {
-        title: '永久删除全部已归档聊天',
-        description: `将永久删除全部 ${String(listed().length)} 个已归档聊天。此操作无法撤销。`,
         confirmLabel: '全部永久删除',
+        description: `将永久删除全部 ${String(listed().length)} 个已归档聊天。此操作无法撤销。`,
+        title: '永久删除全部已归档聊天',
       }
     }
     if (target?.kind === 'single') {
       return {
-        title: '永久删除聊天',
-        description: `将永久删除“${target.title}”。此操作无法撤销。`,
         confirmLabel: '永久删除',
+        description: `将永久删除“${target.title}”。此操作无法撤销。`,
+        title: '永久删除聊天',
       }
     }
-    return { title: '永久删除聊天', description: '', confirmLabel: '永久删除' }
+    return { confirmLabel: '永久删除', description: '', title: '永久删除聊天' }
+  }
+
+  const confirmationDescription = () => {
+    const failure = session.deleteFailure()
+    const base = confirmation().description
+    return failure === null ? base : `${base} ${failure}`
+  }
+
+  const requestDeleteAll = () => {
+    if (pending() !== null || busy() || listed().length === 0) return
+    session.deleteFailure.set(null)
+    pending.set({ kind: 'all' })
+  }
+
+  const requestDeleteOne = (threadId: string, title: string) => {
+    if (pending() !== null || busy()) return
+    session.deleteFailure.set(null)
+    pending.set({ kind: 'single', threadId, title })
+  }
+
+  const cancelDeletion = () => {
+    if (busy()) return
+    session.deleteFailure.set(null)
+    pending.set(null)
+  }
+
+  const confirmDeletion = () => {
+    const target = pending()
+    if (target === null || busy()) return
+    session.deleteFailure.set(null)
+    if (target.kind === 'all') {
+      void session.deleteAll().then((ok) => {
+        if (ok) pending.set(null)
+      })
+    } else {
+      void session.deleteOne(target.threadId).then((ok) => {
+        if (ok) pending.set(null)
+      })
+    }
   }
 
   return (
@@ -185,8 +228,9 @@ export function ArchivedPage(props: ArchivedPageProps) {
               variant="dangerSoft"
               size="xs"
               testID="archived-delete-all"
-              disabled={pending() !== null || busy() || listed().length === 0}
-              onPress={() => pending.set({ kind: 'all' })}
+              style={{ gap: 6 }}
+              disabled={pending() !== null || deleteInProgress() || listed().length === 0}
+              onPress={requestDeleteAll}
             >
               <Icon name="Trash2" color={color('destructive')} size={14} />
               <Text>{session.deletingAll() ? '正在删除…' : '全部删除'}</Text>
@@ -194,13 +238,15 @@ export function ArchivedPage(props: ArchivedPageProps) {
           </SettingsRow>
         </SettingsGroup>
 
-        <SettingsGroup title="筛选">
+        <SettingsGroup title="筛选" plain>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <TextField
                 testID="archived-search"
                 value={query()}
                 placeholder="搜索已归档聊天"
+                accessibilityLabel="搜索已归档聊天"
+                leading={<Icon name="Search" color={color('muted-foreground')} size={16} />}
                 onChange={(value) => query.set(value)}
               />
             </View>
@@ -209,16 +255,18 @@ export function ArchivedPage(props: ArchivedPageProps) {
               value={workspaceId()}
               options={workspaceOptions()}
               accessibilityLabel="项目"
+              style={{ width: 'auto', minWidth: 88, maxWidth: 190 }}
               onChange={(value) => workspaceId.set(value)}
             />
           </View>
         </SettingsGroup>
 
-        {session.failure() === null ? null : <Message text={session.failure() ?? ''} error />}
-        {session.deleteFailure() === null ? null : <Message text={session.deleteFailure() ?? ''} error />}
-        {session.items() === null ? <Message text="正在读取已归档聊天…" /> : null}
-        {session.items() !== null && listed().length === 0 ? <Message text="还没有已归档的聊天" /> : null}
-        {listed().length > 0 && groups().length === 0 ? <Message text="没有符合当前筛选条件的聊天" /> : null}
+        {session.failure() === null ? null : <ArchivedMessage text={session.failure() ?? ''} error />}
+        {session.items() === null ? <ArchivedMessage text="正在读取已归档聊天…" /> : null}
+        {session.items() !== null && listed().length === 0 ? <ArchivedMessage text="还没有已归档的聊天" /> : null}
+        {session.items() !== null && listed().length > 0 && groups().length === 0 ? (
+          <ArchivedMessage text="没有符合当前筛选条件的聊天" />
+        ) : null}
 
         <View style={{ gap: 24 }}>
           <Each of={groups()} key={(group) => group.id}>
@@ -230,8 +278,9 @@ export function ArchivedPage(props: ArchivedPageProps) {
                       item={item()}
                       divided={index() > 0}
                       busy={session.busyThreadId() === item().id || pending() !== null || session.deletingAll()}
+                      restoring={session.busyThreadId() === item().id}
                       onRestore={() => void session.restore(item().id)}
-                      onDelete={() => pending.set({ kind: 'single', threadId: item().id, title: item().title })}
+                      onDelete={() => requestDeleteOne(item().id, item().title)}
                     />
                   )}
                 </Each>
@@ -245,31 +294,35 @@ export function ArchivedPage(props: ArchivedPageProps) {
         open={pending() !== null}
         testID="archived-delete-dialog"
         title={confirmation().title}
-        description={confirmation().description}
+        description={confirmationDescription()}
         confirmLabel={confirmation().confirmLabel}
         destructive
-        onClose={() => {
-          if (!busy()) {
-            session.deleteFailure.set(null)
-            pending.set(null)
-          }
-        }}
-        onConfirm={() => {
-          const target = pending()
-          pending.set(null)
-          if (target === null) return
-          if (target.kind === 'all') void session.deleteAll()
-          else void session.deleteOne(target.threadId)
-        }}
+        busy={deleteInProgress()}
+        onClose={cancelDeletion}
+        onConfirm={confirmDeletion}
       />
     </SettingsContent>
   )
+}
+
+function groupByWorkspace(
+  threads: readonly ArchivedThreadView[],
+  names: ReadonlyMap<string, string>,
+): readonly { readonly id: string; readonly name: string | null; readonly items: readonly ArchivedThreadView[] }[] {
+  const byWorkspace = new Map<string, ArchivedThreadView[]>()
+  for (const thread of threads) {
+    const found = byWorkspace.get(thread.workspaceId)
+    if (found === undefined) byWorkspace.set(thread.workspaceId, [thread])
+    else found.push(thread)
+  }
+  return [...byWorkspace.entries()].map(([id, items]) => ({ id, name: names.get(id) ?? null, items }))
 }
 
 function ArchivedRow(props: {
   readonly item: ArchivedThreadView
   readonly divided: boolean
   readonly busy: boolean
+  readonly restoring: boolean
   readonly onRestore: () => void
   readonly onDelete: () => void
 }) {
@@ -294,8 +347,8 @@ function ArchivedRow(props: {
             top: 0,
             left: 14,
             right: 14,
-            height: 1,
-            backgroundColor: color('card-divider'),
+            height: hairline(),
+            backgroundColor: color('settings-divider'),
             pointerEvents: 'none',
           }}
         />
@@ -312,41 +365,84 @@ function ArchivedRow(props: {
         >
           {props.item.title}
         </Text>
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+        <Text
+          style={{
+            fontSize: 11,
+            lineHeight: 15.4,
+            fontVariant: ['tabular-nums'],
+            numberOfLines: 1,
+            color: color('muted-foreground'),
+          }}
+        >
           {stampOf(props.item.updatedAt)}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View
-          role="button"
-          accessibilityLabel={`永久删除 ${props.item.title}`}
-          onPress={props.busy ? undefined : props.onDelete}
-          hoverStyle={{ backgroundColor: color('control-hover') }}
-          style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Icon name="Trash2" color={color('muted-foreground')} size={14} />
-        </View>
-        <Button variant="soft" size="xs" disabled={props.busy} onPress={props.onRestore}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <DeleteButton label={`永久删除 ${props.item.title}`} disabled={props.busy} onPress={props.onDelete} />
+        <Button variant="soft" size="xs" style={{ gap: 6 }} disabled={props.busy} onPress={props.onRestore}>
           <Icon name="ArchiveRestore" color={color('foreground')} size={14} />
-          <Text>取消归档</Text>
+          <Text>{props.restoring ? '处理中…' : '取消归档'}</Text>
         </Button>
       </View>
     </View>
   )
 }
 
-function Message(props: { readonly text: string; readonly error?: boolean }) {
+function DeleteButton(props: { readonly label: string; readonly disabled: boolean; readonly onPress: () => void }) {
+  const hovered = signal(false)
+  const active = () => hovered() && !props.disabled
   return (
-    <Text
-      role={props.error === true ? 'alert' : undefined}
+    <View
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled: props.disabled }}
+      onPress={props.disabled ? undefined : props.onPress}
+      onMouseEnter={() => {
+        if (!props.disabled) hovered.set(true)
+      }}
+      onMouseLeave={() => hovered.set(false)}
       style={{
-        fontSize: 12,
-        lineHeight: 18,
-        color: props.error === true ? color('destructive') : color('muted-foreground'),
+        width: 26,
+        height: 26,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: active() ? `color-mix(in srgb, ${color('destructive')} 10%, transparent)` : 'transparent',
+        opacity: props.disabled ? 0.5 : 1,
       }}
     >
-      {props.text}
-    </Text>
+      <Icon name="Trash2" color={active() ? color('destructive') : color('muted-foreground')} size={14} />
+    </View>
+  )
+}
+
+function ArchivedMessage(props: { readonly text: string; readonly error?: boolean }) {
+  return (
+    <View
+      role={props.error === true ? 'alert' : undefined}
+      style={{
+        minHeight: 96,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 16,
+        paddingHorizontal: 14,
+        borderWidth: hairline(),
+        borderColor: color('settings-frame'),
+        borderRadius: 10,
+        backgroundColor: color('card'),
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 12,
+          lineHeight: 18,
+          textAlign: 'center',
+          color: props.error === true ? color('destructive') : color('muted-foreground'),
+        }}
+      >
+        {props.text}
+      </Text>
+    </View>
   )
 }
 

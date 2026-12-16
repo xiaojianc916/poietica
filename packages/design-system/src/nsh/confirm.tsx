@@ -16,6 +16,8 @@ export interface ConfirmDialogProps {
   readonly confirmLabel?: string
   readonly cancelLabel?: string
   readonly destructive?: boolean
+  /** 操作在路上：两颗钮都置灰、不让人关掉弹窗。 */
+  readonly busy?: boolean
   readonly testID?: string
   readonly onConfirm: () => void
   readonly onClose: () => void
@@ -36,7 +38,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         backgroundColor: color('popover'),
         boxShadow: shadow('xl'),
       }}
-      onOpenChange={(event) => event.open === false && props.onClose()}
+      onOpenChange={(event) => event.open === false && props.busy !== true && props.onClose()}
     >
       <View style={{ gap: 0 }}>
         <View style={{ gap: 0 }}>
@@ -56,6 +58,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             class="rounded-lg shadow-none"
             style={{ boxShadow: 'none' }}
             testID="confirm-cancel"
+            disabled={props.busy === true}
             onPress={() => props.onClose()}
           >
             <Text>{props.cancelLabel ?? '取消'}</Text>
@@ -65,6 +68,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             class="rounded-lg shadow-none"
             style={{ boxShadow: 'none' }}
             testID="confirm-accept"
+            disabled={props.busy === true}
             onPress={() => props.onConfirm()}
           >
             <Text>{props.confirmLabel ?? '确认'}</Text>

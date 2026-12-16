@@ -2,6 +2,7 @@ import {
   Button,
   ConfirmDialog,
   color,
+  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -166,8 +167,8 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                           alignItems: 'center',
                           gap: 8,
                           paddingVertical: 5,
-                          borderTopWidth: index() === 0 ? 0 : 1,
-                          borderTopColor: color('card-divider'),
+                          borderTopWidth: index() === 0 ? 0 : hairline(),
+                          borderTopColor: color('settings-divider'),
                         }}
                       >
                         <View

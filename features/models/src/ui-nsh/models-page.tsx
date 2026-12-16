@@ -1,309 +1,534 @@
 import {
   Button,
+  ConfirmDialog,
   color,
+  hairline,
   Icon,
+  type IconName,
+  Segmented,
   SettingsContent,
-  SettingsGroup,
-  SettingsPage,
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { colorScheme, effect, Scroll, signal, Text, View } from 'nsh'
+import { canSignInOf, ModelsLoginController, ModelsLoginDialog, ProviderAuth, signedInOf } from './models-auth'
+import { ProviderForm } from './models-form'
+import type { ModelsSession } from './models-session'
+import {
+  type CatalogProvider,
+  type ModelCatalogData,
+  type ModelDescriptor,
+  type ModelProvider,
+  modelAlias,
+  reconcileProviderOrder,
+} from './models-view'
 
 /*
- * 模型页（照 Electron 的 models-settings）：
- * 「已配置的模型」卡（搜索 + 刷新 + 可见性开关）与「供应商」卡（可展开的供应商行、添加供应商）。
- * 行几何取自 models-settings.css：行 11/14（紧凑行 8/14）、名称 13/550、附注 12/1.45、分隔线两侧内缩 14。
+ * 模型页（照 features/models/src/ui/models-settings.tsx 与 models-settings.css）：
+ * 「已配置的模型」卡（搜索、刷新元数据、可见性开关、折叠到 8 条）与「供应商」卡
+ * （可展开的供应商面板：自定义服务商表单 / 内置服务商的账号登录与 API Key；「添加供应商」从目录或手动添加）。
  */
 
-export interface ModelProviderView {
-  readonly id: string
-  readonly name: string
-  readonly configured: boolean
-  readonly custom: boolean
-  readonly authKind?: 'api_key' | 'none'
-}
-
-export interface ModelEntryView {
-  readonly provider: string
-  readonly id: string
-  readonly name: string
-  readonly enabled: boolean
-  readonly contextWindow: number | null
-  readonly reasoning: boolean
-  readonly vision: boolean
-}
-
 export interface ModelsPageProps {
-  readonly providers: readonly ModelProviderView[]
-  readonly models: readonly ModelEntryView[]
-  readonly hiddenModels: readonly string[]
-  readonly error: string | null
-  readonly onSetApiKey: (provider: string, apiKey: string) => void
-  readonly onClearApiKey: (provider: string) => void
-  readonly onRefresh: () => void
+  readonly session: ModelsSession
+  readonly hiddenModels: () => readonly string[]
+  readonly providerOrder: () => readonly string[]
   readonly onVisibilityChange: (alias: string, visible: boolean) => void
 }
 
 const COLLAPSED_MODEL_LIMIT = 8
+const ADD_PROVIDER = '__add_provider__'
+const EMPTY_MODELS: readonly ModelDescriptor[] = []
+const EMPTY_PROVIDERS: readonly ModelProvider[] = []
 
 export function ModelsPage(props: ModelsPageProps) {
-  const query = signal('')
-  const showAll = signal(false)
-  const openProvider = signal<string | null>(null)
-  const editing = signal<string | null>(null)
-  const keyText = signal('')
+  const session = props.session
+  const actionError = signal<string | null>(null)
+  const removing = signal<string | null>(null)
+  const login = new ModelsLoginController(session)
 
-  const configured = () => new Set(props.providers.filter((provider) => provider.configured).map((p) => p.id))
-  const visibleModels = () => {
-    const configuredIds = configured()
-    return props.models.filter((model) => configuredIds.has(model.provider))
+  effect(() => {
+    session.start()
+  })
+  effect(() => () => {
+    login.dispose()
+  })
+
+  const run = async (action: () => Promise<void>, fallback = '模型配置写入失败，请重试。'): Promise<boolean> => {
+    actionError.set(null)
+    try {
+      await action()
+      return true
+    } catch (cause) {
+      actionError.set(cause instanceof Error && cause.message !== '' ? cause.message : fallback)
+      return false
+    }
   }
-  const filtered = () => {
-    const needle = query().trim().toLowerCase()
-    if (needle === '') return visibleModels()
-    return visibleModels().filter(
-      (model) =>
-        model.name.toLowerCase().includes(needle) ||
-        model.id.toLowerCase().includes(needle) ||
-        model.provider.toLowerCase().includes(needle),
+
+  const data = () => session.snapshot()
+  const removingCustom = () => {
+    const id = removing()
+    return (
+      id !== null &&
+      (data()?.providers.some((provider) => provider.id === id && provider.providerType === 'custom') ?? false)
     )
-  }
-  const shown = () => (showAll() || query().trim() !== '' ? filtered() : filtered().slice(0, COLLAPSED_MODEL_LIMIT))
-  const modelsOf = (providerId: string) => props.models.filter((model) => model.provider === providerId)
-  const unconfigured = () => props.providers.filter((provider) => !provider.configured)
-
-  const toggleProvider = (providerId: string) => {
-    openProvider.set(openProvider() === providerId ? null : providerId)
-    editing.set(null)
-    keyText.set('')
   }
 
   return (
     <SettingsContent testID="models-page" title="模型">
-      <SettingsPage>
-        {props.error === null ? null : <NoticeBar text={props.error} />}
-
-        <SettingsGroup title="已配置的模型">
-          <View style={{ paddingVertical: 10 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 14,
-                paddingBottom: 10,
-                borderBottomWidth: 1,
-                borderBottomColor: color('card-divider'),
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <TextField
-                  testID="models-search"
-                  value={query()}
-                  placeholder="搜索模型"
-                  onChange={(value) => query.set(value)}
-                />
-              </View>
-              <View
-                role="button"
-                accessibilityLabel="从模型来源刷新元数据"
-                onPress={() => props.onRefresh()}
-                hoverStyle={{ backgroundColor: color('card-divider') }}
-                style={{ width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="RotateCw" color={color('muted-foreground')} size={16} />
-              </View>
-            </View>
-
-            {shown().length === 0 ? (
-              <Text
-                style={{
-                  fontSize: 12,
-                  lineHeight: 17.4,
-                  color: color('muted-foreground'),
-                  paddingVertical: 18,
-                  paddingHorizontal: 14,
-                }}
-              >
-                还没有已配置的模型。
-              </Text>
+      <View style={{ flexDirection: 'column', gap: 20 }}>
+        <If when={data() === null}>
+          {() =>
+            session.error() !== null ? (
+              <NoticeBar text={session.error() ?? ''} retryLabel="重试" onRetry={() => void session.load()} />
             ) : (
-              <View>
-                <Each of={shown()} key={(model) => `${model.provider}/${model.id}`}>
-                  {(model, index) => (
-                    <View
-                      style={{
-                        position: 'relative',
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 16,
-                        paddingVertical: 8,
-                        paddingHorizontal: 14,
-                      }}
-                    >
-                      {index() === 0 ? null : <RowDivider />}
-                      <View style={{ flexShrink: 1, gap: 2 }}>
-                        <Text
-                          style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}
-                        >
-                          {model().name}
-                        </Text>
-                        <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
-                          {`${model().provider}/${model().id} · ${formatTokens(model().contextWindow)} 上下文`}
-                        </Text>
-                      </View>
-                      <Switch
-                        testID={`model-visible-${model().provider}-${model().id}`}
-                        size="sm"
-                        value={!props.hiddenModels.includes(`${model().provider}/${model().id}`)}
-                        accessibilityLabel={`在输入框中显示 ${model().name}`}
-                        onChange={(visible) => props.onVisibilityChange(`${model().provider}/${model().id}`, visible)}
-                      />
-                    </View>
-                  )}
-                </Each>
-              </View>
-            )}
-          </View>
-        </SettingsGroup>
-
-        {visibleModels().length > COLLAPSED_MODEL_LIMIT && query().trim() === '' ? (
-          <View
-            role="button"
-            accessibilityLabel={showAll() ? '收起模型列表' : '查看全部模型'}
-            onPress={() => showAll.set(!showAll())}
-            style={{ alignSelf: 'flex-start', marginLeft: 14, marginTop: -4 }}
-          >
-            <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('primary') }}>
-              {showAll() ? '收起模型列表' : '查看全部模型'}
-            </Text>
-          </View>
-        ) : null}
-
-        <SettingsGroup
-          title="供应商"
-          headerAction={
-            <Button
-              variant="soft"
-              size="xs"
-              testID="models-add-provider"
-              onPress={() => {
-                openProvider.set(openProvider() === '__add__' ? null : '__add__')
-                editing.set(null)
-                keyText.set('')
-              }}
-            >
-              <Icon name="Plus" color={color('foreground')} size={14} />
-              <Text>添加供应商</Text>
-            </Button>
+              <ModelsEmpty text="正在读取模型配置…" />
+            )
           }
-        >
-          {props.providers.length === 0 ? (
-            <Text
-              style={{
-                fontSize: 12,
-                lineHeight: 17.4,
-                color: color('muted-foreground'),
-                paddingVertical: 18,
-                paddingHorizontal: 14,
-              }}
-            >
-              还没有供应商，点右上角添加。
-            </Text>
-          ) : (
-            <Each of={props.providers} key={(provider) => provider.id}>
-              {(provider, index) => (
-                <ProviderRowView
-                  provider={provider()}
-                  first={index() === 0}
-                  modelCount={modelsOf(provider().id).length}
-                  open={openProvider() === provider().id}
-                  editing={editing() === provider().id}
-                  keyText={keyText()}
-                  onToggle={() => toggleProvider(provider().id)}
-                  onKeyText={(value) => {
-                    editing.set(provider().id)
-                    keyText.set(value)
-                  }}
-                  onSave={() => {
-                    if (keyText().trim() === '') return
-                    props.onSetApiKey(provider().id, keyText().trim())
-                    keyText.set('')
-                    editing.set(null)
-                  }}
-                  onClear={() => props.onClearApiKey(provider().id)}
-                />
-              )}
-            </Each>
-          )}
+        </If>
 
-          {openProvider() === '__add__' ? (
-            <View
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: color('card-divider'),
-                backgroundColor: color('popover'),
-                padding: 14,
-                gap: 6,
-              }}
-            >
-              {unconfigured().length === 0 ? (
-                <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
-                  所有供应商都已配置。
-                </Text>
-              ) : (
-                <Each of={unconfigured()} key={(provider) => provider.id}>
-                  {(provider) => (
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
-                    >
-                      <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{provider().id}</Text>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        onPress={() => {
-                          openProvider.set(provider().id)
-                          editing.set(provider().id)
-                          keyText.set('')
-                        }}
-                      >
-                        <Text>配置</Text>
-                      </Button>
-                    </View>
-                  )}
-                </Each>
-              )}
-            </View>
-          ) : null}
-        </SettingsGroup>
-      </SettingsPage>
+        <If when={data() !== null}>
+          {() => (
+            <>
+              {actionError() === null ? null : <Notice text={actionError() ?? ''} />}
+              <ConfiguredModels
+                data={() => data()}
+                loading={() => session.loading() || session.mutating()}
+                hidden={props.hiddenModels}
+                onVisibilityChange={props.onVisibilityChange}
+                onRefresh={() => void run(() => session.refreshFromSources(), '模型元数据刷新失败，请重试。')}
+              />
+              <ProviderWorkspace
+                session={session}
+                login={login}
+                data={() => data()}
+                providerOrder={props.providerOrder}
+                onRemove={(providerId) => removing.set(providerId)}
+                onVisibilityChange={props.onVisibilityChange}
+                run={run}
+              />
+            </>
+          )}
+        </If>
+      </View>
+
+      <ConfirmDialog
+        open={removing() !== null}
+        testID="provider-remove-dialog"
+        title={removingCustom() ? '删除这个供应商？' : '移除这个供应商？'}
+        description={
+          removingCustom()
+            ? `删除 ${removing() ?? ''} 后，它的模型与密钥一起从 agent 配置里移除。`
+            : `将清除 ${removing() ?? ''} 的 API Key 并退出账号登录。之后可以从目录重新添加。`
+        }
+        confirmLabel={removingCustom() ? '删除' : '移除'}
+        destructive
+        busy={session.mutating()}
+        onClose={() => {
+          if (!session.mutating()) removing.set(null)
+        }}
+        onConfirm={() => {
+          const providerId = removing()
+          removing.set(null)
+          if (providerId !== null) {
+            void run(() => session.deleteProvider(providerId))
+          }
+        }}
+      />
+
+      <ModelsLoginDialog login={login} />
     </SettingsContent>
   )
 }
 
-function ProviderRowView(props: {
-  readonly provider: ModelProviderView
-  readonly first: boolean
-  readonly modelCount: number
-  readonly open: boolean
-  readonly editing: boolean
-  readonly keyText: string
-  readonly onToggle: () => void
-  readonly onKeyText: (value: string) => void
-  readonly onSave: () => void
-  readonly onClear: () => void
+function ConfiguredModels(props: {
+  readonly data: () => ModelCatalogData | null
+  readonly loading: () => boolean
+  readonly hidden: () => readonly string[]
+  readonly onVisibilityChange: (alias: string, visible: boolean) => void
+  readonly onRefresh: () => void
 }) {
+  const query = signal('')
+  const showAll = signal(false)
+
+  const models = () => {
+    const snapshot = props.data()
+    if (snapshot === null) return []
+    const needle = query().trim().toLowerCase()
+    const matched =
+      needle === ''
+        ? snapshot.models
+        : snapshot.models.filter(
+            (model) =>
+              (model.displayName ?? model.model).toLowerCase().includes(needle) ||
+              model.model.toLowerCase().includes(needle) ||
+              model.provider.toLowerCase().includes(needle),
+          )
+    return showAll() || needle !== '' ? matched : matched.slice(0, COLLAPSED_MODEL_LIMIT)
+  }
+  const hidden = () => new Set(props.hidden())
+  const total = () => props.data()?.models.length ?? 0
+
   return (
-    <View style={{ borderTopWidth: props.first ? 0 : 1, borderTopColor: color('card-divider') }}>
+    <View style={{ gap: 8 }}>
+      <BlockLabel text="已配置的模型" />
+      <View style={{ ...cardStyle(), paddingVertical: 10 }}>
+        <View
+          style={{
+            position: 'relative',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 14,
+            paddingBottom: 10,
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <TextField
+              testID="models-search"
+              value={query()}
+              placeholder="搜索模型"
+              accessibilityLabel="搜索已配置模型"
+              onChange={(value) => query.set(value)}
+            />
+          </View>
+          <ModelsIconButton
+            testID="models-refresh"
+            name="RotateCw"
+            label="从模型来源刷新元数据"
+            disabled={props.loading}
+            onPress={props.onRefresh}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: 14,
+              right: 14,
+              bottom: 0,
+              height: hairline(),
+              backgroundColor: color('settings-divider'),
+            }}
+          />
+        </View>
+
+        {models().length === 0 ? (
+          <ModelsEmpty text="还没有已配置的模型。" />
+        ) : (
+          <View style={{ flexDirection: 'column' }}>
+            <Each of={models()} key={(model) => `${model.provider}/${model.model}`}>
+              {(model, index) => (
+                <ConfiguredModelRow
+                  model={model}
+                  divided={index() > 0}
+                  visible={() => !hidden().has(modelAlias(model().provider, model().model))}
+                  onVisibleChange={(visible) =>
+                    props.onVisibilityChange(modelAlias(model().provider, model().model), visible)
+                  }
+                />
+              )}
+            </Each>
+          </View>
+        )}
+      </View>
+      {total() > COLLAPSED_MODEL_LIMIT && query().trim() === '' ? (
+        <Text
+          role="button"
+          accessibilityLabel={showAll() ? '收起模型列表' : '查看全部模型'}
+          onPress={() => showAll.set(!showAll())}
+          hoverStyle={{ textDecorationLine: 'underline' }}
+          style={{
+            alignSelf: 'flex-start',
+            marginTop: -4,
+            marginLeft: 14,
+            fontSize: 12,
+            lineHeight: 17.4,
+            color: color('primary'),
+          }}
+        >
+          {showAll() ? '收起模型列表' : '查看全部模型'}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+function ConfiguredModelRow(props: {
+  readonly model: () => ModelDescriptor
+  readonly divided: boolean
+  readonly visible: () => boolean
+  readonly onVisibleChange: (visible: boolean) => void
+}) {
+  const name = () => props.model().displayName ?? props.model().model
+  return (
+    <View
+      style={{
+        position: 'relative',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 16,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+      }}
+    >
+      {props.divided ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 14,
+            right: 14,
+            height: hairline(),
+            backgroundColor: color('settings-divider'),
+            pointerEvents: 'none',
+          }}
+        />
+      ) : null}
+      <View style={{ flexShrink: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>{name()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+          {`${props.model().model} · ${formatCount(props.model().maxContextSize)} 上下文`}
+        </Text>
+      </View>
+      <View style={{ flexShrink: 0 }}>
+        <Switch
+          testID={`model-visible-${props.model().provider}-${props.model().model}`}
+          size="sm"
+          accessibilityLabel={`在输入框中显示 ${name()}`}
+          value={props.visible()}
+          onChange={props.onVisibleChange}
+        />
+      </View>
+    </View>
+  )
+}
+
+function ProviderWorkspace(props: {
+  readonly session: ModelsSession
+  readonly login: ModelsLoginController
+  readonly data: () => ModelCatalogData | null
+  readonly providerOrder: () => readonly string[]
+  readonly onRemove: (providerId: string) => void
+  readonly onVisibilityChange: (alias: string, visible: boolean) => void
+  readonly run: (action: () => Promise<void>, fallback?: string) => Promise<boolean>
+}) {
+  const openId = signal<string | null>(null)
+  const providers = () => {
+    const snapshot = props.data()
+    if (snapshot === null) return EMPTY_PROVIDERS
+    return reconcileProviderOrder(snapshot.providers, props.providerOrder())
+  }
+  const modelsByProvider = () => {
+    const grouped = new Map<string, ModelDescriptor[]>()
+    for (const model of props.data()?.models ?? []) {
+      const held = grouped.get(model.provider)
+      if (held === undefined) grouped.set(model.provider, [model])
+      else held.push(model)
+    }
+    return grouped
+  }
+  const open = () => {
+    const id = openId()
+    if (id === ADD_PROVIDER) return id
+    return id !== null && providers().some((provider) => provider.id === id) ? id : null
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <BlockLabel text="供应商" />
+        <Button
+          testID="models-add-provider"
+          size="xs"
+          variant="soft"
+          style={{ gap: 6 }}
+          onPress={() => openId.set(open() === ADD_PROVIDER ? null : ADD_PROVIDER)}
+        >
+          <Icon name="Plus" color={color('foreground')} size={14} />
+          <Text>添加供应商</Text>
+        </Button>
+      </View>
+      <View style={cardStyle()}>
+        <If when={open() === ADD_PROVIDER}>
+          {() => (
+            <AddProviderItem
+              session={props.session}
+              login={props.login}
+              data={props.data}
+              onClose={() => openId.set(null)}
+              onOpen={(id) => openId.set(id)}
+              onVisibilityChange={props.onVisibilityChange}
+              run={props.run}
+            />
+          )}
+        </If>
+        <Each of={providers()} key={(provider) => provider.id}>
+          {(provider, index) => (
+            <ProviderItem
+              session={props.session}
+              login={props.login}
+              provider={provider}
+              data={props.data}
+              models={() => modelsByProvider().get(provider().id) ?? EMPTY_MODELS}
+              open={() => open() === provider().id}
+              divided={() => open() === ADD_PROVIDER || index() > 0}
+              onToggle={() => openId.set(open() === provider().id ? null : provider().id)}
+              onRemove={() => props.onRemove(provider().id)}
+              run={props.run}
+            />
+          )}
+        </Each>
+        <If when={providers().length === 0 && open() !== ADD_PROVIDER}>
+          {() => <ModelsEmpty text="还没有供应商，点右上角添加。" />}
+        </If>
+      </View>
+    </View>
+  )
+}
+
+function ProviderItem(props: {
+  readonly session: ModelsSession
+  readonly login: ModelsLoginController
+  readonly provider: () => ModelProvider
+  readonly data: () => ModelCatalogData | null
+  readonly models: () => readonly ModelDescriptor[]
+  readonly open: () => boolean
+  readonly divided: () => boolean
+  readonly onToggle: () => void
+  readonly onRemove: () => void
+  readonly run: (action: () => Promise<void>, fallback?: string) => Promise<boolean>
+}) {
+  const custom = () => props.provider().providerType === 'custom'
+  const method = () =>
+    custom() ? null : signedInOf(props.session.logins(), props.provider().id) ? '账号登录' : 'API Key'
+  const meta = () => {
+    const count = props.models().length
+    return method() === null ? `${String(count)}\u00A0个模型` : `${method() ?? ''} · ${String(count)}\u00A0个模型`
+  }
+  const trigger = (
+    <View
+      testID={`provider-${props.provider().id}`}
+      role="button"
+      onPress={props.onToggle}
+      hoverStyle={{ backgroundColor: hoverLift() }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        paddingVertical: 11,
+        paddingHorizontal: 14,
+      }}
+    >
+      <View style={{ minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text
+          style={{
+            minWidth: 0,
+            fontSize: 13,
+            lineHeight: 17.55,
+            fontWeight: '550',
+            numberOfLines: 1,
+            color: color('foreground'),
+          }}
+        >
+          {props.provider().id}
+        </Text>
+        {custom() ? <Pill text="自定义" /> : null}
+      </View>
+      <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text
+          style={{
+            fontSize: 12,
+            lineHeight: 17.4,
+            fontVariant: ['tabular-nums'],
+            color: color('muted-foreground'),
+          }}
+        >
+          {meta()}
+        </Text>
+        <View
+          style={{
+            rotate: props.open() ? 180 : 0,
+            transitionProperty: 'all',
+            transitionDuration: 140,
+          }}
+        >
+          <Icon name="ChevronDown" color={color('muted-foreground')} size={16} />
+        </View>
+      </View>
+    </View>
+  )
+
+  return (
+    <View
+      style={{
+        ...(props.divided() ? { borderTopWidth: hairline(), borderTopColor: color('settings-divider') } : {}),
+      }}
+    >
+      {trigger}
+      <If when={props.open()}>
+        {() => (
+          <View
+            style={{
+              borderTopWidth: hairline(),
+              borderTopColor: color('settings-divider'),
+              backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
+              padding: 14,
+            }}
+          >
+            {custom() ? (
+              <ProviderForm
+                session={props.session}
+                current={{ provider: props.provider(), models: props.models() }}
+                disabled={() => props.session.mutating()}
+                onSaved={() => props.onToggle()}
+                onRemove={props.onRemove}
+                run={props.run}
+              />
+            ) : (
+              <View style={{ gap: 12 }}>
+                <ProviderAuth
+                  session={props.session}
+                  login={props.login}
+                  providerId={props.provider().id}
+                  configured={() => props.provider().hasApiKey}
+                  disabled={() => props.session.mutating()}
+                />
+                <View style={{ flexDirection: 'row', paddingTop: 4 }}>
+                  <Button size="xs" variant="dangerSoft" disabled={props.session.mutating()} onPress={props.onRemove}>
+                    <Text>移除供应商</Text>
+                  </Button>
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+      </If>
+    </View>
+  )
+}
+
+function AddProviderItem(props: {
+  readonly session: ModelsSession
+  readonly login: ModelsLoginController
+  readonly data: () => ModelCatalogData | null
+  readonly onClose: () => void
+  readonly onOpen: (id: string) => void
+  readonly onVisibilityChange: (alias: string, visible: boolean) => void
+  readonly run: (action: () => Promise<void>, fallback?: string) => Promise<boolean>
+}) {
+  const mode = signal<'catalog' | 'manual'>('catalog')
+  const modes = [
+    { value: 'catalog' as const, label: '从目录添加' },
+    { value: 'manual' as const, label: '手动添加' },
+  ]
+  return (
+    <View>
       <View
-        testID={`provider-${props.provider.id}`}
         role="button"
-        onPress={props.onToggle}
-        hoverStyle={{ backgroundColor: color('accent') }}
+        onPress={props.onClose}
+        hoverStyle={{ backgroundColor: hoverLift() }}
         style={{
-          minHeight: 40,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -312,98 +537,323 @@ function ProviderRowView(props: {
           paddingHorizontal: 14,
         }}
       >
-        <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text
-            style={{
-              fontSize: 13,
-              lineHeight: 17.55,
-              fontWeight: '550',
-              numberOfLines: 1,
-              color: color('foreground'),
-            }}
-          >
-            {props.provider.id}
-          </Text>
-          {props.provider.custom ? <Pill text="自定义" /> : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 12, lineHeight: 14.4, color: color('muted-foreground') }}>
-            {`${providerMethod(props.provider)} · ${String(props.modelCount)} 个模型`}
-          </Text>
-          <View
-            style={{
-              width: 16,
-              height: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              rotate: props.open ? 180 : 0,
-            }}
-          >
-            <Icon name="ChevronDown" color={color('muted-foreground')} size={16} />
-          </View>
+        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>
+          添加供应商
+        </Text>
+        <View style={{ rotate: 180, transitionProperty: 'all', transitionDuration: 140 }}>
+          <Icon name="ChevronDown" color={color('muted-foreground')} size={16} />
         </View>
       </View>
-      {props.open ? (
-        <View
-          style={{
-            borderTopWidth: 1,
-            borderTopColor: color('card-divider'),
-            backgroundColor: color('popover'),
-            padding: 14,
-            gap: 8,
-          }}
-        >
-          <TextField
-            testID={`provider-key-${props.provider.id}`}
-            value={props.editing ? props.keyText : ''}
-            placeholder={props.provider.configured ? '已配置，输入新的 API Key 可替换' : '粘贴 API Key'}
-            onChange={props.onKeyText}
-            onSubmit={props.onSave}
+      <View
+        style={{
+          borderTopWidth: hairline(),
+          borderTopColor: color('settings-divider'),
+          backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
+          padding: 14,
+        }}
+      >
+        <View style={{ flexDirection: 'row' }}>
+          <Segmented
+            testID="models-add-mode"
+            tone="raised"
+            accessibilityLabel="添加方式"
+            value={mode()}
+            options={modes}
+            onChange={(value) => mode.set(value)}
           />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button
-              variant="default"
-              size="xs"
-              disabled={props.editing ? props.keyText.trim() === '' : true}
-              onPress={props.onSave}
-            >
-              <Text>保存</Text>
-            </Button>
-            <Button variant="dangerSoft" size="xs" disabled={!props.provider.configured} onPress={props.onClear}>
-              <Text>移除供应商</Text>
-            </Button>
-          </View>
         </View>
-      ) : null}
+        <View style={{ paddingTop: 12 }}>
+          {mode() === 'catalog' ? (
+            <CatalogAddTab
+              session={props.session}
+              login={props.login}
+              data={props.data}
+              onImported={(id) => {
+                props.onClose()
+                props.onOpen(id)
+              }}
+              onVisibilityChange={props.onVisibilityChange}
+              run={props.run}
+            />
+          ) : (
+            <ProviderForm
+              session={props.session}
+              disabled={() => props.session.mutating()}
+              onSaved={(id) => {
+                props.onClose()
+                props.onOpen(id)
+              }}
+              onCancel={props.onClose}
+              run={props.run}
+            />
+          )}
+        </View>
+      </View>
     </View>
   )
 }
 
-function NoticeBar(props: { text: string }) {
+function CatalogAddTab(props: {
+  readonly session: ModelsSession
+  readonly login: ModelsLoginController
+  readonly data: () => ModelCatalogData | null
+  readonly onImported: (id: string) => void
+  readonly onVisibilityChange: (alias: string, visible: boolean) => void
+  readonly run: (action: () => Promise<void>, fallback?: string) => Promise<boolean>
+}) {
+  const query = signal('')
+  const selected = signal<CatalogProvider | null>(null)
+
+  const configured = () => new Set((props.data()?.providers ?? []).map((provider) => provider.id))
+  const catalog = () => {
+    const needle = query().trim().toLowerCase()
+    const configuredIds = configured()
+    const matched = (props.data()?.catalog ?? []).filter(
+      (provider) =>
+        !configuredIds.has(provider.id) &&
+        !provider.rejected &&
+        provider.models.length > 0 &&
+        (needle === '' || provider.name.toLowerCase().includes(needle) || provider.id.toLowerCase().includes(needle)),
+    )
+    const entries = props.session.logins()
+    return [
+      ...matched.filter((provider) => canSignInOf(entries, provider.id)),
+      ...matched.filter((provider) => !canSignInOf(entries, provider.id)),
+    ]
+  }
+
+  const finish = async (selectedId: string, modelIds: readonly string[]) => {
+    await props.run(() => props.session.refreshFromSources(), '模型元数据刷新失败，请重试。')
+    for (const modelId of modelIds) {
+      props.onVisibilityChange(modelAlias(selectedId, modelId), true)
+    }
+    props.onImported(selectedId)
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      <If when={selected() !== null}>
+        {() => (
+          <View style={{ gap: 10 }}>
+            <View
+              role="button"
+              accessibilityLabel="返回目录列表"
+              onPress={() => selected.set(null)}
+              hoverStyle={{ backgroundColor: color('sunken') }}
+              style={{
+                alignSelf: 'flex-start',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingVertical: 4,
+                paddingHorizontal: 6,
+                borderRadius: 6,
+              }}
+            >
+              <Icon name="ArrowLeft" color={color('muted-foreground')} size={14} />
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>返回目录列表</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>
+                {selected()?.name ?? ''}
+              </Text>
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+                {`${String(selected()?.models.length ?? 0)}\u00A0个模型`}
+              </Text>
+            </View>
+            <ProviderAuth
+              session={props.session}
+              login={props.login}
+              providerId={selected()?.id ?? ''}
+              configured={() => false}
+              disabled={() => props.session.mutating()}
+              submitLabel="添加"
+              onAuthorized={() => {
+                const held = selected()
+                if (held !== null) {
+                  return finish(
+                    held.id,
+                    held.models.map((model) => model.id),
+                  )
+                }
+                return undefined
+              }}
+            />
+          </View>
+        )}
+      </If>
+
+      <If when={selected() === null}>
+        {() => (
+          <View style={{ gap: 10 }}>
+            <TextField
+              testID="models-catalog-search"
+              value={query()}
+              placeholder="搜索供应商"
+              accessibilityLabel="搜索供应商"
+              style={{ borderRadius: 10 }}
+              onChange={(value) => query.set(value)}
+            />
+            <View
+              style={{
+                flexDirection: 'column',
+                maxHeight: 280,
+                borderWidth: hairline(),
+                borderColor: color('settings-divider'),
+                borderRadius: 10,
+                backgroundColor: color('card'),
+                overflow: 'hidden',
+              }}
+            >
+              <Scroll scrollbar={false} style={{ maxHeight: 280 }}>
+                <If when={catalog().length === 0}>{() => <ModelsEmpty text="没有匹配的目录项。" />}</If>
+                <Each of={catalog()} key={(provider) => provider.id}>
+                  {(provider, index) => (
+                    <CatalogRow
+                      provider={provider}
+                      divided={() => index() > 0}
+                      signIn={() => canSignInOf(props.session.logins(), provider().id)}
+                      disabled={() => props.session.mutating()}
+                      onPress={() => selected.set(provider())}
+                    />
+                  )}
+                </Each>
+              </Scroll>
+            </View>
+          </View>
+        )}
+      </If>
+    </View>
+  )
+}
+
+function CatalogRow(props: {
+  readonly provider: () => CatalogProvider
+  readonly divided: () => boolean
+  readonly signIn: () => boolean
+  readonly disabled: () => boolean
+  readonly onPress: () => void
+}) {
+  const hovered = signal(false)
+  const active = () => hovered() && !props.disabled()
   return (
     <View
+      role="button"
+      accessibilityLabel={props.provider().name}
+      accessibilityState={{ disabled: props.disabled() }}
+      onPress={() => {
+        if (!props.disabled()) props.onPress()
+      }}
+      onMouseEnter={() => {
+        if (!props.disabled()) hovered.set(true)
+      }}
+      onMouseLeave={() => hovered.set(false)}
       style={{
-        borderWidth: 1,
-        borderColor: color('card-frame'),
-        borderRadius: 10,
-        backgroundColor: color('card'),
-        paddingVertical: 10,
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        paddingVertical: 9,
         paddingHorizontal: 12,
+        ...(props.divided() ? { borderTopWidth: hairline(), borderTopColor: color('settings-divider') } : {}),
+        backgroundColor: active() ? (colorScheme() === 'dark' ? '#303030' : color('accent')) : 'transparent',
+        opacity: props.disabled() ? 0.5 : 1,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>{props.text}</Text>
+      <View style={{ minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text
+          style={{
+            minWidth: 0,
+            fontSize: 12,
+            lineHeight: 17.4,
+            fontWeight: '550',
+            numberOfLines: 1,
+            color: color('foreground'),
+          }}
+        >
+          {props.provider().name}
+        </Text>
+        {props.signIn() ? <Pill text="可账号登录" /> : null}
+      </View>
+      <Text
+        style={{
+          flexShrink: 0,
+          fontSize: 11,
+          lineHeight: 15.4,
+          fontVariant: ['tabular-nums'],
+          color: color('muted-foreground'),
+        }}
+      >
+        {`${String(props.provider().models.length)}\u00A0个模型`}
+      </Text>
     </View>
   )
 }
 
-function Pill(props: { text: string }) {
+function ModelsIconButton(props: {
+  readonly testID?: string
+  readonly name: IconName
+  readonly label: string
+  readonly disabled: () => boolean
+  readonly onPress: () => void
+}) {
+  const hovered = signal(false)
+  const active = () => hovered() && !props.disabled()
+  return (
+    <View
+      testID={props.testID}
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled: props.disabled() }}
+      onPress={() => {
+        if (!props.disabled()) props.onPress()
+      }}
+      onMouseEnter={() => {
+        if (!props.disabled()) hovered.set(true)
+      }}
+      onMouseLeave={() => hovered.set(false)}
+      style={{
+        flexShrink: 0,
+        width: 28,
+        height: 28,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: active() ? color('settings-divider') : 'transparent',
+        opacity: props.disabled() ? 0.45 : 1,
+      }}
+    >
+      <Icon name={props.name} color={active() ? color('foreground') : color('muted-foreground')} size={16} />
+    </View>
+  )
+}
+
+function BlockLabel(props: { readonly text: string }) {
+  return (
+    <Text
+      style={{
+        fontSize: 11,
+        lineHeight: 15.4,
+        fontWeight: '600',
+        letterSpacing: 0.44,
+        color: color('muted-foreground'),
+      }}
+    >
+      {props.text}
+    </Text>
+  )
+}
+
+function Pill(props: { readonly text: string }) {
   return (
     <View
       style={{
+        flexShrink: 0,
         paddingVertical: 1,
         paddingHorizontal: 7,
-        borderWidth: 1,
-        borderColor: color('card-divider'),
+        borderWidth: hairline(),
+        borderColor: color('settings-divider'),
         borderRadius: 999,
       }}
     >
@@ -414,28 +864,80 @@ function Pill(props: { text: string }) {
   )
 }
 
-function RowDivider() {
+function Notice(props: { readonly text: string }) {
   return (
     <View
       style={{
-        position: 'absolute',
-        top: 0,
-        left: 14,
-        right: 14,
-        height: 1,
-        backgroundColor: color('card-divider'),
-        pointerEvents: 'none',
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderWidth: hairline(),
+        borderColor: color('settings-frame'),
+        borderRadius: 10,
+        backgroundColor: color('card'),
       }}
-    />
+    >
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>{props.text}</Text>
+    </View>
   )
 }
 
-function providerMethod(provider: ModelProviderView): string {
-  if (provider.custom) return '自定义'
-  return provider.authKind === 'none' ? '账号登录' : 'API Key'
+function NoticeBar(props: { readonly text: string; readonly retryLabel: string; readonly onRetry: () => void }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderWidth: hairline(),
+        borderColor: color('settings-frame'),
+        borderRadius: 10,
+        backgroundColor: color('card'),
+      }}
+    >
+      <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+        {props.text}
+      </Text>
+      <Button size="xs" variant="soft" onPress={props.onRetry}>
+        <Text>{props.retryLabel}</Text>
+      </Button>
+    </View>
+  )
 }
 
-function formatTokens(value: number | null): string {
-  if (value === null) return '—'
-  return value >= 1000 ? `${String(Math.round(value / 1000))}k` : String(value)
+function ModelsEmpty(props: { readonly text: string }) {
+  return (
+    <Text
+      style={{
+        fontSize: 12,
+        lineHeight: 17.4,
+        paddingVertical: 18,
+        paddingHorizontal: 14,
+        color: color('muted-foreground'),
+      }}
+    >
+      {props.text}
+    </Text>
+  )
+}
+
+function cardStyle() {
+  return {
+    flexDirection: 'column' as const,
+    overflow: 'hidden' as const,
+    borderWidth: hairline(),
+    borderColor: color('settings-frame'),
+    borderRadius: 10,
+    backgroundColor: color('card'),
+  }
+}
+
+function hoverLift(): string {
+  return colorScheme() === 'dark' ? '#2e2e2e' : color('accent')
+}
+
+function formatCount(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }

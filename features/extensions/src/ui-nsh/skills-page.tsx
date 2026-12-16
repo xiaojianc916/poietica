@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmDialog,
   color,
+  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -256,8 +257,8 @@ export function SkillsPage(props: SkillsPageProps) {
           <View
             style={{
               paddingVertical: 6,
-              borderWidth: 1,
-              borderColor: color('card-frame'),
+              borderWidth: hairline(),
+              borderColor: color('settings-frame'),
               borderRadius: 12,
               backgroundColor: color('card'),
               overflow: 'hidden',
@@ -447,8 +448,8 @@ function SkillDocumentOverlay(props: {
           alignItems: 'center',
           gap: 8,
           paddingHorizontal: 12,
-          borderBottomWidth: 1,
-          borderBottomColor: color('cp-hairline'),
+          borderBottomWidth: hairline(),
+          borderBottomColor: color('settings-divider'),
         }}
       >
         <Text
@@ -494,8 +495,8 @@ function CardMessage(props: { readonly text: string }) {
         justifyContent: 'center',
         paddingVertical: 40,
         paddingHorizontal: 14,
-        borderWidth: 1,
-        borderColor: color('card-frame'),
+        borderWidth: hairline(),
+        borderColor: color('settings-frame'),
         borderRadius: 12,
         backgroundColor: color('card'),
       }}
@@ -517,7 +518,7 @@ function ErrorBar(props: { readonly text: string; readonly onRetry: () => void }
         gap: 8,
         paddingVertical: 10,
         paddingHorizontal: 12,
-        borderWidth: 1,
+        borderWidth: hairline(),
         borderColor: color('destructive'),
         borderRadius: 10,
       }}

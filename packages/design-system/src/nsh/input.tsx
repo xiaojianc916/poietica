@@ -1,4 +1,5 @@
-import type { InputStyle, StyleProp } from 'nsh'
+import type { InputStyle, JSX, StyleProp } from 'nsh'
+import { View } from 'nsh'
 import { Input } from 'nsh/base'
 import { color, points } from './theme'
 
@@ -18,6 +19,8 @@ export interface TextFieldProps {
   masked?: boolean
   maxLength?: number
   autoFocus?: boolean
+  /** 输入框左侧的字形（搜索框的放大镜）；给了之后框与字共用一个带图标的容器（照 `.settings-input--with-icon`）。 */
+  leading?: JSX.Element
   style?: StyleProp<InputStyle>
   testID?: string
   accessibilityLabel?: string
@@ -27,6 +30,56 @@ export interface TextFieldProps {
 }
 
 export function TextField(props: TextFieldProps) {
+  if (props.leading !== undefined) {
+    return (
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          minHeight: 32,
+          paddingHorizontal: 10,
+          borderWidth: 1,
+          borderColor: color('settings-input-border'),
+          borderRadius: points('radius-md'),
+          backgroundColor: color('settings-input-surface'),
+        }}
+        focusWithinStyle={{ borderColor: color('settings-input-focus') }}
+      >
+        {props.leading}
+        <Input
+          value={props.value}
+          defaultValue={props.defaultValue}
+          placeholder={props.placeholder}
+          disabled={props.disabled}
+          maxLength={props.maxLength}
+          autoFocus={props.autoFocus}
+          testID={props.testID}
+          accessibilityLabel={props.accessibilityLabel}
+          onChange={(event) => props.onChange?.(event.value)}
+          onSubmit={() => props.onSubmit?.()}
+          style={[
+            {
+              flex: 1,
+              minWidth: 0,
+              paddingHorizontal: 0,
+              paddingVertical: 7,
+              borderWidth: 0,
+              backgroundColor: 'transparent',
+              color: color('foreground'),
+              fontSize: 12,
+              lineHeight: 16,
+              placeholderColor: color('placeholder'),
+              caretColor: color('foreground'),
+              selectionColor: color('selection-background'),
+            },
+            props.style,
+          ]}
+          disabledStyle={{ opacity: 0.45 }}
+        />
+      </View>
+    )
+  }
   return (
     <Input
       ref={props.inputRef}
@@ -50,9 +103,9 @@ export function TextField(props: TextFieldProps) {
           paddingHorizontal: 10,
           paddingVertical: 7,
           borderWidth: 1,
-          borderColor: color('input-border'),
+          borderColor: color('settings-input-border'),
           borderRadius: points('radius-md'),
-          backgroundColor: color('input-surface'),
+          backgroundColor: color('settings-input-surface'),
           color: color('foreground'),
           fontSize: 12,
           lineHeight: 16,
@@ -62,7 +115,7 @@ export function TextField(props: TextFieldProps) {
         },
         props.style,
       ]}
-      focusStyle={{ borderColor: color('ring') }}
+      focusStyle={{ borderColor: color('settings-input-focus') }}
       disabledStyle={{ opacity: 0.45 }}
     />
   )

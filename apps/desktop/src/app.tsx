@@ -605,14 +605,10 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
 function modelsOf(data: AppData) {
   return (
     <ModelsPage
-      providers={data.providers()}
-      models={data.models()}
-      hiddenModels={data.preferences()?.modelPicker.hiddenModels ?? []}
-      error={data.error()}
-      onSetApiKey={(provider, apiKey) => void data.setApiKey(provider, apiKey)}
-      onClearApiKey={(provider) => void data.clearApiKey(provider)}
+      session={data.ensureModels()}
+      hiddenModels={() => data.preferences()?.modelPicker.hiddenModels ?? []}
+      providerOrder={() => data.preferences()?.modelPicker.providerOrder ?? []}
       onVisibilityChange={(alias, visible) => void data.setModelVisibility(alias, visible)}
-      onRefresh={() => void Promise.allSettled([data.refreshProviders(), data.refreshModels()])}
     />
   )
 }
@@ -756,7 +752,11 @@ function usageOf(data: AppData) {
   return usage === null ? (
     centered('正在读取用量…')
   ) : (
-    <UsagePage session={usage} threadTimes={data.threads().map((thread) => thread.updatedAt)} />
+    <UsagePage
+      session={usage}
+      threadTimes={() => data.threads().map((thread) => thread.updatedAt)}
+      modelNames={() => new Map(data.models().map((model) => [`${model.provider}/${model.id}`, model.name]))}
+    />
   )
 }
 

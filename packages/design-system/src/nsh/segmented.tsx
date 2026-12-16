@@ -17,6 +17,8 @@ export interface SegmentedProps<T extends string> {
   readonly defaultValue?: T
   readonly testID?: string
   readonly accessibilityLabel?: string
+  /** `raised`：设置页的深色抬升档（轨道 #2e2e2e、滑块 #424242）。 */
+  readonly tone?: 'default' | 'raised'
   readonly onChange?: (value: T) => void
 }
 
@@ -39,7 +41,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
         borderWidth: 3,
         borderColor: 'transparent',
         borderRadius: 999,
-        backgroundColor: colorScheme() === 'dark' ? color('popover') : color('muted'),
+        backgroundColor: trackColor(props.tone),
       }}
     >
       <Each of={props.options} key={(option) => option.value}>
@@ -47,6 +49,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
           const active = () => current() === option().value
           return (
             <View
+              testID={props.testID === undefined ? undefined : `${props.testID}-${option().value}`}
               role="radio"
               accessibilityLabel={option().label}
               accessibilityState={{ selected: active() }}
@@ -55,11 +58,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
                 paddingVertical: 5,
                 paddingHorizontal: 12,
                 borderRadius: 999,
-                backgroundColor: active()
-                  ? colorScheme() === 'dark'
-                    ? color('accent')
-                    : color('card')
-                  : 'transparent',
+                backgroundColor: active() ? thumbColor(props.tone) : 'transparent',
                 boxShadow: active() ? shadow('sm') : undefined,
               }}
             >
@@ -78,4 +77,14 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
       </Each>
     </View>
   )
+}
+
+function trackColor(tone: 'default' | 'raised' | undefined): string {
+  if (colorScheme() === 'dark') return tone === 'raised' ? '#2e2e2e' : '#262626'
+  return `color-mix(in oklab, ${color('divider')} 30%, ${color('card')})`
+}
+
+function thumbColor(tone: 'default' | 'raised' | undefined): string {
+  if (colorScheme() === 'dark') return tone === 'raised' ? '#424242' : '#3a3a3a'
+  return color('card')
 }

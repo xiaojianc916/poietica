@@ -1,8 +1,8 @@
-import { colorScheme, type JSX, Scroll, Text, View } from 'nsh'
+import { type JSX, Scroll, type StyleProp, Text, View, type ViewStyle } from 'nsh'
 import { Icon } from './icon'
 import { AppMenu, AppMenuItem } from './menu'
 import { Switch } from './switch'
-import { color, points } from './theme'
+import { color, hairline, points } from './theme'
 
 /*
  * 设置页的排版词汇（照 design-system/settings.css）：
@@ -46,7 +46,13 @@ export function SettingsPage(props: { children: JSX.Element }) {
   return <View style={{ gap: 24 }}>{props.children}</View>
 }
 
-export function SettingsGroup(props: { title?: string; headerAction?: JSX.Element; children: JSX.Element }) {
+export function SettingsGroup(props: {
+  title?: string
+  headerAction?: JSX.Element
+  /** 只要表头、不要卡面（如已归档的筛选组：内容自己铺开）。 */
+  plain?: boolean
+  children: JSX.Element
+}) {
   return (
     <View style={{ gap: 8 }}>
       {props.title === undefined ? null : (
@@ -73,17 +79,21 @@ export function SettingsGroup(props: { title?: string; headerAction?: JSX.Elemen
           {props.headerAction}
         </View>
       )}
-      <View
-        style={{
-          borderWidth: 1,
-          borderColor: color('card-frame'),
-          borderRadius: 10,
-          backgroundColor: color('card'),
-          overflow: 'hidden',
-        }}
-      >
-        {props.children}
-      </View>
+      {props.plain === true ? (
+        props.children
+      ) : (
+        <View
+          style={{
+            borderWidth: hairline(),
+            borderColor: color('settings-frame'),
+            borderRadius: 10,
+            backgroundColor: color('card'),
+            overflow: 'hidden',
+          }}
+        >
+          {props.children}
+        </View>
+      )}
     </View>
   )
 }
@@ -117,8 +127,8 @@ export function SettingsRow(props: SettingsRowProps) {
             top: 0,
             left: 14,
             right: 14,
-            height: 1,
-            backgroundColor: colorScheme() === 'dark' ? color('border') : color('card-divider'),
+            height: hairline(),
+            backgroundColor: color('settings-divider'),
             pointerEvents: 'none',
           }}
         />
@@ -172,6 +182,8 @@ export function SettingsSelect(props: {
   readonly options: readonly SettingsSelectOption[]
   readonly accessibilityLabel: string
   readonly testID?: string
+  /** 触发器的尺寸覆盖（默认 190×28；已归档的筛选下拉按原版自适应 88–190）。 */
+  readonly style?: StyleProp<ViewStyle>
   readonly onChange: (value: string) => void
 }) {
   const label = () => props.options.find((option) => option.value === props.value)?.label ?? props.value
@@ -183,20 +195,23 @@ export function SettingsSelect(props: {
           testID={props.testID}
           role="button"
           accessibilityLabel={props.accessibilityLabel}
-          style={{
-            width: 190,
-            height: 28,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 6,
-            paddingLeft: 8,
-            paddingRight: 4,
-            borderWidth: 1,
-            borderColor: color('input-border'),
-            borderRadius: points('radius-md'),
-            backgroundColor: color('input-surface'),
-          }}
+          style={[
+            {
+              width: 190,
+              height: 28,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 6,
+              paddingLeft: 8,
+              paddingRight: 4,
+              borderWidth: 1,
+              borderColor: color('input-border'),
+              borderRadius: points('radius-md'),
+              backgroundColor: color('input-surface'),
+            },
+            props.style,
+          ]}
         >
           <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('foreground') }}>
             {label()}

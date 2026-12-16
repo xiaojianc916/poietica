@@ -1,6 +1,7 @@
 import {
   Button,
   color,
+  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -93,8 +94,8 @@ export function AboutPage(props: AboutPageProps) {
             gap: 14,
             paddingVertical: 16,
             paddingHorizontal: 14,
-            borderWidth: 1,
-            borderColor: color('card-frame'),
+            borderWidth: hairline(),
+            borderColor: color('settings-frame'),
             borderRadius: 10,
             backgroundColor: color('card'),
           }}
@@ -120,8 +121,8 @@ export function AboutPage(props: AboutPageProps) {
                   gap: 2,
                   paddingVertical: 12,
                   paddingHorizontal: 14,
-                  borderWidth: 1,
-                  borderColor: color('card-frame'),
+                  borderWidth: hairline(),
+                  borderColor: color('settings-frame'),
                   borderRadius: 10,
                   backgroundColor: color('card'),
                 }}
@@ -144,8 +145,8 @@ export function AboutPage(props: AboutPageProps) {
           style={{
             paddingVertical: 10,
             paddingHorizontal: 14,
-            borderWidth: 1,
-            borderColor: color('card-frame'),
+            borderWidth: hairline(),
+            borderColor: color('settings-frame'),
             borderRadius: 10,
             backgroundColor: color('card'),
             gap: 8,

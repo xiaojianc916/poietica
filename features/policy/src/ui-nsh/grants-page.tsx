@@ -1,4 +1,12 @@
-import { Button, color, Icon, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system/nsh'
+import {
+  Button,
+  color,
+  hairline,
+  Icon,
+  SettingsContent,
+  SettingsGroup,
+  SettingsPage,
+} from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 
 /*
@@ -127,8 +135,8 @@ function GrantRow(props: { grant: PolicyGrantView; divided: boolean; busy: boole
             top: 0,
             left: 14,
             right: 14,
-            height: 1,
-            backgroundColor: color('card-divider'),
+            height: hairline(),
+            backgroundColor: color('settings-divider'),
             pointerEvents: 'none',
           }}
         />
@@ -158,10 +166,6 @@ function EmptyState(props: { readonly text: string }) {
         justifyContent: 'center',
         paddingVertical: 16,
         paddingHorizontal: 14,
-        borderWidth: 1,
-        borderColor: color('card-frame'),
-        borderRadius: 10,
-        backgroundColor: color('card'),
       }}
     >
       <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
@@ -182,7 +186,7 @@ function Banner(props: { readonly text: string; readonly tone: 'error' | 'succes
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderRadius: 10,
-        borderWidth: 1,
+        borderWidth: hairline(),
         borderColor: props.tone === 'error' ? color('destructive') : color('success'),
       }}
     >

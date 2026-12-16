@@ -49,3 +49,26 @@ test('settings pages', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('auto-check-off')), { timeout: 5000 })
   expect(app.accessibility('id:about-auto-check')?.checked).toBe('false')
 }, 60_000)
+
+test('archived page dark visual and delete dialog', async () => {
+  const app = await open('./src/spikes/settings-app.tsx')
+  await app.setViewport(800, 900)
+  await app.setColorScheme('dark')
+  await app.press('id:fixture-archived')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('入口页排版与项目引用')), { timeout: 10000 })
+  expect(app.layout('id:archived-search')).not.toBeNull()
+  expect(app.layout('id:archived-workspace')).not.toBeNull()
+  const shot = await app.screenshot('.artifacts/pixel/nsh-archived-dark.png')
+  expect(shot.byteLength).toBeGreaterThan(0)
+
+  await app.press('id:archived-delete-all')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('永久删除全部已归档聊天')), { timeout: 5000 })
+  expect(app.texts().join(' | ')).toContain('将永久删除全部 2 个已归档聊天')
+  await app.press('id:confirm-cancel')
+  await app.waitUntil(() => !app.texts().some((text) => text.includes('永久删除全部已归档聊天')), { timeout: 5000 })
+
+  await app.press('id:archived-t1 >> label:永久删除 入口页排版与项目引用')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('永久删除聊天')), { timeout: 5000 })
+  await app.press('id:confirm-accept')
+  await app.waitUntil(() => app.texts().join(' | ').includes('POIETICA · 1 个聊天'), { timeout: 5000 })
+}, 60_000)

@@ -1,6 +1,7 @@
 import {
   Button,
   color,
+  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -385,7 +386,7 @@ function ErrorBar(props: { readonly message: string }) {
         marginBottom: 18,
         paddingVertical: 10,
         paddingHorizontal: 12,
-        borderWidth: 1,
+        borderWidth: hairline(),
         borderColor: color('destructive'),
         borderRadius: 10,
       }}

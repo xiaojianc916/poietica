@@ -32,6 +32,7 @@ import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
 import { McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
 import { ModelRolesSession } from '@poietica/feature-models/ui-nsh/roles'
+import { ModelsSession } from '@poietica/feature-models/ui-nsh/session'
 import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
 import { PolicyGrantsSession } from '@poietica/feature-policy/ui-nsh'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
@@ -172,6 +173,7 @@ export class AppData {
   readonly storage = signal<StorageSession | null>(null)
   readonly python = signal<PythonSession | null>(null)
   readonly modelRoles = signal<ModelRolesSession | null>(null)
+  readonly modelsPage = signal<ModelsSession | null>(null)
   readonly skills = signal<SkillsSession | null>(null)
   readonly mcp = signal<McpSession | null>(null)
   readonly workbuddy = signal<WorkBuddySession | null>(null)
@@ -222,7 +224,7 @@ export class AppData {
         if (removed.threadId !== undefined && removed.threadId === this.activeThreadId()) this.closeThread()
         void this.refreshThreads()
       }),
-      this.core.on('models.changed', () => void this.refreshProviders()),
+      this.core.on('models.changed', () => void Promise.allSettled([this.refreshProviders(), this.refreshModels()])),
       /* 模型目录或默认意图变了：入口页的控件表重读一次。 */
       this.core.on('controls.draftChanged', () => void this.refreshDraftControls()),
       this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
@@ -259,6 +261,7 @@ export class AppData {
     this.storage()?.dispose()
     this.python()?.dispose()
     this.modelRoles()?.dispose()
+    this.modelsPage()?.dispose()
     this.skills()?.dispose()
     this.mcp()?.dispose()
     this.workbuddy()?.dispose()
@@ -739,6 +742,14 @@ export class AppData {
     if (held !== null) return held
     const session = new SkillsSession(this.core)
     this.skills.set(session)
+    return session
+  }
+
+  ensureModels(): ModelsSession {
+    const held = this.modelsPage()
+    if (held !== null) return held
+    const session = new ModelsSession(this.core)
+    this.modelsPage.set(session)
     return session
   }
 

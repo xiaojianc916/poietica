@@ -1,4 +1,4 @@
-import { color, Icon, SettingsGroup, SettingsRow, SettingsSelect } from '@poietica/design-system/nsh'
+import { color, hairline, Icon, SettingsGroup, SettingsRow, SettingsSelect } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 
 /*
@@ -188,8 +188,8 @@ function RoleSection(props: {
           top: 0,
           left: 14,
           right: 14,
-          height: 1,
-          backgroundColor: color('card-divider'),
+          height: hairline(),
+          backgroundColor: color('settings-divider'),
           pointerEvents: 'none',
         }}
       />

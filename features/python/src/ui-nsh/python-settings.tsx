@@ -1,4 +1,4 @@
-import { Button, color, Icon, SettingsGroup, SettingsRow } from '@poietica/design-system/nsh'
+import { Button, color, hairline, Icon, SettingsGroup, SettingsRow } from '@poietica/design-system/nsh'
 import { Animated, createAnimatedValue, Easing, effect, signal, Text, View } from 'nsh'
 
 /*
@@ -136,7 +136,7 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
             paddingVertical: 8,
             paddingHorizontal: 10,
             borderRadius: 8,
-            borderWidth: 1,
+            borderWidth: hairline(),
             borderColor: color('success'),
           }}
         >
