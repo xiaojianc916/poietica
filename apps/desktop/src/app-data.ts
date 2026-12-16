@@ -121,6 +121,13 @@ export interface WorkspaceRow {
 /** 入口页草稿还没有线程号：附件先挂在这把固定键上，铸出线程并投递成功后清空。 */
 export const HOME_ATTACHMENT_KEY = '@home'
 
+/** 一条对话自己的右坞状态（原版 LayoutService 的 DockPaneSet）。 */
+interface ThreadDock {
+  readonly open: boolean
+  readonly panes: readonly DockPaneId[]
+  readonly panel: DockPaneId
+}
+
 export interface ModelRow {
   readonly provider: string
   readonly id: string
@@ -165,6 +172,8 @@ export class AppData {
    */
   readonly dockPanes = signal<readonly DockPaneId[]>([])
   readonly dockPanel = signal<DockPaneId>('files')
+  /** 右坞按对话分账（原版 LayoutService 的 panes.byOwner）：每条对话记自己的开合、格清单与选中格。 */
+  readonly #dockByThread = new Map<string, ThreadDock>()
   /** 每条对话右坞里开着的子代理标签（原版 SubagentTabsStore 的按对话分账）。 */
   readonly subagentTabs = signal<ReadonlyMap<string, readonly SubagentTab[]>>(new Map())
   /** 右坞全屏（瞬时态，不落盘）：坞铺满主列，标签条右让位收回。 */
@@ -647,6 +656,7 @@ export class AppData {
       this.dockPanel.set('files.viewer')
       this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
       this.dockOpen.set(true)
+      this.#rememberDock(threadId)
     } catch (error) {
       this.notify(`打开改动失败：${stringify(error)}`, 'error')
     }
@@ -739,6 +749,11 @@ export class AppData {
         .map((thread) => thread.id)
       this.threads.set(result.threads)
       this.#threadsLoaded = true
+      /* 已不存在的对话不再留着自己的右坞账（删对话/删项目后 Map 只减不增）。 */
+      const alive = new Set(result.threads.map((thread) => thread.id))
+      for (const id of [...this.#dockByThread.keys()]) {
+        if (!alive.has(id)) this.#dockByThread.delete(id)
+      }
       if (finished.length > 0) this.doneUnread.update((held) => new Set([...held, ...finished]))
       this.error.set(null)
       this.#logStartupReady()
@@ -950,6 +965,8 @@ export class AppData {
   navigate(surface: Surface): void {
     this.surface.set(surface)
     if (surface !== 'home' && this.activeThreadId() !== null) {
+      this.#rememberDock()
+      this.#restoreDock(null)
       this.#disposeSubagentSessions()
       this.#disposeSession()
       this.activeThreadId.set(null)
@@ -1063,18 +1080,40 @@ export class AppData {
     return session
   }
 
+  /** 把当前右坞开合/格清单记到当前对话名下（原版 byOwner 的一份）。 */
+  #rememberDock(threadId: string | null = this.activeThreadId()): void {
+    if (threadId === null) return
+    this.#dockByThread.set(threadId, {
+      open: this.dockOpen(),
+      panes: this.dockPanes(),
+      panel: this.dockPanel(),
+    })
+  }
+
+  /** 切对话/回入口页：换上那位归属自己的坞；入口页（null）没有右坞，收起整列。 */
+  #restoreDock(threadId: string | null): void {
+    const held = threadId === null ? undefined : this.#dockByThread.get(threadId)
+    this.dockOpen.set(held?.open ?? false)
+    this.dockPanes.set(held?.panes ?? [])
+    this.dockPanel.set(held?.panel ?? 'files')
+    this.dockFullscreen.set(false)
+  }
+
   toggleDock = (): void => {
+    if (this.activeThreadId() === null) return
     const next = !this.dockOpen()
     this.dockOpen.set(next)
     if (next) {
       /* 再打开时回到上次那一格；一格格都没开过就落在启动器上，让用户自己挑。 */
       if (this.dockPanes().length > 0) this.openDockPanel(this.dockPanel())
     } else this.dockFullscreen.set(false)
+    this.#rememberDock()
   }
 
   closeDock = (): void => {
     this.dockOpen.set(false)
     this.dockFullscreen.set(false)
+    this.#rememberDock()
   }
 
   closeSkillsDock = (): void => {
@@ -1085,14 +1124,17 @@ export class AppData {
   toggleDockFullscreen = (): void => {
     if (!this.dockOpen()) return
     this.dockFullscreen.update((full) => !full)
+    this.#rememberDock()
   }
 
   openDockPanel = (panel: DockPaneId): void => {
+    if (this.activeThreadId() === null) return
     this.dockPanel.set(panel)
     this.dockPanes.update((held) => (held.includes(panel) ? held : [...held, panel]))
     this.dockOpen.set(true)
     if (panel === 'files') this.#ensureFiles()
     if (panel === 'review') this.#ensureReview()
+    this.#rememberDock()
   }
 
   /**
@@ -1100,11 +1142,13 @@ export class AppData {
    * 开成「文件预览」标签并选中它 —— 目录树那一格保持原样，两个标签并排。
    */
   openFilePreview = (path: string): void => {
+    if (this.activeThreadId() === null) return
     void this.files()?.openFile(path)
     this.dockPanel.set('files.viewer')
     this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
     this.dockOpen.set(true)
     this.#ensureFiles()
+    this.#rememberDock()
   }
 
   /** 关一格：关掉最后一格就退回启动器（坞本身还开着）。 */
@@ -1113,9 +1157,11 @@ export class AppData {
     this.dockPanes.set(held)
     if (held.length === 0) {
       this.dockFullscreen.set(false)
+      this.#rememberDock()
       return
     }
     if (this.dockPanel() === panel) this.dockPanel.set(held[held.length - 1] ?? 'files')
+    this.#rememberDock()
   }
 
   #ensureFiles(): void {
@@ -1511,6 +1557,7 @@ export class AppData {
     this.dockPanel.set(pane)
     this.dockPanes.update((held) => (held.includes(pane) ? held : [...held, pane]))
     this.dockOpen.set(true)
+    this.#rememberDock(threadId)
   }
 
   /** 关掉一个子代理标签：删掉这一条、释放它自己的会话、关坞格；最后一格关掉照常退回启动器。 */
@@ -1579,18 +1626,21 @@ export class AppData {
       this.dockPanel.set(rest[rest.length - 1] ?? 'files')
     }
     if (threadId !== null) {
+      this.#rememberDock(threadId)
       for (const tab of tabs) this.#ensureSubagentSession(threadId, tab.agentId)
     }
   }
 
   async openThread(threadId: string): Promise<void> {
     if (this.activeThreadId() === threadId) return
+    this.#rememberDock()
     this.doneUnread.update((held) => {
       if (!held.has(threadId)) return held
       return new Set([...held].filter((id) => id !== threadId))
     })
     this.#disposeSubagentSessions()
     this.#disposeSession()
+    this.#restoreDock(threadId)
     this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread !== undefined) this.activeWorkspaceId.set(thread.workspaceId)
@@ -1599,11 +1649,14 @@ export class AppData {
     this.turnChanges.set([])
     void this.refreshTurnChanges(threadId)
     this.#syncSubagentPanes(threadId)
+    this.#rememberDock(threadId)
     this.#reconcileGit()
     await session.start()
   }
 
   async closeThread(): Promise<void> {
+    this.#rememberDock()
+    this.#restoreDock(null)
     this.#disposeSubagentSessions()
     this.#disposeSession()
     this.#turnChangesSeq += 1

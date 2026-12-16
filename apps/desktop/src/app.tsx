@@ -866,12 +866,13 @@ function dockOpenFor(data: AppData): boolean {
   if (data.surface() === 'settings') {
     return data.settingsPage() === 'extensions.skills' && data.skillsDockOpen()
   }
-  return data.dockOpen()
+  /* 右坞按对话分账（原版 dockOwner）：入口页与其它功能页没有右坞，列宽整体收起。 */
+  return data.activeThreadId() !== null && data.dockOpen()
 }
 
 function dockFullscreenFor(data: AppData): boolean {
   if (data.surface() === 'settings') return false
-  return data.dockFullscreen()
+  return data.activeThreadId() !== null && data.dockFullscreen()
 }
 
 function archivedOf(data: AppData) {

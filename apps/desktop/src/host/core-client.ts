@@ -177,9 +177,9 @@ export class CoreClient {
       case 'theme.set':
         return this.#setTheme(params)
       case 'uiState.get':
-        return { value: this.#uiState.get(String(recordOf(params, 'key') ?? '')) ?? null }
+        return { value: this.#uiState.get(String(fieldOf(params, 'key') ?? '')) ?? null }
       case 'uiState.set': {
-        this.#uiState.set(String(recordOf(params, 'key') ?? ''), fieldOf(params, 'value'))
+        this.#uiState.set(String(fieldOf(params, 'key') ?? ''), fieldOf(params, 'value'))
         this.#scheduleSave()
         return {}
       }
