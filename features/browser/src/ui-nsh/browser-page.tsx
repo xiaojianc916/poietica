@@ -1,22 +1,42 @@
-import { Button, color, Icon, points, TextField } from '@poietica/design-system/nsh'
-import { effect, Text, View, WebView, type WebViewRef } from 'nsh'
+import { color, hairline, Icon, points } from '@poietica/design-system/nsh'
+import { colorScheme, effect, reduceMotion, Text, View, WebView, type WebViewRef } from 'nsh'
+import { Input } from 'nsh/base'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
+import { BrowserOverflowMenu } from './overflow-menu'
 
 /*
- * 浏览器面板：标签条 + 地址栏 + 后退/前进/刷新 + 当前标签的 WebView（只查看）。
+ * 浏览器面板：标签条 + 原版工具栏（后退/前进/刷新·停止 + 地址栏）+ 当前标签的 WebView（只查看）。
+ * 工具栏几何照 `features/browser/src/ui/panel.tsx` 的 `auxiliary-toolbar`：高 40、左右 8、间距 4、
+ * 下缘一条 dock-rule 发丝线；装载中底部一条 2pt 脉冲进度条；按钮 24 见方圆角 8，静息 .6、悬停铺
+ * launcher 并提亮、按下铺 10% 墨、禁用 .3。地址栏是原文的 bare 输入：高 28、透明底、1px divider 框、
+ * 12 号字、聚焦全选、失焦退回已提交 URL、回车提交（空串不导航）。
  * 标签真相与地址草稿归 BrowserRuntime（随应用存活、切坞不丢）；agent 控浏览器仍走外部 Chromium。
- * 打开 NSH 的侧栏「浏览器」整页与右坞浏览器格共用同一只运行时，页签、地址在各处一致。
  */
 
 export interface BrowserPageProps {
   readonly runtime: BrowserRuntime
 }
 
+function tint(css: string, percent: number): string {
+  return `color-mix(in srgb, ${css} ${percent}%, transparent)`
+}
+
+/* 右坞工具格那一条线（与文件格、审查格同一份取色）。 */
+function dockRule(): string {
+  if (colorScheme() !== 'dark') return color('card-divider')
+  return tint(color('foreground'), 10)
+}
+
 export function BrowserPage(props: BrowserPageProps) {
   const runtime = props.runtime
   let webview: WebViewRef | null = null
   let addressRef: { focus(): void } | null = null
+  let blurTimer: ReturnType<typeof setTimeout> | undefined
   const active = (): BrowserTab | null => runtime.active()
+  const canDrive = (): boolean => {
+    const tab = active()
+    return tab !== null && tab.url !== ''
+  }
 
   /* 首次挂上给一枚空白标签；用户亲手关掉最后一枚后保持空态，重挂时再补一枚。 */
   let initialized = false
@@ -36,7 +56,9 @@ export function BrowserPage(props: BrowserPageProps) {
     addressRef?.focus()
   })
 
-  const go = (raw: string): void => {
+  const commitAddress = (): void => {
+    const raw = (active()?.address ?? '').trim()
+    if (raw === '') return
     const tab = active()
     if (tab === null) {
       const id = runtime.newTab()
@@ -49,11 +71,42 @@ export function BrowserPage(props: BrowserPageProps) {
   const editAddress = (value: string): void => {
     const tab = active()
     if (tab !== null) {
+      runtime.setEditing(tab.id, true)
       runtime.setAddress(tab.id, value)
       return
     }
     const id = runtime.newTab()
+    runtime.setEditing(id, true)
     runtime.setAddress(id, value)
+  }
+
+  const blurAddress = (): void => {
+    const tab = active()
+    if (tab === null) return
+    const id = tab.id
+    if (blurTimer !== undefined) clearTimeout(blurTimer)
+    /* 先等一拍：点标签条会先触发输入框失焦再触发按压，换标签要保留各标签的地址草稿；
+     * 真正点到别处才退回已提交 URL。标签条在 mouseup 取消这一拍。 */
+    blurTimer = setTimeout(() => {
+      blurTimer = undefined
+      if (runtime.activeId() !== id) return
+      const current = runtime.tabs().find((row) => row.id === id)
+      if (current === undefined) return
+      runtime.setEditing(id, false)
+      runtime.setAddress(id, current.url)
+    }, 180)
+  }
+
+  const cancelBlurReset = (): void => {
+    if (blurTimer === undefined) return
+    clearTimeout(blurTimer)
+    blurTimer = undefined
+  }
+
+  const switchTab = (id: string): void => {
+    const previous = runtime.activeId()
+    if (previous !== null && previous !== id) runtime.setEditing(previous, false)
+    runtime.select(id)
   }
 
   const navigate = (event: Parameters<BrowserRuntime['onNavigation']>[1]): void => {
@@ -66,10 +119,13 @@ export function BrowserPage(props: BrowserPageProps) {
     if (id !== null) runtime.onError(id, message)
   }
 
+  const loading = (): boolean => active()?.loading === true
+
   return (
     <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
       {/* 标签条：与终端同款的 32pt 药丸栏，每枚标签自己的标题与关闭键。 */}
       <View
+        onMouseUp={cancelBlurReset}
         style={{
           height: 32,
           flexShrink: 0,
@@ -77,8 +133,8 @@ export function BrowserPage(props: BrowserPageProps) {
           alignItems: 'center',
           gap: 4,
           paddingHorizontal: 10,
-          borderBottomWidth: 1,
-          borderBottomColor: color('card-divider'),
+          borderBottomWidth: hairline(),
+          borderBottomColor: dockRule(),
         }}
       >
         <Each of={runtime.tabs()} key={(tab) => tab.id}>
@@ -88,7 +144,7 @@ export function BrowserPage(props: BrowserPageProps) {
               role="button"
               accessibilityLabel={tab().title}
               accessibilityState={{ selected: runtime.activeId() === tab().id }}
-              onPress={() => runtime.select(tab().id)}
+              onPress={() => switchTab(tab().id)}
               hoverStyle={{ backgroundColor: color('dock-hover') }}
               style={{
                 height: 24,
@@ -122,7 +178,11 @@ export function BrowserPage(props: BrowserPageProps) {
           testID="browser-new"
           role="button"
           accessibilityLabel="新建浏览器标签页"
-          onPress={() => runtime.newTab()}
+          onPress={() => {
+            const previous = runtime.activeId()
+            if (previous !== null) runtime.setEditing(previous, false)
+            runtime.newTab()
+          }}
           hoverStyle={{ backgroundColor: color('dock-hover') }}
           style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
@@ -130,53 +190,109 @@ export function BrowserPage(props: BrowserPageProps) {
         </View>
       </View>
 
+      {/* 原版 auxiliary-toolbar：h-10 / gap-1 / px-2，下缘 dock-rule。 */}
       <View
         style={{
-          height: points('cp-control') + 8,
+          height: 40,
           flexShrink: 0,
           flexDirection: 'row',
-          alignItems: 'flex-end',
-          gap: 6,
-          paddingHorizontal: 16,
-          paddingBottom: 4,
+          alignItems: 'center',
+          gap: 4,
+          paddingHorizontal: 8,
+          borderBottomWidth: hairline(),
+          borderBottomColor: dockRule(),
+          position: 'relative',
         }}
       >
-        <NavButton
-          icon="ChevronLeft"
-          label="后退"
-          onPress={() => {
-            if (active()?.url) webview?.goBack()
-          }}
-        />
-        <NavButton
-          icon="ChevronRight"
-          label="前进"
-          onPress={() => {
-            if (active()?.url) webview?.goForward()
-          }}
-        />
-        <NavButton
-          icon="RotateCw"
-          label="刷新"
-          onPress={() => {
-            if (active()?.url) webview?.reload()
-          }}
-        />
-        <View style={{ flex: 1 }}>
-          <TextField
-            testID="browser-address"
-            inputRef={(ref) => {
-              addressRef = ref
+        {!loading() ? null : (
+          <View
+            testID="browser-loading-bar"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: -hairline(),
+              height: 2,
+              pointerEvents: 'none',
+              backgroundColor: tint(color('foreground'), 40),
+              animationName: reduceMotion() ? 'none' : 'pulse',
+              animationDuration: '2s',
+              animationIterationCount: 'infinite',
             }}
-            value={active()?.address ?? ''}
-            placeholder="输入网址"
-            onChange={editAddress}
-            onSubmit={() => go(active()?.address ?? '')}
           />
-        </View>
-        <Button variant="outline" size="xs" testID="browser-go" onPress={() => go(active()?.address ?? '')}>
-          <Text>前往</Text>
-        </Button>
+        )}
+        <ToolbarButton
+          testID="browser-back"
+          icon="ArrowLeft"
+          label="后退"
+          disabled={!canDrive() || active()?.canGoBack !== true}
+          onPress={() => {
+            webview?.goBack()
+          }}
+        />
+        <ToolbarButton
+          testID="browser-forward"
+          icon="ArrowRight"
+          label="前进"
+          disabled={!canDrive() || active()?.canGoForward !== true}
+          onPress={() => {
+            webview?.goForward()
+          }}
+        />
+        <ToolbarButton
+          testID="browser-reload"
+          icon={loading() ? 'Square' : 'RotateCw'}
+          label={loading() ? '停止' : '刷新'}
+          disabled={!canDrive()}
+          onPress={() => {
+            const tab = active()
+            if (tab === null) return
+            if (loading()) {
+              webview?.stopLoading()
+              runtime.stop(tab.id)
+            } else {
+              runtime.reload(tab.id)
+              webview?.reload()
+            }
+          }}
+        />
+        <Input
+          testID="browser-address"
+          ref={(ref) => {
+            addressRef = ref
+          }}
+          accessibilityLabel="地址栏"
+          value={active()?.address ?? ''}
+          placeholder="输入网址后回车"
+          selectTextOnFocus
+          onChange={(event) => editAddress(event.value)}
+          onSubmit={commitAddress}
+          onFocus={() => {
+            const tab = active()
+            if (tab !== null) runtime.setEditing(tab.id, true)
+          }}
+          onBlur={blurAddress}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: 28,
+            minHeight: 28,
+            paddingHorizontal: 10,
+            paddingVertical: 0,
+            borderWidth: 1,
+            borderColor: color('divider'),
+            borderRadius: points('radius-md'),
+            backgroundColor: 'transparent',
+            color: color('foreground'),
+            fontSize: 12,
+            lineHeight: 16,
+            placeholderColor: tint(color('foreground'), 50),
+            caretColor: color('foreground'),
+            selectionColor: color('selection-background'),
+          }}
+          focusStyle={{ borderColor: color('divider') }}
+        />
+        <BrowserOverflowMenu runtime={runtime} />
       </View>
 
       {active()?.error == null ? null : (
@@ -186,9 +302,23 @@ export function BrowserPage(props: BrowserPageProps) {
       )}
 
       {active() === null || active()?.url === '' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>
-            输入网址后在这里查看页面。agent 操控浏览器走外部 Chromium。
+        <View
+          testID="browser-empty"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingHorizontal: 24,
+          }}
+        >
+          <View style={{ opacity: 0.3 }}>
+            <Icon name="Globe" color={color('foreground')} size={24} />
+          </View>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>浏览器</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground'), opacity: 0.5 }}>
+            粘贴或输入 URL 以打开网页。
           </Text>
         </View>
       ) : (
@@ -212,16 +342,49 @@ export function BrowserPage(props: BrowserPageProps) {
   )
 }
 
-function NavButton(props: { icon: Parameters<typeof Icon>[0]['name']; label: string; onPress: () => void }) {
+function ToolbarButton(props: {
+  readonly testID: string
+  readonly icon: Parameters<typeof Icon>[0]['name']
+  readonly label: string
+  readonly disabled?: boolean
+  readonly pressed?: boolean
+  readonly onPress: () => void
+}) {
+  const disabled = () => props.disabled === true
+  const pressed = () => props.pressed === true
+  const opacity = () => (disabled() ? 0.3 : pressed() ? 1 : 0.6)
+  const background = () => (pressed() ? tint(color('foreground'), 10) : 'transparent')
   return (
     <View
+      testID={props.testID}
       role="button"
+      focusable={!disabled()}
       accessibilityLabel={props.label}
-      onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('control-hover') }}
-      style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+      accessibilityState={{
+        disabled: disabled(),
+        ...(props.pressed === undefined ? {} : { pressed: pressed() }),
+      }}
+      onPress={() => {
+        if (!disabled()) props.onPress()
+      }}
+      hoverStyle={
+        disabled()
+          ? undefined
+          : { backgroundColor: pressed() ? tint(color('foreground'), 10) : color('launcher'), opacity: 1 }
+      }
+      style={{
+        width: 24,
+        height: 24,
+        flexShrink: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 8,
+        backgroundColor: background(),
+        opacity: opacity(),
+        cursor: disabled() ? 'auto' : 'pointer',
+      }}
     >
-      <Icon name={props.icon} color={color('muted-foreground')} size={16} />
+      <Icon name={props.icon} color={color('foreground')} size={16} />
     </View>
   )
 }

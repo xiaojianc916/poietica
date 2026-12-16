@@ -39,3 +39,37 @@ test('browser tabs keep independent address drafts across switches and unmounts'
   expect(app.layout('id:browser-tab-browser-1')).not.toBeNull()
   expect(app.value('id:browser-address')).toBe('')
 }, 60_000)
+
+test('browser toolbar geometry, empty state and address submit', async () => {
+  const app = await open('./src/spikes/browser-live-app.tsx')
+  await app.setViewport(900, 620)
+  await app.waitUntil(() => app.layout('id:browser-page') !== null, { timeout: 10000 })
+  await app.waitUntil(() => app.layout('id:browser-tab-browser-1') !== null, { timeout: 10000 })
+
+  /* 空态文案与几何：原版「粘贴或输入 URL 以打开网页。」；按钮 24、地址栏 28 高。 */
+  expect(app.texts().join(' | ')).toContain('粘贴或输入 URL 以打开网页。')
+  expect(app.layout('id:browser-empty')).not.toBeNull()
+  expect(app.layout('id:browser-back')).toMatchObject({ width: 24, height: 24 })
+  expect(app.layout('id:browser-forward')).toMatchObject({ width: 24, height: 24 })
+  expect(app.layout('id:browser-reload')).toMatchObject({ width: 24, height: 24 })
+  expect(app.layout('id:browser-address')?.height).toBe(28)
+  expect(app.accessibility('label:后退')?.disabled).toBe(true)
+  expect(app.accessibility('label:前进')?.disabled).toBe(true)
+  expect(app.accessibility('label:刷新')?.disabled).toBe(true)
+
+  /* 更多操作菜单：行清单与原版一致（命令全禁用），没有最近关闭时给占位行。 */
+  await app.press('label:更多操作')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('在页面中查找')), { timeout: 5000 })
+  const menuText = app.texts().join(' | ')
+  expect(menuText).toContain('打印')
+  expect(menuText).toContain('浏览器设置')
+  expect(menuText).toContain('没有最近关闭的标签页')
+  await app.keyboard.press('Escape')
+  await app.waitUntil(() => !app.texts().some((text) => text.includes('在页面中查找')), { timeout: 5000 })
+
+  /* 地址栏回车提交：去空白并按协议规范化后导航；空态退场。 */
+  await app.type('id:browser-address', ' about:blank')
+  await app.keyboard.press('Return')
+  await app.waitUntil(() => app.value('id:browser-address') === 'about:blank', { timeout: 5000 })
+  await app.waitUntil(() => app.layout('id:browser-empty') === null, { timeout: 5000 })
+}, 60_000)

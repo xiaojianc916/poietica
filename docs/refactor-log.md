@@ -1399,3 +1399,12 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **能力补齐**：`apps/desktop/nsh.json` capabilities 补 `"clipboard": true` —— 此前 `Clipboard.writeText` 会以 `the clipboard is not granted` 失败（代码块复制、工具卡复制、技能路径复制等一起恢复）。
 - **测试**：`apps/desktop/timeline-status.test.tsx` 3 条（压缩标签/展开/摘要复制/实时标记改写；重试分组/复制/恢复撤行；错误与告警提示复制与 info 不显示），夹具 `src/spikes/timeline-status-app.tsx`；`features/conversation/src/ui-nsh/timeline/__tests__/status-model.test.ts` 5 条纯模型单测（投影与增量两条路、坏载荷兜底、info/recovered 规则）。
 - **当前门禁**：`nsh check apps/desktop` 绿；Bun 单测 5/5；NSH 无头 `timeline-status.test.tsx` 3/3；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）。
+
+## nsh 迁移：右坞浏览器工具栏、地址栏与最近关闭（2026-12-16）
+
+- **运行时**（`features/browser/src/ui-nsh/browser-runtime.ts`）：标签补 `canGoBack` / `canGoForward` / `editing`；`onLoadStart` / `onNavigation` 同步前后退状态、标题与 URL；编辑中的地址草稿不被导航回报覆盖，结束编辑退回已提交 URL；`reload` / `stop` 维护装载态；关闭带 URL 的标签进入最多 10 条 `recentlyClosed` 环，空白标签不进；`reopenClosed(index)` 新开一枚恢复地址/标题的标签。
+- **工具栏与地址栏**（`browser-page.tsx`）：换成原版 `auxiliary-toolbar` 几何（高 40、左右 8、间距 4、下缘 `dock-rule` 发丝线）；装载中底部 2pt 脉冲进度条（减弱动效时不闪）；后退/前进按 `canGoBack`/`canGoForward` + 有无 URL 禁用；刷新/停止同钮两态（停止调 `WebViewRef.stopLoading`）；按钮 24 见方圆角 8，静息 .6 / 悬停铺 `launcher` 提亮 / 按下铺 10% 墨 / 禁用 .3；地址栏改回原文 bare `Input`（高 28、透明底、1px `divider` 框、12 号字、聚焦全选、失焦退回已提交 URL、回车 trim 后按协议规范化提交、空串不导航）；空态文案与图标/字号照原版（「粘贴或输入 URL 以打开网页。」）。
+- **更多操作菜单**（新增 `ui-nsh/overflow-menu.tsx`）：256 宽、对齐 end；原版行清单（查找/打印/设备工具栏/截图/导入凭据/密码与自动填充/下载/历史/清除浏览数据/浏览器设置，全部禁用，与原版空 commands 一致）+ 分隔线 +「没有最近关闭的标签页」占位或最近关闭列表（点行重开）。
+- **仍缺（nsh WebView 能力边界，已记偏差）**：① 缩放行与 `browser.setZoom` —— `WebViewRef` 无 setZoom/evaluate 的等价缩放接口，不放假控件；② 元素拾取按钮与 `browser.pickElement` —— 原版依赖 Electron 主进程隔离世界脚本 + 页内拾取面板 + `browser.elementPicked` 回调，nsh 侧未接隔离脚本注入与交付链路；③ agent 驱动流光环 —— nsh 侧 agent 操控走外部 Chromium，与面板内 WebView2 不是同一实例；④ 标签条仍是页内 32 高条，不是原版 workbench 标签条里的浏览器标签。
+- **测试**：`apps/desktop/browser-runtime.test.tsx` + 夹具 `src/spikes/browser-runtime-app.tsx`（导航前后退标志、草稿保护、刷新/停止、最近关闭/重开、空白标签不入环）；`browser.test.tsx` 增补工具栏几何（24 钮/28 输入）、禁用态、空态文案、更多操作菜单与地址回车提交。地址栏失焦退回已提交 URL 时延迟 180ms 并在标签条 `onMouseUp` 取消——Windows 实测点标签先失焦再按压，直接复位会把刚切换走的标签草稿抹掉。关闭 `nsh:dev` 后补跑 `nsh test --target windows` 全量：**73/73** 全过。
+- **当前门禁**：`nsh check apps/desktop` 绿；无头 `browser.test.tsx` 2/2、`browser-runtime.test.tsx` 1/1；`bun run all` 全绿（2905 pass / 1 skip / 0 fail）。

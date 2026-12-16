@@ -13,7 +13,18 @@ export interface BrowserTab {
   readonly title: string
   readonly loading: boolean
   readonly error: string | null
+  readonly canGoBack: boolean
+  readonly canGoForward: boolean
+  /** 地址栏正在编辑：页面导航回报不覆盖草稿（原版 AddressInput 的 editing ref）。 */
+  readonly editing: boolean
 }
+
+export interface ClosedBrowserTab {
+  readonly url: string
+  readonly title: string
+}
+
+const RECENTLY_CLOSED_MAX = 10
 
 function normalizeUrl(raw: string): string {
   const text = raw.trim()
@@ -36,6 +47,7 @@ export class BrowserRuntime {
   readonly activeId = signal<string | null>(null)
   /** 「聚焦地址栏」命令的请求序号（只对当前显示中的浏览器面板生效）。 */
   readonly focusRequest = signal(0)
+  readonly recentlyClosed = signal<readonly ClosedBrowserTab[]>([])
   #serial = 0
 
   readonly active = (): BrowserTab | null => {
@@ -47,7 +59,17 @@ export class BrowserRuntime {
   newTab(): string {
     this.#serial += 1
     const id = `browser-${String(this.#serial)}`
-    const tab: BrowserTab = { id, address: '', url: '', title: '新标签页', loading: false, error: null }
+    const tab: BrowserTab = {
+      id,
+      address: '',
+      url: '',
+      title: '新标签页',
+      loading: false,
+      error: null,
+      canGoBack: false,
+      canGoForward: false,
+      editing: false,
+    }
     this.tabs.update((held) => [...held, tab])
     this.activeId.set(id)
     return id
@@ -58,10 +80,32 @@ export class BrowserRuntime {
   }
 
   close(id: string): void {
+    const closing = this.tabs().find((tab) => tab.id === id)
     const held = this.tabs().filter((tab) => tab.id !== id)
-    if (held.length === this.tabs().length) return
+    if (closing === undefined || held.length === this.tabs().length) return
+    if (closing.url !== '') {
+      this.recentlyClosed.update((recent) =>
+        [{ url: closing.url, title: closing.title }, ...recent].slice(0, RECENTLY_CLOSED_MAX),
+      )
+    }
     this.tabs.set(held)
     if (this.activeId() === id) this.activeId.set(held.at(-1)?.id ?? null)
+  }
+
+  /** 重新打开最近关闭的一枚：地址与标题照旧，新开一枚标签并设为活动。 */
+  reopenClosed(index: number): string | null {
+    const item = this.recentlyClosed()[index]
+    if (item === undefined) return null
+    this.recentlyClosed.set(this.recentlyClosed().filter((_, at) => at !== index))
+    const id = this.newTab()
+    this.#patch(id, {
+      address: item.url,
+      url: item.url,
+      title: titleFor(item.url, item.title),
+      loading: true,
+      error: null,
+    })
+    return id
   }
 
   closeActive(): void {
@@ -77,24 +121,47 @@ export class BrowserRuntime {
     this.#patch(id, { address })
   }
 
+  setEditing(id: string, editing: boolean): void {
+    this.#patch(id, { editing })
+  }
+
   /** 地址栏回车/前往：只提交新 URL；纯空白不动（原版同样不导航）。 */
   go(id: string, raw: string): void {
     const url = normalizeUrl(raw)
     if (url === '') return
-    this.#patch(id, { address: url, url, title: titleFor(url, ''), loading: true, error: null })
+    this.#patch(id, { address: url, url, title: titleFor(url, ''), loading: true, error: null, editing: false })
+  }
+
+  /** 刷新：先标回装载中（后续导航事件会纠正）。 */
+  reload(id: string): void {
+    this.#patch(id, { loading: true, error: null })
+  }
+
+  /** 停止装载：原生 WebView 由面板调 stopLoading，状态先落回未装载。 */
+  stop(id: string): void {
+    this.#patch(id, { loading: false })
   }
 
   onLoadStart(id: string, nav: WebViewNavigation): void {
-    this.#patch(id, { loading: true })
-    if (nav.url !== '') this.#patch(id, { url: nav.url, address: nav.url })
+    const tab = this.tabs().find((candidate) => candidate.id === id)
+    this.#patch(id, {
+      loading: true,
+      ...(nav.url !== '' && tab?.editing !== true ? { url: nav.url, address: nav.url } : {}),
+      canGoBack: nav.canGoBack,
+      canGoForward: nav.canGoForward,
+    })
   }
 
   onNavigation(id: string, nav: WebViewNavigation): void {
+    const tab = this.tabs().find((candidate) => candidate.id === id)
     this.#patch(id, {
-      ...(nav.url === '' ? {} : { url: nav.url, address: nav.url }),
-      title: titleFor(nav.url, nav.title),
+      ...(nav.url === '' ? {} : { url: nav.url }),
+      ...(nav.url === '' || tab?.editing === true ? {} : { address: nav.url }),
+      title: titleFor(nav.url === '' ? (tab?.url ?? '') : nav.url, nav.title),
       loading: nav.loading,
       error: null,
+      canGoBack: nav.canGoBack,
+      canGoForward: nav.canGoForward,
     })
   }
 
