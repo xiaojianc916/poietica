@@ -18,15 +18,11 @@ const FEATURES = path.join(ROOT, 'features')
 const PROTOCOL = path.join(ROOT, 'packages/protocol/src/contracts.generated.ts')
 
 interface Entrypoint {
-  readonly sub: 'core' | 'host' | 'ui' | 'contract'
+  readonly sub: 'core'
   readonly manifest: string
 }
 
-const ENTRYPOINTS: readonly Entrypoint[] = [
-  { sub: 'core', manifest: 'apps/core/src/modules.generated.ts' },
-  { sub: 'host', manifest: 'apps/desktop/src/main/modules.generated.ts' },
-  { sub: 'ui', manifest: 'apps/desktop/src/renderer/features.generated.ts' },
-]
+const ENTRYPOINTS: readonly Entrypoint[] = [{ sub: 'core', manifest: 'apps/core/src/modules.generated.ts' }]
 
 const indexOf = (featureDir: string, sub: string): string | null => {
   for (const ext of ['ts', 'tsx']) {
@@ -53,7 +49,7 @@ for (const feature of features) {
   const manifest = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as {
     exports?: Record<string, string>
   }
-  for (const sub of ['contract', 'core', 'core-api', 'host', 'ui', 'ui-api'] as const) {
+  for (const sub of ['contract', 'core', 'core-api'] as const) {
     const hasDir = indexOf(dir, sub) !== null
     const hasExport = manifest.exports?.[`./${sub}`] !== undefined
     if (hasDir && !hasExport)
@@ -101,4 +97,4 @@ if (problems.length > 0) {
   for (const problem of problems.sort()) console.error(`  ${problem}`)
   process.exit(1)
 }
-console.log(`✔ 装配清单完整（${features.length} 个功能、3 份进程清单、protocol 契约汇总）`)
+console.log(`✔ 装配清单完整（${features.length} 个功能、Core 清单、protocol 契约汇总）`)

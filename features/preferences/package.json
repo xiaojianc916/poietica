@@ -6,9 +6,6 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh": "./src/ui-nsh/settings-page.tsx",
     "./ui-nsh/keymap": "./src/ui-nsh/keymap-page.tsx",
     "./ui-nsh/keymap-model": "./src/ui-nsh/keymap-model.ts",
@@ -22,19 +19,10 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/feature-settings": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
-    "@poietica/fs-kit": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/test-kit": "workspace:*",
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "electron": "catalog:"
+    "@types/node": "catalog:"
   }
 }

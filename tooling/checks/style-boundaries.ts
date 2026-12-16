@@ -34,85 +34,7 @@ interface Exception {
   readonly note: string
 }
 
-const EXCEPTIONS: readonly Exception[] = [
-  // S1：属性值里的字面色（受既有声明或上游迁移保护）。
-  {
-    rule: 'S1',
-    path: 'features/conversation/src/ui/home/mascot',
-    budget: 1,
-    note: '吉祥物是 V-01 逐字迁移的上游运行时，逐字等价优先于套本仓规则（见 refactor-log 偏差 V-01）',
-  },
-  // S3：palette 直读。banner 那两处恒深卡上的蓝，等 Q55 裁决（新增角色令牌或长期例外）。
-  {
-    rule: 'S3',
-    path: 'packages/design-system/src/control/banner.css',
-    budget: 2,
-    note: 'Q55：恒深卡面上的进度填充与动作蓝，两主题同值',
-  },
-  // S7：tokens 目录外的 :root 块。
-  {
-    rule: 'S7',
-    path: 'packages/design-system/src/scrollbar.css',
-    budget: 1,
-    note: '滚动条几何令牌，xterm-theme.ts 按名读（baseline 已知例外）',
-  },
-  {
-    rule: 'S7',
-    path: 'packages/design-system/src/surface.css',
-    budget: 1,
-    note: '基础表面的圆角别名（baseline 已知例外）',
-  },
-  {
-    rule: 'S7',
-    path: 'apps/desktop/src/renderer/styles.css',
-    budget: 3,
-    note: '平台令牌两块 + prefers-color-scheme 首帧兜底一块（baseline 已知例外，不动）',
-  },
-  // S9：令牌兜底。
-  {
-    rule: 'S9',
-    path: 'packages/design-system/src/control/banner.css',
-    budget: 2,
-    note: '恒深卡上的令牌兜底，两主题同值（原 banner-contract 用例已删）',
-  },
-  {
-    rule: 'S9',
-    path: 'packages/design-system/src/prose/prose.css',
-    budget: 1,
-    note: 'Shiki 注入的 --cp-tok 缺省即继承（prose.css 头注）',
-  },
-  {
-    rule: 'S9',
-    path: 'features/conversation/src/ui/timeline/minimap/conversation-minimap.css',
-    budget: 1,
-    note: '--cp-rail-card-y 由 use-rail-pointer.ts 运行时写入',
-  },
-  {
-    rule: 'S9',
-    path: 'features/conversation/src/ui/timeline/minimap/conversation-minimap.css',
-    budget: 1,
-    note: '--cp-rail-card-y 由 use-rail-pointer.ts 运行时写入',
-  },
-  // S11：未定义的 --ui-*/--cp-* 引用（拼错或漏定义时声明静默失效）。
-  {
-    rule: 'S11',
-    path: 'features/automations/src/ui/automation-composer.css',
-    budget: 1,
-    note: '--cp-chip 全仓无定义；修会改渲染，待 refactor-log 2026-11-22 设计系统条目裁决',
-  },
-  {
-    rule: 'S11',
-    path: 'features/conversation/src/ui/timeline/view/user-message.css',
-    budget: 1,
-    note: '--ui-ink-muted 全仓无定义；修会改渲染，待 refactor-log 2026-11-22 设计系统条目裁决',
-  },
-  {
-    rule: 'S11',
-    path: 'features/conversation/src/ui/timeline/minimap/conversation-minimap.css',
-    budget: 1,
-    note: '--cp-rail-card-y 由 use-rail-pointer.ts 运行时写入',
-  },
-]
+const EXCEPTIONS: readonly Exception[] = []
 
 /** S10 的全仓预算（lucide 文件里的死图标属性）：现状即基准，Q53 裁决前只防新增。
  * 口径：凡 import lucide-react 的 TSX 文件里的 size={ / strokeWidth={ 属性全算——比 skill
@@ -245,12 +167,7 @@ interface TokenReference {
 
 const TOKEN_DEFINITION = /['"]?--((?:ui|cp)-[a-zA-Z0-9-]+)['"]?\s*:/g
 const TOKEN_REFERENCE = /var\(--((?:ui|cp)-[a-zA-Z0-9-]+)/g
-const UI_SOURCE_PREFIXES = [
-  'features/',
-  'packages/design-system/src/',
-  'packages/workbench/src/',
-  'apps/desktop/src/renderer/',
-] as const
+const UI_SOURCE_PREFIXES = ['features/', 'packages/design-system/src/', 'packages/workbench/src/'] as const
 const definedTokens = new Set<string>()
 const tokenReferences: TokenReference[] = []
 

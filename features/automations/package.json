@@ -6,7 +6,6 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/automations-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/automations-session.ts",
     "./ui-nsh/editor": "./src/ui-nsh/automation-editor.tsx",
@@ -14,23 +13,16 @@
     "./ui-nsh/view": "./src/ui-nsh/automation-view.ts"
   },
   "dependencies": {
-    "@poietica/agent-model": "workspace:*",
     "@poietica/contract-kit": "workspace:*",
-    "@poietica/conversation-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/feature-composer": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/rpc": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
     "croner": "catalog:",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -40,7 +32,6 @@
     "@poietica/runtime-protocol-testkit": "workspace:*",
     "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/react": "catalog:",
     "@poietica/feature-timeline": "workspace:*",
     "@poietica/feature-threads": "workspace:*",
     "@poietica/feature-runs": "workspace:*"

@@ -6,11 +6,16 @@ use nsh_core::file_dialog::{FileFilter, OpenDialog, SaveDialog};
 use nsh_core::prelude::*;
 
 mod pty;
+mod system;
 
 /// The nshm exports to TSX, imported from `poietica-native`.
 #[native_module("poietica-native")]
 fn native(registry: &mut Registry) {
-    registry.module::<NativeDialog>().module::<pty::LocalPty>();
+    registry
+        .module::<NativeDialog>()
+        .module::<pty::LocalPty>()
+        .module::<system::NativeCrypto>()
+        .module::<system::NativeShell>();
 }
 
 /// Native dialogs and other system edges the JS side cannot open.
@@ -39,6 +44,20 @@ impl NativeDialog {
     pub async fn pick_folder(title: String) -> Result<Option<String>, String> {
         let paths = pick_paths(OpenDialog::folders().title(title)).await?;
         Ok(first_path(paths))
+    }
+
+    /// Shows the system save dialog for an HTML file; resolves with the
+    /// chosen absolute path, or null when the user cancels.
+    pub async fn pick_html_path(
+        title: String,
+        default_name: String,
+    ) -> Result<Option<String>, String> {
+        let dialog = SaveDialog::new()
+            .file_name(default_name)
+            .filter(FileFilter::new("HTML", ["html"]))
+            .title(title);
+        let path = pick_save_path(dialog).await?;
+        Ok(path.map(|path| path.to_string_lossy().into_owned()))
     }
 
     /// Shows the system open dialog limited to zip archives; resolves with the

@@ -1,23 +1,16 @@
 {
   "extends": "./.nsh/tsconfig.json",
-  "include": [
-    "App.tsx",
-    "*.test.tsx",
-    "src/shell/**/*.ts",
-    "src/shell/**/*.tsx",
-    "src/theme/**/*.ts",
-    "src/timeline/**/*.ts",
-    "src/ui/**/*.tsx",
-    "src/ui/**/*.ts",
-    "src/icons/**/*.ts",
-    "src/spikes/**/*.tsx"
-  ],
+  "include": ["App.tsx", "*.test.tsx", "src/**/*.ts", "src/**/*.tsx"],
   "references": [
+    {
+      "path": "../../features/preferences/src/contract"
+    },
     {
       "path": "../../packages/design-system"
     },
     {
       "path": "../../packages/workbench"
     }
-  ]
+  ],
+  "exclude": ["src/**/__tests__/**"]
 }

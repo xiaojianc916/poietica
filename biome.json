@@ -19,6 +19,7 @@
       "!packages/protocol/src/__tests__/contract.snapshot.json",
       "!**/*.svg",
       "!**/*.min.js",
+      "!features/intelligent-ui/src/ui-nsh/vendor.generated.ts",
       "!docs/baseline"
     ],
     "maxSize": 2097152
@@ -134,27 +135,6 @@
       }
     },
     {
-      "includes": [
-        "features/conversation/src/ui/home/mascot/engine-runtime/ball.ts",
-        "features/conversation/src/ui/home/mascot/engine-runtime/emotions.ts",
-        "features/conversation/src/ui/home/mascot/engine-runtime/engine.ts",
-        "features/conversation/src/ui/home/mascot/engine-runtime/rings.ts",
-        "features/conversation/src/ui/home/mascot/engine-runtime/types.ts"
-      ],
-      "linter": {
-        "rules": {
-          "complexity": {
-            "noExcessiveCognitiveComplexity": {
-              "level": "error",
-              "options": {
-                "maxAllowedComplexity": 25
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["packages/workbuddy-client/src/plugin/workbuddy.ts"],
       "linter": {
         "rules": {
@@ -197,35 +177,10 @@
       }
     },
     {
-      "includes": ["features/terminal/src/ui/terminal-pane.css"],
-      "linter": {
-        "rules": {
-          "complexity": {
-            "noImportantStyles": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/design-system/src/settings.css", "packages/design-system/src/tokens/accessibility.css"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noDescendingSpecificity": "off"
-          },
-          "complexity": {
-            "noImportantStyles": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": [
         "packages/foundation/src/last-resort.ts",
         "packages/logging/src/console-sink.ts",
-        "packages/test-kit/src/test-logger.ts",
-        "packages/ui-kernel/src/services/logging.ts",
-        "packages/runtime-protocol-omp/src/bootstrap/stdout-guard.ts"
+        "packages/test-kit/src/test-logger.ts"
       ],
       "linter": {
         "rules": {
@@ -236,30 +191,7 @@
       }
     },
     {
-      "includes": [
-        "features/automations/src/ui/automation-editor.tsx",
-        "features/automations/src/ui/index.tsx",
-        "features/browser/src/host/picker-runtime.ts",
-        "features/browser/src/host/relay-client.ts",
-        "features/browser/src/ui/tool-card.tsx",
-        "features/conversation/src/ui/home/assistant-surface.tsx",
-        "features/composer/src/ui/view/composer-palette.tsx",
-        "features/composer/src/ui/view/prompt-input.tsx",
-        "features/composer/src/ui/view/session-controls.tsx",
-        "features/conversation/src/ui/timeline/feed/agent-activity-feed.tsx",
-        "features/conversation/src/ui/home/home-surface.tsx",
-        "features/conversation/src/ui/home/mascot/emotion-ball.tsx",
-        "packages/conversation-kit/src/semantics/tool-call-facets.ts",
-        "features/conversation/src/ui/timeline/presentation.ts",
-        "features/conversation/src/ui/timeline/timeline-queries.ts",
-        "features/conversation/src/ui/timeline/model/transcript-replica.ts",
-        "features/conversation/src/ui/timeline/model/transcript-store.ts",
-        "features/models/src/ui/models-settings.tsx",
-        "features/platform/src/host/storage-service.ts",
-        "packages/runtime-protocol-testkit/src/conformance.ts",
-        "packages/host-kernel/src/core-supervisor.ts",
-        "tooling/refs/sync.ts"
-      ],
+      "includes": ["features/browser/src/ui-nsh/picker-runtime.ts", "tooling/refs/sync.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -274,30 +206,7 @@
       }
     },
     {
-      "includes": [
-        "features/conversation/src/ui/session/session-port.ts",
-        "features/extensions/src/ui/mcp-config.ts",
-        "packages/runtime-protocol-omp/src/projector/__tests__/fixtures/live.ts"
-      ],
-      "linter": {
-        "rules": {
-          "complexity": {
-            "noExcessiveCognitiveComplexity": {
-              "level": "error",
-              "options": {
-                "maxAllowedComplexity": 25
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "features/conversation/src/ui/setup/contributions.tsx",
-        "features/models/src/ui/catalog-port.ts",
-        "packages/logging/src/redact.ts"
-      ],
+      "includes": ["packages/logging/src/redact.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -342,7 +251,7 @@
       }
     },
     {
-      "includes": ["apps/desktop/src/spikes/rpc-app.tsx", "tooling/nsh/tokens.ts", "tooling/pixel/png.ts"],
+      "includes": ["apps/desktop/src/spikes/rpc-app.tsx", "tooling/nsh/tokens.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -367,7 +276,7 @@
       }
     },
     {
-      "includes": ["apps/desktop/src/host/core-client.ts"],
+      "includes": ["apps/desktop/src/host/core-client.ts", "features/secrets/src/vault/index.ts"],
       "linter": {
         "rules": {
           "style": {

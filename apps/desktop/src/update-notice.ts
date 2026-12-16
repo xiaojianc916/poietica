@@ -1,7 +1,7 @@
 import type { UpdateState } from './update-controller'
 
 /*
- * 横幅这一刻该说的一句话。判据照 features/update/src/ui/update-notice.ts：
+ * 横幅这一刻该说的一句话。判据照原 Electron 版的 update-notice.ts：
  * `latest`（不是相位，是手动检查刚回话「已是最新」的一次性标记）说完自己走；
  * `available` 发现新版本，**由人决定下不下**，所以有「下载」与「稍后」两个动作；
  * `downloading` 与 `ready` 不给「稍后」—— 前者已在跑，后者带着唯一的安装入口。

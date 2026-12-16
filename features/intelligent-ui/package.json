@@ -6,25 +6,19 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx"
+    "./ui-nsh": "./src/ui-nsh/index.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
     "@poietica/feature-runs": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
     "chart.js": "catalog:",
     "d3": "catalog:",
     "lucide": "catalog:",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -37,10 +31,11 @@
     "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "electron": "catalog:",
     "@poietica/feature-timeline": "workspace:*",
-    "@poietica/feature-threads": "workspace:*"
+    "@poietica/feature-threads": "workspace:*",
+    "chart.js": "catalog:",
+    "d3": "catalog:",
+    "lucide": "catalog:"
   },
   "poietica": {
     "kind": "agent-tool"

@@ -6,8 +6,6 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/files-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/files-session.ts",
     "./ui-nsh/dock": "./src/ui-nsh/files-dock.tsx",
@@ -17,23 +15,16 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
-    "@poietica/feature-conversation": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/fs-kit": "workspace:*",
     "@poietica/git": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "electron": "catalog:"
+    "@types/node": "catalog:"
   },
   "poietica": {
     "kind": "domain"

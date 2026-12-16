@@ -20,7 +20,6 @@ import { reviewContract } from '@poietica/feature-review/contract'
 import { secretsContract } from '@poietica/feature-secrets/contract'
 import { settingsContract } from '@poietica/feature-settings/contract'
 import { terminalContract } from '@poietica/feature-terminal/contract'
-import { updateContract } from '@poietica/feature-update/contract'
 import { usageContract } from '@poietica/feature-usage/contract'
 import { workbuddyContract } from '@poietica/feature-workbuddy/contract'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
@@ -45,7 +44,6 @@ export const featureContracts = [
   secretsContract,
   settingsContract,
   terminalContract,
-  updateContract,
   usageContract,
   workbuddyContract,
   workspacesContract,

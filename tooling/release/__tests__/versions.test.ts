@@ -34,23 +34,3 @@ test('version 是合法的 x.y.z semver（不带预发布标签）', () => {
   const desktop = read('apps/desktop/package.json')
   expect(SEMVER.test(desktop.version)).toBe(true)
 })
-
-/*
- * 铁律 9 的**唯一例外**：`apps/desktop/package.json` 的 `electron-updater` 必须写字面版本，
- * 不能写 `catalog:` —— electron-builder 直接读这个字段做版本判据，遇到 `catalog:` 会报
- * 「At least electron-updater 4.0.0 is recommended」并中止打包（实测）。
- * 这条测试把例外钉住：字面版本必须与根 catalog 同源，改一处忘另一处就红。
- */
-test('apps/desktop 的 electron-updater 是字面版本，且与根 catalog 同源', () => {
-  const root = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
-    workspaces: { catalog: Record<string, string> }
-  }
-  const desktop = JSON.parse(readFileSync(path.join(ROOT, 'apps/desktop/package.json'), 'utf8')) as {
-    dependencies: Record<string, string>
-  }
-  const literal = desktop.dependencies['electron-updater']
-  expect(literal).not.toBe('catalog:')
-  expect(literal?.startsWith('^')).toBe(true)
-  /* catalog 钉的是精确版本；这里那份为 electron-builder 带了 ^，比的是同一个版本号 */
-  expect(literal?.replace(/^\^/, '')).toBe(root.workspaces.catalog['electron-updater'])
-})

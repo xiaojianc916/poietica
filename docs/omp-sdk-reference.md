@@ -1,6 +1,6 @@
 # @oh-my-pi/pi-coding-agent 19.1.1 — exact SDK API reference
 
-Extracted read-only from the shipped declarations and sources. `PKGROOT` = `node_modules/.bun/@oh-my-pi+pi-coding-agent@19.1.1+17530ac01dea6b83/node_modules/@oh-my-pi/pi-coding-agent`; `AIROOT` = `.../@oh-my-pi+pi-ai@19.1.1/node_modules/@oh-my-pi/pi-ai`; `UTILSROOT` = `.../@oh-my-pi+pi-utils@19.1.1/...`; `TUIROOT` = `.../@oh-my-pi+pi-tui@19.1.1/...`; `COREROOT` = `.../@oh-my-pi+pi-agent-core@19.1.1/...`.
+Extracted read-only from the shipped declarations and sources. `PKGROOT` = `node_modules/.bun/@oh-my-pi+pi-coding-agent@19.1.1/node_modules/@oh-my-pi/pi-coding-agent`; `AIROOT` = `.../@oh-my-pi+pi-ai@19.1.1/node_modules/@oh-my-pi/pi-ai`; `UTILSROOT` = `.../@oh-my-pi+pi-utils@19.1.1/...`; `TUIROOT` = `.../@oh-my-pi+pi-tui@19.1.1/...`; `COREROOT` = `.../@oh-my-pi+pi-agent-core@19.1.1/...`.
 Every `// from:` path is relative to PKGROOT unless the header names another root; `:N` / `:N-M` are line ranges in that file. JSDoc and blank lines are elided; wrapped signatures are joined onto one line with the text unchanged.
 Export map: `.` -> `src/index.ts` (types `dist/types/index.d.ts`); `./*` -> `src/*.ts` (types `dist/types/*.d.ts`); explicit keys per top-level directory. **No `./cli` key** — `.../cli` resolves through `./*`. pi-utils / pi-tui / pi-ai resolve `worker-host`, `theme`, `overlays/*`, `providers/mock` through their own `./*` wildcards.
 

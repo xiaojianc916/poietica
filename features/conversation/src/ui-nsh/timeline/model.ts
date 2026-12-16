@@ -19,6 +19,8 @@ export interface ToolFrame {
   readonly name: string
   readonly state: 'running' | 'done' | 'error'
   readonly input?: unknown
+  /** 参数还在流（streamInput 工具）：入参只是预览，工具还没开始跑。 */
+  readonly inputPending?: true
   readonly intent?: string
   readonly output?: unknown
   readonly error?: string
@@ -311,6 +313,7 @@ export interface ToolRow {
   readonly name: string
   readonly state: 'running' | 'done' | 'error'
   readonly input?: unknown
+  readonly inputPending?: boolean
   readonly output?: unknown
   readonly error?: string
   readonly progress?: { readonly kind: string; readonly text?: string; readonly percent?: number }
@@ -495,6 +498,7 @@ function toolRow(turn: number, frame: ToolFrame): ToolRow {
     name: frame.name,
     state: frame.state,
     ...(frame.input === undefined ? {} : { input: frame.input }),
+    ...(frame.inputPending === true ? { inputPending: true } : {}),
     ...(frame.output === undefined ? {} : { output: frame.output }),
     ...(frame.error === undefined ? {} : { error: frame.error }),
     ...(frame.progress === undefined ? {} : { progress: frame.progress }),

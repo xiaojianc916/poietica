@@ -4,22 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./ui-nsh": "./src/ui-nsh/index.ts",
-    "./ui": "./src/ui/index.ts",
-    "./ui-api": "./src/ui-api/index.ts",
-    "./surface": "./src/surface/index.ts"
+    "./ui-nsh": "./src/ui-nsh/index.ts"
   },
   "dependencies": {
-    "@lexical/react": "catalog:",
-    "@poietica/conversation-kit": "workspace:*",
-    "@poietica/design-system": "workspace:*",
-    "@poietica/foundation": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lexical": "catalog:",
-    "lucide-react": "catalog:",
-    "motion": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "@poietica/design-system": "workspace:*"
   }
 }

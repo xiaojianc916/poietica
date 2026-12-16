@@ -6,7 +6,6 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/models-page.tsx",
     "./ui-nsh/session": "./src/ui-nsh/models-session.ts",
     "./ui-nsh/roles": "./src/ui-nsh/model-roles.tsx"
@@ -16,20 +15,14 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/feature-preferences": "workspace:*",
     "@poietica/feature-secrets": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/rpc": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/runtime-protocol-testkit": "workspace:*",
     "@poietica/test-kit": "workspace:*",
-    "@types/bun": "catalog:",
-    "@types/react": "catalog:"
+    "@types/bun": "catalog:"
   },
   "poietica": {
     "kind": "domain"

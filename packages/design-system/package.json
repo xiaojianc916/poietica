@@ -3,40 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "sideEffects": [
-    "**/*.css"
-  ],
   "exports": {
-    "./nsh": "./src/nsh/index.ts",
-    ".": "./src/index.ts",
-    "./diff": "./src/diff/index.ts",
-    "./diff/surface": "./src/diff/surface.tsx",
-    "./prose": "./src/prose/index.ts",
-    "./styles.css": "./src/styles.css",
-    "./wave": "./src/prose/wave/index.ts"
-  },
-  "dependencies": {
-    "@base-ui/react": "catalog:",
-    "@poietica/diff": "workspace:*",
-    "@poietica/foundation": "workspace:*",
-    "@streamdown/cjk": "catalog:",
-    "@streamdown/code": "catalog:",
-    "@streamdown/math": "catalog:",
-    "@tanstack/react-virtual": "catalog:",
-    "budoux": "catalog:",
-    "clsx": "catalog:",
-    "katex": "catalog:",
-    "lucide-react": "catalog:",
-    "pele": "catalog:",
-    "react-dom": "catalog:",
-    "shiki": "catalog:",
-    "streamdown": "catalog:",
-    "tailwind-merge": "catalog:"
-  },
-  "devDependencies": {
-    "@types/hast": "catalog:",
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "react": "catalog:"
+    "./nsh": "./src/nsh/index.ts"
   }
 }

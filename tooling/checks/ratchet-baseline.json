@@ -28,7 +28,6 @@
     "packages/engine-omp/src/settings-access.ts": 2
   },
   "english-ui-text": {
-    "features/platform/src/host/storage-service.ts": 2,
     "features/review/src/core/github-http.ts": 1,
     "packages/engine-omp/src/interactions/approval.ts": 1,
     "packages/engine-omp/src/ports/login-text.ts": 14,
@@ -37,17 +36,6 @@
     "packages/engine-omp/src/session/command-output.ts": 50,
     "packages/workbuddy-client/src/plugin/workbuddy.ts": 8
   },
-  "tool-payload-parsing": {
-    "features/attachments/src/ui/draft-refs.ts": 1,
-    "features/composer/src/ui/composer-store.ts": 1,
-    "features/conversation/src/ui/setup/actions.ts": 1,
-    "features/extensions/src/ui/catalog-grid.tsx": 3,
-    "features/extensions/src/ui/catalog.ts": 4,
-    "features/extensions/src/ui/mcp-config.ts": 5,
-    "features/extensions/src/ui/mcp-settings.tsx": 1,
-    "features/intelligent-ui/src/ui/bridge.ts": 16,
-    "packages/ui-kernel/src/services/layout.ts": 3,
-    "packages/ui-kernel/src/services/logging.ts": 4
-  },
+  "tool-payload-parsing": {},
   "platform-branch": {}
 }

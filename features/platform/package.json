@@ -6,9 +6,6 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh/storage": "./src/ui-nsh/storage-page.tsx",
     "./ui-nsh/about": "./src/ui-nsh/about-page.tsx"
   },
@@ -16,24 +13,12 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
-    "@poietica/foundation": "workspace:*",
-    "@poietica/fs-kit": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
-    "@poietica/logging": "workspace:*",
-    "@poietica/platform-kit": "workspace:*",
-    "@poietica/runtime-layout": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/runtime-protocol-testkit": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "electron": "catalog:"
+    "@types/node": "catalog:"
   },
   "poietica": {
     "kind": "domain"

@@ -21,12 +21,7 @@ const SOURCE = '**/*.{ts,tsx,mts,cts,js,mjs,cjs,css}'
 const SPECIFIER =
   /(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\sfrom\s*)?['"](@poietica\/[^'"/]+)[^'"]*['"]|(?:import|require)\s*\(\s*['"](@poietica\/[^'"/]+)[^'"]*['"]\s*\)|@import\s+['"](@poietica\/[^'"/]+)[^'"]*['"]/g
 /** 不经 import、依赖的是对方构建产物的边：`包目录 → 依赖名 → 理由` */
-const ARTIFACT: Record<string, Record<string, string>> = {
-  'apps/desktop': {
-    '@poietica/app-core':
-      '安装包带上 apps/core 的构建产物（electron-builder.yml 的 extraResources），并让 --filter 按拓扑序先构建 Core',
-  },
-}
+const ARTIFACT: Record<string, Record<string, string>> = {}
 const REFERENCE = /^\/\/\/\s*<reference\s+path=["']([^"']+)["']/gm
 
 interface Manifest {

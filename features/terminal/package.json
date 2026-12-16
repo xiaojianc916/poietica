@@ -5,35 +5,16 @@
   "type": "module",
   "exports": {
     "./contract": "./src/contract/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/terminal-dock.tsx",
     "./ui-nsh/runtime": "./src/ui-nsh/terminal-runtime.ts"
   },
   "dependencies": {
-    "@lydell/node-pty": "catalog:",
     "@poietica/contract-kit": "workspace:*",
     "@poietica/design-system": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
-    "@poietica/feature-workspaces": "workspace:*",
-    "@poietica/foundation": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
-    "@poietica/platform-kit": "workspace:*",
-    "@poietica/process-kit": "workspace:*",
-    "@poietica/stream-kit": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "@xterm/addon-fit": "catalog:",
-    "@xterm/addon-web-links": "catalog:",
-    "@xterm/xterm": "catalog:",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "electron": "catalog:"
+    "@types/node": "catalog:"
   }
 }

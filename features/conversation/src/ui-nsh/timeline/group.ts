@@ -89,6 +89,8 @@ function flavorOf(row: Row): string | undefined {
   if (row.kind === 'thinking') return THOUGHT
   if (row.kind !== 'tool') return undefined
   if (row.name === 'delegate' || row.name === 'task') return undefined
+  /* 智能界面自己就是内容（inline）：不并进过程组；失败的那次照常归过程。 */
+  if (row.name === 'intelligent_ui' && row.state !== 'error') return undefined
   return familyOfTool(row.name)
 }
 

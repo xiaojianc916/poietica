@@ -1,4 +1,4 @@
-// 用法：bun run new:feature <id> --parts core,core-api,host,ui,ui-api [--tier 0-4]   （contract 总是生成；级别缺省 4 = 插件）
+// 用法：bun run new:feature <id> --parts core,core-api,ui-nsh [--tier 0-4]   （contract 总是生成；级别缺省 4 = 插件）
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -18,7 +18,6 @@ const parts = (values.parts ?? '')
   .filter((s) => s.length > 0) as FeaturePart[]
 for (const p of parts) if (!FEATURE_PARTS.includes(p)) fail(`未知子入口：${p}（可选：${FEATURE_PARTS.join(', ')}）`)
 if (parts.includes('core-api') && !parts.includes('core')) fail('有 core-api 就必须有 core')
-if (parts.includes('ui-api') && !parts.includes('ui')) fail('有 ui-api 就必须有 ui')
 const tier = Number(values.tier)
 if (!Number.isInteger(tier) || tier < 0 || tier > 4)
   fail('--tier 必须是 0–4（见 tooling/depcruise/feature-tiers.json.md）')
@@ -35,5 +34,5 @@ console.log(`已创建 features/${id}。下一步：
   1. bun install
   2. 提升 packages/protocol/src/version.ts 的 PROTOCOL_VERSION
   3. 在 apps/core / apps/desktop 的 package.json 中加入 "@poietica/feature-${id}": "workspace:*"
-  4. bun run assembly:contracts && bun run assembly:core && bun run assembly:modules
+  4. bun run assembly:contracts && bun run assembly:core
   5. bun run refs`)

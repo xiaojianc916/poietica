@@ -37,6 +37,12 @@ import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
 import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
 import { McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
+import {
+  exportFileNameOf,
+  type IntelligentUiState,
+  type StandaloneInput,
+  standaloneHtml,
+} from '@poietica/feature-intelligent-ui/ui-nsh'
 import { ModelRolesSession } from '@poietica/feature-models/ui-nsh/roles'
 import { ModelsSession } from '@poietica/feature-models/ui-nsh/session'
 import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
@@ -54,7 +60,7 @@ import {
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui-nsh/commands'
 import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
-import { NativeDialog } from 'poietica-native'
+import { NativeDialog, NativeShell } from 'poietica-native'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
@@ -1358,6 +1364,46 @@ export class AppData {
   notify(text: string, tone?: 'success' | 'error'): void {
     this.#noticeSeq += 1
     this.notice.set({ id: this.#noticeSeq, text, ...(tone === undefined ? {} : { tone }) })
+  }
+
+  /** 智能界面状态：契约在 Core（intelligentUi_states），这里只是薄转发；读失败按没有。 */
+  async intelligentUiLoadState(threadId: string, callId: string): Promise<IntelligentUiState | null> {
+    try {
+      const result = await this.core.request<{ state: IntelligentUiState | null }>('intelligentUi.getState', {
+        threadId,
+        callId,
+      })
+      return result.state ?? null
+    } catch (error) {
+      logger.warn('intelligent-ui state read failed', { threadId, callId, error: stringify(error) })
+      return null
+    }
+  }
+
+  async intelligentUiSaveState(
+    threadId: string,
+    callId: string,
+    title: string,
+    state: IntelligentUiState,
+  ): Promise<void> {
+    await this.core.request('intelligentUi.setState', { threadId, callId, title, ...state })
+  }
+
+  /** 导出智能界面为独立 HTML：系统保存框选路径，正文由 poietica-native 写盘（与导出会话同一套）。 */
+  async intelligentUiExport(input: StandaloneInput): Promise<string | null> {
+    const targetPath = await NativeDialog.pickHtmlPath('导出界面', exportFileNameOf(input.title))
+    if (targetPath === null) return null
+    NativeShell.writeText(targetPath, standaloneHtml(input))
+    return targetPath
+  }
+
+  intelligentUiShowInFolder(path: string): void {
+    try {
+      NativeShell.showInFolder(path)
+    } catch (error) {
+      logger.warn('intelligent-ui show in folder failed', { error: stringify(error) })
+      this.notify('打开文件夹失败', 'error')
+    }
   }
 
   /** 分享这一条：Core 用 omp /share 生成加密快照链接，生成后进剪贴板。 */

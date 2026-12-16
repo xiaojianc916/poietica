@@ -14,7 +14,7 @@ import {
   TextField,
 } from '@poietica/design-system/nsh'
 import { effect, type JSX, signal, Text, View } from 'nsh'
-import { type McpEntry, type McpField, mcpEntryFromForm, parseMcpImport, serverNameError } from '../ui/mcp-config'
+import { type McpEntry, type McpField, mcpEntryFromForm, parseMcpImport, serverNameError } from './mcp-config'
 
 /*
  * MCP 页（照 extensions/src/ui/mcp-settings.tsx 与 mcp-settings.css）：

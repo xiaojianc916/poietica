@@ -7,8 +7,6 @@
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts",
-    "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh": "./src/ui-nsh/workspace-dialog.tsx",
     "./ui-nsh/commands": "./src/ui-nsh/workspace-commands.ts"
   },
@@ -16,12 +14,9 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/git": "workspace:*",
-    "@poietica/rpc": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

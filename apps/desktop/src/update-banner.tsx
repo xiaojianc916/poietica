@@ -4,7 +4,7 @@ import type { UpdateController } from './update-controller'
 import { updateBannerNotice } from './update-notice'
 
 /*
- * 更新横幅（照 features/update/src/ui/update-banner.tsx 的判据与动作）。
+ * 更新横幅（照原 Electron 版 update-banner.tsx 的判据与动作）。
  *
  * 判据（有没有未了的事决定留不留）与形制（design-system 的通用 `Banner`）照原版：
  * available 由人决定下不下（「下载」「稍后」两键）；downloading 与 ready 常驻 —— 前者淡出

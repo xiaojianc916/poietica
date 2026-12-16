@@ -64,10 +64,7 @@ const PLATFORM_MODULES: readonly string[] = [
 const PLATFORM_DATA = new Set([
   /* 危险命令规则里的 cmd / powershell / pwsh 是待匹配的命令名，不是平台分支 */
   'features/policy/src/core/policy.ts',
-  'features/conversation/src/ui/timeline/tools/view-kit.ts',
   'features/platform/src/contract/entities.ts',
-  'packages/design-system/src/mark/file-mark-assets.ts',
-  'packages/design-system/src/mark/file-type-mark.tsx',
   /* nsh 侧同一份文件类型图标名表与生成物：powershell 是图标键，不是平台分支 */
   'packages/design-system/src/nsh/file-type-mark.tsx',
   'packages/design-system/src/nsh/file-marks.generated.ts',

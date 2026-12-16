@@ -6,7 +6,6 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui": "./src/ui/index.tsx",
     "./ui-nsh": "./src/ui-nsh/python-settings.tsx"
   },
   "dependencies": {
@@ -16,15 +15,11 @@
     "@poietica/foundation": "workspace:*",
     "@poietica/fs-kit": "workspace:*",
     "@poietica/platform-kit": "workspace:*",
-    "@poietica/rpc": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/runtime-protocol-testkit": "workspace:*",
-    "@types/bun": "catalog:",
-    "@types/react": "catalog:"
+    "@types/bun": "catalog:"
   },
   "poietica": {
     "kind": "integration"

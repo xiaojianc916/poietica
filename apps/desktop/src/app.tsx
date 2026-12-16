@@ -17,6 +17,12 @@ import { SkillDocumentPane, SkillsPage } from '@poietica/feature-extensions/ui-n
 import { McpPage } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { FilesViewerPanel } from '@poietica/feature-files/ui-nsh/viewer'
+import {
+  type CardBanner,
+  IntelligentUiCard,
+  type IntelligentUiState,
+  type StandaloneInput,
+} from '@poietica/feature-intelligent-ui/ui-nsh'
 import { ModelsPage } from '@poietica/feature-models/ui-nsh'
 import { ModelRolesGroup } from '@poietica/feature-models/ui-nsh/roles'
 import { AboutPage } from '@poietica/feature-platform/ui-nsh/about'
@@ -514,6 +520,42 @@ function automationToolRenderer(data: AppData): ToolCardRenderer {
   }
 }
 
+function intelligentUiRenderer(data: AppData, threadId: string): ToolCardRenderer {
+  return {
+    handles: (name) => name === 'intelligent_ui',
+    render: (args) => (
+      <IntelligentUiCard
+        row={() => args.row()}
+        threadId={threadId}
+        deps={{
+          send: (_target: string, text: string) => void data.sendToActiveThread(text),
+          draft: (_target: string, text: string) => data.setDraft(text),
+          openExternal: (url: string) => void openUrl(url),
+          loadState: (target: string, callId: string) => data.intelligentUiLoadState(target, callId),
+          saveState: (target: string, callId: string, title: string, state: IntelligentUiState) =>
+            data.intelligentUiSaveState(target, callId, title, state),
+          exportHtml: (input: StandaloneInput) => data.intelligentUiExport(input),
+          showInFolder: (path: string) => data.intelligentUiShowInFolder(path),
+          banner: (banner: CardBanner) =>
+            data.notify(
+              banner.detail === undefined ? banner.title : `${banner.title} · ${banner.detail}`,
+              banner.severity === 'success' ? 'success' : undefined,
+            ),
+          bannerError: (cause: unknown, title: string) =>
+            data.notify(`${title}：${cause instanceof Error ? cause.message : String(cause)}`, 'error'),
+        }}
+      />
+    ),
+  }
+}
+
+function combineToolRenderers(primary: ToolCardRenderer, secondary: ToolCardRenderer): ToolCardRenderer {
+  return {
+    handles: (name) => primary.handles(name) || secondary.handles(name),
+    render: (args) => (primary.handles(args.row().name) ? primary.render(args) : secondary.render(args)),
+  }
+}
+
 function threadOf(data: AppData, session: ThreadSession) {
   const thread = data.activeThread()
   return (
@@ -549,7 +591,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       onFork={(keepTurns) => void data.forkThreadAt(keepTurns)}
       onRewrite={(turn) => void data.rewriteThread(turn)}
       onRetry={() => data.retryActiveThread()}
-      toolRenderer={automationToolRenderer(data)}
+      toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, session.threadId))}
       onSubmit={(text, skills) => void data.sendToActiveThread(text, skills)}
       attachments={() => data.activeAttachments()}
       onAddAttachments={() => void data.addActiveAttachments()}

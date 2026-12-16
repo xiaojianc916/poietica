@@ -1,7 +1,7 @@
-import { readThoughtSentence } from '@poietica/conversation-kit/thought-sentence'
 import { color } from '@poietica/design-system/nsh'
 import { Animated, computed, createAnimatedValue, Easing, effect, reduceMotion, signal, Text, View } from 'nsh'
 import { ShimmerText } from './shimmer-text'
+import { readThoughtSentence } from './thought-sentence'
 import { planWave, WAVE, waveSettledAt } from './wave-plan'
 
 /*

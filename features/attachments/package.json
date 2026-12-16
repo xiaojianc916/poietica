@@ -7,28 +7,20 @@
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx",
-    "./ui-api": "./src/ui-api/index.ts",
     "./ui-nsh": "./src/ui-nsh/attachment-draft.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
-    "@poietica/rpc": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/runtime-protocol-testkit": "workspace:*",
     "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/node": "catalog:",
-    "electron": "catalog:"
+    "@types/node": "catalog:"
   },
   "poietica": {
     "kind": "domain"

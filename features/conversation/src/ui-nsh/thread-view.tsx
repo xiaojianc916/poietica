@@ -2215,6 +2215,8 @@ function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): numbe
 
 /** 折起来藏的是过程；回答、人的话、错误提示与重试状态总在屏幕上（原版 ASIDE）。 */
 function isProcessRow(row: Row): boolean {
+  /* 智能界面是内联内容（不是过程）：轮次折起来时它仍留在时间线上。 */
+  if (row.kind === 'tool' && row.name === 'intelligent_ui' && row.state !== 'error') return false
   return (
     row.kind !== 'assistant' &&
     row.kind !== 'user' &&

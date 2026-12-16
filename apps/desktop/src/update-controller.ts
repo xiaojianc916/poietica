@@ -5,7 +5,7 @@ import { logger } from './host/log'
 /*
  * 软件更新（nsh 自带 `nsh/updater`，不再走 Electron 的 electron-updater）。
  *
- * 状态机照 features/update/src/host/update-service.ts 的六个相位：idle / checking / available /
+ * 状态机照原 Electron 版的 update-service.ts 的六个相位：idle / checking / available /
  * downloading / ready / error，外加 disabled（没有更新源、或在开发运行里）。判据与文案同源，
  * 界面（帮助菜单那一行 + 顶部横幅）只认这一个状态机。
  *

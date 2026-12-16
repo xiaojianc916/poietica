@@ -1,10 +1,10 @@
-export type Runtime = 'neutral' | 'dom' | 'node' | 'bun' | 'electron-main'
-export type FeaturePart = 'core' | 'core-api' | 'host' | 'ui' | 'ui-api'
+export type Runtime = 'neutral' | 'dom' | 'node' | 'bun'
+export type FeaturePart = 'core' | 'core-api' | 'ui-nsh'
 export type FileMap = Record<string, string>
 
 export const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
-export const RUNTIMES: readonly Runtime[] = ['neutral', 'dom', 'node', 'bun', 'electron-main']
-export const FEATURE_PARTS: readonly FeaturePart[] = ['core', 'core-api', 'host', 'ui', 'ui-api']
+export const RUNTIMES: readonly Runtime[] = ['neutral', 'dom', 'node', 'bun']
+export const FEATURE_PARTS: readonly FeaturePart[] = ['core', 'core-api', 'ui-nsh']
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
 export const camel = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
@@ -15,11 +15,8 @@ function runtimeDevDeps(runtime: Runtime): Record<string, string> {
       return { '@types/bun': 'catalog:' }
     case 'node':
       return { '@types/node': 'catalog:' }
-    case 'electron-main':
-      return { '@types/node': 'catalog:', electron: 'catalog:' }
-    case 'dom':
-      return { '@types/react': 'catalog:' }
     case 'neutral':
+    case 'dom':
       return {}
   }
 }
@@ -49,9 +46,7 @@ const PART_RUNTIME: Record<FeaturePart | 'contract', Runtime> = {
   contract: 'neutral',
   'core-api': 'neutral',
   core: 'bun',
-  host: 'electron-main',
-  ui: 'dom',
-  'ui-api': 'dom',
+  'ui-nsh': 'dom',
 }
 
 function partSource(id: string, part: FeaturePart | 'contract'): FileMap {
@@ -67,17 +62,12 @@ function partSource(id: string, part: FeaturePart | 'contract'): FileMap {
       return {
         'index.ts': `import { defineCoreModule } from '@poietica/core-kernel'\nimport { ${c}Contract } from '../contract'\n\nexport default defineCoreModule({\n  id: '${id}',\n  contract: ${c}Contract,\n  setup(_ctx) {},\n})\n`,
       }
-    case 'host':
+    case 'ui-nsh':
       return {
-        'index.ts': `import { defineHostModule } from '@poietica/host-kernel'\nimport { ${c}Contract } from '../contract'\n\nexport default defineHostModule({\n  id: '${id}',\n  contract: ${c}Contract,\n  setup(_ctx) {},\n})\n`,
-      }
-    case 'ui':
-      return {
-        'index.ts': `import { defineUiFeature } from '@poietica/ui-kernel'\n\nexport default defineUiFeature({\n  id: '${id}',\n  setup(_ctx) {},\n})\n`,
+        'index.tsx': `import { Text, View } from 'nsh'\n\nexport function ${c[0]?.toUpperCase()}${c.slice(1)}Page() {\n  return (\n    <View>\n      <Text>${id}</Text>\n    </View>\n  )\n}\n`,
       }
     case 'core-api':
-    case 'ui-api':
-      return { 'index.ts': `// ${id} 的 ${part}：只导出类型、令牌、事件或贡献点\nexport {}\n` }
+      return { 'index.ts': `// ${id} 的 core-api：只导出类型、令牌与事件\nexport {}\n` }
   }
 }
 
@@ -92,23 +82,8 @@ function partDeps(part: FeaturePart | 'contract'): { deps: Record<string, string
       return { deps: { '@poietica/foundation': 'workspace:*', '@poietica/core-kernel': 'workspace:*' }, dev: {} }
     case 'core':
       return { deps: { '@poietica/core-kernel': 'workspace:*' }, dev: { '@types/bun': 'catalog:' } }
-    case 'host':
-      return {
-        deps: { '@poietica/host-kernel': 'workspace:*' },
-        dev: { '@types/node': 'catalog:', electron: 'catalog:' },
-      }
-    case 'ui':
-      return {
-        deps: {
-          '@poietica/ui-kernel': 'workspace:*',
-          '@poietica/design-system': 'workspace:*',
-          react: 'catalog:',
-          zustand: 'catalog:',
-        },
-        dev: { '@types/react': 'catalog:', '@testing-library/react': 'catalog:' },
-      }
-    case 'ui-api':
-      return { deps: { '@poietica/ui-kernel': 'workspace:*', react: 'catalog:' }, dev: { '@types/react': 'catalog:' } }
+    case 'ui-nsh':
+      return { deps: { '@poietica/design-system': 'workspace:*' }, dev: {} }
   }
 }
 
@@ -123,13 +98,17 @@ export function renderFeature(id: string, parts: readonly FeaturePart[]): FileMa
     const d = partDeps(part)
     Object.assign(deps, d.deps)
     Object.assign(dev, d.dev)
-    exportsMap[`./${part}`] = `./src/${part}/index.ts`
-    files[`${base}/src/${part}/tsconfig.json`] = json({
-      extends: `../../../../tooling/tsconfig/${PART_RUNTIME[part]}.json`,
-      include: ['.'],
-      references: [],
-    })
-    for (const [file, content] of Object.entries(partSource(id, part))) files[`${base}/src/${part}/${file}`] = content
+    const source = partSource(id, part)
+    const entry = Object.keys(source).find((name) => name === 'index.ts' || name === 'index.tsx') ?? 'index.ts'
+    exportsMap[`./${part}`] = `./src/${part}/${entry}`
+    if (part !== 'ui-nsh') {
+      files[`${base}/src/${part}/tsconfig.json`] = json({
+        extends: `../../../../tooling/tsconfig/${PART_RUNTIME[part]}.json`,
+        include: ['.'],
+        references: [],
+      })
+    }
+    for (const [file, content] of Object.entries(source)) files[`${base}/src/${part}/${file}`] = content
   }
   const sortKeys = (o: Record<string, string>) =>
     Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))

@@ -1,8 +1,11 @@
+import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { type Signal, signal } from 'nsh'
 import path from 'path'
+import { NativeShell } from 'poietica-native'
 import type { Logger } from './log'
 import { spawnCore } from './platform'
+import { dpapiCipher } from './secret-cipher'
 import { stdinSlices } from './stdin-slices'
 
 /*
@@ -57,6 +60,7 @@ export class CoreClient {
   readonly #uiState = new Map<string, unknown>()
   readonly #keymap: Record<string, string | null> = {}
   readonly #hostFile: string
+  readonly #vault: SecretVault
   #saveTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
@@ -70,8 +74,14 @@ export class CoreClient {
     this.version = signal('')
     this.attempt = signal(0)
     this.#dataRoot = options.dataRoot ?? `${process.dataDir}\\core-data`
-    this.#hostFile = path.join(path.dirname(this.#dataRoot), 'host.json')
+    const root = path.dirname(this.#dataRoot)
+    this.#hostFile = path.join(root, 'host.json')
     this.#log = options.log
+    this.#vault = createSecretVault({
+      file: path.join(root, 'secrets', 'vault.json'),
+      cipher: dpapiCipher,
+      logger: options.log,
+    })
   }
 
   get dataRoot(): string {
@@ -316,14 +326,18 @@ export class CoreClient {
       for (const listener of this.#listeners.get(method) ?? []) listener(payload ?? envelope.params)
       return
     }
-    try {
-      const result = this.#hostCall(method, payload ?? envelope.params)
-      this.#child?.write(`${JSON.stringify({ jsonrpc: '2.0', id: envelope.id, result })}\n`)
-    } catch (error) {
-      this.#child?.write(
-        `${JSON.stringify({ jsonrpc: '2.0', id: envelope.id, error: { code: -32601, message: String(error) } })}\n`,
+    const id = envelope.id
+    void Promise.resolve()
+      .then(() => this.#hostCall(method, payload ?? envelope.params))
+      .then(
+        (result) => this.#writeCore({ jsonrpc: '2.0', id, result: result ?? null }),
+        (error: unknown) => this.#writeCore({ jsonrpc: '2.0', id, error: errorObjectOf(error) }),
       )
-    }
+  }
+
+  #writeCore(message: unknown): void {
+    if (this.#closed) return
+    this.#child?.write(`${JSON.stringify(message)}\n`)
   }
 
   #onResponse(envelope: CoreFrame, payload: CoreFrame | undefined): void {
@@ -340,14 +354,33 @@ export class CoreClient {
     else pending.resolve(payload ?? envelope.result)
   }
 
-  #hostCall(method: string, params: unknown): unknown {
+  async #hostCall(method: string, params: unknown): Promise<unknown> {
     const value = params as Record<string, unknown> | undefined
     switch (method) {
-      case 'secrets.lease':
-        return { entries: {} }
-      case 'secrets.put':
-      case 'secrets.delete':
+      case 'secrets.lease': {
+        const namespace = String(value?.namespace ?? '')
+        return { entries: await this.#vault.lease(namespace) }
+      }
+      case 'secrets.put': {
+        const namespace = String(value?.namespace ?? '')
+        const key = String(value?.key ?? '')
+        const secret = String(value?.value ?? '')
+        await this.#vault.put(namespace, key, secret)
+        this.#log.info('secret stored', { namespace, key })
         return {}
+      }
+      case 'secrets.delete': {
+        const namespace = String(value?.namespace ?? '')
+        const key = String(value?.key ?? '')
+        await this.#vault.delete(namespace, key)
+        this.#log.info('secret deleted', { namespace, key })
+        return {}
+      }
+      case 'shell.trashItem': {
+        const target = String(value?.path ?? '')
+        NativeShell.trash(target)
+        return {}
+      }
       case 'prefs.get':
         return this.#prefs
       case 'prefs.update': {
@@ -382,6 +415,19 @@ export class CoreClient {
     this.#retry = setTimeout(() => this.#spawn(), Math.min(4000, 250 * 2 ** this.#attempt))
     this.#log.warn('core exited; restarting', { reason, attempt: this.#attempt })
   }
+}
+
+function errorObjectOf(error: unknown): {
+  code: number
+  message: string
+  data?: { code: string; message: string }
+} {
+  const message = error instanceof Error ? error.message : String(error)
+  const code = (error as { code?: unknown } | null)?.code
+  if (typeof code === 'string' && code !== '') {
+    return { code: -32000, message, data: { code, message } }
+  }
+  return { code: -32000, message }
 }
 
 function recordOf(value: unknown, key: string): Record<string, unknown> | undefined {

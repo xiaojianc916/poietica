@@ -8,16 +8,10 @@
       "path": "apps/desktop"
     },
     {
-      "path": "apps/desktop/scripts"
-    },
-    {
       "path": "features/agent-settings/src/contract"
     },
     {
       "path": "features/agent-settings/src/core"
-    },
-    {
-      "path": "features/agent-settings/src/ui"
     },
     {
       "path": "features/attachments/src/contract"
@@ -27,15 +21,6 @@
     },
     {
       "path": "features/attachments/src/core-api"
-    },
-    {
-      "path": "features/attachments/src/host"
-    },
-    {
-      "path": "features/attachments/src/ui"
-    },
-    {
-      "path": "features/attachments/src/ui-api"
     },
     {
       "path": "features/audit/src/contract"
@@ -50,19 +35,10 @@
       "path": "features/automations/src/core"
     },
     {
-      "path": "features/automations/src/ui"
-    },
-    {
       "path": "features/browser/src/contract"
     },
     {
       "path": "features/browser/src/core"
-    },
-    {
-      "path": "features/browser/src/host"
-    },
-    {
-      "path": "features/browser/src/ui"
     },
     {
       "path": "features/checkpoints/src/contract"
@@ -86,22 +62,10 @@
       "path": "features/conversation/src/core-api"
     },
     {
-      "path": "features/conversation/src/host"
-    },
-    {
-      "path": "features/conversation/src/ui"
-    },
-    {
-      "path": "features/conversation/src/ui-api"
-    },
-    {
       "path": "features/extensions/src/contract"
     },
     {
       "path": "features/extensions/src/core"
-    },
-    {
-      "path": "features/extensions/src/ui"
     },
     {
       "path": "features/files/src/contract"
@@ -110,22 +74,13 @@
       "path": "features/files/src/core"
     },
     {
-      "path": "features/files/src/host"
-    },
-    {
-      "path": "features/files/src/ui"
+      "path": "features/intelligent-ui/scripts"
     },
     {
       "path": "features/intelligent-ui/src/contract"
     },
     {
       "path": "features/intelligent-ui/src/core"
-    },
-    {
-      "path": "features/intelligent-ui/src/host"
-    },
-    {
-      "path": "features/intelligent-ui/src/ui"
     },
     {
       "path": "features/journal/src/core"
@@ -140,22 +95,10 @@
       "path": "features/models/src/core"
     },
     {
-      "path": "features/models/src/ui"
-    },
-    {
       "path": "features/platform/src/contract"
     },
     {
       "path": "features/platform/src/core"
-    },
-    {
-      "path": "features/platform/src/host"
-    },
-    {
-      "path": "features/platform/src/ui"
-    },
-    {
-      "path": "features/platform/src/ui-api"
     },
     {
       "path": "features/policy/src/contract"
@@ -170,15 +113,6 @@
       "path": "features/preferences/src/contract"
     },
     {
-      "path": "features/preferences/src/host"
-    },
-    {
-      "path": "features/preferences/src/ui"
-    },
-    {
-      "path": "features/preferences/src/ui-api"
-    },
-    {
       "path": "features/python/scripts"
     },
     {
@@ -188,16 +122,10 @@
       "path": "features/python/src/core"
     },
     {
-      "path": "features/python/src/ui"
-    },
-    {
       "path": "features/review/src/contract"
     },
     {
       "path": "features/review/src/core"
-    },
-    {
-      "path": "features/review/src/ui"
     },
     {
       "path": "features/runs/src/core"
@@ -207,9 +135,6 @@
     },
     {
       "path": "features/secrets/src/contract"
-    },
-    {
-      "path": "features/secrets/src/host"
     },
     {
       "path": "features/settings/src/contract"
@@ -224,12 +149,6 @@
       "path": "features/terminal/src/contract"
     },
     {
-      "path": "features/terminal/src/host"
-    },
-    {
-      "path": "features/terminal/src/ui"
-    },
-    {
       "path": "features/threads/src/core"
     },
     {
@@ -242,31 +161,16 @@
       "path": "features/timeline/src/core-api"
     },
     {
-      "path": "features/update/src/contract"
-    },
-    {
-      "path": "features/update/src/host"
-    },
-    {
-      "path": "features/update/src/ui"
-    },
-    {
       "path": "features/usage/src/contract"
     },
     {
       "path": "features/usage/src/core"
     },
     {
-      "path": "features/usage/src/ui"
-    },
-    {
       "path": "features/workbuddy/src/contract"
     },
     {
       "path": "features/workbuddy/src/core"
-    },
-    {
-      "path": "features/workbuddy/src/ui"
     },
     {
       "path": "features/workspaces/src/contract"
@@ -278,19 +182,10 @@
       "path": "features/workspaces/src/core-api"
     },
     {
-      "path": "features/workspaces/src/ui"
-    },
-    {
-      "path": "features/workspaces/src/ui-api"
-    },
-    {
       "path": "packages/agent-model"
     },
     {
       "path": "packages/contract-kit"
-    },
-    {
-      "path": "packages/conversation-kit"
     },
     {
       "path": "packages/core-kernel"
@@ -315,9 +210,6 @@
     },
     {
       "path": "packages/git"
-    },
-    {
-      "path": "packages/host-kernel"
     },
     {
       "path": "packages/logging"
@@ -366,9 +258,6 @@
     },
     {
       "path": "packages/test-kit"
-    },
-    {
-      "path": "packages/ui-kernel"
     },
     {
       "path": "packages/workbench"

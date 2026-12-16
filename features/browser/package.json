@@ -6,9 +6,7 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./host": "./src/host/index.ts",
-    "./ui": "./src/ui/index.tsx",
-    "./picker-runtime": "./src/host/picker-runtime.ts",
+    "./picker-runtime": "./src/ui-nsh/picker-runtime.ts",
     "./ui-nsh": "./src/ui-nsh/browser-page.tsx",
     "./ui-nsh/runtime": "./src/ui-nsh/browser-runtime.ts",
     "./ui-nsh/pick": "./src/ui-nsh/pick-delivery.ts"
@@ -17,26 +15,12 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
-    "@poietica/feature-attachments": "workspace:*",
-    "@poietica/feature-composer": "workspace:*",
-    "@poietica/feature-conversation": "workspace:*",
-    "@poietica/foundation": "workspace:*",
-    "@poietica/host-kernel": "workspace:*",
-    "@poietica/omp-types": "workspace:*",
-    "@poietica/runtime-layout": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/runtime-protocol-testkit": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:",
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "electron": "catalog:"
+    "@types/node": "catalog:"
   },
   "poietica": {
     "kind": "domain"

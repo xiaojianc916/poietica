@@ -15,8 +15,6 @@
   "engine-omp": 3,
   "engine-testkit": 3,
   "core-kernel": 3,
-  "host-kernel": 3,
-  "ui-kernel": 3,
   "design-system": 3,
   "workbench": 5,
   "protocol": 5,
@@ -27,6 +25,5 @@
   "runtime-manager": 3,
   "diff": 1,
   "product-model": 1,
-  "conversation-kit": 4,
   "platform-kit": 1
 }

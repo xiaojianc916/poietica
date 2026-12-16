@@ -11,6 +11,7 @@ import type {
   SealRow,
   TaskJSON,
   TodoJSON,
+  ToolRow,
   TranscriptUsageJSON,
   TurnJSON,
   TurnOutlineJSON,
@@ -181,6 +182,23 @@ function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
   }
 }
 
+function toolRowOf(turn: number, frame: Extract<Frame, { kind: 'tool' }>, failed: boolean): ToolRow {
+  return {
+    kind: 'tool',
+    key: frame.frameId,
+    turn,
+    toolCallId: frame.toolCallId,
+    name: frame.name,
+    state: failed ? 'error' : frame.state,
+    ...(frame.input === undefined ? {} : { input: frame.input }),
+    ...(frame.inputPending === true ? { inputPending: true } : {}),
+    ...(frame.output === undefined ? {} : { output: frame.output }),
+    ...(frame.error === undefined ? {} : { error: frame.error }),
+    ...(frame.progress === undefined ? {} : { progress: frame.progress }),
+    ...(frame.agentRefs === undefined ? {} : { agentRefs: frame.agentRefs }),
+  }
+}
+
 function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolean): Row | null | undefined {
   switch (frame.kind) {
     case 'text':
@@ -192,19 +210,7 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
     case 'notice':
       return noticeRowOf(turn, frame)
     case 'tool':
-      return {
-        kind: 'tool',
-        key: frame.frameId,
-        turn,
-        toolCallId: frame.toolCallId,
-        name: frame.name,
-        state: failed ? 'error' : frame.state,
-        ...(frame.input === undefined ? {} : { input: frame.input }),
-        ...(frame.output === undefined ? {} : { output: frame.output }),
-        ...(frame.error === undefined ? {} : { error: frame.error }),
-        ...(frame.progress === undefined ? {} : { progress: frame.progress }),
-        ...(frame.agentRefs === undefined ? {} : { agentRefs: frame.agentRefs }),
-      }
+      return toolRowOf(turn, frame, failed)
     case 'link':
       return { kind: 'link', key: frame.frameId, turn, link: frame.link }
   }

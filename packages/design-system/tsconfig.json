@@ -1,13 +1,6 @@
 {
   "extends": "../../tooling/tsconfig/dom.json",
   "include": ["src"],
-  "references": [
-    {
-      "path": "../diff"
-    },
-    {
-      "path": "../foundation"
-    }
-  ],
+  "references": [],
   "exclude": ["src/nsh", "src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", ".tsbuild"]
 }

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
  * 只做名字集合的一致性，不验求值语义（那需要 omp 的设置对象与终端环境）。
  */
 const repoRoot = path.resolve(import.meta.dir, '../../../..')
-const featureFile = path.join(repoRoot, 'features/agent-settings/src/ui/settings-conditions.ts')
+const featureFile = path.join(repoRoot, 'features/agent-settings/src/ui-nsh/conditions.ts')
 const ompEntry = path.dirname(fileURLToPath(import.meta.resolve('@oh-my-pi/pi-coding-agent')))
 const ompFile = path.join(ompEntry, 'config/settings-ui.ts')
 
@@ -25,7 +25,6 @@ const HANDLED: Readonly<Record<string, true>> = {
   usageAwareFallbackEnabled: true,
   planModeEnabled: true,
   planAutosaveEnabled: true,
-  macOS: true,
 }
 
 /*
@@ -39,6 +38,8 @@ const HANDLED: Readonly<Record<string, true>> = {
  */
 const IGNORED: Readonly<Record<string, true>> = {
   hasImageProtocol: true,
+  /* nsh 外壳是 Windows 应用：macOS 判据在这里恒为假，与旧 DOM 版在 Windows 上一致 */
+  macOS: true,
   vimModeEnabled: true,
   composerPredictionsEnabled: true,
   nativeRendering: true,

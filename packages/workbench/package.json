@@ -3,22 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "sideEffects": [
-    "**/*.css"
-  ],
   "exports": {
-    "./nsh": "./src/nsh/index.ts",
-    ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./nsh": "./src/nsh/index.ts"
   },
   "dependencies": {
-    "@poietica/config": "workspace:*",
-    "@poietica/design-system": "workspace:*",
-    "@poietica/ui-kernel": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:"
-  },
-  "devDependencies": {
-    "@types/react": "catalog:"
+    "@poietica/design-system": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-// 用法：bun run new:package <name> --layer <0|1|2|3|5> --runtime <neutral|dom|node|bun|electron-main>
+// 用法：bun run new:package <name> --layer <0|1|2|3|5> --runtime <neutral|dom|node|bun>
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'

@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs'
 
-/*
- * 仓库地址的唯一声明处是 apps/desktop/electron-builder.yml 的 publish 段 ——
- * 客户端真正会去拉的地址由它拼出来。发布脚本读同一份，两边不会各写各的。
- */
-const BUILDER_CONFIG = 'apps/desktop/electron-builder.yml'
+/* 仓库地址取自根 package.json 的 repository：发布脚本与客户端更新地址同源。 */
+const ROOT_PACKAGE = 'package.json'
 
 function repositoryBase(): string {
-  const source = readFileSync(new URL(`../../${BUILDER_CONFIG}`, import.meta.url), 'utf8')
-  const owner = /^\s*owner:\s*(\S+)\s*$/m.exec(source)?.[1]
-  const repo = /^\s*repo:\s*(\S+)\s*$/m.exec(source)?.[1]
-  if (!owner || !repo) {
-    throw new Error(`${BUILDER_CONFIG}：publish 段缺 owner 或 repo，更新地址无从确定`)
+  const source = JSON.parse(readFileSync(new URL(`../../${ROOT_PACKAGE}`, import.meta.url), 'utf8')) as {
+    repository?: string | { url?: string }
+  }
+  const url = typeof source.repository === 'string' ? source.repository : source.repository?.url
+  const parsed = new URL((url ?? '').replace('git+', ''))
+  const parts = parsed.pathname.split('/').filter(Boolean)
+  const owner = parts[0]
+  const rawRepo = parts[1]
+  const repo = rawRepo?.endsWith('.git') ? rawRepo.slice(0, -4) : rawRepo
+  if (parsed.hostname !== 'github.com' || owner === undefined || repo === undefined) {
+    throw new Error(`${ROOT_PACKAGE}：repository 不是 GitHub 地址，更新地址无从确定`)
   }
   return `https://github.com/${owner}/${repo}`
 }
