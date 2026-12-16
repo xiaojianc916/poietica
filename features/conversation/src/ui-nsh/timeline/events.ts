@@ -449,12 +449,21 @@ function markerEvent(state: TranscriptState, event: TimelineEvent): TranscriptSt
   return { ...state, rows: upsert(state.rows, compactionRowOf(item, turn)) }
 }
 
-/** 删掉已经被真实轮次接手的提交气泡。 */
+/**
+ * 删掉已经被真实轮次接手的提交气泡。
+ *
+ * 只删 `submission:` 行：`run.started` 写入的真实用户行（`turn:<turnId>`）也带着同一个
+ * clientTurnId，按号连它一起删会让界面回退到末尾追加的提交行，气泡就跑到流式回答下面去了。
+ */
 export function dropStartedSubmissions(state: TranscriptState, clientTurnIds: readonly string[]): TranscriptState {
   if (clientTurnIds.length === 0) return state
   const gone = new Set(clientTurnIds)
   const rows = state.rows.filter(
-    (row) => row.kind !== 'user' || row.clientTurnId === undefined || !gone.has(row.clientTurnId),
+    (row) =>
+      row.kind !== 'user' ||
+      !row.key.startsWith('submission:') ||
+      row.clientTurnId === undefined ||
+      !gone.has(row.clientTurnId),
   )
   return rows.length === state.rows.length ? state : { ...state, rows }
 }
