@@ -7,6 +7,12 @@ test('terminal dock opens, adds, switches and closes tabs through one persistent
   await app.waitUntil(() => app.layout('id:terminal-tab-terminal-1') !== null, { timeout: 15000 })
   expect(app.texts()).toContain('终端 1')
 
+  /* 真实 ConPTY：shell 能收键盘输入并把输出回传（管道会话没有伪终端控制台）。 */
+  await app.press('id:terminal-send-echo')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('POIETICA_PTY_OK')), { timeout: 15000 })
+  expect(app.texts().join(' | ')).not.toContain('无法启动终端')
+  await app.press('id:terminal-resize')
+
   /* 加号新建第二枚标签并切到它；两个标签同时在栏上。 */
   await app.press('id:terminal-new')
   await app.waitUntil(() => app.layout('id:terminal-tab-terminal-2') !== null, { timeout: 10000 })

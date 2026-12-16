@@ -1184,7 +1184,7 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **面板重挂/切标签恢复画面**：`TerminalDockPanel` 用 `attach` 把当前标签缓冲 `reset` 后回放进 Terminal（每标签保留独立历史），切标签只换回放文本；process 的 stdout/stderr/exit 在面板不在时继续进缓冲，退出写 `[进程已退出，代码 N]` 并把标签标为 `alive:false`；旧 `TerminalRuntime` 的自动建首条行为保留在面板 effect 里（有历史标签就不重开）。
 - **应用接线**（`apps/desktop/src/app.tsx`）：`TerminalRuntime` 在 `PoieticaApp` 持有，`dockOf/dockBody` 只传引用，`TerminalDockPanel runtime={terminals}`；快捷键 `terminal.new` 需活动对话，先开标签再打开终端坞格；`terminal.closeActive` 与 `terminal.clear` 直接调用运行时（坞未开时也能关/清当前标签）。命令表补 `terminal.new`（Ctrl+Shift+\`）、`terminal.closeActive`、`terminal.clear`，上一节的「仍未接」同步删掉终端三项。
 - **测试**：`features/terminal/src/ui-nsh/__tests__/terminal-buffer.test.ts` 钉住追加上限与代理对边界（Bun，2 条）；新增 `apps/desktop/terminal.test.tsx` + `src/spikes/terminal-live-app.tsx` 用真实 cmd.exe 管道走 NSH Windows 测试：自动开「终端 1」→ 点加号得到「终端 2」→ 整块卸掉再挂回右坞等价切换后面板仍保留两枚标签 → 切回 1 关后台 2 只剩 1。
-- **已知边界**：仍是 `process.spawn('cmd.exe')` 的管道不是 ConPTY；vim/ssh 密码提示等交互式全屏程序行为与真 PTY 不同，须等 NSH/宿主提供 ConPTY。回滚文字按 UTF-16 截断，重挂会按原文回放当前缓冲（非逐单元格终端状态快照）；对应用内显示足够，但极端 ANSI 重排/超大历史可能和原 PTY 画面有细微差异。
+- **已知边界**：仍是 `process.spawn('cmd.exe')` 的管道不是 ConPTY；vim/ssh 密码提示等交互式全屏程序行为与真 PTY 不同，须等 NSH/宿主提供 ConPTY。回滚文字按 UTF-16 截断，重挂会按原文回放当前缓冲（非逐单元格终端状态快照）；对应用内显示足够，但极端 ANSI 重排/超大历史可能和原 PTY 画面有细微差异。（ConPTY 已于 2026-12-16（十三）接入：见末节。）
 - **当前门禁**：`nsh check apps/desktop` 绿；Bun 单测 4/4（keymap 2 + 终端缓冲 2）；`bun run all` 全绿（2877 pass / 1 skip / 0 fail）；NSH Windows 套件 **51/51**。
 
 ## nsh 迁移：隔离副本三项命令接通（2026-12-15）
@@ -1486,3 +1486,12 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **外壳交付**：`AppData.deliverPickedElement` 走 `ui-nsh/pick-delivery.ts`（报告按 `text/markdown` 入库为当前草稿附件、评论追加正文、`send` 才清空正文并发送；错误只提示一次）。活动对话写该线程草稿，无对话先回入口页写入口页草稿（新增 `homeDraft` 信号）；`Composer` 增 `draftRevision` 修订号，外部写草稿/发送清空后重设编辑器正文而不打断打字光标（Home / ThreadView 均透传）。命令表补 `browser.pickElement`「拾取网页元素」，`browserOf` 统一给整页与右坞的 BrowserPage 接上交付与错误提示。
 - **测试**：`picker-runtime.test.ts` 增 postMessage 模式（Esc 取消与提交都走 `window.nsh.postMessage`、不走 location）；新增 `ui-nsh/__tests__/picker-message.test.ts` 3 条与 `pick-delivery.test.ts` 5 条；新增 `apps/desktop/browser-pick.test.tsx` + `src/spikes/browser-pick-app.tsx`（空白页禁用、拾取钮两态与 pressed、过期 token 拒收、正确 token 清态并交付、再按取消不产生第二份结果）；`browser.test.tsx` 增拾取钮 24×24 禁用断言，`keymap-commands.test.ts` 增 `browser.pickElement` 存在断言。
 - **当前门禁**：`bun run all` 全绿（2950 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **85/85**。
+
+## 2026-12-16（十三）：终端 ConPTY 接入（替换 cmd.exe 管道）
+
+- **原生模块**：`apps/desktop/ext/poietica-native/src/pty.rs` 新增 `LocalPty`（`nsh-core` `#[module]`），用 `windows-sys 0.61.2` 直接调用 Windows ConPTY：`CreatePipe`（输入/输出各一）、`CreatePseudoConsole`、`PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE`（`lpValue` 是 `HPCON` 值本身，`cbSize = size_of::<HPCON>()`）、`CreateProcessW`（`EXTENDED_STARTUPINFO_PRESENT` + 独立构造的 Unicode 环境块）、输出读取线程、`ResizePseudoConsole`、`ClosePseudoConsole`/`TerminateProcess` 收尾；`STARTUPINFOEXW` 必须设 `STARTF_USESTDHANDLES` 且三枚 std handle 全为 `INVALID_HANDLE_VALUE`（否则子进程继承父进程无效句柄立刻退出，pwsh 退出码 0 / cmd 1）。返回值经 `#[derive(JsObject)]` `PtyPoll { output, exited, exitCode }`；`poll` 等进程退出且输出管读完才报 exited。UTF-8 在 Rust 侧按增量字节解码，不拆多字节字符。
+- **shell 解析与环境**：原生侧按 `pwsh.exe`（`-NoLogo`）→ `powershell.exe`（`-NoLogo`）→ `ComSpec` → `SystemRoot\System32\cmd.exe` 选 shell；cwd 取调用方传入的工作区路径（空则用户主目录）；环境块过滤 `ELECTRON_*`/`POIETICA_*`/`NODE_OPTIONS`，写入 `TERM=xterm-256color`、`COLORTERM=truecolor`、`TERM_PROGRAM=Poietica`（与旧 `terminalEnv` 同口径）。`Cargo.toml` 加 `windows-sys`（仅 Windows target 依赖），`Cargo.lock` 同步。
+- **NSH 运行时**：`features/terminal/src/ui-nsh/terminal-runtime.ts` 改为注入 `TerminalProcess`（`write/resize/poll/close`）与 16ms 轮询：汇总输出进 200KB 回滚缓冲、退出后追加「进程已退出，代码 N」并保留标签；`resizeActive(cols, rows)` 记住实际网格并同步给当前 PTY；`attach` 回放缓冲并同步尺寸；`dispose` 定时器与所有原生会话。`terminal-dock.tsx` 的 `spawnLocalShell` 改走 `LocalPty.open`，`Terminal` 组件 `onResize` 接 `runtime.resizeActive`；`app.tsx` 构造时注入当前工作区路径作 cwd。
+- **测试**：`apps/desktop/terminal.test.tsx` 增真实 ConPTY 交互——按 `terminal-send-echo` 向 shell 写 `echo POIETICA_PTY_OK
+`，断言回传输出含 `POIETICA_PTY_OK` 且无「无法启动终端」；再按 `terminal-resize` 验证 `ResizePseudoConsole` 路径；夹具 `src/spikes/terminal-live-app.tsx` 增加探针条显示当前输出尾部与输入/尺寸调试动作；`terminal-buffer.test.ts` 2 条 Bun 单测保持。
+- **当前门禁**：`bun run all` 全绿（2950 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **85/85**；`check:ratchet` 收紧 platform-branch 基线至 0。

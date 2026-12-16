@@ -93,7 +93,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 export function PoieticaApp() {
   const data = new AppData()
   const updates = new UpdateController()
-  const terminals = new TerminalRuntime(spawnLocalShell)
+  const terminals = new TerminalRuntime(spawnLocalShell, () => data.currentWorkspace()?.path ?? null)
   const browsers = new BrowserRuntime()
   const pendingDelete = signal<string | null>(null)
   const pendingWorkspaceDelete = signal<{ readonly id: string; readonly name: string } | null>(null)

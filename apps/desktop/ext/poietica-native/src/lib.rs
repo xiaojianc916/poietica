@@ -5,10 +5,12 @@ use nsh_core::element::pick_paths;
 use nsh_core::file_dialog::{FileFilter, OpenDialog, SaveDialog};
 use nsh_core::prelude::*;
 
+mod pty;
+
 /// The nshm exports to TSX, imported from `poietica-native`.
 #[native_module("poietica-native")]
 fn native(registry: &mut Registry) {
-    registry.module::<NativeDialog>();
+    registry.module::<NativeDialog>().module::<pty::LocalPty>();
 }
 
 /// Native dialogs and other system edges the JS side cannot open.

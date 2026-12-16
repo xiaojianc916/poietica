@@ -1,7 +1,8 @@
 import { color, Icon } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 import { Terminal, type TerminalRef } from 'nsh/base'
-import type { TerminalRuntime, TerminalTab } from './terminal-runtime'
+import { LocalPty } from 'poietica-native'
+import type { TerminalProcess, TerminalRuntime, TerminalTab } from './terminal-runtime'
 
 /*
  * 右坞「终端」：一条 PTY 会话的画面。
@@ -9,16 +10,31 @@ import type { TerminalRuntime, TerminalTab } from './terminal-runtime'
  * 进程、标签与每条标签的回滚缓冲归 TerminalRuntime（随应用存活，切坞/换标签都不丢）；
  * 这里只画标签条与当前这一枚 Terminal 画面。几何、底色、光标与滚动照原版：整格铺满、
  * 底色读 --terminal-background、5px 滚动条由全应用 Scrollbar 主题统一。
- * nsh 的 process.spawn 只给管道、没有 ConPTY，交互式全屏程序仍是已知差距（见 refactor-log 的 PTY 待决项）。
+ * 进程是 poietica-native 的 ConPTY 会话（真正伪终端，不再走 process.spawn 管道）。
  */
 
 export interface TerminalDockPanelProps {
   readonly runtime: TerminalRuntime
 }
 
-/** 外壳启动本地 shell 的唯一入口：cmd.exe 的管道会话（没有 ConPTY，见文件头）。 */
-export function spawnLocalShell(): ReturnType<typeof process.spawn> {
-  return process.spawn('cmd.exe', [], { stdin: 'pipe' })
+/** 外壳启动本地 shell 的唯一入口：poietica-native LocalPty（Windows ConPTY）。 */
+export function spawnLocalShell(cwd: string | null, cols: number, rows: number): TerminalProcess {
+  const nativeId = LocalPty.open(cwd, cols, rows)
+  return {
+    write: (data) => {
+      LocalPty.write(nativeId, data)
+    },
+    resize: (nextCols, nextRows) => {
+      LocalPty.resize(nativeId, nextCols, nextRows)
+    },
+    poll: () => {
+      const result = LocalPty.poll(nativeId)
+      return { output: result.output, exited: result.exited, exitCode: result.exitCode ?? null }
+    },
+    close: () => {
+      LocalPty.close(nativeId)
+    },
+  }
 }
 
 export function TerminalDockPanel(props: TerminalDockPanelProps) {
@@ -118,6 +134,7 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
           lineHeight={18}
           style={{ flex: 1, minHeight: 0 }}
           onData={(event) => runtime.writeInput(event.data)}
+          onResize={(event) => runtime.resizeActive(event.cols, event.rows)}
         />
       </View>
     </View>
