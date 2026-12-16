@@ -61,3 +61,19 @@ test('minimap shows outline ticks, hover preview and cold tick loads older page'
   await app.wait(200)
   expect(calls()).toBe(before)
 }, 60_000)
+
+test('scrolling to the top loads the older page automatically', async () => {
+  const app = await launch()
+  const text = () => app.texts().join(' | ')
+  const calls = () => app.texts().find((entry) => entry.includes('page:')) ?? ''
+
+  await app.waitUntil(() => text().includes('第三答'), { timeout: 5000 })
+  expect(text()).not.toContain('旧回答一')
+  expect(calls()).toBe('')
+
+  await app.scroll('id:thread-list', -1200)
+  await app.wait(300)
+  expect(app.layout('id:thread-to-latest')).not.toBeNull()
+  await app.waitUntil(() => text().includes('旧回答一') && text().includes('旧回答二'), { timeout: 10000 })
+  expect(calls()).toContain('page:t3:')
+}, 60_000)

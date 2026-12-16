@@ -1503,3 +1503,10 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **更多操作菜单**：`overflow-menu.tsx` 在原版位置（打印分隔线之后、设备工具栏之前）补回缩放行：`缩放` 标签 + 缩小（Minus）+ 40 宽等宽百分比（opacity .7）+ 放大（Plus）+ 重置（RotateCcw），按钮 24×24、圆角 6、悬停 `menu-hover`；点击不收起菜单；空活动标签/无 WebView 时仅记档位。
 - **测试**：新增 `ui-nsh/__tests__/zoom.test.ts` 2 条 Bun 单测（档位/百分比/越界夹取、脚本恢复原值与写入 1.44）；`apps/desktop/browser.test.tsx` 菜单用例断言缩放行 100% → 120% → 100% → 重置、导航后仍保持 120% 且无 `缩放没能应用` 报错；夹具 `browser-live-app.tsx` 显示 `onReport` 探针。
 - **当前门禁**：`bun run all` 全绿（2952 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **85/85**。
+
+## 2026-12-16（十五）：minimap 偏差与滚顶自动加载关闭
+
+- **视觉与动效**：`features/conversation/src/ui-nsh/timeline/conversation-minimap.tsx` 照旧 `conversation-minimap.css` 补回：横条 `transitionProperty: all` + 140ms `cubic-bezier(0.2, 0.8, 0.2, 1)`（鱼眼长度/底色）；键盘焦点 `focusVisibleStyle` 2px `aimed` 描边 + 2px 偏移 + 3 圆角；忙碌格用 `Animated.loop` 900ms ease-in-out 在 1↔0.35 间脉动（`reduceMotion()` 时停回 1，保留 `busy` 的 active 墨）；预览卡外层 `transitionProperty: all` + `spring(484, 44)` 做贴行滑行，内层 140ms 淡入/淡出（离场 60ms delay、`opacity` 过渡）。
+- **热区**：`ThreadView` 在内容容器上以 `onMouseMove` / `onMouseLeave` 收指针坐标（相对容器）传入 `ConversationMinimap.pointer`；`pointerAnchor()` 按旧 `use-rail-pointer` 的 `inReach` 口径（左 6pt 轨道，外探 16pt / 内容侧 28pt、纵向限可见轨道高度）换算轨道坐标，驱动鱼眼权重、活动墨与预览卡；热区只观察不挡点击、不拦截转录滚动；不传 `pointer` 时退回 tick 内事件。
+- **滚顶自动加载**：`ThreadView` 的 List 增 `onLoadMoreAtStart` + `loadMoreAtStartThreshold={1}` + `onScrollDragStart`，只在用户真的拖拽或上滚过（`allowEarlierThread` 记住对话 id）后允许 `session.readEarlier()`；首屏 `initialScrollAtEnd` 和短内容贴顶不自动发请求，切换会话后旧许可失效；无更早页时 `readEarlier` 空转。
+- **测试**：`apps/desktop/minimap-link.test.tsx` 增第 3 条「scrolling to the top loads the older page automatically」（首屏不请求、`app.scroll -1200` 后出现回到最新钮并载入 `page:t3:` 旧页内容），夹具 `minimap-link-app.tsx` 的 t4 改长段文本以便真实滚动；原有 link/悬停预览/冷条目两条保持。**门禁**：`bun run all` 全绿（2952 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **86/86**（首次全量 1 例偶发失败，重跑全过）。

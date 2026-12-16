@@ -51,7 +51,14 @@ function initialPage() {
         },
         { kind: 'text', frameId: 't3-a', role: 'assistant', text: '第三答' },
       ]),
-      oldLinked('t4', 4, '第四问：现在呢', '第四答'),
+      turnOf('t4', 4, '第四问：现在呢', [
+        {
+          kind: 'text',
+          frameId: 't4-a',
+          role: 'assistant',
+          text: ['第四答', ...Array(36).fill('补充说明一行')].join('\n\n'),
+        },
+      ]),
     ],
     interactions: [],
     tasks: [],

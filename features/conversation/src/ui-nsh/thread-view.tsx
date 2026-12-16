@@ -252,6 +252,7 @@ export function ThreadView(props: ThreadViewProps) {
     session()?.retryAvailable() === true &&
     endsInError(rows())
   const activeTurnId = signal<string | null>(null)
+  const minimapPointer = signal<{ readonly x: number; readonly y: number } | null>(null)
   const outlineMarks = (): readonly TurnMarkView[] => session()?.outline() ?? []
   const fallbackActiveId = (): string | undefined => {
     const infos = turnInfos()
@@ -281,6 +282,13 @@ export function ThreadView(props: ThreadViewProps) {
     if (turn <= 0) return
     const found = turnInfos().find((entry) => entry.turn === turn)
     if (found !== undefined && activeTurnId() !== found.turnId) activeTurnId.set(found.turnId)
+  }
+  /* 触顶补更早页要等用户真的动过滚动（拖拽/上滚）；首屏的 initialScrollAtEnd 不算。 */
+  let allowedEarlierThread: string | null = null
+  let lastScrollOffset = Number.NaN
+  const allowEarlier = (): void => {
+    const current = session()
+    allowedEarlierThread = current?.threadId ?? null
   }
   const scrollToTurn = (ordinal: number): void => {
     const index = timelineRows().findIndex((row) => rowTurnOf(row) === ordinal)
@@ -329,19 +337,33 @@ export function ThreadView(props: ThreadViewProps) {
         </View>
       </If>
 
-      <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <View
+        style={{ flex: 1, minHeight: 0, position: 'relative' }}
+        onMouseMove={(event) => minimapPointer.set({ x: event.position.x, y: event.position.y })}
+        onMouseLeave={() => minimapPointer.set(null)}
+      >
         <List
           testID="thread-list"
           each={timelineRows()}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           ref={(node) => listRef.set(node)}
+          /* 距顶不足一屏就向前翻一页（旧 virtualizer 的 onReachStart 同口径）；没有更早页时 readEarlier 空转。 */
+          onLoadMoreAtStart={() => {
+            const current = session()
+            if (current === null || current.threadId !== allowedEarlierThread) return
+            void current.readEarlier()
+          }}
+          onScrollDragStart={() => allowEarlier()}
+          loadMoreAtStartThreshold={1}
           /*
            * 贴底判定照原版（agent-activity-feed 的 virtualizer.isAtEnd()）：**每次滚动都采样**，
            * 距末端 <= 8pt 就算在最新。不走 onViewableItemsChange —— 那条要最后一行整块进入可见区，
            * 得往上滚一大段才触发，按钮就会「消失得太晚」。
            */
           onScroll={(event) => {
+            if (!Number.isNaN(lastScrollOffset) && event.offset.y < lastScrollOffset - 0.5) allowEarlier()
+            lastScrollOffset = event.offset.y
             const distance = event.contentSize.height - event.size.height - event.offset.y
             atLatest.set(distance <= 8)
           }}
@@ -439,6 +461,7 @@ export function ThreadView(props: ThreadViewProps) {
 
         <ConversationMinimap
           marks={outlineMarks}
+          pointer={minimapPointer}
           activeId={minimapActiveId}
           busyId={() => session()?.revealing() ?? null}
           onSelect={selectMinimapMark}
