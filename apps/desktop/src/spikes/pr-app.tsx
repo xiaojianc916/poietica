@@ -20,7 +20,7 @@ const PULLS = [
     state: 'open',
     draft: false,
     author: 'xiaojianc916',
-    avatarUrl: null,
+    avatarUrl: 'https://avatars.githubusercontent.com/u/101?s=64',
     createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
     updatedAt: new Date().toISOString(),
     mergedAt: null,
@@ -46,6 +46,20 @@ const PULLS = [
   },
 ] as const
 
+const ISSUES = [
+  {
+    number: 5,
+    title: '窄窗下右栏压住正文',
+    state: 'open',
+    author: 'reviewer',
+    avatarUrl: 'https://avatars.githubusercontent.com/u/202?s=64',
+    createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    updatedAt: new Date(Date.now() - 3600_000).toISOString(),
+    closedAt: null,
+    url: 'https://github.com/xiaojianc/poietica/issues/5',
+  },
+] as const
+
 class FixtureCore {
   readonly merged = signal('')
   readonly comments = signal<string[]>([])
@@ -53,6 +67,34 @@ class FixtureCore {
   async request<T>(method: string, params?: unknown): Promise<T> {
     if (method === 'github.availability') return { available: true, reason: null } as T
     if (method === 'github.pullRequests') return { repository: REPO, pulls: PULLS } as T
+    if (method === 'github.issues') return { repository: REPO, issues: ISSUES } as T
+    if (method === 'github.issue') {
+      const number = (params as { number: number }).number
+      const base = ISSUES.find((issue) => issue.number === number) ?? ISSUES[0]
+      return {
+        issue: {
+          ...base,
+          body: '## 复现\n\n窗口宽度 1000 时右栏把中间正文压住，需要折下去。',
+          labels: ['bug'],
+          comments: 1,
+        },
+      } as T
+    }
+    if (method === 'github.issueComments') {
+      return {
+        comments: [
+          {
+            id: 'ic1',
+            kind: 'comment',
+            author: 'reviewer',
+            avatarUrl: 'https://avatars.githubusercontent.com/u/202?s=64',
+            body: '窄窗下确实会挡住。',
+            createdAt: new Date(Date.now() - 1800_000).toISOString(),
+            reviewState: null,
+          },
+        ],
+      } as T
+    }
     if (method === 'github.pullRequest') {
       const number = (params as { number: number }).number
       const base = PULLS.find((pull) => pull.number === number) ?? PULLS[0]
@@ -83,7 +125,7 @@ class FixtureCore {
             id: 'c1',
             kind: 'comment',
             author: 'reviewer',
-            avatarUrl: null,
+            avatarUrl: 'https://avatars.githubusercontent.com/u/202?s=64',
             body: '这条统计在深色下看不清。',
             createdAt: new Date(Date.now() - 3600_000).toISOString(),
             reviewState: null,
@@ -125,7 +167,7 @@ function PrApp() {
   effect(() => () => session.dispose())
   return (
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 1280, height: 800 }} restoreBounds={false}>
-      <View style={{ width: 1280, height: 800, flexDirection: 'column' }}>
+      <View style={{ flex: 1, flexDirection: 'column' }}>
         <View style={{ height: 28, flexDirection: 'row', gap: 8, paddingHorizontal: 8, alignItems: 'center' }}>
           <Text testID="fixture-merged" style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}>
             {core.merged()}

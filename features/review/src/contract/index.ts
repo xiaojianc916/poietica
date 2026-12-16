@@ -4,6 +4,8 @@ import {
   GitBranch,
   GithubAvailability,
   GithubComment,
+  GithubIssue,
+  GithubIssueSummary,
   GithubMergeMethod,
   GithubPullRequest,
   GithubPullSummary,
@@ -151,6 +153,34 @@ export const reviewContract = defineContract({
       result: z.object({ repository: GithubRepository.nullable(), pulls: z.array(GithubPullSummary) }),
       timeoutMs: 60_000,
       description: '仓库的 pull request 列表（只有列表行的字段；正文、检查项、计数走 github.pullRequest）',
+    }),
+    defineMethod({
+      name: 'github.issues',
+      owner: 'core',
+      params: z.object({
+        workspaceId: z.string().min(1),
+        /** 关掉的 issue 默认不列；「全部 / PR / 议题」三档都按开着的那批画。 */
+        includeClosed: z.boolean().optional(),
+      }),
+      result: z.object({ repository: GithubRepository.nullable(), issues: z.array(GithubIssueSummary) }),
+      timeoutMs: 60_000,
+      description: '仓库的 issue 列表（只有列表行的字段；正文走 github.issue）',
+    }),
+    defineMethod({
+      name: 'github.issue',
+      owner: 'core',
+      params: z.object({ workspaceId: z.string().min(1), number: z.number().int().positive() }),
+      result: z.object({ issue: GithubIssue }),
+      timeoutMs: 60_000,
+      description: '单个 issue 的详情（正文 + 标签 + 评论数）',
+    }),
+    defineMethod({
+      name: 'github.issueComments',
+      owner: 'core',
+      params: z.object({ workspaceId: z.string().min(1), number: z.number().int().positive() }),
+      result: z.object({ comments: z.array(GithubComment) }),
+      timeoutMs: 60_000,
+      description: 'issue 下的评论（按时间升序）',
     }),
     defineMethod({
       name: 'github.pullRequest',

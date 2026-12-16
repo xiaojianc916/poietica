@@ -130,6 +130,33 @@ export const GithubPullRequest = GithubPullSummary.extend({
 })
 export type GithubPullRequest = z.infer<typeof GithubPullRequest>
 
+/** 议题状态：GitHub issue 只有开着与关掉两档（没有草稿/合并）。 */
+export const GithubIssueState = z.enum(['open', 'closed'])
+export type GithubIssueState = z.infer<typeof GithubIssueState>
+
+/** 列表里的一条 issue：和 pull request 共用 #编号，但只有画列表行与搜索要的字段。 */
+export const GithubIssueSummary = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  state: GithubIssueState,
+  author: z.string(),
+  avatarUrl: z.string().nullable(),
+  /** ISO 8601。 */
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  closedAt: z.string().nullable(),
+  url: z.string(),
+})
+export type GithubIssueSummary = z.infer<typeof GithubIssueSummary>
+
+/** 一条 issue 的全部：列表字段加上详情要的正文、标签与评论计数。 */
+export const GithubIssue = GithubIssueSummary.extend({
+  body: z.string(),
+  labels: z.array(z.string()),
+  comments: z.number().int(),
+})
+export type GithubIssue = z.infer<typeof GithubIssue>
+
 /** 时间线上的一条：正文评论，或一条评审结论。 */
 export const GithubComment = z.object({
   id: z.string(),

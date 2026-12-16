@@ -1008,7 +1008,7 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
   - **左栏**：标题「代码审查」+ 筛选菜单（全部 / PR / 议题）+ 更多菜单（刷新 / 清除筛选）+ 搜索药丸（`搜索或粘贴 PR 链接`，有字才出清除键）+ 三档过滤带计数；PR 行是标题（两行）+ 状态字形 + 作者 · 相对时间 · `#编号`，选中/悬停走 accent。
   - **中栏**：三个标签（概览 / 改动，改动上带 `+N −N`）+ 状态胶囊（已开启/草稿/有冲突/已合并/已关闭）+ `仓库 #n` + 28 号标题 + `作者 · 相对时间 · head → base`；概览是正文（TextView）+「评论 N」+ 评论卡；改动只报账并说明「去 GitHub 上看 diff」；时间线是动态列表；底部是评论输入条（回车不提交，按钮发送）。
   - **右栏**：动作行（复制链接 / 在 GitHub 打开 / 发送给 agent / 合并菜单：创建合并提交 / 压缩并合并 / 变基并合并，冲突时整组置灰并写明原因），下面是合并状态 / 评论（前三条摘要）/ 评审 / 检查（失败优先、最多 6 条）四节，节间 28 留白、不画卡片。
-- **偏差 E-18（代码审查页的四处降级）**：① 左栏的过滤把「议题」当 0 条（契约 `github.pullRequests` 只回 pull request，GitHub Issues 的读法还没进契约）。② 搜索只按标题与编号过滤，不解析粘贴的 PR 链接。③ 右栏没有容器查询折叠（窄窗时仍占 352）；nsh 侧没有 `@container`，要按窗口宽度自己算，留到有真实窄窗需求时做。④ 头像用首字母圆片，不拉 GitHub 头像图（资源通道 M5）。
+- **偏差 E-18（代码审查页的四处降级）**：① 左栏的过滤把「议题」当 0 条（契约 `github.pullRequests` 只回 pull request，GitHub Issues 的读法还没进契约）。② 搜索只按标题与编号过滤，不解析粘贴的 PR 链接。③ 右栏没有容器查询折叠（窄窗时仍占 352）；nsh 侧没有 `@container`，要按窗口宽度自己算，留到有真实窄窗需求时做。④ 头像用首字母圆片，不拉 GitHub 头像图（资源通道 M5）。（2026-12-16（十一）已全部关闭：见末节。）
 - **当前门禁**：`nsh check apps/desktop` 绿；`nsh test --target windows` 26/26（新增 `pr.test.tsx`：列表、详情三标签、评论发送、合并菜单、发送给 agent）；`bun run all` 2872 pass / 1 skip / 0 fail。
 
 ## nsh 迁移：输入卡复刻（2026-12-14）
@@ -1467,3 +1467,13 @@ omp 会话文件只写了一个空会话头，同一窗口里三条线程的 Jou
 - **键盘导航与行细节**：搜索框补 Search 图标与 `accessibilityLabel="搜索技能"`；`TextField` 增 `onFocus` / `onBlur` 与 leading 分支的 `inputRef` 透传；聚焦期间用 `keymap.bind`（`when: 'always'`，重复键生效）接管 `up` / `down` / `enter`，照原版取模绕圈、回车打开焦点行或第一行、失焦清焦点；焦点行经 `ViewRef.reveal({ vertical: 'nearest' })` 滚进视野。行补原版细节：整行悬停/焦点 accent 底、行间 inset 20 发丝分隔线、更多按钮只在悬停/焦点内显形并有悬停提亮、复制路径带 2s「已复制」对勾。
 - **测试**：`extensions/ui-nsh/__tests__/skill-document.test.ts` 6 条 Bun 单测（事实表、三类告警、disableModelInvocation 三种写法、名字回落、路径补全、面包屑）；`apps/desktop/skills.test.tsx` 2 条（原生选择器直接安装/取消；右坞裸面板与无标签条、预览事实/正文、Source 行号与原文、同点收起、键盘 up/enter 切换部署/笔记、缺 frontmatter 告警、停用/移除）与夹具 `src/spikes/skills-app.tsx`（真实 WindowShell + SkillDocumentPane），截图 `nsh-skills-doc-preview.png`、`nsh-skills-doc-source.png`、`nsh-skills-dock.png`。
 - **当前门禁**：`bun run all` 全绿（2931 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **84/84**。
+
+## 2026-12-16（十一）：PR 页 E-18 四处降级关闭（议题 / 粘贴链接 / 窄窗右栏 / 头像）
+
+- **议题过滤**：契约补 `GithubIssueSummary` / `GithubIssue` 与 `github.issues`、`github.issue`、`github.issueComments` 三个方法，`review.issue_missing` 错误码；Core `pr.ts` 直连 GraphQL `repository.issues`（`PullRequest` 节点按 `__typename` 排掉，`includeClosed` 控 OPEN/CLOSED）与 `issue(number)` 详情，评论走 REST `issues/:n/comments`。`PrSession` 并行拉 PR 与 issue 名单，新增 `openIssue` / `issue` / `issueComments` 与 PR/issue 分开发请求的序号（防串台）；评论读当前选中的 PR 或 issue。左栏把两份名单按 `updatedAt` 倒序合并，三档计数为「全部 = PR + issue」「PR」「议题」，PR 行保留 `pr-row-<n>`，议题行为 `issue-row-<n>`；选中议题时中栏画议题详情（状态胶囊 / `仓库 #n` / 28 号标题 / 头像与时间 / TextView 正文 / 评论卡 / 输入条），右栏不再显示 PR 的合并状态等。
+- **粘贴 PR 链接搜索**：新增 `ui-nsh/pr-list.ts`（纯函数：`parseGithubPullLink` 认 https/无协议/www/结尾 `/files` 或查询串与大小写仓库名；`mergeReviewEntries`、`reviewCounts`、`visibleReviewEntries`）。查询串是 PR 链接时只留当前仓库对应编号的 PR；仓库对不上返回空（「没有匹配项」）。普通搜索仍按标题、编号与 `#编号` 过滤。
+- **窄窗右栏折叠**：根 `View` `onLayout` 记页面宽度，`isNarrowReview(width)` 在 `<= 1120`（与旧 CSS `@container (max-width: 1120px)` 同值）时条件渲染掉 `pr-info`，主区自然占满；未量到宽度时默认不折。
+- **GitHub 头像**：新增 `ui-nsh/avatar.tsx`（照 DOM 版 `avatar.tsx`）：有 `avatarUrl` 用 nsh `Image` 16/20 圆形裁切，无地址或 `onError` 退首字母圆片；列表行、详情头、评论卡、议题详情都接上，`apps/desktop/nsh.json` 能力补 `network.hosts: ["avatars.githubusercontent.com"]`。`PrAvatar` 暴露 `*-image` / `*-fallback` testID 便于验证图与兜底。
+- **顺手修**：`SidebarHead` / `FilterTabs` / `CommentDigest` / `Checks` 原先在组件体或参数解构里快照了会变的 props（nsh 组件只跑一次），改成就地读 getter，计数、评论摘要与检查项随异步数据更新。
+- **测试**：`features/review/src/ui-nsh/__tests__/pr-list.test.ts` 6 条 Bun；`features/review/src/core/__tests__/pr.test.ts` 增 GitHub issues 4 条（列表排 PR、includeClosed、详情与缺失、评论头像）；`apps/desktop/pr.test.tsx` 扩到三档计数与议题过滤/详情、粘贴 PR 链接（含跨仓空态与清除）、1280↔1000 窄窗右栏折叠恢复、列表/详情/评论头像与无地址兜底；夹具 `src/spikes/pr-app.tsx` 增 issue 数据/接口与头像 URL，根布局改弹性以响应 viewport。
+- **当前门禁**：`bun run all` 全绿（2941 pass / 1 skip / 0 fail）；`nsh test --target windows` 全量 **84/84**；截图 `nsh-pr-narrow.png`、`nsh-pr.png`。

@@ -116,6 +116,16 @@ export default defineCoreModule({
         pulls: [...page.pulls],
       })),
     )
+    ctx.rpc.handle('github.issues', (p) =>
+      github.issues(pathOf(p.workspaceId), p.includeClosed ?? false).then((page) => ({
+        repository: page.repository,
+        issues: [...page.issues],
+      })),
+    )
+    ctx.rpc.handle('github.issue', (p) => github.issue(pathOf(p.workspaceId), p.number).then((issue) => ({ issue })))
+    ctx.rpc.handle('github.issueComments', (p) =>
+      github.issueComments(pathOf(p.workspaceId), p.number).then((comments) => ({ comments: [...comments] })),
+    )
     ctx.rpc.handle('github.pullRequest', (p) =>
       github.pullRequest(pathOf(p.workspaceId), p.number).then((pull) => ({ pull })),
     )

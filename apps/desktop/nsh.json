@@ -32,6 +32,9 @@
   "capabilities": {
     "windows": true,
     "application": true,
+    "network": {
+      "hosts": ["avatars.githubusercontent.com"]
+    },
     "openUrl": true,
     "notifications": true,
     "picker": true,

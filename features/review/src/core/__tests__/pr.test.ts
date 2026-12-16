@@ -316,3 +316,111 @@ describe('评论与写操作', () => {
     expect(mutations[0]).toContain('"id":"PR_1"')
   })
 })
+
+describe('GitHub issues', () => {
+  function issueNode(over: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      __typename: 'Issue',
+      number: 5,
+      title: '修一下审查页的窄窗布局',
+      state: 'OPEN',
+      createdAt: '2026-09-01T08:00:00Z',
+      updatedAt: '2026-09-02T09:00:00Z',
+      closedAt: null,
+      url: 'https://github.com/xiaojianc916/poietica/issues/5',
+      author: { login: 'alice', avatarUrl: 'https://avatars.example/u/alice' },
+      body: '这是议题正文',
+      comments: { totalCount: 2 },
+      labels: { nodes: [{ name: 'bug' }, { name: 'ui' }] },
+      ...over,
+    }
+  }
+
+  test('列 issue：形状与 PR 摘要分开，且排掉 GraphQL 里可能混进来的 PullRequest', async () => {
+    const { service, calls } = serviceOf([
+      graphqlWhen('issues(first', {
+        data: {
+          repository: {
+            issues: { nodes: [issueNode(), issueNode({ number: 6, __typename: 'PullRequest', title: '其实是 PR' })] },
+          },
+        },
+      }),
+    ])
+    const page = await service.issues('D:\ws', false)
+    expect(page.repository?.fullName).toBe('xiaojianc916/poietica')
+    expect(page.issues).toEqual([
+      {
+        number: 5,
+        title: '修一下审查页的窄窗布局',
+        state: 'open',
+        author: 'alice',
+        avatarUrl: 'https://avatars.example/u/alice',
+        createdAt: '2026-09-01T08:00:00Z',
+        updatedAt: '2026-09-02T09:00:00Z',
+        closedAt: null,
+        url: 'https://github.com/xiaojianc916/poietica/issues/5',
+      },
+    ])
+    expect(calls[0]?.body).toMatchObject({ variables: { states: ['OPEN'] } })
+    const query = String((calls[0]?.body as { query?: string } | undefined)?.query)
+    expect(query).not.toContain('body')
+    expect(query).not.toContain('comments')
+  })
+
+  test('列 issue 带上 includeClosed 时查 OPEN / CLOSED 两档；非 GitHub 远端返回空列表', async () => {
+    const { service, calls } = serviceOf([
+      graphqlWhen('issues(first', {
+        data: { repository: { issues: { nodes: [issueNode({ state: 'CLOSED', closedAt: '2026-09-03T00:00:00Z' })] } } },
+      }),
+    ])
+    const page = await service.issues('D:\ws', true)
+    expect(page.issues[0]?.state).toBe('closed')
+    expect(page.issues[0]?.closedAt).toBe('2026-09-03T00:00:00Z')
+    expect(calls[0]?.body).toMatchObject({ variables: { states: ['OPEN', 'CLOSED'] } })
+
+    const { service: noRemote } = serviceOf([], '')
+    expect(await noRemote.issues('D:\ws', false)).toEqual({ repository: null, issues: [] })
+  })
+
+  test('打开 issue：正文、标签、评论数落到详情；不在时给 issue_missing', async () => {
+    const { service } = serviceOf([
+      graphqlWhen('issue(number', { data: { repository: { issue: issueNode() } } }),
+      graphqlWhen('issue(number', { data: { repository: { issue: null } } }),
+    ])
+    const issue = await service.issue('D:\ws', 5)
+    expect(issue.body).toBe('这是议题正文')
+    expect(issue.labels).toEqual(['bug', 'ui'])
+    expect(issue.comments).toBe(2)
+    expect(issue.state).toBe('open')
+
+    const { service: missing } = serviceOf([graphqlWhen('issue(number', { data: { repository: { issue: null } } })])
+    const error = await missing.issue('D:\ws', 9999).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(AppError)
+    expect((error as AppError).code).toBe('review.issue_missing')
+  })
+
+  test('issue 评论走 REST issues/:n/comments，读得到头像且 kind 固定 comment', async () => {
+    const { service } = serviceOf([
+      restWhen('GET', '/issues/5/comments', [
+        {
+          id: 31,
+          user: { login: 'bob', avatar_url: 'https://avatars.example/u/bob' },
+          body: '我也遇到了',
+          created_at: '2026-09-04T00:00:00Z',
+        },
+      ]),
+    ])
+    const comments = await service.issueComments('D:\ws', 5)
+    expect(comments).toEqual([
+      {
+        id: '31',
+        kind: 'comment',
+        author: 'bob',
+        avatarUrl: 'https://avatars.example/u/bob',
+        body: '我也遇到了',
+        createdAt: '2026-09-04T00:00:00Z',
+        reviewState: null,
+      },
+    ])
+  })
+})

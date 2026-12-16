@@ -10,6 +10,7 @@ export const reviewErrors = defineErrors('review', {
   github_unavailable: '读不到 GitHub：没装 gh，或还没登录',
   github_failed: 'GitHub 请求失败',
   pull_request_missing: '这个 pull request 已经不在了',
+  issue_missing: '这个议题已经不在了',
   merge_refused: 'GitHub 拒绝这次合并',
   no_composer: '当前页面没有可用的输入框',
   /* 撤销一轮的文件改动：这一轮没有可撤的账（或已经撤过）；以及「有文件在此期间被别人改过」。 */

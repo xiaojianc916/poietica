@@ -1,38 +1,29 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, Button, color, Icon, TextField } from '@poietica/design-system/nsh'
 import { Clipboard, effect, type JSX, signal, Text, View } from 'nsh'
 import { TextView } from 'nsh/base'
+import { PrAvatar } from './avatar'
+import {
+  type GithubIssueSummaryView,
+  type GithubPullSummaryView,
+  type GithubRepositoryView,
+  isNarrowReview,
+  mergeReviewEntries,
+  type PrFilter,
+  type ReviewEntry,
+  reviewCounts,
+  visibleReviewEntries,
+} from './pr-list'
+
+export type { GithubIssueSummaryView, GithubPullSummaryView, GithubRepositoryView }
 
 /*
  * 代码审查整页（照 review/src/ui 的 pr-page / pr-sidebar / pr-detail / pr-info 与三份 CSS）：
- * 左列表（标题 + 搜索药丸 + 三档过滤 + PR 行）/ 中详情（三个标签 + 状态胶囊 + 标题/meta + 正文 + 评论 + 输入条）/
+ * 左列表（标题 + 搜索药丸 + 三档过滤 + PR/issue 行）/ 中详情（三个标签 + 状态胶囊 + 标题/meta + 正文 + 评论 + 输入条）/
  * 右信息栏（动作行 + 合并状态 / 评论 / 评审 / 检查四节）。
  *
- * 三栏同一块地色，不画左右分割线；右栏在窄窗折下去（nsh 侧用容器宽度判断）。
+ * 三栏同一块地色，不画左右分割线；右栏在窄窗折下去（页面宽度 <= 1120，与旧版容器查询同值）。
  * 纯展示数据来自 `github.*` 契约，写入口只有：草稿/可评审、合并、评论。
  */
-
-export interface GithubRepositoryView {
-  readonly owner: string
-  readonly name: string
-  readonly fullName: string
-  readonly url: string
-}
-
-export interface GithubPullSummaryView {
-  readonly number: number
-  readonly title: string
-  readonly state: 'open' | 'merged' | 'closed'
-  readonly draft: boolean
-  readonly author: string
-  readonly avatarUrl: string | null
-  readonly createdAt: string
-  readonly updatedAt: string
-  readonly mergedAt: string | null
-  readonly headBranch: string
-  readonly baseBranch: string
-  readonly mergeStatus: 'clean' | 'conflicting' | 'blocked' | 'behind' | 'draft' | 'unknown'
-  readonly url: string
-}
 
 export interface GithubPullView extends GithubPullSummaryView {
   readonly additions: number
@@ -50,6 +41,12 @@ export interface GithubPullView extends GithubPullSummaryView {
   }[]
 }
 
+export interface GithubIssueView extends GithubIssueSummaryView {
+  readonly body: string
+  readonly labels: readonly string[]
+  readonly comments: number
+}
+
 export interface GithubCommentView {
   readonly id: string
   readonly kind: 'comment' | 'review'
@@ -64,7 +61,6 @@ export interface ReviewCore {
   request<T>(method: string, params?: unknown): Promise<T>
 }
 
-type PrFilter = 'all' | 'prs' | 'issues'
 type PrTab = 'summary' | 'changes' | 'timeline'
 
 const FILTERS: readonly { readonly label: string; readonly value: PrFilter }[] = [
@@ -83,17 +79,26 @@ const REVIEW_WORD: Readonly<Record<'approved' | 'changes_requested' | 'review_re
   none: '没有评审',
 }
 
+function entryKey(entry: Pick<ReviewEntry, 'kind' | 'number'>): string {
+  return `${entry.kind}:${String(entry.number)}`
+}
+
 export class PrSession {
   readonly availability = signal<{ readonly available: boolean; readonly reason: string | null } | null>(null)
   readonly repository = signal<GithubRepositoryView | null>(null)
   readonly pulls = signal<readonly GithubPullSummaryView[] | null>(null)
+  readonly issues = signal<readonly GithubIssueSummaryView[] | null>(null)
   readonly pull = signal<GithubPullView | null>(null)
+  readonly issue = signal<GithubIssueView | null>(null)
   readonly comments = signal<readonly GithubCommentView[] | null>(null)
+  readonly issueComments = signal<readonly GithubCommentView[] | null>(null)
   readonly failure = signal<string | null>(null)
   readonly busy = signal(false)
   readonly #core: ReviewCore
   #workspaceId: string | null = null
   #closed = false
+  #pullRequest = 0
+  #issueRequest = 0
 
   constructor(core: ReviewCore) {
     this.#core = core
@@ -106,46 +111,84 @@ export class PrSession {
   setWorkspace(workspaceId: string): void {
     if (this.#workspaceId === workspaceId) return
     this.#workspaceId = workspaceId
+    this.#pullRequest = 0
+    this.#issueRequest = 0
     this.pull.set(null)
+    this.issue.set(null)
     this.comments.set(null)
+    this.issueComments.set(null)
     this.pulls.set(null)
+    this.issues.set(null)
   }
 
   async loadList(): Promise<void> {
     const workspaceId = this.#workspaceId
     if (workspaceId === null) return
     try {
-      const [availability, listing] = await Promise.all([
+      const [availability, pullListing, issueListing] = await Promise.all([
         this.#core.request<{ available: boolean; reason: string | null }>('github.availability'),
         this.#core.request<{ repository: GithubRepositoryView | null; pulls: readonly GithubPullSummaryView[] }>(
           'github.pullRequests',
           { workspaceId },
         ),
+        this.#core.request<{ repository: GithubRepositoryView | null; issues: readonly GithubIssueSummaryView[] }>(
+          'github.issues',
+          { workspaceId },
+        ),
       ])
       if (this.#closed) return
       this.availability.set(availability)
-      this.repository.set(listing.repository)
-      this.pulls.set(listing.pulls)
+      this.repository.set(pullListing.repository ?? issueListing.repository)
+      this.pulls.set(pullListing.pulls)
+      this.issues.set(issueListing.issues)
       this.failure.set(null)
     } catch (error) {
       if (!this.#closed) this.failure.set(messageOf(error))
     }
   }
 
-  async open(number: number): Promise<void> {
+  async openPull(number: number): Promise<void> {
     const workspaceId = this.#workspaceId
     if (workspaceId === null) return
+    const request = ++this.#pullRequest
+    this.issue.set(null)
+    this.issueComments.set(null)
     try {
       const [detail, comments] = await Promise.all([
         this.#core.request<{ pull: GithubPullView }>('github.pullRequest', { workspaceId, number }),
         this.#core.request<{ comments: readonly GithubCommentView[] }>('github.comments', { workspaceId, number }),
       ])
-      if (this.#closed) return
+      if (this.#closed || request !== this.#pullRequest) return
       this.pull.set(detail.pull)
       this.comments.set(comments.comments)
       this.failure.set(null)
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed && request === this.#pullRequest) this.failure.set(messageOf(error))
+    }
+  }
+
+  /** 旧入口名保留：只认 PR 编号。 */
+  open(number: number): Promise<void> {
+    return this.openPull(number)
+  }
+
+  async openIssue(number: number): Promise<void> {
+    const workspaceId = this.#workspaceId
+    if (workspaceId === null) return
+    const request = ++this.#issueRequest
+    this.pull.set(null)
+    this.comments.set(null)
+    try {
+      const [detail, comments] = await Promise.all([
+        this.#core.request<{ issue: GithubIssueView }>('github.issue', { workspaceId, number }),
+        this.#core.request<{ comments: readonly GithubCommentView[] }>('github.issueComments', { workspaceId, number }),
+      ])
+      if (this.#closed || request !== this.#issueRequest) return
+      this.issue.set(detail.issue)
+      this.issueComments.set(comments.comments)
+      this.failure.set(null)
+    } catch (error) {
+      if (!this.#closed && request === this.#issueRequest) this.failure.set(messageOf(error))
     }
   }
 
@@ -156,7 +199,7 @@ export class PrSession {
     this.busy.set(true)
     try {
       await this.#core.request('github.setDraft', { workspaceId, number: pull.number, draft })
-      await this.open(pull.number)
+      await this.openPull(pull.number)
       await this.loadList()
     } catch (error) {
       if (!this.#closed) this.failure.set(messageOf(error))
@@ -172,7 +215,7 @@ export class PrSession {
     this.busy.set(true)
     try {
       await this.#core.request('github.mergePullRequest', { workspaceId, number: pull.number, method })
-      await this.open(pull.number)
+      await this.openPull(pull.number)
       await this.loadList()
     } catch (error) {
       if (!this.#closed) this.failure.set(messageOf(error))
@@ -183,12 +226,18 @@ export class PrSession {
 
   async comment(body: string): Promise<void> {
     const workspaceId = this.#workspaceId
-    const pull = this.pull()
-    if (workspaceId === null || pull === null || body.trim() === '') return
+    const activePull = this.pull()
+    const activeIssue = this.issue()
+    const target = activePull ?? activeIssue
+    if (workspaceId === null || target === null || body.trim() === '') return
     this.busy.set(true)
     try {
-      await this.#core.request('github.comment', { workspaceId, number: pull.number, body })
-      await this.open(pull.number)
+      await this.#core.request('github.comment', { workspaceId, number: target.number, body })
+      if (activeIssue !== null) {
+        await this.openIssue(activeIssue.number)
+      } else {
+        await this.openPull(target.number)
+      }
     } catch (error) {
       if (!this.#closed) this.failure.set(messageOf(error))
     } finally {
@@ -207,32 +256,30 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
   const session = props.session
   const filter = signal<PrFilter>('all')
   const query = signal('')
-  const selected = signal<number | null>(null)
+  const selected = signal<string | null>(null)
   const tab = signal<PrTab>('summary')
   const draft = signal('')
+  const width = signal<number | null>(null)
 
   effect(() => {
     void session.loadList()
   })
 
   const busy = () => session.busy()
-  const visible = () => {
-    const needle = query().trim().toLowerCase()
-    return (session.pulls() ?? []).filter((pull) => {
-      if (filter() === 'prs' && pull.title.toLowerCase().startsWith('issue')) return false
-      if (needle === '') return true
-      return pull.title.toLowerCase().includes(needle) || String(pull.number).includes(needle)
-    })
-  }
-  const counts = () => {
-    const all = (session.pulls() ?? []).length
-    return { all, prs: all, issues: 0 }
-  }
+  const entries = () => mergeReviewEntries(session.pulls() ?? [], session.issues() ?? [])
+  const visible = () => visibleReviewEntries(entries(), filter(), query(), session.repository())
+  const counts = () => reviewCounts(session.pulls(), session.issues())
+  const narrow = () => isNarrowReview(width())
 
-  const pick = (number: number) => {
-    selected.set(number)
-    tab.set('summary')
-    void session.open(number)
+  const pick = (entry: ReviewEntry) => {
+    selected.set(entryKey(entry))
+    draft.set('')
+    if (entry.kind === 'pull') {
+      tab.set('summary')
+      void session.openPull(entry.number)
+    } else {
+      void session.openIssue(entry.number)
+    }
   }
 
   const sendToAgent = () => {
@@ -246,6 +293,7 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
   return (
     <View
       testID="review-page"
+      onLayout={(event) => width.set(event.bounds.size.width)}
       style={{ flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: color('cp-ground') }}
     >
       <PrSidebar
@@ -262,51 +310,67 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
       />
 
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 34, paddingHorizontal: 12 }}>
-          <Each of={TABS} key="index">
-            {(entry) => (
-              <View
-                role="button"
-                accessibilityLabel={TAB_LABEL[entry()]}
-                accessibilityState={{ selected: tab() === entry() }}
-                onPress={() => tab.set(entry())}
-                hoverStyle={{ backgroundColor: color('accent') }}
-                style={{
-                  height: 24,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 6,
-                  backgroundColor: tab() === entry() ? color('accent') : 'transparent',
-                }}
-              >
-                <Text
+        {session.issue() === null ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 34, paddingHorizontal: 12 }}>
+            <Each of={TABS} key="index">
+              {(entry) => (
+                <View
+                  role="button"
+                  accessibilityLabel={TAB_LABEL[entry()]}
+                  accessibilityState={{ selected: tab() === entry() }}
+                  onPress={() => tab.set(entry())}
+                  hoverStyle={{ backgroundColor: color('accent') }}
                   style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    color: tab() === entry() ? color('foreground') : color('muted-foreground'),
+                    height: 24,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 10,
+                    borderRadius: 6,
+                    backgroundColor: tab() === entry() ? color('accent') : 'transparent',
                   }}
                 >
-                  {TAB_LABEL[entry()]}
-                </Text>
-                {entry() === 'changes' && session.pull() !== null ? (
-                  <>
-                    <Text style={{ fontSize: 12, lineHeight: 16, color: color('success') }}>
-                      {`+${String(session.pull()?.additions ?? 0)}`}
-                    </Text>
-                    <Text style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}>
-                      {`−${String(session.pull()?.deletions ?? 0)}`}
-                    </Text>
-                  </>
-                ) : null}
-              </View>
-            )}
-          </Each>
-        </View>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: tab() === entry() ? color('foreground') : color('muted-foreground'),
+                    }}
+                  >
+                    {TAB_LABEL[entry()]}
+                  </Text>
+                  {entry() === 'changes' && session.pull() !== null ? (
+                    <>
+                      <Text style={{ fontSize: 12, lineHeight: 16, color: color('success') }}>
+                        {`+${String(session.pull()?.additions ?? 0)}`}
+                      </Text>
+                      <Text style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}>
+                        {`−${String(session.pull()?.deletions ?? 0)}`}
+                      </Text>
+                    </>
+                  ) : null}
+                </View>
+              )}
+            </Each>
+          </View>
+        ) : null}
 
         <View style={{ flex: 1, minHeight: 0 }}>
-          {session.pull() === null ? (
+          {session.issue() !== null ? (
+            <IssueBody
+              issue={() => session.issue() ?? emptyIssue()}
+              comments={() => session.issueComments()}
+              draft={draft}
+              busy={busy}
+              repositoryName={() => session.repository()?.name ?? null}
+              onDraft={(value) => draft.set(value)}
+              onComment={() => {
+                const text = draft()
+                draft.set('')
+                void session.comment(text)
+              }}
+            />
+          ) : session.pull() === null ? (
             <Blank title="选择一条 pull request" detail="从列表里选一条，在这里审查。" />
           ) : (
             <PullBody
@@ -327,21 +391,23 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
         </View>
       </View>
 
-      <PrInfoColumn
-        pull={() => session.pull()}
-        comments={() => session.comments()}
-        busy={busy}
-        onMerge={(method) => void session.merge(method)}
-        onCopyLink={() => {
-          const pull = session.pull()
-          if (pull !== null) copyText(pull.url)
-        }}
-        onOpenExternal={() => {
-          const pull = session.pull()
-          if (pull !== null) props.onOpenExternal(pull.url)
-        }}
-        onSendToAgent={sendToAgent}
-      />
+      {!narrow() && session.issue() === null ? (
+        <PrInfoColumn
+          pull={() => session.pull()}
+          comments={() => session.comments()}
+          busy={busy}
+          onMerge={(method) => void session.merge(method)}
+          onCopyLink={() => {
+            const pull = session.pull()
+            if (pull !== null) copyText(pull.url)
+          }}
+          onOpenExternal={() => {
+            const pull = session.pull()
+            if (pull !== null) props.onOpenExternal(pull.url)
+          }}
+          onSendToAgent={sendToAgent}
+        />
+      ) : null}
 
       {session.failure() === null ? null : (
         <View
@@ -370,20 +436,20 @@ function PrSidebar(props: {
   readonly filter: () => PrFilter
   readonly query: () => string
   readonly busy: () => boolean
-  readonly selected: () => number | null
-  readonly rows: () => readonly GithubPullSummaryView[]
+  readonly selected: () => string | null
+  readonly rows: () => readonly ReviewEntry[]
   readonly onFilter: (filter: PrFilter) => void
   readonly onQuery: (value: string) => void
   readonly onRefresh: () => void
-  readonly onPick: (number: number) => void
+  readonly onPick: (entry: ReviewEntry) => void
 }) {
   return (
     <View testID="pr-sidebar" style={{ width: 320, flexShrink: 0, minHeight: 0 }}>
       <SidebarHead
-        counts={props.counts()}
-        filter={props.filter()}
-        query={props.query()}
-        busy={props.busy()}
+        counts={props.counts}
+        filter={props.filter}
+        query={props.query}
+        busy={props.busy}
         onFilter={props.onFilter}
         onQuery={props.onQuery}
         onRefresh={props.onRefresh}
@@ -400,12 +466,12 @@ function PrSidebar(props: {
               </Text>
             </View>
           ) : (
-            <Each of={props.rows()} key={(pull) => String(pull.number)}>
-              {(pull) => (
-                <PullRow
-                  pull={pull()}
-                  selected={props.selected() === pull().number}
-                  onPress={() => props.onPick(pull().number)}
+            <Each of={props.rows()} key={(entry) => entryKey(entry)}>
+              {(entry) => (
+                <ReviewRow
+                  entry={entry}
+                  selected={() => props.selected() === entryKey(entry())}
+                  onPress={() => props.onPick(entry())}
                 />
               )}
             </Each>
@@ -478,14 +544,15 @@ function PrInfoColumn(props: {
 }
 
 function SidebarHead(props: {
-  readonly counts: { readonly all: number; readonly prs: number; readonly issues: number }
-  readonly filter: PrFilter
-  readonly query: string
-  readonly busy: boolean
+  readonly counts: () => { readonly all: number; readonly prs: number; readonly issues: number }
+  readonly filter: () => PrFilter
+  readonly query: () => string
+  readonly busy: () => boolean
   readonly onFilter: (filter: PrFilter) => void
   readonly onQuery: (value: string) => void
   readonly onRefresh: () => void
 }) {
+  const narrowed = () => props.query() !== '' || props.filter() !== 'all'
   return (
     <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 }}>
       <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -515,7 +582,7 @@ function SidebarHead(props: {
         >
           <Each of={FILTERS} key={(tab) => tab.value}>
             {(tab) => (
-              <AppMenuItem checked={props.filter === tab().value} onSelect={() => props.onFilter(tab().value)}>
+              <AppMenuItem checked={props.filter() === tab().value} onSelect={() => props.onFilter(tab().value)}>
                 <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{tab().label}</Text>
               </AppMenuItem>
             )}
@@ -533,11 +600,11 @@ function SidebarHead(props: {
             </View>
           }
         >
-          <AppMenuItem disabled={props.busy} onSelect={props.onRefresh}>
+          <AppMenuItem disabled={props.busy()} onSelect={props.onRefresh}>
             <Icon name="RefreshCw" color={color('muted-foreground')} size={14} />
             <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>刷新</Text>
           </AppMenuItem>
-          {props.query === '' && props.filter === 'all' ? null : (
+          {narrowed() ? (
             <>
               <AppMenuSeparator />
               <AppMenuItem
@@ -550,7 +617,7 @@ function SidebarHead(props: {
                 <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>清除筛选</Text>
               </AppMenuItem>
             </>
-          )}
+          ) : null}
         </AppMenu>
       </View>
 
@@ -573,13 +640,13 @@ function SidebarHead(props: {
         <View style={{ flex: 1, minWidth: 0 }}>
           <TextField
             testID="pr-search"
-            value={props.query}
+            value={props.query()}
             placeholder="搜索或粘贴 PR 链接"
             onChange={props.onQuery}
             style={{ minHeight: 24, paddingVertical: 0, borderWidth: 0, backgroundColor: 'transparent' }}
           />
         </View>
-        {props.query === '' ? null : (
+        {props.query() === '' ? null : (
           <View
             role="button"
             accessibilityLabel="清除搜索"
@@ -591,57 +658,69 @@ function SidebarHead(props: {
         )}
       </View>
 
-      <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        <Each of={FILTERS} key={(tab) => tab.value}>
-          {(tab) => (
-            <View
-              role="button"
-              accessibilityLabel={`${tab().label}, ${String(props.counts[tab().value])}`}
-              accessibilityState={{ selected: props.filter === tab().value }}
-              onPress={() => props.onFilter(tab().value)}
-              hoverStyle={{ backgroundColor: color('accent') }}
-              style={{
-                height: 20,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 6,
-                borderRadius: 6,
-                backgroundColor: props.filter === tab().value ? color('accent') : 'transparent',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  lineHeight: 15,
-                  color: props.filter === tab().value ? color('foreground') : color('muted-foreground'),
-                }}
-              >
-                {tab().label}
-              </Text>
-              <Text style={{ fontSize: 11, lineHeight: 15, opacity: 0.7, color: color('muted-foreground') }}>
-                {String(props.counts[tab().value])}
-              </Text>
-            </View>
-          )}
-        </Each>
-      </View>
+      <FilterTabs counts={props.counts} filter={props.filter} onFilter={props.onFilter} />
     </View>
   )
 }
 
-function PullRow(props: {
-  readonly pull: GithubPullSummaryView
-  readonly selected: boolean
+/* 三档过滤：短标签 + 紧随其后的计数；计数跟着已加载的 PR / issue 名单走。 */
+function FilterTabs(props: {
+  readonly counts: () => { readonly all: number; readonly prs: number; readonly issues: number }
+  readonly filter: () => PrFilter
+  readonly onFilter: (filter: PrFilter) => void
+}) {
+  return (
+    <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      <Each of={FILTERS} key={(tab) => tab.value}>
+        {(tab) => (
+          <View
+            role="button"
+            accessibilityLabel={`${tab().label}, ${String(props.counts()[tab().value])}`}
+            accessibilityState={{ selected: props.filter() === tab().value }}
+            onPress={() => props.onFilter(tab().value)}
+            hoverStyle={{ backgroundColor: color('accent') }}
+            style={{
+              height: 20,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 6,
+              borderRadius: 6,
+              backgroundColor: props.filter() === tab().value ? color('accent') : 'transparent',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                lineHeight: 15,
+                color: props.filter() === tab().value ? color('foreground') : color('muted-foreground'),
+              }}
+            >
+              {tab().label}
+            </Text>
+            <Text style={{ fontSize: 11, lineHeight: 15, opacity: 0.7, color: color('muted-foreground') }}>
+              {String(props.counts()[tab().value])}
+            </Text>
+          </View>
+        )}
+      </Each>
+    </View>
+  )
+}
+
+function ReviewRow(props: {
+  readonly entry: () => ReviewEntry
+  readonly selected: () => boolean
   readonly onPress: () => void
 }) {
-  const presentation = stateOf(props.pull)
+  const view = () => stateViewOf(props.entry())
+  const entry = (): ReviewEntry => props.entry()
   return (
     <View
-      testID={`pr-row-${String(props.pull.number)}`}
+      testID={entry().kind === 'pull' ? `pr-row-${String(entry().number)}` : `issue-row-${String(entry().number)}`}
       role="button"
-      accessibilityLabel={`#${String(props.pull.number)} ${props.pull.title}`}
-      accessibilityState={{ selected: props.selected }}
+      accessibilityLabel={`#${String(entry().number)} ${entry().title}`}
+      accessibilityState={{ selected: props.selected() }}
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: color('accent') }}
       style={{
@@ -651,24 +730,32 @@ function PullRow(props: {
         paddingLeft: 12,
         paddingRight: 4,
         borderRadius: 8,
-        backgroundColor: props.selected ? color('accent') : 'transparent',
+        backgroundColor: props.selected() ? color('accent') : 'transparent',
       }}
     >
       <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', numberOfLines: 2, color: color('foreground') }}>
-        {props.pull.title}
+        {entry().title}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon name={presentation.icon} color={presentation.tone} size={14} />
+        <Icon name={view().icon} color={view().tone} size={14} />
+        <PrAvatar
+          login={entry().author}
+          url={entry().avatarUrl}
+          size="sm"
+          testID={
+            entry().kind === 'pull' ? `pr-avatar-${String(entry().number)}` : `issue-avatar-${String(entry().number)}`
+          }
+        />
         <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
-          {props.pull.author}
+          {entry().author}
         </Text>
         <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>·</Text>
         <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
-          {relativeTime(props.pull.createdAt)}
+          {relativeTime(entry().createdAt)}
         </Text>
         <View style={{ flex: 1 }} />
         <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.8, color: color('muted-foreground') }}>
-          {`#${String(props.pull.number)}`}
+          {`#${String(entry().number)}`}
         </Text>
       </View>
     </View>
@@ -734,9 +821,25 @@ function PullBody(props: {
           >
             {props.pull.title}
           </Text>
-          <Text style={{ marginTop: 12, fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
-            {`${props.pull.author} · ${relativeTimeAgo(props.pull.createdAt)} · ${props.pull.headBranch} → ${props.pull.baseBranch}`}
-          </Text>
+          <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <PrAvatar
+              login={props.pull.author}
+              url={props.pull.avatarUrl}
+              size="sm"
+              testID={`pr-detail-avatar-${String(props.pull.number)}`}
+            />
+            <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: color('foreground') }}>
+              {props.pull.author}
+            </Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>·</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+              {relativeTimeAgo(props.pull.createdAt)}
+            </Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>·</Text>
+            <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, numberOfLines: 1, color: color('muted-foreground') }}>
+              {`${props.pull.headBranch} → ${props.pull.baseBranch}`}
+            </Text>
+          </View>
 
           {props.tab === 'summary' ? <SummaryTab pull={props.pull} comments={props.comments} /> : null}
           {props.tab === 'changes' ? <ChangesTab pull={props.pull} /> : null}
@@ -812,7 +915,7 @@ function SummaryTab(props: { readonly pull: GithubPullView; readonly comments: r
           </Text>
         ) : (
           <Each of={props.comments} key={(comment) => comment.id}>
-            {(comment) => <CommentCard comment={comment()} />}
+            {(comment) => <CommentCard comment={comment} />}
           </Each>
         )}
       </View>
@@ -852,15 +955,15 @@ function TimelineTab(props: { readonly comments: readonly GithubCommentView[] | 
         <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>暂无动态</Text>
       ) : (
         <Each of={props.comments} key={(comment) => comment.id}>
-          {(comment) => <CommentCard comment={comment()} />}
+          {(comment) => <CommentCard comment={comment} />}
         </Each>
       )}
     </View>
   )
 }
 
-function CommentCard(props: { readonly comment: GithubCommentView }) {
-  const word = props.comment.reviewState === null ? '' : REVIEW_WORD[props.comment.reviewState]
+function CommentCard(props: { readonly comment: () => GithubCommentView }) {
+  const word = () => (props.comment().reviewState === null ? '' : REVIEW_WORD[props.comment().reviewState ?? 'none'])
   return (
     <View
       style={{
@@ -871,35 +974,176 @@ function CommentCard(props: { readonly comment: GithubCommentView }) {
         backgroundColor: color('surface'),
       }}
     >
-      <View
-        style={{
-          width: 24,
-          height: 24,
-          borderRadius: 999,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: color('accent'),
-        }}
-      >
-        <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '600', color: color('foreground') }}>
-          {props.comment.author.slice(0, 1).toUpperCase()}
-        </Text>
-      </View>
+      <PrAvatar
+        login={props.comment().author}
+        url={props.comment().avatarUrl}
+        size="md"
+        testID={`comment-avatar-${props.comment().id}`}
+      />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: color('foreground') }}>
-            {props.comment.author}
+            {props.comment().author}
           </Text>
           <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
-            {relativeTime(props.comment.createdAt)}
+            {relativeTime(props.comment().createdAt)}
           </Text>
-          {word === '' ? null : (
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>{`· ${word}`}</Text>
+          {word() === '' ? null : (
+            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>{`· ${word()}`}</Text>
           )}
         </View>
-        {props.comment.body.trim() === '' ? null : (
-          <TextView markdown={props.comment.body} selectable styles={proseStyles()} />
+        {props.comment().body.trim() === '' ? null : (
+          <TextView markdown={props.comment().body} selectable styles={proseStyles()} />
         )}
+      </View>
+    </View>
+  )
+}
+
+function IssueBody(props: {
+  readonly issue: () => GithubIssueView
+  readonly comments: () => readonly GithubCommentView[] | null
+  readonly draft: () => string
+  readonly busy: () => boolean
+  readonly repositoryName: () => string | null
+  readonly onDraft: (value: string) => void
+  readonly onComment: () => void
+}) {
+  const presentation = (): StateView => issueStateOf(props.issue())
+  const commentCount = (): number => props.comments()?.length ?? props.issue().comments
+  return (
+    <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 832,
+            alignSelf: 'center',
+            paddingHorizontal: 24,
+            paddingTop: 8,
+            paddingBottom: 64,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                height: 24,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 10,
+                borderRadius: 999,
+                backgroundColor: color('accent'),
+              }}
+            >
+              <Icon name={presentation().icon} color={presentation().tone} size={14} />
+              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: presentation().tone }}>
+                {presentation().label}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
+              {props.repositoryName() === null
+                ? `#${String(props.issue().number)}`
+                : `${props.repositoryName() ?? ''} #${String(props.issue().number)}`}
+            </Text>
+          </View>
+          <Text
+            style={{
+              marginTop: 12,
+              fontSize: 28,
+              lineHeight: 32,
+              fontWeight: '600',
+              letterSpacing: -0.4,
+              color: color('foreground'),
+            }}
+          >
+            {props.issue().title}
+          </Text>
+          <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <PrAvatar
+              login={props.issue().author}
+              url={props.issue().avatarUrl}
+              size="sm"
+              testID={`issue-detail-avatar-${String(props.issue().number)}`}
+            />
+            <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: color('foreground') }}>
+              {props.issue().author}
+            </Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>·</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+              {relativeTimeAgo(props.issue().createdAt)}
+            </Text>
+          </View>
+
+          <View style={{ marginTop: 16, gap: 12 }}>
+            {props.issue().body.trim() === '' ? (
+              <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>没有提供正文。</Text>
+            ) : (
+              <TextView markdown={props.issue().body} selectable styles={proseStyles()} />
+            )}
+            <View style={{ marginTop: 16, gap: 8 }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+                {`评论 ${String(commentCount())}`}
+              </Text>
+              {props.comments() === null ? (
+                <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>正在加载评论…</Text>
+              ) : commentCount() === 0 ? (
+                <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
+                  没有评论
+                </Text>
+              ) : (
+                <Each of={props.comments() ?? []} key={(comment) => comment.id}>
+                  {(comment) => <CommentCard comment={comment} />}
+                </Each>
+              )}
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingBottom: 12 }}>
+        <View style={{ width: '100%', maxWidth: 832, alignSelf: 'center' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              gap: 8,
+              padding: 8,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: color('border'),
+              backgroundColor: color('surface'),
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <TextField
+                testID="pr-comment"
+                multiline
+                value={props.draft()}
+                placeholder="留下评论"
+                style={{ minHeight: 38 }}
+                onChange={props.onDraft}
+              />
+            </View>
+            <View
+              testID="pr-comment-send"
+              role="button"
+              accessibilityLabel="发送评论"
+              onPress={props.draft().trim() === '' || props.busy() ? undefined : props.onComment}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: color('primary'),
+                opacity: props.draft().trim() === '' || props.busy() ? 0.4 : 1,
+              }}
+            >
+              <Icon name="ArrowUp" color={color('primary-foreground')} size={14} />
+            </View>
+          </View>
+        </View>
       </View>
     </View>
   )
@@ -919,7 +1163,7 @@ function InfoSection(props: { readonly label: string; readonly children: JSX.Ele
 }
 
 function MergeStatusLine(props: { readonly pull: GithubPullView }) {
-  const label = mergeStatusLabel(props.pull.mergeStatus)
+  const label = (): string => mergeStatusLabel(props.pull.mergeStatus)
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -928,7 +1172,7 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
           color={props.pull.mergeStatus === 'conflicting' ? color('destructive') : color('success')}
           size={16}
         />
-        <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('foreground') }}>{label}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('foreground') }}>{label()}</Text>
       </View>
       {props.pull.mergeStatus === 'conflicting' ? (
         <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>
@@ -941,40 +1185,48 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
 
 /* 传取值函数：子组件的函数体只跑一次，传快照会永远停在首帧（nsh 的渲染规则）。 */
 function CommentDigest(props: { readonly comments: () => readonly GithubCommentView[] | null }) {
-  const shown = (props.comments() ?? []).slice(0, 3)
-  if (props.comments() === null) {
-    return <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>正在读取…</Text>
-  }
-  if (shown.length === 0) {
-    return <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>没有评论</Text>
-  }
+  const shown = () => (props.comments() ?? []).slice(0, 3)
   return (
-    <Each of={shown} key={(comment) => comment.id}>
-      {(comment) => (
-        <View style={{ gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text style={{ fontSize: 13, lineHeight: 18.85, fontWeight: '500', color: color('foreground') }}>
-              {comment().author}
-            </Text>
-            <Text style={{ fontSize: 13, lineHeight: 18.85, opacity: 0.7, color: color('muted-foreground') }}>
-              {relativeTime(comment().createdAt)}
-            </Text>
-          </View>
-          {comment().body.trim() === '' ? null : (
-            <Text
-              style={{
-                fontSize: 12,
-                lineHeight: 16.8,
-                numberOfLines: 2,
-                color: color('muted-foreground'),
-              }}
-            >
-              {comment().body.replace(/\s+/gu, ' ').trim()}
-            </Text>
+    <If
+      when={props.comments() !== null}
+      else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>正在读取…</Text>}
+    >
+      {() => (
+        <If
+          when={shown().length > 0}
+          else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>没有评论</Text>}
+        >
+          {() => (
+            <Each of={shown()} key={(comment) => comment.id}>
+              {(comment) => (
+                <View style={{ gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                    <Text style={{ fontSize: 13, lineHeight: 18.85, fontWeight: '500', color: color('foreground') }}>
+                      {comment().author}
+                    </Text>
+                    <Text style={{ fontSize: 13, lineHeight: 18.85, opacity: 0.7, color: color('muted-foreground') }}>
+                      {relativeTime(comment().createdAt)}
+                    </Text>
+                  </View>
+                  {comment().body.trim() === '' ? null : (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 16.8,
+                        numberOfLines: 2,
+                        color: color('muted-foreground'),
+                      }}
+                    >
+                      {comment().body.replace(/\s+/gu, ' ').trim()}
+                    </Text>
+                  )}
+                </View>
+              )}
+            </Each>
           )}
-        </View>
+        </If>
       )}
-    </Each>
+    </If>
   )
 }
 
@@ -984,21 +1236,25 @@ function Checks(props: {
     readonly state: 'success' | 'failure' | 'pending' | 'neutral' | 'skipped'
   }[]
 }) {
-  const ordered = sortChecks(props.checks())
-  if (ordered.length === 0) {
-    return <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>没有检查项</Text>
-  }
+  const ordered = () => sortChecks(props.checks())
   return (
-    <Each of={ordered.slice(0, 6)} key={(check) => check.name}>
-      {(check) => (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-          <Icon name={checkIcon(check().state)} color={checkTone(check().state)} size={16} />
-          <Text style={{ flex: 1, fontSize: 13, lineHeight: 18.85, numberOfLines: 1, color: color('foreground') }}>
-            {check().name}
-          </Text>
-        </View>
+    <If
+      when={ordered().length > 0}
+      else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>没有检查项</Text>}
+    >
+      {() => (
+        <Each of={ordered().slice(0, 6)} key={(check) => check.name}>
+          {(check) => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+              <Icon name={checkIcon(check().state)} color={checkTone(check().state)} size={16} />
+              <Text style={{ flex: 1, fontSize: 13, lineHeight: 18.85, numberOfLines: 1, color: color('foreground') }}>
+                {check().name}
+              </Text>
+            </View>
+          )}
+        </Each>
       )}
-    </Each>
+    </If>
   )
 }
 
@@ -1104,6 +1360,15 @@ function stateOf(pull: GithubPullSummaryView): StateView {
   return { label: '已开启', tone: color('success'), icon: 'GitPullRequest' }
 }
 
+function issueStateOf(issue: GithubIssueSummaryView): StateView {
+  if (issue.state === 'closed') return { label: '已关闭', tone: color('muted-foreground'), icon: 'CircleSlash' }
+  return { label: '已开启', tone: color('success'), icon: 'CircleDot' }
+}
+
+function stateViewOf(entry: ReviewEntry): StateView {
+  return entry.kind === 'pull' ? stateOf(entry) : issueStateOf(entry)
+}
+
 function mergeStatusLabel(status: GithubPullView['mergeStatus']): string {
   switch (status) {
     case 'clean':
@@ -1171,6 +1436,23 @@ function proseStyles() {
     root: { fontSize: 14, lineHeight: 21 },
     paragraph: { marginTop: 0, marginBottom: 12 },
     codeBlock: { maxHeight: 420 },
+  }
+}
+
+function emptyIssue(): GithubIssueView {
+  return {
+    number: 0,
+    title: '',
+    state: 'open',
+    author: '',
+    avatarUrl: null,
+    createdAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+    closedAt: null,
+    url: '',
+    body: '',
+    labels: [],
+    comments: 0,
   }
 }
 

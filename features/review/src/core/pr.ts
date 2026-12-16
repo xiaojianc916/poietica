@@ -4,6 +4,8 @@ import type {
   GithubCheck,
   GithubCheckState,
   GithubComment,
+  GithubIssue,
+  GithubIssueSummary,
   GithubMergeMethod,
   GithubMergeStatus,
   GithubPullRequest,
@@ -42,6 +44,12 @@ export interface GithubService {
     includeClosed: boolean,
   ): Promise<{ repository: GithubRepository | null; pulls: readonly GithubPullSummary[] }>
   pullRequest(cwd: string, number: number): Promise<GithubPullRequest>
+  issues(
+    cwd: string,
+    includeClosed: boolean,
+  ): Promise<{ repository: GithubRepository | null; issues: readonly GithubIssueSummary[] }>
+  issue(cwd: string, number: number): Promise<GithubIssue>
+  issueComments(cwd: string, number: number): Promise<readonly GithubComment[]>
   comments(cwd: string, number: number): Promise<readonly GithubComment[]>
   comment(cwd: string, number: number, body: string): Promise<GithubComment>
   setDraft(cwd: string, number: number, draft: boolean): Promise<void>
@@ -65,6 +73,22 @@ interface RawCheckNode {
   readonly status?: string | null
   readonly context?: string | null
   readonly state?: string | null
+}
+
+export interface RawIssueNode {
+  /** GraphQL 的 issues 连接在部分版本里也会混进 pull request，按名字排掉。 */
+  readonly __typename?: string
+  readonly number: number
+  readonly title: string
+  readonly state?: string
+  readonly createdAt?: string
+  readonly updatedAt?: string
+  readonly closedAt?: string | null
+  readonly url?: string
+  readonly body?: string
+  readonly author?: RawAuthor | null
+  readonly comments?: { readonly totalCount?: number }
+  readonly labels?: { readonly nodes?: readonly { readonly name?: string }[] }
 }
 
 export interface RawPullNode {
@@ -128,6 +152,27 @@ const LIST_QUERY = `query($owner: String!, $name: String!, $states: [PullRequest
 const ONE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) { ${PULL_FIELDS} }
+  }
+}`
+
+const ISSUE_LIST_FIELDS = `__typename number title state createdAt updatedAt closedAt url author { login avatarUrl }`
+
+const ISSUE_DETAIL_FIELDS = `
+  ${ISSUE_LIST_FIELDS}
+  body labels(first: 20) { nodes { name } } comments { totalCount }
+`
+
+const ISSUE_LIST_QUERY = `query($owner: String!, $name: String!, $states: [IssueState!]) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 50, states: $states, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes { ${ISSUE_LIST_FIELDS} }
+    }
+  }
+}`
+
+const ISSUE_ONE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) { ${ISSUE_DETAIL_FIELDS} }
   }
 }`
 
@@ -244,7 +289,9 @@ function countsOf(node: RawPullNode): {
   }
 }
 
-function labelsOf(node: RawPullNode): readonly string[] {
+function labelsOf(node: {
+  readonly labels?: { readonly nodes?: readonly { readonly name?: string }[] }
+}): readonly string[] {
   return (node.labels?.nodes ?? []).flatMap((label) =>
     label.name === undefined || label.name === '' ? [] : [label.name],
   )
@@ -266,6 +313,34 @@ export function toSummary(node: RawPullNode): GithubPullSummary {
     baseBranch: node.baseRefName ?? '',
     mergeStatus: mergeStatusOf(node),
     url: node.url ?? '',
+  }
+}
+
+function issueStateOf(state: string | undefined): 'open' | 'closed' {
+  return state === 'CLOSED' ? 'closed' : 'open'
+}
+
+/** issue 列表那一行：只取列表要的字段，正文留给打开时。 */
+export function toIssueSummary(node: RawIssueNode): GithubIssueSummary {
+  return {
+    number: node.number,
+    title: node.title,
+    state: issueStateOf(node.state),
+    author: node.author?.login ?? 'ghost',
+    avatarUrl: node.author?.avatarUrl ?? null,
+    createdAt: node.createdAt ?? '',
+    updatedAt: node.updatedAt ?? '',
+    closedAt: node.closedAt ?? null,
+    url: node.url ?? '',
+  }
+}
+
+export function toIssue(node: RawIssueNode): GithubIssue {
+  return {
+    ...toIssueSummary(node),
+    body: node.body ?? '',
+    labels: [...labelsOf(node)],
+    comments: node.comments?.totalCount ?? 0,
   }
 }
 
@@ -448,6 +523,44 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
         throw new AppError(reviewErrors.pull_request_missing, `这个仓库里没有 #${String(number)}`, { number })
       }
       return toPull(node)
+    },
+
+    async issues(cwd, includeClosed) {
+      const repository = await repositoryOf(cwd)
+      if (repository === null) {
+        return { repository: null, issues: [] }
+      }
+      const data = await client.graphql<{
+        readonly repository?: { readonly issues?: { readonly nodes?: readonly RawIssueNode[] } }
+      }>(ISSUE_LIST_QUERY, {
+        owner: repository.owner,
+        name: repository.name,
+        states: includeClosed ? ['OPEN', 'CLOSED'] : ['OPEN'],
+      })
+      const nodes = (data.repository?.issues?.nodes ?? []).filter((node) => node.__typename !== 'PullRequest')
+      return { repository, issues: nodes.map(toIssueSummary) }
+    },
+
+    async issue(cwd, number) {
+      const repository = await requireRepository(cwd, number)
+      const data = await client.graphql<{ readonly repository?: { readonly issue?: RawIssueNode | null } }>(
+        ISSUE_ONE_QUERY,
+        { owner: repository.owner, name: repository.name, number },
+      )
+      const node = data.repository?.issue
+      if (node === undefined || node === null) {
+        throw new AppError(reviewErrors.issue_missing, `这个仓库里没有 #${String(number)}`, { number })
+      }
+      return toIssue(node)
+    },
+
+    async issueComments(cwd, number) {
+      const repository = await requireRepository(cwd, number)
+      const comments = await client.rest<readonly RawComment[]>(
+        'GET',
+        `${pathOf(repository)}/issues/${String(number)}/comments?per_page=100`,
+      )
+      return comments.map((raw) => toComment(raw, 'comment'))
     },
 
     async comments(cwd, number) {
