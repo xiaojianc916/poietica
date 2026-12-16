@@ -26,6 +26,8 @@ export interface TextFieldProps {
   accessibilityLabel?: string
   onChange?: (value: string) => void
   onSubmit?: () => void
+  onFocus?: () => void
+  onBlur?: () => void
   onCompositionChange?: (event: { composing: boolean; text: string }) => void
 }
 
@@ -48,6 +50,7 @@ export function TextField(props: TextFieldProps) {
       >
         {props.leading}
         <Input
+          ref={props.inputRef}
           value={props.value}
           defaultValue={props.defaultValue}
           placeholder={props.placeholder}
@@ -58,6 +61,8 @@ export function TextField(props: TextFieldProps) {
           accessibilityLabel={props.accessibilityLabel}
           onChange={(event) => props.onChange?.(event.value)}
           onSubmit={() => props.onSubmit?.()}
+          onFocus={props.onFocus}
+          onBlur={props.onBlur}
           style={[
             {
               flex: 1,
@@ -95,6 +100,8 @@ export function TextField(props: TextFieldProps) {
       accessibilityLabel={props.accessibilityLabel}
       onChange={(event) => props.onChange?.(event.value)}
       onSubmit={() => props.onSubmit?.()}
+      onFocus={props.onFocus}
+      onBlur={props.onBlur}
       onCompositionChange={props.onCompositionChange}
       style={[
         {

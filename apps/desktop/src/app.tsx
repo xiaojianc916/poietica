@@ -13,7 +13,7 @@ import {
 } from '@poietica/feature-conversation/ui-nsh'
 import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxiliary'
-import { SkillsPage } from '@poietica/feature-extensions/ui-nsh'
+import { SkillDocumentPane, SkillsPage } from '@poietica/feature-extensions/ui-nsh'
 import { McpPage } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
 import { FilesViewerPanel } from '@poietica/feature-files/ui-nsh/viewer'
@@ -36,7 +36,19 @@ import { UsagePage } from '@poietica/feature-usage/ui-nsh'
 import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui-nsh'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui-nsh'
 import { Dock, type DockTabItem, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench/nsh'
-import { appInfo, effect, fpsEnabled, keymap, Notifications, openUrl, setFpsEnabled, signal, Text, View } from 'nsh'
+import {
+  appInfo,
+  effect,
+  fpsEnabled,
+  type JSX,
+  keymap,
+  Notifications,
+  openUrl,
+  setFpsEnabled,
+  signal,
+  Text,
+  View,
+} from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { NativeDialog } from 'poietica-native'
@@ -236,14 +248,17 @@ export function PoieticaApp() {
         }
         main={mainOf(data, browsers)}
         /*
-         * 坞与开关都只在**对话页**出现（DOM 的 ConversationAuxiliaryToggle 判据是路由
-         * conversation.thread；入口页还没有线程，也就没有右坞）。坞始终挂载（收起只是列宽到 0、
-         * 内容被裁），开合才不重排、滚动位置也不丢。
+         * 对话页的坞只在有对话时出现；设置页的坞按页分账（技能页把 SKILL.md 开成一格，
+         * 没有标签条 / 启动器 / 全屏，见 legacy SettingsDock）。
          */
-        dock={data.activeThreadId() === null ? undefined : dockOf(data, terminals, browsers)}
-        dockOpen={data.dockOpen()}
-        dockFullscreen={data.dockFullscreen()}
-        dockToggle={data.activeThreadId() !== null}
+        dock={dockFor(data, terminals, browsers)}
+        dockOpen={dockOpenFor(data)}
+        dockFullscreen={dockFullscreenFor(data)}
+        dockToggle={data.surface() !== 'settings' && data.activeThreadId() !== null}
+        onCloseDock={() => {
+          if (data.surface() === 'settings') data.closeSkillsDock()
+          else data.closeDock()
+        }}
         onToggleDock={() => data.toggleDock()}
       />
       <WorkspaceDialog
@@ -764,8 +779,33 @@ function skillsOf(data: AppData) {
       session={session}
       pickDirectory={() => NativeDialog.pickFolder('选择技能文件夹')}
       pickZip={() => NativeDialog.pickZip('选择技能包')}
+      documentVisible={() => data.skillsDockOpen()}
+      onDocumentVisibleChange={(open) => data.skillsDockOpen.set(open)}
     />
   )
+}
+
+/* 右坞按当前面选内容：设置里只有技能页的技能文档，其余是对话页那套多标签坞。 */
+function dockFor(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): JSX.Element | undefined {
+  if (data.surface() === 'settings') {
+    if (data.settingsPage() !== 'extensions.skills') return undefined
+    const document = data.skills()?.document()
+    if (document === null || document === undefined) return undefined
+    return <SkillDocumentPane document={() => data.skills()?.document() ?? undefined} />
+  }
+  return data.activeThreadId() === null ? undefined : dockOf(data, terminals, browsers)
+}
+
+function dockOpenFor(data: AppData): boolean {
+  if (data.surface() === 'settings') {
+    return data.settingsPage() === 'extensions.skills' && data.skillsDockOpen()
+  }
+  return data.dockOpen()
+}
+
+function dockFullscreenFor(data: AppData): boolean {
+  if (data.surface() === 'settings') return false
+  return data.dockFullscreen()
 }
 
 function archivedOf(data: AppData) {

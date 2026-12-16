@@ -8,19 +8,22 @@ import {
   hairline,
   Icon,
   SettingsContent,
-  SettingsGroup,
   SettingsPage,
   SettingsSelect,
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { Clipboard, effect, Scroll, signal, Text, View } from 'nsh'
+import { Clipboard, effect, keymap, signal, Text, View, type ViewRef } from 'nsh'
+import { type SkillDocumentView, skillDocumentOf } from './skill-document'
+
+export type { SkillDocumentFacts, SkillDocumentView } from './skill-document'
+export { SkillDocumentPane, type SkillDocumentPaneProps } from './skill-document-pane'
 
 /*
  * 技能页（照 extensions/src/ui/skills-settings.tsx 与 skills-settings.css）：
  * 工具行（搜索框 + 来源筛选 + 「安装」菜单）→ 一张卡里逐行技能（30×30 字形格 + 名称/说明 + 更多菜单 + 开关）。
  * 行 58 高、两侧 6 缩进、悬停 accent；只有 `source === 'user'` 的能停用与移除（其余开关画成禁用并说明原因）。
- * 「查看 SKILL.md」在原版是右坞的一格；nsh 侧右坞按面分账尚未做，这里先用确认框式的只读预览面板（见偏差）。
+ * 点一行 / 搜索框回车打开 SKILL.md，文档落在右坞按设置页分账的一格里（无标签条的裸面板）。
  */
 
 export interface SkillInfoView {
@@ -50,7 +53,7 @@ export class SkillsSession {
   readonly skills = signal<readonly SkillInfoView[] | null>(null)
   readonly failure = signal<string | null>(null)
   readonly busy = signal(false)
-  readonly document = signal<{ readonly name: string; readonly markdown: string } | null>(null)
+  readonly document = signal<SkillDocumentView | null>(null)
   readonly #core: SkillsCore
   #closed = false
 
@@ -60,6 +63,14 @@ export class SkillsSession {
 
   dispose(): void {
     this.#closed = true
+  }
+
+  report(error: unknown): void {
+    if (!this.#closed) this.failure.set(messageOf(error))
+  }
+
+  showDocument(document: SkillDocumentView): void {
+    if (!this.#closed) this.document.set(document)
   }
 
   async load(): Promise<void> {
@@ -110,26 +121,29 @@ export class SkillsSession {
     }
   }
 
-  async open(id: string): Promise<void> {
+  /** 读一份 SKILL.md，交给调用方决定是开右坞还是收起（同页同一份再点一次收起）。 */
+  async loadDocument(id: string): Promise<SkillDocumentView | null> {
     try {
       const result = await this.#core.request<{ markdown: string }>('skills.read', { skillId: id })
+      if (this.#closed) return null
       const found = this.skills()?.find((skill) => skill.id === id)
-      if (!this.#closed) this.document.set({ name: found?.name ?? id, markdown: result.markdown })
+      return skillDocumentOf({ name: found?.name ?? id, path: found?.path ?? id }, result.markdown)
     } catch (error) {
       if (!this.#closed) this.failure.set(messageOf(error))
+      return null
     }
   }
 }
 
 export interface SkillsPageProps {
   readonly session: SkillsSession
-  /** 安装技能要选路径：nsh 的 Picker 只能选文件（zip），目录由宿主对话框给（M5）。 */
+  /** 系统文件夹选择框（NativeDialog.pickFolder）：取消返回 null。 */
+  readonly pickDirectory: () => Promise<string | null>
+  /** 系统 zip 文件选择框（NativeDialog.pickZip）：取消返回 null。 */
   readonly pickZip: () => Promise<string | null>
-  /** 目录选择（NativeDialog.pickFolder）：不给时保留粘贴绝对路径面板的降级。 */
-  readonly pickDirectory?: () => Promise<string | null>
-  /** 命令表「从文件夹/zip 安装技能」的请求：打开相应路径面板（NSH 的对话框降级沿用页面自己的入口）。 */
-  readonly installRequest?: () => { readonly id: number; readonly kind: 'directory' | 'zip' } | null
-  readonly onInstallRequestConsumed?: (id: number) => void
+  /** 右坞里的技能文档此刻是否可见（同一行再点一次收起）。 */
+  readonly documentVisible?: () => boolean
+  readonly onDocumentVisibleChange?: (open: boolean) => void
 }
 
 export function SkillsPage(props: SkillsPageProps) {
@@ -137,8 +151,9 @@ export function SkillsPage(props: SkillsPageProps) {
   const query = signal('')
   const source = signal<SourceFilter>('all')
   const trashing = signal<SkillInfoView | null>(null)
-  const installKind = signal<'directory' | 'zip' | null>(null)
-  const installPath = signal('')
+  const focusedKey = signal<string | undefined>(undefined)
+  const searchFocused = signal(false)
+  const rowRefs = new Map<string, ViewRef>()
 
   effect(() => {
     void session.load()
@@ -148,38 +163,71 @@ export function SkillsPage(props: SkillsPageProps) {
   const filtered = () => filterSkills(rows(), query(), source())
   const options = () => sourceOptions(rows())
 
-  const startInstall = (kind: 'directory' | 'zip') => {
-    installKind.set(kind)
-    installPath.set('')
-    if (kind === 'zip') {
-      void props.pickZip().then((path) => {
-        if (path !== null) installPath.set(path)
-      })
-    }
-    if (kind === 'directory' && props.pickDirectory !== undefined) {
-      void props.pickDirectory().then((path) => {
-        if (path !== null) installPath.set(path)
-      })
-    }
-  }
-
-  const submitInstall = () => {
-    const path = installPath().trim()
-    const kind = installKind()
-    if (path === '' || kind === null) return
-    installKind.set(null)
-    void session.install(kind, path)
-  }
-
-  /* 命令表请求：每次只认新 id，打开路径面板后立刻消费；从菜单点安装仍走同一条 startInstall。 */
-  let handledInstallRequest = 0
+  /* 列表换了就把已消失行的引用从表里摘掉：行引用只在当前名册内存在。 */
   effect(() => {
-    const request = props.installRequest?.() ?? null
-    if (request === null || request.id === handledInstallRequest) return
-    handledInstallRequest = request.id
-    startInstall(request.kind)
-    props.onInstallRequestConsumed?.(request.id)
+    const alive = new Set((session.skills() ?? []).map((skill) => skill.id))
+    for (const key of [...rowRefs.keys()]) {
+      if (!alive.has(key)) rowRefs.delete(key)
+    }
   })
+
+  effect(() => {
+    const key = focusedKey()
+    if (key === undefined) return
+    rowRefs.get(key)?.reveal({ vertical: 'nearest', animated: false })
+  })
+
+  /* 搜索框聚焦时的键盘走位照原版：上下在过滤结果里绕圈，回车打开当前焦点或第一行。 */
+  effect(() => {
+    if (!searchFocused()) return
+    const step = (delta: number) => {
+      const list = filtered()
+      if (list.length === 0) return
+      const current = list.findIndex((skill) => skill.id === focusedKey())
+      const origin = Math.max(current, 0)
+      const next = (origin + delta + list.length) % list.length
+      focusedKey.set(list[next]?.id)
+    }
+    const openFocused = () => {
+      const list = filtered()
+      if (list.length === 0) return
+      const chosen = list.find((skill) => skill.id === focusedKey()) ?? list[0]
+      if (chosen !== undefined) openSkill(chosen)
+    }
+    const unbindDown = keymap.bind('down', () => step(1), { when: 'always', repeat: true })
+    const unbindUp = keymap.bind('up', () => step(-1), { when: 'always', repeat: true })
+    const unbindEnter = keymap.bind('enter', openFocused, { when: 'always' })
+    return () => {
+      unbindDown()
+      unbindUp()
+      unbindEnter()
+    }
+  })
+
+  const startInstall = (kind: 'directory' | 'zip') => {
+    void (async () => {
+      try {
+        const path = kind === 'directory' ? await props.pickDirectory() : await props.pickZip()
+        if (path === null) return
+        await session.install(kind, path)
+      } catch (error) {
+        session.report(error)
+      }
+    })()
+  }
+
+  const openSkill = (skill: SkillInfoView) => {
+    void (async () => {
+      const document = await session.loadDocument(skill.id)
+      if (document === null) return
+      if ((props.documentVisible?.() ?? false) && session.document()?.path === document.path) {
+        props.onDocumentVisibleChange?.(false)
+        return
+      }
+      session.showDocument(document)
+      props.onDocumentVisibleChange?.(true)
+    })()
+  }
 
   return (
     <SettingsContent testID="settings-skills" title="技能">
@@ -192,8 +240,15 @@ export function SkillsPage(props: SkillsPageProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <TextField
               testID="skills-search"
+              accessibilityLabel="搜索技能"
               value={query()}
               placeholder="搜索名称、说明或路径"
+              leading={<Icon name="Search" color={color('muted-foreground')} size={14} />}
+              onFocus={() => searchFocused.set(true)}
+              onBlur={() => {
+                searchFocused.set(false)
+                focusedKey.set(undefined)
+              }}
               onChange={(value) => query.set(value)}
             />
           </View>
@@ -211,7 +266,7 @@ export function SkillsPage(props: SkillsPageProps) {
               <View
                 role="button"
                 accessibilityLabel="安装技能"
-                hoverStyle={{ backgroundColor: color('control-hover') }}
+                hoverStyle={{ backgroundColor: color('divider') }}
                 style={{
                   height: 26,
                   flexDirection: 'row',
@@ -238,17 +293,6 @@ export function SkillsPage(props: SkillsPageProps) {
           </AppMenu>
         </View>
 
-        {installKind() === null ? null : (
-          <InstallPanel
-            kind={installKind() ?? 'directory'}
-            path={installPath()}
-            busy={session.busy()}
-            onPath={(value) => installPath.set(value)}
-            onSubmit={submitInstall}
-            onCancel={() => installKind.set(null)}
-          />
-        )}
-
         {session.skills() === null ? (
           <CardMessage text="正在扫描技能…" />
         ) : filtered().length === 0 ? (
@@ -265,12 +309,17 @@ export function SkillsPage(props: SkillsPageProps) {
             }}
           >
             <Each of={filtered()} key={(skill) => skill.id}>
-              {(skill) => (
+              {(skill, index) => (
                 <SkillRow
                   skill={skill()}
-                  onOpen={() => void session.open(skill().id)}
+                  divided={() => index() > 0}
+                  focused={() => focusedKey() === skill().id}
+                  onOpen={() => openSkill(skill())}
                   onToggle={(enabled) => void session.setEnabled(skill().id, enabled)}
                   onTrash={() => trashing.set(skill())}
+                  onRef={(node) => {
+                    rowRefs.set(skill().id, node)
+                  }}
                 />
               )}
             </Each>
@@ -294,31 +343,52 @@ export function SkillsPage(props: SkillsPageProps) {
           if (skill !== null) void session.remove(skill.id)
         }}
       />
-
-      {session.document() === null ? null : (
-        <SkillDocumentOverlay
-          document={session.document() ?? { name: '', markdown: '' }}
-          onClose={() => session.document.set(null)}
-          onCopy={() => {
-            const held = session.document()
-            if (held !== null) void Clipboard.writeText(held.markdown).catch(() => undefined)
-          }}
-        />
-      )}
     </SettingsContent>
   )
 }
 
 function SkillRow(props: {
   readonly skill: SkillInfoView
+  readonly divided: () => boolean
+  readonly focused: () => boolean
   readonly onOpen: () => void
   readonly onToggle: (enabled: boolean) => void
   readonly onTrash: () => void
+  readonly onRef?: (node: ViewRef) => void
 }) {
   const writable = props.skill.source === 'user'
+  const hovered = signal(false)
+  const focusedWithin = signal(false)
+  const moreHovered = signal(false)
+  const copied = signal(false)
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined
+
+  effect(() => () => {
+    if (copiedTimer !== undefined) clearTimeout(copiedTimer)
+  })
+
+  const copyPath = () => {
+    void Clipboard.writeText(props.skill.path).then(
+      () => {
+        copied.set(true)
+        if (copiedTimer !== undefined) clearTimeout(copiedTimer)
+        copiedTimer = setTimeout(() => copied.set(false), 2000)
+      },
+      () => undefined,
+    )
+  }
+
+  const revealMore = (): boolean => hovered() || focusedWithin()
+
   return (
     <View
+      ref={props.onRef}
       testID={`skill-${props.skill.id}`}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      onFocusIn={() => focusedWithin.set(true)}
+      onFocusOut={() => focusedWithin.set(false)}
+      hoverStyle={{ backgroundColor: color('accent') }}
       style={{
         position: 'relative',
         minHeight: 58,
@@ -329,19 +399,35 @@ function SkillRow(props: {
         paddingVertical: 7,
         paddingHorizontal: 10,
         borderRadius: 9,
+        backgroundColor: props.focused() ? color('accent') : 'transparent',
       }}
     >
+      {props.divided() ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 20,
+            right: 20,
+            height: hairline(),
+            backgroundColor: color('settings-divider'),
+            pointerEvents: 'none',
+          }}
+        />
+      ) : null}
+
       <View
         role="button"
         accessibilityLabel={props.skill.name}
         onPress={props.onOpen}
-        hoverStyle={{ backgroundColor: color('accent') }}
+        focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${color('ring')}` }}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 8 }}
       >
         <View
           style={{
             width: 30,
             height: 30,
+            flexShrink: 0,
             borderRadius: 8,
             alignItems: 'center',
             justifyContent: 'center',
@@ -381,20 +467,32 @@ function SkillRow(props: {
           <View
             role="button"
             accessibilityLabel={`${props.skill.name} 的更多操作`}
+            onMouseEnter={() => moreHovered.set(true)}
+            onMouseLeave={() => moreHovered.set(false)}
             hoverStyle={{ backgroundColor: color('divider') }}
-            style={{ width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              width: 22,
+              height: 22,
+              flexShrink: 0,
+              borderRadius: 6,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: revealMore() ? 1 : 0,
+            }}
           >
-            <Icon name="MoreHorizontal" color={color('muted-foreground')} size={15} />
+            <Icon
+              name="MoreHorizontal"
+              color={moreHovered() ? color('foreground') : color('muted-foreground')}
+              size={15}
+            />
           </View>
         }
       >
-        <AppMenuItem
-          onSelect={() => {
-            void Clipboard.writeText(props.skill.path).catch(() => undefined)
-          }}
-        >
-          <Icon name="Copy" color={color('muted-foreground')} size={14} />
-          <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>复制路径</Text>
+        <AppMenuItem closeOnSelect={false} onSelect={copyPath}>
+          <Icon name={copied() ? 'Check' : 'Copy'} color={color('muted-foreground')} size={14} />
+          <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>
+            {copied() ? '已复制' : '复制路径'}
+          </Text>
         </AppMenuItem>
         {writable ? (
           <>
@@ -415,74 +513,6 @@ function SkillRow(props: {
         accessibilityLabel={`${props.skill.enabled ? '停用' : '启用'} ${props.skill.name}`}
         onChange={props.onToggle}
       />
-    </View>
-  )
-}
-
-/* SKILL.md 的只读预览：原版住在右坞（按设置页分账的一格）；nsh 侧先用铺满卡片的浮层，等右坞分账再做（见 refactor-log）。 */
-function SkillDocumentOverlay(props: {
-  readonly document: { readonly name: string; readonly markdown: string } | null
-  readonly onClose: () => void
-  readonly onCopy: () => void
-}) {
-  if (props.document === null) return null
-  const lines = props.document.markdown.split('\n')
-  return (
-    <View
-      testID="skill-document"
-      style={{
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        backgroundColor: color('background'),
-        flexDirection: 'column',
-      }}
-    >
-      <View
-        style={{
-          height: 36,
-          flexShrink: 0,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 12,
-          borderBottomWidth: hairline(),
-          borderBottomColor: color('settings-divider'),
-        }}
-      >
-        <Text
-          style={{
-            flex: 1,
-            fontSize: 13,
-            lineHeight: 17.5,
-            fontWeight: '550',
-            numberOfLines: 1,
-            color: color('foreground'),
-          }}
-        >
-          {props.document.name}
-        </Text>
-        <Button variant="soft" size="xs" onPress={props.onCopy}>
-          <Icon name="Copy" color={color('foreground')} size={13} />
-          <Text>复制</Text>
-        </Button>
-        <Button variant="ghost" size="xs" onPress={props.onClose}>
-          <Text>关闭</Text>
-        </Button>
-      </View>
-      <Scroll style={{ flex: 1, minHeight: 0 }}>
-        <View style={{ padding: 14, gap: 2 }}>
-          <Each of={lines} key="index">
-            {(line) => (
-              <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 18, color: color('foreground') }}>
-                {line() === '' ? ' ' : line()}
-              </Text>
-            )}
-          </Each>
-        </View>
-      </Scroll>
     </View>
   )
 }
@@ -558,48 +588,10 @@ function sourceOptions(rows: readonly SkillInfoView[]) {
   ]
 }
 
-function InstallPanel(props: {
-  readonly kind: 'directory' | 'zip'
-  readonly path: string
-  readonly busy: boolean
-  readonly onPath: (value: string) => void
-  readonly onSubmit: () => void
-  readonly onCancel: () => void
-}) {
-  return (
-    <SettingsGroup title={`从${props.kind === 'zip' ? ' zip ' : '文件夹'}安装`}>
-      <View style={{ padding: 14, gap: 8 }}>
-        <TextField
-          testID="skills-install-path"
-          value={props.path}
-          placeholder={props.kind === 'zip' ? '技能包 .zip 的绝对路径' : '技能文件夹的绝对路径'}
-          onChange={props.onPath}
-          onSubmit={props.onSubmit}
-        />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button
-            variant="default"
-            size="xs"
-            disabled={props.path.trim() === '' || props.busy}
-            onPress={props.onSubmit}
-          >
-            <Text>安装</Text>
-          </Button>
-          <Button variant="ghost" size="xs" onPress={props.onCancel}>
-            <Text>取消</Text>
-          </Button>
-        </View>
-      </View>
-    </SettingsGroup>
-  )
-}
-
 function sourceOf(skill: SkillInfoView): Exclude<SourceFilter, 'all'> {
   if (skill.source === 'builtin' || skill.source === 'project') return skill.source
   return 'managed'
 }
-
-const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

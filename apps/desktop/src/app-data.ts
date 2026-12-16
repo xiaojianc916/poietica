@@ -156,6 +156,8 @@ export class AppData {
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
   readonly dockOpen = signal(false)
+  /** 设置「技能」页右坞的开合（按页分账；换页 / 退出再回来保留本页状态）。 */
+  readonly skillsDockOpen = signal(false)
   /**
    * 坞里**已开**的格（与 DOM 的 paneSet.ids 同一份语义）：空数组 = 启动器。
    * 早先只有一个 dockPanel，所以「关掉最后一格」退不回启动器 —— 那正是坞该有的形状。
@@ -1063,6 +1065,15 @@ export class AppData {
       /* 再打开时回到上次那一格；一格格都没开过就落在启动器上，让用户自己挑。 */
       if (this.dockPanes().length > 0) this.openDockPanel(this.dockPanel())
     } else this.dockFullscreen.set(false)
+  }
+
+  closeDock = (): void => {
+    this.dockOpen.set(false)
+    this.dockFullscreen.set(false)
+  }
+
+  closeSkillsDock = (): void => {
+    this.skillsDockOpen.set(false)
   }
 
   /** 全屏：坞铺满主列那一格（标签条右让位同时收回）。收起时作废。 */
