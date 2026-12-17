@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { archiveName, downloadUrl, manifestFault, type UpdaterManifest } from '../latest-json'
+import { archiveName, downloadUrl, manifestFault, packageFileName, type UpdaterManifest } from '../manifest'
 
+const APP_ID = 'com.poietica.Poietica'
 const ARCHIVE = archiveName('Poietica', '0.6.1')
+const PKG = packageFileName(APP_ID, 7)
 const REPO = 'https://github.com/xiaojianc916/poietica'
 const BASE = `${REPO}/releases/download/v0.6.1`
-const INPUT = { tag: 'v0.6.1', archive: ARCHIVE, appId: 'com.poietica.Poietica', repoBase: REPO }
+const INPUT = { tag: 'v0.6.1', archive: ARCHIVE, appId: APP_ID, repoBase: REPO, build: 7 }
 
 const manifest: UpdaterManifest = {
-  id: 'com.poietica.Poietica',
+  id: APP_ID,
   version: '0.6.1',
   platforms: {
     'windows-x86_64': {
@@ -16,10 +18,18 @@ const manifest: UpdaterManifest = {
       size: 123,
     },
   },
+  package: {
+    version: '0.6.1',
+    build: 7,
+    url: downloadUrl(REPO, 'v0.6.1', PKG),
+    sha256: 'b'.repeat(64),
+    size: 456,
+    minRuntime: '0.9.0',
+  },
 }
 
 describe('manifestFault', () => {
-  it('nsh 写出的本版 latest.json 通过', () => {
+  it('nsh update-manifest 写出的签名清单（含 OTA 包）通过', () => {
     expect(manifestFault(manifest, INPUT)).toBeNull()
   })
 
@@ -42,19 +52,38 @@ describe('manifestFault', () => {
         { ...manifest, platforms: { 'windows-x86_64': { ...manifest.platforms?.['windows-x86_64'], sha256: '' } } },
         INPUT,
       ),
-    ).toContain('sha256')
+    ).toContain('windows-x86_64')
     expect(
       manifestFault(
         { ...manifest, platforms: { 'windows-x86_64': { ...manifest.platforms?.['windows-x86_64'], size: 0 } } },
         INPUT,
       ),
-    ).toContain('体积')
+    ).toContain('windows-x86_64')
+  })
+
+  it('缺 package 条目或 package 的版本、构建号、URL、校验和、minRuntime 不对时拒绝', () => {
+    const { package: _package, ...withoutPackage } = manifest
+    expect(manifestFault(withoutPackage, INPUT)).toContain('package')
+    expect(manifestFault({ ...manifest, package: { ...manifest.package, version: '0.6.2' } }, INPUT)).toContain(
+      'package 版本',
+    )
+    expect(manifestFault({ ...manifest, package: { ...manifest.package, build: 6 } }, INPUT)).toContain(
+      'package 构建号',
+    )
+    expect(
+      manifestFault({ ...manifest, package: { ...manifest.package, url: `${BASE}/other.nshpkg` } }, INPUT),
+    ).toContain('package 指向')
+    expect(manifestFault({ ...manifest, package: { ...manifest.package, sha256: '' } }, INPUT)).toContain('package')
+    expect(manifestFault({ ...manifest, package: { ...manifest.package, minRuntime: '' } }, INPUT)).toContain(
+      'minRuntime',
+    )
   })
 })
 
-describe('archiveName / downloadUrl', () => {
-  it('Windows 更新归档名与 tag 下载地址', () => {
+describe('archiveName / packageFileName / downloadUrl', () => {
+  it('Windows 更新归档名、OTA 包名与 tag 下载地址', () => {
     expect(ARCHIVE).toBe('Poietica-0.6.1-windows-x86_64.zip')
+    expect(PKG).toBe('com.poietica.Poietica-7.nshpkg')
     expect(downloadUrl(REPO, 'v0.6.1', ARCHIVE)).toBe(
       'https://github.com/xiaojianc916/poietica/releases/download/v0.6.1/Poietica-0.6.1-windows-x86_64.zip',
     )

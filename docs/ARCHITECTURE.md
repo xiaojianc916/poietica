@@ -117,4 +117,4 @@ L0  foundation
 
 **升级 omp**：见 §5 与 ADR-013。
 
-**发布**：`tooling/release/` 仍按旧 Electron 产物格式实现，nsh 打包链适配见 `docs/refactor-log.md` 待决问题。
+**发布**：`bun run release` 走 nsh 官方链路：`nsh package --target windows` 产出应用目录与更新归档，复制 Core sidecars 后重打归档；`nsh publish` 构建并签名 OTA 包（`.nshpkg`）后用 `nsh verify --root keys/root.pub` 校验；`nsh update-manifest` 生成并签名 `latest.json`（`latest.json.sig`）与上一版差分补丁；最后经 `gh release create` 上传全部产物。`apps/desktop/nsh.json` 的 `updater.publicKey` 信任更新清单，`updater.packages.roots` 信任 OTA 包签名链；`version:set` 每次发布同时递增 `build` 供应用更新与 OTA 回滚保护共用。私钥 `keys/*.secret` 不入库。

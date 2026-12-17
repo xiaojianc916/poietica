@@ -64,6 +64,22 @@ export const VERSION_FILES = [
   'apps/core/package.json',
 ] as const
 
+/** 构建号只写在 nsh.json；应用构建与签名包共用这个单调递增的计数器。 */
+export const BUILD_SOURCE = 'apps/desktop/nsh.json'
+
+/** 顶层 build 必须是正整数，发布链每次调用 version:set 都会加一。 */
+export function buildOf(text: string): number | undefined {
+  const match = /^ {2}"build":\s*(\d+)\s*,?\s*$/m.exec(text)
+  if (!match) return undefined
+  const value = Number(match[1])
+  return Number.isSafeInteger(value) && value >= 1 ? value : undefined
+}
+
+export function nextBuildOf(text: string): number | undefined {
+  const current = buildOf(text)
+  return current === undefined ? undefined : current + 1
+}
+
 /**
  * 锁文件由包管理器重算、不手改（手写解析等于造第二个事实）。漏掉它的代价实测过：
  * legacy v0.4.3 的发布提交留下旧版 Cargo.lock，而签回与精确 add 只认 VERSION_FILES。

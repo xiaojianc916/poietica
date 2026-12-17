@@ -13,13 +13,24 @@ import process from 'node:process'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 
-import { archiveName, type UpdaterManifest, WINDOWS_PLATFORM } from './latest-json'
+import {
+  archiveName,
+  ENTRY_DIR,
+  manifestFault,
+  packageFileName,
+  RELEASE_KEYS,
+  readDesktopConfig,
+  releaseBaseUrl,
+  type UpdaterManifest,
+  WINDOWS_PLATFORM,
+} from './manifest'
 import {
   type Bump,
   bumped,
   compareVersions,
   LOCK_FILES,
   packageVersion,
+  REPO_BASE,
   SEMVER,
   VERSION_FILES,
   VERSION_SOURCE,
@@ -126,11 +137,18 @@ async function confirm(question: string, fallback = true): Promise<boolean> {
 }
 
 /**
- * nsh package 的 Windows 更新归档未传 --sign：与旧 Electron 链一致，这一版不签名
- * （SmartScreen 会提示未知发布者；updater 用清单里的 sha256 校验下载内容）。
+ * 发布链沿用 nsh 官方签名体系：更新清单由 update 密钥签名（updater.publicKey），
+ * TSX 包由 release 密钥签名并用 root.pub 校验（updater.packages.roots）。
  */
 function reportSigning(): void {
-  console.log('    本版不签名：按 15 页 §10.4 的决定（SmartScreen 会提示未知发布者）')
+  const required = [RELEASE_KEYS.root, RELEASE_KEYS.releaseSecret, RELEASE_KEYS.releaseCert, RELEASE_KEYS.updateSecret]
+  const missing = required.filter((file) => !existsSync(file))
+  if (missing.length > 0) {
+    throw new Abort(
+      `发布签名材料不完整，缺少：${missing.join(', ')}。请按 nsh 官方流程用 nsh keygen / nsh certify 放入 keys/。`,
+    )
+  }
+  console.log('    签名材料齐全：清单由 keys/update.secret 签名，OTA 包由 keys/release.secret 签名')
 }
 
 async function readCurrentVersion(): Promise<string> {
@@ -345,18 +363,15 @@ interface DesktopNshConfig {
   readonly name: string
   readonly id: string
   readonly version: string
+  readonly build: number
 }
 
 async function desktopConfig(): Promise<DesktopNshConfig> {
-  const parsed = JSON.parse(await readFile('apps/desktop/nsh.json', 'utf8')) as {
-    name?: string
-    id?: string
-    version?: string
+  try {
+    return await readDesktopConfig()
+  } catch (error) {
+    throw new Abort(error instanceof Error ? error.message : String(error))
   }
-  if (!parsed.name || !parsed.id || !parsed.version) {
-    throw new Abort('apps/desktop/nsh.json 缺 name / id / version。')
-  }
-  return { name: parsed.name, id: parsed.id, version: parsed.version }
 }
 
 function assertPackageLayout(packagedDir: string, name: string): void {
@@ -389,7 +404,7 @@ function zipPackage(packagedDir: string, archivePath: string): void {
   run(TAR_EXE, '-a', '-c', '-f', path.resolve(archivePath), '-C', path.resolve(BUNDLE_DIR), path.basename(packagedDir))
 }
 
-async function reportAssets(archive: string): Promise<UpdaterManifest> {
+async function reportAssets(archive: string, packageFile: string): Promise<UpdaterManifest> {
   const manifest = JSON.parse(await readFile(path.join(STAGE_DIR, 'latest.json'), 'utf8')) as UpdaterManifest
   const files = (await readdir(STAGE_DIR, { withFileTypes: true }))
     .filter((entry) => entry.isFile())
@@ -404,13 +419,25 @@ async function reportAssets(archive: string): Promise<UpdaterManifest> {
   console.log(`    更新归档 ${archive}`)
   console.log(`    体积     ${size.toFixed(1)} MB`)
   console.log(`    SHA256   ${digests.get(archive)?.slice(0, 16)}…`)
+  console.log(`    OTA 包   ${packageFile}`)
   console.log(`    校验和   ${digests.size} 个资产`)
   for (const name of files) {
     console.log(`             ${name}`)
   }
-  console.log(`    清单版本 ${manifest.version}（${manifest.id}）`)
+  console.log(`    清单版本 ${manifest.version}（${manifest.id} / build ${String(manifest.package?.build ?? '?')}）`)
   console.log('')
   return manifest
+}
+
+async function assertFileMatches(
+  filePath: string,
+  expected: { readonly sha256?: string; readonly size?: number } | undefined,
+): Promise<void> {
+  const bytes = await readFile(filePath)
+  const sha256 = Bun.SHA256.hash(bytes, 'hex')
+  if (expected?.sha256 !== sha256 || expected.size !== bytes.length) {
+    throw new Abort(`${path.basename(filePath)} 与 latest.json 的 sha256 / 体积不一致`)
+  }
 }
 
 async function buildAndStage(target: string, tag: string, current: string): Promise<string> {
@@ -433,21 +460,59 @@ async function buildAndStage(target: string, tag: string, current: string): Prom
   /* 十几分钟没人会一直盯着终端。跑完敲一下铃，把人叫回来做后面的确认。 */
   process.stdout.write('\u0007')
 
-  console.log('\n[7] 收集产物')
+  console.log('\n[7] 收集产物并签名')
   await mkdir(STAGE_DIR, { recursive: true })
   const stagedArchive = path.join(STAGE_DIR, archive)
   await copyFile(path.join(BUNDLE_DIR, archive), stagedArchive)
+  const packagePath = path.join(STAGE_DIR, packageFileName(config.id, config.build))
+  run(
+    BUN,
+    'run',
+    'nsh',
+    'publish',
+    ENTRY_DIR,
+    '--key',
+    RELEASE_KEYS.releaseSecret,
+    '--cert',
+    RELEASE_KEYS.releaseCert,
+    '-o',
+    packagePath,
+  )
+  run(BUN, 'run', 'nsh', 'verify', packagePath, '--root', RELEASE_KEYS.root)
   const previous = await stagePreviousArchive(current, config.name)
-  const latestArgs = [BUN, 'run', 'latest-json', stagedArchive, STAGE_DIR, tag]
-  if (previous !== null) latestArgs.push(previous)
-  run(...latestArgs)
+  const manifestArgs = [
+    BUN,
+    'run',
+    'nsh',
+    'update-manifest',
+    stagedArchive,
+    '--package',
+    packagePath,
+    '--entry',
+    ENTRY_DIR,
+    '--base-url',
+    releaseBaseUrl(tag),
+    '--key',
+    RELEASE_KEYS.updateSecret,
+    '--out',
+    STAGE_DIR,
+  ]
+  if (previous !== null) manifestArgs.push('--previous', previous)
+  run(...manifestArgs)
 
-  const manifest = await reportAssets(archive)
-  if (manifest.version !== target) {
-    throw new Abort(`清单里的版本是 ${manifest.version}，不是 ${target}。`)
-  }
-  if (!manifest.platforms?.[WINDOWS_PLATFORM]?.url) {
-    throw new Abort('清单没有指向刚构建出来的 Windows 更新归档。')
+  const manifest = await reportAssets(archive, path.basename(packagePath))
+  const fault = manifestFault(manifest, {
+    tag,
+    archive,
+    appId: config.id,
+    repoBase: REPO_BASE,
+    build: config.build,
+  })
+  if (fault) throw new Abort(fault)
+  await assertFileMatches(stagedArchive, manifest.platforms?.[WINDOWS_PLATFORM])
+  await assertFileMatches(packagePath, manifest.package)
+  if (!existsSync(path.join(STAGE_DIR, 'latest.json.sig'))) {
+    throw new Abort('latest.json.sig 缺失：updater.publicKey 要求签名清单随发布上传')
   }
 
   console.log('    下一步会推送 tag 并创建 release —— 这是最后一个能无痕退出的地方。')

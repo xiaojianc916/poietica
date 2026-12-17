@@ -3,7 +3,7 @@ import { signal } from 'nsh'
 import type { UpdateController } from './update-controller'
 import { updateBannerNotice } from './update-notice'
 
-const LABELS = { download: '下载', later: '稍后', install: '重启并安装' } as const
+const LABELS = { download: '下载', later: '稍后', install: '重启并安装', open: '打开下载页' } as const
 
 export function UpdateBanner(props: { readonly updates: UpdateController }) {
   const dismissed = signal<string | null>(null)
@@ -28,6 +28,10 @@ export function UpdateBanner(props: { readonly updates: UpdateController }) {
                 }
                 if (action === 'download') {
                   void props.updates.download()
+                  return
+                }
+                if (action === 'open') {
+                  void props.updates.openDownload()
                   return
                 }
                 void props.updates.install()

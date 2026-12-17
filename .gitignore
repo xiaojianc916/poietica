@@ -33,6 +33,9 @@ coverage/
 # 打包输出（只限桌面应用；tooling/release/ 是源码，不可忽略）
 apps/desktop/release/
 
+# 发布签名私钥（root.secret 离线保管；keys/ 下 .pub 与 release.cert 可入库）
+keys/*.secret
+
 # 侦察过程中的临时产物（自建，不入库）
 .scratch/
 docs/research

@@ -12,7 +12,7 @@
 import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 
-import { SEMVER, VERSION_FILES, VERSION_SOURCE } from './version'
+import { BUILD_SOURCE, buildOf, SEMVER, VERSION_FILES, VERSION_SOURCE } from './version'
 
 const declared: Array<readonly [string, string | undefined]> = await Promise.all(
   VERSION_FILES.map(async (file): Promise<readonly [string, string | undefined]> => {
@@ -32,6 +32,14 @@ if (expected === undefined || !SEMVER.test(expected)) {
   console.error(`${VERSION_SOURCE} 里没有合法的语义化版本号`)
   process.exit(2)
 }
+
+const buildSource = await readFile(BUILD_SOURCE, 'utf8').catch(() => '')
+const build = buildOf(buildSource)
+if (build === undefined) {
+  console.error(`${BUILD_SOURCE} 里没有合法的正整数 build 构建号`)
+  process.exit(2)
+}
+console.log(`通过   ${BUILD_SOURCE}：build ${String(build)}`)
 
 const tag = process.argv[2]
 if (tag !== undefined) {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  buildOf,
   bumped,
   compareVersions,
   LOCK_COMMANDS,
   LOCK_FILES,
+  nextBuildOf,
   packageVersion,
   SEMVER,
   VERSION_FILES,
@@ -93,6 +95,16 @@ describe('声明处', () => {
   /* 根 package.json 也写着版本号：漏掉它，仓库里就多一个永远停在旧版本的假象。 */
   it('根 package.json 也在列表里', () => {
     expect(VERSION_FILES).toContain('package.json')
+  })
+})
+
+describe('buildOf / nextBuildOf', () => {
+  it('只读顶层 build 并递增，缺键或非正整数返回 undefined', () => {
+    expect(buildOf('{\n  "name": "x",\n  "build": 3,\n  "version": "1.0.0"\n}')).toBe(3)
+    expect(nextBuildOf('{\n  "build": 3\n}')).toBe(4)
+    expect(buildOf('{\n  "dependencies": { "x": { "build": 9 } }\n}')).toBeUndefined()
+    expect(buildOf('{\n  "build": 0\n}')).toBeUndefined()
+    expect(nextBuildOf('{}')).toBeUndefined()
   })
 })
 

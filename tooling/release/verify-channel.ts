@@ -9,7 +9,7 @@
 
 import process from 'node:process'
 
-import { type UpdaterManifest, WINDOWS_PLATFORM } from './latest-json'
+import { type UpdaterManifest, WINDOWS_PLATFORM } from './manifest'
 import { REPO_BASE } from './version'
 
 const ATTEMPTS = 18
@@ -26,7 +26,7 @@ type HttpResponse = {
   text(): Promise<string>
 }
 
-/** nsh 的 latest.json：应用 id、版本，以及每个平台的归档地址、sha256 与体积。 */
+/** nsh 的 latest.json：应用 id、版本、各平台归档与 OTA 签名包。 */
 export type Manifest = UpdaterManifest
 
 export function channelFault(manifest: Manifest, tag: string): string | null {
@@ -46,6 +46,26 @@ export function channelFault(manifest: Manifest, tag: string): string | null {
   }
   if (!entry.url.endsWith('.zip')) {
     return `the published archive is not a Windows zip: ${entry.url}`
+  }
+  const pkg = manifest.package
+  if (
+    !pkg?.url ||
+    !pkg.sha256 ||
+    !Number.isInteger(pkg.size) ||
+    (pkg.size ?? 0) <= 0 ||
+    typeof pkg.minRuntime !== 'string' ||
+    pkg.minRuntime === ''
+  ) {
+    return 'the published manifest has no complete OTA package entry'
+  }
+  if (pkg.version !== version) {
+    return `the published package version is ${pkg.version}, expected ${version}`
+  }
+  if (!pkg.url.includes(`/releases/download/${tag}/`)) {
+    return `the published package does not point at ${tag}: ${pkg.url}`
+  }
+  if (!pkg.url.endsWith('.nshpkg')) {
+    return `the published package is not a .nshpkg: ${pkg.url}`
   }
   return null
 }
@@ -80,7 +100,10 @@ async function verify(endpoint: string, tag: string): Promise<Manifest> {
         throw new Error(fault)
       }
       const url = manifest.platforms?.[WINDOWS_PLATFORM]?.url ?? ''
+      const packageUrl = manifest.package?.url ?? ''
       await requireAsset(url)
+      await requireAsset(packageUrl)
+      await requireAsset(`${endpoint.replace(/latest\.json$/, '')}latest.json.sig`)
       return manifest
     } catch (error) {
       lastError = error
@@ -101,7 +124,8 @@ async function main(): Promise<void> {
   const endpoint = `${REPO_BASE}/releases/latest/download/latest.json`
   const manifest = await verify(endpoint, tag)
   const url = manifest.platforms?.[WINDOWS_PLATFORM]?.url ?? ''
-  console.log(`更新通道正常：${manifest.version}（${url.split('/').at(-1) ?? url}）`)
+  const pkg = manifest.package?.url ?? ''
+  console.log(`更新通道正常：${manifest.version}（${url.split('/').at(-1) ?? url} + ${pkg.split('/').at(-1) ?? pkg}）`)
 }
 
 if (import.meta.main) {

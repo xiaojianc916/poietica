@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import process from 'node:process'
 
-import { LOCK_COMMANDS, LOCK_FILES, SEMVER, VERSION_FILES } from './version'
+import { BUILD_SOURCE, LOCK_COMMANDS, LOCK_FILES, nextBuildOf, SEMVER, VERSION_FILES } from './version'
 
 const version = process.argv[2]
 
@@ -22,16 +22,28 @@ if (!SEMVER.test(version ?? '')) {
 
 /* 顶层那一个 version 键，靠两格缩进锚定 —— 依赖里同名的字段与嵌套对象不会被误伤。 */
 const PATTERN = /(^ {2}"version":\s*")[^"]+(")/m
+const BUILD_PATTERN = /(^ {2}"build":\s*)(\d+)/m
+const nshSource = await readFile(BUILD_SOURCE, 'utf8')
+const nextBuild = nextBuildOf(nshSource)
+
+if (nextBuild === undefined) {
+  console.error(`${BUILD_SOURCE}：找不到合法的顶层 build 数字`)
+  process.exit(2)
+}
 
 for (const file of VERSION_FILES) {
-  const source = await readFile(file, 'utf8')
+  let source = await readFile(file, 'utf8')
 
   if (!PATTERN.test(source)) {
     console.error(`${file}：找不到 version 键`)
     process.exit(2)
   }
 
-  await writeFile(file, source.replace(PATTERN, `$1${version}$2`), 'utf8')
+  source = source.replace(PATTERN, `$1${version}$2`)
+  if (file === BUILD_SOURCE) {
+    source = source.replace(BUILD_PATTERN, `$1${String(nextBuild)}`)
+  }
+  await writeFile(file, source, 'utf8')
 }
 
 /*
@@ -47,5 +59,5 @@ for (const file of LOCK_FILES) {
 }
 
 console.log(
-  `已写入版本 ${version}（${String(VERSION_FILES.length)} 个声明处 + ${String(LOCK_FILES.length)} 个锁文件），再跑 bun run check:versions 确认`,
+  `已写入版本 ${version} / 构建号 ${String(nextBuild)}（${String(VERSION_FILES.length)} 个声明处 + ${String(LOCK_FILES.length)} 个锁文件），再跑 bun run check:versions 确认`,
 )

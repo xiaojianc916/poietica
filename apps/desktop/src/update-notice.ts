@@ -1,6 +1,6 @@
 import type { UpdateState } from './update-controller'
 
-export type UpdateBannerAction = 'download' | 'later' | 'install'
+export type UpdateBannerAction = 'download' | 'later' | 'install' | 'open'
 
 export interface UpdateBannerNotice {
   readonly version: string
@@ -20,7 +20,11 @@ export function updateBannerNotice(state: UpdateState, dismissed: string | null)
   switch (state.phase) {
     case 'available':
       if (dismissed === version) return null
-      return { version, text: `发现新版本 v${version}`, actions: ['download', 'later'] }
+      return {
+        version,
+        text: `发现新版本 v${version}`,
+        actions: state.kind === 'app' && !state.canInstall ? ['open', 'later'] : ['download', 'later'],
+      }
     case 'downloading': {
       const percent = state.progress === null ? null : Math.round(state.progress * 100)
       return {

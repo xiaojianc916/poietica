@@ -15,7 +15,11 @@
   "singleInstance": true,
   "appearance": "system",
   "updater": {
-    "github": "xiaojianc916/poietica"
+    "github": "xiaojianc916/poietica",
+    "publicKey": "m0q9GA/MLXKls+HfOx0O3LvQ84aegMoefTjNFtYJDk8=",
+    "packages": {
+      "roots": ["I5IPBvCh+tEbgNTS3SufryGC+z5i0m+ZSEqfFkoBkJ4="]
+    }
   },
   "window": {
     "title": "Poietica",

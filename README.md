@@ -72,11 +72,12 @@ bun run dev          # 构建 Core 并启动 nsh 桌面端
 | `bun run refs`                                           | 按 package.json 依赖同步 tsconfig references              |
 | `bun run protocol:snapshot`                              | 契约形状变化后更新协议快照                                |
 | `bun run core:build` / `core:probe` / `core:verify-dist` | 构建 Core / Runtime、进程级隔离自检、校验产物             |
-| `bun run desktop:build` / `dist`                         | 构建 nsh 客户端 / 打包                                    |
+| `bun run desktop:build` / `desktop:package`              | 构建 nsh 客户端 / 用 nsh package 打包                     |
+| `bun run release`                                        | 发布：构建、签名清单与 OTA 包并上传 GitHub Release        |
 | `bun run nsh:test`                                       | 运行 `apps/desktop` 的 nsh 界面测试（`--target windows`） |
 | `bun run nsh check apps/desktop`                         | nsh 类型检查                                              |
 | `bun run new:package` / `new:feature`                    | 创建包或功能的唯一入口                                    |
-| `bun run version:set <x.y.z>`                            | 同步修改三处版本号                                        |
+| `bun run version:set <x.y.z>`                            | 同步版本号并递增 `nsh.json` 构建号                        |
 | `bun run schema:snapshot`                                | 发布时写入已发布 schema 快照                              |
 | `bun run python:pin`                                     | 升级安装器钉住的 Python 版本时钉住校验和                  |
 
