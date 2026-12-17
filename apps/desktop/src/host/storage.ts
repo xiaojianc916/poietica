@@ -3,16 +3,6 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'fs/promises'
 import path from 'path'
 import type { Logger } from './log'
 
-/*
- * 存储占用与清理（原 features/platform/src/host/storage-service.ts 的 nsh 宿主版）。
- *
- * nsh 没有 Electron 的 Session.clearCache / clearStorageData：内置浏览器与卡片走
- * WebView2，它的 profile 在 %LOCALAPPDATA%\<app id>\WebView2，缓存与站点数据按目录量、按目录删。
- * 目录扫描、硬链接去重与递归删除交给 poietica-native 的 NativeStorage（无 1 万目录项上限，
- * 硬链接按卷序列号 + 文件索引只记一次）。
- * nsh 运行时不认 node: 前缀，内置模块用裸名（见 biome.json 对本文件的例外）。
- */
-
 export type StorageEntryId =
   | 'conversations'
   | 'database'
@@ -300,10 +290,6 @@ export class HostStorage {
     }
   }
 
-  /**
-   * 启动后兜底：WebView2 的 HTTP 缓存超出预算 1.25 倍、或代码缓存超出预算时清掉对应目录。
-   * 返回清掉的份（`webview:http` / `webview:code`），供调用方记日志。
-   */
   async enforceBudgets(): Promise<readonly string[]> {
     if (this.#webviewDir === null) return []
     const profile = path.join(ebWebViewDir(this.#webviewDir), webviewDefault)
@@ -377,7 +363,6 @@ function parseUsage(value: unknown): StorageUsageView | null {
   return { entries, measuredAt }
 }
 
-/** 返回 `undefined` 表示字段非法；`null` 或数字是合法值。 */
 function parseMeasuredAt(value: unknown): number | null | undefined {
   if (value === null || value === undefined) return null
   if (typeof value === 'number' && Number.isFinite(value)) return value

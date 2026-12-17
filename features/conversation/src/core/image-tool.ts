@@ -6,17 +6,6 @@ import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { isInside } from '@poietica/fs-kit'
 import { z } from 'zod'
 
-/*
- * agent 往对话里展示一张图（R-13）。
- *
- * 正文里的图只认附件协议 `poietica-asset://attachment/<sha256>`（file://、data:、http(s) 一律被拦），
- * 而协议处理器只读附件库那一棵树 —— 这是安全边界：任何被渲染的 markdown（包括模型被网页或文件
- * 内容诱导着复述的）都够得着它，放开成「任意路径」就等于界面能显示本机任意文件。所以不放宽协议，
- * 而是给 agent 一个**正式入口**：交路径，由 Core 走与输入框添加附件同一条导入管线，挂到这条对话
- * 名下，交回那一行 markdown。
- */
-
-/** 能在对话里直接显示的扩展名：与附件协议处理器的内联白名单同一张 */
 const SHOWABLE_EXTENSIONS: ReadonlySet<string> = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'])
 const SHOWABLE_LIST = 'png, jpg, jpeg, gif, webp, bmp, svg'
 
@@ -25,17 +14,11 @@ const showImageParams = z.object({
   caption: z.string().optional().describe('Short description used as the alt text. Defaults to the file name.'),
 })
 
-/** markdown 图片的替代文字里不能有方括号与换行（会把这一行拆坏） */
 function altOf(caption: string | undefined, fallback: string): string {
   const cleaned = (caption ?? '').replace(/[[\]\r\n]+/g, ' ').trim()
   return cleaned === '' ? fallback.replace(/[[\]\r\n]+/g, ' ').trim() : cleaned
 }
 
-/*
- * 相对路径按工作目录解析，且不许用 `..` 爬出去 —— 「相对本工作目录」这句话的边界就在这儿
- * （与 files 的 resolveLexical 同一条规矩）。绝对路径照收：agent 常把图写在别处，而它本来就有
- * 文件读权限；这一格只决定「展示哪张」，不决定「读不得到」。真正进渲染面的是附件库那一棵树。
- */
 function resolveShowPath(cwd: string, input: string): string {
   const given = input.trim()
   const absolute = path.resolve(cwd, given)
@@ -72,12 +55,10 @@ export function registerImageTool(d: {
           `不支持的图片类型「${extension === '' ? '无扩展名' : extension}」：只能展示 ${SHOWABLE_LIST}，请先转换成 PNG`,
         )
       }
-      // 不存在、不是文件、超过 50 MB：导入管线自己抛中文错误（attachments.unreadable / too_large），原样交给模型
       const [imported] = await attachments.importPaths([file])
       if (imported === undefined || imported.previewUrl === null) {
         throw new AppError(SystemErrorCode.internal, `图片导入之后没有可显示的地址：${file}`)
       }
-      // 挂到这条对话名下：不挂的话 24 小时后会被回收；删对话、分支对话都按这把 key 处理
       attachments.retain([imported.id], ownerKeyOf(ctx.sessionKey))
       return {
         text: `![${altOf(params.caption, imported.name)}](${imported.previewUrl})`,

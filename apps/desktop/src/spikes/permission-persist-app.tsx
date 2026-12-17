@@ -2,7 +2,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import { AppData } from '../app-data'
 
-/* 批准方式持久化夹具：真实 AppData + 真实 Core；选一档 → 看意图信号与草稿表 → 重新读草稿仍是这一档。 */
 function PermissionPersistApp() {
   const data = new AppData(`${process.dataDir}\\permission-persist-data`)
   const note = signal('')

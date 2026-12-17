@@ -67,7 +67,6 @@ describe('pageFromJournal', () => {
     const elapsed = performance.now() - started
     expect(page?.items.filter((item) => item.kind === 'turn')).toHaveLength(20)
     expect(page?.outline).toHaveLength(1000)
-    /* 本机实测远低于 150ms；留余量给并行测试的调度抖动。 */
     expect(elapsed).toBeLessThan(500)
   })
 

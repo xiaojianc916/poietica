@@ -306,10 +306,6 @@ describe('ThreadReducer', () => {
     expect(materialize(withOutput).tasks.get('tk_1')?.outputTail).toBe('building')
   })
 
-  /*
-   * 覆盖层压到已提交层上时只碰点到的那几个格子：其余条目、段、帧必须保持**原引用** ——
-   * 下游（时间线投影、presentation）全靠引用判「没变」，每批流式都换一份新的等于每批全量重算。
-   */
   test('materialize 只重建被覆盖的那几个格子，其余帧与段保持原引用', () => {
     const state = final()
     const streaming = reduceAll(state, [textDelta(0, '先写'), textDelta(2, '一句')])

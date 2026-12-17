@@ -1,8 +1,3 @@
-/*
- * M0/S2 spike：只验证外壳几何与原生能力，不是产品界面。
- * 颜色取自 Electron 运行时的 getComputedStyle，M1 会全部换成 nsh theme 令牌。
- */
-
 export const COLORS = {
   chrome: '#f3f3f3',
   background: 'oklch(100% 0 0)',

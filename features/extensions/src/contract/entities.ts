@@ -8,7 +8,6 @@ import type {
 } from '@poietica/runtime-protocol'
 import { z } from 'zod'
 
-/* engine 把值对象导出为 **zod schema**（值）而不是类型别名：contract 只引推断类型，运行时校验用 engine 自己那份 schema。 */
 export type SkillInfo = z.infer<typeof SkillInfoSchema>
 export type McpServerInfo = z.infer<typeof McpServerInfoSchema>
 export type McpStatus = z.infer<typeof McpStatusSchema>

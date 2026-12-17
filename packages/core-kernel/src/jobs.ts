@@ -10,10 +10,8 @@ export interface JobRecord {
 
 export interface KernelJobsService {
   enqueue(input: { kind: string; payload: unknown; availableAt?: number }): number
-  /** 认领到期任务；leaseMs 内不重复，超时可被下一次 claim 收回。 */
   claim(limit: number, leaseMs?: number): readonly JobRecord[]
   complete(id: number): void
-  /** 失败退避，state 回到 pending。 */
   fail(id: number, error: string, retryDelayMs?: number): void
   count(): number
 }

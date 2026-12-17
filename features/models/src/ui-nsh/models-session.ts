@@ -10,12 +10,6 @@ import {
   toCustomProviderDef,
 } from './models-view'
 
-/*
- * 模型页的会话（照 Electron 的 ModelCatalogStore + ModelsApi + ProviderAuthSlot）：
- * 一张快照（已配置的服务商/模型 + 未配置的目录）、登录名单、写入动作与账号登录事件。
- * 契约写入成功后重读快照（models.changed 也会触发）；写失败把错抛给调用方显示在页面上。
- */
-
 export interface ModelsCore {
   request<T>(method: string, params?: unknown): Promise<T>
   on?(event: string, listener: (params: unknown) => void): () => void
@@ -92,9 +86,7 @@ export class ModelsSession {
     try {
       const result = await this.#core.request<{ providers: readonly LoginProviderView[] }>('models.loginProviders')
       if (!this.#closed) this.logins.set(result.providers)
-    } catch {
-      /* 登录名单只是「这家能不能账号登录」的判据：读不到沿用上一份，不拖垮模型页。 */
-    }
+    } catch {}
   }
 
   onLoginEvent(listener: (payload: { loginId: string; event: LoginEventView }) => void): () => void {

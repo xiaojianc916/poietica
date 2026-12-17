@@ -6,18 +6,10 @@ import { applyPosture } from '../posture'
 import { OmpSession, type OmpSessionHost } from '../session'
 import { hostOf, SPEC } from './host-fixture'
 
-/*
- * 控件：另加一轮自己产出的时间线判断「本轮结束后就是空闲」。关键的一条：思考档位的候选是
- * **这条模型自己的梯子**（omp 的 getAvailableThinkingLevels），不是写死的四档表 —— 写死通用表
- * 的代码会在这里红。「收敛」判据（旧版本留下的 off / auto 要收掉）在这一层没有落点：这里不保存
- * 第二份梯子，收敛由 omp 的 applyAutoThinkingLevel 负责，产品侧只把结果传下去。
- * 被测对象是 OmpSession 自己：手工组装的 OmpSessionHost（hostOf）驱动，不起进程、不碰磁盘。
- */
 function sessionOf(over: Partial<OmpSessionHost> = {}): OmpSession {
   return new OmpSession(hostOf(over), { sessionId: 's1', sessionFile: 'f1' })
 }
 
-/** 一根只收 controls 事件的记录线；收窄在入口处做，断言读到的就是 controls 那一支 */
 type ControlsEvent = Extract<EngineSessionEvent, { type: 'controls' }>
 
 function controlsOf(session: OmpSession): ControlsEvent[] {
@@ -87,7 +79,6 @@ describe('OmpSession 的控件', () => {
     const session = new OmpSession(
       hostOf({
         spec: { ...SPEC, thinking: 'high' },
-        // 该模型只认这三档：写死 low/medium/high/max 的实现会在这里红
         thinkingChoices: () => ['minimal', 'high', 'max'],
       }),
       { sessionId: 's1', sessionFile: 'f1' },
@@ -110,11 +101,6 @@ describe('OmpSession 的控件', () => {
     expect(session.controls().thinking).toEqual({ current: 'high', choices: [] })
   })
 
-  /*
-   * 真机实测（用户报「模型卡片开始时没有思考强度，切换一次才出现」）：会话还没水合时
-   * omp 的 `getAvailableThinkingLevels()` 是空的。候选此时退回**这条模型静态的梯子**
-   * （模型目录里烤好的 efforts），选中值退回模型声明的默认档 —— 与入口页草稿表同一条。
-   */
   test('会话没报梯子时退回模型静态梯子与默认档，卡片一开始就画得出思考强度', () => {
     const session = new OmpSession(
       hostOf({
@@ -148,14 +134,6 @@ describe('OmpSession 的控件', () => {
     ])
   })
 
-  /*
-   * 真机实测（P5 手工验收）：spec 里没有模型是常规路径（`null = 使用默认模型`），
-   * 这时 omp 自己会挑一条 —— 控件表要报**会话此刻真的在用哪一条**，而不是 null。
-   *
-   * 钉住的是这条不变式：`controls().model.current` 与 `choices[0].ref` 都不许是空串。
-   * 契约（packages/engine/src/values.ts 的 ModelRef）要求两格都非空，发一个空 ref
-   * 上去会让 core 侧的 zod 校验整份退回，UI 那一排选择器永远拿不到表。
-   */
   test('会话自己选出了模型：控件表报的是它，不是构造时那份 null', () => {
     const session = sessionOf({ liveModel: () => ({ provider: 'deepseek', id: 'chat' }) })
     expect(session.controls().model).toEqual({
@@ -202,11 +180,6 @@ describe('OmpSession 的控件', () => {
     expect(seen).toHaveLength(5)
   })
 
-  /*
-   * 人把选择器拨回「直接执行」时，屏幕上可能正躺着一张待批准的计划卡片。那张卡属于计划模式：
-   * 模式出去了它还在等答复，broker 那次 ask 就永远没人结 —— 那一轮收不了尾（模型等工具结果，
-   * 屏幕等一个再也不会来的点击）。所以退出时必须按 dismiss 兑现，答复与「否决」同效。
-   */
   test('setPlanMode(false) 先把还在等的计划卡片按 dismiss 兑现', async () => {
     const host = hostOf()
     const session = new OmpSession(host, { sessionId: 's1', sessionFile: 'f1' })
@@ -224,10 +197,6 @@ describe('OmpSession 的控件', () => {
     expect(session.interactions()).toHaveLength(0)
   })
 
-  /*
-   * 真实故障「输入框显示的模型与我用的模型不一样」：setModel/setThinking 若只改本地
-   * 那一格，从不交给 omp —— 屏幕报 B，会话仍在跑 A。这两条钉住「改一次就真的下发一次」。
-   */
   test('setModel 真的下发到会话，不是只改本地那一格', async () => {
     const applied: { provider: string; id: string }[] = []
     const session = sessionOf({
@@ -254,7 +223,6 @@ describe('OmpSession 的控件', () => {
     const settings = Settings.isolated()
     const session = sessionOf({ setApprovalMode: (posture) => applyPosture(settings, posture) })
     session.setPosture('auto-edit')
-    // 映射表是 posture.ts 的 POSTURE_MODE：auto-edit → write
     expect(readSetting(settings, 'tools.approvalMode')).toBe('write')
     expect(session.controls().posture).toBe('auto-edit')
   })

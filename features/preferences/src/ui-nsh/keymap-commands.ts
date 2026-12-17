@@ -1,10 +1,5 @@
 import type { KeymapCommand } from '@poietica/feature-preferences/ui-nsh/keymap-model'
 
-/*
- * nsh 外壳的命令表：键位设置页与 keymap 绑定共用这一份。
- * id、标题、分类与默认键照原 Electron 各功能的 commands/keybindings 贡献；没接出真实动作的命令不列。
- * 原版的 when 条件在这里由动作自己判活（例如没有活动对话时文件/审查快捷键不抢事件）。
- */
 export const KEYMAP_COMMANDS: readonly KeymapCommand[] = [
   { id: 'conversation.newThread', title: '新建对话', category: '对话', defaultKey: 'Ctrl+N' },
   { id: 'conversation.cancelTurn', title: '停止运行', category: '对话', defaultKey: 'Escape' },
@@ -35,7 +30,6 @@ export const KEYMAP_COMMANDS: readonly KeymapCommand[] = [
   { id: 'extensions.installSkillFromZip', title: '从 zip 安装技能', category: '技能', defaultKey: null },
 ]
 
-/** 这条命令此刻生效的键（键位页的 override 优先；null = 人主动解绑）。 */
 export function keyOfCommand(
   command: KeymapCommand,
   overrides: Readonly<Record<string, string | null>>,
@@ -44,10 +38,6 @@ export function keyOfCommand(
   return held === undefined ? command.defaultKey : held
 }
 
-/**
- * 键位页写出的显示串（`Ctrl+Shift+G`）→ nsh 的 keystroke（`mod+shift+g`）。
- * 解析不了就返回 null；调用方跳过并记一条 warn，不把坏键位交给平台。
- */
 export function nshKeystroke(label: string | null): string | null {
   if (label === null) return null
   const parts = label
@@ -80,7 +70,6 @@ export interface KeyBinding {
   readonly keystroke: string
 }
 
-/** 把命令表与 override 展开成一组 nsh keymap 绑定。 */
 export function keyBindingsOf(
   commands: readonly KeymapCommand[],
   overrides: Readonly<Record<string, string | null>>,

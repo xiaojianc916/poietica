@@ -89,7 +89,6 @@ describe('WorkBuddy 账号仓储', () => {
     repo.setStatus('a1', 'expired', '重新登录', 50)
     expect(repo.get('a1')).toMatchObject({ status: 'expired', statusMessage: '重新登录' })
 
-    /* 休息：记住到什么时候、为什么，清掉后回到「不在休息」 */
     repo.setRest('a1', 5000, '请求太密', 60)
     expect(repo.get('a1')).toMatchObject({ restUntil: 5000, restReason: '请求太密', updatedAt: 60 })
     repo.clearRest('a1', 70)
@@ -115,7 +114,6 @@ describe('WorkBuddy 账号仓储', () => {
       )
       .run()
 
-    /* 升级只执行 v1 之后那几条；v1 本身不能再动，否则已发布的库指纹对不上 */
     for (const migration of migrations.slice(v1.length)) moduleDb.exec(migration.sql)
     const repo = createWorkBuddyRepository(moduleDb)
     expect(repo.get('old')).toMatchObject({ label: '旧账号', restUntil: 0, checkin: null })

@@ -1,22 +1,8 @@
 import type { AgentEvent, TranscriptTodoItem as TodoItem, TranscriptTodo } from '@poietica/agent-model'
 import { todoUpdated } from './events'
 
-/*
- * omp 的待办（todo 工具维护的 TodoPhase[]）→ transcript 的 `todo.upsert`。
- * **真身是 omp 会话里的那份 phases**（`session.getTodoPhases()`）：自动清空（todo_auto_clear）、
- * 换会话、打开会话改的都是它。这里不解析工具参数、不重放操作 —— 自己重放就是第二份状态机，
- * omp 的修复（repairTodoParams）、拒收、部分应用都对不上。纯函数 + 去重的小账，不碰 SDK。
- */
-
-/** 这条会话只有一份待办：omp 一条会话就一张 phases 表 */
 export const OMP_TODO_ID = 'omp.todo'
 
-/**
- * omp 的五档 → 产品的三档：
- * - completed → done；in_progress → in_progress；
- * - pending / blocked → pending（受阻的仍是没做完的事，面板上不该消失，也不该算「进行中」）；
- * - abandoned → 不列（omp 自己的渲染也把它划掉不计进度；算进分母会让「3/4 完成」永远到不了头）。
- */
 function statusOf(raw: unknown): TodoItem['status'] | null {
   switch (raw) {
     case 'completed':
@@ -44,7 +30,6 @@ function itemOf(task: unknown): TodoItem | null {
   return { title: content, status: mapped }
 }
 
-/** phases → 平铺的条目（面板只画一列；分组名不进条目，免得每一条都拖一个前缀） */
 export function todoItemsOf(phases: unknown): readonly TodoItem[] {
   if (!Array.isArray(phases)) return []
   return phases.flatMap((phase) =>
@@ -55,10 +40,6 @@ export function todoItemsOf(phases: unknown): readonly TodoItem[] {
   )
 }
 
-/**
- * 去重的小账：omp 每一次 todo 调用、每一次自动清空都可能交回同一张表，没变就不发 op；变了整张替换（`todo.upsert` 是整格替换）。
- * `current` 供整页快照用：重订阅、Core 重启后的那一页也要带上这份待办，否则面板要等到下一次 todo 调用才出现。
- */
 export class TodoMirror {
   private last: TranscriptTodo | null = null
 
@@ -70,7 +51,6 @@ export class TodoMirror {
 
   sync(phases: unknown): AgentEvent[] {
     const items = todoItemsOf(phases)
-    /* 从来没有过待办、此刻也是空表：不发（新会话不必收一条空的 todo.upsert） */
     if (this.last === null && items.length === 0) return []
     if (this.last !== null && sameItems(this.last.items, items)) return []
     const todo: TranscriptTodo = { todoId: OMP_TODO_ID, items, updatedAt: new Date(this.now()).toISOString() }

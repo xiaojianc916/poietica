@@ -2,15 +2,11 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import type { Auth } from '../plugin/types'
 import { _internal } from '../plugin/workbuddy'
 
-/* 与上游 0.2.40 / 0.2.42 对齐的登录续期：长寿命登录提前续、刷新响应没给新到期时间时按 claims 推。
- * 以及 0.2.32 的云托管企业端点。每一条对应一次真实掉登录或 401，理由在 workbuddy.ts 里。 */
-
 const SITE = _internal.SITES.workbuddy!
 const DAY = 86_400_000
 const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url')
 const jwt = (claims: Record<string, unknown>): string => `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64(claims)}.signature`
 
-/** 拦掉上游的 fetch，把每次请求的 URL 记下来。 */
 function stubFetch(answer: (url: string) => Response | Promise<Response>) {
   const real = globalThis.fetch
   const seen: string[] = []
@@ -66,16 +62,11 @@ describe('令牌续期（0.2.40 / 0.2.42）', () => {
         iat: Math.floor((now - ageDays * DAY) / 1000),
         exp: Math.floor((now + leftDays * DAY) / 1000),
       })
-    /* 刚签出来的 28 天令牌：不续 */
     expect(_internal.ahead(auth({ access: long(0, 28), expires: now + 28 * DAY }))).toBe(false)
-    /* 用了一天：续（桌面端每次启动都续，这里每次请求前看到满一天就续） */
     expect(_internal.ahead(auth({ access: long(1, 27), expires: now + 27 * DAY }))).toBe(true)
-    /* 已经用了 19 天，剩 9 天：续 */
     expect(_internal.ahead(auth({ access: long(19, 9), expires: now + 9 * DAY }))).toBe(true)
-    /* 一小时的短令牌只在到期前一分钟续，不走 ahead */
     const short = jwt({ iat: Math.floor((now - 59 * 60_000) / 1000), exp: Math.floor((now + 60_000) / 1000) })
     expect(_internal.ahead(auth({ access: short, expires: now + 60_000 }))).toBe(false)
-    /* 桌面端的令牌不提前花掉，否则会把桌面端挤下线 */
     expect(_internal.ahead(auth({ access: long(1, 27), expires: now + 27 * DAY, source: 'desktop' }))).toBe(false)
   })
 
@@ -185,7 +176,6 @@ describe('续期结果落库（0.2.46 / 0.2.52）', () => {
       expect(first.access).toBe(token)
       expect(saved).toHaveLength(0)
       expect(stub.seen).toHaveLength(1)
-      /* 同一个令牌不算续期：按失败按住，下一次使用不再打上游 */
       await _internal.fresh(SITE, store(saved), a)
       expect(stub.seen).toHaveLength(1)
     } finally {
@@ -218,14 +208,12 @@ describe('续期结果落库（0.2.46 / 0.2.52）', () => {
       expect(logs[0]?.message).toContain('EBUSY')
       expect(_internal.unsavedSignIns.size).toBe(1)
 
-      /* 库还是那份旧登录：接着用没存下的续期，并在这次存下来 */
       const saved: Auth[] = []
       const again = await _internal.fresh(SITE, store(saved), a)
       expect(again.access).toBe('access-2')
       expect(saved).toHaveLength(1)
       expect(saved[0]?.refresh).toBe('refresh-2')
       expect(_internal.unsavedSignIns.size).toBe(0)
-      /* 存下了就不再问上游 */
       expect(stub.seen).toHaveLength(1)
     } finally {
       stub.restore()
@@ -242,7 +230,6 @@ describe('续期结果落库（0.2.46 / 0.2.52）', () => {
     )
     const old = auth({ access: 'old', refresh: 'r1', expires: now + 30_000 })
     const theirs = auth({ access: 'theirs', refresh: 'r3', expires: now + 3600_000 })
-    /* 另一个进程在这一发之后把结果存了下来：第二次读库看到的就是它 */
     let reads = 0
     const getAuth = async () => (++reads > 1 ? theirs : old)
     try {

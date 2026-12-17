@@ -2,11 +2,6 @@ import { effect, mount, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import { AppData } from '../app-data'
 
-/*
- * M2 数据链路 spike：真实 Core + threads/models/workspaces 三张表。
- * 验证启动、ready 后整读、模型服务商与线程数量。
- */
-
 function DataSpike() {
   const data = new AppData(`${process.dataDir}\\m2-data`)
 

@@ -2,35 +2,17 @@ import { AppMenu, AppMenuItem, color, Icon, points, raw } from '@poietica/design
 import { signal, Text, View } from 'nsh'
 import type { SessionConfigControl } from './controls'
 
-/*
- * 批准方式胶囊与弹层。几何照 DOM 版 permission-picker.css 与 session-controls.css 的弹层：
- *
- *   胶囊   cp-pill（26）高、cp-pill-lead（6）/cp-pill-trail（10）左右、cp-pill-gap（6）、13 号字、
- *          静息透明、悬停 / 展开 cp-input-hover；橙色告警那一档（完全访问）字形与字都染橙
- *   弹层   21rem 宽、8 圆角、1px 菜单线、实色菜单底、shadow md；行两行字（名 + 说明）+ 字形 + 勾，
- *          危险档整行一色橙、图标跟随行色
- *
- * 档位是产品封闭取值域（manual / yolo / auto）与 agent 可选值的交集；字形按产品档位取，不按引擎 id。
- *
- * 组件只跑一次：`controls()` 在首帧可能是空表（Core 还没就绪），所以「有没有这一格」由外层
- * <If> 判、菜单体在绑定里读 `control()` —— 不能在函数体里 `if (control === undefined) return null`，
- * 那会把整颗胶囊冻在「不存在」上。
- */
-
-/** 需要提醒的那一档（完全访问）：橙色。 */
 const ALERT_INK = '#e46620'
 
 interface PostureOption {
   readonly value: string
   readonly title: string
-  /** 胶囊上的短名。 */
   readonly pill: string
   readonly detail: string
   readonly alert: boolean
   readonly icon: Parameters<typeof Icon>[0]['name']
 }
 
-/* 产品档位 → 字形 + 文案。agent 报了但不在表里的档位不画。 */
 const POSTURES: readonly PostureOption[] = [
   {
     value: 'manual',
@@ -62,7 +44,6 @@ export interface PermissionPickerProps {
   readonly controls: () => readonly SessionConfigControl[]
   readonly pending: () => boolean
   readonly onSelect: (controlId: string, value: string) => void
-  /** 只画字形，不画档位名（辅助对话那一栏最窄只有 320）。 */
   readonly iconOnly?: boolean
 }
 
@@ -73,7 +54,6 @@ export function PermissionPicker(props: PermissionPickerProps) {
 
 function PermissionMenu(props: PermissionPickerProps & { readonly control: () => SessionConfigControl }) {
   const open = signal(false)
-  /* 档位是产品封闭取值域与 agent 可选值的交集。 */
   const available = () => {
     const choices = props.control().choices
     return POSTURES.filter((posture) => choices.some((choice) => choice.value === posture.value))
@@ -155,7 +135,6 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
   )
 }
 
-/* 两行字（名 + 说明）+ 字形 + 勾：字形跨两行、勾贴右端。 */
 function PostureRow(props: { readonly option: PostureOption; readonly selected: boolean }) {
   const ink = () => (props.option.alert ? ALERT_INK : color('foreground'))
   return (

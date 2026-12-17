@@ -6,13 +6,8 @@ import type { SecretSettingsVault } from './secret-settings'
 
 export interface AgentSettingsServiceDeps {
   readonly settings: SettingsPort
-  /**
-   * 分节次序：各 `group` 键在 omp 设置面板里的首次出现。是**键**的序列，不是译名 —— 换成译名会让两条不同的键撞上同一个名字，屏幕上
-   * 看不出哪里错了。
-   */
   readonly groupOrder: readonly string[]
   readonly emitChanged: (paths: readonly string[]) => void
-  /** 凭据类设置（descriptor.secret）的持久化归 Host 的凭据库（ADR-008），不写 config.yml */
   readonly vault: SecretSettingsVault
 }
 
@@ -24,16 +19,13 @@ export interface AgentSettingsService {
   setCapability(name: keyof Capabilities, enabled: boolean): Promise<Capabilities>
 }
 
-/** 按 descriptor 的 type 校验；不合法 → agent-settings.invalid_value */
 export function validateValue(descriptor: SettingDescriptor, value: unknown): boolean {
   switch (descriptor.type) {
     case 'boolean':
       return typeof value === 'boolean'
     case 'number':
-      // descriptor 没有 min/max 字段：只能要求有限数。
       return typeof value === 'number' && Number.isFinite(value)
     case 'enum': {
-      /* 选项的 `value` 才是取值：label 是给人看的那一列，拿它判会把合法值全判成越界。 */
       const options = descriptor.options ?? []
       return typeof value === 'string' && options.some((option) => option.value === value)
     }
@@ -42,10 +34,6 @@ export function validateValue(descriptor: SettingDescriptor, value: unknown): bo
   }
 }
 
-/**
- * 分组的**键**是 omp 自己的分节键，给人看的标题取 descriptor 的 `groupLabel` —— 归并只用键，译文只上屏。次序取 `groupOrder`，
- * 表外的组按首次出现排在后面。
- */
 export function groupOf(settings: readonly SettingDescriptor[], groupOrder: readonly string[]): SettingGroup[] {
   const byId = new Map<string, SettingGroup>()
   for (const s of settings) {
@@ -76,7 +64,6 @@ export function createAgentSettingsService(d: AgentSettingsServiceDeps): AgentSe
 
   const latest = async (path: string): Promise<SettingDescriptor> => find(path)
 
-  /** 凭据类：先落凭据库（落不下就整个失败），再注入引擎内存；空串 = 清掉 */
   const setSecret = async (path: string, value: string): Promise<void> => {
     if (value === '') {
       await d.vault.delete(path)
@@ -92,7 +79,6 @@ export function createAgentSettingsService(d: AgentSettingsServiceDeps): AgentSe
       return { groups: groupOf(await d.settings.catalog(), d.groupOrder) }
     },
     async set(path, value) {
-      // 校验在功能层做一次，引擎端口内部还会再校验一次 —— 有意的双重防线。
       const descriptor = await find(path)
       if (!validateValue(descriptor, value)) {
         throw new AppError(agentSettingsErrors.invalid_value, '值不符合这一项的类型约束')

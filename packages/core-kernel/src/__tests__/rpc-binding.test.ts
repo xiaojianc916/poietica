@@ -74,7 +74,6 @@ describe('createCoreRpcBinding', () => {
     const d = deps(true, (method, params) => seen.push({ method, params }))
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
     binding.emit('alpha.ping', { n: 5 })
-    /* transportPair 经 queueMicrotask 投递：让出一次微任务再断言收到的是原样载荷。 */
     await Bun.sleep(1)
     expect(seen).toEqual([{ method: 'alpha.ping', params: { n: 5 } }])
     d.peer.dispose()

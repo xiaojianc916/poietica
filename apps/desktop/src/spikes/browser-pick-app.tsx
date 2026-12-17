@@ -3,11 +3,6 @@ import { BrowserRuntime } from '@poietica/feature-browser/ui-nsh/runtime'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 浏览器拾取夹具：真实 BrowserRuntime + BrowserPage。
- * 调试钮按当前拾取租约模拟页面回传（正确 token / 过期 token），验证运行时校验、拾取态清空与结果载荷。
- */
-
 function BrowserPickApp() {
   const runtime = new BrowserRuntime()
   const picked = signal('')

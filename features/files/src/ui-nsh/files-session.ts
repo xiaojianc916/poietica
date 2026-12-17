@@ -1,9 +1,5 @@
 import { signal } from 'nsh'
 
-/*
- * 文件页的会话：列目录、读文件正文。路径都是工作区相对路径，越界由 Core 拒绝。
- */
-
 export interface FilesCore {
   request<T>(method: string, params?: unknown): Promise<T>
   on?(method: string, listener: (params: unknown) => void): () => void
@@ -23,7 +19,6 @@ export interface FileTextView {
   readonly size: number
 }
 
-/** 右坞「文件预览」里的一格改动：这一轮把这个文件从 before 改成 after（before/after 为 null 表示那时不存在 / 已删除）。 */
 export interface TurnDiffView {
   readonly turn: number
   readonly path: string
@@ -37,7 +32,6 @@ export class FilesSession {
   readonly entries = signal<readonly FileEntryView[]>([])
   readonly truncated = signal(false)
   readonly file = signal<FileTextView | null>(null)
-  /** 由回合改动条打开的那一格 diff；在场时查看器画改动而不是文件全文。 */
   readonly turnDiff = signal<TurnDiffView | null>(null)
   readonly binary = signal(false)
   readonly image = signal(false)
@@ -61,7 +55,6 @@ export class FilesSession {
     await this.open('')
   }
 
-  /** 树：读一个目录并记进 dirs；展开/收起只在这一层做，不动预览。 */
   async loadDir(path: string): Promise<void> {
     try {
       const result = await this.#core.request<{
@@ -100,7 +93,6 @@ export class FilesSession {
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
-  /** 工作区里有文件变了（files.changed，去抖后合并）：重读受影响的那一格与已展开的目录。 */
   onFilesChanged(params: unknown): void {
     if (this.#closed) return
     const event = params as { readonly workspaceId?: string; readonly paths?: readonly string[] | null }
@@ -146,12 +138,10 @@ export class FilesSession {
     void this.open('')
   }
 
-  /** 由状态/回合改动入口放进一格的差量；查看器优先画它。 */
   setTurnDiff(diff: TurnDiffView | null): void {
     this.turnDiff.set(diff)
   }
 
-  /** 打开一个目录（空串是工作区根），并清掉选中的文件。 */
   async open(path: string): Promise<void> {
     this.file.set(null)
     this.binary.set(false)
@@ -204,7 +194,6 @@ export class FilesSession {
     }
   }
 
-  /** 上一级；已经在根目录时留在根。 */
   async up(): Promise<void> {
     const current = this.path()
     if (current === '') return

@@ -81,7 +81,6 @@ const writePatch = (path: string, value: unknown): PreferencesPatch => {
   return { [head]: { [tail]: value } } as PreferencesPatch
 }
 
-/** Host preferences 的注册表后端：值仍在 preferences.json，不复制到 Core DB。 */
 export function createPreferencesProvider(host: HostCaller): SettingsProvider {
   return {
     id: 'preferences',

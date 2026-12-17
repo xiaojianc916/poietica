@@ -1,11 +1,3 @@
-/**
- * 生成 Core 的功能模块清单（P6 生成式装配的第一步）：扫 features/<id>/package.json，
- * 凡导出 `./core` 的功能都进清单；手工清单只留 retiredCoreModules。
- *
- * 用法：
- *   bun run tooling/assembly/core-modules.ts          # 写入
- *   bun run tooling/assembly/core-modules.ts --check  # CI 校验是否最新
- */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 

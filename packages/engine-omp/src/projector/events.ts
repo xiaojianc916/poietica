@@ -10,11 +10,6 @@ import type {
   TurnHeader,
 } from '@poietica/agent-model'
 
-/*
- * 投影层的唯一事件构造口：实时与历史两条路都从这里出 AgentEvent。
- * 信封里的 threadId / agentId / seq 由 Core 在写入与广播时补，投影层只管“发生了什么”。
- */
-
 const SCHEMA = 1
 
 export function runStarted(run: TurnHeader, at: string): AgentEvent {

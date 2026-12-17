@@ -3,11 +3,6 @@ import { Text, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { FileEntryView, FilesSession } from './files-session'
 
-/*
- * 文件页：当前目录的条目 + 选中文件的正文。
- * 目录在前、忽略项淡一档（Core 已排好序）；正文交给 TextView 的代码块（按扩展名着色）。
- */
-
 export interface FilesPageProps {
   readonly session: FilesSession
   readonly workspaceName: string | null

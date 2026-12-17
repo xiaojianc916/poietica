@@ -9,10 +9,6 @@ import {
   arpPingResult,
 } from '@poietica/runtime-protocol'
 
-/**
- * Runtime Worker 的通用外壳（架构设计 §8、§10）。只做传输、握手、方法查表与关停；
- * 具体会话/Run 方法由各 Worker 注入 handlers，不把 omp 或任何引擎的类型带进来。
- */
 export interface RuntimeKernelInfo {
   readonly runtimeVersion: string
   readonly engineVersion: string
@@ -24,9 +20,7 @@ export interface RuntimeKernelOptions {
   readonly transport: Transport
   readonly logger: Logger
   readonly info: RuntimeKernelInfo
-  /** 除握手/生命周期之外的方法；键就是 ARP 方法名。 */
   readonly handlers?: Readonly<Record<string, RuntimeHandler>>
-  /** 8.2 表里这一版实际可用的方法组，写进 hello 结果。 */
   readonly capabilities?: readonly string[]
   readonly onShutdown?: (reason: string) => Promise<void> | void
 }

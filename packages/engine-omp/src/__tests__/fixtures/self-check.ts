@@ -1,4 +1,3 @@
-// T-ISO-3 夹具：把 omp 的目录指到隔离根之外，自检必须报 not ok。
 import { dataLayout } from '@poietica/runtime-layout'
 import { runIsolationSelfCheck } from '../../bootstrap/self-check'
 

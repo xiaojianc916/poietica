@@ -1,7 +1,6 @@
 import type { AgentEvent } from '@poietica/agent-model'
 import type { Clock, Logger } from '@poietica/foundation'
 
-/** 只取启动对账要的两口；runs 不依赖 journal 包本身。 */
 export interface ReconcileJournalPort {
   readTyped(
     threadId: string,
@@ -28,12 +27,6 @@ function openRunIds(events: readonly AgentEvent[]): string[] {
   return [...open]
 }
 
-/**
- * 启动对账第 1 步（§15.6）：Journal 里只有 `run.started`、没有终态的那些 Run，
- * 说明上次 Core 在运行途中退出；补一条 `run.completed { outcome: 'interrupted' }`，
- * 时间线冷读与后续 fold 才能把这一轮收口。Worker 崩溃由 EventRouter 在运行中处理，
- * 这里只补「没有 Worker 可问」的进程重启场景。
- */
 export async function reconcileInterruptedRuns(o: ReconcileInterruptedRunsOptions): Promise<number> {
   let reconciled = 0
   for (const threadId of o.threadIds) {

@@ -1,11 +1,6 @@
 import { raw, shadow } from '@poietica/design-system/nsh'
 import { colorScheme } from 'nsh'
 
-/*
- * 智能界面用的 CSS 变量：名字与 contract 的 INTELLIGENT_UI_TOKEN_NAMES 同源（bridge.ts 的 TOKEN_SOURCES），
- * 值从 nsh 设计令牌当前主题求值。widget 写 var(--color-accent) 等名字；换主题时重算一次。
- */
-
 type RawKey = Parameters<typeof raw>[0]
 
 const COLORS: Readonly<Record<string, RawKey>> = {

@@ -13,12 +13,6 @@ import {
 } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 
-/*
- * 已归档页（照 features/conversation/src/ui/session/settings/archived-page.tsx 与 archived-page.css）：
- * 「管理」组一枚「全部删除」；「筛选」组是无卡面的搜索框（带放大镜）+ 项目下拉；下面是按项目分组的卡，
- * 行 54 高、标题 13/550 + 时间；行尾是幽灵删除钮（26×26）与柔和「取消归档」。空态/加载态是一块 96 高的卡面。
- */
-
 export interface ArchivedThreadView {
   readonly id: string
   readonly title: string
@@ -70,13 +64,11 @@ export class ArchivedSession {
       await this.#core.request('threads.setArchived', { threadId, archived: false })
       await this.load()
     } catch {
-      /* 原版取消归档失败不弹界面：只把忙碌标记收回来，列表仍留在原样。 */
     } finally {
       if (!this.#closed) this.busyThreadId.set(null)
     }
   }
 
-  /** 单条永久删除：成功后 true；失败把原因写进 deleteFailure 并保持 false（确认框不关）。 */
   async deleteOne(threadId: string): Promise<boolean> {
     this.busyThreadId.set(threadId)
     this.deleteFailure.set(null)
@@ -92,7 +84,6 @@ export class ArchivedSession {
     }
   }
 
-  /** 全部删除：一条失败不拦后面的，最后汇总没删掉的条数（与原版同一条规矩）。 */
   async deleteAll(): Promise<boolean> {
     const items = this.items() ?? []
     if (items.length === 0) return true

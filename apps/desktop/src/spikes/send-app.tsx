@@ -2,11 +2,6 @@ import { effect, mount, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import { AppData } from '../app-data'
 
-/*
- * M3 端到端自检：真实 Core + 隔离数据根。加项目 → 铸线程 → 提交一句 → 时间线收到行。
- * 数据根里没有已配置服务商时，引擎会报错，但「提交 → 用户气泡 → 错误」这条链路仍是真实事件。
- */
-
 function App() {
   const data = new AppData()
   effect(() => {

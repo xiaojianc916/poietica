@@ -17,14 +17,9 @@ import {
 } from '@poietica/runtime-protocol'
 import { z } from 'zod'
 
-/**
- * omp Runtime Worker 的 ARP 方法表：只做「参数校验 → 调 AgentEngine → 交回结果」，
- * 不持有 Core 的领域状态。会话事件经 `runtime.event` 原样流出，Worker 不认识产品投影。
- */
 export interface ArpHandlersDeps {
   readonly engine: AgentEngine
   readonly emit: (p: ArpEventParams) => void
-  /** Worker → Core 的反向请求；产品工具执行走它。 */
   readonly callCore: (method: string, params: unknown) => Promise<unknown>
 }
 
@@ -146,8 +141,6 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
         if (typeof method !== 'function') {
           throw new AppError(SystemErrorCode.methodNotFound, `ARP 方法不存在：${input.path.join('.')}`)
         }
-        /* 只有 undefined（void 方法）折成 {}；null 是合法返回值（例如「没有设置 Python 解释器」），
-         * 用 `?? {}` 会把空值变成对象，过桥后就成了一个假路径。 */
         const result = await Reflect.apply(method, target, input.args)
         return result === undefined ? {} : result
       },

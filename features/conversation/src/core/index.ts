@@ -68,7 +68,6 @@ export default defineCoreModule({
     const turnService = ctx.services.get(TurnServiceToken)
     const createEventRouter = ctx.services.get(EventRouterFactoryToken)
     const createSessionPool = ctx.services.get(SessionPoolFactoryToken)
-    /* 别的功能（例如 intelligent-ui）往这里登记「下一句顺带告诉模型的事」；交接时由提交服务收一次 */
     const turnContext = ctx.services.get(TurnContextRegistryToken)
     const checkpoints = ctx.services.get(CheckpointServiceToken)
     const workspaces = ctx.services.get(WorkspacesServiceToken)
@@ -153,46 +152,26 @@ export default defineCoreModule({
     })
 
     registerHandlers(ctx, core, hub)
-    // R-13：agent 往对话里展示图片的正式入口。工具集在全部 setup 之后冻结，只能在这里注册
     registerImageTool({ tools: ctx.agentTools, attachments })
     ctx.services.provide(ConversationServiceToken, conversationService(core))
 
-    // 引擎配置变化：会话池换代 —— 空闲的立刻释放；变更时正在跑的会话这一轮结束后释放（R-03）
     const invalidateSessions = (): void => {
       void core.turns.invalidateSessions()
     }
     ctx.disposables.add(ctx.agentRuntime.settings.onDidChange(invalidateSessions))
     ctx.disposables.add(ctx.agentRuntime.models.onDidChange(invalidateSessions))
 
-    /*
-     * 模型列表变了 → 通知入口页重读**草稿**表。草稿选择是入口页本地的，Core 不知道用户选了
-     * 什么，所以这条通知不带参数。少了它，用户在设置里配好 key 回到首页，那排选择器还是空的，
-     * 要切一次页面才刷新。
-     */
     const draftChanged = (): void => {
       ctx.rpc.emit('controls.draftChanged', {})
     }
     ctx.disposables.add(ctx.agentRuntime.models.onDidChange(draftChanged))
-    /*
-     * 只是「新对话默认模型 / 档位」变了（入口页写穿意图、模型页设为默认）：草稿表要重读，但**不**换代
-     * 会话池 —— 活着的会话早定好了自己的模型与档位。两件事共用一次通知时，入口页每切一次模型就会把
-     * 空闲会话全部释放，下一次进对话要重开会话。
-     */
     ctx.disposables.add(ctx.agentRuntime.models.onDidChangeDefaults(draftChanged))
 
-    // 工作区被移除：其中所有线程被删除（运行中的先取消）。走 outbox，崩溃后仍会重试。
     ctx.outboxHandlers.register(WORKSPACE_REMOVED_TOPIC, async (payload) => {
       const e = workspaceRemovedPayload.parse(payload)
       await core.threads.removeWorkspaceThreads(e.workspaceId)
     })
 
-    /*
-     * 启动对账（会话池还没开过任何会话，UI 的请求要等 core.ready）：
-     * 1. 行上绑着、文件却不在的 —— 解绑，回到「还没有会话」（会话打开时绑了路径、omp 却没落过盘的那种，见 reconcileSessionFiles）；
-     * 2. 回收队列里上次没删掉的会话文件 —— 再删一遍，不阻塞启动；
-     * 3. 删完之后回收会话媒体：没有任何会话文件再引用的图片（删掉的对话里的截图、粘贴图）。图片按内容寻址、
-     *    可能被多条会话共用，所以删对话时不能顺手删，只能等全部会话文件都在场时标记一遍（omp gc 的 blobs 段，子进程里跑）。
-     */
     const maintenance = new AbortController()
     ctx.lifecycle.onReady(async () => {
       const threads = threadsRepository.list({ includeArchived: true })
@@ -239,7 +218,6 @@ export default defineCoreModule({
         })
     })
 
-    // 会话池与 hub 的释放都是异步/有序的：模块的 onShutdown 里逐个做
     ctx.lifecycle.onShutdown(async () => {
       maintenance.abort()
       await core.dispose()

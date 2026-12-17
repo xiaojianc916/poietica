@@ -149,7 +149,6 @@ describe('WorkBuddy 本地反代', () => {
         }),
       ['one', 'two'],
     )
-    /* 同一个请求发给别的号会把它们一个个也限制掉：停在这个号，403 如实交回 */
     expect((await restricted.handler(chatRequest())).status).toBe(403)
     expect(restricted.asked).toEqual(['one'])
     expect(restricted.failures[0]?.failure.kind).toBe('restricted')
@@ -179,7 +178,6 @@ describe('WorkBuddy 本地反代', () => {
     expect(h.asked).toEqual(['one', 'two'])
     expect(h.failures).toEqual([])
 
-    /* 最后一个号的 11133 仍原样交给客户端 */
     const last = harnessOf(
       () => new Response('{"code":11133,"msg":"Invalid request parameters"}', { status: 400 }),
       ['one'],
@@ -194,7 +192,6 @@ describe('WorkBuddy 本地反代', () => {
     const body = '{"error":{"message":"Illegal API invocation from an unapproved channel","type":"permission_error"}}'
     const channel = harnessOf(() => new Response(body, { status: 403 }), ['one', 'two'])
     const response = await channel.handler(chatRequest())
-    /* 403 却判不出账号受限：不换号，把这份答复如实交回去 */
     expect(response.status).toBe(403)
     expect(channel.asked).toEqual(['one'])
     expect(channel.failures).toEqual([])
@@ -279,7 +276,6 @@ describe('WorkBuddy 本地反代', () => {
       signal: controller.signal,
     })
     const pending = handler(request)
-    /* 让请求先真的打到第一个账号，再取消：这正是用户按「停止」时那一刻的样子 */
     await new Promise((resolve) => setTimeout(resolve, 1))
     controller.abort()
     const response = await pending
@@ -295,7 +291,6 @@ describe('WorkBuddy 本地反代', () => {
       ['one', 'two'],
     )
     expect((await h.handler(chatRequest())).status).toBe(200)
-    /* 19:17:02 +08:00 = 11:17:02Z */
     expect(h.failures[0]?.failure.resetAt).toBe(Date.UTC(2026, 10, 2, 11, 17, 2))
     expect(h.failures[0]?.failure.model).toBe('deepseek-v4.1-flash')
   })
@@ -324,7 +319,6 @@ describe('WorkBuddy 本地反代', () => {
   })
 
   test('上游解压过的响应不再带 content-encoding，下一跳不会二次解压', async () => {
-    /* Bun 的 fetch 自动解压但保留 content-encoding 头：原样转出去下一跳就是 ZlibError */
     const h = harnessOf(
       () =>
         new Response('data: ok\n\n', {
@@ -387,7 +381,6 @@ describe('WorkBuddy 本地反代', () => {
     )
 
     await handler(chatRequest({ headers: { 'x-conversation-id': 'conv-1' } }))
-    /* 没有会话头（omp 没拿到会话 id 时不发）：按没有会话处理，别拿空串当键 */
     await handler(chatRequest())
     expect(asked).toEqual(['conv-1', undefined])
   })

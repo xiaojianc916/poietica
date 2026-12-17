@@ -5,13 +5,6 @@ import { OmpSession, type OmpSessionHost } from '../session'
 import type { BuiltinCommandHooks } from '../slash-commands'
 import { hostOf } from './host-fixture'
 
-/*
- * U-04：斜杠命令跑起来时屏幕上有什么。
- * - `/compact`、`/handoff` 不画原句，开一格「正在压缩 / 正在生成交接文档」（omp 手动跑它们时不发压缩事件）；
- * - 其余命令照旧先画原句（`/retry` 排出的那一轮要有地方落）；
- * - 命令输出经 command-output.ts：已在别处体现的不推，认得的说中文。
- */
-
 interface Recorded {
   readonly events: AgentEvent[]
   readonly outputs: string[]
@@ -28,7 +21,6 @@ function record(session: OmpSession): Recorded {
   return seen
 }
 
-/** 一条内置命令：执行时按 say 依次吐输出，然后就地办完 */
 function builtin(name: string, say: readonly string[], gate?: Promise<void>): Partial<OmpSessionHost> {
   return {
     resolveCommand: async () => ({ name, source: 'builtin' }),
@@ -63,7 +55,6 @@ describe('斜杠命令的呈现', () => {
       reason: 'manual',
       action: 'context-full',
     })
-    /* 原句没有画成一轮人话 */
     expect(seen.events.some((event) => event.type === 'run.started')).toBe(false)
 
     release()

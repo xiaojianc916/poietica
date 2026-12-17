@@ -111,7 +111,6 @@ type LooseRpc = {
   emit(name: string, params: unknown): void
 }
 
-/** 用宽松类型注册 alphaContract 的全部处理器；neverHandled 也可由调用方选择跳过 */
 export function handleAlpha(ctx: { rpc: unknown; host?: unknown }, skip?: readonly string[]): void {
   const rpc = ctx.rpc as LooseRpc
   const want = (name: string): boolean => !(skip ?? []).includes(name)
@@ -123,7 +122,6 @@ export function handleAlpha(ctx: { rpc: unknown; host?: unknown }, skip?: readon
   }
   if (want('alpha.badResult')) rpc.handle('alpha.badResult', () => ({ ok: 'yes' }))
   if (want('alpha.rawThrow')) {
-    /* 刻意抛原生 Error：K-11 验的是「非 AppError 一律折成 kernel.internal 且日志留 stack」 */
     rpc.handle('alpha.rawThrow', () => {
       throw new Error('handler 里抛的裸错误')
     })
@@ -161,12 +159,9 @@ export interface KernelHarness {
   readonly clock: ReturnType<typeof fakeClock>
   readonly received: Array<{ method: string; params: unknown }>
   readonly failed: boolean
-  /** 这次用的数据目录（传 databaseFile 时数据库就在这里） */
   readonly dataDir: string
-  /** 绕过类型化客户端（不做结果校验）直接发请求 */
   request(method: string, params: unknown): Promise<unknown>
   notifications(name: string): unknown[]
-  /** 关掉 Host 侧的传输：验证「Host 断开 → Core 自行关闭」 */
   closeTransport(): void
   dispose(): Promise<void>
 }
@@ -175,13 +170,10 @@ export interface MakeKernelOptions {
   readonly strict?: boolean
   readonly hostHandlers?: Readonly<Record<string, (params: unknown) => unknown>>
   readonly start?: boolean
-  /** 默认 ':memory:'；传一个目录内的相对文件名就落到这次的临时目录里（测迁移前备份 / 只读打开） */
   readonly databaseFile?: string
-  /** 复用上一次的临时目录（模拟「同一份数据再启动一次」）；不传就新建 */
   readonly dataDir?: string
   readonly retiredModules?: CoreKernelOptions['retiredModules']
   readonly coreVersion?: string
-  /** 默认 false：假时钟大跨度推进时不空转 outbox 定时器；测 outbox 的用例显式开 */
   readonly outboxDispatch?: boolean
   readonly moduleDescriptors?: CoreKernelOptions['moduleDescriptors']
 }

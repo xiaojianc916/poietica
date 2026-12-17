@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { clampZoom, zoomFactor, zoomPercent, zoomScript } from '../zoom'
 
-/* 浏览器缩放档位：-3…5、1.2^level 百分比、根元素 zoom 脚本与原始值恢复。 */
-
 describe('缩放档位', () => {
   test('百分比与档位按 1.2^level 计算；越界/NaN 夹住', () => {
     expect(zoomPercent(0)).toBe(100)

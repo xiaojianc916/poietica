@@ -11,14 +11,6 @@ import { createTurnRewind, type TurnRewind } from '../rewind'
 import { createTurnFileLedger, type TurnFileFact } from '../turn-files'
 import { createTurnFilesRepository, type TurnFilesRepository } from '../turn-files-repository'
 
-/*
- * 一轮文件改动的账本与撤销。
- *
- * 事实源是 conversation 的 turnFileChanged（引擎在写盘那一刻报出写前写后的正文）；这里用真的
- * SQLite（内存库）与真实临时目录里的文件，只把「线程 → 工作区 → 目录」那一跳做成假的 ——
- * 那正是 ledger 的输入。
- */
-
 interface Bench {
   readonly root: string
   readonly rewind: TurnRewind
@@ -141,10 +133,8 @@ describe('review 一轮文件改动的账本', () => {
 
     const { turns } = await b.rewind.list('t1', b.root)
     expect(turns).toHaveLength(1)
-    /* 最初 before（one）→ 最终 after（one/TWO/three）：多的两行就是这一轮真正加的行 */
     expect(turns[0]?.files).toEqual([{ path: 'a.txt', added: 2, removed: 0 }])
 
-    /* 撤销写回的是最初那一份：这一轮开始之前文件里只有 one */
     await put(file, 'one\nTWO\nthree\n')
     await b.rewind.apply('t1', 1, b.root)
     expect(await read(file)).toBe('one\n')
@@ -216,7 +206,6 @@ describe('review 撤销一轮：安全判据', () => {
 
     const error = await errorOf(b.rewind.apply('t1', 1, b.root))
     expect(error.code).toBe('review.rewind_unsafe')
-    /* 不做部分写回：安全的那一份也不动 */
     expect(await read(path.join(b.root, 'b.txt'))).toBe('b\n')
     expect(await read(path.join(b.root, 'a.txt'))).toBe('别人写的\n')
     await b.dispose()
@@ -438,7 +427,6 @@ describe('checkpoint 撤销（覆盖 shell / 脚本写入）', () => {
       'end:run.sh': 'new\n',
     })
     const b = await bench({ checkpoints: fake.service, now: () => NOW })
-    /* 一行账都没有：事实只存在起止检查点之间。 */
     expect(b.repo.listByThread('t1')).toEqual([])
 
     expect(await b.rewind.list('t1', b.root)).toEqual({
@@ -475,7 +463,6 @@ describe('checkpoint 撤销（覆盖 shell / 脚本写入）', () => {
     )
     const b = await bench({ checkpoints: fake.service, now: () => NOW })
 
-    /* 图片字节读不成文本：after 不能是那串替换符，否则右坞把 PNG 当代码画成一屏乱码。 */
     expect(await b.rewind.patch('t1', 1, b.root, 'image.png')).toEqual({
       before: null,
       after: '',

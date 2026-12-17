@@ -1,7 +1,3 @@
-// T-ISO-5 夹具：按 serve.ts 的顺序引导，用 mock 模型跑一轮对话，
-// 再调一次 models.providers() 与 skills.list(null)，然后正常退出。
-// 宿主断言：子进程退出码为 0，且假用户目录里除了数据根那条链之外什么都没有。
-
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -10,12 +6,10 @@ import { prepareIsolation } from '../../bootstrap/isolation-env'
 import { captureLaunchEnv } from '../../bootstrap/launch-env'
 import { runIsolationSelfCheck } from '../../bootstrap/self-check'
 
-// 第一步：快照环境（必须在 import 任何 omp 模块之前）
 const launch = captureLaunchEnv()
 const root = process.env.POIETICA_TEST_ROOT!
 const layout = dataLayout(root)
 prepareIsolation(layout)
-// pi-utils 在求值时注入 .env：清掉那些键
 await import('@oh-my-pi/pi-utils')
 const scrubbed = await launch.scrubInjected()
 const check = await runIsolationSelfCheck(layout)
@@ -37,7 +31,6 @@ const session = await handle.engine.openSession({
   thinking: null,
 })
 await session.submit({ text: '在吗', images: [], files: [], skills: [], deliverAs: 'turn' })
-// 等这一轮真的结束（订阅状态）
 await new Promise<void>((resolve) => {
   const timer = setTimeout(resolve, 8000)
   session.subscribe((event) => {

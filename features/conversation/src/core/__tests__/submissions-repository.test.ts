@@ -5,7 +5,6 @@ import { createThreadsRepository } from '@poietica/feature-threads/core'
 import { openDatabase } from '@poietica/storage-sqlite'
 import { migrations } from '../migrations'
 
-/* 提交仓储的写法（数据库性能方案 D2）：update 一条语句改完带回新行、failUndelivered 一条语句收完、取号表只读两列走部分索引。 */
 function fresh() {
   const db = openDatabase(':memory:')
   const mdb = db.forModule('conversation')
@@ -60,7 +59,6 @@ describe('update：一条语句改完并带回新行', () => {
     expect(next).toEqual(row('c1', { status: 'started', turnId: 't1', error: { code: 'e', message: 'm' }, rev: 2 }))
     expect(repo.get('c1')).toEqual(next)
 
-    /* 显式的 null 是「清掉」，不是「不改」 */
     expect(repo.update('c1', { status: 'pending', turnId: null, error: null })).toEqual(
       row('c1', { status: 'pending', rev: 3 }),
     )

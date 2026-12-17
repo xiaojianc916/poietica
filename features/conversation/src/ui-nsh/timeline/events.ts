@@ -1,8 +1,3 @@
-/*
- * 增量事件 → 行。只处理界面画得出来的那几类；其余（用量、策略、检查点）由各自的功能页消费。
- * 行按 key 原地改写：同一条消息的流式追加不会换行，气泡不闪。
- */
-
 import type {
   Frame,
   InteractionJSON,
@@ -100,7 +95,6 @@ function collectTurns(items: PageJSON['items']): TurnCollections {
   return { turns, turnOfFrame, turnStates, turnUsage, turnOutline }
 }
 
-/** 快照整份替换。 */
 export function stateFromPage(page: PageJSON): TranscriptState {
   const collected = collectTurns(page.items)
   const tasks = new Map<string, TaskJSON>()
@@ -119,7 +113,6 @@ export function stateFromPage(page: PageJSON): TranscriptState {
   }
 }
 
-/** 往前翻了一页：更早的行接在前面，元数据表按当前优先合并（同键以现在的为准）。 */
 export function mergeOlderState(current: TranscriptState, older: TranscriptState): TranscriptState {
   const known = new Set(current.rows.map((row) => row.key))
   return {
@@ -166,7 +159,6 @@ function userRowOf(run: TurnJSON): Row | undefined {
   }
 }
 
-/** 一条帧事件（started / completed / failed）落到行上。 */
 function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const frame = event.frame
   if (frame === undefined) return state
@@ -216,7 +208,6 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
   }
 }
 
-/** 流式追加：offset 缺省表示整份替换，否则从该位置续写。 */
 function deltaEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   if (event.frameId === undefined) return state
   if (event.channel === 'text' || event.channel === 'thinking') return textDelta(state, event)
@@ -260,7 +251,6 @@ function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
   return { ...state, rows: next }
 }
 
-/** 一轮结束：先记下这一轮的状态与用量（没有过程的轮也有终局），再按需插入封条。 */
 function runCompletedEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const turnId = event.runId
   if (turnId === undefined) return state
@@ -278,7 +268,6 @@ function turnStateOfOutcome(outcome: string | undefined): TurnState {
   return 'completed'
 }
 
-/** 一轮结束：在用户气泡后面插入封条，过程行从此折在它下面（Electron 的 TurnSeal）。 */
 function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const turnId = event.runId
   if (turnId === undefined) return state
@@ -288,7 +277,6 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   if (!hasProcess) return state
   const key = `seal:${turnId}`
   const outcome = outcomeOfRun(event.outcome)
-  /* 轮一收口，这轮里还挂着「运行/流式」的行就地落定：封条后不能再闪，组头退回账目（原版 isInFlight 随本轮结束而灭）。 */
   const settled = state.rows.map((row) => {
     if (row.turn !== turn) return row
     if (row.kind === 'tool' && row.state === 'running')
@@ -399,7 +387,6 @@ function todoEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   return { ...state, todos: new Map(state.todos).set(todo.todoId, todo) }
 }
 
-/** 应用一条事件；不改变状态时返回同一个对象（界面据此跳过重排）。 */
 export function applyEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   switch (event.type) {
     case 'run.started':
@@ -434,7 +421,6 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
   }
 }
 
-/** 压缩标记：挂到最近一条有轮号的行上；同一 markerId 原地改写。 */
 function markerEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const item = event.item
   if (item === undefined || item.kind !== 'marker' || item.marker !== 'compaction') return state
@@ -449,12 +435,6 @@ function markerEvent(state: TranscriptState, event: TimelineEvent): TranscriptSt
   return { ...state, rows: upsert(state.rows, compactionRowOf(item, turn)) }
 }
 
-/**
- * 删掉已经被真实轮次接手的提交气泡。
- *
- * 只删 `submission:` 行：`run.started` 写入的真实用户行（`turn:<turnId>`）也带着同一个
- * clientTurnId，按号连它一起删会让界面回退到末尾追加的提交行，气泡就跑到流式回答下面去了。
- */
 export function dropStartedSubmissions(state: TranscriptState, clientTurnIds: readonly string[]): TranscriptState {
   if (clientTurnIds.length === 0) return state
   const gone = new Set(clientTurnIds)

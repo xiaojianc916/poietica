@@ -18,7 +18,6 @@ function tempDir(prefix: string): string {
   return dir
 }
 
-/** 一份最小的技能目录：SKILL.md 带 frontmatter。 */
 function writeSkill(dir: string, name: string, description: string): void {
   mkdirSync(dir, { recursive: true })
   writeFileSync(
@@ -32,7 +31,6 @@ function makePort(root: Settings): OmpSkillsPort {
   return new OmpSkillsPort({ root, ompAgentDir: testLayout.ompAgentDir, logger: noopLogger })
 }
 
-/** global 层是按点分路径嵌套的；disabledExtensions 是顶层一格。 */
 function disabledOf(root: Settings): readonly string[] {
   const value = root.getGlobalSettings().disabledExtensions
   return Array.isArray(value) ? (value as string[]) : []

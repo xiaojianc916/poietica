@@ -32,7 +32,6 @@ describe('run', () => {
     const error = await run(NODE, ['-e', 'setTimeout(() => {}, 60000)'], { timeoutMs: 300 }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(RunError)
     expect((error as RunError).reason).toBe('timeout')
-    /* Windows 的 taskkill 在系统繁忙时会花上一秒以上；这里只钉「不会挂住」，不赌具体时钟。 */
     expect(Date.now() - started).toBeLessThan(5000)
   })
 

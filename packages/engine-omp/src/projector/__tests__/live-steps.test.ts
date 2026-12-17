@@ -10,23 +10,15 @@ import {
 import type { LiveProjector } from '../live'
 import { projector } from './fixtures/live'
 
-/*
- * 增量那条路按消息 / 工具调用切段，与历史那条路（history.ts 的 emitMessage）同一个口径。
- * 真会话上的逐帧比对在 live-history-parity；这里钉住切段的每一条规矩，以及它要保护的那件事：
- * 流式增量只让正在流的那一段换新对象，已落定的段引用不变（投影层按段身份复用，diff 面板才不闪）。
- */
-
 const turnOf = (state: ThreadState): TranscriptTurn => {
   const turn = materialize(state).items.find((item): item is TranscriptTurn => item.kind === 'turn')
   if (turn === undefined) throw new Error('没有轮')
   return turn
 }
 
-/** 每段装了哪些帧号 */
 const layout = (state: ThreadState): string[][] =>
   turnOf(state).steps.map((step) => step.frames.map((frame) => frame.frameId))
 
-/** 一条助手消息开始（omp 的 message_start）：只挪指针、不产出事件，这里交回空表好摊进同一串 */
 const message = (p: LiveProjector): AgentEvent[] => {
   p.assistantMessageStart()
   return []

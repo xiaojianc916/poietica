@@ -1,7 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/* 斜杠命令面板：三阶段（命令 / 选项 / 参数）、键盘选择、必填参数拦截与加号面板让位。 */
-
 test('slash palette lists, filters, tabs into options and submits', async () => {
   const app = await open('./src/spikes/composer-slash-app.tsx')
   await app.setViewport(820, 800)

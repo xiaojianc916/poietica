@@ -5,13 +5,9 @@ export interface RunOptions {
   readonly cwd?: string
   readonly env?: Readonly<Record<string, string | undefined>>
   readonly signal?: AbortSignal
-  /** 默认不超时 */
   readonly timeoutMs?: number
-  /** 写入 stdin 的内容；不提供则立即关闭 stdin */
   readonly input?: string
-  /** 视为成功的退出码，默认 [0] */
   readonly okExitCodes?: readonly number[]
-  /** stdout/stderr 各自保留的最大字节数，超出部分丢弃（stdoutTruncated 标记）。默认 16 MB */
   readonly maxOutputBytes?: number
 }
 
@@ -24,7 +20,6 @@ export interface RunResult {
 
 export type RunFailure = 'spawn' | 'exit' | 'timeout' | 'aborted'
 
-/** run 失败。reason：spawn（找不到程序等）、exit（退出码不在 okExitCodes）、timeout、aborted */
 export class RunError extends Error {
   override readonly name = 'RunError'
   constructor(
@@ -40,7 +35,6 @@ export class RunError extends Error {
   }
 }
 
-/** 运行到结束并收集输出（UTF-8）。超时或中止时杀整棵进程树 */
 export function run(command: string, args: readonly string[], o: RunOptions = {}): Promise<RunResult> {
   const okCodes = o.okExitCodes ?? [0]
   const limit = o.maxOutputBytes ?? 16 * 1024 * 1024
@@ -90,7 +84,7 @@ export function run(command: string, args: readonly string[], o: RunOptions = {}
       stderrBytes += n
       stderr += chunk
     })
-    child.stdin.on('error', () => undefined) // 进程不读 stdin 就退出时的 EPIPE
+    child.stdin.on('error', () => undefined)
     if (o.input !== undefined) child.stdin.end(o.input)
     else child.stdin.end()
 

@@ -31,7 +31,6 @@ describe('composeContracts', () => {
     expect(app.notifications.has('core.status')).toBe(true)
   })
 
-  /* 装配期校验：id / 命名空间 / 名字 / 错误码前缀任何一处不合法，都拒绝整批契约。 */
   test('id 重复、命名空间被占、名字不合法或不在命名空间内、方法与通知重名、错误码前缀不符、占用 core 命名空间 —— 全部 kernel.contract_invalid', () => {
     const method = (name: string) =>
       defineMethod({ name, owner: 'core', params: empty, result: empty, description: 'd' })

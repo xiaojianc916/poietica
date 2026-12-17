@@ -6,10 +6,6 @@ import { tempDir } from '@poietica/test-kit'
 import { conversationContract } from '../../contract'
 import { BUSY_SCRIPT, harness } from './helpers'
 
-/**
- * 侧边提问（右坞「辅助对话」）的 Core 一侧：side.* 三个方法、三条通知，以及它与主对话互不牵连。
- * 引擎是 FakeEngine：侧边一问按脚本的 text / fail 步骤作答（turnIndex = SIDE_TURN_INDEX），每一截隔一拍。
- */
 async function started(opts: Parameters<typeof harness>[0] = {}) {
   const { h, engine } = await harness(opts)
   const api = h.client(conversationContract)
@@ -55,12 +51,10 @@ describe('side.*（侧边提问）', () => {
     const snapshots = h.notifications(conversationContract, 'side.topic').filter((n) => n.topic.id === topic.id)
     expect(snapshots.at(-1)?.topic.turns[0]).toMatchObject({ answer: '先说结论', status: 'complete' })
 
-    /* 侧边一问不进时间线、不改主对话状态 */
     expect((await api.call('threads.get', { threadId: thread.id })).state).toBe('idle')
     const listed = (await api.call('side.list', { threadId: thread.id })).topics
     expect(listed.map((t) => t.id)).toEqual([topic.id])
 
-    /* 追问接在同一个话题后面 */
     const followUp = await api.call('side.ask', { threadId: thread.id, question: '再细一点', topicId: topic.id })
     expect(followUp.topic.id).toBe(topic.id)
     expect(followUp.topic.turns.map((t) => t.status)).toEqual(['complete', 'running'])
@@ -72,7 +66,6 @@ describe('side.*（侧边提问）', () => {
 
   test('同一时刻只答一问；side.cancel 停掉它，再停一次报 false', async () => {
     const { h, api, thread, finish } = await started({ script: () => [say('一'), say('二'), say('三')] })
-    /* 不推时钟：答案从下一拍起才流出，此刻这一问还在答 */
     const { topic } = await api.call('side.ask', { threadId: thread.id, question: '问一', topicId: null })
     const busy = await api.call('side.ask', { threadId: thread.id, question: '问二', topicId: null }).catch((e) => e)
     expect(codeOf(busy)).toBe('engine.side_busy')
@@ -82,7 +75,6 @@ describe('side.*（侧边提问）', () => {
     await settle(h)
     const turn = (await api.call('side.list', { threadId: thread.id })).topics[0]?.turns[0]
     expect(turn?.status).toBe('cancelled')
-    /* 停掉之后脚本里剩下的几截不再流出 */
     expect(h.notifications(conversationContract, 'side.delta').filter((n) => n.topicId === topic.id)).toEqual([])
     await finish()
   })
@@ -114,7 +106,6 @@ describe('side.*（侧边提问）', () => {
     expect((await api.call('threads.get', { threadId: thread.id })).state).toBe('awaiting')
     const { topic } = await api.call('side.ask', { threadId: thread.id, question: '顺便问', topicId: null })
     expect(topic.turns[0]?.status).toBe('running')
-    /* 主对话还停在交互上：删除被拦的理由是主轮，不是侧边 */
     const blocked = await api.call('threads.delete', { threadId: thread.id }).catch((e) => e)
     expect(codeOf(blocked)).toBe('conversation.thread_busy')
     await finish()

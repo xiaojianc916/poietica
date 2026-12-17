@@ -10,8 +10,6 @@ import {
   systemTokenSource,
 } from '../github-http'
 
-/* 直连客户端的三件事：认远端、找凭据、HTTP 失败语义。不碰网络，不起真进程。 */
-
 describe('认远端', () => {
   test('github.com 的三种写法都认得，.git 与末尾斜杠可有可无', () => {
     const expected = { owner: 'xiaojianc916', name: 'poietica' }

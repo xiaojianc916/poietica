@@ -9,15 +9,9 @@ import { memoryLayout } from './memory-layout'
 
 export interface CoreHarnessOptions {
   readonly modules: readonly CoreModule[]
-  /** 通常是 @poietica/runtime-protocol-testkit 的 createFakeEngine()；功能包把 engine-testkit 列在 devDependencies。 */
   readonly engine: AgentEngine
   readonly hostHandlers?: Readonly<Record<string, (params: unknown) => unknown>>
-  /**
-   * 与 FakeEngine 共用的假时钟。两者不是同一个时钟时，测试推一个推不动另一个 ——
-   * 现象是「时间线增量永远不来、会话永远是 running」。
-   */
   readonly clock?: FakeClock
-  /** 默认 false：假时钟推进大跨度时不让 outbox 定时器空转；测 outbox 的用例显式开。 */
   readonly outboxDispatch?: boolean
 }
 

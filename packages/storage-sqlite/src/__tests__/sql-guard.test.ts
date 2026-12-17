@@ -9,8 +9,6 @@ describe('tablePrefix', () => {
 })
 
 describe('assertOwnTables', () => {
-  /* DB-3：对象名扫描的边角（原来直接钉 referencedTables；它降为模块内私有之后，
-   * 这些输入改从公开入口断言 —— 判据一样，越界的那些必须被拒）。 */
   test('ON CONFLICT / OR IGNORE / OR REPLACE / CTE / 表值函数 / 字面量与注释里的假引用', () => {
     const passes = [
       'INSERT INTO a_x (id, n) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET n = excluded.n',
@@ -28,7 +26,6 @@ describe('assertOwnTables', () => {
     for (const sql of passes) {
       expect(() => assertOwnTables(sql, 'a', 'a')).not.toThrow()
     }
-    /* CHECK (triggered_by IN (…)) 不产生第二个对象名：只认 a_t，不该因 'system'/'user' 之类的词误判 */
     expect(() =>
       assertOwnTables(
         "CREATE TABLE a_t (id TEXT PRIMARY KEY, triggered_by TEXT NOT NULL CHECK (triggered_by IN ('system', 'user')))",
@@ -36,7 +33,6 @@ describe('assertOwnTables', () => {
         'a',
       ),
     ).not.toThrow()
-    /* 反向：这些输入里的表**必须**被抓到（否则前缀闸门形同虚设） */
     for (const sql of [
       'INSERT OR IGNORE INTO b_x (id) VALUES (?)',
       'UPDATE OR REPLACE b_x SET n = 1',
@@ -58,7 +54,6 @@ describe('assertOwnTables', () => {
     )
   })
 
-  // DB-4：PRAGMA / ATTACH 被拒绝
   test('DB-4 PRAGMA 被拒绝', () => {
     expect(() => assertOwnTables('PRAGMA table_info(a_x)', 'a', 'a')).toThrow(
       /不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/,

@@ -1,9 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 侧栏右键菜单：置顶/归档/删除三条动作落到夹具的回调上。
- */
-
 test('thread context menu actions', async () => {
   const app = await open('./src/spikes/sidebar-app.tsx')
   await app.setViewport(320, 800)
@@ -39,7 +35,6 @@ test('thread view options filter archived and flatten groups', async () => {
   await app.setViewport(320, 800)
   await app.waitUntil(() => app.texts().some((text) => text.includes('第一条对话')), { timeout: 10000 })
 
-  /* 默认隐藏已归档（原版 ARCHIVED_FILTER.hide），空项目仍留在按工作区分组里。 */
   expect(app.texts().join(' | ')).not.toContain('已归档对话')
   expect(app.layout('id:workspace-w2')).not.toBeNull()
 
@@ -68,7 +63,6 @@ test('thread view options filter archived and flatten groups', async () => {
   await app.press('text:隐藏已归档')
   await app.waitUntil(() => !app.texts().some((text) => text.includes('已归档对话')), { timeout: 5000 })
 
-  /* 单列表：合掉工作区组头，只留一列。 */
   await app.press('label:视图选项')
   await app.waitUntil(() => app.texts().some((text) => text.includes('单列表')), { timeout: 5000 })
   await app.press('text:单列表')
@@ -114,13 +108,11 @@ test('thread rows show pending, running and automation marks', async () => {
   await app.setViewport(320, 800)
   await app.waitUntil(() => app.texts().some((text) => text.includes('等待审批的对话')), { timeout: 10000 })
 
-  /* 待答：[Warning dot] + 行尾短标签；短标签替换相对时间。 */
   expect(app.accessibility('label:等待审批')?.label).toBe('等待审批')
   const texts = app.texts().join(' | ')
   expect(texts).toContain('待审批')
   expect(texts).not.toContain('1 分钟前')
 
-  /* 运行中：环；定时任务来历：闹钟。 */
   expect(app.accessibility('label:进行中')?.label).toBe('进行中')
   expect(app.accessibility('label:定时任务')?.label).toBe('定时任务')
   expect(app.accessibility('label:已完成，尚未查看')?.label).toBe('已完成，尚未查看')
@@ -134,7 +126,6 @@ test('workspace header creates a thread in that project and asks to remove it', 
   await app.setViewport(320, 800)
   await app.waitUntil(() => app.texts().some((text) => text.includes('第一条对话')), { timeout: 10000 })
 
-  /* 组内新建只在组头被介入时出现；点它上报 workspace id（不是 ID）。 */
   await app.hover('id:workspace-w1')
   await app.waitUntil(() => app.accessibility('label:在poietica中新建对话') !== null, { timeout: 5000 })
   await app.press('id:workspace-create-w1')

@@ -1,8 +1,3 @@
-/*
- * 技能文档（SKILL.md）的 frontmatter 读取与路径换算（逐字搬自 `ui/skill-document.ts` 与 `ui/skill-document-pane.tsx` 的路径工具）。
- * nsh 侧不依赖 DOM 的 Prose；只留纯数据，供右坞的技能文档面板与单测共用。
- */
-
 export interface SkillDocumentFacts {
   readonly name: string
   readonly description: string | undefined
@@ -10,14 +5,12 @@ export interface SkillDocumentFacts {
   readonly type: string | undefined
   readonly whenToUse: string | undefined
   readonly disableModelInvocation: boolean
-  /** SKILL.md 自己报的毛病（缺 frontmatter、没写 name……）。 */
   readonly issues: readonly string[]
 }
 
 export interface SkillDocumentView {
   readonly markdown: string
   readonly name: string
-  /** 名册里报的那条路径：可能是 SKILL.md 本身，也可能只是目录。 */
   readonly path: string
   readonly facts: SkillDocumentFacts
 }
@@ -97,7 +90,6 @@ export function skillDocumentOf(
   return { markdown, name: facts.name === '' ? skill.name : facts.name, path: skill.path, facts }
 }
 
-/** 名册路径可能只是技能目录（本机安装只报目录），也可能已经是 SKILL.md。 */
 export function documentPath(path: string): string {
   if (/\.md$/i.test(path)) return path
   const separator = path.includes('\\') ? '\\' : '/'

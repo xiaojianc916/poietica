@@ -1,18 +1,10 @@
-//! Window-region capture for the intelligent UI card's "copy as image": grabs
-//! the pixels the app window shows at a rectangle (physical pixels relative to
-//! the window client area) and returns a PNG data URL for the clipboard.
-
 use nsh_core::prelude::*;
 
-/// Screen-region capture that JS cannot reach (no canvas pixel readback of a
-/// WebView, and no window capture API in nsh).
 #[module]
 pub struct NativeCapture;
 
 #[module]
 impl NativeCapture {
-    /// Captures `width` × `height` physical pixels starting at (`x`, `y`) in
-    /// the main window's client area and returns a PNG data URL.
     pub async fn capture_rect(x: i32, y: i32, width: u32, height: u32) -> Result<String, String> {
         blocking(move || inner::capture_rect(x, y, width, height))
             .await

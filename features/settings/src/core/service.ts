@@ -14,7 +14,6 @@ export interface CreateSettingsServiceOptions {
   readonly clock: Clock
 }
 
-/** 统一设置注册表（ADR-012 / §17）：定义在内存，值落模块表；读取按 thread > project > global > default。 */
 export function createSettingsService(o: CreateSettingsServiceOptions): SettingsService {
   const definitions = new Map<string, SettingDefinition>()
   const providers = new Map<string, SettingsProvider>()

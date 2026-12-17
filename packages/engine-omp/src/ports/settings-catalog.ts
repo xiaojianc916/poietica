@@ -1,11 +1,3 @@
-/**
- * 产品开放的 omp 设置键清单：分组、中文标签与说明。键与选项以 **omp 自己的标识符**为准（path 是
- * 稳定标识符，英文 label 是会改词的散文），中文只换「给人看的那一列」。四件事各答各的，不要折进彼此：
- * 进不进目录（isProductSetting）、行画不画（ownedElsewhereOf）、归哪一页（sectionOf）、给人看的那一列
- * （查不到交回 omp 原文，绝不返回空串 —— 缺一条翻译最多是不好看，缺一格设置是缺陷）。
- */
-
-/** 分节的中文名。键是 omp 的英文 group 原文；查不到就原样交回英文（产品名与协议名刻意不译） */
 export const GROUP_LABELS: Readonly<Record<string, string>> = {
   Advisor: '顾问',
   Agent: 'Agent 行为',
@@ -61,7 +53,6 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   Vision: '视觉',
 }
 
-/** 每一格的标题。键是 omp 的 **path**（不是英文 label）；查不到就原样交回 omp 的英文（表只可能少，不会错） */
 export const SETTING_LABELS: Readonly<Record<string, string>> = {
   'theme.dark': '深色主题',
   'theme.light': '浅色主题',
@@ -455,7 +446,6 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   'exa.searchDelayMs': 'Exa 搜索间隔',
   'searxng.endpoint': 'SearXNG 地址',
 
-  /** ── 后来新增的一批（升级时对着上游 ui.label 逐条补） ── */
   'display.subagentLivePreview': '子代理实时预览',
   'input.bareExitOnEmptySession': '空会话直接退出',
   'input.bareSlashCommands': '免斜杠命令',
@@ -475,7 +465,6 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   'disassembler.idleCloseSec': '反汇编数据库空闲关闭',
 }
 
-/** 说明：只写产品真正要跟用户说清楚的那些；查不到就交回 omp 自己的英文说明 */
 export const SETTING_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'advisor.enabled': '指派第二个模型（advisor 角色）被动审查每一轮，并注入批注。',
   'prewalk.enabled':
@@ -892,7 +881,6 @@ export const SETTING_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'python.kernelMode': '让 IPython 内核在多次 eval 调用间保持存活，或每次都重新启动',
   'python.interpreter': '可选的精确 Python 可执行文件路径。设置后跳过 Python 运行时的自动探测。',
 
-  /** ── 后来新增的一批（升级时对着上游 ui.description 逐条补） ── */
   'display.subagentLivePreview': '在每一行子代理下面显示它当前（或最近一次）的工具调用',
   'input.bareExitOnEmptySession':
     '第一条消息之前，提交恰好是 `exit`、`quit` 或 `q`（不分大小写）就退出，而不是去问模型',
@@ -924,13 +912,6 @@ export const SETTING_DESCRIPTIONS: Readonly<Record<string, string>> = {
     '无人引用的数据库空闲超过这么多秒就保存并关闭（0 表示永不）；保留的 dsm 句柄会一直开着。重开时 exec 命名空间会重置。',
 }
 
-/*
- * 跟这台桌面软件无关的格子。判据是「我们这条边车进程跑不跑得到它的读取点」；分节级的判据不用
- * （分节的边界不等于有没有用），列表按前缀、逐路径两段。
- * 两处**刻意不在名单里**：`display.collapseCompacted` 读的是 buildSessionContext 的选项、我们也走
- * 那条路径（删掉是证据不足地替它判断）；`plan.*` / `goal.*` 不按前缀砍整族 —— plan.autosave 照常
- * 上屏，plan.enabled / goal.enabled 走 owned，砍掉会让读它们的两条 condition 永远为假。
- */
 const IRRELEVANT_PREFIXES: readonly string[] = [
   'tui.',
   'terminal.',
@@ -986,50 +967,33 @@ const IRRELEVANT_PATHS: readonly string[] = [
   'plan.defaultOnStartup',
 ]
 
-/*
- * 产品已经有专属控件的格子。**只标不删**：值照报（别的格子按 condition 读它决定显不显示），只是不在这里
- * 画第二行。这一层是 `owned` 标志的产地，**不是**过滤名单 —— 删掉一格会让读它的 condition 永远为假，
- * 且屏幕上没有任何迹象说明为什么。
- */
 const CONTROLLED_ELSEWHERE: readonly string[] = [
-  /* 输入框那一排：计划 / 目标 / 思考档位 / 审批级别。 */
   'plan.enabled',
   'goal.enabled',
   'defaultThinkingLevel',
   'tools.approvalMode',
-  /* 队列三格：输入框上方那条队列条有自己的控件（走官方的 setSteeringMode 写入面）。 */
   'steeringMode',
   'followUpMode',
   'interruptMode',
-  /* 设置页「电脑控制」一节：浏览器三格 + 电脑控制开关。 */
   'browser.enabled',
   'browser.headless',
   'browser.cdpUrl',
   'computer.enabled',
 ]
 
-/** 契约只画得出这四种；array / record 不进目录 */
 const SUPPORTED_TYPES: readonly string[] = ['boolean', 'enum', 'number', 'string']
 
-/* 进不进目录（行画不画由 `owned` 单独决定）：类型落进契约的四档、且跟这台桌面软件有关。**产品已有专属控件不在这里挡** */
 export function isProductSetting(path: string, type: string): boolean {
   if (!SUPPORTED_TYPES.includes(type)) return false
   if (IRRELEVANT_PATHS.includes(path)) return false
   return !IRRELEVANT_PREFIXES.some((prefix) => path.startsWith(prefix))
 }
 
-/** 这一格的行由产品别处的控件负责：值照报，行不画 */
 export function ownedElsewhereOf(path: string): boolean {
   return CONTROLLED_ELSEWHERE.includes(path)
 }
 
-/*
- * 选项的中文名。键是 **path 再 value 两层**：同一个取值在不同格子上说的是不同的话（`none` 在 `personality`
- * 是「不使用」、在别处是「关闭」），只按 value 索引会把两格合成一句话。思考档位名（`xhigh` / `max`）
- * 刻意不译 —— 它是 agent 报的原文，输入框那一排也照原样画。
- */
 const OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  /** ── 记忆页 ── */
   'memory.backend': {
     off: '关闭',
     local: '本地摘要流水线',
@@ -1061,7 +1025,6 @@ const OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> 
     'last-turn': '最近一轮',
   },
 
-  /** ── 个性化页 ── */
   personality: {
     default: '默认',
     friendly: '友好',
@@ -1089,69 +1052,47 @@ const OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> 
   },
 }
 
-/** 某一格某个取值的中文名；没有译文时原样交出上游的 label。`value` 是写回 agent 的那一格，**绝不参与翻译** */
 export function optionLabelOf(path: string, value: string, fallback: string): string {
   return OPTION_LABELS[path]?.[value] ?? fallback
 }
 
-/** 某一格的中文标题；没有译文时原样交出 omp 的英文 */
 export function labelOf(path: string, fallback: string): string {
   return SETTING_LABELS[path] ?? fallback
 }
 
-/** 某一格的说明，中文优先；认不出的 path 交回 fallback，绝不返回空串 */
 export function descriptionOf(path: string, fallback: string): string {
   return SETTING_DESCRIPTIONS[path] ?? fallback
 }
 
-/** 某一节的中文名；没有译文时原样交出 omp 的英文 group（产品名与协议名刻意不译） */
 export function groupLabelOf(group: string): string {
   return GROUP_LABELS[group] ?? group
 }
 
-/*
- * 「个性化」那一页的归属。判据只能按 path 名单 —— 上游没有这一栏，personality 与思考那几格散在
- * model 栏的 Prompt / Thinking 两个 group 里，拿 group 当判据会把整节搬走。
- * **采样那一组刻意在名单外**（temperature / topP / topK / minP / presencePenalty / repetitionPenalty /
- * textVerbosity）：逐供应商的调参旋钮，产品不摆界面但 omp 逐个读、值照旧生效。`tier.*` 同样在名单外：
- * 它们说的是请求发往哪个服务档位，不是模型怎么写。
- */
 const PERSONA: readonly string[] = [
-  /** 系统提示词怎么写：人设、技能清单、模型名、工作区树、工具描述 */
   'personality',
   'skillful',
   'includeModelInPrompt',
   'includeWorkspaceTree',
   'inlineToolDescriptors',
   'modelRoleStorage',
-  /* 思考：省不省摘要、要不要外部思考、自动档位能开到多高。`defaultThinkingLevel` 已被 owned 认领，但人设归属仍是事实 */
   'omitThinking',
   'externalThinking',
   'providers.autoThinkingMaxEffort',
   'defaultThinkingLevel',
 ]
 
-/** 这一格属不属于「个性化」那一页 */
 export function personaSettingOf(path: string): boolean {
   return PERSONA.includes(path)
 }
 
-/*
- * 哪一格是**模型选择器**：只认 `sharpshooter.model`。同名的邻居不是同一件事 —— `mnemopi.embeddingModel` 是
- * **嵌入模型 id**、`mnemopi.llmModel` 是**远端服务的模型名**（发给对方 API 的字符串），按「路径里有 model
- * 字样」一刀切会把那两格也画成目录选择器，而它们填的值根本不在目录里。选项**不在 schema 里**，由调用方
- * 用模型目录现填：判据留在这里，产地留在端口那一侧。
- */
 export function modelSelectorSettingOf(path: string): boolean {
   return path === 'sharpshooter.model'
 }
 
-/* 判据是 **omp 自己的 tab**，不是路径前缀名单：手抄一份 `mnemopi.* / hindsight.* / autolearn.*` 就是第二个事实，上游换掉记忆后端时我们的名单会静默落后 */
 export function memorySettingOf(tab: string): boolean {
   return tab === 'memory'
 }
 
-/** 这一格归产品哪一个剥离页；不属于任何一页就交回 null。两个判据互斥、记忆优先，值域只有两个词，所以「至多一个归属」构造上成立 */
 export function sectionOf(path: string, tab: string): 'memory' | 'persona' | null {
   if (memorySettingOf(tab)) return 'memory'
   return personaSettingOf(path) ? 'persona' : null

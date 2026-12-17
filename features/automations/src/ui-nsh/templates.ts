@@ -1,11 +1,3 @@
-/*
- * 定时任务模板：卡片上的标题、说明、投给 agent 的提示词与计划逐字照 `ui/templates.ts`。
- *
- * 为什么在这里留一份：`ui/templates.ts` 的 `import type { AutomationDraft } from '../contract'` 会经
- * runtime-protocol / omp-types 把 `@types/node` 拖进 nsh 的类型图（见 automation-view.ts 顶注）。
- * 两份必须一起改。
- */
-
 export interface AutomationTemplateView {
   readonly id: string
   readonly title: string
@@ -53,7 +45,6 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplateView[] = [
   },
 ]
 
-/** 模板卡片的字形：展示层用，不放进纯数据。 */
 export const TEMPLATE_GLYPHS: Readonly<Record<string, 'Target' | 'Activity' | 'FileText' | 'ListChecks'>> = {
   'morning-briefing': 'Target',
   'risk-scan': 'Activity',

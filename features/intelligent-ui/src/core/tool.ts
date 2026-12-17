@@ -4,28 +4,9 @@ import { z } from 'zod'
 import { INTELLIGENT_UI_HTML_MAX, INTELLIGENT_UI_WIDE_WIDTH } from '../contract'
 import { INTELLIGENT_UI_GUIDE } from './guide'
 
-/*
- * agent 在对话里放一个能操作的界面（intelligent_ui，原 R-18 的 show_widget）。
- *
- * 工具本身很薄：校验参数，然后告诉模型「已经显示了」。渲染在 UI：toolCallRenderers 认到 intelligent_ui，
- * 用参数里的 html 画一个沙箱 iframe。参数随工具调用存在对话记录里，重开对话照样能看；界面自己写的状态
- * 存在本功能的表里（core/repo.ts）。
- *
- * `streamInput`：模型写 html 的那几十秒里，卡片就按已经写出来的部分画一个惰性预览（脚本不跑、不能点），
- * 参数写完、工具返回后在同一个 iframe 里换成真界面（外壳的预览模式，host/shell.ts）。
- *
- * 第一阶段的 url 来源（嵌本机开发服务器的页面）已删除：看真实运行中的网页交给内置浏览器（eval 里的
- * browser.open，右侧面板），它有地址栏、能截图、能被 agent 操作；嵌在对话里的那一份既不能操作、又要为它在主窗口
- * CSP 里给 localhost 开 frame-src。
- *
- * 描述只留「什么时候用、先取指南」：它每轮都进系统提示。设计系统、桥接 API、状态的写法都在
- * intelligent_ui_guide 交回的指南里（guide.ts），模型在一次对话里第一次用之前取一次。
- */
-
 export const INTELLIGENT_UI_TOOL = 'intelligent_ui'
 export const INTELLIGENT_UI_GUIDE_TOOL = 'intelligent_ui_guide'
 
-/* 字段顺序就是 JSON Schema 里 properties 的顺序，模型大多照着写：短的开关排在 html 前面，预览一开始就知道怎么排版 */
 const intelligentUiParams = z.object({
   title: z
     .string()

@@ -1,16 +1,3 @@
-/*
- * GUI 里的斜杠命令清单：哪些列、在哪儿列、选中之后做什么，都在这一处。
- *
- * 为什么不再「omp 有什么就列什么」：omp 的命令是为终端写的 —— 结果是一段英文、参数靠记、很多条在 GUI 里根本办不到
- * （`/ssh`、`/changelog`、`/dirs`……）。现在的规矩：
- *   1. 清单里没有的内置命令一律不列（手打也不执行，横幅说一句）；omp 新加一条命令，先写清楚 GUI 怎么办再放出来。
- *   2. 能落到现成界面的就落到界面：`/model` 开模型选择器、`/mcp` 开 MCP 设置页、`/export` 走导出对话框 ——
- *      敲命令等于点那个控件，不回一句「当前模型：…」。
- *   3. 只有 omp 才办得到的（压缩、交接、快速模式……）才交给 omp，并且只在它办得到的时候列：
- *      引擎只在空闲时收命令（engine.busy），入口页还没有会话 —— 这两种时候这些命令不出现。
- * 用户写的命令（文件命令、扩展命令、MCP 提示词）照 omp 的表全列：它们是交给模型的一段话，入口页按发送时才建对话。
- */
-
 export type CommandGroupId =
   'conversation' | 'mode' | 'model' | 'workflow' | 'settings' | 'custom' | 'extension' | 'mcp'
 
@@ -557,7 +544,6 @@ export type SlashDecision =
   | { readonly kind: 'reject'; readonly message: string }
   | { readonly kind: 'run'; readonly command: AvailableCommand; readonly args: string }
 
-/** 一次提交是不是斜杠命令、该驳回还是执行：带附件或技能的当普通消息，不认识的名字同样放行。 */
 export function decideSlash(input: {
   readonly text: string
   readonly hasAttachments: boolean
@@ -576,7 +562,6 @@ export function decideSlash(input: {
   return { kind: 'run', command: resolved.command, args: commandArgsOf(input.text) }
 }
 
-/** 在一张选项表里认人敲的那个词：原词或名字相等优先，否则唯一的包含命中；认不出 / 不唯一交回 null。 */
 export function pickChoice(control: CommandControl | undefined, wanted: string): string | null {
   if (control === undefined) return null
   const query = wanted.trim().toLowerCase()

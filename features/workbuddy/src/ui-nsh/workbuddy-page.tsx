@@ -14,13 +14,6 @@ import {
 } from '@poietica/design-system/nsh'
 import { Clipboard, effect, openUrl, signal, Text, View } from 'nsh'
 
-/*
- * 反向代理页（照 workbuddy/src/ui/workbuddy-page.tsx 与 workbuddy-settings.css）：
- * 「账号」组（右上「刷新积分」、逐行账号卡：名称 + 套餐/状态徽标 + 四个图标动作 + 积分条 + 签到/失败说明、底部虚线「添加账号」）
- * 与「反代」组（启用、本地端点、模型服务商状态 + 重新注册、每日自动签到）。
- * 登录是浏览器授权：开始后给一条地址，用户去浏览器点完，Core 推事件。
- */
-
 export interface WorkBuddyAccountView {
   readonly id: string
   readonly label: string
@@ -131,7 +124,6 @@ export class WorkBuddySession {
     }
   }
 
-  /** 一次动作：锁住整个页面、结束时换掉快照；动作名给按钮显示「刷新中…」这类状态。 */
   async run(name: string, task: () => Promise<WorkBuddySnapshotView | void>): Promise<void> {
     this.busy.set(name)
     this.error.set(null)
@@ -227,7 +219,6 @@ export class WorkBuddySession {
     })
   }
 
-  /** 登录事件的落点：只认当前那次登录；完成即收起对话框并重读。 */
   applyLoginEvent(event: { loginId: string; state: 'waiting' | 'done' | 'failed'; message: string | null }): void {
     const held = this.login()
     if (held === null || held.loginId !== event.loginId) return
@@ -396,7 +387,6 @@ function AccountsGroup(props: {
   )
 }
 
-/* 账号卡：名称 + 套餐/状态徽标 + 四个图标动作；下面是积分条与签到/失败说明。 */
 function AccountCard(props: {
   readonly account: WorkBuddyAccountView
   readonly busy: string | null
@@ -467,7 +457,6 @@ function AccountCard(props: {
   )
 }
 
-/* 一个账号只画一格积分：先画决定停号的那格（Total credits 本身已是合计），其余明细不重复。 */
 function AccountIdentity(props: { readonly account: WorkBuddyAccountView }) {
   const rest = restLabel(props.account)
   return (
@@ -593,7 +582,6 @@ function ProxyGroup(props: {
   )
 }
 
-/* 登录对话框：地址 + 说明 + 「打开浏览器」与「复制地址」；等待中给一句状态，失败原样上屏。 */
 function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCancel: () => void }) {
   const copied = signal(false)
   let reset: ReturnType<typeof setTimeout> | undefined
@@ -813,7 +801,6 @@ function formatCredit(value: number): string {
   return String(Math.round(value * 100) / 100)
 }
 
-/** 冷却中的号在徽标里说人话，而不是只挂一个「不可用」。 */
 function restLabel(account: WorkBuddyAccountView): string | null {
   const left = account.restUntil - Date.now()
   if (left <= 0) return null

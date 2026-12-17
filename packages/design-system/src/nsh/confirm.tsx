@@ -4,11 +4,6 @@ import { Button } from './button'
 import { AppDialog } from './dialog'
 import { color, shadow } from './theme'
 
-/*
- * 确认框：标题 + 一句说明 + 取消/确认；确认可标记为危险动作（红按钮）。
- * 行为复用 AppDialog（焦点圈定、Escape、遮罩关）。
- */
-
 export interface ConfirmDialogProps {
   readonly open: boolean
   readonly title: string
@@ -16,7 +11,6 @@ export interface ConfirmDialogProps {
   readonly confirmLabel?: string
   readonly cancelLabel?: string
   readonly destructive?: boolean
-  /** 操作在路上：两颗钮都置灰、不让人关掉弹窗。 */
   readonly busy?: boolean
   readonly testID?: string
   readonly onConfirm: () => void

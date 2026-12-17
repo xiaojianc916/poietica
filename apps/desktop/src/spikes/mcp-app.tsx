@@ -2,10 +2,6 @@ import { McpPage, McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * MCP 页夹具：两条已装服务器（一条内置托管、一条可删）+ 一条连接状态。
- */
-
 class FixtureCore {
   readonly servers = signal<
     readonly { name: string; transport: 'stdio' | 'http' | 'sse'; enabled: boolean; config: Record<string, unknown> }[]

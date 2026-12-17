@@ -1,11 +1,6 @@
 import { Animated, createAnimatedValue, Easing, effect, signal, View } from 'nsh'
 import { color } from './theme'
 
-/*
- * 开关：轨道 18/24 高、滑块 14/18、行程 = 轨道宽 - 滑块 - 两侧留白（照 DOM 版 switch.tsx 那张表）。
- * 轨道用 input 的 70% 档，开启走 switch-checked；滑块两套主题都是白的（跟随主题会在深色下缩成洞）。
- */
-
 export type SwitchSize = 'sm' | 'md'
 
 interface SwitchDims {
@@ -36,7 +31,6 @@ export function Switch(props: SwitchProps) {
   const travel = () => (checked() ? dims.width - dims.thumb - dims.pad : dims.pad)
   const offset = createAnimatedValue(travel())
 
-  /* 受控用法：父层的值变了就同步过来；不受控时自己记。 */
   effect(() => {
     if (props.value !== undefined && props.value !== checked()) checked.set(props.value)
   })

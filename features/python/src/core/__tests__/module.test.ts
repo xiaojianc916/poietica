@@ -159,7 +159,6 @@ describe('python core onReady', () => {
     const status = await h.client(pythonContract).call('python.status', {})
 
     expect(status).toMatchObject({ state: 'ready', version: '3.12.8', interpreter: VENV })
-    /* 选的还是原来那一格：没有发生第二次写入。 */
     expect(engine.pythonInterpreterCalls).toEqual([VENV])
 
     await h.dispose()
@@ -174,8 +173,6 @@ describe('python core onReady', () => {
   })
 
   test('桥接把空值折成对象时也按「没设置」处理，不崩', async () => {
-    /* 线上真出过：ARP 的 engineCall 用 `?? {}` 把 getPythonInterpreter 的 null 过桥成 {}，
-     * 这里读回来的东西不再是 string | null，后面 path.resolve / toLowerCase 会直接抛。 */
     const base = createFakeEngine()
     const engine = new Proxy(base, {
       get(target, prop, receiver) {
@@ -243,7 +240,6 @@ describe('python core 安装 / 升级', () => {
     const status = await api.call('python.install', {})
     expect(status.state).toBe('failed')
     expect(status.error?.code).toBe('python.download_failed')
-    /* 只有走到 ready 才允许写 `python.interpreter`；失败的一次不许把设置指到一个不存在的 exe 上。 */
     expect(engine.pythonInterpreterCalls.length).toBe(0)
 
     await h.dispose()

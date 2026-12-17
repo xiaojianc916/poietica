@@ -3,11 +3,6 @@ import { Text, View } from 'nsh'
 import { DiffView } from 'nsh/base'
 import type { ReviewSession } from './review-session'
 
-/*
- * 代码审查页：分支/改动清单 + 选中文件的行带。
- * 清单行 40 高（路径 + 增删数 + 暂存键），行带按补丁行数取高、最多 40rem。
- */
-
 export interface ReviewPageProps {
   readonly session: ReviewSession
   readonly workspaceName: string | null

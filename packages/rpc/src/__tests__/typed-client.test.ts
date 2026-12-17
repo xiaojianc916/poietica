@@ -58,7 +58,6 @@ describe('createTypedClient', () => {
     const { channel } = channelOf(() => ({ nope: true }))
     const strict = createTypedClient(contract, channel, { validateResults: true })
     await expect(strict.call('demo.get', { id: 'a' })).rejects.toThrow()
-    // validateResults=false 时结果原样透传，所以用 unknown 视图绕开声明类型
     const loose = createTypedClient(contract, channel, { validateResults: false }) as unknown as {
       call(name: 'demo.get', params: { id: string }): Promise<unknown>
     }

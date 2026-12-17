@@ -4,9 +4,6 @@ import { pythonErrors } from '../../contract/errors'
 import { createInstaller, type InstallerDeps } from '../installer'
 import { PYTHON_INSTALLER } from '../release'
 
-/* 注入假 fetch / 假 run / 假 fs 与临时目录。这里**不碰真网络、不跑安装器**：验证的是编排（地址轮换、校验和语义、
- * 静默参数、失败分类、残留清理、幂等），真实安装包由 python:pin 在发布链上验证。 */
-
 interface FakeFs {
   readonly files: Map<string, string | Uint8Array>
   readonly dirs: Set<string>
@@ -77,8 +74,6 @@ function readerOf(chunks: Uint8Array[]): { read(): Promise<{ done: boolean; valu
 
 const shaOf = (bytes: Uint8Array): string => new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
 
-/* 假内容与它的真哈希：期望的 sha 由测试注入（生产恒为 release.generated.ts 里钉住的 PYTHON_INSTALLER_SHA256），
- * 所以这里能拿一小段假 payload 走完真实的校验路径。 */
 const FAKE_PAYLOAD = new TextEncoder().encode('fake-python-installer')
 const SHA_OK = shaOf(FAKE_PAYLOAD)
 const SHA_WRONG = 'b'.repeat(64)
@@ -105,7 +100,6 @@ describe('PY-1 下载：第一个地址失败、第二个成功', () => {
 
     expect(statuses[0]).toBe('downloading')
     expect(statuses).toContain('installing')
-    /* 安装器只跑一次，参数是「当前用户 + 默认位置 + 写 PATH」，不提权装给所有用户。 */
     const run = calls.find((call) => call.startsWith('run:'))
     expect(run).toBeDefined()
     expect(run).toContain(PYTHON_INSTALLER)
@@ -113,7 +107,6 @@ describe('PY-1 下载：第一个地址失败、第二个成功', () => {
     expect(run).toContain('InstallAllUsers=0')
     expect(run).toContain('PrependPath=1')
     expect(run).toContain('InstallLauncherAllUsers=0')
-    /* 暂存目录连同安装包一起清掉。 */
     expect([...fs.dirs].some((dir) => dir.includes('python-setup-'))).toBe(false)
     expect([...fs.files.keys()].some((file) => file.includes('python-setup-'))).toBe(false)
   })
@@ -155,7 +148,7 @@ describe('PY-3 下载中再次 install', () => {
     const installer = createInstaller(deps, 'C:\\tools')
     const first = installer.install()
     await Bun.sleep(0)
-    await installer.install() // 幂等：还在 downloading
+    await installer.install()
     release?.()
     await first
     expect(fetches).toBe(1)

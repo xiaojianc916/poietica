@@ -10,12 +10,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 回合改动条与回复操作行夹具：真实 ThreadSession + 假 Core。
- * 两轮都已完成的对话（第二轮带 usage 与文件改动账）；点文件行时把这一轮的 diff 放进真实的 FilesSession / FilesViewerPanel。
- * 顶部按钮 `fixture-blocked` 让下一次重写检查返回不可撤销的文件；调用串显示在顶部。
- */
-
 const THREAD = 'turn-actions-thread'
 const ORIGINAL = '这是完整回答。'
 

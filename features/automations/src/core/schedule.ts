@@ -63,10 +63,8 @@ export function preview(
   return { times, problem: null }
 }
 
-/** 一次性计划的时间已过时 next 为 null、problem 为 in_past，由调用方决定它算不算问题。 */
 export function nextOf(schedule: Schedule, now: number): ScheduleResult {
   if (!validTimeZone(schedule.timeZone)) return { next: null, problem: 'time_zone' }
-  /* cron 与 rule 可以并存（cron 只是展示）；at 与它们任何一条并存都算二选一冲突。 */
   if (schedule.at !== null && (schedule.cron !== null || schedule.rule != null)) {
     return { next: null, problem: 'conflict' }
   }

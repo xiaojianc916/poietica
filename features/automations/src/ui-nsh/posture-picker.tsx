@@ -2,15 +2,6 @@ import { AppMenu, AppMenuItem, color, Icon } from '@poietica/design-system/nsh'
 import { signal, Text, View } from 'nsh'
 import type { PostureView } from './automation-view'
 
-/*
- * 自动化编辑器的批准方式：照 `ui/automation-composer.tsx` 的 POSTURE_OPTIONS 与
- * `permission-picker` 的观感（cp-pill 26 高、13 号字、告警档整颗染橙、弹层两行字 + 字形 + 勾）。
- *
- * 为什么不直接用 composer 的 PermissionPicker：那一枚的文案是会话的三档（请求批准 / 帮我批准 /
- * 完全访问权限），自动化的三档是产品自己的说法（每次询问 / 自动编辑 / 完全放行），两处不能互换。
- */
-
-/** 需要提醒的那一档（完全放行）：橙色。 */
 const ALERT_INK = '#e46620'
 
 interface PostureOption {

@@ -6,10 +6,6 @@ import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { ARP_VERSION, arpMethods } from '@poietica/runtime-protocol'
 import { isSandboxedChild, type SandboxedChild, type SandboxOptions, spawnSandboxed } from '@poietica/sandbox-win'
 
-/**
- * 单个 Runtime Worker 的生命周期（架构设计 §10）。只管「起进程、握手、停进程与崩溃重启」，
- * Run 对账由上层组合。传输与控制面共用 rpc 的分帧。
- */
 export interface RuntimeLaunch {
   readonly command: string
   readonly args: readonly string[]
@@ -23,15 +19,11 @@ export interface RuntimeProcessOptions {
   readonly readyTimeoutMs?: number
   readonly protocolVersion?: number
   readonly spawn?: typeof nodeSpawn
-  /** 意外退出后自动重启；默认关闭。 */
   readonly autoRestart?: boolean
-  /** Windows 沙箱（Job Object）；缺省 off（测试与开发），生产由 Core 显式打开。 */
   readonly sandbox?: SandboxOptions
   readonly backoffMs?: readonly number[]
   readonly restartWindowMs?: number
-  /** Worker 反向请求（产品工具执行、策略裁决等）。 */
   readonly onRequest?: (method: string, params: unknown, ctx: InboundContext) => Promise<unknown>
-  /** 状态变化（starting/ready/failed/restarting/stopped），用于上层做会话恢复。 */
   readonly onState?: (status: { state: RuntimeProcessState; error: string | null; attempt: number }) => void
 }
 
@@ -153,7 +145,6 @@ export class RuntimeProcess {
       onNotification: (method, params) => {
         for (const listener of [...this.notificationListeners]) listener(method, params)
         if (this.notificationListeners.size !== 0) return
-        /* 流式阶段通知很密：debug 也只在首条与每 100 条记一次，别让诊断日志自己成为瓶颈 */
         const count = (notificationCounts.get(method) ?? 0) + 1
         notificationCounts.set(method, count)
         if (count === 1 || count % 100 === 0) {
@@ -215,7 +206,6 @@ export class RuntimeProcess {
     }
   }
 
-  /** 经 ARP 调 Worker；返回值已从 RawJson 解开。 */
   async request(method: string, params: unknown, timeoutMs = 30_000): Promise<unknown> {
     if (this.peer === undefined) throw new AppError(SystemErrorCode.coreUnavailable, 'Runtime Worker 未就绪')
     return jsonValue(await this.peer.request(method, params, { timeoutMs }))
@@ -265,7 +255,6 @@ export class RuntimeProcess {
     }, delay)
   }
 
-  /** 模拟崩溃/强杀：只杀进程树，不写 stopped；退出回调会把状态标成 failed。 */
   async kill(): Promise<void> {
     const pid = this.child?.pid
     if (pid !== undefined) await killTree(pid).catch(() => undefined)

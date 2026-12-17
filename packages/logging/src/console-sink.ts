@@ -1,11 +1,7 @@
 import type { LogSink } from './logger'
 import { redactSecrets } from './redact'
 
-/**
- * 开发版的控制台 sink：`12:34:56.789 INFO  [proc/module/scope] event trace=abcd1234 msg {data}`。
- * 生产环境不使用（打包版的 debug 也不落盘，console 只在开发版接上）。
- * 它的职责就是把日志写到 console，这个文件在 biome.json 里按精确路径豁免 noConsole。
- */
+/* 开发版的控制台 sink，生产环境不使用；biome.json 按精确路径豁免 noConsole。 */
 export function consoleSink(): LogSink {
   return {
     write(record) {

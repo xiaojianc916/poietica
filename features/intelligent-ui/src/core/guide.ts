@@ -12,17 +12,6 @@ import {
   intelligentUiLibraryUrls,
 } from '../contract'
 
-/*
- * intelligent_ui 的长篇指南：模型按需调 intelligent_ui_guide 取一次（同一对话里不必再取）。
- *
- * 为什么不放进工具描述：工具描述每一轮都进系统提示，按 token 计费；指南写得越细，不用界面的那些轮
- * 白付的钱越多。旧的 show_widget 把约 2.5 KB 塞在描述里，样式又只有元素级的那一套 —— 写短了模型
- * 做不好看，写长了每轮都贵。拆开以后描述只留「什么时候用、怎么取指南」，指南可以写到真正够用。
- *
- * 类名清单在契约里（INTELLIGENT_UI_CLASS_NAMES）：外壳的 BASE_CSS 与这份指南都照它写，两边的单测各钉一半。
- * 随包库的清单也在契约里（INTELLIGENT_UI_LIBRARIES）：指南列出的地址就是外壳认的那几个，一个字都不能差。
- */
-
 const BUNDLED = INTELLIGENT_UI_LIBRARIES.map(
   (library) =>
     `- ${library.name} ${library.version} (global ${library.global}): <script src="${intelligentUiLibraryUrls(library)[0]}"></script>`,

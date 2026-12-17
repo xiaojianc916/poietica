@@ -11,23 +11,13 @@ import { z } from 'zod'
 import { testLayout } from '../../__tests__/omp-home'
 import type { MockEngineHandle } from '../../testing'
 
-/*
- * 目标模式的宿主职责（审查 R-11）：omp 真 SDK + mock provider，验人看得到的那几件事 —— * 两轮之间自动续跑、暂停 / 停止真的停、重开会话目标还在、完成之后收尾。
- *
- * 续跑何时停由 omp 的 RpcGoalController 决定：一轮续跑里没有新的工具调用（goalContinuationActivity
- * 为空）就停下等人。所以脚本里「要它继续」的续跑轮都带一次工具调用，最后一轮只回正文。
- * 第一轮（人的那一句）不论有没有工具调用都会接着续跑。
- */
-
 const engines: AgentEngine[] = []
 afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.dispose()
 })
 
-/* 故意写死字面量、不导入生产常量：常量写错时这里要能抓住 */
 const CONTINUATION_ORIGIN = { kind: 'other', trigger: 'goal_continuation' } as const
 
-/** 能卡住的工具：execute 进门就报到，等测试放行（或被 abort）才返回 */
 interface Gate {
   readonly entered: Promise<void>
   release(): void
@@ -129,7 +119,6 @@ async function open(input?: { rig?: Rig; cwd?: string; sessionFile?: string }): 
   }
 }
 
-/** 每一轮最后一份轮头：把时间线事件折成状态后取轮条目 */
 function turnsOf(events: readonly EngineSessionEvent[]): TranscriptTurn[] {
   const timeline = events.flatMap((event) => (event.type === 'timeline' ? event.events : []))
   return materialize(reduceAll(EMPTY_THREAD_STATE, timeline)).items.filter(
@@ -154,7 +143,6 @@ const wait = (text: string): ScenarioStep[] => [
 const send = (h: Harness, text: string) =>
   h.session.submit({ text, images: [], files: [], skills: [], deliverAs: 'turn' })
 
-/** 设目标 + 发一句：与 UI「目标开关 + 发送」同一个次序（session-port.prompt：先 setGoal 再 submit） */
 async function startGoal(h: Harness, objective: string): Promise<void> {
   await h.session.setGoal(objective)
   await send(h, objective)

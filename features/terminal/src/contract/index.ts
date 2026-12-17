@@ -52,7 +52,6 @@ export const terminalContract = defineContract({
       name: 'terminal.replay',
       owner: 'host',
       params: terminalRef,
-      /** endOffset 是本段末尾在累计输出里的位置，UI 靠它裁掉重叠的实时通知（R-08-15）。 */
       result: z.object({
         data: z.string(),
         endOffset: z.number().int().nonnegative(),
@@ -80,7 +79,6 @@ export const terminalContract = defineContract({
     defineNotification({
       name: 'terminal.output',
       owner: 'host',
-      /** offset 是本段首个码元在累计输出里的位置，重放与实时输出靠它对齐（R-08-15）。 */
       params: z.object({
         terminalId: TerminalId,
         data: z.string(),

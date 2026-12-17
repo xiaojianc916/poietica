@@ -1,14 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { commandErrorOf, commandOutputOf, shortTokens } from '../command-output'
 
-/* 大多数用例只看译文；色调另有一组用例 */
 const commandOutputText = (raw: string): string | null => commandOutputOf(raw)?.text ?? null
 const commandErrorText = (message: string): string => commandErrorOf(message).text
 
-/*
- * U-04：omp 内置命令的输出折成给人看的中文。判据是 omp 18.12.6 的原句（builtin-lifecycle / builtin-modes / shake-types）。
- * 已在界面上别处体现的成功结果不推（null）；认得的句子说中文；认不出的原样交回，不吞。
- */
 describe('命令输出的中文化', () => {
   test('压缩、交接、改名、换模型成功：结果在时间线 / 标题 / 模型胶囊上，不再推一块输出', () => {
     for (const said of [

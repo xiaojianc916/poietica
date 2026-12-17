@@ -1,8 +1,6 @@
 import { createGit, parseNulList } from '@poietica/git'
 import type { FilesGit } from './service'
 
-/* git 只用来回答两件事：哪些被忽略、仓库里有哪些文件。不是仓库（128）、没装 git 都按「不知道」处理，树照样能看。 */
-
 const NUL = '\u0000'
 
 export function createFilesGit(onError: (what: string, cause: unknown) => void): FilesGit {
@@ -32,7 +30,6 @@ export function createFilesGit(onError: (what: string, cause: unknown) => void):
         )
         if (result.exitCode !== 0) return null
         const files = parseNulList(result.stdout)
-        /* 输出撞上 process-kit 的上限时最后一条是半截路径，丢掉它。 */
         if (result.stdoutTruncated) files.pop()
         return [...new Set(files)]
       } catch (cause: unknown) {

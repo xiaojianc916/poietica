@@ -2,15 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import type { Auth } from '../plugin/types'
 import { _internal } from '../plugin/workbuddy'
 
-/*
- * 签到的两次上游请求与失败分类。断线（socket 被对端关掉）不是「今天签到失败」的结论：
- * Bun 的 fetch 错误自带字符串 code（"ECONNRESET"），只看「code 在不在」会把它当成上游的答复，
- * 记下一条带原始 socket 文案的失败并退避 30 分钟 —— 这正是 2026-11-29 早上界面上那句文案的来路。
- *
- * 这里一律在「环境里没有代理」的前提下数请求次数：有代理时 upstreamFetch 还会兜底一发，
- * 计数就随开发机的环境变量漂（net.test.ts 管那一段）。
- */
-
 const ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'] as const
 let saved: Record<string, string | undefined> = {}
 
@@ -44,14 +35,12 @@ function business(code: number, msg: string): Response {
   return new Response(JSON.stringify({ code, msg }))
 }
 
-/** Bun 里一次断线的形状：TypeError 带字符串 code，没有 status。 */
 function reset(): never {
   throw Object.assign(new TypeError('ECONNRESET: The socket connection was closed unexpectedly.'), {
     code: 'ECONNRESET',
   })
 }
 
-/** 拦住上游的 fetch，按路径回话，并把请求路径记下来。 */
 function serve(routes: Record<string, () => Response | never>) {
   const real = globalThis.fetch
   const seen: string[] = []

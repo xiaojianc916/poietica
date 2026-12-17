@@ -3,11 +3,6 @@ import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 用量页夹具：走真实 UsagePage + UsageSession，Core 替身回最近 7 天的按天 token / 按模型 token / 消息数。
- * 曲线形状照参考图（12/9 低、12/10 峰、12/11 谷、12/12 高、12/13–14 低平、12/15 高），用来核对折线、网格与日期轴。
- */
-
 function dayKey(offset: number): string {
   const now = new Date()
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)

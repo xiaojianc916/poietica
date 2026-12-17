@@ -12,9 +12,6 @@ import {
 import { LATE_MESSAGE, MISSED_MESSAGE } from '../scheduler'
 import { buildCore, fullDraft } from './helpers'
 
-/* R-14：S1 投给 agent 的那段话；S2–S4 续用对话；S5–S6 两条超时与等批准通知；S7 通知策略；S8 汇报；S9 一次性任务；
- * S10–S11 错过补跑；S12 失败不再让任务停摆。 */
-
 const MINUTE = 60_000
 const POLL = 5_000
 
@@ -65,7 +62,6 @@ describe('R-14 运行与调度', () => {
     const second = await service.runNow(a.id)
     expect(second.threadId).toBe(first.threadId)
     expect(conversation.created).toHaveLength(1)
-    /* 名字就是任务名：侧栏那一行已有闹钟图标说明来历，不再前缀「定时任务：」与时间戳 */
     expect(conversation.created[0]!.title).toBe('晨会动态')
     db.close()
   })
@@ -188,7 +184,7 @@ describe('R-14 运行与调度', () => {
     const { service, scheduler, repo, clock, db } = buildCore()
     const a = service.create(fullDraft({ schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' } }))
     const missedAt = a.nextRunAt!
-    clock.advance(missedAt - clock.now() + 3 * 60 * MINUTE) // 应用「关着」度过了 09:00
+    clock.advance(missedAt - clock.now() + 3 * 60 * MINUTE)
     scheduler.repairOnStartup()
     await scheduler.tick()
     const [run] = repo.runs(a.id, 10)
@@ -215,16 +211,12 @@ describe('R-14 运行与调度', () => {
     db.close()
   })
 
-  /*
-   * S13：进程活着、计划时间却没在跑（睡眠 / 休眠）。以前 tick 醒来只看 next_run_at <= now 就照跑，
-   * 不补跑的任务也在几小时后被执行，触发方式还记成 schedule —— 与「应用没开着」的处理不一致。
-   */
   test('S13 睡眠错过、不补跑：醒来记一条「错过」并推到未来，不启动运行', async () => {
     const { service, scheduler, repo, clock, conversation, db } = buildCore()
     const daily = service.create(
       fullDraft({ schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' }, catchUp: false }),
     )
-    clock.advance(daily.nextRunAt! - clock.now() + 5 * 60 * MINUTE) // 09:00 前合盖，14:00 打开
+    clock.advance(daily.nextRunAt! - clock.now() + 5 * 60 * MINUTE)
     await scheduler.tick()
     expect(repo.runs(daily.id, 10)[0]).toMatchObject({ outcome: 'skipped', message: LATE_MESSAGE })
     expect(repo.get(daily.id)!.nextRunAt).toBeGreaterThan(clock.now())

@@ -3,11 +3,6 @@ import { WindowShell } from '@poietica/workbench/nsh'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 技能页夹具：三条不同来源的技能（内置 / 本机 / 项目），本机那条可停用与移除。
- * 右坞用真实 WindowShell（无标签条的设置页裸面板），键位走真实 keymap。
- */
-
 const SKILLS = [
   {
     id: 'builtin-review',

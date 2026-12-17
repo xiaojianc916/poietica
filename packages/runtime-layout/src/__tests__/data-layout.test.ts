@@ -4,7 +4,6 @@ import { dataLayout, resolveDataRoot } from '../data-layout'
 const ROOT = 'C:\\Users\\a\\AppData\\Roaming\\Poietica'
 
 describe('dataLayout', () => {
-  // RL-1：24 个字段与 08 页 §1 的布局逐一相等（快照）；返回对象被冻结
   test('RL-1 与数据根布局逐一相等', () => {
     expect(dataLayout(ROOT)).toMatchInlineSnapshot(`
       {
@@ -42,7 +41,6 @@ describe('dataLayout', () => {
     const layout = dataLayout(ROOT)
     expect(Object.isFrozen(layout)).toBe(true)
     expect(() => {
-      /* 运行时写入只读对象（对象已冻结）：用一次未知类型视图，不用抑制注释（铁律 3）。 */
       ;(layout as unknown as { root: string }).root = 'C:\\other'
     }).toThrow()
   })
@@ -53,7 +51,6 @@ describe('dataLayout', () => {
 })
 
 describe('resolveDataRoot', () => {
-  // RL-3：安装版忽略 override；开发版有 override 用 override；开发版无 override → …\\Poietica Dev
   test('RL-3 安装版忽略 override', () => {
     expect(
       resolveDataRoot({ isPackaged: true, appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: 'C:\\tmp\\smoke' }),

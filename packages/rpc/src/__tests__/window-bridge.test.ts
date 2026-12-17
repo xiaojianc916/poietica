@@ -28,7 +28,7 @@ describe('windowBridgeFromPreload（页面一侧）', () => {
     const params = { ops: [{ op: 'frame.append', text: '中文\u2028' }] }
     const raw = new RawJson(JSON.stringify(params))
     const [envelope, payloadJson] = relayParts({ jsonrpc: '2.0', method: 'timeline.ops', params: raw })!
-    emit(envelope, payloadJson) // ipc-transport → preload → 页面
+    emit(envelope, payloadJson)
 
     expect(got).toEqual([{ jsonrpc: '2.0', method: 'timeline.ops', params }])
   })

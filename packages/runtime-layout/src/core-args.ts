@@ -1,11 +1,10 @@
-import type { LogLevel } from '@poietica/foundation' // LogLevel 的唯一定义在 foundation 的 logger.ts（11 页 P1.1）
+import type { LogLevel } from '@poietica/foundation'
 
 export interface CoreArgs {
   readonly mode: 'serve'
   readonly dataRoot: string
   readonly logLevel: LogLevel
   readonly strict: boolean
-  /** 只有探针版（编译时注入 POIETICA_PROBE_BUILD="1"）接受 --probe-mock-model；正式版遇到它按未知参数报错 */
   readonly probeMockModel: boolean
 }
 export class CoreArgsError extends Error {
@@ -14,13 +13,11 @@ export class CoreArgsError extends Error {
 
 const LEVELS: ReadonlySet<string> = new Set(['debug', 'info', 'warn', 'error'])
 
-/** 解析 `poietica-core.exe serve --data-root <p> --log-level <l> [--strict] [--probe-mock-model]`。任何问题都抛 CoreArgsError（serve.ts 捕获后以退出码 2 退出） */
 interface Flags {
   strict: boolean
   probeMockModel: boolean
 }
 
-/** 只认白名单参数：--strict、--probe-mock-model（仅探针版）、--data-root <p>、--log-level <l> */
 function readArgs(rest: readonly string[], values: Map<string, string>, probeBuild: boolean): Flags {
   const flags: Flags = { strict: false, probeMockModel: false }
   for (let i = 0; i < rest.length; i++) {

@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { type UpstreamInit, upstreamFetch } from '../net'
 
-/*
- * 上游请求的走法：默认直连（`proxy: false`），只在连接层失败、且环境里配了代理时按代理兜底一次。
- * 两类真实故障钉在这里：VPN 关着时代理端口没人听（ECONNREFUSED）；开着时国内站绕海外出口被 reset。
- */
-
 const ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'] as const
 const URL_TARGET = 'https://copilot.tencent.com/v3/config'
 
@@ -30,7 +25,6 @@ afterEach(() => {
   }
 })
 
-/** 拦住 fetch：按脚本逐次回话（Response 或抛出），并把每发的 init 记下来。 */
 function scripted(steps: readonly (() => Response | never)[]) {
   const inits: UpstreamInit[] = []
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: UpstreamInit) => {
@@ -44,7 +38,6 @@ function scripted(steps: readonly (() => Response | never)[]) {
 
 const ok = (): Response => new Response('{}', { status: 200 })
 
-/** Bun 里一次连接失败的形状：TypeError 带字符串 code，没有 status。 */
 function reset(): never {
   throw Object.assign(new TypeError('ECONNRESET: The socket connection was closed unexpectedly.'), {
     code: 'ECONNRESET',

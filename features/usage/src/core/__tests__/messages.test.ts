@@ -3,8 +3,6 @@ import { openDatabase } from '@poietica/storage-sqlite'
 import { migrations } from '../migrations'
 import { createUsageRepo } from '../repo'
 
-/* 口径是**用户发出去的句子数**（含插话），不是模型采样条数：一次用户输入会引出多次模型调用，按采样数会把「消息数量」
- * 放大约一个数量级（ADR 0039）。所以另立 usage_messages 这张准入账，这条用例钉住它。 */
 function makeRepo() {
   const db = openDatabase(':memory:')
   for (const m of migrations) db.forModule('usage').exec(m.sql)
@@ -53,7 +51,7 @@ describe('消息数量数的是准入账，不是采样条数', () => {
     const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0).getTime()
 
     repo.insertMessage({ threadId: 't1', at: at(7, 9) })
-    repo.insertMessage({ threadId: 't1', at: at(7, 9) }) // 同一轮里的插话
+    repo.insertMessage({ threadId: 't1', at: at(7, 9) })
     repo.insertMessage({ threadId: 't2', at: at(5, 20) })
 
     expect(repo.messageCount('2026-10-05', '2026-10-07')).toEqual([
@@ -92,7 +90,6 @@ describe('当前 schema', () => {
     expect(migrations[0]?.sql).toContain('usage_messages')
   })
 
-  /* 两张账都由同一条 init 建出来：采样与准入各写一行、各读一遍。不去查 sqlite_master —— storage 的 SQL 守卫只放行本模块前缀的表。 */
   test('两张账都能写能读', () => {
     const { db, repo } = makeRepo()
 

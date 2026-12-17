@@ -29,7 +29,6 @@ describe('ArpEngine', () => {
       expect(session.state()).toBe('idle')
       expect((await session.page('main', null)).items).toEqual([])
 
-      /* Worker 的事件必须经 runtime.event 回到 Core；缺这条桥，UI 只看得到用户气泡。 */
       const events: string[] = []
       session.subscribe((event) => events.push(event.type))
       await session.submit({

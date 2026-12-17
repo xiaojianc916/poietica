@@ -9,12 +9,6 @@ import {
 } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 
-/*
- * 授权管理页（照 policy/src/ui/grants-page.tsx 与 grants.css）：
- * 一张卡里逐行列放行记录（工具名等宽、会话前 12 位 + 到期时刻），行尾一枚「撤销」。
- * 空态是一块 96 高的卡面（居中、卡底 + 卡线）；失败与成功各一条横幅。
- */
-
 export interface PolicyGrantView {
   readonly id: string
   readonly sessionKey: string
@@ -43,7 +37,6 @@ export class PolicyGrantsSession {
     this.#closed = true
   }
 
-  /** 只读列表、只管列表：不顺手清 failure —— 撤销一条已经不存在的记录时正要靠那条说明。 */
   async load(): Promise<void> {
     try {
       const result = await this.#core.request<{ grants: readonly PolicyGrantView[] }>('policy.grants.list', {})
@@ -156,7 +149,6 @@ function GrantRow(props: { grant: PolicyGrantView; divided: boolean; busy: boole
   )
 }
 
-/* 空态：与「已归档的聊天」同一块卡面（居中、96 高、卡底 + 一圈卡线）。 */
 function EmptyState(props: { readonly text: string }) {
   return (
     <View

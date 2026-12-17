@@ -4,12 +4,6 @@ import { AppMenu, AppMenuItem } from './menu'
 import { Switch } from './switch'
 import { color, hairline, points } from './theme'
 
-/*
- * 设置页的排版词汇（照 design-system/settings.css）：
- * 内容 720 居中、28/32/56 内边距、19 号标题；页 24 间距；组 8 间距、卡 1px 边 + 10 圆角；
- * 行 11/14 内边距、标题 13/500、说明 11/1.4、控件右对齐。
- */
-
 export interface SettingsContentProps {
   readonly title: string
   readonly testID?: string
@@ -49,7 +43,6 @@ export function SettingsPage(props: { children: JSX.Element }) {
 export function SettingsGroup(props: {
   title?: string
   headerAction?: JSX.Element
-  /** 只要表头、不要卡面（如已归档的筛选组：内容自己铺开）。 */
   plain?: boolean
   children: JSX.Element
 }) {
@@ -102,7 +95,6 @@ export interface SettingsRowProps {
   readonly label: string
   readonly description?: string
   readonly warning?: string
-  /** 卡里第二行之后的行画一条两侧内缩的分隔线。 */
   readonly divided?: boolean
   readonly children?: JSX.Element
 }
@@ -182,7 +174,6 @@ export function SettingsSelect(props: {
   readonly options: readonly SettingsSelectOption[]
   readonly accessibilityLabel: string
   readonly testID?: string
-  /** 触发器的尺寸覆盖（默认 190×28；已归档的筛选下拉按原版自适应 88–190）。 */
   readonly style?: StyleProp<ViewStyle>
   readonly onChange: (value: string) => void
 }) {

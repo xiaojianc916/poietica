@@ -2,15 +2,10 @@ import { type Disposable, invariant, type Logger, toDisposable } from '@poietica
 import type { TurnContextBlock } from '@poietica/runtime-protocol'
 import type { CollectedContext, TurnContextPart, TurnContextProvider, TurnContextRegistry } from '../core-api'
 
-/** 一块上下文的上限（字符数）：提供方写坏了也撑不爆一轮。超了整块不带，记一条 warn */
 export const TURN_CONTEXT_MAX = 16_384
 
 const NOTHING: CollectedContext = { blocks: [], delivered: () => undefined, undelivered: () => undefined }
 
-/**
- * `TurnContextRegistry` 的实现，归 conversation 所有（提交服务在交接时调 `collect`）。
- * 提供方按 id 排序问，交出去的顺序稳定；某一家抛错只记日志、不带它那块，这一句照常送达。
- */
 export class TurnContextHub implements TurnContextRegistry {
   private readonly providers = new Map<string, TurnContextProvider>()
 

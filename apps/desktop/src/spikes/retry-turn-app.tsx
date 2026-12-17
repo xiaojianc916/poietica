@@ -3,11 +3,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 末轮报错后的「重试这一轮」夹具：真实 ThreadSession + 假 Core。
- * 命令表带 `/retry`，时间线末轮以错误提示收尾；按下尾部重试钮应发 `commands.run` `/retry`。
- */
-
 const THREAD = 'retry-turn-thread'
 
 function page() {

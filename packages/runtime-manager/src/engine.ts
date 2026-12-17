@@ -36,20 +36,12 @@ import { z } from 'zod'
 import { type RuntimeLaunch, RuntimeProcess, type RuntimeProcessOptions } from './runtime-process'
 import { ArpSession } from './session'
 
-/**
- * ARP 版的 AgentEngine：Core 只依赖这一层，进程里不再 import engine-omp。
- * 会话走 ArpSession；ports 走 engine.call 的通用路径；产品工具的反向执行桥在后续接。
- * 事件订阅（onDidChange）暂为无操作，Worker 侧的变更广播随后补。
- */
 export interface ToolPolicyContext {
   readonly name: string
-  /** 产品工具自报的能力等级；内置 omp 工具走 `input` 那条路。 */
   readonly approval?: 'read' | 'write' | 'exec'
   readonly cwd: string
   readonly sessionKey: string
-  /** 线程/会话此刻的档位；内置工具裁决用它，产品工具缺省时退回全局设置。 */
   readonly preset?: ArpPolicyPreset
-  /** 内置工具的原始入参（命令、路径都在里面）。 */
   readonly input?: Record<string, unknown>
 }
 
@@ -90,7 +82,6 @@ export class ArpEngine implements AgentEngine {
     logger: RuntimeProcessOptions['logger']
     readyTimeoutMs?: number
     sandbox?: SandboxOptions
-    /** 用户选「本会话都放行」时，把记录交给 Core 的策略服务。 */
     grantPolicy?: (grant: ArpPolicyGrantParams) => Promise<void> | void
     onError?: (error: unknown) => void
   }): Promise<ArpEngine> {
@@ -173,7 +164,6 @@ export class ArpEngine implements AgentEngine {
       request: (method, params, timeoutMs) => this.runtime.request(method, params, timeoutMs),
       onError: () => undefined,
     })
-    /* 首次打开的会话文件要记下来：Worker 重启后按同一份文件恢复。 */
     this.specs.set(spec.key, { ...spec, sessionFile: session.sessionFile })
     this.sessions.set(spec.key, session)
     return session
@@ -253,12 +243,10 @@ export class ArpEngine implements AgentEngine {
     }
   }
 
-  /** Core 在策略模块就绪后注入；产品工具与内置工具都经 ARP `policy.check` 走同一份裁决。 */
   setToolPolicy(policy: (tool: ToolPolicyContext) => ToolPolicyDecision | Promise<ToolPolicyDecision>): void {
     this.toolPolicy = policy
   }
 
-  /** Core 内核起来后注入：把「本会话放行」写成持久记录。 */
   setPolicyGrant(grant: (input: ArpPolicyGrantParams) => Promise<void> | void): void {
     this.grantPolicy = grant
   }
@@ -292,15 +280,11 @@ export class ArpEngine implements AgentEngine {
     this.recovering = true
     try {
       for (const spec of this.tools.values()) {
-        /* 按目录顺序逐个注册：注册顺序就是引擎侧工具清单的顺序，且都要在 freezeTools 之前落完。 */
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await this.runtime.request(arpMethods.engineRegisterTool, toolParams(spec))
       }
       await this.runtime.request(arpMethods.engineCall, { path: ['freezeTools'], args: [] })
       for (const [key, spec] of this.specs) {
         try {
-          /* 逐个重开：刚重启的引擎不该被一次性并发拉起全部会话。 */
-          // react-doctor-disable-next-line react-doctor/async-await-in-loop
           const fresh = await ArpSession.open({
             spec,
             request: (method, params, timeoutMs) => this.runtime.request(method, params, timeoutMs),
@@ -310,7 +294,6 @@ export class ArpEngine implements AgentEngine {
           if (held === undefined) this.sessions.set(key, fresh)
           else held.rebind(fresh)
         } catch (error) {
-          /* 单条恢复失败：保留 interrupted 状态，下一次发言会重新打开。 */
           this.logger.warn('runtime session recovery failed', { key, error: String(error) })
         }
       }

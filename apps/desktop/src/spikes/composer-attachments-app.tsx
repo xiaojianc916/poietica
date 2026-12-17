@@ -2,7 +2,6 @@ import { Composer, type ComposerAttachment } from '@poietica/feature-composer/ui
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 附件托盘夹具：真实 Composer，用本地名单代替系统 Picker；验证添加/移除/仅附件发送。 */
 function ComposerAttachmentsApp() {
   const items = signal<readonly ComposerAttachment[]>([])
   const sent = signal('无')

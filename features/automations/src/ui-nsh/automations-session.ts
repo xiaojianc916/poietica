@@ -1,15 +1,6 @@
 import { signal } from 'nsh'
 import type { AutomationDraftView, AutomationRunView, AutomationView, ScheduleView } from './automation-view'
 
-/*
- * 自动化页的会话：目录、运行记录、预览与四条写操作。
- *
- * 运行记录不进 Automation 实体，所以按 id 各拉一份缓存（原版 store 的同一条口径）；`automations.runUpdated`
- * 只更新缓存里的那一条，`automations.changed` 到了就整份重读。Core 会重启、通知是有损的，
- * 这里另有一条定时对账（原版 15s）。
- */
-
-/** 外壳到 Core 的最小连接面。 */
 export interface AutomationsCore {
   request<T>(method: string, params?: unknown): Promise<T>
   on(method: string, listener: (params: unknown) => void): () => void
@@ -62,9 +53,7 @@ export class AutomationsSession {
     for (const unsubscribe of this.#unsubscribes.splice(0)) {
       try {
         unsubscribe()
-      } catch {
-        /* 释放订阅失败不影响关闭。 */
-      }
+      } catch {}
     }
   }
 
@@ -100,7 +89,6 @@ export class AutomationsSession {
     })
   }
 
-  /** 保存：先写草稿，再按开关补一次启停（原版 store.update 的两步）。 */
   async update(id: string, draft: AutomationDraftView, enabled: boolean): Promise<boolean> {
     return this.#command(`update:${id}`, '保存失败，草稿未覆盖', async () => {
       const saved = await this.#core.request<AutomationView>('automations.update', { automationId: id, patch: draft })
@@ -149,7 +137,6 @@ export class AutomationsSession {
     return this.#core.request<SchedulePreviewView>('automations.previewSchedule', { schedule, count })
   }
 
-  /** 编辑器的模型与档位清单：`controls.draft` 读一次（不开会话），与入口页同一条路。 */
   async draftControls(model: { readonly provider: string; readonly id: string } | null): Promise<unknown> {
     return this.#core.request<unknown>('controls.draft', { model, thinking: null, posture: null })
   }
@@ -178,9 +165,7 @@ export class AutomationsSession {
       })
       if (this.#closed) return
       this.runs.set({ ...this.runs(), [id]: result.runs })
-    } catch {
-      /* 单条运行记录读不到不影响目录；下一次对账会重试。 */
-    }
+    } catch {}
   }
 
   #applyRun(run: AutomationRunView): void {
@@ -191,7 +176,6 @@ export class AutomationsSession {
     this.runs.set({ ...this.runs(), [run.automationId]: next })
   }
 
-  /** 同一条命令在途时不再发第二次（原版的命令回执去重）。 */
   #command(key: string, operation: string, send: () => Promise<void>): Promise<boolean> {
     const held = this.#commands.get(key)
     if (held !== undefined) return held

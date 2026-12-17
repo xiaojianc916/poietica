@@ -11,7 +11,6 @@ import { createInstaller, type InstallerDeps } from './installer'
 import { PYTHON_VERSION } from './release'
 import { chooseCandidate, isSupported, statusOf } from './status'
 
-/** 外部装了 / 卸了 Python 时，设置页重开能看见；不用每秒扫盘。 */
 const REFRESH_INTERVAL_MS = 5_000
 
 export interface PythonModuleOverrides {
@@ -40,7 +39,6 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
       const pythonDir = ctx.layout.pythonDir
 
       let status = statusOf('absent')
-      /** 每次安装 / 强制刷新加一：正在跑的旧探测回来时不能覆盖新状态。 */
       let generation = 0
       let detecting: Promise<PythonStatus> | null = null
       let lastRefreshAt = 0
@@ -94,15 +92,12 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
         which: overrides.detection?.which ?? (async (name) => Bun.which(name)),
         env: overrides.detection?.env ?? process.env,
         legacyDir: pythonDir,
-        /* 每次探测时按当时的 python.interpreter 覆盖。 */
         current: null,
         log: (level, message, data) => ctx.logger[level](message, data),
       }
 
       const readInterpreter = async (): Promise<string | null> => {
         try {
-          /* 端口类型是 string | null，但跨进程桥接可能把空值折成空对象；这里按实际值收一次口，
-           * 否则下面会把它当路径去 isInside / pathKey。 */
           const value: unknown = await ctx.agentRuntime.settings.getPythonInterpreter()
           return typeof value === 'string' && value.length > 0 ? value : null
         } catch (e) {
@@ -125,11 +120,9 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
           ? statusOf('ready', { version: chosen.version, interpreter: chosen.path })
           : statusOf('outdated', { version: chosen.version, interpreter: chosen.path })
 
-      /** 探测本机 Python，选中一个；`preferDetected` 给刚装完用，其它时候尊重已经配置好的解释器。 */
       const detectAndApply = async (preferDetected: boolean, gen: number): Promise<PythonStatus> => {
         const current = await readInterpreter()
         const candidates = await detectPython({ ...detectionDeps, current })
-        /* 探测期间用户点了安装：这次结果已经过期，连设置都不能回写（否则会把新装的路径盖回旧的）。 */
         if (gen !== generation) return status
 
         const chosen = chooseCandidate({ candidates, current, preferDetected })
@@ -177,7 +170,6 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
         try {
           await installer.install()
           const next = await detectAndApply(true, generation)
-          /* 装完必须真的看到钉住的版本：安装器说成功、探测却还是旧版本时，不能报 ready 糊弄过去。 */
           if (next.state !== 'ready' || next.version === null || compareVersions(next.version, PYTHON_VERSION) < 0) {
             return failWith(pythonErrors.verify_failed, 'Python 安装后没有找到可用版本')
           }
@@ -192,15 +184,12 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
 
       const installNow = async (): Promise<PythonStatus> => {
         if (isBusy(status)) return status
-        /* 已经 ready 就没什么可装的：重复触发不该再拉一遍 36 MB 安装包。 */
         if (status.state === 'ready') return status
 
-        /* 让正在跑的旧探测作废：它不能把「正在下载」盖回去。 */
         generation += 1
         return runInstall()
       }
 
-      /** 用户要求清掉旧版内置解释器：整个目录不再需要，指进去的 python.interpreter 也一起清空。 */
       const removeLegacyInstall = async (): Promise<void> => {
         const current = await readInterpreter()
         if (current !== null && isInside(pythonDir, current)) {
@@ -233,10 +222,6 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
   })
 }
 
-/**
- * 旧版把解释器装在产品数据目录里；现在改回系统 Python，这份副本连同它的暂存目录一起删掉。
- * 抽成纯函数是为了能直接用真实临时目录测（内核 harness 的数据根在 onReady 之后才拿得到）。
- */
 export async function removeLegacyInstallFiles(args: {
   readonly pythonDir: string
   readonly toolsDir: string
@@ -266,7 +251,6 @@ export async function removeLegacyInstallFiles(args: {
   }
 }
 
-/** 安装器 / 探测都要同步读完输出再等退出码，避免管道写满把子进程卡住。 */
 async function runBytes(cmd: string, args: readonly string[], timeoutMs: number): Promise<CommandBytes> {
   try {
     const proc = Bun.spawn([cmd, ...args], {

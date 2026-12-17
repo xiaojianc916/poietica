@@ -5,13 +5,6 @@ import type { InteractionDraft } from './broker'
 
 export type EngineQuestionGroup = Extract<Interaction, { kind: 'question' }>['questions'][number]
 
-/**
- * omp 的 ask 题组 ↔ 产品题组，折叠只此一处：上游的题只有标签，还带 preview / recommended 这些产品画不出的格。
- * 答复折回上游的形状是 `{kind:'submit', results:[{id, options: string[], selectedOptions: string[]}]}`，
- * 两处 options 都是**标签**；上游要求每题结果的 id 等于题 id，否则整组作废。
- */
-
-/** 上游一道题里我们读得懂的格（认不出的当缺席，不当错） */
 interface UpstreamQuestion {
   readonly id?: unknown
   readonly question?: unknown
@@ -24,7 +17,6 @@ interface UpstreamOption {
   readonly description?: unknown
 }
 
-/** 认不出的题如实丢掉，不编一道空的（空题组会让提问面板无从画起）。号由这里签发：产品的答案是按号回来的 */
 export function askQuestionsOf(questions: readonly unknown[]): EngineQuestionGroup[] {
   const asked: EngineQuestionGroup[] = []
 
@@ -33,7 +25,6 @@ export function askQuestionsOf(questions: readonly unknown[]): EngineQuestionGro
     const question = raw as UpstreamQuestion
     if (typeof question.question !== 'string') continue
 
-    // 上游的 id 可选（线上可能是别的扩展报来的）；缺席时按序号编一个，答案翻译用的是同一份号
     const id = typeof question.id === 'string' && question.id !== '' ? question.id : `q${index}`
 
     asked.push({
@@ -59,7 +50,6 @@ function optionsOf(options: unknown): EngineQuestionGroup['options'] {
     const description = typeof option.description === 'string' ? option.description.trim() : ''
 
     mapped.push({
-      // 号在这一题内唯一即可；用**收下之后的位次**而不是原始下标，认不出的选项因此不会在号上留洞
       id: `o${mapped.length}`,
       label: option.label,
       description: description === '' ? null : description,
@@ -73,20 +63,13 @@ export function questionInteraction(questions: readonly EngineQuestionGroup[]): 
   return { kind: 'question', questions: [...questions] }
 }
 
-/** 产品对某一题的答复：勾了哪几个选项号 + 自己写了什么；「跳过这题」就是 selected 空、custom 空 */
 type ProductAnswer = { readonly selected: readonly string[]; readonly custom: string | null }
 
 interface ProductResponse {
   readonly answers?: Record<string, ProductAnswer>
-  /** 产品的备注在 engine 的形状里还没有一格；这里仍收下它（挂在第一题上），这样它只出现一次 */
   readonly note?: unknown
 }
 
-/**
- * 产品的答复 → 上游要的结果。`undefined` 就是「没人答」：撤下整组与答不出来的形状都走它，而 omp 把
- * undefined 读成用户取消，那正是撤下该有的结局。两处有损：「跳过这题」在只有一道题的单选里被上游读成
- * 取消、整组作罢；产品的备注是整组一格而上游的 note 是每题一格，挂在第一题上免得重复同一句话。
- */
 export function askResultOf(
   questions: readonly EngineQuestionGroup[],
   response: unknown,
@@ -120,7 +103,6 @@ export function askResultOf(
   return { kind: 'submit', results }
 }
 
-/** 号换不回标签时返回 undefined（宁可当作没答，也不替人挑一枚） */
 function labelsOf(
   question: EngineQuestionGroup,
   answer: ProductAnswer,
@@ -151,20 +133,9 @@ function noteOf(note: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed
 }
 
-/*
- * ==== omp 19 的 HTML 表单 ask ====
- *
- * omp 18.18.3 起 ask 的入参是一张 HTML `<form>`（omp 的 `recoverAskHtml` 会把旧 `questions` 形状重建成表单），
- * 经 `ui.formDialog(html)` 呈现。产品没有 HTML 表单面板，只有题组卡片 —— 所以在这里把表单**折叠成题组**：
- * 解析用 omp 自己的 `parseHtmlForm`（radio/checkbox/select → 单选或多选题，text/textarea → 一句话题），
- * 题号用控件名、选项号用选项 value；答复按号折回 `HtmlFormData` 交回 omp（它按控件名读值）。
- */
-
-/** 解析后的表单类型直接取 `fieldQuestions` 的入参：少一条 deep import，也不会与 omp 的形状漂开 */
 type ParsedForm = Parameters<typeof fieldQuestionsOf>[0]
 type FormField = ParsedForm['fields'][number]
 
-/** 表单里的一个字段 → 产品的一题；控件名当题号（HTML 里 name 就是它的身份） */
 function fieldQuestionOf(question: string, field: FormField): EngineQuestionGroup {
   if (field.kind === 'text') {
     return { id: field.name, prompt: question, multiple: false, allowCustom: true, options: [] }
@@ -177,7 +148,6 @@ function fieldQuestionOf(question: string, field: FormField): EngineQuestionGrou
     options: field.options
       .filter((option) => !option.disabled)
       .map((option) => ({
-        /* 选项号就用 value：它与提交回来的值同一个产地，折回时不用二次映射 */
         id: option.value,
         label: option.value,
         description: null,
@@ -185,7 +155,6 @@ function fieldQuestionOf(question: string, field: FormField): EngineQuestionGrou
   }
 }
 
-/** 一张表单 → 产品题组。与 askQuestionsOf 同一个出口形状：控件有名字就是一题 */
 export function formQuestionsOf(form: ParsedForm): EngineQuestionGroup[] {
   const questions = fieldQuestionsOf(form)
   return form.fields
@@ -193,7 +162,6 @@ export function formQuestionsOf(form: ParsedForm): EngineQuestionGroup[] {
     .map((field) => fieldQuestionOf(questions.get(field) ?? field.name, field))
 }
 
-/** 产品的题组答复 → 表单数据：只补人答的控件，任何一个都没答就当作取消 */
 export function formResultOf(form: ParsedForm, response: unknown): HtmlFormData | undefined {
   const answers = answersOf(response)
   if (answers === undefined) return undefined
@@ -209,18 +177,15 @@ export function formResultOf(form: ParsedForm, response: unknown): HtmlFormData 
     answered += 1
   }
 
-  /* hidden 与预选的值 omp 会自己带上（defaultFormData），我们只补人答的那几格 */
   return answered === 0 ? undefined : data
 }
 
-/** 产品答复里的 `answers` 表；缺了它就是没答 */
 function answersOf(response: unknown): Record<string, unknown> | undefined {
   if (typeof response !== 'object' || response === null) return undefined
   const answers = (response as { readonly answers?: unknown }).answers
   return typeof answers === 'object' && answers !== null ? (answers as Record<string, unknown>) : undefined
 }
 
-/** 一个控件的人答值；`undefined` 表示这一格没答（或答案形状不认识） */
 function formValueOf(field: FormField, raw: unknown): string | number | string[] | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
   const selected = (raw as { readonly selected?: unknown }).selected
@@ -234,7 +199,6 @@ function formValueOf(field: FormField, raw: unknown): string | number | string[]
   const picked = Array.isArray(selected) ? selected.filter((value): value is string => typeof value === 'string') : []
   const own = field.options.filter((option) => picked.includes(option.value)).map((option) => option.value)
   const free = typeof custom === 'string' && custom !== '' ? custom : undefined
-  /* 多选提交 value 数组，单选提交一个 value；other 的自由输入并进同一格 */
   if (!field.multi) return own[0] ?? free
   const values = free === undefined ? own : [...own, free]
   return values.length === 0 ? undefined : values

@@ -7,17 +7,9 @@ import type {
 } from '@poietica/agent-model'
 import type { Interaction, InteractionAnswer } from './values'
 
-/*
- * 引擎交互 → 时间线卡片（Q1-C）。映射只此一处：真引擎与替身都从这里出卡片，界面按 transcript 的类型读，
- * 不再认引擎的字段名。select / input / confirm 各有自己的卡片（Q1-E）：从前按审批画，界面只会答 `approval`，
- * broker 按种类对不上就拒收，时间线上一张也答不了。
- */
-
-/** 答复 → 卡片终态：没有答复（超时、中止、撤下）是 cancelled；确认类按 true/false 分。 */
 export function interactionStateOf(answer: InteractionAnswer | undefined): Exclude<InteractionState, 'pending'> {
   if (answer === undefined || answer.kind === 'dismiss') return 'cancelled'
   if (answer.kind === 'approval') return answer.decision === 'approve' ? 'approved' : 'rejected'
-  /* 计划三档与卡片终态逐档对应：批准 / 要求修改 / 否决 */
   if (answer.kind === 'plan') {
     if (answer.decision === 'approve') return 'approved'
     return answer.decision === 'revise' ? 'answered' : 'rejected'
@@ -39,10 +31,6 @@ function approvalRequestOf(interaction: Extract<Interaction, { kind: 'approval' 
   }
 }
 
-/**
- * 一次交互的卡片。`resolution` 缺席就是待答；在场时按答复定终态。请求两种状态都带上 ——
- * 收口那一次 upsert 会整条替换，只带答复的话题面与计划正文就丢了。
- */
 export function interactionCardOf(
   interaction: Interaction,
   resolution?: { readonly answer: InteractionAnswer | undefined },
@@ -87,7 +75,6 @@ export function interactionCardOf(
   }
 }
 
-/** 三类单问各自的卡片（Q1-E）：请求照抄，答复只认同种类的那一支。 */
 function dialogCardOf(
   interaction: Extract<Interaction, { kind: 'confirm' | 'select' | 'input' }>,
   base: Pick<TranscriptInteraction, 'interactionId' | 'state'>,
@@ -148,12 +135,10 @@ function answersOf(
   return out
 }
 
-/** select / input 的答复：引擎的「没选 / 没填」是 null，词表是缺席。 */
 function chosenOf(value: string | null): { readonly value?: string } {
   return value === null ? {} : { value }
 }
 
-/** 引擎的「没有」是 null，词表的「没有」是缺席。 */
 function feedbackOf(feedback: string | null): { readonly feedback?: string } {
   return feedback === null ? {} : { feedback }
 }

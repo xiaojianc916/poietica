@@ -1,13 +1,6 @@
 import { signal } from 'nsh'
 import { rangeOfSpan } from './usage-activity'
 
-/*
- * 用量页的会话（照 Electron 的 UsagePage 三路读 + 订阅重读）：
- * - 账本只读最近 26 周（热力图固定看这么久，切滑块不动它）；
- * - 模型按天与消息数跟着滑块窗口重读，新数据回来前保留上一份，切档不塌图；
- * - 读失败不写出数：宁可显示「—」，不写编出来的 0。
- */
-
 export interface UsageCore {
   request<T>(method: string, params?: unknown): Promise<T>
 }
@@ -32,11 +25,8 @@ const HEATMAP_WEEKS = 26
 
 export class UsageSession {
   readonly days = signal(7)
-  /** 最近 26 周的按天 token；第一次读到之前是 undefined（不是空账）。 */
   readonly ledger = signal<ReadonlyMap<string, number> | undefined>(undefined)
-  /** 当前窗口的按模型按天 token；保留上一份，等新的一份到了再换。 */
   readonly modelDays = signal<readonly ModelDayView[] | undefined>(undefined)
-  /** 当前窗口的用户消息数。 */
   readonly messages = signal<number | undefined>(undefined)
   readonly error = signal<string | null>(null)
   readonly #core: UsageCore
@@ -64,7 +54,6 @@ export class UsageSession {
     await this.loadWindow()
   }
 
-  /** 重读三路（例如 Core 就绪后重新同步）。 */
   async refresh(): Promise<void> {
     await Promise.all([this.loadLedger(), this.loadWindow()])
   }

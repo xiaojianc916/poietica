@@ -4,9 +4,6 @@ import type { Controls, EngineToolContext, EngineToolSpec, ModelRef } from '@poi
 import { registerAgentTools } from '../agent-tools'
 import { buildCore, fullDraft, stubWorkspaces, testWorkspace } from './helpers'
 
-/* R-15：直接调 execute（不经引擎），引擎只替 draftControls。T1 八张工具；T2 可选项；T3–T5 新建；T6 校验；T7「回到这条
- * 对话」；T8 修改只动给了的字段；T9 运行中不许管理任务；T10 汇报；T11 立即运行；T12 列表。 */
-
 const MODELS: readonly { ref: ModelRef; label: string }[] = [
   { ref: { provider: 'anthropic', id: 'claude-sonnet' }, label: 'Claude Sonnet' },
   { ref: { provider: 'openai', id: 'gpt-5' }, label: 'GPT-5' },

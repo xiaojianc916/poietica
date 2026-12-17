@@ -2,13 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { CORE_ARTIFACTS } from './artifacts'
 
-/*
- * P7 的产物校验（15 页 §10.2）：重算 apps/core/dist/ 每个产物的 sha256 与 core-manifest.json
- * 比对，并断言 `probe === false` —— 探针版接受 `--probe-mock-model`，打进安装包就是一个能拿
- * 假模型冒充真模型的 Core。发布打包前跑它。
- * 用法：`bun apps/core/scripts/verify-dist.ts`
- */
-
 const ROOT = path.resolve(import.meta.dir, '../../..')
 const dist = path.join(ROOT, 'apps/core/dist')
 const manifestFile = path.join(dist, 'core-manifest.json')
@@ -53,7 +46,6 @@ const problems: string[] = []
 const distEntries = readdirSync(dist).filter((name) => name !== 'core-manifest.json')
 const distEntrySet = new Set(distEntries)
 
-// 哈希自洽只证明「这些文件没有变」，不证明必需文件都在；完整性由固定产物契约约束。
 for (const name of CORE_ARTIFACTS) {
   if (!distEntrySet.has(name)) problems.push(`${name}：缺少必需产物`)
   if (!Object.hasOwn(expected, name)) problems.push(`${name}：manifest 缺少必需产物的哈希`)
@@ -80,7 +72,6 @@ if (problems.length > 0) {
   fail(`产物与 manifest 对不上：\n  - ${problems.join('\n  - ')}`)
 }
 
-/* omp 版本必须与 catalog 里钉住的一致（03 页 §0 的第 11 条铁律）—— 具体版本号只有 catalog 一个产地 */
 const rootPkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
   workspaces?: { catalog?: Record<string, string> }
 }

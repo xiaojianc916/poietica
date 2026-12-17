@@ -13,7 +13,6 @@ export interface WriteLeaseAcquire {
   readonly workspaceId: string
   readonly threadId: string
   readonly runId?: string
-  /** 默认 60 秒 */
   readonly ttlMs?: number
 }
 
@@ -21,7 +20,6 @@ export type WriteLeaseResult =
   { readonly granted: true; readonly lease: WriteLease } | { readonly granted: false; readonly holder: WriteLease }
 
 export interface WriteLeaseService {
-  /** 同一 Thread 重入只续期；别的 Thread 持有时拒绝并交出持有者 */
   acquire(input: WriteLeaseAcquire): WriteLeaseResult
   release(leaseId: string): void
 }

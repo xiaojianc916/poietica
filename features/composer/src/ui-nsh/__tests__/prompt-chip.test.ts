@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { hasPromptChip, type PromptDocNode, readComposerDoc } from '../prompt-chip-model'
 
-/*
- * 输入卡技能 / MCP 记号的草稿投影（照 DOM 版 readDraftProjection 的语义）：
- * 技能记号为空白、只进 skills；MCP 记号为 `@mcp:<id>`；多段以空行分隔、硬换行保留。
- */
-
 function text(value: string): PromptDocNode {
   return { type: 'text', text: value }
 }

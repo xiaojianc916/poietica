@@ -3,7 +3,6 @@ import { TURN_CONTEXT_MAX, TurnContextHub } from '@poietica/feature-runs/core'
 import { InvariantError } from '@poietica/foundation'
 import { createTestLogger } from '@poietica/test-kit'
 
-/* 轮次上下文登记处：别的功能交来「下一句顺带告诉模型的事」，conversation 只负责收齐、交给引擎、回执。 */
 describe('TurnContextHub', () => {
   test('按提供方 id 排序收齐；空话与 null 不带；回执逐个回调', () => {
     const hub = new TurnContextHub(createTestLogger())

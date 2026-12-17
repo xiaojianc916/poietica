@@ -12,12 +12,6 @@ import { migrations } from '../migrations'
 import { fakeJournal } from './fake-journal'
 import { createTestSubmissionService, createTestThreads, createTestTurnService } from './test-threads'
 
-/*
- * 性能方案 P4：看对话不开会话。时间线的冷读在 P1（timeline-channel 的用例）；这里钉住其余四个读 ——
- * 控件表（快照）、队列、命令表、侧边话题 —— 在会话没开着时都不打开会话，且与活会话那一份对得上；
- * 以及会话打开时 Core 主动把真值推出去、写下快照。
- */
-
 const USAGE: ContextUsage = { usedTokens: 1200, windowTokens: 8000, breakdown: null, session: null }
 
 async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) {
@@ -93,7 +87,6 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
   const writeSnapshot = (threadId: string, text: string | null): void => {
     moduleDb.prepare('UPDATE conversation_threads SET controls_snapshot = ? WHERE id = ?').run(text, threadId)
   }
-  /** 说一句并等它跑完（替身按真时钟一拍一拍地推） */
   const turn = async (threadId: string, text: string): Promise<void> => {
     const settledBefore = states.filter((s) => s.threadId === threadId && s.state === 'idle').length
     await core.turns.submit({
@@ -129,7 +122,6 @@ describe('看对话不开会话（性能方案 P4）', () => {
     expect(controls.thinking.current).toBe('low')
     expect(controls.posture).toBe('full-access')
     expect(await t.core.turns.queue(row.id)).toEqual({ items: [], modes: { steer: 'all', followUp: 'all' } })
-    /* 入口页同一张表：只对已有对话有意义的命令不列 */
     expect((await t.core.turns.commands(row.id)).map((c) => c.name)).not.toContain('compact')
     expect(await t.core.turns.sideTopics(row.id)).toEqual([])
     expect(t.engine.opened).toHaveLength(0)
@@ -159,7 +151,6 @@ describe('看对话不开会话（性能方案 P4）', () => {
     expect(cold.planMode).toBe(live.planMode)
     expect(cold.goal).toBe(live.goal)
     expect(await t.core.turns.queue(row.id)).toEqual({ items: [], modes: { steer: 'all', followUp: 'all' } })
-    /* 落过盘：压缩、重试这类只对已有对话有意义的命令也在 */
     expect((await t.core.turns.commands(row.id)).map((c) => c.name)).toContain('compact')
     const coldTopics = await t.core.turns.sideTopics(row.id)
     expect(coldTopics.map((x) => x.id)).toEqual([topic.id])

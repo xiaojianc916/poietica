@@ -147,7 +147,6 @@ export const reviewContract = defineContract({
       owner: 'core',
       params: z.object({
         workspaceId: z.string().min(1),
-        /** 关掉的 PR 默认不列（截图里的 All/PRs/Issues 就是这一档）。 */
         includeClosed: z.boolean().optional(),
       }),
       result: z.object({ repository: GithubRepository.nullable(), pulls: z.array(GithubPullSummary) }),
@@ -159,7 +158,6 @@ export const reviewContract = defineContract({
       owner: 'core',
       params: z.object({
         workspaceId: z.string().min(1),
-        /** 关掉的 issue 默认不列；「全部 / PR / 议题」三档都按开着的那批画。 */
         includeClosed: z.boolean().optional(),
       }),
       result: z.object({ repository: GithubRepository.nullable(), issues: z.array(GithubIssueSummary) }),

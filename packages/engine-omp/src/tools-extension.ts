@@ -33,10 +33,6 @@ export function createToolsExtension(o: ToolBridgeOptions): void {
   }
 }
 
-/**
- * 一次工具执行。参数先校验（失败时把 zod 的说明交回模型，让它自己修正重试）；
- * 抛出的异常**绝不冒到 omp**，否则会话会进入错误状态。
- */
 async function executeTool(
   spec: EngineToolSpec,
   params: unknown,
@@ -53,7 +49,6 @@ async function executeTool(
   try {
     const result = await spec.execute(parsed.data as never, {
       cwd: o.cwd,
-      // omp 传入的 signal 可能为 undefined，此时给一个永不触发的
       signal: signal ?? new AbortController().signal,
       sessionKey: o.sessionKey,
     })

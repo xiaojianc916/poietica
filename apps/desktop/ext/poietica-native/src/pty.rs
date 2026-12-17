@@ -1,49 +1,33 @@
-//! Local pseudo-terminal sessions backed by Windows ConPTY.
-//!
-//! The TS terminal runtime polls `poll(id)` and writes bytes to a real
-//! pseudoconsole handle, so interactive programs see a console (not a pipe).
-
 use nsh_core::prelude::*;
 
-/// One poll of a PTY: output accumulated since the last poll, whether the
-/// session ended, and its exit code once known.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 pub struct PtyPoll {
-    /// UTF-8 output newly drained from the pseudoconsole.
     pub output: String,
-    /// The process exited and its output pipe reached EOF.
     pub exited: bool,
-    /// Exit code when `exited`; `null` before.
     pub exit_code: Option<i32>,
 }
 
-/// Local pseudoterminal sessions (Windows ConPTY).
 #[module]
 pub struct LocalPty;
 
 #[module]
 impl LocalPty {
-    /// Opens a local shell in a ConPTY session; returns the session id.
     pub fn open(cwd: Option<String>, cols: u32, rows: u32) -> Result<String, String> {
         inner::open(cwd, cols, rows)
     }
 
-    /// Writes UTF-8 input bytes to the session's pseudoconsole input pipe.
     pub fn write(id: String, data: String) -> Result<(), String> {
         inner::write(id, data)
     }
 
-    /// Resizes the pseudoconsole grid.
     pub fn resize(id: String, cols: u32, rows: u32) -> Result<(), String> {
         inner::resize(id, cols, rows)
     }
 
-    /// Drains new output and reports whether the process and output pipe ended.
     pub fn poll(id: String) -> Result<PtyPoll, String> {
         inner::poll(id)
     }
 
-    /// Terminates the session and releases its handles.
     pub fn close(id: String) -> Result<(), String> {
         inner::close(id)
     }

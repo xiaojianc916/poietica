@@ -1,11 +1,3 @@
-/**
- * 把 omp 四个包推到 npm 最新版并安装（ADR-013）。默认只升级、不跑检查；
- * CI 升级工作流在它之后跑类型检查、engine-omp 样本回归与 Core 冒烟。
- *
- * 用法：
- *   bun run tooling/checks/omp-upgrade-pull.ts             # 写入并安装
- *   bun run tooling/checks/omp-upgrade-pull.ts --dry-run   # 只报告版本
- */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 

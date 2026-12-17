@@ -3,11 +3,6 @@ import { effect, mount } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 运行态夹具：同一份转录，但会话停在「在跑」—— 测「深度求索中」那一行（原版 running-status）。
- * 不连 Core：快照直接由夹具给，running / startedAt 由计时器在快照到达后置上。
- */
-
 const SNAPSHOT = {
   epoch: 1,
   seq: 0,
@@ -55,7 +50,6 @@ function RunningFixtureApp() {
     return () => session.dispose()
   })
 
-  /* 快照到达后再置为在跑：startedAt 给一秒多前，那一行会报「用时 1秒」。 */
   effect(() => {
     const timer = setTimeout(() => {
       session.running.set(true)

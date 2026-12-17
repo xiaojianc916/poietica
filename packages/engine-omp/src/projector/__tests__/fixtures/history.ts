@@ -21,11 +21,9 @@ export const toolResult = (id: string, content: unknown, isError = false): OmpMe
   isError,
 })
 
-/** 与 UI 同一个读法：人说过的话在 turn.prompt */
 export const prompts = (page: TranscriptPage): string[] =>
   page.items.flatMap((item) => (item.kind === 'turn' && item.prompt !== undefined ? [item.prompt] : []))
 
-/** 与 UI 同一个读法：助手正文在 role === 'assistant' 的文本帧 */
 export const assistantTexts = (page: TranscriptPage): string[] =>
   page.items.flatMap((item) =>
     item.kind === 'turn'
@@ -35,7 +33,6 @@ export const assistantTexts = (page: TranscriptPage): string[] =>
       : [],
   )
 
-/** 与 UI 同一个读法：工具行取 content 里的文本块 */
 export const toolText = (output: unknown): string => {
   const content = (output as { readonly content?: unknown } | null)?.content ?? output
   if (typeof content === 'string') return content

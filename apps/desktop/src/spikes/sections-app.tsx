@@ -3,10 +3,6 @@ import { PythonKernelGroup, PythonSession } from '@poietica/feature-python/ui-ns
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 通用页的两组贡献夹具：模型角色（默认 + 按用途指定）与 Python 运行时。
- */
-
 const ROLES = [
   {
     role: 'default',
@@ -76,7 +72,6 @@ class FixtureCore {
   }
 }
 
-/* 会话在模块层建一次：在组件体里 new 会在每次重渲染时换一个新会话，信号回到 null，页面永远停在加载态。 */
 const core = new FixtureCore()
 const roles = new ModelRolesSession(core)
 const python = new PythonSession(core)

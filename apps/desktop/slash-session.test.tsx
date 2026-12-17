@@ -1,7 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/* 会话层斜杠命令：命令表加载与刷新、末轮失败状态、命令输出（通知与失败回填）。 */
-
 test('thread session command state and output', async () => {
   const app = await open('./src/spikes/slash-session-app.tsx')
   await app.setViewport(520, 300)

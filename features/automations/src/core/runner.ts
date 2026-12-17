@@ -12,7 +12,6 @@ import { noticeOf } from './notice'
 import type { AutomationsRepository } from './repository'
 import { wallTime } from './time'
 
-/** 轮询会话状态：搬 awaiting ↔ running、累计运行时长、看两条超时 */
 const AWAITING_POLL_MS = 5_000
 export const RUN_TIMEOUT_MS = 60 * 60_000
 export const APPROVAL_TIMEOUT_MS = 2 * 60 * 60_000
@@ -22,16 +21,13 @@ export const APPROVAL_TIMEOUT_MESSAGE = '等待批准超过 2 小时，已停止
 export const BUSY_THREAD_MESSAGE = '续用的对话正在进行中，这一次跳过'
 
 export interface StartOptions {
-  /** 同一个到期窗口的标识；重试与幂等结算都靠它，不传表示手动运行。 */
   readonly runId?: string
-  /** 上一次派发失败前已经建好的对话；重试沿用，避免每退避一次多一条空线程。 */
   readonly retryThreadId?: string | null
 }
 
 export interface Runner {
   start(a: Automation, trigger: RunTrigger, scheduledFor: number | null, options?: StartOptions): Promise<AutomationRun>
   skip(a: Automation, trigger: RunTrigger, scheduledFor: number | null, message: string): AutomationRun
-  /** 没有开着的运行 → not_in_run。 */
   report(threadId: string, summary: string, attention: boolean): AutomationRun[]
   onTurnSettled(e: TurnSettled): void
   onSubmissionFailed(e: SubmissionFailed): void
@@ -44,7 +40,6 @@ export interface Runner {
 export const REPORT_INSTRUCTION =
   '（运行结束前调用 automation_report，用一两句话写下结论；需要用户处理或有异常发现时把 attention 设为 true。）'
 
-/** 抬头（哪个任务、为何此刻跑）+ 用户写的指令 + 交结论的交代；抬头让续用同一条对话的 agent 分得清第几次。 */
 export function framePrompt(a: Automation, trigger: RunTrigger, scheduledFor: number | null): string {
   const when =
     trigger === 'manual' || scheduledFor === null
@@ -109,8 +104,6 @@ export function createRunner(d: {
     return run.outcome === 'running' || run.outcome === 'awaiting' ? run : null
   }
 
-  /** 收口一条运行：写结局、停轮询、按策略通知。不往任务上挂 issue —— issue 只表示「计划本身有问题」，而 due() 只挑
-   * issue 为空的任务，一次送达失败就挂 issue 的话这个任务从此不再被调度。 */
   const settle = (
     run: AutomationRun,
     outcome: AutomationRun['outcome'],
@@ -141,7 +134,6 @@ export function createRunner(d: {
     if (now - w.awaitingSince >= APPROVAL_TIMEOUT_MS) timeOut(run, APPROVAL_TIMEOUT_MESSAGE)
   }
 
-  /** 满 60 分钟即停。 */
   const checkRunning = (w: Watch, run: AutomationRun, elapsed: number): void => {
     w.awaitingSince = null
     w.activeMs += elapsed
@@ -209,7 +201,6 @@ export function createRunner(d: {
     const inserted = repo.insertRunIfAbsent(run)
     repo.trimRuns(a.id)
     if (inserted) return run
-    /* 同一窗口已有台账：只有派发失败的那条可重试；把它翻回 running，结算才不会还停在上一轮的 failed。 */
     const existing = repo.getRun(run.id)
     if (existing === null) return run
     const retried: AutomationRun = {
@@ -252,8 +243,6 @@ export function createRunner(d: {
     return run
   }
 
-  /** 续用模式：记着的对话还在且还在这个工作区 → 用它；它正在跑 → 这一次跳过 —— 排在用户那一轮后面的话，用户那轮的
-   * turnSettled 会被当成本次运行的结局。记着的对话没了 → 新建一条并重新记下。 */
   const pickThread = (a: Automation, startedAt: number): PickedThread => {
     if (a.threadMode === 'continue' && a.threadId !== null) {
       const existing = conversation.get(a.threadId)
@@ -263,7 +252,6 @@ export function createRunner(d: {
           : { kind: 'busy', threadId: existing.id }
       }
     }
-    /* 对话名就是任务名：侧栏已有闹钟图标说明来源，再拼时间戳只会长成一串内部格式。 */
     const thread = conversation.createThread({
       workspaceId: a.workspaceId,
       title: a.title,
@@ -279,7 +267,6 @@ export function createRunner(d: {
     return { kind: 'ready', threadId: thread.id }
   }
 
-  /** 派发失败后的重试沿用上一次建好的对话；对话没了就按正常路径重挑。 */
   const retryThreadOf = (a: Automation, threadId: string | null): PickedThread | null => {
     if (threadId === null) return null
     const existing = conversation.get(threadId)
@@ -301,13 +288,11 @@ export function createRunner(d: {
   }
 
   const assertNotRunning = (a: Automation, existing: AutomationRun | null): void => {
-    /* 手动运行/首次派发：有开着的那一条就拒绝；同一窗口的重试不算。 */
     if (existing === null && repo.openRun(a.id) !== null) {
       throw new AppError(automationsErrors.already_running, '这个任务正在运行')
     }
   }
 
-  /** 已经收口的窗口重放：直接还回台账，不重开第二轮。 */
   const replayOf = (existing: AutomationRun | null): AutomationRun | null =>
     existing !== null && existing.dispatchStatus !== 'failed_to_dispatch' ? existing : null
 
@@ -347,15 +332,11 @@ export function createRunner(d: {
       await conversation.submit({
         threadId,
         text: framePrompt(a, trigger, scheduledFor),
-        /* 这段话是任务替人投的：屏幕上不画成用户气泡，失败也不给「取回文字」。 */
         origin: 'automation',
       })
     } catch (e) {
-      /* 派发失败留台账里的 threadId：退避重试沿用同一条对话，不再多建空线程。 */
       return settle({ ...run, threadId }, 'failed', e instanceof Error ? e.message : String(e), 'failed_to_dispatch')
     }
-    /* 交接失败的事件可能先于 submit() 的 await 返回：这时运行已被 onSubmissionFailed 收成 failed，这里再 publish 一次会把它
-           覆盖回 running。所以重新读库，只有还开着的运行才接着等轮终。 */
     const current = openRunById(run.id)
     if (current === null) return repo.getRun(run.id) ?? run
     const dispatched: AutomationRun = { ...current, threadId, dispatchStatus: 'dispatched' }

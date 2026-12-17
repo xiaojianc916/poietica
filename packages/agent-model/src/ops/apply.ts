@@ -13,7 +13,6 @@ import type { AppendOp, StepHeader, TranscriptOperation, TurnHeader } from './op
 
 export interface AgentState {
   readonly items: readonly TranscriptItem[]
-  // 位置是 items 的派生：没有它，流式期间每条 append 都要线性扫整本对话。
   readonly turnIndex: ReadonlyMap<TurnId, number>
   readonly tasks: ReadonlyMap<TaskId, TranscriptTask>
   readonly interactions: ReadonlyMap<InteractionId, TranscriptInteraction>
@@ -135,12 +134,6 @@ export function getTurn(state: AgentState, turnId: TurnId): TranscriptTurn | und
   return item?.kind === 'turn' ? item : undefined
 }
 
-/*
- * 位置表是 items 的派生，只在 items 真的动过时重建。
- *
- * **插进最后一个位置不必重建**：回放一条历史会话时轮按 ordinal 递增到达，每轮都重建一次
- * 就是打开一条长对话要付的 O(n²)。乱序到达仍走全表 —— 那时才真的需要找位置。
- */
 function insertTurn(state: AgentState, turn: TranscriptTurn): Pick<AgentState, 'items' | 'turnIndex'> {
   const last = state.items[state.items.length - 1]
 
@@ -174,10 +167,6 @@ function replaceTurn(state: AgentState, turnId: TurnId, turn: TranscriptTurn): P
   return { items, turnIndex: state.turnIndex }
 }
 
-/*
- * 就地改一条轮：换掉那一格，位置表**不重建**（位置没变）。整表重建一张 1 万条的位置表，
- * 而回放里每一次帧/段改写都要走一趟 —— 那就是 4.5 秒的来源。
- */
 function sealTurn(state: AgentState, turnId: TurnId, turn: TranscriptTurn): AgentState {
   return { ...state, ...replaceTurn(state, turnId, turn) }
 }
@@ -211,7 +200,6 @@ function turnEquals(turn: TranscriptTurn, header: TurnHeader): boolean {
   )
 }
 
-/** 来源是小值对象：按格比，而不是按引用 —— 每一份轮头都是新铸的对象，按引用比等于永远「变了」。 */
 function originEquals(a: TurnOrigin, b: TurnOrigin): boolean {
   if (a.kind === 'user' && b.kind === 'user') {
     const left = a.skillActivations ?? []
@@ -415,10 +403,6 @@ function applyItemsRemove(state: AgentState, ids: readonly string[]): ApplyResul
   }
 }
 
-/**
- * 被删掉的那几轮带着工具调用一起走了：锚在那些调用上的审批 / 提问也随之作废 ——
- * 卡片还挂着，却永远不会有人来答。返回摘干净之后的交互表与待答集合。
- */
 function dropAnchoredInteractions(
   state: AgentState,
   removedTurns: readonly TranscriptTurn[],
@@ -435,7 +419,6 @@ function dropAnchoredInteractions(
   return { interactions, pending }
 }
 
-/** 这几轮里所有工具调用的号（审批 / 提问就是锚在它们上面的） */
 function toolCallIdsOf(turns: readonly TranscriptTurn[]): Set<string> {
   const ids = new Set<string>()
   for (const turn of turns) {
@@ -448,7 +431,6 @@ function toolCallIdsOf(turns: readonly TranscriptTurn[]): Set<string> {
   return ids
 }
 
-/** 锚在已删工具调用上的交互：它们已经没人能答，顺手从待答集合里摘掉 */
 function deadInteractionIds(
   interactions: AgentState['interactions'],
   anchoredToolCallIds: ReadonlySet<string>,
@@ -568,13 +550,6 @@ function taskEquals(a: TranscriptTask, b: TranscriptTask): boolean {
   )
 }
 
-/*
- * 相位是「这一档从哪一刻起」的读数，不是内容：同一个四元组的两次读数算相等。
- *
- * 比法只能逐格来：meta.merge 的载荷是**按格覆盖**，所以两个对象相等与否要看每一格，不能看引用 ——
- * `{...state.meta.agent, ...meta.agent}` 每次都造新对象，引用比较恒为 false，于是每一条相位都被判成
- * 「变了」，下游一整批 ops 因此每次都叫醒 React（即使屏幕上没有任何可见变化）。
- */
 function agentMetaEquals(a: AgentStatusMeta, b: AgentStatusMeta): boolean {
   return (
     a.model === b.model &&
@@ -595,7 +570,6 @@ function phaseEquals(a: AgentPhaseMeta | undefined, b: AgentPhaseMeta | undefine
   if (a === undefined || b === undefined || a.kind !== b.kind) {
     return false
   }
-  /* 同一档相位：其余格逐字比过即可，轮号/段号就是这一档的身份。 */
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
@@ -610,7 +584,6 @@ function applyMetaMerge(state: AgentState, meta: TranscriptMetaMerge): ApplyResu
   return { state: { ...state, meta: next }, changed: true }
 }
 
-/** 三档模式的合并：null = 显式关掉，undefined = 没提这一档就沿用旧值；三档都空则整格收起 */
 function mergedModes(held: TranscriptMeta['modes'], patch: TranscriptMetaMerge['modes']): TranscriptMeta['modes'] {
   if (patch === undefined) return held
   const modes = {

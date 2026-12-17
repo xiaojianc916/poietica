@@ -8,12 +8,6 @@ type EventBase = (at: string) => {
   agentId: string
 }
 
-/**
- * 把 omp 会话文件投影出的一页重建成可写入 Journal 的 committed 事件（ADR-005 的渐进回填）。
- * 只用于**一页装得下**的会话：调用方先确认 `hasMoreOlder` 为 false，避免把分页拼错。
- * 事件按时间线模型原样还原：轮/步头 + 每帧 item.completed + 侧表 upsert；marker/taskref 按
- * 在 items 里的位置换算成 `beforeTurn`。不重建瞬态增量和 usage 采样（会话文件里没有）。
- */
 export function eventsFromPage(
   page: TranscriptPage,
   threadId: string,
@@ -29,7 +23,6 @@ export function eventsFromPage(
   return events
 }
 
-/** 把从新到旧的分页按轮序拼回一页；侧表取头页（最新的一份），缺省字段沿用头页。 */
 export function pagesToPage(pages: readonly TranscriptPage[]): TranscriptPage | null {
   if (pages.length === 0) return null
   const head = pages[0]!

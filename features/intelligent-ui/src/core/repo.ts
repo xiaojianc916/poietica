@@ -7,7 +7,6 @@ export interface StateRow {
   readonly viewJson: string | null
   readonly tweaksJson: string | null
   readonly modelRevision: number
-  /** 取出这一行时已交到哪一版：交出之后又没送到（排队项被丢弃 / 撤回）要退回这里 */
   readonly deliveredRevision: number
   readonly updatedAt: number
 }
@@ -18,13 +17,11 @@ export interface StoredState {
   readonly tweaksJson: string | null
 }
 
-/** 还没交给模型的那几行（model 或 tweaks 非空、版本比上次交出的新），按写入先后排 */
 export function createStatesRepo(db: ModuleDatabase) {
   const select = db.prepare(
     `SELECT model_json AS modelJson, view_json AS viewJson, tweaks_json AS tweaksJson
 FROM intelligent_ui_states WHERE thread_id = ? AND call_id = ?`,
   )
-  /* SET 里的表达式读的都是更新前的值：CASE 比的是旧的 model_json / tweaks_json 与新值 */
   const upsert = db.prepare(`INSERT INTO intelligent_ui_states
   (thread_id, call_id, title, model_json, view_json, tweaks_json, model_revision, delivered_revision, updated_at)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?4 IS NULL AND ?6 IS NULL THEN 0 ELSE 1 END, 0, ?7)
@@ -45,10 +42,8 @@ FROM intelligent_ui_states
 WHERE thread_id = ? AND (model_json IS NOT NULL OR tweaks_json IS NOT NULL) AND delivered_revision < model_revision
 ORDER BY updated_at, call_id
 LIMIT ?`)
-  /* 只往前推：交出之后又被改过的那一版（revision 更大）仍然算没交 */
   const deliver = db.prepare(`UPDATE intelligent_ui_states SET delivered_revision = ?3
 WHERE thread_id = ?1 AND call_id = ?2 AND delivered_revision < ?3`)
-  /* 只退自己记的那一笔：之后又有一句把它交出去了（delivered_revision 已不是这一版），就不动 */
   const undeliver = db.prepare(`UPDATE intelligent_ui_states SET delivered_revision = ?4
 WHERE thread_id = ?1 AND call_id = ?2 AND delivered_revision = ?3`)
   const removeThread = db.prepare('DELETE FROM intelligent_ui_states WHERE thread_id = ?')
@@ -77,7 +72,6 @@ WHERE thread_id = ?1 AND call_id = ?2 AND delivered_revision = ?3`)
     ): void {
       for (const row of rows) deliver.run(threadId, row.callId, row.modelRevision)
     },
-    /** 撤销 markDelivered：交出的那一句最后没送到 */
     markUndelivered(
       threadId: string,
       rows: readonly { readonly callId: string; readonly modelRevision: number; readonly deliveredRevision: number }[],

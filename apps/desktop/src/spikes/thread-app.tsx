@@ -3,11 +3,6 @@ import { effect, mount } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * M3 像素夹具：一条固定的转录（用户气泡、Markdown 正文、工具行、下一轮），
- * 不走真实 Core —— 基线要与 Electron 的同一份内容逐像素对照，内容必须可重复。
- */
-
 const SNAPSHOT = {
   epoch: 1,
   seq: 0,

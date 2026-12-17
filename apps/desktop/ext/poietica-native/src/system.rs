@@ -1,65 +1,44 @@
-//! Windows system services that JS cannot reach: DPAPI secret storage and
-//! moving files to the Recycle Bin. These replace what Electron's
-//! `safeStorage` and `shell.trashItem` did in the legacy Host.
-
 use nsh_core::prelude::*;
 
-/// OS-backed secret encryption (Windows DPAPI). Ciphertexts are base64 so
-/// they can live in a JSON vault file.
 #[module]
 pub struct NativeCrypto;
 
 #[module]
 impl NativeCrypto {
-    /// Whether the platform encryption is usable right now.
     pub fn available() -> bool {
         inner::available()
     }
 
-    /// Encrypts UTF-8 text with the current Windows account's DPAPI key;
-    /// returns base64 ciphertext.
     pub fn encrypt(plain: String) -> Result<String, String> {
         inner::encrypt(plain)
     }
 
-    /// Decrypts base64 ciphertext produced by `encrypt`; fails when the file
-    /// came from another machine or Windows account.
     pub fn decrypt(cipher: String) -> Result<String, String> {
         inner::decrypt(cipher)
     }
 }
 
-/// Filesystem operations that go through the Windows shell (Recycle Bin).
 #[module]
 pub struct NativeShell;
 
 #[module]
 impl NativeShell {
-    /// Moves a file or folder to the Recycle Bin instead of deleting it
-    /// permanently.
     pub fn trash(path: String) -> Result<(), String> {
         inner::trash(path)
     }
 
-    /// Writes UTF-8 text to a file chosen by the user (e.g. an exported HTML
-    /// view). Replaces an existing file.
     pub fn write_text(path: String, contents: String) -> Result<(), String> {
         inner::write_text(path, contents)
     }
 
-    /// Opens Explorer with the file selected (platform equivalent of
-    /// Electron's shell.showInFolder).
     pub fn show_in_folder(path: String) -> Result<(), String> {
         inner::show_in_folder(path)
     }
 
-    /// Opens a folder in Explorer.
     pub fn open_folder(path: String) -> Result<(), String> {
         inner::open_folder(path)
     }
 
-    /// The folder holding the running app executable: packaged builds keep
-    /// the Core sidecars in its `core/` subdirectory.
     pub fn app_dir() -> Option<String> {
         std::env::current_exe()
             .ok()?

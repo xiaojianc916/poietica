@@ -65,7 +65,6 @@ function toRow(r: Row): WorkspaceRow {
   }
 }
 
-/** exists 由调用方实时检查：目录失效不自动删除。 */
 export function workspaceOf(row: WorkspaceRow, exists: boolean): Workspace {
   return {
     id: row.id,

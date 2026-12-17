@@ -5,10 +5,6 @@ import { createThreadsRepository } from './repository'
 import { ThreadService } from './thread-service'
 
 export { createReclaimRepository } from './reclaim-repository'
-/**
- * 线程元数据（P6c）。表名仍是历史 `conversation_threads`：表重命名与旧库迁移在
- * 独立的 schema 窗口完成，这里用 tablePrefix 显式接管，避免一次性跨模块搬家。
- */
 export { createThreadsRepository } from './repository'
 export { ThreadService } from './thread-service'
 

@@ -1,11 +1,3 @@
-/**
- * 生成全应用契约汇总：扫 features/<id>/package.json，凡导出 ./contract 的功能都并入。
- * 人工只维护功能目录与各自 contract，不再维护 protocol 里的 import/调用清单。
- *
- * 用法：
- *   bun run tooling/assembly/contracts.ts          # 写入
- *   bun run tooling/assembly/contracts.ts --check  # CI 校验是否最新
- */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 

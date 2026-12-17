@@ -8,12 +8,6 @@ export {
   DEFAULT_RING_MAX_CHARS as RING_MAX_CHARS,
 } from '@poietica/stream-kit'
 
-/**
- * 运行中工具的中间结果最多多久发一次（P-05）。
- *
- * 通道只节流**中间结果**：工具第一次出现、以及完成 / 失败的那一份都立刻放行。
- * 批内合并、编号、环形缓存与补发交给 stream-kit（ADR-006）。
- */
 export const TOOL_UPDATE_INTERVAL_MS = 100
 
 export const frameKey = (frameId: string): string => `f\u0000${frameId}`
@@ -25,12 +19,9 @@ export interface ChannelSink {
   reset(p: { epoch: number }): void
 }
 
-/** 一个 (threadId, agentId) 的增量通道：stream-kit 负责合批/编号/补发，这里只留时间线特有的工具节流。 */
 export class TimelineChannel {
   private readonly stream: StreamChannel<AgentEvent>
-  /** 正在跑、且已经发出过第一份的工具帧：之后的中间结果才节流（第一份必须立刻上屏） */
   private readonly running = new Set<string>()
-  /** 压着没发的中间结果，每格只留最新一份；按第一次压下的顺序释放 */
   private readonly held = new Map<string, ToolEvent>()
   private heldTimer: Disposable | undefined
 
@@ -104,7 +95,6 @@ export class TimelineChannel {
     this.stream.dispose()
   }
 
-  /** 一条事件的去向：进本批，或（运行中工具的中间结果）压到下一个节流点。 */
   private accept(event: AgentEvent): AgentEvent | undefined {
     if (event.type === 'item.removed') this.releaseHeld()
     if (event.type === 'item.started' && event.frame.kind === 'tool') {
@@ -145,7 +135,6 @@ export class TimelineChannel {
   }
 }
 
-/** 紧邻、同格、同通道、offset 首尾相接的 delta 拼成一条；其余原样保留。 */
 function coalesceDeltas(events: readonly AgentEvent[]): readonly AgentEvent[] {
   const out: AgentEvent[] = []
   for (const event of events) {

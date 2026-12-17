@@ -25,10 +25,6 @@ export function isSupported(version: string): boolean {
   return compareVersions(version, MIN_PYTHON_VERSION) >= 0
 }
 
-/**
- * 已经配置好、且版本达标的那一个优先（用户手动指到 venv 时不该被系统里的新版本顶掉）；否则取探测结果里的第一顺位。
- * `preferDetected` 只给「刚刚装完」用：这时用户要的就是新装的那一个。
- */
 export function chooseCandidate(args: {
   readonly candidates: readonly PythonCandidate[]
   readonly current: string | null

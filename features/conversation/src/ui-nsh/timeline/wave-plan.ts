@@ -1,8 +1,3 @@
-/*
- * 流式文字的「批次波浪」节奏（与 design-system/prose/wave/wave-plan.ts 同一组数）：一批新到的字切成小段、
- * 每段错开起淡。回复正文与思考行共用这一份；QuickJS 没有 Intl.Segmenter 时退回逐码点切，emoji 不被拆开。
- */
-
 export interface WaveOptions {
   readonly fadeMs: number
   readonly stepMs: number
@@ -54,9 +49,7 @@ function graphemeEdges(text: string, base: number): number[] {
       edges.push(text.length)
       return edges
     }
-  } catch {
-    /* 某些运行时没带 Intl.Segmenter：下面的码点切法足够覆盖正常文本。 */
-  }
+  } catch {}
   const edges: number[] = []
   let at = base
   for (const ch of text.slice(base)) {

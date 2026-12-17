@@ -4,8 +4,6 @@ import { TextView } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/* 灯箱分组夹具：工具输出两张截图与正文两张 Markdown 图，点哪组就按哪组在灯箱里翻页。 */
-
 const RED_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGO4Y2ODFTEMpAQAzOQ/wQV7UVEAAAAASUVORK5CYII='
 const BLUE_BASE64 =

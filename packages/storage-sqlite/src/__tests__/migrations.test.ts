@@ -28,7 +28,6 @@ function tableNames(db: Database): string[] {
 }
 
 describe('runMigrations', () => {
-  // DB-5：首次执行 2 个迁移 → version=2；再次执行无操作；追加第 3 个只执行第 3 个
   test('DB-5 首次执行、重复执行、追加迁移', () => {
     const db = openDatabase(':memory:')
     try {
@@ -38,7 +37,6 @@ describe('runMigrations', () => {
       expect(tableNames(db)).toContain('a_one')
       expect(tableNames(db)).toContain('a_two')
 
-      // 迁移 1、2 的 DDL 没有 IF NOT EXISTS：重复执行会抛错，因此“无操作”是必然的
       runMigrations(db, [{ moduleId: 'a', migrations: [M1, M2] }], () => 2000)
       expect(versionOf(db, 'a')).toBe(2)
       expect(appliedAt(db, 'a')).toBe(1000)
@@ -52,7 +50,6 @@ describe('runMigrations', () => {
     }
   })
 
-  // DB-6：版本号必须从 1 连续递增 —— 不从 1 起、中间断号，两档都拒
   test('DB-6 版本号不从 1 开始 → MigrationError', () => {
     const db = openDatabase(':memory:')
     try {
@@ -72,7 +69,6 @@ describe('runMigrations', () => {
     const db = openDatabase(':memory:')
     try {
       expect(() => runMigrations(db, [{ moduleId: 'a', migrations: [M1, M3] }])).toThrow(MigrationError)
-      /* 校验在开事务之前：断号时连第 1 条都不落地 */
       expect(versionOf(db, 'a')).toBeNull()
       expect(tableNames(db)).not.toContain('a_one')
       expect(tableNames(db)).not.toContain('a_three')
@@ -87,7 +83,6 @@ describe('runMigrations', () => {
     sql: 'CREATE TABLE a_two (id TEXT PRIMARY KEY); INSERT INTO a_missing (id) VALUES (1)',
   }
 
-  // DB-7（ADR-004 修订）：整批迁移是一个事务 —— 任何一个模块失败，同一批里排在前面的模块也一起回滚
   test('DB-7 同一次执行内失败：整批回到未迁移状态', () => {
     const db = openDatabase(':memory:')
     try {
@@ -100,7 +95,6 @@ describe('runMigrations', () => {
       expect(versionOf(db, 'a')).toBeNull()
       expect(tableNames(db)).not.toContain('a_one')
       expect(tableNames(db)).not.toContain('a_two')
-      // 同一批的 b 也没有落地：不存在「前几个模块升了、后几个没升」的半截库
       expect(versionOf(db, 'b')).toBeNull()
       expect(tableNames(db)).not.toContain('b_one')
     } finally {
@@ -108,7 +102,6 @@ describe('runMigrations', () => {
     }
   })
 
-  // DB-7：迁移 1 已提交、之后追加的迁移 2 抛错 → 该模块版本仍为 1 且迁移 2 创建的表不存在；其它模块不受影响
   test('DB-7 追加迁移失败：版本停在 1，迁移 2 的表不存在', () => {
     const db = openDatabase(':memory:')
     try {
@@ -141,11 +134,6 @@ describe('runMigrations', () => {
     }
   })
 
-  /*
-   * DB-8：数据库版本高于程序已知 → **DataTooNewError**（不是普通 MigrationError）。
-   * 点名子类是这条用例的全部意义：Host 只对 DataTooNewError 立刻进 failed/data_too_new（退出码 4），
-   * 换成父类会被当成普通迁移失败，退避重启五轮后报成 crash_loop（R-08-8）。
-   */
   test('DB-8 数据库来自更新的版本 → DataTooNewError（且是 MigrationError 的子类）', () => {
     const db = openDatabase(':memory:')
     try {
@@ -159,7 +147,6 @@ describe('runMigrations', () => {
       }
       expect(thrown).toBeInstanceOf(DataTooNewError)
       expect(thrown).toBeInstanceOf(MigrationError)
-      /* 拒绝时不写版本行：库仍是旧版本、applied_at 不动 */
       expect(versionOf(db, 'a')).toBe(3)
       expect(appliedAt(db, 'a')).toBe(1000)
     } finally {
@@ -167,7 +154,6 @@ describe('runMigrations', () => {
     }
   })
 
-  /* 折叠成单条 init 之后每个模块只有 1 条迁移：残留的旧库（版本 2 及以上）一律走上面那条路 */
   test('DB-8 单条 init 的模块遇到版本 2 的旧库 → DataTooNewError', () => {
     const db = openDatabase(':memory:')
     try {
@@ -179,10 +165,6 @@ describe('runMigrations', () => {
     }
   })
 
-  /*
-   * DB-10：同版本号、不同 SQL —— 「改表就直接改 init」在已有的库上不会生效。以前静默跳过，
-   * 运行时才在某条查询上报 no such column；现在启动即拒绝（SchemaDriftError → 退出码 5，不进退避）。
-   */
   test('DB-10 已执行的 init 被改过 → SchemaDriftError，库不动', () => {
     const db = openDatabase(':memory:')
     try {
@@ -247,7 +229,6 @@ describe('runMigrations', () => {
     }
   })
 
-  // DB-9：嵌套 transaction 内层抛错被外层捕获 → 只回滚内层
   test('DB-9 嵌套事务内层回滚，外层提交', () => {
     const db = openDatabase(':memory:')
     try {

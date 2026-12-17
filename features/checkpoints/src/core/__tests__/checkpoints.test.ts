@@ -29,7 +29,6 @@ describe('影子检查点', () => {
 
     expect(await service.diffPaths({ workspaceRoot: root, from: first.id, to: second.id })).toEqual(['a.txt'])
 
-    // 最新检查点之后工作树是干净的：可以安全回到上一版
     const restored = await service.restore({ workspaceRoot: root, checkpoint: first.id, paths: ['a.txt'] })
     expect(restored.restored).toEqual(['a.txt'])
     expect(await readFile(file, 'utf8')).toBe('one')
@@ -79,7 +78,6 @@ describe('影子检查点', () => {
     const root = await workspace()
     const service = createCheckpointService({ dir: path.join(root, '.shadow') })
     const start = await service.create({ workspaceRoot: root, threadId: 't1', label: '轮次开始' })
-    /* PNG 头就带 NUL：git 自己就把它认成二进制。 */
     await writeFile(path.join(root, 'shot.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]))
     const end = await service.create({ workspaceRoot: root, threadId: 't1', label: '轮次结束' })
 

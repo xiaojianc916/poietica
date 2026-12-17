@@ -6,24 +6,14 @@ import { setTimeout as sleepTimer } from 'node:timers/promises'
 
 type Rename = typeof fsRename
 
-/** Windows 上「目标被别的进程短暂打开」的三种表现（Defender 扫描、Windows Search） */
 const RETRYABLE_RENAME_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
-/** 退避 10→20→40… 的总等待上限；超过就放弃并抛出最后一个错误 */
 const RENAME_RETRY_BUDGET_MS = 2_000
 const RENAME_RETRY_BASE_MS = 10
 
 export interface RenameRetryOptions {
-  /** 测试注入 */
   readonly sleep?: (ms: number) => Promise<void>
 }
 
-/**
- * 带退避的 rename（R-08-12）。立即返回的失败只有一种：目标目录里的临时文件被别的进程攥着 ——
- * Defender 的实时扫描、Windows Search 的索引器都会短暂打开刚写出来的文件，这时 NTFS 的改名会抛
- * EPERM / EACCES / EBUSY。从前这种偶发拒绝直接让这次写入作废（JsonDocument 只记一条 error），
- * 偏好 / 草稿 / 窗口状态就悄悄丢了。退避 10→20→40…，总等待封顶 2 秒；其它错误码（路径不存在、
- * 跨卷……）立刻抛出，不白等。
- */
 export async function renameWithRetry(
   renameFile: Rename,
   from: string,
@@ -50,7 +40,6 @@ export async function renameWithRetry(
   }
 }
 
-/** 写临时文件 → fsync → 改名覆盖。同一目录内改名在 NTFS 上是原子的 */
 export async function writeFileAtomic(
   file: string,
   data: string | Uint8Array,

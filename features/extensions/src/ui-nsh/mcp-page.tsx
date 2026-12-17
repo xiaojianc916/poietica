@@ -16,15 +16,6 @@ import {
 import { effect, type JSX, signal, Text, View } from 'nsh'
 import { type McpEntry, type McpField, mcpEntryFromForm, parseMcpImport, serverNameError } from './mcp-config'
 
-/*
- * MCP 页（照 extensions/src/ui/mcp-settings.tsx 与 mcp-settings.css）：
- * 过滤条（作用域药丸 + 计数 + 搜索 + 在线搜索）、已安装区（导入 JSON / 刷新 / 新建）、卡片列表、新建页（表单 / JSON 两副面孔）。
- * 卡片：字形格 + 名称 + 「个人 · 已启用 · 连接状态由会话确认」+ 删除 + 开关；内置托管服务器不给删。
- *
- * 与 DOM 版的差：没有在线目录（Smithery 关停后 `mcp.catalog` 恒回空数组，画一排空卡只是噪音），
- * 精选那 6 条也不画（它读的是 `@poietica/config/mcp-servers.json`，nsh 侧没接 config 包）。见 refactor-log。
- */
-
 export interface McpServerView {
   readonly name: string
   readonly transport: 'stdio' | 'http' | 'sse'
@@ -259,7 +250,6 @@ function McpToolbar(props: {
   )
 }
 
-/* 只传取值函数、不传快照：nsh 的组件体只跑一次，传进来的普通值不会再更新（踩过：永远停在「正在读取」）。 */
 function McpInstalled(props: {
   readonly loaded: () => boolean
   readonly shown: () => readonly McpServerView[]
@@ -430,7 +420,6 @@ function EmptyState(props: {
   )
 }
 
-/* 作用域只有「用户」能选：工作区后端不存在，画出分组只是为了与设计稿同形。 */
 function ScopePill() {
   return (
     <AppMenu
@@ -468,7 +457,6 @@ function ScopePill() {
   )
 }
 
-/* 新建页：面包屑 + 标题 + 表单/JSON 两副面孔；字段错误贴在那一格旁边，认不出格的失败落到底部。 */
 function CreatePanel(props: {
   readonly tab: CreateTab
   readonly busy: boolean

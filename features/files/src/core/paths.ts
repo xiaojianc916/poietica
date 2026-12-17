@@ -4,22 +4,12 @@ import { AppError } from '@poietica/foundation'
 import { isInside } from '@poietica/fs-kit'
 import { filesErrors } from '../contract/errors'
 
-/*
- * 工作区的路径边界只有这一处。两道关：
- * 1. 字面：相对路径按根解析、绝对路径照收，解析完必须落在根之内（挡 `../`、挡别的盘）；
- * 2. 真实：符号链接 / junction 解开之后仍须在根之内 —— 只做字面判断的话，工作区里一条指向 C:\Windows 的链接就能把它读出来。
- * 相对路径统一成正斜杠：界面拿它当身份，Windows 与 POSIX 必须是同一个字符串。
- */
-
 export interface ResolvedPath {
-  /** 字面解析后的绝对路径（人看得懂的那一个：「在资源管理器中显示」用它）。 */
   readonly absolute: string
-  /** 相对工作区根、正斜杠；根本身是 ''。 */
   readonly relative: string
 }
 
 export interface RealPath extends ResolvedPath {
-  /** 解开链接之后的真实路径：读字节用它。 */
   readonly real: string
 }
 
@@ -40,7 +30,6 @@ export function resolveLexical(root: string, input: string): ResolvedPath {
   return { absolute, relative: toRelative(root, absolute) }
 }
 
-/** 文件系统错误 → 契约错误码；认不出的原样抛（落成 internal，日志里看得到原因）。 */
 export function fsFailure(cause: unknown, input: string): unknown {
   const code = typeof cause === 'object' && cause !== null && 'code' in cause ? String(cause.code) : ''
   if (code === 'ENOENT') return new AppError(filesErrors.not_found, `文件不存在：${input}`, { path: input })

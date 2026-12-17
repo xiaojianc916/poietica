@@ -35,17 +35,6 @@ import { PosturePicker } from './posture-picker'
 
 export type { AutomationDraftView, AutomationRunView, AutomationView, ScheduleView } from './automation-view'
 
-/*
- * 编辑器：照 `ui/automation-editor.tsx` 逐条搬。
- *
- *   面包屑   nav 4 上 / 8 左右、14 号字：「自动化」幽灵钮 + 右箭头 + 当前标题
- *   正文     768 居中、32 左右、64 下；标题 mt-24 / 30 号 600、说明 mt-8 / 12 号 20 行高
- *   工具条   mt-24、间距 12：分段（设置 / 历史）+ 右侧动作（创建 / 保存 + 立即运行 + 更多）
- *   表单     间距 28；字段标题 14/500、说明在右；输入 44 高 / 12 圆角
- *   状态     胶囊 sidebar-accent、圆点 6、12 号字；右侧「启用周期任务」12 + 开关
- *   运行方式 12 圆角卡、分隔线、每行 4/16、名 12 + 说明 12/20
- */
-
 const EDITOR_VIEWS = [
   { value: 'settings', label: '设置' },
   { value: 'runs', label: '历史' },
@@ -82,7 +71,6 @@ export interface AutomationEditorProps {
   readonly session: AutomationsSession
   readonly workspaces: readonly { readonly id: string; readonly name: string }[]
   readonly activeWorkspaceId: string | null
-  /** 模板 / 新建带过来的草稿：挂载时读一次（props 在 nsh 里就是首帧快照）。 */
   readonly pendingDraft: AutomationDraftView | null
   readonly onBack: () => void
   readonly onOpenThread: (threadId: string) => void
@@ -93,7 +81,6 @@ export function AutomationEditor(props: AutomationEditorProps) {
   const automation = (): AutomationView | null =>
     props.automationId === 'new' ? null : props.session.automation(props.automationId)
 
-  /* 草稿是这一页的初值：整页只读一次，之后由各信号自己走。 */
   const baseline = automation() === null ? null : draftOf(automation() as AutomationView)
   const start: AutomationDraftView = props.pendingDraft ??
     baseline ?? {
@@ -153,10 +140,6 @@ export function AutomationEditor(props: AutomationEditorProps) {
     preview()?.problem === null
   const hasSchedule = () => hasPlan(schedule())
 
-  /*
-   * 预览：改动停下 300ms 再问，且只认当前这一刻的调度 —— 改了 cron 而新结果还没回来时，
-   * 旧预览不能冒充新的（原版按 key 比）。
-   */
   effect(() => {
     const current = schedule()
     const key = scheduleKey(current)
@@ -177,7 +160,6 @@ export function AutomationEditor(props: AutomationEditorProps) {
     return () => clearTimeout(timer)
   })
 
-  /* 模型与档位清单：先读默认那份；选了具体模型再按它读一份档位梯子。 */
   effect(() => {
     const picked = model()
     void props.session
@@ -217,7 +199,6 @@ export function AutomationEditor(props: AutomationEditorProps) {
 
   return (
     <View testID="automation-editor" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
-      {/* 面包屑是这一页的家具，贴面板内缘；正文那条居中列从它下面起（原版 EditorBreadcrumb 同一条）。 */}
       <Breadcrumb
         title={automation() === null ? '新建任务' : (automation()?.title ?? '')}
         saving={saving()}
@@ -354,11 +335,6 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/*
- * 设置面：状态 / 标题 / 调度 / 指令 / 运行方式。
- *
- * 每个会变的格子都传**信号本身**（不是取值）：子组件在自己的绑定里读，才跟着输入走。
- */
 function SettingsForm(props: {
   readonly automation: () => AutomationView | null
   readonly title: Signal<string>
@@ -434,7 +410,6 @@ function SettingsForm(props: {
       </Field>
 
       <Field label="指令">
-        {/* 与新建对话同一张卡：卡体、工具条、上下文栏全归 composer；这里只接数据与回调。 */}
         <Composer
           workspaceName={workspaceLabelOf(props.workspaceId(), props.workspaces)}
           workspaces={props.workspaces}
@@ -452,7 +427,6 @@ function SettingsForm(props: {
             if (controlId === 'model') {
               const [provider, id] = value.split('/')
               props.model.set(provider === undefined || id === undefined ? null : { provider, id })
-              /* 换模型先把档位退回「跟随设置」：新模型的梯子可能没有旧档位。 */
               props.thinking.set(null)
               return
             }

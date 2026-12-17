@@ -87,10 +87,8 @@ describe('automations service', () => {
       repo.updateRun({ ...run, outcome: 'succeeded', settledAt: i })
     }
     const runs = repo.runs(automation.id, 100)
-    /* 裁剪发生在插入时，那一条插入时还开着（running 不裁），所以此刻是 50 条已收口 + 刚收口的这一条。 */
     expect(runs.length).toBe(51)
     expect(runs.filter((run) => run.outcome === 'succeeded').length).toBe(51)
-    /* 下一次插入（这里直接调裁剪）才把它算进上限。 */
     repo.trimRuns(automation.id)
     expect(repo.runs(automation.id, 100).length).toBe(50)
     db.close()
@@ -104,7 +102,6 @@ describe('automations service', () => {
       repo.insertRunIfAbsent({ ...open, id: `skipped-${i}`, outcome: 'skipped', startedAt: i + 1, settledAt: i + 1 })
       repo.trimRuns(automation.id)
     }
-    /* 这一条是 isRunning 的唯一依据；被裁掉的话下一次 tick 会为同一任务再开一个运行。 */
     expect(repo.getRun(open.id)?.outcome).toBe('running')
     expect(repo.openRun(automation.id)?.id).toBe(open.id)
     expect(repo.runs(automation.id, 200).length).toBe(51)
@@ -176,14 +173,12 @@ describe('automations service', () => {
     expect(created.nextRunAt).toBe(anchorAt + 90 * 60_000)
     expect(created.schedule.rule?.unit).toBe('minute')
 
-    /* 服务端把兼容 cron 写成 0 * * * *；编辑器原样存盘（三格没变、不带 rule）→ 保留原规则。 */
     expect(created.schedule.cron).toBe('0 * * * *')
     const kept = service.update(created.id, {
       schedule: { cron: created.schedule.cron, at: null, timeZone: 'UTC' },
     })
     expect(kept.schedule.rule?.interval).toBe(90)
 
-    /* 用户改了计划 → 明确回到 cron。 */
     const cleared = service.update(created.id, { schedule: { cron: '0 10 * * *', at: null, timeZone: 'UTC' } })
     expect(cleared.schedule.rule).toBeNull()
     expect(cleared.nextRunAt).not.toBeNull()

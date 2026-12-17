@@ -3,11 +3,6 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { type EarlyMessagePort, holdEarlyMessages, ompCliSelfDispatches } from '../worker-dispatch'
 
-/*
- * R-20-2：worker 子进程 / 线程里 omp 的 worker 入口被跑了两遍。omp 的 cli.ts 被 import 时自己就会按 argv 派发
- * （编译版与 worker 线程），Poietica 又 runCli 一次 —— eval 报「another same-realm JS runtime is running」、
- * broker 抢同一根命名管道。
- */
 describe('omp cli 是否自派发（R-20-2）', () => {
   test('真值表：编译版或 worker 线程里 cli 自己派发；只有开发版的主线程要我们派发', () => {
     expect(ompCliSelfDispatches(true, true)).toBe(true)
@@ -25,7 +20,6 @@ describe('omp cli 是否自派发（R-20-2）', () => {
   })
 })
 
-/** 记账的假 port：按注册顺序分发，`off` 真的摘掉 */
 function fakePort() {
   const listeners: { event: string; listener: (value: unknown) => void }[] = []
   const port: EarlyMessagePort & { post(value: unknown): void; count(): number } = {

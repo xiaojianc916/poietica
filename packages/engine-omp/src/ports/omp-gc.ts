@@ -3,15 +3,9 @@ import { AppError, SystemErrorCode } from '@poietica/foundation'
 import type { MediaGcResult } from '@poietica/runtime-protocol'
 import { MAINTENANCE_MODE } from '../bootstrap/maintenance'
 
-/** 一次全量标记最多跑多久：会话文件再多也不该超过这个量级；超时 Bun 杀掉子进程，下次启动再来 */
 const GC_TIMEOUT_MS = 120_000
 const STDERR_TAIL = 2_000
 
-/**
- * 重新进入 Core 自己入口的命令：编译版就是 exe 本身，开发版是 bun + 入口模块（process-mode.ts 顶层
- * declareWorkerHostEntry 记下的那个）。不用 omp 的 resolveCliEntryCmd：它在找不到入口时退回 omp 自己的 cli.ts、
- * exe 被删时去 PATH 上找 `omp` —— 那样跑起来的是用户机器上另一个 omp 的 `gc`，默认还会归档会话。
- */
 export function coreSelfCommand(
   compiled: boolean = process.env.PI_COMPILED === 'true',
   entry: string | null = workerHostEntry(),
@@ -21,7 +15,6 @@ export function coreSelfCommand(
   return [process.execPath, entry]
 }
 
-/** omp `gc --json` 的输出里我们要的那一段（BlobGcResult） */
 export function parseGcOutput(stdout: string): MediaGcResult {
   const start = stdout.indexOf('{')
   let parsed: unknown
@@ -42,24 +35,15 @@ export function parseGcOutput(stdout: string): MediaGcResult {
 }
 
 export interface OmpMediaGcOptions {
-  /** 测试注入：拉起哪个进程（默认 coreSelfCommand） */
   readonly command?: () => readonly string[]
   readonly timeoutMs?: number
 }
 
-/**
- * 会话媒体回收（SessionFilesPort.collectGarbage 的实现）：拉起 `<core> gc --agent-dir <dir>`
- * （bootstrap/maintenance.ts），等它跑完、读它打印的 JSON。omp 的规则原样生效：标记 = 会话目录里
- * 所有 `blob:sha256:` 引用，没被引用且 5 分钟内没写过的删掉，有 gc 锁。Core 自己补写的小图
- * （media-store 的 blobMediaRef）不在会话文件里引用、会被回收 —— 那正是对的：字节内联在会话文件里，
- * 下次投影时会再写一份，本进程刚写过的都在 5 分钟宽限之内。
- */
 export function ompMediaGc(
   agentDir: string,
   o: OmpMediaGcOptions = {},
 ): (signal?: AbortSignal) => Promise<MediaGcResult> {
   return async (signal) => {
-    /* 子进程跑的是 Core 自己的 exe：应用退出（升级要替换 exe）时必须一起停，不能让它在后台占着文件 */
     const proc = Bun.spawn([...(o.command ?? coreSelfCommand)(), MAINTENANCE_MODE, '--agent-dir', agentDir], {
       stdin: 'ignore',
       stdout: 'pipe',

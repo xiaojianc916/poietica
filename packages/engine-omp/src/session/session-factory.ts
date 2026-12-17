@@ -19,37 +19,27 @@ export interface SessionFactoryOptions {
   readonly layout: DataLayout
   readonly logger: Logger
   readonly root: SettingsScope
-  /** omp 的 createAgentSession（由测试入口或生产入口注入，便于离线跑 mock） */
   readonly createAgentSession: (options: Record<string, unknown>) => Promise<Record<string, unknown>>
-  /** omp 的 SessionManager */
   readonly sessionManager: {
     create(
       cwd: string,
       sessionDir?: string,
     ): { getSessionId(): string; getSessionFile(): string | undefined; ensureOnDisk?(): Promise<void> }
     open(file: string, sessionDir?: string): Promise<{ getSessionId(): string; getSessionFile(): string | undefined }>
-    /** 不落盘的会话（预热用）；不给就不预热 */
     inMemory?(cwd: string): unknown
   }
   readonly authStorage: unknown
   readonly registry: unknown
   /** MCP 服务器的持有者（omp 知识 #22）：会话从这里借 manager；不给则退回 omp 的「每会话一份」 */
   readonly mcp?: { lease(cwd: string): Promise<McpLease> }
-  /** 引擎的工具表（会话建好后交给 adapter） */
   readonly tools: ReadonlyMap<string, EngineToolSpec>
-  /** Core 的执行策略裁决（ARP `policy.check`）；会话打开时现取，Worker 晚于引擎安装。不给则不装策略扩展。 */
   readonly policyCheck?: () => ((request: ArpPolicyCheckParams) => Promise<ArpPolicyDecision>) | undefined
-  /** 把「本会话放行」记回 Core；不给就只留在 Worker 内存。 */
   readonly policyGrant?: (sessionKey: string, toolName: string) => Promise<void> | void
-  /** 策略门的文件扩展路径；给了就装进主会话，并由 omp 的 task 执行器继承给子代理。 */
   readonly policyExtensionPath?: string
-  /** 测试缝：存在时跳过模型解析、直接用注入的 mock */
   readonly testSeams?: { readonly model?: unknown; readonly getApiKey?: (model: unknown) => string } | null
-  /** 测试缝：mock 也是 `tiny` 角色的候选，标题请求会吃掉一条脚本回复 */
   readonly disableAutoTitle?: boolean
   readonly resolveModel: (selector: string | null) => { provider: string; id: string } | null
   readonly modelRoles: () => Readonly<Record<string, string | undefined>>
-  /** 把 omp 的会话对象包成 OmpSession（由 omp-session-factory 的调用方提供，避免这里绑死形状） */
   readonly wrapSession: (input: {
     readonly spec: OpenSessionSpec
     readonly settings: SettingsScope
@@ -58,16 +48,12 @@ export interface SessionFactoryOptions {
     readonly setToolUIContext: (ui: unknown, hasUI: boolean) => void
     readonly mcpManager: unknown
     readonly tools: ReadonlyMap<string, EngineToolSpec>
-    /** createAgentSession 的完整返回值（adapter 要从它取 subagentEventBus） */
     readonly created: Record<string, unknown>
-    /** 解析出的模型（null 表示交给 SDK 兜底） */
     readonly model: { provider: string; id: string } | null
-    /** 执行策略门；装了就要求会话打开时把 omp 的审批交给宿主 */
     readonly policyGate?: PolicyGate
   }) => Promise<EngineSession>
 }
 
-/** 预热会话的工具上下文键：不对应任何线程，预热会话也从不跑一轮，工具不会被调用 */
 const WARM_SESSION_KEY = '__warm__'
 
 /**
@@ -85,13 +71,6 @@ export class SessionFactory {
     return this.enqueue(() => this.open(spec))
   }
 
-  /**
-   * 预热：在同一条串行链上建一个**内存会话**再立刻丢掉，把进程里第一次 createAgentSession 的
-   * 冷启动（实测 240–300ms，之后约 50ms：omp 一次性的模块求值、设置初始化与工具装配）付在用户
-   * 发话之前 —— 新对话的第一句没有任何预热，这笔账原样落在首字延迟上。预热会话不碰任何有外部
-   * 效果的东西（不写会话文件、不拉 MCP、不起 LSP、不开自动起名、不发现用户扩展）；失败只记 debug，
-   * 真正的 open 照常走自己的路径。
-   */
   warm(cwd: string): Promise<void> {
     return this.enqueue(() => this.prime(cwd))
   }
@@ -130,7 +109,6 @@ export class SessionFactory {
     if (typeof dispose === 'function') await dispose.call(created.session)
   }
 
-  /** 每个会话一个 overlay：读取实时穿透到根实例，写入只进它自己的 override 层 */
   private overlay(): SettingsScope {
     return (
       (this.o.root as { overlay?: (overrides?: Readonly<Record<string, unknown>>) => SettingsScope }).overlay?.() ??
@@ -139,7 +117,6 @@ export class SessionFactory {
   }
 
   // omp 知识 #15：内置工具用 extensions 注册（customTools 会替换掉 omp 的默认工具）；
-  // 工具表在会话建立时冻结成一份快照，之后的 registerTool 不影响已开的会话。
   private toolsExtension(sessionKey: string, cwd: string) {
     return (pi: { registerTool(tool: Record<string, unknown>): void }): void => {
       createToolsExtension({
@@ -169,9 +146,7 @@ export class SessionFactory {
     const settings = this.overlay()
     const policyGate = this.createPolicyGate(spec)
     applyPosture(settings, spec.posture)
-    /* 装了策略门就把 omp 自己的审批关掉：宿主是唯一裁决者，避免同一件事问两遍。 */
     if (policyGate !== undefined) delegateApprovalToHost(settings)
-    // 目标续跑：omp 的控制器只认 'rpc' 这一档，Poietica 按交互式宿主的设置放行（审查 R-11，goal-host.ts）
     allowGoalContinuation(settings)
     const manager = await this.openManager(spec)
     const model = this.resolveModelFor(spec.model)
@@ -228,16 +203,11 @@ export class SessionFactory {
         ...(policyGate === undefined ? {} : { policyGate }),
       })
     } catch (error) {
-      /* 幂等：attach 过的会话之后再 dispose 时还会调一次，那一次是空操作 */
       policyGate?.dispose()
       lease?.release()
       throw error
     }
     if (spec.sessionFile === null) await this.materialize(manager, session)
-    /*
-     * 会话文件在这一刻才落盘（新会话），而子代理的 `parentSession` 记的正是这个路径：
-     * 补绑一次，子代理的工具调用才能精确回到这条线程的门上，而不是落到同 cwd 最严格的那道。
-     */
     policyGate?.bindSession({
       sessionId: session.sessionId,
       ...(session.sessionFile === '' ? {} : { sessionFile: session.sessionFile }),
@@ -257,7 +227,6 @@ export class SessionFactory {
     try {
       await ensure.call(manager)
     } catch (error) {
-      /* 落不了盘就不交出这条会话：交出去就是一条「绑了路径、没有文件」的行 */
       await session.dispose().catch(() => undefined)
       throw error
     }
@@ -277,7 +246,6 @@ export class SessionFactory {
   }
 
   private exists(file: string): Promise<boolean> {
-    // Bun 自带的存在性检查，省掉一次动态 import
     return Bun.file(file).exists()
   }
 
@@ -286,7 +254,6 @@ export class SessionFactory {
    * （id 自己可能带斜杠，例如 workbuddy-ai/deepseek-v4.1-flash）。解析不出就不传，交给 SDK 兜底。
    */
   private resolveModelFor(ref: OpenSessionSpec['model']): { provider: string; id: string } | null {
-    // 测试缝：注入的 mock 模型直接交给 SDK，不做目录解析
     if (this.o.testSeams?.model !== undefined) return null
     const selector = ref === null ? (this.o.modelRoles().default ?? null) : `${ref.provider}/${ref.id}`
     if (selector === null) return null

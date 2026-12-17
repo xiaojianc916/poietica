@@ -6,19 +6,11 @@ import { TimelineChannel } from './timeline-channel'
 
 export interface TimelineHubDeps {
   readonly clock: Clock
-  /**
-   * 本进程 epoch 的起点；默认随机。测试注入固定值。
-   *
-   * epoch 是「换代」的判据（UI 按它给副本发 reset）；进程内自增只保证**本进程**不重复 ——
-   * 两个先后启动的 Core 都从 1 开始，UI 就认不出换代（R-04 §3.2）。
-   */
   readonly epochBase?: number
-  /** 兼容直接构造的测试：给了就等同于 configure。 */
   readonly emitEvents?: (p: TimelineEventsNotice) => void
   readonly emitReset?: (p: TimelineResetNotice) => void
 }
 
-/** (threadId, agentId) → TimelineChannel；epoch 从随机起点自增，跨进程不重复 */
 export class TimelineHub implements TimelineService {
   private readonly channels = new Map<string, TimelineChannel>()
   private sink: TimelineSink | undefined
@@ -79,20 +71,12 @@ export class TimelineHub implements TimelineService {
     return c.catchUp(epoch, sinceSeq)
   }
 
-  /**
-   * 会话（重新）打开：该线程里**这一代发过增量**的通道换 epoch，UI 整页重取（会话被驱逐后又打开，订阅者手里的状态
-   * 有一部分只活在旧会话的增量里，例如子代理行与后台作业）。
-   *
-   * 一条增量都没发过的通道不动：它的订阅者手里只有整页读出来的页 —— 池里没有会话时那是会话文件的冷读，而文件正是
-   * 新会话的起点。换代只会让 UI 白白再整读一次（读写分离之后，「先冷读、后打开」是看历史对话的常态）。
-   */
   resetAdvanced(threadId: string): void {
     for (const [k, c] of this.channels) {
       if (k.startsWith(`${threadId}\u0000`) && c.advanced()) c.reset()
     }
   }
 
-  /** 会话释放（空闲驱逐 / 配置换代）：丢掉该线程所有通道的补发历史，不通知 UI（R-05 §3.2） */
   dropHistory(threadId: string): void {
     for (const [k, c] of this.channels) {
       if (k.startsWith(`${threadId}\u0000`)) c.dropHistory()

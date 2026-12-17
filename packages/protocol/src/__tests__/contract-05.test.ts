@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { appContract } from '../index'
 
-/*
- * 05 页（通信）的可机检清单：§10 的超时默认值，以及 §11 里逐个点名的字段形状。
- * 这些点由 2026-10-07 的符合性整改钉住；改动契约时要一起改这里，并按 §8 提升 PROTOCOL_VERSION。
- */
 const method = (name: string) => {
   const def = appContract.methods.get(name)
   if (def === undefined) throw new Error(`契约里没有方法 ${name}`)

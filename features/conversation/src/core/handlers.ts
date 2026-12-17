@@ -8,7 +8,6 @@ type Ctx = CoreModuleContext<typeof conversationContract>
 
 import { wireCatchUp, wirePage, wireSnapshot } from './wire'
 
-/** 一页里出现过的 turn 号：提交行的 `started` 判据（在这一页里就不用再画提交行）。 */
 function turnIdsOf(page: import('@poietica/agent-model').TranscriptPage): ReadonlySet<string> {
   const ids = new Set<string>()
   for (const item of page.items) {
@@ -17,9 +16,7 @@ function turnIdsOf(page: import('@poietica/agent-model').TranscriptPage): Readon
   return ids
 }
 
-/** 契约方法 → 服务调用（每个 handler 一行） */
 export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: TimelineService): void {
-  /* 三份服务直接调（R-08-7 撤掉了门面上的纯转发）：这里只认它们各自的公开方法 */
   const { threads, turns, submissions } = core
 
   ctx.rpc.handle('threads.list', (p) => ({ threads: threads.list(p) }))
@@ -65,17 +62,7 @@ export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: Timeline
 
   ctx.rpc.handle('timeline.subscribe', async ({ threadId, agentId }) => {
     threads.requireRow(threadId)
-    /*
-     * 先取位置、再取整页：两步之间到达的增量会被 UI 缓存（05 页 §12.2）。
-     * **不打开会话**（读写分离，性能方案 P1）：池里没有这条会话时整页来自会话文件的冷读（turns.page），真要写时才打开；
-     * 打开时只给这一代里发过增量的通道换 epoch（ThreadService.onOpened → TimelineService.resetAdvanced），所以这一份快照
-     * 不会被随后的打开作废（R-03 §2.4 当初「先 acquire 再取位置」要防的正是那一次 reset）。
-     */
     const pos = hub.position(threadId, agentId)
-    /*
-     * 提交号与提交行只属于主对话：子代理通道的 turnId 也从 t1 数起，按号盖章会把人的提交号盖到子代理的轮上，
-     * 提交行也会在子代理的屏幕上再冒一遍。
-     */
     if (agentId !== MAIN_AGENT_ID) {
       const page = await turns.page(threadId, agentId, null)
       return wireSnapshot(page, pos.epoch, pos.seq, [])

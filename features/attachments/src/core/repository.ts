@@ -29,14 +29,9 @@ export interface AttachmentsRepository {
 
   retain(ownerKey: string, itemId: string, at: number): void
   releaseOwner(ownerKey: string): void
-  /**
-   * 事务内先删后插；不存在的 item 被忽略并返回。整体替换而不是逐个增减：调用方（UI 草稿）丢一次、重发一次都不会漂移。
-   */
   replaceOwner(ownerKey: string, itemIds: readonly string[], at: number): { missing: string[] }
-  /** 幂等 */
   copyOwner(from: string, to: string, at: number): void
   countRefs(itemId: string): number
-  /** 同步事务（批量增删收成一次提交；fn 抛错整体回滚） */
   transaction<T>(fn: () => T): T
 }
 
@@ -60,7 +55,6 @@ const itemOf = (r: RawItem): ItemRow => ({
   size: r.size,
 })
 
-/** 尺寸的唯一定义在 files 上（同一内容只有一个尺寸） */
 const ITEM_SELECT = `SELECT i.id, i.sha256, i.name, i.mime, i.kind, i.created_at, f.size
   FROM attachments_items i JOIN attachments_files f ON f.sha256 = i.sha256`
 
@@ -125,7 +119,6 @@ export function createAttachmentsRepository(db: ModuleDatabase): AttachmentsRepo
     replaceOwner(ownerKey, itemIds, at) {
       return db.transaction(() => {
         db.prepare('DELETE FROM attachments_refs WHERE owner_key = ?').run(ownerKey)
-        /* 先查存在性再插入：外键开着，直接插不存在的 item 会抛约束错误；缺的 id 交回调用方去清理来源。 */
         const present = db.prepare<{ id: string }>('SELECT id FROM attachments_items WHERE id = ?')
         const insert = db.prepare(
           'INSERT OR IGNORE INTO attachments_refs (owner_key, item_id, created_at) VALUES (?, ?, ?)',

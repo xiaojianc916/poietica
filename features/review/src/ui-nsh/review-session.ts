@@ -1,10 +1,5 @@
 import { signal } from 'nsh'
 
-/*
- * 代码审查页的会话：把 git.review / git.filePatch / git.stage 折成界面要读的信号。
- * 只认一个最小的 Core 端口（发请求、收通知），不认宿主。
- */
-
 export interface ReviewCore {
   request<T>(method: string, params?: unknown): Promise<T>
   on?(method: string, listener: (params: unknown) => void): () => void
@@ -96,7 +91,6 @@ export class ReviewSession {
     }
   }
 
-  /** 从别的入口（状态条 Git 卡）点开一个文件：已经选中的保持不动，否则读它的补丁。 */
   async openFile(path: string): Promise<void> {
     if (this.selected() === path) return
     await this.select(path)
@@ -124,7 +118,6 @@ export class ReviewSession {
     }
   }
 
-  /** base 是 HEAD 时「暂存」，是 index 时「取消暂存」；两条都回整份改动清单。 */
   async toggleStage(path: string): Promise<void> {
     const method = this.base() === 'index' ? 'git.unstage' : 'git.stage'
     try {
@@ -138,7 +131,6 @@ export class ReviewSession {
     }
   }
 
-  /** 提交：消息留空由 Core 自动生成；push 为 true 时提交完接着推送。 */
   async commit(message: string, stageAll: boolean, push: boolean): Promise<void> {
     try {
       await this.#core.request('git.commit', { workspaceId: this.#workspaceId, message, stageAll })
@@ -153,7 +145,6 @@ export class ReviewSession {
     }
   }
 
-  /** 只推送（不提交）。 */
   async push(): Promise<void> {
     try {
       await this.#core.request('git.push', { workspaceId: this.#workspaceId })

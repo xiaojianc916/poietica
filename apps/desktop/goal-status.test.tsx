@@ -1,10 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 输入卡上沿目标胶囊：active 状态、秒针、点开卡片、暂停/继续、失败红字与完成后退场。
- * 夹具在 src/spikes/goal-status-app.tsx：真实 ThreadSession + 假 Core，controls.get 带 goalSnapshot。
- */
-
 async function launch() {
   const app = await open('./src/spikes/goal-status-app.tsx')
   await app.setViewport(1100, 760)
@@ -20,7 +15,6 @@ test('goal chip shows objective and elapsed, opens card and pauses/resumes', asy
   expect(text()).toContain('已运行 1分 5秒')
   expect(app.layout('id:goal-chip')?.height).toBe(32)
 
-  /* 秒针只对 active 目标走。 */
   await app.waitUntil(() => text().includes('已运行 1分 6秒'), { timeout: 4000 })
 
   await app.press('id:goal-chip')
@@ -50,7 +44,6 @@ test('goal pause failure shows the error and keeps the card usable', async () =>
   await app.waitUntil(() => app.texts().some((entry) => entry.includes('引擎忙')), { timeout: 5000 })
   expect(app.layout('id:goal-action-pause')).not.toBeNull()
 
-  /* 错误之后仍可再次暂停（错误不卡住按钮）。 */
   await app.press('id:goal-action-pause')
   await app.waitUntil(() => app.texts().some((entry) => entry.includes('已暂停')), { timeout: 5000 })
 }, 60_000)

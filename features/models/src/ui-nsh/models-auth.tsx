@@ -3,12 +3,6 @@ import { Clipboard, effect, openUrl, signal, Text, View } from 'nsh'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
 
-/*
- * 服务商认证与账号登录（照 features/models/src/ui/provider-auth.tsx / account-login.tsx / secret-input.tsx）：
- * 一家服务商的面板里放「账号登录 | API Key」；账号登录流程全在 Core 的 omp 里跑，这边只交回网址、进度、
- * 要填的一格与结局。登录对话框整页挂一个。
- */
-
 type Method = 'account' | 'api_key'
 
 const METHODS: readonly { readonly value: Method; readonly label: string }[] = [
@@ -20,7 +14,6 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error && error.message !== '' ? error.message : fallback
 }
 
-/** omp 的登录名单按「凭据记在哪一家」归并：一家有几条流程时取与它同名的那条。 */
 export function loginDirectoryOf(entries: readonly LoginProviderView[]): ReadonlyMap<string, LoginProviderView> {
   const byProvider = new Map<string, LoginProviderView>()
   for (const entry of entries) {
@@ -838,7 +831,6 @@ function ManualCode(props: { readonly prompt: () => PromptEvent; readonly onSubm
   )
 }
 
-/* 手动回调表单：与 PromptForm 同形，但收在「浏览器没有自动跳回？」后面。 */
 function ManualCodeForm(props: { readonly prompt: () => PromptEvent; readonly onSubmit: (value: string) => void }) {
   const value = signal('')
   return (

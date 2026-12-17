@@ -4,11 +4,6 @@ import { createTestLogger } from '@poietica/test-kit'
 import { createGithubClient, type GithubFetch } from '../github-http'
 import { checkStateOf, createGithubService, mergeStatusOf } from '../pr'
 
-/*
- * GitHub 事实 → 契约实体的映射，以及失败语义。这一份不碰网络：每一次请求都由假 fetch 接住，
- * 断言的是「我们怎么读 GitHub」，而不是 GitHub 本身。
- */
-
 const logger = createTestLogger()
 
 interface Call {
@@ -19,7 +14,6 @@ interface Call {
 
 type Route = (call: Call) => { readonly status?: number; readonly body?: unknown } | undefined
 
-/** 假 fetch：按顺序问每条路由，第一条认领的说了算；没人认领就是 404。 */
 function fakeFetch(routes: readonly Route[]): { fetch: GithubFetch; calls: Call[] } {
   const calls: Call[] = []
   const fetch: GithubFetch = async (url, init) => {
@@ -100,7 +94,6 @@ describe('合并可行性的映射', () => {
   const of = (over: Record<string, unknown>): string =>
     mergeStatusOf({ number: 1, title: 't', ...over } as Parameters<typeof mergeStatusOf>[0])
 
-  /* 冲突最硬：mergeable=CONFLICTING 就是 conflicting；草稿优先，草稿 PR 不说它能合；读不出来说 unknown，不猜。 */
   test('冲突 > 草稿 > mergeStateStatus 分档；读不出来说 unknown', () => {
     expect(of({ mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' })).toBe('conflicting')
     expect(of({ isDraft: true, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' })).toBe('draft')
@@ -153,7 +146,6 @@ describe('拉一条 pull request', () => {
     expect(pull.labels).toEqual(['refactor'])
     expect(pull.checks.map((c) => c.name)).toEqual(['Frontend', 'Rust', 'Windows Desktop'])
     expect(pull.checks.map((c) => c.state)).toEqual(['success', 'failure', 'failure'])
-    /* 仓库从本地远端认：整个过程只有这一次网络请求，变量与查询正文分开传 */
     expect(calls).toHaveLength(1)
     expect(calls[0]?.body).toMatchObject({ variables: { owner: 'xiaojianc916', name: 'poietica', number: 3 } })
   })
@@ -210,7 +202,6 @@ describe('拉一条 pull request', () => {
       expect(listQuery).not.toContain(heavy)
     }
     expect(Object.keys(page.pulls[0] ?? {})).not.toContain('body')
-    /* 列表行仍认得出冲突（只靠 mergeable） */
     expect(page.pulls[0]?.mergeStatus).toBe('conflicting')
 
     const one = await service.pullRequest('D:\\ws', 3)

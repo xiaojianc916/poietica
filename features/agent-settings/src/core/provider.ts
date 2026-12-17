@@ -37,10 +37,6 @@ const viewOf = (descriptor: SettingDescriptor): SettingView => {
   }
 }
 
-/**
- * omp 自有设置的只读/直写后端（§17）：值仍在 omp 配置里，注册表不复制。
- * 凭据类设置只进引擎运行时覆盖层（ADR-008），这里也只转发 injectSecret。
- */
 export function createOmpSettingsProvider(settings: SettingsPort): SettingsProvider {
   const writeCatalog = async (path: string, value: unknown): Promise<void> => {
     const descriptor = (await settings.catalog()).find((entry) => entry.path === path)

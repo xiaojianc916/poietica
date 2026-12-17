@@ -4,12 +4,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 智能界面卡片夹具：真实 ThreadSession + 假 Core + 真实 IntelligentUiCard。
- * 初始运行中的 intelligent_ui（参数还在流）→ 按「定稿」原地换成 succeeded 的真界面；
- * 断言待生成文案、卡片存在与（外壳能跑时）工具条、导出与动作落到顶部调试条。
- */
-
 const THREAD = 'ui-thread'
 const HTML = '<h1>方案对比</h1><button onclick="poietica.send(\'选 B\')">选 B</button>'
 

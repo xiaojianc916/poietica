@@ -100,11 +100,6 @@ export const toolFrameProgressSchema = z.object({
   customData: z.unknown().optional(),
 })
 
-/*
- * 工具载荷按工具名各有其形（`@poietica/omp-types`），线上这一层只认「有一份载荷」：
- * 形状由 omp 自己的 tool schema 在产生时就校验过，重开对话时逐格再验一遍没有意义，
- * 而 `z.unknown()` 会让 model 的类型对不上（见 contract/parity.ts 的单向断言）。
- */
 export const toolCallFrameSchema = z.object({
   kind: z.literal('tool'),
   frameId: frameIdSchema,
@@ -405,7 +400,6 @@ export const attachmentSchema = z.object({
   mediaType: z.string(),
   name: z.string().optional(),
   size: z.number().optional(),
-  /* 只收内容寻址的地址：data URL / 任意 URL 进不了契约（见 model/attachment.ts） */
   source: z.object({ kind: z.literal('blob'), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).optional(),
   placeholder: z.string().optional(),
 })

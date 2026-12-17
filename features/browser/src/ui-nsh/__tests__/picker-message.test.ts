@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { COMMENT_LIMIT, decodePickerMessage, ELEMENT_TYPE_LIMIT, REPORT_LIMIT } from '../picker-message'
 
-/*
- * NSH 拾取脚本 postMessage 载荷解码：只收完整的两类消息，截断上限与旧宿主一致。
- */
-
 describe('拾取消息解码', () => {
   test('提交消息：字段落位、元素类型压成一行、过长内容按旧上限截断', () => {
     const outcome = decodePickerMessage(

@@ -1,12 +1,4 @@
-/*
- * 设计令牌生成器（biome.json 认知复杂度例外：CSS 顺序扫描的分支集中在一处，便于逐行核对）：把现有 CSS 自定义属性编译成 nsh 的 theme.cssVars 与 TS 常量。
- *
- *   bun run tooling/nsh/tokens.ts         写入 nsh.json 的 theme/tailwind 与 tokens.generated.ts
- *   bun run tooling/nsh/tokens.ts --check 只检查是否漂移
- *
- * 只认 --ui-* / --ui-palette-* / --terminal-* / --cp-*；@property、@theme、::selection 之类不产令牌。
- * 值里的 var() 递归展开（同一主题内），保留 oklch/color-mix/calc 原样交给 nsh。
- */
+/* 设计令牌生成器（biome.json 认知复杂度例外：CSS 顺序扫描的分支集中在一处，便于逐行核对）。 */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -36,7 +28,6 @@ const check = Bun.argv.includes('--check')
 interface Declaration {
   readonly name: string
   readonly value: string
-  /** 声明所在的选择器链（只用于判断主题/皮肤）。 */
   readonly chain: readonly string[]
 }
 
@@ -44,7 +35,6 @@ function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
-/** 顺序扫描 CSS：收集自定义属性声明及其选择器链；不建完整 AST。 */
 function collect(text: string, chain: string[], out: Declaration[]): void {
   let i = 0
   const length = text.length
@@ -189,7 +179,6 @@ for (const cssName of allNames) {
   const darkValue = dark.get(cssName)
   if (lightValue === undefined || darkValue === undefined) continue
   if (!isThemeValue(lightValue) || !isThemeValue(darkValue)) continue
-  /* 依赖运行期元素的令牌（currentColor、外壳注入的 --ui-row-icon-center）不是可编译的固定值。 */
   if (/var\(|currentColor/.test(lightValue) || /var\(|currentColor/.test(darkValue)) continue
   if (lightValue === darkValue) common[name] = lightValue
   else {
@@ -271,7 +260,6 @@ function formatWithBun(files: readonly string[]): void {
 }
 
 if (check) {
-  /* 不能放在 .artifacts：bun fmt 尊重 .gitignore，被忽略的目录不会被格式化。 */
   const temp = mkdtempSync(path.join(tmpdir(), 'poietica-tokens-'))
   const tempJson = path.join(temp, 'nsh.json')
   const tempTs = path.join(temp, 'tokens.generated.ts')

@@ -3,12 +3,6 @@ import type { JSX } from 'nsh'
 import { Clipboard, effect, signal, Text, View } from 'nsh'
 import { type ReplyPlan, usageLabel } from './reply-plan'
 
-/*
- * 回复末端的操作行（照 `ui/timeline/view/reply-actions.tsx` + `.css`）：
- * 28 高一行、左起复制 / 分叉 / 重写（可选）三枚 28×28 图标钮，后面跟 token 用量。
- * 最后一轮常显（data-latest），更早各轮悬停整段末端才淡入；行高始终占位，不引起布局跳动。
- */
-
 const FORK = '从这一运行分叉'
 const REWRITE = '从这一轮重写'
 const COPY_MS = 2000
@@ -191,7 +185,6 @@ function actionButtonStyle(lit: boolean) {
   }
 }
 
-/** 末轮报错后的尾部「重试这一轮」（照 retry-turn.tsx / .css）：24 内距按钮、发丝线框、字色告警行次要墨。 */
 export function RetryTurn(props: { readonly onRetry: () => void }) {
   const hovering = signal(false)
   return (

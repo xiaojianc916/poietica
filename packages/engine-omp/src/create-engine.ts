@@ -19,14 +19,11 @@ import { isConfiguredSetting, overrideSetting, writeGlobalSetting } from './sett
 export interface CreateEngineOptions {
   readonly layout: DataLayout
   readonly logger: Logger
-  /** 本进程 browser relay 的端口（只写运行时覆盖层，不落盘）；0 = 这一次不开（测试、探针），browserRelay() 报 null */
   readonly relayPort: number
   readonly appVersion: string
-  /** omp 的版本（来自 package.json） */
   readonly engineVersion: string
 }
 
-/** 测试缝：只有 ./testing 能拿到，不从包根导出。model 存在时跳过模型解析、直接用 mock */
 export interface EngineTestSeams {
   readonly model?: unknown
   readonly getApiKey?: (model: unknown) => string
@@ -35,13 +32,10 @@ export interface EngineTestSeams {
    * 脚本回复** —— 那测的是脚本被谁消费，不是引擎语义。生产入口不传（seams 恒为 null）。
    */
   readonly disableAutoTitle?: boolean
-  /** MCP 工作区的空闲宽限期（默认 MCP_IDLE_GRACE_MS）：测试用它验证「宽限到期进程退出」而不必等几分钟 */
   readonly mcpIdleGraceMs?: number
-  /** 打开会话预热（生产恒开）：测试默认关，免得每个用例都多建一个会话、打乱「第几次 createAgentSession」类断言 */
   readonly warmSession?: boolean
 }
 
-/** omp 的模块入口：集中在这里动态 import，便于测试替换与阅读创建顺序 */
 async function ompModules() {
   const [sdk, capability, mcpManager, mcpConfig] = await Promise.all([
     import('@oh-my-pi/pi-coding-agent'),
@@ -61,7 +55,6 @@ async function ompModules() {
     },
     Settings: sdk.Settings,
     ModelRegistry: sdk.ModelRegistry,
-    // discoverAuthStorage 在包根（sdk.d.ts:415），不在 auth-storage 子模块
     discoverAuthStorage: sdk.discoverAuthStorage,
     SessionManager: sdk.SessionManager,
     createAgentSession: sdk.createAgentSession,
@@ -71,11 +64,6 @@ async function ompModules() {
   }
 }
 
-/**
- * 产品默认：只在这一格从来没被谁配过时落一次，人改过的值永远不被覆盖。
- * - browser.relay：浏览器中继默认开；
- * - retry.maxRetries：自动重试最多 5 次。omp 默认 10 次，服务商真出问题时要等很久才报错，界面上就是「正在重试 n/10」一直往上走。
- */
 const PRODUCT_DEFAULTS: readonly (readonly [string, unknown])[] = [
   ['browser.relay', true],
   ['retry.maxRetries', 5],
@@ -88,22 +76,18 @@ const PRODUCT_DEFAULTS: readonly (readonly [string, unknown])[] = [
  * browser.relayUrl 只写运行时覆盖层 → 模型注册表先补本地目录、联网发现放后台（不要 await
  * refresh：缓存过期时它会当场等网络）→ MCP 工作区（omp 知识 #22）→ 工具表、SessionFactory、6 个端口。
  */
-/** 生产入口：包根的 createOmpEngine(opts) 就是它（seams 恒为 null） */
 export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineTestSeams | null): Promise<OmpEngine> {
   // omp 知识 #3
   const theme = await import('@oh-my-pi/pi-tui')
   theme.ensureThemeSync()
-  /* 浏览器 daemon 的 Chrome profile 缓存只在启动这里收一次：此刻本进程还没有会话，也就没有 Chrome 在用 */
   const reclaimed = await reclaimBrowserRunCaches(o.layout.ompRoot, o.logger)
   if (reclaimed.dirs > 0) {
     o.logger.info('browser run caches reclaimed', { event: 'engine.browser.caches_reclaimed', ...reclaimed })
   }
   const omp = await ompModules()
   const root = await omp.Settings.init()
-  /* 全部会话共用一个：按图片块对象记住算过的地址，翻页不重算 */
   const mediaRef = blobMediaRef(o.layout.ompBlobsDir)
   // omp 知识 #10：先绑定再禁用。capability 的开关只在绑定过 Settings 之后才读写它；没有这一步，
-  // disableProvider 落进一个「未绑定」的进程级集合，配置一刷就被丢掉，外来 provider 会照常被读进隔离根。
   omp.initializeWithSettings(root)
   const disabled = await disableForeignProviders(root, () => root.flush(), omp.disableProvider)
   if (disabled.length > 0) {
@@ -115,7 +99,6 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   if (unset.length > 0) await root.flush()
   overrideSetting(root, 'browser.relayUrl', `http://127.0.0.1:${String(o.relayPort)}`)
 
-  //标题只留正文，不要 omp 的卡片前缀（`🎤 POET: …` 那个图标 + 代号）
   overrideSetting(root, 'title.icons', 'boring')
   const authStorage = await omp.discoverAuthStorage()
   const registry = new omp.ModelRegistry(authStorage)
@@ -143,7 +126,6 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
     mediaRef,
   })
   refreshMcpStatus = ports.mcpRefreshStatus
-  // 先把引擎建出来（它持有工具表的唯一真相）再交给 SessionFactory：两份 Map 会让 registerTool 写进 A、会话从 B 读
   let factory: SessionFactory | null = null
   const engine = new OmpEngine({
     info: { name: 'omp', version: o.engineVersion },
@@ -154,7 +136,6 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
       return factory.create(spec)
     },
     sessionFiles: ports.sessionFiles,
-    /* 只有组合根这层同时拿得到 RegistryPort 与 root Settings，所以草稿控件表的实现挂在这里，由 OmpEngine.draftControls 转发 */
     draftControls: (init) =>
       Promise.resolve(
         draftControlsOf({
@@ -182,14 +163,12 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
         }
       : {}),
     disposeRuntime: async () => {
-      /* 会话都已关掉（OmpEngine.dispose 先关会话）：宽限期里的服务器在这里一并退出 */
       await mcp.dispose()
       await root.flush()
     },
   })
   const tools = engine.toolSpecs()
   o.logger.info('engine tools ready', { event: 'engine.tools.ready', count: tools.size, status: 'ready' })
-  /* 生产才写：omp 的 task 子会话按路径继承文件扩展，inline factory 不会。 */
   const policyExtensionPath = seams === null ? ensurePolicyExtensionFile(o.layout.coreDir) : undefined
   factory = new SessionFactory({
     layout: o.layout,
@@ -207,7 +186,6 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
     mcp,
     testSeams: seams,
     disableAutoTitle: seams?.disableAutoTitle === true,
-    /* 解析出**注册表里那一条实例**（不是精简对 —— SDK 要读 identity / api / baseUrl）；还要求 provider 真的配过凭据 */
     resolveModel: (selector) =>
       resolveSessionModel(
         {
@@ -218,10 +196,6 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
       ),
     modelRoles: () => root.getModelRoles(),
     wrapSession: (sessionInput) => {
-      /*
-       * 会话级日志绑定：traceId = 调用方的线程号（spec.key），sessionId = omp 会话号。
-       * 这条线程在 Core、runtime、engine 里写出的日志因此能按同两个号串起来。
-       */
       const sessionId = (sessionInput.agentSession as { sessionId?: string }).sessionId
       const logger = sessionId === undefined ? o.logger : o.logger.child({ traceId: sessionInput.spec.key, sessionId })
       return wrapOmpSession({
@@ -252,7 +226,6 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
         },
         model: sessionInput.model,
         thinking: sessionInput.spec.thinking,
-        /* 静态目录：模型名字与思考梯子烤在 omp 的注册表里，开会话之前就查得到。消费者是 `controls()` 的思考候选 / 默认档兜底与模型候选的 label */
         modelCatalog: (ref) => {
           const found = registry.find(ref.provider, ref.id)
           if (found === undefined) return null

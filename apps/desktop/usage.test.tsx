@@ -1,9 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 用量页：概览六格、热力图、每日 Token 趋势折线（图例 / 日期轴 / 悬停气泡），以及切 30 天窗口。
- */
-
 function dateLabels(): readonly string[] {
   const labels: string[] = []
   for (let offset = -6; offset <= 0; offset += 1) {
@@ -36,14 +32,12 @@ test('usage page trend chart and overview', async () => {
   const shot = await app.screenshot('.artifacts/pixel/nsh-usage-dark.png')
   expect(shot.byteLength).toBeGreaterThan(0)
 
-  /* 悬停中间一天：出现数值气泡（当天 320.0K token）。 */
   await app.hover('id:usage-trend-plot')
   await app.waitUntil(() => app.texts().some((text) => text.includes('320.0K token')), { timeout: 5000 })
   expect(app.texts().join(' | ')).toContain('DeepSeek-V4.1-Flash')
   const hoverShot = await app.screenshot('.artifacts/pixel/nsh-usage-hover.png')
   expect(hoverShot.byteLength).toBeGreaterThan(0)
 
-  /* 切 30 天：界面保留窗口值并重新请求。 */
   const before = app.texts().find((text) => text.includes('..')) ?? ''
   await app.press('id:usage-window-30')
   await app.waitUntil(() => (app.texts().find((text) => text.includes('..')) ?? '') !== before, { timeout: 5000 })

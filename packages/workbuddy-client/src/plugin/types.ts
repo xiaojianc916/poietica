@@ -1,9 +1,3 @@
-/*
- * WorkBuddy 协议层用到的形状。业务侧只经 src/index.ts；这里只放「协议本身长什么样」，
- * 不放 Poietica 的 RPC / 数据库概念。
- */
-
-/** 一个站点（国内版 / 国际版）的常量表。 */
 export interface Site {
   readonly id: string
   readonly name: string
@@ -21,10 +15,8 @@ export interface Site {
   readonly noImages?: RegExp
 }
 
-/** 静态模型表的一行：[id, 显示名, 上下文, 思考档位]。 */
 export type ModelSpec = readonly [string, string, number] | readonly [string, string, number, readonly string[]]
 
-/** 一份账号凭据（浏览器登录拿到的，或刷新出来的）。 */
 export interface Auth {
   type?: string
   access?: string
@@ -43,7 +35,6 @@ export interface Auth {
   [key: string]: unknown
 }
 
-/** WorkBuddy 签发的令牌（登录或刷新返回）。 */
 export interface TokenGrant {
   accessToken?: string
   refreshToken?: string
@@ -56,7 +47,6 @@ export interface TokenGrant {
   [key: string]: unknown
 }
 
-/** 插件的 `{code, msg, data}` 信封。 */
 export interface Envelope {
   code?: number | string
   msg?: string
@@ -66,7 +56,6 @@ export interface Envelope {
   [key: string]: unknown
 }
 
-/** 消息内容里的一块（文本、图片、思考块、工具结果…），插件只读 type 与 text/signature。 */
 export interface ContentPart {
   type?: string
   text?: string
@@ -74,7 +63,6 @@ export interface ContentPart {
   [key: string]: unknown
 }
 
-/** 一个工具的 function：声明的名字与参数，或一次调用的名字与实参。 */
 export interface ToolFunction {
   name?: string
   parameters?: JsonSchema
@@ -82,14 +70,12 @@ export interface ToolFunction {
   [key: string]: unknown
 }
 
-/** 一个工具调用：assistant 的 tool_calls 里的一项，流式回复的 delta 里也是它。 */
 export interface ToolCall {
   id?: string
   function?: ToolFunction
   [key: string]: unknown
 }
 
-/** 一份工具声明：chat 的 tools 里的一项（OpenAI 形状，或 Anthropic 的 input_schema）。 */
 export interface ToolSpec {
   type?: string
   function?: ToolFunction
@@ -98,14 +84,12 @@ export interface ToolSpec {
   [key: string]: unknown
 }
 
-/** tool_choice 的对象形状（OpenAI 客户端给的），normalizeToolChoice 读它。 */
 export interface ToolChoice {
   type?: string
   function?: ToolFunction
   [key: string]: unknown
 }
 
-/** 一份回复里的一个 choice：非流式的 message，或流式的 delta。 */
 export interface ChunkChoice {
   message?: ChatMessage
   delta?: ChatMessage
@@ -113,21 +97,18 @@ export interface ChunkChoice {
   [key: string]: unknown
 }
 
-/** 一份 chat 回复：非流式的一个 JSON 体，或 SSE 里每个 data 的数据。 */
 export interface Chunk {
   choices?: readonly ChunkChoice[]
   usage?: unknown
   [key: string]: unknown
 }
 
-/** reasoning_details 里的一项（OpenRouter 形状）：text 或 summary 就是要的文字。 */
 export interface ReasoningDetail {
   text?: string
   summary?: string
   [key: string]: unknown
 }
 
-/** 一个聊天的请求体（OpenAI 形状，插件只读写其中若干格）。 */
 export interface Chat {
   model?: string
   messages?: ChatMessage[]
@@ -144,7 +125,6 @@ export interface Chat {
 
 export interface ChatMessage {
   role?: string
-  /* OpenAI 客户端记纯调用轮时 content 是 null（dsh 就这样），协议层要能收 */
   content?: string | ContentPart[] | null
   tool_calls?: readonly ToolCall[]
   name?: string
@@ -153,7 +133,6 @@ export interface ChatMessage {
   [key: string]: unknown
 }
 
-/** 一个模型在目录里的样子（provider.models 的取值）。 */
 export interface ModelInfo {
   id: string
   providerID: string
@@ -173,11 +152,9 @@ export interface ModelInfo {
   [key: string]: unknown
 }
 
-/** 实时目录里的一行（/v3/config 的 models，按账号裁剪过）。 */
 export interface ModelItem {
   id: string
   name?: string
-  /** 这个模型走哪条协议：chat completions，还是 Anthropic 的 Messages。 */
   api?: 'chat' | 'messages'
   context?: number
   output?: number
@@ -191,7 +168,6 @@ export interface ModelItem {
 
 export type ModelList = readonly ModelItem[]
 
-/** 一次登录：浏览器授权页 + 等回调。 */
 export interface SignIn {
   readonly url: string
   readonly instructions: string
@@ -199,7 +175,6 @@ export interface SignIn {
   callback(): Promise<Auth & { type: string; error?: string }>
 }
 
-/** 额度卡片里的一格。 */
 export interface UsageWindow {
   name: string
   used?: number
@@ -219,7 +194,6 @@ export interface UsageWindow {
   [key: string]: unknown
 }
 
-/** 额度卡片的整体形状。 */
 export interface Usage {
   plan?: string
   windows: UsageWindow[]
@@ -228,7 +202,6 @@ export interface Usage {
   [key: string]: unknown
 }
 
-/** 一个限时活动（config 的 modelPromotions 里的一条）。 */
 export interface Promotion {
   kind?: string
   enabled?: boolean
@@ -238,7 +211,6 @@ export interface Promotion {
   [key: string]: unknown
 }
 
-/** /v3/config 里一个模型的详情（比实时目录多 reasoning 的细节）。 */
 export interface ModelDetail {
   id?: string
   credits?: string | number
@@ -247,7 +219,6 @@ export interface ModelDetail {
   [key: string]: unknown
 }
 
-/** billing 接口里一个套餐包的一行（usageOf / packagesOf / runsOutOf 都读它）。 */
 export interface PackageRow {
   PackageCode?: string
   CapacityType?: string
@@ -261,22 +232,18 @@ export interface PackageRow {
   [key: string]: unknown
 }
 
-/** 签到结果。 */
 export interface Checkin {
   outcome: string
   credit?: number
   streak?: number
-  /** 上游可能明确给一个「没有消息」，所以这里也接受 undefined。 */
   message?: string | undefined
   [key: string]: unknown
 }
 
-/** 插件的 auth.set：把刷新出来的令牌交回宿主落库。 */
 export interface AuthStore {
   readonly auth?: {
     readonly set?: (input: { readonly path: { readonly id: string }; readonly body: Auth }) => Promise<void> | void
   }
-  /** 宿主的日志：刷新结果存不下时留一行，下一次使用会再存（magpie 的 client.app.log）。 */
   readonly app?: {
     readonly log?: (input: {
       readonly body: { readonly service: string; readonly level: string; readonly message: string }
@@ -284,14 +251,12 @@ export interface AuthStore {
   }
 }
 
-/** 宿主自己的会话 id（插件用它派生 X-Conversation-ID）。 */
 export interface ChatHeadersInput {
   readonly model?: { readonly providerID?: string }
   readonly provider?: { readonly info?: { readonly id?: string } }
   readonly sessionID?: string
 }
 
-/** 插件本体。 */
 export interface Plugin {
   config(config: { provider?: Record<string, ProviderConfig> }): Promise<void> | void
   readonly 'chat.headers'?: (
@@ -337,16 +302,11 @@ export interface ApiKeyMethod {
   readonly type: string
   readonly label: string
   readonly placeholder?: string | undefined
-  /** 收 API Key 的那条路没有授权页；留一格，联合类型上也能安全读 authorize。 */
   readonly authorize?: undefined
 }
 
 export type AuthMethod = OAuthMethod | ApiKeyMethod
 
-/**
- * 一份 JSON Schema，只到插件改写它时需要的深度。
- * 它本来就是任意的 JSON（模型给的、MCP 工具给的），所以字段全可选、可再嵌套。
- */
 export interface JsonSchema {
   type?: string | readonly string[]
   enum?: unknown
@@ -377,10 +337,6 @@ export interface JsonSchema {
   [key: string]: unknown
 }
 
-/**
- * catch 里接住的东西。插件一路上抛的都是带这几格的 Error：WBError 带 code/status/said，
- * 刷新失败那次还带 bare，meter 抛的带 invalidToken / unreadable。
- */
 export interface Thrown {
   readonly message?: string
   readonly code?: number | string
@@ -392,7 +348,6 @@ export interface Thrown {
   readonly name?: string
 }
 
-/** 上游错误体的形状：几种写法都见过，读的时候挨个试。 */
 export interface ErrorEnvelope {
   error?:
     | string
@@ -410,7 +365,6 @@ export interface ErrorEnvelope {
   internal_code?: string | number
   requestId?: string
   request_id?: string
-  /** WorkBuddy 在 msg 之外说的话：模型供应商的原话、它点名的参数与错误码（plugins#1697）。 */
   extError?: {
     code?: string | number
     message?: string
@@ -425,7 +379,6 @@ export interface ErrorEnvelope {
   [key: string]: unknown
 }
 
-/** 记账账本里的一行（magpie 的 usage.jsonl）。 */
 export interface LedgerRow {
   t?: string
   provider?: string

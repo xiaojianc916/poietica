@@ -84,11 +84,6 @@ function makeEngine(over: Partial<ConstructorParameters<typeof OmpEngine>[0]> = 
   const engine = new OmpEngine({
     info: { name: 'omp', version: '0.0.0-test' },
     browserRelay: null,
-    /*
-     * 草稿表这一支：OmpEngine 只做转发，实际组装在组合根（ports/draft-controls.ts）。
-     * 这里给一个空表替身即可 —— 组装规则的用例在 engine-testkit 的 C-DRAFT-CONTROLS
-     * 与 ports/__tests__/draft-controls.test.ts。
-     */
     draftControls: async () => ({
       model: { current: null, choices: [] },
       thinking: { current: null, choices: [] },
@@ -274,11 +269,6 @@ describe('OmpEngine', () => {
     expect((error as AppError).code).toBe('kernel.cancelled')
   })
 
-  /*
-   * R-05 §3.1（M1）：会话池释放一条空闲会话走的是 session.dispose()，不经过引擎；
-   * 旧代码只在 engine.dispose() 里清空登记表，于是每释放一条就多抱一个已关闭的
-   * AgentSession（含消息历史、投影器、工具实例）。释放即注销：谁关的都要摘掉。
-   */
   test('R-05 M1 会话被 dispose 就从登记表移除；engine.dispose 不重复关', async () => {
     const sessions: EngineSession[] = []
     const disposed: string[] = []
@@ -309,10 +299,6 @@ describe('OmpEngine', () => {
     expect(disposed).toEqual(['a', 'b', 'c'])
   })
 
-  /*
-   * R-05 §3.1 的附带竞态（M2）：openSession 的 await 期间 dispose 已经开始 —— 旧代码
-   * 会在遍历结束后才 add，新会话永远不被关闭，调用方还拿到一个活的句柄。
-   */
   test('R-05 M2 打开与关闭赛跑：落地的会话当场关闭，openSession 以 cancelled 拒绝', async () => {
     const opening = new Deferred<EngineSession>()
     const session = stubSession()

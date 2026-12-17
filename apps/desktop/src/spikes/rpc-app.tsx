@@ -6,15 +6,6 @@ import { mkdir } from 'fs/promises'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * M0/S7 spike：nsh 外壳用 cmd 拉起真实 Core，按 `\x1e` 帧 + `\x1f` 信封收发 JSON-RPC。
- *
- * 两个方向：
- *   - Core → Host：信封带 method + id，params 在 `\x1f` 之后的载荷里；这里用最少的 host
- *     处理器应答（凭据租约、偏好读取），否则 Core 停在启动前的依赖上。
- *   - Host → Core：纯 JSON 行写 stdin，id 从 1000 起，与 Core 的请求 id 分开。
- */
-
 const CORE_EXE = 'D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica-core.exe'
 const DATA_ROOT = `${process.dataDir}\\spike-runtime`
 

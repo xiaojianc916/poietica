@@ -37,7 +37,6 @@ const INPUT = {
 }
 
 describe('buildCoreLaunch', () => {
-  // RL-5：凭据变量被删除、PI_CONFIG_DIR 是相对 home 的路径、mustExistDirs 含 native-home\\omp
   test('RL-5 凭据与隔离前缀变量被删除，其它变量保留', () => {
     const launch = buildCoreLaunch(INPUT)
     expect(launch.env.PATH).toBe('C:\\Windows\\System32')
@@ -55,7 +54,6 @@ describe('buildCoreLaunch', () => {
     ]) {
       expect(launch.env[key]).toBeUndefined()
     }
-    // PI_CONFIG_DIR / XDG_DATA_HOME 被隔离值覆盖（不是继承来的原值）
     expect(launch.env.PI_CONFIG_DIR).not.toBe('C:\\Users\\a\\.pi')
     expect(launch.env.XDG_DATA_HOME).not.toBe('C:\\Users\\a\\.local\\share')
   })
@@ -75,12 +73,10 @@ describe('buildCoreLaunch', () => {
     expect(launch.env.XDG_DATA_HOME).toBe(`${DATA_ROOT}\\native-home`)
     expect(launch.env.PI_NOTIFICATIONS).toBe('off')
     expect(launch.env.PI_NO_PTY).toBe('1')
-    /* relay 的端口与口令是引擎自己的事（engine-omp 的 createOmpEngine），启动契约不带 */
     expect(Object.keys(launch.env).some((key) => key.startsWith('POIETICA_'))).toBe(false)
   })
 
   test('RL-5 隔离变量一处定义：Host 写的就是 Core 再强制的那一份，键名清单与之一致', () => {
-    /* 只比两边是否同一份，与平台无关：路径用本机格式造（其余 RL-5 用例钉的是 Windows 上的具体值） */
     const home = path.resolve('/home-for-test')
     const dataRoot = path.join(home, 'Poietica Dev')
     const isolation = ompIsolationEnv(home, dataLayout(dataRoot))

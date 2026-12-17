@@ -1,7 +1,6 @@
 import { defineServiceToken } from '@poietica/foundation'
 import type { SubmissionAttachment, SubmissionOrigin, SubmissionView } from '@poietica/product-model'
 
-/** 提交表：每条提交都有确定结局并存库；表名仍用历史 `conversation_submissions`。 */
 export interface SubmissionRow {
   clientTurnId: string
   threadId: string

@@ -2,11 +2,6 @@ import { Dock, WindowShell } from '@poietica/workbench/nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 外壳夹具：窗口壳 + 右坞标签条，不连 Core。
- * 侧栏/主区/坞内容都只是色块加一行字，测的是外壳自己的几何、拖拽与开合。
- */
-
 function ShellApp() {
   const panel = signal('files')
   const dockOpen = signal(true)

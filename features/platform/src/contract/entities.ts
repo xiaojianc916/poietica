@@ -22,7 +22,6 @@ export const UiLogEntry = z.object({
   data: z.record(z.string(), z.unknown()).optional(),
 })
 
-/** 存储页的格子。增删一格是契约形状变化：要同时提升 PROTOCOL_VERSION 并重出快照。 */
 export const StorageEntryId = z.enum([
   'conversations',
   'database',
@@ -49,7 +48,6 @@ export const CoreDiagnostics = z.object({
   dataRoot: z.string(),
   ompRoot: z.string(),
   dirs: z.record(z.string(), z.string()),
-  /** 数据库的打开方式（ADR-004）：readOnly 时所有写入都会失败，界面要明确告诉用户 */
   dataMode: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('readWrite') }),
     z.object({ mode: z.literal('readOnly'), reason: z.enum(['data_too_new', 'migration_failed']) }),
@@ -59,7 +57,6 @@ export const CoreDiagnostics = z.object({
 export type AppInfo = z.infer<typeof AppInfo>
 export type CoreDiagnostics = z.infer<typeof CoreDiagnostics>
 export type FileFilter = z.infer<typeof FileFilter>
-/** 一次测量：`measuredAt` 为 null 表示从没量过（首次启动、缓存还没写下来）。 */
 export const StorageUsage = z.object({
   entries: z.array(StorageEntry),
   measuredAt: z.number().int().nonnegative().nullable().optional(),

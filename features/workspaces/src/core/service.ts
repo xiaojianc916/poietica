@@ -32,13 +32,11 @@ export interface WorkspacesServiceDeps {
   readonly repo: WorkspacesRepository
   readonly clock: Clock
   readonly emitChanged: () => void
-  /** 删除与 outbox 入队必须在同一事务里；UI 由随后的 emitChanged 刷新。 */
   readonly transaction: <T>(fn: () => T) => T
   readonly onRemoved: (e: WorkspaceRemoved) => void
   readonly fs: {
     isDirectory(p: string): boolean
   }
-  /** 隔离工作区的实际创建/回收（§14.1）；不传时只能使用本地模式。 */
   readonly worktree?: WorkspacesWorktreePort
   readonly worktreesDir?: string
 }
@@ -48,17 +46,12 @@ export interface WorkspacesApi extends WorkspacesService {
   rename(id: string, name: string): Workspace
   remove(id: string): Promise<void>
   touch(id: string): void
-  /** 从本地工作区建一个隔离 worktree，作为独立工作区返回（线程可绑定它）。 */
   createIsolated(input: { readonly sourceWorkspaceId: string; readonly branch?: string }): Promise<Workspace>
-  /** 把隔离工作区相对基线的补丁应用到主仓库；冲突不半写。 */
   deliver(id: string): Promise<{ readonly applied: true } | { readonly applied: false; readonly reason: string }>
-  /** 删除隔离工作区与它的 worktree。 */
   discard(id: string): Promise<void>
-  /** 启动对账：回收 worktreesDir 里没有记录的孤儿，统计缺失的隔离目录。 */
   reconcileWorktrees(): Promise<{ readonly orphans: number; readonly missing: number }>
 }
 
-/** path.basename('C:\\') 是空串，特殊处理为 'C:'。 */
 export function nameOfPath(p: string): string {
   const resolved = path.resolve(p)
   const base = path.basename(resolved)
@@ -79,14 +72,10 @@ async function pruneOrphans(
     for (const entry of entries) {
       const absolute = path.resolve(entry.path)
       if (!absolute.startsWith(root) || known.has(absolute)) continue
-      /* 逐个删：同一仓库的 git worktree 元数据只有一个写者，并发 remove 会撞 .git/worktrees 的锁。 */
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await worktree.remove({ repoPath, path: absolute })
       removed += 1
     }
-  } catch {
-    /* 不是 git 仓库 / 读不了：这条工作区这轮跳过，不影响启动。 */
-  }
+  } catch {}
   return removed
 }
 
@@ -156,7 +145,6 @@ export function createWorkspacesService(d: WorkspacesServiceDeps): WorkspacesApi
       const row = requireRow(id)
       const trimmed = name.trim()
       if (trimmed === '') {
-        /* 空名是**入参**不合法，不是「工作区不存在」。 */
         throw new AppError(SystemErrorCode.invalidParams, '工作区名字不能为空')
       }
       d.repo.update(id, { name: trimmed })
@@ -250,7 +238,6 @@ export function createWorkspacesService(d: WorkspacesServiceDeps): WorkspacesApi
       d.emitChanged()
     },
     touch(id) {
-      // 不发通知：打开线程时会 touch，每次都发会让列表反复重排。
       requireRow(id)
       d.repo.update(id, { lastOpenedAt: d.clock.now() })
     },
@@ -260,9 +247,7 @@ export function createWorkspacesService(d: WorkspacesServiceDeps): WorkspacesApi
       const known = new Set(rows.filter((row) => row.mode === 'isolated').map((row) => path.resolve(row.path)))
       const root = path.resolve(d.worktreesDir) + path.sep
       let orphans = 0
-      /* 启动对账只跑一次：逐个仓库回收，别在启动路径上同时拉起一批 git 子进程。 */
       for (const local of rows.filter((row) => row.mode === 'local')) {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         orphans += await pruneOrphans(d.worktree, local.path, root, known)
       }
       const missing = rows.filter((row) => row.mode === 'isolated' && !exists(row.path)).length

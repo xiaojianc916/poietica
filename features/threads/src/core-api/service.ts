@@ -4,7 +4,6 @@ import { attachmentOwnerKeyOf } from '@poietica/product-model'
 import type { EngineSession, ModelRef, OpenSessionSpec, Posture, RuntimeServices } from '@poietica/runtime-protocol'
 import type { ThreadRow } from './types'
 
-/** 线程服务只需要这几格运行时能力；不是完整引擎。 */
 export interface ThreadsRuntimePort {
   readonly sessionFiles: RuntimeServices['sessions']['sessionFiles']
 }
@@ -24,7 +23,6 @@ export interface ThreadsTimelinePort {
   disposeThread(threadId: string): void
 }
 
-/** 由 conversation 组合根晚绑定的端口：会话池、工作区、附件、时间线与事件出口。 */
 export interface ThreadServicePorts {
   readonly runtime: ThreadsRuntimePort
   readonly workspaces: ThreadsWorkspacesPort
@@ -37,7 +35,6 @@ export interface ThreadServicePorts {
   readonly emitThreadUpdated: (thread: Thread) => void
   readonly emitThreadRemoved: (threadId: string) => void
   readonly onThreadRemoved: (threadId: string) => void
-  /** 删行事务内写持久副作用（outbox）；没有组合根时可为空。 */
   readonly onThreadDeleted?: (threadId: string) => void
 }
 
@@ -78,10 +75,8 @@ export interface ThreadsService {
 
 export const ThreadsServiceToken = defineServiceToken<ThreadsService>('threads', 'ThreadsService')
 
-/** 附件引用的 ownerKey 拼法：'<功能 id>:<实体>:<id>' */
 export const ownerKeyOf = attachmentOwnerKeyOf
 
-/** 错误码沿用已发布契约，迁移模块不改变 UI 识别的 code。 */
 export const ThreadsErrorCode = {
   notFound: 'conversation.thread_not_found',
   busy: 'conversation.thread_busy',

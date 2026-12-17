@@ -341,11 +341,6 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  /*
-   * 铁律 5 的兜底：handler 抛的**不是 AppError** 时（B/C 两类漏网、或第三方库抛的），
-   * 调用方收到的一定是 kernel.internal，而原始 stack 必须留在日志里 ——
-   * 折成 AppError 会换掉 Error 实例，不留这一手就查不到是哪一行抛的。
-   */
   test('K-11 handler 抛非 AppError → 调用方收到 kernel.internal，日志保留原始 stack', async () => {
     const h = await makeKernel([alphaModule()])
     try {
@@ -364,7 +359,6 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  /* invariant() 抛的 InvariantError 走同一条兜底（它就是 B 类的标准出口） */
   test('K-11b handler 抛 InvariantError → 同样折成 kernel.internal', async () => {
     const h = await makeKernel([alphaModule()])
     try {
@@ -437,10 +431,8 @@ describe('core-kernel 启动', () => {
         },
       }),
     ])
-    // onReady 钩子里的抛错被内核捕获 → core.notice + warn 日志
     expect(h.received.some((r) => r.method === 'core.notice')).toBe(true)
     expect(h.log.at('warn').some((r) => r.msg === 'onReady hook failed')).toBe(true)
-    // 直接调用注册接口验证冻结后的行为
     const tool = {
       name: 'alpha_tool2',
       label: '工具',
@@ -586,21 +578,12 @@ describe('core-kernel 启动', () => {
       }),
     ])
     const done = h.kernel.shutdown('stuck')
-    // 5 秒超时后必须收尾（关停预算走注入的假时钟）
     await h.clock.advanceAsync(5_000)
     await done
     expect(h.log.at('warn').some((r) => r.msg === 'onShutdown hook failed')).toBe(true)
     await h.dispose()
   })
 
-  /*
-   * R-05 §3.3（M5）：关停有**总预算**。旧代码每个钩子各给 5 秒且没有总上限，
-   * N 个卡住的模块就是 N×5 秒，远超 Host 的宽限期 —— 结果是被 killTree 半途杀掉。
-   *
-   * 新语义：8 秒总预算；第一个钩子吃掉 5 秒，第二个只剩 3 秒；engine.dispose
-   * 之后 `db.close()` 与 `peer.dispose()` 在 finally 里照常执行。
-   * 判据用假时钟推进，总耗时按 clock.now() 算。
-   */
   test('R-05 M5 关停总预算：钩子按剩余预算放弃，db 与 engine 仍收尾', async () => {
     const { RpcPeer } = await import('@poietica/rpc')
     const { composeContracts } = await import('@poietica/contract-kit')
@@ -630,7 +613,6 @@ describe('core-kernel 启动', () => {
       modules: ['alpha', 'beta', 'gamma'].map((id, at) =>
         defineCoreModule({
           id,
-          // 三个模块的钩子都永不返回；beta 依赖 alpha，避免只做无依赖的并列图
           dependsOn: at === 2 ? ['alpha'] : undefined,
           setup: (ctx) => {
             ctx.lifecycle.onShutdown(() => {
@@ -646,7 +628,6 @@ describe('core-kernel 启动', () => {
       logger: log,
       clock,
       transport: coreSide,
-      // 三个模块都没有契约：只要 system 契约，owner='core' 的 core.shutdown 由内核自己答
       appContract: composeContracts(),
       protocolVersion: 1,
       coreVersion: 'x',
@@ -661,22 +642,16 @@ describe('core-kernel 启动', () => {
 
     const t0 = clock.now()
     const done = kernel.shutdown('stuck')
-    // 两个 5 秒级别的等待，中间还要让微任务跑：推进一次总预算再多 1 秒，超了就是实现没按预算收
     await clock.advanceAsync(CORE_SHUTDOWN_BUDGET_MS + 1_000)
     await done
     const elapsed = clock.now() - t0
     expect(elapsed).toBeLessThanOrEqual(CORE_SHUTDOWN_BUDGET_MS + 1_000)
     expect(exits).toEqual([0])
     expect(engineDisposed).toBe(true)
-    /*
-     * 三个钩子的预算账（逆拓扑序）：gamma 吃满 5 秒被放弃；beta 只剩 3 秒也被放弃；
-     * 到 alpha 时预算耗尽 —— 直接跳过（不执行），不是「执行了然后超时」。
-     */
     expect(abandoned).toEqual(['gamma', 'beta'])
     expect(log.at('warn').filter((r) => r.msg === 'onShutdown hook failed').length).toBe(2)
     expect(log.at('warn').filter((r) => r.msg === 'shutdown budget exhausted, skipping hook').length).toBe(1)
 
-    // db.close() 真的执行过：Windows 上没关的 SQLite 文件删不掉（EBUSY）
     expect(() => rmSync(dbFile)).not.toThrow()
     hostPeer.dispose()
     await dir.dispose()
@@ -686,7 +661,6 @@ describe('core-kernel 启动', () => {
     const h = await makeKernel([])
     const exits: number[] = []
     h.kernel.onExit((c) => exits.push(c))
-    /* Host 侧断开连接（关窗、崩溃）后 Core 必须自己退出，不能变成孤儿进程。 */
     h.closeTransport()
     await new Promise((r) => setTimeout(r, 20))
     expect(exits).toEqual([0])

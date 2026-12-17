@@ -1,9 +1,3 @@
-/**
- * 重新生成 ui-nsh/vendor.generated.ts：把随包的 d3 / Chart.js / Lucide UMD 正文原样嵌进 TS。
- * nsh 打包只带应用目录内的 TS，没有 asset 协议与 `?raw`；版本钉在 contract 的 INTELLIGENT_UI_LIBRARIES。
- *
- * 用法：bun run features/intelligent-ui/scripts/generate-vendor.ts
- */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 

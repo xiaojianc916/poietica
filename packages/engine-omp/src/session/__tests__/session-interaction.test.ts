@@ -8,11 +8,6 @@ import type { AgentEngine, EngineSession, EngineSessionEvent, EngineToolSpec } f
 import { z } from 'zod'
 import { testLayout } from '../../__tests__/omp-home'
 
-/*
- * 交互上屏：经 OmpSession + omp mock provider 驱动，验的是**屏幕上看得到的那一条链** ——
- * omp 的审批闸门 → broker → interactionRequested + interaction.upsert → 答复 → resolved。
- */
-
 const engines: AgentEngine[] = []
 afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.dispose()
@@ -50,7 +45,6 @@ async function open(posterior: 'ask' | 'full-access' = 'ask') {
   const { createOmpEngineForTest } = await import('../../testing')
   const handle = await createOmpEngineForTest({ layout: testLayout, logger: noopLogger, relayPort: 0 })
   engines.push(handle.engine)
-  // write_test 是 write 级工具：ask 姿态下 omp 会发起审批
   const writeTest: EngineToolSpec<z.ZodObject<{ text: z.ZodString }>> = {
     name: 'write_test',
     label: '写入测试',
@@ -84,7 +78,6 @@ describe('交互经 OmpSession 上屏', () => {
     handle.script([[{ kind: 'tool' as const, name: 'ask', args: { questions }, result: '' }]])
     const h = record(session)
     await session.submit({ text: 'go', images: [], files: [], skills: [], deliverAs: 'turn' } as never)
-    /* 从前 omp 把 askDialog 摘下来裸调，`this.broker` 是 undefined：题组根本发不出来，错误长进调用产出 */
     await h.waitFor((events) => events.some((e) => e.type === 'interactionRequested'), '没有得到题组')
     const requested = h.events.find((e) => e.type === 'interactionRequested')
     if (requested?.type !== 'interactionRequested' || requested.interaction.kind !== 'question') {
@@ -98,7 +91,6 @@ describe('交互经 OmpSession 上屏', () => {
             )
           : [],
       )
-    /* 题组与调用谁先到不确定：等到待答卡带上号为止 */
     await h.waitFor(
       (events) => pageOf(events).interactions.some((i) => i.toolCallId !== undefined),
       '待答卡没有补上调用号',
@@ -133,7 +125,6 @@ describe('交互经 OmpSession 上屏', () => {
     const requested = h.events.find((e) => e.type === 'interactionRequested')
     if (requested?.type !== 'interactionRequested') throw new Error('形状不对')
     expect(requested.interaction.kind).toBe('approval')
-    // 卡片已经上屏（pending）
     const pageWhilePending = pageOf(h.events)
     expect(pageWhilePending.interactions.some((i) => i.state === 'pending')).toBe(true)
     expect(session.interactions().length).toBe(1)
@@ -148,7 +139,6 @@ describe('交互经 OmpSession 上屏', () => {
     expect(h.events.some((e) => e.type === 'interactionResolved')).toBe(true)
     const page = pageOf(h.events)
     expect(page.interactions.some((i) => i.state === 'approved')).toBe(true)
-    // 工具真的执行了，结果落在时间线上
     const toolText = page.items.flatMap((item) =>
       item.kind === 'turn'
         ? item.steps.flatMap((s) => s.frames.flatMap((f) => (f.kind === 'tool' ? [String(f.state)] : [])))

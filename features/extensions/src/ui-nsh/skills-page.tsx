@@ -19,13 +19,6 @@ import { type SkillDocumentView, skillDocumentOf } from './skill-document'
 export type { SkillDocumentFacts, SkillDocumentView } from './skill-document'
 export { SkillDocumentPane, type SkillDocumentPaneProps } from './skill-document-pane'
 
-/*
- * 技能页（照 extensions/src/ui/skills-settings.tsx 与 skills-settings.css）：
- * 工具行（搜索框 + 来源筛选 + 「安装」菜单）→ 一张卡里逐行技能（30×30 字形格 + 名称/说明 + 更多菜单 + 开关）。
- * 行 58 高、两侧 6 缩进、悬停 accent；只有 `source === 'user'` 的能停用与移除（其余开关画成禁用并说明原因）。
- * 点一行 / 搜索框回车打开 SKILL.md，文档落在右坞按设置页分账的一格里（无标签条的裸面板）。
- */
-
 export interface SkillInfoView {
   readonly id: string
   readonly name: string
@@ -131,7 +124,6 @@ export class SkillsSession {
     }
   }
 
-  /** 读一份 SKILL.md，交给调用方决定是开右坞还是收起（同页同一份再点一次收起）。 */
   async loadDocument(id: string): Promise<SkillDocumentView | null> {
     try {
       const result = await this.#core.request<{ markdown: string }>('skills.read', { skillId: id })
@@ -147,11 +139,8 @@ export class SkillsSession {
 
 export interface SkillsPageProps {
   readonly session: SkillsSession
-  /** 系统文件夹选择框（NativeDialog.pickFolder）：取消返回 null。 */
   readonly pickDirectory: () => Promise<string | null>
-  /** 系统 zip 文件选择框（NativeDialog.pickZip）：取消返回 null。 */
   readonly pickZip: () => Promise<string | null>
-  /** 右坞里的技能文档此刻是否可见（同一行再点一次收起）。 */
   readonly documentVisible?: () => boolean
   readonly onDocumentVisibleChange?: (open: boolean) => void
 }
@@ -173,7 +162,6 @@ export function SkillsPage(props: SkillsPageProps) {
   const filtered = () => filterSkills(rows(), query(), source())
   const options = () => sourceOptions(rows())
 
-  /* 列表换了就把已消失行的引用从表里摘掉：行引用只在当前名册内存在。 */
   effect(() => {
     const alive = new Set((session.skills() ?? []).map((skill) => skill.id))
     for (const key of [...rowRefs.keys()]) {
@@ -187,7 +175,6 @@ export function SkillsPage(props: SkillsPageProps) {
     rowRefs.get(key)?.reveal({ vertical: 'nearest', animated: false })
   })
 
-  /* 搜索框聚焦时的键盘走位照原版：上下在过滤结果里绕圈，回车打开当前焦点或第一行。 */
   effect(() => {
     if (!searchFocused()) return
     const step = (delta: number) => {

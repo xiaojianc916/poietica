@@ -24,12 +24,6 @@ import {
   reconcileProviderOrder,
 } from './models-view'
 
-/*
- * 模型页（照 features/models/src/ui/models-settings.tsx 与 models-settings.css）：
- * 「已配置的模型」卡（搜索、刷新元数据、可见性开关、折叠到 8 条）与「供应商」卡
- * （可展开的供应商面板：自定义服务商表单 / 内置服务商的账号登录与 API Key；「添加供应商」从目录或手动添加）。
- */
-
 export interface ModelsPageProps {
   readonly session: ModelsSession
   readonly hiddenModels: () => readonly string[]

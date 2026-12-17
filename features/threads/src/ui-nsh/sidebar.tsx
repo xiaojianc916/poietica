@@ -14,15 +14,6 @@ import {
 import { Overlay, signal, Text, View } from 'nsh'
 import { HelpMenu, type UpdatePhase } from './help-menu'
 
-/*
- * 侧栏：导航行、项目栏（标题 + 搜索/视图选项/添加）、工作区组头与会话行、底部帮助/设置。
- *
- * 行几何全部读 --ui-row-* 那一族（packages/design-system/src/tokens/rows.css）：
- * 行高 32、内缩 8、行尾 8、栏间距 8、图标 16、圆角 10；前导 = 中线 24 − 内缩 8 − 图标半宽 8 = 8。
- * 会话行多缩进一格（前导 + 图标 + 间距 = 32），状态点绝对定位进那一格里 —— 与
- * features/conversation/src/ui/threads/view/assistant-threads.css 逐条同源。
- */
-
 interface NavRow {
   readonly id: string
   readonly label: string
@@ -35,7 +26,6 @@ const NAV_ROWS: readonly NavRow[] = [
   { id: 'automations', label: '自动化', icon: 'AlarmClock' },
 ]
 
-/* 行几何（rows.css）：内缩 8、行尾 8、栏间距 8、图标 16、行高 32、圆角 10、前导 8。 */
 const ROW_INSET = 8
 const ROW_TRAIL = 8
 const ROW_GAP = 8
@@ -43,14 +33,10 @@ const ROW_ICON = 16
 const ROW_HEIGHT = 32
 const ROW_LEAD = 8
 
-/* 栏间距：DOM 用 calc(--ui-hairline * 2) = 2px。 */
 const SECTION_GAP = 2
-/* 会话行前导：前导 + 图标 + 间距 = 32（标题落在组头名字右边一格）。 */
 const THREAD_LEAD = ROW_LEAD + ROW_ICON + ROW_GAP
-/* 项目栏与底部那几枚图标钮：28 见方、圆角 md（threads-header.css / sidebar-footer.tsx 的 size-7）。 */
 const HEADER_BUTTON = 28
 const HEADER_BUTTON_GAP = ROW_GAP / 2
-/* 行尾动作与时间：20 见方（--assistant-threads-action-size）。 */
 const ROW_ACTION = 20
 
 export interface SidebarThread {
@@ -59,11 +45,8 @@ export interface SidebarThread {
   readonly workspaceId: string
   readonly archived: boolean
   readonly pinned?: boolean
-  /** 相对时间那一格（「3 分钟前」）；没有就不画。 */
   readonly elapsed?: string | null
-  /** 平铺视图按最近活动倒序；缺席按 0 排在后面。 */
   readonly updatedAt?: number
-  /** 运行时状态与待答交互（Thread 行上的真值，决定行首记号与行尾短标签）。 */
   readonly state?: string
   readonly pendingInteraction?: string | null
   readonly origin?: string
@@ -73,7 +56,6 @@ export interface SidebarThread {
 export interface SidebarWorkspace {
   readonly id: string
   readonly name: string
-  /** 目录此刻是否还在（不存在时置灰并给一个警告字形）。 */
   readonly exists?: boolean
 }
 
@@ -82,21 +64,17 @@ export interface SidebarProps {
   readonly threads: readonly SidebarThread[]
   readonly activeThreadId: string | null
   readonly activeWorkspaceId?: string | null
-  /** 当前停在哪一面（新建对话/代码审查/自动化/模型/设置）。 */
   readonly surface?: string
   readonly onOpenThread: (threadId: string) => void
   readonly onNewThread: () => void
   readonly onSelectWorkspace?: (workspaceId: string) => void
   readonly onAddWorkspace?: () => void
-  /** 在某个项目里新建对话：切到那个项目并回入口页（原版组头的铅笔）。 */
   readonly onCreateThreadIn?: (workspaceId: string) => void
-  /** 删除项目：移除记录与其中对话，不动磁盘目录；确认框由外层负责。 */
   readonly onRemoveWorkspace?: (workspaceId: string) => void
   readonly onRename?: (threadId: string, title: string) => void
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
   readonly onDelete?: (threadId: string) => void
-  /** 帮助菜单那四行（原版 sidebar-footer.tsx 的 HelpMenu）。 */
   readonly docsUrl?: string
   readonly repositoryUrl?: string
   readonly updatePhase?: () => UpdatePhase
@@ -106,7 +84,6 @@ export interface SidebarProps {
   readonly onNavigate?: (
     surface: 'review' | 'automations' | 'files' | 'usage' | 'browser' | 'models' | 'settings',
   ) => void
-  /** 「自动化」导航行右侧的启用数（原版只画大于 0 的）。 */
   readonly automationCount?: () => number
 }
 
@@ -123,12 +100,10 @@ type ArchivedFilter = 'hide' | 'show' | 'only'
 
 interface SidebarThreadGroup {
   readonly id: string
-  /** null = 单列表那一档，整张名单没有组头。 */
   readonly workspace: SidebarWorkspace | null
   readonly threads: readonly SidebarThread[]
 }
 
-/* 与 thread-view.ts 的 FLAT_GROUP_ID 同值：单列表只有一个无名组。 */
 const FLAT_GROUP_ID = '__flat__'
 
 type PendingKind = 'approval' | 'plan' | 'question'
@@ -158,12 +133,10 @@ export function Sidebar(props: SidebarProps) {
   const menu = signal<ThreadMenu | null>(null)
   const rename = signal<RenameTarget | null>(null)
   const renameText = signal('')
-  /* 搜索展开时「项目」标题让位（threads-header.css 的 data-searching）。 */
   const searching = signal(false)
   const query = signal('')
   const collapsed = signal<ReadonlySet<string>>(new Set())
   const groupBy = signal<GroupBy>('workspace')
-  /* 默认隐藏已归档：与原版 ARCHIVED_FILTER.hide 同一档。 */
   const archivedFilter = signal<ArchivedFilter>('hide')
   const activeId = () => props.activeThreadId
 
@@ -187,7 +160,6 @@ export function Sidebar(props: SidebarProps) {
       ]
     }
 
-    /* 组序 = 组内最近活动倒序，空项目按工作区表原序接在后面（原版 groupByWorkspace + 空项目补齐）。 */
     const allByWorkspace = new Map<string, SidebarThread[]>()
     for (const thread of props.threads) {
       const held = allByWorkspace.get(thread.workspaceId)
@@ -220,8 +192,6 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <View testID="sidebar-content" style={{ flex: 1, minHeight: 0 }}>
-      {/* 导航：padding-inline 8、padding-block 8/4。 */}
-      {/* 导航行之间留 1px 缝（DOM 的 gap-px）：两行相邻的悬停底才不会被读成一整块。 */}
       <View style={{ paddingHorizontal: ROW_INSET, paddingTop: 8, paddingBottom: 4, gap: 1, flexShrink: 0 }}>
         <Each of={NAV_ROWS} key={(row) => row.id}>
           {(row) => (
@@ -243,7 +213,6 @@ export function Sidebar(props: SidebarProps) {
         </Each>
       </View>
 
-      {/* 项目栏：标题在左，三枚 28 见方按钮靠右（搜索 → 视图选项 → 添加），间距 4。 */}
       <View
         testID="threads-header"
         style={{
@@ -270,7 +239,6 @@ export function Sidebar(props: SidebarProps) {
         </If>
 
         <If when={searching()}>
-          {/* 搜索展开：吃掉整条栏，标题与另两枚让位；底色读输入框那一档，只给底不画边。 */}
           <View
             style={{
               flex: 1,
@@ -337,7 +305,6 @@ export function Sidebar(props: SidebarProps) {
         </If>
       </View>
 
-      {/* 会话列表：唯一滚动盒（滚动条只作用于它，「项目」那一栏在它外面）。 */}
       <ScrollArea style={{ flex: 1, minHeight: 0 }} showBar={false}>
         <View style={{ paddingHorizontal: ROW_INSET, paddingBottom: 8 }}>
           <Each of={groups()} key={(group) => group.id}>
@@ -415,7 +382,6 @@ export function Sidebar(props: SidebarProps) {
         )}
       </If>
 
-      {/* 底部行：px 8 py 6、间距 4、两枚 28 见方（sidebar-footer.tsx）。 */}
       <View
         style={{
           flexDirection: 'row',
@@ -491,7 +457,6 @@ export function Sidebar(props: SidebarProps) {
   )
 }
 
-/* 导航行：32 高、圆角 lg、前导 8 / 行尾 8、间距 8、12px 字重 500、悬停 sidebar-accent。 */
 function NavItem(props: {
   readonly row: NavRow
   readonly count?: () => number
@@ -548,7 +513,6 @@ function NavItem(props: {
   )
 }
 
-/* 项目栏与底部那几枚：28 见方、圆角 md；静息 ink-muted，悬停铺 sidebar-accent 并提亮到 foreground。 */
 function HeaderButton(props: {
   readonly icon: IconName
   readonly label: string
@@ -581,7 +545,6 @@ function HeaderButton(props: {
   )
 }
 
-/* 视图选项：分组方式与归档筛选（照 threads-header.tsx 与 thread-view.ts）。 */
 function ViewOptionsButton(props: {
   readonly groupBy: () => GroupBy
   readonly archivedFilter: () => ArchivedFilter
@@ -636,7 +599,6 @@ function ViewOptionsButton(props: {
   )
 }
 
-/* 菜单组标题：更弱的一级（11px / 常规字重），与 13px 的选项一眼分得开。 */
 function MenuLabel(props: { readonly text: string }) {
   return (
     <View style={{ paddingVertical: 4, paddingHorizontal: 8 }}>
@@ -647,10 +609,6 @@ function MenuLabel(props: { readonly text: string }) {
   )
 }
 
-/*
- * 工作区组头：这一列里的另一行 —— 行高/缩进/圆角/间距与会话行同一批令牌。
- * 文件夹字形 + 名字（吃省略号），目录缺失时补一枚警告字形。
- */
 function WorkspaceHeader(props: {
   readonly workspace: SidebarWorkspace
   readonly open: boolean
@@ -712,7 +670,6 @@ function WorkspaceHeader(props: {
         </If>
       </View>
 
-      {/* 组头按住/悬停才现的两枚动作：与 DOM 版读同一个 20 见方动作格，静息 opacity 0 仍占位。 */}
       <View
         role="button"
         testID={`workspace-create-${props.workspace.id}`}
@@ -769,10 +726,6 @@ function WorkspaceHeader(props: {
   )
 }
 
-/*
- * 会话行：32 高、前导 32（状态点绝对定位进前导那一格）、行尾 8；
- * 时间与两枚动作叠在同一格（静息说时间、指针进来换成置顶/归档），与 assistant-threads.css 同一套编排。
- */
 function ThreadItem(props: {
   readonly thread: SidebarThread
   readonly active: boolean
@@ -866,7 +819,6 @@ function ThreadItem(props: {
   )
 }
 
-/* 行首状态记号：待答 > 运行中 > 跑完未看 > 定时任务来历（与原版 leadMarkOf 同一条优先级）。 */
 function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
   const pending = (): PendingKind | null => pendingOf(props.thread.pendingInteraction)
   const running = (): boolean =>

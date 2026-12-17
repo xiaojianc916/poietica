@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import path from 'node:path'
 import { isInside } from '../paths'
 
-/* 上面几条是 Windows 写法；下面两条按本机分隔符拼路径。 */
 describe('isInside', () => {
   test('子目录（大小写不敏感）为真；同前缀、不同盘符、经 .. 逃出都为假', () => {
     expect(isInside('C:\\a', 'C:\\a\\b')).toBe(true)

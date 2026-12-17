@@ -5,13 +5,6 @@ import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
 import { ShimmerText } from './shimmer-text'
 
-/*
- * 时间线的三种状态行，照 `ui/timeline/view/` 的 compaction-status / retry-status / error-notice 逐条复刻：
- * 压缩（marker compaction）、自动重试（notice source=auto_retry）、错误/告警提示（其余 notice 帧）。
- * 压缩与重试和工具调用共用同一套折叠行与抽屉（24 高、16 图标、6 间距、38rem 量度、22 缩进、8 圆角 drawer 底），
- * 错误提示是两侧渐隐线夹着居中的一行，点一下复制完整原文。
- */
-
 const TOOL_MAX = 608
 const TOOL_INDENT = 22
 const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
@@ -205,8 +198,6 @@ function CopyButton(props: {
   )
 }
 
-/* ── 压缩 ─────────────────────────────────────────────────────────────── */
-
 function completedCompactionLabel(row: CompactionRow): string {
   const head = row.handoff ? '已交接' : '上下文已压缩'
   if (row.tokensBefore !== undefined && row.tokensAfter !== undefined) {
@@ -305,8 +296,6 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
   )
 }
 
-/* ── 自动重试 ─────────────────────────────────────────────────────────── */
-
 interface ErrorRun {
   readonly from: number
   readonly to: number
@@ -395,8 +384,6 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
     </StatusRowFrame>
   )
 }
-
-/* ── 错误 / 告警提示 ─────────────────────────────────────────────────── */
 
 export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
   const hovering = signal(false)

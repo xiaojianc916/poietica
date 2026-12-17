@@ -31,14 +31,6 @@ import { themeNow, tokensCss } from './token-css'
 import { vendorText } from './vendor.generated'
 import { librariesUsedBy } from './vendor-utils'
 
-/*
- * 对话内智能界面卡片（nsh 版）：WebView 装外壳页（shellHtml），界面 HTML 写进同一文档，
- * 小桥（window.poietica）在闭包里；宿主与外壳之间走 WebView 字符串消息，外壳每条消息包 token。
- * 功能对齐 Electron 版：参数流式预览 → 定稿成真界面、高度跟随、调整面板、展开对话框、导出 HTML、
- * 状态经 intelligentUi.getState / setState 回写。桌面端「复制为图片」经 poietica-native 截主窗口里界面那
- * 一块的像素，再写系统剪贴板；展开对话框的表头工具条与行内工具条是同一份按钮。
- */
-
 export interface IntelligentUiRowView {
   readonly key: string
   readonly toolCallId: string
@@ -473,7 +465,6 @@ function waitFrame(): Promise<void> {
   })
 }
 
-/** 等界面真的画过一帧再截图（原版 painted 的两次帧等待）。 */
 async function painted(): Promise<void> {
   await waitFrame()
   await waitFrame()
@@ -771,7 +762,6 @@ function HtmlFrame(props: HtmlFrameProps) {
     }
   })
 
-  /* 行在流 / 定稿：把新的一版推给同一个会话（会话自己去重，定稿后不再回头） */
   effect(() => {
     const row = props.row()
     const live = row.state === 'done'

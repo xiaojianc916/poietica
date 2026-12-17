@@ -2,11 +2,6 @@ import type { JSX } from 'nsh'
 import { Scroll, Text, View } from 'nsh'
 import { color, points } from './theme'
 
-/*
- * 设置类页面的骨架：40 页头 + 768 阅读列 + 分节卡片。
- * 页头量度与对话页一致（control + 8），卡片走 border/radius-lg/card 三个令牌。
- */
-
 export interface PageProps {
   readonly title: string
   readonly subtitle?: string
@@ -86,7 +81,6 @@ export function Section(props: SectionProps) {
 export interface SettingRowProps {
   readonly title: string
   readonly description?: string
-  /** 这一节最后一行不画分隔线。 */
   readonly last?: boolean
   readonly children?: JSX.Element
 }

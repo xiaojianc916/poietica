@@ -1,19 +1,3 @@
-/*
- * 设计令牌收敛用的颜色等值折算器（一次性维护脚本）。
- *
- * 判定规则（style-audit 口径）：一种颜色写法折算成「8 位 sRGB + 8 位 alpha」的键，
- * 键相同即渲染同值（rgb(0 0 0 / 3.9%) 与 #0000000a 同键）。预合成的实色与半透明色
- * 只在特定底色上相等，本工具不做底色合成，两类写法键必不同——写法本身是角色的一部分。
- *
- * oklch 按 CSS Color 4 的定义折算到 sRGB；超出色域的通道按 Chromium 的行为钳到 [0,1]
- * 并在 stderr 提示。color-mix 按 premultiplied alpha 混合（与 transparent 混只改 alpha，
- * 与插值空间无关；两个不透明色混色时插值空间会改值，所以 in srgb 与 in oklab 各自算键）。
- *
- * 用法：
- *   bun scripts/color.ts '<颜色写法>'…          打印每个写法的键
- *   bun scripts/color.ts --eq '<a>' '<b>' …     全部同键退出码 0，否则 1
- */
-
 interface Rgba {
   readonly r: number
   readonly g: number
@@ -32,9 +16,7 @@ const NAMED: Record<string, string> = {
   grey: '#808080',
 }
 
-/** 按 Chromium 的行为把超界值钳到 [0,1]；越界一次记一条提示。 */
 function clampUnit(value: number, what: string, notes: string[]): number {
-  // 色域边界上的浮点尘埃（1e-16 量级）不算越界，否则正常的 oklch 折返会刷提示。
   if (value >= -1e-9 && value <= 1 + 1e-9) return Math.min(1, Math.max(0, value))
   notes.push(`${what} 越出 [0,1]（${value.toFixed(4)}），按 Chromium 行为钳位`)
   return Math.min(1, Math.max(0, value))
@@ -73,7 +55,6 @@ function fromRgb(args: string, notes: string[]): Rgba {
     .trim()
     .split(/[\s,]+/)
     .filter(Boolean)
-  // 旧语法 rgba(r, g, b, a) 没有 `/`，alpha 是第 4 个参数。
   const legacyAlpha = alphaPart === undefined && parts.length === 4
   if (parts.length !== 3 && !legacyAlpha) throw new Error(`不认识的 rgb 写法：rgb(${args})`)
   const channel = (index: number, what: string): number => {
@@ -91,7 +72,6 @@ function srgbTransfer(channel: number): number {
   return Math.min(1, Math.max(0, v))
 }
 
-/** OKLab → sRGB；越界通道按 Chromium 钳位并记提示。 */
 function oklabToRgba([L, a, b]: readonly [number, number, number], alpha: number, notes: string[]): Rgba {
   const l_ = L + 0.3963377774 * a + 0.2158037573 * b
   const m_ = L - 0.1055613458 * a - 0.0638541728 * b
@@ -152,7 +132,6 @@ function rgbaToOklab(c: Rgba): [number, number, number] {
   ]
 }
 
-/** 按顶层逗号切分（括号嵌套不切）。 */
 function splitTopLevel(input: string): string[] {
   const out: string[] = []
   let depth = 0
@@ -193,7 +172,6 @@ function mixColorMix(args: string, notes: string[]): Rgba {
   if (space !== 'srgb' && space !== 'oklab') {
     throw new Error(`只支持 in srgb / in oklab，收到 in ${space}（其余插值空间先按需补）`)
   }
-  // 两个分量各自带可选百分比；只给一个时另一个补足 100%，都不给时各半（CSS Color 5 口径）。
   const comma = splitTopLevel(requirePart(inMatch[2], '分量', `color-mix(${args})`))
   if (comma.length !== 2) throw new Error(`color-mix 只支持两个分量，收到 ${comma.length} 个`)
   const first = parseMixComponent(requirePart(comma[0], '第一个分量', `color-mix(${args})`))
@@ -205,13 +183,10 @@ function mixColorMix(args: string, notes: string[]): Rgba {
   const A = parseColor(first.spec, notes)
   const B = parseColor(second.spec, notes)
   const alpha = A.a * wa + B.a * wb
-  // premultiplied：颜色通道按 alpha 加权，再除回混合后的 alpha。
   const blend = (x: number, y: number): number => (alpha === 0 ? 0 : (x * A.a * wa + y * B.a * wb) / alpha)
   if (space === 'srgb') {
     return { r: blend(A.r, B.r), g: blend(A.g, B.g), b: blend(A.b, B.b), a: alpha }
   }
-  // in oklab：把两端折到 oklab 再按通道插值（两端的 oklab 由本工具的 sRGB 键反解，
-  // 对已是 oklch 的输入会经过一次 sRGB 钳位——与 Chromium 的成色差距在色域内为零）。
   const aLab = rgbaToOklab(A)
   const bLab = rgbaToOklab(B)
   const mixed: [number, number, number] = [blend(aLab[0], bLab[0]), blend(aLab[1], bLab[1]), blend(aLab[2], bLab[2])]
@@ -240,14 +215,12 @@ function toByte(channel: number): string {
   return value.toString(16).padStart(2, '0')
 }
 
-/** 键 = 8 位 sRGB + 8 位 alpha。 */
 export function colorKey(spec: string, notes: string[] = []): string {
   const { r, g, b, a } = parseColor(spec, notes)
   return `${toByte(r)}${toByte(g)}${toByte(b)}${toByte(a)}`
 }
 
 if (import.meta.main) {
-  /* CLI 输出走 process.stdout/stderr：本仓禁 console.*，一次性脚本不豁免。 */
   const args = process.argv.slice(2)
   const eqMode = args[0] === '--eq'
   const specs = eqMode ? args.slice(1) : args

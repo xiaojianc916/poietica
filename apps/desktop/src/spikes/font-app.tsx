@@ -1,11 +1,6 @@
 import { mount, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * M0/S4 字体 spike：定位中文字形重叠。
- * 逐行对比默认字体栈、Microsoft YaHei、Segoe UI 前缀与 400/500/600 三档。
- */
-
 const SAMPLE = '令牌画廊 · M0 几何核对'
 const SIZES = [10, 11, 12, 14, 16, 19] as const
 const STACKS = [

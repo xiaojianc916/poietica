@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { documentPath, pathCrumbs, skillDocumentFacts, skillDocumentOf } from '../skill-document'
 
-/*
- * 技能文档的 frontmatter 读取与路径换算（照 legacy skill-document / skill-document-pane）：
- * 事实表四栏、缺 frontmatter 的告警、目录路径补 SKILL.md、面包屑按分隔符切段。
- */
-
 describe('SKILL.md 事实表', () => {
   test('读出名称、说明、类型、适用场景与调用方式，正文去掉 frontmatter', () => {
     const facts = skillDocumentFacts(

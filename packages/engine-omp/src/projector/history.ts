@@ -29,7 +29,6 @@ import { FILE_MEDIA_TYPE } from './live'
 import { hashMediaRef, type MediaRef } from './media'
 import { GOAL_CONTINUATION_ORIGIN, type TurnOrigin, userOrigin } from './origin'
 
-/** omp 的消息形状（只取投影要读的那几格，避免绑到 omp 的深层类型） */
 export interface OmpMessage {
   readonly role?: string
   readonly timestamp?: number
@@ -43,11 +42,8 @@ export interface OmpMessage {
   readonly toolCallId?: string
   readonly isError?: boolean
   readonly summary?: string
-  /** 助手消息怎么收的尾：`aborted` / `error` 说明这一次运行到这里就结束了 */
   readonly stopReason?: string
-  /** omp 给插话（steer）打的标：它是在一次运行**中途**送进去的人话，不开新的一轮 */
   readonly steering?: boolean
-  /* 压缩摘要（role: compactionSummary）的展示元数据：omp 把它们写在压缩条目上，显示经过里原样带出 */
   readonly shortSummary?: string
   readonly tokensBefore?: number
   readonly tokensAfter?: number
@@ -56,25 +52,10 @@ export interface OmpMessage {
 }
 
 export interface HistoryPageOptions {
-  /** 一页多少轮（默认 20） */
   readonly pageSize?: number
-  /**
-   * 这一页至少要往前覆盖到这一轮（含）：跳转到很早的一轮时一次读够，不再一页一页往返。
-   * 比 pageSize 更早才生效；认不出的号按缺席处理。
-   */
   readonly throughTurnId?: string
-  /** 已经是当前那一轮：留 running（屏幕上的封条还在转） */
   readonly isTurnOpen?: boolean
-  /**
-   * 还开着的那一轮在增量那条路上已经发过的图片条目（审查 R-19-1）。给了就让最新那一轮沿用这批号：
-   * 那一轮收尾时增量那条路会再发一次整份轮头，轮头里是**它**的号 —— 历史这边另起一批号的话，
-   * 收尾那一刻轮头指向界面没见过的号，图就从气泡上消失了。
-   */
   readonly openTurnAttachments?: readonly TranscriptAttachment[]
-  /**
-   * 用户图片块 → 时间线上的内容寻址地址（见 media.ts）。主会话传 `blobMediaRef`（保证字节在 blob 目录里）；
-   * 不给就只算地址（单测、子代理会话）。
-   */
   readonly mediaRef?: MediaRef
 }
 
@@ -87,15 +68,10 @@ interface ScreenResult {
 interface OpenTurn {
   readonly opening: OmpMessage
   readonly prompt: OmpMessage | null
-  /** 段（助手消息）与插话（这一轮跑着时送进来的人话），按发生顺序 */
   readonly steps: OmpMessage[]
-  /** 这一轮里（或这一轮之后、下一句人话之前）发生的压缩，按发生顺序 */
   readonly compactions: OmpMessage[]
-  /** 这一轮的终点（毫秒）：段与工具结果里最晚的「答完那一刻」，还没落地就是 null。 */
   closedAt: number | null
-  /** 这一次运行最后一次有动静的时刻（段落地、工具结果回来）：判断一句人话是不是跑着时送进来的 */
   heardAt: number | null
-  /** 最后一段的收尾方式：被叫停 / 出错就是这次运行已经结束，排着的话会另起一次运行 */
   lastStop: string | undefined
 }
 
@@ -111,21 +87,11 @@ interface ScreenTurn {
   readonly results: ReadonlyMap<string, ScreenResult>
 }
 
-/** 正文 / 思维链块带着它在 content 数组里的下标（= omp 流式事件的 contentIndex）：帧号由它派生，见 frame-ids.ts */
 type ScreenBlock =
   | { readonly kind: 'text'; readonly text: string; readonly index: number }
   | { readonly kind: 'thinking'; readonly text: string; readonly index: number }
   | { readonly kind: 'tool'; readonly callId: string; readonly name: string; readonly arguments: unknown }
 
-/**
- * 历史分页。**一轮从「人说的话」开始，到下一句开轮的人话为止** —— 与增量那条路同一个判据：
- * 跑着的时候送进去的话（插话、排队）不开轮、落进当前那一轮（见 `interjects`）；一次 omp turn 里
- * 模型会跑好几趟，按人话归拢、assistant 各占一段、工具结果并回发起它的调用。分页直接从 omp 的
- * 会话消息算，Core 不保存第二份正文。`messages` 必须是**显示经过**（omp 的
- * `buildTranscriptSessionContext({ collapseCompactedHistory: false })`），不是模型上下文 ——
- * 压缩之后后者只剩「摘要 + 保留的尾巴」，拿它分页压缩前的对话全没了、轮号也从 1 重数（审查 R-21-1）。
- * 压缩**不开轮**：挂在发生时开着的那一轮后面，轮号因此与增量那条路一致。
- */
 export function projectHistoryPage(
   messages: readonly OmpMessage[],
   beforeTurnId: string | null,
@@ -136,10 +102,8 @@ export function projectHistoryPage(
   const before = beforeTurnId === null ? Number.POSITIVE_INFINITY : turnOrdinalOf(beforeTurnId)
   const older = turns.filter((entry) => entry.turn < before)
   const through = o.throughTurnId === undefined ? 0 : turnOrdinalOf(o.throughTurnId)
-  /* 轮号从 1 连续编（sealTurn），所以第 n 轮在 older 里的下标就是 n - 1。 */
   const reach = through > 0 ? Math.min(older.length - pageSize, through - 1) : older.length - pageSize
   const window = older.slice(Math.max(0, reach))
-  /* 第一句人话之前的压缩只跟着最早那一页走：别的页带上它，「加载更早」时它会在中间冒出来 */
   const head = window.length === older.length ? compactionOps(0, leading) : []
   const ops = [
     ...head,
@@ -158,12 +122,10 @@ export function projectHistoryPage(
     prompts: [],
     meta: {},
     hasMoreOlder: older.length > window.length,
-    /* 目录只随头页走：往前翻的页不重复交一遍整条对话 */
     ...(beforeTurnId === null ? { outline: outlineOf(turns) } : {}),
   }
 }
 
-/** 目录里的题面与回复只是预览（卡片至多三行）：截断后每轮至多几百字，整条目录随头页一次给出。 */
 const OUTLINE_PROMPT_CHARS = 200
 const OUTLINE_REPLY_CHARS = 280
 
@@ -172,7 +134,6 @@ function clip(text: string, limit: number): string {
   return trimmed.length <= limit ? trimmed : `${trimmed.slice(0, limit)}…`
 }
 
-/** 一轮里助手说的正文（够预览就停）：与界面 replyOf 同口径，只差截断。 */
 function replyPreviewOf(steps: readonly OmpMessage[]): string {
   const said: string[] = []
   let length = 0
@@ -188,7 +149,6 @@ function replyPreviewOf(steps: readonly OmpMessage[]): string {
   return clip(said.join('\n\n'), OUTLINE_REPLY_CHARS)
 }
 
-/** 整条对话的轮次目录，与 turnOps 同一套分轮与同一个「人话」判据（目标续跑轮不进目录）。 */
 function outlineOf(turns: readonly ScreenTurn[]): TurnOutlineEntry[] {
   const outline: TurnOutlineEntry[] = []
   for (const entry of turns) {
@@ -204,15 +164,10 @@ function outlineOf(turns: readonly ScreenTurn[]): TurnOutlineEntry[] {
   return outline
 }
 
-/**
- * 每一轮的开场消息（下标 i = 第 i + 1 轮），与 `projectHistoryPage` 同一套分轮。
- * 分叉按轮号截断（`OmpSessionFilesPort.fork`）只能认这一份：分轮规则只有一个产地，屏幕上的第 n 轮与截断时的第 n 轮才是同一轮。
- */
 export function turnOpenings(messages: readonly OmpMessage[]): readonly OmpMessage[] {
   return screenTurns(messages, false).turns.map((entry) => entry.opening)
 }
 
-/** 历史里最后一轮的序号；重开会话时交给 LiveProjector.seat */
 export function lastTurnOrdinal(messages: readonly OmpMessage[]): number {
   return screenTurns(messages, false).turns.at(-1)?.turn ?? 0
 }
@@ -247,7 +202,6 @@ function screenTurns(
   }
 }
 
-/** 分轮累加器的可变部分：一圈消息共用它，吸收每条消息时只改这一份状态 */
 interface TurnAcc {
   readonly turns: ScreenTurn[]
   readonly leading: OmpMessage[]
@@ -256,7 +210,6 @@ interface TurnAcc {
   open: OpenTurn | null
 }
 
-/** 把开着的那一轮封口：轮号是已有轮数 + 1，结果表整页共用一份 */
 function sealTurn(acc: TurnAcc, results: Map<string, ScreenResult>): void {
   const held = acc.open
   if (held === null) return
@@ -274,7 +227,6 @@ function sealTurn(acc: TurnAcc, results: Map<string, ScreenResult>): void {
   })
 }
 
-/** 一条消息落进分轮累加器：开轮 / 插话 / 挂压缩 / 只记时刻 / 落进当前这一轮 */
 function absorb(acc: TurnAcc, message: OmpMessage): void {
   const role = roleOf(message)
   if (role === 'skip') return
@@ -283,7 +235,6 @@ function absorb(acc: TurnAcc, message: OmpMessage): void {
     else acc.open.compactions.push(message)
     return
   }
-  /* 工具结果与系统通知都不上屏：只记下这次运行此刻还有动静（插话判据要用） */
   if (role === 'heard') {
     if (acc.open !== null) acc.open.heardAt = laterOf(acc.open.heardAt, closedAtOf(message))
     return
@@ -308,14 +259,6 @@ function blankTurn(opening: OmpMessage, prompt: OmpMessage | null): OpenTurn {
   return { opening, prompt, steps: [], compactions: [], closedAt: null, heardAt: null, lastStop: undefined }
 }
 
-/**
- * 这句人话是不是在这一轮**跑着的时候**送进来的（插话）。增量那条路的判据是「送达那一刻有没有一轮
- * 开着」，重开之后的屏幕必须与当时一致，所以这里从落盘的消息里还原同一件事：
- * 上一段被叫停 / 出错了 → 运行已结束，排着的话 omp 会另起一次运行（新的一轮）；
- * omp 打了插话标（steering: true）→ 只有跑着时排进插话队列的话才有；
- * 提交时刻早于这次运行最后一次动静 → 人话的 timestamp 是提交那一刻，排队那条路没有标但提交一定
- * 在送达之前（新开一轮的话只能在上一轮收完之后发出来，时刻一定更晚）。
- */
 function interjects(open: OpenTurn, message: OmpMessage): boolean {
   if (open.lastStop === 'aborted' || open.lastStop === 'error') return false
   if (message.steering === true) return true
@@ -325,12 +268,6 @@ function interjects(open: OpenTurn, message: OmpMessage): boolean {
   )
 }
 
-/**
- * 一条消息在分轮上的角色：开一轮的两种（人话 / 目标续跑）、压缩摘要（挂在当前轮后，不开轮）、
- * 只记时刻的（heard：工具结果与系统通知，不上屏）、不进屏幕的（skip）、其余落进当前这一轮（null）。
- * 目标续跑的开场消息是 display:false 的 custom 消息，但它**开一轮**（审查 R-11，增量那条路在同一处
- * 开轮）—— 这里不认它，续跑的输出会并进上一句人话那一轮，重开之后轮数、轮号都对不上。
- */
 function roleOf(message: OmpMessage): 'prompt' | 'continuation' | 'compaction' | 'heard' | 'skip' | null {
   if (isGoalContinuationMessage(message)) return 'continuation'
   if (message.role === 'toolResult') return 'heard'
@@ -352,14 +289,6 @@ function resultsOf(messages: readonly OmpMessage[]): Map<string, ScreenResult> {
   return results
 }
 
-/**
- * omp 写给**模型**看的系统通知（审查 R-25）：后台任务做完了（`async-result`）、受管进程退出了
- * （`launch-completion`）、迟到的 LSP 诊断（`lsp-late-diagnostic`）—— role:custom、display:true，
- * 正文是 `<system-notice>` 包着的任务原始输出。不认它的话整段原文会被画成助手说的话；
- * 实时那条路本来就不画（它没有流式正文），这里不画，重开之后与当时一致。
- * 此外**正文以 harness 标签开头**的 custom 消息也算（`<system-…>` / `<irc>`，omp 的
- * `harness-tags.ts` 同一套名字）：系统提示词告诉模型这种块是外壳写的，不是谁说的话。
- */
 const HARNESS_NOTICE_TYPES: ReadonlySet<string> = new Set(['async-result', 'launch-completion', 'lsp-late-diagnostic'])
 const HARNESS_TAG_OPENING = /^\s*<\s*(?:irc|system-[a-z][a-z-]*)(?![\w-])/i
 
@@ -369,7 +298,6 @@ function isHarnessNotice(message: OmpMessage): boolean {
   return HARNESS_TAG_OPENING.test(leadingTextOf(message.content))
 }
 
-/** 正文开头那一段文字（字符串，或块数组里的第一个文本块） */
 function leadingTextOf(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
@@ -379,17 +307,10 @@ function leadingTextOf(content: unknown): string {
   return typeof first?.text === 'string' ? first.text : ''
 }
 
-/** omp 给合成的横幅打了 display: false（目标模式的 <goal_context>）——它是给模型看的上下文，不是用户说过的话 */
 function isVisible(message: OmpMessage): boolean {
   return message.display !== false
 }
 
-/**
- * 压缩那几格：号是 `compaction-<所挂的轮号>-<这一轮里的第几次>`，与增量那条路的号（compaction-live-*）
- * 分属两个名字空间 —— 整页重取会把增量那几格整个换掉，两边不必对号，也就不会互相盖掉。
- * 落了盘的压缩一定已经做完：这里只有 completed，没有 running（审查 R-21-2：从前按「最新一轮还开着」
- * 把它标成 running，中途压缩之后这一行就永远停在「正在压缩上下文…」）。
- */
 function compactionOps(turn: number, compactions: readonly OmpMessage[]): AgentEvent[] {
   return compactions.map((message, index): AgentEvent => {
     const at = stampOf(message)
@@ -416,7 +337,6 @@ function turnOps(
     ...promptImagesOf(entry, openTurnAttachments, mediaRef),
     ...(entry.prompt === null ? [] : filesOf(entry.prompt, entry.openedAt)),
   ]
-  /* 轮头必须带上号（审查 R-19-1）：界面只按轮头的 attachmentIds 找图与文件，只发条目不挂号 = 重开之后它们全部消失。 */
   const ops: AgentEvent[] = [
     ...attached,
     ...turnEvents(
@@ -424,22 +344,16 @@ function turnOps(
       attached.map((event) => event.attachment.attachmentId),
     ),
   ]
-  /*
-   * 帧号按 omp 的消息身份数（与增量那条路同一个口径，见 frame-ids.ts）：这一轮里第几条助手消息、第几句插话。
-   * 助手消息即便一块都不上屏也要占一个号 —— 增量那条路在 message_start 就数了它。
-   */
   const seen = { assistant: -1, extra: -1, interjections: 0 }
   const cursor = { step: 0 }
   for (const message of entry.steps) emitMessage(entry, message, ops, cursor, seen, turn, mediaRef)
   return entry.state === 'running' ? markLastStepRunning(ops, turn) : ops
 }
 
-/** 一帧游标：段号跨消息累加，块之间的段号由它分配 */
 interface StepCursor {
   step: number
 }
 
-/** 一条消息 → 若干 op：插话自占一段；其余消息按块切段，一次工具调用各占一段 */
 function emitMessage(
   entry: ScreenTurn,
   message: OmpMessage,
@@ -464,7 +378,6 @@ function emitMessage(
   let frame = 0
   for (const block of blocks) {
     if (block.kind === 'tool') {
-      // 一次工具调用占一个新段：入参与结果分成两段会被投影层认成两次调用
       if (frame > 0) {
         cursor.step += 1
         frame = 0
@@ -479,7 +392,6 @@ function emitMessage(
   cursor.step += 1
 }
 
-/** 这条消息里块下标 → 帧号；助手消息与其余上屏消息各数各的（只有助手消息在增量那条路上有对应） */
 function frameIdsOf(
   turn: string,
   message: OmpMessage,
@@ -495,10 +407,6 @@ function frameIdsOf(
   return (block) => extraFrameId(turn, ordinal, block)
 }
 
-/**
- * 一句插话：与增量那条路（`LiveProjector.steeredFrame`）同一个形状 —— 一条 role:user、origin:user 的文本帧，
- * 图先发条目、帧上挂号。它自占一段：前后的段都是助手的产出，插话夹在中间。
- */
 function interjectionOps(
   turn: string,
   step: number,
@@ -525,17 +433,12 @@ function interjectionOps(
   ]
 }
 
-/**
- * 封了口的那一轮里没有结果的调用不上屏：与 omp 剥悬挂调用同一个口径。开着的那一轮要留着 ——
- * 它正在跑（适配器为此让 omp 保留悬挂调用，keepDanglingToolCalls），剥掉它，屏幕上那一行就没了。
- */
 function shownBlocksOf(entry: ScreenTurn, message: OmpMessage): readonly ScreenBlock[] {
   const blocks = contentOf(message)
   if (entry.state === 'running') return blocks
   return blocks.filter((block) => block.kind !== 'tool' || entry.results.has(block.callId))
 }
 
-/** 只有最后一个段能在跑着的时候留 running：段永远停在进行中，屏幕上那一行就一直转 */
 function markLastStepRunning(events: AgentEvent[], turn: string): AgentEvent[] {
   const at = events.findLastIndex(
     (event) => (event.type === 'step.completed' || event.type === 'step.started') && event.turnId === turn,
@@ -565,7 +468,6 @@ function turnEvents(entry: ScreenTurn, attachmentIds: readonly string[]): AgentE
   return [runStarted(header, entry.openedAt), runCompleted(finished, 'completed', entry.endedAt)]
 }
 
-/** 这一轮的来源：续跑那一轮是 GOAL_CONTINUATION_ORIGIN（与 live 同一个形状），其余都是人话 */
 function originOf(entry: ScreenTurn, skills: readonly string[]): TurnOrigin {
   if (isGoalContinuationMessage(entry.opening)) return GOAL_CONTINUATION_ORIGIN
   return userOrigin(skills)
@@ -581,7 +483,6 @@ function promptTextOf(message: OmpMessage): string {
   const args = detailsField(message, 'args')
   if (typeof prompt === 'string' && prompt !== '') return prompt
   if (typeof args === 'string' && args !== '') return args
-  /* 会话文件里存的是投递正文：末尾那几行文件引用是给模型的，气泡上画的是用户原文（文件另走 `filesOf`）。 */
   return message.role === 'user' ? splitWireText(textOf(message.content)).text : textOf(message.content)
 }
 
@@ -611,13 +512,11 @@ function frameEvent(
   )
 }
 
-/** 派发工具帧的子代理（与实时那条路同一个产地 agent-refs.ts，重开前后是同一个入口） */
 function agentRefsField(name: string, details: unknown): { readonly agentRefs?: readonly AgentRef[] } {
   const agentRefs = agentRefsOf(name, { details })
   return agentRefs === undefined ? {} : { agentRefs }
 }
 
-/** 一次工具调用：调用与结果同一帧（同一个 frameId 的两次 upsert）；details 必须带上 */
 function toolEvent(
   turn: string,
   step: number,
@@ -676,7 +575,6 @@ function blockOf(block: Record<string, unknown>, index: number): ScreenBlock | u
   return undefined
 }
 
-/** 正文帧只装文字：图片块另走 attachmentOp */
 function textOf(value: unknown): string {
   if (typeof value === 'string') return value
   if (!Array.isArray(value)) return ''
@@ -688,10 +586,6 @@ function textOf(value: unknown): string {
 
 type AttachmentUpsert = Extract<AgentEvent, { type: 'attachment.added' }>
 
-/**
- * 这一轮开头那句人话的图片条目。还开着的那一轮优先沿用增量那条路发过的那一批（号与像素都相同）；
- * 只有张数对得上才沿用 —— 对不上说明 omp 的消息里还没有这一句（或者根本不是同一句），各用各的号更安全。
- */
 function promptImagesOf(
   entry: ScreenTurn,
   openTurnAttachments: readonly TranscriptAttachment[],
@@ -703,11 +597,6 @@ function promptImagesOf(
   return openTurnAttachments.map((attachment) => attachmentAdded(attachment, entry.openedAt))
 }
 
-/**
- * 用户消息里的图片。omp 读会话时已把 blob 换回内联 base64，但时间线上只发内容寻址的地址（`mediaRef`），
- * 像素由 Host 从 blob 目录直接流给界面 —— 不让几 MB 的 base64 走 stdio、主进程与渲染进程的每一跳。
- * 号必须跨消息唯一：号里带上这条消息的时刻，否则两条各带一张图的用户消息会撞号、后一张覆盖前一张。
- */
 function imagesOf(content: unknown, stamp: string, mediaRef: MediaRef): AttachmentUpsert[] {
   if (!Array.isArray(content)) return []
   const ops: AttachmentUpsert[] = []
@@ -729,10 +618,6 @@ function imagesOf(content: unknown, stamp: string, mediaRef: MediaRef): Attachme
   return ops
 }
 
-/**
- * 用户消息带的普通文件：从投递正文末尾那几行引用读回名字（见 `wireTextOf`，名字是引用行的一部分）。
- * 号的 `#f` 与图片的 `#序号` 分属两个名字空间。
- */
 function filesOf(message: OmpMessage, stamp: string): AttachmentUpsert[] {
   if (message.role !== 'user') return []
   return splitWireText(textOf(message.content)).files.map((file, index): AttachmentUpsert =>
@@ -767,7 +652,6 @@ function laterOf(held: number | null, stamp: number | undefined): number | null 
   return held === null ? stamp : Math.max(held, stamp)
 }
 
-/** 与 `stampOf` 同一个回退口径的落地时刻；`stampOf` 负责开始，它负责结束。 */
 function closedIsoOf(message: OmpMessage): string {
   const closed = closedAtOf(message)
   return closed === undefined ? stampOf(message) : new Date(closed).toISOString()

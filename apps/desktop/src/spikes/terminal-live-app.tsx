@@ -3,7 +3,6 @@ import { TerminalRuntime } from '@poietica/feature-terminal/ui-nsh/runtime'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 终端动态夹具：真实 ConPTY 与 TerminalRuntime，验证标签持久化、开关动作与真实 shell 输入输出。 */
 function TerminalLiveApp() {
   const runtime = new TerminalRuntime(spawnLocalShell)
   const shown = signal(true)

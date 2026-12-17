@@ -5,10 +5,6 @@ import { PolicyGrantsPage, PolicyGrantsSession } from '@poietica/feature-policy/
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 设置四页夹具：授权管理 / 已归档 / 存储 / 关于，各用一份固定数据，不走 Core。
- */
-
 const GRANTS = [
   { id: 'g1', sessionKey: 'abcdef0123456789', toolName: 'bash', createdAt: 1, expiresAt: 1_800_000_000_000 },
   { id: 'g2', sessionKey: 'fedcba9876543210', toolName: 'write', createdAt: 1, expiresAt: 1_800_000_000_000 },

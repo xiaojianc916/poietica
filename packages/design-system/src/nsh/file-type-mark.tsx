@@ -1,15 +1,6 @@
 import { Image, pixelRatio } from 'nsh'
 import { FILE_MARKS, type FileMarkName, type FileMarkVariants } from './file-marks.generated'
 
-/*
- * 文件类型字形：照 packages/design-system/src/mark/file-type-mark.tsx 的映射表逐条搬过来。
- *
- * 原版把 SVG 交给 Vite 当静态资源；nsh 只打包应用目录内的文件，所以 SVG 由
- * tooling/nsh/file-marks.ts 预栅格化成 PNG data URI（三档 DPR，与 Icon 同一套选择规则）。
- *
- * 只搬「认得出」的那几条：整名 → 路径规则 → 后缀（先长后短）。认不出退回 document。
- */
-
 const FALLBACK: FileMarkName = 'document'
 
 const BY_NAME: Readonly<Record<string, FileMarkName>> = {
@@ -87,7 +78,6 @@ const PATH_RULES: readonly PathRule[] = [
   { mark: 'gradle', names: ['gradle.properties'], prefixes: ['build.gradle', 'settings.gradle'] },
 ]
 
-/* 后缀：先长后短（test.ts.snap 先命中 test.ts.snap，再退回 snap、ts）。 */
 const BY_SUFFIX: Readonly<Record<string, FileMarkName>> = {
   'test.ts': 'test-ts',
   'test.cts': 'test-ts',
@@ -269,7 +259,6 @@ function idOfPath(lower: string, base: string): FileMarkName | undefined {
     ?.mark
 }
 
-/** 一个文件名或路径配哪一枚字形；认不出来就是通用文档。 */
 export function fileMarkOf(name: string): FileMarkName {
   const lower = name.toLowerCase().replace(/\\/gu, '/')
   const base = lower.split('/').at(-1) ?? lower
@@ -297,7 +286,6 @@ function sourceOf(variants: FileMarkVariants): string {
   return variants.base
 }
 
-/** 16pt 见方的类型字形（与 Icon 同一档；尺寸由调用方的容器给）。 */
 export function FileTypeMark(props: { readonly name: string; readonly size?: number }) {
   return (
     <Image

@@ -5,12 +5,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 子代理派发行与右坞子代理格、状态条其余胶囊的夹具：
- * 真实 ThreadSession（主通道 + 子代理通道）与可推进任务的假 Core。
- * 顶部调试条显示已发生的调用；右侧坞用真实 Dock 标签条 + SubagentPanel。
- */
-
 const THREAD = 'subagent-thread'
 
 interface TaskState {

@@ -2,12 +2,6 @@ import { signal } from 'nsh'
 import type { TerminalRef } from 'nsh/base'
 import { appendTerminalOutput } from './terminal-buffer'
 
-/*
- * 终端会话的归属：原版 PTY/终端实例由 Host 的终端运行时持有，坞标签切走或面板重挂都不销毁。
- * nsh 外壳把 ConPTY 会话（经 poietica-native 的 LocalPty）与每枚标签的回滚文字收在这一只运行时里；
- * 面板只负责画标签和当前画面。进程输出按 16ms 轮询排空，退出与输出收尾后才落「进程已退出」。
- */
-
 export interface TerminalTab {
   readonly id: string
   readonly title: string
@@ -47,7 +41,6 @@ export class TerminalRuntime {
   #pollTimer: number | null = null
   #disposed = false
 
-  /** 进程启动留给外壳注入（ConPTY 会话归外壳）；cwd 每次新开时取当前工作区。 */
   constructor(spawnShell: TerminalSpawn, cwd: () => string | null = () => null) {
     this.#spawnShell = spawnShell
     this.#cwd = cwd
@@ -59,7 +52,6 @@ export class TerminalRuntime {
     return this.tabs().find((tab) => tab.id === id) ?? null
   }
 
-  /** 开一条新的 ConPTY 会话并切到它；坞没有打开时也先收着输出，等面板挂上再回放。 */
   open(): string {
     this.#serial += 1
     const id = `terminal-${String(this.#serial)}`
@@ -93,9 +85,7 @@ export class TerminalRuntime {
     this.#processes.delete(id)
     try {
       process?.close()
-    } catch {
-      // 关闭清理失败不挡住标签退出：会话句柄由原生侧兜底释放。
-    }
+    } catch {}
     this.#outputs.delete(id)
     const held = this.tabs().filter((tab) => tab.id !== id)
     this.tabs.set(held)
@@ -114,7 +104,6 @@ export class TerminalRuntime {
     if (id !== null) this.close(id)
   }
 
-  /** 清屏但保留进程与标签；下一次回放看到的是空缓冲。 */
   clearActive(): void {
     const id = this.activeId()
     if (id === null) return
@@ -122,7 +111,6 @@ export class TerminalRuntime {
     this.#ref?.reset()
   }
 
-  /** 把面板的键盘输入交给当前标签的进程。 */
   writeInput(text: string): void {
     const id = this.activeId()
     if (id === null) return
@@ -135,7 +123,6 @@ export class TerminalRuntime {
     }
   }
 
-  /** Terminal 组件量到格子数变化时调用：记住尺寸并同步给当前 PTY。 */
   resizeActive(cols: number, rows: number): void {
     if (!Number.isFinite(cols) || !Number.isFinite(rows)) return
     const width = Math.max(2, Math.min(500, Math.floor(cols)))
@@ -148,16 +135,13 @@ export class TerminalRuntime {
     if (process === undefined) return
     try {
       process.resize(width, height)
-    } catch {
-      // 尺寸同步失败（例如进程刚退出）不打断画面，下一次打开会按新尺寸重建。
-    }
+    } catch {}
   }
 
   outputOf(id: string): string {
     return this.#outputs.get(id) ?? ''
   }
 
-  /** 面板挂上或切标签时把当前缓冲原样回放进唯一的 Terminal 画面。 */
   attach(ref: TerminalRef): void {
     this.#ref = ref
     const id = this.activeId()
@@ -169,9 +153,7 @@ export class TerminalRuntime {
     if (process !== undefined) {
       try {
         process.resize(this.#cols, this.#rows)
-      } catch {
-        // 已退出的会话忽略尺寸同步。
-      }
+      } catch {}
     }
   }
 
@@ -189,9 +171,7 @@ export class TerminalRuntime {
     for (const process of this.#processes.values()) {
       try {
         process.close()
-      } catch {
-        // 退出清理时关闭失败交给原生 drop 兜底。
-      }
+      } catch {}
     }
     this.#processes.clear()
     this.#outputs.clear()
@@ -217,9 +197,7 @@ export class TerminalRuntime {
         this.#processes.delete(id)
         try {
           process.close()
-        } catch {
-          // 原生侧已失效时关闭同样失败，忽略。
-        }
+        } catch {}
         this.#onExit(id, -1, `终端读取失败：${String(error)}`)
         continue
       }
@@ -228,9 +206,7 @@ export class TerminalRuntime {
         this.#processes.delete(id)
         try {
           process.close()
-        } catch {
-          // 进程已退出，关闭失败忽略。
-        }
+        } catch {}
         this.#onExit(id, result.exitCode ?? 0)
       }
     }

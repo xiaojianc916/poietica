@@ -8,8 +8,6 @@ import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxili
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 辅助对话夹具：假 Core 推 side.topic / side.delta / side.notice，验证流式拼接、停止、重问与放进输入框。 */
-
 interface AskParams {
   readonly threadId: string
   readonly question: string

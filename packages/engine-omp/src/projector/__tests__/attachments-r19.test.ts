@@ -11,12 +11,6 @@ import { projectHistoryPage } from '../history'
 import { assistant, T0 } from './fixtures/history'
 import { projector } from './fixtures/live'
 
-/*
- * 审查 R-19-1：图片要能在用户气泡上画出来，而且重开之后还在。
- *
- * 界面只按「轮头 / 人话帧上的 attachmentIds」去附件表里找图：条目发了、号没挂上，
- * 等于这张图从屏幕上消失（模型照样看得见 —— 像素已经交给 omp 了）。
- */
 const IMAGE = { type: 'image', data: 'AAAA', mimeType: 'image/png' }
 
 function withImage(text: string, at: number) {

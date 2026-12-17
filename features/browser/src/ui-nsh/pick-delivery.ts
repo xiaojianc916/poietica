@@ -2,12 +2,6 @@ import type { PickedElementView } from './picker-message'
 
 export type { PickedElementView } from './picker-message'
 
-/*
- * 拾取结果 → 草稿（照旧 Electron 的 `ui/pick-delivery.ts`）：
- * 报告作为 Markdown 附件入库、评论拼进正文、submission=send 才发出去。
- * 宿主适配（当前线程 / 入口页、附件库、发送）由调用方注入，这里只管顺序。
- */
-
 export interface PickDeliveryHost {
   addReport(name: string, mime: string, bytes: Uint8Array): Promise<void>
   currentDraft(): string

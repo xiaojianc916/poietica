@@ -1,7 +1,3 @@
-/*
- * P3 崩溃隔离探针：Core 默认用 ARP Runtime 启动，建线程并打开会话，强杀 runtime 子进程，
- * 等待 Core 自动重启 Worker 并恢复会话，再冷读时间线。验证「杀 Worker 不影响 Core，Thread 可继续」。
- */
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
@@ -74,9 +70,7 @@ try {
         await peer.request('timeline.page', { threadId: thread.id, agentId: 'main', beforeTurnId: null }),
       ) as { items: unknown[] }
       recovered = Array.isArray(page.items)
-    } catch {
-      // Worker 还在重启
-    }
+    } catch {}
   }
   if (!recovered) throw new Error(`Worker 杀掉后未恢复\n${stderr.trim().slice(-4_000)}`)
   console.log('[kill-probe] OK Core 存活，Thread 已恢复')

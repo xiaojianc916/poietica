@@ -15,23 +15,13 @@ import {
   toolCardOf,
 } from './tool-card-model'
 
-/*
- * 对话里的「定时任务」工具卡（`/^automation_/`），照 `ui/automation-tool-card.tsx` + `.css` 逐条复刻。
- * 视觉语言全部借时间线：折叠行是 `.timeline-row`（24 高、16 图标、6 间距、悬停提亮、展开才出箭头），
- * 摊开那张纸是 `.timeline-tool__body`（最大 38rem 减 22 缩进、6 上距、8 圆角、drawer 底）。
- * 「这一次调用说了什么」由 tool-card-model.ts 判一次，本文件只画。
- */
-
 const TOOL_MAX = 608
 const TOOL_INDENT = 22
 const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
 const CARD_GAP = 6
 
-/* 这一张纸里的分隔线固定 #3b3b3b（原 CSS 的 --automation-tool-hairline：深色下时间线的发丝线压在
- * 卡片底色上太淡，原版不随主题换）。 */
 const CARD_RULE = '#3b3b3b'
 
-/* 与 ToolRow 结构兼容的最小形状：nsh 侧不 import conversation 的模型文件，免得跨功能拖依赖。 */
 export interface AutomationToolRow {
   readonly key: string
   readonly name: string
@@ -108,7 +98,6 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
     const body = model().body
     return body.kind === 'run' ? body.threadId : null
   }
-  /* 静态行（不可展开的 run / none）在 DOM 里是 div，没有 button.timeline-row 的悬停提亮。 */
   const lit = () => props.hovered() && expandable()
   const rowInk = () => (lit() ? color('cp-ink') : color('cp-timeline-quiet-text'))
   const now = () => props.now?.() ?? Date.now()

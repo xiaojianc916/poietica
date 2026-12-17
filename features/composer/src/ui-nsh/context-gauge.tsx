@@ -10,19 +10,6 @@ import {
   type SessionUsageView,
 } from './controls'
 
-/*
- * 上下文用量胶囊与面板。几何照 DOM 版 context-gauge.css 与 context-gauge.tsx：
- *
- *   圆环   14×14 视窗、r=5.5、描边 2、圆头；轨道 1f 黑、填充读 popup-label；阈值 75/90/95 换橙/深橙/红
- *   触发器 24×24（图标 16 + 各留 4）、圆角 8、静息透明、悬停 / 展开 cp-hover
- *   面板   264 宽、12 内边距、16 圆角、玻璃底（40px 模糊 + 150% 饱和）、popup 那圈投影
- *   头     12 号字：标题（popup-label）+ 读数加粗（popup-ink）+ 右侧数字（tabular-nums）
- *   条     4 高、圆角 999、1px 段间缝、五类分段各一色
- *   行     12/20、2 上下、两列（色块 + 标签 / 右侧数字）
- *
- * nsh 没有 <svg>：圆环用 Canvas 画（14 视窗按 14 点，逐帧只在读数变时重画）。
- */
-
 const RADIUS = 5.5
 const _CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
@@ -30,12 +17,10 @@ const WARN = '#b45309'
 const HIGH = '#c2410c'
 const CRITICAL = '#dc2626'
 
-/* 明细行的标签与数字：标签 #61666b（深色 #cfd3d6），数字读 popup-ink —— DOM 版 --gauge-label / --gauge-figure。 */
 function labelInk(): string {
   return colorScheme() === 'dark' ? '#cfd3d6' : '#61666b'
 }
 
-/** 阈值色：ok 读 popup-label，其余三档固定橙 / 深橙 / 红（两主题同值）。 */
 function ringColor(level: 'ok' | 'warn' | 'high' | 'critical'): string {
   if (level === 'warn') return WARN
   if (level === 'high') return HIGH
@@ -49,7 +34,6 @@ export interface ContextGaugeProps {
 }
 
 export function ContextGauge(props: ContextGaugeProps) {
-  /* 会话还没报过数就不画胶囊（与 git 分支、项目那两枚 chip 同一条规矩）。外层 If 判，胶囊体在绑定里读。 */
   const usable = () => {
     const usage = props.usage()
     return usage !== undefined && usage.size > 0 ? usage : undefined
@@ -69,10 +53,6 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
     open.set(true)
   })
 
-  /*
-   * 面板用 Popover（画在浮层里），不能用绝对定位挂在触发器那一格：输入卡 overflow hidden，
-   * 挂在里面会被裁掉（DOM 版也是走 portal 落 body）。右缘贴齐、间距 8，与 DOM 版一致。
-   */
   return (
     <Popover
       open={open()}
@@ -97,7 +77,6 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: color('cp-hover') }}
           style={{
-            /* 图标 16 各留 4（DOM 版：calc(--cp-icon + 8)）。 */
             width: 24,
             height: 24,
             alignItems: 'center',
@@ -115,7 +94,6 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
   )
 }
 
-/* 圆环：轨道一整圈，填充按 fraction 画一段弧；两圈都是圆头 2 描边。 */
 function Ring(props: { readonly fraction: number; readonly tint: string }) {
   return (
     <Canvas
@@ -140,10 +118,6 @@ function Ring(props: { readonly fraction: number; readonly tint: string }) {
   )
 }
 
-/*
- * 面板内容：Popover 的 children 在打开那一下构造一次，所以这里是一个子组件（读数在它自己的绑定里）。
- * 卡面（宽、圆角、玻璃底）归 Popover 的 popupStyle，这里只管里面的排布。
- */
 function GaugePanel(props: { readonly usage: SessionUsageView }) {
   const layout = () => gaugeLayout(props.usage)
 
@@ -172,7 +146,6 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
           overflow: 'hidden',
         }}
       >
-        {/* 段宽是「已用比例 × 该类占比」的百分比，不是弹性份数：彩色总长恰好等于读数，剩下的灰就是没用上的空间。 */}
         <Each of={layout().segments} key={(segment) => segment.key}>
           {(segment) => (
             <View
@@ -197,7 +170,6 @@ function GaugeRows(props: { readonly usage: SessionUsageView }) {
   const breakdown = () => layout().breakdown
   const session = () => layout().session
 
-  /* rows 先留出 6 的上外边距（DOM 版 dl 的 margin: 6px 0 0）。 */
   return (
     <View style={{ gap: 0, marginTop: 6 }}>
       {breakdown() === null ? null : (
@@ -233,7 +205,6 @@ function GaugeRow(props: { readonly label: string; readonly tint: string; readon
   )
 }
 
-/* 五类构成色 + 两行会话用量色：分类色两主题同值（不跟主题翻）。 */
 function tintOf(tint: string | undefined): string {
   switch (tint) {
     case 'tools':

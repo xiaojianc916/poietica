@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { compare, countFile, emptyCounts } from '../ratchet'
 
 describe('ratchet', () => {
-  /* 每条规则的探针：只数该数的，根 import、键盘键名这类不算。 */
   test('四条规则各自的探针', () => {
     expect(
       countFile("import x from '@oh-my-pi/pi-ai'\nimport y from '@oh-my-pi/pi-ai/internal'", 'packages/x/a.ts')[

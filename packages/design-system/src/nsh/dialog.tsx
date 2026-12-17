@@ -4,21 +4,13 @@ import { Dialog } from 'nsh/base'
 import { Icon } from './icon'
 import { color, points, shadow } from './theme'
 
-/*
- * 对话框：遮罩 black/24、卡 16pt 圆角、1px 线、popover 实底、16 内边距、shadow md。
- * 行为（焦点圈定、Escape、遮罩点击）交给 nsh/base 的 Dialog。
- */
-
 export interface AppDialogProps {
   open: boolean
   onOpenChange?: (event: { open: boolean; reason: string }) => void
   title?: string
-  /** 可见的标题行（14/500）；不给则只把 title 交给无障碍名（ConfirmDialog 自己画标题）。取值函数让标题跟随信号。 */
   headerTitle?: string | (() => string)
-  /** 标题行右侧、关闭钮之前的一排附加控件（如智能界面的工具条）。 */
   headerExtra?: () => JSX.Element | null
   children?: JSX.Element
-  /** 底部动作栏（右对齐、8 间距）。 */
   footer?: JSX.Element
   showCloseButton?: boolean
   style?: StyleProp<ViewStyle>

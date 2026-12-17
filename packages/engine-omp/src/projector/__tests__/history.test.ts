@@ -97,10 +97,6 @@ describe('projectHistoryPage', () => {
     expect(tool?.kind === 'tool' && tool.error).toBe('炸了')
   })
 
-  /*
-   * 审查 R-21-1：压缩之后前文消失。分页读的是显示经过（压缩前的对话都在，摘要在它发生的位置），
-   * 压缩挂在当时开着的那一轮后面、不开轮 —— 轮号与增量那条路一致，中途压缩之后的段仍在这一轮里。
-   */
   test('显示经过里的压缩：前文都在、轮号连续，压缩挂在它发生时那一轮后面', () => {
     const page = projectHistoryPage(
       [
@@ -131,7 +127,6 @@ describe('projectHistoryPage', () => {
       'marker',
       't3',
     ])
-    // 压缩之后的那一段仍归第二轮，没有被吞进一格看不见正文的「压缩轮」
     expect(assistantTexts(page)).toEqual(['第一答', '压完接着答', '第三答'])
     const marker = page.items.find((item) => item.kind === 'marker')
     expect(marker).toMatchObject({
@@ -233,7 +228,6 @@ describe('projectHistoryPage', () => {
       )
     expect(callsOf(sealed)).toEqual([])
     expect(callsOf(open)).toEqual(['t2:live'])
-    // 剥掉调用后不留一个空段
     const first = sealed.items.find((item) => item.kind === 'turn' && item.turnId === 't1')
     expect(first?.kind === 'turn' && first.steps.length).toBe(1)
   })

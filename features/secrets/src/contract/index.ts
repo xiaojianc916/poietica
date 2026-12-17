@@ -6,12 +6,6 @@ import { secretsErrors } from './errors'
 export * from './entities'
 export { secretsErrors } from './errors'
 
-/**
- * 凭据库（ADR-008 / 架构设计 §13.4）。Host 用 Electron safeStorage（Windows 上即 DPAPI）加密落盘，
- * 磁盘上不留明文；Core 不持久化凭据，每次启动按命名空间取回、只放在内存里交给引擎。
- *
- * 三个方法都只给 Core 调（callers: ['core']）：渲染进程对它们等同不存在，拿不到任何明文。
- */
 export const secretsContract = defineContract({
   id: 'secrets',
   namespaces: ['secrets'],

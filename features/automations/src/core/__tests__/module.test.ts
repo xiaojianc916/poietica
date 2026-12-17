@@ -43,8 +43,6 @@ const runBeats = async (clock: ReturnType<typeof fakeClock>, beats = 8): Promise
   for (let i = 0; i < beats; i++) await clock.advanceAsync(20)
 }
 
-/* conversation 的 core-api submit 把 clientTurnId 写成空串，而 strict 模式的内核会校验 timeline.ops 通知，带空值的 turn.upsert 会被判为
- * 不符合契约。这不是 automations 的问题，跑集成测试时先记下来、不打断断言。 */
 const ignoreKnownTimelineStrictness = async (run: () => Promise<void>): Promise<void> => {
   try {
     await run()
@@ -178,7 +176,6 @@ describe('automations core 模块', () => {
     await dir.dispose()
   })
 
-  /* 句子没送达时运行记录必须自己收口 —— 一条永远 running 的记录会让 runner.isRunning 从此为真，之后每次调度与手动运行都被跳过。 */
   test('R-06 A6 冷打开失败：运行收成 failed，恢复后下一次手动运行照常起来', async () => {
     const { h, engine, dir, ws, clock } = await harness(undefined, true)
     const api = h.client(automationsContract)

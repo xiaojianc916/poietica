@@ -6,7 +6,6 @@ exact = true
 
 [test]
 preload = ["./tooling/test/preload.ts"]
-# 不扫描参考目录与构建产物
 pathIgnorePatterns = ["**/node_modules/**", "**/out/**", "**/dist/**", "**/.tsbuild/**", "**/apps/desktop/*.test.tsx"]
 
 [fmt]

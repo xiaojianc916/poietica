@@ -135,7 +135,6 @@ describe('FrameByteDecoder（Host 读 Core stdout）', () => {
       for (let at = random(4096) + 1; at < stream.length; at += random(trial < 20 ? 64 : 9000) + 1) cuts.push(at)
       const got = run(cuts)
       expect(got.messages).toEqual(whole.messages)
-      /* 诊断样本取自当时手上的字节（跨块大帧在信封到达时就报），所以只比较标签与开头 */
       expect(got.strays.map((t) => t.slice(0, 18))).toEqual(whole.strays.map((t) => t.slice(0, 18)))
     }
   })
@@ -143,9 +142,9 @@ describe('FrameByteDecoder（Host 读 Core stdout）', () => {
   test('载荷态里的超长与坏信封：各报一次，丢弃到行尾，之后照常', () => {
     const { decoder, messages, strays } = collector(1024)
     const huge = utf8.encode(encodeFrame(note({ text: '字'.repeat(2000) })))
-    decoder.push(huge.subarray(0, 300)) // 信封已到：进入载荷态
+    decoder.push(huge.subarray(0, 300))
     decoder.push(huge.subarray(300, 900))
-    decoder.push(huge.subarray(900, 1500)) // 超长
+    decoder.push(huge.subarray(900, 1500))
     decoder.push(huge.subarray(1500))
     decoder.push(utf8.encode('\x1e{bad'))
     decoder.push(utf8.encode(`\x1f${'y'.repeat(50)}`))
@@ -174,7 +173,7 @@ describe('FrameByteDecoder（Host 读 Core stdout）', () => {
       expect(got).toBe(1)
       return elapsed
     }
-    timeFor(1024 * 1024) // 预热
+    timeFor(1024 * 1024)
     const small = timeFor(8 * 1024 * 1024)
     const large = timeFor(32 * 1024 * 1024)
     expect(large).toBeLessThan(Math.max(small, 5) * 10)

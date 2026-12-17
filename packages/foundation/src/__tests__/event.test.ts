@@ -48,10 +48,8 @@ describe('Emitter', () => {
       emitter.event(() => seen.push('second'))
     })
     emitter.fire(1)
-    // 新加的监听器不在本次通知的快照里，所以只看到 first
     expect(seen).toEqual(['first'])
     emitter.fire(2)
-    // 第二次通知时它在快照里；第一个监听器又加了一个新的，要等下一次
     expect(seen).toEqual(['first', 'first', 'second'])
     expect(seen.filter((s) => s === 'second').length).toBe(1)
   })
@@ -72,10 +70,6 @@ describe('Emitter', () => {
     expect(emitter.hasListeners).toBe(false)
   })
 
-  /*
-   * R-08-4：给了 onListenerError 就交给它（调用方在这里带上 logger 与上下文），
-   * 其余监听器照常收到，异常也不外抛给 fire 的调用方。
-   */
   test('onListenerError 接住监听者异常，其它监听器仍然收到', () => {
     const seen: number[] = []
     const errors: unknown[] = []

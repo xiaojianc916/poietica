@@ -14,11 +14,6 @@ import {
 } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 
-/*
- * M0/S8–S10 spike：TextView（Markdown/GFM/KaTeX/流式未闭合）、RichEditor（mention 原子节点）、
- * 自绘 Scrollbar、外部文件拖放。只证明能力与可组合性，物料与像素在 M1/M3 对齐。
- */
-
 const DOC = `# 正文标题
 
 中文段落：本地 AI agent 桌面应用，**加粗**、\`行内代码\`、[链接](https://example.com)。

@@ -1,7 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/* 对话页灯箱分组：工具输出的多张截图成一组，点第二张从第二张开始翻页。 */
-
 test('tool screenshot group opens at the clicked image and pages', async () => {
   const app = await open('./src/spikes/lightbox-thread-app.tsx')
   await app.setViewport(1100, 800)

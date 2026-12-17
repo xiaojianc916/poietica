@@ -1,14 +1,6 @@
 import { Button, color, hairline, Icon, SettingsGroup, SettingsRow, Spinner } from '@poietica/design-system/nsh'
 import { Animated, createAnimatedValue, Easing, effect, signal, Text, View } from 'nsh'
 
-/*
- * 「运行时」组：Python 内核（照 python/src/ui/python-settings.tsx 与 python-kernel.css）。
- * 这一组住在**通用页**里（原版位置），不单占导航一格。
- *
- * 状态 → 文案照原版六档；安装中/下载中显示忙碌标记与不确定进度条（2 高、三分之一宽的色块来回走），
- * 用户自己点出来的「就绪」才报一声「Python 安装成功」。
- */
-
 export interface PythonStatusView {
   readonly state: 'absent' | 'outdated' | 'downloading' | 'installing' | 'ready' | 'failed'
   readonly progress: number | null
@@ -59,7 +51,6 @@ export class PythonSession {
     this.busy.set(true)
     this.failure.set(null)
     try {
-      /* 装机是后台跑的，这条命令交回时状态已经定局；过程中界面靠按秒重读。 */
       const next = await this.#core.request<PythonStatusView>('python.install')
       if (this.#closed) return
       this.status.set(next)
@@ -79,7 +70,6 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
     void session.load()
   })
 
-  /* 下载/安装阶段按秒重读：进度只有轮询拿得到。 */
   effect(() => {
     const state = session.status()?.state
     if (state !== 'downloading' && state !== 'installing') return
@@ -158,9 +148,7 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
   )
 }
 
-/** 不确定进度条：下载有百分比，安装阶段没有；不报数字就是「不知道进度」的表达。 */
 function IndeterminateProgress(props: { readonly label: string }) {
-  /* 三分之一宽的色块从 -100% 走到 303%，1.2s ease-in-out 往返（与 CSS keyframes 同一行程）。 */
   const travel = createAnimatedValue(-100)
   effect(() => {
     const animation = Animated.loop(

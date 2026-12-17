@@ -6,7 +6,6 @@ import { usageErrors } from './errors'
 export * from './entities'
 export { usageErrors } from './errors'
 
-/** from <= to，且跨度不超过 400 天（热力图要 53 周 = 371 天，留出余量）。 */
 const MAX_RANGE_DAYS = 400
 const DayRange = z
   .object({ from: DayKey, to: DayKey })
@@ -37,12 +36,10 @@ export const usageContract = defineContract({
       name: 'usage.messageCount',
       owner: 'core',
       params: DayRange,
-      /* 口径是**用户发出去的句子数**（含插话），不是模型采样条数（ADR 0039）。表是 usage_messages。 */
       result: z.object({ days: z.array(MessageCountDay) }),
       description: '按天统计用户发出的消息数',
     }),
   ],
-  /* 通知一条不剩：原先只有 usage.updated，它服务的线程标题栏那枚按钮已删（refactor-log 偏差 #50）。设置页那三张图是「读一次 + 换窗口重读」。 */
   notifications: [],
   errors: usageErrors,
 })

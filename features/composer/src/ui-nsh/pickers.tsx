@@ -2,26 +2,12 @@ import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points } from '@po
 import { signal, Text, View } from 'nsh'
 import { Input } from 'nsh/base'
 
-/*
- * 上下文栏的两枚选择器：项目与分支。几何照 DOM 版 workspace-picker.css / branch-picker.css
- * 与两个组件的解剖（搜索在顶、名单在中、动作在底）：
- *
- *   触发器 cp-control（32）高、cp-inset（10）左右、cp-radius（18）圆角、13 号字、悬停 cp-hover
- *   弹层   最小 216 宽、菜单那副脸（8 圆角、1px 菜单线、实心菜单底、shadow md、4 内边距）
- *   搜索栏 2/4/4 外边距、下边一条 cp-picker-rule、图标 16、13 号字、placeholder cp-placeholder
- *   行     28 高、8/8、6 圆角、字形 16、名字省略、当前那行右侧勾
- *   空态   4/8/8、12 号字、cp-ink-subtle
- *
- * 开合与搜索词都归这一层（搜索词是这一次弹层的草稿，关掉就清），外面只给数据与回调。
- */
-
 export interface WorkspaceOption {
   readonly id: string
   readonly name: string
 }
 
 export interface WorkspacePickerProps {
-  /** 当前工作区的 id（打勾按 id 比；名字只用于胶囊上的字）。 */
   readonly currentId: string | null
   readonly choices: readonly WorkspaceOption[]
   readonly onChoose: (workspaceId: string) => void
@@ -31,7 +17,6 @@ export interface WorkspacePickerProps {
 export function WorkspacePicker(props: WorkspacePickerProps) {
   const open = signal(false)
   const query = signal('')
-  /* 当前那一项：胶囊上的字取它的名字（id 缺席时退回「选择项目」）。 */
   const active = () => props.choices.find((choice) => choice.id === props.currentId)
   const matches = () => {
     const needle = query().trim().toLowerCase()
@@ -103,10 +88,6 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
   )
 }
 
-/*
- * 弹层内容是一个子组件：Menu 的 children 在打开那一下构造一次，直接写在 children 里的
- * 信号读取不会跟随（搜索词因此会冻住）。
- */
 function WorkspaceBody(props: {
   readonly matches: () => readonly WorkspaceOption[]
   readonly query: ReturnType<typeof signal<string>>
@@ -199,7 +180,6 @@ export interface BranchPickerProps {
   readonly onRefresh?: () => void
 }
 
-/* 分支 chip：与项目胶囊同一族几何；弹层搜索兼命名，匹配不到时底部动作变成「创建并检出」。 */
 export function BranchPicker(props: BranchPickerProps) {
   const open = signal(false)
   const query = signal('')

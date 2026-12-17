@@ -1,14 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { resolveSessionModel } from '../model-resolve'
 
-/*
- * 真机故障（2026-10-08 用户截图）：新建对话发第一句 → AppError
- * `undefined is not an object (evaluating 'identity.class')`。根因是会话初始化把注册表里的模型
- * **瘦身**成 `{provider,id}` 再交给 createAgentSession，而 SDK 要读 identity.class、api、baseUrl
- * 这些格。这条用例钉「回传的就是注册表里那一条实例本身」与**经端口转出之后**仍然成立的判据
- * （实例完整、凭据门槛、解析不出如实交回 null）。
- */
-
 interface FakeModel {
   readonly provider: string
   readonly id: string
@@ -33,7 +25,6 @@ describe('resolveSessionModel', () => {
     const found = resolveSessionModel(registryOf(MODELS, ['deepseek']), 'deepseek/deepseek-flash')
 
     expect(found).toBe(MODELS[0]!)
-    /* 判据的核心：拿得到完整实例的字段，不只是 provider/id。 */
     expect(found?.identity.class).toBe('deepseek')
     expect(found?.api).toBe('openai-completions')
   })
@@ -49,7 +40,6 @@ describe('resolveSessionModel', () => {
     expect(resolveSessionModel(registry, null)).toBeNull()
   })
 
-  /* 官方解析器认 thinking 后缀：`provider/id:high` 解到同一条实例，级别由调用方另行处理。 */
   test('带 thinking 后缀的选择器照样解到同一条实例', () => {
     expect(resolveSessionModel(registryOf(MODELS, ['deepseek']), 'deepseek/deepseek-flash:high')).toBe(MODELS[0]!)
   })

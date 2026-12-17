@@ -8,7 +8,6 @@ import { createPolicyGrantsRepository } from './grants'
 import { migrations } from './migrations'
 import { evaluateClassification, evaluatePolicy } from './policy'
 
-/** 「本会话都批准」的有效期：一天之后重新问一次，长期授权不该无限期延续。 */
 const GRANT_TTL_MS = 24 * 60 * 60 * 1000
 
 export default defineCoreModule({
@@ -39,10 +38,6 @@ export default defineCoreModule({
       now: () => ctx.clock.now(),
     })
 
-    /*
-     * 「本会话已放行」是策略自己的最后一道覆盖：裁决要求询问，而这张会话已经批准过同一把工具 ——
-     * 放行并写明是哪条规则放的行，审计里才看得出这次没问人是因为早先批准过。
-     */
     const check = (input: PolicyCheckInput) => {
       const raw =
         input.classification === undefined
@@ -59,7 +54,6 @@ export default defineCoreModule({
         ...(input.context?.workspaceRoot === undefined ? {} : { workspaceRoot: input.context.workspaceRoot }),
         ...(input.toolCallId === undefined ? {} : { toolCallId: input.toolCallId }),
       })
-      /* 权限结果属于生产可用事件：只记工具名与裁决，不记命令正文/路径等入参 */
       ctx.logger.info('policy decision', {
         event: 'policy.decided',
         traceId: input.sessionKey,
@@ -81,7 +75,6 @@ export default defineCoreModule({
       },
       grants: () => grants.list(ctx.clock.now()),
       revoke: (id: string) => {
-        /* 先读再删：撤销之后那一行就没了，审计里的工具名与会话只能从这份快照拿 */
         const held = grants.find(id)
         const removed = grants.revoke(id)
         audit.revoked({ grantId: id, grant: held, removed })

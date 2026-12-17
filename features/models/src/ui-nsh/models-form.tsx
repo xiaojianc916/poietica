@@ -14,11 +14,6 @@ import {
   validateModels,
 } from './models-view'
 
-/*
- * 自定义服务商表单与模型列表编辑器（照 features/models/src/ui/models-settings.tsx 的
- * ProviderForm / ModelListEditor / Field）：名称 / Base URL / API 格式 / API Key 四栏 + 三列模型表。
- */
-
 export interface ProviderFormCurrent {
   readonly provider: ModelProvider
   readonly models: readonly ModelDescriptor[]

@@ -11,7 +11,6 @@ export const MAINTENANCE_MODE = 'gc'
 
 const AGENT_DIR_FLAG = '--agent-dir'
 
-/** 跑一次回收，返回退出码：0 = 跑完（个别文件删不掉记在 JSON 的 errors 里），1 = 没跑成，2 = 参数不对 */
 export async function runMaintenance(args: readonly string[]): Promise<number> {
   const at = args.indexOf(AGENT_DIR_FLAG)
   const agentDir = at < 0 ? undefined : args[at + 1]

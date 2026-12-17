@@ -3,13 +3,6 @@ import { MAIN_AGENT_ID, snapshotOf, submissionErrorText, type TurnState } from '
 import type { EngineSessionEvent } from '@poietica/runtime-protocol'
 import type { EventRouter as EventRouterContract, EventRouterDeps } from '../core-api'
 
-/**
- * 事件路由（07 页 §5C 的 `event-router.ts`）：把 `EngineSessionEvent` 变成通知 / Core 事件。
- *
- * 每一条线程的**回合运行时**也住在这里：它是「谁在跑、跑成什么、这一轮对应哪个 clientTurnId」
- * 的唯一一张表 —— `state` 事件正是更新它的那一个入口，而 submit / cancel 要往它里面写，
- * 所以两边共用这一份（07 页 §5C 的行为表）。
- */
 interface Runtime {
   state: TurnState['state']
   error: { code: string; message: string } | null
@@ -20,41 +13,26 @@ interface Runtime {
 
 export class EventRouter implements EventRouterContract {
   private readonly runtime = new Map<string, Runtime>()
-  /**
-   * 每条线程**已经认领过号**的 turnId。
-   *
-   * 与 `Runtime.seenTurns` 分开：那一份只在 state 事件之后才有，而认领必须在第一条
-   * `turn.upsert` 到达时就发生（见 attributeClientTurn 的头注）。
-   */
   private readonly claimed = new Map<string, Set<string>>()
 
   constructor(private readonly d: EventRouterDeps) {}
 
-  // ── 回合运行时（submit / cancel 与 state 事件共用这一份）────────────────────
-  /** cancel 打标记：轮到结束时 outcome 报 cancelled 而不是 completed */
   requestCancel(threadId: string): void {
     this.runtimeOf(threadId).cancelRequested = true
   }
 
-  /** 线程被删：运行时一并丢掉 */
   forget(threadId: string): void {
     this.runtime.delete(threadId)
     this.claimed.delete(threadId)
   }
 
-  /** 测试用：这条线程是否还有按线程索引的状态（回合运行时 / 认领表） */
   has(threadId: string): boolean {
     return this.runtime.has(threadId) || this.claimed.has(threadId)
   }
 
-  // ── 路由（会话事件的行为表）──────────────────────────────────────────────
   onEvent(threadId: string, event: EngineSessionEvent): void {
     switch (event.type) {
       case 'timeline': {
-        /*
-         * 只有主对话的轮认领提交号：子代理通道的 turnId 也是 t1、t2……从头数，与主对话撞号；
-         * 让它参与认领，子代理开第一轮就会抢走人刚发的那句话的号（提交行收错口、主轮拿不到 clientTurnId）。
-         */
         const events = this.d.journal.appendAndStamp(threadId, event.agentId, event.events)
         const attributed = event.agentId === MAIN_AGENT_ID ? this.attributeClientTurn(threadId, events) : events
         this.d.hub.push(threadId, event.agentId, attributed)
@@ -71,11 +49,6 @@ export class EventRouter implements EventRouterContract {
       case 'state':
         this.onState(threadId, event.state, event.error)
         break
-      /*
-       * 待答交互是线程行的一部分（侧栏靠它画警告点与短标签）：登记与收口都要把线程行再报一次。
-       * 只发 interactions.* 通知的话，侧栏那一行要等下一次 turns.state 或别的往返才会重画 ——
-       * 审批卡弹出、答完收起，行上的警告点却慢一拍。
-       */
       case 'interactionRequested':
         this.d.emitInteractionRequested({ threadId, interaction: event.interaction })
         this.emitThreadRow(threadId)
@@ -89,14 +62,12 @@ export class EventRouter implements EventRouterContract {
         break
       case 'controls':
         this.d.emitControls({ threadId, controls: event.controls })
-        /* 快照跟着每一份控件表走：会话关掉以后，看这条对话的人照它画选择器（性能方案 P4） */
         this.d.repo.saveControlsSnapshot(threadId, snapshotOf(event.controls))
         if (event.controls.posture !== this.d.repo.get(threadId)?.posture)
           this.d.threads.setPosture(threadId, event.controls.posture)
         break
       case 'contextUsage': {
         this.d.emitContextUsage({ threadId, usage: event.usage })
-        /* 用量不搭控件表那班车（见 controls.contextChanged），快照里那一格单独跟上；还没有快照就等打开时那一份 */
         const held = this.d.repo.controlsSnapshot(threadId)
         if (held !== null) this.d.repo.saveControlsSnapshot(threadId, { ...held, context: event.usage })
         break
@@ -108,7 +79,6 @@ export class EventRouter implements EventRouterContract {
         this.d.emitTurnDropped({ threadId, clientTurnId: null, text: event.text })
         break
       case 'queueSettled':
-        /* 排队项有了结局：提交行收口（审查 R-20-1） */
         this.d.submissions.settleQueued(threadId, event.ref, event.outcome)
         break
       case 'sessionTitle':
@@ -139,10 +109,6 @@ export class EventRouter implements EventRouterContract {
       case 'sideNotice':
         this.d.emitSideNotice({ threadId, message: event.message })
         break
-      /*
-       * 工具写文件的账。不进时间线、不改屏幕：它只回答「这一轮改过哪些文件」，
-       * 而那句话由回复下方那一条去说（review 记的账 + 它自己的撤销）。
-       */
       case 'fileChanged':
         this.d.emitFileChanged({
           threadId,
@@ -155,22 +121,10 @@ export class EventRouter implements EventRouterContract {
     }
   }
 
-  // ── 内部 ──────────────────────────────────────────────────────────────────
-  /**
-   * 本会话第一个新 turn 上盖 clientTurnId。
-   *
-   * 号从提交服务认领（只有**真的交给 omp 且还没开轮**的那条才有）；同时把那条提交推进
-   * 到 `started` 并记下真实 `turnId` —— 界面就是靠这两样判断「真轮到了没」。
-   */
   private attributeClientTurn(threadId: string, events: readonly AgentEvent[]): readonly AgentEvent[] {
     return events.map((event) => {
       if (event.type !== 'run.started' && event.type !== 'run.queued') return event
       const turnId = event.run.turnId
-      /*
-       * 认领与 `runtime` 无关：runtime 只在 state 事件 / cancel 时才有，而「Core 即时回显」
-       * 之后提交不再经过 router —— 依赖它的存在，号就永远认领不了（实测：提交一直是 pending，
-       * 界面判不出「真轮到了没」，于是出现两个用户气泡）。
-       */
       const claimedTurns = this.claimed.get(threadId) ?? new Set<string>()
       if (!claimedTurns.has(turnId)) {
         claimedTurns.add(turnId)
@@ -178,14 +132,11 @@ export class EventRouter implements EventRouterContract {
         const claimed = this.d.submissions.claimPendingTurn(threadId)
         if (claimed !== null) this.d.submissions.markTurn(threadId, claimed, turnId)
       }
-      /* 每条 upsert 都带上号（实时推送和快照都要写上）：收尾那条会把整条 turn
-         换掉，只在首条写号的话界面就判不出「真轮到了没」，提交行会再冒出来一条。 */
       const clientTurnId = this.d.submissions.clientTurnIdOf(threadId, turnId)
       return clientTurnId === null ? event : { ...event, run: { ...event.run, clientTurnId } }
     })
   }
 
-  /** 线程行再报一次（行上的 state / pendingInteraction 由活会话现读）。 */
   private emitThreadRow(threadId: string): void {
     const row = this.d.repo.get(threadId)
     if (row !== null) this.d.emitThreadUpdated(this.d.threads.threadOf(row))
@@ -209,7 +160,6 @@ export class EventRouter implements EventRouterContract {
   private onState(threadId: string, state: TurnState['state'], error: { code: string; message: string } | null): void {
     const rt = this.runtimeOf(threadId)
     const previous = rt.state
-    /* Worker 崩溃/重启：把最后一条已开的轮收成 interrupted，Journal 与时间线都留下一条产品记录。 */
     if (error?.code === 'runtime.worker_exited' && previous === 'running') {
       const turnId = [...rt.seenTurns].at(-1)
       if (turnId !== undefined) {
@@ -235,10 +185,6 @@ export class EventRouter implements EventRouterContract {
       error,
       startedAt: state === 'idle' ? null : rt.startedAt,
     })
-    /*
-     * 一轮结束先记活动、**再**报线程行：侧栏那格相对时间读的是推送里的 updatedAt，
-     * 反过来（先报后写）推出去的就是旧时刻，一行「10 天」要等下一次别的事件才改口。
-     */
     const finished = (previous === 'running' || previous === 'awaiting') && state === 'idle'
     if (finished) this.d.repo.update(threadId, { updatedAt: this.d.clock.now() })
 
@@ -247,17 +193,11 @@ export class EventRouter implements EventRouterContract {
     if (finished) this.settle(threadId, rt, error)
   }
 
-  /** 一轮结束时的那一串收口（线程行已经在调用方报过了）。 */
   private settle(threadId: string, rt: Runtime, error: { code: string; message: string } | null): void {
     const outcome: 'completed' | 'cancelled' | 'failed' =
       error !== null ? 'failed' : rt.cancelRequested ? 'cancelled' : 'completed'
     rt.startedAt = null
     this.d.emitTurnSettled({ threadId, outcome, error })
-    /*
-     * 回到 idle 而那一轮**没开出来**：交出去的那条提交还停在 pending，说明 omp 没收下它。
-     * 按事件自带的 error 收成 failed；没有 error 时看是不是用户点了停止（cancelled），
-     * 否则就是 dropped。
-     */
     this.d.submissions.settleUnstarted(
       threadId,
       error ??

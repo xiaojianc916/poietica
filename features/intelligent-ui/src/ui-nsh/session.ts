@@ -1,12 +1,6 @@
 import { INTELLIGENT_UI_TWEAK_GROUPS_MAX, type IntelligentUiState } from '../contract'
 import { coerceTweak, externalUrlOf, type FrameMessage, parseFrameMessage, type TweakGroup } from './bridge'
 
-/*
- * 一个界面实例与外壳之间的会话：宿主收 FrameMessage、发宿主消息。
- * 与 Electron 版同一条状态机（预览 → 定稿、状态回写去抖、调整组登记、send/draft/open 手势门槛），
- * 只是通道从 MessageChannel 换成 nsh WebView 的字符串消息（外壳经 token 封套只转交小桥的话）。
- */
-
 export type FrameAsk =
   { readonly kind: 'send' | 'draft'; readonly text: string } | { readonly kind: 'open'; readonly url: string }
 
@@ -48,7 +42,6 @@ export type HostMessage =
 export interface FrameView {
   readonly post: (message: HostMessage) => void
   readonly look: () => FrameLook
-  /** 要随 state 下发的随包库正文（界面的 html 里精确引用了哪些） */
   readonly vendorsFor: (html: string) => Readonly<Record<string, string>>
   readonly resize: (height: number) => void
   readonly fail: (message: string) => void
@@ -74,7 +67,6 @@ export const STATE_SAVE_DELAY_MS = 300
 
 const EMPTY_STATE: IntelligentUiState = { model: null, view: null, tweaks: null }
 
-/** 卡片工具条 / 导出 / 展开的共同前提：真界面已经投递，并且高度已经量到。 */
 export function canUseTools(live: boolean, ready: boolean, rendered: boolean): boolean {
   return live && ready && rendered
 }
@@ -134,10 +126,6 @@ export function openFrameSession(o: {
 
   const showTweaks = (): void => o.view.tweaks([...groups.values()])
 
-  /*
-   * 外壳自己已经验证过 isTrusted 与 userActivation（它在同一页闭包里，widget 拿不到它的
-   * 捕获监听器与 token），这里只认 gesture 位；没有手势的那条改成确认条，不替用户做。
-   */
   const act = (message: Extract<FrameMessage, { type: 'send' | 'draft' | 'open' }>): void => {
     const ask = askOf(message)
     if (ask === null) return

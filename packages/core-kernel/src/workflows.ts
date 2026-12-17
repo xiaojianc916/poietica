@@ -13,11 +13,9 @@ export interface WorkflowRecord {
 }
 
 export interface WorkflowService {
-  /** 幂等启动：同 id 已存在时原样返回，不覆盖进度。 */
   start(input: { id: string; kind: string; step: string; context?: unknown }): WorkflowRecord
   get(id: string): WorkflowRecord | null
   advance(id: string, change: { step: string; state?: WorkflowState; context?: unknown }): WorkflowRecord | null
-  /** 启动对账用：进程重启后继续未完成流程。 */
   unfinished(limit?: number): readonly WorkflowRecord[]
 }
 

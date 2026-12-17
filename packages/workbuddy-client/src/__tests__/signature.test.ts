@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import type { Chat, ChatMessage } from '../plugin/types'
 import { _internal } from '../plugin/workbuddy'
 
-/* 思考签名（0.2.44）：WorkBuddy 把签名放在 delta.extra_fields，客户端不保留，反代替它存与回放。
- * 回放的名字按工具调用 id → 文本 → 思考文本；只在同一段对话、同一个账号、同一个模型里找。 */
-
 const SITE = _internal.SITES.workbuddy!
 const ACCOUNT = { type: 'oauth', access: 'a', refresh: 'r', uid: 'u1', enterpriseId: '' }
 const CHAT: Chat = { messages: [{ role: 'user', content: 'hi' }] }
@@ -28,7 +25,6 @@ describe('extra_fields 的合并与回放（0.2.44）', () => {
       reasoning_detail: { text: 'The user wants Paris.', content_signature: 'sig-1' },
       _meta: { trace_id: 't1' },
     })
-    /* 新值是标量就整个替换 */
     expect(_internal.mergeExtraFields({ a: { x: 1 } }, { a: 'flat' })).toEqual({ a: 'flat' })
   })
 
@@ -72,7 +68,6 @@ describe('extra_fields 的合并与回放（0.2.44）', () => {
       reasoning_detail: { text: 'The user wants Paris.', content_signature: 'sig-1' },
       _meta: { trace_id: 't1' },
     })
-    /* 客户端没带思考文本时，用它签名时的思考补上 */
     expect(next.messages?.[1]?.reasoning).toBe('The user wants Paris.')
   })
 
@@ -142,7 +137,6 @@ describe('extra_fields 的合并与回放（0.2.44）', () => {
     })
     const kept = await _internal.extraKept(new Response(body, { headers: { 'content-type': 'application/json' } }), s)
     expect(await kept.text()).toBe(body)
-    /* 没有工具调用 id 就按回复文本找回 */
     const next: Chat = { messages: [{ role: 'assistant', content: 'answer' }] }
     expect(_internal.extraFieldsOn(next, s)).toBe(1)
     const message = next.messages?.[0] as (ChatMessage & { extra_fields?: unknown }) | undefined

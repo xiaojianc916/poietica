@@ -15,20 +15,12 @@ import { TOOL_FALLBACK_TEXT } from '../../projector/live'
 import { hashMediaRef } from '../../projector/media'
 import { wrapOmpSession } from '../omp-session-adapter'
 
-/*
- * 事件泵的十一条判据（R-02）：一次投影异常只影响它自己负责的那一行，事件泵照常处理后面的
- * 事件，收尾一定发生。被测对象是**真的适配器 + 真的 OmpSession + 真的 EventFaults**，只把
- * omp 的 AgentSession 换成假会话（搭法同 queue.test.ts）。每条用例都额外断言没有发出任何
- * timelineReset（R-02 的 E0）—— 开着轮时整页重取会与增量投影的编号打架，这条修复明确不这么做。
- */
-
 interface LogRecord {
   readonly level: LogLevel
   readonly msg: string
   readonly data: Readonly<Record<string, unknown>>
 }
 
-/** 记录型 logger：捕获 warn 用的就是它（noopLogger 看不见任何东西） */
 function recordingLogger(): { readonly records: LogRecord[] } & Logger {
   const records: LogRecord[] = []
   const make = (bindings: Record<string, unknown>): { readonly records: LogRecord[] } & Logger => ({
@@ -46,7 +38,6 @@ function recordingLogger(): { readonly records: LogRecord[] } & Logger {
 type AssistantMessage = { readonly stopReason?: string; readonly errorMessage?: string }
 type ContextUsage = { readonly tokens?: number; readonly contextWindow?: number } | undefined
 
-/** omp 的 UI 面：审批闸门经 approve 进来，其余对话框走 select */
 interface UiLike {
   select(title: string, options: string[]): Promise<string | undefined>
   approve(prompt: { full: string; compact: string; session?: string }): Promise<string>
@@ -58,12 +49,9 @@ interface Fixture {
   readonly logs: LogRecord[]
   readonly ui: UiLike
   feed(event: Record<string, unknown>): void
-  /** 让 `getLastAssistantMessage()` 抛异常（读不到结局那条路） */
   failLastAssistant(): void
   lastAssistant(message: AssistantMessage | undefined): void
-  /** 让 `getContextUsage()` 抛异常（旁路读数的失败源） */
   failContextUsage(): void
-  /** omp 把一条排队的插话折进上下文：从队列拿走，再报一次 queue_update */
   takeSteer(text: string): void
 }
 
@@ -99,13 +87,11 @@ async function fixture(tools: ReadonlyMap<string, EngineToolSpec> = new Map()): 
     messages: [],
     skills: [],
     systemPrompt: [],
-    /* 上下文构成要读到的两格：tokenizer 与（空）工具/技能表 */
     agent: { tokenizer: { countTokens: () => 0, countMessages: () => 0 } },
     sessionManager: {
       getArtifactsDir: () => 'C:\\work\\artifacts',
       getSessionId: () => 'session-pump',
       getCwd: () => 'C:\\work',
-      /* 目标宿主（RpcGoalController）接回目标时要读的格（审查 R-11） */
       buildSessionContext: () => ({ mode: 'none', modeData: undefined }),
     },
     subscribe(listener: (event: Record<string, unknown>) => void): () => void {
@@ -140,10 +126,6 @@ async function fixture(tools: ReadonlyMap<string, EngineToolSpec> = new Map()): 
     getContextUsage: (): ContextUsage => contextUsageOf(),
     getLastAssistantMessage: (): AssistantMessage | undefined => lastAssistantOf(),
     getAvailableThinkingLevels: () => [],
-    /*
-     * 目标宿主（RpcGoalController）要读的那几格（审查 R-11）：事件泵里的会话事件都会先过
-     * 控制器，缺一格它就整条 observe 抛错、E8 的「不产生 warn」当场破功。
-     */
     getGoalModeState: () => undefined,
     setGoalModeState: (): void => undefined,
     getPlanModeState: () => undefined,
@@ -232,7 +214,6 @@ function turnsOf(events: readonly AgentEvent[]): readonly RunStarted[] {
   return events.filter((event): event is RunStarted => event.type === 'run.started')
 }
 
-/** 收轮事件：同一轮只会收一次，数收了几轮用它 */
 function closedTurnsOf(events: readonly AgentEvent[]): readonly RunCompleted[] {
   return events.filter((event): event is RunCompleted => event.type === 'run.completed')
 }
@@ -250,7 +231,6 @@ function warningsOf(logs: readonly LogRecord[], eventType: string): readonly Log
   )
 }
 
-/** 降级帧正文的形状（omp 工具结果那一套：{ content: [text 块] }） */
 function fallbackTextOf(frame: FrameEvent | undefined): string {
   if (frame === undefined || frame.frame.kind !== 'tool') return ''
   const output = frame.frame.output as { content?: readonly { type?: unknown; text?: unknown }[] } | undefined
@@ -258,7 +238,6 @@ function fallbackTextOf(frame: FrameEvent | undefined): string {
   return block?.type === 'text' && typeof block.text === 'string' ? block.text : ''
 }
 
-/** E0：这条修复明确不在开着轮时整页重取（R-02 §2.2） */
 function expectNoReset(events: readonly EngineSessionEvent[]): void {
   expect(events.some((event) => event.type === 'timelineReset')).toBe(false)
 }
@@ -450,11 +429,6 @@ describe('omp 事件泵（R-02 §4）', () => {
     expectNoReset(f.events)
   })
 
-  /*
-   * omp 19 起 run 的生命周期拆成两条：`agent_pause` 是模型循环停下、但还有唤醒源会续跑
-   * （排队输入、后台作业、子代理、peer 消息）—— 同一个 run 还没结束，收轮会让下一段输出落进一个关掉的轮；
-   * `agent_end` 只在没有任何东西能再续跑时发一次，那才是收轮的时刻。
-   */
   test('E11 agent_pause 不收轮：仍 running、开着的轮不封口；随后 agent_end 才 idle', async () => {
     const f = await fixture()
     await f.session.submit(submit('第一句'))
@@ -463,7 +437,6 @@ describe('omp 事件泵（R-02 §4）', () => {
     expect(f.session.state()).toBe('running')
     expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(0)
     expect(turnsOf(eventsOf(f.events)).filter((turn) => turn.run.state === 'running')).toHaveLength(1)
-    /* 读数与异常账仍要跟上：不收轮不等于把这一段的账漏掉 */
     expect(f.events.some((event) => event.type === 'contextUsage')).toBe(true)
 
     f.feed({ type: 'agent_end', messages: [] })
@@ -481,7 +454,6 @@ describe('omp 事件泵（R-02 §4）', () => {
     expect(f.session.state()).toBe('running')
     expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(0)
 
-    /* 没有「会话静下来就自己收轮」的兜底：omp 会在没有唤醒源时自己发 agent_end */
     await Bun.sleep(0)
     expect(f.session.state()).toBe('running')
     expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(0)
@@ -496,7 +468,6 @@ describe('omp 事件泵（R-02 §4）', () => {
     const f = await fixture()
     await f.session.submit(submit('第一句'))
     f.feed({ type: 'agent_pause', yielded: true, awaiting: false, messages: [] })
-    /* 排队输入 / 排程续跑真的开跑：还是同一个 run，轮不封口 */
     f.feed({ type: 'agent_start' })
     await Bun.sleep(0)
 
@@ -524,7 +495,6 @@ describe('omp 事件泵（R-02 §4）', () => {
   })
 })
 
-/** 只给事件泵看 streamInput 那一格的工具规格（execute 不会被调用） */
 function toolSpec(name: string, streamInput: boolean): EngineToolSpec {
   return {
     name,

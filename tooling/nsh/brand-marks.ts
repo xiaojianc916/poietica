@@ -1,18 +1,3 @@
-/*
- * 品牌字形资产生成（biome.json 认知复杂度例外：源码解析与批处理是线性流程）：
- * 把 design-system 的 local-glyphs 里那几枚商标标记（实心、不可重绘）按 DPR 栅格化成 PNG data URI。
- *
- *   bun run tooling/nsh/brand-marks.ts [--port 9333]
- *
- * 产物：packages/design-system/src/nsh/brand-marks.generated.ts（id → 三档 data URI）。
- *
- * 同一条理由：nsh 的 resvg 在 16pt/DPR 1.5 下发虚，Chromium 预栅格化才零差；
- * 而且 nsh 只打包应用目录内的文件，跨包资产只能内嵌。
- *
- * 字形本身不在这里重画：直接读 local-glyphs.tsx 里 GithubMark 那一枚 path —— 品牌标记只有
- * 一个产地，这里只负责把它变成位图。注意它用的是 16 视口那一版（GitHub 专为 16px 调过），
- * 不是 simple-icons 的 24 视口版；换错版本放进 16px 盒子里会明显重一档。
- */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -25,19 +10,16 @@ const PORT = (() => {
   return index === -1 ? 9333 : Number(Bun.argv[index + 1])
 })()
 
-/* 同三档：16 / 24 / 32 像素，由 BrandMark 按 pixelRatio 选。 */
 const VARIANTS = [
   ['', 16],
   ['@1.5x', 24],
   ['@2x', 32],
 ] as const
 
-/* 这一份是「商标标记」清单：每个名字对应 local-glyphs 里的一个导出函数与它的 viewBox。 */
 const MARKS = [{ id: 'github', exportName: 'GithubMark', viewBox: '0 0 16 16' }] as const
 
 const source = readFileSync(GLYPHS, 'utf8')
 
-/** 取出某个导出函数体里第一条 path 的 d。取不到就报错 —— 静默退成空标记比失败更难查。 */
 function pathOf(exportName: string): string {
   const start = source.indexOf(`export function ${exportName}`)
   if (start === -1) throw new Error(`${exportName} not found in ${GLYPHS}`)

@@ -28,7 +28,6 @@ function decided(patch: Partial<Extract<AgentEvent, { type: 'policy.decided' }>>
   }
 }
 
-/** 事件是 unknown：这里只取它顶层那个字符串字段，缺字段就是 undefined */
 function toolNameOf(event: unknown): string | undefined {
   if (event === null || typeof event !== 'object' || !('toolName' in event)) return undefined
   const value = event.toolName
@@ -136,7 +135,6 @@ describe('audit.query', () => {
     const byRisk = await client.call('audit.query', { risk: 'high', kinds: ['policy', 'checkpoint'] })
     expect(byRisk.entries.map((entry) => entry.type)).toEqual(['policy.decided'])
 
-    /* 工作区两类都有：两个都该回来 */
     const byWorkspace = await client.call('audit.query', { workspaceRoot: 'D:/ws', kinds: ['policy', 'checkpoint'] })
     expect(byWorkspace.entries.map((entry) => entry.type).sort()).toEqual(['checkpoint.created', 'policy.decided'])
     await h.dispose()

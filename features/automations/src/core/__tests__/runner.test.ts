@@ -5,9 +5,6 @@ import { createRunner, type Runner } from '../runner'
 import { createAutomationsService } from '../service'
 import { unitDeps } from './helpers'
 
-/* R-06：运行记录的结束不能只绑定在「一轮结束」上 —— 「Core 即时回显」之后提交有独立的生命周期，failed 不经过任何一轮。
- * 这些用例钉住 runner 的两个新入口与轮询的新边界（idle 不是「运行中」的证据）。 */
-
 function draftOf(overrides: Partial<AutomationDraft> = {}): AutomationDraft {
   return {
     title: '晨会动态',

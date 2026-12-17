@@ -1,11 +1,6 @@
 import { AppDialog, Button, color, TextField } from '@poietica/design-system/nsh'
 import { signal, Text, View } from 'nsh'
 
-/*
- * 添加项目：nsh 的 Picker 没有目录选择（只有文件/图片），这里先让人粘贴或输入绝对路径。
- * 路径校验交给 Core（workspaces.add 会判存在与去重），失败信息由装配层回注。
- */
-
 export interface WorkspaceDialogProps {
   readonly open: boolean
   readonly onClose: () => void

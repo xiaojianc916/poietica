@@ -7,7 +7,6 @@ export type WorkBuddyClientErrorCode =
   | 'models_failed'
   | 'request_failed'
 
-/** 适配层自己的错误；宿主把它翻成产品错误码，不把这一类直接甩给界面。 */
 export class WorkBuddyClientError extends Error {
   constructor(
     readonly code: WorkBuddyClientErrorCode,

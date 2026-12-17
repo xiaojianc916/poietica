@@ -2,13 +2,6 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 帮助菜单夹具：侧栏 + 四条菜单动作的结果写在屏幕上，供测试断言。
- *
- * 不走真实 Core、也不真的开更新器：菜单是纯界面行为，动作只回话。
- * 视口照真实侧栏宽度（280）与常见窗口高度，菜单从底部朝上开。
- */
-
 function HelpMenuApp() {
   const last = signal('无动作')
   const phase = signal<'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'disabled' | 'error'>('idle')

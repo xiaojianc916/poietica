@@ -4,11 +4,6 @@ import { tempDir } from '@poietica/test-kit'
 import { conversationContract } from '../../contract'
 import { harness } from './helpers'
 
-/*
- * 审查 R-10：目标栏的暂停 / 继续 / 改正文以前在 UI 那一层就被丢掉了（只有「清除」下发），
- * Core 与引擎端口也没有暂停 / 继续这两个入口。这里钉住整条链：RPC → handlers → TurnService
- * → EngineSession（FakeEngine），以及 UI 真正依赖的那条 controls.changed 通知。
- */
 async function openThread() {
   const { h } = await harness()
   const api = h.client(conversationContract)

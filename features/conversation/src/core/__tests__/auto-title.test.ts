@@ -50,7 +50,6 @@ async function started(autoTitle?: (text: string) => string | null | undefined) 
   }
 }
 
-/** 推过 FakeEngine 的下一拍与时间线合批窗口 */
 const beat = async (h: Awaited<ReturnType<typeof harness>>['h']): Promise<void> => {
   await h.clock.advanceAsync(1)
   await h.clock.advanceAsync(20)
@@ -60,21 +59,14 @@ describe('自动总结标题的接线（omp 知识 #17）', () => {
   test('T1 总结成功：先写首句兜底，随后被 omp 的标题替换', async () => {
     const { api, thread, submit, finish, h } = await started((text) => `总结：${text.slice(0, 4)}`)
     await submit('C1', '帮我修一下登录页的样式问题')
-    /*
-     * 兜底先落：提交存下时就写了首句（turns.submit 的那一句 autoTitle）。
-     * 断言的是**提交返回值那一刻**的行：omp 的总结在替身里是同步的（真引擎要一次网络往返），
-     * 所以这里不等下一拍，直接看兜底。
-     */
     const immediate = await api.call('threads.get', { threadId: thread.id })
     expect(immediate.titleSource).not.toBe('pending')
 
     await beat(h)
     const after = await api.call('threads.get', { threadId: thread.id })
     expect(after.title).toBe('总结：帮我修一')
-    /* 仍是 auto：omp 总结出来的名字不是「用户定名」，标题栏的样式与可编辑性都不变 */
     expect(after.titleSource).toBe('auto')
 
-    /* 再验一次「新会话的第一句」这条路：没有兜底就没有可回退的标题 */
     const fresh = await api.call('threads.create', { workspaceId: thread.workspaceId })
     expect(fresh.titleSource).toBe('pending')
     await finish()
@@ -104,7 +96,6 @@ describe('自动总结标题的接线（omp 知识 #17）', () => {
   test('T3b 改名不是活动：updatedAt 原样不动', async () => {
     const { api, thread, finish, h } = await started()
     const before = await api.call('threads.get', { threadId: thread.id })
-    /* 时钟走一段，确认 rename 之后读到的仍是旧时刻，而不是「现在」。 */
     await h.clock.advanceAsync(60_000)
     const renamed = await api.call('threads.rename', { threadId: thread.id, title: '只改名字' })
     expect(renamed.updatedAt).toBe(before.updatedAt)
@@ -120,7 +111,6 @@ describe('自动总结标题的接线（omp 知识 #17）', () => {
       seen.push(text)
       return 'omp 起的名字'
     })
-    /* 有名字的线程：describe 会把 autoTitle 关掉，omp 侧一次都不该被调用 */
     await api.call('threads.rename', { threadId: thread.id, title: '定时任务：每日巡检 10-11 08:00' })
     await submit('C4', '跑一遍巡检')
     await beat(h)
@@ -132,10 +122,6 @@ describe('自动总结标题的接线（omp 知识 #17）', () => {
 })
 
 test('T5 守卫：旧会话的迟到事件不许改现在的标题（sessionFile 不匹配）', async () => {
-  /*
-   * 直构 ConversationCore：这条用例要投一条「来自别的会话文件」的事件，而那是会话池
-   * 之外的入口（真实形状是线程被驱逐重开后旧会话迟到）。
-   */
   const db = openDatabase(':memory:')
   for (const m of migrations) db.forModule('conversation').exec(m.sql)
   const dir = await tempDir('conv-title-guard-')
@@ -188,18 +174,15 @@ test('T5 守卫：旧会话的迟到事件不许改现在的标题（sessionFile
     emitUserMessage: () => undefined,
   })
   const row = core.threads.create({ workspaceId: 'ws1' })
-  /* 行上先落一份它自己的会话文件（守卫就是拿它比对迟到的 sessionFile） */
   core.threads.onOpened(row.id, {
     sessionId: 's1',
     sessionFile: 'own.jsonl',
   } as never)
   core.threads.autoTitle(row.id, '第一句')
 
-  /* ① 本会话的名（sessionFile 对得上）→ 替换首句兜底 */
   core.onEvent(row.id, { type: 'sessionTitle', title: '总结出来的名字', source: 'auto', sessionFile: 'own.jsonl' })
   expect(core.threads.row(row.id)?.title).toBe('总结出来的名字')
 
-  /* ② 旧会话迟到的名（sessionFile 对不上）→ 不改 */
   core.onEvent(row.id, {
     type: 'sessionTitle',
     title: '旧会话的名字',
@@ -208,12 +191,10 @@ test('T5 守卫：旧会话的迟到事件不许改现在的标题（sessionFile
   })
   expect(core.threads.row(row.id)?.title).toBe('总结出来的名字')
 
-  /* ③ omp 报回用户定名（`/rename` 命令或 GUI 改名的回声）→ 照抄，来源记 user */
   core.onEvent(row.id, { type: 'sessionTitle', title: '我自己起的', source: 'user', sessionFile: 'own.jsonl' })
   expect(core.threads.row(row.id)?.title).toBe('我自己起的')
   expect(core.threads.row(row.id)?.titleSource).toBe('user')
 
-  /* ④ 定过名之后，自动总结的名不许覆盖；再一次用户定名照样生效 */
   core.onEvent(row.id, { type: 'sessionTitle', title: 'omp 又想改', source: 'auto', sessionFile: 'own.jsonl' })
   expect(core.threads.row(row.id)?.title).toBe('我自己起的')
   core.onEvent(row.id, { type: 'sessionTitle', title: '又改了一次', source: 'user', sessionFile: 'own.jsonl' })

@@ -24,16 +24,10 @@ export interface CheckpointSchedulerDeps {
 }
 
 export interface CheckpointScheduler {
-  /** 轮次结束的收口点。 */
   atTurnEnd(threadId: string): void
-  /** 每个模型步骤结束后的增量点。 */
   atStep(p: { readonly threadId: string; readonly stepId: string }): void
 }
 
-/**
- * 把「什么时候打检查点」从 conversation 的组合根里拆出来：轮次结束与每个步骤结束。
- * 打点失败只记 warn，不挡轮次收口；打点成功再把 checkpoint.created 写进 Journal。
- */
 export function createCheckpointScheduler(d: CheckpointSchedulerDeps): CheckpointScheduler {
   const workspaceRootOf = (threadId: string): string | null => {
     const thread = d.threads.get(threadId)
@@ -63,7 +57,6 @@ export function createCheckpointScheduler(d: CheckpointSchedulerDeps): Checkpoin
     try {
       d.journal.append(threadId, 'main', [event])
     } catch (error) {
-      /* checkpoint 事件没进 journal = 这一轮的回滚能力缺失，按不可恢复错误记 */
       d.logger.error('checkpoint event not journaled', {
         event: 'checkpoint.journal.failed',
         traceId: threadId,

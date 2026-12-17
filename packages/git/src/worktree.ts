@@ -13,11 +13,9 @@ export interface CreateWorktreeOptions {
   readonly repoPath: string
   readonly path: string
   readonly branch: string
-  /** 默认 HEAD */
   readonly base?: string
 }
 
-/** 在用户仓库里建一个隔离 worktree（§14.1 / §14.5）。路径由调用方放在应用数据目录。 */
 export async function createWorktree(o: CreateWorktreeOptions): Promise<Worktree> {
   assertSafeRefName('分支名', o.branch)
   const base = o.base ?? 'HEAD'
@@ -29,7 +27,6 @@ export async function createWorktree(o: CreateWorktreeOptions): Promise<Worktree
   return { path: o.path, branch: o.branch, base }
 }
 
-/** 删除 worktree 目录与它在主仓库里的登记；可选删掉分支。 */
 export async function removeWorktree(input: {
   readonly repoPath: string
   readonly path: string
@@ -59,10 +56,6 @@ export async function listWorktrees(repoPath: string): Promise<readonly Worktree
     .filter((entry): entry is WorktreeEntry => entry !== null)
 }
 
-/**
- * worktree 相对基线的完整补丁（含未跟踪文件：先 `add -A` 再 diff）。
- * 只改这个 worktree 的索引，不提交、不动用户仓库的分支。
- */
 export async function worktreeDiff(input: { readonly path: string; readonly base: string }): Promise<string> {
   assertSafeRefName('基线引用', input.base)
   const git = createGit({ cwd: input.path })
@@ -70,7 +63,6 @@ export async function worktreeDiff(input: { readonly path: string; readonly base
   return (await git.run(['diff', '--no-color', '--binary', input.base], { timeoutMs: 120_000 })).stdout
 }
 
-/** 把 worktree 相对基线的补丁应用到主工作区；冲突返回失败原因，不抛。 */
 export async function applyPatch(input: {
   readonly repoPath: string
   readonly patch: string

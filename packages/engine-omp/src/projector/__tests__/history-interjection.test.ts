@@ -4,11 +4,6 @@ import { lastTurnOrdinal, type OmpMessage, projectHistoryPage } from '../history
 import { LiveProjector } from '../live'
 import { assistant, prompts, T0, toolCall, toolResult, user } from './fixtures/history'
 
-/*
- * R-23：跑着时送进去的人话（插话 / 排队被同一次运行吃掉）重开之后不能拆成新的一轮。
- * 实时那边它落进当前那一轮、只有一张封条；历史这边必须从落了盘的消息里还原成同一个样子。
- */
-
 const iso = (offset: number): string => new Date(T0 + offset).toISOString()
 const done = (message: OmpMessage, completedAt: number): OmpMessage => ({ ...message, completedAt: T0 + completedAt })
 const resultAt = (id: string, content: unknown, at: number): OmpMessage => ({
@@ -16,7 +11,6 @@ const resultAt = (id: string, content: unknown, at: number): OmpMessage => ({
   timestamp: T0 + at,
 })
 
-/** 屏幕上每一轮的形状：人话、轮内依次上屏的帧。实时那条开场用户帧不带 origin、不上屏，不算。 */
 function shape(page: TranscriptPage) {
   return page.items.flatMap((item) =>
     item.kind === 'turn'
@@ -38,7 +32,6 @@ function labelOf(f: Frame): string[] {
   return f.role === 'user' && f.origin === undefined ? [] : [`${f.role}:${f.text}`]
 }
 
-/** 上屏的人话帧（带 origin 的那种） */
 function userFrames(page: TranscriptPage) {
   return page.items.flatMap((item) =>
     item.kind === 'turn'
@@ -53,7 +46,6 @@ function userFrames(page: TranscriptPage) {
   )
 }
 
-/** 截图里那一轮：提问 6 秒后排了一句「快点啊」，1 分 29 秒时同一次运行吃掉它，3 分 2 秒答完 */
 const reported: OmpMessage[] = [
   user('你认为最佳做法是什么？', 0),
   done(toolCall('c1', 'bash', { command: 'sed -n 1,9p a.ts' }, 1_000), 3_000),

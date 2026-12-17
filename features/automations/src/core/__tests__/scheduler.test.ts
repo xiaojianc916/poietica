@@ -66,7 +66,6 @@ describe('scheduler', () => {
     const first = repo.get(automation.id)!
     expect(first.nextRunAt).not.toBeNull()
 
-    /* 上一个运行还没结束（stub 会话不会自己 settle）：不得再启动，但要留一条「跳过」。 */
     clock.advance(MINUTE)
     await scheduler.tick()
     const runs = repo.runs(automation.id, 10)

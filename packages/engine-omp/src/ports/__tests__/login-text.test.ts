@@ -3,7 +3,6 @@ import { getProviderDefinition } from '@oh-my-pi/pi-ai/registry'
 import { loginAuthText, loginProgressText, loginPromptText } from '../login-text'
 import { loginKindOf } from '../omp-ports'
 
-/* 界面上不出现 omp 的英文原文：认得的换中文，进度认不得就不转发，输入提示认不得原样交回（总得让人知道填什么）。 */
 describe('login-text', () => {
   test('进度：认得的换成中文，带次数的保留数字，认不得的返回 null', () => {
     expect(loginProgressText('Waiting for browser authentication...')).toBe('等待在浏览器中完成授权…')
@@ -37,7 +36,6 @@ describe('login-text', () => {
   })
 })
 
-/* 照 omp 真身的登录名单分类：订阅类是账号授权，OpenRouter 这类浏览器换钥匙，其余几十家只是贴 API Key。 */
 describe('loginKindOf', () => {
   test('omp 名单里的典型几家分到对的类', () => {
     const kind = (id: string) => loginKindOf(getProviderDefinition(id) as Parameters<typeof loginKindOf>[0])

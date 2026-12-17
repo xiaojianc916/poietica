@@ -1,22 +1,10 @@
-/**
- * omp SDK 参考文档的行号锚点：核对与刷新（AGENTS.md §11「升级 omp」的第一步）。
- * 文档是 omp 公开面的手抄副本，行号会随 omp 升级整体漂移 —— 漂移是静默的：文档照样能读，
- * 读到的却是旧的（relay 协议的缺陷就是这么漏掉的，refactor-log Q43）。所以文档里不许写死
- * 版本号，行号锚点由本工具按随包那份 omp 现算。默认只核对；`--write` 就地刷新
- * （内容仍要人按 §11 逐项核对）。
- *
- * 用法：bun run tooling/checks/omp-sdk-doc.ts         只核对（由 bun run lint 调用）
- *      bun run tooling/checks/omp-sdk-doc.ts --write  刷新头一行与各块的行号区间
- */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const DOC = path.join(ROOT, 'docs/omp-sdk-reference.md')
 const write = process.argv.includes('--write')
-/** 名字与行号允许的偏差：块里的 `名字:N` 指的是「这一带」，不是精确单行 */
 const LINE_TOLERANCE = 3
-/** 文档头第 3 行写着各包根路径（第 2 行是空行），路径里的版本化目录名由本工具现填 */
 const HEADER_PATH_LINE = 3
 const HEADER_PACKAGES: Readonly<Record<string, string>> = {
   PKGROOT: 'pi-coding-agent',
@@ -26,17 +14,12 @@ const HEADER_PACKAGES: Readonly<Record<string, string>> = {
   COREROOT: 'pi-agent-core',
 }
 
-/** catalog 是版本号唯一的产地（AGENTS.md §11）：.bun 里会留着升级前的旧版本，不能按目录名先到先得 */
 function catalogVersions(): Record<string, string> {
   const raw = readFileSync(path.join(ROOT, 'package.json'), 'utf8')
   const parsed = JSON.parse(raw) as { workspaces?: { catalog?: Record<string, string> } }
   return parsed.workspaces?.catalog ?? {}
 }
 
-/**
- * 包版本：四个直接依赖看 catalog；`pi-agent-core` 是随 pi-coding-agent 进来的传递依赖，
- * 按已解析包（先 PKGROOT）的 dependencies 里那个精确版本走。
- */
 function versionOf(name: string, catalog: Record<string, string>, roots: Record<string, string>): string | undefined {
   const direct = catalog[`@oh-my-pi/${name}`]
   if (direct !== undefined) return direct
@@ -50,13 +33,11 @@ function versionOf(name: string, catalog: Record<string, string>, roots: Record<
   return undefined
 }
 
-/** 包根：bunfig 用 isolated linker，omp 装在自己的 node_modules 下，只有 .bun 目录能按名字找到 */
 function ompRoots(): Record<string, string> {
   const bunRoot = path.join(ROOT, 'node_modules/.bun')
   const catalog = catalogVersions()
   const find = (name: string, version: string | undefined): string => {
     if (version === undefined) return ''
-    /* 带 scripts 的包目录名会多一段 `+<hash>`，版本段之后要么结束、要么紧跟 `+` */
     const prefix = `@oh-my-pi+${name}@${version}`
     for (const dir of readdirSync(bunRoot)) {
       if (dir !== prefix && !dir.startsWith(`${prefix}+`)) continue
@@ -73,10 +54,8 @@ function ompRoots(): Record<string, string> {
 }
 
 interface Block {
-  /** 文档里的行号（1 起），指向 `// from:` 那一行 */
   readonly line: number
   readonly header: string
-  /** 头上的后续注释行（折行的情况）与正文 */
   readonly body: readonly string[]
 }
 
@@ -95,12 +74,10 @@ function parseBlocks(doc: readonly string[]): Block[] {
 interface Anchor {
   readonly root: string
   readonly rel: string
-  /** 头一行里第一个区间 token 在字符串中的位置，刷新时原地替换 */
   readonly tokenStart: number
   readonly tokenEnd: number
 }
 
-/** `// from: ROOT/rel:12-30 …` → 根、相对路径与第一个区间 token 的位置 */
 function parseHeader(header: string): Anchor | null {
   const m = header.match(/^\/\/ from:\s+([A-Z]*ROOT\/)?([^\s:()]+)/)
   if (m === null || m[2] === undefined) return null
@@ -114,7 +91,6 @@ function parseHeader(header: string): Anchor | null {
 
 const squash = (line: string): string => line.replace(/\s+/g, ' ').trim()
 
-/** 去掉整行注释：文档里抄的是声明本身，源文件里夹着 JSDoc/行注释 */
 const isComment = (line: string): boolean => {
   const t = line.trim()
   return t.startsWith('//') || t.startsWith('/*') || t.startsWith('*')
@@ -122,16 +98,12 @@ const isComment = (line: string): boolean => {
 
 interface SourceView {
   readonly lines: readonly string[]
-  /** 只留声明行、压成一行：文档把折行并成一行，逐行比会找不到 */
   readonly flat: string
-  /** flat 里第 i 个字符属于源文件哪一行（1 起） */
   readonly lineAt: readonly number[]
-  /** 同上，但把标点两侧的空白也去掉：文档把 `f(\n  a,\n  b)` 并成 `f(a, b)` 时括号后才不会多个空格 */
   readonly tight: string
   readonly tightLineAt: readonly number[]
 }
 
-/** 标点两侧的空白统一去掉；比 `flat` 再宽一档，用来接住「并成一行」造成的空白差异 */
 const tighten = (text: string): string => text.replace(/\s*([(),;:{}[\]<>=])\s*/g, '$1')
 
 function makeSourceView(text: string): SourceView {
@@ -152,7 +124,6 @@ function makeSourceView(text: string): SourceView {
   return { lines, flat, lineAt, tight, tightLineAt }
 }
 
-/** 引用行在源文件里的行号：带省略号的比前缀；先按压平文本，再退一步按去空白标点的文本 */
 function lineOf(view: SourceView, quoted: string): number | null {
   const target = squash(quoted)
   if (target.length === 0 || target.startsWith('//') || target.startsWith('…')) return null
@@ -167,7 +138,6 @@ function lineOf(view: SourceView, quoted: string): number | null {
   return null
 }
 
-/** 一行里括号的净变化：声明跨行时用它判断语句还没结束 */
 function bracketDelta(line: string): number {
   let depth = 0
   for (const ch of line) {
@@ -177,10 +147,6 @@ function bracketDelta(line: string): number {
   return depth
 }
 
-/**
- * 一条声明在源文件里覆盖到的最后一行：块头写的是「这一段」——
- * `dist/types/…d.ts:12-30` 这类区间指的是整条声明，不是其中一行。
- */
 function statementEnd(lines: readonly string[], start: number): number {
   let depth = 0
   for (let i = start - 1; i < lines.length; i++) {
@@ -192,7 +158,6 @@ function statementEnd(lines: readonly string[], start: number): number {
   return start
 }
 
-/** 块内引用的最小-最大行号：拿不到任何一行的块不刷新（例如「整个文件」那一类） */
 function spanOf(view: SourceView, body: readonly string[]): [number, number] | null {
   const hits = body.map((l) => lineOf(view, l)).filter((n): n is number => n !== null)
   if (hits.length === 0) return null
@@ -228,7 +193,6 @@ function makeCache(roots: Record<string, string>): FileCache {
   }
 }
 
-/** 一个 `名字:N` 锚点：`from` 是它所在的 `// from:` 头（没有就按 PKGROOT 猜） */
 interface InlineRef {
   readonly line: number
   readonly name: string
@@ -237,7 +201,6 @@ interface InlineRef {
   readonly rel: string
 }
 
-/** 文档正文里的全部 `名字:N` 锚点；块头自己那一行也是锚点（`discoverAuthStorage:415` 这种） */
 function collectInlineRefs(doc: readonly string[]): InlineRef[] {
   const out: InlineRef[] = []
   let context: { root: string; rel: string } | null = null
@@ -255,7 +218,6 @@ function collectInlineRefs(doc: readonly string[]): InlineRef[] {
   return out
 }
 
-/** 声明形态的行：`名字` 出现在这些行上才算「它在这一行」 */
 function declarationPatterns(name: string): RegExp[] {
   return [
     new RegExp(`^\\s*(?:export\\s+)?(?:declare\\s+)?(?:async\\s+)?function\\s+${name}\\b`),
@@ -267,10 +229,6 @@ function declarationPatterns(name: string): RegExp[] {
   ]
 }
 
-/**
- * 名字在本文件里的行号：优先声明行（文档的约定是「声明在第几行」），
- * 同一档里取离文档写的行号最近的一处 —— 注释里提到同名符号的行不算。
- */
 function lineOfName(view: SourceView, name: string, claimed: number): number | null {
   const patterns = declarationPatterns(name)
   const declared: number[] = []
@@ -285,21 +243,14 @@ function lineOfName(view: SourceView, name: string, claimed: number): number | n
   return pool.reduce((best, n) => (Math.abs(n - claimed) < Math.abs(best - claimed) ? n : best), pool[0] ?? 0)
 }
 
-/** 行内出现的源文件路径：一行可能同时说两个文件（`Full export list of UTILSROOT/src/x.ts: …`） */
 const FILE_TOKEN = /(?:[A-Z]*ROOT\/)?((?:src|dist|packages)\/[A-Za-z0-9_./+-]+\.(?:ts|tsx|json|js))/g
 
-/**
- * 这一行的锚点归哪一份文件：行自己点了名就以它为准（相对包根），否则用块的 `// from:` 文件。
- * 归属错了会拿 A 文件的形状去改 B 文件的行号 —— 比不刷新更糟。
- */
 function fileForLine(text: string, fallback: string): string {
   const named = [...text.matchAll(FILE_TOKEN)].map((m) => m[1]).filter((f): f is string => f !== undefined)
   return named.find((f) => !f.endsWith(fallback) && !fallback.endsWith(f)) ?? fallback
 }
 
-/** 块内逐行核对正文：对不上的行就是**内容**漂移（不只是行号），要人按 §11 看 */
 function checkQuotedLines(block: Block, view: SourceView, rel: string, findings: Finding[]): void {
-  // 空行与注释行不算正文：块头自己可能折行（`// from: …` 的续行），文档也允许留白
   for (const [offset, quoted] of block.body.entries()) {
     const text = quoted.trim()
     if (text.length === 0 || text.startsWith('//') || text.startsWith('…')) continue
@@ -311,7 +262,6 @@ function checkQuotedLines(block: Block, view: SourceView, rel: string, findings:
   }
 }
 
-/** 逐个块核对（或刷新）行号：`--write` 时返回到手的新头一行 */
 function processBlocks(doc: readonly string[], findings: Finding[], cache: FileCache): Map<number, string> {
   const rewritten = new Map<number, string>()
   const seenMissing = new Set<string>()
@@ -331,7 +281,7 @@ function processBlocks(doc: readonly string[], findings: Finding[], cache: FileC
       }
       continue
     }
-    if (anchor.tokenStart < 0) continue // 「整个文件」这类没有区间，跳过
+    if (anchor.tokenStart < 0) continue
     checkQuotedLines(block, view, anchor.rel, findings)
     const span = spanOf(view, block.body)
     if (span === null) {
@@ -349,7 +299,6 @@ function processBlocks(doc: readonly string[], findings: Finding[], cache: FileC
   return rewritten
 }
 
-/** 全部 `名字:N` 锚点：名字必须在同一份源文件里，行号要对得上（`--write` 时一并刷新） */
 function checkInlineRefs(
   doc: readonly string[],
   findings: Finding[],
@@ -370,26 +319,19 @@ function checkInlineRefs(
     }
     checked++
     if (Math.abs(actual - ref.number) <= LINE_TOLERANCE) continue
-    // 同一行上可能有多个锚点：每次都在「已经改过的样子」上再改一处
     rewrite(ref.line, (old) => old.replace(new RegExp(`(\`${ref.name}:)${ref.number}(?=\`)`), `$1${actual}`))
     findings.push({ at, detail: `\`${ref.name}:${ref.number}\` 实际在 ${rel}:${actual}` })
   }
   return checked
 }
 
-/**
- * 文档头：第一行的版本、第三行的包根路径都按随包那份 omp 现填（第二行是空行）。
- * 版本号只有 catalog 一个产地 —— 版本化目录名从 roots 的真路径现推，不写死字面量。
- */
 function headerLines(doc: readonly string[], roots: Record<string, string>, version: string): Map<number, string> {
   const fresh = new Map<number, string>()
   const first = doc[0] ?? ''
   const freshFirst = first.replace(/^(# @oh-my-pi\/pi-coding-agent )\S+( —)/, `$1${version}$2`)
   if (freshFirst !== first) fresh.set(1, freshFirst)
   const pathLine = doc[HEADER_PATH_LINE - 1] ?? ''
-  // 包根形如 …/.bun/@oh-my-pi+pi-ai@<版本>/node_modules/@oh-my-pi/pi-ai：往上数是「包名 / node_modules / 版本化目录」
   const versionedDir = (pkgRoot: string): string => path.basename(path.dirname(path.dirname(path.dirname(pkgRoot))))
-  // 路径里写的只是 `@oh-my-pi+<包>@<版本>` 的版本段，前面的 `@oh-my-pi+<包>@` 原样留着
   const versionSegment = (dir: string): string => dir.replace(/^@oh-my-pi\+[^@]+@/, '')
   let freshPath = pathLine
   for (const [token, pkg] of Object.entries(HEADER_PACKAGES)) {
@@ -429,7 +371,6 @@ const original = readFileSync(DOC, 'utf8')
 const lines = original.split('\n')
 const installed = readPackageVersion(packageRoot)
 const findings: Finding[] = []
-// 文档行号（1 起）→ 到手的新内容：块头、块内 `名字:N`、文档头都写这一张表
 const updated = new Map<number, string>()
 const cache = makeCache(roots)
 const rewritten = processBlocks(lines, findings, cache)
@@ -440,7 +381,6 @@ const inlineChecked = checkInlineRefs(lines, findings, cache, (line, edit) => {
 })
 for (const [line, text] of headerLines(lines, roots, installed)) updated.set(line, text)
 
-// 同一行可能既要换行号又要换文档头：同一张表按「后写覆盖」合并即可
 const finalLines = lines.map((text, index) => updated.get(index + 1) ?? text)
 const headerTouched = updated.has(1) || updated.has(HEADER_PATH_LINE)
 

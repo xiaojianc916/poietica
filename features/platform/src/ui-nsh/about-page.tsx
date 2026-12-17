@@ -11,14 +11,6 @@ import {
 } from '@poietica/design-system/nsh'
 import { appInfo, Clipboard, effect, signal, Text, View } from 'nsh'
 
-/*
- * 关于页（照 platform 的 about-page.tsx）：
- * 版本卡（名称 + Version + 一句构建说明）、四条架构原则（01–04 竖排）、明细表（桌面运行时 / 设置存储 / 软件目录 / Agent 引擎）、
- * 「诊断」组（复制诊断信息 / 打开数据文件夹）。
- *
- * 「诊断与更新」组由装配层注入偏好读写（原版由 update 功能贡献到关于页），位置在明细表之后、诊断组之前。
- */
-
 export interface AboutCore {
   request<T>(method: string, params?: unknown): Promise<T>
 }
@@ -37,7 +29,6 @@ export interface AboutPageProps {
   readonly coreState: string
   readonly coreAttempt: number
   readonly dataRoot: string
-  /** 软件更新的开关：取值函数保证偏好刚读回或刚写入时开关跟着变。 */
   readonly updates?: {
     readonly autoCheck: () => boolean
     readonly onAutoCheckChange: (checked: boolean) => void

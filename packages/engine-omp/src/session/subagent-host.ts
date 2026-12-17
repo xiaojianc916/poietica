@@ -8,15 +8,6 @@ import { isSubagentChannelId } from '../projector/agent-refs'
 import type { OmpMessage } from '../projector/history'
 import { SubagentChannels } from './subagent-channels'
 
-/*
- * 子代理的宿主面：通道（实时 + 整页）、停止、引导。**全走 omp 自己给 RPC 宿主的那几条路**，不自己拼：
- * 名册与会话文件走 `RpcSubagentRegistry`（它自己订生命周期 / 进度帧，记住已结束子代理的会话文件）；
- * 停止走 `handleRpcCancelSubagent`（先立墓碑再 abort，父轮收下的是「被停了」，不会把半截结果当成功）；
- * 引导走 `handleRpcSteerSubagent`（Agent Hub 聊天同一条路，这句话记进子代理自己的会话）。
- * 自己拿 AgentRegistry 找会话再 abort / prompt，就绕过了归属校验（同名子代理可能属于别的会话）与墓碑。
- */
-
-/** omp 的 EventBus 面（会话自己那一条 subagentEventBus；按结构收窄） */
 export interface SubagentBus {
   on(channel: string, listener: (data: unknown) => void): () => void
 }
@@ -26,7 +17,6 @@ export interface SubagentHostOptions {
   readonly now: () => number
   readonly logger: Logger
   readonly emit: (agentId: string, events: readonly AgentEvent[]) => void
-  /** 会话的 artifacts 目录：名册里没有（Core 重启前的旧子代理）时按 omp 的布局 `<dir>/<id>.jsonl` 找会话文件 */
   readonly artifactsDir: () => string | null
 }
 
@@ -39,13 +29,11 @@ export interface SubagentHost {
 
 type RegistryBus = ConstructorParameters<typeof RpcSubagentRegistry>[0]
 
-/** RPC 处理函数所在的模块很重（整个 RPC 宿主）：只在真的停 / 引导时才加载 */
 async function rpcHandlers(): Promise<typeof import('@oh-my-pi/pi-coding-agent/modes/rpc/rpc-mode')> {
   return await import('@oh-my-pi/pi-coding-agent/modes/rpc/rpc-mode')
 }
 
 export function createSubagentHost(o: SubagentHostOptions): SubagentHost {
-  /* 名册只用来查会话文件与归属；它不往外发帧（订阅档位留在 off） */
   const registry = new RpcSubagentRegistry(o.bus as unknown as RegistryBus, () => undefined)
 
   const sessionFileOf = (agentId: string): string | null => {

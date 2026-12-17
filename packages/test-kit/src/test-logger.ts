@@ -7,15 +7,10 @@ export interface TestLogRecord {
 }
 
 export interface TestLogger extends Logger {
-  /** 本 logger 及其全部 child 写出的记录（共享同一个数组） */
   readonly records: TestLogRecord[]
   at(level: LogLevel): TestLogRecord[]
 }
 
-/**
- * 收集日志而不输出。默认不打印；设置环境变量 POIETICA_TEST_LOG=1 时同时打印到控制台（排查失败用例）。
- * console 是测试环境的唯一输出通道，这个文件在 biome.json 里按精确路径豁免 noConsole。
- */
 export function createTestLogger(): TestLogger {
   const records: TestLogRecord[] = []
   const verbose = process.env.POIETICA_TEST_LOG === '1'

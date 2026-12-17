@@ -1,10 +1,8 @@
 import type { Clock } from '@poietica/foundation'
 import type { Database } from '@poietica/storage-sqlite'
 
-/** 外部副作用去重：同一 (scope, key) 只记一次结果，重试时直接读回。 */
 export interface IdempotencyService {
   get<T = unknown>(scope: string, key: string): T | null
-  /** 已存在则保留旧结果并返回 false；否则写入并返回 true。 */
   remember(scope: string, key: string, result: unknown, ttlMs?: number): boolean
   forget(scope: string, key: string): void
 }

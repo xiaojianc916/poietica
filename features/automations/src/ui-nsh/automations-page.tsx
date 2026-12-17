@@ -8,24 +8,11 @@ import type { AutomationTemplateView } from './templates'
 
 export type { AutomationRunView, AutomationView } from './automation-view'
 
-/** 外层（对话页头的「创建定时任务」或工具卡的「打开任务」）送进来的一次打开请求；id 递增，避免同一份草稿重开。 */
 export interface AutomationOpenRequest {
   readonly id: number
-  /** 新建时带进来的预填草稿；打开已有任务时为 null。 */
   readonly draft: AutomationDraftView | null
-  /** 打开已有的某个任务；缺席 / null 表示新建（用 draft）。 */
   readonly automationId?: string | null
 }
-
-/*
- * 自动化页：列表与编辑器两面（原版是同一组件里的 list / editor 内部状态，新架构是两个路由面）。
- *
- * 列表：768 居中、pt-40 pb-64 px-32、30 号标题 + 12/20 说明（照 automations-surface）。
- * 编辑器自己带滚动与面包屑，外壳只给一面。
- *
- * 开哪一面由这一页自己记：nsh 外壳的 surface 只有 'automations' 一个值，编辑器是它的下一层。
- * 组件只跑一次，所以 `screen()` 只在 JSX 绑定里读 —— 顶层的 `if` 会把整页冻在首帧。
- */
 
 export interface AutomationsPageProps {
   readonly session: AutomationsSession
@@ -33,9 +20,7 @@ export interface AutomationsPageProps {
   readonly activeWorkspaceId: string | null
   readonly onOpenThread: (threadId: string) => void
   readonly onAddWorkspace: () => void
-  /** 带预填草稿的打开请求；取值函数才是响应式的（组件体只跑一次）。 */
   readonly request?: () => AutomationOpenRequest | null
-  /** 请求已消费：外层清掉信号，离开再回来不重复弹编辑器。 */
   readonly onRequestConsumed?: (id: number) => void
 }
 
@@ -43,7 +28,6 @@ type Screen = { readonly kind: 'list' } | { readonly kind: 'edit'; readonly auto
 
 export function AutomationsPage(props: AutomationsPageProps) {
   const screen = signal<Screen>({ kind: 'list' })
-  /* 模板 / 新建带过来的草稿：编辑器按 id 变化读一次，读完就清（原版 store.pendingDraft 的同一条规矩）。 */
   const pendingDraft = signal<AutomationDraftView | null>(null)
   const editingId = signal<string | null>(null)
 
@@ -78,7 +62,6 @@ export function AutomationsPage(props: AutomationsPageProps) {
     })
   }
 
-  /* 对话页头「创建定时任务」/ 工具卡「打开任务」：外层把预填草稿或任务号送进来，这里只负责进对应编辑面。 */
   let handledRequest = 0
   effect(() => {
     const request = props.request?.() ?? null

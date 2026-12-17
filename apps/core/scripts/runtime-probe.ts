@@ -1,7 +1,3 @@
-/*
- * P3 进程边界探针：直接启动 Core 可执行文件的 runtime 模式，走 ARP 握手、开会话、冷读、关会话。
- * 不经过 Core 主进程；用来证明 omp Worker 能在独立进程里被拉起与调用。
- */
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'

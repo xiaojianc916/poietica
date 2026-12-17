@@ -26,7 +26,6 @@ export interface TimelineCatchUp {
   readonly complete: boolean
 }
 
-/** 进程内时间线通道：每 (threadId, agentId) 一条，epoch 跨进程不重复。 */
 export interface TimelineService extends Disposable {
   configure(sink: TimelineSink): void
   has(threadId: string, agentId: string): boolean

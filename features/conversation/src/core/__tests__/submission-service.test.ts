@@ -19,13 +19,6 @@ import { openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, fakeClock, waitFor } from '@poietica/test-kit'
 import { migrations } from '../migrations'
 
-/*
- * R-08-2：`turnId → clientTurnId` 的查询缓存。
- *
- * 判据是「同一 turn 连续 100 次 upsert，findByTurnId 被调用 ≤ 1 次」—— 直接数仓储的调用，
- * 不绕 UI，因为这个缺陷就在服务与仓储之间。
- */
-
 function serviceOf(
   overrides: {
     readonly session?: (submits: SubmitInput[]) => EngineSession
@@ -41,9 +34,6 @@ function serviceOf(
 } {
   const db = openDatabase(':memory:')
   for (const m of migrations) db.forModule('conversation').exec(m.sql)
-  /* 提交表有指向 thread 的外键：先把那一行补上（测试不走 thread-service） */
-  /* 提交表有指向 thread 的外键：先把那几行补上（测试不走 thread-service）。t2 在同一条工作区里，
-     租约用例要靠它演「另一条对话正在写」。 */
   db.forModule('conversation')
     .prepare(
       `INSERT INTO conversation_threads (id, workspace_id, title, title_source, posture, origin, pinned, archived, created_at, updated_at)
@@ -102,18 +92,11 @@ function rowOf(clientTurnId: string, turnId: string | null): SubmissionRow {
   }
 }
 
-/**
- * 一根只记账的假会话：`state()` 由测试点名，`submit` 收下这一条输入。
- *
- * 交付本身要按会话状态决定投递档（R-08-5），所以这里必须能给「忙」与「空闲」两档 ——
- * FakeEngine 一 submit 就忙，造不出「交一条 followUp 时会话还空着」这一刻。
- */
 function fakeSession(submits: SubmitInput[], busy = false): EngineSession {
   let live = busy
   return {
     sessionId: 's1',
     sessionFile: 's1.jsonl',
-    /* 真引擎的 submit 在返回前就把会话推成 running（OmpSession 同序）：这里照做 */
     state: () => (live ? 'running' : 'idle'),
     isBusy: () => live,
     submit: async (input: SubmitInput) => {
@@ -134,12 +117,6 @@ describe('turn 号映射', () => {
   })
 })
 
-/*
- * R-08-5：omp 的插话 / 排队队列住进程内存里，Core 崩溃就没了。
- *
- * 从前 recoverOnStart 只收 `pending`：排过队的那条停在库里的 `queued`，界面既不画队列
- * （队列已经不存在了）也不画那条提交（`queued` 不进时间线）——用户完全不知道自己排的话没了。
- */
 describe('提交的来历：定时任务投的那段话不参与起名', () => {
   test('automation 的提交不调 autoTitle；人打的那句照旧', () => {
     const titles: string[] = []
@@ -213,10 +190,8 @@ describe('R-08-5 重启后排队的话不再静默丢失', () => {
 
     expect(repo.get('c1')?.status).toBe('failed')
     expect(repo.get('c1')?.error?.code).toBe('conversation.core_restarted')
-    /* 落库的是那句中文，不是码 —— 任务运行记录直接拿它拼「没能开始运行：…」 */
     expect(repo.get('c1')?.error?.message).toBe('Core 已重启，这条消息没有发出')
     expect(repo.get('c2')?.status).toBe('failed')
-    /* 真实轮次照旧：它已经开出来了，收掉它等于把界面上那一轮也划掉 */
     expect(repo.get('c3')?.status).toBe('started')
     expect(failures).toEqual([
       { clientTurnId: 'c1', deliverAs: 'followUp', code: 'conversation.core_restarted' },
@@ -235,14 +210,9 @@ describe('R-08-5 重启后排队的话不再静默丢失', () => {
     })
 
     service.retry('c1')
-    /* 交接是后台的一趟（车道 → 取会话 → 提交）：等它跑到终点 */
     await waitFor(() => submits.length > 0)
 
     expect(submits.map((input) => input.deliverAs)).toEqual(['turn'])
-    /*
-     * 交给 omp 的就是一条新一轮：提交停在 pending 等真实 turn 来认领（认领时才进 started）。
-     * 记成 queued 就反了 —— 那是一条已经开跑的轮，标成排队界面就再也画不出它。
-     */
     expect(repo.get('c1')?.status).toBe('pending')
   })
 
@@ -281,10 +251,6 @@ describe('R-08-5 重启后排队的话不再静默丢失', () => {
   })
 })
 
-/*
- * R-20-1：排队项要有结局。之前 `queued` 永远停着，下次 Core 启动全部被改成 failed / core_restarted，
- * 旧对话凭空冒出「提交未完成；请先核对会话。」与「取回文字」。
- */
 describe('R-20-1 排队项收口', () => {
   async function queuedOne(
     over: { removed?: string[]; failures?: { clientTurnId: string; deliverAs: string; code: string }[] } = {},
@@ -308,7 +274,6 @@ describe('R-20-1 排队项收口', () => {
     const { service, repo } = serviceOf({
       session: () => ({
         ...fakeSession(submits, false),
-        /* ARP 事件可能晚于 submit 响应到达：这一刻 Core 看到的 state 仍是 idle */
         submit: async (input: SubmitInput) => {
           submits.push(input)
         },
@@ -392,7 +357,6 @@ describe('R-20-1 排队项收口', () => {
           isBusy: () => true,
           submit: async (input: SubmitInput) => {
             submits.push(input)
-            /* 引擎在 submit 返回前就报了送达（omp 的 queue_update 抢在前面） */
             service.settleQueued('t1', input.ref!, 'delivered')
           },
         }) as unknown as EngineSession,
@@ -440,10 +404,6 @@ describe('R-20-1 排队项收口', () => {
   })
 })
 
-/*
- * 排队项的上下文回执（第一阶段 R1）：插话 / 排队交给 omp 之后被丢弃，提供方要把「已交出」退回去，
- * 下一句再交一次；submit 还没返回结局就先到了，按结局算，不先记已交再撤。
- */
 describe('排队项的上下文回执', () => {
   function receipts(): { readonly log: string[]; readonly collect: (threadId: string) => CollectedContext } {
     const log: string[] = []
@@ -500,7 +460,6 @@ describe('排队项的上下文回执', () => {
             isBusy: () => true,
             submit: async (input: SubmitInput) => {
               submits.push(input)
-              /* omp 的 queue_update 抢在 submit 返回之前 */
               service.settleQueued('t1', input.ref!, outcome)
             },
           }) as unknown as EngineSession,
@@ -520,12 +479,6 @@ describe('排队项的上下文回执', () => {
   })
 })
 
-/*
- * R1 残留清理：排队上下文不能活过「这一条再也不会送达」的收口。
- *
- * 这些路径原先只改库 / 删行，queuedContexts 仍按 clientTurnId 挂着：Core 长期运行会只增不减，
- * 已经记过「已交」的那一笔也再没人撤销。下面逐条钉住「条目被摘掉、回执不重复」。
- */
 describe('R1 排队上下文在失败路径收口', () => {
   interface DebugQueuedEntry {
     readonly threadId: string
@@ -534,11 +487,6 @@ describe('R1 排队上下文在失败路径收口', () => {
     readonly settled: null
   }
 
-  /*
-   * settleUnstarted / cancelUnhanded / supersedeFailed / discard 的正常入口都先把行改成 failed，
-   * 旧代码在这里不可能留下条目 —— 只有历史泄漏（或别的收口路径漏删）才会出现。为了把这几条出口
-   * 单独钉住，测试直接种一条「已交、等结局」的残留；行为与真实的 QueuedContext 同形。
-   */
   function seedQueuedContext(
     service: SubmissionService,
     clientTurnId: string,
@@ -559,7 +507,6 @@ describe('R1 排队上下文在失败路径收口', () => {
     })
   }
 
-  /** 可切换忙 / 闲的会话：第一句排队，重试时可换成直接开轮 */
   function switchableSession(submits: SubmitInput[]): { readonly session: EngineSession; idle(): void } {
     let live: 'idle' | 'running' = 'running'
     const session = {
@@ -580,12 +527,10 @@ describe('R1 排队上下文在失败路径收口', () => {
     }
   }
 
-  /** 交接车道是否还在跑：cancelUnhanded 只认「已经不在 handed 里」的 pending，必须等这趟收尾 */
   function laneActive(service: SubmissionService, threadId: string): boolean {
     return (service as unknown as { lanes: Map<string, unknown> }).lanes.has(threadId)
   }
 
-  /** 走一遍真实交接：提交停在 queued，上下文已记「已交」 */
   async function queuedWithContext() {
     const log: string[] = []
     const submits: SubmitInput[] = []
@@ -610,10 +555,6 @@ describe('R1 排队上下文在失败路径收口', () => {
     return { ...ctx, submits, control, log }
   }
 
-  /*
-   * 交出一轮、引擎收下但还没产出 turn：行停在 pending，pendingTurn 已登记，handed 已收尾。
-   * settleUnstarted / cancelUnhanded 的真实前提就是这样。
-   */
   async function pendingTurn() {
     const submits: SubmitInput[] = []
     let live: 'idle' | 'running' = 'idle'
@@ -694,7 +635,6 @@ describe('R1 排队上下文在失败路径收口', () => {
 
     expect(repo.get('c1')?.status).toBe('failed')
     expect(repo.get('c1')?.error?.code).toBe('conversation.submit_cancelled')
-    /* 码不是给人看的话：落库的 remarks 必须是那句中文（任务运行记录直接拿它拼）。 */
     expect(repo.get('c1')?.error?.message).toBe('这句话已停止')
     expect(service.has('t1')).toBe(false)
     expect(log).toEqual(['undelivered'])
@@ -725,7 +665,6 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    /* 新的一句交接失败也不影响上一步：这里等车道收尾，好让 has 只看冻结后的状态 */
     await waitFor(() => repo.get('c1')?.status === 'failed' && !laneActive(service, 't1'))
 
     expect(repo.get('c0')).toBeNull()
@@ -784,12 +723,6 @@ describe('R1 排队上下文在失败路径收口', () => {
     expect(submits).toHaveLength(1)
   })
 
-  /*
-   * §14.4 只限**并发写**，不判死这一句。真实故障（2026-11-16）：完全访问的旧对话还在跑时，
-   * 三种档位（只读 / 请求批准 / 帮我批准）各新开一条对话发一句话 —— 三句全部当场收成
-   * `workspaces.write_busy`，既没交给引擎（屏幕上没有回复、没有时间线），又只剩一条
-   * 「提交未完成；请先核对会话。」的横幅。租约冲突必须是**排队**，不是终点。
-   */
   function leaseFixture() {
     let holder: string | null = null
     let nextId = 0
@@ -809,10 +742,6 @@ describe('R1 排队上下文在失败路径收口', () => {
     return { lease, released, holder: () => holder }
   }
 
-  /**
-   * 这条工作区此刻由 t2 的写轮持有（真路径：t2 自己提交、拿到租约、轮次还没收口）。
-   * `submits` 由 session 工厂交回来的那一个数组接上 —— 服务内部的记账表才是唯一事实。
-   */
   async function busyWorkspace(clock?: Clock) {
     const fixture = leaseFixture()
     const failures: { clientTurnId: string; deliverAs: string; code: string }[] = []
@@ -849,13 +778,11 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    /* 还没腾出来：既没失败、也没交给引擎 —— 从前就是在这里被当场收成 write_busy */
     await Bun.sleep(20)
     expect(ctx.failures).toEqual([])
     expect(ctx.submits.map((entry) => entry.text)).toEqual(['另一条对话正在写'])
     expect(ctx.repo.get('c1')?.status).toBe('pending')
 
-    /* t2 那一轮收口：租约释放，等着的这一句自己往下走 */
     ctx.service.releaseWriteLease('t2')
     await waitFor(() => ctx.submits.length === 2)
 
@@ -899,7 +826,6 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    /* 先让交接车道跑到「在等租约」（那时才登记兜底节拍），再把假时钟推过超时 */
     await Bun.sleep(20)
     await clock.advanceAsync(LEASE_WAIT_TIMEOUT_MS + LEASE_WAIT_POLL_MS * 2)
     await waitFor(() => ctx.failures.length === 1)

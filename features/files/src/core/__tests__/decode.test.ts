@@ -37,7 +37,6 @@ describe('decodeText', () => {
   })
 
   test('不是 UTF-8 的 8 位编码：宽松解码并标 lossy', () => {
-    /* 「中文」的 GBK 字节 */
     const decoded = decodeText(new Uint8Array([0xd6, 0xd0, 0xce, 0xc4]), false)
     expect(decoded?.encoding).toBe('lossy')
     expect(decoded?.text).toContain('\uFFFD')

@@ -117,11 +117,11 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     const [a] = await service.importPaths([src])
     const file = contentPath(dir, a!.sha256)
 
-    clock.advance(SWEEP_GRACE_MS - 3_600_000) // 23 小时
+    clock.advance(SWEEP_GRACE_MS - 3_600_000)
     expect(await service.sweep()).toEqual({ items: 0, files: 0 })
     expect(fs.existsSync(file)).toBe(true)
 
-    clock.advance(2 * 3_600_000) // 累计 25 小时
+    clock.advance(2 * 3_600_000)
     const swept = await service.sweep()
     expect(swept).toEqual({ items: 1, files: 1 })
     expect(fs.existsSync(file)).toBe(false)
@@ -157,8 +157,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     await root.dispose()
   })
 
-  /* 整体替换与复制引用（草稿 / 分支两条路的底盘）。这四条判据全部落在「回收」这个观察点上：引用登记得对不对，最终只由「25 小时后的 sweep
-   * 里它还在不在」说话。 */
   test('R-07 T1 replaceOwner 之后只留点名的那些；25 小时后其余被回收', async () => {
     const { service, clock, root, dir, db } = await make()
     const src = path.join(root.path, 'a.txt')
@@ -258,15 +256,11 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     fs.writeFileSync(good, 'hello')
     const err = await service.importPaths([good, path.join(root.path, 'missing.txt')]).catch((e: unknown) => e)
     expect((err as AppError).code).toBe('attachments.unreadable')
-    /* 以前第一个文件已经 insertItem，异常把返回值一起丢了 → 那行没人引用，只能等 24 小时后的 sweep。 */
     expect(repo.unreferencedItems(Number.MAX_SAFE_INTEGER)).toEqual([])
     db.close()
     await root.dispose()
   })
 
-  /* sweep 与「同内容导入」的竞态。sweep 先删表、再 `await rm(文件)`；这个 await 期间导入同一内容会走「目标已存在」的去重分支（只补表行、
-   * 不碰盘），随后 sweep 的 rm 把文件删掉 —— 新的 item 从此指向一个不存在的文件。服务内加了串行互斥：导入排到 sweep 之后，那时文件确实
-   * 没了，它走正常落盘分支。假 rm 用手动 resolve 的 Promise 把「删到一半」这一刻钉住。 */
   test('R-08-13 sweep 删文件期间导入同内容：导入排到 sweep 之后，文件最终存在', async () => {
     const db = openDatabase(':memory:')
     for (const m of migrations) db.forModule('attachments').exec(m.sql!)
@@ -299,8 +293,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     const sweeping = service.sweep()
     while (!removeStarted) await new Promise((resolve) => setTimeout(resolve, 0))
 
-    /* rm 还挂着时导入必须**排队**：判据是它在 sweep 结束前不能完成。旧代码里导入不受互斥保护，这段时间足够它走完「看盘 → 去重 → 记表」
-     * 一整趟。 */
     const importing = service.importPaths([src])
     let importedEarly = false
     void importing.then(() => {

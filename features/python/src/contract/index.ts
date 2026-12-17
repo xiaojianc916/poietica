@@ -24,7 +24,6 @@ export const pythonContract = defineContract({
       owner: 'core',
       params: empty,
       result: PythonStatus,
-      /* 下载 36 MB 安装包并静默安装：慢网络下 5 分钟不够。互斥在 core 里，重复调用只会拿回当前状态。 */
       timeoutMs: 900_000,
       description: '安装或升级系统 Python（幂等）',
     }),

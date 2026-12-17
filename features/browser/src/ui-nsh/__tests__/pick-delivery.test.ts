@@ -7,10 +7,6 @@ import {
   pickedReportName,
 } from '../pick-delivery'
 
-/*
- * 拾取结果 → 草稿的 NSH 版本：报告入库、评论追加正文、send 清正文并发送；失败只提示一次。
- */
-
 const picked = (over: Partial<PickedElementView> = {}): PickedElementView => ({
   url: 'https://example.com/',
   submission: 'attach',

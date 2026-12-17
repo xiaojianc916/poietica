@@ -1,8 +1,3 @@
-/*
- * 斜杠命令的纯模型：命令形状、名字/参数切分、排序与选项过滤。
- * 口径逐字沿用旧 `packages/conversation-kit/src/model/commands.ts`，nsh 侧不引 runtime-protocol/zod。
- */
-
 export type CommandGroupId =
   'conversation' | 'mode' | 'model' | 'workflow' | 'settings' | 'custom' | 'extension' | 'mcp'
 
@@ -40,7 +35,6 @@ export interface ComposerCommand {
   readonly input: CommandInput
 }
 
-/** 一句话是不是在点名一条命令：只认行首 `/名字`（名字到空白或冒号为止）。 */
 export function commandNameOf(text: string): string | null {
   const line = text.trimStart()
   if (!line.startsWith('/')) return null
@@ -50,7 +44,6 @@ export function commandNameOf(text: string): string | null {
   return name === '' ? null : name
 }
 
-/** 命令名之后的那一截（去掉首尾空白）；不是命令交回空串。 */
 export function commandArgsOf(text: string): string {
   const line = text.trimStart()
   if (!line.startsWith('/')) return ''
@@ -60,7 +53,6 @@ export function commandArgsOf(text: string): string {
     .trim()
 }
 
-/** 按名字或别名在表里找一条。 */
 export function findCommand<T extends { readonly name: string; readonly aliases: readonly string[] }>(
   list: readonly T[],
   name: string,
@@ -68,10 +60,6 @@ export function findCommand<T extends { readonly name: string; readonly aliases:
   return list.find((command) => command.name === name || command.aliases.includes(name)) ?? null
 }
 
-/**
- * 草稿此刻是哪一段斜杠输入：整份草稿只有一行、以 `/` 开头。`rest` 为 null = 还在敲名字（可以是空串）；
- * 不为 null = 名字之后已经敲了空格，`rest` 是空格之后的那一截（可以是空串）。不是斜杠输入交回 null。
- */
 export function slashStateOf(text: string): { readonly name: string; readonly rest: string | null } | null {
   if (text.includes('\n')) return null
   const hit = /^\/(\S*)(?: ([\s\S]*))?$/.exec(text)
@@ -89,7 +77,6 @@ function matchRankOf(command: ComposerCommand, query: string): number | null {
   return null
 }
 
-/** 按草稿那一截挑出命令并排好：先按匹配档，同档保持表的次序；空串交回整张表。 */
 export function rankCommands<T extends ComposerCommand>(list: readonly T[], query: string): readonly T[] {
   const wanted = query.toLowerCase()
   if (wanted === '') return list
@@ -100,7 +87,6 @@ export function rankCommands<T extends ComposerCommand>(list: readonly T[], quer
     .map((entry) => entry.command)
 }
 
-/** 选项按敲的那一截过滤：原词或名字前缀优先，其次包含；空串交回全部。 */
 export function rankChoices(choices: readonly CommandChoice[], query: string): readonly CommandChoice[] {
   const wanted = query.trim().toLowerCase()
   if (wanted === '') return choices

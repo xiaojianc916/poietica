@@ -1,10 +1,3 @@
-/*
- * 一条对话的界面会话：订阅时间线、维护行、发话与停止。
- *
- * Core 会重启：订阅丢了就重订阅，epoch 变了就整页重读（AGENTS §5.4：时间线是唯一有补齐协议的流）。
- * 提交行是 Core 存库后推回来的事实，界面不造乐观条目 —— 快照里的 submissions 就是全部待显示的那几句。
- */
-
 import {
   type ControlsPayload,
   GOAL_CONTROL_ID,
@@ -50,18 +43,15 @@ import { outlineMarksOf, type TurnMarkView } from './outline'
 import type { TurnInfo } from './reply-plan'
 
 type SubmittedAttachment = SubmissionJSON['attachments'][number] & { readonly previewData?: string }
-/** 历史附件图片的本地预览读取（由外壳注入：按 sha256 读 Core 数据根的附件 blob，返回 data URL）。 */
 export type AttachmentPreviewReader = (
   attachment: SubmittedAttachment & { readonly sha256?: string },
 ) => Promise<string | undefined>
 
-/** 外壳到 Core 的最小连接面：只要求能发请求、能收通知，不依赖宿主的实现。 */
 export interface CoreLink {
   on(method: string, listener: (params: unknown) => void): () => void
   request<T>(method: string, params?: unknown): Promise<T>
 }
 
-/** 会话只记警告；日志实现由宿主注入（产品代码不直接用 console）。 */
 export interface TimelineLogger {
   warn(message: string, meta?: unknown): void
 }
@@ -105,7 +95,6 @@ interface QueueView {
   readonly items: readonly QueueItemView[]
 }
 
-/** 回答一个待答交互；形状与 `interactions.respond` 的 `InteractionAnswer` 一致。 */
 export type InteractionAnswer =
   | {
       readonly kind: 'approval'
@@ -128,26 +117,17 @@ export class ThreadSession {
   readonly status = signal<Status>('loading')
   readonly rows = signal<readonly Row[]>([])
   readonly running = signal(false)
-  /** 本轮开始时刻（idle 时为 null）：「深度求索中，用时 N秒」那一行按它报时长。 */
   readonly startedAt = signal<number | null>(null)
   readonly error = signal<string | null>(null)
   readonly queue = signal<readonly QueueItemView[]>([])
   readonly approval = signal<InteractionJSON | null>(null)
-  /** 输入卡工具条读的那张表（模型 / 档位 / 批准方式 / 计划 / 目标）。 */
   readonly controls = signal<readonly SessionConfigControl[]>([])
-  /** 表还没被 agent 确认过（首帧、重读途中）：画得出内容，点不动。 */
   readonly controlsPending = signal(true)
-  /** 上下文用量：圆环与面板的读数。 */
   readonly usage = signal<SessionUsageView | undefined>(undefined)
-  /** 目标快照：输入卡上方那枚目标胶囊的读数；没有目标为 undefined。 */
   readonly goal = signal<SessionGoalView | undefined>(undefined)
-  /** 命令表里有没有 `/retry`（末轮报错时尾部「重试」按钮的门）。 */
   readonly retryAvailable = signal(false)
-  /** 引擎回报的命令表（进斜杠面板与命令清单）。 */
   readonly commands = signal<readonly SlashCommandWire[]>([])
-  /** 最近一条命令输出（横幅按序号变化触发）。 */
   readonly commandOutput = signal<CommandOutputView | null>(null)
-  /** 正在加载更早页面准备跳转的那一轮（minimap 忙碌态，存 admissionId）。 */
   readonly revealing = signal<string | null>(null)
   #transcript = signal<TranscriptState>(emptyState())
   #coldOutline = signal<readonly OutlineEntryJSON[]>([])
@@ -162,15 +142,12 @@ export class ThreadSession {
   #client = 0
   #commandSeq = 0
   #lastCommand = ''
-  /** 在输入卡里点了「目标」还没发送：下一句 send 时用这一句的正文作为 goal 设下去（原版 appliesOnSubmit）。 */
   #goalArmed = false
   readonly #core: CoreLink
   readonly #log: TimelineLogger
   readonly #previewReader: AttachmentPreviewReader | undefined
   readonly #unsubscribes: (() => void)[] = []
-  /** 本会话发出的附件：Core 的 TurnJSON.prompt 只留正文，本次运行内用 clientTurnId 把气泡里的附件补回来。 */
   readonly #sentAttachments = new Map<string, readonly SubmittedAttachment[]>()
-  /** 历史页的轮：TurnJSON.attachmentIds → 已解析的附件事实（同一轮只取一次）。 */
   readonly #turnAttachments = new Map<string, readonly SubmittedAttachment[]>()
 
   constructor(
@@ -190,16 +167,12 @@ export class ThreadSession {
 
   readonly agentId: string
 
-  /** 本通道的主代理时间线里引擎报出的子代理表（派发行与右坞标签的状态都读它）。 */
   subagents = (): readonly SubagentView[] => subagentsOf(this.#transcript().tasks)
 
-  /** 后台作业（非子代理的 detached task）：状态条的运行中列表与停止钮读它。 */
   backgroundTasks = (): readonly BackgroundTaskView[] => backgroundTasksOf(this.#transcript().tasks)
 
-  /** 这条通道最近一次待办清单（状态条的待办胶囊与清单卡读它）。 */
   todoItems = (): readonly TodoItemJSON[] => latestTodoItemsOf(this.#transcript().todos)
 
-  /** 各轮的轮号、状态与用量（回复操作行判分叉与显示 token 用）。 */
   turnInfos = (): readonly TurnInfo[] => {
     const transcript = this.#transcript()
     const out: TurnInfo[] = []
@@ -211,16 +184,13 @@ export class ThreadSession {
     return out
   }
 
-  /** 某一轮的提问正文（重写分叉时放回新对话的输入框）。 */
   promptOfTurn = (turn: number): string => {
     const row = this.rows().find((candidate) => candidate.kind === 'user' && candidate.turn === turn)
     return row !== undefined && row.kind === 'user' ? row.text : ''
   }
 
-  /** 时间线目录（minimap 一格一轮）：未载入的冷条目 + 已载入的 user/cron 轮次。 */
   outline = (): readonly TurnMarkView[] => outlineMarksOf(this.#transcript(), this.#coldOutline())
 
-  /** 往前翻页，把更早的一页接在时间线前面（到顶时直接返回）。 */
   async readEarlier(): Promise<void> {
     if (this.#closed || this.#earlier === null || this.#readingEarlier) return
     this.#readingEarlier = true
@@ -240,10 +210,6 @@ export class ThreadSession {
     }
   }
 
-  /**
-   * 跳到目录里某一轮：已经载入直接返回；还没载入（冷条目）就一次 `timeline.page` 读到它（throughTurnId），
-   * 期间 minimap 报这一格忙碌。失败不抛，只记 warn。
-   */
   async revealTurn(mark: Pick<TurnMarkView, 'turnId' | 'admissionId'>): Promise<void> {
     if (this.#closed || this.#transcript().turns.has(mark.turnId)) return
     if (this.#earlier === null || this.#readingEarlier) return
@@ -284,7 +250,6 @@ export class ThreadSession {
     this.#recompute()
   }
 
-  /** 读一次命令表，记下有没有 `/retry`（旧会话没有命令也不影响其它部分）。 */
   async #refreshCommands(): Promise<void> {
     if (this.#closed || this.agentId !== 'main') return
     try {
@@ -300,12 +265,10 @@ export class ThreadSession {
     }
   }
 
-  /** 末轮报错尾部「重试这一轮」：就是 omp 的 `/retry`，由 Core 命令通道执行。 */
   async runRetry(): Promise<void> {
     await this.runCommand('/retry')
   }
 
-  /** 把一行命令交给 Core 的命令通道；失败折成错误输出（界面横幅显示）。 */
   async runCommand(text: string): Promise<void> {
     this.#lastCommand = text.trim()
     try {
@@ -316,7 +279,6 @@ export class ThreadSession {
     }
   }
 
-  /** 末轮状态（命令清单判 `/retry` 可用性）：失败 → error，被打断 → interrupted。 */
   commandStatus = (): CommandStatus => {
     let latest: TurnInfo | undefined
     for (const info of this.turnInfos()) {
@@ -342,17 +304,12 @@ export class ThreadSession {
       this.error.set(messageOf(error))
       this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: messageOf(error) })
     }
-    /* 控件表与时间线各走一条路：读不到表不该拖垮转录（那一排选择器只是不画）。 */
     if (this.agentId === 'main') {
       void this.#refreshControls()
       void this.#refreshCommands()
     }
   }
 
-  /**
-   * 读一次控件表并装进信号。换算与 DOM 版同一条（本地 composer-controls.ts）；
-   * 读失败保留上一份（表是「最近一次真值」，不是「这一次一定读得到」）。
-   */
   async #refreshControls(): Promise<void> {
     if (this.#closed) return
     try {
@@ -366,11 +323,6 @@ export class ThreadSession {
     }
   }
 
-  /**
-   * 点一下选择器：把改动发出去，值由答复换掉（屏幕不另存一份）。
-   * 模型 / 思考走 `controls.set*`，批准方式把产品值换回引擎档位，计划直接下发；
-   * 目标「开」跟着下一句正文走（见 UI 的说明），这里只处理「关」。
-   */
   async selectControl(controlId: string, value: string): Promise<void> {
     if (this.#closed) return
     try {
@@ -408,7 +360,6 @@ export class ThreadSession {
             await this.#core.request<ControlsPayload>('controls.setGoal', { threadId: this.threadId, goal: null }),
           )
         } else {
-          /* 目标「发送时生效」：先把这一格画成已选（模式胶囊），下一句 send 时用正文把 goal 设下去。 */
           this.#goalArmed = true
           this.controls.update((held) =>
             held.map((control) => (control.id === GOAL_CONTROL_ID ? { ...control, current: GOAL_ENABLED } : control)),
@@ -438,7 +389,6 @@ export class ThreadSession {
     this.controlsPending.set(false)
   }
 
-  /** 目标卡的暂停 / 继续：失败折成文字交给卡片显示（原版 runGoalAction 永不 reject）。 */
   pauseGoal(): Promise<string | null> {
     return this.#goalAction('controls.pauseGoal')
   }
@@ -457,10 +407,6 @@ export class ThreadSession {
     }
   }
 
-  /**
-   * 向 Core 发一条与时间线无关的请求（右坞「辅助对话」的 side.* 走这里）。
-   * 会话自己只认时间线，别的方法不在这里造第二套连接。
-   */
   call<T>(method: string, params: unknown = {}): Promise<T> {
     return this.#core.request<T>(method, params)
   }
@@ -478,7 +424,6 @@ export class ThreadSession {
     this.#epoch = 0
   }
 
-  /** 发一句；返回 Core 存下的提交行。 */
   async send(
     text: string,
     deliverAs: 'turn' | 'steer' | 'followUp' = 'turn',
@@ -502,7 +447,6 @@ export class ThreadSession {
       skills,
       deliverAs,
     })
-    /* 草稿里的本地小图缩略图随本次提交带进内存中的 SubmissionJSON（Core 不存这一项），pending 气泡也能看。 */
     const submission: SubmissionJSON =
       previews === undefined || previews.size === 0
         ? result.submission
@@ -524,7 +468,6 @@ export class ThreadSession {
     await this.#core.request('turns.cancel', { threadId: this.threadId })
   }
 
-  /** 回答待答交互（批准带 / 计划卡）。 */
   async respond(answer: InteractionAnswer): Promise<void> {
     const interaction = this.approval()
     if (interaction === null) return
@@ -535,7 +478,6 @@ export class ThreadSession {
     })
   }
 
-  /** 撤回一条排队中的输入。 */
   async withdraw(itemId: string): Promise<void> {
     const result = await this.#core.request<QueueView>('queue.withdraw', { threadId: this.threadId, itemId })
     this.queue.set(result.items)
@@ -581,13 +523,11 @@ export class ThreadSession {
         this.running.set(state.state !== undefined && state.state !== 'idle')
         this.startedAt.set(typeof state.startedAt === 'number' ? state.startedAt : null)
       }),
-      /* 控件表变了（换模型、agent 改了姿态、计划 / 目标被别的入口动过）：整张重读，不在本地拼。 */
       core.on('controls.changed', (params) => {
         const changed = params as { threadId?: string; controls?: ControlsPayload }
         if (changed.threadId !== this.threadId || changed.controls === undefined) return
         this.#applyControls(changed.controls)
       }),
-      /* 用量走单独一条通道（每轮都在涨的读数）：只换圆环，不重读整张控件表。 */
       core.on('controls.contextChanged', (params) => {
         const changed = params as { threadId?: string; usage?: ControlsPayload['context'] }
         if (changed.threadId !== this.threadId || changed.usage === undefined) return
@@ -700,7 +640,6 @@ export class ThreadSession {
     this.#pickApproval()
   }
 
-  /** 只把「还需要人答」的第一条挂到批准带；已解决/已关闭的不上屏。 */
   #pickApproval(): void {
     this.approval.set(this.#interactions().find((item) => item.state === 'pending') ?? null)
   }
@@ -767,7 +706,6 @@ export class ThreadSession {
     return attachments
   }
 
-  /** 页投影只存 attachmentIds；对每个新轮按号读 attachments.get，取回后重算行（本次会话缓存，失败只记 warn）。 */
   async #loadPageAttachments(page: PageJSON): Promise<void> {
     const wanted = this.#pendingAttachmentTurns(page)
     let changed = false
@@ -792,11 +730,6 @@ export class ThreadSession {
       .sort((left, right) => left.createdAt - right.createdAt)
       .map(submissionRow)
       .filter((row): row is NonNullable<ReturnType<typeof submissionRow>> => row !== undefined)
-    /*
-     * 原版插在**当前活跃轮的开头**（withSubmissionRows 的 `[...items, ...active.items]`）：active 只装尚未封口的
-     * 那一轮，之前的历史轮早已在 sealed 前缀里，所以视觉上是接在旧对话后面。这里的 rows 把历史与当前轮摊平了，
-     * 待落地的提交就是当前轮的第一格 —— 接在末尾才是同一个位置；放最前面会跑到整段历史之前、滚到底根本看不见。
-     */
     this.rows.set([...base, ...pending])
   }
 }

@@ -1,12 +1,3 @@
-/*
- * 自动化页读的轻形状与纯换算：一份，页面与编辑器共用。
- *
- * 为什么不在 ui-nsh 里 import `../contract` 或 `../ui/automation`：契约的 entities 引
- * `@poietica/runtime-protocol`，那条链经 agent-model / omp-types 把 `@types/node` 拖进类型图，
- * nsh 自带的 process / setTimeout 环境声明会被顶掉（与 composer 的 controls.ts 同一条实测）。
- * 词表与 `ui/automation.ts` 一一对应，改文案时两处要一起改。
- */
-
 export interface ScheduleRuleView {
   readonly unit: 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly'
   readonly interval: number
@@ -26,10 +17,6 @@ export interface ScheduleView {
   readonly rule?: ScheduleRuleView | null | undefined
 }
 
-/**
- * 调度栏交出去的形状：不含时区（时区跟着任务走，编辑它的是另一件事）。
- * 调用点补回 `timeZone` 再存 —— 让每一档 pick 都重复写一遍时区是纯噪音。
- */
 export type ScheduleInput = Omit<ScheduleView, 'timeZone'>
 
 export type RunOutcomeView = 'running' | 'awaiting' | 'succeeded' | 'failed' | 'cancelled' | 'skipped'
@@ -56,7 +43,6 @@ export type NotifyView = 'always' | 'attention' | 'never'
 
 export type ThreadModeView = 'new' | 'continue'
 
-/** `automations.list` 应答里的任务：列表与编辑器读的都是这几格。 */
 export interface AutomationView {
   readonly id: string
   readonly title: string
@@ -96,7 +82,6 @@ export const WEEKDAY_LABELS: Readonly<Record<Weekday, string>> = {
   6: '周六',
 }
 
-/** 界面上的星期顺序：周一到周日（cron 的数字顺序从周日起）。 */
 export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const
 
 interface CommonSchedule {
@@ -197,7 +182,6 @@ export function describeSchedule(schedule: string | null): string {
   return `每天 ${time}`
 }
 
-/** 本地时区偏移 → GMT 文案（半小时时区写成 GMT+5:30）。 */
 export function formatGmtOffset(offsetMinutes = -new Date().getTimezoneOffset()): string {
   if (offsetMinutes === 0) return 'GMT'
   const sign = offsetMinutes > 0 ? '+' : '-'
@@ -247,11 +231,6 @@ export function clockOf(at: number): string {
   return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 }
 
-/**
- * 本地日期时间（原版 `toLocaleString('zh-CN')` 的输出：`2026/12/15 04:53:30`）。
- * 不调 `toLocaleString`：nsh 的 `Intl` 跟应用语言走，英文环境下会变成 `12/15/2026, 4:53:30 AM`，
- * 和这一页的中文正文撞在一起。
- */
 export function formatDateTime(at: number): string {
   const d = new Date(at)
   return `${String(d.getFullYear())}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
@@ -267,11 +246,6 @@ export function hasPlan(schedule: ScheduleView): boolean {
   return schedule.cron !== null || schedule.at !== null || schedule.rule != null
 }
 
-/*
- * 相对时间：原版是 `Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' })`（「19 小时后」「昨天」）。
- * nsh 里 `Intl.RelativeTimeFormat` 跟着应用语言走 —— 应用默认英文时它答 "in 19 hours"，与这一页的
- * 中文正文撞在一起。所以这里不用它，按原版 zh-CN 的同义词表自己写一份（输出与它一致）。
- */
 const RELATIVE_UNITS = [
   { unit: 'day', span: 86_400_000 },
   { unit: 'hour', span: 3_600_000 },
@@ -280,14 +254,12 @@ const RELATIVE_UNITS = [
 
 const DAY_WORDS: Readonly<Record<number, string>> = { '-2': '前天', '-1': '昨天', 0: '今天', 1: '明天', 2: '后天' }
 
-/** 天档：近五天用同义词（今天/昨天/前天/明天/后天），其余「N 天后 / N 天前」。 */
 function dayMoment(value: number): string {
   const word = DAY_WORDS[value]
   if (word !== undefined) return word
   return value > 0 ? `${String(value)}天后` : `${String(-value)}天前`
 }
 
-/** 小时 / 分钟档：0 是「现在」，其余「N 小时后 / N 分钟前」。 */
 function spanMoment(label: '小时' | '分钟', value: number): string {
   if (value === 0) return '现在'
   return value > 0 ? `${String(value)}${label}后` : `${String(-value)}${label}前`
@@ -330,7 +302,6 @@ export function activeRunOf(runs: readonly AutomationRunView[]): AutomationRunVi
   return runs.find((run) => !isTerminal(run.outcome)) ?? null
 }
 
-/** 卡片上的计划行：与原版 planLine 逐字一致。 */
 export function planLineOf(automation: AutomationView): string {
   const schedule = describePlan(automation.schedule)
   if (automation.schedule.at !== null && !automation.enabled && automation.nextRunAt === null) {
@@ -342,7 +313,6 @@ export function planLineOf(automation: AutomationView): string {
   return automation.nextRunAt === null ? schedule : `${schedule} · 下次运行 ${describeMoment(automation.nextRunAt)}`
 }
 
-/** 派发失败那条说明（原版 dispatchNoteOf）。 */
 export function dispatchNoteOf(automation: AutomationView): string | null {
   if (automation.dispatchStatus !== 'failed_to_dispatch') return null
   if (automation.retryAt !== null) return `上次派发未送达，将在 ${describeMoment(automation.retryAt)} 重试`
@@ -379,7 +349,6 @@ export function draftOf(automation: AutomationView): AutomationDraftView {
   }
 }
 
-/** 与 `ui/automation.ts` 的 sameDraft 同一份判据（规则按 JSON 比，不做深比较）。 */
 export function sameDraft(left: AutomationDraftView, right: AutomationDraftView): boolean {
   return (
     left.title === right.title &&
@@ -400,7 +369,6 @@ export function sameDraft(left: AutomationDraftView, right: AutomationDraftView)
   )
 }
 
-/** 本地时区名：`Intl` 拿得到就用它，拿不到退成固定时区名（Core 侧会按 IANA 名校验）。 */
 export function localTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone

@@ -9,11 +9,6 @@ export default defineCoreModule({
   contract: modelsContract,
   async setup(ctx) {
     const vault = hostApiKeyVault(ctx.host)
-    /*
-     * 在任何会话打开之前把钥匙交给引擎（ADR-008：Core 不持久化凭据，每次启动从凭据库取回）。
-     * 搬不动的明文（系统加密不可用、Host 不应答）明确报出来：磁盘上还留着一份这件事必须能被看见，
-     * 不能只在日志里 quiet 一句。
-     */
     const adoptKeys = async (): Promise<void> => {
       try {
         const result = await restoreApiKeys({ vault, models: ctx.agentRuntime.models, logger: ctx.logger })
@@ -37,12 +32,10 @@ export default defineCoreModule({
     })
 
     ctx.rpc.handle('models.providers', async () => ({ providers: await service.providers() }))
-    /* 账号登录：流程归 omp（AuthStorage.oauth.login），这里只做回调 ↔ 通知的翻译 */
     const logins = new LoginFlows({
       models: ctx.agentRuntime.models,
       logger: ctx.logger,
       emit: (loginId, event) => ctx.rpc.emit('models.loginEvent', { loginId, event }),
-      /* 「浏览器授权换钥匙」那类登录由 omp 把 key 写进 agent.db：登录一结束就搬进凭据库 */
       emitChanged: () => {
         void adoptKeys().then(() => ctx.rpc.emit('models.changed', {}))
       },
@@ -97,12 +90,10 @@ export default defineCoreModule({
       return {}
     })
 
-    // omp 自己刷新目录时 UI 也能更新（两者都 emit，重复通知无害）。
     const changed = (): void => {
       ctx.rpc.emit('models.changed', {})
     }
     ctx.disposables.add(ctx.agentRuntime.models.onDidChange(changed))
-    // 入口页写穿默认意图时模型页的「默认」标记也要跟着变：默认值变更单独一条事件（不让会话池换代）
     ctx.disposables.add(ctx.agentRuntime.models.onDidChangeDefaults(changed))
   },
 })

@@ -1,9 +1,5 @@
 import { INTELLIGENT_UI_LIBRARIES, type IntelligentUiLibrary } from '../contract'
 
-/*
- * 从 <script> 标签里取 src（注释和 script 正文里的伪标签不算）：哪些随包库真的被界面引用。
- * 导出内嵌与宿主下发的 vendor 正文共用这一份语义。
- */
 const SRC_ATTR = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
 const SCRIPT_OPEN = /^<script(?=[\s/>])/i
 

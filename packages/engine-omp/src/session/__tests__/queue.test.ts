@@ -9,18 +9,10 @@ import type { EngineSession, EngineSessionEvent, OpenSessionSpec, SubmitInput } 
 import { hashMediaRef, sha256Hex } from '../../projector/media'
 import { wrapOmpSession } from '../omp-session-adapter'
 
-/** 假读盘交回的 base64 'QUJD' 就是字节 'ABC'：时间线上只该出现它的 sha256 */
 const ABC_SHA = sha256Hex(Buffer.from('ABC'))
 
-/*
- * 排队 / 插话这条链路的十条判据（R-01）。假的 omp AgentSession 有两个真数组当队列
- * （steering / followUp），push 并发 queue_update；测试自己用 `fold()` / `messageStart()`
- * 放帧模拟 omp 把队头折进上下文 —— queue_update 与 message_start 的先后正是认领最容易
- * 出错的地方（Q7）。被测对象是**真的适配器 + 真的 OmpSession**：这条链路的六个缺陷全都跨这两层。
- */
 const NOW = 1_700_000_000_000
 
-/** 技能展开要读真的 SKILL.md（omp 的 buildSkillPromptMessage 那条路），进程内建一次 */
 const SKILL_DIR = path.join(tmpdir(), 'poietica-queue-fixture-skill')
 const SKILL_FILE = path.join(SKILL_DIR, 'SKILL.md')
 if (!existsSync(SKILL_FILE)) {
@@ -37,19 +29,14 @@ interface Call {
 interface Fixture {
   readonly session: EngineSession
   readonly events: EngineSessionEvent[]
-  /** omp 此刻的两个队列，里面就是投递正文 */
   readonly steering: string[]
   readonly followUp: string[]
   readonly calls: Call[]
-  /** R-08-1：图片读盘次数（每张图一次） */
   readonly imageReads: { readonly count: number }
-  /** 发一帧 queue_update（把两个队列当前的样子报出去） */
   syncQueue(): void
   messageStart(message: Record<string, unknown>): void
-  /** 让下一次 followUp 投递挂住，直到 openFollowUpGate()（Q9 的慢投递） */
   installFollowUpGate(): void
   openFollowUpGate(): void
-  /** R-20-1：模拟 omp 的 setPromptDropped 回调（omp 丢弃了一句用户输入） */
   dropPrompt(text: string): void
 }
 
@@ -62,10 +49,6 @@ const BASE_SPEC: OpenSessionSpec = {
   thinking: null,
 }
 
-/*
- * omp 的 queueChipText（queued-messages.ts:100-107）：队列快照里报的是消息第一段文字，没有文字只带图报 `[Image]`。
- * 假 omp 照这条规则往队列里放 —— 早先它直接放投递正文，纯图插话的对账错位就测不出来。
- */
 const IMAGE_CHIP = '[Image]'
 function chipOf(text: string, images: readonly unknown[] | undefined): string {
   if (text !== '') return text
@@ -111,7 +94,6 @@ async function fixture(): Promise<Fixture> {
       message: Record<string, unknown>,
       options?: Record<string, unknown>,
     ): Promise<boolean> => {
-      // omp 把 queueChipText 写进 details.__queueChipText，getQueuedMessages 先读它
       const chip = typeof options?.queueChipText === 'string' ? options.queueChipText : ''
       calls.push({ how: 'customMessage', text: chip, ...(options === undefined ? {} : { options }) })
       if (options?.streamingBehavior === 'steer') steering.push(chip)
@@ -146,7 +128,6 @@ async function fixture(): Promise<Fixture> {
     getQueuedMessages: () => ({ steering: [...steering], followUp: [...followUp] }),
     removeQueuedMessage: (text: string, queue: 'steering' | 'followUp'): boolean => {
       const target = queue === 'steering' ? steering : followUp
-      /* omp 先按入队时的原文比、再按 chip 比：纯图那一句的原文是 ''，chip 是 [Image] */
       const at = text === '' ? target.indexOf(IMAGE_CHIP) : target.indexOf(text)
       if (at < 0) return false
       target.splice(at, 1)
@@ -171,7 +152,6 @@ async function fixture(): Promise<Fixture> {
     modelCatalog: () => null,
     model: null,
     thinking: null,
-    /* R-08-1：读盘计数交给用例断言「每张图只读一次」 */
     mediaRef: hashMediaRef,
     loadImageFiles: async (images) => {
       imageReads.count += images.length
@@ -210,18 +190,15 @@ function submit(text: string, deliverAs: 'turn' | 'steer' | 'followUp' = 'turn',
   return { text, images: [], files: [], skills: [], deliverAs, ...over } satisfies SubmitInput
 }
 
-/** 事件流里所有 timeline 的 AgentEvent，按到达顺序摊平 */
 function eventsOf(events: readonly EngineSessionEvent[]): readonly AgentEvent[] {
   return events.flatMap((event) => (event.type === 'timeline' ? event.events : []))
 }
 
-/** 时间线上全部文本帧的 (role, text)，按到达顺序 */
 function textFrames(events: readonly EngineSessionEvent[]): { readonly role: string; readonly text: string }[] {
   const state = materialize(reduceAll(EMPTY_THREAD_STATE, eventsOf(events)))
   const frames: { role: string; text: string }[] = []
   for (const item of state.items) {
     if (item.kind !== 'turn') continue
-    /* 开轮那句人话只在轮头（不再另发一条用户帧）：屏幕上的气泡 = 轮头的 prompt + 插话帧 */
     if (item.prompt !== undefined) frames.push({ role: 'user', text: item.prompt })
     for (const step of item.steps)
       for (const frame of step.frames) if (frame.kind === 'text') frames.push({ role: frame.role, text: frame.text })
@@ -245,11 +222,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     await f.session.cancel()
   })
 
-  /*
-   * 投递正文与显示正文是两件事（R-01 §3.1 第 2 条）：omp 报回来的队列正文与 message_start
-   * 都是带 `@路径` 的那一份（与 omp 的一切匹配认它），而**屏幕上画的是用户原文**。
-   * 这一条同时钉住「普通 steer 的 message_start 正文等于 prepared.text」这个实测结论。
-   */
   test('Q1b 带文件的插话：按投递正文认领，画出来的是用户原文', async () => {
     const f = await fixture()
     await f.session.submit(submit('打底'))
@@ -265,7 +237,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
 
     expect(textFrames(f.events).filter((frame) => frame.role === 'user' && frame.text === '看这个文件')).toHaveLength(1)
     expect(textFrames(f.events).some((frame) => frame.text.includes('@C:\\a.txt'))).toBe(false)
-    /* 文件随认领一起上屏：帧上挂号、条目带名字 —— 不挂的话模型读得到、气泡上没有那枚记号 */
     const events = eventsOf(f.events)
     const named = events.flatMap((event) => (event.type === 'attachment.added' ? [event.attachment] : []))
     const claimed = new Map(
@@ -334,7 +305,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     await f.session.cancel()
   })
 
-  /* 队列项回显调用方的号：Core 靠它把队列项对回提交行、挂上附件（队列条的缩略图）；换层用同一份输入，号跟着走；没给号就不出现这一格 */
   test('Q3b 队列项带回调用方的 ref，换层后号不变', async () => {
     const f = await fixture()
     await f.session.submit(submit('打底'))
@@ -388,7 +358,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     const item = f.session.queue().items.find((entry) => entry.text === '带技能的一句')!
     expect(item.deliverAs).toBe('steer')
 
-    // omp 把这条折进上下文：队列里拿掉它，然后发 custom 的 message_start
     f.steering.splice(f.steering.indexOf('带技能的一句'), 1)
     f.syncQueue()
     f.messageStart({ role: 'custom', customType: 'skill-prompt', attribution: 'user', content: '技能正文' })
@@ -422,7 +391,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     await f.session.submit(submit('打底'))
     await f.session.submit(submit('已经取走', 'steer'))
     const item = f.session.queue().items.find((entry) => entry.text === '已经取走')!
-    // omp 已经把它取走，但 queue_update 还没到：账本里还留着，removeQueuedMessage 返回 false
     f.steering.splice(f.steering.indexOf('已经取走'), 1)
 
     let error: unknown
@@ -447,7 +415,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     f.installFollowUpGate()
     const first = f.session.submit(submit('第一条', 'followUp'))
     const second = f.session.submit(submit('第二条', 'followUp'))
-    // 第一条挂在投递里：第二条必须等它，账本此刻应是空的
     await Bun.sleep(10)
     expect(f.session.queue().items).toEqual([])
 
@@ -465,7 +432,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     await f.session.submit(submit('打底'))
     await f.session.submit(submit('丢弃的一句', 'followUp'))
     await f.session.cancel()
-    // abort 把 omp 的队列丢了：对账之后账本也清空
     f.followUp.length = 0
     f.syncQueue()
 
@@ -490,7 +456,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     await Bun.sleep(10)
 
     expect(f.imageReads.count).toBe(2)
-    /* 两张图各一条 attachment.added，且 userTurn 引用的号与它们一一对应 */
     const events = eventsOf(f.events)
     const upserts = events.flatMap((event) => (event.type === 'attachment.added' ? [event.attachment] : []))
     const turns = events.flatMap((event) => (event.type === 'run.started' ? [event.run] : []))
@@ -502,10 +467,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     expect(turns[0]?.attachmentIds).toEqual(upserts.map((attachment) => attachment.attachmentId))
     await f.session.cancel()
   })
-  /*
-   * R-19-1 现象：会话忙时发图，Core 把这一句降级成 followUp / 插话；认领那一帧以前只带字不带图，
-   * 模型看得见、气泡上没有。判据：图只读一次；认领时条目先到、人话帧挂上同一批号；队列快照不带像素。
-   */
   test('R-19-1 忙时带图的 followUp：认领后条目先到、人话帧挂号，队列快照不带像素', async () => {
     const f = await fixture()
     await f.session.submit(submit('打底'))
@@ -546,10 +507,6 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
   })
 })
 
-/*
- * R-20-1：排队项的结局要交回调用方（`queueSettled`，按调用方给的 ref）。不报，conversation 的提交行就一直停在
- * `queued`，下次 Core 启动被当成「没送到」改成 failed —— 旧对话里凭空冒出「提交未完成；请先核对会话。」。
- */
 describe('排队项结局（R-20-1）', () => {
   const settled = (events: readonly EngineSessionEvent[]) =>
     events.flatMap((event) => (event.type === 'queueSettled' ? [[event.ref, event.outcome]] : []))
@@ -606,7 +563,7 @@ describe('排队项结局（R-20-1）', () => {
     await f.session.submit(submit('打底'))
     await f.session.submit(submit('来不及撤', 'followUp', { ref: 'c2' }))
     const item = f.session.queue().items.find((entry) => entry.text === '来不及撤')!
-    f.followUp.length = 0 // omp 已经取走，还没来得及发 queue_update
+    f.followUp.length = 0
 
     expect(() => f.session.withdraw(item.id)).toThrow(AppError)
     expect(settled(f.events)).toEqual([['c2', 'delivered']])
@@ -638,11 +595,6 @@ describe('排队项结局（R-20-1）', () => {
   })
 })
 
-/*
- * 纯图插话（只发图、不写字）：投递正文是 ''，omp 队列快照里却是 `[Image]`。早先对账按投递正文比，
- * 下一帧 queue_update 就把它当成「已经取走」—— 提前报送达、队列条上消失；message_start 又跳过空正文，
- * 真被取走时也画不上屏（重开后历史投影才画得出来）。三条判据：排着时不误报、取走后画出带图的插话帧、撤回能撤掉。
- */
 describe('纯图插话', () => {
   const settled = (events: readonly EngineSessionEvent[]) =>
     events.flatMap((event) => (event.type === 'queueSettled' ? [[event.ref, event.outcome]] : []))
@@ -717,7 +669,6 @@ describe('纯图插话', () => {
     await f.session.submit(submit('', 'turn', { images: [IMAGE] }))
     await Bun.sleep(10)
     const image = { type: 'image', data: 'QUJD', mimeType: 'image/png' }
-    /* 本轮自己的 prompt 先到：它不是插话 */
     f.messageStart({ role: 'user', content: [{ type: 'text', text: '' }, image], timestamp: NOW + 1 })
     await f.session.submit(submit('', 'steer', { images: [IMAGE], ref: 'c1' }))
     const before = eventsOf(f.events).length

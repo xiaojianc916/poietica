@@ -10,11 +10,6 @@ import {
   type TurnChangesView,
 } from './turn-changes-model'
 
-/*
- * 一轮回复下面那条「N 个文件已更改 +A -D / 撤销」（照 `ui/timeline/view/turn-changes.tsx` + `.css`）：
- * 12 圆角、1px card-frame 卡面（实色 card 底）、头 40 高（左半开关，右半撤销），展开后列文件。
- */
-
 const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 const PROSE_SIZE = 14
 const AUX_SIZE = 13

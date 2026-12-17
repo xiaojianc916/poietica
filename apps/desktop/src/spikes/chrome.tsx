@@ -5,7 +5,6 @@ import { GEOMETRY } from './tokens'
 
 const { chromeHeight, cardGap, cardRadius, sidebarWidth, toggleSize, toggleLead, toggleGap } = GEOMETRY
 
-/* 桌面平台令牌，M1 暂留在外壳（不属于共享设计系统的主题语义色）。 */
 const WINDOW_CONTROL_HOVER = '#e8e8e8'
 const WINDOW_CONTROL_ACTIVE = '#dfdfdf'
 const WINDOW_CLOSE_HOVER = '#c42b1c'

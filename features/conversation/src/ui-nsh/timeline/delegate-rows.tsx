@@ -4,12 +4,6 @@ import type { DelegateRow } from './delegate'
 import { delegateRowsOf } from './delegate'
 import type { SubagentView, ToolRow } from './model'
 
-/*
- * 派发行的画法（照 `ui/timeline/view/tools/tool-call-card.tsx` 的 DelegateRow / DelegateRows）：
- * 一个子代理一行：瓦片脸（身份色与类型名同一格）+ 类型名（身份色、max 9rem）+ 那次派发的描述（placeholder 色）；
- * 整行可点开右坞里的子代理通道；没有 agentId / 没给回调时画成静态行（不给点了没反应的按钮）。
- */
-
 export interface DelegateRowsProps {
   readonly row: ToolRow
   readonly subagents: () => readonly SubagentView[]

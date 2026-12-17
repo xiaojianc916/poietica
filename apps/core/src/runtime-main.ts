@@ -11,12 +11,6 @@ import {
 } from '@poietica/runtime-protocol-omp/bootstrap'
 import { CORE_VERSION } from './version'
 
-/**
- * Core 可执行文件的 `runtime` 模式：建 omp 引擎，把 ARP Worker 挂在 stdio 上。
- * 与 serve 模式共用同一个 exe；进程边界、隔离变量与 stdout 守卫都在这里先过一遍。
- *
- * 参数：`runtime --data-root <绝对路径> [--log-level <level>]`。
- */
 export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
   const writeFrame = installStdoutGuard()
   const args = process.argv[2] === 'runtime' ? process.argv.slice(3) : process.argv.slice(2)
@@ -30,10 +24,6 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
   const layout = dataLayout(root)
   prepareIsolation(layout)
   const scrubbed = await launchEnv.scrubInjected()
-  /*
-   * runtime 写自己的日志文件（前缀带 pid）：Core 与 Worker 都写日志，共用一个文件会让行交错。
-   * 清理按 `runtime-*` 整族匹配，不留下已退出进程的旧文件。
-   */
   const runtimeLog = dailyJsonlFileSink({
     prefix: path.join(layout.logsDir, `runtime-${process.pid}`),
     retentionPattern: /^runtime-.*-\d{4}-\d{2}-\d{2}\.jsonl$/,

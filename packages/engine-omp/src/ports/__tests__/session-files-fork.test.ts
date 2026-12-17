@@ -10,15 +10,6 @@ import { GOAL_CONTINUATION_TYPE, SKILL_MESSAGE_TYPE } from '../../session/prompt
 import { OmpSessionFilesPort } from '../session-files'
 import { SessionHistoryReader } from '../session-history'
 
-/*
- * 分叉按**轮号**截（`keepTurns` = 时间线上那一轮的 turn.ordinal），并且截断要**落盘**。
- *
- * 旧做法是「从尾部往回数 N 个 role:user」再 `branch()`：
- * - `branch()` 只挪内存里的叶子，omp 重开会话按最后一条物理记录还原叶子 —— 分出来的线程一打开又是整条历史（F-1）；
- * - 技能消息（custom）与目标续跑也开轮，却不是 role:user，数出来的位置与屏幕上的轮对不上（F-4 / F-5）。
- * 这里的判据一律是「重开分叉出来的文件，屏幕上画出来的是不是前 keepTurns 轮」。
- */
-
 const made: string[] = []
 const noGc = async () => ({ deletedFiles: 0, freedBytes: 0, errors: [] })
 const history = (): SessionHistoryReader =>
@@ -90,7 +81,6 @@ async function sessionOf(steps: readonly Step[]): Promise<{ port: OmpSessionFile
   }
 }
 
-/** 重开一份会话文件，按时间线的历史分页画出来：每轮的开场一句 + 正文 */
 async function screenOf(file: string, dir: string): Promise<string[][]> {
   const manager = await SessionManager.open(file, dir)
   try {
@@ -201,7 +191,6 @@ describe('fork 按轮号截断', () => {
 })
 
 describe('会话名写进 omp（P4）', () => {
-  /** 重开文件读 omp 记下的名字与来源 */
   async function nameOf(file: string, dir: string): Promise<{ name: string | undefined; source: unknown }> {
     const manager = await SessionManager.open(file, dir)
     try {

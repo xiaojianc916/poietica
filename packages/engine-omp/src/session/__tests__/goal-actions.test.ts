@@ -16,13 +16,6 @@ import { createGoalHost, type GoalHost } from '../goal-host'
 import { wrapOmpSession } from '../omp-session-adapter'
 import { type Availability, applyGoal, type GoalCapableSession, pauseGoalMode, resumeGoalMode } from '../plan-goal'
 
-/*
- * 目标的暂停 / 继续 / 改正文（审查 R-10）。用的是 **omp 真实的 GoalRuntime 与 RpcGoalController**：
- * 哪些状态转移 omp 收、哪些会抛、goal 工具什么时候进出活动集，只有 omp 自己的代码说了算。
- * 会话那一面（状态格、工具集、事件）按 omp AgentSession 的接线自己搭。续跑在这里不开
- * （设置里没有 'rpc'），续跑由 goal-continuation.test.ts 用真 SDK 测。
- */
-
 const ON: () => Availability = () => ({ plan: true, goal: true })
 const GOAL_OFF: () => Availability = () => ({ plan: true, goal: false })
 const ROOT = Settings.isolated()
@@ -33,9 +26,7 @@ interface RealGoal {
   readonly runtime: GoalRuntime
   state(): GoalModeState | undefined
   tools(): readonly string[]
-  /** runtime 每次 goal_updated 的「状态:正文」 */
   readonly updates: string[]
-  /** sendGoalModeContext 被调用的次数 */
   steered(): number
   streaming: boolean
 }
@@ -52,7 +43,6 @@ function realGoal(): RealGoal {
       state = next
     },
     getCurrentUsage: () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }),
-    /* 与 omp AgentSession 同：goal_updated 同步交给订阅者 —— 这里的订阅者就是目标宿主 */
     emit: (event) => {
       if (event.type !== 'goal_updated') return
       updates.push(`${event.goal?.status ?? 'null'}:${event.goal?.objective ?? ''}`)
@@ -71,7 +61,6 @@ function realGoal(): RealGoal {
     steered: () => steers,
     streaming: false,
   }
-  /* 控制器要的那十几格（RpcGoalSession）：只搭它真会读的；会话文件那几格记账即可 */
   const agent = {
     settings: ROOT,
     sessionManager: {
@@ -105,7 +94,6 @@ function realGoal(): RealGoal {
     queuedMessageCount: 0,
   }
   host = createGoalHost({
-    /* 测试替身只实现控制器真会碰的那几格；omp 的 AgentSession 类型太宽，这里只能整体断言一次 */
     session: agent as unknown as RpcGoalSession,
     logger: noopLogger,
     hooks: {
@@ -263,8 +251,6 @@ describe('改正文 / 清除（R-10）', () => {
   })
 })
 
-/* ── 会话层：控件只报一次、完成之后开关能重新打开 ───────────────────────── */
-
 interface Wrapped {
   readonly session: EngineSession
   readonly events: EngineSessionEvent[]
@@ -283,7 +269,6 @@ async function wrapped(): Promise<Wrapped> {
       state = next
     },
     getCurrentUsage: () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }),
-    /* 与 omp AgentSession 同：goal_updated 同步交给订阅者 */
     emit: (event) => {
       for (const listener of listeners) listener({ ...event })
     },
@@ -335,7 +320,6 @@ async function wrapped(): Promise<Wrapped> {
     goalRuntime: runtime,
     isStreaming: false,
     sendGoalModeContext: async () => undefined,
-    /* 目标宿主（RpcGoalController）要读的那几格（审查 R-11） */
     getPlanModeState: () => undefined,
     getTodoPhases: () => [],
     waitForIdle: async () => undefined,

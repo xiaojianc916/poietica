@@ -1,20 +1,5 @@
 import type { Migration } from '@poietica/storage-sqlite'
 
-/**
- * 当前 schema（一条 init 建完）。
- *
- * - automations_automations：一条定时任务。计划二选一（cron 或 run_at），另带时区；thread_mode 决定每次新开对话还是续用
- *   一条（续用时 thread_id 记着那条对话）；notify 决定跑完要不要提醒、catch_up 决定错过的那几次要不要补跑。
- * - automations_runs：每次运行一行。trigger 记这一次是怎么来的（排到的 / 手动 / 补跑），outcome 是结局
- *   （skipped 是补跑时判定「这一次不必跑」）；summary 与 attention 是跑完后给界面与提醒用的两份结论。
- *
- * 四个索引对应四条读路径：排程扫描只看「启用、没毛病、到点」的任务（部分索引）；认领回收按 claimed_at；
- * 历史按任务按时间倒序取；关掉线程时按 thread_id 找回还开着的运行（部分索引，只收 running / awaiting）。
- *
- * v2 是增量列，不改 v1 的建表语句：派发租约（claimed_at / dispatch_* / retry_at / last_error）与幂等运行台账
- * （dispatch_status / attempts）由 ZCode 的调度模型移植而来，旧数据按「已派发」回填，不重跑历史窗口。
- * v3 再加自定义重复规则（schedule_rule 存 JSON）与有限次/截止（max_runs / end_at）；cron 列继续保留作兼容展示。
- */
 export const migrations: readonly Migration[] = [
   {
     version: 1,
@@ -87,10 +72,6 @@ ALTER TABLE automations_automations ADD COLUMN max_runs INTEGER;
 ALTER TABLE automations_automations ADD COLUMN end_at INTEGER;`,
   },
   {
-    /*
-     * 只读档已从产品删除（2026-11-22 用户裁决）。存量任务改到「每次询问」：无人值守时它会卡在审批上，
-     * 但不会像自动编辑那样静默拿到写权限 —— 宁可让任务停下来等人，也不悄悄放宽授权。
-     */
     version: 4,
     name: 'drop-read-only-posture',
     sql: `UPDATE automations_automations SET posture = 'ask' WHERE posture = 'read-only';`,

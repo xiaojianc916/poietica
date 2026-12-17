@@ -1,20 +1,10 @@
 import type { StyleProp, TextStyle } from 'nsh'
 import { Animated, createAnimatedValue, Easing, effect, reduceMotion, signal, Text, View } from 'nsh'
 
-/*
- * 原版 `.timeline-shimmer` 的原生实现：一条从透明→亮墨→透明的光带，2 秒从左往右扫过字面。
- *
- * Windows 的开发宿主在当前环境不画 GPU Shader（已用最小红色 Shader 探针确认），所以不用 ShaderEffect：
- * 底下画一枚 base 色文字，上面叠一份同字形的 sweep 色副本；副本被一条 50% 字宽的移动窗口裁切，窗口带左右渐隐的
- * maskImage，并随原生 AnimatedValue 平移（副本反向平移，始终与底字逐字对齐）。只动 transform，不改布局，也不碰图标。
- * 降动效时不挂副本，只画 base 色。
- */
-
 export interface ShimmerTextProps {
   readonly active: boolean
   readonly base: string
   readonly sweep: string
-  /** 行内标签（工具行 / 组头）随 flex 收缩；状态行不需要。 */
   readonly shrink?: boolean
   readonly text: string
   readonly testID?: string
@@ -48,7 +38,6 @@ export function ShimmerText(props: ShimmerTextProps) {
   }
 
   effect(() => {
-    /* 只跟「是否该动」；宽度由 onLayout 记账，状态行秒数的小幅等宽变化不打断 2s 那一趟扫光。 */
     void props.active
     void reduceMotion()
     sync()

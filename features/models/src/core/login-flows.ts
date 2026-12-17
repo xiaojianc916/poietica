@@ -15,10 +15,6 @@ interface Flow {
   readonly prompts: Map<string, { resolve: (value: string) => void; reject: (error: Error) => void }>
 }
 
-/**
- * 进行中的账号登录。流程本身全在 omp（AuthStorage.oauth.login）：这里只把它的回调翻成通知、把界面填的格子按 promptId 交回去，
- * 不碰 token —— 凭据由 omp 落进 agent.db，结局只报身份（邮箱 / 组织名）。
- */
 export class LoginFlows {
   readonly #flows = new Map<string, Flow>()
 

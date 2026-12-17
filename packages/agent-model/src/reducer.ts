@@ -9,13 +9,6 @@ import type { AgentState } from './ops/apply'
 import { appendAtOffset, applyOperation, EMPTY_AGENT_STATE, getTurn } from './ops/apply'
 import type { StepHeader, TranscriptOperation, TurnHeader } from './ops/operation'
 
-/*
- * 唯一的 fold（架构设计 §11.2）。
- *
- * 已提交层只由 committed 事件决定；ephemeral 事件只写实时覆盖层，不改变已提交层。
- * 同一个 ThreadReducer 同时给 Core 的快照与 UI 的本地副本使用，所以两边不会各投影一份。
- */
-
 export interface FrameOverlay {
   readonly text?: string
   readonly input?: unknown
@@ -31,7 +24,6 @@ export interface ThreadOverlay {
 export interface ThreadState {
   readonly committed: AgentState
   readonly overlay: ThreadOverlay
-  /** 已经有终态条目的号：重复到达的 item.started 不许把终态退回运行中 */
   readonly completedItems: ReadonlySet<string>
 }
 
@@ -57,7 +49,6 @@ export interface ReduceGap {
   readonly got: number
 }
 
-/** 增量缺口的判据：offset 必须正好接在当前正文末尾，内容重叠也必须一致。 */
 export function reduceAllChecked(
   state: ThreadState,
   events: readonly AgentEvent[],
@@ -110,7 +101,6 @@ function applyCommitted(state: ThreadState, event: CommittedAgentEvent): ThreadS
     case 'thread.forked':
     case 'thread.archived':
     case 'usage.recorded':
-      /* 线程元数据与账本由领域模块持有；时间线状态不重复存一份。 */
       return state
     default:
       break
@@ -340,22 +330,10 @@ function turnHeaderOf(turn: TranscriptTurn): TurnHeader {
   return header
 }
 
-/**
- * 把实时覆盖层压到已提交层上。UI 的视图选择器与 Core 的快照都读这一份结果；
- * 覆盖只针对正在流式输出的条目，对应条目提交后覆盖已经被 reducer 丢弃。
- */
 export function materialize(state: ThreadState): AgentState {
   const { frames, tasks } = state.overlay
   if (frames.size === 0 && tasks.size === 0) return state.committed
   const committed = state.committed
-  /*
-   * 只碰覆盖层点到的那几个格子。
-   *
-   * 从前是「把每个条目、每一段、每一帧都走一遍，没覆盖的照样交回原引用」—— 结果等价，但代价是 O(全部帧)：
-   * 一条几百轮的对话里，每来一批流式增量都要重扫几千帧，聊得越久每一批越贵（实测 600 轮时每批 0.19ms，
-   * 其中 0.12ms 就花在这趟全表）。覆盖层只认几个 frameId，按位置表直达就行；
-   * 数组本身仍要按不可变语义复制 —— 但只复制被改写的那几个 turn / step，其余位置原样留引用。
-   */
   const touched = patchOf(committed, frames)
   const items = touched.size === 0 ? committed.items : patched(committed.items, touched)
   const nextTasks = tasksWithOutput(committed.tasks, tasks)
@@ -368,7 +346,6 @@ export function materialize(state: ThreadState): AgentState {
   }
 }
 
-/** 任务输出覆盖：没有一条落到已知任务上时交回原表（调用方据此跳过整份状态的重建） */
 function tasksWithOutput(tasks: AgentState['tasks'], overlay: ReadonlyMap<string, string>): AgentState['tasks'] {
   let next: Map<string, TranscriptTask> | undefined
   for (const [taskId, text] of overlay) {
@@ -380,7 +357,6 @@ function tasksWithOutput(tasks: AgentState['tasks'], overlay: ReadonlyMap<string
   return next ?? tasks
 }
 
-/**(条目位置, 段位置) → (帧位置 → 合并后的帧)：覆盖层落到哪几个格子。一个都没落到时交回空表 */
 function patchOf(
   committed: AgentState,
   frames: ReadonlyMap<string, FrameOverlay>,
@@ -401,7 +377,6 @@ function patchOf(
   return touched
 }
 
-/** 某一格被覆盖后的帧；那一位不存在或内容没变时交回 undefined（不必改） */
 function mergedFrameAt(committed: AgentState, place: FramePlace, overlay: FrameOverlay): TranscriptFrame | undefined {
   const turn = committed.items[place.turn]
   if (turn?.kind !== 'turn') return undefined
@@ -411,7 +386,6 @@ function mergedFrameAt(committed: AgentState, place: FramePlace, overlay: FrameO
   return merged === frame ? undefined : merged
 }
 
-/** 把记下的那几帧写进条目表：只复制被改写的 turn 与 step，其余位置保留原引用 */
 function patched(
   items: readonly TranscriptItem[],
   touched: ReadonlyMap<number, ReadonlyMap<number, ReadonlyMap<number, TranscriptFrame>>>,
@@ -439,10 +413,6 @@ interface FramePlace {
   readonly frame: number
 }
 
-/*
- * 帧号 → 它在条目里的位置。建一次 O(全部帧)，之后每批都是直达；committed 换新对象时重建
- * （提交事件才会换，流式增量只换覆盖层）。
- */
 const PLACES = new WeakMap<AgentState, ReadonlyMap<string, FramePlace>>()
 
 function placesOf(committed: AgentState): ReadonlyMap<string, FramePlace> {
@@ -474,7 +444,6 @@ function mergeFrame(frame: TranscriptFrame, overlay: FrameOverlay): TranscriptFr
     return { ...frame, text: overlay.text }
   }
   if (frame.kind === 'tool') {
-    /* 瞬态覆盖带来的入参是流式半成品；它照样是 omp 的那份载荷，收口在帧这一格。 */
     const input = overlay.input === undefined ? frame.input : (overlay.input as OmpToolInputOf)
     const output = overlay.output === undefined ? frame.output : overlay.output
     const progress = overlay.progress === undefined ? frame.progress : overlay.progress
@@ -484,7 +453,6 @@ function mergeFrame(frame: TranscriptFrame, overlay: FrameOverlay): TranscriptFr
   return frame
 }
 
-/** 把 fold 结果转成线上快照（侧表从状态里的 Map 摊平） */
 export function snapshotOf(
   state: ThreadState,
   extras?: {
@@ -507,7 +475,6 @@ export function snapshotOf(
   }
 }
 
-/** 从一页快照建立已提交层（冷读 / 重订阅） */
 export function stateFromSnapshot(snapshot: ThreadSnapshot): ThreadState {
   const committed = applyOperation(EMPTY_AGENT_STATE, {
     op: 'reset',
@@ -519,7 +486,6 @@ export function stateFromSnapshot(snapshot: ThreadSnapshot): ThreadState {
     if (item.kind !== 'turn') continue
     for (const step of item.steps) {
       for (const frame of step.frames) {
-        /* 还在跑的工具帧继续接受 item.started（那是它的中间结果）；其余帧已经落定 */
         if (frame.kind === 'tool' && frame.state === 'running') continue
         completedItems.add(frame.frameId)
       }
@@ -528,7 +494,6 @@ export function stateFromSnapshot(snapshot: ThreadSnapshot): ThreadState {
   return { committed, overlay: { frames: new Map(), tasks: new Map() }, completedItems }
 }
 
-/** 只保留已提交事件：冷读重建与属性测试都靠它把事件流切成可重放的一段 */
 export function committedOnly(events: readonly AgentEvent[]): CommittedAgentEvent[] {
   return events.filter((event): event is CommittedAgentEvent => event.durability === 'committed')
 }

@@ -27,7 +27,6 @@ import { createReviewWatcher, repositoryWatcher } from './watch'
 export default defineCoreModule({
   id: 'review',
   contract: reviewContract,
-  /* conversation：一轮改过哪些文件是它发出来的（turnFileChanged），线程 → 工作区也从它问。 */
   dependsOn: ['workspaces', 'conversation', 'checkpoints'],
   migrations,
   setup(ctx) {
@@ -40,7 +39,6 @@ export default defineCoreModule({
     })
     const github: GithubService = createGithubService({
       logger: ctx.logger,
-      /* 仓库从本地远端认（不问网络）；不是仓库时 git 非 0 退出，按「没有远端」处理。 */
       remotes: (cwd) =>
         createGit({ cwd })
           .run(['remote', '-v'], { okExitCodes: [0, 128], timeoutMs: 10_000 })
@@ -55,10 +53,8 @@ export default defineCoreModule({
       },
     })
 
-    /* 每次调用都问一遍，工作区被移走后自然报 workspaces.not_found。 */
     const pathOf = (workspaceId: string): string => workspaces.requireUsable(workspaceId).path
 
-    /* 一轮文件改动的账：显示用的文件清单来自引擎写盘事实；撤销优先按影子检查点覆盖全部写入。 */
     const rewind = createTurnRewind({
       repo: createTurnFilesRepository(ctx.db),
       checkpoints,
@@ -70,7 +66,6 @@ export default defineCoreModule({
     const ledger = createTurnFileLedger({
       rewind,
       logger: ctx.logger,
-      /* 线程已被删时 get 回 null（那时这一笔没有主人，丢弃）。 */
       workspaceIdOf: (threadId) => conversation.get(threadId)?.workspaceId ?? null,
       pathOf,
     })
@@ -105,7 +100,6 @@ export default defineCoreModule({
       watcher.watch(p.workspaceId, pathOf(p.workspaceId))
       return {}
     })
-    /* 代码审查页那一侧：读 GitHub 上的 pull request，以及三种写操作。 */
     ctx.rpc.handle('github.availability', () => github.availability())
     ctx.rpc.handle('github.repository', (p) =>
       github.repository(pathOf(p.workspaceId)).then((repository) => ({ repository })),
@@ -140,7 +134,6 @@ export default defineCoreModule({
       github.merge(pathOf(p.workspaceId), p.number, p.method).then(() => ({})),
     )
 
-    /* 回复下方那条「N 个文件已更改 / 撤销」：按 threadId 寻址，工作区路径从线程上问。 */
     const rootOfThread = (threadId: string): string => {
       const thread = conversation.get(threadId)
       if (thread === null) {
@@ -150,16 +143,13 @@ export default defineCoreModule({
     }
     ctx.rpc.handle('review.turnChanges', (p) => {
       const thread = conversation.get(p.threadId)
-      /* 线程已删：没有账可报（不是错误 —— 界面刚收到 threadRemoved 时可能还问一次）。 */
       if (thread === null) return { turns: [] }
       return rewind.list(p.threadId, pathOf(thread.workspaceId))
     })
     ctx.rpc.handle('review.previewTurnRewind', (p) => rewind.preview(p.threadId, p.turn, rootOfThread(p.threadId)))
     ctx.rpc.handle('review.applyTurnRewind', (p) => rewind.apply(p.threadId, p.turn, rootOfThread(p.threadId)))
-    /* 右坞那一格 diff：账本有这笔就用账本，否则从起止检查点各读一份（shell / 脚本写入）。 */
     ctx.rpc.handle('review.turnFilePatch', (p) => rewind.patch(p.threadId, p.turn, rootOfThread(p.threadId), p.path))
 
-    /* 按 workspaceId 摘，不再问路径：工作区已被移走时也摘得掉（移走那一刻 forget 已经停过，这里是空操作）。 */
     ctx.rpc.handle('git.unwatch', (p) => {
       watcher.unwatch(p.workspaceId)
       return {}

@@ -1,4 +1,3 @@
-// T-ISO-2 夹具：设一个错的 PI_CODING_AGENT_DIR，再调 prepareIsolation。
 import { dataLayout } from '@poietica/runtime-layout'
 import { prepareIsolation } from '../../bootstrap/isolation-env'
 

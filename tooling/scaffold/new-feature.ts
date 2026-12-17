@@ -1,4 +1,3 @@
-// 用法：bun run new:feature <id> --parts core,core-api,ui-nsh [--tier 0-4]   （contract 总是生成；级别缺省 4 = 插件）
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'

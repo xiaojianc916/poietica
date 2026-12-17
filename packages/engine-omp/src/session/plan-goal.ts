@@ -4,15 +4,8 @@ import { type PlanOutcome, planApprovedText, planRejectedText, planRevisionText 
 import type { SettingsScope } from '../settings-access'
 import { readSetting } from '../settings-access'
 
-/*
- * 模式接线：omp 按会话状态决定要不要收起工具集、要不要把 plan/goal 工具塞回活动集，这里只做接线。
- * 目标的建 / 续 / 停 / 弃走目标宿主（goal-host.ts），计划正文由适配器读好交进来。
- */
-
-/** omp 那边「先别动手」靠摘工具实现（tools/bash.ts 自己没读计划状态），三件必须摘掉 */
 const PLAN_MODE_STRIP: ReadonlySet<string> = new Set(['bash', 'eval', 'task'])
 
-/** 计划文件的默认落点：omp 自己的约定（适配器解析计划时也用它） */
 export const DEFAULT_PLAN_FILE = 'local://PLAN.md'
 
 const PLAN_ENABLED_PATH = 'plan.enabled'
@@ -32,10 +25,8 @@ export interface PlanCapableSession {
   sendPlanModeContext(options?: { deliverAs?: 'steer' | 'followUp' | 'nextTurn' | 'aside' }): Promise<void>
 }
 
-/** 计划文件的路径与正文都由 omp 自己那两格（sessionManager 的 artifactsDir 与 sessionId）解出，不自己拼 */
 export interface PlanArtifactSession {
   readonly sessionId: string
-  /** 会话作用域那两格（artifacts 目录与工作目录）：omp 的 SessionManager 就是它 */
   readonly sessionManager: {
     getArtifactsDir(): string | null
     getSessionId(): string
@@ -43,10 +34,6 @@ export interface PlanArtifactSession {
   }
 }
 
-/**
- * 目标模式那几格：`goal` 工具的去留、建目标与弃目标都归目标宿主 —— 两处各管一半就会有两份
- * 「进目标前的那一份」工具集，谁先还原谁就把对方的改动冲掉。
- */
 export interface GoalCapableSession {
   hasBuiltInTool(name: string): boolean
   getPlanModeState(): { enabled: boolean } | undefined
@@ -61,7 +48,6 @@ export interface GoalCapableSession {
   sendGoalModeContext(options?: { deliverAs?: 'steer' | 'followUp' | 'nextTurn' | 'aside' }): Promise<void>
 }
 
-/** 目标宿主在这里用到的四个动作（goal-host.ts 的 GoalHost 的子集；测试可以给假的） */
 export interface GoalHostActions {
   create(objective: string): Promise<void>
   resume(): Promise<void>
@@ -69,7 +55,6 @@ export interface GoalHostActions {
   drop(): Promise<void>
 }
 
-/** 两档可用性的读数：现读 agent 设置，不缓存 —— 用户在设置页改了要立刻生效 */
 export type Availability = { readonly plan: boolean; readonly goal: boolean }
 export type AvailabilityReader = () => Availability
 
@@ -85,10 +70,6 @@ function requireAvailable(reader: AvailabilityReader, which: 'plan' | 'goal'): v
   )
 }
 
-/**
- * 进 / 出计划模式。进模式的次序是硬要求：**先落状态再改工具集** —— omp 按 `planModeEnabled()` 判
- * `write` 该不该留，次序反过来模型就写不了计划文件。
- */
 export async function applyPlanMode(input: {
   readonly session: PlanCapableSession
   readonly root: SettingsScope
@@ -101,7 +82,6 @@ export async function applyPlanMode(input: {
   requireAvailable(input.availability ?? (() => availabilityOf(input.root)), 'plan')
 
   if (!input.enabled) {
-    // 退出：处理器先摘，状态再清，最后按进模式前记下的那份还原工具集
     session.setPlanProposalHandler(null)
     session.setPlanModeState(undefined)
     if (input.planTools !== undefined) await session.setActiveToolsByName([...input.planTools])
@@ -109,7 +89,6 @@ export async function applyPlanMode(input: {
   }
 
   const active = session.getEnabledToolNames()
-  // 重复进入时保留第一次记下的那份（reentry 的情形）
   const planTools = input.planTools ?? active
   const state = session.getPlanModeState()
   session.setPlanModeState({
@@ -125,7 +104,6 @@ export async function applyPlanMode(input: {
   return { planTools }
 }
 
-/** 一次计划提交在 omp 侧的详情（就是 omp 的 PlanApprovalDetails：路径、标题、文件在不在） */
 export interface PlanProposalDetails {
   readonly planFilePath: string
   readonly title: string
@@ -137,17 +115,11 @@ export interface PlanProposalHandled {
     readonly content: readonly { readonly type: 'text'; readonly text: string }[]
     readonly details: unknown
   }
-  /** 批准之后要退出计划模式（调用方负责还原工具集与补一次 controls） */
   readonly approved: boolean
-  /** 这一版计划要求修改时的反馈（revise 用） */
   readonly feedback: string | null
   readonly markdown: string | null
 }
 
-/**
- * 四档结局：approve 登记参考路径 → 退模式 → 交回「按它执行」；revise **留在计划模式里**把意见交回、
- * 路径变了写回状态；reject / dismiss 也留在计划模式里，交回「不要执行，也不要重新提交」。
- */
 export async function settlePlanProposal(input: {
   readonly session: PlanCapableSession
   readonly details: PlanProposalDetails
@@ -162,10 +134,8 @@ export async function settlePlanProposal(input: {
     markdown,
   })
 
-  /** revise / reject / dismiss：都留在计划模式里，只把人的话回给模型 */
   if (input.outcome.decision === 'revise') {
     const feedback = input.outcome.feedback ?? ''
-    /** 路径变了就写回计划状态：agent 换一个 slug 重写计划文件之后，状态里那条仍指着上一版 */
     const state = input.session.getPlanModeState()
     if (state !== undefined && state.planFilePath !== details.planFilePath) {
       input.session.setPlanModeState({ ...state, planFilePath: details.planFilePath })
@@ -174,7 +144,6 @@ export async function settlePlanProposal(input: {
   }
   if (input.outcome.decision === 'reject') return text(planRejectedText(details.planFilePath))
 
-  /** approve：登记参考路径 → 处理器置 null → 状态清掉；工具集还原由调用方做完这几步之后执行 */
   input.session.setPlanReferencePath(details.planFilePath)
   input.session.setPlanProposalHandler(null)
   input.session.setPlanModeState(undefined)
@@ -189,12 +158,6 @@ export async function settlePlanProposal(input: {
   }
 }
 
-/**
- * 建与弃交给目标宿主（`goal` 工具的去留、完成 / 放弃之后的收尾、两轮之间的续跑）。设置一支按现状
- * 分四种：没有目标或上一个已完成 → host.create；正文没变 → 什么都不做（重建会清掉进度与用量）；
- * 已暂停、正文变了 → 换正文仍是暂停；进行中或受阻、正文变了 → replaceGoal 并把新目标 steer 进去。
- * 清除不查可用性：设置里关掉目标模式之后，人仍然要能把挂着的目标收掉。
- */
 export async function applyGoal(input: {
   readonly session: GoalCapableSession
   readonly host: GoalHostActions
@@ -214,7 +177,6 @@ export async function applyGoal(input: {
   const current = goalOf(session.getGoalModeState())
 
   if (current === undefined || current.status === 'complete' || current.status === 'dropped') {
-    /** 上一个目标完成了却还挂在会话状态里：先清掉 —— 控制器见到 enabled 的残留会拒绝新建 */
     if (current !== undefined) session.setGoalModeState(undefined)
     await host.create(objective)
     return
@@ -228,10 +190,6 @@ export async function applyGoal(input: {
   if (session.isStreaming) await session.sendGoalModeContext({ deliverAs: 'steer' })
 }
 
-/**
- * 暂停目标：**不打断这一轮**，只停之后 —— 不再计用量、不再续跑、不再注入目标上下文，`goal` 工具由
- * 宿主摘掉。已暂停时不做事；不查可用性（设置里关掉目标模式之后，人仍要能停下挂着的目标）。
- */
 export async function pauseGoalMode(input: {
   readonly session: GoalCapableSession
   readonly host: GoalHostActions
@@ -242,7 +200,6 @@ export async function pauseGoalMode(input: {
   await input.host.pause()
 }
 
-/** 继续已暂停的目标：`goal` 工具加回活动集、状态回到进行中；正在跑就把上下文 steer 进去，空闲时宿主立刻续跑 */
 export async function resumeGoalMode(input: {
   readonly session: GoalCapableSession
   readonly host: GoalHostActions
@@ -256,10 +213,6 @@ export async function resumeGoalMode(input: {
   await input.host.resume()
 }
 
-/**
- * 建 / 续目标之前的三道闸：设置里开着、会话有 goal 工具、不在计划模式里。宿主自己也查第一道和第三道，
- * 但报的是英文原话；在这里先查，人看到的才是中文。
- */
 function requireCanEnter(
   input: {
     readonly session: GoalCapableSession
@@ -275,12 +228,6 @@ function requireCanEnter(
   if (input.session.getPlanModeState()?.enabled === true) throw new AppError(SystemErrorCode.conflict, planModeMessage)
 }
 
-/**
- * 换掉一个**已暂停**目标的正文，换完仍是暂停。omp 的 replaceGoal 只认进行中的目标，所以走它自己的
- * 三步 resume → replace → pause（replace 失败也要停回暂停，再把原错抛出去）；中间两次 goal_updated
- * 由 OmpSession 的控件批处理吞掉。直接调 runtime、**不经目标宿主**：宿主的 resume 会当成「人按了继续」
- * 而在空闲时排一轮续跑，goal 工具也不动。
- */
 async function replacePausedGoal(session: GoalCapableSession, objective: string): Promise<void> {
   await session.goalRuntime.resumeGoal()
   try {
@@ -290,7 +237,6 @@ async function replacePausedGoal(session: GoalCapableSession, objective: string)
   }
 }
 
-/** omp 计用量的那两档（runtime 的 isAccountingStatus）：受阻（budget-limited）也算在跑 */
 function isRunning(status: string | undefined): boolean {
   return status === 'active' || status === 'budget-limited'
 }

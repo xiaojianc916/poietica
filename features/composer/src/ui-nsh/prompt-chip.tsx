@@ -20,19 +20,11 @@ import {
 
 export { type ComposerDraftRead, readComposerDraft } from './prompt-chip-model'
 
-/*
- * 输入卡正文里的技能 / MCP 记号（照 DOM 版 `prompt-chip.tsx` + `prompt-chip.css`）：
- * 一个富文本内联原子节点（字形 + 标签 + 蓝色底字），不是文本替身：
- * 技能只进提交载荷的 skills 字段、正文里不留字；MCP 记号在正文与提交载荷里保留 `@mcp:<id>`。
- * 节点视图画图标与标签，悬停亮底色；草稿读取从文档树抽出纯文本与技能名单。
- */
-
 const MOTION_MS = 140
 const MOTION_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 const CHIP_HEIGHT = points('cp-font-editor') * 1.625
 const LABEL_MAX_WIDTH = 240 - 8 - 14 - 3
 
-/** 往光标处插一枚记号，并在其后留一个空格（原版 `$caret().insertNodes([chip, text(' ')])`）。 */
 export function insertPromptChip(editor: RichEditorSession, kind: PromptChipKind, id: string, name: string): boolean {
   if (hasPromptChip(editor.getJSON(), kind, id)) return false
   const chip: RichNodeJSON = { type: PROMPT_CHIP_NODE, attrs: chipAttrs(kind, id, name) }
@@ -83,7 +75,6 @@ function PromptChipView(props: RichNodeViewProps) {
   )
 }
 
-/** 自定义节点扩展：Schema 与视图一起交给 `createRichEditor({ extensions })`。 */
 export function promptChipExtension(): RichExtension {
   return defineExtension({
     name: PROMPT_CHIP_NODE,
@@ -104,7 +95,6 @@ export function promptChipExtension(): RichExtension {
   })
 }
 
-/** 输入卡编辑器的扩展表：StarterKit 给出与 starter schema 同形的节点/键位，外加记号节点视图。 */
 export function composerExtensions(): (RichExtension | RichExtensionClass)[] {
   return [StarterKit, promptChipExtension()]
 }

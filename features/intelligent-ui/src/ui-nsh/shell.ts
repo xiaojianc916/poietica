@@ -10,37 +10,6 @@ import {
   intelligentUiLibraryUrls,
 } from '../contract'
 
-/*
- * 智能界面的外壳文档：poietica-asset://intelligent-ui/shell.html。
- *
- * 为什么要一个外壳，而不是 <iframe srcdoc>：srcdoc / blob: / data: 文档**继承父文档的 CSP**，
- * 主窗口的 script-src 不给 'unsafe-inline'，界面里的脚本一行都跑不起来；放开主窗口的 CSP 又等于
- * 给整个应用开口子。外壳走资源协议，有自己的响应头，CSP 只管它自己。
- *
- * 流程：UI 的 iframe（sandbox="allow-scripts allow-forms"，不给 allow-same-origin）加载外壳 → iframe 的 load
- * 事件里 UI 发**一次** poietica:render { html, css, theme, bare, state }，并把一条 MessageChannel 的一端转交过来 →
- * 外壳 document.open() 之后、写入界面文档之前，用闭包里的这条端口装好小桥（window.poietica），再整页写入。
- *
- * 与早先 show_widget 那套做法的区别（本架构的地基）：
- * - 之后的往来只走这条私有端口。端口只在外壳的闭包里，界面代码拿不到，也就伪造不了小桥的话；UI 不再监听
- *   window 的 message，界面自己 parent.postMessage 什么都没用；
- * - send / draft / open 带「手势」：小桥在捕获阶段记下 isTrusted 的点击、按键、提交，每次真实操作只换一次，
- *   5 秒内有效，再叠加 navigator.userActivation。界面拿 setInterval 刷消息、开页就自动发，都换不到手势，
- *   UI 那一侧改成确认条（原先靠「焦点在 iframe 上」判断，用户点过一次之后就一直成立）；
- * - 状态：poietica.state / setState({ model, view })。model 那一半随用户的下一句交给模型，view 只给界面自己恢复；
- * - 高度：不再封顶 80vh（卡片侧上限 10000px）；根节点不出滚动条；「宽度没变、内容涨的正好等于视口涨的」
- *   是 100vh 一类写法和 iframe 高度互相追，这一次不报。
- *
- * 小桥只用 ES5 + 少量 DOM API 写，开头先把要用的内建函数绑死：界面代码之后改了原型（例如
- * MessagePort.prototype.postMessage、Date.now），小桥照样用原版。
- *
- * 量高度不用 requestAnimationFrame：Chromium 会停掉不可见（零高、在视口外）的跨源 iframe 的渲染循环，
- * rAF 不来，第一次高度就永远报不上去。DOMContentLoaded / load 时直接量一次，之后交给 ResizeObserver。
- *
- * 预览：render 带 `preview: true` 时不装小桥、不跑脚本，写一个 body 带 inert 的静态文档（脚本、内联事件、
- * 可导航的东西都去掉）；之后的 `preview` 只换 body，`render` 才在同一个 iframe 里换成真界面。
- */
-
 const LIBRARIES = INTELLIGENT_UI_LIBRARY_ORIGINS.join(' ')
 
 export const INTELLIGENT_UI_CSP = [
@@ -59,21 +28,14 @@ export const INTELLIGENT_UI_CSP = [
   'sandbox allow-scripts allow-forms',
 ].join('; ')
 
-/* 不论 bare 与否都带：根节点不出滚动条（高度交给卡片）；WebView 页垫一块应用底线，避免原生白底透出来 */
 const FRAME_CSS = ':where(html,body){overflow:hidden;background:var(--color-background,transparent)}'
 
-/* 独立文件（导出）：是一整个浏览器窗口，要能滚动；正文居中、留边，底色跟主题走 */
 const STANDALONE_CSS = ':where(html){background:Canvas}:where(body){margin:0 auto;padding:24px;max-width:880px}'
 const STANDALONE_WIDE_CSS = ':where(html){background:Canvas}:where(body){margin:0;padding:24px}'
 
-/* 预览里不要的东西：会执行、会导航、会请求子文档的元素一律拿掉（body 另有 inert，点不了、聚焦不了） */
 const PREVIEW_DROP =
   'script,iframe,frame,frameset,object,embed,portal,base,meta,noscript,template,link:not([rel~=stylesheet])'
 
-/*
- * 预置样式：不写类名也像长在 Poietica 里；再加一小套可选的 iu-* 类（与契约里的 INTELLIGENT_UI_CLASS_NAMES 一一对应）。
- * 全部包在 :where() 里，特异性为零 —— 界面自己写的任何样式都压得过它。颜色、字体、圆角只用令牌（UI 求值后放进 #poietica-tokens）。
- */
 const ELEMENT_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 :where(html){font-family:var(--font-sans);font-size:var(--text-base);line-height:1.6;color:var(--color-text);background:transparent;-webkit-font-smoothing:antialiased;text-size-adjust:100%}
@@ -137,13 +99,8 @@ const CLASS_CSS = `
 
 export const BASE_CSS = ELEMENT_CSS + CLASS_CSS
 
-/** 一次真实操作换到的手势在多久内有效：与 Chromium 的瞬时激活（transient activation）同为 5 秒 */
 const GESTURE_MS = 5000
 
-/*
- * 随包库的地址表。哪些库真的被引用由 vendor.ts 的 librariesUsedBy 决定：只认 <script src> 的精确地址，
- * 注释/正文里出现的 URL 不算 —— 导出内嵌与外壳替换因此共用同一套语义。
- */
 const VENDOR = INTELLIGENT_UI_LIBRARIES.map((library) => ({
   asset: library.asset,
   urls: intelligentUiLibraryUrls(library),
@@ -155,10 +112,6 @@ const LIMITS = {
   options: INTELLIGENT_UI_TWEAK_OPTIONS_MAX,
 }
 
-/*
- * 外壳脚本。小桥（install 里那一段）装在 document.open() 之后：open 会清掉 window 与 document 上已有的监听器，
- * 但同一个全局对象和外壳闭包都还在 —— window.poietica、捕获阶段的监听器、端口都在界面文档的脚本跑起来之前就位。
- */
 export function shellJs(token: string): string {
   return `(function(){'use strict';
 var TOKEN=${JSON.stringify(token)};
@@ -317,17 +270,14 @@ addEventListener('message',hostMessage);
 })();`
 }
 
-/** 外壳页的 CSP：<meta> 里不认 sandbox 指令，WebView 自身是独立进程边界（widget 拿不到宿主 DOM）。 */
 export const STANDALONE_CSP = INTELLIGENT_UI_CSP.split('; ')
   .filter((directive) => !directive.startsWith('sandbox'))
   .join('; ')
 
-/** 内联进 <script> 时转义 </script 序列：脚本自己含这个标记会把宿主文档截断。 */
 export function inlineShellScript(token: string): string {
   return shellJs(token).replaceAll('</script', `<${String.fromCharCode(92)}/script`)
 }
 
-/** nsh 卡片用：整页 HTML（带 meta CSP）交给 WebView 的 html 属性；token 由宿主逐实例随机生成。 */
 export function shellHtml(token: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STANDALONE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body><script>${inlineShellScript(token)}</script></body></html>`
 }

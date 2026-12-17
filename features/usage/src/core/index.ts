@@ -16,7 +16,6 @@ export default defineCoreModule({
   migrations,
   setup(ctx) {
     const repo = createUsageRepo(ctx.db)
-    /* 采样落账。outbox 至少一次投递，仓库用唯一键去重；设置页那三张图直接查账。 */
     ctx.outboxHandlers.register(USAGE_SAMPLED_TOPIC, (payload) => {
       const { eventId, threadId, sample } = usageSampledPayload.parse(payload)
       repo.insert({ eventId, threadId, day: localDay(sample.at), ...sample })

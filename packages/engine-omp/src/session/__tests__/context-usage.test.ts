@@ -1,17 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { toContextUsage, toSessionTokenUsage } from '../context-usage'
 
-/*
- * omp 的上下文读数 → 引擎端口。**字段名**是真机故障「输入框没有用量显示」的根因：omp 报的是
- * { tokens, contextWindow }，旧代码按 { usedTokens, windowTokens } 读 —— 名字不存在、恒判成
- * 「还没报过」，圆环永远不画。第一条用例拿真实 SDK 形状喂进去，按旧名读会红。本文件只钉
- * **映射**（哪个字段进哪格、缺了退哪里）；面板上的读数与分段算法在 conversation 的 context-gauge。
- */
-
-/** 真实 SDK 的返回形状（pi-tui 的 ContextUsage） */
 const SDK_USAGE = { tokens: 27_200, contextWindow: 1_000_000, percent: 3 }
 
-/** 真实 SDK 的构成形状（pi-tui 的 ContextBreakdown，只留本仓真读的那几格） */
 const SDK_BREAKDOWN = {
   contextWindow: 1_000_000,
   usedTokens: 27_200,
@@ -26,7 +17,6 @@ const SDK_BREAKDOWN = {
   autoCompactBufferTokens: 150_000,
 }
 
-/** 真实 SDK 的会话用量形状（session-entries.ts 的 UsageStatistics；费用 / 编排那几格不转运） */
 const SDK_STATS = {
   input: 12_000,
   output: 3_000,
@@ -51,10 +41,6 @@ describe('omp 的上下文读数 → 引擎端口', () => {
     })
   })
 
-  /*
-   * 逐格对位。这一类映射最容易犯的错是串格（tools 与 context 写反、free 与 buffer 写反），
-   * 而串格不会让任何一条求和或总数断言变红 —— 只能逐格钉。
-   */
   test('构成逐格对位；omp 的空闲 / 自动压缩缓冲不再转运', () => {
     expect(toContextUsage(SDK_USAGE, SDK_BREAKDOWN)?.breakdown).toEqual({
       systemPrompt: 2_500,
@@ -65,7 +51,6 @@ describe('omp 的上下文读数 → 引擎端口', () => {
     })
   })
 
-  /* 会话用量同样逐格钉：cacheRead 与 cacheWrite 写反，命中率会差出一截，而总数一个都不会变。 */
   test('会话用量逐格对位，total 照 omp 的 totalTokens', () => {
     expect(toContextUsage(SDK_USAGE, SDK_BREAKDOWN, SDK_STATS)?.session).toEqual({
       input: 12_000,
@@ -83,10 +68,6 @@ describe('omp 的上下文读数 → 引擎端口', () => {
     expect(toSessionTokenUsage({ ...SDK_STATS, totalTokens: undefined })?.total).toBe(103_000)
   })
 
-  /*
-   * 没有分母就整体交 null：ContextGauge 按 size <= 0 不画（正本同此）。报 0 会画出一颗
-   * 永远空的圆环，那比不画更像故障 —— 这一格是「窗口未知」唯一的收敛点。
-   */
   test('窗口未知（没有分母）时整体交 null，不报 0', () => {
     expect(toContextUsage({ tokens: 1_000 }, undefined)).toBeNull()
     expect(toContextUsage({ contextWindow: 200_000 }, undefined)).toBeNull()
@@ -94,13 +75,11 @@ describe('omp 的上下文读数 → 引擎端口', () => {
     expect(toContextUsage(undefined, undefined)).toBeNull()
   })
 
-  /* 读数缺了退构成里那两格；两条都没有才是真的不报。 */
   test('getContextUsage 缺了退构成里那两格', () => {
     expect(toContextUsage(undefined, SDK_BREAKDOWN)?.usedTokens).toBe(27_200)
     expect(toContextUsage(undefined, SDK_BREAKDOWN)?.windowTokens).toBe(1_000_000)
   })
 
-  /* 认不出的分类 id 当 0：omp 将来加一格不该让整份构成作废。 */
   test('认不出的分类当 0，不把整份构成作废', () => {
     const usage = toContextUsage(SDK_USAGE, {
       ...SDK_BREAKDOWN,
@@ -114,7 +93,6 @@ describe('omp 的上下文读数 → 引擎端口', () => {
     expect(usage?.breakdown?.messages).toBe(0)
   })
 
-  /* NaN / Infinity 递给屏幕就是 NaN 那样的读数，按缺席处置。 */
   test('非有限数按缺席处置，不把 NaN 递给屏幕', () => {
     expect(toContextUsage({ tokens: Number.NaN, contextWindow: 1_000 }, undefined)).toBeNull()
     expect(toContextUsage({ tokens: 10, contextWindow: Number.POSITIVE_INFINITY }, undefined)).toBeNull()

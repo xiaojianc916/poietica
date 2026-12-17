@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { mcpEntryFromForm, parseMcpImport, serverNameError, validateMcpEntry } from '../mcp-config'
 
-/*
- * MCP 配置的字段表与校验：名称按 omp 的 `validateServerName` 判、请求超时落到 `timeout`、
- * 表单不再写出 omp 不认的键。失败要带 `field`，界面才能把红字放到那一格旁边。
- */
-
 describe('serverNameError', () => {
   test('带斜杠、空名、超长、双空格都拒', () => {
     expect(serverNameError('foo/bar')).not.toBeNull()
@@ -14,7 +9,6 @@ describe('serverNameError', () => {
     expect(serverNameError('a  b')).not.toBeNull()
   })
 
-  /* omp 的判据允许命名空间冒号、单个空格的人话标签与 100 字符上限。 */
   test('omp 认的那些形状都通过', () => {
     for (const name of ['atlassian:atlassian', 'MaaS Slack', 'a.b-c_d:e', 'a'.repeat(100)]) {
       expect(serverNameError(name)).toBeNull()
@@ -48,7 +42,6 @@ describe('validateMcpEntry', () => {
 })
 
 describe('mcpEntryFromForm', () => {
-  /* 四个死键在 omp 一个都不认；表单收下它们等于写进一份永不生效的配置。 */
   test('表单不再写出 omp 不认的键', () => {
     const result = mcpEntryFromForm({
       bearerTokenEnvVar: 'MCP_TOKEN',
@@ -88,7 +81,6 @@ describe('mcpEntryFromForm', () => {
 })
 
 describe('parseMcpImport', () => {
-  /* 导入是整份配置的落地通道：不指向某一格，所以不带 field，底部横幅承接。 */
   test('JSON 语法错误不带字段位', () => {
     const result = parseMcpImport('{')
 

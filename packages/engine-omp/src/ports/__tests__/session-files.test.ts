@@ -38,7 +38,6 @@ function makePort(): { port: OmpSessionFilesPort; sessions: string; workspace: s
   }
 }
 
-/** 一份最小的会话文件：256 字节的 title 槽 + 表头（omp 的物理格式，N 节）。 */
 function writeSession(file: string, id: string): void {
   const slot = JSON.stringify({ type: 'title', v: 1, title: 'x', updatedAt: '2026-01-01T00:00:00.000Z' })
   const padded = slot.padEnd(256, ' ')
@@ -65,10 +64,6 @@ describe('SessionFilesPort', () => {
     await expect(port.share(missing)).rejects.toMatchObject({ code: missingCode })
   })
 
-  /*
-   * 真实故障：没得到过一条回复的对话在 omp 那里从没落过盘，原先 delete 先校验存在、抛 session_file_missing，
-   * 归档页上那一条就永远「删除失败，请重试。」。删除的语义是「确保不存在」：幂等，残留的产物目录照样清掉。
-   */
   test('delete 是幂等的：文件不在也成功，残留的产物目录一并清掉；连删两次也成功', async () => {
     const { port, sessions } = makePort()
     const missing = path.join(sessions, 'never-written.jsonl')

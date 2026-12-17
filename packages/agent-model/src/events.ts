@@ -23,39 +23,22 @@ import type { TranscriptTodo } from './model/todo'
 import type { TranscriptUsage } from './model/turn'
 import type { AgentTranscriptSnapshot, StepHeader, TurnHeader } from './ops/operation'
 
-/*
- * AgentEvent 是 Poietica 自有的产品事件语言（架构设计 §6）。
- *
- * 它只包产品需要的东西：归属、持久性、序号、omp 侧引用和载荷。对话条目的载荷直接沿用
- * 时间线模型（消息、工具参数与结果的原样形状由 omp-types 在边界上收紧），这里不另造一套
- * 中立结构。`committed` 事件可重放、可叠加；`ephemeral` 只用于实时覆盖，对应条目提交后丢弃。
- *
- * 类型手写、schema 单独维护：zod 的推断会把 readonly 放宽成可变数组，与模型在
- * exactOptionalPropertyTypes 下的形状不同；两边同形由编译期断言钉住（见文件末尾）。
- */
-
 export type EventDurability = 'committed' | 'ephemeral'
 
 export const ompRefSchema = z.object({
-  /** omp 会话文件；跨进程/重开时用它把产品事件挂回对话正文 */
   sessionFile: z.string().optional(),
-  /** omp 会话条目号（session entry id） */
   entryId: z.string().optional(),
-  /** omp 的工具调用号 */
   toolCallId: z.string().optional(),
 })
 export type OmpRef = z.infer<typeof ompRefSchema>
 
 interface AgentEventBase {
-  /** 事件模式版本：每种事件单独演进，只增不改 */
   readonly schema: number
-  /** 发生时间（ISO 8601） */
   readonly at: string
   readonly threadId?: string
   readonly agentId?: string
   readonly runId?: string
   readonly itemId?: string
-  /** 线程内单调序号；由 Core 在写入 Journal 时签发，瞬态事件不带 */
   readonly seq?: number
   readonly ompRef?: OmpRef
 }
@@ -118,7 +101,6 @@ export type AgentEvent =
       readonly stepId: string
       readonly frameId: string
       readonly channel: 'text' | 'thinking' | 'tool_input' | 'tool_output' | 'progress'
-      /** 已发出的字符数（text/thinking/tool_output）；缺省表示整份替换 */
       readonly offset?: number
       readonly text?: string
       readonly data?: unknown
@@ -168,11 +150,8 @@ export type AgentEvent =
       readonly rule: string
       readonly reason: string
       readonly preset: string
-      /** 工具分类的风险等级：审计按风险筛选要它（缺省来自分类表） */
       readonly risk?: 'none' | 'low' | 'medium' | 'high'
-      /** 这次调用发生在哪个工作区：审计按工作区筛选要它 */
       readonly workspaceRoot?: string
-      /** omp 的工具调用号：把它挂回时间线上的那一格 */
       readonly toolCallId?: string
     })
   | (CommittedBase & {
@@ -187,7 +166,6 @@ export type AgentEvent =
       readonly grantId: string
       readonly toolName?: string
       readonly sessionKey?: string
-      /** 撤销时那条记录还在不在：false = 早就过期或已被删掉，列表因此要重读 */
       readonly removed: boolean
     })
   | (CommittedBase & {
@@ -430,7 +408,6 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   }),
 ]) as unknown as z.ZodType<AgentEvent>
 
-/** 状态快照 + 实时覆盖的分页载荷 */
 export type ThreadSnapshot = AgentTranscriptSnapshot
 
 export function isCommitted(event: AgentEvent): event is CommittedAgentEvent {
@@ -441,6 +418,5 @@ export function isEphemeral(event: AgentEvent): event is EphemeralAgentEvent {
   return event.durability === 'ephemeral'
 }
 
-/* 编译期断言：手写事件里的 StepHeader 与 schema 的 step 头同形 */
 const _stepHeaderCheck: (step: StepHeader) => z.infer<typeof stepHeaderSchema> = (step) => step
 void _stepHeaderCheck

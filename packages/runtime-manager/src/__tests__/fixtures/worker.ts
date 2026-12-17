@@ -28,8 +28,6 @@ const hang = Number(process.env.RUNTIME_FIXTURE_HANG_MS ?? '0')
 if (hang > 0) {
   setTimeout(() => {
     const end = Date.now() + hang
-    while (Date.now() < end) {
-      /* 卡住事件循环，让心跳收不到回复 */
-    }
+    while (Date.now() < end) {}
   }, 200)
 }

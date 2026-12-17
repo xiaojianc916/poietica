@@ -10,14 +10,8 @@ import {
 import { type JSX, Text } from 'nsh'
 import type { Preferences, PreferencesPatch } from '../contract/entities'
 
-/*
- * 设置页：通用与外观两页，组名、行文案、说明与选项顺序照 Electron 的 settings-pages.tsx。
- * 页面只收偏好与写回回调；吉祥物两项走 uiState，同样由装配层注入。
- */
-
 export interface GeneralSettingsPagesProps {
   readonly preferences: Preferences
-  /** 别的功能贡献到本页的组（nsh 侧目前只有「运行时」）：按 order 排在通用页末尾。 */
   readonly sections?: readonly { readonly id: string; readonly node: JSX.Element }[]
   readonly models: readonly {
     readonly provider: string

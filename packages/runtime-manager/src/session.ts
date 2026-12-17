@@ -20,10 +20,6 @@ import { arpMethods, arpSessionSnapshotResult } from '@poietica/runtime-protocol
 
 type Request = (method: string, params: unknown, timeoutMs?: number) => Promise<unknown>
 
-/**
- * ARP 会话客户端：异步方法走 `session.call`，同步读数用事件维护的缓存。
- * 与 Worker 里的 EngineSession 一一对应；Core 不需要 import 任何 omp 实现。
- */
 export class ArpSession implements EngineSession {
   sessionId: string
   sessionFile: string
@@ -74,7 +70,6 @@ export class ArpSession implements EngineSession {
     return { dispose: () => this.listeners.delete(listener) }
   }
 
-  /** Worker 重启后把新会话的快照抬进这个客户端对象：调用方手里的引用不变。 */
   rebind(other: ArpSession): void {
     this.sessionId = other.sessionId
     this.sessionFile = other.sessionFile

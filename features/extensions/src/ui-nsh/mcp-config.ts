@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-/* MCP 配置的解析与校验。legacy 的另一半（读写 mcp.json）没有迁过来：新架构的写盘由 omp 的 mcp config-writer 经引擎端口完成。 */
-
 export type McpTransport = 'stdio' | 'http' | 'sse'
 
 export interface McpEntry {
@@ -10,10 +8,8 @@ export interface McpEntry {
   readonly config: Record<string, unknown>
 }
 
-/** 出错的那一格。有它错误就落在输入框旁边，没有就落到底部那块公共横幅（导入解析这类不指向某一格的失败）。 */
 export type McpField = 'name' | 'transport' | 'timeout' | 'command' | 'args' | 'cwd' | 'url' | 'headers' | 'env'
 
-/** 用户输入不合法**不抛异常** —— 它由字段旁边的一句提示承接，不是一次失败；两处调用点都按同一个形状读 message。 */
 export type McpValidation<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string; readonly field?: McpField }
 
@@ -25,10 +21,6 @@ export function mcpInvalid<T>(message: string, field?: McpField): McpValidation<
   return field === undefined ? { ok: false, message } : { ok: false, message, field }
 }
 
-/**
- * 与 omp 的 `mcp/config-writer.ts` 的 `validateServerName` 同一条判据（字母数字与 `_ . - :`，词之间只允许
- * 单个空格，最长 100）。写盘前 omp 还会再查一遍 —— 这里只是把错误提前到那一格旁边。
- */
 const SERVER_NAME = /^[a-zA-Z0-9_.:-]+(?: [a-zA-Z0-9_.:-]+)*$/
 
 export function serverNameError(name: string): string | null {
@@ -40,7 +32,6 @@ export function serverNameError(name: string): string | null {
   return null
 }
 
-/** omp 的 `timeout` 以 0 表示关闭客户端超时（`mcp/types.ts`）。 */
 const Timeout = z.int().min(0).max(2_147_483_647)
 const Nonempty = z.string().refine((value) => value.trim().length > 0)
 const Strings = z.record(z.string(), z.string())
@@ -60,7 +51,6 @@ function parseJson(contents: string): McpValidation<unknown> {
   try {
     return mcpOk(JSON.parse(contents))
   } catch {
-    // JSON.parse 的诊断可能包含密钥片段，不能交给日志或错误横幅。
     return mcpInvalid('配置不是有效 JSON，请检查引号、逗号和括号。')
   }
 }
@@ -76,7 +66,6 @@ type InputBodyData = z.infer<typeof InputBody>
 function parseInputBody(input: unknown): McpValidation<InputBodyData> {
   const parsed = InputBody.safeParse(input)
   if (parsed.success) return mcpOk(parsed.data)
-  /* 只有 `timeout` 一格能指认得出来（其余失败可能是多个键一起错），能指认就贴到那一格旁边。 */
   const onTimeout = parsed.error.issues.some((issue) => issue.path.length === 1 && issue.path[0] === 'timeout')
   return mcpInvalid(
     '配置字段类型错误：参数须为字符串数组，环境变量/请求头须为字符串映射，超时须为 0–2147483647 的整数。',
@@ -118,7 +107,6 @@ export function validateMcpEntry(name: string, input: unknown): McpValidation<Mc
   const transportFault = validateTransport(body)
   if (transportFault !== null) return transportFault
   const transport = body.transport ?? (body.command === undefined ? 'http' : 'stdio')
-  /* transport 提到契约那一格，正文里的其余键原样留：omp 自己认它们。 */
   const { transport: _transport, ...config } = input as Record<string, unknown>
   return mcpOk({ name, transport, config })
 }
@@ -191,7 +179,6 @@ export function mcpEntryFromForm(fields: Readonly<Record<string, string>>): McpV
   const filled = transport === 'stdio' ? stdioFormBody(fields) : remoteFormBody(fields)
   if (!filled.ok) return filled
   const body = filled.value
-  /* 空着就不写键：omp 自己按默认值处理（请求超时默认 30000ms）。 */
   if (fields.timeout?.trim()) body.timeout = Number(fields.timeout.trim())
   return validateMcpEntry(fields.name?.trim() ?? '', body)
 }

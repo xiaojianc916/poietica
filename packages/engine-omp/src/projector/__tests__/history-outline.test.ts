@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { type OmpMessage, projectHistoryPage } from '../history'
 import { assistant, prompts, T0, user } from './fixtures/history'
 
-/* n 轮对话：第 k 轮问「问 k」、答「答 k」。 */
 function rounds(n: number): OmpMessage[] {
   const messages: OmpMessage[] = []
   for (let k = 1; k <= n; k += 1) {
@@ -49,7 +48,6 @@ describe('轮次目录（minimap 的定义域）', () => {
 
   test('throughTurnId：一次往前覆盖到目标那一轮（含），hasMoreOlder 照实给', () => {
     const messages = rounds(100)
-    /* 屏幕上已有 t81..t100，跳到第 7 轮：一页给 t7..t80。 */
     const page = projectHistoryPage(messages, 't81', { throughTurnId: 't7' })
     expect(prompts(page)[0]).toBe('问 7')
     expect(prompts(page).at(-1)).toBe('问 80')

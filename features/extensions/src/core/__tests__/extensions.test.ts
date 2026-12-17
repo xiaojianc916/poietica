@@ -34,8 +34,6 @@ const BUILTIN_SKILL: SkillRow = {
 }
 
 describe('extensions core', () => {
-  /* 引擎把「没有 SKILL.md」报成内核级的 kernel.invalid_params，而契约对这件事有自己的一枚码。翻译必须发生在 extensions 的 Core 里 ——
-   * 否则 extensions.invalid_skill_package 全仓没有抛点，契约承诺的错误码不可达。 */
   test('装一个没有 SKILL.md 的 zip → extensions.invalid_skill_package（不是 kernel.invalid_params）', async () => {
     const base = createFakeEngine()
     const engine = {
@@ -139,7 +137,6 @@ describe('extensions core', () => {
     const api = h.client(extensionsContract)
     const err = await api.call('skills.remove', { skillId: BUILTIN_SKILL.id }).catch((e: unknown) => e)
 
-    /* 铁律 5：跨边界的错误必须是 AppError，错误码是**码**而不是 message 里的一段文字。 */
     expect((err as AppError).code).toBe('extensions.skill_not_removable')
     expect(trashed).toEqual([])
     await h.dispose()
@@ -174,8 +171,6 @@ describe('extensions core', () => {
     await h.dispose()
   })
 
-  /* mcp.upsert 按名字幂等。**mcp_name_conflict 目前不可达**：参数只有 McpServerInfo，没有区分新增 / 更新的位，而「名字已存在」就是更新
-   * （见 docs/refactor-log.md 待决问题 Q21）。 */
   test('同名的第二次 upsert 是更新（覆盖配置），不抛错', async () => {
     const base = createFakeEngine()
     const h = await createCoreHarness({ modules: [workspaces, extensions], engine: base })
@@ -200,7 +195,6 @@ describe('extensions core', () => {
     await h.dispose()
   })
 
-  /* 在线目录检索经契约往返：Core 侧只做转发，取不到目录时如实抛（不吞成空数组）。 */
   test('mcp.catalog 把引擎的目录结果原样交回，空关键词是空数组', async () => {
     const entry = {
       id: 'x/one',

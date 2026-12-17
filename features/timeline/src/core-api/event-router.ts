@@ -76,7 +76,6 @@ export interface EventRouterDeps {
   readonly emitCommandOutput: (p: { threadId: string; text: string; tone: CommandOutputTone }) => void
   readonly emitCommandsChanged: (p: { threadId: string }) => void
   readonly emitFileChanged: (p: { threadId: string } & FileChange) => void
-  /** 每个模型步骤结束：Core 在该步骤之后打增量检查点（§14.2）。 */
   readonly onStepCompleted?: (p: { threadId: string; stepId: string }) => void
   readonly emitSideTopic: (p: { threadId: string; topic: import('@poietica/runtime-protocol').SideTopic }) => void
   readonly emitSideDelta: (p: SideDelta) => void
@@ -94,5 +93,4 @@ export type CreateEventRouter = (deps: EventRouterDeps) => EventRouter
 
 export const EventRouterFactoryToken = defineServiceToken<CreateEventRouter>('timeline', 'EventRouterFactory')
 
-/** 时间线通知用的别名，避免实现层再引一次。 */
 export type { TimelineEventsNotice }

@@ -9,11 +9,8 @@ import {
   PYTHON_INSTALLER_SHA256,
 } from './release'
 
-/** 状态通知最多每 250ms 一次 */
 export const PROGRESS_INTERVAL_MS = 250
 
-/* 官方安装器的静默参数：装到当前用户（默认位置、不弹 UAC），写进用户 PATH；launcher 也装当前用户，
- * 否则安装器会为了「所有用户的 launcher」提权。 */
 const INSTALL_ARGS: readonly string[] = [
   '/quiet',
   'InstallAllUsers=0',
@@ -41,17 +38,14 @@ export interface InstallerDeps {
   readonly fs: {
     mkdir: (path: string, opts?: { recursive?: boolean }) => Promise<void>
     remove: (path: string, opts?: { recursive?: boolean }) => Promise<void>
-    /** 文本与二进制都要能写（安装包是字节流，不能当文本转一遍） */
     writeFile: (path: string, data: string | Uint8Array) => Promise<void>
   }
   readonly ulid: () => string
   readonly log: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void
-  /** 下载进度（受 PROGRESS_INTERVAL_MS 节流）与阶段切换 */
   readonly report: (
     next: { readonly kind: 'downloading'; readonly progress: number } | { readonly kind: 'installing' },
   ) => void
   readonly now: () => number
-  /** 生产恒为 release.generated.ts 里钉住的那一个 */
   readonly expectedSha256?: string
 }
 
@@ -71,8 +65,6 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
     state = next
   }
 
-  /* 一条地址的下载结果：成功给字节，失败给错误码。校验和不符与网络 / HTTP 失败是**两种**结局：前者说明这一份内容被篡改或传坏了，后者说明这次
-   * 没拿到。全失败时把最后一次的错误码报出去。 */
   const fetchOnce = async (
     url: string,
     installer: string,
@@ -89,7 +81,6 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
       const reader = response.body?.getReader()
       if (reader === undefined) return { ok: false, code: pythonErrors.download_failed, detail: 'no response body' }
 
-      /* 先按字节攒齐再一次性写盘。**不能**走 `Blob.text()` / 字符串写盘 —— 那会把 exe 按 UTF-8 重新编码，字节全变，装不上。 */
       const hasher = new Bun.CryptoHasher('sha256')
       const chunks: Uint8Array[] = []
       while (true) {
@@ -117,7 +108,7 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
       }
       return { ok: true }
     } catch (e) {
-      if (abort.signal.aborted) throw e // 用户取消：交给外层
+      if (abort.signal.aborted) throw e
       deps.log('warn', `下载失败：${url}`, { error: String(e) })
       return { ok: false, code: pythonErrors.download_failed, detail: String(e) }
     }
@@ -134,8 +125,6 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
       const installer = path.join(staging, PYTHON_INSTALLER)
       const abort = new AbortController()
 
-      /* 状态必须在第一个 await 之前切到 downloading：否则并发进来的第二次 install 会看到 idle，
-       * 再开一份下载（旧实现就是在这里先 await mkdir 的）。 */
       setState({ kind: 'downloading', progress: 0, abort })
       deps.report({ kind: 'downloading', progress: 0 })
 
@@ -151,7 +140,6 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
             break
           }
           last = { code: result.code, detail: result.detail }
-          /* 校验不符的这一份不能留给下一个地址去覆盖（内容也不可信）。 */
           await deps.fs.remove(installer).catch(() => undefined)
         }
 
@@ -169,7 +157,6 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
         deps.report({ kind: 'installing' })
 
         const result = await deps.run(installer, INSTALL_ARGS, INSTALL_TIMEOUT_MS)
-        /* 3010 = 安装成功但要重启；Python 安装器实际不会要求，预留只为了避免把成功报成失败。 */
         if (result.code !== 0 && result.code !== 3010) {
           deps.log('error', 'Python 安装器失败', {
             code: result.code,
@@ -198,7 +185,6 @@ export function createInstaller(deps: InstallerDeps, stagingDir: string): Python
   }
 }
 
-/** 交给 Bun 的官方实现，不自己逐块拷贝。 */
 function joinChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
   return Bun.concatArrayBuffers([...chunks], total, true)
 }

@@ -89,7 +89,6 @@ describe('SubagentChannels', () => {
     feed('Anna', { type: 'message_start', message: { role: 'user', content: '第一件' } })
     feed('Anna', { type: 'agent_end' })
     feed('Anna', { type: 'message_start', message: { role: 'user', content: '第二件' } })
-    /* 封口的轮来自会话文件；开着的那一轮是实时事件叠上去的（Core 的快照就是这么合的） */
     const historyPage = await channels.page('Anna', null)
     const live = emitted.flatMap((entry) => entry.events)
     const page = snapshotOf(reduceAll(stateFromSnapshot(historyPage), live))

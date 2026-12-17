@@ -3,8 +3,6 @@ import { AppError } from '@poietica/foundation'
 import { AutomationPatch } from '../../contract/entities'
 import { buildCore, createTestDatabase, fullDraft, stubWorkspaces, testWorkspace } from './helpers'
 
-/* R-14：D1 patch 不带默认值；D2 当前 schema 的新列写进去就是读出来的那份；D3–D5 一次性计划的校验；D6–D8 续用对话的规矩。 */
-
 const HOUR = 3_600_000
 
 function codeOf(fn: () => unknown): string | null {
@@ -33,11 +31,9 @@ describe('R-14 契约与数据模型', () => {
       }),
       0,
     )
-    /* 计划二选一、续用模式、不提醒、不补跑：四格各自落到自己的列上 */
     expect(created.schedule).toEqual({ cron: null, at: 1, timeZone: 'UTC', rule: null })
     expect([created.threadMode, created.notify, created.catchUp]).toEqual(['continue', 'never', false])
 
-    /* 补跑与手动之外的第三种触发，结局多一档 skipped；summary / attention 是跑完后的两份结论 */
     repo.insertRunIfAbsent({
       id: 'r1',
       automationId: 'a1',

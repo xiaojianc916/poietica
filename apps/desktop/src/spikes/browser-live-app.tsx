@@ -4,7 +4,6 @@ import { Dock } from '@poietica/workbench/nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 浏览器动态夹具：真实 BrowserPage + BrowserRuntime + workbench 右坞标签条；不导航，只验证每枚标签成为坞页签、独立地址草稿与聚焦请求。 */
 function BrowserLiveApp() {
   const runtime = new BrowserRuntime()
   runtime.newTab()

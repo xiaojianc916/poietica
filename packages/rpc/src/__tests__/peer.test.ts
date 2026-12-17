@@ -6,7 +6,6 @@ import { RpcPeer } from '../peer'
 import { transportPair } from '../testing'
 import type { Transport } from '../transport'
 
-/** 记录本端发出（以及经 transportPair 发往对端）的消息，供断言 $/cancelRequest 使用 */
 function recordingPair(): { a: Transport; b: Transport; sentA: RpcMessage[]; sentB: RpcMessage[] } {
   const [rawA, rawB] = transportPair()
   const sentA: RpcMessage[] = []
@@ -124,7 +123,6 @@ describe('RpcPeer', () => {
     await Bun.sleep(20)
     expect(seen).toBe(true)
     expect(aborted).toBe(true)
-    // 取消通知由调用方发出，所以记在 sentA 上
     expect(sentA.some((m) => 'method' in m && m.method === CANCEL_METHOD)).toBe(true)
     client.dispose()
     server.dispose()

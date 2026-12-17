@@ -2,9 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import type { ScheduleRule } from '../../contract/entities'
 import { compatCronOf, computeRuleNext, defaultFields, parseCompatFields, ruleFromInterval } from '../schedule-rule'
 
-/* 规则算法只认任务时区的墙钟：分钟/小时是固定时长，日/周/月/年走日历。用例固定 UTC 或 Asia/Shanghai 的整数偏移，
- * 另有一条 America/New_York 的 DST 用例钉住「09:00 还是 09:00，UTC 偏移会变」。 */
-
 const SH = 'Asia/Shanghai'
 
 function rule(over: Partial<ScheduleRule> & Pick<ScheduleRule, 'unit' | 'anchorAt'>): ScheduleRule {
@@ -16,18 +13,17 @@ describe('schedule rule', () => {
     const anchorAt = Date.UTC(2026, 0, 1, 0, 0, 30)
     const every90 = rule({ unit: 'minute', interval: 90, anchorAt })
     expect(computeRuleNext(every90, 'UTC', anchorAt)).toBe(anchorAt + 90 * 60_000)
-    /* 晚 90 分钟才问下一次：仍是锚点 + 180 分钟，不是「上次 + 90」。 */
     expect(computeRuleNext(every90, 'UTC', anchorAt + 90 * 60_000)).toBe(anchorAt + 180 * 60_000)
   })
 
   test('每日按任务时区的墙钟 09:00，不是 UTC 09:00', () => {
-    const anchorAt = Date.UTC(2026, 0, 1, 1, 0) // 上海 09:00
+    const anchorAt = Date.UTC(2026, 0, 1, 1, 0)
     const daily = rule({ unit: 'daily', anchorAt })
     expect(computeRuleNext(daily, SH, anchorAt)).toBe(Date.UTC(2026, 0, 2, 1, 0))
   })
 
   test('每周按锚点所在的周一起算，间隔 2 周就只落在隔周', () => {
-    const anchorAt = Date.UTC(2026, 0, 7, 2, 0) // 上海 1 月 7 日周三 10:00
+    const anchorAt = Date.UTC(2026, 0, 7, 2, 0)
     const biweeklyMonday = rule({ unit: 'weekly', interval: 2, anchorAt, weekdays: [1] })
     expect(computeRuleNext(biweeklyMonday, SH, anchorAt)).toBe(Date.UTC(2026, 0, 19, 1, 0))
   })
@@ -45,13 +41,13 @@ describe('schedule rule', () => {
   })
 
   test('DST 跳变后仍是墙钟 09:00：纽约 3 月 8 日对应 13:00Z，而 3 月 7 日是 14:00Z', () => {
-    const anchorAt = Date.UTC(2026, 0, 1, 14, 0) // 纽约 09:00 EST
+    const anchorAt = Date.UTC(2026, 0, 1, 14, 0)
     const daily = rule({ unit: 'daily', anchorAt })
     expect(computeRuleNext(daily, 'America/New_York', Date.UTC(2026, 2, 7, 15, 0))).toBe(Date.UTC(2026, 2, 8, 13, 0))
   })
 
   test('carrier 归一化：兼容 cron 决定时分与星期，真实间隔由 interval 决定', () => {
-    const anchorAt = Date.UTC(2026, 0, 5, 1, 30) // 上海周一 09:30
+    const anchorAt = Date.UTC(2026, 0, 5, 1, 30)
     const fields = parseCompatFields('30 9 * * 1,3,5', anchorAt, SH)
     expect(fields).toEqual({ minute: 30, hour: 9, weekdays: [1, 3, 5], monthDays: undefined, months: undefined })
     const weekly = ruleFromInterval('weekly', 2, fields, anchorAt)

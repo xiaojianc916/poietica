@@ -1,14 +1,6 @@
 import { watch } from 'node:fs'
 import { type Disposable, toDisposable } from '@poietica/foundation'
 
-/*
- * 工作区监听。
- *
- * 声明式而不是引用计数：界面每次交来「此刻要看的工作区全集」，这里把差额补齐、多余的停掉。审查那一路的 git.watch / git.unwatch
- * 是引用计数，Core 一重启计数就清零、界面却不知道要重发（见方案页问题 5）；全集重发天然幂等，onCoreReady 里再发一遍即可。
- */
-
-/* 一个去抖窗口里攒的路径超过这么多就不逐条报了：交 null，界面整棵重读。 */
 const PATHS_LIMIT = 256
 
 export function isWatchedPath(relative: string): boolean {
@@ -17,7 +9,6 @@ export function isWatchedPath(relative: string): boolean {
   return !(p === 'node_modules' || p.startsWith('node_modules/') || p.includes('/node_modules/'))
 }
 
-/** 递归监听一个根，去抖后交回这一窗口里变了的相对路径（正斜杠；太多或拿不到名字时为 null）。 */
 export function watchTree(
   root: string,
   onChange: (paths: readonly string[] | null) => void,
@@ -53,7 +44,6 @@ export function watchTree(
 }
 
 export interface WatchSet {
-  /** 此刻要看的全集：workspaceId → 根目录。 */
   set(targets: ReadonlyMap<string, string>): void
   forget(workspaceId: string): void
   dispose(): void

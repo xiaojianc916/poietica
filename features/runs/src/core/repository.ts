@@ -80,7 +80,6 @@ export function createSubmissionsRepository(db: ModuleDatabase): SubmissionsRepo
         .map(toRow)
     },
     mapByTurnId(threadId) {
-      /* 只取两列：走部分索引 conversation_submissions_by_turn 不回表，也不为一张号表去解析每行的附件 / 技能 JSON */
       const out = new Map<string, string>()
       for (const r of db
         .prepare<{ turn_id: string; client_turn_id: string }>(
@@ -98,10 +97,6 @@ export function createSubmissionsRepository(db: ModuleDatabase): SubmissionsRepo
       return raw === null ? null : toRow(raw)
     },
     update(clientTurnId, patch) {
-      /*
-       * 一条语句改完并带回新行（RETURNING）：原先先整行读出来、在进程里拼好再整行写回，每改一次两趟；
-       * rev 也在库里自增，不靠读出来的旧值。只写 patch 里给了的列 —— 没给的保持原样（与原先的展开合并同义）。
-       */
       const sets = ['rev = rev + 1']
       const params: (string | null)[] = []
       if (patch.status !== undefined) {
@@ -127,7 +122,6 @@ export function createSubmissionsRepository(db: ModuleDatabase): SubmissionsRepo
       run(`DELETE FROM conversation_submissions WHERE client_turn_id = ?`, clientTurnId)
     },
     failUndelivered(error) {
-      /* 一条 UPDATE 收完（原先逐行「读一次、写一次」，每行各自一次提交）；顺序与 listByThread 一致，事件按创建先后发 */
       return db
         .prepare<Raw>(
           `UPDATE conversation_submissions

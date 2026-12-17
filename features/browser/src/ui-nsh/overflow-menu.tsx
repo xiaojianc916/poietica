@@ -3,15 +3,6 @@ import { signal, Text, View } from 'nsh'
 import type { BrowserRuntime } from './browser-runtime'
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomPercent } from './zoom'
 
-/*
- * 浏览器工具栏右端的「更多操作」菜单（照 `ui/overflow-menu.tsx`）。
- * 原版菜单里那些浏览器命令（查找、打印、设备工具栏、截图、凭据、下载、历史、清数据、设置）
- * 在 Electron 宿主里本来就没接（commands 传空对象，全部禁用，title「此命令尚未接入」）；
- * 这里同样画出来并禁用，保持卡面与行清单一致。
- * 缩放行照着旧面板恢复：缩小 / 百分比 / 放大 / 重置（档位 -3…5，1.2^level）。
- * 真正可用的还有「最近关闭」：从 BrowserRuntime.recentlyClosed 读，点了重开。
- */
-
 interface MenuRow {
   readonly kind: 'item' | 'divider' | 'zoom'
   readonly id: string

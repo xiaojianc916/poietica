@@ -4,11 +4,6 @@ import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 自动化页夹具：两条任务（一条周期 + 一条已暂停的一次性）、各一条运行记录，另带一条空目录分支
- * 走不到（`automations` 非空）。模板画廊与新建/编辑都走真页面。
- */
-
 const HOUR = 3_600_000
 
 function at(hoursFromNow: number): number {

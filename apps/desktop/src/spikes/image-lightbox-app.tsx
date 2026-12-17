@@ -2,8 +2,6 @@ import { ImageLightbox, type LightboxImage, type LightboxRequest } from '@poieti
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 图片灯箱夹具：直接驱动 ImageLightbox，核对多图翻页、缩放、键盘与关闭。 */
-
 const RED =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGO4Y2ODFTEMpAQAzOQ/wQV7UVEAAAAASUVORK5CYII='
 const BLUE =

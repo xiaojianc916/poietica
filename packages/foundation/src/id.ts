@@ -1,4 +1,4 @@
-const ENCODING = '0123456789ABCDEFGHJKMNPQRSTVWXYZ' // Crockford base32
+const ENCODING = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const TIME_LEN = 10
 const RANDOM_LEN = 16
 const MAX_TIME = 2 ** 48 - 1
@@ -21,7 +21,6 @@ function fillRandom(): void {
   for (let i = 0; i < RANDOM_LEN; i++) lastRandom[i] = bytes[i]! & 31
 }
 
-/** 随机部分加 1；全部进位溢出时返回 false */
 function incrementRandom(): boolean {
   for (let i = RANDOM_LEN - 1; i >= 0; i--) {
     const digit = lastRandom[i]!
@@ -34,10 +33,6 @@ function incrementRandom(): boolean {
   return false
 }
 
-/**
- * 单调 ULID（26 个字符）。前 10 位是毫秒时间戳，后 16 位随机；同一毫秒内（或系统时钟回拨时）随机部分递增，
- * 所以同一进程内生成的 id 严格递增，可以直接按字符串排序。
- */
 export function createId(now: number = Date.now()): string {
   if (!Number.isInteger(now) || now < 0 || now > MAX_TIME) throw new RangeError(`无效的时间戳：${now}`)
   if (now > lastTime) {

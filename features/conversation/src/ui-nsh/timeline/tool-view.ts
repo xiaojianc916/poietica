@@ -1,14 +1,5 @@
 import type { ToolRow } from './model'
 
-/*
- * 工具抽屉的两个面：这里只把原始载荷（帧上的 input/output）折成可画的文本与差异，
- * 不依赖 nsh —— Electron 那套 requestContent/content 是投影层的产物，nsh 收到的帧没有它，
- * 所以按工具名与载荷本身给出等价内容。
- *
- * 画法照 tool-call-panels：有改动只画改动、只有产出就画一面、两边都有按 flow 摞起来、
- * 认不出的名字给「输入/输出」两页签。
- */
-
 export interface ToolDiffFile {
   readonly path: string
   readonly oldText: string
@@ -31,7 +22,6 @@ export interface ToolFacets {
   readonly patch: string | null
 }
 
-/** 只有产出那一面的工具：与 Electron 各处理器选的 'result' 一致。 */
 const RESULT_TOOLS: ReadonlySet<string> = new Set([
   'ast_grep',
   'browser',
@@ -90,7 +80,6 @@ function given(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-/** 围栏得比正文里最长的反引号串还长一格，否则正文会提前收口。 */
 function railFor(body: string, floor: number): string {
   const runs = body.match(/`+/g)
   let longest = 0
@@ -105,7 +94,6 @@ function fenced(body: string, language: string): string {
   return `${rail}${language}\n${body}\n${rail}`
 }
 
-/** 装着 JSON 文档的字符串摊开成文档，避免双重转义压成一行。 */
 function display(raw: unknown): unknown {
   if (typeof raw !== 'string') return raw
   const head = raw.trim()
@@ -130,7 +118,6 @@ function isEmptyBag(value: object): boolean {
   return Array.isArray(value) ? value.length === 0 : Reflect.ownKeys(value).length === 0
 }
 
-/** 入参/产出里的 JSON 包：空包不给一面，否则抽屉里是一页 `{}`。 */
 function bagOf(bag: unknown): string | null {
   if (bag === undefined || bag === null) return null
   if (typeof bag === 'object' && isEmptyBag(bag)) return null
@@ -166,7 +153,6 @@ function stringField(value: unknown, ...keys: readonly string[]): string | undef
   return undefined
 }
 
-/** 代码类请求：命令与脚本原样进围栏，与 Electron 的 bashView / evalAlias 同一画法。 */
 function codeRequestOf(row: ToolRow): string | null {
   switch (row.name) {
     case 'bash':
@@ -204,7 +190,6 @@ function scriptRequestOf(name: string, input: unknown): string | null {
   return first === undefined ? null : fenced(first, language)
 }
 
-/** 产出正文：omp 的 content 文本块；错误压过正文（Electron 的 failOr）。 */
 function outputTextOf(row: ToolRow, language: string): { text: string | null; images: ToolImage[] } {
   const error = given(row.error)
   if (error !== undefined) return { text: fenced(error, 'text'), images: [] }
@@ -277,7 +262,6 @@ function perFileDiffsOf(many: unknown): ToolDiffFile[] {
   return diffs
 }
 
-/** 产出 details 里的新旧正文优先，缺席退回入参（hashline 的 old_string/new_string 也在这一层收口）。 */
 function singleDiffOf(details: unknown, input: unknown): ToolDiffFile | undefined {
   const path = stringField(details, 'path') ?? stringField(input, 'path', 'file_path')
   const newText = stringField(details, 'newText') ?? stringField(input, 'newText', 'new_string')
@@ -286,7 +270,6 @@ function singleDiffOf(details: unknown, input: unknown): ToolDiffFile | undefine
   return newText === oldText ? undefined : { path, oldText, newText }
 }
 
-/** 一帧工具调用 → 抽屉内容。 */
 export function facetsOf(row: ToolRow): ToolFacets {
   const path = stringField(row.input, 'path', 'file_path') ?? ''
   const language = languageOf(path)
@@ -314,7 +297,6 @@ function isKnownTool(name: string): boolean {
   return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name)
 }
 
-/** 默认为 flow 的工具（Electron 处理器没写 shape 就用默认值）。认不出的一律两页签。 */
 const FLOW_TOOLS: ReadonlySet<string> = new Set([
   'ask',
   'bash',

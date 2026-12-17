@@ -11,7 +11,6 @@ export function createUsageRepo(db: ModuleDatabase) {
   const ins =
     db.prepare(`INSERT OR IGNORE INTO usage_events (event_id, thread_id, day, at, provider, model, input, output, cache_read, cache_write, cost)
                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-  /* 按天汇总（usage_daily）：与明细同一个事务累加，读的一侧只碰这张小表 */
   const rollup =
     db.prepare(`INSERT INTO usage_daily (day, provider, model, input, output, cache_read, cache_write, cost)
                           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -43,7 +42,6 @@ export function createUsageRepo(db: ModuleDatabase) {
         }
       })
     },
-    /** 用户发出去一句话（准入）—— 数的是它，不是模型采样条数（ADR 0039）。 */
     insertMessage(r: { threadId: string; at: number; eventId?: string }): void {
       insMessage.run(r.eventId ?? randomUUID(), r.threadId, localDay(r.at), r.at)
     },
@@ -78,8 +76,6 @@ export function createUsageRepo(db: ModuleDatabase) {
         cost: number
       }>
     },
-    /** 按天统计用户发出的消息数（ADR 0039）。数的是 usage_messages 那张**准入账**，不是 usage_events 的采样条数：一次用户输入会引出多次
-     * 模型调用，按采样数会把「消息数量」放大约一个数量级。插话也过准入，所以照算。 */
     messageCount(from: string, to: string) {
       return db
         .prepare(

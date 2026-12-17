@@ -7,12 +7,6 @@ import type { DataLayout } from '@poietica/runtime-layout'
 import { runEngineConformance } from '@poietica/runtime-protocol-testkit'
 import { testLayout } from './omp-home'
 
-/**
- * 一致性套件跑在真实 OmpEngine 上。
- *
- * 模型用 omp 自带的 mock provider：完全离线、免 key，不改产品代码的任何路径。
- * 这 13 个用例同时也是端口语义与 FakeEngine 的对照 —— 两边都过才说明替身可信。
- */
 runEngineConformance('OmpEngine', async () => {
   const { createOmpEngineForTest } = await import('../testing')
   const cwd = await mkdtemp(path.join(tmpdir(), 'poietica-omp-conformance-'))

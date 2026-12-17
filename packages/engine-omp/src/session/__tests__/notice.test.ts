@@ -4,20 +4,12 @@ import type { Logger, LogLevel } from '@poietica/foundation'
 import type { EngineSessionEvent } from '@poietica/runtime-protocol'
 import { fakeOmpSession } from '../../projector/__tests__/fixtures/omp-session'
 
-/*
- * omp notice 的上屏规则（R-09）：info 级只落日志，不上时间线。
- *
- * omp 把 notice 当作给 TUI 状态栏的带外提示（xd:// 挂载、协作者进出、慢速模式……），
- * 这些不是对话内容；warning / error 才需要人看到。未知级别按 info 处理。
- */
-
 interface LogRecord {
   readonly level: LogLevel
   readonly msg: string
   readonly data: Readonly<Record<string, unknown>>
 }
 
-/** 记录型 logger：engine-omp 没有 test-kit 依赖，就在本地写一个最小实现 */
 function recordingLogger(): Logger & { readonly records: LogRecord[] } {
   const records: LogRecord[] = []
   const logger: Logger & { readonly records: LogRecord[] } = {
@@ -46,7 +38,6 @@ interface Notice {
   readonly message: string
 }
 
-/** 事件流里所有 notice 帧，按到达顺序 */
 function noticesOf(events: readonly EngineSessionEvent[]): Notice[] {
   const timeline = events.flatMap((event) => (event.type === 'timeline' ? event.events : []))
   const state = materialize(reduceAll(EMPTY_THREAD_STATE, timeline))
@@ -61,7 +52,6 @@ function noticesOf(events: readonly EngineSessionEvent[]): Notice[] {
   return out
 }
 
-/** 全部帧的 `kind:frameId`，按顺序；用来断言 info 不占帧号 */
 function frameIds(events: readonly EngineSessionEvent[]): string[] {
   const timeline = events.flatMap((event) => (event.type === 'timeline' ? event.events : []))
   const state = materialize(reduceAll(EMPTY_THREAD_STATE, timeline))

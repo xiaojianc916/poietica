@@ -4,11 +4,6 @@ import { delegateRowsOf, faceStatusOf, sayAgentType } from '../delegate'
 import { applyEvent, emptyState, stateFromPage } from '../events'
 import { backgroundTasksOf, latestTodoItemsOf, type PageJSON, type ToolRow } from '../model'
 
-/*
- * 状态条与派发行的纯读数：类型名、每条派发的描述来源、子代理行与胶囊顺序、任务/待办事件折进会话状态。
- * 对照原版 `delegate-rows.test.ts` 与 `status-chips.test.ts`。
- */
-
 function toolRow(input: Record<string, unknown>, agentRefs?: readonly string[]): ToolRow {
   return {
     kind: 'tool',

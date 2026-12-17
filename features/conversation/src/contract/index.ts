@@ -30,7 +30,6 @@ export * from './media'
 
 const empty = z.object({})
 
-/** 时间线增量批次：epoch 与 seq 的规则见协议说明 */
 const TimelineBatch = z.object({
   seq: z.number().int().positive(),
   events: z.array(agentEventSchema),
@@ -120,10 +119,6 @@ export const conversationContract = defineContract({
       owner: 'core',
       params: z.object({
         threadId: z.string().min(1),
-        /**
-         * 只留前几轮：值就是时间线上那一轮的 `turn.ordinal`（引擎签发的轮号，引擎自己认回）。
-         * 不给 = 整条复制；0 = 一轮不留（「从第 1 轮重写」）。不再用「从尾部往回数几个用户锚点」—— 那要界面替引擎证明计数精确，证明不了就只能禁用分叉。
-         */
         keepTurns: z.number().int().nonnegative().optional(),
         title: z.string().optional(),
       }),
@@ -161,14 +156,8 @@ export const conversationContract = defineContract({
         attachmentIds: z.array(z.string()),
         skills: z.array(z.string()),
         deliverAs: DeliverAs,
-        /* 谁投的这一句：定时任务替人投的那段话标 automation（不画成用户气泡、不参与自动起名）。 */
         origin: SubmissionOrigin.optional(),
       }),
-      /*
-       * 「Core 即时回显」：这里只做查表级检查就返回（**不打开会话、不读附件文件**），
-       * 交回 Core 已经存下的那条记录。界面按下发送时先按同一形状在本机画一条占位气泡，
-       * 拿到它按 `clientTurnId` 换成这一条 —— 最终画的是 Core 的事实，不是界面自己造的。
-       */
       result: z.object({ submission: SubmissionView }),
       timeoutMs: 60_000,
       description: '提交一条用户输入；只存库与推送，慢事在后台交接',
@@ -199,10 +188,6 @@ export const conversationContract = defineContract({
       name: 'timeline.subscribe',
       owner: 'core',
       params: z.object({ threadId: z.string().min(1), agentId: z.string().min(1) }),
-      /*
-       * 除快照外还交回这个线程的**待显示提交**（`pending` / `failed`，加上 `turnId` 不在
-       * 本页里的 `started`）。线程还没有会话时也要返回 —— 新对话的气泡就靠它。
-       */
       result: TimelineSnapshot,
       description: '取时间线快照（含 epoch、seq 与待显示提交）并开始推送增量',
     }),
@@ -220,7 +205,6 @@ export const conversationContract = defineContract({
         threadId: z.string().min(1),
         agentId: z.string().min(1),
         beforeTurnId: z.string().nullable(),
-        /** 至少往前覆盖到这一轮（含）：跳转到很早的一轮时一次读够。缺席 = 普通的一页。 */
         throughTurnId: z.string().min(1).optional(),
       }),
       result: transcriptPageSchema,
@@ -288,18 +272,12 @@ export const conversationContract = defineContract({
       result: z.object({ cancelled: z.boolean() }),
       description: '停掉一个后台作业（task 行 kind 为 shell / tool）；已结束或不认识时 cancelled=false',
     }),
-    /*
-     * 侧边提问（右坞「辅助对话」，omp 的 /btw）：拿这条对话此刻的上下文与模型问一句，不进会话文件、不碰主轮，
-     * 主轮跑着也能问；**从不调用工具**。答案经 side.delta 流出、side.topic 收口。同一时刻只答一问。
-     * 问题的空白在契约层收掉（与 controls.setGoal 同一条理由：空白问题不该进 omp 的历史侧档）。
-     */
     defineMethod({
       name: 'side.ask',
       owner: 'core',
       params: z.object({
         threadId: z.string().min(1),
         question: z.string().trim().min(1),
-        /** null = 开新话题；否则接在这个话题后面追问 */
         topicId: z.string().min(1).nullable(),
       }),
       result: z.object({ topic: SideTopic }),
@@ -346,13 +324,6 @@ export const conversationContract = defineContract({
       description: '设置插话与排队的投递模式',
     }),
 
-    /*
-     * 入口那一格（还没有对话）的选择器：**草稿**控件表。
-     *
-     * 它只读，不开会话、不写设置、不碰文件。没给 model 时模型与档位取「新对话默认」那一份持久意图
-     * （omp 的 `modelRoles.default:档位`）；入口页改模型 / 档位经 `controls.setDraft` 写穿那份意图，
-     * 本地草稿只留「还没写成功的那一笔」。发送时把选中的值带进 `threads.create` 的 `ThreadInit`。
-     */
     defineMethod({
       name: 'controls.draft',
       owner: 'core',
@@ -360,18 +331,11 @@ export const conversationContract = defineContract({
         model: ModelRef.nullable(),
         thinking: z.string().nullable(),
         posture: Posture.nullable(),
-        /** 「已配置的模型」里关掉的 provider/id：只约束无指定、无全局默认时的兜底，不让它选中被关掉的模型 */
         hidden: z.array(z.string()).optional(),
       }),
       result: Controls,
       description: '读入口那一格（草稿）的控件表：只读，不开会话',
     }),
-    /*
-     * 入口页改了模型 / 档位：写成「新对话默认」那一份持久意图（omp 的 `modelRoles.default`，带 `:档位`）。
-     * 原先只改 UI 本地草稿，和模型页的「设为默认」、自动化取的默认是两份互不知道的状态，启动时谁先到谁赢。
-     * `model` 为 null = 只改档位：Core 用草稿表同一条规矩解出此刻显示的模型（`hidden` 只约束那一步的兜底）。
-     * `thinking` 省略 = 保留原档位后缀；null = 去掉后缀。写完只发 `controls.draftChanged`，不让会话池换代。
-     */
     defineMethod({
       name: 'controls.setDraft',
       owner: 'core',
@@ -421,10 +385,6 @@ export const conversationContract = defineContract({
     defineMethod({
       name: 'controls.setGoal',
       owner: 'core',
-      /*
-       * 目标正文**空白也算空** —— 目标是一个要在达成前一直挂着的东西，一格空串会让 omp 建出
-       * 一个没有 objective 的目标。校验放在契约层（唯一入口），引擎侧照收。
-       */
       params: z.object({ threadId: z.string().min(1), goal: z.string().trim().min(1).nullable() }),
       result: Controls,
       description: '设置或清除目标；设置只改正文，进行中 / 已暂停保持不变（R-10）',
@@ -444,10 +404,6 @@ export const conversationContract = defineContract({
       description: '继续已暂停的目标（R-10）',
     }),
 
-    /*
-     * 斜杠命令：表与执行都归 omp（引擎端口 commands / runCommand），这里只转交。命令**不走** turns.submit ——
-     * 它不是一句要进会话文件的话，没有提交行可回显；结局靠 turns.state、commands.output 与 timeline.reset 报。
-     */
     defineMethod({
       name: 'commands.list',
       owner: 'core',
@@ -543,30 +499,12 @@ export const conversationContract = defineContract({
       params: z.object({ threadId: z.string().min(1), controls: Controls }),
       description: '控件状态变化',
     }),
-    /*
-     * 上下文用量**单独一条通道**，不搭 controls.changed 那班车。
-     *
-     * 控件表是「模型 / 档位 / 姿态 / 模式」，用量是每轮都在涨的读数：搭同一班车意味着跑完一轮
-     * 不重画，或者每轮重发一次整张控件表（含模型候选清单）。
-     *
-     * usage 可为 null：那是**一次有效报数**——「这条会话此刻没有可报的窗口」（换了没有窗口
-     * 元数据的模型）与「还没报过」对屏幕是两件事，前者要收掉已经画出来的圆环。
-     *
-     * 名字落在 **controls** 名下而不是 usage：`usage.*` 是 usage 功能（用量统计）的命名空间，
-     * 已由它的契约占用（contract-kit 的 composeContracts 判命名空间唯一）。上下文占用本来
-     * 也就是 `controls.get` 报出来的那一格，归在 controls 名下与它同源。
-     */
     defineNotification({
       name: 'controls.contextChanged',
       owner: 'core',
       params: z.object({ threadId: z.string().min(1), usage: ContextUsage.nullable() }),
       description: '上下文用量变化',
     }),
-    /*
-     * 模型列表变了（装/卸服务商、启停模型），或新对话默认意图变了（`controls.setDraft`、模型页设为默认）
-     * → 入口页重新读一次草稿表。它不带参数：还没落账的那一笔草稿在**入口页本地**，重读由入口页
-     * 自己发起（带上它手里的草稿）。
-     */
     defineNotification({
       name: 'controls.draftChanged',
       owner: 'core',
@@ -585,10 +523,6 @@ export const conversationContract = defineContract({
       params: z.object({ threadId: z.string().min(1) }),
       description: '这条对话的命令表变了：重读 commands.list',
     }),
-    /*
-     * 侧边提问的三条通知。side.topic 是整份快照（开问、答完、停止、出错各一次），收到就整份替换；
-     * side.delta 只接在正在答的那一问后面：本地长度对不上 offset 就是漏了一截 —— 重读 side.list，不硬拼。
-     */
     defineNotification({
       name: 'side.topic',
       owner: 'core',

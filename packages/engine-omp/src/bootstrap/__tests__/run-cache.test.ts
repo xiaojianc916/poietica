@@ -29,7 +29,7 @@ describe('浏览器 daemon profile 缓存回收', () => {
   test('daemon 不在了：只删缓存层，Cookies / Local Storage / Preferences 一个不动', async () => {
     const w = workspace()
     const reclaimed = await reclaimBrowserRunCaches(w.root, noopLogger)
-    expect(reclaimed.dirs).toBe(2) // Cache + Default/Code Cache
+    expect(reclaimed.dirs).toBe(2)
     expect(reclaimed.bytes).toBe(4096 + 2048)
     expect(existsSync(path.join(w.profile, 'Cache'))).toBe(false)
     expect(existsSync(path.join(w.profile, 'Default', 'Code Cache'))).toBe(false)

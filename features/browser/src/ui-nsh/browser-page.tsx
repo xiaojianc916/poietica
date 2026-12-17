@@ -8,22 +8,9 @@ import { BrowserOverflowMenu } from './overflow-menu'
 import type { PickedElementView } from './picker-message'
 import { zoomScript } from './zoom'
 
-/*
- * 浏览器面板：原版工具栏（后退/前进/刷新·停止 + 地址栏 + 元素拾取）+ 当前标签的 WebView。
- * 标签条归 workbench 右坞统一画（每枚浏览器标签就是坞里的一格），这里不再自己画第二条。
- * agent 附着了标签时视口四周让出 3px，画 `AgentRing` 流光环（照原版 data-browser-agent-ring）。
- * 工具栏几何照 `features/browser/src/ui/panel.tsx` 的 `auxiliary-toolbar`：高 40、左右 8、间距 4、
- * 下缘一条 dock-rule 发丝线；装载中底部一条 2pt 脉冲进度条；按钮 24 见方圆角 8，静息 .6、悬停铺
- * launcher 并提亮、按下铺 10% 墨、禁用 .3。地址栏是原文的 bare 输入：高 28、透明底、1px divider 框、
- * 12 号字、聚焦全选、失焦退回已提交 URL、回车提交（空串不导航）。
- * 标签真相与地址草稿归 BrowserRuntime（随应用存活、切坞不丢）；agent 控浏览器仍走外部 Chromium。
- */
-
 export interface BrowserPageProps {
   readonly runtime: BrowserRuntime
-  /** 页面内拾取脚本交回的元素报告；由外壳交给当前输入卡。 */
   readonly onPickElement?: (picked: PickedElementView) => void
-  /** 拾取流程自身的失败提示（脚本没能注入、页面未就绪等）。 */
   readonly onReport?: (message: string, cause?: unknown) => void
 }
 
@@ -31,13 +18,11 @@ function tint(css: string, percent: number): string {
   return `color-mix(in srgb, ${css} ${percent}%, transparent)`
 }
 
-/* 右坞工具格那一条线（与文件格、审查格同一份取色）。 */
 function dockRule(): string {
   if (colorScheme() !== 'dark') return color('card-divider')
   return tint(color('foreground'), 10)
 }
 
-/* 视口占位：agent 驾驶时四周让出环形描边的宽度，页面缩进去，环才露得出来。 */
 function viewportStyle(runtime: BrowserRuntime): ViewStyle {
   return {
     flex: 1,
@@ -62,7 +47,6 @@ export function BrowserPage(props: BrowserPageProps) {
     return tab !== null && runtime.isPicking(tab.id)
   }
 
-  /* 首次挂上给一枚空白标签；用户亲手关掉最后一枚后保持空态，重挂时再补一枚。 */
   let initialized = false
   effect(() => {
     if (!initialized && runtime.tabs().length === 0) {
@@ -71,7 +55,6 @@ export function BrowserPage(props: BrowserPageProps) {
     }
   })
 
-  /* 「聚焦地址栏」命令：只认新请求；输入框 ref 挂上后才能聚焦。 */
   let handledFocus = 0
   effect(() => {
     const request = runtime.focusRequest()
@@ -109,8 +92,6 @@ export function BrowserPage(props: BrowserPageProps) {
     if (tab === null) return
     const id = tab.id
     if (blurTimer !== undefined) clearTimeout(blurTimer)
-    /* 先等一拍：点标签条会先触发输入框失焦再触发按压，换标签要保留各标签的地址草稿；
-     * 真正点到别处才退回已提交 URL。标签条在 mouseup 取消这一拍。 */
     blurTimer = setTimeout(() => {
       blurTimer = undefined
       if (runtime.activeId() !== id) return
@@ -133,7 +114,6 @@ export function BrowserPage(props: BrowserPageProps) {
     if (runtime.isPicking(id)) runtime.cancelPick()
   }
 
-  /* 缩放：nsh 没有原生 setZoomLevel，经 evaluate 写页面根 zoom；切标签/改档位/加载完成时应用。 */
   let appliedZoom = ''
   const applyZoom = (view: WebViewRef, level: number): void => {
     void view.evaluate(zoomScript(level)).catch((error: unknown) => {
@@ -150,7 +130,6 @@ export function BrowserPage(props: BrowserPageProps) {
     if (view !== null) applyZoom(view, level)
   })
 
-  /* 拾取：运行时发注入/取消命令，这里交给当前 WebView；卸载时收掉拾取态（旧版面板藏起也 cancelPick）。 */
   let handledPick = runtime.pickCommand()?.seq ?? 0
   effect(() => {
     const command = runtime.pickCommand()
@@ -189,7 +168,6 @@ export function BrowserPage(props: BrowserPageProps) {
 
   return (
     <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
-      {/* 原版 auxiliary-toolbar：h-10 / gap-1 / px-2，下缘 dock-rule。 */}
       <View
         style={{
           height: 40,
@@ -375,7 +353,6 @@ function ToolbarButton(props: {
   readonly label: string
   readonly disabled?: boolean
   readonly pressed?: boolean
-  /** 原版拾取钮的 hover/按下文字染主色（aria-pressed:text-primary）。 */
   readonly accent?: boolean
   readonly onPress: () => void
 }) {

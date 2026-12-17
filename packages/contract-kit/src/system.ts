@@ -30,7 +30,6 @@ export const coreNoticeSchema = z.object({
   data: z.record(z.string(), z.unknown()).optional(),
 })
 
-/** 系统错误码。键与 foundation 的 SystemErrorCode 一一对应（测试会核对），值是 UI 兜底显示的标题 */
 export const systemErrors = defineErrors('kernel', {
   invalid_params: '参数无效',
   method_not_found: '未知的方法',
@@ -52,12 +51,10 @@ export const systemErrors = defineErrors('kernel', {
   internal: '内部错误',
 })
 
-/** 系统契约的 id：它由内核实现/消费，不属于任何功能 */
 export const SYSTEM_CONTRACT_ID = 'system'
 
 const empty = z.object({})
 
-/** 由内核实现的系统契约（命名空间 core）。composeContracts 自动并入，功能契约不得使用 core 命名空间 */
 export const systemContract = defineContract({
   id: SYSTEM_CONTRACT_ID,
   namespaces: ['core'],

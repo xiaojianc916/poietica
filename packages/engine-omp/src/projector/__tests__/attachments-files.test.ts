@@ -6,12 +6,6 @@ import { FILE_MEDIA_TYPE } from '../live'
 import { assistant, T0 } from './fixtures/history'
 import { projector } from './fixtures/live'
 
-/*
- * 普通文件（输入框里的文件记号、元素拾取的报告）也要画在用户气泡上，而且重开之后还在。
- *
- * 文件没有像素：条目只有名字。增量那条路名字从提交里来；重开那条路名字从会话文件里那句投递正文读回来
- * （`wireTextOf` 把名字写在每一行引用后面），气泡上画的是用户原文，不是那几行引用。
- */
 const FILES = [
   { path: 'C:\\poietica\\attachments\\ab\\abc', name: 'poietica-tool-grouping.patch' },
   { path: 'C:\\poietica\\attachments\\cd\\cde', name: 'div.md' },

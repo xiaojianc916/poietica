@@ -57,7 +57,6 @@ import {
 import type { z } from 'zod'
 import { defaultScript, type ScenarioScript, type ScenarioStep } from './scenario'
 
-// 这些 schema 与推导类型同名（值来自 @poietica/runtime-protocol），在本文件里一律走推导类型
 type CapabilitiesValue = z.infer<typeof Capabilities>
 type ProviderInfoValue = z.infer<typeof ProviderInfo>
 type ModelInfoValue = z.infer<typeof ModelInfo>
@@ -72,26 +71,12 @@ type MarketplaceEntryValue = z.infer<typeof MarketplaceEntry>
 export interface FakeEngineOptions {
   readonly script?: ScenarioScript
   readonly clock?: Clock
-  /**
-   * 草稿控件表要报的思考档位。omp 的档位梯子是**按模型**烤在目录里的（Model.thinking.efforts），
-   * FakeEngine 的模型表没有那一格，所以档位改从这里注入。
-   */
   readonly thinkingLevels?: readonly string[]
   readonly posture?: Posture
-  /**
-   * 上下文用量那一格的报数（替身没有真会话，omp 的 getContextUsage 无处可读，只能注入）。
-   * 默认 undefined = 一次都不报，与真引擎「还没水合」同义。
-   */
   readonly contextUsage?: ContextUsage | null
   readonly autoTitle?: (text: string) => string | null | undefined
-  /**
-   * MCP 在线目录的替身内容（`mcp.catalog` 返回这些）。真实现要起网络，所以默认空表；
-   * 一致性用例与 UI 测试都从这里注入。
-   */
   readonly mcpCatalog?: readonly z.infer<typeof McpCatalogEntry>[]
-  /** 引擎自己落过盘的旧 API Key（ModelsPort.storedApiKeys 交出这些）：测「搬进凭据库」用 */
   readonly storedApiKeys?: readonly ApiKeyEntry[]
-  /** 持久层里还留着明文的凭据类设置（SettingsPort.storedSecrets 交出这些） */
   readonly storedSecrets?: readonly { readonly path: string; readonly value: string }[]
 }
 
@@ -102,7 +87,6 @@ export interface FakeToolCall {
   readonly result: string
 }
 
-/** 交给替身的每一句（含排队项）：断言「附带的上下文到了引擎」用；替身不把 context 画进时间线 */
 export interface FakePrompt {
   readonly sessionKey: string
   readonly text: string
@@ -115,51 +99,37 @@ export interface FakeEngine extends AgentEngine {
   readonly toolCalls: readonly FakeToolCall[]
   readonly prompts: readonly FakePrompt[]
   readonly pythonInterpreterCalls: readonly (string | null)[]
-  /** 会话文件 → omp 记的会话名（用户定名才记）：断言「名字落进了引擎」用 */
   readonly sessionNames: ReadonlyMap<string, string>
-  /** 草稿表里 current 的写法（provider/id）；一致性套件比两个引擎的草稿表时用它。 */
   readonly draftAliasOf: (model: ModelRef | null) => string | null
-  /** 交到引擎内存里的 API Key（provider → key）：断言「钥匙到了引擎、没落盘」用 */
   readonly apiKeys: ReadonlyMap<string, string>
-  /** 注入到运行时覆盖层的凭据类设置（path → value） */
   readonly injectedSecrets: ReadonlyMap<string, string>
 }
 
 const APPROVAL_TIER: Record<EngineToolSpec['approval'], number> = { read: 0, write: 1, exec: 2 }
 const POSTURE_MAX: Record<Posture, number> = { ask: 0, 'auto-edit': 1, 'full-access': 2 }
 
-/** 与 omp 的 APPROVAL_MODE_MAX_TIER 一致的放行规则。 */
 function needsApproval(posture: Posture, approval: EngineToolSpec['approval']): boolean {
   return APPROVAL_TIER[approval] > POSTURE_MAX[posture]
 }
 
-/** 会话文件的账本：dispose 后重开同一个文件要能读回同样的内容（C-REOPEN） */
 type SessionLedger = Map<string, AgentEvent[]>
 
-/** 侧边话题的账本（omp 存在会话的 artifacts 目录里）：按会话文件分账，重开、分叉、删除都跟着会话文件走 */
 type SideLedger = Map<string, SideTopic[]>
 
-/** 侧边一问不占主时间线的轮号：脚本拿到的 turnIndex 恒为它 */
 export const SIDE_TURN_INDEX = -1
 
-/** 正在答的那一问：话题号、它在话题里的下标；`cancelled` 由 cancelSide 打上，答题的那一拍看见就收手 */
 interface SideRun {
   readonly topicId: string
   readonly turn: number
   cancelled: boolean
 }
 
-/** 话题表的次序（与 omp `RpcBtwController.history` 同一条）：新开的在前，同一刻开的按号排。活会话与冷读共用 */
 function newestFirst(topics: readonly SideTopic[]): SideTopic[] {
   return [...topics].sort(
     (a, b) => (b.turns[0]?.createdAt ?? 0) - (a.turns[0]?.createdAt ?? 0) || a.id.localeCompare(b.id),
   )
 }
 
-/**
- * 一份 ops 账 → 一页时间线。活会话的 page() 与端口的冷读 readPage() 都从这里出：替身里两条路天然同一页。
- * 替身不派子代理：认不出的通道号按端口约定交空页，不抛。
- */
 function pageOfEvents(events: readonly AgentEvent[], agentId: string, beforeTurnId: string | null): TranscriptPage {
   if (agentId !== 'main') return snapshotOf(EMPTY_THREAD_STATE)
   const page = snapshotOf(reduceAll(EMPTY_THREAD_STATE, events))
@@ -175,7 +145,6 @@ class FakeSession implements EngineSession {
   private readonly pending = new Map<string, (answer: InteractionAnswer) => void>()
   private readonly outstanding: Interaction[] = []
   private readonly granted = new Set<string>()
-  /* `ref` 是调用方给的号：撤回时经 `queueSettled` 原样交回（与真引擎同一条契约，审查 R-20-1） */
   private readonly ledger: {
     id: string
     text: string
@@ -190,13 +159,11 @@ class FakeSession implements EngineSession {
   private model: ModelRef | null
   private thinking: string | null
   private planMode = false
-  /** 目标：正文 + 进行中 / 已暂停（R-10）；没有目标是 null */
   private goal: { objective: string; status: 'active' | 'paused' } | null = null
   private titleRequested = false
   private step = 0
   private turnCount = 0
   private disposed = false
-  /** 正在答（或刚开问）的侧边一问；同一时刻只有一问（与 omp 的 RpcBtwController 同一条规矩） */
   private side: SideRun | null = null
 
   constructor(
@@ -212,7 +179,6 @@ class FakeSession implements EngineSession {
       readonly names: Map<string, string>
       readonly posture: Posture
       readonly contextUsage: () => ContextUsage | null
-      /** 自动总结标题的替身：回 null / undefined = 生成失败（不发事件） */
       readonly autoTitle?: (text: string) => string | null | undefined
     },
   ) {
@@ -222,7 +188,6 @@ class FakeSession implements EngineSession {
     this.model = o.spec.model
     this.thinking = o.spec.thinking
     this.turnCount = this.events.filter((event) => event.type === 'run.started').length
-    /* 与 omp 重开历史同一条规矩：上一个进程还在答的那一问记成 interrupted（BtwHistoryStore 的 recover） */
     const topics = o.sides.get(this.sessionFile)
     if (topics !== undefined) {
       o.sides.set(
@@ -245,7 +210,6 @@ class FakeSession implements EngineSession {
     return this.current
   }
 
-  /* 侧边一问在答也算忙：会话池回收会把它当场停掉（端口注释） */
   isBusy(): boolean {
     return this.current !== 'idle' || this.side !== null
   }
@@ -260,9 +224,7 @@ class FakeSession implements EngineSession {
     for (const listener of [...this.listeners]) {
       try {
         listener(event)
-      } catch {
-        // 监听器不抛异常
-      }
+      } catch {}
     }
   }
 
@@ -279,7 +241,6 @@ class FakeSession implements EngineSession {
     }
   }
 
-  /** 与真引擎同一条端口语义：用户定名写进引擎，经 sessionTitle（source: user）报回；空名报 invalid_params */
   async rename(title: string): Promise<void> {
     const name = title.trim()
     if (name === '') throw new AppError(SystemErrorCode.invalidParams, '会话名不能为空')
@@ -325,7 +286,6 @@ class FakeSession implements EngineSession {
       return
     }
     if (input.deliverAs !== 'turn') {
-      // 空闲时插话就是开始一轮
     }
     this.turnCount++
     const ordinal = this.turnCount
@@ -359,22 +319,16 @@ class FakeSession implements EngineSession {
         turnId: turn,
         step: { kind: 'step', stepId: userStep, turnId: turn, ordinal: 1, state: 'completed' },
       },
-      /* 人话只在轮头（与 engine-omp 的两条投影同形）：另发一条没有 origin 的用户帧，两条路的帧就对不上了 */
     ])
     this.maybeAutoTitle(input)
     this.setState('running')
     const steps = this.o.script(input, ordinal - 1)
-    // 立即返回：真正的执行在下一拍（C-SUBMIT-RETURNS-EARLY）
     this.o.clock.setTimeout(() => {
       void this.run(steps, turn, ordinal)
     }, 0)
   }
 
   private async run(steps: readonly ScenarioStep[], turn: string, ordinal: number): Promise<void> {
-    /*
-     * 剧本步骤逐条执行、逐条上报：每个 op 的可见顺序就是剧本顺序（时间线依赖它），
-     * 而且上一步的 state / step 计数会被下一步读取。并发会改写剧本的含义。
-     */
     for (const step of steps) {
       if (this.disposed) return
       if (step.kind === 'fail') {
@@ -392,8 +346,6 @@ class FakeSession implements EngineSession {
         this.setState('idle', { code: step.code, message: step.message })
         return
       }
-      /* 一步一步按剧本推进并即时推流：顺序本身就是要复现的时序。 */
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const events = await this.apply(step, turn, ordinal)
       this.push(events)
     }
@@ -409,7 +361,6 @@ class FakeSession implements EngineSession {
       },
     ])
     this.setState('idle')
-    /* 轮终再报一次上下文（与真引擎的 agent_end 同序：先收轮，再报读数）。 */
     this.reportContextUsage()
   }
 
@@ -417,7 +368,6 @@ class FakeSession implements EngineSession {
     switch (step.kind) {
       case 'text':
       case 'thinking': {
-        // 用户消息占了第 1 段，助手内容从第 2 段起
         if (this.step <= 1) this.step = 2
         const at = stepId(turn, this.step)
         const frame = frameId(at, 1)
@@ -447,7 +397,6 @@ class FakeSession implements EngineSession {
                 : { kind: 'thinking', frameId: frame, text: '' },
           },
         ]
-        // 分两段推送：让上层的增量拼接被真实覆盖
         const half = Math.ceil(step.text.length / 2)
         const head = step.text.slice(0, half)
         const tail = step.text.slice(half)
@@ -524,24 +473,17 @@ class FakeSession implements EngineSession {
       case 'usage': {
         const usage: UsageSample = { ...step.usage, at: this.o.clock.now() }
         this.emit({ type: 'usage', usage })
-        /*
-         * 真引擎在同一处（message_end）也重报一次上下文用量，替身跟着报：
-         * 少了这一步，conversation core 那条转发就永远测不到（它原先正是漏的）。
-         */
         this.emit({ type: 'contextUsage', usage: this.o.contextUsage() })
         return []
       }
       case 'file':
-        /* 轮号是时间线那个 ordinal（从 1 起），不是 turnId 字符串 */
         this.emit({ type: 'fileChanged', turn: ordinal, path: step.path, before: step.before, after: step.after })
         return []
       case 'fail':
-        // fail 在 run() 里直接结束这一轮，不会走到这里
         return []
     }
   }
 
-  /** 问一次权限：挂起等答复，收下之后把它从 outstanding 里摘掉 */
   private async requestApproval(name: string, args: unknown): Promise<InteractionAnswer> {
     const request: Interaction = {
       id: createId(),
@@ -657,9 +599,6 @@ class FakeSession implements EngineSession {
     if (entry?.ref !== undefined) this.emit({ type: 'queueSettled', ref: entry.ref, outcome: 'withdrawn' })
   }
 
-  /**
-   * 换层：取出该项、改层、换新 id、放到队尾（与真引擎同一条语义 —— 排队的唯一主人在账本里，换层不重新展开输入）。
-   */
   async moveQueued(queueItemId: string, deliverAs: 'steer' | 'followUp'): Promise<void> {
     const at = this.ledger.findIndex((e) => e.id === queueItemId)
     if (at < 0) throw new AppError(SystemErrorCode.notFound, '队列里没有这一项')
@@ -745,7 +684,6 @@ class FakeSession implements EngineSession {
     } else if (this.goal === null) {
       this.goal = { objective: goal, status: 'active' }
     } else {
-      /* 只换正文，不动状态（与真引擎同一条，R-10） */
       this.goal = { objective: goal, status: this.goal.status }
     }
     this.controlsChanged()
@@ -772,12 +710,10 @@ class FakeSession implements EngineSession {
     return FAKE_COMMANDS
   }
 
-  /** 与真引擎同一条端口语义：只在 idle 时可调；本地命令出一段文字、收尾补一条 timelineReset 与一条 contextUsage；交给 agent 的开一轮 */
   async runCommand(text: string): Promise<void> {
     this.assertLive()
     if (this.current !== 'idle') throw new AppError(EngineErrorCode.busy, 'agent 正忙')
     const [name = '', verb = ''] = text.trim().slice(1).split(/\s+/)
-    /* 与真引擎同一条拦截：删会话文件走 threads.delete，不走命令 */
     const blocked = name === 'session' && verb === 'delete'
     const command = blocked ? undefined : FAKE_COMMANDS.find((candidate) => candidate.name === name)
     if (command === undefined) throw new AppError(EngineErrorCode.commandUnknown, `没有这条命令：/${name}`)
@@ -788,7 +724,6 @@ class FakeSession implements EngineSession {
     this.setState('running')
     this.emit({ type: 'commandOutput', text: `${command.name}: ok`, tone: 'success' })
     this.emit({ type: 'timelineReset', agentId: 'main' })
-    /* 本地命令（压缩、瘦身）改了上下文却不走轮终：收口补报一次占用，与真引擎同序 */
     this.emit({ type: 'contextUsage', usage: this.o.contextUsage() })
     this.setState('idle')
   }
@@ -810,7 +745,6 @@ class FakeSession implements EngineSession {
     return pageOfEvents(this.events, agentId, beforeTurnId)
   }
 
-  /* 替身没有子代理与后台作业：三条都按「不在运行」答，形状与真引擎一致（false / subagent_not_running） */
   async cancelSubagent(_agentId: string): Promise<boolean> {
     this.assertLive()
     return false
@@ -827,7 +761,6 @@ class FakeSession implements EngineSession {
     return false
   }
 
-  // ── 侧边提问（omp 的 /btw）：不碰时间线、不改 state、不跑工具 ─────────────────
   private sideTopicsOf(): SideTopic[] {
     return this.o.sides.get(this.sessionFile) ?? []
   }
@@ -879,9 +812,7 @@ class FakeSession implements EngineSession {
     const run: SideRun = { topicId: topic.id, turn: topic.turns.length - 1, cancelled: false }
     this.side = run
     this.emit({ type: 'sideTopic', topic })
-    /* 脚本按「下一轮怎么答」取一份：只认正文与 fail，工具 / 交互一律不跑（omp 的一次性回合从不执行工具） */
     const steps = this.o.script({ text, images: [], files: [], skills: [], deliverAs: 'turn' }, SIDE_TURN_INDEX)
-    /* 与 omp 同序：先交回开问的快照，答案从下一拍起才流出 */
     this.o.clock.setTimeout(() => {
       void this.answerSide(run, steps).catch(() => undefined)
     }, 0)
@@ -901,7 +832,6 @@ class FakeSession implements EngineSession {
       answer += step.text
       this.patchSideTurn(run, { answer, updatedAt: this.o.clock.now() })
       this.emit({ type: 'sideDelta', topicId: run.topicId, turn: run.turn, offset, delta: step.text })
-      /* 每一截之间让出一拍：停止键要有机会插进来 */
       await new Promise<void>((resolve) => {
         this.o.clock.setTimeout(resolve, 0)
       })
@@ -910,7 +840,6 @@ class FakeSession implements EngineSession {
     this.finishSide(run, { status: 'complete' })
   }
 
-  /** 收口只做一次：之后同一问再有结局（停止与答完撞车）一律不认 */
   private finishSide(run: SideRun, patch: Partial<SideTurn>): void {
     if (this.side !== run) return
     this.side = null
@@ -933,7 +862,6 @@ class FakeSession implements EngineSession {
 
   async dispose(): Promise<void> {
     if (this.disposed) return
-    /* 与 omp 的 RpcBtwController.close 同序：先停掉在答的那一问并落账，再关会话 */
     this.cancelSide(null)
     this.disposed = true
     for (const [, settle] of this.pending) settle({ kind: 'dismiss' })
@@ -942,10 +870,8 @@ class FakeSession implements EngineSession {
   }
 }
 
-/** 替身认的档位（omp 的档位全序；`off` 不是「一档」） */
 const FAKE_THINKING_LEVELS: readonly string[] = Object.freeze(['minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
-/** 替身的角色表：omp MODEL_ROLES 的前几格（chat 区三格 + kind 区一格），够覆盖「两区」与「未知角色」两件事 */
 const FAKE_ROLES: readonly { role: string; name: string; section: 'chat' | 'kind' }[] = Object.freeze([
   { role: 'default', name: 'Default', section: 'chat' },
   { role: 'smol', name: 'Fast', section: 'chat' },
@@ -953,8 +879,6 @@ const FAKE_ROLES: readonly { role: string; name: string; section: 'chat' | 'kind
   { role: 'image', name: 'Image generation', section: 'kind' },
 ])
 
-/** 替身的命令表：只放一致性用例用得到的那几条（形状与 omp 折算出来的一致）。
- *  `session` 是本地命令（只出一段文字），`retry` 交给 agent（开一轮）—— 两种结局各有一条可测。 */
 const FAKE_COMMANDS: readonly SlashCommand[] = Object.freeze([
   {
     name: 'compact',
@@ -1000,25 +924,19 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
   let frozen = false
   const change = new Emitter<void>()
   let providers: ProviderInfoValue[] = []
-  /** 账号登录过的服务商 → 账号（OAuth 凭据的替身；API Key 不在这里） */
   const signedIn = new Map<string, string>()
   let models: ModelInfoValue[] = []
   let settings: SettingDescriptorValue[] = []
   let skills: SkillInfoValue[] = []
   let mcpServers: McpServerInfoValue[] = []
-  /** 在线目录（Smithery）的替身内容，注入式：真实现要起网络，默认空表。 */
   const mcpCatalog: McpCatalogEntryValue[] = [...(opts.mcpCatalog ?? [])]
   let plugins: PluginInfoValue[] = []
   let capabilities: CapabilitiesValue = { computerUse: false, browserControl: false }
   let defaultModelRef: ModelRef | null = null
-  /** 默认选择器里显式写的那一档（omp 的 `modelRoles.default` 的 `:档位` 后缀） */
   let defaultSuffix: string | null = null
   let defaultThinkingLevel: string | null = null
-  /** 只有新会话默认值变了（ModelsPort.onDidChangeDefaults） */
   const defaultsChange = new Emitter<void>()
-  /** 模型角色（omp 的 modelRoles）：替身只认这几格，没配 = 不在表里 */
   const roleSelectors = new Map<string, string>()
-  /** 当前设置的 Python 解释器（PY-1 断言写入的那一格）。 */
   let pythonInterpreter: string | null = null
   const pythonInterpreterCalls: (string | null)[] = []
   const apiKeys = new Map<string, string>()
@@ -1031,27 +949,17 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
 
   const engine: FakeEngine = {
     info: { name: 'omp', version: 'fake' } satisfies EngineInfo,
-    /* 替身不跑 relay 服务：browser 功能的 Core 模块据此回 port: null，Host 那一侧就不去连 */
     browserRelay: () => null,
     opened,
     pythonInterpreterCalls,
     sessionNames,
     apiKeys,
     injectedSecrets,
-    /*
-     * 草稿控件表（方案 §04 的 draftControls）：只读，不开会话、不写设置。与会话里那份同一条规则：
-     * 可选模型来自目录（只取 enabled），思考档位按当前模型的 thinkingLevels 给，姿态是 init.posture ?? 'auto-edit'。
-     */
-    /*
-     * 与真引擎同一条规则：入口页的命令表不列只对已有对话有意义的那几条（这里是 compact 与 retry）；
-     * 没开着的对话（options.history）列全 —— 替身的会话没有扩展命令，冷表与活表因此同一张。
-     */
     async commandCatalog(_cwd, options) {
       if (options?.history === true) return FAKE_COMMANDS
       return FAKE_COMMANDS.filter((command) => command.name !== 'compact' && command.name !== 'retry')
     },
     async draftControls(init) {
-      /* 与真引擎同一规矩：只有没给模型时才套默认选择器里的档位 */
       const explicit = init?.model ?? null
       const current = explicit ?? defaultModelRef
       const suffix = explicit === null ? defaultSuffix : null
@@ -1079,7 +987,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
         context: null,
       }
     },
-    /* 一致性套件用得到：草稿表里那个 alias 有没有被算错。 */
     draftAliasOf: (m) => (m === null ? null : `${m.provider}/${m.id}`),
     toolCalls,
     prompts,
@@ -1106,14 +1013,9 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
         sides,
         names: sessionNames,
         posture: spec.posture ?? opts.posture ?? 'ask',
-        /* 没给就是 undefined：一次都不报，与真引擎「还没水合」同义。 */
         contextUsage: () => opts.contextUsage ?? null,
         ...(opts.autoTitle === undefined ? {} : { autoTitle: opts.autoTitle }),
       })
-      /*
-       * 与 OmpEngine 同一条登记规矩（R-05 §3.1）：会话池释放一条会话直接调它的 dispose()，不经过引擎 ——
-       * 这里不包一层，替身自己也会只增不减，测试就可能替真实现遮错。
-       */
       sessions.add(session)
       const original = session.dispose.bind(session)
       let disposing: Promise<void> | undefined
@@ -1130,24 +1032,20 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async exists(file) {
         return store.has(file)
       },
-      /* 与 FakeSession.page 同一个产地（pageOfOps）：冷读与「重开再 page()」交出同一页，正是端口要的那条一致性 */
       async readPage(file, agentId, beforeTurnId) {
         const events = store.get(file)
         if (events === undefined) throw new AppError(EngineErrorCode.sessionFileMissing, `会话文件不存在：${file}`)
         return pageOfEvents(events, agentId, beforeTurnId)
       },
-      /* 与 FakeSession.sideTopics 同一本账、同一条次序：冷读与「重开再问」同一张表 */
       async sideTopics(file) {
         return newestFirst(sides.get(file) ?? [])
       },
       async fork(file, keepTurns, title) {
         const next = `${file}.fork-${createId()}`
-        /* 与真引擎同一条边界：0 合法（一轮不留），负数与非整数报 invalid_params */
         if (keepTurns !== undefined && (!Number.isInteger(keepTurns) || keepTurns < 0)) {
           throw new AppError(SystemErrorCode.invalidParams, `不能只留前 ${keepTurns} 轮`)
         }
         store.set(next, [...(store.get(file) ?? [])])
-        /* omp 的分叉连 artifacts 一起复制：侧边话题跟着过去 */
         const topics = sides.get(file)
         if (topics !== undefined) sides.set(next, [...topics])
         const name = title === undefined ? sessionNames.get(file) : title.trim()
@@ -1170,7 +1068,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async exportMarkdown() {
         return '# 会话\n'
       },
-      /* 分享链接是测试替身造的确定值：会话不在时报同一条 session_file_missing，不真的上传 */
       async share(file) {
         if (!store.has(file)) throw new AppError(EngineErrorCode.sessionFileMissing, `会话文件不存在：${file}`)
         return { url: `https://share.example/${encodeURIComponent(file)}#test-key`, truncated: false }
@@ -1207,7 +1104,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async storedApiKeys() {
         return [...storedApiKeys]
       },
-      /* 账号登录：每一家内置服务商都假装能登；流程与 omp 的回环登录同形 —— 先给网址，再要一格授权码，填了才算登上 */
       async loginProviders() {
         return providers
           .filter((p) => !p.custom)
@@ -1261,7 +1157,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
           throw new AppError(SystemErrorCode.invalidParams, `unknown thinking level: ${thinking}`)
         }
         defaultModelRef = ref
-        /* 省略 = 保留原后缀（只换模型），null = 去掉 */
         if (thinking !== undefined) defaultSuffix = thinking
         defaultsChange.fire()
       },
@@ -1272,7 +1167,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
         defaultThinkingLevel = level
         defaultsChange.fire()
       },
-      /* 角色：候选是目录里 enabled 的那些（真引擎问 omp 的 roleCandidatePool），清单取 omp 内置的前几格 */
       async modelRoles() {
         const candidates = models
           .filter((m) => m.enabled)
@@ -1284,7 +1178,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
           section,
           selector: roleSelectors.get(role) ?? null,
           candidates,
-          /* 去向不在这里仿 omp 的回退链：一律交「自动」，挑不挑得出看有没有候选 */
           fallback: { kind: 'auto' as const, model: candidates[0]?.label ?? null },
         }))
       },
@@ -1307,7 +1200,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
             custom: true,
             authKind: 'api_key',
             docsUrl: null,
-            /* 与 OmpModelsPort 同一条回读语义：定义里写了什么，providers() 就还什么 */
             api: def.api,
             baseUrl: def.baseUrl,
           },
@@ -1344,7 +1236,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
         return [...storedSecrets]
       },
       async reset(path) {
-        /* 与真引擎同：reset 删的是持久层（config.yml）那一份 */
         storedSecrets = storedSecrets.filter((stored) => stored.path !== path)
         settings = settings.map((s) => (s.path === path ? { ...s, value: s.defaultValue } : s))
         change.fire()
@@ -1401,8 +1292,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async status(): Promise<McpStatusValue[]> {
         return []
       },
-      /* 在线目录检索的替身：按标题/说明做大小写不敏感的子串过滤，与 omp 的语义同形但不起网络。
-       * 空关键词返回空数组（真实现同样不查）。 */
       async catalog(query) {
         const needle = query.trim().toLowerCase()
         if (needle === '') return []

@@ -14,7 +14,6 @@ const ENTRY = path.join(import.meta.dir, 'fixtures', 'core-entry.ts')
 const viaFixture = () => [process.execPath, ENTRY]
 const hash = (c: string) => c.repeat(64)
 
-/** 一个 omp agent 目录：一条会话引用 a…a；blob 目录里 a、b（b 带硬链接旁路）、c（刚写的） */
 function agentDir(): { dir: string; blobs: string } {
   const dir = mkdtempSync(path.join(tmpdir(), 'poietica-gc-'))
   made.push(dir)
@@ -37,14 +36,14 @@ describe('会话媒体回收（omp gc 的 blobs 段，子进程）', () => {
   test('G-1 只删没被引用、且过了写入宽限的；会话文件一个不动', async () => {
     const { dir, blobs } = agentDir()
     const result = await ompMediaGc(dir, { command: viaFixture })()
-    expect(result.deletedFiles).toBe(2) // b 与 b.png
+    expect(result.deletedFiles).toBe(2)
     expect(result.errors).toEqual([])
     expect(existsSync(path.join(blobs, hash('a')))).toBe(true)
     expect(existsSync(path.join(blobs, hash('b')))).toBe(false)
     expect(existsSync(path.join(blobs, `${hash('b')}.png`))).toBe(false)
-    expect(existsSync(path.join(blobs, hash('c')))).toBe(true) // 刚写的：在宽限之内
+    expect(existsSync(path.join(blobs, hash('c')))).toBe(true)
     expect(existsSync(path.join(dir, 'sessions', '--proj--', 's.jsonl'))).toBe(true)
-    expect(existsSync(path.join(dir, 'sessions', 'archive'))).toBe(false) // 不跑 archive 段
+    expect(existsSync(path.join(dir, 'sessions', 'archive'))).toBe(false)
   })
 
   test('G-2 子进程失败如实报错（缺参数 → 退出码 2）', async () => {

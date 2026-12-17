@@ -1,11 +1,6 @@
 import { colorScheme, signal, Text, View } from 'nsh'
 import { color, shadow } from './theme'
 
-/*
- * 分段控件：透明 3px 边框内缩的等宽轨道 + 一枚滑到选中格的胶囊。
- * 几何照 DOM 版 segmented-control.css：选项 5/12、12 号字、999 圆角；滑块用卡面色并带 sm 阴影。
- */
-
 export interface SegmentedOption<T extends string> {
   readonly value: T
   readonly label: string
@@ -17,7 +12,6 @@ export interface SegmentedProps<T extends string> {
   readonly defaultValue?: T
   readonly testID?: string
   readonly accessibilityLabel?: string
-  /** `raised`：设置页的深色抬升档（轨道 #2e2e2e、滑块 #424242）。 */
   readonly tone?: 'default' | 'raised'
   readonly onChange?: (value: T) => void
 }

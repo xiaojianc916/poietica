@@ -36,7 +36,6 @@ export interface SubmissionJournalPort {
   append(threadId: string, agentId: string, events: readonly AgentEvent[]): number
 }
 
-/** §14.4：工作区同一时刻只允许一个写租约；实现由 workspaces 提供。 */
 export interface SubmissionWriteLeasePort {
   acquire(input: {
     workspaceId: string
@@ -83,7 +82,6 @@ export interface SubmissionService {
     attachmentIds: readonly string[]
     skills: readonly string[]
     deliverAs: 'turn' | 'steer' | 'followUp'
-    /** 缺省按人发的算；定时任务替人投的那段话传 'automation'。 */
     origin?: SubmissionOrigin | undefined
   }): SubmissionView
   retry(clientTurnId: string): SubmissionView
@@ -96,7 +94,6 @@ export interface SubmissionService {
   claimPendingTurn(threadId: string): string | null
   markTurn(threadId: string, clientTurnId: string, turnId: string): void
   settleUnstarted(threadId: string, error: { code: string; message: string }): void
-  /** 这一轮的写租约结束（轮次收口 / 线程删除 / 提交失败）。没有租约时是空操作。 */
   releaseWriteLease(threadId: string): void
   cancelUnhanded(threadId: string): void
   recoverOnStart(): void
@@ -106,7 +103,6 @@ export interface SubmissionService {
 
 export const SubmissionServiceToken = defineServiceToken<SubmissionService>('runs', 'SubmissionService')
 
-/** 已发布契约里的码；文案由 product-model 的 submissionErrorText 解出（码不是给人看的话）。 */
 export const SubmissionErrorCode = {
   threadNotFound: 'conversation.thread_not_found',
   threadBusy: 'conversation.thread_busy',
@@ -115,7 +111,6 @@ export const SubmissionErrorCode = {
   coreRestarted: 'conversation.core_restarted',
 } as const
 
-/** 一个提交结局：码是契约，文案是给人看的那句话。 */
 export function submissionFailure(code: string): { code: string; message: string } {
   return { code, message: submissionErrorText(code) }
 }

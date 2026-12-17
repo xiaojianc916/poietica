@@ -1,20 +1,10 @@
 import { diffWordsWithSpace, parsePatch, structuredPatch } from 'diff'
 
-/*
- * 统一 diff 的语义：一份补丁、或一对正文 → 屏幕上的那些行。
- *
- * 切 hunk、编行号、算词级差分交给 jsdiff（unified format 是 GNU diffutils 定下的、被解决过的
- * 问题）；折叠、行的身份与加减账目是这个产品自己的规则，全仓只有这一份。不认 React 与 DOM，
- * 能在 Node 里单测。
- */
-
-/** 一截正文在两套主题下的颜色；填色的是消费者，这一层只留位置。 */
 export interface PieceColor {
   readonly light: string
   readonly dark: string
 }
 
-/** 正文的切分：emphasis 是与对侧不同的那一截。 */
 export interface DiffPiece {
   readonly at: number
   readonly text: string
@@ -25,18 +15,12 @@ export interface DiffPiece {
 export type DiffRowKind = 'added' | 'context' | 'gap' | 'removed'
 
 export interface DiffRow {
-  /** 在所属数组里的位置，也就是这一行的身份。 */
   readonly at: number
   readonly kind: DiffRowKind
-  /** 行号槽里印的数：删掉的行报旧文件的号，其余报新文件的；折叠带没有号。 */
   readonly number: number | null
-  /** 不带 +/- 前缀的正文；折叠带是空串。 */
   readonly text: string
-  /** text 的切分，拼回来与 text 一字不差。 */
   readonly pieces: readonly DiffPiece[]
-  /** 折起来的行数；只有折叠带不是 0。 */
   readonly lines: number
-  /** 折起来的那些行；补丁没带上下文时为空，也就展不开。 */
   readonly hidden: readonly DiffRow[]
 }
 
@@ -47,32 +31,27 @@ export interface DiffStat {
 
 export interface DiffFile {
   readonly path: string
-  /** git 只说了两侧不同：没有可对比的文本。 */
   readonly binary: boolean
   readonly rows: readonly DiffRow[]
   readonly stat: DiffStat
 }
 
-/* 路径印成正斜杠。Win32 的文件 API 与 Node 的 path 都把它当合法分隔符。 */
 const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\/])/
 
 export function toDisplayPath(text: string): string {
   return WINDOWS_PATH.test(text) ? text.replaceAll('\\', '/') : text
 }
 
-/** 最后一段的起点。两个分隔符都切。 */
 function cutOf(path: string): number {
   return Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
 }
 
-/** 路径的最后一段；末尾就是分隔符时原文比空白有用。 */
 export function basename(path: string): string {
   const tail = path.slice(cutOf(path) + 1)
 
   return tail === '' ? path : tail
 }
 
-/** 改动两侧各留几行未改动的 —— git 默认的 -U3 就是这个数。 */
 const KEPT = 3
 const HEADER = 'diff --git '
 const SECTION = /^(?=diff --git )/m
@@ -82,7 +61,6 @@ const NO_PIECES: readonly DiffPiece[] = []
 type Patch = ReturnType<typeof parsePatch>[number]
 type Hunk = Patch['hunks'][number]
 
-/** 摊平后的一行；折叠只认 context，所以这一层不带 gap。 */
 interface Line {
   readonly kind: Exclude<DiffRowKind, 'gap'>
   readonly number: number
@@ -102,10 +80,6 @@ export function computeFile(path: string, oldText: string, newText: string): Dif
   return fileOf(path, patch.hunks, false, false)
 }
 
-/**
- * 一份完整正文画成「全是上下文行」的一处改动：文件查看器借用同一条行带（行号槽、语法着色、换行、超过 500 行虚拟化），
- * 不另写一套代码视图。结尾的换行不算一行（与编辑器的行号一致）。
- */
 export function wholeFile(path: string, text: string): DiffFile {
   const lines = text.split(/\r?\n/u)
   if (lines.length > 1 && lines.at(-1) === '') {
@@ -120,7 +94,6 @@ export function wholeFile(path: string, text: string): DiffFile {
   }
 }
 
-/** 一份多文件补丁摊成每一处改动；emphasis 打开时做词级强调。 */
 export function parseUnifiedPatch(patch: string, emphasis: boolean): readonly DiffFile[] {
   const files: DiffFile[] = []
 
@@ -138,7 +111,6 @@ export function parseUnifiedPatch(patch: string, emphasis: boolean): readonly Di
   return files
 }
 
-/** 一批改动一共改了多少行；空批不是一处改动。 */
 export function diffStatOf(files: readonly DiffFile[]): DiffStat | null {
   if (files.length === 0) {
     return null
@@ -167,7 +139,6 @@ function fileOf(path: string, hunks: readonly Hunk[], binary: boolean, emphasis:
   }
 }
 
-/* hunk 摊成行。加减的账在这一趟记完。 */
 function flatten(hunks: readonly Hunk[], count: Count): readonly Item[] {
   const items: Item[] = []
   let next = 1
@@ -184,7 +155,6 @@ function flatten(hunks: readonly Hunk[], count: Count): readonly Item[] {
       const mark = line.slice(0, 1)
       const text = line.slice(1)
 
-      /* 「\ No newline at end of file」不是一行内容。 */
       if (mark === '\\') {
         continue
       }
@@ -214,7 +184,6 @@ function flatten(hunks: readonly Hunk[], count: Count): readonly Item[] {
   return items
 }
 
-/* 长段未改动行折起来：改动两侧各留 KEPT 行，中间收进一条折叠带。 */
 function fold(items: readonly Item[]): readonly DiffRow[] {
   const rows: DiffRow[] = []
   let context: Line[] = []
@@ -269,7 +238,6 @@ function fold(items: readonly Item[]): readonly DiffRow[] {
   return rows
 }
 
-/* 等长的一段删除紧跟一段新增才对得上行。 */
 function emphasised(rows: readonly DiffRow[]): readonly DiffRow[] {
   const held = [...rows]
   let index = 0
@@ -302,7 +270,6 @@ function streak(rows: readonly DiffRow[], from: number, kind: DiffRowKind): numb
   return length
 }
 
-/* 一对行的词级差分：jsdiff 的变更表按两条通道拆，各自拼回来就是原文。 */
 function pair(rows: DiffRow[], before: number, after: number): void {
   const removed = rows[before]
   const added = rows[after]
@@ -328,7 +295,6 @@ function pair(rows: DiffRow[], before: number, after: number): void {
   rows[after] = { ...added, pieces: right }
 }
 
-/* at 是这一截在行内的起点：语法着色按它与词元求交。 */
 function push(pieces: DiffPiece[], text: string, emphasis: boolean): void {
   if (text === '') {
     return
@@ -368,12 +334,10 @@ function gapOf(at: number, lines: number, hidden: readonly Line[]): DiffRow {
   }
 }
 
-/* 路径的三个来源按可信度排。二进制节没有 ---/+++ 两行，路径只在节头上。 */
 function pathOf(parsed: Patch | undefined, section: string): string {
   return sidePath(parsed?.newFileName) ?? sidePath(parsed?.oldFileName) ?? headerPath(section)
 }
 
-/* /dev/null 是「这一侧不存在」，不是路径；a/ 与 b/ 是 diff 的前缀。 */
 function sidePath(value: string | undefined): string | null {
   if (value === undefined) {
     return null

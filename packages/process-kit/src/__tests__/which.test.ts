@@ -27,7 +27,6 @@ describe('which', () => {
 
   test('按传入的 env 查找：键名大小写不敏感，PATHEXT 未给时用默认值', async () => {
     await writeFile(path.join(dir, 'tool.cmd'), '@echo off\r\n')
-    // Windows 文件系统不区分大小写：默认 PATHEXT 是大写，命中的路径可能是 tool.CMD
     const found = await which('tool', { Path: dir })
     expect(found?.toLowerCase()).toBe(path.join(dir, 'tool.cmd').toLowerCase())
   })

@@ -4,11 +4,6 @@ import { FilesViewerPanel } from '@poietica/feature-files/ui-nsh/viewer'
 import { effect, mount, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 文件坞夹具：一棵固定的树 + 一段固定的正文，不走 Core。
- * 两个格按 DOM 的结构并排：目录树（files.tree）与预览（files.viewer）。
- */
-
 const ENTRIES: Record<string, readonly { name: string; path: string; kind: 'file' | 'directory'; ignored: boolean }[]> =
   {
     '': [

@@ -1,8 +1,3 @@
-/*
- * 代码审查页左栏的纯规则：列表合并、过滤、计数、粘贴 PR 链接解析与窄窗阈值。
- * 页面组件只拿这里的结果画界面；单独放一处是为了 Bun 测试能直接盯住这些口径。
- */
-
 export interface GithubRepositoryView {
   readonly owner: string
   readonly name: string
@@ -56,13 +51,8 @@ export interface ParsedPrLink {
   readonly number: number
 }
 
-/* 与旧桌面的容器查询同值：页面宽度不超过 1120 时右栏折下去。 */
 export const PR_INFO_NARROW_WIDTH = 1120
 
-/**
- * 粘贴的 GitHub PR 链接：只看 https://github.com/<owner>/<repo>/pull/<number>，
- * 允许省略协议、带 www.、结尾再跟 /files、/commits 或查询串；整串必须就是链接，避免把标题里的字误认。
- */
 export function parseGithubPullLink(value: string): ParsedPrLink | null {
   const trimmed = value.trim()
   const match =
@@ -79,7 +69,6 @@ export function parseGithubPullLink(value: string): ParsedPrLink | null {
   return { owner, name, number }
 }
 
-/** 把两份列表并成一份按更新时间倒序的条目（PR 与 issue 共用 #编号，但用 kind 区分）。 */
 export function mergeReviewEntries(
   pulls: readonly GithubPullSummaryView[],
   issues: readonly GithubIssueSummaryView[],
@@ -96,7 +85,6 @@ function timestamp(iso: string): number {
   return Number.isNaN(value) ? 0 : value
 }
 
-/** 左栏的三档计数：全部 = PR + issue，搜索不改这两个名单的总数。 */
 export function reviewCounts(
   pulls: readonly GithubPullSummaryView[] | null,
   issues: readonly GithubIssueSummaryView[] | null,
@@ -106,10 +94,6 @@ export function reviewCounts(
   return { all: prCount + issueCount, prs: prCount, issues: issueCount }
 }
 
-/**
- * 过滤 + 搜索后的条目。查询串若是 PR 链接：只留当前仓库里那个编号的 PR；
- * 仓库对不上时留空，不去猜跨仓库条目。
- */
 export function visibleReviewEntries(
   entries: readonly ReviewEntry[],
   filter: PrFilter,
@@ -138,7 +122,6 @@ export function visibleReviewEntries(
   })
 }
 
-/** 页面宽度小于等于 1120 时折叠右栏；还没量到宽度时不折，免得首帧闪一下。 */
 export function isNarrowReview(width: number | null): boolean {
   return width !== null && width <= PR_INFO_NARROW_WIDTH
 }

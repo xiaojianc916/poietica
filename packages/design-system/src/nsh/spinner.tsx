@@ -9,7 +9,6 @@ export interface SpinnerProps {
   readonly accessibilityLabel?: string
 }
 
-/** 行内忙碌图标：LoaderCircle 绕自身中心每秒一圈（原版 `animate-spin`）。 */
 export function Spinner(props: SpinnerProps) {
   return (
     <View

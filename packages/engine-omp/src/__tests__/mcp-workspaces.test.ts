@@ -86,11 +86,9 @@ function seed(names: readonly string[]): void {
     configFile,
     JSON.stringify({ mcpServers: Object.fromEntries(names.map((n) => [n, serverConfig(n)])) }),
   )
-  /* omp 的配置读取走进程级的文件内容缓存（capability/fs），只有经它的 config-writer 写才会失效；测试直接写盘，要自己失效 */
   invalidate(configFile)
 }
 
-/** 日志里某台服务器的全部 pid（每次拉起一行） */
 function pids(name: string): number[] {
   if (!fs.existsSync(log)) return []
   return fs
@@ -149,7 +147,6 @@ describe('MCP 归工作区', () => {
     const first = await open(engine, 'k1')
     const second = await open(engine, 'k2')
     await until('a、b 都连上', () => connected(engine, ['a', 'b']))
-    /* omp 19 起 era 探测也会 spawn 一次（短命进程，日志里多一行）：存活数才说「几台在跑」 */
     expect(alive('a')).toHaveLength(1)
     expect(alive('b')).toHaveLength(1)
     await first.dispose()
@@ -163,7 +160,6 @@ describe('MCP 归工作区', () => {
     const first = await open(engine, 'k1')
     await until('a 连上', () => connected(engine, ['a']))
     await first.dispose()
-    /* 宽限期内：进程还在，状态照报 */
     expect(alive('a')).toHaveLength(1)
     expect(await connected(engine, ['a'])).toBe(true)
     const second = await open(engine, 'k2')
@@ -181,13 +177,8 @@ describe('MCP 归工作区', () => {
     await until('a 连上', () => connected(engine, ['a']))
     const [oldPid] = alive('a')
     await engine.mcp.upsert({ name: 'b', transport: 'stdio', enabled: true, config: serverConfig('b') })
-    /* 旧会话还开着：旧进程不动 */
     expect(alive('a')).toEqual([oldPid as number])
     const fresh = await open(engine, 'k2')
-    /*
-     * omp 19 起现代服务器按 identity（command+args+cwd+env）跨 manager 共享：a 的 spec 没变，
-     * 新工作区直接复用旧进程，只有新增的 b 才拉起新的 —— 钉住这个共享语义，而不是旧模型的「各拉一份」。
-     */
     await until('b 拉起（a 复用旧进程）', () => alive('b').length === 1)
     expect(alive('a')).toEqual([oldPid as number])
     await old.dispose()
@@ -205,13 +196,9 @@ describe('MCP 归工作区', () => {
       await here.dispose()
       await there.dispose()
     } finally {
-      /* 两个工作区都还在 60s 宽限期里、进程 cwd 就在 other 下：Windows 删被占用的目录会 EBUSY，
-       * 这是测试清理而不是被测行为 —— 交给系统临时目录清理 */
       try {
         fs.rmSync(other, { recursive: true, force: true })
-      } catch {
-        // EBUSY / EPERM：宽限期里的服务器进程还占着这个目录
-      }
+      } catch {}
     }
   }, 30_000)
 

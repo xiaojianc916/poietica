@@ -1,15 +1,3 @@
-/**
- * 装配清单的闸门：`features/` 目录事实 ↔ 三个进程的模块清单 ↔ protocol 的契约汇总。
- *
- * 背景：新增功能 = 增删目录 + 三份清单各一行，但三份清单此前没有任何静态检查。漏一行的后果是
- * 功能的全套代码、测试、typecheck、depcruise 全绿，只是**永远不被装配**；contract 漏登记则要等
- * Core 真实启动才在 kernel.ts 里抛错（createCoreHarness 用模块自带的契约自组，看不到 protocol）。
- * 这份检查把两类漏配提前到 `bun run lint`。
- *
- * 只读文本，不 import apps/*：tooling 不认识应用装配，也不该为了检查而建立这条依赖。
- *
- * 用法：`bun run tooling/checks/manifest-coverage.ts`（由 `bun run lint` 调用）
- */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -77,7 +65,6 @@ for (const { sub, manifest } of ENTRYPOINTS) {
   }
 }
 
-/* protocol 汇总全部功能的 contract：漏登记时 Core 启动才抛 moduleGraphInvalid。 */
 const registered = importedFeatures(PROTOCOL, 'contract')
 const contractFeatures = new Set(
   features.filter((feature) => indexOf(path.join(FEATURES, feature), 'contract') !== null),

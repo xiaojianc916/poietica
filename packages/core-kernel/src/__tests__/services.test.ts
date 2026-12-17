@@ -3,12 +3,6 @@ import { type AppError, defineServiceToken, SystemErrorCode } from '@poietica/fo
 import { defineCoreModule } from '../module'
 import { makeKernel } from './helpers'
 
-/*
- * 06 页 §2.1 的文件清单要求内核层有一份 services.test.ts：foundation 的
- * `service-registry.test.ts` 管通用规则，这里钉住**内核把它接进模块 ctx 之后**的判据
- * （受限视图按 dependsOn 生效、内核自己能读所有模块的服务）。
- */
-
 describe('core-kernel 服务装配', () => {
   test('模块只能提供自己 owner 的令牌；拿别人的令牌 provide → kernel.service_access_denied', async () => {
     const foreign = defineServiceToken<{ v: number }>('alpha', 'AlphaService')

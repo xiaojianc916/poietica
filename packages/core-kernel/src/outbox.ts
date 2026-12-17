@@ -12,31 +12,20 @@ export interface OutboxRecord {
 export interface EnqueueInput {
   readonly topic: string
   readonly payload: unknown
-  /** 同一 (topic, key) 只落一行；调用方用它做“至少一次、只生效一次” */
   readonly idempotencyKey?: string
-  /** 默认立即可投递 */
   readonly availableAt?: number
 }
 
-/**
- * Kernel outbox（ADR-011）：业务写入与 outbox 行在同一事务提交，分发器至少一次投递。
- *
- * 这里只提供原语：enqueue / claim / complete / fail。**它不自己开事务** —— 跨模块调用方
- * 应该在自己的事务里调用 enqueue，这样“写业务表成功”与“事件已排队”同生共死。
- */
 export interface OutboxService {
   enqueue(input: EnqueueInput): number
-  /** 认领到期且未被租用的行；leaseMs 内不重复投递，超时可被下一次 claim 收回。 */
   claim(limit: number, leaseMs?: number): readonly OutboxRecord[]
   complete(id: number): void
-  /** 投递失败：累加重试次数，退避后可再被认领。 */
   fail(id: number, error: string, retryDelayMs?: number): void
   pendingCount(): number
 }
 
 export interface CreateOutboxOptions {
   readonly clock: Clock
-  /** 只读打开时只建对象、不建表；任何写入都抛错。 */
   readonly readonly?: boolean
 }
 

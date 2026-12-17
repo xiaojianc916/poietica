@@ -18,7 +18,6 @@ test('attachment bytes encode to standard base64 for every padding length', () =
   expect(encode('fo')).toBe('Zm8=')
   expect(encode('foo')).toBe('Zm9v')
   expect(encode('hello')).toBe('aGVsbG8=')
-  /* 非 ASCII 按 UTF-8 字节编码，不是按 UTF-16 码元。 */
   expect(encode('你好')).toBe('5L2g5aW9')
   expect(encode('😀')).toBe('8J+YgA==')
 })
@@ -191,7 +190,6 @@ test('restored draft images get previewData from the sha256-backed blob reader',
   expect(hydrated.get('t1')?.[0]?.previewData).toBe('data:image/png;base64,AA==')
   expect(hydrated.get('t1')?.[1]).toBe(noSha)
   expect(hydrated).not.toBe(drafts)
-  /* 什么都不用补时返回原 map，不改引用（外层据此判断是否 set）。 */
   const unchanged = await hydrateDraftAttachmentPreviews(new Map([['t1', [noSha]]]), async () => undefined)
   expect(unchanged.get('t1')).toEqual([noSha])
 })

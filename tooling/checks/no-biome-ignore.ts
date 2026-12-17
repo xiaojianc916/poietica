@@ -1,11 +1,3 @@
-/**
- * 铁律 3 的闸门：全仓不许出现 `抑制注释`。
- *
- * 规则例外只能写在 biome.json 的 overrides 里，按精确文件路径列出，并在文件头注释说明原因
- * （见 docs/refactor-log.md「规则例外」一节与 10 页 P0.7）。这样例外集中在一处，审查时一眼能看全。
- *
- * 用法：`bun run tooling/checks/no-抑制注释.ts`（由 `bun run lint` 调用）
- */
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')

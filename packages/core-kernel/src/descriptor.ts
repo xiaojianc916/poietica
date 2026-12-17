@@ -13,11 +13,6 @@ function tablesOf(descriptor: CoreModuleDescriptor): readonly string[] {
   return [...names]
 }
 
-/**
- * 把静态描述符与模块的实际声明合成完整视图（§16.4）：RPC 来自契约，表来自迁移，
- * 事件与设置来自模块声明。生成的 featureDescriptors 只提供 id/kind/tier/进程/实现，
- * 其余字段在这里核对，避免再维护一份会漂移的清单。
- */
 function describeCoreModule(descriptor: CoreModuleDescriptor): CoreModuleDescriptorView {
   const module = descriptor.module
   return {

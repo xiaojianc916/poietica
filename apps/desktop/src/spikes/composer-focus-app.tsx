@@ -2,7 +2,6 @@ import { Composer } from '@poietica/feature-composer/ui-nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 输入器聚焦夹具：真实 Composer，按钮递增 focusRequest，回车提交只在编辑器真有焦点时才会发生。 */
 function ComposerFocusApp() {
   const focusRequest = signal(0)
   const sent = signal('')

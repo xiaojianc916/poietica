@@ -19,18 +19,12 @@ import type { MediaRef } from '../projector/media'
 import { TodoMirror } from '../projector/todos'
 
 export interface SessionHistoryDeps {
-  /** 与活会话同一个 MediaRef（create-engine 里那一个）：两条路交出的图片地址必须一模一样 */
   readonly mediaRef: MediaRef
-  /**
-   * `secrets.enabled` 开着时给这条会话的 cwd 造混淆器（omp 的 buildSecretObfuscator），关着交 undefined。
-   * 会话文件里存的是混淆后的占位符，活会话打开时 omp 用同一个混淆器还原后才上屏 —— 冷读不还原，屏幕上就是一串占位符。
-   */
   readonly obfuscatorFor: (cwd: string) => Promise<SecretObfuscator | undefined>
   readonly now: () => number
   readonly logger: Logger
 }
 
-/** 冷读一次的成果：显示经过 + 待办。翻页（加载更早）复用它，不再整份重读、重解析会话文件 */
 interface ColdTranscript {
   readonly size: number
   readonly mtimeMs: number
@@ -38,23 +32,10 @@ interface ColdTranscript {
   readonly todo: TranscriptTodo | null
 }
 
-/**
- * 缓存几份、多大：只为「刚打开的那条历史对话往上翻」服务，不是第二份会话库。
- * 份数小、字节有上限 —— 消息里的图片已经被 omp 读成 base64，大会话整份留在内存里不划算；超限的文件不进缓存（每页现读）。
- */
 const CACHE_ENTRIES = 3
 const CACHE_MAX_FILE_BYTES = 16 * 1024 * 1024
 
-/**
- * 没开着的会话的只读时间线（`SessionFilesPort.readPage` 的实现）。与活会话**同一个产地**：
- * 消息取 omp `SessionManager.buildSessionContext({ transcript: true, collapseCompactedHistory: false })`、
- * 分页走同一个 `projectHistoryPage`、待办走同一个 `TodoMirror` —— 两条路不各算一份，live/history
- * 的一致性才不靠巧合。活会话打开时会写进文件的两处在这里改成内存等价物：非正常退出的半截轮
- * 在内存里补「中断」的工具结果与 aborted 回复（文件不动，否则先冷读、后打开的屏幕少那一格且没有增量补它）；
- * 密钥混淆见 `SessionHistoryDeps.obfuscatorFor`。从不写入：不抢单写者锁、不留面包屑。
- */
 export class SessionHistoryReader {
-  /** 插入序 = 最近使用序（读到就删了再插）；值是 Promise，同一份文件的并发冷读只解析一次 */
   private readonly cache = new Map<string, Promise<ColdTranscript>>()
 
   constructor(private readonly d: SessionHistoryDeps) {}
@@ -73,14 +54,12 @@ export class SessionHistoryReader {
         mediaRef: this.d.mediaRef,
         ...(through === undefined ? {} : { throughTurnId: through }),
       })
-      /* 与活会话 page() 同一条规矩：待办是会话级的、不分页，每一页都带同一份；没开着的会话没有子代理行与后台作业 */
       return { ...page, todos: cold.todo === null ? [] : [cold.todo] }
     } catch (error) {
       throw toEngineError(error)
     }
   }
 
-  /** 会话文件被删（线程删除）时由端口调用：别让一份已经不存在的正文留在缓存里 */
   forget(sessionFile: string): void {
     this.cache.delete(sessionFile)
   }
@@ -91,7 +70,6 @@ export class SessionHistoryReader {
     if (held !== undefined) {
       const cold = await held.catch(() => null)
       if (cold !== null && cold.size === info.size && cold.mtimeMs === info.mtimeMs) {
-        /* 刷新最近使用序 */
         this.cache.delete(sessionFile)
         this.cache.set(sessionFile, held)
         return cold
@@ -109,7 +87,6 @@ export class SessionHistoryReader {
     try {
       return await loading
     } catch (error) {
-      /* 读失败不缓存：下次重试要真的再读一次 */
       if (this.cache.get(sessionFile) === loading) this.cache.delete(sessionFile)
       throw error
     }
@@ -138,10 +115,6 @@ export class SessionHistoryReader {
     }
   }
 
-  /**
-   * 子代理通道：与活会话 `SubagentChannels.page` 同一个读法（`readRpcSubagentTranscript` + 同一个投影），文件取
-   * `<会话产物目录>/<agentId>.jsonl` —— 刚打开的活会话里子代理登记表也是空的，走的正是这条兜底路径。读不到交空页。
-   */
   private async subagentPage(
     sessionFile: string,
     agentId: string,

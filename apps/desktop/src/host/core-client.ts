@@ -10,14 +10,6 @@ import { stdinSlices } from './stdin-slices'
 import { HostStorage, type StorageClearKind } from './storage'
 import { nativeStorageBackend } from './storage-native'
 
-/*
- * Core 客户端：nsh 外壳 ↔ poietica-core.exe 的 stdio JSON-RPC。
- *
- * 帧：Core → Host 为 `\x1e` + 信封 + `\x1f` + 载荷；Host → Core 为纯 JSON 行。
- * 方向：带 method 的是 Core 的请求/通知（请求要应答），只有 id 的是对我们的应答。
- * 生命周期：退出后按退避重启；dispose 之后不再拉起。
- */
-
 const DEFAULT_PREFS = {
   theme: 'system',
   language: 'zh-CN',
@@ -47,7 +39,6 @@ interface Pending {
 export class CoreClient {
   readonly status: Signal<CoreStatus>
   readonly version: Signal<string>
-  /** 第几次重连（就绪时归零）：关于页把「正在重新连接」写成第几次。 */
   readonly attempt: Signal<number>
   readonly #dataRoot: string
   readonly #pending = new Map<number, Pending>()
@@ -77,8 +68,6 @@ export class CoreClient {
     this.status = signal<CoreStatus>('starting')
     this.version = signal('')
     this.attempt = signal(0)
-    /* nsh.json 的 dataDir 指向旧 Electron 的 %APPDATA%\Poietica：Core 的 DataLayout 根、
-     * Host 状态文件与旧库/omp 会话共用同一数据根。 */
     this.#dataRoot = options.dataRoot ?? process.dataDir ?? fallbackDataRoot()
     const root = this.#dataRoot
     this.#hostFile = path.join(root, 'host.json')
@@ -100,7 +89,6 @@ export class CoreClient {
     return this.#dataRoot
   }
 
-  /** 附件库 blob（attachments service 既有布局）：sha 必须是契约里的 64 位十六进制，防路径越界。 */
   async readAttachmentBytes(sha256: string): Promise<Uint8Array> {
     if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('invalid attachment sha256')
     return readFile(path.join(this.#dataRoot, 'attachments', sha256.slice(0, 2), sha256))
@@ -138,7 +126,6 @@ export class CoreClient {
   }
 
   request<T>(method: string, params: unknown = {}): Promise<T> {
-    /* 宿主自有方法（偏好、界面记忆、存储页）不进 Core：Electron 主进程那一半在这里补上。 */
     const local = this.#localRequest(method, params)
     if (local !== undefined) return Promise.resolve(local) as Promise<T>
     if (this.#closed) return Promise.reject(new Error('core client disposed'))
@@ -164,7 +151,6 @@ export class CoreClient {
     })
   }
 
-  /** 大请求（base64 附件）按 256 KB 切片写 stdin：nsh 的等待队列只有 1 MiB，片间留一拍给它消化。 */
   async #writeLarge(
     child: ReturnType<typeof process.spawn>,
     line: string,
@@ -264,9 +250,7 @@ export class CoreClient {
       const text = await readFile(this.#hostFile, 'utf8')
       const parsed: unknown = JSON.parse(text)
       if (parsed !== null && typeof parsed === 'object') this.#applyHostState(parsed)
-    } catch {
-      /* 第一次启动没有文件、或文件坏了：用默认值，下一次写入会覆盖它。 */
-    }
+    } catch {}
   }
 
   #applyHostState(parsed: object): void {
@@ -308,7 +292,6 @@ export class CoreClient {
     for (const listener of this.#listeners.get(method) ?? []) listener(params)
   }
 
-  /* 缓存预算（storage-budget.ts）：启动一分钟后量一次，超出预算清掉，不与首屏抢 I/O。 */
   #scheduleBudgets(): void {
     if (this.#budgetTimer !== undefined) return
     this.#budgetTimer = setTimeout(() => {
@@ -383,10 +366,6 @@ export class CoreClient {
     if (pending === undefined) return
     this.#pending.delete(envelope.id as number)
     clearTimeout(pending.timer)
-    /*
-     * Core 的应答载荷**就是结果本身**（信封只带 id）；报错在载荷的 `error` 上。
-     * 早先按 Host→Core 的 `{ result }` 形状读，结果永远是 undefined，三张表都是空的。
-     */
     const error = payload?.error ?? envelope.error
     if (error !== undefined) pending.reject(new Error(error.message ?? 'core request failed'))
     else pending.resolve(payload ?? envelope.result)
@@ -492,8 +471,6 @@ function fallbackDataRoot(): string {
   throw new Error('process.dataDir 和 APPDATA 都不可用，无法确定数据根')
 }
 
-/* nsh 的 WebView2 profile 在 %LOCALAPPDATA%\<app id>\WebView2（cache_dir/<app id>）：由引擎报出，
- * 不随 dataDir 改名。 */
 function webviewDirOf(): string | null {
   const profile = NativeStorage.webviewProfileDir()
   if (profile !== null) return profile

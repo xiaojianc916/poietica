@@ -8,12 +8,6 @@ import {
 } from '@poietica/feature-timeline/core'
 import { fakeClock } from '@poietica/test-kit'
 
-/*
- * P-05：通道把「可以合并的」合并掉、把运行中工具的中间结果节流，并给环形缓存加字符预算。
- *
- * 旧代码原样转发：K1、K3、K4、K7 在旧代码上失败（K4 旧代码多发一份 partial，本身不算错，
- * 但能证明终态会作废压着的中间结果）；K2、K5、K6、K8 是正确性护栏，旧代码上也过。
- */
 describe('P-05 通道压缩与节流', () => {
   type Batch = { epoch: number; seq: number; events: readonly AgentEvent[] }
   const AT = '2026-01-01T00:00:00.000Z'
@@ -39,7 +33,6 @@ describe('P-05 通道压缩与节流', () => {
     state,
     output,
   })
-  /* 运行中 = item.started；终态 = item.completed（与 projector 一致） */
   const tool = (frameId: string, state: 'running' | 'done', output: string): AgentEvent =>
     state === 'running'
       ? {

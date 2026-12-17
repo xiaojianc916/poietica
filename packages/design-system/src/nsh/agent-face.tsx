@@ -1,13 +1,6 @@
 import { Canvas, type CanvasRenderingContext2D, effect, Path2D, reduceMotion, signal, View } from 'nsh'
 import { color } from './theme'
 
-/*
- * 瓦片脸（照 conversation-kit/primitives/agent-face.tsx 的 ZCode 原始实现）：
- * 圆角方块 + 两只眼，身份色按名字散列；表情随子代理状态切换，运行/等待时带眨眼与转睛。
- * nsh 没有 SVG：用 Canvas 的 Path2D 按同一份 viewBox（20×20）与路径数据绘制。
- */
-
-/** 身份色板：九个固定 HEX 与 ZCode 逐格同值（FACE_COLORS，两种主题同色）。 */
 const AGENT_FACE_COLORS = [
   '#54B9A6',
   '#F19D38',
@@ -20,7 +13,6 @@ const AGENT_FACE_COLORS = [
   '#EA4045',
 ] as const
 
-/** 名字散列选身份色（31 进制取模 360 后映射到九色板）；同名同色。 */
 export function agentColor(name: string): string {
   let hash = 0
   for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360
@@ -102,11 +94,8 @@ function drawBadge(cx: CanvasRenderingContext2D): void {
 export interface AgentFaceProps {
   readonly name: string
   readonly status?: AgentFaceStatus | undefined
-  /** 设置页那种纯装饰的脸：只偶尔眨眼，不借执行状态。 */
   readonly idle?: boolean
-  /** 完成时在左下角外叠一枚勾。 */
   readonly showCompletionMark?: boolean
-  /** 显式机身色；不传则按名字取身份色。 */
   readonly color?: string
   readonly size?: number
   readonly testID?: string
@@ -156,7 +145,6 @@ export function AgentFace(props: AgentFaceProps) {
     return () => clearInterval(blink)
   })
 
-  /* 完成徽标会画出 20 格之外：多留一圈透明画布，位置仍以本体左上角对齐。 */
   const pad = () => (props.showCompletionMark === true ? size() * 0.2 : 0)
   const canvasSize = () => size() + pad() * 2
 

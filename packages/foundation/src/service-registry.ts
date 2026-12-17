@@ -1,20 +1,17 @@
 import { AppError, SystemErrorCode } from './errors'
 import type { ServiceToken } from './service-token'
 
-/** 内核自己提供的服务（例如 UI 内核的 navigation）使用这个 owner；任何模块都可以 get，无需 dependsOn。 */
 export const KERNEL_OWNER = 'kernel'
 
 export interface ModuleServices {
   provide<T>(token: ServiceToken<T>, impl: T): void
   get<T>(token: ServiceToken<T>): T
-  /** 可选依赖：提供方模块没有加载时返回 undefined；仍要求 dependsOn 声明。 */
   tryGet<T>(token: ServiceToken<T>): T | undefined
 }
 
 export interface ServiceRegistry {
   scoped(moduleId: string, dependsOn: readonly string[]): ModuleServices
   kernelScope(): Pick<ModuleServices, 'provide'>
-  /** 永久撤销本次注册表里的模块作用域，同时移除它提供的服务；已取出的对象不能被追回。 */
   revoke(moduleId: string): void
 }
 

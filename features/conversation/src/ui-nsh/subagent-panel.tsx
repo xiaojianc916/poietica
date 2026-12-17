@@ -6,15 +6,6 @@ import { faceStatusOf } from './timeline/delegate'
 import type { TaskState } from './timeline/model'
 import type { ThreadSession } from './timeline/thread-session'
 
-/*
- * 右坞子代理通道（照 `features/conversation/src/ui/timeline/view/delegate-channel-view.tsx` 与
- * delegate-channel-view.css + auxiliary-composer.css）：
- * 标题条（14px 瓦片脸 + 标题 + 状态 + 运行中的两段确认停止钮）→ 嵌入式的同一套时间线 →
- * 失败/结束提示 → 运行中才出现的引导药丸（引导这个子代理读到下一步之前）。
- *
- * 标题条的线与停止钮的框是产品指定的两档深灰，深浅两套主题同值（与旧 CSS 的私有变量同一条注释）。
- */
-
 const HEADER_RULE = '#333333'
 const STOP_FRAME = '#4c4c4c'
 const STOP_CONFIRM_MS = 3000
@@ -31,10 +22,8 @@ const STATUS_LABEL: Readonly<Record<TaskState, string>> = {
 export interface SubagentPanelProps {
   readonly agentId: string
   readonly title: () => string
-  /** 类型名（右坞标签与时间线派发行同一个 key）：脸的机身色与身份名。 */
   readonly type: () => string
   readonly status: () => TaskState | undefined
-  /** 子代理自己的时间线会话（按 thread#agent 订阅，生命周期事件也走这条）。 */
   readonly session: () => ThreadSession | null
   readonly onSteer: (agentId: string, text: string) => Promise<void>
   readonly onCancel: (agentId: string) => Promise<boolean>
@@ -246,7 +235,6 @@ export function SubagentPanel(props: SubagentPanelProps) {
   )
 }
 
-/* 两下才生效的停止键：第一下把「停止」换成红色的「确认停止」，3 秒没点第二下就自己退回。 */
 function ConfirmStopButton(props: {
   readonly agentId: string
   readonly disabled: boolean

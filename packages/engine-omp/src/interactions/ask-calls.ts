@@ -1,20 +1,10 @@
 import type { Interaction } from '@poietica/runtime-protocol'
 
-/**
- * 题组 ↔ 发起它的那次 ask 调用（Q1-E）。omp 的 ask 工具调 askDialog 时不带调用号（只有
- * tool_execution_start/_end 事件里有），时间线要把答过的题组折进那次调用的产出，认的正是这个号。
- * 两边谁先到不确定（订阅者经异步流收事件），所以双向延迟认领：先到的一方排队，后到的按先来先配；
- * 一次 ask 只问一次 askDialog，调用结束还没配上的号作废。
- */
 export class AskCallTracker {
-  /** 已开始、还没配上题组的 ask 调用号，按开始先后 */
   private readonly calls: string[] = []
-  /** 已发出、还没配上调用号的题组，按发出先后 */
   private readonly waiting: Interaction[] = []
-  /** 题组号 → 调用号 */
   private readonly bound = new Map<string, string>()
 
-  /** 一次 ask 调用开始：有等号的题组就配给最早那一组并交回它（调用方据此重发那张卡），否则排队等题 */
   started(toolCallId: string): Interaction | null {
     const asked = this.waiting.shift()
     if (asked === undefined) {
@@ -25,13 +15,11 @@ export class AskCallTracker {
     return asked
   }
 
-  /** 调用结束：还没配上题组的号作废（校验失败、空题组这些路径根本不问人） */
   ended(toolCallId: string): void {
     const at = this.calls.indexOf(toolCallId)
     if (at >= 0) this.calls.splice(at, 1)
   }
 
-  /** 一组题发出：有等题的调用就配上最早那一次并交回号，否则排队等号 */
   requested(interaction: Interaction): string | undefined {
     if (interaction.kind !== 'question') return undefined
     const call = this.calls.shift()
@@ -43,7 +31,6 @@ export class AskCallTracker {
     return call
   }
 
-  /** 一组题收口：交回配上的号（收口那张卡也得带着它，整条替换才不把号冲掉），并忘掉这一组 */
   resolved(interactionId: string): string | undefined {
     const at = this.waiting.findIndex((entry) => entry.id === interactionId)
     if (at >= 0) this.waiting.splice(at, 1)

@@ -6,7 +6,6 @@ import type { ModelInfo, ProviderInfo } from '../../contract'
 import { type ApiKeyVault, restoreApiKeys } from '../api-keys'
 import { createModelsService } from '../service'
 
-/** 凭据库的替身：一张内存表；`failPut` 模拟系统加密不可用 */
 function memoryVault(o: { failPut?: boolean } = {}): ApiKeyVault & { readonly data: Map<string, string> } {
   const data = new Map<string, string>()
   return {
@@ -28,7 +27,6 @@ function make(providers: ProviderInfo[] = [], models: ModelInfo[] = [], vault = 
   const records: TestLogRecord[] = logger.records
   let changed = 0
   const service = createModelsService({
-    // FakeEngine 的 models 端口本身就是内存数组实现；providers 先灌进去。
     models: {
       ...engine.models,
       async providers() {
@@ -79,11 +77,9 @@ describe('models 服务（14 页 §6.5）', () => {
     await service.setRole('tiny', 'anthropic/claude-haiku')
     expect((await tiny())?.selector).toBe('anthropic/claude-haiku')
 
-    /* 选回「未设置」= 传 null：读回来必须是 null，而不是一条空串。 */
     await service.setRole('tiny', null)
     expect((await tiny())?.selector).toBeNull()
     expect(changed()).toBeGreaterThanOrEqual(2)
-    /* 角色名单由引擎定，服务不自列：替身不认的 title 被拒 */
     await expect(service.setRole('title', 'anthropic/claude-haiku')).rejects.toThrow()
   })
 
@@ -178,10 +174,6 @@ describe('models 服务（14 页 §6.5）', () => {
     expect(await engine.models.storedApiKeys()).toEqual([])
     expect(JSON.stringify(logger.records)).not.toContain('sk-')
 
-    /*
-     * 搬不动的明文还在引擎那里：交回 remaining，调用方据此报一条 error ——
-     * 「磁盘上还有一份明文」这件事不能只留一句 warn 就没人看得见。
-     */
     const stuck = createFakeEngine({ storedApiKeys: [{ provider: 'openai', key: 'sk-legacy' }] })
     const blocked = await restoreApiKeys({ vault: memoryVault({ failPut: true }), models: stuck.models, logger })
     expect(blocked.remaining).toEqual(['openai'])

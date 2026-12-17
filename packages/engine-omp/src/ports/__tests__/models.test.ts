@@ -37,20 +37,14 @@ const MODELS: readonly OmpModel[] = [
 interface Harness {
   readonly port: OmpModelsPort
   readonly settings: Settings
-  /** agent.db 里的凭据（API Key 与 OAuth 各占一行） */
   readonly credentials: Ledger
-  /** omp 自己的鉴权判据（hasConfiguredAuth 的记账）——写 key、写 models.yml、免密钥端点都会让它为真 */
   readonly authorized: Set<string>
   readonly logged: string[]
-  /** registry 重读的次数（models.yml 写完之后必须重读） */
   readonly reloads: number[]
-  /** 登录之后只刷那一家（refreshProvider） */
   readonly refreshed: string[]
-  /** omp 运行时钥匙层（内存）：provider → key */
   readonly runtime: Map<string, string>
 }
 
-/** agent.db 凭据表的替身：按行记，每行一种（api_key / oauth） */
 class Ledger {
   #rows: { id: number; provider: string; type: 'api_key' | 'oauth'; email: string | null; key: string | null }[] = []
   #next = 1
@@ -85,7 +79,6 @@ class Ledger {
 function makePort(): Harness {
   const dir = tempDir()
   const settings = Settings.isolated()
-  /* anthropic 两样都有：一把 API Key，外加一份账号登录 —— 删一样不能连带另一样 */
   const credentials = new Ledger()
   credentials.add('anthropic', 'api_key', null, 'sk-legacy-anthropic')
   credentials.add('anthropic', 'oauth', 'pro@example.com')
@@ -156,7 +149,6 @@ function makePort(): Harness {
         return { type: 'oauth', email: `${code}@example.com` }
       },
     },
-    /* 角色目录用 omp 真身（config/model-roles），只把注册表换成两条模型 */
     roles: ompRolesOf(settings, { getAvailable: () => MODELS }),
     credentials: {
       has: (provider) => credentials.has(provider),
@@ -176,7 +168,6 @@ function makePort(): Harness {
     customProviders: new CustomProvidersFile({
       file: modelsFilePath(dir),
       logger,
-      /* 写完 models.yml 让 registry 重新读取 —— 与端口自己的 reload 是同一件事 */
       reload: noteReload,
     }),
     logger,
@@ -294,7 +285,6 @@ describe('ModelsPort', () => {
       ['anthropic', true],
       ['openai', false],
     ])
-    /* 只把 openai 记进 omp 的判据：凭据表里没有它 —— 这正是 models.yml 里写死 key 的那种服务商 */
     harness.authorized.add('openai')
     expect((await harness.port.providers()).map((p) => [p.id, p.configured])).toEqual([
       ['anthropic', true],
@@ -319,7 +309,6 @@ describe('ModelsPort', () => {
     expect(scoped.map((m) => m.enabled)).toEqual([false, true])
   })
 
-  /* ADR-008：key 只进 omp 的运行时钥匙层（内存），不再 credentials.set 落进 agent.db */
   test('setApiKey 只进内存：不写 agent.db，日志里没有 key，也没有回传', async () => {
     const harness = makePort()
     await harness.port.setApiKey('openai', 'sk-secret-value')
@@ -374,13 +363,11 @@ describe('ModelsPort', () => {
   test('默认选择器带 :档位 后缀时 id 不被污染，档位作为显式意图读出', async () => {
     const harness = makePort()
     setSetting(harness.settings, 'modelRoles', { default: 'anthropic/claude-opus-4-5:max' })
-    // 旧实现按第一个斜杠硬切，读出 id = 'claude-opus-4-5:max'
     expect(await harness.port.defaultModel()).toEqual({ provider: 'anthropic', id: 'claude-opus-4-5' })
     expect(await harness.port.defaultSelection()).toEqual({
       model: { provider: 'anthropic', id: 'claude-opus-4-5' },
       thinking: 'max',
     })
-    // 目录外的选择器按字面去后缀，如实报出
     setSetting(harness.settings, 'modelRoles', { default: 'gone/old-model:low' })
     expect(await harness.port.defaultSelection()).toEqual({
       model: { provider: 'gone', id: 'old-model' },
@@ -410,7 +397,6 @@ describe('ModelsPort', () => {
     await harness.port.setModelRole('default', 'anthropic/claude-opus-4-5:low')
     await harness.port.setDefaultThinking('medium')
     expect(counts).toEqual({ change: 0, defaults: 5 })
-    // 别的角色活着的会话也在用：照旧走 onDidChange
     await harness.port.setModelRole('smol', 'openai/gpt-5')
     expect(counts).toEqual({ change: 1, defaults: 5 })
   })
@@ -425,11 +411,6 @@ describe('ModelsPort', () => {
     expect(await harness.port.defaultThinking()).toBe('high')
     await harness.port.setDefaultThinking(null)
     expect(harness.settings.getGlobalSettings().defaultThinkingLevel).toBeUndefined()
-    /*
-     * unset 之后读到的是 omp schema 自己的默认（defaultThinkingLevel 的默认是 'high'），
-     * 不是 null —— 「谁都没配就是它自己的默认」是读一格的定义（settings-access.ts）。
-     */
-    // defaultThinking() 的返回类型是 string | null：omp schema 的默认在这里收窄一次
     const schemaDefault = settingDefault('defaultThinkingLevel')
     expect(await harness.port.defaultThinking()).toBe(typeof schemaDefault === 'string' ? schemaDefault : null)
   })
@@ -438,7 +419,6 @@ describe('ModelsPort', () => {
     const harness = makePort()
     const roles = await harness.port.modelRoles()
     const ids = roles.map((r) => r.role)
-    /* omp 内置角色（MODEL_ROLE_IDS）全在，且两区都有 */
     for (const id of ['default', 'smol', 'slow', 'tiny', 'commit', 'task', 'image', 'judge']) expect(ids).toContain(id)
     expect(roles.find((r) => r.role === 'tiny')?.selector).toBeNull()
     expect(roles.find((r) => r.role === 'image')?.section).toBe('kind')
@@ -457,20 +437,16 @@ describe('ModelsPort', () => {
   test('没配的角色报 omp 的实际去向：跟角色、跟当前对话、或 omp 自动挑中的那一个', async () => {
     const harness = makePort()
     const fallbackOf = async (role: string) => (await harness.port.modelRoles()).find((r) => r.role === role)?.fallback
-    /* default 没配：smol 不继承，落到 omp 的优先级表；tiny 仍跟 smol（omp 的 ROLE_CONFIGURED_FALLBACK 不看 smol 配没配） */
     expect((await fallbackOf('smol'))?.kind).toBe('auto')
     expect(await fallbackOf('tiny')).toEqual({ kind: 'role', role: 'smol' })
     expect(await fallbackOf('memory')).toEqual({ kind: 'role', role: 'tiny' })
-    /* widget（后台作业小组件规格的作者）在 18.12.6 里与 smol 完全同路，没配时也跟 smol */
     expect(await fallbackOf('widget')).toEqual({ kind: 'role', role: 'smol' })
     expect(await fallbackOf('task')).toEqual({ kind: 'conversation' })
     expect(await fallbackOf('plan')).toEqual({ kind: 'conversation' })
-    /* 没有图像模型：候选为空，自动也挑不出 */
     expect(await fallbackOf('image')).toEqual({ kind: 'auto', model: null })
 
     await harness.port.setDefaultModel({ provider: 'anthropic', id: 'claude-opus-4-5' })
     expect(await fallbackOf('smol')).toEqual({ kind: 'role', role: 'default' })
-    /* advisor 只在 slow 配过时才跟它，否则 omp 自己挑一个强模型 */
     expect((await fallbackOf('advisor'))?.kind).toBe('auto')
     await harness.port.setModelRole('slow', 'openai/gpt-5')
     expect(await fallbackOf('advisor')).toEqual({ kind: 'role', role: 'slow' })
@@ -485,7 +461,6 @@ describe('ModelsPort', () => {
       baseUrl: 'https://mine.test/v1',
       models: [{ id: 'm1', name: 'M1', contextWindow: null, reasoning: false, vision: false }],
     })
-    /* 自定义判据就是「models.yml 里有没有这一格」；omp 没有 provider 显示名，name 就是 id */
     const withMine = await harness.port.providers()
     expect(withMine.find((provider) => provider.id === 'openai')).toMatchObject({ custom: true, name: 'openai' })
     expect(harness.reloads.length).toBeGreaterThan(0)
@@ -528,13 +503,11 @@ function settingHandle(path: string): { set(scope: Settings, value: never): void
   return handle as unknown as { set(scope: Settings, value: never): void }
 }
 
-/** omp 没有 Settings.set(path, v)：测试里的写入也走 Setting 句柄（与 settings-access.ts 同一条路）。 */
 function readEnabled(settings: Settings): readonly string[] {
   const value = settings.getGlobalSettings().enabledModels
   return Array.isArray(value) ? (value as string[]) : []
 }
 
-/** 某一格 schema 自己的默认（与端口读到的「谁都没配」是同一个值）。 */
 function settingDefault(path: string): unknown {
   return lookup(path)?.default
 }

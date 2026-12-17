@@ -23,10 +23,8 @@ interface ToolExtra {
   readonly pending?: true
 }
 
-/** 工具帧（入参在测试里只是一个普通对象，按帧的类型收口） */
 type ToolFrameShape = Extract<CommittedAgentEvent, { type: 'item.started' }>['frame']
 
-/** 工具帧的事件：运行中就是「中转站快照」，done 是终态 */
 function toolEvent(
   type: 'item.started' | 'item.completed',
   frameId: string,
@@ -90,7 +88,6 @@ describe('journal 里的运行中工具：只有调用记录', () => {
     ])
     expect(first[0]?.seq).toBe(1)
 
-    /* 实测现场：一个 bash 调用 3.5 分钟发 4,088 条累积快照（77 MB）。这里用 40 条代表同一形状。 */
     const updates = Array.from({ length: 40 }, (_, i) =>
       toolEvent('item.started', 'tool.a', 'running', { output: 'x'.repeat(i * 100) }),
     )
@@ -104,11 +101,9 @@ describe('journal 里的运行中工具：只有调用记录', () => {
     ])
     expect(done[0]?.seq).toBe(2)
 
-    /* 冷读只要「调用记录 + 终态」；编号连续，对账不受折叠影响 */
     const rows = t.service.read('th1', 'main', 0)
     expect(rows.map((event) => event.type)).toEqual(['item.started', 'item.completed'])
     expect(frameOf(rows[0]!)).toMatchObject({ state: 'running', input: { command: 'bun run all' } })
-    /* 运行中的输出一张都不留 —— 那是实时画面的中间帧 */
     expect(frameOf(rows[0]!).output).toBeUndefined()
     expect(frameOf(rows[1]!).output).toBe('final')
     expect(t.service.integrity('th1', 'main')).toMatchObject({ ok: true, gaps: [] })
@@ -142,7 +137,6 @@ describe('journal 里的运行中工具：只有调用记录', () => {
     expect(t.service.latestSeq('th1', 'main')).toBe(2)
     t.service.append('th1', 'main', [toolEvent('item.completed', 'tool.b', 'done')])
     const late = t.service.appendAndStamp('th1', 'main', [toolEvent('item.started', 'tool.b', 'running')])
-    /* 已经有调用记录的 item：这条只送不存（seq 不发） */
     expect(late[0]?.seq).toBeUndefined()
     expect(t.service.latestSeq('th1', 'main')).toBe(3)
     t.dispose()
@@ -150,7 +144,6 @@ describe('journal 里的运行中工具：只有调用记录', () => {
 })
 
 describe('journal 存量压缩', () => {
-  /** 直接写旧的重复快照（没有 item_id 列的那种行），并把分段账本按压缩前的内容封好 */
   function legacy(t: ReturnType<typeof repo>) {
     const payloads = [1, 2, 3, 4].map((n) =>
       JSON.stringify(
@@ -187,17 +180,13 @@ describe('journal 存量压缩', () => {
     expect(t.service.integrity('th1', 'main').ok).toBe(true)
 
     const result = await t.service.compact()
-    /* 四条都被重写：三条折成身份，一条成为只带入参的调用记录 */
     expect(result.trimmed).toBe(4)
     expect(result.freed).toBeGreaterThan(0)
 
     const rows = t.service.read('th1', 'main', 0)
     expect(rows).toHaveLength(4)
-    /* 运行中的输出一张都不留（最新的那一份也不留） */
     for (const row of rows) expect(frameOf(row).output).toBeUndefined()
-    /* 前三条只剩身份：连入参都不留 */
     for (const row of rows.slice(0, 3)) expect(frameOf(row).input).toBeUndefined()
-    /* 最后一条当调用记录：入参照旧，状态运行中 */
     expect(frameOf(rows[3]!)).toMatchObject({ state: 'running', input: { command: 'step-4' } })
 
     const integrity = t.service.integrity('th1', 'main')
@@ -205,7 +194,6 @@ describe('journal 存量压缩', () => {
     expect(integrity.segments[0]).toMatchObject({ state: 'sealed', events: 4 })
     expect(integrity.segments[0]?.bytes).toBeLessThan(legacyBytes)
 
-    /* 规则版本记下了：再跑一次什么都不做（幂等） */
     expect(await t.service.compact()).toEqual({ trimmed: 0, spilled: 0, freed: 0 })
     t.dispose()
   })
@@ -256,7 +244,6 @@ describe('journal 大载荷外置', () => {
 
     const rows = t.service.read('th1', 'main', 0)
     expect(frameOf(rows[0]!).output).toBe(big)
-    /* 同一份字节只存一次 */
     t.service.append('th1', 'main', [toolEvent('item.completed', 'tool.big2', 'done', { output: big })])
     expect(blobsOf(blobsDir).length).toBeLessThanOrEqual(2)
     t.dispose()
@@ -280,7 +267,6 @@ describe('journal 大载荷外置', () => {
     const blobsDir = mkdtempSync(path.join(tmpdir(), 'journal-blobs-'))
     const t = repo({ blobsDir, blobThreshold: 128 })
     t.service.append('th1', 'main', [toolEvent('item.completed', 'tool.keep', 'done', { output: 'K'.repeat(1024) })])
-    /* 一个分桶里的孤儿：内容没被任何事件引用 */
     mkdirSync(path.join(blobsDir, 'ab'), { recursive: true })
     writeFileSync(path.join(blobsDir, 'ab', `${'a'.repeat(64)}.json`), '{}')
     const swept = t.service.sweepBlobs()

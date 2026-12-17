@@ -1,5 +1,3 @@
-// 用法：bun run refs          写入最新的 references
-//      bun run refs --check  只检查，不一致时列出并以退出码 1 结束（check 脚本使用）
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -111,7 +109,6 @@ function owningProject(root: string, file: string, projects: ReadonlySet<string>
   return null
 }
 
-/** 计算每个项目应有的 references（键：项目目录；值：相对路径数组，已排序） */
 export function computeReferences(root: string): Map<string, string[]> {
   const projects = listProjects(root)
   const projectSet = new Set(projects)
@@ -139,8 +136,6 @@ const REPO_ROOT = path.resolve(import.meta.dir, '../..')
 
 function format(root: string, value: unknown, file: string): string {
   const raw = `${JSON.stringify(value, null, 2)}\n`
-  /* cwd 钉在仓库上：root 在单测里是临时目录，那里没有 bunfig.toml，
-   * 不钉就会用 bun fmt 的默认风格，写出与仓库 [fmt] 配置不一致的文件。 */
   const formatted = spawnSync(process.execPath, ['fmt', `--stdin-filepath=${posix(path.relative(root, file))}`], {
     cwd: REPO_ROOT,
     input: raw,
@@ -150,7 +145,6 @@ function format(root: string, value: unknown, file: string): string {
   return formatted.stdout
 }
 
-/** 返回需要改动的文件（相对路径 → 新内容）。不写盘 */
 export function planSync(root: string): Map<string, string> {
   const changes = new Map<string, string>()
   const refs = computeReferences(root)
@@ -179,7 +173,7 @@ if (import.meta.main) {
     }
   } else {
     for (const [file, content] of changes) {
-      JSON.parse(content) // 写盘前自检：格式坏了也要先炸，绝不把坏内容写进 tsconfig
+      JSON.parse(content)
       writeFileSync(path.join(root, file), content)
     }
     console.log(changes.size === 0 ? 'references 已是最新' : `已更新 ${changes.size} 个文件`)

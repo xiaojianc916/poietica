@@ -9,15 +9,6 @@ import {
   slashStateOf,
 } from './slash-model'
 
-/*
- * 斜杠命令面板的行：草稿是一行以 `/` 开头的字时，Composer 用这几组代替加号面板。
- * 三个阶段全由草稿推出来（没有第二份状态，删一个字就退回上一阶段）：
- *   1. `/名字`（还没敲空格）：命令列表，按用途分组；
- *   2. `/名字 …` 且命令是选项型：二级选项列表（勾着当前值），选一项就执行；
- *   3. `/名字 …` 且命令带文字参数：一行提示「回车执行什么」，必填的没写就选不动。
- * 不带参数的命令敲了空格之后面板收起。没有图标：一列全是命令，同一枚图标只是噪音。
- */
-
 const NO_GROUPS: readonly PaletteGroup[] = []
 
 function headingOf(command: ComposerCommand): string {
@@ -84,7 +75,6 @@ function argumentGroups(command: ComposerCommand, rest: string): readonly Palett
   return rows.length === 0 ? NO_GROUPS : [{ id: `slash:${command.name}`, heading: headingOf(command), rows }]
 }
 
-/** 按草稿推出面板的组：第一阶段按固定组序，敲了字就按每组最好的那一条排组。 */
 export function slashPaletteGroups(commands: readonly ComposerCommand[], text: string): readonly PaletteGroup[] {
   const state = slashStateOf(text)
   if (state === null) return NO_GROUPS

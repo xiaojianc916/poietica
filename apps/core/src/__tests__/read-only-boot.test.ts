@@ -10,10 +10,6 @@ import { openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
 import { coreModules, retiredCoreModules } from '../modules'
 
-/*
- * ADR-004 的端到端兜底：库比程序新时 Core 以只读模式打开。只读模式「能启动、能看」的前提是
- * 所有真实模块的 setup / onReady 都不往库里写 —— 哪个模块在启动路径上写了库，这里就会看到 error 日志或启动失败。
- */
 async function boot(dataDir: string) {
   const [coreSide, hostSide] = transportPair()
   const log = createTestLogger()
@@ -66,7 +62,6 @@ describe('真实模块在只读库上启动（ADR-004）', () => {
     expect(first.log.at('error')).toEqual([])
     await first.dispose()
 
-    /* 模拟「新版本跑过一次又降级回来」：把每个模块记录的版本都抬高一格 */
     const db = openDatabase(join(dir.path, 'core.db'))
     db.raw.exec('UPDATE kernel_migrations SET version = version + 1')
     db.close()
@@ -75,7 +70,6 @@ describe('真实模块在只读库上启动（ADR-004）', () => {
     expect(second.notices).toContainEqual(
       expect.objectContaining({ level: 'warn', data: { dataMode: 'readOnly', reason: 'data_too_new' } }),
     )
-    /* 只读降级本身是一条不可恢复的 error（data.too_new / 自动化停摆）；除此之外启动路径上不应再有任何 error */
     expect(second.log.at('error').map((r) => r.data.event)).toEqual(['data.too_new', 'automations.paused.read_only'])
     await second.dispose()
     await dir.dispose()

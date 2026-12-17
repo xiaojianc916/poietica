@@ -3,12 +3,6 @@ import { type JSX, Scroll, type Signal, signal, Text, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { documentPath, pathCrumbs, type SkillDocumentView } from './skill-document'
 
-/*
- * 技能文档面板（照 extensions/src/ui/skill-document-pane.tsx 与 skill-document-pane.css）：
- * 右坞里画一份 SKILL.md，顶栏是路径面包屑 + Preview / Source 切换；预览是 frontmatter 事实表、
- * 告警与 Markdown 正文，源码是行号列 + 等宽原文。只属于设置里的「技能」页，随文档现开、没有标签条。
- */
-
 export interface SkillDocumentPaneProps {
   readonly document: () => SkillDocumentView | undefined
 }

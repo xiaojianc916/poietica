@@ -4,12 +4,6 @@ import { lastTurnOrdinal, type OmpMessage, projectHistoryPage } from '../history
 import { LiveProjector } from '../live'
 import { assistant, assistantTexts, prompts, T0, toolCall, toolResult, user } from './fixtures/history'
 
-/*
- * R-25：omp 写给模型看的系统通知（后台任务做完了、受管进程退出了、迟到的 LSP 诊断）是 role:custom、
- * display:true 的消息，正文包在 <system-notice> 里。实时那条路从不画它（它没有流式正文）；
- * 历史这边曾把它当成「这一轮里的一段」，整段原文（任务输出、脚本源码）画成了助手正文。
- */
-
 const done = (message: OmpMessage, completedAt: number): OmpMessage => ({ ...message, completedAt: T0 + completedAt })
 const resultAt = (id: string, content: unknown, at: number): OmpMessage => ({
   ...toolResult(id, content),
@@ -28,7 +22,6 @@ const NOTICE_TEXT = [
   '</system-notice>',
 ].join('\n')
 
-/** omp `buildAsyncResultBatchMessage` 的形状（session/async-job-delivery.ts） */
 const asyncResult = (at: number, content: unknown = NOTICE_TEXT): OmpMessage => ({
   role: 'custom',
   customType: 'async-result',
@@ -45,7 +38,6 @@ const asyncResult = (at: number, content: unknown = NOTICE_TEXT): OmpMessage => 
   timestamp: T0 + at,
 })
 
-/** 截图那一轮：提问、插话「快点啊」、两条命令放到后台跑、做完的通知送进同一次运行、接着作答 */
 const reported: OmpMessage[] = [
   user('omp的会话树有什么用？', 0),
   done(toolCall('c1', 'bash', { command: 'P=node_modules/.bun/x; echo ...', async: true }, 1_000), 2_000),
@@ -64,7 +56,6 @@ function allText(page: TranscriptPage): string {
   return JSON.stringify(page.items)
 }
 
-/** 屏幕上每一轮依次上屏的帧（实时那条开场用户帧不带 origin、不上屏，不算） */
 function shape(page: TranscriptPage) {
   return page.items.flatMap((item) =>
     item.kind === 'turn' ? [{ prompt: item.prompt, frames: item.steps.flatMap((s) => s.frames.flatMap(labelOf)) }] : [],
@@ -171,7 +162,6 @@ describe('omp 的系统通知不上屏（R-25）', () => {
 describe('实时与重开一致（R-25）', () => {
   test('同一次运行里收到后台任务的通知：实时投影与历史投影的轮数、人话、帧序一致', () => {
     const p = new LiveProjector({ now: () => T0 })
-    /* 实时那条路上通知只有 message_start / message_end，没有流式正文，投影层收不到它的任何东西 */
     const liveOps = [
       ...p.userTurn({ text: 'omp的会话树有什么用？' }),
       ...p.toolStart({ toolCallId: 'c1', toolName: 'bash', args: { command: 'P=node_modules/.bun/x; echo ...' } }),

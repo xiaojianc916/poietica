@@ -4,12 +4,6 @@ import { AppError, Deferred, noopLogger, SystemErrorCode } from '@poietica/found
 import { EngineErrorCode } from '@poietica/runtime-protocol'
 import { type BtwControllerLike, type BtwFrame, type SideEvent, SideQuestions, topicOf } from '../side-questions'
 
-/*
- * side-questions.ts 的那几条自己的规矩（端口语义由一致性套件 C-SIDE-* 在真 omp 上钉住）：
- * 忙 / 话题不存在 / 没有模型在 omp 之前判掉；开问途中按停止报 cancelled；offset 按已流出的字数配；收口后迟到的一截不认；
- * 关会话时存档失败只记日志。
- */
-
 const record = (patch: Partial<BtwHistoryRecord> = {}): BtwHistoryRecord => ({
   id: 'r1',
   leafId: null,

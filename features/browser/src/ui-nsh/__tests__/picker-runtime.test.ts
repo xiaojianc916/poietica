@@ -2,9 +2,6 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { PICKER_CALLBACK_HOST } from '../../contract/entities'
 import { pickerRuntime } from '../picker-runtime'
 
-/* BR-9：注入那一刻的**那份字符串**在 happy-dom 里真跑一遍。宿主用的是 pickerRuntime.toString()，所以自包含是硬要求 ——
- * 函数体里引用任何外部变量，new Function 出来的副本当场就抛 ReferenceError。判据是宿主给的 DOM 契约与 location.assign 收到的地址。 */
-
 const CALLBACK = `https://${PICKER_CALLBACK_HOST}/`
 
 interface Assigned {

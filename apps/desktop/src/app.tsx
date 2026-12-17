@@ -66,7 +66,6 @@ import { UpdateController } from './update-controller'
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
 const REPOSITORY_URL = 'https://github.com/xiaojianc916/poietica'
 
-/* 设置导航照 Electron 的段与 order：应用段（通用/外观）在前，agent 段（模型/用量）在后。 */
 const SETTINGS_GROUPS = [
   { id: 'app', order: 0 },
   { id: 'agent', order: 1 },
@@ -91,11 +90,6 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'platform.about', title: '关于', icon: 'Info', group: 'system', order: 1000 },
 ]
 
-/*
- * 应用装配：只把宿主数据接到各功能自己的界面入口上。
- * 外壳/首页/时间线/输入器/功能页的实现都在各自的包里，这里不再摆实现。
- */
-
 export function PoieticaApp() {
   const data = new AppData()
   const updates = new UpdateController()
@@ -107,7 +101,6 @@ export function PoieticaApp() {
     if (data.preferences()?.general.confirmBeforeDelete === true) pendingDelete.set(threadId)
     else void data.deleteThread(threadId)
   }
-  /* 「重启并安装」在有对话运行时先问一句：重启会掐断它们，这个代价必须由人确认。 */
   const pendingRestart = signal(false)
 
   effect(() => {
@@ -119,13 +112,11 @@ export function PoieticaApp() {
     }
   })
 
-  /* 偏好读回后按原版的 10 秒延迟排自动检查；开关值真假都不在这里重试。 */
   effect(() => {
     const preferences = data.preferences()
     if (preferences !== null) updates.scheduleAutoCheck(preferences.updates.autoCheck)
   })
 
-  /* 快捷键：命令表的每个生效键绑到 nsh keymap；override 一改（快捷键页录制）就整组重绑。 */
   effect(() => {
     const bindings = keyBindingsOf(KEYMAP_COMMANDS, data.keymap())
     const unbinds: (() => void)[] = []
@@ -147,7 +138,6 @@ export function PoieticaApp() {
     }
   })
 
-  /* 全应用 5px 滚动条（Electron 的 overlay 滚动条）：悬停/滚动时出现，颜色走主题的 scrollbar-thumb。 */
   effect(() => {
     Scrollbar.setTheme({
       mode: 'hover',
@@ -164,7 +154,6 @@ export function PoieticaApp() {
     return () => Scrollbar.setTheme(null)
   })
 
-  /* 完成通知：只在偏好允许、且从「在跑」跌回「不在跑」的那一次报一句。 */
   let settledRunning = false
   effect(() => {
     const running = data.session()?.running() ?? false
@@ -177,7 +166,6 @@ export function PoieticaApp() {
     settledRunning = running
   })
 
-  /* 框定时任务的「需要你来看」：标题与正文由 Core 定，点通知回到对应对话。 */
   effect(() => {
     const off = data.core.on('automations.attention', (params) => {
       const attention = params as {
@@ -197,7 +185,6 @@ export function PoieticaApp() {
     return off
   })
 
-  /* 斜杠命令输出：每条会话的最近一条输出，序号变了亮一次横幅。 */
   let outputSession: ThreadSession | null = null
   let lastOutputSeq = 0
   effect(() => {
@@ -279,8 +266,6 @@ export function PoieticaApp() {
               repositoryUrl={REPOSITORY_URL}
               updatePhase={() => updates.phase()}
               onCheckUpdate={() => {
-                /* 待重启那一档点下去就是安装（存档好的字节就在盘上，重新检查只会拿到同一个版本）；
-                 * 其余一律重新检查。 */
                 if (updates.phase() === 'ready') {
                   if ((data.session()?.running() ?? false) === false) void updates.install()
                   else pendingRestart.set(true)
@@ -289,8 +274,6 @@ export function PoieticaApp() {
                 void updates.check(true)
               }}
               onOpenDevtools={() => {
-                /* nsh 没有 Electron 的 DevTools。开发运行把性能监视器打开（帧率、丢帧、内存），
-                 * 那是这个运行时唯一的内建诊断面；打包版里这一行什么都不做。 */
                 if (!appInfo().development) return
                 setFpsEnabled(!fpsEnabled())
               }}
@@ -300,10 +283,6 @@ export function PoieticaApp() {
           )
         }
         main={mainOf(data, browsers)}
-        /*
-         * 对话页的坞只在有对话时出现；设置页的坞按页分账（技能页把 SKILL.md 开成一格，
-         * 没有标签条 / 启动器 / 全屏，见 legacy SettingsDock）。
-         */
         dock={dockFor(data, terminals, browsers)}
         dockOpen={dockOpenFor(data)}
         dockFullscreen={dockFullscreenFor(data)}
@@ -408,13 +387,10 @@ export function PoieticaApp() {
   )
 }
 
-/** 主区的面：对话优先；其余按侧栏选中的功能页。 */
-/** 切设置页：先把该页的会话挂起来（各页只在自己被打开时读数据）。 */
 function openSettingsPage(data: AppData, pageId: string): void {
   data.openSettingsPage(pageId)
 }
 
-/** 快捷键命令 → 外壳动作。命令表里没有落点的 id 返回 undefined，不 bind。 */
 function keymapAction(
   data: AppData,
   commandId: string,
@@ -523,26 +499,22 @@ function keymapAction(
   }
 }
 
-/* 文件 / 终端 / 浏览器的快捷键只在对话页有落点 —— 和坞开关一样，入口页没有右坞。 */
 function openDockShortcut(data: AppData, panel: DockPaneId): void {
   if (data.activeThreadId() === null) return
   data.openDockPanel(panel)
 }
 
-/** 界面新建浏览器标签：先把上一枚的地址编辑态收掉（与旧面板的新建钮同口径），免得失焦定时器留下编辑标记。 */
 function openBrowserTab(browsers: BrowserRuntime): void {
   const previous = browsers.activeId()
   if (previous !== null) browsers.setEditing(previous, false)
   browsers.newTab()
 }
 
-/** 原版 browser.focusAddress 的 enabled=visible：只在当前真的显示着浏览器那一面时抢焦点。 */
 function browserVisible(data: AppData): boolean {
   if (data.activeThreadId() === null) return data.surface() === 'browser'
   return data.dockOpen() && data.dockPanel() === 'browser'
 }
 
-/* 浏览器面板（整页或右坞共用）：元素拾取结果交给 AppData 落进草稿，注入/页面失败走提示。 */
 function browserOf(data: AppData, browsers: BrowserRuntime) {
   return (
     <BrowserPage
@@ -700,7 +672,6 @@ function threadOf(data: AppData, session: ThreadSession) {
   )
 }
 
-/* 坞的启动器清单：与 DOM 的 panels 贡献同序（辅助对话 5 / 文件 8 / 审查 10 / 终端 15 / 浏览器 20）。 */
 const DOCK_OFFERS = [
   { id: 'auxiliary', title: '辅助对话', icon: 'MessageSquareText' },
   { id: 'files', title: '文件', icon: 'FolderTree' },
@@ -713,7 +684,6 @@ function isDockPane(id: string): id is (typeof DOCK_OFFERS)[number]['id'] {
   return DOCK_OFFERS.some((offer) => offer.id === id)
 }
 
-/** 每枚浏览器标签直接成为坞里的一格：图标跟装载态在转圈/地球之间切，悬停让位给叉由 Dock 自己管。 */
 function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
   return browsers.tabs().map((tab) => ({
     id: tab.id,
@@ -729,14 +699,12 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
 }
 
 function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
-  /* 已开的格 → 标签；顺序跟 DOCK_OFFERS 走，预览格（files.viewer）紧跟在「文件」后面，子代理标签排在末尾。 */
   const tabs = (): DockTabItem[] => {
     const held = data.dockPanes()
     const views: DockTabItem[] = []
     for (const offer of DOCK_OFFERS) {
       if (!held.includes(offer.id)) continue
       if (offer.id === 'browser') {
-        /* 浏览器这一组不在坞里占一格：每枚浏览器标签本身就是一条页签（照原版 dockTabs 统一进右坞标签条）。 */
         views.push(...browserDockTabs(browsers))
         continue
       }
@@ -751,7 +719,6 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
         id: `subagent:${tab.agentId}`,
         title: tab.title,
         icon: 'MessageSquareText',
-        /* 标签上的记号就是时间线那一行的那张脸，机身色也同一个 key（类型名）。 */
         iconNode: () => (
           <AgentFace
             name={tab.type}
@@ -811,11 +778,6 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
   )
 }
 
-/*
- * 坞里画哪一格：读的是**当前**面板与会话，不是快照。
- * 早先这里把 panel/files/review 在函数体里各取一次，切换格或关掉格之后这块不重算 ——
- * 关掉最后一格退回启动器时底下仍留着上一格的空白和「先添加一个项目。」。
- */
 function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
   const panel = data.dockPanel()
   const files = data.files()
@@ -978,7 +940,6 @@ function skillsOf(data: AppData) {
   )
 }
 
-/* 右坞按当前面选内容：设置里只有技能页的技能文档，其余是对话页那套多标签坞。 */
 function dockFor(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): JSX.Element | undefined {
   if (data.surface() === 'settings') {
     if (data.settingsPage() !== 'extensions.skills') return undefined
@@ -993,7 +954,6 @@ function dockOpenFor(data: AppData): boolean {
   if (data.surface() === 'settings') {
     return data.settingsPage() === 'extensions.skills' && data.skillsDockOpen()
   }
-  /* 右坞按对话分账（原版 dockOwner）：入口页与其它功能页没有右坞，列宽整体收起。 */
   return data.activeThreadId() !== null && data.dockOpen()
 }
 
@@ -1046,7 +1006,6 @@ function appearanceOf(data: AppData, prefs: Preferences) {
   )
 }
 
-/* 侧栏「代码审查」落到 GitHub PR 整页（左列表 / 中详情 / 右信息栏）；git 改动与 diff 在右坞的「审查」格。 */
 function reviewOf(data: AppData) {
   const workspace = data.currentWorkspace()
   if (workspace === null) {
@@ -1152,7 +1111,6 @@ function centered(text: string) {
   )
 }
 
-/* 侧栏行尾那一格：与审查页同一档粗粒度（刚刚 / N分钟 / N小时 / N天 / N周 / N个月 / N年）。 */
 function relativeTime(at: number, now: number = Date.now()): string {
   const seconds = Math.max(0, Math.floor((now - at) / 1000))
   if (seconds < 45) return '刚刚'

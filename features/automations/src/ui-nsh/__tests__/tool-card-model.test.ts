@@ -2,11 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { describePlan, hasPlan } from '../automation-view'
 import { automationOf, changedOf, clockText, resultText, toolCardOf } from '../tool-card-model'
 
-/*
- * 与 `ui/__tests__/tool-card-model.test.ts` 同一批用例（R-16 的 C1–C13，去掉编辑器的输入框往返，
- * 那部分归 automation-schedule-field）。nsh 侧模型逐条对齐原版，避免两边各判一套。
- */
-
 const TZ = 'Asia/Shanghai'
 
 function view(over: Record<string, unknown> = {}): Record<string, unknown> {

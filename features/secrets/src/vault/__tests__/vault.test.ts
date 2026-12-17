@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createSecretVault, type SecretCipher, type SecretVaultLogger } from '../index'
 
-/** 可逆但不是明文的假加密：反转再 base64 —— 足够验证「文件里没有明文」 */
 function fakeCipher(o: { available?: boolean; broken?: string } = {}): SecretCipher {
   return {
     available: () => o.available ?? true,

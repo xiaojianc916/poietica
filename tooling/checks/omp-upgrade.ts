@@ -1,11 +1,3 @@
-/**
- * omp 升级检查（ADR-013）：记录随包 omp 的版本、公开导出、内置工具、命令与设置；
- * 升级后生成变更报告，确认后再 --write 接受新基线。
- *
- * 用法：
- *   bun run tooling/checks/omp-upgrade.ts           # 检查；有变化时写 artifacts/omp-upgrade/report.md 并失败
- *   bun run tooling/checks/omp-upgrade.ts --write   # 接受当前版本、归档报告并重写基线
- */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 

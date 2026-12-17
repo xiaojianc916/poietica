@@ -2,12 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { EMPTY_THREAD_STATE, reduceAll, snapshotOf } from '@poietica/agent-model'
 import { LiveProjector } from '../live'
 
-/*
- * 事件表要求的三个生产者：
- * 附件条目（attachmentOp）、插话认领（steeredFrame 有生产者）、压缩标记（marker）。
- * 这三条曾经在实现里缺失（只有接口没有生产者），这里逐个钉住。
- */
-
 const projector = (): LiveProjector => new LiveProjector({ now: () => 1_700_000_000_000 })
 
 describe('LiveProjector 的附件条目', () => {
@@ -59,7 +53,6 @@ describe('LiveProjector 的插话帧', () => {
     p.userTurn({ text: 'q' })
     p.textDelta('前半')
     const events = p.steeredFrame('插一句')
-    // 收掉正文那一段、开插话这一段，再放这一帧
     expect(events.map((event) => event.type)).toEqual([
       'item.completed',
       'step.completed',

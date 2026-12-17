@@ -4,8 +4,6 @@ import type { LoginIO } from '@poietica/runtime-protocol'
 import type { LoginEvent } from '../../contract'
 import { LoginFlows } from '../login-flows'
 
-/* O-04：登录流程全在 omp；Core 只把回调翻成 models.loginEvent、把界面填的格子按 promptId 交回去。 */
-
 const logger: Logger = {
   debug: () => undefined,
   info: () => undefined,

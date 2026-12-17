@@ -1,9 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 通用页两组贡献：模型角色（默认行 + 按用途指定折叠）与 Python 运行时（缺席 → 安装 → 就绪）。
- */
-
 test('general sections', async () => {
   const app = await open('./src/spikes/sections-app.tsx')
   await app.setViewport(760, 800)

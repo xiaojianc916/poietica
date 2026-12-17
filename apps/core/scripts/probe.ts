@@ -8,17 +8,12 @@ import { jsonValue, RpcPeer } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { buildCoreLaunch, type DataLayout, dataLayout } from '@poietica/runtime-layout'
 
-/**
- * 探针：直接运行编译出来的 exe，验证它本身是对的——包括隔离是否成立。CI 每次都跑它。
- * 任何一步失败：打印 Core stderr 的最后 200 行，以退出码 1 退出；最后都删除 fakeHome。
- */
 const ROOT = path.resolve(import.meta.dir, '../../..')
 const DIST = path.join(ROOT, 'apps/core/dist-probe')
 const EXE = path.join(DIST, 'poietica-core.exe')
 
 async function main(): Promise<void> {
   console.log('[probe] 1/5 构建探针版…')
-  // 用 Bun.spawnSync 而不是 $：Windows 上 bun 是 .exe，$ 会把路径再包一层引号导致找不到
   const build = Bun.spawnSync([process.execPath, path.join(ROOT, 'apps/core/scripts/build.ts'), '--probe'], {
     cwd: ROOT,
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -26,16 +21,10 @@ async function main(): Promise<void> {
   if (build.exitCode !== 0) fail(`探针版构建失败（退出码 ${String(build.exitCode)}）`)
   if (!(await Bun.file(EXE).exists())) fail('构建没有产出 poietica-core.exe')
 
-  /*
-   * 临时的假用户目录：位置选在仓库根下的 `.probe-home/`（纯 ASCII、且在允许写入的工作区里）。
-   * 本机 %TEMP% 的路径里带非 ASCII 用户名，编译出来的 exe 在那里写普通文件会 EPERM，bun:sqlite
-   * 随之报 "unable to open database file" —— 那是环境问题而不是 Core 的问题，但会让探针永远红。
-   */
   const fakeHome = path.join(ROOT, '.probe-home')
   rmSync(fakeHome, { recursive: true, force: true })
   const dataRoot = path.join(fakeHome, 'AppData', 'Roaming', 'Poietica')
   const layout: DataLayout = dataLayout(dataRoot)
-  // 目录必须在 spawn 之前建好：omp 打开 <agentDir>/agent.db 时不会自己建目录
   for (const dir of [
     layout.coreDir,
     layout.coreCwd,
@@ -52,12 +41,8 @@ async function main(): Promise<void> {
 
   try {
     console.log('[probe] 2/5 启动（假用户目录）…')
-    // 与 Host 完全相同的启动规格；只额外补回 POIETICA_PROBE_BUILD 与 --probe-mock-model
-    // （buildCoreLaunch 会剔除 POIETICA_* 前缀，探针版标记必须单独补回给子进程）
     const launch = envForCore(fakeHome, layout)
     const args = ['serve', '--data-root', dataRoot, '--log-level', 'debug', '--strict', '--probe-mock-model']
-    // 用 node:child_process 而不是 Bun.spawn：createChildProcessTransport 面向 Node 风格的子进程流，
-    // 这也是 CoreSupervisor 启动 Core 的同一条路径。
     child = nodeSpawn(EXE, args, {
       cwd: layout.coreCwd,
       env: { ...launch, POIETICA_PROBE_BUILD: '1' },
@@ -115,9 +100,7 @@ async function main(): Promise<void> {
   } finally {
     try {
       child?.kill()
-    } catch {
-      /* 已经退出 */
-    }
+    } catch {}
     rmSync(fakeHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 
@@ -143,7 +126,6 @@ function envForCore(fakeHome: string, layout: DataLayout): Record<string, string
   return { ...launch.env }
 }
 
-/** 数据根本身以及它到 fakeHome 的每一级祖父母录，都算那条路径链的一部分。 */
 function listLeaks(fakeHome: string, dataRoot: string): string[] {
   const root = path.resolve(fakeHome)
   const data = path.resolve(dataRoot)

@@ -1,7 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/* 对话页头标题菜单：六条动作、置顶词随状态翻转、点标题就地改名。 */
-
 test('thread title menu rows and actions', async () => {
   const app = await open('./src/spikes/thread-menu-app.tsx')
   await app.setViewport(520, 260)
@@ -42,7 +40,6 @@ test('thread title menu rows and actions', async () => {
   await app.press('text:创建定时任务')
   await app.waitUntil(() => app.texts().some((text) => text.includes('automation')), { timeout: 5000 })
 
-  /* 菜单里的「重命名」也进同一只就地编辑框。 */
   await app.press('label:对话操作')
   await app.waitUntil(() => app.texts().some((text) => text.includes('重命名')), { timeout: 5000 })
   await app.press('text:重命名')

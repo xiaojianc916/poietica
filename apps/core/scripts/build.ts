@@ -14,7 +14,6 @@ const CORE_DIR = path.join(ROOT, 'apps/core')
 const probe = process.argv.includes('--probe')
 const outDir = path.join(CORE_DIR, probe ? 'dist-probe' : 'dist')
 const pkg = JSON.parse(readFileSync(path.join(CORE_DIR, 'package.json'), 'utf8')) as { version: string }
-// omp 装在 engine-omp 的 node_modules 里（bunfig 的 isolated linker 不 hoist），所以从那里解析
 const ompRoot = path.resolve(
   Bun.resolveSync('@oh-my-pi/pi-coding-agent', path.join(ROOT, 'packages/engine-omp/src')),
   '..',
@@ -57,12 +56,6 @@ async function ompBuildPlugins(): Promise<{ plugins: unknown[]; docs: string }> 
   }
 }
 
-/**
- * omp 的文档索引生成器读 `<包>/../../docs` —— 那是它 monorepo 的布局，npm 安装形态下不存在，必然 ENOENT。
- * 此时不能退化成空 `PI_DOCS_EMBED`：编译后的 exe 里 `import.meta.dir` 指向虚拟快照根，omp 回退读
- * `dist/docs-index.generated.txt` 必然找不到，`omp://` 就成了「No documentation files found」。
- * npm 包恰好带着这份生成好的索引，直接把它作为 embed 注入即可。
- */
 async function docsPayload(mod: { buildDocsIndexPayload: () => Promise<{ payload: string }> }): Promise<string> {
   try {
     return (await mod.buildDocsIndexPayload()).payload
@@ -113,14 +106,8 @@ async function compile(entrypoint: string, outfile: string, defineProbe: boolean
 }
 
 await compile(path.join(CORE_DIR, 'src/main.ts'), exe, probe)
-/* Core 与 Runtime 分开编译：omp 实现只进 runtime，Core 这边不应因动态 import 再拖进来。 */
 await compile(path.join(CORE_DIR, 'src/runtime-entry.ts'), runtimeExe, probe)
 
-// 复制 natives：加载器按 <natives 目录>/<版本>/ → <natives 目录>/ → exe 所在目录 的顺序查找，前两个
-// 目录都在隔离根下而且为空，所以最终加载的一定是随包发布的这一份。natives 包由 @oh-my-pi/pi-natives
-// 以 optionalDependency 拉进来（isolation linker 不 hoist），所以从 node_modules/.bun 下找它 ——
-// 但只能要**这次装进来的那个版本**：bun install 不清理旧版本的 .bun 目录，readdir 先撞上旧版时，
-// 随包的 .node 会和加载器版本不符，编译出来的 Core 启动即失败（加载器会报「reports 18.12.6, not 18.14.2」）。
 const nativesCandidate = path.join(ROOT, 'node_modules/.bun')
 const nativesVersion = (() => {
   const installed = path.join(ompRoot, 'node_modules/@oh-my-pi/pi-natives/package.json')
@@ -153,13 +140,11 @@ for (const name of nativeFiles) {
       `[build] 缺少必需 natives：${name}（${nativesVersion} 的目录 ${expectedNatives}，实际找的是 ${resolvedNatives}），不能发布不完整的 Core`,
     )
 }
-// 上游当前只发布 baseline（package.json 的 main 也指向它）；modern 若存在就顺手带上。
 const optionalNativeFiles = CORE_OPTIONAL_NATIVE_ARTIFACTS.filter((name) =>
   existsSync(path.join(resolvedNatives, name)),
 )
 for (const name of optionalNativeFiles) copyFileSync(path.join(resolvedNatives, name), path.join(outDir, name))
 
-// core-manifest.json：每个产物文件的 sha256，供发布与排查使用
 const emitted = [...CORE_ARTIFACTS, ...optionalNativeFiles]
 const sha256: Record<string, string> = {}
 for (const f of emitted) sha256[f] = Bun.SHA256.hash(readFileSync(path.join(outDir, f)), 'hex')

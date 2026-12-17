@@ -16,15 +16,8 @@ import {
 import { RAIL_PITCH_PX, RAIL_VISIBLE_TURNS, railCentre, railWeight } from './minimap-geometry'
 import type { TurnMarkView } from './outline'
 
-/*
- * 对话轮次轨道（照 `ui/timeline/minimap/conversation-minimap.tsx` + `.css`）：
- * 一格一轮竖条，指针靠近时鱼眼拉长、悬停/聚焦显示预览卡；读到哪一轮（activeId）用中档墨，
- * busyId 是正在加载旧页的那一格；点击跳到那一轮。一轮不成目录（marks < 2 不挂）。
- */
-
 const RAIL_INSET = 2
 const RAIL_LEFT = 6
-/* 指针探出轨道外侧 16pt、内容侧 28pt 仍算指着轨道（照旧 use-rail-pointer 的 inReach）。 */
 const RAIL_REACH_OUTWARD = 16
 const RAIL_REACH_INWARD = 28
 const RAIL_GAIN = 25
@@ -71,7 +64,6 @@ function labelOf(mark: TurnMarkView, index: number, count: number): string {
 
 export interface ConversationMinimapProps {
   readonly marks: () => readonly TurnMarkView[]
-  /** 外层转录容器的指针坐标（相对容器），用来复刻轨道外的探入热区；不传时只认 tick 自身鼠标。 */
   readonly pointer?: () => RailPointer | null
   readonly activeId: () => string | undefined
   readonly busyId: () => string | null
@@ -109,7 +101,6 @@ function MinimapRail(props: ConversationMinimapProps) {
   })
 
   const railTop = (): number => Math.max(RAIL_INSET, (outerHeight() - railViewportHeight(marks().length)) / 2)
-  /* 指针落在轨道外的探入热区里时直接换算成轨道坐标；热区只读不挡点击（旧版跟踪 window pointermove）。 */
   const pointerAnchor = (): number | null => {
     const point = props.pointer?.() ?? null
     if (point === null) return null

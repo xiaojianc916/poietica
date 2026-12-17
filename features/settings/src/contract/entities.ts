@@ -32,7 +32,6 @@ export const SettingView = z.object({
   definition: SettingDefinition,
   value: z.unknown(),
   source: SettingSource,
-  /** 敏感项只报是否配置过，不回报明文 */
   configured: z.boolean(),
 })
 export type SettingView = z.infer<typeof SettingView>

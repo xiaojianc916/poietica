@@ -12,12 +12,6 @@ import { conversationContract } from '../../contract'
 import { registerImageTool } from '../image-tool'
 import { harness } from './helpers'
 
-/*
- * agent 往对话里展示图片（审查 R-13）。导入管线本身（去重、50 MB、扩展名定 mime）由
- * attachments 的 service.test.ts 覆盖；这里只钉工具自己的判断：路径怎么解析、哪些类型收、
- * 挂到哪把 ownerKey、交回什么样的一行。
- */
-
 const SHA = 'a'.repeat(64)
 const URL_OF = (mime: string) => `poietica-asset://attachment/${SHA}?mime=${encodeURIComponent(mime)}`
 
@@ -151,7 +145,6 @@ describe('show_image 经真内核（审查 R-13）', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    // 导入是真的磁盘 I/O（复制、算 sha），假时钟推不动它：边推时钟边让出真实时间，等到这一次调用记下来
     for (let i = 0; i < 200 && !engine.toolCalls.some((c) => c.name === 'show_image'); i++) {
       await h.clock.advanceAsync(20)
       await Bun.sleep(5)

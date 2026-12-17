@@ -1,8 +1,3 @@
-/**
- * nsh 的 ChildProcess.write 只有 1 MiB 的 stdin 等待队列（ERR_NSH_QUOTA_EXCEEDED）。
- * 附件 base64 的 turns/submit 行动辄超过 1 MiB：按 256 KB 切片写，片间让事件循环把队列消化掉。
- * 切片不拆 UTF-16 代理对（切点若落在高代理项之后则把这一片缩一格）。
- */
 export const STDIN_SLICE = 256 * 1024
 
 export function stdinSlices(text: string, size: number = STDIN_SLICE): string[] {

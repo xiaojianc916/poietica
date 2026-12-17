@@ -6,12 +6,6 @@ export { STANDALONE_CSP }
 import { vendorText } from './vendor.generated'
 import { librariesUsedBy } from './vendor-utils'
 
-/*
- * 「导出 HTML」：把一个界面做成能离开 Poietica 单独打开的 .html 文件。
- * 与卡片里同一份外壳脚本；外壳收到自己发的 poietica:render（standalone: true）后 document.open 写入界面。
- * 随包库只内嵌界面精确引用到的几个（blob: 地址交给外壳替换）；open 用 window.open，send/draft 无对话可去。
- */
-
 export interface StandaloneInput {
   readonly title: string
   readonly html: string

@@ -1,4 +1,3 @@
-// 依赖规则：nsh 原生架构（纯 nsh 外壳 + Core 进程 + 平台包）。层级由 layers.json 生成；其余固定正则。
 const layers = require('./layers.json')
 
 const NM = 'node_modules/.*'
@@ -166,7 +165,6 @@ module.exports = {
     {
       name: 'not-to-unresolvable',
       severity: 'error',
-      /* nsh 运行时与本地 nshm 模块不在 node_modules（类型由 nsh CLI 生成到 .nsh/types），图片/字体资产由 nsh 打包器解析。 */
       from: {},
       to: {
         couldNotResolve: true,
@@ -189,16 +187,8 @@ module.exports = {
     },
   ],
   options: {
-    /*
-     * `exclude` 把节点从图里删掉（只放构建产物）；`doNotFollow` 只声明不往里走，
-     * 节点本身仍在图里，针对它的规则照常判定（node_modules 与外部包的 dist 属于此类）。
-     */
     doNotFollow: { path: '(^|/)(node_modules|\\.nsh|\\.tsbuild|dist|out|release|coverage)/' },
     exclude: { path: '(^|/)(\\.nsh|\\.tsbuild|out|release|coverage)/' },
-    /*
-     * 解析器是 swc：TypeScript 7 不在 dependency-cruiser 18 的兼容范围。规则用的仍是 swc 画出的依赖图 ——
-     * 实测 type-only 边照常在图里。tsc 专属能力（tsconfig 的 paths 等）在这个组合下不可用：本仓不用 paths。
-     */
     parser: 'swc',
     tsPreCompilationDeps: true,
     preserveSymlinks: false,

@@ -1,8 +1,3 @@
-/*
- * NSH 拾取脚本经 `window.nsh.postMessage` 回传的消息解码。
- * 与旧 Electron 宿主的 URL 回调同一套载荷字段与截断上限；这里只认字符串，不碰 DOM / Node。
- */
-
 export type PickedSubmission = 'attach' | 'send'
 
 export interface PickedElementView {
@@ -42,7 +37,6 @@ function oneLine(value: string): string {
   )
 }
 
-/** 认不出的载荷一律返回 null：宁可当它没发生，也不收半份结果。 */
 export function decodePickerMessage(raw: string): PickerMessageOutcome | null {
   let parsed: unknown
   try {

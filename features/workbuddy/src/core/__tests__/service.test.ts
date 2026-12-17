@@ -12,7 +12,6 @@ import { migrations } from '../migrations'
 import { type AccountRecord, createWorkBuddyRepository } from '../repository'
 import { createWorkBuddyService } from '../service'
 
-/* 2026-11-01 12:00 北京 = 04:00Z：签到「当天 12 点」的分界正好在这一刻 */
 const NOW = Date.UTC(2026, 10, 1, 4, 0, 0)
 
 function usageOf(overrides: Partial<WorkBuddyUsage> = {}): WorkBuddyUsage {
@@ -30,12 +29,10 @@ interface Harness {
   readonly repository: ReturnType<typeof createWorkBuddyRepository>
   readonly service: ReturnType<typeof createWorkBuddyService>
   readonly logins: Map<string, unknown>
-  /** 上一次 startProxy 拿到的选项：测试用它直接触发失败回调 */
   readonly proxyOptions: () => WorkBuddyProxyOptions | null
   readonly now: () => number
   readonly setNow: (value: number) => void
   readonly close: () => void
-  /** 写进模型目录的自定义服务商（每次 upsert 一份） */
   readonly providers: {
     id: string
     name: string
@@ -48,9 +45,7 @@ interface Harness {
 
 interface SeedOptions {
   readonly clock?: () => number
-  /** 模型目录里已经有的服务商（模拟上一次启动留下的旧条目） */
   readonly providers?: { id: string; name: string; custom: boolean }[]
-  /** 建服务前就要写好的设置（服务在构造时读一次） */
   readonly settings?: Record<string, string>
 }
 
@@ -153,10 +148,6 @@ function seed(
   }
 }
 
-/**
- * 拦掉上游的 fetch，只答 /v3/config（模型目录要走的那一条）；null 表示这一条失败。
- * 其余请求一律空对象，免得登录续期之类顺手打真网。
- */
 function stubConfig(data: unknown | null) {
   const real = globalThis.fetch
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -174,12 +165,10 @@ function stubConfig(data: unknown | null) {
   }
 }
 
-/* 自动签到是 fire-and-forget（RPC 要立刻回快照），测试里得让它跑完再断言 */
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-/** 让服务把反代跑起来，拿到 proxy 的选项（回调都在上面）。 */
 async function started(h: Harness): Promise<WorkBuddyProxyOptions> {
   await h.service.setEnabled(true)
   const options = h.proxyOptions()
@@ -205,7 +194,6 @@ describe('WorkBuddy Core 服务', () => {
   })
 
   test('升级前存下的 usage_json 缺 aside/runsOut/notModels，仍能读出积分', () => {
-    /* 真实的老记录：除了新加的三格，其余字段都在（升级前那一版就是这么写进去的）*/
     const legacy = JSON.stringify({
       plan: 'Free plan',
       windows: [
@@ -263,10 +251,6 @@ describe('WorkBuddy Core 服务', () => {
 
 describe('WorkBuddy 反代与模型目录', () => {
   test('重启后按 provider_registered 认领自己写的那份（omp 把服务商名字报成 id）', async () => {
-    /*
-     * 生产里的 OmpModelsPort.providers() 没有单独的显示名：models.yml 里的自定义服务商一律 name = id。
-     * 旧判据只在 name === 'WorkBuddy' 时认领，于是每次重启都把自家条目当成别人的冲突。
-     */
     const h = seed(
       {},
       {},
@@ -278,7 +262,6 @@ describe('WorkBuddy 反代与模型目录', () => {
     const enabled = await h.service.setEnabled(true)
     expect(enabled.proxy.providerState).toBe('registered')
     expect(enabled.proxy.providerMessage).toBeNull()
-    /* 反代换了新端口与口令，目录里那条必须跟着指向新地址 */
     expect(h.providers.at(-1)).toMatchObject({
       id: 'workbuddy',
       baseUrl: 'http://127.0.0.1:1234/p/secret/v1',
@@ -313,7 +296,6 @@ describe('WorkBuddy 反代与模型目录', () => {
   })
 
   test('模型目录跟着账号走：上游有的模型写进 models.yml，静态表里没有的也在', async () => {
-    /* 账号已经登录，目录就该问上游（/v3/config）而不是读插件里那份静态表 */
     const stub = stubConfig({
       agents: [{ name: 'cli', models: ['deepseek-v4.1-flash', 'glm-6-preview'] }],
       models: [
@@ -355,15 +337,10 @@ describe('WorkBuddy 账号休息状态机', () => {
     options.onAccountFailure?.('a1', { kind: 'restricted', status: 403, signIn: null })
     expect(h.repository.get('a1')?.restUntil).toBe(NOW + 2 * 60 * 60 * 1000)
 
-    /*
-     * 全都歇着：名单是空的，但带着「最早什么时候回来」。反代据此回 429 + Retry-After，
-     * 而不是 401「还没有登录」—— 后者会让用户去重新登录一个没坏的号。
-     */
     const resting = await options.accounts()
     expect(resting.accounts).toEqual([])
     expect(resting.restingUntil).toBe(NOW + 2 * 60 * 60 * 1000)
 
-    /* 歇够了就回来 */
     h.setNow(NOW + 2 * 60 * 60 * 1000 + 1)
     expect((await options.accounts()).accounts.map((account) => account.id)).toEqual(['a1'])
     h.close()
@@ -375,13 +352,11 @@ describe('WorkBuddy 账号休息状态机', () => {
     options.onAccountFailure?.('a1', { kind: 'restricted', status: 403, signIn: null })
     expect((await options.accounts()).accounts).toEqual([])
 
-    /* 一分钟后再问：放它去上游试一次，成功就自然解除休息 */
     h.setNow(NOW + 61_000)
     const probed = await options.accounts()
     expect(probed.accounts.map((account) => account.id)).toEqual(['a1'])
     expect(probed.restingUntil).toBeUndefined()
 
-    /* 刚探过，下一个请求不再探，免得把「一次误判」变成每分钟一次撞墙 */
     h.setNow(NOW + 90_000)
     expect((await options.accounts()).accounts).toEqual([])
     h.close()
@@ -397,7 +372,6 @@ describe('WorkBuddy 账号休息状态机', () => {
       resetAt: NOW + 30 * 60 * 1000,
       model: 'deepseek-v4.1-flash',
     })
-    /* 上游就算写了重置时刻也不歇：这不是这个号的额度或状态 */
     expect(h.repository.get('a1')?.restUntil).toBe(0)
     expect((await options.accounts()).accounts.map((account) => account.id)).toEqual(['a1'])
     h.close()
@@ -414,17 +388,14 @@ describe('WorkBuddy 账号休息状态机', () => {
     options.onAccountFailure?.('a1', failure)
     expect(h.repository.get('a1')?.restUntil).toBe(NOW + 4 * 60_000)
 
-    /* 成功一次（magpie 的 served）：这个号刚证明自己是好的，阶梯从头起 */
     options.onAccountAnswered?.('a1')
     expect(h.repository.get('a1')?.restUntil).toBe(0)
     options.onAccountFailure?.('a1', failure)
     expect(h.repository.get('a1')?.restUntil).toBe(NOW + 60_000)
 
-    /* 一路翻倍到顶 */
     for (let i = 0; i < 8; i++) options.onAccountFailure?.('a1', failure)
     expect(h.repository.get('a1')?.restUntil).toBe(NOW + 30 * 60_000)
 
-    /* 插件刷出新令牌说明账号是好的：计数与休息都清掉 */
     options.onAccountRenewed?.('a1')
     expect(h.repository.get('a1')?.restUntil).toBe(0)
     options.onAccountFailure?.('a1', failure)
@@ -529,11 +500,6 @@ describe('WorkBuddy 账号休息状态机', () => {
   })
 })
 
-/*
- * 真实账号的积分记在 aside 那一格里：非 aside 的 Credits 是套餐额度（used 恒 0），
- * 真正在烧的是 aside 的 Extra credits（实测 43.13 / 7105）。所以排序必须读 aside，
- * 否则「剩余额度」这一维在绝大多数时间都是 0，排序退化成只比到期日。
- */
 function usageJsonOfSpend(creditsUsed: number, extraUsed: number, runsOutAt: string): string {
   const window = (name: string, used: number, limit: number, aside: boolean) => ({
     name,
@@ -560,7 +526,6 @@ function usageJsonOfSpend(creditsUsed: number, extraUsed: number, runsOutAt: str
   })
 }
 
-/* 每格积分的 runsOutAt 决定排序里的 lapse：越早到期的越先被问（先花掉，免得作废） */
 function usageJsonOf(runsOutAt: string): string {
   return JSON.stringify({
     plan: 'Free plan',
@@ -588,7 +553,6 @@ function usageJsonOf(runsOutAt: string): string {
   })
 }
 
-/** 两个号的库：a1 的积分先到期，所以不黏号时它恒排第一。 */
 function seedTwo(runsOutAtA1: string, runsOutAtA2: string): Harness {
   const h = seed({ usageJson: usageJsonOf(runsOutAtA1) })
   h.repository.insert({
@@ -609,10 +573,8 @@ describe('WorkBuddy 会话黏号', () => {
     expect((await options.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a1', 'a2'])
 
     options.onAccountAnswered?.('a1', 'conv-1')
-    /* 把 a1 的到期日推到 a2 后面：没有黏号的话，下一个请求就该搬家了 */
     h.repository.updateUsage('a1', 'Free plan', usageJsonOf('2026-11-20T00:00:00.000Z'), NOW, NOW)
     expect((await options.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a1', 'a2'])
-    /* 黏的是会话，不是号：别的会话照排序来 */
     expect((await options.accounts('conv-2')).accounts.map((account) => account.id)).toEqual(['a2', 'a1'])
     h.close()
   })
@@ -623,7 +585,6 @@ describe('WorkBuddy 会话黏号', () => {
     options.onAccountAnswered?.('a1', 'conv-1')
     h.repository.updateUsage('a1', 'Free plan', usageJsonOf('2026-11-20T00:00:00.000Z'), NOW, NOW)
 
-    /* 5 分钟是 magpie 的 cacheCold：上游的前缀缓存冷了，黏着也换不来命中 */
     h.setNow(NOW + 5 * 60_000)
     expect((await options.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a1', 'a2'])
     h.setNow(NOW + 5 * 60_000 + 1)
@@ -636,7 +597,6 @@ describe('WorkBuddy 会话黏号', () => {
     const restOptions = await started(resting)
     restOptions.onAccountAnswered?.('a1', 'conv-1')
     resting.repository.updateUsage('a1', 'Free plan', usageJsonOf('2026-11-20T00:00:00.000Z'), NOW, NOW)
-    /* 刚被限流：黏它等于把下一个请求送去撞一个已知还在休息的号 */
     restOptions.onAccountFailure?.('a1', { kind: 'rate_limit', status: 429, signIn: null })
     expect((await restOptions.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a2'])
     resting.close()
@@ -646,14 +606,12 @@ describe('WorkBuddy 会话黏号', () => {
     expiredOptions.onAccountAnswered?.('a1', 'conv-1')
     expired.repository.updateUsage('a1', 'Free plan', usageJsonOf('2026-11-20T00:00:00.000Z'), NOW, NOW)
     expired.repository.setStatus('a1', 'expired', 'WorkBuddy 拒绝了这次登录，请重新登录', NOW)
-    /* 失效的号排序里已经排到后面了，黏号不该把它拉回第一位 */
     expect((await expiredOptions.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a2', 'a1'])
     expired.close()
   })
 })
 
 describe('WorkBuddy 选号读 aside 积分的真实消耗', () => {
-  /* 两个号的到期日相同，唯一的差别在用掉多少积分：真正在烧的是 aside 的 Extra credits */
   function seedSpend(a1Extra: number, a2Extra: number): Harness {
     const at = '2026-11-05T00:00:00.000Z'
     const h = seed({ usageJson: usageJsonOfSpend(0, a1Extra, at) })
@@ -671,16 +629,13 @@ describe('WorkBuddy 选号读 aside 积分的真实消耗', () => {
   test('aside 窗口用得更满的号排到后面', async () => {
     const h = seedSpend(4500, 100)
     const options = await started(h)
-    /* 不给会话键：这条只看排序，不掺黏号 */
     expect((await options.accounts(undefined)).accounts.map((account) => account.id)).toEqual(['a2', 'a1'])
     h.close()
   })
 
   test('aside 窗口不参与 90% / 98% 的分档', async () => {
-    /* a1 的 aside 用掉 99%：按已用比例它该排后面，但不该被推进 low / spent 档 */
     const h = seedSpend(4950, 5000)
     const options = await started(h)
-    /* 两格的档位都还是 fine（0），所以只按已用比例排：5000/5000 比 4950/5000 更满 */
     expect((await options.accounts(undefined)).accounts.map((account) => account.id)).toEqual(['a1', 'a2'])
     h.close()
   })
@@ -704,13 +659,11 @@ describe('WorkBuddy 签到退避', () => {
     const record = h.repository.get('a1')?.checkin
     expect(record).toMatchObject({ outcome: 'failed', nextTryAt: NOW + 30 * 60 * 1000 })
 
-    /* 少一分钟：还没到点，不重试 */
     h.setNow(NOW + 29 * 60 * 1000)
     await h.service.setAutoCheckin(true)
     await settle()
     expect(timeline).toHaveLength(1)
 
-    /* 到点：重试 */
     h.setNow(NOW + 30 * 60 * 1000)
     await h.service.setAutoCheckin(true)
     await settle()
@@ -732,14 +685,12 @@ describe('WorkBuddy 签到退避', () => {
     await h.service.setAutoCheckin(true)
     await settle()
     expect(timeline).toHaveLength(1)
-    /* 同一天再触发几次都不问 */
     h.setNow(NOW + 8 * 60 * 60 * 1000)
     await h.service.setAutoCheckin(true)
     await settle()
     await h.service.setAutoCheckin(true)
     await settle()
     expect(timeline).toHaveLength(1)
-    /* 第二天（北京日）再来 */
     h.setNow(NOW + 24 * 60 * 60 * 1000)
     await h.service.setAutoCheckin(true)
     await settle()
@@ -754,7 +705,6 @@ describe('WorkBuddy 签到退避', () => {
         checkin: async () => ({ outcome: 'ineligible', credit: null, streak: null, message: '不参与' }),
       },
     )
-    /* NOW 是北京 12:00 整，退到 11:59 才是「12 点前」 */
     early.setNow(Date.UTC(2026, 10, 1, 3, 59, 0))
     await early.service.setAutoCheckin(true)
     await settle()
@@ -826,17 +776,14 @@ describe('WorkBuddy 签到退避', () => {
 describe('WorkBuddy 签到日期口径', () => {
   test('localDay 固定按 UTC+8 换日，与本机时区无关', async () => {
     const h = seed({ checkin: null })
-    /* 北京 2026-11-02 07:00 = 2026-11-01 23:00Z：UTC 还是 1 号，北京已经是 2 号 */
     h.setNow(Date.UTC(2026, 10, 1, 23, 0, 0))
     await h.service.checkin('a1')
     expect(h.repository.get('a1')?.checkin?.day).toBe('2026-11-02')
 
-    /* 北京 2026-11-02 23:00 = 同日 15:00Z：两边都还是 2 号 */
     h.setNow(Date.UTC(2026, 10, 2, 15, 0, 0))
     await h.service.checkin('a1')
     expect(h.repository.get('a1')?.checkin?.day).toBe('2026-11-02')
 
-    /* 北京 2026-11-03 00:30 = 2 号 16:30Z：北京换日了，UTC 还没有 */
     h.setNow(Date.UTC(2026, 10, 2, 16, 30, 0))
     await h.service.checkin('a1')
     expect(h.repository.get('a1')?.checkin?.day).toBe('2026-11-03')

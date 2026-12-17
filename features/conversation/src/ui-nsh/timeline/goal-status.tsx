@@ -3,13 +3,6 @@ import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-compo
 import { effect, signal, Text, View } from 'nsh'
 import { Popover } from 'nsh/base'
 
-/*
- * 输入卡上沿的目标胶囊与它的卡片（照 `ui/status/goal/goal-status.tsx` + `conversation-status-bar.css`）：
- * 胶囊高 32 / 最大 256 / 圆角 999 / 1px input-border + input-surface，图标 + 目标正文（超出右侧渐隐）+ 状态副字；
- * 点开是 320 宽、12 圆角、menu-border 边、goal-bar-surface 底的卡：正文、已运行时长、暂停 / 继续与失败红字。
- * 状态只在 active 时每秒走一次；失败 4.5 秒自退。没有目标或已完成整条不画。
- */
-
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
   active: '进行中',
   paused: '已暂停',
@@ -45,7 +38,6 @@ export function GoalStatusBar(props: GoalStatusBarProps) {
   )
 }
 
-/** 单枚目标胶囊（不带整排容器）：挂在状态条与其它胶囊同排、一起居中。 */
 export function GoalStatusChip(props: GoalStatusBarProps) {
   const visible = () => {
     const goal = props.goal()
@@ -64,7 +56,6 @@ function GoalChip(props: GoalStatusBarProps) {
   const available = signal(0)
   let errorTimer: ReturnType<typeof setTimeout> | undefined
 
-  /* 跑着的目标每秒走一次秒针；暂停/完成时停在引擎报的墙钟上。 */
   effect(() => {
     const goal = props.goal()
     now.set(Date.now())
@@ -175,7 +166,6 @@ function GoalChip(props: GoalStatusBarProps) {
             >
               {props.goal()?.objective ?? ''}
             </Text>
-            {/* 隐藏的同字体副本量自然宽度，判断是否真的溢出（够宽时不能平白裁掉最后一个字）。 */}
             <Text
               onLayout={(event) => natural.set(event.bounds.size.width)}
               style={{

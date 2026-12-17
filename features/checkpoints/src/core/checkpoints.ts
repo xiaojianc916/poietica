@@ -14,11 +14,8 @@ import type {
 import type { CheckpointNumstat, CheckpointReadFileParams, CheckpointService } from '../core-api'
 
 export interface CreateCheckpointServiceOptions {
-  /** 影子仓库根目录（应用数据目录内，不放用户项目里） */
   readonly dir: string
-  /** 测试注入；默认第一次使用时 which('git') */
   readonly gitPath?: string
-  /** 测试注入；默认 process.env */
   readonly env?: Readonly<Record<string, string | undefined>>
 }
 
@@ -41,7 +38,6 @@ const IDENTITY = [
   'core.bare=false',
 ] as const
 
-/** 影子检查点：每个工作区一个独立 git 仓库，以用户工作树为 work-tree（§14.2）。 */
 export function createCheckpointService(o: CreateCheckpointServiceOptions): CheckpointService {
   let resolved = o.gitPath
   const env = o.env ?? process.env
@@ -60,7 +56,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     return path.join(o.dir, `${key}.git`)
   }
 
-  /** 影子仓库可能落在工作树内（测试、或用户把数据目录放进项目）：它自己的文件不算这一轮的改动。 */
   const visiblePaths = (workspaceRoot: string, paths: readonly string[]): string[] => {
     const shadowRel = path.relative(workspaceRoot, repoDirOf(workspaceRoot)).split(path.sep).join('/')
     if (shadowRel.startsWith('..') || path.isAbsolute(shadowRel)) return [...paths]
@@ -84,9 +79,7 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
       try {
         await stat(path.join(repoDir, 'HEAD'))
         return
-      } catch {
-        // 还没有影子仓库
-      }
+      } catch {}
       await mkdir(o.dir, { recursive: true })
       const exe = await gitExe()
       try {
@@ -131,7 +124,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     const meta = checkpointMeta(workspaceRoot, input)
     const repoDir = await ensureRepo(workspaceRoot)
     const shadowRel = path.relative(workspaceRoot, repoDir)
-    /* 跨盘符时 path.relative 返回绝对路径（如 C:\...），不能当成仓库内相对路径传 --exclude */
     const outsideWorkspace = shadowRel.startsWith('..') || path.isAbsolute(shadowRel)
     const exclude = shadowRel.length > 0 && !outsideWorkspace ? [`:(exclude)${shadowRel.replaceAll('\\', '/')}/**`] : []
     await shadow(workspaceRoot, ['add', '-A', '--', '.', ...exclude])
@@ -149,7 +141,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     }
   }
 
-  /* 同一工作区串行提交：轮结束与下一轮开始可能几乎同时发生，git index 不能并发写，顺序也要稳定。 */
   const createTails = new Map<string, Promise<void>>()
   const create = async (input: CheckpointCreateParams): Promise<Checkpoint> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
@@ -198,7 +189,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
 
   const diffNumstat = async (input: CheckpointDiffParams): Promise<CheckpointNumstat[]> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
-    /* 关闭 rename 检测：-z 下重命名会多带一个路径，解析形状不稳定；审查按路径各自报增删即可。 */
     const result = await shadow(workspaceRoot, ['diff', '--numstat', '--no-renames', '-z', input.from, input.to, '--'])
     const entries: CheckpointNumstat[] = []
     for (const record of splitNul(result.stdout)) {
@@ -207,7 +197,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
       if (first < 0 || second < 0) continue
       const added = record.slice(0, first)
       const removed = record.slice(first + 1, second)
-      /* 二进制没有行数：git 给的是 `-`。保留这个事实，别让 +0 −0 看起来像空改动。 */
       const binary = added === '-' || removed === '-'
       entries.push({
         path: record.slice(second + 1),
@@ -262,11 +251,9 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     for (const entry of paths) {
       const listed = await shadow(workspaceRoot, ['ls-tree', '--name-only', '-z', input.checkpoint, '--', entry])
       if (splitNul(listed.stdout).includes(entry)) existing.push(entry)
-      /* 检查点里没有这个文件：这一轮新建的，撤销就是删掉。 */
       else await rm(path.join(workspaceRoot, entry), { force: true })
     }
     if (existing.length > 0) await shadow(workspaceRoot, ['checkout', input.checkpoint, '--', ...existing])
-    // 撤销本身也打点，保证「撤销的撤销」成立（§14.3）
     await create({ workspaceRoot, label: `revert ${input.checkpoint.slice(0, 12)}` })
     return { restored: paths }
   }
@@ -274,7 +261,6 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
   return { create, list, diffPaths, diffNumstat, changedPaths, readFile, restore }
 }
 
-/** git 的 `-z` 输出：NUL 分隔、路径原样（不转义空格与中文）。 */
 function splitNul(stdout: string): string[] {
   return stdout.split('\u0000').filter((line) => line.length > 0)
 }
@@ -306,7 +292,6 @@ function parseMeta(subject: string): CheckpointMeta {
   }
 }
 
-/** 只接受工作区内的相对路径；绝对路径与 `..` 一律拒绝。 */
 function safeRelative(workspaceRoot: string, input: string): string {
   const absolute = path.resolve(workspaceRoot, input)
   const relative = path.relative(workspaceRoot, absolute)

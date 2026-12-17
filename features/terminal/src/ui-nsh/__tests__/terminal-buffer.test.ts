@@ -15,7 +15,6 @@ test('terminal truncation drops a whole surrogate pair instead of leaving half o
   const icon = '😀'
   const tail = '乙'.repeat(TERMINAL_BUFFER_LIMIT - 1)
   const next = appendTerminalOutput('aaaa', icon + tail)
-  /* 'aaaa' + icon(2) + tail(LIMIT-1) = LIMIT+5；截到 LIMIT 时落点正好在 icon 的低代理项上。 */
   expect(next).toBe(tail)
   expect(next.length).toBe(TERMINAL_BUFFER_LIMIT - 1)
   const first = next.charCodeAt(0)

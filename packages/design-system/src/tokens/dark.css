@@ -2,51 +2,30 @@
   color-scheme: dark;
 
   --ui-background: var(--ui-palette-dark-950);
-  /*
-   * 默认前景不是纯白：深色底上纯白是最高亮度，一段正文用它会把整屏读成
-   * "每个字都在喊"。这一档是产品定的灰白，所有没特意指定颜色的文字都走它
-   * （特意指定过的仍各自给值，如 --ui-sidebar-accent-foreground 仍是白）。
-   */
   --ui-foreground: #c3c3c3;
   --ui-surface: var(--ui-palette-dark-850);
 
-  /*
-   * 卡面：比页面底色抬一档，卡因此浮在页面上而不是与它同色（浅色下这一格
-   * 就是页面底色本身，见 light.css 同名注释）；线与框沿用区域线那档墨量。
-   */
   --ui-card: #232323;
   --ui-card-divider: var(--ui-region-divider-color);
   --ui-card-frame: var(--ui-surface-frame);
-  /* 设置页专用的一对：外框 #2a2a2a、卡内分隔线写字面 #353535（不跟卡片线那支半透明墨）。 */
   --ui-settings-frame: #2a2a2a;
   --ui-settings-divider: #353535;
-  /* 设置表单输入格：比卡面再抬一档（底 #2c2c2c、框 #4d4d4d），焦点用 --ui-ring。 */
   --ui-settings-input-border: #4d4d4d;
   --ui-settings-input-surface: #2c2c2c;
   --ui-settings-input-focus: #6e9ecc;
   --ui-chrome: var(--ui-palette-dark-850);
-  /* 独立界面的地色（自动化）：与页面底色同值，否则整块界面看着像浮起来的卡片。 */
   --ui-ground: var(--ui-palette-dark-950);
 
-  /* 同一条式子把白色兑进去：深色下这一格自动变亮而不是变暗。 */
   --ui-sunken: color-mix(in oklab, var(--ui-foreground) 5%, var(--ui-background));
 
   --ui-sidebar: var(--ui-palette-dark-850);
-  /* 侧栏这一层唯一的压深色。底升到 #202020 后，#252525 只剩 5 格差，选中行几乎看不出来，
-   * 所以取 #313131。 */
   --ui-sidebar-accent: #313131;
   --ui-sidebar-accent-foreground: var(--ui-palette-white);
 
-  /* 悬停与选中在深色下是一层墨而不是一个固定的灰：铺在什么底上跟着什么底走。标签页两档例外，
-   * 写字面值：辅助面板的底是 #181818，一层 5% 的墨兑出来与选中那档只差 1 格，两者分不开。 */
   --ui-tab-active: #222222;
   --ui-tab-hover: #1e1e1e;
   --ui-control-hover: color-mix(in srgb, var(--ui-foreground) 10%, transparent);
 
-  /*
-   * 与 light.css 同构，相对基底（--ui-palette-dark-950）定档，同样保持 3～6 倍的对比度差。
-   * 深色下绝对差比浅色略大、投影比浅色重：底色越暗，同样的差越难读出来。
-   */
   --ui-region-divider-color: rgb(255 255 255 / 16%);
   --ui-divider: var(--ui-region-divider-color);
   --ui-divider-subtle: #1d1d1d;
@@ -55,17 +34,10 @@
   --ui-surface-shadow: 0 1px 2px rgb(0 0 0 / 18%);
   --ui-input: rgb(255 255 255 / 24%);
 
-  /*
-   * 输入框族，照抄 zcode 的 --color-input / --color-input-border / --color-input-border-hover /
-   * --color-input-focused（styles.css 的 .theme-zai-dark）：底与菜单同格 #2b2b2b，框取
-   * --color-border（rgba(255,255,255,.1)），悬停换成 .15 那档，聚焦底色不跳。
-   */
   --ui-input-surface: #2b2b2b;
-  /* 与 --ui-menu-border 同一个道理：写「兑好之后」的实色，不让抗锯齿再混一次。 */
   --ui-input-border: #414141;
   --ui-input-border-hover: #4d4d4d;
   --ui-input-focused: #2b2b2b;
-  /* 焦点色：比主色淡一档的蓝，输入框的焦点边框与各控件的焦点环同一个值。 */
   --ui-ring: #6e9ecc;
 
   --ui-primary: var(--ui-palette-blue-400);
@@ -75,88 +47,42 @@
   --ui-secondary-foreground: var(--ui-palette-white);
 
   --ui-muted: var(--ui-palette-dark-750);
-  /* 辅助面板启动器四枚按钮的底色：比面板底 #181818 抬一档，不与 muted 同值。 */
   --ui-launcher: #1f1f1f;
   --ui-muted-foreground: rgb(255 255 255 / 65%);
 
-  /* 与浅色同构：比 muted 淡一档，对 --ui-ground 仍在 3:1 以上。 */
   --ui-placeholder: rgb(255 255 255 / 40%);
 
   --ui-accent: var(--ui-palette-dark-800);
   --ui-accent-foreground: var(--ui-palette-white);
 
-  /*
-   * 浮层与下拉触发器共用一张脸：比卡面再抬一档，触发器于是不会缩进卡里，展开的面板也不会
-   * 与它同色。
-   */
   --ui-popover: #2a2a2a;
 
-  /*
-   * 菜单表面：照抄 zcode 的 --color-menu 与 --color-menu-hover（styles.css 的 .theme-zai-dark）。
-   * 菜单是贴着一个控件展开的实色卡，与浮层族不是同一个材质 —— 它的底比 --ui-popover 亮一格，
-   * 悬停再抬一格，两格都在源码里写死了值，这里照抄，不再用「与某支令牌同档」去凑。
-   */
   --ui-menu: #2b2b2b;
   --ui-menu-hover: #363636;
 
-  /*
-   * 菜单的线：边框与分隔线是同一个值。
-   *
-   * zcode 源码写的是 --color-border: rgba(255,255,255,.1)；它在屏幕上呈什么颜色取决于浏览器怎样把
-   * 半透明叠到 #2b2b2b 上（Chromium 按 oklab 插值，落在 #414141）。本仓半透明 1px 边框会被抗锯齿
-   * 与底色混一次，量出来偏暗；所以这里直接写「兑出来之后」的实色 #414141，屏幕上是同一个数。
-   */
   --ui-menu-border: #414141;
-  /* 与 light.css 同构：浮层上的字就是默认前景色，不另开一档白。 */
   --ui-popover-foreground: var(--ui-foreground);
-  /* 与 light.css 同构：材质、elevation、行高亮与内线都取正本那四条令牌的深色值。 */
   --ui-popup-surface: rgb(67 69 74 / 45%);
-  /*
-   * 描边那一层深色下读到 l3 而不是 l1：正本对 [data-menu-material] 单独覆盖过一次
-   * （--dsw-elevation-stroke-color: var(--dsw-alias-border-l3)，#ffffff29）。近黑底上 l1 的 6% 白
-   * 量不出边界，卡会与身后的东西糊成一片。
-   */
   --ui-popup-elevation: 0 0 0 0.5px #ffffff29, 0 3px 8px 0 rgb(0 0 0 / 3.9%), 0 0 20px 0 rgb(0 0 0 / 5.1%);
   --ui-popup-highlight: #ffffff14;
-  /*
-   * 触发器收起态的框。这里写字面实色，不跟区域线那支半透明墨：半透明墨会跟着底走，同一个
-   * 控件收起与展开时会量出两个颜色。
-   */
   --ui-popover-trigger-frame: #3b3b3b;
-  /* 与浅色同构：内线 = --dsw-alias-border-l2，正本画成 0.5px 色块。 */
   --ui-popup-divider: #ffffff1f;
-  /* 与浅色同构：图标、列标题、行字与危险色取正本那几条令牌的深色值。 */
   --ui-popup-icon: #ebeef2;
   --ui-popup-label: #adb2b8;
   --ui-popup-ink: #f9fafb;
   --ui-popup-danger: #f25a5a;
   --ui-popup-danger-highlight: #f25a5a26;
-  /* 深色的浮层比页面亮，滚动条两档也跟着正本的 l2 抬一档。 */
   --ui-popup-scrollbar-thumb: #545557;
   --ui-popup-scrollbar-thumb-hover: #65676b;
-  /*
-   * 全局滚动条的深色两档（DSH 正本）：常态是产品指定的一格，悬停抬一档。
-   * 与 --ui-popup-scrollbar-* 深色不同值：浮层比页面亮，各自成档（见 light.css 同名注释）。
-   */
   --ui-scrollbar-thumb: #2b2b2b;
   --ui-scrollbar-thumb-hover: #545557;
 
-  /*
-   * 划选高亮底：深色下是产品指定的深蓝，与浅色那支的浅蓝各一格；字取本主题的默认前景，深底
-   * 上仍是亮字。
-   */
   --ui-selection-background: #384c5e;
   --ui-selection-foreground: var(--ui-foreground);
 
   --ui-destructive: var(--ui-palette-red-400);
   --ui-destructive-foreground: var(--ui-palette-dark-1000);
 
-  /*
-   * 深色下软性危险动作不铺浅粉（那会在暗底上炸开一块亮斑）：一层红墨压出底色、字留给红。
-   * 浓度对着参考图量过：12% 压在 #2a2a2a 上得 #413231，与图上的 #403030 差 1～3 格。
-   *
-   * 确认对话框那颗危险键深色下也读这两个值 —— 同一个「红墨压底」只有一个产地。
-   */
   --ui-destructive-soft: color-mix(in srgb, var(--ui-destructive) 12%, transparent);
   --ui-destructive-soft-hover: color-mix(in srgb, var(--ui-destructive) 20%, transparent);
 
@@ -169,12 +95,6 @@
   --ui-info: var(--ui-palette-blue-400);
   --ui-info-foreground: var(--ui-palette-dark-1000);
 
-  /*
-   * 终端那一格的颜色。ANSI 十六色取 VS Code 的终端默认调色板：用户心里的“正常终端”就是它，
-   * 而这一域不跟界面语义令牌共用。底色是例外——同浅色那边一样跟着页面地色走，终端在辅助面板
-   * 里才不像嵌了一块更暗的板。只能写 hex 或 rgb()——xterm 的颜色解析只认这两种，链到 oklch
-   * 档位会被它静默丢回默认色。
-   */
   --terminal-background: var(--ui-palette-dark-950);
   --terminal-foreground: #cccccc;
   --terminal-cursor: #cccccc;
@@ -196,24 +116,13 @@
   --terminal-ansi-bright-cyan: #29b8db;
   --terminal-ansi-bright-white: #e5e5e5;
 
-  /*
-   * 产品标记的墨。比 --ui-foreground（#c3c3c3）亮五格：标记是实心墨块，同一档灰在近黑底上
-   * 比描边字形轻。浅色那支在 light.css。
-   */
   --ui-mark-ink: #c8c8c8;
 
-  /*
-   * 气泡深色那一对：不反色 —— 深色界面里反色是一块近白，比它解释的任何东西都亮；改用
-   * 产品指定的凹面实色，字回到默认前景。浅色那一对（反色）在 light.css。
-   */
   --ui-tooltip-surface: #121212;
   --ui-tooltip-ink: var(--ui-foreground);
 
-  /* 开关开启态的亮蓝两套主题同值（不跟主题走），与浅色那支逐字相同（见 light.css 注释）。 */
   --ui-switch-checked: #339cff;
 
-  /* 右坞工具格的深色一对（浅色取值与命名理由见 light.css 同名注释）。
-   * currentColor 在消费元素上解析，各消费处的字色都是默认前景，兑出的灰一致。 */
   --ui-dock-rule: color-mix(in srgb, currentColor 10%, transparent);
   --ui-dock-hover: color-mix(in srgb, var(--ui-palette-white) 10%, transparent);
 }

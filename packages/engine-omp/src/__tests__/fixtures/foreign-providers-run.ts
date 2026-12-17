@@ -1,9 +1,3 @@
-/*
- * T-ISO-6 夹具：外来 provider 必须在**第一次开会话之前**就已禁用。判据是假用户目录里放着
- * ~/.claude 与 ~/.agents 的 SKILL.md 时，`skills.list()` 报出的集合在开会话前后都一样：
- * `~/.claude` 那份不许出现（在禁用表），`~/.agents` 那份必须出现。必须用子进程：omp 的目录一个进程只解析一次。
- */
-
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -22,7 +16,6 @@ const cwd = await mkdtemp(path.join(tmpdir(), 'poietica-foreign-work-'))
 const { createOmpEngineForTest } = await import('../../testing')
 const handle = await createOmpEngineForTest({ layout, relayPort: 0 })
 
-/* 报上来的每一台技能的名字与来源：外来 provider 没被挡住时它们会出现在这里 */
 const foreign = async (): Promise<string[]> => {
   const all = await handle.engine.skills.list(null)
   return all.map((s) => `${s.id}:${s.source}:${s.path}`)

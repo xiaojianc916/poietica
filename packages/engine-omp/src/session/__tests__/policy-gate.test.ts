@@ -178,17 +178,13 @@ describe('策略门注册表与文件扩展', () => {
     lenient.bindSession({ sessionId: 'session-a', sessionFile: 'D:/s/a.jsonl' })
     strict.bindSession({ sessionId: 'session-b', sessionFile: 'D:/s/b.jsonl' })
 
-    /* 真实故障的反面：完全访问的线程不能被同一工作区里只读 / 询问线程的门拦住 */
     expect(policyGateFor({ cwd: 'D:/ws', sessionId: 'session-a' })).toBe(lenient)
     expect(policyGateFor({ cwd: 'D:/ws', sessionId: 'session-b' })).toBe(strict)
-    /* 子代理没有自己的门：会话头的 parentSession 指回父会话，按父线程的档位裁决 */
     expect(policyGateFor({ cwd: 'D:/sub', parentSession: 'D:/s/a.jsonl' })).toBe(lenient)
-    /* 认不出是谁在调用：退回最严格的那道与最近建的门 */
     expect(policyGateFor({ cwd: 'D:/ws' })).toBe(strict)
     expect(policyGateFor({ cwd: 'D:/elsewhere' })).toBe(strict)
 
     lenient.dispose()
-    /* 门没了：号表跟着摘干净，不把调用路由到已经释放的会话上 */
     expect(policyGateFor({ cwd: 'D:/ws', sessionId: 'session-a' })).toBe(strict)
     strict.dispose()
   })

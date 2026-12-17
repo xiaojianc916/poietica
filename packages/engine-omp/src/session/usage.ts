@@ -1,9 +1,5 @@
 import type { UsageSample } from '@poietica/runtime-protocol'
 
-/**
- * 一条 assistant 消息的用量。
- * 只处理 role 为 assistant、带 usage 的消息；全为 0 时返回 null，不发事件。
- */
 export function usageOf(
   message: { readonly role?: string; readonly usage?: unknown; readonly provider?: string; readonly model?: string },
   at: number,

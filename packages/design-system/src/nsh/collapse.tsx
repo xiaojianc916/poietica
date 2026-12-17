@@ -1,12 +1,5 @@
 import { effect, type JSX, reduceMotion, type StyleProp, signal, View, type ViewStyle } from 'nsh'
 
-/*
- * 可折叠面板：高度 0 ↔ 内容高度，160ms ease-out（原版 AccordionPanel 的
- * `height var(--accordion-panel-height); transition: height 160ms ease-out`）。
- * 收起后才卸载内容，避免折叠中的文字留在无障碍树与测试的可见文本里。
- * nsh 的布局 height 不接 AnimatedValue，这里按帧推进高度信号。
- */
-
 const DURATION_MS = 160
 
 export interface CollapsePanelProps {

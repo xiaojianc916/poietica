@@ -1,8 +1,3 @@
-/*
- * 斜杠命令输出 → 顶部横幅的文案与补救动作（照原版 command-dispatch 的 announceOutput / remedyOf）。
- * 多行输出只放第一行并标明总行数；改名没成给「手动改名」，多行给「复制全部输出」。
- */
-
 export type CommandNoticeTone = 'info' | 'success' | 'warning' | 'error'
 
 export interface CommandOutputLike {

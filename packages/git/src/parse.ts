@@ -2,7 +2,6 @@ export type FileChangeKind = 'added' | 'modified' | 'deleted' | 'renamed' | 'cop
 
 export interface PorcelainEntry {
   readonly kind: 'ordinary' | 'renamed' | 'unmerged' | 'untracked' | 'ignored'
-  /** 暂存区状态字符（'.' 表示未改动）；untracked/ignored 为 '?' / '!' */
   readonly index: string
   readonly worktree: string
   readonly path: string
@@ -10,9 +9,7 @@ export interface PorcelainEntry {
 }
 
 export interface PorcelainStatus {
-  /** HEAD 提交号；新仓库（还没有提交）为 null */
   readonly oid: string | null
-  /** 当前分支名；HEAD 分离时为 null */
   readonly head: string | null
   readonly upstream: string | null
   readonly ahead: number
@@ -20,7 +17,6 @@ export interface PorcelainStatus {
   readonly entries: readonly PorcelainEntry[]
 }
 
-/** 取第 n 个空格之后的全部内容（路径可能含空格，所以不能简单 split） */
 function afterFields(record: string, n: number): string {
   let at = 0
   for (let i = 0; i < n; i++) {
@@ -43,7 +39,6 @@ export function parsePorcelainV2(stdout: string): PorcelainStatus {
     }
     const entry = entryOf(t, tokens[i + 1])
     if (entry === null) continue
-    /* 重命名那条把旧路径放在下一个 token 里（-z 分段），吃掉它 */
     if (entry.kind === 'renamed') i++
     entries.push(entry)
   }
@@ -58,7 +53,6 @@ interface BranchHeader {
   behind: number
 }
 
-/** 一行 `# branch.xxx value`：认不出的键就不动（git 以后加新键也不会把解析打挂） */
 function readBranchLine(header: BranchHeader, line: string): void {
   const [key, ...rest] = line.split(' ')
   const value = rest.join(' ')
@@ -72,7 +66,6 @@ function readBranchLine(header: BranchHeader, line: string): void {
   }
 }
 
-/** 一条 porcelain 记录 → 条目；认不出的标记（新版本 git 可能加）返回 null */
 function entryOf(line: string, next: string | undefined): PorcelainEntry | null {
   const index = line[2]!
   const worktree = line[3]!
@@ -98,7 +91,6 @@ export interface ChangeEntry {
   readonly oldPath: string | null
 }
 
-/** git 的单个状态字母 → 界面用的变更种类（M/T 与未来新增的其它字符都算修改） */
 export function changeKindOf(code: string): FileChangeKind {
   switch (code) {
     case 'A':
@@ -110,14 +102,10 @@ export function changeKindOf(code: string): FileChangeKind {
     case 'C':
       return 'copied'
     default:
-      return 'modified' // M、T 以及未来可能出现的其它字符
+      return 'modified'
   }
 }
 
-/**
- * 把条目分成「已暂存 / 未暂存」两组（review 的 GitStatus 直接使用）：ordinary/renamed 按 index 与 worktree 各出一条；
- * unmerged → 未暂存 conflicted；untracked → 未暂存 untracked；ignored 忽略。
- */
 export function toChangeLists(entries: readonly PorcelainEntry[]): { staged: ChangeEntry[]; unstaged: ChangeEntry[] } {
   const staged: ChangeEntry[] = []
   const unstaged: ChangeEntry[] = []
@@ -133,12 +121,10 @@ export function toChangeLists(entries: readonly PorcelainEntry[]): { staged: Cha
   return { staged, unstaged }
 }
 
-/** 重命名那一条的旧路径只在已暂存那一组里有意义（未暂存那组的旧路径归 git 自己管） */
 function oldPathOf(entry: PorcelainEntry): string | null {
   return entry.kind === 'renamed' ? entry.oldPath : null
 }
 
-/** 只落未暂存一组的那几档：conflicted / untracked；ignored 与 ordinary 之外的不上屏 */
 function unstagedChangeOf(entry: PorcelainEntry): FileChangeKind | null {
   if (entry.kind === 'unmerged') return 'conflicted'
   if (entry.kind === 'untracked') return 'untracked'
@@ -148,13 +134,11 @@ function unstagedChangeOf(entry: PorcelainEntry): FileChangeKind | null {
 export interface NumstatEntry {
   readonly path: string
   readonly oldPath: string | null
-  /** 二进制文件为 null */
   readonly additions: number | null
   readonly deletions: number | null
   readonly binary: boolean
 }
 
-/** 解析 `git diff --numstat -z …`。重命名记录为 `add\tdel\t\0old\0new\0`。 */
 export function parseNumstat(stdout: string): NumstatEntry[] {
   const tokens = stdout.split('\0')
   const out: NumstatEntry[] = []
@@ -181,11 +165,9 @@ export interface NameStatusEntry {
   readonly status: string
   readonly path: string
   readonly oldPath: string | null
-  /** R/C 的相似度（0–100），其它为 null */
   readonly score: number | null
 }
 
-/** 解析 `git diff --name-status -z …`。R/C 记录为 `R100\0old\0new\0` */
 export function parseNameStatus(stdout: string): NameStatusEntry[] {
   const tokens = stdout.split('\0')
   const out: NameStatusEntry[] = []
@@ -204,13 +186,11 @@ export function parseNameStatus(stdout: string): NameStatusEntry[] {
   return out
 }
 
-/** for-each-ref 的格式串：字段以 NUL 分隔，每个引用一行。与 parseForEachRef 配套使用。 */
 export const BRANCH_FORMAT = '%(refname:short)%00%(upstream:short)%00%(committerdate:unix)%00%(HEAD)'
 
 export interface BranchEntry {
   readonly name: string
   readonly upstream: string | null
-  /** 最后一次提交时间（Unix 毫秒）；无法解析时为 null */
   readonly lastCommitAt: number | null
   readonly isCurrent: boolean
 }

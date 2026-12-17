@@ -1,9 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 反向代理页：账号卡、积分条、签到文案、徽标、设为首选、反代组、登录对话框。
- */
-
 test('workbuddy page', async () => {
   const app = await open('./src/spikes/workbuddy-app.tsx')
   await app.setViewport(800, 900)
@@ -19,7 +15,6 @@ test('workbuddy page', async () => {
   expect(initial).toContain('已注册为模型服务商')
   expect(initial).toContain('http://127.0.0.1:7788/v1')
 
-  /* 账号动作的提示气泡：悬停「首选」按钮出现同文案的 Hint。 */
   await app.hover('id:workbuddy-preferred-a1')
   await app.waitUntil(() => app.texts().some((text) => text.trim() === '首选'), { timeout: 5000 })
 

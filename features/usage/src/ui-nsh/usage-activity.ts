@@ -1,10 +1,3 @@
-/*
- * 用量页的算术（照 features/usage/src/ui/usage-activity.ts 与 model-labels.ts 逐字迁移）：
- * 一本按天的账铺成日历、一串时刻点成概览、多模型铺成折线序列。不认识组件，也不碰信号。
- * 索引一律用本地日历字段；跨天加减走 Date 构造器的溢出归一（夏令时那天只有 23 小时，86_400_000 乘法会错一格）。
- */
-
-/** 一天，以及那天的量。量是什么由调用方决定 —— 热力图喂的是 token。 */
 export interface ActivityDay {
   readonly date: string
   readonly count: number
@@ -33,7 +26,6 @@ export interface ModelSeries {
   readonly days: readonly ActivityDay[]
 }
 
-/** provider/id → 显示名。查不到就退回账上的别名。 */
 export type ModelNames = ReadonlyMap<string, string>
 
 export const HEAT_LEVELS = [0, 1, 2, 3, 4] as const
@@ -45,7 +37,6 @@ export function dayKeyOf(at: Date): string {
   return `${at.getFullYear()}-${month}-${day}`
 }
 
-/* 键读回时刻必须补 T00:00:00：纯日期字符串按 UTC 解析，UTC 以西的时区会读成前一天。 */
 export function dateOf(key: string): Date {
   return new Date(`${key}T00:00:00`)
 }
@@ -152,7 +143,6 @@ function countBy(times: readonly (string | number)[]): ReadonlyMap<string, numbe
   return counted
 }
 
-/* 今天还没活动时从昨天算起：计数器的通行读法是「到目前为止连续了几天」，早上八点把昨天以前的成绩清掉说的不是同一件事。不受窗口约束。 */
 function streakOf(counted: ReadonlyMap<string, number>, today: Date): number {
   const offset = counted.has(dayKeyOf(today)) ? 0 : 1
   let length = 0
@@ -177,7 +167,6 @@ export function summarize(times: readonly (string | number)[], now: Date, span: 
   return { threads, activeDays, streak: streakOf(counted, now) }
 }
 
-/** 新开一个窗口：最近 span 天，含今天（走 Date 构造器，跨夏令时也不会多一天）。 */
 export function rangeOfSpan(span: number, now: Date = new Date()): { readonly from: string; readonly to: string } {
   const days = Math.max(1, Math.floor(span))
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))

@@ -81,20 +81,9 @@ import { commandNoticeOf } from './host/command-output'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
-/*
- * 外壳数据：Core 状态 + 侧栏/首页/对话页要读的表（线程、服务商、工作区）。
- * 只放大写字号与界面需要的字段；Core 重启后整份重读（不依赖丢失的通知）。
- *
- * 对话路由只有一条：activeThreadId 为空就是入口页，否则是那一条对话的时间线。
- * 项目选择暂取第一个工作区（M4 换成真正的项目选择器，选择结果也由它持久化）。
- */
-
-/** 右坞能开的格：与启动器清单同一份（辅助对话 / 文件 / 审查 / 终端 / 浏览器）。 */
-/** 坞能画的格：启动器那五格，外加「文件预览」（offer: false 的标签组，点文件时开）。 */
 export type SubagentPaneId = `subagent:${string}`
 export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | 'files.viewer' | SubagentPaneId
 
-/** 右坞「子代理」组里的一个标签：通道号、标题与类型名（脸的机身色只认类型名）。 */
 export interface SubagentTab {
   readonly agentId: string
   readonly title: string
@@ -116,7 +105,6 @@ export interface ThreadRow {
   readonly hasSession: boolean
 }
 
-/** 页面级一句话提示（原版 banners 的轻形状）：成功/失败各有语气，自己走。 */
 export type AppNoticeTone = 'success' | 'error' | 'warning' | 'info'
 
 export interface AppNoticeAction {
@@ -153,14 +141,11 @@ export interface WorkspaceRow {
   readonly path: string
   readonly exists: boolean
   readonly lastOpenedAt: number
-  /** local = 用户自己的目录；isolated = 独立 worktree，可交付或丢弃。 */
   readonly mode?: 'local' | 'isolated'
 }
 
-/** 入口页草稿还没有线程号：附件先挂在这把固定键上，铸出线程并投递成功后清空。 */
 export const HOME_ATTACHMENT_KEY = '@home'
 
-/** 一条对话自己的右坞状态（原版 LayoutService 的 DockPaneSet）。 */
 interface ThreadDock {
   readonly open: boolean
   readonly panes: readonly DockPaneId[]
@@ -177,7 +162,6 @@ export interface ModelRow {
   readonly vision: boolean
 }
 
-/** 侧栏与主区停在哪个面：对话之外的页由外壳路由，功能自己的界面入口在各自包里。 */
 export type Surface = 'home' | 'models' | 'review' | 'files' | 'usage' | 'browser' | 'automations' | 'settings'
 
 export class AppData {
@@ -186,7 +170,6 @@ export class AppData {
   readonly version: () => string
   readonly threads = signal<readonly ThreadRow[]>([])
   readonly providers = signal<readonly ProviderRow[]>([])
-  /** 第一次 `models.providers` 成功回来之前，UI 不能把「空表」当成「没有配置服务商」。 */
   readonly providersLoaded = signal(false)
   readonly workspaces = signal<readonly WorkspaceRow[]>([])
   readonly models = signal<readonly ModelRow[]>([])
@@ -194,51 +177,32 @@ export class AppData {
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
   readonly notice = signal<AppNotice | null>(null)
-  /** 跑完但还没点开看的对话（侧栏绿点）；打开即消，Core 重启后重新积累。 */
   readonly doneUnread = signal<ReadonlySet<string>>(new Set())
-  /** 对话页头「创建定时任务」交给自动化页的一次预填打开请求。 */
   readonly automationRequest = signal<AutomationOpenRequest | null>(null)
   readonly surface = signal<Surface>('home')
   readonly activeWorkspaceId = signal<string | null>(null)
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
   readonly dockOpen = signal(false)
-  /** 设置「技能」页右坞的开合（按页分账；换页 / 退出再回来保留本页状态）。 */
   readonly skillsDockOpen = signal(false)
-  /**
-   * 坞里**已开**的格（与 DOM 的 paneSet.ids 同一份语义）：空数组 = 启动器。
-   * 早先只有一个 dockPanel，所以「关掉最后一格」退不回启动器 —— 那正是坞该有的形状。
-   */
   readonly dockPanes = signal<readonly DockPaneId[]>([])
   readonly dockPanel = signal<DockPaneId>('files')
-  /** 右坞按对话分账（原版 LayoutService 的 panes.byOwner）：每条对话记自己的开合、格清单与选中格。 */
   readonly #dockByThread = new Map<string, ThreadDock>()
-  /** 每条对话右坞里开着的子代理标签（原版 SubagentTabsStore 的按对话分账）。 */
   readonly subagentTabs = signal<ReadonlyMap<string, readonly SubagentTab[]>>(new Map())
-  /** 右坞全屏（瞬时态，不落盘）：坞铺满主列，标签条右让位收回。 */
   readonly dockFullscreen = signal(false)
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
-  /** 入口页的命令目录（commands.catalog）：还没有对话时斜杠面板与命令清单读它。 */
   readonly commandCatalog = signal<readonly SlashCommandWire[]>([])
-  /** `/context` 请求打开上下文用量面板的序号。 */
   readonly contextOpenRequest = signal(0)
-  /** `/model`、`/effort` 请求打开模型选择器及其页签的序号。 */
   readonly controlsOpenRequest = signal<{ readonly seq: number; readonly pane: 'level' | 'model' } | null>(null)
-  /** `/share` 的确认弹窗目标对话号。 */
   readonly pendingShareThreadId = signal<string | null>(null)
-  /** 正在按对话内容生成标题的那条对话（不带标题的 `/rename`）。 */
   readonly titlingThreadId = signal<string | null>(null)
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
-  /** 右坞「辅助对话」的账：按对话分账，跨对话切换保留；随 Core 重启原样保留、靠 reloadLoaded 重读。 */
   readonly side: SideSession
-  /** 「聚焦输入框」的请求序号：入口页与对话页各有一只 Composer，谁挂着谁响应。 */
   readonly composerFocus = signal(0)
-  /** 「重命名对话」的请求序号：对话页标题栏进入就地编辑态。 */
   readonly renameRequest = signal(0)
-  /** `review.commit` 快捷键：打开审查坞的提交菜单并聚焦提交信息。 */
   readonly reviewCommitRequest = signal(0)
   readonly review = signal<ReviewSession | null>(null)
   readonly pr = signal<PrSession | null>(null)
@@ -255,34 +219,21 @@ export class AppData {
   readonly skills = signal<SkillsSession | null>(null)
   readonly mcp = signal<McpSession | null>(null)
   readonly workbuddy = signal<WorkBuddySession | null>(null)
-  /** 入口页的控件表（还没有对话）：`controls.draft` 读一次，改选择走 `controls.setDraft`。 */
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
-  /** 批准方式的持久意图（uiState `conversation.permissionPosture`）：新对话与入口草稿的默认档。 */
   readonly postureIntent = signal<string | null>(null)
-  /** 当前工作区的分支名（不是 git 仓库 / 读不到就 null，那枚 chip 整个不画）。 */
   readonly branch = signal<string | null>(null)
-  /** 本地分支表（分支弹层的名单；打开弹层时再刷一次）。 */
   readonly branches = signal<readonly string[]>([])
-  /** 状态条 Git 胶囊的事实（与审查面板同一份 git.review / git.status 读数；不是仓库为 null）。 */
   readonly gitFacts = signal<StatusGitData | null>(null)
   readonly gitBusy = signal(false)
-  /** 当前对话每轮的文件改动账（review.turnChanges；撤销后刷新为 reverted）。 */
   readonly turnChanges = signal<readonly TurnChangesView[]>([])
-  /** 加号面板的「技能」与「MCP」组（名册另存两份轻表，面板只读这两格）。 */
   readonly paletteSkills = signal<readonly PaletteSkill[]>([])
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
-  /** 入口页正文草稿：浏览器拾取等外部写入口经修订号同步进输入框。 */
   readonly homeDraft = signal('')
-  /** 外部改了当前输入卡正文（拾取写入 / 发送清空）时递增，Composer 据此重设编辑器内容。 */
   readonly draftRevision = signal(0)
-  /* 每条线程的输入草稿：进程内保留，换回来时接着写（持久化随 M5 的 hostd）。 */
   readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
-  /** 每条线程（以及入口页 HOME_ATTACHMENT_KEY）未发送的附件；键在发送成功后删除。 */
   readonly draftAttachments = signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>(new Map())
-  /** 子代理自己的时间线会话：按对话#通道号索引，关闭标签 / 切对话 / 移除对话时释放。 */
   readonly #subagentSessions = new Map<string, ThreadSession>()
-  /** 草稿附件引用登记（Core setOwnerRefs）：请求串行，改动合并在链尾用最新名单整体替换。 */
   #draftRefChain: Promise<void> = Promise.resolve()
   #draftRefsQueued = false
   readonly #unsubscribes: (() => void)[] = []
@@ -315,7 +266,6 @@ export class AppData {
   async start(): Promise<void> {
     this.#unsubscribes.push(
       this.core.on('core.ready', () => {
-        /* Core 重启后 git.watch 的引用计数清零：重发一次 watch，再整份重读事实。 */
         this.#watchedWorkspaceId = null
         void this.refresh()
         if (this.activeThreadId() !== null) void this.refreshTurnChanges()
@@ -343,7 +293,6 @@ export class AppData {
       this.core.on('skills.changed', () => void this.refreshPaletteToolkit()),
       this.core.on('mcp.statusChanged', () => void this.refreshPaletteToolkit()),
       this.core.on('models.changed', () => void Promise.allSettled([this.refreshProviders(), this.refreshModels()])),
-      /* 模型目录或默认意图变了：入口页的控件表重读一次。 */
       this.core.on('controls.draftChanged', () => void this.refreshDraftControls()),
       this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
       this.core.on('keymap.changed', (params) => {
@@ -390,7 +339,6 @@ export class AppData {
   }
 
   async refresh(): Promise<void> {
-    /* 自动化目录常驻读（侧栏「自动化」启用数徽标与对话里的工具卡都要它，不等打开设置那一面）。 */
     if (this.automations() === null) this.#ensureAutomations()
     else void this.automations()?.refresh()
     await Promise.allSettled([
@@ -408,10 +356,6 @@ export class AppData {
     ])
   }
 
-  /**
-   * 入口页的控件表：`controls.draft` 读一次（不开会话）。读失败保留上一份 —— 表是「最近一次真值」。
-   * 表变了（`controls.draftChanged`）由订阅再读一次。
-   */
   async refreshPostureIntent(): Promise<void> {
     try {
       const result = await this.core.request<{ value: unknown }>('uiState.get', {
@@ -441,10 +385,6 @@ export class AppData {
     }
   }
 
-  /**
-   * 加号面板的技能与 MCP 名册：读 `skills.list` 与 `mcp.list` / `mcp.status`，换成面板要的轻形状。
-   * 名册按工作区分层（技能有项目级），所以跟着工作区切换重读。
-   */
   async refreshPaletteToolkit(): Promise<void> {
     try {
       const [skills, servers, statuses] = await Promise.all([
@@ -474,7 +414,6 @@ export class AppData {
     }
   }
 
-  /** 当前工作区的分支名：不是 git 仓库 / 读不到就 null（那枚 chip 整个不画）。 */
   async refreshBranch(): Promise<void> {
     const seq = ++this.#branchSeq
     const workspace = this.currentWorkspace()
@@ -490,7 +429,6 @@ export class AppData {
           workspaceId: workspace.id,
         }),
       ])
-      /* 连撕两次（换项目、名单刷新）时只认最后发出的那一次，旧应答晚到不许把新分支盖回去。 */
       if (seq !== this.#branchSeq || this.currentWorkspace()?.id !== workspace.id) return
       this.branch.set(status.isRepo ? status.branch : null)
       this.branches.set(status.isRepo ? listing.branches.map((branch) => branch.name) : [])
@@ -502,7 +440,6 @@ export class AppData {
     }
   }
 
-  /** 当前工作区的 Git 状态 + 改动清单 + 分支表：状态条 Git 胶囊与卡读这一份。 */
   async refreshGitFacts(): Promise<void> {
     const seq = ++this.#gitSeq
     const workspace = this.currentWorkspace()
@@ -645,7 +582,6 @@ export class AppData {
     }
   }
 
-  /** 状态条 Git 卡点一个文件：在右坞审查面板打开它（先确保审查会话与这一格在场）。 */
   openReviewFile = (path: string): void => {
     if (this.currentWorkspace() === null) return
     this.openDockPanel('review')
@@ -656,7 +592,6 @@ export class AppData {
     if (this.activeThreadId() !== null) this.openDockPanel('review')
   }
 
-  /** 读当前（或指定）对话每轮的文件改动账；切对话后旧应答不许盖回来。 */
   refreshTurnChanges = async (threadId?: string | null): Promise<void> => {
     const target = threadId === undefined ? this.activeThreadId() : threadId
     const seq = ++this.#turnChangesSeq
@@ -676,7 +611,6 @@ export class AppData {
     }
   }
 
-  /** 撤销前先向 review 问清哪些文件能回、哪些不能（失败报到横幅并交回 null，不开确认框）。 */
   previewTurnRewind = async (turn: number): Promise<TurnRewindPreview | null> => {
     const threadId = this.activeThreadId()
     if (threadId === null) return null
@@ -688,7 +622,6 @@ export class AppData {
     }
   }
 
-  /** 确认后回退这一轮的工作区文件（聊天历史不动），办完重读改动账。 */
   applyTurnRewind = async (turn: number): Promise<void> => {
     const threadId = this.activeThreadId()
     if (threadId === null) return
@@ -700,7 +633,6 @@ export class AppData {
     }
   }
 
-  /** 回合改动条里点一个文件：向 review 取这一轮改前/改后的正文，开进右坞的文件预览格做 diff。 */
   openTurnDiff = async (turn: number, path: string): Promise<void> => {
     const threadId = this.activeThreadId()
     if (threadId === null || this.currentWorkspace() === null) return
@@ -724,7 +656,6 @@ export class AppData {
     }
   }
 
-  /** 切分支：git 成功才算数，成功后重读状态（失败交给应用级错误条）。 */
   async switchBranch(branch: string): Promise<void> {
     const workspace = this.currentWorkspace()
     if (workspace === null) return
@@ -736,7 +667,6 @@ export class AppData {
     }
   }
 
-  /** 新建并检出：同名 git 会拒（branch_exists），失败交给错误条。 */
   async createBranch(branch: string): Promise<void> {
     const workspace = this.currentWorkspace()
     if (workspace === null) return
@@ -748,10 +678,6 @@ export class AppData {
     }
   }
 
-  /**
-   * 入口页点了模型 / 档位 / 批准方式 / 计划 / 目标：把改动写成「新对话默认」意图（`controls.setDraft`），
-   * 再把表读回来。模型 / 思考 / 批准方式跨会话持久；计划与目标只落这一份草稿表（发送时由 ThreadInit 带）。
-   */
   async selectDraftControl(controlId: string, value: string): Promise<void> {
     try {
       if (controlId === 'model') {
@@ -770,15 +696,12 @@ export class AppData {
         return
       }
       if (controlId === 'permission') {
-        /* 胶囊给的是产品值（manual / yolo / auto）；入口页把它当默认意图记在本地，发送时随 ThreadInit 带。 */
         const posture = postureOfControl(value)
         if (posture !== undefined) {
-          /* 作废在飞的旧草稿表读（它的默认档不许回来盖掉刚点的新档）。 */
           this.#draftControlsSeq += 1
           this.draftControls.update((held) =>
             held.map((control) => (control.id === 'permission' ? { ...control, current: value } : control)),
           )
-          /* 和原版一样写进 uiState：重启/下次冷启动还按这一档，不只活在这次进程的草稿表里。 */
           this.postureIntent.set(value)
           void this.core
             .request('uiState.set', { key: 'conversation.permissionPosture', value })
@@ -787,7 +710,6 @@ export class AppData {
         }
         return
       }
-      /* 计划 / 目标：只改这一份草稿表（下一句发送时生效）。 */
       this.draftControls.update((held) =>
         held.map((control) => (control.id === controlId ? { ...control, current: value } : control)),
       )
@@ -798,7 +720,6 @@ export class AppData {
 
   async refreshThreads(): Promise<void> {
     try {
-      /* 侧栏的「隐藏 / 全部 / 只看已归档」在本地切换，一次拿全才能切档不掉行（原版按档换查询）。 */
       const result = await this.core.request<{ threads: ThreadRow[] }>('threads.list', { includeArchived: true })
       const before = new Map(this.threads().map((thread) => [thread.id, thread.state]))
       const finished = result.threads
@@ -811,7 +732,6 @@ export class AppData {
         .map((thread) => thread.id)
       this.threads.set(result.threads)
       this.#threadsLoaded = true
-      /* 已不存在的对话不再留着自己的右坞账（删对话/删项目后 Map 只减不增）。 */
       const alive = new Set(result.threads.map((thread) => thread.id))
       for (const id of [...this.#dockByThread.keys()]) {
         if (!alive.has(id)) this.#dockByThread.delete(id)
@@ -844,7 +764,6 @@ export class AppData {
     try {
       const result = await this.core.request<{ workspaces: WorkspaceRow[] }>('workspaces.list')
       this.workspaces.set(result.workspaces)
-      /* 名单到了才知道当前项目是谁：在这里补读分支与 Git 事实（放在 refresh() 的并行列表里会先读到空名单，芯片整截丢）。 */
       void this.refreshBranch()
       this.#reconcileGit()
       void this.refreshCommandCatalog()
@@ -877,7 +796,6 @@ export class AppData {
     }
   }
 
-  /** 草稿住在 Host 的 uiState 里（Electron 的 conversation.drafts 同一个键）。 */
   async refreshKeymap(): Promise<void> {
     try {
       const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.get')
@@ -942,16 +860,13 @@ export class AppData {
     }
   }
 
-  /** 附件草稿回读：与正文草稿同住 Host uiState，但只取元数据（previewData 是输入卡的本地预览，不持久化）。 */
   async refreshDraftAttachments(): Promise<void> {
     try {
       const result = await this.core.request<{ value: unknown }>('uiState.get', {
         key: 'conversation.draftAttachments',
       })
       this.draftAttachments.set(parseDraftAttachments(result.value))
-      /* 回读后（含空草稿）立即向 Core 重登记：清掉上次进程留下、现已不存在的附件引用。 */
       this.#scheduleDraftRefs()
-      /* 重启后的草稿图片没带 previewData：有 sha256 的按附件库 blob 重建缩略图（读取失败保持图标）。 */
       const restored = this.draftAttachments()
       const hydrated = await hydrateDraftAttachmentPreviews(restored, (attachment) =>
         this.#attachmentPreviewOf(attachment),
@@ -975,7 +890,6 @@ export class AppData {
     setColorScheme(preferences.theme)
   }
 
-  /** 写偏好：主题立刻生效，其余交给宿主（nsh host 目前只在内存里保留）。 */
   async updatePreferences(patch: PreferencesPatch): Promise<void> {
     try {
       this.applyPreferences(await this.core.request<Preferences>('prefs.update', { patch }))
@@ -1012,7 +926,6 @@ export class AppData {
     }
   }
 
-  /** 模型在输入框里显不显示：写 preferences.modelPicker.hiddenModels，与 models.setEnabled 不是一件事。 */
   async setModelVisibility(alias: string, visible: boolean): Promise<void> {
     const hidden = new Set(this.preferences()?.modelPicker.hiddenModels ?? [])
     if (visible) hidden.delete(alias)
@@ -1029,7 +942,6 @@ export class AppData {
     }
   }
 
-  /** 切到哪个面；对话打开时优先显示对话（会话本身就是那一面）。 */
   navigate(surface: Surface): void {
     this.surface.set(surface)
     if (surface !== 'home' && this.activeThreadId() !== null) {
@@ -1054,7 +966,6 @@ export class AppData {
     void session.start()
   }
 
-  /** 代码审查整页（GitHub PR）：按工作区换一份，选中项与标签页由页面自己持有。 */
   ensurePr(workspaceId: string): PrSession {
     const held = this.pr()
     if (held !== null) {
@@ -1139,7 +1050,6 @@ export class AppData {
     return session
   }
 
-  /** 记忆 / 个性化 / 电脑控制三页共用一个会话；目录由页面挂载时自己拉。 */
   ensureAgentSettings(): AgentSettingsSession {
     const held = this.agentSettings()
     if (held !== null) return held
@@ -1148,7 +1058,6 @@ export class AppData {
     return session
   }
 
-  /** 把当前右坞开合/格清单记到当前对话名下（原版 byOwner 的一份）。 */
   #rememberDock(threadId: string | null = this.activeThreadId()): void {
     if (threadId === null) return
     this.#dockByThread.set(threadId, {
@@ -1158,7 +1067,6 @@ export class AppData {
     })
   }
 
-  /** 切对话/回入口页：换上那位归属自己的坞；入口页（null）没有右坞，收起整列。 */
   #restoreDock(threadId: string | null): void {
     const held = threadId === null ? undefined : this.#dockByThread.get(threadId)
     this.dockOpen.set(held?.open ?? false)
@@ -1172,7 +1080,6 @@ export class AppData {
     const next = !this.dockOpen()
     this.dockOpen.set(next)
     if (next) {
-      /* 再打开时回到上次那一格；一格格都没开过就落在启动器上，让用户自己挑。 */
       if (this.dockPanes().length > 0) this.openDockPanel(this.dockPanel())
     } else this.dockFullscreen.set(false)
     this.#rememberDock()
@@ -1188,7 +1095,6 @@ export class AppData {
     this.skillsDockOpen.set(false)
   }
 
-  /** 全屏：坞铺满主列那一格（标签条右让位同时收回）。收起时作废。 */
   toggleDockFullscreen = (): void => {
     if (!this.dockOpen()) return
     this.dockFullscreen.update((full) => !full)
@@ -1205,10 +1111,6 @@ export class AppData {
     this.#rememberDock()
   }
 
-  /**
-   * 在树里点了一个文件：预览是**另一个格**（DOM 的 files.viewer，`offer: false` 的标签组），
-   * 开成「文件预览」标签并选中它 —— 目录树那一格保持原样，两个标签并排。
-   */
   openFilePreview = (path: string): void => {
     if (this.activeThreadId() === null) return
     void this.files()?.openFile(path)
@@ -1219,7 +1121,6 @@ export class AppData {
     this.#rememberDock()
   }
 
-  /** 关一格：关掉最后一格就退回启动器（坞本身还开着）。 */
   closeDockPane = (panel: DockPaneId): void => {
     const held = this.dockPanes().filter((id) => id !== panel)
     this.dockPanes.set(held)
@@ -1288,7 +1189,6 @@ export class AppData {
 
   closeAddWorkspace = (): void => this.addWorkspaceOpen.set(false)
 
-  /** 添加项目：Core 判存在与去重；成功后切到它。 */
   async addWorkspace(path: string): Promise<void> {
     try {
       const workspace = await this.core.request<WorkspaceRow>('workspaces.add', { path })
@@ -1301,13 +1201,11 @@ export class AppData {
     }
   }
 
-  /** 组头「新建对话」：先切到那个项目，再回入口页；不预先铸一条空线程（同原版 newThread）。 */
   newThreadIn = (workspaceId: string): void => {
     this.selectWorkspace(workspaceId)
     void this.closeThread()
   }
 
-  /** 删除项目：移除记录与其中对话，不动磁盘文件夹；当前页属于它就先回入口页。 */
   async removeWorkspace(workspaceId: string): Promise<void> {
     const current = this.activeThread()
     if (current?.workspaceId === workspaceId || this.activeWorkspaceId() === workspaceId) {
@@ -1323,7 +1221,6 @@ export class AppData {
     }
   }
 
-  /* 隔离副本三项：界面命令与快捷键共走这一组方法；没有当前项目或模式不对时是空操作（原版 enabled 同理）。 */
   async isolateWorkspace(): Promise<void> {
     await isolateCurrentWorkspace(this.#workspaceCommands())
   }
@@ -1357,7 +1254,6 @@ export class AppData {
     return id === null ? null : (this.threads().find((thread) => thread.id === id) ?? null)
   }
 
-  /** 入口页发话：先铸一条线程，再挂时间线，最后把这一句投出去。 */
   async startThread(prompt: string, skills: readonly string[] = []): Promise<void> {
     const session = await this.#openDraftThread()
     if (session === null) return
@@ -1366,7 +1262,6 @@ export class AppData {
     )
     const attachments = this.attachmentsFor(HOME_ATTACHMENT_KEY)
     try {
-      /* 目标走 session 的「发送时生效」（arming）—— send 时拿这一句正文设 goal。 */
       if (goalOn) await session.selectControl(GOAL_CONTROL_ID, GOAL_ENABLED)
       await session.send(
         prompt,
@@ -1382,7 +1277,6 @@ export class AppData {
     }
   }
 
-  /** 按入口页草稿表铸一条新线程并打开；计划模式在打开后先按下去。 */
   async #openDraftThread(): Promise<ThreadSession | null> {
     const workspace = this.currentWorkspace()
     if (workspace === null) {
@@ -1399,7 +1293,6 @@ export class AppData {
     const posture = postureValue === undefined ? undefined : postureOfControl(postureValue)
     const planOn = draftControls.some((control) => control.id === PLAN_CONTROL_ID && control.current === PLAN_ENABLED)
     try {
-      /* 入口页那张草稿表就是这个新线程的初始化（原版 entryThreadInitOf）：模型 / 档位 / 批准方式随 ThreadInit 带过去。 */
       const thread = await this.core.request<ThreadRow>('threads.create', {
         workspaceId: workspace.id,
         ...(posture === undefined ? {} : { posture }),
@@ -1420,7 +1313,6 @@ export class AppData {
     }
   }
 
-  /** 入口页命令目录：还没有对话，按当前工作区读 commands.catalog。 */
   async refreshCommandCatalog(): Promise<void> {
     const seq = ++this.#commandCatalogSeq
     const workspaceId = this.currentWorkspace()?.id
@@ -1662,7 +1554,6 @@ export class AppData {
     if (this.titlingThreadId() !== null) this.titlingThreadId.set(null)
   }
 
-  /** 命令输出 → 顶部横幅：多行只放第一行，附上补救动作。 */
   announceCommandOutput(output: {
     readonly command: string
     readonly text: string
@@ -1701,7 +1592,6 @@ export class AppData {
     }
   }
 
-  /** 一句话提示：同一时刻只挂一条，新的顶掉旧的就从 Banner 自己走。 */
   notify(
     text: string,
     tone?: AppNoticeTone,
@@ -1718,7 +1608,6 @@ export class AppData {
     })
   }
 
-  /** 打开设置页：先把该页的会话挂起来（各页只在自己被打开时读数据）。 */
   openSettingsPage = (pageId: string): void => {
     this.settingsPage.set(pageId)
     this.navigate('settings')
@@ -1732,7 +1621,6 @@ export class AppData {
     if (pageId === 'platform.storage') this.ensureStorage()
   }
 
-  /** 智能界面状态：契约在 Core（intelligentUi_states），这里只是薄转发；读失败按没有。 */
   async intelligentUiLoadState(threadId: string, callId: string): Promise<IntelligentUiState | null> {
     try {
       const result = await this.core.request<{ state: IntelligentUiState | null }>('intelligentUi.getState', {
@@ -1755,7 +1643,6 @@ export class AppData {
     await this.core.request('intelligentUi.setState', { threadId, callId, title, ...state })
   }
 
-  /** 导出智能界面为独立 HTML：系统保存框选路径，正文由 poietica-native 写盘（与导出会话同一套）。 */
   async intelligentUiExport(input: StandaloneInput): Promise<string | null> {
     const targetPath = await NativeDialog.pickHtmlPath('导出界面', exportFileNameOf(input.title))
     if (targetPath === null) return null
@@ -1763,7 +1650,6 @@ export class AppData {
     return targetPath
   }
 
-  /** 把主窗口里界面所在的矩形截下来放进剪贴板（原 Electron Host capturePage 的 nsh 版）。 */
   async intelligentUiCopyImage(rect: CaptureRect): Promise<void> {
     const state = Window.get('main')?.state()
     if (state === null || state === undefined) {
@@ -1800,7 +1686,6 @@ export class AppData {
     }
   }
 
-  /** 分享这一条：Core 用 omp /share 生成加密快照链接，生成后进剪贴板。 */
   async shareThread(threadId: string): Promise<void> {
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread === undefined) return
@@ -1818,7 +1703,6 @@ export class AppData {
     }
   }
 
-  /** 导出会话为 Markdown：系统保存框（TSX 没有保存路径 API，走 poietica-native 的一行转发），写文件交 Core。 */
   async exportThread(threadId: string): Promise<void> {
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread === undefined) return
@@ -1840,7 +1724,6 @@ export class AppData {
     }
   }
 
-  /** 复制 omp 签发的 Session ID（omp --resume <id> 认它）。 */
   async copySessionId(threadId: string): Promise<void> {
     const thread = this.threads().find((row) => row.id === threadId)
     const sessionId = thread?.sessionId ?? null
@@ -1857,7 +1740,6 @@ export class AppData {
     }
   }
 
-  /** 从这条对话派生一个定时任务草稿（照原版 prefillFromThread），再切到自动化页的编辑器。 */
   async createAutomationFromThread(threadId: string): Promise<void> {
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread === undefined) return
@@ -1882,32 +1764,27 @@ export class AppData {
     this.navigate('automations')
   }
 
-  /** 工具卡「打开任务」：切到自动化页并打开那一条的编辑面（不存在则由编辑器按新建/缺失流程处理）。 */
   openAutomation(automationId: string): void {
     this.#automationRequestSeq += 1
     this.automationRequest.set({ id: this.#automationRequestSeq, draft: null, automationId })
     this.navigate('automations')
   }
 
-  /** 工具卡「立即运行」：复用自动化会话的同一套回执与错误处理。 */
   runAutomation(automationId: string): void {
     this.#ensureAutomations()
     void this.automations()?.runNow(automationId)
   }
 
-  /** 工具卡判断任务还在不在（已删除的任务显示「已删除」）。 */
   automationExists = (automationId: string): boolean =>
     this.automations()
       ?.items()
       .some((row) => row.id === automationId) ?? false
 
-  /** 侧栏「自动化」行尾的启用数（原版只画大于 0 的）。 */
   automationEnabledCount = (): number =>
     this.automations()
       ?.items()
       .filter((row) => row.enabled).length ?? 0
 
-  /** 读首条用户消息：最多往前翻 10 页，读不到就写空串（预填失败不挡编辑器打开）。 */
   async #firstUserPrompt(threadId: string): Promise<string | null> {
     const args = { threadId, agentId: 'main' }
     let subscribed = false
@@ -1960,11 +1837,9 @@ export class AppData {
     }
   }
 
-  /** 一点某条对话里开过的子代理标签（app 层画坞标签与面板内容都用这一份）。 */
   subagentTabsOf = (threadId: string | null = this.activeThreadId()): readonly SubagentTab[] =>
     threadId === null ? [] : (this.subagentTabs().get(threadId) ?? [])
 
-  /** 某条对话下一个子代理标签自己的时间线会话（没开过 / 已关闭就是 null）。 */
   subagentSession = (threadId: string | null, agentId: string): ThreadSession | null =>
     threadId === null ? null : (this.#subagentSessions.get(`${threadId}#${agentId}`) ?? null)
 
@@ -1983,7 +1858,6 @@ export class AppData {
     this.#subagentSessions.clear()
   }
 
-  /** 开一个子代理通道进右坞：记标签（已有就更新标题/类型并聚焦）→ 确保它的时间线会话 → 选中并开坞。 */
   openSubagent = (subagent: { readonly agentId: string; readonly title: string; readonly type: string }): void => {
     const threadId = this.activeThreadId()
     if (threadId === null || subagent.agentId === '') return
@@ -2000,7 +1874,6 @@ export class AppData {
     this.#rememberDock(threadId)
   }
 
-  /** 关掉一个子代理标签：删掉这一条、释放它自己的会话、关坞格；最后一格关掉照常退回启动器。 */
   closeSubagentTab = (agentId: string): void => {
     const threadId = this.activeThreadId()
     if (threadId === null) return
@@ -2023,14 +1896,12 @@ export class AppData {
     this.closeDockPane(`subagent:${agentId}`)
   }
 
-  /** 给一个运行中的子代理插一句话（经它所属会话的 Core 后端转发）。 */
   async steerSubagent(agentId: string, text: string): Promise<void> {
     const threadId = this.activeThreadId()
     if (threadId === null) return
     await this.core.request('subagents.steer', { threadId, agentId, text })
   }
 
-  /** 停掉一个子代理；已经不在运行时 Core 回 cancelled=false。 */
   async cancelSubagent(agentId: string): Promise<boolean> {
     const threadId = this.activeThreadId()
     if (threadId === null) return false
@@ -2107,7 +1978,6 @@ export class AppData {
     this.surface.set('home')
   }
 
-  /** 当前线程的草稿（入口页没有草稿归属，返回空串）。 */
   draft = (): string => {
     const id = this.activeThreadId()
     return id === null ? '' : (this.#drafts().get(id) ?? '')
@@ -2131,7 +2001,6 @@ export class AppData {
     this.homeDraft.set(text)
   }
 
-  /** 辅助对话的「放进输入框」：往那条线程的草稿末尾追加，并让输入卡重设正文（与浏览器拾取同一修订号）。 */
   insertDraft = (threadId: string, text: string): void => {
     const incoming = text.trim()
     if (incoming === '') return
@@ -2151,10 +2020,6 @@ export class AppData {
     this.draftRevision.update((value) => value + 1)
   }
 
-  /**
-   * 浏览器拾取结果交付：报告入库为当前草稿的附件，评论写进正文；submission=send 直接发送。
-   * 没有活动对话时先回入口页，落到入口草稿。
-   */
   async deliverPickedElement(picked: PickedElementView): Promise<void> {
     if (this.activeThreadId() === null && this.surface() !== 'home') this.navigate('home')
     const threadId = this.activeThreadId()
@@ -2190,7 +2055,6 @@ export class AppData {
     })
   }
 
-  /* 附件草稿：入口页用 HOME_ATTACHMENT_KEY，对话页用线程号；名单按 key 独立，切线程/回入口都不串。 */
   attachmentsFor = (key: string): readonly DraftAttachmentView[] => this.draftAttachments().get(key) ?? []
 
   homeAttachments = (): readonly DraftAttachmentView[] => this.attachmentsFor(HOME_ATTACHMENT_KEY)
@@ -2217,7 +2081,6 @@ export class AppData {
       .catch((error: unknown) => logger.warn('draft attachments save failed', { error: stringify(error) }))
   }
 
-  /** 历史气泡图的本地预览：Core 附件库把文件内容存在 <dataRoot>/attachments/<sha 前2位>/<sha>；只给小图做 data URL。 */
   #attachmentPreviewOf = async (attachment: {
     readonly kind: 'image' | 'file'
     readonly mime: string
@@ -2262,7 +2125,6 @@ export class AppData {
     })
   }
 
-  /** 已有字节的附件（选择器、粘贴）：逐枚 importData，入库成功后追加到该草稿；失败逐条提示。 */
   async #importAttachments(
     key: string,
     entries: readonly { readonly name: string; readonly mime: string; readonly bytes: Uint8Array }[],
@@ -2276,7 +2138,6 @@ export class AppData {
           mime: entry.mime === '' ? 'application/octet-stream' : entry.mime,
           base64,
         })
-        /* 托盘缩略图只在本地小图（≤1.5 MB 原字节约 2 MB base64）时生成，不把大图副本长期挂进内存。 */
         added.push(
           attachment.kind === 'image' && entry.bytes.length <= 1_500_000
             ? { ...attachment, previewData: `data:${attachment.mime};base64,${base64}` }
@@ -2289,7 +2150,6 @@ export class AppData {
     if (added.length > 0) this.#setAttachments(key, [...this.attachmentsFor(key), ...added])
   }
 
-  /** 系统文件选择器（字节已读入）→ attachments.importData 逐枚入库 → 挂到该草稿。取消静默。 */
   async addAttachments(key: string): Promise<void> {
     let picked: Awaited<ReturnType<typeof Picker.pickFiles>>
     try {
@@ -2313,7 +2173,6 @@ export class AppData {
     await this.#importAttachments(key, entries)
   }
 
-  /** 粘贴进编辑器的文件（图片/截图等）：RichEditor 已读入字节，走与选择器相同的入库流程。 */
   async addPastedAttachments(
     key: string,
     files: readonly ComposerPastedFile[],
@@ -2341,7 +2200,6 @@ export class AppData {
     if (id !== null) await this.addPastedAttachments(id, files, tooLarge)
   }
 
-  /** 文件管理器拖入：Windows 走 file: URI，由 Core 的 importPaths 读盘入库（与界面进程的 fs 权限无关）。 */
   async addDroppedAttachments(key: string, uris: readonly string[]): Promise<void> {
     const paths = uris.map(fileUriToPath).filter((path): path is string => path !== null)
     if (paths.length === 0) return
@@ -2351,7 +2209,6 @@ export class AppData {
         { paths },
       )
       if (result.attachments.length > 0) {
-        /* 拖入的图片 Core 只回 previewUrl（asset 协议 NSH 未接）：有 sha256 的本地读 blob 生成小图缩略图。 */
         const hydrated = await hydrateDraftAttachmentPreviews(new Map([[key, result.attachments]]), (attachment) =>
           this.#attachmentPreviewOf(attachment),
         )
@@ -2385,7 +2242,6 @@ export class AppData {
     if (id !== null) await this.addAttachments(id)
   }
 
-  /** 对话页发送：把这条线程当前草稿的附件号一起交给 turns.submit，成功后只清空附件（正文由 Composer 清）。 */
   async sendToActiveThread(text: string, skills: readonly string[] = []): Promise<void> {
     const id = this.activeThreadId()
     const session = this.session()
@@ -2406,12 +2262,10 @@ export class AppData {
     }
   }
 
-  /** 快捷键 conversation.focusComposer：递增请求，当前挂着的输入器把光标放进去。 */
   focusComposer = (): void => {
     this.composerFocus.update((value) => value + 1)
   }
 
-  /** 快捷键 conversation.renameThread：只有对话页有标题可改。 */
   requestRenameThread = (): void => {
     if (this.activeThreadId() !== null) this.renameRequest.update((value) => value + 1)
   }
@@ -2422,7 +2276,6 @@ export class AppData {
     this.reviewCommitRequest.update((value) => value + 1)
   }
 
-  /** 原版 workspaces.open：先弹系统文件夹选择框，再交给 workspaces.add；取消不报错。 */
   async openWorkspaceFromDialog(): Promise<void> {
     try {
       const path = await NativeDialog.pickFolder('选择工作文件夹')
@@ -2432,7 +2285,6 @@ export class AppData {
     }
   }
 
-  /** 原版技能安装命令：系统选择器取绝对路径（目录或 zip）→ skills.install → 成功/失败横幅。 */
   async installSkillFrom(kind: 'directory' | 'zip'): Promise<void> {
     let path: string | null
     try {
@@ -2452,12 +2304,10 @@ export class AppData {
     else this.notify(`技能安装失败：${failure}`, 'error')
   }
 
-  /** 快捷键 conversation.forkThread：整条复制成新线程，刷新名单后打开分支。 */
   async forkThread(): Promise<void> {
     await this.forkThreadAt()
   }
 
-  /** 从某一轮分叉：keepTurns = 这一轮的轮号（缺省整条复制）。 */
   async forkThreadAt(keepTurns?: number): Promise<void> {
     const threadId = this.activeThreadId()
     if (threadId === null) return
@@ -2474,7 +2324,6 @@ export class AppData {
     }
   }
 
-  /** 从某一轮重写：留下这一轮之前的历史另开一条，并把这一轮那句话放回输入框（原对话不动）。 */
   async rewriteThread(turn: number): Promise<void> {
     const threadId = this.activeThreadId()
     if (threadId === null) return
@@ -2496,7 +2345,6 @@ export class AppData {
     }
   }
 
-  /** 末轮报错后的「重试这一轮」：走会话的 omp `/retry` 命令。 */
   retryActiveThread = (): void => {
     const session = this.session()
     if (session === null) return
@@ -2505,7 +2353,6 @@ export class AppData {
     })
   }
 
-  /** 启动后首次同时拿到线程表与服务商表时记一行，给启动性能对比留一份现场（只记一次）。 */
   #logStartupReady(): void {
     if (this.#startupLogged || !this.#threadsLoaded || !this.providersLoaded()) return
     this.#startupLogged = true
@@ -2553,7 +2400,6 @@ function postureOf(value: string | undefined): 'ask' | 'auto-edit' | 'full-acces
   return value === 'ask' || value === 'full-access' ? value : 'auto-edit'
 }
 
-/** 保存框的默认文件名：Windows 文件名里不能出现的字符换成下划线，空标题退「对话」。 */
 function markdownFileName(title: string): string {
   const base =
     title
@@ -2567,7 +2413,6 @@ function stringify(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** 草稿附件里带本地预览的小图 → 提交时带进内存 SubmissionJSON，pending 气泡当场可看缩略图。 */
 function attachmentPreviewsOf(attachments: readonly DraftAttachmentView[]): ReadonlyMap<string, string> {
   return new Map(
     attachments.flatMap((attachment) =>
@@ -2576,7 +2421,6 @@ function attachmentPreviewsOf(attachments: readonly DraftAttachmentView[]): Read
   )
 }
 
-/** MCP 状态说人话：连没连上与有几个工具是两格话，不让人从数字反推状态（照 DOM 版 mcpDetail）。 */
 function mcpDetailOf(status: { state: string; toolCount: number; error: string | null } | undefined): string {
   if (status === undefined) return '未连接'
   switch (status.state) {

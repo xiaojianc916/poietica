@@ -12,20 +12,6 @@ import { colorScheme, effect, Scroll, signal, Text, View } from 'nsh'
 import { DiffView } from 'nsh/base'
 import type { ReviewFileView, ReviewSession } from './review-session'
 
-/*
- * 右坞「审查」。逐项照 features/review/src/ui/review-pane.tsx 与 review-pane.css：
- *
- * - 工具条：高 --ui-control-height-sm（32）、px 10、下缘一条 --ui-dock-rule。
- *   左：比较基准下拉（h 24、px 8、圆角 md、12px 字 + 40% 的箭头）→ 合计加减数（13px、tabular）。
- *   右：更多操作 / 展开全部 / 变更文件树 / 提交或推送（后两者各 24 见方、静息六成）。
- * - 变更区：卡头 28 高（mx 6、px 8、圆角 md），文件类型字形 + 文件名 14px + 目录 14px 五成 + 加减数；
- *   展开后是 DiffView（12/20）。
- * - 文件树：宽 240（180–480），左缘一条 --ui-dock-rule；筛选药丸 28 高、圆角 full；
- *   树行 28 高、缩进 16、圆角 md，悬停铺 --ui-sunken、选中铺 --cp-hover；行尾变更徽章 13 见方。
- *
- * 数据只来自 git.review / git.filePatch / git.stage / git.unstage（ReviewSession）。
- */
-
 const TREE_WIDTH = 240
 const TOOLBAR_HEIGHT = 32
 const CARD_HEAD_HEIGHT = 28
@@ -36,18 +22,15 @@ const ICON_BUTTON = 24
 const DIFF_ROW = 20
 const DIFF_MAX = 640
 const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
-/* 加减数那一对：原版读 Tailwind 的 emerald-500 / rose-500，不是界面令牌。 */
 const EMERALD = 'oklch(69.6% 0.17 162.48)'
 const ROSE = 'oklch(64.5% 0.246 16.439)'
 
 export interface ReviewDockPanelProps {
   readonly session: ReviewSession
   readonly workspaceName: string | null
-  /** `review.commit` 快捷键的请求序号：变了就打开提交菜单并把焦点交给提交信息。 */
   readonly commitRequest?: () => number
 }
 
-/* 比较基准菜单：原版六档里只有「未提交 / 已暂存」两条接了契约，其余置灰。 */
 const BASES = [
   { label: '上一轮', base: null },
   { label: '未提交', base: 'HEAD' as const, separatorBefore: true },
@@ -57,7 +40,6 @@ const BASES = [
   { label: '分支', base: null },
 ] as const
 
-/* 行尾变更徽章：只认 git 清单说的 status，不从加减数反推。 */
 const MARK_LABELS: Readonly<Record<string, string>> = {
   added: '新增',
   conflicted: '冲突',
@@ -73,9 +55,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
   const query = signal('')
   const collapsedFolders = signal<ReadonlySet<string>>(new Set())
   const openFiles = signal<ReadonlySet<string>>(new Set())
-  /* 树引导线只在这一栏悬停时亮（DOM 的 .review-tree:hover 抬 --file-tree-guide-opacity）。 */
   const treeHover = signal(false)
-  /* 变更文件树默认收起（review-store 的 treeOpen: false），由工具条那枚「变更文件树」开合。 */
   const treeOpen = signal(false)
 
   const all = () => session.files()
@@ -99,7 +79,6 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
 
   return (
     <View testID="review-dock" style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
-      {/* 工具条：比较基准 → 合计；右端四枚。 */}
       <View
         style={{
           height: TOOLBAR_HEIGHT,
@@ -144,7 +123,6 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
       )}
 
       <View style={{ flex: 1, minHeight: 0, flexDirection: 'row' }}>
-        {/* 变更区：卡列表。 */}
         <Scroll style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {all().length === 0 ? (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 40 }}>
@@ -171,7 +149,6 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
           )}
         </Scroll>
 
-        {/* 文件树：宽 240，左缘一条坞内线；收起时整列宽 0、内容被自己那一列裁掉。 */}
         <View
           testID="review-tree"
           onMouseEnter={() => treeHover.set(true)}
@@ -261,7 +238,6 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
   )
 }
 
-/* 比较基准下拉：h 24、px 8、圆角 md、12px 字；箭头 40% 不透明。 */
 function BaseMenu(props: { readonly session: ReviewSession }) {
   const picked = (): string => (props.session.base() === 'index' ? '已暂存' : '未提交')
   return (
@@ -307,7 +283,6 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
   )
 }
 
-/* 更多操作：刷新 / 三个显示开关 / 复制 git apply 命令（原版菜单同序）。 */
 function MoreMenu(props: { readonly session: ReviewSession }) {
   return (
     <AppMenu
@@ -352,10 +327,6 @@ function MoreMenu(props: { readonly session: ReviewSession }) {
   )
 }
 
-/*
- * 提交或推送：h 24、px 8、圆角 md、一圈 currentColor 15% 的框、12px 字；图标 60% 不透明。
- * 菜单里是提交信息 + 「包含未暂存的更改」+ 提交 / 提交并推送 / 推送三行（DOM 的 Commit）。
- */
 function CommitMenu(props: { readonly session: ReviewSession; readonly commitRequest?: () => number }) {
   const draft = signal('')
   const busy = signal(false)
@@ -460,7 +431,6 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
   )
 }
 
-/* 工具条右端那几枚：24 见方、圆角 md、静息六成、悬停铺坞悬停底并回到全不透明。 */
 function IconAction(props: {
   readonly icon: IconName
   readonly label: string
@@ -494,7 +464,6 @@ function IconAction(props: {
   )
 }
 
-/* 合计加减数：13px、tabular；色取 Tailwind 的 emerald-500 / rose-500（原版 Tally 的同一条）。 */
 function Tally(props: { readonly added: number; readonly removed: number; readonly dense?: boolean }) {
   const size = props.dense === true ? 11 : 13
   return (
@@ -513,7 +482,6 @@ function Note(props: { readonly children: string }) {
   )
 }
 
-/* 一张卡：卡头 28 高（mx 6、px 8、圆角 md）+ 展开后的 DiffView。 */
 function FileCard(props: {
   readonly file: ReviewFileView
   readonly open: boolean
@@ -526,11 +494,6 @@ function FileCard(props: {
   const hovering = signal(false)
   return (
     <View style={{ flexDirection: 'column' }}>
-      {/*
-       * 卡头钉在滚动口上缘：滚到哪张卡，哪张卡的文件名就停在工具条下面。
-       * 底色必须满宽且不透明 —— 只给内缩那一块垫底的话，两侧 6px 会漏出滚过去的增删底色
-       * （DOM 的 .review-card__head 是整宽，内层 .review-card__head-row 才 mx-1.5）。
-       */}
       <View style={{ position: 'sticky', top: 0, backgroundColor: color('background') }}>
         <View style={{ marginHorizontal: 6 }}>
           <View
@@ -610,7 +573,6 @@ function FileCard(props: {
   )
 }
 
-/* 「这一格空着」的条带：44 高、sunken 底、8c8c8c 字（深色 282828 / 9f9f9f）。 */
 function EmptyBand(props: { readonly children: string }) {
   return (
     <View
@@ -627,10 +589,6 @@ function EmptyBand(props: { readonly children: string }) {
   )
 }
 
-/*
- * 变更树：路径集 → 目录树行（单孩子目录并成一行），缩进 16 一档，文件比同级目录少缩一格。
- * 照 design-system 的 pathTreeRows 与 file-tree.tsx 的行几何。
- */
 interface TreeFile {
   readonly kind: 'file'
   readonly key: string
@@ -681,7 +639,6 @@ function walkTree(here: Branch, prefix: string, depth: number, collapsed: Readon
     let folder = child
     let label = name
     let key = prefix === '' ? name : `${prefix}/${name}`
-    /* 只有一子目录、又没有直属文件的目录段并成一行（稀疏路径集不并就是一长串单孩子目录）。 */
     while (folder.files.length === 0 && folder.folders.size === 1) {
       const only = folder.folders.entries().next().value
       if (only === undefined) break
@@ -819,7 +776,6 @@ function TreeRowView(props: {
   )
 }
 
-/* 变更徽章：13 见方、圆角 4；新增/未跟踪 U、删除 D（裸字母），其余方框里一个点。 */
 function ChangeMark(props: { readonly status: string }) {
   const letter = props.status === 'deleted' ? 'D' : props.status === 'added' || props.status === 'untracked' ? 'U' : ''
   const bare = letter !== ''
@@ -852,25 +808,18 @@ function ChangeMark(props: { readonly status: string }) {
   )
 }
 
-/* 右坞工具格那一条线：浅色是卡内线，深色换成跟字走的墨（与文件格同一对）。 */
 function dockRule(): string {
   return color('card-divider')
 }
 
-/*
- * 改写徽章的墨：原版是 review-pane.css 里的局部变量（浅色 #923b0f、深色 #ff8549），
- * 只服务这一处 13px 的小字，没进全局令牌表。这里按外观取同一个值。
- */
 function modifiedMarkInk(): string {
   return colorScheme() === 'dark' ? '#ff8549' : '#923b0f'
 }
 
-/* 树引导线：浅色 #f1f1f1、深色 #383838（file-tree.css 的两档实色，不用半透明墨 —— 相邻行叠起来会变亮）。 */
 function guideColor(): string {
   return colorScheme() === 'dark' ? '#383838' : '#f1f1f1'
 }
 
-/* 卡头悬停：浅色 #f1f2f2、深色 5% 白墨（review-pane.css 的 .review-card__head-row）。 */
 function headHover(): string {
   return colorScheme() === 'dark' ? 'color-mix(in srgb, #ffffff 5%, transparent)' : '#f1f2f2'
 }

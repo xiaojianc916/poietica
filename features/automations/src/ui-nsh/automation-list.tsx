@@ -11,18 +11,6 @@ import {
 import type { AutomationsSession } from './automations-session'
 import { AUTOMATION_TEMPLATES, type AutomationTemplateView, TEMPLATE_GLYPHS } from './templates'
 
-/*
- * 列表：照 `ui/automation-list.tsx` 与 `ui/template-gallery.tsx`。
- *
- *   空态   卡片 16 圆角 / 1px 线、上下 64、间距 20、居中一句 12 号 + 「创建定时任务」黑底胶囊
- *   工具条 mt-24、间距 8：筛选三档（选中 sidebar-accent）+ 右侧刷新钮 + 创建钮
- *   保持唤醒 mt-20、圆角 16、1px 线、5/20 内边距：Info + 12 号字 + 右侧开关
- *   组头   mt-24、12 号次要字「已创建任务」
- *   卡片   两列、间距 12；12 圆角、1px divider、card 底、4/14；标题 12/500 一行、提示两行、
- *          问题/派发各一行红字、计划行 12 号（暂停灰 / 运行绿）+ 「已运行 N 次」胶囊
- *   模板   mt-40、上边框、pt-32；组头 12 号；两列卡片同脸，悬停 popup-highlight
- */
-
 const STATUS_FILTERS = ['全部', '进行中', '已完成', '失败'] as const
 
 type StatusFilter = (typeof STATUS_FILTERS)[number]
@@ -174,10 +162,6 @@ function CreateButton(props: { readonly onPress: () => void }) {
   )
 }
 
-/*
- * 这一行目前只是界面：仓库里没有任何电源管理能力，开关切了不改变任何行为。
- * 与原版同一条注记 —— 接上真实的防休眠命令之前，别把它当成能用的开关。
- */
 function KeepAwakeRow() {
   const keepAwake = signal(false)
   return (
@@ -449,8 +433,6 @@ function ConfirmDelete(props: {
   )
 }
 
-/* ── 模板画廊 ─────────────────────────────────────────────────────────────────────────────── */
-
 function TemplateGallery(props: { readonly onPick: (template: AutomationTemplateView) => void }) {
   return (
     <View style={{ marginTop: 40, borderTopWidth: 1, borderTopColor: color('divider'), paddingTop: 32 }}>
@@ -499,7 +481,6 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
                 {template().description}
               </Text>
               <View style={{ flex: 1, minHeight: 0 }} />
-              {/* 计划行贴卡片底（原版 `mt-auto pt-2.5`）：两张卡说明长度不同时底边对齐。 */}
               <Text style={{ marginTop: 10, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
                 {describeSchedule(template().schedule)}
               </Text>

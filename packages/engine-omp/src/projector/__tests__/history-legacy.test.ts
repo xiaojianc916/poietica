@@ -3,13 +3,6 @@ import { type OmpMessage, projectHistoryPage } from '../history'
 import { sha256Hex } from '../media'
 import { assistant, assistantTexts, prompts, T0, toolCall, toolResult, user } from './fixtures/history'
 
-/*
- * 历史分页：契约里仍然成立的那几条在这里逐条钉：
- * 「没更早的了要如实说」「认不出的游标回空页而不是原地不动」「开窗只取最近几轮」
- * 「翻页必须严格更早」「附件不带没被引用的」。
- *
- * 分页不保存第二份正文，直接从 omp 的会话消息算。
- */
 describe('历史分页（legacy transcript-mirror.test.ts 的窗口语义）', () => {
   test('手上就是全部时如实说没有更早的', () => {
     const page = projectHistoryPage([user('hi', 0)], null)
@@ -36,7 +29,6 @@ describe('历史分页（legacy transcript-mirror.test.ts 的窗口语义）', (
       assistant('d', 31),
     ]
     const page = projectHistoryPage(messages, null, { pageSize: 2 })
-    // 屏幕先画眼下，更早的再翻
     expect(prompts(page)).toEqual(['三', '四'])
     expect(page.hasMoreOlder).toBe(true)
   })
@@ -59,7 +51,6 @@ describe('历史分页（legacy transcript-mirror.test.ts 的窗口语义）', (
     for (const item of earlier.items) {
       if (item.kind === 'turn') expect(item.ordinal).toBeLessThan(2)
     }
-    // 翻到最老那一页：不能再往回翻（不是原地不动，也不是死循环）
     expect(earlier.hasMoreOlder).toBe(false)
   })
 
@@ -83,12 +74,10 @@ describe('历史分页（legacy transcript-mirror.test.ts 的窗口语义）', (
       user('第二轮', 20),
       assistant('答', 30),
     ]
-    // 最新那一页只开第二轮：第一轮那张图不在页里
     const newest = projectHistoryPage(messages, null, { pageSize: 1 })
     expect(prompts(newest)).toEqual(['第二轮'])
     expect(newest.attachments).toEqual([])
 
-    // 翻回第一轮：图跟着它一起来
     const older = projectHistoryPage(messages, 't2')
     expect(prompts(older)).toEqual(['第一轮带图'])
     expect(older.attachments).toHaveLength(1)
@@ -96,13 +85,6 @@ describe('历史分页（legacy transcript-mirror.test.ts 的窗口语义）', (
   })
 })
 
-/*
- * 历史里的图片。
- *
- * 缘起是一个真实的缺口：omp 读会话文件时已把 blob 引用换回 base64 内联进消息正文，
- * 而投影只取文本块、图片块整块丢掉 —— 重开一条带图的会话，图全都不见了。像素就在手上，
- * 缺的只是把它交出去。判据是 url 源且带得出像素：界面按这一格直接画。
- */
 describe('历史里的图片（legacy history-images.test.ts）', () => {
   test('图片块变成一条能画的附件，裸 base64 拼成 data URL 而不是原样交出去', () => {
     const page = projectHistoryPage(
@@ -124,7 +106,6 @@ describe('历史里的图片（legacy history-images.test.ts）', () => {
       mediaType: 'image/png',
       source: { kind: 'blob', sha256: sha256Hex(Buffer.from('AAAA', 'base64')) },
     })
-    // 号里带上这条消息的时刻：两条各带一张图的用户消息不能撞号（撞了后一张会盖掉前一张）
     const second = projectHistoryPage(
       [
         {
@@ -201,13 +182,6 @@ describe('历史里的图片（legacy history-images.test.ts）', () => {
   })
 })
 
-/*
- * 技能轮。
- *
- * 技能以 role: 'custom' + customType: 'skill-prompt' + attribution: 'user' 进显示经过
- * （判据就是官方 pi-tui 的 isUserTurnInitiator 那一条）。两条事实都静默坏过：
- * chip 在重投影之后还在（origin.skillActivations），以及 SKILL.md 的整份正文不上屏。
- */
 describe('技能轮（legacy skill-turn.test.ts）', () => {
   const SKILL_BODY = '[IMPORTANT: User invoked the "ponytail" skill; follow its instructions. Full skill below.]'
   const skillMessage = (attribution?: string): OmpMessage => ({
@@ -243,12 +217,6 @@ describe('技能轮（legacy skill-turn.test.ts）', () => {
   })
 })
 
-/*
- * 压缩。缘由：上下文被压缩时屏幕上什么都不说。history 这一侧把压缩摘要铺成一行 marker，
- * 挂在发生时开着的那一轮后面（不开轮，审查 R-21）；号是 compaction-<轮>-<第几次>。
- * tokensBefore / cancelled 由 live 的开门关门事件产出、那一侧没有生产者（omp 的事件表与实现
- * 不一致），所以这里只钉历史真正带得出来的那几格。
- */
 describe('压缩标记（legacy compaction-events.test.ts）', () => {
   test('压缩那一条铺成一行 marker；第一句人话之前的归第 0 轮', () => {
     const page = projectHistoryPage(
@@ -258,7 +226,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     const markers = page.items.filter((item) => item.kind === 'marker')
     expect(markers).toHaveLength(1)
     expect(markers[0]).toMatchObject({ marker: 'compaction', markerId: 'compaction-0-1' })
-    // 压缩不占「一轮」：它后面那句人话就是第 1 轮，与增量那条路数的号一致
     expect(prompts(page)).toEqual(['问题'])
     expect(page.items.find((item) => item.kind === 'turn')).toMatchObject({ turnId: 't1' })
   })
@@ -298,18 +265,9 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
   })
 })
 
-/*
- * 插话在历史里的形态。
- *
- * 历史这条路不摆「认领账本」：分页直接从 omp 的会话消息算，Core 不保存第二份正文，
- * 所以判据变成：人说过的话一定开一轮、一定看得到，
- * 而 steer / followUp 折进上下文之后与普通提交没有分别。
- */
 describe('插话在历史里的形态（legacy interjection-layers.test.ts）', () => {
   test('折进上下文的插话是一句人话，自己开一轮', () => {
     const page = projectHistoryPage([user('第一轮', 0), assistant('答', 10), user('一句followUp', 20)], null)
-    // 历史这一路不摆第二份正文：人说的话在 turn.prompt 上（与 UI 同一个读法），
-    // 而「画成一句人话」那一格由实时那条路的 steeredFrame 出（见 interjection.test.ts）
     expect(prompts(page)).toEqual(['第一轮', '一句followUp'])
     const last = page.items.at(-1)
     expect(last?.kind === 'turn' && last.origin).toMatchObject({ kind: 'user' })

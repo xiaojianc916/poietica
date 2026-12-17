@@ -10,11 +10,6 @@ import { compatCronOf, defaultFields, parseCompatFields, ruleFromInterval } from
 import type { AutomationPatch, AutomationsService } from './service'
 import { isoIn, parseIsoWithOffset } from './time'
 
-/* 定时任务的 agent 工具，八张：options / list / runs / create / update / run / delete / report。时间一律是带时差的
- * ISO 8601，时区默认本机时区；可选值由 automation_options 一次给全，传错报中文错误并列出可选值；结果是 JSON 文本，
- * 同一份既给模型读也给对话里的工具卡片画；任务**运行中**只许 options / list / runs / report，不许建改删与手动运行，
- * 防止任务自我繁殖或改写自己。 */
-
 const POSTURE_TEXT: Readonly<Record<Posture, string>> = {
   ask: 'ask：每次改文件、跑命令都要用户批准（无人值守时会卡住等批准）',
   'auto-edit': 'auto-edit（默认）：工作区内改文件不问；跑命令等仍要批准',

@@ -55,8 +55,6 @@ const CATEGORIES = new Map<string, ToolClassification>([
 
 const DANGEROUS: readonly { readonly pattern: RegExp; readonly action: PolicyAction; readonly rule: string }[] = [
   {
-    /* 只有处在命令段首的 `format` 才是格式化磁盘：PowerShell 的 `Format-Table`、`docker --format`、
-       `git log --format=%h` 都是普通参数，按词边界匹配会把它们当成系统级破坏直接拒绝。 */
     pattern:
       /(?:^|[;&|\n]\s*)\s*(?:cmd(?:\.exe)?\s+\/c\s+|powershell(?:\.exe)?\s+-command\s+|pwsh\s+-command\s+)?["']?(?:format(?:\.com)?|diskpart|bcdedit)(?=\s|$)/im,
     action: 'deny',
@@ -71,7 +69,6 @@ const DANGEROUS: readonly { readonly pattern: RegExp; readonly action: PolicyAct
 const SAFE_COMMAND =
   /^\s*(ls|dir|pwd|cd|git\s+(status|diff|log|show|branch|rev-parse)|rg|grep|cat|type|Get-Content|Get-ChildItem|where|which)\b/i
 
-/** 未知工具按高风险处理：omp 新增工具不能绕过策略。 */
 export function classifyTool(name: string): ToolClassification {
   const bare = name.replace(/^mcp__.*/, 'mcp').replace(/^plugin__.*/, 'plugin')
   const held = CATEGORIES.get(bare)
@@ -85,7 +82,6 @@ export function evaluatePolicy(preset: PolicyPreset, toolName: string, context: 
   return evaluateClassification(preset, classifyTool(toolName), context)
 }
 
-/** 已知道分类时（产品工具按 spec.approval 映射）直接裁决，不再按名字查表。 */
 export function evaluateClassification(
   preset: PolicyPreset,
   classification: ToolClassification,
@@ -132,7 +128,6 @@ function writeDecision(
   if (preset === 'full-access') return decision('allow', 'preset.full_access', '完全访问')
   if (preset === 'ask') return decision('ask', 'preset.ask.write', '询问预设下写入要确认')
   const paths = context.paths ?? []
-  /* 没有显式路径（产品工具只报了「这是写」）：自动档也不能盲放，先问。 */
   if (paths.length === 0) return decision('ask', 'file.write.unknown_scope', '这次写入没有可判定的目标路径')
   const root = context.workspaceRoot
   if (root === undefined) return decision('ask', 'file.write.outside_workspace', '没有工作区根，无法确认写入范围')
@@ -144,13 +139,6 @@ function writeDecision(
   return decision('allow', 'file.write.workspace', '工作树内写入')
 }
 
-/*
- * 网络出口规则（§13.1 的「白名单 / 全部开放」；「关闭」一档随只读档在 2026-11-22 删除）。判定顺序是
- * 「目标能解析才谈得上规则 → 白名单先于预设放行」：命中白名单的立刻放行，命不中才回落到该档位的默认行为。
- * 真强制（经本地代理执行）还没做，所以这里只裁决、不拦截流量。
- *
- * 规则码是稳定契约：审批卡片与审计都按它分类，不要为了文案改它。
- */
 const NETWORK_HOSTS: Readonly<Record<PolicyPreset, readonly string[]>> = {
   ask: [],
   'auto-edit': [
@@ -167,10 +155,6 @@ const NETWORK_HOSTS: Readonly<Record<PolicyPreset, readonly string[]>> = {
   'full-access': [],
 }
 
-/**
- * 主机名是否命中一条白名单规则。支持三种写法：精确（`example.com`）、子域通配（`*.example.com`，含裸域）
- * 与裸后缀（`.example.com`）。匹配一律按小写、按标签边界 —— `evil-example.com` 不该命中 `example.com`。
- */
 export function hostMatches(rule: string, host: string): boolean {
   const target = host.toLowerCase()
   const pattern = rule.toLowerCase().trim()
@@ -187,11 +171,9 @@ export function hostMatches(rule: string, host: string): boolean {
   return target === pattern
 }
 
-/** 从目标里取主机名：不是合法 URL 就是 undefined（不猜、不把路径当主机）。 */
 export function hostOf(url: string): string | undefined {
   try {
     const parsed = new URL(url)
-    /* 只有 http(s) 是网络出口；file: / data: / chrome: 之类的目标没有主机，也不该由白名单放行 */
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined
     return parsed.hostname === '' ? undefined : parsed.hostname
   } catch {
@@ -205,7 +187,6 @@ function networkDecision(
   decision: (action: PolicyAction, rule: string, reason: string) => PolicyDecision,
 ): PolicyDecision {
   const target = context.url
-  /* 没有目标就退到原来的档位判断：产品工具只报了「这是网络」，没有可判定的主机 */
   if (target === undefined || target === '') {
     const action: PolicyAction = preset === 'full-access' ? 'allow' : 'ask'
     const rule = preset === 'full-access' ? 'preset.full_access' : 'preset.network_ask'

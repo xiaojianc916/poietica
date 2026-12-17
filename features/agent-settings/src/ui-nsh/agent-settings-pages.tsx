@@ -21,12 +21,6 @@ import type {
 } from './agent-settings-session'
 import { isVisible, type SettingLookup } from './conditions'
 
-/*
- * 记忆 / 个性化 / 电脑控制三页（照 agent-settings 的 AgentPage / CapabilitiesPage）。
- * 全部行都由 `agentSettings.catalog` 生成：只画归属本节、别处没有控件、条件成立的那几格；
- * 控件由 descriptor 的 type 决定，没有 per-setting 的表单代码。
- */
-
 export interface AgentSettingsPageProps {
   readonly session: AgentSettingsSession
   readonly section: 'memory' | 'persona'
@@ -142,17 +136,12 @@ export function CapabilitiesPage(props: CapabilitiesPageProps) {
   )
 }
 
-/** 目录里此刻的值，供条件判据读取（凭据类没有值）。 */
 function settingLookup(groups: readonly SettingGroupView[]): SettingLookup {
   const byPath = new Map<string, unknown>()
   for (const group of groups) for (const setting of group.settings) byPath.set(setting.path, setting.value)
   return (path) => byPath.get(path)
 }
 
-/**
- * 只留归属本页的格子（section）、别处没有控件的（!owned）、条件成立的。
- * 条件要用整份目录此刻的值，所以收的是整份目录而不是筛完的那一段；一组全被滤掉时整组不画。
- */
 function visibleGroups(
   groups: readonly SettingGroupView[],
   section: 'memory' | 'persona',
@@ -199,7 +188,6 @@ function SettingControl(props: {
   }
 }
 
-/* 下拉只画 label：上游的 description 是读设置的人才需要的长句，塞进每一行会把清单撑成半截话。 */
 function ChoiceControl(props: {
   readonly entry: SettingDescriptorView
   readonly choices: NonNullable<SettingDescriptorView['options']>
@@ -208,7 +196,6 @@ function ChoiceControl(props: {
   const current = () => textOf(props.entry.value)
   const options = () => {
     const labels = props.choices.map((choice) => ({ value: choice.value, label: choice.label }))
-    /* 此刻的值不在候选表里时（上游换了枚举值而配置还留着旧的），如实添进去再选中。 */
     if (current() === '' || labels.some((option) => option.value === current())) return labels
     return [...labels, { value: current(), label: current() }]
   }
@@ -235,7 +222,6 @@ function NumberControl(props: {
     draft.set(textOf(props.entry.value))
   })
 
-  /* 失焦与回车都提交；草稿空或没变时回到目录里的值（与原版同一条判据）。 */
   const commit = () => {
     const parsed = Number(draft())
     if (draft().trim() !== '' && Number.isFinite(parsed) && parsed !== props.entry.value) props.onChange(parsed)
@@ -256,7 +242,6 @@ function NumberControl(props: {
   )
 }
 
-/* 草稿只在本地，落盘只在一处（回车或失焦），空串一律当「没说」。 */
 function TextControl(props: {
   readonly entry: SettingDescriptorView
   readonly saving: boolean
@@ -297,7 +282,6 @@ function PlainTextControl(props: {
   )
 }
 
-/* 凭据永远是「只收新值」：不挂失焦（失焦多半是点去别处看看），占位符只说配过没有。 */
 function SecretControl(props: {
   readonly entry: SettingDescriptorView
   readonly saving: boolean
@@ -378,7 +362,6 @@ function ErrorState(props: { readonly message: string; readonly onRetry: () => v
   )
 }
 
-/* 目录已读到但有一次写失败：设置页的 `.settings-error` 是一条带边框的横幅。 */
 function ErrorBar(props: { readonly message: string }) {
   return (
     <View

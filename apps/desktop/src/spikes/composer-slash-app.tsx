@@ -8,8 +8,6 @@ import {
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 斜杠命令面板夹具：斜杠面板三阶段（命令 / 选项 / 参数）、键盘选择与加号面板让位。 */
-
 const COMMANDS: readonly ComposerCommand[] = [
   {
     name: 'compact',

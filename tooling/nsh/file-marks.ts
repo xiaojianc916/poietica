@@ -1,14 +1,3 @@
-/*
- * 文件类型图标资产生成（biome.json 认知复杂度例外：源码扫描与批处理是线性流程）：
- * 把 design-system 的 Material Icon Theme SVG（file-marks/*.svg）按 DPR 栅格化成 PNG data URI。
- *
- *   bun run tooling/nsh/file-marks.ts [--port 9333]
- *
- * 产物：packages/design-system/src/nsh/file-marks.generated.ts（id → 三档 data URI）。
- *
- * 同一条理由：nsh 的 resvg 在 16pt/DPR 1.5 下发虚，Chromium 预栅格化才零差；
- * 而且 nsh 只打包应用目录内的文件，跨包资产只能内嵌。
- */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -21,7 +10,6 @@ const PORT = (() => {
   return index === -1 ? 9333 : Number(Bun.argv[index + 1])
 })()
 
-/* 同三档：16 / 24 / 32 像素，由 FileTypeMark 按 pixelRatio 选。 */
 const VARIANTS = [
   ['', 16],
   ['@1.5x', 24],

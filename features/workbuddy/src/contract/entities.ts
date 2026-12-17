@@ -19,11 +19,8 @@ export const WorkBuddyUsageWindow = z.object({
   span: z.number().nullable(),
   models: z.array(z.string()).nullable(),
   refused: z.boolean(),
-  /** 这一格只是摆着看：另一格才决定账号停不停（套餐积分与额外积分是两格，同一时刻只有一格拦账号）。 */
   aside: z.boolean(),
-  /** 这一格里最早到期的那批积分数；null = 上游没给。 */
   runsOut: z.number().nullable(),
-  /** 扣不动这一格积分的模型 id（免费模型）；null = 上游没给。 */
   notModels: z.array(z.string()).nullable(),
 })
 export type WorkBuddyUsageWindow = z.infer<typeof WorkBuddyUsageWindow>
@@ -63,9 +60,7 @@ export const WorkBuddyAccount = z.object({
   checkedInToday: z.boolean(),
   checkin: WorkBuddyCheckin.nullable(),
   createdAt: z.number().int(),
-  /** 这个号还在冷却到什么时候（epoch ms）；0 = 没在休息。 */
   restUntil: z.number().int(),
-  /** 为什么在冷却（上游原话的结论，不是原文）；不在休息时为 null。 */
   restReason: z.string().nullable(),
 })
 export type WorkBuddyAccount = z.infer<typeof WorkBuddyAccount>
@@ -77,7 +72,6 @@ export const WorkBuddyProxy = z.object({
   enabled: z.boolean(),
   running: z.boolean(),
   port: z.number().int().nullable(),
-  /** 隐去口令的调试地址，只给界面看。 */
   endpoint: z.string().nullable(),
   providerId: z.string(),
   providerState: WorkBuddyProviderState,

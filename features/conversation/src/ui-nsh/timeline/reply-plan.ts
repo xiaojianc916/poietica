@@ -1,11 +1,5 @@
 import type { AssistantRow, NoticeRow, RetryRow, Row, TranscriptUsageJSON, TurnState } from './model'
 
-/*
- * 回复操作行（照 `ui/timeline/view/reply-actions.tsx` 与 presentation 的 repliesIn / speechFrom）：
- * 只有收口且末尾有正文答复的轮才有一条；分叉按轮号给引擎（keepTurns = turn.ordinal），
- * 会话还在跑或这一轮没落定时不能分叉，文案照原版。
- */
-
 export const FORK_UNAVAILABLE = '会话仍在运行或等待输入，暂不可分叉。'
 
 export interface TurnInfo {
@@ -36,7 +30,6 @@ function isAnswerRow(row: Row): boolean {
   return row.kind === 'user' || row.kind === 'seal' || row.kind === 'compaction' || row.kind === 'thinking'
 }
 
-/** 一轮末尾那段连续回答正文（跨多个 assistant 块按空行连接）；末尾不是答复时返回 null。 */
 export function replyTextOfTurn(rows: readonly Row[], turn: number): string | null {
   const held = rows.filter((row) => row.turn === turn && !isAnswerRow(row))
   let end = held.length - 1
@@ -84,7 +77,6 @@ export function replyPlansOf(
   return plans
 }
 
-/** 最后一轮（末段）才有常显的那条回复操作行；末轮没答复时谁都不钉。 */
 export function latestReplyTurn(plans: ReadonlyMap<number, ReplyPlan>, infos: readonly TurnInfo[]): number | null {
   let max = 0
   for (const info of infos) {
@@ -93,7 +85,6 @@ export function latestReplyTurn(plans: ReadonlyMap<number, ReplyPlan>, infos: re
   return max > 0 && plans.has(max) ? max : null
 }
 
-/** 末轮停下且以报错收尾（错误级报错在末行，或自动重试用尽）时，时间线尾部才出现「重试这一轮」。 */
 export function endsInError(rows: readonly Row[]): boolean {
   const last = rows.at(-1)
   if (last === undefined) return false

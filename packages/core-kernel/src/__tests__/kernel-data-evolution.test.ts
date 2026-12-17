@@ -6,15 +6,10 @@ import type { CoreModule, CoreModuleContext } from '../module'
 import { memoryLayout } from '../testing/memory-layout'
 import { alphaContract, handleAlpha, makeKernel } from './helpers'
 
-/*
- * ADR-004 在内核这一层的四条：迁移前备份（第一次启动不备份）、库比程序新 → 只读打开且写入报 kernel.data_read_only、
- * 迁移失败 → 整批回滚后只读打开、退役模块的表被清掉且 cleanup 只在真的清掉东西的那次跑。
- */
 const V1 = { version: 1, name: 'init', sql: 'CREATE TABLE alpha_notes (n INTEGER NOT NULL)' }
 const V2 = { version: 2, name: 'add-tag', sql: "ALTER TABLE alpha_notes ADD COLUMN tag TEXT NOT NULL DEFAULT ''" }
 const BROKEN = { version: 2, name: 'broken', sql: 'ALTER TABLE alpha_missing ADD COLUMN x TEXT' }
 
-/** alpha 模块：alpha.ping 往库里写一行（只读时这一下必然失败） */
 function notesModule(migrations: CoreModule['migrations']): CoreModule {
   return {
     id: 'alpha',
@@ -52,7 +47,6 @@ describe('内核：数据演进（ADR-004）', () => {
     expect(second.failed).toBe(false)
     expect(await second.client.call('alpha.ping', { n: 2 })).toEqual({ n: 2 })
     await second.dispose()
-    /* 备份只为失败路径存在：迁移成功就删，不留一份整库大小的副本 */
     expect(backupsIn(dir.path)).toEqual([])
     await dir.dispose()
   })
@@ -92,7 +86,6 @@ describe('内核：数据演进（ADR-004）', () => {
     expect(db.raw.query("SELECT version FROM kernel_migrations WHERE module = 'alpha'").get()).toEqual({ version: 1 })
     expect(db.raw.query('SELECT n FROM alpha_notes').all()).toEqual([{ n: 7 }])
     db.close()
-    /* 失败路径不删：这份是人工恢复点，形状与升级前一致 */
     const backups = backupsIn(dir.path)
     expect(backups).toHaveLength(1)
     const snap = openDatabase(`${memoryLayout(dir.path).dbBackupsDir}/${backups[0]}`, { readonly: true })

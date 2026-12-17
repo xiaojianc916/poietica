@@ -3,12 +3,6 @@ import { Text, View } from 'nsh'
 import type { LinkRow } from './model'
 import { ShimmerText } from './shimmer-text'
 
-/*
- * 一次断线卡片（照 `ui/timeline/view/link-card.tsx` + flow-row.css / tool-call.css 的行几何）：
- * 24 高一句话（Wifi 图标 + 状态句 + 展开箭头），点开在这一行下面显示原因正文；
- * 重连中（retrying）且会话在跑时标签带扫光。
- */
-
 function say(link: LinkRow['link']): { readonly line: string; readonly detail: string } {
   switch (link.state) {
     case 'retrying':

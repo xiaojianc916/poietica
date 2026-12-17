@@ -4,13 +4,6 @@ import { DiffView, TextView } from 'nsh/base'
 import { dockRule } from './files-dock'
 import type { FilesSession, TurnDiffView } from './files-session'
 
-/*
- * 右坞「文件预览」：开着的那个文件（与目录树是两个格，点文件时开成坞里的另一个标签）。
- *
- * 照 features/files/src/ui/viewer.tsx：头 32 高、px 10、下缘坞内细线 —— 文件类型字形 +
- * 路径（12px 等宽、七成）+ 右端「重新读取」24 见方；正文是只读的代码块（按扩展名着色）。
- */
-
 const HEADER_HEIGHT = 32
 const HEADER_ACTION = 24
 
@@ -108,7 +101,6 @@ export function FilesViewerPanel(props: FilesViewerPanelProps) {
   )
 }
 
-/* 一格回合改动（照旧 files/viewer.tsx 的 DiffView）：头 32 高（路径 + 第 N 轮/新建/删除 + 换行），正文 DiffView。 */
 function TurnDiffPanel(props: {
   readonly diff: () => TurnDiffView
   readonly wrap: { (): boolean; set: (value: boolean) => void }

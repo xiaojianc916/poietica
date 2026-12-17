@@ -8,36 +8,19 @@ import type { Logger } from '@poietica/foundation'
 import { overrideSetting, readSetting, type SettingsScope } from '../settings-access'
 import { GOAL_CONTINUATION_TYPE } from './prompt'
 
-/*
- * 目标模式的宿主职责（审查 R-11）。omp 把目标的持久生命周期放在 GoalRuntime 里，而宿主职责
- * （goal 工具在活动集里的去留、完成 / 放弃后的收尾、重开会话时把目标接回来、两轮之间自动续跑）
- * 各宿主自己写 —— Poietica 是第四个宿主，这一层补上这些职责。**不自己实现**判断，直接用 omp 的
- * RpcGoalController（与 `omp --mode rpc` 同一份代码），只在两处接线：
- * 1. 续跑那一轮要变成 Poietica 的一轮 —— 拦它交给 promptCustomMessage，先问 OmpSession 能不能开；
- * 2. 目标随一句话一起建 —— 建好之后第一轮必须是人的那一句，不能让控制器抢先开续跑轮（awaitingFirstTurn）。
- */
-
 const CONTINUATION_MODES_PATH = 'goal.continuationModes'
 const INTERACTIVE_CONTINUATION_MODE = 'interactive'
 
-/** OmpSession 这一边要接住的三件事 */
 export interface GoalTurnHooks {
-  /** 控制器要开一次续跑了。返回 false = 让位（Poietica 自己有一轮正在起步、或会话已关） */
   reserveContinuation(): boolean
-  /** 预留的续跑没有开出来（omp 没收下，或半路抛错）：放掉预留。error 为 null 表示只是没收下 */
   releaseContinuation(error: unknown): void
-  /** 控制器放弃了一次待开的续跑（等待期间某道闸关上了）：会话按需收成 idle */
   continuationDropped(): void
 }
 
 export interface GoalHost {
-  /** 每一条 omp 事件都先过它（必须先于 OmpSession 自己的收尾，见 handleOmpEvent） */
   observe(event: Record<string, unknown>): void
-  /** 有一次续跑已经决定、还没开出来：此刻会话不能报 idle */
   continuationPending(): boolean
-  /** 人按了停止：必须在 abort 之前调，被中断那一轮自己的 agent_end 才不会再排一次续跑 */
   stopForHostAbort(): void
-  /** 打开会话时接回会话文件里记着的目标；进行中的一律以「已暂停」接回 */
   reconcile(): Promise<void>
   create(objective: string): Promise<void>
   resume(): Promise<void>
@@ -45,11 +28,6 @@ export interface GoalHost {
   drop(): Promise<void>
 }
 
-/**
- * Poietica 是交互式宿主：用户的 `goal.continuationModes` 里有 `interactive`（omp 默认就有）时，
- * 给**本会话**加上 `rpc` 这一档 —— 控制器只认 `rpc`。只写本会话的 override 层，不落盘、不串会话。
- * 用户把 `interactive` 去掉了（明确不要自动续跑），就尊重它，不加。
- */
 export function allowGoalContinuation(scope: SettingsScope): void {
   const current = readSetting(scope, CONTINUATION_MODES_PATH)
   const modes = Array.isArray(current) ? current.filter((mode): mode is string => typeof mode === 'string') : []
@@ -58,13 +36,11 @@ export function allowGoalContinuation(scope: SettingsScope): void {
 }
 
 export function createGoalHost(input: {
-  /** omp 的 AgentSession（控制器要的那十几格它都有） */
   readonly session: RpcGoalSession
   readonly hooks: GoalTurnHooks
   readonly logger: Logger
 }): GoalHost {
   const { session, hooks, logger } = input
-  /** 刚由 Poietica 建好、还没跑过一轮：续跑一律让位给人的那一句 */
   let awaitingFirstTurn = false
 
   const prompt: RpcGoalSession['promptCustomMessage'] = async (message, options) => {
@@ -87,7 +63,6 @@ export function createGoalHost(input: {
   return {
     observe(event) {
       controller.observe(event as unknown as AgentSessionEvent)
-      /* omp 19 起 agent_end 只在 run 真正结束（没有东西能再续跑）时发一次；首轮算跑过了 */
       if (event.type === 'agent_end') awaitingFirstTurn = false
     },
     continuationPending: () => controller.continuationPending,
@@ -96,7 +71,6 @@ export function createGoalHost(input: {
       try {
         await controller.reconcile()
       } catch (error) {
-        // 接不回来只是没有目标：不能因此打不开这条对话
         logger.warn('goal reconcile failed', { event: 'goal.reconcile.failed', error })
       }
     },
@@ -119,12 +93,6 @@ export function createGoalHost(input: {
   }
 }
 
-/**
- * 交给控制器的会话：除 promptCustomMessage 之外一律**现读现调真会话**。
- *
- * 不能把值拷出来（isStreaming 这几格是 getter，拷一次就永远是那一刻的值），也不能把方法从
- * 会话上摘下来裸调（omp 的类方法读私有字段 `this.#…`，丢了接收者当场抛错）。
- */
 function controllerSessionOf(session: RpcGoalSession, prompt: RpcGoalSession['promptCustomMessage']): RpcGoalSession {
   return {
     get settings() {

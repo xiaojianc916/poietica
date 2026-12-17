@@ -34,10 +34,6 @@ function poolFor(opts: { clock: ReturnType<typeof fakeClock>; threads: string[] 
   return { pool, engine, opened, released, events }
 }
 
-/**
- * 可控的引擎包装（R-03 §4.1）：`openSession` 停在一个由测试手动 resolve 的 deferred 上，
- * 记录每条会话是否被 dispose、onOpened 收到哪些线程，以及所有打开过的 spec。
- */
 function controlledPool(opts: {
   clock: ReturnType<typeof fakeClock>
   script?: ScenarioScript
@@ -88,7 +84,6 @@ function controlledPool(opts: {
   }
 }
 
-/** 排空微任务：queueMicrotask 的换代释放链与 dispose 的 await 链都在这几拍里跑完 */
 async function flushMicrotasks(times = 16): Promise<void> {
   for (let i = 0; i < times; i++) await Promise.resolve()
 }
@@ -152,7 +147,6 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
       released = true
     })
     await flushMicrotasks()
-    // 打开还没落地：release 在等它收尾，会话还没被 dispose
     expect(released).toBe(false)
     expect(c.disposed).toHaveLength(0)
 
@@ -195,7 +189,6 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
     expect(c.pool.peek('t1')).toBe(session)
     expect(c.disposed).toHaveLength(0)
 
-    // 这一轮结束（idle）→ 旧代的会话在第一次空闲时被释放
     await session.cancel()
     await waitFor(() => c.released.includes('t1'), { message: '旧代会话没有在空闲时释放' })
     expect(c.pool.peek('t1')).toBeUndefined()
@@ -244,7 +237,6 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
     expect(c.pool.peek('t1')).toBeUndefined()
     expect(c.pool.isOpening('t1')).toBe(false)
 
-    // 半绑定的会话没有留在池里：下一次 acquire 会重新打开
     const again = c.pool.acquire('t1')
     const second = await c.resolveOpen(1)
     expect(await again).toBe(second)
@@ -283,7 +275,6 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
     await clock.advanceAsync(1)
     expect(busy.isBusy()).toBe(true)
 
-    // 塞满空闲位并越过上限：被挤出的只能是空闲的那条，忙的那条留在池里且没被 dispose
     for (let i = 1; i <= MAX_IDLE_SESSIONS + 2; i++) {
       const pending = c.pool.acquire(`idle-${i}`)
       await c.resolveOpen(i)
@@ -303,8 +294,6 @@ describe('CV-8 会话池：空闲上限与 TTL', () => {
       clock.advance(1)
       await pool.acquire(`t${i}`)
     }
-    // acquire 第 7 个时（keep=t7），空闲的有 t1..t6 共 6 个，不超上限；
-    // 再开一个才会挤掉最久未用的。
     clock.advance(1)
     await pool.acquire('t8')
     expect(released).toContain('t1')
@@ -335,8 +324,6 @@ describe('CV-8 会话池：空闲上限与 TTL', () => {
     await pool.acquire('busy')
     const busy = pool.peek('busy')!
     await busy.submit({ text: 'hi', images: [], files: [], skills: [], deliverAs: 'turn' })
-    // 一次推进跨越 TTL 与一个 sweep 周期：advanceAsync 在每个定时器之后让出微任务，
-    // 于是 sweep 里的 await release() 有机会跑完（advance 是同步的，Promise 链推不动）。
     await clock.advanceAsync(IDLE_TTL_MS + SWEEP_INTERVAL_MS + 1)
     await clock.advanceAsync(1)
     expect(released).toContain('idle')

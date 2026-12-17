@@ -27,24 +27,6 @@ import { type ComposerDraftRead, composerExtensions, insertPromptChip, readCompo
 import { type ComposerCommand, slashStateOf } from './slash-model'
 import { slashPaletteGroups } from './slash-palette'
 
-/*
- * 输入卡：RichEditor + 工具条 + 上下文栏。
- * 几何逐条照 DOM 版的 composer-frame.css / composer-actions.css / permission-picker.css /
- * session-controls.css / composer-palette.css：
- *
- *   卡     1px cp-edge 边、cp-radius（18）圆角、cp-input-surface 面、cp-input-lift 影、overflow hidden
- *   正文   cp-font-editor（14）字、cp-pad-top（16）上、cp-pad-x（16）左右、0 下；行高 = 14 × 1.625
- *   工具条 cp-pad-mid（8）上、cp-inset（10）左右下、cp-control-gap（6）间距
- *   加号   cp-pill（26）见方圆钮、悬停 cp-input-hover
- *   胶囊   cp-pill 高、cp-pill-lead（6）/cp-pill-trail（10）左右、cp-pill-gap（6）、13 号字
- *   发送   cp-control（32）圆、cp-accent 底、按下缩 0.96
- *   上下文栏 向上咽进一个 cp-radius、cp-shelf 底、上圆角归卡、下圆角归栏
- *
- * 按键：Enter 发送、Shift+Enter 换行（RichEditorPlugin.captureKeys 只报键名、认不得修饰键，
- * 所以 Enter 与 Shift+Enter 分开绑：Enter 交给 captureKeys，Shift+Enter 由 starterKit 自带的换行处理）。
- */
-
-/** 输入卡上待发送的一枚附件：只读程序号、名字、类别与体积（图片缩略图/正文记号留待后续）。 */
 export interface ComposerAttachment {
   readonly id: string
   readonly name: string
@@ -53,7 +35,6 @@ export interface ComposerAttachment {
   readonly previewData?: string
 }
 
-/** RichEditor onPasteFiles 交来的一枚文件：名字、MIME 与已读入的字节。 */
 export interface ComposerPastedFile {
   readonly name: string
   readonly mime: string
@@ -65,38 +46,22 @@ export interface ComposerProps {
   readonly placeholder?: string
   readonly running?: boolean
   readonly disabled?: boolean
-  /** 会话态没有「在哪跑」那一排（surface.css：入口态才画）。 */
   readonly showContext?: boolean
-  /** 这条输入属于哪条线程：换线程时把编辑器内容换成那一条的草稿。 */
   readonly threadId?: string | null
   readonly draft?: string
-  /** 外部改了草稿（例如浏览器拾取把评论写进来）时递增，让编辑器同步正文而不在打字中重置光标。 */
   readonly draftRevision?: () => number
-  /**
-   * 工具条那张控件表（模型 / 档位 / 批准方式 / 计划 / 目标）。
-   * **传取值函数**：组件只跑一次，值当 props 传进来会冻在首帧（Core 还没就绪时是空表）。
-   */
   readonly controls?: () => readonly SessionConfigControl[]
   readonly controlsPending?: () => boolean
   readonly onSelectControl?: (controlId: string, value: string) => void
-  /** 斜杠命令面：草稿是一行以 `/` 开头的字时，用它造命令/选项/参数面板。 */
   readonly slashCommands?: () => readonly ComposerCommand[]
-  /** `/context` 等命令请求打开上下文用量面板的序号。 */
   readonly contextOpenRequest?: () => number
-  /** `/model`、`/effort` 请求打开模型选择器及其页签的序号。 */
   readonly controlsOpenRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
-  /** 上下文用量：圆环与面板的读数（取值函数，同上）。 */
   readonly usage?: () => SessionUsageView | undefined
-  /** 项目选择：给了这张表就把上下文栏换成可点的项目菜单。 */
   readonly workspaces?: readonly { readonly id: string; readonly name: string }[]
   readonly activeWorkspaceId?: string | null
-  /** 当前分支（没有就不画那枚 chip；取值函数，同上）。 */
   readonly branch?: () => string | null
-  /** 本地分支表（分支弹层里那份名单；不给就只有当前这一条）。 */
   readonly branches?: () => readonly string[]
-  /** 加号面板的「技能」组（取值函数，同上）。 */
   readonly skills?: () => readonly PaletteSkill[]
-  /** 加号面板的「MCP」组（取值函数，同上）。 */
   readonly mcpServers?: () => readonly PaletteMcpServer[]
   readonly onSelectWorkspace?: (workspaceId: string) => void
   readonly onAddWorkspace?: () => void
@@ -105,26 +70,15 @@ export interface ComposerProps {
   readonly onSubmit?: (text: string, skills?: readonly string[]) => void
   readonly onStop?: () => void
   readonly onDraftChange?: (text: string) => void
-  /** 当前草稿挂着的附件（取值函数，同上）；有附件时正文可以为空也能发送。 */
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
   readonly onRemoveAttachment?: (attachmentId: string) => void
-  /** 在编辑器里粘贴了文件：交给上层入库到当前草稿；tooLarge 是超过 50 MB 的名字。 */
   readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
-  /** 从文件管理器拖入本地文件：拿到 file: URI 列表，由上层交 Core 导入。 */
   readonly onDropFiles?: (uris: readonly string[]) => void
-  /** 「聚焦输入框」命令的请求序号（取值函数）：变了就把光标交给编辑器。 */
   readonly focusRequest?: () => number
-  /**
-   * 工具条里「加号之后、批准方式之前」插一格：自动化编辑器把它的三档批准方式放这里
-   * （那三档的文案与弹层归 automations 功能，composer 不认识它）。
-   */
   readonly leading?: JSX.Element
-  /** 字段用法不画加号（原版自动化的指令栏 `attachments={false}`，没有往这一句里加东西的入口）。 */
   readonly addHidden?: boolean
-  /** 字段用法没有会话，也就不画上下文余量（原版自动化的指令栏只有批准方式与模型两格）。 */
   readonly gaugeHidden?: boolean
-  /** 字段用法不画发送键（自动化的指令栏，提交键是页头那颗）。 */
   readonly submitHidden?: boolean
 }
 
@@ -203,7 +157,6 @@ export function Composer(props: ComposerProps) {
     refreshSlashState()
   })
 
-  /* 外部写草稿（浏览器拾取元素）走修订号：只有修订号变了才换编辑器正文，打字时的 prop 回流不碰光标。 */
   let handledDraftRevision = props.draftRevision?.() ?? 0
   effect(() => {
     const revision = props.draftRevision?.() ?? 0
@@ -213,7 +166,6 @@ export function Composer(props: ComposerProps) {
     syncDraft()
   })
 
-  /* 快捷键 conversation.focusComposer：请求序号递增时让编辑器拿键盘焦点；首帧的 0 不动作。 */
   let handledFocus = 0
   effect(() => {
     const request = props.focusRequest?.() ?? 0
@@ -223,10 +175,6 @@ export function Composer(props: ComposerProps) {
     ref.focus()
   })
 
-  /*
-   * 换线程时换成那一条的草稿；同一条线程里不动编辑器 —— 受控内容会在打字途中把光标推回开头。
-   * 组件只跑一次，所以这里记着上一次的线程号。
-   */
   let mountedThread: string | null | undefined
   effect(() => {
     const thread = props.threadId ?? null
@@ -377,7 +325,6 @@ export function Composer(props: ComposerProps) {
       props.onAddAttachments?.()
       return
     }
-    /* 技能 / MCP 行：在正文里插一枚内联记号（字形 + 标签，技能进提交载荷的 skills，MCP 留 @mcp:<id> 文本）。 */
     if (row.id.startsWith('skill:')) {
       insertChipRow('skill', row.id.slice('skill:'.length))
       return
@@ -386,7 +333,6 @@ export function Composer(props: ComposerProps) {
       insertChipRow('mcp', row.id.slice('mcp:'.length))
       return
     }
-    /* 模式组的一行：点一下就是切换它（on / off）。 */
     const control = controls().find((candidate) => candidate.id === row.id)
     if (control === undefined) return
     props.onSelectControl?.(control.id, control.current === 'on' ? 'off' : 'on')
@@ -401,10 +347,6 @@ export function Composer(props: ComposerProps) {
   return (
     <View style={{ width: '100%' }}>
       <View style={{ position: 'relative', zIndex: 40 }}>
-        {/*
-         * 开合必须由 If 绑定：ComposerPalette 是普通组件，把 `open={paletteOpen()}` 当 props 传进去
-         * 只在首帧读一次（false），面板永远不出来。分组传取值函数，斜杠面板随草稿变化时行随之换。
-         */}
         <If when={paletteVisible()}>
           {() => (
             <ComposerPalette
@@ -548,24 +490,20 @@ export function Composer(props: ComposerProps) {
 
           {props.leading}
 
-          {/* 批准方式常显：按下发送前唯一还需人确认的事；同时是切换入口。 */}
           <PermissionPicker
             controls={controls}
             pending={pending}
             onSelect={(controlId, value) => props.onSelectControl?.(controlId, value)}
           />
 
-          {/* 选上的模式（计划 / 目标）留在工具条上：原版 ComposerChips 的胶囊，点一下退出。 */}
           <ModeChips controls={controls} onSelect={(controlId, value) => props.onSelectControl?.(controlId, value)} />
 
           <View style={{ flex: 1 }} />
 
-          {/* 上下文余量在模型选择器左侧：先说这条会话还装得下多少，再说这一句由谁来答。 */}
           {props.gaugeHidden === true ? null : (
             <ContextGauge usage={() => props.usage?.()} openRequest={props.contextOpenRequest} />
           )}
 
-          {/* 模型选择器挨着「发」：它说的正是这一句将被谁回答。 */}
           <ModelPicker
             controls={controls}
             pending={pending}
@@ -659,8 +597,6 @@ export function Composer(props: ComposerProps) {
   )
 }
 
-/* ── 发送键：四态只在这一处判定（停止 / 继续 / 发送 / 停止中）。 ─────────────────────────────── */
-
 function SubmitButton(props: { readonly active: boolean; readonly running: boolean; readonly onPress: () => void }) {
   return (
     <View
@@ -692,8 +628,6 @@ function SubmitButton(props: { readonly active: boolean; readonly running: boole
   )
 }
 
-/* ── 工具条圆钮（加号）：cp-pill 见方、悬停 cp-input-hover。 ───────────────────────────────── */
-
 function ToolButton(props: {
   readonly icon: Parameters<typeof Icon>[0]['name']
   readonly label: string
@@ -723,8 +657,6 @@ function ToolButton(props: {
     </View>
   )
 }
-
-/* ── 模式胶囊：计划 / 目标被选上后留在工具条上（原版 ComposerChips），点一下退出。 ─────────────── */
 
 function ModeChips(props: {
   readonly controls: () => readonly SessionConfigControl[]
@@ -762,8 +694,6 @@ function ModeChips(props: {
   )
 }
 
-/* ── 上下文栏：项目胶囊 + 分支 chip（与 DOM 版 composer-context 同一编排）。 ─────────────────── */
-
 function ContextBar(props: {
   readonly workspaceName: () => string | null
   readonly workspaces: () => readonly { readonly id: string; readonly name: string }[] | undefined
@@ -796,7 +726,6 @@ function ContextBar(props: {
         />
       )}
 
-      {/* 分支不是 git 仓库时整个不存在（上游不交 props 就不渲染）。 */}
       {props.branch() === null ? null : (
         <BranchPicker
           branch={props.branch() ?? ''}

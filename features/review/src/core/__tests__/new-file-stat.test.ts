@@ -7,9 +7,6 @@ import { createGit } from '@poietica/git'
 import { createTestLogger, tempDir } from '@poietica/test-kit'
 import { createReviewService } from '../service'
 
-/* 真实仓库走一遍新增文件：清单的 +N、补丁的 +N、解析出来的 +N 必须是同一个数。
- * 这是用户看到「新增几百行却显示 +0」那条链路的端到端判据。 */
-
 function hasGit(): boolean {
   try {
     execFileSync('git', ['--version'], { stdio: 'ignore' })
@@ -37,7 +34,6 @@ maybe('未跟踪文件跨流块：5000 行、无结尾换行，行数仍按整�
     git(cwd, ['add', 'seed.txt'])
     git(cwd, ['commit', '-q', '-m', 'init'])
 
-    /* 每行带中文与填充，整份约 300 KB：远超一次流的块大小，且行尾没有换行（末行也要算一行）。 */
     const lines = Array.from({ length: 5000 }, (_, index) => `第 ${index + 1} 行 ${'x'.repeat(40)}`)
     fs.writeFileSync(path.join(cwd, 'big.log'), lines.join('\n'))
 

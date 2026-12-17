@@ -1,5 +1,3 @@
-/* 扩展名 → MIME 的查表。legacy 的渲染层用浏览器的 File.type 拿 mime，而新架构里文件路径在 Core 侧，没有 File 对象可问，所以这张表
- * 是必需的一格。内容嗅探不做：附件是用户自己选的文件，扩展名就是他的意思表示。 */
 const TABLE: Readonly<Record<string, string>> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -58,7 +56,6 @@ const TABLE: Readonly<Record<string, string>> = {
 
 export const DEFAULT_MIME = 'application/octet-stream'
 
-/** 未知一律 application/octet-stream */
 export function mimeOf(name: string): string {
   const dot = name.lastIndexOf('.')
   if (dot < 0 || dot === name.length - 1) return DEFAULT_MIME
@@ -66,7 +63,6 @@ export function mimeOf(name: string): string {
   return TABLE[ext] ?? DEFAULT_MIME
 }
 
-/** 图片走图片的展示路径，其余都是文件。 */
 export function kindOf(mime: string): 'image' | 'file' {
   return mime.startsWith('image/') ? 'image' : 'file'
 }

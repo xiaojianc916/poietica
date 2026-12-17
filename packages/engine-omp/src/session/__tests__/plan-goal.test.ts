@@ -14,23 +14,10 @@ import {
   settlePlanProposal,
 } from '../plan-goal'
 
-/*
- * 计划模式与目标模式的接线（04 §2.4 / §3.11、12 §7.7 / §8.5；
- * 产品负责人 2026-10-07 定稿的四档答复与四条目标路径）。
- *
- * 被测对象是 `plan-goal.ts` 那两个纯接线函数：会话用手工搭的假对象，
- * 不起进程、不碰磁盘。判据是「往上调了哪几个方法、顺序对不对、交回去什么」。
- */
-
-/**
- * 可用性的假读数：这两档的**取值**本身是 omp 的设置（真值由 `ports/__tests__/settings*`
- * 与一致性套件覆盖），这一份只负责「关掉时抛哪个码」这一段判断。
- */
 function availabilityOf(plan: boolean, goal: boolean): () => { plan: boolean; goal: boolean } {
   return () => ({ plan, goal })
 }
 
-/** 这两个函数在可用性通过后不再读设置，所以根可以是空壳 —— 不传根就不碰 omp 注册表 */
 const ROOT = undefined as unknown as SettingsScope
 
 interface PlanHarness {
@@ -96,18 +83,15 @@ describe('计划模式：进 / 出与工具集', () => {
       planTools: undefined,
       onProposal: async () => 'proposal',
     })
-    // 次序是硬要求：状态先落，工具集后改
     expect(h.calls[0]).toBe('setPlanModeState:on')
     expect(h.calls.indexOf('setPlanModeState:on')).toBeLessThan(
       h.calls.findIndex((c) => c.startsWith('setActiveTools')),
     )
-    // 只读组 + write；三个「先别动手」的工具一个不留
     expect(h.tools).toContain('read')
     expect(h.tools).toContain('write')
     expect(h.tools).not.toContain('bash')
     expect(h.tools).not.toContain('eval')
     expect(h.tools).not.toContain('task')
-    // 处理器装上、进模式前那份工具集被记下
     expect(h.proposalHandler).not.toBeNull()
     expect(next.planTools).toEqual(['read', 'write', 'bash', 'eval', 'task', 'goal'])
   })
@@ -166,7 +150,6 @@ describe('计划模式：进 / 出与工具集', () => {
       onProposal: async () => 'proposal',
     }).catch((e: unknown) => e)
     expect((error as AppError).code).toBe(EngineErrorCode.planUnavailable)
-    // 拒绝得干净：一个状态都没动
     expect(h.calls).toEqual([])
   })
 })
@@ -201,7 +184,6 @@ describe('计划提交：四档答复', () => {
     })
     expect(handled.approved).toBe(false)
     expect(textOf(handled.result)).toBe(planRevisionText('local://x-plan.md', '补上回滚方案'))
-    // 留在计划模式里：出模式等于告诉模型可以动手了
     expect(h.planState?.enabled).toBe(true)
     expect(h.referencePaths).toEqual([])
   })
@@ -215,7 +197,6 @@ describe('计划提交：四档答复', () => {
       markdown: '# 计划正文',
       outcome: { decision: 'revise', feedback: '补上回滚方案' },
     })
-    // 模式没退，只有路径换了 —— workflow 这些格原样留着
     expect(h.planState).toEqual({
       enabled: true,
       planFilePath: 'local://x-plan.md',
@@ -267,18 +248,12 @@ describe('计划提交：四档答复', () => {
 interface GoalHarness {
   readonly session: GoalCapableSession
   readonly host: GoalHostActions
-  /** 宿主动作与 runtime 调用，按发生次序；setGoalModeState(undefined) 记成 'clear' */
   readonly calls: string[]
   goalState: unknown
   planMode: boolean
   streaming: boolean
 }
 
-/**
- * 目标那一面的假会话 + 假宿主（审查 R-11）。宿主四个动作只记账、照 omp 的样子改状态 ——
- * 它们背后的真逻辑（RpcGoalController）由 goal-actions.test.ts / goal-continuation.test.ts 用 omp 真代码覆盖；
- * 这里只钉 plan-goal 自己的判断：预检、走哪一条路、残留先清。
- */
 function goalHarness(): GoalHarness {
   const calls: string[] = []
   const h: GoalHarness = {
@@ -443,7 +418,6 @@ describe('目标模式：四条路径 + 预检（R-11：建 / 续 / 停 / 弃走
   })
 })
 
-/** 工具结果里的正文（判断文案用） */
 function textOf(result: { readonly content: unknown }): string {
   const content = result.content
   if (!Array.isArray(content)) return ''

@@ -10,25 +10,10 @@ import {
 } from '@poietica/design-system/nsh'
 import { signal, Text, View } from 'nsh'
 
-/*
- * 侧栏底部的帮助菜单（照 workbench/parts/sidebar-footer.tsx 的 HelpMenu 逐条）。
- *
- * 四行、两组、一条分隔线：项目文档 / 检查更新 / GitHub ─ 开发者工具。
- * 卡面 160 宽（原版 min-w-40）、内边距 4、行 28 高起（min-h-7）、圆角 4（原版 rounded-sm）、
- * 分隔线 0.5 通栏到卡边（原版 -mx-1 抹掉卡面那 4px 内边距）。
- * 触发器 28 见方、圆角 md、静息 ink-muted、悬停铺 sidebar-accent 并提亮到 foreground。
- *
- * 更新那一行只负责**发起**：结果由横幅报（菜单一关就卸载，结果留在这里等于没报）。
- * 点完菜单不收起（原版 closeOnClick={false}），那一枚转着的字形就在原地说「正在检查」。
- */
-
-/** 「检查更新」七档（照 update contract 的 phase，外加 idle / disabled）。 */
 export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'disabled' | 'error'
 
 export interface HelpMenuProps {
-  /** 项目文档地址（config/default.json 的 docsUrl）。 */
   readonly docsUrl: string
-  /** 仓库地址（config/default.json 的 repositoryUrl）。 */
   readonly repositoryUrl: string
   readonly updatePhase: () => UpdatePhase
   readonly onCheckUpdate: () => void
@@ -37,11 +22,9 @@ export interface HelpMenuProps {
 }
 
 const HEADER_BUTTON = 28
-/* 菜单行：14 号字、行高 1.625 = 22.75（原版 text-sm leading-relaxed）。 */
 const ROW_FONT = 14
 const ROW_LINE = 22.75
 
-/** 那一行的读屏提示（原版 update-row.tsx 的 hintOf）。 */
 function hintOf(phase: UpdatePhase): string {
   switch (phase) {
     case 'checking':
@@ -68,8 +51,6 @@ export function HelpMenu(props: HelpMenuProps) {
       placement="top"
       align="end"
       offset={4}
-      /* 卡宽 160（原版 min-w-40 = 10rem）：minWidth 也要给，通用那一副脸的 168 会顶住 width。
-       * border-box：原版那 160 含 1px 边线，content-box 会多出两像素。 */
       popupStyle={{ width: 160, minWidth: 160, maxWidth: 160, boxSizing: 'border-box' }}
       trigger={
         <View
@@ -137,7 +118,6 @@ export function HelpMenu(props: HelpMenuProps) {
         </Text>
       </AppMenuItem>
 
-      {/* 原版 -mx-1：分隔线抹掉卡面那 4px 内边距，横贯整卡。 */}
       <AppMenuSeparator style={{ marginHorizontal: -4 }} />
 
       <AppMenuItem

@@ -3,12 +3,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 时间线链接卡与迷你地图夹具：真实 ThreadSession + 假 Core。
- * 对话有四轮目录 t1..t4，初始页只载入 t3、t4（hasMoreOlder）；点 minimap 冷条目 t1 会发 timeline.page(throughTurnId=t1)。
- * t3 里带两条连接状态帧（retrying / recovered），点击展开原因。
- */
-
 const THREAD = 'minimap-link-thread'
 
 const OUTLINE = [

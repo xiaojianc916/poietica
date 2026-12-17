@@ -5,10 +5,6 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { cruise, type IConfiguration, type ICruiseResult } from 'dependency-cruiser'
 
-/*
- * depcruise 配置的**自检**。`exclude` 与 `doNotFollow` 的分工写错会让规则静默失效：
- * exclude 只收我们自己的构建产物，外部包必须走 doNotFollow（节点仍在图里，针对它的规则照常判定）。
- */
 const CONFIG = path.resolve(import.meta.dir, '../config.cjs')
 
 interface Options {
@@ -111,7 +107,6 @@ describe('depcruise 配置的自检', () => {
   })
 })
 
-/* 空间边界必须双向约束：包不能反向认识应用装配与工具链。 */
 describe('装配方向', () => {
   test('真实解析：packages 不得依赖 apps / tooling', async () => {
     const result = await cruiseFixture('packages', {

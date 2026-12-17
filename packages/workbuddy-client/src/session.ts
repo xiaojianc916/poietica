@@ -15,17 +15,14 @@ import type {
 
 const OAUTH_METHOD = /browser/i
 
-/** 上游插件的返回值是动态 JSON：只收非数组的对象。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** 插件 config() 填出来的那一份目录：provider.<id>.models 是静态表。 */
 interface PluginConfig {
   provider?: Record<string, { models?: Record<string, ModelConfigShape> }>
 }
 
-/** 静态表里一个模型的声明（configModels 写出来的形状）。 */
 interface ModelConfigShape {
   name?: string
   limit?: { context?: number; output?: number }
@@ -160,7 +157,6 @@ async function pluginFor(store: AuthStore): Promise<Plugin> {
   return await WorkBuddyAuthPlugin({ client: store })
 }
 
-/** 浏览器登录：插件自己轮询；调用方把 url 交给系统浏览器，再等 callback。 */
 export async function startBrowserSignIn(): Promise<WorkBuddySignIn> {
   const plugin = await pluginFor({})
   const method = plugin.auth.methods.find((item) => item.type === 'oauth' && OAUTH_METHOD.test(item.label))
@@ -188,22 +184,14 @@ function liveOf(items: readonly ModelItem[], fallback: readonly WorkBuddyModel[]
     return {
       id: item.id,
       name: item.name ?? item.id,
-      /* 上游没给上下文就退回静态表那一格；两处都没有才是 null（读不到就不编造）。 */
       contextWindow: item.context ?? known?.contextWindow ?? null,
       reasoning: (item.efforts?.length ?? 0) > 0 || known?.reasoning === true,
       vision: item.images === true || known?.vision === true,
-      /* 两条协议并存：Claude 系走 Messages，其余走 chat。omp 那侧仍只挂 chat（见 service）。 */
       api: item.api === 'messages' ? 'messages' : 'chat',
     }
   })
 }
 
-/**
- * 模型目录。给了账号就问上游自己的表（/v3/config 的 cli agent，企业号还含 custom: 模型）；
- * 没给、或上游没答上来，就用插件里那份静态表。
- *
- * 只增不猜：实时表读不回来时原样退回静态表 —— 一份读不到的目录比一份旧的更糟。
- */
 export async function listModels(auth?: WorkBuddyCredentials): Promise<readonly WorkBuddyModel[]> {
   const plugin = await pluginFor({})
   const config: PluginConfig = {}
@@ -217,18 +205,12 @@ export async function listModels(auth?: WorkBuddyCredentials): Promise<readonly 
   } catch {
     return declared
   }
-  /*
-   * 插件读不到上游时把自己那份静态表交回来（甚至什么都没有），两者都不算「实时目录」：
-   * 那时直接用上面那份 declared，免得同一份表被当成上游答案。
-   */
   if (!isRecord(live)) return declared
-  /* provider.models 以 id 为键；itemOf 从那一行里取回几格，id 由键兜底。 */
   const items: ModelItem[] = Object.entries(live).map(([id, info]) => itemOf(info, id) ?? { id })
   if (items.length === 0) return declared
   return liveOf(items, declared)
 }
 
-/** 建立一个账号的通道。插件刷新 token 时经 hooks.onUpdate 交回宿主。 */
 export async function createSession(
   credentials: WorkBuddyCredentials,
   hooks: WorkBuddySessionHooks,
@@ -241,7 +223,6 @@ export async function createSession(
         await hooks.onUpdate(current)
       },
     },
-    /* 续期结果三次都存不下时，插件留一行日志：下一次使用会再存（0.2.52） */
     app: {
       log(input) {
         hooks.onLog?.(input.body)
@@ -257,10 +238,6 @@ export async function createSession(
   const send = loader.fetch
 
   return {
-    /*
-     * 取消要一路传到上游：插件只认 init.signal（它把 Request 拆成 url / headers / body 三次用，
-     * Request 自己的 signal 没人接管）。请求体仍交给插件从 Request 里读，这里只补 signal。
-     */
     fetch: (request) => send(request, { signal: request.signal }),
     async usage() {
       try {

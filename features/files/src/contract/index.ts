@@ -7,11 +7,9 @@ export * from './entities'
 export { filesErrors } from './errors'
 export { imageMimeOf, workspaceFileUrl } from './media'
 
-/** 图片字节走资源协议：poietica-asset://workspace-file/<workspaceId>/<相对路径的各段>?v=<mtimeMs>（Host 侧校验，见 host/）。 */
 export const WORKSPACE_FILE_ASSET_HOST = 'workspace-file'
 
 const workspaceId = z.string().min(1)
-/* 相对工作区根，或写在正文里的绝对路径：Core 负责解析并校验它落在工作区之内（含符号链接）。 */
 const anyPath = z.string().max(4096)
 
 export const filesContract = defineContract({

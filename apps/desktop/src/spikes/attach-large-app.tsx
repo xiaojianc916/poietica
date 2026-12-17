@@ -2,7 +2,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import { AppData } from '../app-data'
 
-/* 大附件导入夹具：真实 AppData + 真实 Core。2 MB 的 PNG 字节（base64 约 2.7 MB）曾撞 nsh stdin 1 MiB 队列。 */
 function AttachLargeApp() {
   const data = new AppData(`${process.dataDir}\\attach-large-data`)
   const outcome = signal('等待')

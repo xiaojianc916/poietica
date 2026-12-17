@@ -27,15 +27,13 @@ export interface RequestOptions {
 }
 
 export interface RpcPeerOptions {
-  readonly name: string // 日志用，例如 'ui'、'host→core'、'core'
+  readonly name: string
   readonly transport: Transport
   readonly logger: Logger
-  readonly onRequest?: RequestHandler // 未提供：一律回 method_not_found
+  readonly onRequest?: RequestHandler
   readonly onNotification?: NotificationHandler
-  readonly defaultTimeoutMs?: number // 默认 30_000
-  /** 本地排障用：debug 记录里带上请求/通知的原始 params（默认只记方法、号与耗时） */
+  readonly defaultTimeoutMs?: number
   readonly tracePayloads?: boolean
-  /** 流式通知很密：默认不逐条记 debug，只有本地排障时打开 */
   readonly traceNotifications?: boolean
 }
 
@@ -56,7 +54,6 @@ export class RpcPeer implements Disposable {
   private readonly subs: Disposable[]
   private readonly tracePayloads: boolean
   private readonly traceNotifications: boolean
-  /** 通知处理器的抛错按方法去重：一类通知坏了不该按条数刷日志 */
   private readonly notificationFailures = new Map<string, number>()
 
   constructor(private readonly o: RpcPeerOptions) {
@@ -181,7 +178,6 @@ export class RpcPeer implements Disposable {
 
   private receiveNotification(m: NotificationMessage): void {
     if (m.method === CANCEL_METHOD) {
-      /* Host 上来自 Core 的载荷是 RawJson（frame-bytes.ts），取值要经过 jsonValue */
       this.inbound.get((jsonValue(m.params) as { id: RpcId } | undefined)?.id ?? -1)?.abort()
       return
     }
@@ -227,11 +223,6 @@ export class RpcPeer implements Disposable {
       })
     } catch (e) {
       const err = ac.signal.aborted ? new AppError(SystemErrorCode.cancelled, '请求已取消') : toAppError(e)
-      /*
-       * 非 AppError 一律折成 kernel.internal（铁律 5 的兜底）。折的过程会换掉 Error 实例，
-       * 原始 stack 因此必须在这里留下来 —— 否则「handler 里到底哪一行写的裸 Error」就查不到了。
-       * 单请求失败不影响连接，按可恢复异常记 warn；error 只留给进程级不可恢复错误。
-       */
       if (err.code === SystemErrorCode.internal) {
         this.o.logger.warn('request failed', {
           event: 'rpc.request_failed',

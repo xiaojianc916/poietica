@@ -3,11 +3,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 时间线状态行夹具：真实 ThreadSession + 假 Core。一页里放压缩标记、自动重试帧、错误/告警提示帧，
- * 顶部按钮推进量（重试失败/恢复、压缩开始/收尾），验证原地改写与恢复后撤掉。
- */
-
 const THREAD = 'status-thread'
 
 function basePage() {

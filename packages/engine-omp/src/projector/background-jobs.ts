@@ -1,14 +1,6 @@
 import type { AgentEvent, TranscriptTask } from '@poietica/agent-model'
 import { taskEvent } from './events'
 
-/*
- * omp 的后台作业（AsyncJobManager：`bash` 后台命令、`eval` 后台单元）→ transcript 的 task 行（kind shell / tool，detached）。
- * omp 不为作业的变化发事件，能拿到的是 `session.getAsyncJobSnapshot()`（与 omp 自己的状态栏、/jobs 面板同一份），
- * 所以这里是**按快照对账**：调用方定时 / 在收口点取一次交进来，结果真的变了才发 op（与 SubagentLedger 同一去重口径）。
- * `task` 类作业是后台子代理，归「智能体」那一节（SubagentLedger），这里不列，否则同一个子代理出现两次。
- */
-
-/** 快照里的一项（omp AsyncJobSnapshotItem 的结构收窄；认不出的格当缺席） */
 export interface AsyncJobRow {
   readonly id: string
   readonly type: string
@@ -19,14 +11,12 @@ export interface AsyncJobRow {
   readonly endTime?: number
 }
 
-/** task 行号加前缀：作业号与子代理号是两套命名，前缀保证两张表的行永不互相覆盖 */
 const JOB_TASK_PREFIX = 'job:'
 
 export function jobTaskId(jobId: string): string {
   return JOB_TASK_PREFIX + jobId
 }
 
-/** task 行号 → omp 的作业号；不是作业行（例如子代理行）交 null */
 export function jobIdOf(taskId: string): string | null {
   return taskId.startsWith(JOB_TASK_PREFIX) && taskId.length > JOB_TASK_PREFIX.length
     ? taskId.slice(JOB_TASK_PREFIX.length)
@@ -36,11 +26,9 @@ export function jobIdOf(taskId: string): string | null {
 function kindOf(type: string): TranscriptTask['kind'] | null {
   if (type === 'bash') return 'shell'
   if (type === 'eval') return 'tool'
-  /* task = 后台子代理（见头注）；将来的新类型先不列，宁缺不错 */
   return null
 }
 
-/** omp 四档 → TaskState：cancelled 是「被停了」，落 killed（与子代理的 aborted 同一个落点） */
 function stateOf(status: string): TranscriptTask['state'] | null {
   switch (status) {
     case 'running':
@@ -87,10 +75,6 @@ function rowOf(entry: unknown): AsyncJobRow | null {
   }
 }
 
-/**
- * 作业账：作业号 → 那一行 task。快照只保留最近几条已结作业（omp 有保留期），**从快照里消失不等于没发生过** ——
- * 已经上过屏的行留着（终态不再改）；还在跑就消失的（会话重开、作业被逐出）标 lost，不让它在面板上永远转圈。
- */
 export class BackgroundJobLedger {
   private readonly tasksById = new Map<string, TranscriptTask>()
 
@@ -120,7 +104,6 @@ export class BackgroundJobLedger {
     return ops
   }
 
-  /** 一行作业 → 任务行；认不出的、本轮已见过的、已到终态的交回 null（seen 在这里记账）。 */
   private taskOf(row: AsyncJobRow, seen: Set<string>): TranscriptTask | null {
     const kind = kindOf(row.type)
     const state = stateOf(row.status)
@@ -129,7 +112,6 @@ export class BackgroundJobLedger {
     if (seen.has(taskId)) return null
     seen.add(taskId)
     const previous = this.tasksById.get(taskId)
-    /* 终态不再改：omp 的 recent 表会把同一条已结作业一直报下去 */
     if (previous !== undefined && previous.state !== 'running') return null
     return {
       taskId,

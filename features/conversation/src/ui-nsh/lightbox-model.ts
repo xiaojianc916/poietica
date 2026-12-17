@@ -1,9 +1,3 @@
-/*
- * 图片灯箱的纯模型：正文文档里的图片收集、灯箱几何、缩放与平移换算。
- * 口径照原版 yet-another-react-lightbox（Zoom + Counter 插件）：1 倍为适应窗口、
- * 最大放大到 4 倍源像素、滚轮/双击/按钮围绕指针对准缩放、偏移夹在图片溢出范围内。
- */
-
 export interface LightboxImage {
   readonly src: string
   readonly alt?: string
@@ -207,7 +201,6 @@ function jpegSize(bytes: Uint8Array): LightboxSize | null {
   return null
 }
 
-/** 从 data:image 头读出图片像素尺寸（首次解码前的占位与无头测试用；拿不到交回 null，等 Image.onLoad）。 */
 export function imageSizeFromSrc(src: string): LightboxSize | null {
   const match = /^data:image\/([a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(src)
   if (match === null) return null
@@ -219,7 +212,6 @@ export function imageSizeFromSrc(src: string): LightboxSize | null {
   return null
 }
 
-/** 从 `TextView.parse` 的文档树按阅读顺序收集全部图片（含列表、引用、表格与脚注）。 */
 export function imagesOfDocument(document: unknown): readonly LightboxImage[] {
   const out: LightboxImage[] = []
   const doc = recordOf(document)
@@ -234,7 +226,6 @@ export function imagesOfDocument(document: unknown): readonly LightboxImage[] {
   return out
 }
 
-/** 图片在窗口内的留白：原版 carousel.padding = 8%。 */
 export function lightboxPadding(viewport: LightboxSize): number {
   return Math.min(viewport.width, viewport.height) * SLIDE_PADDING_RATIO
 }
@@ -247,7 +238,6 @@ export function lightboxArea(viewport: LightboxSize): LightboxSize {
   }
 }
 
-/** 1 倍显示尺寸：等比缩进内容区，不放大到源尺寸以上（与原版 max-width/max-height 同口径）。 */
 export function fitImageRect(natural: LightboxSize | null, area: LightboxSize): LightboxSize {
   if (natural === null || natural.width <= 0 || natural.height <= 0) return { width: 0, height: 0 }
   if (area.width <= 0 || area.height <= 0) return { width: 0, height: 0 }
@@ -255,7 +245,6 @@ export function fitImageRect(natural: LightboxSize | null, area: LightboxSize): 
   return { width: natural.width * scale, height: natural.height * scale }
 }
 
-/** 最大缩放：源像素最多铺到 4 倍屏幕点（原版 maxZoomPixelRatio = 4）。 */
 export function maxZoomOf(natural: LightboxSize | null, fitted: LightboxSize): number {
   if (natural === null || natural.width <= 0 || natural.height <= 0 || fitted.width <= 0 || fitted.height <= 0) {
     return 1
@@ -288,7 +277,6 @@ function nonZero(value: number): number {
   return value === 0 ? 0 : value
 }
 
-/** 偏移夹在「图片放大后的溢出不超过窗口」的范围；偏移存的是缩放前单位，视觉位移要乘 zoom。 */
 export function clampOffsets(
   offsets: LightboxOffsets,
   zoom: number,
@@ -303,7 +291,6 @@ export function clampOffsets(
   }
 }
 
-/** 以容器中心为原点的指针位置为准缩放：指针下的那一点保持不动（与原版 changeOffsets 公式一致）。 */
 export function zoomAtPoint(
   state: LightboxZoomState,
   targetZoom: number,
@@ -343,7 +330,6 @@ export function zoomOut(
   return zoomAtPoint(state, target, { x: 0, y: 0 }, image, viewport, maxZoom)
 }
 
-/** 滚轮缩放：每 100 点滚动约 2 倍，单次不超过 2 倍（原版 scaleZoom 公式）。 */
 export function wheelZoomFactor(delta: number, factor: number = WHEEL_ZOOM_DISTANCE_FACTOR): number {
   return Math.min(1 + Math.abs(delta / factor), WHEEL_ZOOM_CLAMP) ** Math.sign(delta)
 }
@@ -362,7 +348,6 @@ export function wheelZoom(
   return zoomAtPoint(state, state.zoom * wheelZoomFactor(delta), pointer, image, viewport, maxZoom)
 }
 
-/** 双击：放大一档；已到最大倍率时回到 1 倍（原版 doubleClickMaxStops 行为）。 */
 export function doubleClickZoom(
   state: LightboxZoomState,
   pointer: LightboxOffsets,
@@ -377,7 +362,6 @@ export function doubleClickZoom(
   return zoomAtPoint(state, Math.min(state.zoom * factor, maxZoom), pointer, image, viewport, maxZoom)
 }
 
-/** 拖拽平移：视觉位移跟手，偏移按当前缩放折回缩放前单位。 */
 export function panBy(
   state: LightboxZoomState,
   dx: number,

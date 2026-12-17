@@ -1,12 +1,6 @@
 import type { TranscriptState } from './events'
 import type { OutlineEntryJSON, Row } from './model'
 
-/*
- * 时间线目录（minimap 的格子，照旧 transcript-projector 的 outlineOf / markOf）：
- * 定义域是整条对话的 user/cron 轮次，尚未载入的冷条目（快照 outline）排在已载入的轮次之前；
- * admissionId = triggerPromptId ?? turnId；reply 是这一轮全部 assistant 文本按空行连接。
- */
-
 export interface TurnMarkView {
   readonly turnId: string
   readonly admissionId: string

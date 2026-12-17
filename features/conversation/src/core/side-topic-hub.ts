@@ -20,7 +20,6 @@ interface HubDeps {
   readonly epochBase?: number
 }
 
-/** 侧边提问的增量通道：与时间线共用 stream-kit 的批次、epoch/seq 与补发语义。 */
 export class SideTopicHub implements Disposable {
   private readonly channels = new Map<string, StreamChannel<SideDelta>>()
   private next: number

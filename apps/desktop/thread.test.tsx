@@ -1,11 +1,6 @@
 import { applyEvent, facetsOf, stateFromPage } from '@poietica/feature-conversation/ui-nsh'
 import { expect, open, test } from 'nsh/test'
 
-/*
- * M3 门禁：固定转录夹具 × 浅/深两套外观。
- * 几何先断言（页头 40、气泡右对齐、工具行 24），再出截图供 Electron 基线对拍。
- */
-
 const PAGE = {
   items: [
     {
@@ -111,13 +106,11 @@ test('tool drawer expands and shows panels', async () => {
     timeout: 20000,
   })
 
-  /* 思考与过程折进过程组（组头一句账目），封条点开才看得到组。 */
   await app.press('id:seal-label-seal-turn-1')
   await app.waitUntil(() => app.texts().some((text) => text.includes('读取 1 个文件，运行 1 条命令')), {
     timeout: 5000,
   })
 
-  /* 展开过程组，再点成员那一行（bash）看它的抽屉。成员就是完整工具卡。 */
   await app.press('id:group-group-tool-1')
   await app.waitUntil(() => app.layout('id:tool-tool-1') !== null, { timeout: 5000 })
   await app.press('id:tool-tool-1')

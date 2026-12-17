@@ -1,9 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * M2：真实外壳与入口页。真实窗口目标才能产出 PNG；headless 只校验布局与文本。
- */
-
 test('shell geometry', async () => {
   const app = await open('./App.tsx')
 
@@ -22,7 +18,6 @@ test('keymap shortcuts open settings and return to a new conversation', async ()
     timeout: 40000,
   })
 
-  /* 默认键位 Ctrl+, 打开设置；键位页里改过的 override 也走同一条绑定。 */
   await app.keyboard.press('mod+,')
   await app.waitUntil(() => app.layout('id:settings-general') !== null, { timeout: 10000 })
   expect(app.layout('id:settings-nav')).not.toBeNull()
@@ -38,7 +33,6 @@ test('feature pages navigate', async () => {
     timeout: 40000,
   })
 
-  /* 菜单有时落在工作区表刷新的一帧里（重挂载会把刚打开的菜单收掉）：按到开为止，最多三次。 */
   let menuOpen = false
   for (let attempt = 0; attempt < 3 && !menuOpen; attempt += 1) {
     await app.press('label:切换项目')
@@ -134,7 +128,6 @@ test('home screenshot', async () => {
   await app.waitUntil(() => app.texts().some((text) => text.includes('还没有配置任何模型服务商')), {
     timeout: 40000,
   })
-  /* 控件表另走一条路（controls.draft）：等工具栏真的画出来再拍，否则截到的是首帧空工具栏。 */
   await app.waitUntil(() => app.layout('id:composer-posture') !== null, { timeout: 10000 })
   const png = await app.screenshot('.artifacts/pixel/nsh-home-light.png')
   expect(png.byteLength).toBeGreaterThan(0)

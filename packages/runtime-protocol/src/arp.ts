@@ -1,13 +1,6 @@
 import { z } from 'zod'
 import { Controls, Interaction, QueueSnapshot, SessionState } from './values'
 
-/**
- * ARP：Core 与 omp Runtime Worker 之间的内部协议（架构设计 §8）。
- *
- * 只因为进程边界才存在：故障隔离与沙箱。方法形状贴着 omp 的会话 API，不做引擎抽象；
- * 协议版本只用来检测「半更新」，不一致就重启 Worker。这里先放握手与生命周期，
- * 会话/Run/审批方法随 Worker 外壳一起长。
- */
 export const ARP_VERSION = 3
 
 export const arpMethods = {
@@ -43,7 +36,6 @@ export const arpHelloResult = z.object({
   protocolVersion: z.number().int().positive(),
   runtimeVersion: z.string().min(1),
   engineVersion: z.string().min(1),
-  /** 8.2 表里这一版 Worker 实际注册的方法组，Core 据此判断能力是否齐全。 */
   capabilities: z.array(z.string().min(1)),
 })
 export type ArpHelloResult = z.infer<typeof arpHelloResult>
@@ -54,8 +46,6 @@ export type ArpPingResult = z.infer<typeof arpPingResult>
 export const arpErrors = {
   protocolMismatch: 'runtime.protocol_mismatch',
 } as const
-
-/* ── 会话与 Run（P3 第一批只定形状，Worker 逐组实现） ─────────────────── */
 
 export const arpSessionOpenParams = z.object({
   key: z.string().min(1),
@@ -139,7 +129,6 @@ export const arpToolExecuteParams = z.object({
 })
 export type ArpToolExecuteParams = z.infer<typeof arpToolExecuteParams>
 
-/** 执行安全平面（架构设计 §13）：Worker 在每次内置工具执行前把「要做什么」交给 Core 裁决。 */
 export const arpPolicyPreset = z.enum(['ask', 'auto-edit', 'full-access'])
 export type ArpPolicyPreset = z.infer<typeof arpPolicyPreset>
 
@@ -149,7 +138,6 @@ export const arpPolicyCheckParams = z.object({
   toolCallId: z.string().min(1),
   cwd: z.string().min(1),
   preset: arpPolicyPreset,
-  /** 产品工具自报的能力等级；内置 omp 工具没有这一格。 */
   approval: z.enum(['read', 'write', 'exec']).optional(),
   input: z.record(z.string(), z.unknown()),
 })
@@ -161,12 +149,10 @@ export const arpPolicyDecision = z.object({
   reason: z.string(),
   risk: z.enum(['low', 'medium', 'high']),
   category: z.string().min(1),
-  /** 这次调用之后要不要为步骤打检查点（策略的分类已经算好）。 */
   checkpoint: z.boolean(),
 })
 export type ArpPolicyDecision = z.infer<typeof arpPolicyDecision>
 
-/** 用户在审批卡片里选了「本会话都批准」：Worker 把放行记回 Core（重启后仍在）。 */
 export const arpPolicyGrantParams = z.object({
   sessionKey: z.string().min(1),
   toolName: z.string().min(1),

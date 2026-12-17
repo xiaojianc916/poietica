@@ -1,8 +1,5 @@
 import { INTELLIGENT_UI_TWEAK_CONTROLS_MAX, INTELLIGENT_UI_TWEAK_OPTIONS_MAX } from '../contract'
 
-/* 智能界面在 UI 这一侧的纯逻辑（端口会话在 frame-session.ts，DOM 与 React 在 card.tsx；这里不碰，便于单测）。 */
-
-/** 与 contract 的 INTELLIGENT_UI_TOKEN_NAMES 必须一致（有单测钉住） */
 export const TOKEN_SOURCES: Readonly<Record<string, string>> = {
   '--color-text': '--cp-timeline-body-ink',
   '--color-text-muted': '--cp-ink-muted',
@@ -30,8 +27,6 @@ export const TOKEN_SOURCES: Readonly<Record<string, string>> = {
   '--shadow': '--ui-shadow-md',
 }
 
-/* 令牌 → `:root{…}`。read 给的是 getComputedStyle 的计算值（var() 已代入）。
- * 值里出现 < > { } ; 一律丢掉这一格：它们只可能把样式表拆开。 */
 export function tokenCss(read: (token: string) => string): string {
   const declarations: string[] = []
   for (const [name, token] of Object.entries(TOKEN_SOURCES)) {
@@ -59,10 +54,6 @@ function argsBag(args: unknown): Record<string, unknown> {
   return typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {}
 }
 
-/**
- * 参数还在流：到此为止的那一份（html 可能只有前半截、也可能还没开始）。参数按 title → wide → bare → html
- * 的顺序声明（core/tool.ts），所以写到 html 时这三项通常已经定了。
- */
 export function viewDraftOf(args: unknown): ViewArgs {
   const bag = argsBag(args)
   return {
@@ -73,18 +64,15 @@ export function viewDraftOf(args: unknown): ViewArgs {
   }
 }
 
-/** 参数定了：html 必须是非空字符串；模型写坏了 → null，卡片画失败 */
 export function viewArgsOf(args: unknown): ViewArgs | null {
   const draft = viewDraftOf(args)
   return text(draft.html) === undefined ? null : draft
 }
 
-/** 参数还在流时也想先把标题印出来 */
 export function viewTitleOf(args: unknown): string {
   return text(argsBag(args).title) ?? DEFAULT_TITLE
 }
 
-/** html 界面的高度上限：不再封顶 80vh（内层滚动在对话里很难用），只防界面写坏了无限长 */
 export const VIEW_HEIGHT_MAX = 10_000
 
 export type TweakValue = number | string | boolean
@@ -94,7 +82,6 @@ interface TweakBase {
   readonly label: string
 }
 
-/** 一个调整控件：value 是界面登记时给的默认值（「重置」回到它） */
 export type TweakControl =
   | (TweakBase & {
       readonly type: 'range'
@@ -112,7 +99,6 @@ export type TweakControl =
       readonly value: string
     })
 
-/** 界面登记的一组控件；values 是当前值（可能是从状态里还原的） */
 export interface TweakGroup {
   readonly id: number
   readonly label: string
@@ -134,10 +120,8 @@ export type FrameMessage =
   | { readonly type: 'draft'; readonly text: string; readonly gesture: boolean }
   | { readonly type: 'open'; readonly url: string; readonly gesture: boolean }
   | { readonly type: 'error'; readonly message: string }
-  /** 焦点在界面里时按了 Esc，界面自己没拦（preventDefault）：键盘事件出不了 iframe，由外壳转告 */
   | { readonly type: 'escape' }
 
-/** 界面是别人写的代码，不能让它塞一本书进来 */
 export const VIEW_TEXT_MAX = 4000
 
 function jsonText(value: unknown): string | null | undefined {
@@ -154,7 +138,6 @@ function heightOf(bag: Record<string, unknown>): FrameMessage | null {
 function stateOf(bag: Record<string, unknown>): FrameMessage | null {
   const model = jsonText(bag.model)
   const view = jsonText(bag.view)
-  /* 三个字段都是必给的：宿主（host/shell.ts 的 publish）每次都会带上，缺一个就是坏消息而不是「没有那一份」。 */
   const tweaks = jsonText(bag.tweaks)
   return model === undefined || view === undefined || tweaks === undefined
     ? null
@@ -172,7 +155,6 @@ function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-/** 值收进控件的合法范围；收不进就是 undefined（调用方回落到默认值） */
 export function coerceTweak(control: TweakControl, value: unknown): TweakValue | undefined {
   switch (control.type) {
     case 'range':
@@ -215,7 +197,6 @@ function selectOf(head: ControlHead, bag: Record<string, unknown>): TweakControl
   return value === undefined ? null : { type: 'select', ...head, options, value }
 }
 
-/* 外壳那边已经校验过一遍；这里再来一遍：外壳和界面在同一个全局里，界面改了内建原型，外壳交来的东西就不可信 */
 function controlOf(raw: unknown): TweakControl | null {
   if (typeof raw !== 'object' || raw === null) return null
   const bag = raw as Record<string, unknown>
@@ -273,10 +254,6 @@ function saidOf(type: 'send' | 'draft', bag: Record<string, unknown>, gesture: b
   return said === '' ? null : { type, text: said.slice(0, VIEW_TEXT_MAX), gesture }
 }
 
-/**
- * 外壳经私有端口发来的消息：只认这八种，字段类型不对就当没收到。
- * gesture 是小桥的证词（这次调用前 5 秒内有一次没用过的真实操作）；UI 还要再叠父窗口的 userActivation。
- */
 export function parseFrameMessage(data: unknown): FrameMessage | null {
   if (typeof data !== 'object' || data === null) return null
   const bag = data as Record<string, unknown>
@@ -302,7 +279,6 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
   }
 }
 
-/** 只放 http(s) 与 mailto */
 export function externalUrlOf(raw: string): string | null {
   try {
     const url = new URL(raw)
@@ -312,7 +288,6 @@ export function externalUrlOf(raw: string): string | null {
   }
 }
 
-/** 结果可能是字符串、{text}、{content:[{type:'text',text}]}，或带 message/error */
 export function failureOf(result: unknown): string {
   if (typeof result === 'string' && result.trim() !== '') return result
   if (typeof result === 'object' && result !== null) {

@@ -1,4 +1,3 @@
-/* 草稿附件：从系统选择器拿到的字节 → Core 的 attachments.importData 需要的 base64；纯函数，Bun 可测。 */
 export const MAX_DRAFT_ATTACHMENT_BYTES = 50 * 1024 * 1024
 
 export interface DraftAttachmentView {
@@ -8,9 +7,7 @@ export interface DraftAttachmentView {
   readonly size: number
   readonly kind: 'image' | 'file'
   readonly previewUrl: string | null
-  /** 图片的本地 data URL 预览（仅小图生成；Core 不返回这一项，是输入卡托盘用的本地字段）。 */
   readonly previewData?: string
-  /** Core 附件内容的 sha256（历史/草稿图片重开时按它从附件库读 blob 重建缩略图）。 */
   readonly sha256?: string
 }
 
@@ -26,7 +23,6 @@ function encodeTriplet(bytes: Uint8Array, i: number, end: number): string {
   return `${ALPHABET[(triplet >> 18) & 63] ?? ''}${ALPHABET[(triplet >> 12) & 63] ?? ''}${third ?? ''}${fourth ?? ''}`
 }
 
-/** 按 3 字节一组编码；每 12 KB 拼成一个中间串再汇合，避免逐字符拼接在 QuickJS 里退化成平方复杂度。 */
 export function bytesToBase64(bytes: Uint8Array): string {
   const chunks: string[] = []
   const groupBytes = 3 * 4096
@@ -41,7 +37,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return chunks.join('')
 }
 
-/** 拖放进来的本地文件 URI（file:///C:/…）→ Core 可读的本地路径；非 file URI 或空路径返回 null。 */
 export function fileUriToPath(uri: string): string | null {
   if (!/^file:/i.test(uri)) return null
   let url: URL
@@ -62,7 +57,6 @@ export function fileUriToPath(uri: string): string | null {
   return path === '' || path === '/' ? null : path
 }
 
-/** 持久化进 Host uiState 的草稿附件形状：去掉只对本进程画面有意义的 previewData（base64 太大且重启后由 Core id 重新取名）。 */
 export function serializeDraftAttachments(
   drafts: ReadonlyMap<string, readonly DraftAttachmentView[]>,
 ): Record<string, readonly DraftAttachmentView[]> {
@@ -99,7 +93,6 @@ function attachmentOf(value: unknown): DraftAttachmentView | null {
   }
 }
 
-/** uiState 回读：坏条目逐项丢弃，不让一份损坏的草稿挡住启动或把无效 id 发给 Core。 */
 export function parseDraftAttachments(value: unknown): Map<string, readonly DraftAttachmentView[]> {
   const out = new Map<string, readonly DraftAttachmentView[]>()
   if (!isRecord(value)) return out
@@ -115,7 +108,6 @@ export function parseDraftAttachments(value: unknown): Map<string, readonly Draf
   return out
 }
 
-/** 所有草稿附件 id 的并集（跨入口页/线程，去重保持首次出现顺序）：给 Core setOwnerRefs 整体登记。 */
 export function collectDraftAttachmentIds(drafts: ReadonlyMap<string, readonly DraftAttachmentView[]>): string[] {
   const seen = new Set<string>()
   const ids: string[] = []
@@ -129,7 +121,6 @@ export function collectDraftAttachmentIds(drafts: ReadonlyMap<string, readonly D
   return ids
 }
 
-/** 去掉 Core 报为 missing 的附件（从 [threadId, attachments] 行数组里重建列表）。 */
 export function dropMissingDraftAttachments(
   byThread: readonly { readonly key: string; readonly attachments: readonly DraftAttachmentView[] }[],
   missing: readonly string[],
@@ -143,7 +134,6 @@ export function dropMissingDraftAttachments(
   return out
 }
 
-/** 回读后给「没有 previewData 但带 sha256」的图片附件补本地预览（reader 由外壳按 sha256 读 Core 附件 blob）；没变化返回原 map。 */
 export async function hydrateDraftAttachmentPreviews(
   drafts: ReadonlyMap<string, readonly DraftAttachmentView[]>,
   read: (attachment: DraftAttachmentView) => Promise<string | undefined>,

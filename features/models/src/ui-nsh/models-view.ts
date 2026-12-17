@@ -1,8 +1,3 @@
-/*
- * 模型页的视图形状与纯逻辑（照 features/models/src/ui/model-catalog.ts / catalog-read.ts / models-settings.tsx）：
- * 形状一一对应原版组件读取的字段，换算规则（provider 顺序、模型草稿、校验、API 格式映射）逐字迁移。
- */
-
 export interface ProviderView {
   readonly id: string
   readonly name: string
@@ -137,7 +132,6 @@ export function providerTypeOfApi(api: ProviderApiName): string {
   return PROVIDER_TYPE_BY_API[api]
 }
 
-/** Core 的 providers/models 两张表 → 原版 ModelCatalogData（与 catalog-read.ts 逐字段一致）。 */
 export function catalogDataOf(providers: readonly ProviderView[], models: readonly ModelInfoView[]): ModelCatalogData {
   const configured = providers.filter((provider) => provider.custom || provider.configured)
   const ids = new Set(configured.map((provider) => provider.id))
@@ -393,7 +387,6 @@ export function providerDetailsOf(
   }
 }
 
-/** 校验后的表单 → 契约要的 CustomProviderDef（照 catalog-port.ts 的 saveCustomProvider 映射）。 */
 export function toCustomProviderDef(
   providerId: string,
   providerType: string,

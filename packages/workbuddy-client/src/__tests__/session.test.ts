@@ -22,7 +22,6 @@ interface Seen {
   readonly init: RequestInit | undefined
 }
 
-/** 拦掉上游的 fetch；按路径给答复，其余一律空对象。 */
 function stubFetch(answer: (path: string, init: RequestInit | undefined) => Response | Promise<Response>) {
   const real = globalThis.fetch
   const seen: Seen[] = []
@@ -73,9 +72,7 @@ describe('WorkBuddy 会话', () => {
           data: {
             IsPaidUser: true,
             Packages: [
-              /* 套餐积分：这一格已经用光 */
               { PackageCode: 'TCACA_code_002_AkiJS3ZHF5', CycleTotalCapacity: '160', CycleUsedCapacity: '160' },
-              /* 活动积分：还剩，于是这一格被标成「摆着看」 */
               { PackageCode: 'TCACA_code_001_PqouKr6QWV', CycleTotalCapacity: '40', CycleUsedCapacity: '0' },
             ],
           },
@@ -91,14 +88,12 @@ describe('WorkBuddy 会话', () => {
       const extra = usage.windows.find((window) => window.name === 'Extra credits')
       expect(credits).toBeDefined()
       expect(extra).toBeDefined()
-      /* 0.2.22 / 0.2.24：两格都不停号，合起来那格才停 */
       expect(credits?.aside).toBe(true)
       expect(extra?.aside).toBe(true)
       const total = usage.windows.find((window) => window.name === 'Total credits')
       expect(total).toBeDefined()
       expect(total?.amount).toBe(160)
       expect(total?.limit).toBe(200)
-      /* 契约里 runsOut / notModels 是卡片上的可选格：有就必须是数，不是 undefined 走进界面 */
       for (const window of [credits, extra, total]) {
         expect(window).toHaveProperty('notModels')
         expect(window?.runsOut == null || typeof window.runsOut === 'number').toBe(true)
@@ -109,8 +104,6 @@ describe('WorkBuddy 会话', () => {
   })
 })
 
-/* 免费模型那一格（0.2.14 / 0.2.24 / 0.2.49）：WorkBuddy AI 的账本求和是估算，标 aside 只摆着看；
- * 国内站只认上游的拒绝——积分表才是 WorkBuddy 自己的精确读数，求和卡片会读错（#641、Dazzle_sys）。 */
 describe('免费模型窗口的两种读法', () => {
   const NOW = Date.UTC(2026, 10, 15, 6, 0, 0)
   const row = (extra: Record<string, unknown>) => ({
@@ -135,7 +128,6 @@ describe('免费模型窗口的两种读法', () => {
     expect(card).not.toBeNull()
     expect(card?.aside).toBe(true)
     expect(card?.refused).toBeUndefined()
-    /* 估算的名字自己说是估算；上限是 WorkBuddy AI 实测出来的 1e8 */
     expect(card?.name).toContain('est.')
     expect(card?.limit).toBe(1e8)
   })
@@ -153,11 +145,9 @@ describe('免费模型窗口的两种读法', () => {
     expect(card?.refused).toBe(true)
     expect(card?.aside).toBeUndefined()
     expect(card?.name).toBe('deepseek-v4.1-flash tokens')
-    /* 拒绝只说窗口满了与何时重置，不拿 cap 冒充用掉的 token 数（0.2.36） */
     expect(card?.used).toBe(100)
     expect(card?.display).toBe('')
     expect(card?.amount).toBeUndefined()
-    /* 重置时刻就是上游写的那一个 */
     expect(card?.resetsAt).toBe(new Date(Date.UTC(2026, 10, 15, 7, 0, 0)).toISOString())
   })
 })

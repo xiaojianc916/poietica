@@ -5,17 +5,11 @@ import { framesOf, iso, projector, snapshot } from './fixtures/live'
 
 const fold = (events: readonly AgentEvent[]): ThreadState => reduceAll(EMPTY_THREAD_STATE, events)
 
-/*
- * 屏幕侧那一半：断言意图一条不删，只把输入换成 LiveProjector 的接口。两处旧接口有、新接口
- * 表达不了的（在完成汇报里点名，不在这里假绿）：旧的 userTurn 能直接指定已有格的号，新接口
- * 只有 seat(n)（等价表达见「指定座位开轮」）；旧的 skills 每项带 args，新接口只收技能名。
- */
 describe('正文、工具与轮终的完整链（legacy projection.test.ts）', () => {
   test('正文逐段追加：offset 逐条接得上，prompt 不被流式覆盖', () => {
     const p = projector()
     let state = fold(p.userTurn({ text: '读一下 README' }))
     for (const chunk of ['你', '好', '，世界']) {
-      // 每一条增量单独 fold：offset 接不上时实时覆盖会缺失，这一条当场红
       state = reduceAll(state, p.textDelta(chunk))
     }
     const turn = materialize(state).items[0]
@@ -46,7 +40,6 @@ describe('正文、工具与轮终的完整链（legacy projection.test.ts）', 
     const p = projector()
     const state = fold(p.userTurn({ text: '看看这个', skills: ['review', 'ponytail'] }))
     const turn = materialize(state).items[0]
-    // chip 的真产地：origin.skillActivations（transcript-projector 的 skillNamesOf 只读它）
     expect(turn?.kind === 'turn' && turn.origin).toEqual({
       kind: 'user',
       skillActivations: [{ skillName: 'review' }, { skillName: 'ponytail' }],
@@ -71,11 +64,6 @@ describe('正文、工具与轮终的完整链（legacy projection.test.ts）', 
   })
 })
 
-/*
- * 提交号（triggerPromptId）：屏幕靠它把「刚提交、还没落地」的那条记录认回这一轮
- * （transcript-projector 的 knownPromptIds）。丢了它，那条记录永远收不掉：发送键一直转。
- * 收轮那一趟尤其要看：整格替换，"带不带" 两半都得对。
- */
 describe('提交号挂在开轮与收轮两处（legacy projection.test.ts）', () => {
   test('收轮不会把提交号冲掉', () => {
     const p = projector()
@@ -137,14 +125,12 @@ describe('结局与段封口（legacy projection.test.ts / screen-turns.test.ts�
       startedAt: iso(1_700_000_000_000),
       endedAt: iso(1_700_000_090_000),
     })
-    // 两头不是同一个时刻 —— 同一个时刻就是屏幕上那行「已处理 0 秒」
     expect(iso(1_700_000_000_000)).not.toBe(iso(1_700_000_090_000))
   })
 
   test('取消那一轮收尾之后，屏幕上没有 error 这一格', () => {
     const p = projector()
     const opened = p.userTurn({ text: '一句' })
-    // outcomeOf 把 aborted 判成 cancelled 且 message 为 null（errors.test.ts 另有一条）
     const state = reduceAll(fold(opened), p.turnEnd('cancelled', null))
     const turn = materialize(state).items[0]
     expect(turn?.kind === 'turn' && turn.state).toBe('cancelled')
@@ -164,20 +150,16 @@ describe('插话帧（legacy projection.test.ts 的「插话帧」）', () => {
     const items = materialize(state).items
     const turn = items[0]
     const steps = turn?.kind === 'turn' ? turn.steps : []
-    // 插话自占一段（与历史那条路同一个口径）：前后各是助手的产出
     expect(steps.map((step) => step.frames.length)).toEqual([1, 1, 1])
     const frames = steps.flatMap((step) => step.frames)
-    // 开轮那句只在轮头（turn.prompt），帧里只有模型的输出与插话
     expect(turn?.kind === 'turn' && turn.prompt).toBe('干活')
     expect(frames.map((frame) => (frame.kind === 'text' ? frame.text : frame.kind))).toEqual([
       '先做一半',
       '停，改这里',
       '接着做',
     ])
-    // 人说的话必须带 origin：投影层认「这是人说的」只看那一格
     const interjection = frames[1]
     expect(interjection?.kind === 'text' && interjection.origin).toEqual({ kind: 'user' })
-    // 没有第二个 turn：插话不是新的一轮
     expect(items.filter((item) => item.kind === 'turn')).toHaveLength(1)
   })
 
@@ -192,10 +174,6 @@ describe('插话帧（legacy projection.test.ts 的「插话帧」）', () => {
   })
 })
 
-/*
- * 号是按**位置**算的：屏幕上一格一位置。增量这条路自己数不到那里（它只看得见自己开过几轮），
- * 所以它必须接受「坐到某一格上」。判据：坐位之后开的那一轮，号就是座位后面那一个。
- */
 describe('投影器坐到屏幕的位置上（legacy projection.test.ts / screen-turns.test.ts）', () => {
   test('座位之后开的那一轮用座位后面的号，收尾把号停在座位上', () => {
     const p = projector()
@@ -223,12 +201,6 @@ describe('投影器坐到屏幕的位置上（legacy projection.test.ts / screen
   })
 })
 
-/*
- * 现场发送的图片上屏。
- *
- * 链是「同一号上先有一条能画的 attachment，然后 turn 引用它」，
- * 新接口由 LiveProjector.attachmentOp 出这条事件。
- */
 describe('现场图片上屏（legacy live-image-attachments.test.ts）', () => {
   const SHA = 'f'.repeat(64)
 
@@ -246,7 +218,6 @@ describe('现场图片上屏（legacy live-image-attachments.test.ts）', () => 
     ]
     const state = fold(events)
 
-    /* 屏幕那一边：同一个号上是一条能画的条目（界面按 sha 拼资源协议地址，像素不进时间线） */
     expect(materialize(state).attachments.get(attachmentId)).toMatchObject({
       mediaType: 'image/png',
       name: 'shot.png',
@@ -255,10 +226,6 @@ describe('现场图片上屏（legacy live-image-attachments.test.ts）', () => 
     const turn = materialize(state).items[0]
     expect(turn?.kind === 'turn' && turn.attachmentIds).toEqual([attachmentId])
 
-    /*
-     * 附件事件必须先于引用它的 turn 落地：反过来的话投影层先看到 turn，
-     * 那一格引用一个还不存在的附件，屏幕上就是一块空白。
-     */
     expect(events.findIndex((event) => event.type === 'attachment.added')).toBeLessThan(
       events.findIndex((event) => event.type === 'run.started'),
     )
@@ -266,7 +233,6 @@ describe('现场图片上屏（legacy live-image-attachments.test.ts）', () => 
 
   test('非图片附件不是一张画得出来的图：没有像素就没有附件事件', () => {
     const p = projector()
-    // 普通文件由 agent 按 @路径 自己读（prompt.ts 那条路），屏幕上不该多出一块画不出来的空图
     const events = p.userTurn({ text: '看看这个\n@C:/work/notes.txt' })
     expect(events.some((event) => event.type === 'attachment.added')).toBe(false)
     const state = fold(events)
@@ -279,7 +245,6 @@ describe('现场图片上屏（legacy live-image-attachments.test.ts）', () => 
     const state = fold(p.userTurn({ text: '这是什么', attachmentIds: ['shot.png'] }))
     const turn = materialize(state).items[0]
     expect(turn?.kind === 'turn' && turn.attachmentIds).toEqual(['shot.png'])
-    // 历史那条路从来不发这一帧；另发一条，两条路的帧号就对不上了（R-27）
     expect(turn?.kind === 'turn' ? turn.steps.flatMap((step) => step.frames) : null).toEqual([])
   })
 

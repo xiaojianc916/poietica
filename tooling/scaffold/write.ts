@@ -14,7 +14,6 @@ export function writeFiles(files: FileMap): void {
   }
 }
 
-/** 生成文件后立刻同步全部 references（含根 tsconfig.json） */
 export function syncReferences(): void {
   for (const [file, content] of planSync(ROOT)) writeFileSync(path.join(ROOT, file), content)
 }

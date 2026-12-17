@@ -28,13 +28,6 @@ const DROP_NAMES = new Set([
   'GIT_COMMON_DIR',
 ])
 
-/**
- * Core 退出码（06 页 §2.7）。后两个是**确定性失败**的专属码：Host 见到它们不再退避重启
- * （重试不会改变结果，只会把一句实话拖成五轮重启后的 `crash_loop`，R-08-8）。
- *
- * - `dataTooNew`：数据库版本高于本程序已知的迁移（降级安装），必须换回新版本才能读；
- * - `startFailed`：内核装配期就失败（模块图不合法、有方法没实现……），日志里已有具体原因。
- */
 export const CORE_EXIT_CODES = {
   ok: 0,
   crashed: 1,
@@ -44,21 +37,14 @@ export const CORE_EXIT_CODES = {
   startFailed: 5,
 } as const
 
-/**
- * Core 从收到 core.shutdown 到进程退出的总预算（R-05 §3.3）。
- *
- * Host 的宽限期必须大于它（core-supervisor 的 STOP_GRACE_MS 加 2 秒），否则 Core 自己的
- * 预算还没花完，Host 就先把进程树杀了 —— 那时可能还在逐条关会话、flush 设置，
- * 数据库也没来得及 close。
- */
 export const CORE_SHUTDOWN_BUDGET_MS = 8_000
 
 export interface CoreLaunchInput {
-  readonly coreExe: string // <resources>/core/ 下的 Core 可执行文件
+  readonly coreExe: string
   readonly dataRoot: string
-  readonly homeDir: string // os.homedir()
+  readonly homeDir: string
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error'
-  readonly strict: boolean // 开发版 true：Core 校验自己发出的结果与通知（06 页 §2.3）
+  readonly strict: boolean
   readonly baseEnv: Readonly<Record<string, string | undefined>>
 }
 export interface CoreLaunch {
@@ -66,7 +52,7 @@ export interface CoreLaunch {
   readonly args: readonly string[]
   readonly env: Readonly<Record<string, string>>
   readonly cwd: string
-  readonly mustExistDirs: readonly string[] // Host 在 spawn 前 mkdir -p
+  readonly mustExistDirs: readonly string[]
 }
 
 export function isolatedConfigDir(homeDir: string, ompRoot: string): string {
@@ -95,7 +81,6 @@ export function ompIsolationEnv(
   } as const satisfies Record<string, string>
 }
 
-/** ompIsolationEnv 的键名（engine-omp 的 scrubInjected 靠它保证这几个键不被误当成 .env 注入删掉） */
 export const OMP_ISOLATION_ENV_KEYS: readonly (keyof ReturnType<typeof ompIsolationEnv>)[] = Object.freeze([
   'PI_CONFIG_DIR',
   'PI_CODING_AGENT_DIR',

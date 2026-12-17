@@ -1,11 +1,3 @@
-/*
- * 「定时任务」工具调用 → 一份只读的卡片模型。
- *
- * 逐字搬自 `ui/tool-card-model.ts`（DOM 版的权威）；差异只有导入来源：nsh 侧不碰契约与
- * 依赖链（契约会经 runtime-protocol 把 @types/node 拖进类型图，见 automation-view.ts 头注），
- * 计划人话与相对时间直接用同目录 automation-view.ts 的那一份。
- */
-
 import { describeInterval, describeSchedule, pad2, type ScheduleRuleView } from './automation-view'
 
 export type ToolStatus = 'running' | 'succeeded' | 'failed'
@@ -98,7 +90,6 @@ const NOTIFY_TEXT: Readonly<Record<string, string>> = {
   never: '不通知',
 }
 
-/* 只读档已从产品删除（2026-11-22），保留它只为把升级前落在历史工具卡里的那个值画成人话。 */
 const POSTURE_TEXT: Readonly<Record<string, string>> = {
   'read-only': '只读',
   ask: '每次询问',
@@ -184,7 +175,6 @@ function errorOf(result: unknown): string | null {
   return json === null ? text : (str(json, 'message') ?? str(json, 'error') ?? text)
 }
 
-/** 月-日 时:分（照原版 en-GB 的 2 位格式）；按任务时区，取不到时退回本地时区。 */
 export function clockText(at: string | number, timeZone: string | null = null): string | null {
   const ms = typeof at === 'number' ? at : Date.parse(at)
   if (!Number.isFinite(ms)) return null

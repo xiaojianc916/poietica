@@ -31,9 +31,6 @@ describe('writeFileAtomic', () => {
   test('并发 10 次写同一文件，最终内容是 10 个值之一且完整', async () => {
     const file = path.join(dir, 'c.txt')
     const values = Array.from({ length: 10 }, (_, i) => `v${i}`)
-    // 本机实测：多个并发 rename 落到同一目标时 Windows 会返回 EPERM（与 writeFileAtomic 的实现无关，
-    // 裸 writeFile + rename 同样复现），因此用 allSettled 收集结果，断言原子性本身：
-    // 最终内容必须正好是某一个完整的值，不能是两个值拼接，也不能残留 .tmp
     const results = await Promise.allSettled(values.map((value) => writeFileAtomic(file, value)))
     expect(results.some((r) => r.status === 'fulfilled')).toBe(true)
     const text = await readFile(file, 'utf8')
@@ -42,11 +39,6 @@ describe('writeFileAtomic', () => {
   })
 })
 
-/*
- * R-08-12：Windows 上目标文件被 Defender / 索引器短暂打开时，rename 会抛
- * EPERM / EACCES / EBUSY —— 从前直接失败，这次写入丢失（JsonDocument 只记 error）。
- * 现在对这三个码退避重试（10→20→40…，总上限 2 秒），其它错误立刻抛出。
- */
 describe('renameWithRetry（R-08-12）', () => {
   const winError = (code: string): Error => Object.assign(new Error(`${code} 模拟拒绝`), { code })
 

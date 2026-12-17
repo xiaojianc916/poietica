@@ -3,12 +3,6 @@ import { Composer, type SessionConfigControl, type SessionUsageView } from '@poi
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 输入卡夹具：走真实 Composer，但不接 Core —— 控件表、用量与分支都是固定夹具，
- * 用来驱动四个弹层（批准方式 / 模型档位 / 用量面板 / 项目与分支）并出截图。
- * 控件的当前值由本地信号持有，点一下改一个值，供测试断言「点了真的换了」。
- */
-
 const CONTROLS: readonly SessionConfigControl[] = [
   {
     id: 'model',
@@ -87,10 +81,6 @@ function ComposerApp() {
 
   return (
     <Window id="main" title="Composer" frame="none" defaultSize={{ width: 820, height: 460 }} restoreBounds={false}>
-      {/*
-       * 与真实入口页同一纵向结构：上半 ballast、输入卡居中、下半 ballast。
-       * 贴底会把向下开的分支菜单裁掉（真实入口页下方还有一段 ballast）。
-       */}
       <View
         style={{
           flex: 1,

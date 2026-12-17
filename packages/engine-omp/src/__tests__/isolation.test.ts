@@ -33,8 +33,6 @@ describe('P2.3 引导与隔离', () => {
   })
 
   test('T-ISO-2 prepareIsolation 改正 PI_CODING_AGENT_DIR、删除 OMP_PROFILE、切换 cwd', async () => {
-    // 与 tooling/test/omp-isolation.ts 同因：CI runner 上 tmpdir() 是 8.3 短名、夹具里的 homedir() 是长名，
-    // prepareIsolation 的「数据根必须在用户目录之下」会误判成越界；先归一到长名再交给夹具。
     const root = mkdtempSync(path.join(realpathSync.native(tmpdir()), 'poietica-iso-'))
     made.push(root)
     const result = await runFixture('isolation.ts', { POIETICA_TEST_ROOT: root })
@@ -74,21 +72,10 @@ describe('P2.3 引导与隔离', () => {
     expect(report.stillThere).toBe(false)
   })
 
-  /*
-   * T-ISO-6：外来 provider 的禁用必须在**第一次开会话之前**就已生效，不能等某条会话建好才
-   * 落到 omp 的 capability 注册表上 —— `disableProvider` 写的是「当前绑定的那个 Settings」，
-   * 没有先 initializeWithSettings 时它只进一个未绑定的进程级集合，配置一刷就没了。
-   * `agents` 按产品负责人的裁决不在禁用表里（refactor-log Q32），这一条因此钉
-   * 「`.claude` 被挡、`.agents` 放行」。
-   */
   test('T-ISO-6 外来 provider 在第一次开会话之前就已生效（~/.claude 被挡，~/.agents 放行）', async () => {
     const fakeHome = mkdtempSync(path.join(tmpdir(), 'poietica-foreign-home-'))
     made.push(fakeHome)
     const dataRoot = path.join(fakeHome, 'AppData', 'Roaming', 'Poietica')
-    /*
-     * 两个跨工具的用户目录各放一份技能，名字必须不同：同名会走去重/冲突那条线，
-     * 分不清「谁被挡了」。
-     */
     const skills: readonly (readonly [string, string])[] = [
       [path.join(fakeHome, '.claude', 'skills', 'claude-only'), 'claude-only'],
       [path.join(fakeHome, '.agents', 'skills', 'agents-only'), 'agents-only'],
@@ -108,10 +95,8 @@ describe('P2.3 引导与隔离', () => {
       after: string[]
     }
     const joined = report.before.join('\n')
-    /* `~/.claude` 仍在禁用表里：它的技能一台都不该被发现 —— 开会话之前与之后都一样。 */
     expect(joined).not.toContain('claude-only')
     expect(report.after.join('\n')).not.toContain('claude-only')
-    /* `~/.agents` 不在禁用表：那份技能两遍都在（配置在开会话之前就已生效）。 */
     expect(joined).toContain('agents-only')
     expect(report.after.join('\n')).toContain('agents-only')
   }, 60_000)

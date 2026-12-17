@@ -3,11 +3,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 目标状态条夹具：真实 ThreadSession + 假 Core。controls.get 带回一份 active 的目标快照；
- * 顶部按钮切换「下一次动作失败」与把目标置为已完成（发 controls.changed 通知）。
- */
-
 const THREAD = 'goal-thread'
 
 interface Snapshot {

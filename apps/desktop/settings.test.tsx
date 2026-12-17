@@ -1,9 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 设置四页：授权管理（列表 + 撤销）、已归档（行 + 取消归档）、存储（总量与账）、关于（版本与引擎状态）。
- */
-
 test('settings pages', async () => {
   const app = await open('./src/spikes/settings-app.tsx')
   await app.setViewport(800, 900)
@@ -44,7 +40,6 @@ test('settings pages', async () => {
   expect(aboutDark.byteLength).toBeGreaterThan(0)
   await app.setColorScheme('light')
 
-  /* 开关写回偏好：夹具用一枚信号承接，屏幕上应立刻翻到关。 */
   await app.press('id:about-auto-check')
   await app.waitUntil(() => app.texts().some((text) => text.includes('auto-check-off')), { timeout: 5000 })
   expect(app.accessibility('id:about-auto-check')?.checked).toBe('false')

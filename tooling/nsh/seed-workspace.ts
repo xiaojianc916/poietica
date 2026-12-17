@@ -1,11 +1,3 @@
-/*
- * 开发数据根播种：给 nsh 外壳加一个工作区（外壳的项目选择器还没做，M3 只验证发话链路）。
- *
- *   bun run tooling/nsh/seed-workspace.ts [路径]
- *
- * 目标数据根与 nsh 外壳一致：%APPDATA%\com.poietica.Poietica\core-data。
- * 只用于开发与像素夹具；发布版复用 %APPDATA%\Poietica，不走这里。
- */
 import path from 'node:path'
 
 const CORE_EXE = path.resolve(import.meta.dir, '../../apps/core/dist/poietica-core.exe')

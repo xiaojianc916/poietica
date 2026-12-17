@@ -192,7 +192,6 @@ describe('workspaces 服务（07 页 §3G）', () => {
       }
     })()
     expect(err).toBeInstanceOf(AppError)
-    /* 空名是入参不合法（kernel.invalid_params），不是「工作区不存在」。 */
     expect((err as AppError).code).toBe('kernel.invalid_params')
     db.close()
     await root.dispose()

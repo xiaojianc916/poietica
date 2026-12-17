@@ -14,7 +14,6 @@ export const migrations: readonly Migration[] = [
     )`,
   },
   {
-    /* 只读档已从产品删除（2026-11-22）：全局策略预设里若还留着 'read-only'，改到最接近的「每次询问」。 */
     version: 2,
     name: 'drop-read-only-policy-preset',
     sql: `UPDATE settings_values SET value = '"ask"' WHERE key = 'policy.preset' AND value = '"read-only"';`,

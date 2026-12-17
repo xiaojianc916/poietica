@@ -11,10 +11,6 @@ import {
 import type { Frame, TurnJSON } from '../model'
 import { outlineMarksOf } from '../outline'
 
-/*
- * 迷你地图目录与几何、以及 link 帧与向前翻页的合并（照旧 transcript-projector 的 outlineOf / runFrame）。
- */
-
 function turn(turnId: string, ordinal: number, prompt: string, reply: string, origin = 'user'): TurnJSON {
   const frames: readonly Frame[] = [{ kind: 'text', frameId: `${turnId}-a`, role: 'assistant', text: reply }]
   return {

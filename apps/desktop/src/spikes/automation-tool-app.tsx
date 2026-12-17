@@ -5,12 +5,6 @@ import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 对话里「定时任务」工具卡的动态夹具：真实 ThreadSession（假 Core 一张含 automation_* 调用的页）
- * + 真实 AutomationsSession（两条任务，a1 启用、a2 暂停）+ 真实 AutomationToolCard。
- * 点任务卡上的「打开任务 / 立即运行 / 查看这次运行」的动作写到顶部调试条供断言。
- */
-
 const THREAD = 'live-thread'
 const TZ = 'Asia/Shanghai'
 const NOW = Date.parse('2026-05-04T07:30:00+08:00')
@@ -160,7 +154,6 @@ class FixtureCore {
     this.actions.update((held) => [...held, action])
   }
 
-  /** 把还在跑的那条 automation_create 落定：行要原地从「正在创建」变成带展开面的任务卡。 */
   completeRunning(): void {
     this.#seq += 1
     this.emit('timeline.events', {

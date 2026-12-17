@@ -24,17 +24,9 @@ import {
 } from './usage-activity'
 import type { UsageSession } from './usage-session'
 
-/*
- * 用量页（照 Electron 的 usage-settings / activity-heatmap / model-trend 与 settings.css）：
- * 概览六格 + Token 热力图（最近 26 周）+ 每日 Token 趋势折线。
- * 趋势图自己画（nsh 没有 svg）：网格与折线进 Canvas，图例、日期轴、悬停辅助线/圆点/气泡走原生视图。
- */
-
 export interface UsagePageProps {
   readonly session: UsageSession
-  /** 对话列表的 updatedAt（毫秒或 ISO 串）：概览的对话数/活跃天数/连续天数从它算。 */
   readonly threadTimes: () => readonly (string | number)[]
-  /** provider/id → 模型显示名（折线图例与「最常用模型」用）。 */
   readonly modelNames: () => ModelNames
 }
 
@@ -47,7 +39,6 @@ const HEATMAP_WEEKS = 26
 const HEAT_SWATCH = 10
 const SERIES_INKS = ['#4099ff', '#46bf72', '#7b5ce5', '#ff5c5c', '#ff8a30', '#42c8c8'] as const
 
-/* 折线坐标系与 model-trend.tsx 同值：viewBox 1000×240、上下各留 16，真实图高 180（按比例缩放）。 */
 const HEIGHT_VB = 240
 const PAD_Y_VB = 16
 const INSET_SHARE = 0.025
@@ -282,7 +273,6 @@ function tooltipOf(day: { readonly date: string; readonly count: number }): stri
 }
 
 interface TrendProps {
-  /** 取值函数：折线/图例/日期轴都从这会一变就重算（nsh 组件只跑一次，值必须按需读）。 */
   readonly series: () => readonly ModelSeries[]
 }
 
@@ -478,7 +468,6 @@ function ModelTrend(props: TrendProps) {
   )
 }
 
-/* 首点贴左界、末点贴右界，中间等分（与 model-trend.tsx 的 xOf 同一式子，这里返回 0..1 比例）。 */
 function xRatioOf(index: number, count: number): number {
   const share = count <= 1 ? 0.5 : index / (count - 1)
   return INSET_SHARE + (1 - INSET_SHARE * 2) * share
@@ -512,7 +501,6 @@ function spotsOf(line: ModelSeries, busiest: number, width: number): readonly Sp
   }))
 }
 
-/* 单调三次插值（Fritsch–Carlson）→ 三次贝塞尔路径，与 model-trend.tsx 同一段数学。 */
 function segmentSlopes(spots: readonly Spot[]): readonly number[] {
   const deltas: number[] = []
   for (let index = 0; index < spots.length - 1; index += 1) {
@@ -626,7 +614,6 @@ function spendOf(
     .filter((row) => row.tokens > 0)
 }
 
-/* 供测试/外部判据复用：某一天是否真花过 token（空数组就是没有）。 */
 export function trendSpendOf(series: readonly ModelSeries[], index: number) {
   return spendOf(series, index)
 }

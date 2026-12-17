@@ -2,19 +2,6 @@ import { AppMenu, AppMenuItem, color, Icon, points, raw } from '@poietica/design
 import { effect, Scroll, type Signal, signal, Text, View } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
-/*
- * 模型与思考档位选择器。几何照 DOM 版 session-controls.css：
- *
- *   胶囊   cp-model-pill（28）高、cp-model-pill-pad（8）左右、cp-model-pill-gap（8）、14 号字、
- *          静息透明、悬停 / 展开 cp-input-hover；两段字（模型名 + 档位名）各自缺席就各自不画
- *   弹层   224 宽、16 圆角、1px 面板边、实色菜单底、轻影；两页：档位页与模型清单页
- *   档位页 上 8 / 左右 8 / 下 12；两行字居中（档位名蓝 15、模型名 12）+ 一条 200 宽的 24 高铁轨
- *   铁轨   底轨 cp-model-rail-face、填充 cp-model-rail-fill、档位点 4、滑块 28（白面 + 1px 边 + 影）
- *
- * nsh 没有 background-size，填充用一枚绝对定位的子 View 画（宽 = 档位点位置 + 半个滑块），
- * 档位点与滑块同一条式子：中心落在行程上，两端各留半个滑块。
- */
-
 const PANEL = 224
 const PANEL_PAD = 12
 const RAIL = 24
@@ -34,7 +21,6 @@ export function ModelPicker(props: ModelPickerProps) {
   const rows = () => sessionControlRows(props.controls())
   const level = () => rows().find((control) => control.purpose === 'thought')
   const model = () => rows().find((control) => control.purpose === 'model')
-  /* 没有控件可画就整个不画（连不上 agent 时那一排选择器只是不出现）。外层 If 判，菜单体在绑定里读。 */
   return <If when={level() ?? model()}>{(_held) => <ModelMenu {...props} level={level} model={model} />}</If>
 }
 
@@ -123,10 +109,6 @@ function ModelMenu(
         </View>
       }
     >
-      {/*
-       * 页体必须是一个子组件：Menu 的 children 在打开那一下构造一次，写在 children 里的信号读取
-       * 不跟随变化（换页因此会冻住）。子组件自己的绑定才跟着 pane() 走。
-       */}
       <ModelBody
         pane={pane}
         level={props.level}
@@ -147,7 +129,6 @@ function ModelBody(props: {
   readonly name: () => string | undefined
   readonly onSelect: (controlId: string, value: string) => void
 }) {
-  /* 三元写在这里是绑定：pane() 一变就整段重建（If 会把旧分支冻住，换页正需要重建）。 */
   return (
     <>
       {props.pane() === 'model' && props.model() !== undefined ? (
@@ -166,7 +147,6 @@ function ModelBody(props: {
   )
 }
 
-/* 档位页：两行字整块居中（模型名长短差得远，逐行居中会让档位名左右跳）+ 铁轨。 */
 function BandPane(props: {
   readonly level: SessionConfigControl
   readonly band: string
@@ -208,7 +188,6 @@ function BandPane(props: {
   )
 }
 
-/* 铁轨：填充 + 档位点 + 滑块 + 一层透明命中面（点按 / 按住横拖都反解到最近的档位）。 */
 function Rail(props: {
   readonly level: SessionConfigControl
   readonly onSelect: (controlId: string, value: string) => void
@@ -227,10 +206,6 @@ function Rail(props: {
     pick(levelAt(x, count))
   }
 
-  /*
-   * 点一下按落点反解到最近档位；按住拖动期间 `onMouseMove` 带着按下的左键连续反解
-   * （不靠会延迟约 100ms 的 onPressDown，否则它会在拖动末尾把落点拉回按下时的中点）。
-   */
   return (
     <View
       testID="composer-model-rail"
@@ -249,7 +224,6 @@ function Rail(props: {
         cursor: 'pointer',
       }}
     >
-      {/* 填充：从起点到当前档位点的位置（中心落点），用子 View 画。 */}
       <View
         style={{
           position: 'absolute',
@@ -285,7 +259,6 @@ function Rail(props: {
         )}
       </Each>
 
-      {/* 滑块：白面、1px 淡边、轻影；中心落在档位点上。 */}
       <View
         style={{
           position: 'absolute',
@@ -309,31 +282,26 @@ function Rail(props: {
   )
 }
 
-/* 200 = 面板 224 − 两侧留白 24（DOM 版：cp-model-panel − cp-model-panel-pad × 2）。 */
 const RAIL_WIDTH = PANEL - PANEL_PAD * 2
 
-/* 指针落点反解到最近的档位：中心落在行程上，两端取边界档。 */
 function levelAt(x: number, count: number): number {
   const travel = RAIL_WIDTH - THUMB
   const ratio = (x - THUMB / 2) / travel
   return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))))
 }
 
-/* 轨道两端各留半个滑块：档位点、滑块中心与填充终点是同一条式子。 */
 function stopOffset(position: number, count: number): number {
   const span = count - 1
   const ratio = span > 0 ? position / span : 0
   return THUMB / 2 + ratio * (RAIL_WIDTH - THUMB)
 }
 
-/* 模型清单页：一行一个模型（29 高），当前打勾；超过 10 行在页里滚。 */
 function ModelPane(props: {
   readonly model: SessionConfigControl
   readonly onSelect: (controlId: string, value: string) => void
 }) {
   return (
     <View style={{ width: '100%', paddingVertical: 6 }}>
-      {/* 模型列表限高：最多 10 行（cp-model-list-rows × cp-model-item-row = 290）之内，超出在列表里上下滚。 */}
       <Scroll testID="composer-model-list" style={{ maxHeight: 290 }}>
         <Each of={props.model.choices} key={(choice) => choice.value}>
           {(choice) => (

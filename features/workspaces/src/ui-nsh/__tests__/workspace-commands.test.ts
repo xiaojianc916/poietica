@@ -69,7 +69,6 @@ test('isolate creates a worktree from the current local project, refreshes and s
   expect(host.currentId).toBe('iso-1')
   expect(canIsolateCurrent(host)).toBe(false)
   expect(canDeliverCurrent(host)).toBe(true)
-  /* 已经是隔离副本：再按一次是空操作，不重复建 worktree。 */
   expect(await isolateCurrentWorkspace(host)).toBeNull()
   expect(host.calls).toHaveLength(1)
 })
@@ -95,7 +94,6 @@ test('deliver uses the isolated workspace id and surfaces conflicts or failures'
   host.fail = new Error('network down')
   expect(await deliverCurrentWorkspace(host)).toBe(false)
   expect(host.reports.at(-1)).toBe('交付失败：network down')
-  /* 本地项目没有可交付的隔离补丁。 */
   host.currentId = 'main'
   host.fail = null
   expect(await deliverCurrentWorkspace(host)).toBe(false)

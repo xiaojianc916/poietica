@@ -3,11 +3,6 @@ import { effect, mount, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 import type { CoreClient } from '../host/core-client'
 
-/*
- * 动态转录夹具：真实 ThreadSession + 可逐事件推进的假 Core。只用于 NSH 测试复现发送、思考流、工具展开与异常停止。
- * 产品界面的固定像素基准仍归 thread-app.tsx；这里多一条顶部调试条用来触发事件。
- */
-
 const THREAD = 'live-thread'
 
 function basePage() {

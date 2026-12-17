@@ -10,16 +10,6 @@ import {
 } from 'nsh/base'
 import { planWave, WAVE, waveSettledAt } from './wave-plan'
 
-/*
- * 流式回复的「批次波浪」原生版（原版 design-system/prose/wave/*）。
- *
- * 原版在 Streamdown 的 hast 上给新到的字打段标记，再用 Web Animations 把每段 opacity 0→1；这里用 TextView.parse
- * 读出同一份文档结构，再把每个新到的字符区间（planWave 同一组数）挂到原生 AnimatedValue 上。TextView 负责
- * 静态回复的完整 Markdown 能力；表格 / 图片 / 公式等复杂块在流式期间退回 TextView 直出，不拿未完成的字冒险。
- *
- * 每个段只改透明度，不改布局；淡完并回普通 span，长时间输出不会留下越来越多的动画节点。
- */
-
 const BODY = 14
 const BODY_LINE = 23.1
 const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
@@ -49,7 +39,6 @@ interface TextChunk {
   readonly key: string
   readonly text: string
   readonly style: InlineStyle
-  /** 当前可见度 0..1：原生 Text span 不认 AnimatedNode，用 30fps 的原生重绘改静态 rgba 的 alpha。 */
   readonly fade?: number
 }
 
@@ -86,7 +75,6 @@ const INLINE_FLAGS: Partial<Record<TextViewInline['type'], keyof InlineStyle>> =
   underline: 'underline',
 }
 
-/* 把行内树压平成带样式的文本段；遇到不适合手绘的节点就标 unsupported，整条回复退回 TextView。 */
 function flattenInline(inlines: readonly TextViewInline[], style: InlineStyle, out: TextRun[]): boolean {
   for (const inline of inlines) {
     if (!flattenOne(inline, style, out)) return false
@@ -161,7 +149,6 @@ function documentSupported(doc: TextViewDocument): boolean {
   return doc.blocks.every(visit)
 }
 
-/* 与 buildBlocks 的游标推进严格同一顺序：只数会画的字素，代码块 / 分隔线不参与波浪。 */
 function pushFlatInlines(inlines: readonly TextViewInline[], parts: string[]): void {
   const runs: TextRun[] = []
   flattenInline(inlines, EMPTY_STYLE, runs)
@@ -335,10 +322,8 @@ function chunkStyle(chunk: TextChunk): Record<string, unknown> {
   return out
 }
 
-/** 同一个 RGB、alpha 为 0 的起点：淡入只改可见度，不把字先染成另一种颜色。 */
 function withAlpha(css: string, alpha: number): string {
   if (alpha >= 1) return css
-  /* 令牌可能是 oklch / color-mix，不能按 hex 解析；整条声明混进透明是同色系降 alpha 的通用写法。 */
   return `color-mix(in srgb, ${css} ${(Math.max(0, alpha) * 100).toFixed(1)}%, transparent)`
 }
 

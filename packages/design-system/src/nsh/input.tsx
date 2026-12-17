@@ -3,13 +3,7 @@ import { View } from 'nsh'
 import { Input } from 'nsh/base'
 import { color, points } from './theme'
 
-/*
- * 输入框：设计系统 `.settings-input` 的几何与四态（底、框、悬停、聚焦）。
- * 单行/多行同一个组件；多行高度由调用方给（输入器会按内容自适应）。
- */
-
 export interface TextFieldProps {
-  /** 打开后要主动聚焦地址栏等场景：把底层 Input 的 ref 交出来（只需 focus）。 */
   inputRef?: (ref: { focus(): void }) => void
   value?: string
   defaultValue?: string
@@ -19,7 +13,6 @@ export interface TextFieldProps {
   masked?: boolean
   maxLength?: number
   autoFocus?: boolean
-  /** 输入框左侧的字形（搜索框的放大镜）；给了之后框与字共用一个带图标的容器（照 `.settings-input--with-icon`）。 */
   leading?: JSX.Element
   style?: StyleProp<InputStyle>
   testID?: string

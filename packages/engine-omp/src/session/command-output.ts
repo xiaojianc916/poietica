@@ -1,22 +1,12 @@
 import type { CommandOutputTone } from '@poietica/runtime-protocol'
 
-/*
- * omp 内置命令交给宿主的那几句输出（`runtime.output`），折成给人看的中文并定下色调。三种结局：
- * 结果已在界面别处体现（压缩行、标题、模型胶囊、重试格）→ null 不再推重复的；认得的句子 → 中文 + 色调；
- * 认不出的 → 原样交回、按「提示」，宁可是英文也不吞掉。判据是 omp 的原句（18.12.6）；
- * omp 改了措辞就退回原样推、按提示，不会把一次失败说成成功。
- */
-
-/** 一句要推给人的命令输出 */
 export interface CommandOutput {
   readonly text: string
   readonly tone: CommandOutputTone
 }
 
-/** 已经由别处体现的成功结果：压缩 / 交接（时间线那一行）、改名（标题）、换模型（输入框的模型胶囊）、重试（新的一轮） */
 const SHOWN_ELSEWHERE: readonly RegExp[] = [
   /^Compaction complete\b/,
-  /* 重试那一轮就画在时间线上 */
   /^Retrying the last failed turn\.$/,
   /^Context handed off and compacted in place\.?$/,
   /^Session renamed to [\s\S]*\.$/,
@@ -24,7 +14,6 @@ const SHOWN_ELSEWHERE: readonly RegExp[] = [
   /^Session-only model: [\s\S]+\.$/,
 ]
 
-/** 失败原因里认得的那几句（omp 抛的 Error 原文）；认不出的原样接在「…失败：」后面 */
 const REASONS: readonly (readonly [RegExp, string])[] = [
   [/^Nothing to compact \(no messages yet\)$/, '还没有可压缩的对话'],
   [/^Nothing to compact \(session too small[^)]*\)$/, '对话还太短，没有可压缩的内容'],
@@ -44,7 +33,6 @@ function reasonOf(raw: string): string {
   return text
 }
 
-/** token 数说成 39.9K 这样的短写：与输入框上下文用量那一格同一条规则（conversation 的 formatTokens） */
 export function shortTokens(value: number): string {
   const scaled = (candidate: number): string =>
     candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
@@ -58,7 +46,6 @@ const success = (text: string): CommandOutput => ({ text, tone: 'success' })
 const warning = (text: string): CommandOutput => ({ text, tone: 'warning' })
 const failure = (text: string): CommandOutput => ({ text, tone: 'error' })
 
-/** `/shake` 的结果（formatShakeSummary 的几种句式）：没有可清理的是提示，清掉了是成功 */
 function shakeOutput(text: string): CommandOutput | null {
   if (text === 'Nothing to shake.') return info('没有可清理的大块内容')
   if (text === 'No images found in this session.') return info('这条对话里没有图片')
@@ -88,7 +75,6 @@ function shakeText(text: string): string | null {
   return null
 }
 
-/** 整句认得的那几句（omp 的原句，不带变量） */
 const EXACT: ReadonlyMap<string, CommandOutput> = new Map([
   ['Handoff cancelled.', info('已取消交接')],
   ['Handoff generation is already in progress.', warning('交接文档正在生成，请等它结束')],
@@ -96,22 +82,18 @@ const EXACT: ReadonlyMap<string, CommandOutput> = new Map([
     'Wait for the current response to finish or abort it before handing off.',
     warning('请等当前回复结束（或先停止）再交接'),
   ],
-  /* 屏幕在这条横幅上另给「手动改名」：不再教人敲 `/rename <标题>` */
   ['Could not generate a session title. Use /rename <title> to set one.', warning('没能自动生成标题')],
   ['Session name not changed (a user-set name takes precedence).', info('标题未更改：已有手动设置的标题')],
   ['No model is currently selected.', warning('还没有选择模型')],
-  /* /retry */
   ['Nothing to retry.', warning('没有可重试的失败回复')],
   [
     'Wait for the current response to finish or abort it before retrying.',
     warning('请等当前回复结束（或先停止）再重试'),
   ],
-  /* /fresh */
   [
     'Wait for the current response to finish or abort it before refreshing provider state.',
     warning('请等当前回复结束（或先停止）再重置连接'),
   ],
-  /* /fast、/slow（builtin-modes.ts 的 runFastCommand / runSlowCommand） */
   ['Fast mode enabled.', success('已开启快速模式')],
   ['Fast mode disabled.', success('已关闭快速模式')],
   ['Ultrafast mode enabled.', success('已开启极速模式')],
@@ -126,12 +108,10 @@ const EXACT: ReadonlyMap<string, CommandOutput> = new Map([
     'Slow mode on: requests use the flex tier (lower cost, higher latency).',
     success('已开启慢速模式：请求走 flex 档，更便宜、延迟更高'),
   ],
-  /* /extended-context、/skillful */
   ['Extended context enabled.', success('已开启扩展上下文')],
   ['Extended context disabled.', success('已关闭扩展上下文')],
   ['Skill listing enabled for this session.', success('这条对话的系统提示里会列出可用技能')],
   ['Skill listing disabled for this session.', success('这条对话的系统提示里不再列出可用技能')],
-  /* /advisor（builtin-collaboration.ts） */
   ['Advisor enabled.', success('已开启顾问')],
   ['Advisor disabled.', success('已关闭顾问')],
   [
@@ -150,7 +130,6 @@ const FAILED_VERB: Readonly<Record<string, string>> = {
 const ON_OFF: Readonly<Record<string, string>> = { on: '开', off: '关', ultra: '极速' }
 const onOff = (value: string): string => ON_OFF[value] ?? value
 
-/** 带变量的句子：模式 + 怎么说（捕获组按顺序交进来） */
 const PATTERNS: readonly (readonly [RegExp, (...groups: string[]) => CommandOutput])[] = [
   [
     /^(Compaction|Handoff|Rename) failed: ([\s\S]*)$/,
@@ -159,7 +138,6 @@ const PATTERNS: readonly (readonly [RegExp, (...groups: string[]) => CommandOutp
   [/^Current model: (\S+)$/, (model) => info(`当前模型：${model}`)],
   [/^Unknown model: ([\s\S]+?)(?:\. Use ACP[\s\S]*)?$/, (model) => failure(`找不到模型「${model}」`)],
   [/^Failed to (?:set|switch) model: ([\s\S]*)$/, (reason) => failure(`切换模型失败：${reasonOf(reason)}`)],
-  /* 开关的状态句（`status` 子命令）与 Anthropic 订阅的两种慢速说法 */
   [/^Fast mode is (on|off|ultra)\.$/, (value) => info(`快速模式：${onOff(value)}`)],
   [/^Slow mode is (on|off)\b[\s\S]*$/, (value) => info(`慢速模式：${onOff(value)}`)],
   [
@@ -173,14 +151,9 @@ const PATTERNS: readonly (readonly [RegExp, (...groups: string[]) => CommandOutp
     /^Fresh provider session started \((\d+) provider states? pruned\)\.$/,
     (count) => success(count === '0' ? '已重置与服务商的连接' : `已重置与服务商的连接（清掉 ${count} 份连接状态）`),
   ],
-  /* 参数不对时 omp 回一句用法：斜杠命令面板已给出可选值，这里只把用法原样带上 */
   [/^Usage: (\/[\s\S]+)$/, (usage) => warning(`参数不对，用法：${usage}`)],
 ]
 
-/**
- * 一句命令输出该怎么给人看：null = 不推（结果已在别处体现）；否则交回要推的那句与色调。
- * 每次 `runtime.output` 一句，多行报表（/context、/usage……）整块原样交回、按提示。
- */
 export function commandOutputOf(raw: string): CommandOutput | null {
   const text = raw.trim()
   if (text === '' || SHOWN_ELSEWHERE.some((pattern) => pattern.test(text))) return null
@@ -193,7 +166,6 @@ export function commandOutputOf(raw: string): CommandOutput | null {
   return shakeOutput(text) ?? info(text)
 }
 
-/** 命令执行抛出来的错误（不经 runtime.output 的那条路）：一律按错误；认得的原因说中文，认不出的原样 */
 export function commandErrorOf(message: string): CommandOutput {
   const translated = commandOutputOf(message)
   if (translated !== null && translated.text !== message.trim()) return failure(translated.text)

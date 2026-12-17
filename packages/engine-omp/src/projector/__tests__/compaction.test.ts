@@ -13,12 +13,6 @@ import {
 import { SUPERSEDED_SUMMARY } from '../compaction'
 import { LiveProjector } from '../live'
 
-/*
- * 压缩的桥侧。缘起是真实缺陷：omp 的压缩事件从前掉进 default: break，上下文被压缩时屏幕上
- * 什么都不说。判据里最重要的一条是「号要稳」：开门与关门共用同一个 markerId —— 换号会在屏幕上
- * 多出一行，人读到的是「上下文被压了两次」这种不存在的历史。这里钉的是**投影器自己**产出的
- * marker；token 数由关门那一格带上（审查 R-21：从前关门只带状态，完成那一行说不出压了多少）。
- */
 const T0 = 1_700_000_000_000
 
 function projector(): LiveProjector {
@@ -34,7 +28,6 @@ const fold = (events: readonly AgentEvent[]): ThreadState => reduceAll(EMPTY_THR
 const compactedEvents = (events: readonly AgentEvent[]): CompactedEvent[] =>
   events.filter((event): event is CompactedEvent => event.type === 'context.compacted')
 
-/** 把一串 marker 事件落到时间线上，返回压缩标记那几行（类型谓词把联合收窄到 marker） */
 function compactionRows(events: readonly (readonly AgentEvent[])[]) {
   const state = fold(events.flat())
   return {
@@ -52,7 +45,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     const opened = p.compactionStart({ reason: 'threshold', action: 'context-full' })
     now += 15_000
     const { rows } = compactionRows([opened, p.compactionEnd({ state: 'completed' })])
-    // 换号会在屏幕上多出一行；换时刻会让完成那一行越过压缩期间的工具调用。
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       markerId: 'compaction-live-1',
@@ -73,7 +65,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
   })
 
   test('没成的压缩不能说成完成', () => {
-    // 中止：人按了取消，这次没有结果 —— 适配器把 aborted 收成 cancelled
     const aborted = compactionRows([
       projector().marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'running' } }),
       projector().marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'cancelled' } }),
@@ -117,17 +108,11 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
 
     const markers = eventsOf(fake.events).filter((event): event is CompactedEvent => event.type === 'context.compacted')
     expect(markers).toHaveLength(2)
-    // 换号就会在屏幕上多出一行：两次事件必须落在同一个 markerId 上
     const ids = markers.map((event) => event.item.markerId)
     expect(ids[0]).toBe(ids[1])
     const payloads = markers.map((event) => event.item.payload)
     expect(payloads[0]).toMatchObject({ state: 'running', reason: 'threshold', action: 'context-full' })
-    // 没有显示经过可读时退回事件里的 result：token 数照样带上
     expect(payloads[1]).toMatchObject({ state: 'completed', tokensBefore: 120_000, summary: '摘要' })
-    /*
-     * 从前这里整页重取：重取的那一页按压缩后的模型上下文算（前文全没了），而重置又丢掉了还没发出去的
-     * 关门那一帧、换上历史那一格的 running —— 于是一直停在「正在压缩上下文…」。
-     */
     expect(fake.events.some((event) => event.type === 'timelineReset')).toBe(false)
     expect(fake.events.some((event) => event.type === 'contextUsage')).toBe(true)
   })
@@ -215,7 +200,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
       }))
     expect(markers.map((marker) => marker.payload.state)).toEqual(['running', 'failed', 'running', 'completed'])
     expect(markers[1]?.payload).toMatchObject({ error: 'Auto-handoff returned no document' })
-    // 同一轮里两次压缩：两行，不是后一次盖掉前一次
     expect(new Set(markers.map((marker) => marker.markerId)).size).toBe(2)
   })
 
@@ -244,7 +228,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     const { fakeOmpSession } = await import('./fixtures/omp-session')
     const summary = { role: 'compactionSummary', timestamp: T0 + 20, summary: '前两轮的摘要', tokensBefore: 9 }
     const fake = await fakeOmpSession({
-      // 模型上下文：压缩之后只剩摘要 + 之后的那一句
       messages: [summary, { role: 'user', timestamp: T0 + 30, content: '第三问' }],
       transcript: [
         { role: 'user', timestamp: T0, content: '第一问' },
@@ -259,7 +242,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
       ['t1:第一问', 't2:第二问', 't3:第三问'],
     )
     expect(page.items.flatMap((item) => (item.kind === 'marker' ? [item.markerId] : []))).toEqual(['compaction-2-1'])
-    // 落座（打开会话时）与分页各读一次；没开着轮就不让 omp 保留悬挂调用
     expect(fake.transcriptReads.length).toBeGreaterThanOrEqual(2)
     for (const read of fake.transcriptReads) {
       expect(read).toEqual({ collapseCompactedHistory: false, keepInFlightToolCalls: false })
@@ -281,7 +263,6 @@ describe('omp 显示经过（R-21）', () => {
   test('AgentSession 仍有 buildTranscriptSessionContext，且收 collapseCompactedHistory / keepInFlightToolCalls', () => {
     const source = read('@oh-my-pi/pi-coding-agent/session/agent-session')
     expect(source).toContain('buildTranscriptSessionContext(')
-    /* 选项类型是 omp 自己的：适配器直接引它，改名时 typecheck 会抓到（18.11 起 keepDanglingToolCalls → keepInFlightToolCalls） */
     const options = read('@oh-my-pi/pi-coding-agent/session/session-context')
     expect(options).toContain('interface TranscriptSessionContextOptions')
     expect(options).toContain('"collapseCompactedHistory"')

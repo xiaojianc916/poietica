@@ -16,12 +16,10 @@ interface PolicyInstallable {
   setPolicyGrant(grant: (input: ArpPolicyGrantParams) => Promise<void>): void
 }
 
-/** 只有真实 omp 引擎接受宿主策略；FakeEngine 保持原样。 */
 function installsPolicy(engine: object): engine is PolicyInstallable {
   return 'setPolicyCheck' in engine && typeof engine.setPolicyCheck === 'function'
 }
 
-/** 把一个 AgentEngine 装成 ARP Worker；进程入口只负责建引擎、取 stdio 传输再调这里。 */
 export function createOmpRuntimeWorker(o: {
   readonly engine: AgentEngine
   readonly transport: Transport

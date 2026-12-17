@@ -21,23 +21,6 @@ import {
   type Weekday,
 } from './automation-view'
 
-/*
- * 调度栏：照 `ui/automation-schedule-field.tsx` 逐条搬。
- *
- *   行壳   最小 44 高、1px 分隔线边、12 圆角、popover 底、上 4 下 4 内边距、左 7 右 8、间距 4
- *   频率   胶囊 28 高、999 圆角、sidebar-accent 60% 底、左 12 右 8、12 号字 + 下拉箭头
- *   空态   「添加计划」整宽 44 高、16 左右内边距、14 号字、悬停 popup-highlight
- *   时刻   胶囊同频率；弹层两列（48 宽、上限 208 高、行 28 高、居中、选中 popup-highlight）
- *   移除   行尾 6 圆角、6 内边距
- *   反馈   12 号 destructive
- *
- * **所有会变的输入都传取值函数**（nsh 的 props 是首帧快照）：`schedule()` / `preview()` /
- * `error()`，子组件的 props 也一律 `() => …` —— 否则选了「每天」屏幕上还写着「添加计划」。
- *
- * 偏差 E-20：一次性时间原版是原生 `datetime-local`（带系统日历与时钟），nsh 没有这个控件；
- * 这里退成同高的文本胶囊，收 `YYYY-MM-DD HH:MM`，解析失败不写回。
- */
-
 const PROBLEMS: Readonly<Record<string, string>> = {
   never_runs: '这段日程没有未来的运行时间。',
   too_frequent: '最小调度粒度是一分钟。',
@@ -49,7 +32,6 @@ const PROBLEMS: Readonly<Record<string, string>> = {
 
 type FieldKind = 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'interval' | 'custom'
 
-/** 周期档（画「于 / 时刻 / 时区 / 人话」那一排）：间隔档走它自己的行。 */
 type PeriodicKind = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly'
 
 function isPeriodic(kind: FieldKind): kind is PeriodicKind {
@@ -77,12 +59,9 @@ const MONTHS: readonly string[] = Array.from({ length: 12 }, (_, index) => Strin
 const ROW = 28
 const COLUMN_MAX = 208
 
-/** sidebar-accent 的 60% 档（原版 `bg-sidebar-accent/60`）。 */
 function accentSoft(): string {
   return `color-mix(in srgb, ${color('sidebar-accent')} 60%, transparent)`
 }
-
-/* ── 小胶囊 + 弹层：单位、日期、月份、分钟共用一副脸。 ─────────────────────────────────────── */
 
 interface ChipOption {
   readonly value: string
@@ -161,8 +140,6 @@ function ChipMenu(props: {
   )
 }
 
-/* ── 时刻：两列（小时 / 分钟），选完不收起，方便继续微调。 ─────────────────────────────────── */
-
 function TimeColumn(props: {
   readonly label: string
   readonly options: readonly string[]
@@ -172,7 +149,6 @@ function TimeColumn(props: {
 }) {
   const scroller = signal<ScrollRef | null>(null)
   let revealed = false
-  /* 打开那一下把选中项滚进视野（分钟那列有 60 项，不该从 00 数起）；之后选择变化不再抢滚动。 */
   effect(() => {
     const ref = scroller()
     if (ref === null || revealed) return
@@ -281,8 +257,6 @@ function TimePicker(props: {
   )
 }
 
-/* ── 星期多选：至少保留一天。 ─────────────────────────────────────────────────────────────── */
-
 function WeekdayPicker(props: {
   readonly weekdays: () => readonly Weekday[]
   readonly onChange: (weekdays: readonly Weekday[]) => void
@@ -351,8 +325,6 @@ function WeekdayPicker(props: {
     </AppMenu>
   )
 }
-
-/* ── 频率菜单与行壳 ──────────────────────────────────────────────────────────────────────── */
 
 function ScheduleMenu(props: {
   readonly empty: boolean
@@ -476,8 +448,6 @@ function RowShell(props: {
   )
 }
 
-/* ── 间隔模式：数字 + 单位 + 周/月/年各自的附加格。 ─────────────────────────────────────────── */
-
 const UNIT_OPTIONS: readonly ChipOption[] = [
   { value: 'minute', label: '分钟' },
   { value: 'hourly', label: '小时' },
@@ -509,7 +479,6 @@ function withTime(rule: ScheduleRuleView, time: string): ScheduleRuleView {
   return { ...rule, hour: Number(hour), minute: Number(minute) }
 }
 
-/** 从 cron 的时分或此刻起算：换到间隔模式时不让用户看到时间突然变了。 */
 export function defaultIntervalRule(time?: string): ScheduleRuleView {
   const now = Date.now()
   const date = new Date(now)
@@ -517,7 +486,6 @@ export function defaultIntervalRule(time?: string): ScheduleRuleView {
   return { unit: 'minute', interval: 30, hour: Number(hour), minute: Number(minute), anchorAt: now }
 }
 
-/** 换单位时补齐该单位需要的字段，并以此刻重新锚定。 */
 function withUnit(rule: ScheduleRuleView, unit: ScheduleRuleView['unit']): ScheduleRuleView {
   const anchorAt = Date.now()
   const base = { ...rule, unit, anchorAt }
@@ -640,8 +608,6 @@ function IntervalRow(props: {
     </RowShell>
   )
 }
-
-/* ── 一次性时间：自绘日历 + 时刻弹层（nsh 没有原生 datetime-local）。 ─────────────────────── */
 
 export function localInputOf(at: number): string {
   const d = new Date(at)
@@ -875,8 +841,6 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
   )
 }
 
-/* ── 周期行 ──────────────────────────────────────────────────────────────────────────────── */
-
 export interface AutomationScheduleFieldProps {
   readonly schedule: () => ScheduleView
   readonly preview: () => { readonly times: readonly number[]; readonly problem: string | null } | null
@@ -1008,7 +972,6 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
   )
 }
 
-/** 周期档的附加格：星期 / 日期 + 「于」 + 时刻 / 分钟 + 时区 + 人话。 */
 function PeriodicDetail(props: {
   readonly kind: () => PeriodicKind
   readonly cron: () => string | null

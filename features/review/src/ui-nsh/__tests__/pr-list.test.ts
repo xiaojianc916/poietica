@@ -9,10 +9,6 @@ import {
   visibleReviewEntries,
 } from '../pr-list'
 
-/*
- * 代码审查左栏的纯口径：合并 PR/issue、过滤计数、粘贴 PR 链接解析、窄窗阈值。
- */
-
 const REPOSITORY = {
   owner: 'xiaojianc',
   name: 'poietica',

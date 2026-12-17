@@ -3,10 +3,6 @@ import { lastResort } from './last-resort'
 
 export type Event<T> = (listener: (value: T) => void) => Disposable
 
-/**
- * 事件发射器。监听器抛错时经 `lastResort` 兜底并继续通知其余监听器（foundation 没有 logger）。通知时对监听器集合做快照：
- * 回调中新增的本次不会收到，回调中移除的本次仍会收到。调用方可以给 `onListenerError`，把异常记在有上下文的那条日志上（R-08-4）。
- */
 export interface EmitterOptions {
   readonly onListenerError?: (error: unknown) => void
 }
@@ -19,7 +15,6 @@ export class Emitter<T> implements Disposable {
   readonly event: Event<T> = (listener) => {
     const set = this.listeners
     if (set === undefined) return toDisposable(() => {})
-    // 每次订阅包一层新函数：同一个函数订阅两次就是两个订阅，各自取消
     const entry = (value: T): void => listener(value)
     set.add(entry)
     return toDisposable(() => {
@@ -38,7 +33,6 @@ export class Emitter<T> implements Disposable {
       try {
         listener(value)
       } catch (e) {
-        /* 兜底通道自己抛错也不能冲出去：fire 的调用方不该被监听器的事故连累 */
         try {
           if (this.options.onListenerError === undefined) lastResort('[Emitter] listener threw', e)
           else this.options.onListenerError(e)

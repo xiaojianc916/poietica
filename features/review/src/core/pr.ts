@@ -16,18 +16,8 @@ import type {
 } from '../contract/entities'
 import { createGithubClient, type GithubClient, pickGithubRemote } from './github-http'
 
-/*
- * GitHub 事实 → 契约实体。所有「GitHub 怎么说」的判断都收在这个文件里：UI 只认契约的名字，
- * 不该知道 CONFLICTING / mergeStateStatus / CheckRun 这些词。映射规则逐条写在下方，改动只会在这里。
- *
- * 每个方法都按 cwd（工作区目录）寻址：在那里面读 git 远端认出 owner/name，所以同一台机器上
- * 多个工作区各自指向自己的仓库，互不干扰。请求走 github-http 的直连客户端（不再起 gh 子进程）。
- */
-
 export interface GithubServiceDeps {
-  /** 直连客户端；测试里换成带假 fetch 的那一个。 */
   readonly client?: GithubClient
-  /** 在 cwd 里跑 `git remote -v`，交回原样输出；不是仓库 / 没有远端时交回空串。 */
   readonly remotes: (cwd: string) => Promise<string>
   readonly logger: Logger
 }
@@ -56,13 +46,9 @@ export interface GithubService {
   merge(cwd: string, number: number, method: GithubMergeMethod): Promise<void>
 }
 
-/* ── GitHub 的原始形状（只声明我们读的那几个字段） ───────────────────────────── */
-
 interface RawAuthor {
   readonly login?: string | null
-  /** GraphQL 的写法。 */
   readonly avatarUrl?: string | null
-  /** REST 的写法。 */
   readonly avatar_url?: string | null
 }
 
@@ -76,7 +62,6 @@ interface RawCheckNode {
 }
 
 export interface RawIssueNode {
-  /** GraphQL 的 issues 连接在部分版本里也会混进 pull request，按名字排掉。 */
   readonly __typename?: string
   readonly number: number
   readonly title: string
@@ -117,11 +102,6 @@ export interface RawPullNode {
   readonly statusCheckRollup?: { readonly contexts?: { readonly nodes?: readonly RawCheckNode[] } } | null
 }
 
-/*
- * 列表只取画列表行要的那几样。不取：body（每条几 KB 的 Markdown）、statusCheckRollup（每条最多 50 个检查项）、
- * labels、mergeStateStatus（GitHub 要按分支保护与检查结果现算）、reviewDecision 与各种 totalCount。
- * 它们只有打开某一条时才用得上，由 ONE_QUERY 按需读。mergeable 留着：列表行要靠它画「有冲突」的字形。
- */
 const SUMMARY_FIELDS = `
   number title state isDraft createdAt updatedAt mergedAt mergeable
   headRefName baseRefName url
@@ -176,12 +156,6 @@ const ISSUE_ONE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   }
 }`
 
-/* ── 映射 ──────────────────────────────────────────────────────────────────── */
-
-/*
- * 合并可行性：GitHub 给两个字段，谁更具体用谁。
- * mergeable=CONFLICTING 最硬（有冲突），其次 isDraft，再按 mergeStateStatus 分档。
- */
 export function mergeStatusOf(node: RawPullNode): GithubMergeStatus {
   if (node.isDraft === true) return 'draft'
   if (node.mergeable === 'CONFLICTING') return 'conflicting'
@@ -202,10 +176,6 @@ export function mergeStatusOf(node: RawPullNode): GithubMergeStatus {
   }
 }
 
-/*
- * 检查项：两种节点形状合流。
- * CheckRun 没跑完时 conclusion 为 null → pending（GitHub 自己也是这么看的）。
- */
 export function checkStateOf(node: RawCheckNode): GithubCheckState {
   if (node.__typename === 'StatusContext') {
     switch (node.state) {
@@ -270,7 +240,6 @@ function pullStateOf(state: string | undefined): GithubPullState {
   }
 }
 
-/** 计数字段：GitHub 偶尔漏掉某个 totalCount，缺了就按 0 报，别让整页读不出来。 */
 function countsOf(node: RawPullNode): {
   readonly additions: number
   readonly deletions: number
@@ -297,7 +266,6 @@ function labelsOf(node: {
   )
 }
 
-/** 列表那一行。没取 mergeStateStatus，mergeStatusOf 只按 mergeable 与 isDraft 粗分。 */
 export function toSummary(node: RawPullNode): GithubPullSummary {
   return {
     number: node.number,
@@ -320,7 +288,6 @@ function issueStateOf(state: string | undefined): 'open' | 'closed' {
   return state === 'CLOSED' ? 'closed' : 'open'
 }
 
-/** issue 列表那一行：只取列表要的字段，正文留给打开时。 */
 export function toIssueSummary(node: RawIssueNode): GithubIssueSummary {
   return {
     number: node.number,
@@ -354,8 +321,6 @@ export function toPull(node: RawPullNode): GithubPullRequest {
     ...countsOf(node),
   }
 }
-
-/* ── REST 侧的评论形状 ─────────────────────────────────────────────────────── */
 
 interface RawComment {
   readonly id?: number | string
@@ -391,7 +356,6 @@ function toComment(raw: RawComment, kind: 'comment' | 'review'): GithubComment {
   }
 }
 
-/* 评论与评审合成一条时间线：按时间升序，读的人从上往下就是事情发生的顺序。 */
 function mergeTimeline(
   comments: readonly GithubComment[],
   reviews: readonly GithubComment[],
@@ -406,10 +370,6 @@ const NODE_ID_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
 const READY_MUTATION = `mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { clientMutationId } }`
 const DRAFT_MUTATION = `mutation($id: ID!) { convertPullRequestToDraft(input: { pullRequestId: $id }) { clientMutationId } }`
 
-/*
- * 远端认出来的仓库只记这么久：列表、详情、评论三路几乎同时来，各跑一次 git 是浪费；
- * 但工作区的远端随时会被人改（换了 origin、目录换了仓库），记久了这一页就会一直读旧仓库。
- */
 const REPOSITORY_TTL_MS = 15_000
 
 function statusOf(cause: unknown): number | null {
@@ -421,7 +381,6 @@ function statusOf(cause: unknown): number | null {
 export function createGithubService(d: GithubServiceDeps): GithubService {
   const client = d.client ?? createGithubClient()
   const repositories = new Map<string, { readonly at: number; readonly value: Promise<GithubRepository | null> }>()
-  /* 登录名按 token 记：同一份凭据的登录名不会变，换了凭据（重新登录）自然换一格。 */
   const logins = new Map<string, Promise<string | null>>()
 
   const repositoryOf = (cwd: string): Promise<GithubRepository | null> => {
@@ -435,7 +394,6 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
       .then((output) => {
         const picked = pickGithubRemote(output)
         if (picked === null) {
-          /* 远端不是 GitHub、目录不是仓库 —— 都是「这里没有 GitHub 仓库」，不是错误。 */
           d.logger.debug('repository is not on GitHub', { cwd })
           return null
         }
@@ -460,7 +418,6 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
       login = client
         .rest<{ readonly login?: string }>('GET', '/user')
         .then((user) => (typeof user.login === 'string' && user.login !== '' ? user.login : null))
-      /* 失败（断网、凭据失效）不记：下次进页面重新问。 */
       login.catch(() => logins.delete(token))
       logins.set(token, login)
     }
@@ -578,7 +535,6 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
 
     async comment(cwd, number, body) {
       const repository = await requireRepository(cwd, number)
-      /* REST 直接回刚建好的评论对象：不必再读一遍列表去猜「最后一条是不是我的」。 */
       const created = await client.rest<RawComment>('POST', `${pathOf(repository)}/issues/${String(number)}/comments`, {
         body,
       })
@@ -587,7 +543,6 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
 
     async setDraft(cwd, number, draft) {
       const repository = await requireRepository(cwd, number)
-      /* 草稿 / 可评审只有 GraphQL 能改，且要的是节点 id 而不是编号。 */
       const data = await client.graphql<{
         readonly repository?: { readonly pullRequest?: { readonly id?: string } | null }
       }>(NODE_ID_QUERY, { owner: repository.owner, name: repository.name, number })
@@ -600,12 +555,10 @@ export function createGithubService(d: GithubServiceDeps): GithubService {
 
     async merge(cwd, number, method) {
       const repository = await requireRepository(cwd, number)
-      /* 不删分支：那是用户的决定，不是「合并」这个词隐含的动作。 */
       try {
         await client.rest('PUT', `${pathOf(repository)}/pulls/${String(number)}/merge`, { merge_method: method })
       } catch (cause) {
         const status = statusOf(cause)
-        /* 405 不可合并、409 头提交变了、422 方法不被允许：都是 GitHub 拒绝，把它那句话原样交给用户。 */
         if (status === 405 || status === 409 || status === 422) {
           throw new AppError(reviewErrors.merge_refused, (cause as AppError).message || 'GitHub 拒绝这次合并')
         }

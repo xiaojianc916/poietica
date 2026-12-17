@@ -3,11 +3,6 @@ import { ModelsSession } from '@poietica/feature-models/ui-nsh/session'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 模型页夹具：走真实 ModelsPage 与 ModelsSession，Core 替身只回固定服务商/模型目录。
- * 覆盖：已配置模型列表与可见性开关、供应商折叠面板（自定义表单 / 内置认证）、添加供应商与目录列表。
- */
-
 const PROVIDERS = [
   {
     id: 'magpie-workbuddy',

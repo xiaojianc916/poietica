@@ -11,33 +11,19 @@ import {
 import { Animated, colorScheme, createAnimatedValue, Easing, effect, Image, Text, View } from 'nsh'
 import { MASCOT_DARK, MASCOT_LIGHT } from './assets/mascot.generated'
 
-/*
- * 入口页：顶部服务商提示、居中吉祥物、输入卡。
- * 纵向结构照 assistant-surface：header 40 / entry(flex1, justify-end) / dock / ballast(flex1)，
- * 输入卡因此在主区里垂直居中。
- */
-
 const GRID = 768
 const GUTTER = 24
 
 export interface HomeProps {
   readonly providerConfigured: readonly boolean[]
-  /** 服务商列表已经真的读回来；加载中不当成「一个都没配」。 */
   readonly providersReady: boolean
   readonly workspaceName: string | null
   readonly workspaces: readonly { readonly id: string; readonly name: string }[]
   readonly activeWorkspaceId: string | null
-  /**
-   * 入口页的控件表（还没有对话，读的是草稿表）。**传取值函数**：组件只跑一次，
-   * 值当 props 传进来就冻在首帧（Core 还没就绪时是空表），工具栏会永远空着。
-   */
   readonly controls: () => readonly SessionConfigControl[]
   readonly controlsPending: () => boolean
-  /** 当前工作区分支（没有就不画那枚 chip）。 */
   readonly branch: () => string | null
-  /** 本地分支表（分支弹层的名单）。 */
   readonly branches: () => readonly string[]
-  /** 加号面板的技能与 MCP 名册。 */
   readonly skills: () => readonly PaletteSkill[]
   readonly mcpServers: () => readonly PaletteMcpServer[]
   readonly onSelectControl: (controlId: string, value: string) => void
@@ -132,7 +118,6 @@ export function Home(props: HomeProps) {
 }
 
 function Mascot() {
-  /* 静态帧取自 Electron 运行时（含渐变与睁眼），上下浮动在 nsh 侧重做：幅度 4pt、4.8s 一往返。 */
   const bob = createAnimatedValue(0)
   effect(() => {
     const float = Animated.loop(

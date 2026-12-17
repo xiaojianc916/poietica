@@ -3,11 +3,6 @@ import { type AgentEvent, EMPTY_THREAD_STATE, reduceAll, type TranscriptFrame } 
 import { LiveProjector, TOOL_INPUT_INTERVAL_MS, TOOL_INPUT_MAX_WAIT_MS, TOOL_INPUT_MIN_GROWTH_BYTES } from '../live'
 import { framesOf, T0 } from './fixtures/live'
 
-/*
- * 参数流式上屏（EngineToolSpec.streamInput，目前只有 intelligent_ui）：toolcall_* 增量经 toolInput 先占住
- * 那一格（inputPending），toolStart 同号接手；节流、去重、轮终收口、迟到的增量都在这里钉住。
- */
-
 function rig() {
   let at = T0
   const p = new LiveProjector({ now: () => at })
@@ -51,7 +46,6 @@ describe('LiveProjector · 参数流式上屏', () => {
     r.input({ html: '<p' })
     r.advance(TOOL_INPUT_INTERVAL_MS - 1)
     expect(r.input({ html: '<p>a' })).toEqual([])
-    /* 250ms 到点是下界，不是必发点：小增量先攒着，md 的「入参变了才发」仍成立，只是中间帧更少 */
     r.advance(1)
     expect(r.input({ html: '<p>a' })).toEqual([])
     r.advance(TOOL_INPUT_INTERVAL_MS)
@@ -141,7 +135,6 @@ describe('LiveProjector · 参数流式上屏', () => {
     let naiveBytes = 0
     for (let index = 0; index < totalDeltas; index += 1) {
       html += chunk
-      /* 每 8 条 delta 才推进一个 250ms：模拟模型持续写、投影按时间窗合并 */
       if (index > 0 && index % 8 === 0) r.advance(TOOL_INPUT_INTERVAL_MS)
       ops.push(...r.input({ html }))
       naiveBytes += JSON.stringify({ html }).length
@@ -158,7 +151,6 @@ describe('LiveProjector · 参数流式上屏', () => {
     )
     const sentBytes = emitted.reduce((sum, event) => sum + JSON.stringify(event.frame.input).length, 0)
     expect(html.length).toBeGreaterThanOrEqual(TOOL_INPUT_MIN_GROWTH_BYTES * 6)
-    /* 200 条 delta 至少要按 250ms 时间窗合并成 O(时间) 帧，而不是 O(delta) 帧 */
     expect(emitted.length).toBeLessThanOrEqual(Math.ceil(totalDeltas / 8) + 1)
     expect(sentBytes).toBeLessThan(naiveBytes / 4)
 

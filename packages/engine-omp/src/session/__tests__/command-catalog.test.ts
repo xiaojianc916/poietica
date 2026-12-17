@@ -4,10 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { listCommandCatalog } from '../slash-commands'
 
-/*
- * U-1：入口页（还没有对话）的命令表 —— 真 omp 的内置注册表，不开会话。
- * 说明是中文（command-text.ts）；只对已有对话有意义的、GUI 拦下的都不在表里。
- */
 describe('入口页的命令表', () => {
   test('内置命令说中文；压缩、重试、置顶、搬目录这类不在表里', async () => {
     const list = await listCommandCatalog(null)

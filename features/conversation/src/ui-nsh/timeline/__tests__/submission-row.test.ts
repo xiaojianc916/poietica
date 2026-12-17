@@ -3,11 +3,6 @@ import type { TimelineEvent } from '../events'
 import { applyEvent, dropStartedSubmissions, emptyState } from '../events'
 import type { UserRow } from '../model'
 
-/*
- * run.started 用真实轮次行（turn:<turnId>）接手提交气泡时，只允许删掉 submission: 行；
- * 把真实用户行也按 clientTurnId 删掉，界面就回退到末尾追加的提交行，被流式回答挤到下面。
- */
-
 describe('提交气泡被真实轮次接手', () => {
   test('保留 run.started 写入的真实用户行，只删 submission 行', () => {
     const started: TimelineEvent = {

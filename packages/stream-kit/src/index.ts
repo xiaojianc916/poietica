@@ -1,13 +1,5 @@
 import type { Clock, Disposable } from '@poietica/foundation'
 
-/*
- * 流原语（ADR-006）：快照 + 增量 + epoch + seq + 补齐 + 环形缓冲。
- *
- * 时间线、终端、浏览器标签最终都共用这一套语义；上层只提供「怎么合并一批元素」和
- * 「一批元素有多大」，不各自再写一套编号与补发。服务端每次失忆都换 epoch，客户端带
- * epoch/seq 订阅；序号断档且环形缓冲够不着时交回 complete:false，让客户端重取快照。
- */
-
 export interface StreamBatch<T> {
   readonly seq: number
   readonly items: readonly T[]
@@ -23,9 +15,7 @@ export interface StreamChannelOptions<T> {
   readonly batchWindowMs?: number
   readonly ringCapacity?: number
   readonly maxChars?: number
-  /** 批内合并；默认原样保留。只做可证明等价的合并。 */
   readonly coalesce?: (pending: readonly T[]) => readonly T[]
-  /** 一批元素的体积估算；默认 JSON 序列化长度 */
   readonly sizeOf?: (items: readonly T[]) => number
 }
 
@@ -70,7 +60,6 @@ export class StreamChannel<T> implements Disposable {
     return this.epoch
   }
 
-  /** 这一代有没有发过（或正压着）增量；没有时重新打开不必换代 */
   advanced(): boolean {
     return this.seq > 0 || this.pending.length > 0
   }
@@ -83,7 +72,6 @@ export class StreamChannel<T> implements Disposable {
     }, this.batchWindowMs)
   }
 
-  /** 冲刷：订阅快照、补发、丢历史之前都要看到最新状态 */
   flush(): void {
     this.emit()
   }
@@ -114,7 +102,6 @@ export class StreamChannel<T> implements Disposable {
     }
   }
 
-  /** 失忆：丢掉缓存、换新 epoch，通知客户端重新订阅 */
   reset(): void {
     this.discard()
     this.epoch = this.nextEpoch()
@@ -122,7 +109,6 @@ export class StreamChannel<T> implements Disposable {
     this.sink.reset({ epoch: this.epoch })
   }
 
-  /** 只丢补发历史：不换 epoch、不重置 seq、不通知客户端 */
   dropHistory(): void {
     this.flush()
     this.ring.length = 0
@@ -157,7 +143,6 @@ export class StreamChannel<T> implements Disposable {
   }
 }
 
-/** 2^40 以内的随机正整数：进程间 epoch 起点，不靠时钟。 */
 export function randomEpochBase(): number {
   return 1 + Math.floor(Math.random() * 2 ** 40)
 }

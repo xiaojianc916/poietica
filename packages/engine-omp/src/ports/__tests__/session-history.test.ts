@@ -9,11 +9,6 @@ import { EngineErrorCode } from '@poietica/runtime-protocol'
 import { hashMediaRef } from '../../projector/media'
 import { SessionHistoryReader } from '../session-history'
 
-/*
- * 冷读（SessionFilesPort.readPage）的三条承诺：交出与历史投影同一页、从不写会话文件、文件变了就重读（缓存不过期不算数）。
- * 与「重新打开会话再 page()」的逐页一致性由引擎一致性用例 C-READ-PAGE 在真实 omp 引擎上钉住；这里只测读取器自己的账。
- */
-
 const made: string[] = []
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })

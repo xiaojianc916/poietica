@@ -3,20 +3,12 @@ import type { JournalService } from '@poietica/feature-journal/core-api'
 import type { Logger } from '@poietica/foundation'
 import type { PolicyDecision, PolicyGrant } from '../contract/entities'
 
-/**
- * 策略裁决与授权记录的审计（架构设计 §13.5）：放行 / 拒绝 / 询问、发放放行、撤销放行都写进 Journal。
- * 写失败只记 warn —— 审计掉一条不该让裁决失效或让撤销失败，那会把「记录不上」变成「用不了」。
- *
- * 归属的 threadId 就是 sessionKey（策略门交上来的就是线程键）。没有会话可归属的撤销记在
- * `policy` 这个保留名下：撤销是产品动作，不属于任何一轮对话，但必须留痕。
- */
 export interface PolicyAuditDeps {
   readonly journal: JournalService
   readonly logger: Logger
   readonly now: () => number
 }
 
-/** 不属于任何线程的产品事件挂在这个 threadId 下（与会话键不会是同一个值：会话键是 createId 的产物）。 */
 export const POLICY_AUDIT_THREAD = 'policy'
 
 export interface PolicyDecisionInput {

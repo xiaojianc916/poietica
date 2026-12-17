@@ -2,7 +2,6 @@ import { color } from '@poietica/design-system/nsh'
 
 export const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 
-/** 抽屉里的 Markdown：比回答小一档，围栏不画框（tool-prose-overrides 的同一条规则）。 */
 export function toolProseStyles() {
   return {
     root: { fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-body-ink') },

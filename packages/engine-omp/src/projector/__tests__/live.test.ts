@@ -58,7 +58,6 @@ describe('LiveProjector', () => {
     const textFrames = framesOf(state).filter((frame) => frame.kind === 'text')
     const texts = textFrames.map((frame) => frame.text)
     const roles = textFrames.map((frame) => frame.role)
-    // 插话封掉正在流的那一帧，下一段正文另起一帧，所以顺序是：前半、插话、后半
     expect(texts).toEqual(['前半', '插一句', '后半'])
     expect(roles).toEqual(['assistant', 'user', 'assistant'])
   })
@@ -115,10 +114,6 @@ describe('LiveProjector', () => {
     expect(materialize(state).items.length).toBe(1)
   })
 
-  /*
-   * 工具事件投影失败时的降级帧（R-02 §2.5、§4 的 P1–P4）。它不得抛异常 —— 事件泵已经
-   * 在异常路径上了，兜底再抛就没人接。
-   */
   test('toolFallback：已经 start 过的格沿用同一个 frameId，并带回 input', () => {
     const p = projector()
     p.userTurn({ text: 'q' })
@@ -141,7 +136,6 @@ describe('LiveProjector', () => {
     const after = p.textDelta('后半')
 
     const state = fold([...before, ...fallback, ...after])
-    // 降级帧把正文封死，后半段因此另起一帧（顺序：前半、降级工具格、后半）
     expect(snapshot(state).texts).toEqual(['前半', '后半'])
     const tools = framesOf(state).filter((frame) => frame.kind === 'tool')
     expect(tools).toHaveLength(1)
@@ -167,8 +161,6 @@ describe('LiveProjector', () => {
   })
 
   test('turnEnd 之后的累加器状态与 abandonTurn 完全一致', () => {
-    // 同样的操作序列跑两遍：一遍正常收轮（turnEnd），一遍只复位（abandonTurn）。
-    // 收轮之后从同一个位置再开一轮，两边的产出必须逐字段相同 —— 这是「两处复位不会漂移」的判据。
     const closed = projector()
     closed.userTurn({ text: 'q' })
     closed.toolStart({ toolCallId: 'c1', toolName: 'read', args: {} })

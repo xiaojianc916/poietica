@@ -11,11 +11,6 @@ import {
   rowsFromPage,
 } from '../model'
 
-/*
- * 状态行模型（压缩 / 自动重试 / 错误告警）的纯单测：投影与增量事件两条路都要给出同一份行。
- * 原版对照 `transcript-projector.ts` 的 frameOf / compactionOf / retryItemOf。
- */
-
 function noticeFrame(id: string, level: 'error' | 'warning' | 'info', message = '提示'): Record<string, unknown> {
   return { kind: 'notice', frameId: id, level, message }
 }
@@ -128,7 +123,6 @@ describe('提示帧 → 错误/警告或自动重试', () => {
       noticeRowOf(1, retryNotice('r1', { state: 'recovered', attempt: 2, maxAttempts: 5, errors: ['超时'] }) as never),
     ).toBeNull()
 
-    /* 形状不对（缺字段 / 非整数 / errors 含非字符串）退回普通提示。 */
     const fallback = noticeRowOf(
       1,
       retryNotice('r2', { state: 'running', attempt: 1.5, maxAttempts: 5, errors: ['超时'] }) as never,

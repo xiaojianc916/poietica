@@ -1,11 +1,6 @@
 import { color, Icon, type IconName, points, ScrollArea } from '@poietica/design-system/nsh'
 import { Text, View } from 'nsh'
 
-/*
- * 设置左侧导航（照 workbench/settings-nav.css）：返回 + 分段列表，占外壳侧栏那一格。
- * 行 32 高、8 内缩、10 圆角、sidebar-accent 选中；段与段之间 14。
- */
-
 export interface SettingsNavPage {
   readonly id: string
   readonly title: string

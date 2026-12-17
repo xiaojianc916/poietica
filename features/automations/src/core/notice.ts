@@ -1,7 +1,5 @@
 import type { Automation, AutomationRun } from '../contract/entities'
 
-/* 什么时候告诉用户只在这里判一处：Core 判，UI 只转成系统通知。never 一律不通知；attention 是失败（含超时）、等批准、
- * 或 agent 标了 attention；always 再加每次成功。用户自己点的停止（cancelled）与跳过（skipped）从不通知。 */
 export interface Notice {
   readonly title: string
   readonly body: string

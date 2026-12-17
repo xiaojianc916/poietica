@@ -4,9 +4,7 @@ import type { CoreEvent } from './events-def'
 export { type CoreEvent, defineCoreEvent } from './events-def'
 
 export interface CoreEventBus {
-  /** 只有 ownerModule === 本模块 id 才能发出 */
   emit<T>(event: CoreEvent<T>, payload: T): void
-  /** 订阅方必须在 dependsOn 中声明 ownerModule */
   on<T>(event: CoreEvent<T>, handler: (payload: T) => void | Promise<void>): Disposable
 }
 
@@ -20,10 +18,8 @@ interface Entry {
   readonly logger: Logger
 }
 
-/** 同步分发、按订阅顺序；发出方不等待异步处理完成；订阅方的异常不影响发出方。 */
 export function createEventHub(): EventHub {
   const handlers = new Map<CoreEvent<unknown>, Set<Entry>>()
-  /* 处理器抛错按事件名去重：一类事件坏了不该按条数刷日志 */
   const failures = new Map<string, number>()
   return {
     scoped(moduleId, dependsOn, logger) {

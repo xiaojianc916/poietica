@@ -182,7 +182,6 @@ describe('探测本机 Python', () => {
     input.files.add(venv)
     addPython(input, real, '3.15.2')
     input.versions.set(venv, '3.15.2')
-    /* 让 venv 的探测输出报告 real：模拟 venv 的 sys.executable。 */
     const base = depsOf(input, { current: venv })
     const run = base.run
     const candidates = await detectPython({

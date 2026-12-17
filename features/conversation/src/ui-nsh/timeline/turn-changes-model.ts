@@ -1,9 +1,3 @@
-/*
- * 一轮回复下面那条「N 个文件已更改 / 撤销」的数据形状与文案换算（照
- * `features/conversation/src/ui-api/turn-changes.ts`、`ui/timeline/view/turn-changes.tsx`、
- * `review/src/ui/turn-changes-source.tsx` 逐字迁移）。
- */
-
 export interface TurnChangesFile {
   readonly path: string
   readonly added: number
@@ -19,7 +13,6 @@ export interface TurnChangesView {
   readonly files: readonly TurnChangesFile[]
 }
 
-/** 撤销前的检查：哪些文件能回、哪些不能、能不能整体退。 */
 export interface TurnRewindPreview {
   readonly safe: readonly { readonly path: string }[]
   readonly unsafe: readonly {
@@ -55,7 +48,6 @@ function obstacleLabel(file: TurnRewindPreview['unsafe'][number]): string {
   return file.reason === 'missing' ? '已不存在' : '被改过'
 }
 
-/** 确认框里那两句：能退时报数量，不能退时说清是哪一类文件挡住了。 */
 export function describeRewind(preview: TurnRewindPreview): string {
   if (preview.canApply) {
     return `把这一轮改过的 ${String(preview.safe.length)} 个文件恢复成改动前的样子。\n对话内容不会回退。`

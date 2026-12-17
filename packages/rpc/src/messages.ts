@@ -30,13 +30,12 @@ export interface ErrorMessage {
 }
 export type RpcMessage = RequestMessage | NotificationMessage | SuccessMessage | ErrorMessage
 
-/** 扩展字段：跨进程追踪。traceId 由最初发起方（通常是 UI）生成，Host 转发给 Core 时原样携带。 */
 export interface RpcMeta {
   readonly traceId: string
   readonly origin: 'ui' | 'host' | 'core'
 }
 
-export const CANCEL_METHOD = '$/cancelRequest' // params: { id: RpcId }
+export const CANCEL_METHOD = '$/cancelRequest'
 
 export function isRequest(m: RpcMessage): m is RequestMessage {
   return 'method' in m && 'id' in m

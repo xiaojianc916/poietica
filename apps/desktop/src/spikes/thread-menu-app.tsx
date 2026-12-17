@@ -2,11 +2,6 @@ import { ThreadTitleMenu } from '@poietica/feature-conversation/ui-nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 对话页头菜单夹具：只画 ThreadTitleMenu 与动作回执，不走 Core。
- * 视口给 520 宽，标题菜单从 24 的页头内缩开始，弹层朝下开。
- */
-
 function ThreadMenuApp() {
   const title = signal('入口页排版与项目引用')
   const pinned = signal(false)

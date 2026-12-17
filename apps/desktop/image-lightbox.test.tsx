@@ -1,7 +1,5 @@
 import { expect, open, test } from 'nsh/test'
 
-/* 图片灯箱：多图计数与翻页按钮、当前图禁用端点、缩放按钮与倍率、键盘翻页、背景点击与 Esc 关闭。 */
-
 test('lightbox pages between images, zooms and closes', async () => {
   const app = await open('./src/spikes/image-lightbox-app.tsx')
   await app.setViewport(900, 700)

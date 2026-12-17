@@ -1,32 +1,20 @@
-//! Storage accounting and cleanup for the host side: directory scanning with
-//! hard-link deduplication, best-effort recursive removal and the WebView2
-//! profile paths the storage settings page reports.
-
 use nsh_core::prelude::*;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Paths measured as one ledger entry. `skip` lists directories whose
-/// subtrees belong to another entry.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 #[prop(exact)]
 pub struct StorageScanRequest {
-    /// Roots whose files are summed for this entry.
     pub paths: Vec<String>,
-    /// Directories pruned from the walk (normalized by path key).
     pub skip: Vec<String>,
 }
 
-/// Host file measurement and cleanup the JS standard modules do not cover.
 #[module]
 pub struct NativeStorage;
 
 #[module]
 impl NativeStorage {
-    /// Measures every request in order, sharing one file cap and hard-link
-    /// table across the whole batch (the same accounting the Electron host
-    /// did). Returns the byte total for each request.
     pub async fn measure(
         requests: Vec<StorageScanRequest>,
         max_files: u32,
@@ -36,17 +24,12 @@ impl NativeStorage {
             .map_err(|error| format!("storage measure task failed: {error}"))?
     }
 
-    /// Removes the given files or directories recursively. Missing entries and
-    /// entries held open by another process are skipped so a partial cleanup
-    /// does not fail the whole action.
     pub async fn remove_trees(paths: Vec<String>) -> Result<(), String> {
         blocking(move || inner::remove_trees(paths))
             .await
             .map_err(|error| format!("storage remove task failed: {error}"))?
     }
 
-    /// The WebView2 user data folder of this app, or `null` when the host has
-    /// no local app data directory.
     pub fn webview_profile_dir() -> Option<String> {
         nsh_core::cache_dir().map(|dir| dir.join("WebView2").to_string_lossy().into_owned())
     }

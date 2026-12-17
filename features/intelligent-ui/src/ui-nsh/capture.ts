@@ -1,8 +1,3 @@
-/*
- * 「复制为图片」的矩形换算（原宿主 capture.ts 的 nsh 版，口径一致）：
- * 界面量出的矩形（点）乘设备像素比换算成设备像素，向外取整；超出窗口内容区的部分裁掉。
- */
-
 export interface CaptureRect {
   readonly x: number
   readonly y: number
@@ -19,7 +14,6 @@ function validContent(content: { readonly width: number; readonly height: number
   return Number.isFinite(content.width) && Number.isFinite(content.height) && content.width > 0 && content.height > 0
 }
 
-/** 先把点矩形裁进窗口内容区（点为输入），再按像素比换成设备像素矩形。 */
 export function captureAreaOf(
   rect: CaptureRect,
   scale: number,

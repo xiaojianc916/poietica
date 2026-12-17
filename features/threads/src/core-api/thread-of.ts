@@ -1,10 +1,6 @@
 import type { Thread } from '@poietica/product-model'
 import type { ThreadRow } from './types'
 
-/**
- * 行 → 实体。state 与 pendingInteraction 都由活会话决定（不在池中即 idle / null），
- * 这里只负责其余字段。
- */
 export function threadOf(
   row: ThreadRow,
   state: Thread['state'],

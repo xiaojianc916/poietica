@@ -19,20 +19,17 @@ import { coreModules, featureDescriptors, retiredCoreModules } from './modules'
 import { CORE_VERSION } from './version'
 
 export async function serve(): Promise<void> {
-  const writeFrame = installStdoutGuard() // 此后 stdout 只允许写帧；杂散输出全部改到 stderr
+  const writeFrame = installStdoutGuard()
   let args: ReturnType<typeof parseCoreArgs>
   try {
-    args = parseCoreArgs(process.argv) // --data-root、--log-level、--strict（缺必填参数：退出码 2）
+    args = parseCoreArgs(process.argv)
   } catch (e) {
     process.stderr.write(`poietica-core: ${e instanceof Error ? e.message : String(e)}\n`)
     process.exit(CORE_EXIT_CODES.badArguments)
   }
-  const layout = dataLayout(args.dataRoot) // 与 Host 共用同一份布局定义
-  prepareIsolation(layout) // 再次强制隔离变量；chdir 到 core/cwd（空目录）
-  /* runtime 进程自己在 runtime-entry 里快照并清洗环境；Core 不引 omp 的 .env 加载器。 */
-  let logLevel = args.logLevel // 级别可在运行时由 diagnostics.setLogLevel 调整
-  // Core 自己写 logs/core-YYYY-MM-DD.jsonl（按本地日历日、按批落盘、error 当场落盘）：不再把每条日志
-  // 序列化到 stderr、让 Host 在 Electron 主线程上逐行解析再写一遍。stderr 只剩意外输出，Host 记进 main 日志。
+  const layout = dataLayout(args.dataRoot)
+  prepareIsolation(layout)
+  let logLevel = args.logLevel
   const coreLog = dailyJsonlFileSink({ prefix: layout.coreLogPrefix })
   process.on('exit', () => coreLog.close())
   const logger = createLogger({
@@ -47,10 +44,10 @@ export async function serve(): Promise<void> {
     dataRoot: layout.root,
     strict: args.strict,
   })
-  const check = await runIsolationSelfCheck(layout) // 所有 omp 目录必须在 layout.ompRoot 之下
+  const check = await runIsolationSelfCheck(layout)
   if (!check.ok) {
     logger.error('isolation self-check failed', { event: 'core.isolation_violated', violations: check.violations })
-    process.exit(CORE_EXIT_CODES.isolationViolated) // 退出码 3：Host 不重启，横幅提示
+    process.exit(CORE_EXIT_CODES.isolationViolated)
   }
   const engine = await createRealEngine(layout, logger, args.logLevel)
   let strayCount = 0
@@ -88,16 +85,11 @@ export async function serve(): Promise<void> {
       },
     },
   })
-  // 先挂退出回调再启动：启动途中 Host 断开 / 要求关停时，关停跑完就得退出，不能等 start 返回才挂
-  kernel.onExit((code) => process.exit(code)) // core.shutdown 或 stdin 关闭 → kernel.shutdown → 退出码 0
-  await kernel.start() // 迁移 → 模块 setup → freezeTools → onReady → 发 core.ready
+  kernel.onExit((code) => process.exit(code))
+  await kernel.start()
   if (hasToolPolicy(engine)) {
     const policy = kernel.services.get(PolicyServiceToken)
     const settings = kernel.services.get(SettingsServiceToken)
-    /*
-     * 引擎钩子与 `policy.check` RPC 走同一条：裁决、会话放行覆盖、写 Journal 都在 policy.check 里，
-     * 这里只把引擎的入参翻译成它要的形状。产品工具带 spec.approval（分类由它自报），内置工具按名字查表。
-     */
     engine.setToolPolicy((tool) => {
       const preset = (tool.preset ?? settings.get('policy.preset').value) as PolicyPreset
       const decision =
@@ -151,16 +143,10 @@ function classificationOfApproval(approval: 'read' | 'write' | 'exec') {
   return { category: 'exec' as const, risk: 'high' as const, checkpoint: true }
 }
 
-/** 运行时是否接受宿主策略注入（进程内替身没有这一格）。 */
 function hasToolPolicy(engine: object): engine is PolicyInstallable {
   return 'setToolPolicy' in engine && typeof engine.setToolPolicy === 'function'
 }
 
-/**
- * 内置工具的裁决上下文：命令正文、它显式点名的路径，以及网络工具要访问的那个地址。
- * 路径按会话 cwd 解析，策略表只认绝对路径；URL 只认第一个像 http(s) 的字符串 ——
- * 网络出口规则按它的主机名判定（features/policy 的 networkDecision）。
- */
 function policyContextOf(
   input: Record<string, unknown>,
   cwd: string,
@@ -190,7 +176,6 @@ function policyContextOf(
   }
 }
 
-/** 网络工具的目标地址：omp 的 fetch 用 url、browser 用 url 或 target、MCP 远程服务器用 server。 */
 function urlOf(input: Record<string, unknown>): string | undefined {
   for (const key of ['url', 'target', 'href', 'endpoint']) {
     const value = input[key]
@@ -204,7 +189,6 @@ async function resolveSandbox(logger: Parameters<typeof createCoreKernel>[0]['lo
   if (requested === 'off') return { level: 'off' }
   const check = await sandboxSelfCheck(requested)
   if (check.ok) return { level: requested }
-  /* 自检失败不静默降级：沙箱关掉是安全降级，按不可恢复错误留一条，降级行为本身可审计。 */
   logger.error('sandbox self-check failed; falling back to off', {
     event: 'sandbox.unavailable',
     level: requested,

@@ -3,10 +3,6 @@ import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 审查坞夹具：一处固定改动 + 一份固定补丁，不走 Core。
- */
-
 const PATCH = `diff --git a/src/a.ts b/src/a.ts
 --- a/src/a.ts
 +++ b/src/a.ts

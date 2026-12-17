@@ -1,6 +1,3 @@
-// 显式罗列而非 export *：线上契约在 contract/，消费侧读法在 model/，通配会藏起同名同形的分叉。
-
-// 工具载荷的形状属于 omp-types；时间线的消费者（投影器、界面）随帧一起拿到它，不必再走一趟 omp 的出口。
 export type {
   OmpToolDetails,
   OmpToolDetailsOf,

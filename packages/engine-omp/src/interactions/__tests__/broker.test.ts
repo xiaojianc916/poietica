@@ -6,14 +6,6 @@ import type { InteractionDraft } from '../broker'
 import { InteractionBroker, type InteractionChange } from '../broker'
 import { createUiContext } from '../ui-context'
 
-/*
- * 待答交互的生命周期：每一种开门都必须有一条关门的路。
- *
- * 起因是一个真实的挂死隐患：一道对话框若没人收尾，agent 那头永远停在 await 上，
- * 屏幕上是收不掉的带子，而日志里一个字都没有。所以判据不是「画不画得出来」，而是「有没有人收尾」。
- */
-
-/** 一张只记账的桌：把每次问话与答复记下来，好让测试按同样的号答复 */
 function brokerWithRecorder(now = 1_000): {
   broker: InteractionBroker
   changes: InteractionChange[]
@@ -32,11 +24,9 @@ function resolved(changes: readonly InteractionChange[]): InteractionChange[] {
   return changes.filter((change) => change.type === 'resolved')
 }
 
-// 不加 as const：InteractionDraft 的 options 是可变的 string[]（engine 的形状），as const 会把它变成 readonly 元组
 const SELECT: InteractionDraft = { kind: 'select', title: '选一个', options: ['a', 'b'] }
 
 describe('InteractionBroker 的生命周期', () => {
-  /* R-08-4：onChange 的监听者抛错时交给注入的那条日志通道，且不打断其余监听者 */
   test('R-08-4 监听者异常交给 onListenerError，其余监听者照常收到', () => {
     const errors: unknown[] = []
     const seen: InteractionChange[] = []
@@ -58,13 +48,11 @@ describe('InteractionBroker 的生命周期', () => {
   test('没人答的交互一直挂着 —— 这正是每次开门都必须有人关门的原因', async () => {
     const { broker, changes } = brokerWithRecorder()
 
-    // 不 await：这一条问出去之后没人答，它就该一直挂着
     const pending = broker.ask(SELECT)
 
     expect(broker.pendingCount()).toBe(1)
     expect(requested(changes)).toHaveLength(1)
 
-    // 用一个已经落定的答复证明它此前确实没结（同一条 promise 只能结一次）
     broker.answer(requested(changes)[0]!.id, { kind: 'select', value: 'a' })
 
     expect(await pending).toEqual({ kind: 'select', value: 'a' })
@@ -74,7 +62,6 @@ describe('InteractionBroker 的生命周期', () => {
   test('答复不到的号如实说没有，而不是假装答上了', () => {
     const { broker } = brokerWithRecorder()
 
-    // 假答等于让人以为答复送到了，而 agent 那头永远等不到
     expect(() => broker.answer('nobody-is-waiting', { kind: 'dismiss' })).toThrow(AppError)
     try {
       broker.answer('nobody-is-waiting', { kind: 'dismiss' })
@@ -94,10 +81,8 @@ describe('InteractionBroker 的生命周期', () => {
     } catch (error) {
       expect((error as AppError).code).toBe(SystemErrorCode.invalidParams)
     }
-    // 报错之后那一条还在等：错的答复不改账
     expect(broker.pendingCount()).toBe(1)
 
-    // dismiss 与任何请求类型都相容（「没人答」不是一种答复类型）
     broker.answer(id, { kind: 'dismiss' })
     expect(await pending).toEqual({ kind: 'dismiss' })
   })
@@ -127,10 +112,6 @@ describe('InteractionBroker 的生命周期', () => {
 
     expect(await pending).toEqual({ kind: 'dismiss' })
 
-    /*
-     * 超时是**没人答**，不是一次答复：屏幕据 resolved 把那条带子收掉 —— 只结 Promise 而不告知，
-     * 带子会永远停在那里，而它背后的对话框早就作废了。
-     */
     expect(requested(changes)).toHaveLength(1)
     expect(resolved(changes)).toHaveLength(1)
     expect(resolved(changes)[0]?.answer).toEqual({ kind: 'dismiss' })
@@ -190,7 +171,6 @@ describe('中止信号（迁移自 dialog-abort）', () => {
     const { broker, changes } = brokerWithRecorder()
     const controller = new AbortController()
 
-    // 一个在登记之前就已经作废的信号：监听器不会有第二次机会响
     controller.abort()
 
     const pending = broker.ask(SELECT, { signal: controller.signal })
@@ -207,10 +187,6 @@ describe('中止信号（迁移自 dialog-abort）', () => {
 
     await broker.ask(SELECT, { signal: controller.signal })
 
-    /*
-     * 已经作废的那一次不该挂在人面前：没人能答它，屏幕上的带子只会永远收不掉。
-     * 这一条钉的是「先看信号再登记」那个次序。
-     */
     expect(changes).toEqual([])
     expect(broker.pending()).toEqual([])
   })
@@ -220,7 +196,6 @@ const BASH_APPROVAL = { toolName: 'bash', title: '允许使用工具：bash', de
 
 describe('取消一轮时的清场（迁移自 cancel-drains-dialogs）', () => {
   test('取消一轮收掉它正在等的那次审批', () => {
-    // 取消之后那一条不再是 pending：带子的挂载条件因此不再成立
     const ops = [
       {
         op: 'interaction.upsert' as const,
@@ -255,15 +230,10 @@ describe('取消一轮时的清场（迁移自 cancel-drains-dialogs）', () => 
   test('清场把 agent 卡着的每一条 promise 都兑现', async () => {
     const { broker } = brokerWithRecorder()
 
-    // 三次问话都挂着（授权闸门那条路就是没有 signal 的那一种）
     const first = broker.ask({ kind: 'select', title: 'Allow tool: bash', options: ['Approve', 'Deny'] })
     const second = broker.ask({ kind: 'question', questions: [] })
     const third = broker.ask({ kind: 'confirm', title: 'sure?', message: '' })
 
-    /*
-     * 三个都要结：留着任何一个，上游那次工具调用就永远停在 await 上 ——
-     * 这一轮已经取消了，没有人再会来答它。
-     */
     expect(broker.cancelAll()).toBe(3)
     expect(await first).toEqual({ kind: 'dismiss' })
     expect(await second).toEqual({ kind: 'dismiss' })
@@ -276,14 +246,9 @@ describe('取消一轮时的清场（迁移自 cancel-drains-dialogs）', () => 
     broker.answer(requested(changes)[0]!.id, { kind: 'select', value: 'Approve' })
 
     expect(await settled).toEqual({ kind: 'select', value: 'Approve' })
-    // 已经答过的那一个不该被再结一次，也不该被算进「还有几个在等」
     expect(broker.cancelAll()).toBe(0)
   })
 
-  /*
-   * R-08-3：`toUpstream` 是在 settlement 里跑的。它抛错时若让异常冲到 answer() 的调用方，
-   * 工具那边 await 的 Promise 就永远不兑现 —— 这次工具调用卡死，卡片却已经从待答表里出去了。
-   */
   test('R-08-3 toUpstream 抛错时 ask 的 Promise 以该错误 reject，而不是挂着', async () => {
     const { broker } = brokerWithRecorder()
     const boom = new Error('翻不上游')
@@ -298,10 +263,6 @@ describe('取消一轮时的清场（迁移自 cancel-drains-dialogs）', () => 
 })
 
 describe('uiContext：omp 的对话框走 broker（12 页 §8.3）', () => {
-  /*
-   * 18.11.3 起 omp 有了正式的 approve 入口（wrapper / eval prelude 都先试它）。它收 full/compact/session/grants，
-   * 我们只答 once / session / deny：port 的 InteractionAnswer.scope 只有 once|session，表达不了 { grant, always }。
-   */
   test('approve：有 session 档时 approve+session 折成 session 并写会话放行', async () => {
     const { broker } = brokerWithRecorder()
     const granted: string[] = []
@@ -411,11 +372,6 @@ describe('uiContext：omp 的对话框走 broker（12 页 §8.3）', () => {
     const { broker } = brokerWithRecorder()
     const ui = createUiContext(broker)
 
-    /*
-     * askDialog 的 Promise 若挂着，人没有可答的东西，模型会永远等下去。
-     * omp 把 undefined 读成「用户取消」（tools/ask.ts:786-789），那一轮因此停在一个说得清的地方。
-     */
-    // askDialog 在接口上是可选成员：测试里断言它确实实现了，再调用
     const askDialog = ui.askDialog
     if (askDialog === undefined) throw new Error('ui-context 必须实现 askDialog')
     expect(await askDialog.call(ui, [])).toBeUndefined()
@@ -425,7 +381,6 @@ describe('uiContext：omp 的对话框走 broker（12 页 §8.3）', () => {
   test('方法摘下来裸调也认得 broker：omp 的 ask 工具就是这么调 askDialog 的', async () => {
     const { broker } = brokerWithRecorder()
     const ui = createUiContext(broker)
-    /* tools/ask.ts:764 与 extensions/runner.ts:199 都是 `const askDialog = ui.askDialog` 之后裸调 */
     const { askDialog, select, confirm, input, editor } = ui
     if (askDialog === undefined) throw new Error('ui-context 必须实现 askDialog')
     const asked = askDialog([{ id: 'q1', question: '周末怎么过？', options: [{ label: '睡觉' }, { label: '出门' }] }])

@@ -1,5 +1,3 @@
-/* 会话功能的 nsh 界面入口：入口页、对话页与时间线会话。 */
-
 export { Home, type HomeProps } from './home'
 export { ImageLightbox, type ImageLightboxProps } from './image-lightbox'
 export { imagesOfDocument, type LightboxImage, type LightboxRequest } from './lightbox-model'

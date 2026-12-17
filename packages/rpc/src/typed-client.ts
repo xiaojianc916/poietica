@@ -18,7 +18,6 @@ export interface TypedRpcClient<C extends Contract> {
   on<N extends NotificationName<C>>(name: N, listener: (params: NotificationParams<C, N>) => void): Disposable
 }
 
-/** 底层通道：UI 内核和 Host 内核各自实现（负责 traceId、结果校验开关、通知分发）。 */
 export interface RpcChannel {
   request(method: string, params: unknown, opts: CallOptions & { timeoutMs: number }): Promise<unknown>
   subscribe(notification: string, listener: (params: unknown) => void): Disposable
@@ -34,7 +33,7 @@ export function createTypedClient<C extends Contract>(
   return {
     async call(name, params, callOpts) {
       const def = methods.get(name)
-      if (def === undefined) throw new Error(`契约 ${contract.id} 中没有方法 ${String(name)}`) // 类型系统已保证，不会发生
+      if (def === undefined) throw new Error(`契约 ${contract.id} 中没有方法 ${String(name)}`)
       const raw = await channel.request(name, params, { ...callOpts, timeoutMs: callOpts?.timeoutMs ?? def.timeoutMs })
       return (opts.validateResults ? def.result.parse(raw) : raw) as never
     },

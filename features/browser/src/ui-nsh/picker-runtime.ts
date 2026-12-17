@@ -7,9 +7,7 @@
 export interface PickerRuntimeArgs {
   readonly token: string
   readonly theme: 'light' | 'dark'
-  /** Electron 宿主：把结果导航到这个回调地址，由宿主拦截。 */
   readonly callbackUrl?: string
-  /** NSH 宿主：把结果经 `window.nsh.postMessage` 交回页面外。 */
   readonly postMessage?: boolean
 }
 
@@ -61,7 +59,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     { label: '等宽', value: 'ui-monospace, SFMono-Regular, Consolas, monospace' },
   ]
 
-  /* 行序与基准图一致：颜色 → 文字 → 效果 → 边框 → 盒模型 → 布局 → 尺寸 → Flex → Grid。 */
   const groups: readonly Group[] = [
     {
       fields: [
@@ -324,7 +321,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
 
   const gap = 8
 
-  /* 面板长在外部页面里带不进设计系统的样式表：下面的取值逐像素取自基准图。 */
   const css = [
     ':host{all:initial;color-scheme:light;font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--pk-bg:#fff;--pk-band:#f2f2f3;--pk-menu:#fff;--pk-menu-line:rgba(0,0,0,.14);--pk-text:rgba(0,0,0,.9);--pk-muted:rgba(0,0,0,.56);--pk-value:rgba(0,0,0,.5);--pk-faint:rgba(0,0,0,.38);--pk-placeholder:rgba(0,0,0,.26);--pk-line:rgba(0,0,0,.06);--pk-border:rgba(0,0,0,.14);--pk-hover:rgba(0,0,0,.05);--pk-glyph-hover:rgba(0,0,0,.1);--pk-glyph-active:rgba(0,0,0,.16);--pk-pill:#f2f2f3;--pk-pill-hover:#e8e8ea;--pk-circle:#bcbcbc;--pk-circle-fg:#555;--pk-accent:#3c82f7;--pk-danger:#dc2626}',
     ':host([data-theme=dark]){color-scheme:dark;--pk-bg:#2d2d2d;--pk-band:#363636;--pk-menu:#2d2d2d;--pk-menu-line:#454545;--pk-text:rgba(255,255,255,.85);--pk-muted:rgba(255,255,255,.56);--pk-value:rgba(255,255,255,.5);--pk-faint:rgba(255,255,255,.38);--pk-placeholder:rgba(255,255,255,.26);--pk-line:rgba(255,255,255,.06);--pk-border:rgba(255,255,255,.16);--pk-hover:rgba(255,255,255,.08);--pk-glyph-hover:rgba(255,255,255,.12);--pk-glyph-active:rgba(255,255,255,.2);--pk-pill:#343434;--pk-pill-hover:#3d3d3d;--pk-circle:#747474;--pk-circle-fg:#2d2d2d;--pk-accent:#3c82f7;--pk-danger:#e97366}',
@@ -333,7 +329,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     'button{border:0;background:transparent;cursor:pointer;padding:0;text-align:left}',
     '.outline{position:fixed;z-index:2147483646;pointer-events:none;border:2px solid var(--pk-accent);background:color-mix(in srgb,var(--pk-accent) 10%,transparent);border-radius:4px}',
     '.badge{position:absolute;left:-2px;bottom:100%;max-width:280px;padding:2px 7px;border-radius:6px 6px 0 0;background:var(--pk-accent);color:#fff;font:600 11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    /* 浮条是面板的收起态：位置按选中元素算，居中会在切换时跳一下。 */
     '.bar{position:fixed;z-index:2147483647;width:min(294px,calc(100vw - 24px));height:44px;display:flex;align-items:center;gap:14px;padding:0 8px 0 14px;border-radius:22px;background:var(--pk-bg);color:var(--pk-text);box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.08)}',
     '.bar[hidden]{display:none}',
     '.barGlyph{flex:0 0 28px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:transparent;color:rgba(255,255,255,.7);cursor:pointer;transition:background .12s ease}',
@@ -343,7 +338,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     '.barNote::placeholder{color:var(--pk-placeholder)}',
     '.panel{position:fixed;z-index:2147483647;width:min(344px,calc(100vw - 16px));max-height:min(344px,calc(100vh - 16px));display:none;flex-direction:column;border-radius:22px;background:var(--pk-bg);color:var(--pk-text);box-shadow:0 16px 44px rgba(0,0,0,.42),0 0 0 1px rgba(0,0,0,.1);overflow:hidden}',
     '.panel[data-open=true]{display:flex}',
-    /* 三块固定带必须禁掉 flex 收缩：面板到顶后 body 会长，默认收缩会把标签带压回 12px。 */
     '.head{flex:0 0 auto;display:flex;align-items:flex-start;gap:8px;padding:8px 14px 8px 12px}',
     '.glyph{flex:0 0 28px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--pk-band);color:var(--pk-text);cursor:pointer;transition:background .12s ease}',
     '.glyph:hover{background:var(--pk-glyph-hover)}',
@@ -354,7 +348,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     '.band{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 16px;background:var(--pk-band);color:var(--pk-muted)}',
     '.tag{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:11px/1 ui-monospace,SFMono-Regular,Consolas,monospace}',
     '.grip{display:flex;flex:0 0 auto;color:var(--pk-faint)}',
-    /* 右侧留 12px 给浏览器原生滚动条：基准图里它是系统样式，内容右边缘落在 317。 */
     '.body{flex:1;min-height:0;overflow:auto;padding:6px 16px 4px;scrollbar-width:thin;scrollbar-color:#6e6e6e transparent}',
     '.body::-webkit-scrollbar{width:8px;height:8px}',
     '.body::-webkit-scrollbar-track{background:transparent}',
@@ -385,7 +378,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     '.cells:focus-within{border-color:var(--pk-muted)}',
     '.cells input{flex:1;min-width:0;height:100%;padding:0 2px;border:0;border-left:1px solid var(--pk-border);border-radius:0;background:transparent;color:var(--pk-value);text-align:center;outline:none}',
     '.cells input:first-child{border-left:0}',
-    /* 菜单挂在独立图层：属性表可滚动，画在行里的菜单会被裁掉一半。 */
     '.menus{position:fixed;z-index:2147483647;left:0;top:0;width:0;height:0}',
     '.menu{position:fixed;display:flex;flex-direction:column;min-width:196px;max-height:min(264px,calc(100vh - 16px));padding:5px 4px;border:1px solid var(--pk-menu-line);border-radius:12px;background:var(--pk-menu);box-shadow:0 12px 30px rgba(0,0,0,.45);overflow:auto}',
     '.menu::-webkit-scrollbar{width:8px;height:8px}',
@@ -433,12 +425,10 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     return Math.max(low, Math.min(value, Math.max(low, high)))
   }
 
-  /** 只留数字：基准图的盒模型格子写的是 `0`，不是 `0px`。 */
   function bare(value: string): string {
     return value.endsWith('px') ? value.slice(0, -2).trim() : value
   }
 
-  /** 纯数字才补单位；用户自己写了 % / em / vw 就别动。 */
   function sized(value: string, unit: string): string {
     if (value === '' || unit === '') {
       return value
@@ -526,7 +516,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     private comment: HTMLTextAreaElement | null = null
     private status: HTMLElement | null = null
     private hovered: Element | null = null
-    /** 光标最后落点：浮条按钮长在宿主里，点它时取不到「刚才看着的那个元素」。 */
     private lastPoint: { readonly x: number; readonly y: number } | null = null
     private selected: Element | null = null
     private busy = false
@@ -618,7 +607,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       this.status = shell.querySelector<HTMLElement>('.status')
 
       this.comment?.addEventListener('input', () => this.autosize())
-      // 浮条与面板共用同一句需求：在哪边写的都一样，切换时不能丢。
       this.barNote?.addEventListener('input', () => {
         if (this.comment !== null && this.barNote !== null) {
           this.comment.value = this.barNote.value
@@ -671,7 +659,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       }
     }
 
-    /** 点到菜单与它的控件之外就收起：挂在独立图层上收不到 blur。 */
     private readonly onPointerDown = (event: PointerEvent): void => {
       const open = this.openMenu
 
@@ -776,13 +763,11 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       this.selected = element
       this.hovered = element
       this.draw(element)
-      /* 选中之后默认收成浮条：面板要用户点左侧图标才展开。 */
       this.setBarVisible(true)
       this.panel?.setAttribute('data-open', 'false')
       this.position()
       this.note('')
 
-      // 浮条里先写的需求跟着进面板：选中元素不该把它丢掉。
       if (this.comment !== null && this.barNote !== null) {
         this.comment.value = this.barNote.value
       }
@@ -877,7 +862,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
         body.append(section)
       }
 
-      // 展开/收起时留在原来的位置：重新渲染不该把人弹回表头。
       body.scrollTop = top
     }
 
@@ -1052,7 +1036,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       return control
     }
 
-    /** 自绘的下拉：原生 select 画不出基准图这张菜单。 */
     private toggleMenu(field: Extract<Field, { kind: 'select' }>, control: HTMLElement, value: HTMLElement): void {
       if (this.openMenu !== null && this.openMenu.control === control) {
         this.closeMenu()
@@ -1197,7 +1180,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       }
     }
 
-    /** 快照就是面板上那条属性表：屏幕上看得见的每一项都进文件。 */
     private snapshot(): string {
       const selected = this.selected
 
@@ -1240,7 +1222,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       ).join('\n')
     }
 
-    /** 把结果交回宿主：NSH 经 window.nsh.postMessage，Electron 宿主经回调地址导航。 */
     private emit(payload: Record<string, string>): boolean {
       const bridge = (window as unknown as { nsh?: { postMessage?: (data: string) => void } }).nsh
       if (args.postMessage === true && typeof bridge?.postMessage === 'function') {
@@ -1279,7 +1260,6 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
       ].join('\n')
     }
 
-    /** 提交在途时按钮失效：一次拾取只该产生一条提示词。 */
     private arm(enabled: boolean): void {
       for (const button of this.panel?.querySelectorAll<HTMLButtonElement>('button') ?? []) {
         button.disabled = !enabled

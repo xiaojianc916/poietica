@@ -18,12 +18,6 @@ import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'
 import type { ThreadSession } from './thread-session'
 
-/*
- * 输入卡上沿的状态条（照 `ui/status/conversation-status-bar.tsx` 与 conversation-status-bar.css）：
- * 目标胶囊 + 待办 / Git / 运行中 / 已结束子代理四类胶囊同排居中；每枚点开一张贴着它上沿的卡。
- * 卡里的动作（打开 diff、切分支、提交推送、停止后台任务、打开子代理通道）都留在卡里。
- */
-
 const CARD_WIDTH = 368
 const AGENT_STATUS_LABEL: Readonly<Record<TaskState, string>> = {
   completed: '完成',
@@ -190,12 +184,9 @@ function StatusChipItem(
   )
 }
 
-/* ── 胶囊与弹出卡的外壳：卡面宽 368、圆角 12、实色菜单底、一圈菜单线 ───────────────────── */
-
 interface ChipPopoverProps {
   readonly testID: string
   readonly accessibilityLabel: () => string
-  /** 胶囊脸：图标、标签、数字（在 ChipButton 里现读信号，不冻结）。 */
   readonly face: () => JSX.Element
   readonly card: (close: () => void) => JSX.Element
 }
@@ -299,8 +290,6 @@ function removedStyle(size = 14) {
   }
 }
 
-/* ── 待办胶囊与清单卡 ──────────────────────────────────────────────────────────────── */
-
 function TodoStatusChip(props: { readonly chip: () => TodosChip; readonly todos: () => readonly TodoItemJSON[] }) {
   const finished = () => props.chip().done === props.chip().total
   const label = () => (finished() ? '已完成' : '处理中')
@@ -379,8 +368,6 @@ function TodoLine(props: { readonly todo: () => TodoItemJSON }) {
     </View>
   )
 }
-
-/* ── 运行中 / 已结束子代理胶囊与名单 ───────────────────────────────────────────────── */
 
 function RunningStatusChip(props: {
   readonly chip: () => RunningChip
@@ -672,7 +659,6 @@ function cardMetaOf(agent: AgentRow, now: number | undefined): string {
   return `${label} ${formatSpan(agent.endedAt - agent.startedAt)}`
 }
 
-/** 时长读法照 ZCode 的「10分 / 9分59秒」。 */
 export function formatSpan(elapsedMs: number): string {
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
   const hours = Math.floor(totalSeconds / 3600)
@@ -691,8 +677,6 @@ function useNow(): () => number {
   })
   return now
 }
-
-/* ── Git 胶囊与卡：最近文件 / 仓库 / 分支 / 待同步 / 提交并推送 ───────────────────────── */
 
 function GitStatusChip(props: {
   readonly chip: () => GitChip
@@ -997,7 +981,6 @@ function grouped(value: number): string {
   return Math.round(value).toLocaleString('en-US')
 }
 
-/* 分支行：占满一行（variant=row），点开弹层搜索 / 切换 / 新建并检出。 */
 function GitBranchRow(props: {
   readonly status: () => StatusGitStatus | undefined
   readonly branches: () => readonly string[]
@@ -1184,7 +1167,6 @@ function GitBranchMenuBody(props: {
   )
 }
 
-/* 提交卡（照 workspace-commit-panel.tsx）：分支与统计、提交信息与自动生成、包含未暂存、三条动作。 */
 function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
   const draft = signal('')
   const stageAll = signal(true)

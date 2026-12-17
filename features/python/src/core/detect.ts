@@ -2,10 +2,6 @@ import path from 'node:path'
 import { isInside } from '@poietica/fs-kit'
 import { pathKey, windowsCommands, windowsExecutable } from '@poietica/platform-kit'
 
-/* 找本机已经装好的 Python。来源按可靠性排序：py 启动器的 `-0p` 输出（它自己读注册表，且路径是 UTF-8）、
- * 注册表（启动器被关掉时兜底）、PATH、常见安装目录。每个候选都要真跑一次才知道能不能用 —— 注册表里
- * 经常留着卸载了一半的条目（本机 3.13 就是），只看注册表会把一个起不来的解释器报成 ready。 */
-
 export interface CommandBytes {
   readonly stdout: Uint8Array
   readonly stderr: Uint8Array
@@ -19,7 +15,6 @@ export interface DetectionDeps {
   readonly which: (name: string) => Promise<string | null>
   readonly env: Readonly<Record<string, string | undefined>>
   readonly legacyDir: string
-  /** 已经配置在 `python.interpreter` 里的那一个：它可能不在 PATH / 注册表里（venv），也要参与验证。 */
   readonly current: string | null
   readonly log: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void
 }
@@ -29,9 +24,7 @@ export type CandidateSource = 'launcher' | 'registry' | 'path' | 'known' | 'curr
 export interface PythonCandidate {
   readonly path: string
   readonly version: string
-  /** uv / Astral 管的解释器：能用，但排在正常安装之后。 */
   readonly managed: boolean
-  /** `py -0p` 里带 `*` 的那一个。 */
   readonly default: boolean
   readonly source: CandidateSource
 }
@@ -48,8 +41,6 @@ const PROBE_TIMEOUT_MS = 5_000
 const QUERY_TIMEOUT_MS = 10_000
 const VERSION_PREFIX = /^\d+\.\d+(?:\.\d+)?/
 
-/* PowerShell 的 `[Console]::OutputEncoding` 先设成 UTF-8，用户名里的中文才不会变成乱码；reg.exe 的输出是
- * 控制台代码页，混着读会拿到两种编码。 */
 const REGISTRY_SCRIPT = [
   '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;',
   "foreach($root in @('HKCU:\\Software\\Python\\PythonCore','HKLM:\\Software\\Python\\PythonCore','HKLM:\\Software\\WOW6432Node\\Python\\PythonCore')){",
@@ -72,7 +63,6 @@ export function parseVersion(value: string): readonly [number, number, number] |
   return [major, minor, patch]
 }
 
-/** 数字逐段比较；3.15 与 3.15.0 相等。解析不了的版本排最后。 */
 export function compareVersions(a: string, b: string): number {
   const left = parseVersion(a)
   const right = parseVersion(b)
@@ -103,7 +93,6 @@ export function parseLauncherOutput(output: string): readonly RawCandidate[] {
   return found
 }
 
-/** PowerShell 每行一个可执行文件路径；其它行（错误、空行）一律忽略。 */
 export function parseRegistryOutput(output: string): readonly string[] {
   return output
     .split(/\r?\n/)
@@ -151,15 +140,12 @@ async function collect(deps: DetectionDeps): Promise<readonly RawCandidate[]> {
   if (launcher !== null) {
     const result = await safeRun(deps, launcher, ['-0p'])
     if (result.code === 0) {
-      /* uv / Astral 管的解释器不算「系统里装的 Python」：它们在 uv 的缓存目录里，会被 `uv python prune` 清掉，
-       * 不是用户平常安装的那一个。用户手动配置的那一个不受这条限制（见 collect 开头的 current）。 */
       raw.push(
         ...parseLauncherOutput(new TextDecoder().decode(result.stdout)).filter((candidate) => !candidate.managed),
       )
     }
   }
 
-  /* py 启动器正常时它已经列全了正常安装；只有它没给出正常安装时才去问注册表（PowerShell 启动要几百毫秒）。 */
   if (!raw.some((candidate) => candidate.source === 'launcher' && !candidate.managed)) {
     raw.push(...(await registryCandidates(deps)))
   }
@@ -272,7 +258,6 @@ async function safeRun(
   }
 }
 
-/** 同一个路径可能从启动器、PATH、注册表各来一次：合并信息，别重复起进程。 */
 function dedupeRaw(raw: readonly RawCandidate[], legacyDir: string): readonly RawCandidate[] {
   const unique = new Map<string, RawCandidate>()
   for (const candidate of raw) {
@@ -330,7 +315,6 @@ function sourceRank(source: CandidateSource): number {
 
 function isIgnored(candidate: string, legacyDir: string): boolean {
   if (isInside(legacyDir, candidate)) return true
-  /* WindowsApps 里的是 Microsoft Store 的跳转桩：跑起来只会开应用商店，不是解释器。 */
   return pathKey(candidate).includes('\\windowsapps\\')
 }
 

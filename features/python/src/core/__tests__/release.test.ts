@@ -10,8 +10,6 @@ import {
 import { chooseCandidate, isSupported, statusOf } from '../status'
 
 describe('PY-7 钉住的发布物', () => {
-  /* 占位值（64 个 0）也满足那条正则，却会让每一次真实安装都在校验处失败。这一条把它钉死：
-   * `bun run python:pin` 没跑过，CI 就得红。 */
   it('PYTHON_INSTALLER_SHA256 是 64 位小写十六进制，且不是占位值', () => {
     expect(PYTHON_INSTALLER_SHA256).toMatch(/^[a-f0-9]{64}$/)
     expect(PYTHON_INSTALLER_SHA256).not.toBe('0'.repeat(64))

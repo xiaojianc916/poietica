@@ -3,21 +3,8 @@ import { Scroll, Text, View } from 'nsh'
 import type { SessionConfigControl } from './controls'
 import type { PaletteGroup, PaletteRow } from './palette-model'
 
-/*
- * 加号面板：贴着输入卡上沿、与卡同宽、向上展开。几何照 DOM 版 composer-palette.css：
- *
- *   面板   12 圆角、1px cp-menu-edge 边、实色面板底（浅 ui-popover / 深 cp-menu-face）、无影
- *   组     4 内边距；组与组之间一条 cp-menu-line 发丝线
- *   组头   2/8/4、12 号字、cp-ink-subtle
- *   行     28 高、8/8、8 圆角、13 号字、图标 16、悬停 composer-palette-hover
- *   行尾   参数提示 / 快捷键 / 勾，12 号字 cp-ink-subtle
- *
- * 面板内容由调用方给的分组决定：本组件只画「添加 / 模式 / 技能 / MCP」四类行的形状。
- */
-
 export type { PaletteGroup, PaletteRow, PaletteSlashAction } from './palette-model'
 
-/** 从控件表造「模式」组：计划、目标（`purpose === 'mode'` 那两格）。 */
 export function modeGroup(controls: readonly SessionConfigControl[]): PaletteGroup | undefined {
   const modes = controls.filter((control) => control.purpose === 'mode')
   if (modes.length === 0) return undefined
@@ -38,7 +25,6 @@ export function modeGroup(controls: readonly SessionConfigControl[]): PaletteGro
   }
 }
 
-/** 技能与 MCP 名册：nsh 侧的轻形状（不 import extensions 的会话类，避开 @types/node）。 */
 export interface PaletteSkill {
   readonly name: string
   readonly description: string
@@ -49,7 +35,6 @@ export interface PaletteMcpServer {
   readonly detail: string
 }
 
-/** 「技能」组：点一行把技能写进草稿（原版是插一枚记号，nsh 侧以 `@技能名` 文本落草稿）。 */
 export function skillsGroup(skills: readonly PaletteSkill[]): PaletteGroup | undefined {
   if (skills.length === 0) return undefined
   return {
@@ -64,7 +49,6 @@ export function skillsGroup(skills: readonly PaletteSkill[]): PaletteGroup | und
   }
 }
 
-/** 「MCP」组：状态说人话（已连接 / 连接中 / 未连接 / 起不来）。 */
 export function mcpGroup(servers: readonly PaletteMcpServer[]): PaletteGroup | undefined {
   if (servers.length === 0) return undefined
   return {
@@ -91,13 +75,6 @@ function groupsOf(groups: ComposerPaletteProps['groups']): readonly PaletteGroup
   return typeof groups === 'function' ? groups() : groups
 }
 
-/*
- * nsh 没有「贴着触发器的自由浮层 + 列表」这一档组合比 Menu 更合适的：加号面板既不是菜单也不是
- * 弹窗（它带组头、带说明、贴着卡片长出来）。这里用一层绝对定位的卡 + 逐行可点的 View 画。
- *
- * 开合由调用方的 `<If when={open}>` 绑定（写在 Composer 里），这一层只画开着的面板 ——
- * `open` 仍收着是为了组件自身可以直白地表达「关着就什么都不画」。
- */
 export function ComposerPalette(props: ComposerPaletteProps) {
   if (!props.open || groupsOf(props.groups).length === 0) return null
 
@@ -118,7 +95,6 @@ export function ComposerPalette(props: ComposerPaletteProps) {
         overflow: 'hidden',
       }}
     >
-      {/* 上限 290（DOM 版 max-block-size: min(290px, 100vh - 96px)）：面板自己滚，卡的圆角与边线钉着不动。 */}
       <Scroll style={{ maxHeight: 290 }}>{groupsView(props)}</Scroll>
     </View>
   )

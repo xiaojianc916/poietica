@@ -16,7 +16,6 @@ const CREDENTIALS: WorkBuddyCredentials = {
   key: '',
 }
 
-/** 拦掉上游的 fetch；/v3/config 给一份实时目录，其余一律空对象。 */
 function stubFetch(config: unknown | (() => Response)) {
   const real = globalThis.fetch
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -45,10 +44,8 @@ describe('WorkBuddy 模型目录', () => {
 
   test('0.2.13 的目录里带思考档位的模型仍然可读', async () => {
     const models = await listModels()
-    /* deepseek-v4.1-flash 在 0.2.7 起就有 none/low/high/max 四档 */
     const deepseek = models.find((model) => model.id === 'deepseek-v4.1-flash')
     expect(deepseek?.reasoning).toBe(true)
-    /* 静态表里只有 chat，Messages 路留给实时目录 */
     expect(models.every((model) => model.api === 'chat')).toBe(true)
   })
 
@@ -65,9 +62,7 @@ describe('WorkBuddy 模型目录', () => {
             maxOutputTokens: 128000,
             supportsImages: true,
           },
-          /* 上游新上、静态表里还没有的模型 */
           { id: 'glm-6-preview', name: 'GLM-6 Preview', maxInputTokens: 800000, maxOutputTokens: 64000 },
-          /* Claude 系走 Messages */
           { id: 'claude-opus-5.5', name: 'Claude Opus 5.5', maxInputTokens: 200000, maxOutputTokens: 32000 },
         ],
       },
@@ -75,10 +70,8 @@ describe('WorkBuddy 模型目录', () => {
     try {
       const models = await listModels(CREDENTIALS)
       const ids = models.map((model) => model.id)
-      /* 实时表是唯一的来源：静态表里多出来的 auto / hy3 不该出现 —— 那是兜底，不是叠加 */
       expect(ids).toEqual(['deepseek-v4.1-flash', 'glm-6-preview', 'claude-opus-5.5'])
       expect(models.find((model) => model.id === 'glm-6-preview')?.contextWindow).toBe(800000)
-      /* 两条协议按模型分 */
       expect(models.find((model) => model.id === 'claude-opus-5.5')?.api).toBe('messages')
       expect(models.find((model) => model.id === 'deepseek-v4.1-flash')?.api).toBe('chat')
       expect(models.find((model) => model.id === 'deepseek-v4.1-flash')?.vision).toBe(true)

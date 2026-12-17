@@ -2,10 +2,6 @@ import { WorkBuddyPage, WorkBuddySession } from '@poietica/feature-workbuddy/ui-
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 反向代理页夹具：一个浏览器账号（已签到、有积分窗口）+ 一个 API Key 账号（无积分）+ 反代状态。
- */
-
 class FixtureCore {
   readonly preferred = signal('a1')
   readonly actions = signal('')

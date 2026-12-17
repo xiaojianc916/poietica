@@ -12,10 +12,6 @@ import {
 } from '../reply-plan'
 import { describeRewind, directoryOf, fileCountLabel } from '../turn-changes-model'
 
-/*
- * 回复操作行与回合改动条的纯读数（照旧 presentation.ts 的 repliesIn / speechFrom 与 turn-changes-source.tsx）。
- */
-
 function rowsOf(turn: number): Row[] {
   return [
     { kind: 'user', key: `u${turn}`, turn, text: `问 ${turn}`, skills: [], files: [], images: [] },
@@ -35,7 +31,6 @@ describe('回复操作读数', () => {
       { kind: 'notice', key: 'n1', turn: 1, level: 'warning', text: '小心' },
     ]
     expect(replyTextOfTurn(rows, 1)).toBe('第一段\n\n第二段')
-    /* 末尾停在工具上（还没有收口答复）：不给回复操作行。 */
     expect(replyTextOfTurn(rows.slice(0, 3), 1)).toBeNull()
   })
 

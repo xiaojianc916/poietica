@@ -19,7 +19,6 @@ function pathKey(value: string): string {
     .replace(/[\\/]+$/, '')
 }
 
-/* 与 NativeStorage 同口径的真实文件系统后端：共享文件数上限与硬链接去重。 */
 interface NodeScan {
   files: number
   readonly seen: Set<string>
@@ -164,7 +163,6 @@ describe('host storage', () => {
       const cache = await readFile(path.join(tree.root, 'storage-usage.json'), 'utf8')
       expect(JSON.parse(cache)).toMatchObject({ measuredAt: NOW })
 
-      /* 第二次默认读缓存，不再走目录；refresh 才重扫。 */
       await rm(path.join(tree.root, 'attachments'), { recursive: true, force: true })
       const cached = await tree.storage.report()
       expect(totalsOf(cached).attachments).toBe(4 * K)
@@ -218,7 +216,6 @@ describe('host storage', () => {
       await over.dispose()
     }
 
-    /* HTTP 1.25 倍容差：正好等于 5K 不清。 */
     const within = await makeTree({ httpCacheBytes: 4 * K, codeCacheBytes: 1 * K })
     try {
       expect(await within.storage.enforceBudgets()).toEqual([])

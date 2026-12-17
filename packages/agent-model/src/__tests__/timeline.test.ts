@@ -40,7 +40,6 @@ const turnHeader = (n: number): TurnHeader => ({
 const S1 = stepId(turnId(1), 1)
 const F1 = frameId(S1, 1)
 
-/** turn → step → 空文本 frame 的骨架 op 序列 */
 const skeleton = (n: number): TranscriptOperation[] => {
   const turn = turnId(n)
   const step = stepId(turn, 1)
@@ -122,11 +121,8 @@ describe('timeline', () => {
     const ops: TranscriptOperation[] = [...skeleton(1), appendTo(1, 0, 'Hel'), appendTo(1, 3, 'lo')]
     const once = applyOps(emptyTimeline(), ops)
     const twice = applyOps(once, ops)
-    // 内容幂等：重放同一批 op 不改变状态。frame.upsert 携带的是空文本快照，重放会重写那一格，
-    // 所以这里是深相等；引用相等由下面“已落地批次”的用例保证。
     expect(twice).toEqual(once)
     expect(textOf(twice, 1)).toBe('Hello')
-    // 批次里的 upsert 携带的就是已落地的内容时，整批都是 no-op，返回同一个对象
     const landed: TranscriptOperation[] = [
       skeleton(1)[0]!,
       skeleton(1)[1]!,
@@ -151,7 +147,6 @@ describe('timeline', () => {
     }
     const merged = prependOlder(current, older)
     expect(merged.items.map((i) => (i.kind === 'turn' ? i.turnId : '?'))).toEqual(['t1', 't2'])
-    /* t2 用当前页那一份（带着 step），不是 older 里的空轮头 */
     expect(merged.items[1]).toBe(current.items[0])
     expect(oldestTurnId(stateFromPage(merged))).toBe('t1')
     expect(merged.hasMoreOlder).toBe(true)
@@ -190,7 +185,6 @@ describe('timeline', () => {
     expect(oldestTurnId(emptyTimeline())).toBeNull()
   })
 
-  /* 词表里的两个字段在**线上 schema** 里也必须活着：zod 默认剥掉未知键，只改类型不改 schema 会在收端静默丢号。 */
   test('TL-12 clientTurnId 与 plan 交互过 schema 不被剥掉、不被拒', () => {
     const upsert = { op: 'turn.upsert', turn: { ...turnHeader(1), clientTurnId: 'c-1' } }
     expect(transcriptOperationSchema.parse(upsert)).toEqual(upsert as TranscriptOperation)
@@ -206,11 +200,6 @@ describe('timeline', () => {
     expect(first?.kind === 'turn' ? first.clientTurnId : null).toBe('c-1')
   })
 
-  /*
-   * 载荷按种类判别（Q1-C）：三种卡片连同答复过 schema 原样往返；形状不对的在收端就被拒，而不是让界面去猜。
-   * 轮头来源里多带的 `payload` 只会被剥成光秃秃的来源 —— 轮头与交互都不落盘，每次都从引擎重投影，
-   * 所以盘上没有要收拾的旧行，形状对不上时协议版本号把它挡在握手那一步。
-   */
   test('TL-13 交互载荷与轮头来源按种类判别，过 schema 不丢格', () => {
     const cards = [
       {
@@ -270,7 +259,6 @@ describe('timeline', () => {
     expect(parsed.op === 'turn.upsert' ? parsed.turn.origin : null).toEqual({ kind: 'other' })
   })
 
-  /* 时间线不内联像素：附件只收内容寻址的地址，data URL / 任意 URL 在契约层就被拒（不靠各个生产者自觉） */
   test('TL-13 附件来源只收 64 位 sha256：data URL、http 地址、大写或截断的 sha 都过不了 schema', () => {
     const op = (source: unknown) => ({
       op: 'attachment.upsert',

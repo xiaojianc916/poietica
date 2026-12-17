@@ -155,7 +155,6 @@ describe('坏帧的协议行为（05 §4）', () => {
     expect(notifications).toEqual(['demo.before', 'demo.after'])
     expect(writes).toEqual([])
 
-    /* 坏帧之后的请求照常得到回复，且回复里没有 -32700。 */
     push(encodeFrame({ jsonrpc: '2.0', id: 7, method: 'demo.call', params: {} }))
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
     expect(writes).toHaveLength(1)
@@ -201,7 +200,6 @@ describe('拆信封的线上形态（P6）', () => {
       failure: 'not-jsonrpc',
     })
     expect(decodeMessage('[1]')).toMatchObject({ failure: 'not-jsonrpc' })
-    /* 对端数据里带 failure 键也不会被当成解码失败 */
     expect(isDecodeFailure(decodeMessage('{"jsonrpc":"2.0","method":"m","failure":"bad"}'))).toBe(false)
   })
 

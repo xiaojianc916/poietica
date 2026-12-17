@@ -3,7 +3,6 @@ import { openDatabase } from '@poietica/storage-sqlite'
 import { migrations } from '../migrations'
 import { createUsageRepo } from '../repo'
 
-/* 按天汇总表（数据库性能方案 D1）：读的一侧只碰 usage_daily；它必须与「从 usage_events 现算」逐格相同。 */
 type Sample = Parameters<ReturnType<typeof createUsageRepo>['insert']>[0]
 
 function sample(day: string, provider: string, model: string, n: number): Sample {
@@ -28,7 +27,6 @@ function fresh() {
   return { db, mdb, repo: createUsageRepo(mdb) }
 }
 
-/** 对照：直接从明细 GROUP BY（每一格的真值，汇总表必须与它逐格相同） */
 function fromEvents(mdb: ReturnType<typeof fresh>['mdb'], from: string, to: string) {
   return {
     days: mdb
@@ -72,7 +70,6 @@ describe('usage_daily：落账时累加', () => {
       { day: '2026-10-01', provider: 'anthropic', model: 'opus', input: 30, output: 3, cost: 0 },
       { day: '2026-10-01', provider: 'openai', model: 'gpt', input: 30, output: 3, cost: 0 },
     ])
-    /* 明细照旧逐条记 */
     expect(mdb.prepare<{ n: number }>('SELECT COUNT(*) AS n FROM usage_events').get()).toEqual({ n: SAMPLES.length })
     db.close()
   })

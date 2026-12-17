@@ -1,11 +1,5 @@
 import type { ScheduleRule } from '../contract/entities'
 
-/*
- * 自定义重复规则的下一次运行。ZCode 的同一套算法只按本机时区算日历；Poietica 的任务带 IANA 时区，
- * 所以这里把所有日历运算都换到「任务时区的墙上时间」：先把 epoch 拆成墙钟年月日时分，加减天数/月数，
- * 再用两轮偏移回推 epoch（覆盖 DST 跳变）。分钟/小时是固定时长，直接按毫秒推进。
- */
-
 interface WallTime {
   readonly year: number
   readonly month: number
@@ -23,7 +17,6 @@ const FIELDS: Intl.DateTimeFormatOptions = {
   hourCycle: 'h23',
 }
 
-/** 最长搜索边界：100 年（月）/ 100 年（周）/ 100 年（日）之外的规则视为没有下一次。 */
 const SEARCH_DAYS = 36_600
 const SEARCH_WEEKS = 5_220
 const SEARCH_MONTHS = 1_200
@@ -35,13 +28,11 @@ function wallOf(at: number, timeZone: string): WallTime {
   return { year: num('year'), month: num('month'), day: num('day'), hour: num('hour'), minute: num('minute') }
 }
 
-/** 该时刻在目标时区的偏移（毫秒）；epoch 都是整分钟，秒位不参与。 */
 function offsetOf(epoch: number, timeZone: string): number {
   const wall = wallOf(epoch, timeZone)
   return Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute) - epoch
 }
 
-/** 把任务时区的墙上时间合回 epoch；两轮偏移足以跨过 DST。 */
 function epochOfWall(wall: WallTime, timeZone: string): number {
   const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute)
   const first = asUtc - offsetOf(asUtc, timeZone)
@@ -65,7 +56,6 @@ function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
 }
 
-/** ISO 星期：1=周一 … 7=周日。 */
 function isoWeekday(wall: WallTime): number {
   const dow = utcDate(wall.year, wall.month, wall.day).getUTCDay()
   return dow === 0 ? 7 : dow
@@ -87,7 +77,6 @@ function atTime(wall: WallTime, hour: number, minute: number): WallTime {
 
 function nextMinute(rule: ScheduleRule, from: number): number {
   const step = rule.interval * 60_000
-  /* 从固定 anchor 推进，避免调度晚点逐轮累积漂移；第一次在 anchor 之后一个间隔。 */
   const steps = Math.max(1, Math.floor((from - rule.anchorAt) / step) + 1)
   return rule.anchorAt + steps * step
 }
@@ -140,7 +129,6 @@ function nextMonthly(rule: ScheduleRule, anchor: WallTime, timeZone: string, fro
 }
 
 function nextYearly(rule: ScheduleRule, anchor: WallTime, timeZone: string, from: number): number | null {
-  /* 月份取 months[0] 或锚点月，日期取 monthDays[0] 或锚点日；2/30、非闰年 2/29 这类溢出整年跳过。 */
   const targetMonth = rule.months?.[0] ?? anchor.month
   const targetDay = rule.monthDays?.[0] ?? anchor.day
   for (let offset = 0; offset < SEARCH_YEARS; offset += rule.interval) {
@@ -155,7 +143,6 @@ function nextYearly(rule: ScheduleRule, anchor: WallTime, timeZone: string, from
   return null
 }
 
-/** 规则的下一次运行；null 表示搜索边界内没有下一次。 */
 export function computeRuleNext(rule: ScheduleRule, timeZone: string, from: number): number | null {
   const normalized = { ...rule, interval: Math.max(1, Math.floor(rule.interval)) }
   const anchor = wallOf(rule.anchorAt, timeZone)
@@ -175,10 +162,6 @@ export function computeRuleNext(rule: ScheduleRule, timeZone: string, from: numb
   }
 }
 
-/**
- * 把受控 carrier（unit + interval + 兼容 cron 解出的字段）归一化成权威规则。
- * 与 ZCode 的 buildIntervalScheduleRule 同语义，只是锚点固定为调用方传入的创建/修改时刻。
- */
 export function ruleFromInterval(
   unit: ScheduleRule['unit'],
   interval: number,
@@ -212,7 +195,6 @@ export interface CompatFields {
   readonly months?: readonly number[] | undefined
 }
 
-/** carrier 没带兼容 cron 时用锚点的墙钟做默认值：时分、当月当日、当天星期、锚点月份。 */
 export function defaultFields(anchorAt: number, timeZone: string): CompatFields {
   const wall = wallOf(anchorAt, timeZone)
   return {
@@ -224,7 +206,6 @@ export function defaultFields(anchorAt: number, timeZone: string): CompatFields 
   }
 }
 
-/** 单值或闭区间；越界/非整数返回 undefined，由调用方整体回退。 */
 function pieceValues(piece: string, min: number, max: number): number[] | undefined {
   const range = /^(\d+)-(\d+)$/.exec(piece)
   if (range !== null) {
@@ -254,14 +235,10 @@ function single(token: string | undefined, fallback: number, max: number): numbe
   return Number.isInteger(value) && value >= 0 && value <= max ? value : fallback
 }
 
-/** 星期统一成 ISO：cron 的 0 与 7 都是周日。 */
 function weekdaysOf(token: string | undefined): number[] | undefined {
   return numericList(token, 0, 7)?.map((day) => (day === 0 ? 7 : day))
 }
 
-/**
- * 兼容 cron 的字段解析：只认单值和列表/范围；步长、`#` 这类表达超出 carrier 场景，回退锚点。
- */
 export function parseCompatFields(cronExpr: string, anchorAt: number, timeZone: string): CompatFields {
   const fallback = defaultFields(anchorAt, timeZone)
   const [minuteToken, hourToken, domToken, monthToken, dowToken] = cronExpr.trim().split(/\s+/)
@@ -288,7 +265,6 @@ const COMPAT_CRON: Readonly<Record<ScheduleRule['unit'], (rule: ScheduleRule) =>
   yearly: (rule) => `${rule.minute} ${rule.hour} ${rule.monthDays?.[0] ?? 1} ${rule.months?.[0] ?? 1} *`,
 }
 
-/** 由规则反推一条合法的兼容 cron 给编辑器与卡片展示；真实节奏仍由规则决定。 */
 export function compatCronOf(rule: ScheduleRule): string {
   return COMPAT_CRON[rule.unit](rule)
 }

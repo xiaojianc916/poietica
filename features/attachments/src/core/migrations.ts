@@ -1,6 +1,5 @@
 import type { Migration } from '@poietica/storage-sqlite'
 
-/** 三张表：内容、条目、引用。 */
 export const migrations: readonly Migration[] = [
   {
     version: 1,

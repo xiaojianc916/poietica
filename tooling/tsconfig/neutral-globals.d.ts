@@ -1,4 +1,3 @@
-// 三种运行时（Chromium、Node/Electron、Bun）共有的 Web 标准全局对象的最小声明，仅供 neutral 预设使用。
 interface TimerHandle {
   readonly __timerHandle: never
 }

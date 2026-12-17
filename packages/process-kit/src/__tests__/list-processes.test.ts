@@ -15,11 +15,6 @@ describe('parseProcessList', () => {
     expect(parseProcessList(JSON.stringify(row))).toEqual([row])
   })
 
-  /*
-   * PowerShell 的 ConvertTo-Json 保留 Win32_Process 属性的原始大小写（Name / ExecutablePath / CommandLine），
-   * 只有 Select-Object 的两个计算属性是我们自己起的小写名。只认小写会让 name / path / commandLine 全部变成空串，
-   * 于是 core-reaper 按路径认不出任何残留 —— 这个用例锁住真实输出的形状。
-   */
   test('PowerShell 真实输出的大小写（Name / ExecutablePath / CommandLine）也要认', () => {
     const row = {
       pid: 38764,

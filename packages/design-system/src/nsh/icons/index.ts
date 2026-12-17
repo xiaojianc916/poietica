@@ -1,4 +1,3 @@
-// 图标名 → nsh-icon-lucide 的图标常量。只导入这里列出的字形，打包时其余图标不会进包。
 import {
   Activity,
   AlarmClock,

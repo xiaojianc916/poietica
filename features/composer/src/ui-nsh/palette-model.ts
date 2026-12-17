@@ -1,7 +1,3 @@
-/*
- * 输入卡面板的行与分组形状：纯类型，不引 nsh，供面板组件与斜杠命令纯模型共用。
- */
-
 export interface PaletteSlashAction {
   readonly fill: string
   readonly submit: boolean

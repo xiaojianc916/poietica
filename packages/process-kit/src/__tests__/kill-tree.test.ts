@@ -10,7 +10,6 @@ console.log('PID:' + grandchild.pid)
 setInterval(() => {}, 1000)
 `
 
-/** 启动一个子进程；它再启动一个孙进程，并把孙进程 pid 打印到 stdout */
 function spawnTree(): Promise<{ pid: number; grandchildPid: number }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['-e', CHILD_SCRIPT], {
@@ -71,7 +70,6 @@ describe('killTree', () => {
   })
 
   test('对不存在的 pid 调用不抛错', async () => {
-    // Windows 的 pid 一定是 4 的倍数，999999999 不可能是有效 pid
     await expect(killTree(999_999_999)).resolves.toBeUndefined()
   })
 })

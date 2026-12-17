@@ -2,8 +2,6 @@ import { type CommandOutputTone, type SlashCommandWire, ThreadSession } from '@p
 import { effect, mount, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 斜杠命令会话夹具：假 Core 提供 commands.list / commands.run 与 commands.output，验证命令表、状态与输出收件。 */
-
 const BASE_COMMANDS: readonly SlashCommandWire[] = [
   { name: 'compact', aliases: [], description: null, hint: null, source: 'builtin' },
   { name: 'retry', aliases: [], description: null, hint: null, source: 'builtin' },

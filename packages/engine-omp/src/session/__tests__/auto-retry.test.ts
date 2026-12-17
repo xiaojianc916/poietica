@@ -3,13 +3,6 @@ import { EMPTY_THREAD_STATE, materialize, type RetryNotice, reduceAll, retryNoti
 import type { EngineSessionEvent } from '@poietica/runtime-protocol'
 import { fakeOmpSession } from '../../projector/__tests__/fixtures/omp-session'
 
-/*
- * 自动重试上屏（`auto_retry_start` / `auto_retry_end` → 同一个 notice 帧原地改写）。
- *
- * omp 在服务商抖动时会自己重试；不接上屏，那几十秒在人是「卡住了」。
- * 一次重试过程只占一格：次数原地往上走，每次请求的报错按先后记下，收口落回同一格。
- */
-
 interface RetryCell {
   readonly frameId: string
   readonly level: string

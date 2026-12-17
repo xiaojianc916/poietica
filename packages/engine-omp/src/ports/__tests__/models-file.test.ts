@@ -68,7 +68,6 @@ describe('models.yml 的读改写', () => {
     expect(reloads).toBe(1)
     await port.remove('a')
     expect(reloads).toBe(2)
-    /* 删不存在的定义不算失败，也不重复落盘 */
     await port.remove('a')
     expect(reloads).toBe(2)
   })
@@ -89,7 +88,6 @@ describe('models.yml 的读改写', () => {
     const provider = (parsed.providers as Record<string, Record<string, unknown>>)['with-session']
     expect(provider?.compat).toEqual({ promptCacheSessionHeader: 'x-conversation-id' })
 
-    /* 不给会话头就不写这一格，别把空对象塞进用户的 models.yml */
     await port.upsert({
       id: 'without-session',
       name: 'Without session',

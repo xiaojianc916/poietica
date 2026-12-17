@@ -10,12 +10,6 @@ import {
 } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 
-/*
- * 「模型」组（照 models/src/ui/model-roles-group.tsx 与 models-settings.css 的 model-roles 段）：
- * 默认模型一行；其余 omp 角色收进「按用途指定」折叠条（标题 + 说明 + 右侧「已指定 N 项」+ 180° 箭头），
- * 展开后按「对话与任务 / 专用能力」两节排。清单、名字、候选、没配时的去向全由 Core 问 omp，这里不自列角色。
- */
-
 export interface ModelRoleCandidateView {
   readonly selector: string
   readonly label: string
@@ -59,7 +53,6 @@ export class ModelRolesSession {
       const result = await this.#core.request<{ roles: readonly ModelRoleView[] }>('models.roles')
       if (!this.#closed) this.roles.set(result.roles)
     } catch {
-      /* 读不到就收起占位（别让它永远空着）；已经有旧数据时保留旧数据。 */
       if (!this.#closed) this.roles.update((previous) => previous ?? [])
     }
   }
@@ -70,7 +63,6 @@ export class ModelRolesSession {
       await this.#core.request('models.setRole', { role, selector })
       await this.load()
     } catch {
-      /* 写失败回到盘上的事实。 */
       await this.load()
     }
   }
@@ -95,10 +87,6 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
   const assigned = () => others().filter((entry) => entry.selector !== null).length
   const primary = () => roles()?.find((entry) => entry.role === DEFAULT_ROLE)
 
-  /*
-   * 加载态与内容态写在**同一个 JSX 的三元里**，不用组件顶层的 `if (…) return`：
-   * nsh 的组件体只跑一次，提前 return 的那一支不随信号重渲染（真实踩过：永远停在加载态）。
-   */
   return (
     <SettingsGroup title="模型">
       <View>
@@ -199,7 +187,6 @@ function RoleSection(props: {
   readonly session: ModelRolesSession
 }) {
   if (props.roles.length === 0) return null
-  /* 节名只作辅助技术的名字（原版是 `<section aria-label>`），不上屏。 */
   return (
     <View accessibilityLabel={props.title} style={{ position: 'relative' }}>
       <View
@@ -233,7 +220,6 @@ function RoleSection(props: {
   )
 }
 
-/** 没配时那一项的字：照 omp 的实际去向写，不写「未设置」。 */
 function unsetLabelOf(role: ModelRoleView, nameOf: (role: string) => string): string {
   switch (role.fallback.kind) {
     case 'role':
@@ -245,10 +231,6 @@ function unsetLabelOf(role: ModelRoleView, nameOf: (role: string) => string): st
   }
 }
 
-/*
- * 候选列表 + 当前值。当前值带思考档（`provider/id:high`）时顶替同一模型那一项，名字照旧、值保留后缀；
- * `@role` 写成「跟随某角色」；其余认不出的（停用、没凭据）原样列出并标「不可用」。
- */
 function optionsOf(role: ModelRoleView, nameOf: (role: string) => string) {
   const current = role.selector
   const options = role.candidates.map((candidate) => ({ value: candidate.selector, label: candidate.label }))

@@ -39,7 +39,6 @@ describe('blobMediaRef：每个发上屏的地址背后都有字节', () => {
     rmSync(path.join(dir, sha))
     expect(ref(block)).toBe(sha)
     expect(() => statSync(path.join(dir, sha))).toThrow()
-    /* 换一个对象（例如会话重读之后）会重新确认，字节补回来 */
     expect(ref({ data: block.data })).toBe(sha)
     expect(statSync(path.join(dir, sha)).size).toBe(PNG.length)
   })

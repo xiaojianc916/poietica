@@ -14,7 +14,6 @@ export interface AppContract {
 const NAME = /^[a-z][a-zA-Z]*(\.[a-z][a-zA-Z]*)+$/
 const ERROR = /^[a-z][a-z-]*\.[a-z][a-z0-9_]*$/
 
-/** 汇总全部契约并做静态校验；任何违规直接抛错（契约快照测试会第一时间发现）。 */
 export function composeContracts(...contracts: readonly Contract[]): AppContract {
   const all = [systemContract, ...contracts]
   const ids = new Set<string>()
@@ -54,14 +53,6 @@ export function composeContracts(...contracts: readonly Contract[]): AppContract
   return Object.freeze({ contracts: all, methods, notifications, errorMessages: Object.freeze(errorMessages) })
 }
 
-/**
- * 生成稳定的契约快照（JSON 文本，末尾带换行）。内容：协议版本，每个方法的名字、owner、timeoutMs、说明、
- * params（输入形态）与 result（输出形态）的 JSON Schema；每个通知的名字、owner、说明、params；全部错误码与默认文案。
- * 全部按名字排序，所以契约不变时输出逐字节不变。
- *
- * 版本号是快照的一部分：`bun run protocol:snapshot` 无条件成功，若版本不进来，改完契约不提升版本也能刷绿，
- * 「发现装坏了 / 忘了重建 Core」的信号就退化成口头约定（05 页 §8）。
- */
 export function contractSnapshot(app: AppContract, version: number): string {
   const toSchema = (schema: z.ZodType, io: 'input' | 'output'): unknown =>
     z.toJSONSchema(schema, { io, unrepresentable: 'any' })

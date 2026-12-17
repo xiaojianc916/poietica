@@ -25,15 +25,6 @@ import {
 
 export type { GithubIssueSummaryView, GithubPullSummaryView, GithubRepositoryView }
 
-/*
- * 代码审查整页（照 review/src/ui 的 pr-page / pr-sidebar / pr-detail / pr-info 与三份 CSS）：
- * 左列表（标题 + 搜索药丸 + 三档过滤 + PR/issue 行）/ 中详情（三个标签 + 状态胶囊 + 标题/meta + 正文 + 评论 + 输入条）/
- * 右信息栏（动作行 + 合并状态 / 评论 / 评审 / 检查四节）。
- *
- * 三栏同一块地色，不画左右分割线；右栏在窄窗折下去（页面宽度 <= 1120，与旧版容器查询同值）。
- * 纯展示数据来自 `github.*` 契约，写入口只有：草稿/可评审、合并、评论。
- */
-
 export interface GithubPullView extends GithubPullSummaryView {
   readonly additions: number
   readonly deletions: number
@@ -176,7 +167,6 @@ export class PrSession {
     }
   }
 
-  /** 旧入口名保留：只认 PR 编号。 */
   open(number: number): Promise<void> {
     return this.openPull(number)
   }
@@ -672,7 +662,6 @@ function SidebarHead(props: {
   )
 }
 
-/* 三档过滤：短标签 + 紧随其后的计数；计数跟着已加载的 PR / issue 名单走。 */
 function FilterTabs(props: {
   readonly counts: () => { readonly all: number; readonly prs: number; readonly issues: number }
   readonly filter: () => PrFilter
@@ -1192,7 +1181,6 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
   )
 }
 
-/* 传取值函数：子组件的函数体只跑一次，传快照会永远停在首帧（nsh 的渲染规则）。 */
 function CommentDigest(props: { readonly comments: () => readonly GithubCommentView[] | null }) {
   const shown = () => (props.comments() ?? []).slice(0, 3)
   return (

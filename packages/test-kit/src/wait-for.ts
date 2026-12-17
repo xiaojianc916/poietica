@@ -1,7 +1,3 @@
-/**
- * 按真实时间轮询，直到 check() 返回真值（或不抛错）。超时抛错，错误信息包含最后一次失败原因。
- * 用于等待真实 I/O（子进程、文件监听）。使用 fakeClock 的代码不要用它，用 clock.advanceAsync。
- */
 export async function waitFor<T>(
   check: () => T | Promise<T>,
   o: { readonly timeoutMs?: number; readonly intervalMs?: number; readonly message?: string } = {},
@@ -23,7 +19,6 @@ export async function waitFor<T>(
         `${o.message ?? 'waitFor 超时'}（${timeoutMs}ms）：${last instanceof Error ? last.message : String(last)}`,
       )
     }
-    // 测试套件跑在 Bun 上，直接用官方 sleep
     await Bun.sleep(intervalMs)
   }
 }

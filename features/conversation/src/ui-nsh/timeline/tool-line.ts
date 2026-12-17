@@ -1,8 +1,3 @@
-/*
- * 工具折叠行的一句话：认得名字的按工具族给中文动词，认不出的用入参里第一个像地址/命令/模式的字符串。
- * 只服务折叠态的一行；展开面板与逐工具视图在后续切片补齐。
- */
-
 const VERBS: Readonly<Record<string, string>> = {
   apply_patch: '编辑',
   ast_edit: '编辑',
@@ -55,7 +50,6 @@ function subjectOf(input: unknown): string | undefined {
   return undefined
 }
 
-/** 折叠行：`读取 src/main.ts`。没有入参时只给工具名，不编主语。 */
 export function toolLine(name: string, input: unknown): string {
   const verb = VERBS[name]
   const subject = subjectOf(input)

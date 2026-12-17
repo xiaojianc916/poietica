@@ -13,11 +13,6 @@ import {
 import { type JSX, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * M1-3 原语画廊：逐项核对设计系统的几何/状态，不是产品界面。
- * 这里只展示原语；像素对拍在 M2 用真实实例与 Electron 基线比。
- */
-
 function Section(props: { title: string; children?: JSX.Element }) {
   return (
     <View style={{ gap: 8 }}>

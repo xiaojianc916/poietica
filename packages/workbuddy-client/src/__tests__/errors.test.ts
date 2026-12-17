@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { _internal } from '../plugin/workbuddy'
 
-/* 与上游 0.2.47 对齐：WorkBuddy 的 msg 之外，extError 说的话与它给的 request id 不再丢。
- * 对应 plugins#1697：400 11133 到 agent 手上只剩 "Invalid request parameters"。 */
-
 const extError = (more: Record<string, unknown> = {}) => ({
   code: '400001',
   message: 'the request parameters were rejected by the model provider',

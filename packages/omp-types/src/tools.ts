@@ -1,9 +1,3 @@
-// omp 工具载荷的类型：入参按工具名各有其形，产出统一是 `{ content, details }`。
-// 界面按名字取到各自的处理器，处理器里直接读字段；认不出的名字只有 generic 那一档。
-//
-// 只有 omp 公开导出的类型才从包里取（`.../tools/<tool>`）；没有导出输入类型的工具，这里按
-// 「卡片实际读的那几个字段」写最小结构接口 —— 不照抄 omp 内部 schema，免得跟着它的实现漂移。
-
 import type { AskParams } from '@oh-my-pi/pi-coding-agent/tools/ask'
 import type { BashToolInput } from '@oh-my-pi/pi-coding-agent/tools/bash'
 import type { GlobToolInput } from '@oh-my-pi/pi-coding-agent/tools/glob'
@@ -33,7 +27,6 @@ import type { TodoItem, TodoPhase, TodoToolDetails } from '@oh-my-pi/pi-tui/tool
 import type { VibeToolDetails } from '@oh-my-pi/pi-tui/tools/vibe'
 import type { WriteToolDetails } from '@oh-my-pi/pi-tui/tools/write'
 
-/** 一次工具调用产出的正文块：omp 的 `content` 数组，文字与图片之外的类型不解释。 */
 export interface OmpToolContentBlock {
   readonly type: string
   readonly text?: string
@@ -41,37 +34,29 @@ export interface OmpToolContentBlock {
   readonly mimeType?: string
 }
 
-/** 后台作业标记：任何工具都可能被自动转成后台作业，卡片只读「是不是」这一件事。 */
 export interface OmpToolAsyncJob {
   readonly state: string
   readonly jobId: string
   readonly type?: string
 }
 
-/** 所有工具产出 details 共有的两格。 */
 export interface OmpToolDetailBase {
   readonly meta?: OutputMeta
   readonly async?: OmpToolAsyncJob
 }
 
-/* ==== 没有公开导出输入类型的工具：卡片实际读的字段 ==== */
-
-/** `edit` 与 `apply_patch`：hashline 与补丁两种入参，卡片读的是同一组字段。 */
 export interface OmpEditToolInput {
   readonly path?: string
   readonly oldText?: string
   readonly newText?: string
   readonly old_string?: string
   readonly new_string?: string
-  /** 补丁模式下整段补丁正文。 */
   readonly input?: string
 }
 
-/** 浏览器卡片直接读的 eval 细节：cells / statusEvents / images 都是 omp 的公开形状。 */
 export type OmpEvalDetails = EvalToolDetails
 export type OmpEvalStatusEvent = EvalStatusEvent
 
-/** `eval` 与 `js` / `python` / `notebook` 别名：一次调用一个 cell。 */
 export interface OmpEvalToolInput {
   readonly language?: string
   readonly code?: string
@@ -79,13 +64,11 @@ export interface OmpEvalToolInput {
   readonly cells?: readonly { readonly code?: string }[]
 }
 
-/** `read` 的 URL 分支与旧 `fetch` 工具。 */
 export interface OmpFetchToolInput {
   readonly url?: string
   readonly path?: string
 }
 
-/** eval 注入的 prelude 作用域：browser / computer 不是顶层工具，入参形状由 prelude 定。 */
 export interface OmpBrowserToolInput {
   readonly action?: string
   readonly name?: string
@@ -121,16 +104,12 @@ export interface OmpLspToolInput {
 
 export interface OmpTodoToolInput {
   readonly op?: string
-  /** `done` / `rm` / `drop` 可一次点一串任务；omp 的 schema 是 `string | string[]`。 */
   readonly task?: string | readonly string[]
   readonly phase?: string
   readonly items?: readonly string[]
-  /** init 的分段清单：每段一组任务。 */
   readonly list?: readonly { readonly phase?: string; readonly items?: readonly string[] }[]
 }
 
-/* 卡片只读这几个字段：批量那一档每条还能自己点名 agent（omp 的 TaskItem.agent），
- * 那句 description 是模型给这一行写的一句话（不是 omp 的必填项，写没写都可能）。 */
 export interface OmpTaskToolInput {
   readonly task?: string
   readonly name?: string
@@ -272,33 +251,24 @@ export interface OmpVibeWaitToolInput {
   readonly sessions?: readonly string[]
 }
 
-/** 没有入参（或卡片不读入参）的工具。 */
 export type OmpNoToolInput = Readonly<Record<string, never>>
 
-/** MCP 工具的产出细节：`mcp__*` 的服务器名与原始工具名从这一对里取。 */
 export type OmpMcpToolDetails = MCPToolDetails & OmpToolDetailBase
 
-/** 任务清单里的一格与一段：omp 的 TodoItem / TodoPhase，卡片自己拼 GFM 清单。 */
 export type OmpTodoItem = TodoItem
 export type OmpTodoPhase = TodoPhase
 
-/* ==== 没有公开导出 details 类型、卡片又不读细节的工具 ==== */
-
-/** 卡片不读细节：产出正文与状态已经说完了这件事。 */
 export type OmpOpaqueToolDetails = Readonly<Record<string, unknown>>
 
-/** browser / computer prelude 的产出：卡片只读被打开的地址与截了几张图。 */
 export interface OmpPreludeToolDetails {
   readonly url?: string
   readonly screenshots?: readonly unknown[]
 }
 
-/** web_search 的产出细节：卡片只数来源条数。 */
 export interface OmpWebSearchToolDetails {
   readonly response?: { readonly sources?: readonly unknown[] }
 }
 
-/** 工具名 → 入参形状。表里的名字都是 omp 真的会报出来的（含官方视图表登记的历史别名）。 */
 export interface OmpToolInputs {
   readonly apply_patch: OmpEditToolInput
   readonly ask: AskParams
@@ -358,7 +328,6 @@ export interface OmpToolInputs {
   readonly yield: OmpYieldingToolInput
 }
 
-/** 工具名 → 产出 details 的形状（与 {@link OmpToolDetailBase} 相交后才是完整那一份）。 */
 export interface OmpToolDetailFields {
   readonly apply_patch: EditToolDetails
   readonly ask: AskToolDetails
@@ -418,19 +387,15 @@ export interface OmpToolDetailFields {
   readonly yield: OmpOpaqueToolDetails
 }
 
-/** 界面认识的工具名。 */
 export type OmpToolName = keyof OmpToolInputs
 
 export type OmpToolInput<N extends OmpToolName> = OmpToolInputs[N]
 export type OmpToolDetails<N extends OmpToolName> = OmpToolDetailFields[N] & OmpToolDetailBase
 
-/** omp 的一次工具产出。 */
 export interface OmpToolOutput<N extends OmpToolName> {
   readonly content?: readonly OmpToolContentBlock[]
   readonly details?: OmpToolDetails<N>
 }
-
-/* ==== generic 兜底：mcp__* 与认不出的名字 ==== */
 
 export interface OmpGenericToolInput {
   readonly [key: string]: unknown
@@ -445,15 +410,8 @@ export interface OmpGenericToolOutput {
   readonly details?: OmpGenericToolDetails
 }
 
-/**
- * 帧与卡片之间搬来搬去的载荷：认识的名字给精确形状，其余只保证是对象。
- * 这是**边界**的类型 —— 运行时形状由 omp 的 tool schema 保证，这里不再二次校验。
- */
 export type OmpToolInputOf = OmpToolInput<OmpToolName> | OmpGenericToolInput
 
-/**
- * 产出的边界类型。`string` 是老会话与流式覆盖里遗留的纯文本产出（那时还没有 content 块）。
- */
 export type OmpToolOutputOf = OmpToolOutput<OmpToolName> | OmpGenericToolOutput | string
 
 export type OmpToolDetailsOf = OmpToolDetails<OmpToolName> | OmpGenericToolDetails | OmpMcpToolDetails | undefined

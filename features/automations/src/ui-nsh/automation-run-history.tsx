@@ -9,16 +9,6 @@ import {
   TRIGGER_LABELS,
 } from './automation-view'
 
-/*
- * 运行历史：照 `ui/automation-run-history.tsx`。
- *
- *   空态   16 圆角、1px 线、上下 112 内边距、居中一句 12 号次要字
- *   列表   12 圆角、1px 线、background 底、行间一条分隔线
- *   行     4/16 内边距、12 号字、可换行、间距 12：结论 → 触发标记 → 需要关注 → 打开对话 → 相对时间 → 停止
- *
- * `runs` 是取值函数：组件只跑一次，把数组当 props 传进来会冻在首帧（空态永远不会变成列表）。
- */
-
 export interface AutomationRunHistoryProps {
   readonly runs: () => readonly AutomationRunView[]
   readonly title: () => string
@@ -69,7 +59,6 @@ export function AutomationRunHistory(props: AutomationRunHistoryProps) {
 
 function RunRow(props: {
   readonly run: AutomationRunView
-  /** 第一行不画分隔线（原版 `divide-y` 只画在行之间）。 */
   readonly first: boolean
   readonly title: string
   readonly onOpenThread: (threadId: string) => void
@@ -165,7 +154,6 @@ function RunRow(props: {
   )
 }
 
-/** 历史空态（原版是一张高 224 的空卡）。 */
 export function AutomationRunEmpty() {
   return (
     <View

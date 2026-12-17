@@ -16,7 +16,6 @@
     "packages/engine-omp/src/ports/session-history.ts": 5,
     "packages/engine-omp/src/ports/settings-writes.ts": 1,
     "packages/engine-omp/src/ports/settings.ts": 1,
-    "packages/engine-omp/src/projector/subagents.ts": 1,
     "packages/engine-omp/src/session/goal-host.ts": 2,
     "packages/engine-omp/src/session/mcp-workspaces.ts": 4,
     "packages/engine-omp/src/session/media-store.ts": 1,

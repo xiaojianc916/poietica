@@ -34,15 +34,6 @@ import {
   zoomOut,
 } from './lightbox-model'
 
-/*
- * 全屏图片灯箱：照原版 yet-another-react-lightbox（Zoom 与 Counter 插件）的交互与外观。
- *
- * 背景 82% 黑 + 2px 模糊；右上角工具条依次是放大、缩小、关闭（32 图标，8 内边距，悬停纯白，
- * 禁用 40% 白）；左上角计数「当前 / 总数」；多图时左右两侧上一张 / 下一张（到端点禁用）。
- * 滚轮、双击、按钮、+/- 键缩放；放大后拖动或方向键平移；1 倍时左右键翻页；Esc 关闭。
- * 图片四周留 8% 边距，1 倍不放大到源尺寸以上，最大放大到 4 倍源像素。
- */
-
 const FADE_MS = 160
 const ICON_SIZE = 32
 const BUTTON_PAD = 8

@@ -8,11 +8,6 @@ import {
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * agent 设置三页夹具：一份固定目录（记忆 / 个性化 / 含一条 owned 的组）+ 两个能力开关，不走 Core。
- * 底部一条调试行记最后一次写入，给测试看。
- */
-
 function setting(
   fields: Partial<SettingDescriptorView> & Pick<SettingDescriptorView, 'path' | 'label'>,
 ): SettingDescriptorView {

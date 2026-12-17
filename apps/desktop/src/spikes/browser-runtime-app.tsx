@@ -2,7 +2,6 @@ import { BrowserRuntime } from '@poietica/feature-browser/ui-nsh/runtime'
 import { mount, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/* 浏览器运行时夹具：只挂 BrowserRuntime，把它关心的事实画成文字，验证导航状态/草稿保护/最近关闭环。 */
 function BrowserRuntimeApp() {
   const runtime = new BrowserRuntime()
   const nav = (url: string, title: string, loading: boolean, canGoBack: boolean, canGoForward: boolean) => {

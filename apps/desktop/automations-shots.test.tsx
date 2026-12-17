@@ -1,17 +1,11 @@
 import { expect, open, test } from 'nsh/test'
 
-/*
- * 自动化页截图：列表（含模板画廊）与编辑器（设置 / 历史）各一张，浅色深色都拍。
- * 只验字节与关键几何，像素对拍靠人工看 `.artifacts/pixel/nsh-automations-*.png`。
- */
-
 test('automations list screenshot', async () => {
   const app = await open('./src/spikes/automations-app.tsx')
   await app.setViewport(1100, 900)
   await app.waitUntil(() => app.layout('id:automation-a1') !== null, { timeout: 10000 })
   await app.waitUntil(() => app.layout('id:automation-template-docs-sync') !== null, { timeout: 5000 })
 
-  /* 标题 30 号、说明 12 号：与 automations-surface 的排版一致。 */
   expect(app.texts()).toContain('自动化')
   const shot = await app.screenshot('.artifacts/pixel/nsh-automations-list.png')
   expect(shot.byteLength).toBeGreaterThan(0)

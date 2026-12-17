@@ -57,26 +57,17 @@ import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
 import { TurnChangesBar } from './timeline/turn-changes'
 import { describeRewind, type TurnChangesView, type TurnRewindPreview } from './timeline/turn-changes-model'
 
-/*
- * 对话页：40 页头（标题在左）、时间线、底部输入卡。
- * 几何照 conversation-kit 的 surface.css：页头 block-size = control + 8、正文列 768、
- * 行距正文 11.55 / 折叠行 4、用户气泡 12 圆角、工具行 24 高。
- */
-
 const GRID = 768
 const GUTTER = 24
 const PROSE_GAP = 11.55
 const GLYPH_GAP = 4
-/* 输入卡盖在转录上：末尾留出它的高度，最后一行不会被压住（Electron 实测由 useDockClearance 量）。 */
 const DOCK_CLEARANCE = 160
-/* 工具抽屉：38rem 量度减掉 22pt 缩进，上限 14rem 产出 / 20rem 差异（assistant.css）。 */
 const TOOL_MAX = 608
 const TOOL_INDENT = 22
 const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
 const TOOL_OUTPUT_MAX = 224
 const TOOL_DIFF_MAX = 320
 
-/** 一帧工具行的界面态：展开与当前页签都按行存，List 的格子会被复用。 */
 interface ToolUIState {
   readonly open: boolean
   readonly tab: 'request' | 'response'
@@ -84,10 +75,8 @@ interface ToolUIState {
 
 const CLOSED_TOOL: ToolUIState = { open: false, tab: 'response' }
 
-/** 封条默认折起来（Electron 只在人点开过之后才摊开）；按轮号记。 */
 const CLOSED_SEAL = false
 
-/** 工具行的外部渲染器拿到的绑定：全是取值函数/回调，行更新与悬停都跟着驱动。 */
 export interface ToolCardRenderArgs {
   readonly row: () => ToolRow
   readonly open: () => boolean
@@ -99,10 +88,6 @@ export interface ToolCardRenderArgs {
   readonly onOpenImage: (src: string) => void
 }
 
-/**
- * 工具卡贡献口：某个功能的工具（如 automations 的 `/^automation_/`）自己画那一行与摊开的面。
- * 没有贡献点机制的 nsh 侧由装配层显式传入；conversation 不认识具体工具名。
- */
 export interface ToolCardRenderer {
   readonly handles: (toolName: string) => boolean
   readonly render: (args: ToolCardRenderArgs) => JSX.Element
@@ -111,15 +96,12 @@ export interface ToolCardRenderer {
 export interface ThreadViewProps {
   readonly session: ThreadSession | null
   readonly title: string
-  /** 嵌在右坞子代理格里：不画页头、不画输入卡与状态胶囊，转录占满这一格。 */
   readonly embedded?: boolean
-  /** 打开一个子代理的右坞通道（委派行点击）；缺省时委派行不可点。 */
   readonly onOpenSubagent?: (subagent: {
     readonly agentId: string
     readonly title: string
     readonly type: string
   }) => void
-  /** 状态条里的 Git 胶囊与卡（事实由外壳的 git.* 读数注入；缺省不画这一枚）。 */
   readonly git?: () => StatusGitData | null
   readonly workspacePath?: string | null
   readonly onOpenReview?: () => void
@@ -130,15 +112,12 @@ export interface ThreadViewProps {
   readonly onCommitGit?: (message: string, stageAll: boolean, push: boolean) => Promise<void>
   readonly onPushGit?: () => Promise<void>
   readonly onCancelBackgroundTask?: (taskId: string) => Promise<boolean>
-  /** 每轮回复下方的文件改动账（review.turnChanges 注入；缺省不画那条）。 */
   readonly turnChanges?: () => readonly TurnChangesView[]
   readonly onOpenTurnDiff?: (turn: number, path: string) => void
   readonly onPreviewRewind?: (turn: number) => Promise<TurnRewindPreview | null>
   readonly onApplyRewind?: (turn: number) => Promise<void>
-  /** 回复操作：从这一轮分叉 / 从这一轮重写；缺省时对应按钮按原版不可用或隐藏。 */
   readonly onFork?: (keepTurns: number) => void
   readonly onRewrite?: (turn: number) => void
-  /** 末轮报错尾部的「重试这一轮」（omp `/retry`）；缺省不画。 */
   readonly onRetry?: () => void
   readonly workspaceName: string | null
   readonly error: string | null
@@ -146,7 +125,6 @@ export interface ThreadViewProps {
   readonly draftRevision?: () => number
   readonly onDraftChange?: (text: string) => void
   readonly toolRenderer?: ToolCardRenderer
-  /* 页头标题菜单（原版 ThreadTitleMenu）：动作缺省就不画那一项，绝不摆空按钮。 */
   readonly pinned?: boolean
   readonly sessionId?: string | null
   readonly onRename?: (title: string) => void
@@ -177,21 +155,15 @@ export function ThreadView(props: ThreadViewProps) {
   const clearance = () => (embedded() ? 0 : DOCK_CLEARANCE)
   const running = () => props.session?.running() === true
   const error = () => props.error
-  /*
-   * 运行状态行上面那道分隔线的判据（原版 presentation.ts 的 divided）：上方那一格有**看得见的产出**、
-   * 且不是「我说的话」才画 —— 直接跟在自己的气泡后面时不画，那一行本来就是「我说完了，它开始动」。
-   */
   const hasProduced = (): boolean => {
     const last = rows().at(-1)
     return last !== undefined && last.kind !== 'user'
   }
 
-  /* 展开态与悬停都按行键存在这一层：List 的格子会被下一行复用，状态不能放在格子里。 */
   const toolState = signal<Readonly<Record<string, ToolUIState>>>({})
   const hoveredTool = signal<string | null>(null)
   const sealOpen = signal<Readonly<Record<number, boolean>>>({})
   const lightbox = signal<LightboxRequest | null>(null)
-  /* 「回到最新」：列表引用与「是否贴底」两个信号。 */
   const listRef = signal<ListRef | null>(null)
   const atLatest = signal(true)
   const openImages: OpenLightbox = (images, index) => {
@@ -296,7 +268,6 @@ export function ThreadView(props: ThreadViewProps) {
     const found = turnInfos().find((entry) => entry.turn === turn)
     if (found !== undefined && activeTurnId() !== found.turnId) activeTurnId.set(found.turnId)
   }
-  /* 触顶补更早页要等用户真的动过滚动（拖拽/上滚）；首屏的 initialScrollAtEnd 不算。 */
   let allowedEarlierThread: string | null = null
   let lastScrollOffset = Number.NaN
   const allowEarlier = (): void => {
@@ -362,7 +333,6 @@ export function ThreadView(props: ThreadViewProps) {
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
           ref={(node) => listRef.set(node)}
-          /* 距顶不足一屏就向前翻一页（旧 virtualizer 的 onReachStart 同口径）；没有更早页时 readEarlier 空转。 */
           onLoadMoreAtStart={() => {
             const current = session()
             if (current === null || current.threadId !== allowedEarlierThread) return
@@ -370,11 +340,6 @@ export function ThreadView(props: ThreadViewProps) {
           }}
           onScrollDragStart={() => allowEarlier()}
           loadMoreAtStartThreshold={1}
-          /*
-           * 贴底判定照原版（agent-activity-feed 的 virtualizer.isAtEnd()）：**每次滚动都采样**，
-           * 距末端 <= 8pt 就算在最新。不走 onViewableItemsChange —— 那条要最后一行整块进入可见区，
-           * 得往上滚一大段才触发，按钮就会「消失得太晚」。
-           */
           onScroll={(event) => {
             if (!Number.isNaN(lastScrollOffset) && event.offset.y < lastScrollOffset - 0.5) allowEarlier()
             lastScrollOffset = event.offset.y
@@ -385,7 +350,6 @@ export function ThreadView(props: ThreadViewProps) {
           header={() => <View style={{ height: GUTTER }} />}
           footer={() => (
             <View style={{ flexDirection: 'column' }}>
-              {/* 「深度求索中」那一行：只在真在跑时挂上，不住在虚拟列表里（高度不参与行测量）。 */}
               <If when={running()}>
                 <View style={{ paddingHorizontal: GUTTER }}>
                   <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
@@ -435,12 +399,6 @@ export function ThreadView(props: ThreadViewProps) {
           )}
         </List>
 
-        {/*
-         * 「回到最新」：离开末尾时浮在转录底部（原版 agent-activity-feed 的 to-latest）。
-         * 32 见方、圆角 50%、一圈 --cp-to-latest-edge 的框、底读 --cp-surface；贴底时收起。
-         * 容器**只包住按钮本身**（绝对定位 + 水平居中），不能铺满整宽 ——
-         * 早先 left/right 都是 0、又没有高度，那一层把下面的转录整块盖住了。
-         */}
         <If when={!atLatest()}>
           <View
             testID="thread-to-latest"
@@ -759,7 +717,6 @@ function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJS
   )
 }
 
-/** 交互卡片共用的底：与批准带同一条玻璃条，纵向排内容。 */
 function InteractionShell(props: { testID: string; children: JSX.Element }) {
   return (
     <View
@@ -1050,13 +1007,8 @@ function stringField(value: unknown, ...keys: readonly string[]): string | undef
   return undefined
 }
 
-/*
- * 工具行：收起时 24 高的一句话，点开就地展开抽屉。
- * 展开态按行键存（List 复用格子），箭头与文字颜色跟悬停/展开走，与 Electron 的 button.timeline-row 一致。
- */
 interface ToolCardProps {
   readonly row: ToolRow
-  /** 组内成员与组头同一起点、行距收紧到 2pt；单独的 feed 行才留 4pt 上下内边距。 */
   readonly inGroup?: boolean
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
@@ -1345,7 +1297,6 @@ function ToolPanel(props: {
       </View>
     </Scroll>
   )
-  /* 上下相接的第二面隔一条发丝线：Electron 用 inset box-shadow 不占高度，这里用绝对定位的同一条线。 */
   if (props.seam !== true) return panel
   return (
     <View style={{ position: 'relative' }}>
@@ -1365,7 +1316,6 @@ function ToolPanel(props: {
   )
 }
 
-/** 一处改动：文件名一行 + 行带；与 Electron 的 timeline-tool__file/__path 同量。 */
 function DiffFilePanel(props: {
   readonly file: { readonly path: string; readonly oldText: string; readonly newText: string }
 }) {
@@ -1416,7 +1366,6 @@ function PatchPanel(props: { readonly patch: string }) {
   )
 }
 
-/** DiffView 必须拿到高度（它自己滚）；按折叠后的行数算，超过 20rem 就封顶。 */
 function diffHeight(rows: number): number {
   return Math.min(TOOL_DIFF_MAX, Math.max(20, rows * 20 + 12))
 }
@@ -1427,10 +1376,6 @@ function linesOf(text: string): string[] {
   return lines
 }
 
-/**
- * 两段文本折起来后占几行：首尾相同的行对比出改动区间，上下各留 3 行上下文。
- * 多处分离的改动会被低估 —— DiffView 自己还能滚，宁可少算也不留一片空白。
- */
 function diffVisibleRows(oldText: string, newText: string): number {
   const before = linesOf(oldText)
   const after = linesOf(newText)
@@ -1450,7 +1395,6 @@ function diffVisibleRows(oldText: string, newText: string): number {
   return rows + gaps
 }
 
-/** 一份统一补丁的行数：hunk 头算一条分隔，文件头与元信息不占行。 */
 function patchRows(patch: string): number {
   let rows = 0
   for (const line of patch.split('\n')) {
@@ -1463,7 +1407,6 @@ function patchRows(patch: string): number {
   return rows
 }
 
-/** 只取路径末段：抽屉里文件名比全路径好读（与 Electron basename 一致）。 */
 function baseName(path: string): string {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return cut === -1 ? path : path.slice(cut + 1)
@@ -1471,10 +1414,6 @@ function baseName(path: string): string {
 
 const CODE_BLOCK_MAX = 512
 
-/*
- * 回答里的围栏：抬头 24（语言在左、复制在右）+ 正文 12 内边距，与 Electron 的 prose.css 同量。
- * 代码本身仍交给 TextView 画（围栏结构与语法高亮都是它的），这里只把外框与抬头摆成产品要的样子。
- */
 function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
   const copied = signal(false)
   const copy = () => {
@@ -1484,7 +1423,6 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
         copied.set(true)
         setTimeout(() => copied.set(false), 1500)
       })
-      // 剪贴板被系统拒绝不影响阅读；平台已用返回值说了失败，这里只收掉拒绝。
       .catch(() => copied.set(false))
   }
 
@@ -1550,7 +1488,6 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
   )
 }
 
-/** 围栏内层只留代码：外框、抬头与内边距都由 CodeBlock 持有。 */
 function codeOnlyStyles() {
   return {
     root: { fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
@@ -1600,7 +1537,6 @@ function rowTurnOf(row: TimelineRow): number {
   return row.kind === 'group' ? (row.tools[0]?.turn ?? 0) : row.turn
 }
 
-/** 每个轮次在渲染行序列里的最后一行键：回复操作行与文件账挂在这一行下面。 */
 function lastRowKeysOf(rows: readonly TimelineRow[]): ReadonlySet<string> {
   const last = new Map<number, string>()
   for (const row of rows) {
@@ -1623,7 +1559,6 @@ function TranscriptRow(
   return (
     <View style={{ width: '100%', paddingHorizontal: GUTTER, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: GRID }}>
-        {/* 用 If 而不是三元：三元在每次 row 更新时重建元素，会把过程组 / 流式子组件连同动画状态一起重挂。 */}
         <If when={host()} else={<TimelineRowContent {...props} />}>
           <ReplyActionHost
             plan={() => plan()!}
@@ -1696,19 +1631,11 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
   )
 }
 
-/*
- * 过程组：组头一行（图标 + 一句滚动的话 + 加减数 + 箭头），点开才是成员列表。
- *
- * 照原版的 tool-group-card：思考从不单独上屏，只借这一行一闪（组头那一句在跑时报现场、落定后报账目）。
- * 组头的句子在思考流式时从左往右推、最新的字永远完整（nsh 的 Text 没有逐字滚动能力，这里用
- * 左裁剪 + 单行省略表达同一条「最新在右」；逐字滚动见 refactor-log 的偏差记录）。
- */
 function ProcessGroupRow(
   props: ToolContentProps & {
     readonly group: ProcessGroup
   },
 ) {
-  /* 不能把 props.group 抄进局部变量：格子复用或同一组原地长大时，读它要在绑定里现读。 */
   const group = () => props.group
   const state = () => props.toolState()[group().key] ?? CLOSED_TOOL
   const hovering = () => props.hoveredTool() === group().key
@@ -1725,7 +1652,6 @@ function ProcessGroupRow(
     hovering() || group().live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text')
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
-      {/* 纯思考：原版只画 RollingLine，没有按钮、没有图标、没有箭头、不可折叠 —— 它只是一格正在刷新的现场。 */}
       <If when={group().tools.length === 0}>
         <View
           testID={`group-${testKey()}`}
@@ -1759,7 +1685,6 @@ function ProcessGroupRow(
             alignSelf: 'flex-start',
           }}
         >
-          {/* 思考在流时原版不给图标（这行本身在换字，再挂一枚不动的字形读起来像「有东西在动」）；落在工具上才显示首条工具的字形。 */}
           <If when={!thinking()}>
             <Icon name={glyph()} color={color('cp-timeline-quiet-text')} />
           </If>
@@ -1817,10 +1742,6 @@ function ProcessGroupRow(
       </If>
 
       <If when={group().tools.length > 0 && state().open}>
-        {/*
-         * 成员与组头**同一起点、不缩进**（原版 tool-group.css 的注释：从属关系已由展开这个动作说清）。
-         * 组内行距 2pt、首成员上距 2pt，一条命令本身不再套 feed 级 4pt 内边距；上限 15rem 后自己滚。
-         */}
         <Scroll testID={`group-members-${testKey()}`} style={{ marginTop: 2, maxHeight: 240, width: '100%' }}>
           <View style={{ gap: 2 }}>
             <Each of={group().tools} key={(tool) => tool.key}>
@@ -1847,7 +1768,6 @@ function ProcessGroupRow(
   )
 }
 
-/* 组头那对加减数：只数带差异的工具（edit/write 的 diff）。 */
 function diffCount(tool: ToolRow, which: 'add' | 'del'): number {
   const facets = facetsOf(tool)
   let total = 0
@@ -1859,10 +1779,6 @@ function diffCount(tool: ToolRow, which: 'add' | 'del'): number {
 }
 
 function RowBody(props: ToolContentProps & { readonly row: Row }) {
-  /*
-   * List 会复用格子，组件体只跑一次：这里不再 `const row = props.row` / `switch (row.kind)` 冻住首帧。
-   * 每一支都在响应式绑定里读 props.row，换行（或同一个键下从思考变成工具）时自然切到新内容。
-   */
   return (
     <>
       <If when={props.row.kind === 'user'}>
@@ -2071,7 +1987,6 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
     const at = images.findIndex((image) => image.src === src)
     props.onOpenImage(images, at === -1 ? 0 : at)
   }
-  /* 流式结束后再留一会儿给最后一批字的波浪淡完（原版 useWaveReveal 的 lingering≈400ms），再接回完整 TextView。 */
   const lingering = signal(false)
   let lastKey = props.row.key
   effect(() => {
@@ -2092,7 +2007,6 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
   const waveView = () => !reduceMotion() && (props.row.streaming || lingering())
   return (
     <View style={{ paddingVertical: PROSE_GAP }}>
-      {/* 首段自带的 9.8 上距不是这一行的空白：整块上提这一个值，段间距仍在（实测 Electron 首段 margin 为 0）。 */}
       <View style={{ marginTop: -9.8 }}>
         <If
           when={waveView()}
@@ -2127,7 +2041,6 @@ function SealView(props: {
   readonly onToggleSeal: (turn: number) => void
   readonly onHoverTool: (key: string | null) => void
 }) {
-  /* 任何终局都能折叠：中途被叫停或处理失败时，过程照样先收进封条，点开再看停在哪。 */
   const canCollapse = () => true
   const open = () => canCollapse() && (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
   const hovered = () => props.hoveredTool() === props.row.key
@@ -2182,7 +2095,6 @@ function SealView(props: {
   )
 }
 
-/** 封条文案：被打断与出错不报时长；不足一秒按一秒算（DSH 的 MIN_RUN_MS）。 */
 function sealLabel(row: SealRow): string {
   if (row.outcome === 'aborted') return '已停止'
   if (row.outcome === 'error') return '处理失败'
@@ -2198,7 +2110,6 @@ function sealLabel(row: SealRow): string {
   return `已完成，用时 ${parts.join('')}`
 }
 
-/** 折起来的轮只留开场、封条与回答；过程行（思考/工具）不上屏。 */
 function visibleRows(rows: readonly Row[], open: Readonly<Record<number, boolean>>): readonly Row[] {
   const out: Row[] = []
   let hiding: number | null = null
@@ -2219,9 +2130,7 @@ function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): numbe
   return (open[row.turn] ?? CLOSED_SEAL) === false ? row.turn : null
 }
 
-/** 折起来藏的是过程；回答、人的话、错误提示与重试状态总在屏幕上（原版 ASIDE）。 */
 function isProcessRow(row: Row): boolean {
-  /* 智能界面是内联内容（不是过程）：轮次折起来时它仍留在时间线上。 */
   if (row.kind === 'tool' && row.name === 'intelligent_ui' && row.state !== 'error') return false
   return (
     row.kind !== 'assistant' &&
@@ -2254,20 +2163,7 @@ function proseStyles() {
     heading3: { fontSize: '1em' as const, lineHeight: 17.5 },
     strong: { fontWeight: '600' as const, color: color('cp-timeline-body-ink') },
     link: { color: color('cp-timeline-link-ink'), textDecorationLine: 'underline' as const },
-    /*
-     * 列表：缩进与项间距照 prose.css（`ul` 1.35em = 18.9px @14px、项间距 0.25em = 3.5px）。
-     *
-     * 布局不要自己写：nsh 的 listItem 本身就是「marker + 内容列」的一行，listMarker
-     * 「落在缩进之上、右对齐贴着内容」（base.d.ts 的原话）。塞 flexDirection / marker 宽度 /
-     * content flex 是 View 样式套在 TextStyle 上，会把 nsh 自己的对齐压掉。
-     *
-     * marker 要补段距：nsh 把 marker 钉在行的顶边，而项内首段的 paragraph.marginTop 把正文
-     * 推下去 9.8 —— 不补，bullet 就浮在首行上方一行处（实测 dy=10）。补上后 dy=0，且首行距
-     * 列表顶 19.3（列表上距 9.8 + 段上距 9.8），与原版 `ul` + `li > p` 的堆叠一致。
-     */
     list: { marginTop: 9.8 },
-    /* 项间距 nsh 自己给了 0.25em（实测两项首行相距 36.7 = 行高 23.1 + 13.6 的项内上距），
-     * 原版也是 0.25em —— 这里不再叠加。 */
     listItem: { marginTop: 0 },
     listMarker: { marginTop: 9.8, color: color('cp-timeline-quiet-text') },
     blockquote: {

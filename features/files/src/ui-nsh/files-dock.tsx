@@ -2,20 +2,6 @@ import { color, Icon, TextField } from '@poietica/design-system/nsh'
 import { colorScheme, Scroll, signal, Text, View } from 'nsh'
 import type { FileEntryView, FilesSession } from './files-session'
 
-/*
- * 右坞「文件」：当前工作区的整棵目录树（单列，占满这一格）。
- *
- * 照 features/files/src/ui/tree-pane.tsx 与 packages/design-system/src/tree/file-tree.tsx：
- * - 树头 32 高、px 10、下缘一条坞内细线：FolderTree 五成不透明 + 工作区名 12px/500/七成，
- *   右侧三枚 24 见方按钮（定位 / 全部折叠 / 刷新），静息六成不透明、悬停铺坞悬停底。
- * - 筛选药丸：外框 px 8 py 8，药丸 28 高、圆角 full、一圈坞内细线、内边距 10/8。
- * - 树行 28 高、圆角 md、行尾 8、行内间距 6；缩进 16 一档，文件比同级目录少缩一格；
- *   引导线只在这一格悬停时亮；选中行比悬停深一档。
- *
- * 文件预览是**另一格**（files.viewer），点文件时开成坞里的另一个标签 —— 不在这里左右分栏。
- */
-
-/* 树行高与缩进：与 file-tree.tsx 的 ROW_PX / INDENT 同一个数。 */
 const ROW_PX = 28
 const INDENT = 16
 const HEADER_HEIGHT = 32
@@ -25,7 +11,6 @@ const FILTER_HEIGHT = 28
 export interface FilesDockPanelProps {
   readonly session: FilesSession
   readonly workspaceName: string | null
-  /** 点一个文件：由装配层把它开进预览那一格。 */
   readonly onOpenFile?: (path: string) => void
 }
 
@@ -38,7 +23,6 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
 
   return (
     <View testID="files-dock" style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
-      {/* 树头：32 高、px 10、下缘细线；三枚按钮 24 见方、六成 → 全不透明。 */}
       <View
         style={{
           height: HEADER_HEIGHT,
@@ -78,7 +62,6 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
         <HeaderAction icon="RefreshCw" label="刷新" onPress={() => void session.loadDir('')} />
       </View>
 
-      {/* 筛选药丸：外框 px 8 py 8；药丸 28 高、圆角 full、一圈细线。 */}
       <View style={{ flexShrink: 0, flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 8 }}>
         <View
           style={{
@@ -135,7 +118,6 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
   )
 }
 
-/* 树头那三枚：24 见方、圆角 md；静息六成不透明，悬停铺坞悬停底并回到全不透明（DOM 的 opacity-60 → 100）。 */
 function HeaderAction(props: {
   readonly icon: 'Crosshair' | 'ListCollapse' | 'RefreshCw'
   readonly label: string
@@ -166,7 +148,6 @@ function HeaderAction(props: {
   )
 }
 
-/* 目录先序展开：缩进 16 一档，文件比同级目录少缩一格（文件图标占掉箭头那一格）。 */
 function paddingStart(depth: number, folder: boolean): number {
   if (folder || depth === 0) return 8 + depth * INDENT
   return 8 + (depth - 1) * INDENT
@@ -306,7 +287,6 @@ function TreeRow(props: {
   )
 }
 
-/* 右坞工具格那一条线：浅色是卡内线（--ui-card-divider），深色换成跟字走的墨（同 --ui-dock-rule）。 */
 export function dockRule(): string {
   if (colorScheme() !== 'dark') return color('card-divider')
   return `color-mix(in srgb, ${color('foreground')} 10%, transparent)`

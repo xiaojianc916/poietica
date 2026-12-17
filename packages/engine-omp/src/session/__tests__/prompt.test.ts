@@ -10,12 +10,6 @@ import {
   wireTextOf,
 } from '../prompt'
 
-/*
- * SubmitInput → omp 输入。输入面收窄了一档（images / files / skills 都是数组，缺席即空数组），
- * 判据落在两件事上：**每一格都可以是空**，以及**没给的东西不编**。provider 定义那几条的落点
- * 在 features/models 的 CustomProviderDef 契约与 ports/__tests__/models-file.test.ts ——
- * 契约已挡在门外，这里不复刻。不起进程、不碰磁盘：读文件与 stat 都是注入的。
- */
 const INPUT: SubmitInput = {
   text: '这是什么',
   images: [],
@@ -30,7 +24,6 @@ function options(over: Partial<Parameters<typeof preparePrompt>[1]> = {}) {
   }
 }
 
-/** 技能展开那一半的可注入面（与 preparePrompt 分开：一个同步、一个要读盘） */
 function skillOptions(over: Partial<ExpandSkillOptions> = {}): ExpandSkillOptions {
   return {
     availableSkills: [] as readonly string[],
@@ -68,7 +61,6 @@ describe('preparePrompt：图片', () => {
       }
     })()
     expect(codeOf(error)).toBe('kernel.invalid_params')
-    // 大小先判：读一个 25MB 的文件再拒，等于白读一遍
     expect(read).toBe(0)
   })
 
@@ -83,14 +75,11 @@ describe('preparePrompt：图片', () => {
   })
 
   test('内容类型取线上那一格 mime，不按扩展名反推', () => {
-    // 剪贴板粘贴的图叫 pasted-<uuid>，没有扩展名；按扩展名反推会把它说成 application/octet-stream
     const prepared = preparePrompt(
       { ...INPUT, images: [{ path: 'C:/tmp/pasted-7f3a-4c81', mime: 'image/png' }] },
-      // 盘上是解码后的像素：读回来再编成 base64，正是线路上要交出去的那一串
       options({ statSize: () => 68, readFile: () => Buffer.from('AAAA', 'base64') }),
     )
     expect(prepared.images[0]).toMatchObject({ mediaType: 'image/png' })
-    // 像素是裸 base64：data: 前缀会让供应商解不开，前缀由屏幕那一边拼
     expect(prepared.images[0]?.base64).toBe('AAAA')
     expect(prepared.images[0]?.base64.startsWith('data:')).toBe(false)
   })
@@ -119,7 +108,6 @@ describe('preparePrompt：图片', () => {
     )
     const tagged = prepared.imageContents[0] as Record<string, unknown>
     expect(tagged).toMatchObject({ type: 'image', data: 'AAAA', mimeType: 'image/png' })
-    // tagImageAttachmentSource 用符号挂来源；键集合里必须真的多出那一格
     expect(Object.getOwnPropertySymbols(tagged).length).toBe(1)
   })
 })
@@ -242,7 +230,6 @@ describe('splitWireText：wireTextOf 的逆（重开之后气泡上的文件记�
 
   test('认不出的引用行不算文件：不把一串路径画进气泡', () => {
     expect(splitWireText('看这个\n@src/a.ts')).toEqual({ text: '看这个\n@src/a.ts', files: [] })
-    /* 名字是引用形状的一部分：只写了路径、没跟名字的行，不当附件认 */
     expect(splitWireText('看这个\n@/data/att/cd/y')).toEqual({ text: '看这个\n@/data/att/cd/y', files: [] })
   })
 
@@ -318,7 +305,6 @@ describe('expandSkillMessage：技能', () => {
         return caught
       }
     })()
-    // 静默丢掉一个技能等于用户以为它生效了
     expect(codeOf(error)).toBe('kernel.not_found')
   })
 
@@ -331,7 +317,6 @@ describe('expandSkillMessage：技能', () => {
         skillMessage: async (name) => ({ message: `[技能正文]${name}`, details: { name } }),
       }),
     )
-    // 技能消息的内容块是各技能正文，块与块各自一个
     expect(message?.content).toEqual([
       { type: 'text', text: '[技能正文]review' },
       { type: 'text', text: '[技能正文]ponytail' },
@@ -369,7 +354,6 @@ describe('expandSkillMessage：技能', () => {
         },
       }),
     )
-    // 从前这里传的是 chip 上那格 args（调色板插的 chip 没有 args）：模型收到的只有技能正文
     expect(seen).toEqual(['清理冗余代码'])
   })
 })

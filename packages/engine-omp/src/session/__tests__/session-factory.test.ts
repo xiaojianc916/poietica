@@ -32,9 +32,7 @@ function stubSession(): EngineSession {
   } as unknown as EngineSession
 }
 
-/** 起一次 SessionFactory，返回它交给 omp 的选项表 */
 async function optionsOf(spec: OpenSessionSpec, over: Partial<SessionFactoryOptions> = {}) {
-  /* 用数组收：闭包里赋值在 TS 的控制流分析里不改变外部变量的收窄结果 */
   const captured: Record<string, unknown>[] = []
   const factory = new SessionFactory({
     layout: testLayout,

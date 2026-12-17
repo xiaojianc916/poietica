@@ -23,18 +23,9 @@ import { z } from 'zod'
 import type { ScenarioStep } from './scenario'
 
 export interface ConformanceTarget {
-  /**
-   * 「到现在为止开过几个会话」—— 只读性的判据（C-DRAFT-CONTROLS 要证明 draftControls 一条都不开）。
-   * **可选**：`AgentEngine` 本身没有这一格，只有测试替身（FakeEngine 的 `opened`）拿得出来；缺席时那一条断言跳过。
-   */
   readonly openedCount?: () => number
-  /**
-   * 模型引用 → 草稿表里 current 的那个写法（provider/id）。同样可选：别名拼法是**测试侧**的事，
-   * 不是引擎接口的一部分。
-   */
   readonly draftAliasOf?: (model: ModelRef | null) => string | null
   readonly engine: AgentEngine
-  /** 设定接下来几轮的回复；每次调用覆盖之前的设定 */
   script(turns: readonly (readonly ScenarioStep[])[]): void
   readonly cwd: string
   dispose(): Promise<void>
@@ -79,7 +70,6 @@ function describeEvent(event: EngineSessionEvent): string {
   return event.type === 'state' ? `state:${event.state}` : event.type
 }
 
-/** state 带上状态名，便于断言顺序。 */
 function shape(events: readonly EngineSessionEvent[]): string[] {
   return events.map(describeEvent)
 }
@@ -95,7 +85,6 @@ function timelinePage(events: readonly EngineSessionEvent[]): TranscriptPage {
 }
 
 function allText(page: TranscriptPage): string {
-  // 开轮那句人话两种引擎都只放在 turn.prompt；插话才是一条带 origin 的用户帧
   return page.items
     .flatMap((item) =>
       item.kind === 'turn' ? [item.prompt ?? '', ...item.steps.flatMap((step) => step.frames.map(frameText))] : [],
@@ -106,7 +95,6 @@ function allText(page: TranscriptPage): string {
 
 function frameText(frame: TranscriptFrame): string {
   if (frame.kind === 'text' || frame.kind === 'thinking') return frame.text
-  // 工具产出按 UI 的读法取文本：omp 给的是 { content, details }，content 又是块数组
   return frame.kind === 'tool' ? toolTextOf(frame.output) : ''
 }
 
@@ -120,20 +108,17 @@ function toolTextOf(output: unknown): string {
     .join('\n')
 }
 
-/** 某个侧边话题最近一次快照（sideTopic 事件），没有就是 undefined */
 function lastSideTopic(events: readonly EngineSessionEvent[], topicId: string): SideTopic | undefined {
   let found: SideTopic | undefined
   for (const event of events) if (event.type === 'sideTopic' && event.topic.id === topicId) found = event.topic
   return found
 }
 
-/** 侧边话题最后一问已经有了结局（不再是 running） */
 function sideSettled(events: readonly EngineSessionEvent[], topicId: string, turns = 1): boolean {
   const topic = lastSideTopic(events, topicId)
   return topic !== undefined && topic.turns.length === turns && latestSideTurn(topic).status !== 'running'
 }
 
-/** 把 sideDelta 按 offset 拼回去：每一截的 offset 都必须正好接在已有长度后面（端口注释里的那条规矩） */
 function splicedAnswer(events: readonly EngineSessionEvent[], topicId: string, turn: number): string {
   let answer = ''
   for (const event of events) {
@@ -148,10 +133,6 @@ function turnCount(page: TranscriptPage): number {
   return page.items.filter((item) => item.kind === 'turn').length
 }
 
-/**
- * 端口语义的可执行定义：同一套用例同时跑在 FakeEngine 与真实的 OmpEngine 上。
- * make() 必须返回**尚未冻结工具表**的引擎；套件注册完两个测试工具后自己冻结。
- */
 export function runEngineConformance(name: string, make: () => Promise<ConformanceTarget>): void {
   describe(`引擎一致性：${name}`, () => {
     let target: ConformanceTarget
@@ -197,7 +178,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       await session.submit(submit('hello'))
       await record.waitFor((events) => shape(events).includes('state:idle'), '这一轮没有结束')
       const states = record.events.filter((e) => e.type === 'state').map(describeEvent)
-      // timeline 先发，随后才是 state:running
       expect(states[0]).toBe('state:running')
       expect(states[states.length - 1]).toBe('state:idle')
       expect(shape(record.events)).toContain('timeline')
@@ -214,7 +194,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       target.script([[{ kind: 'interaction', interaction: { kind: 'confirm', title: '停一下', message: '继续？' } }]])
       const entered = Date.now()
       await session.submit(submit('first'))
-      // submit 必须在这一轮还在跑的时候就返回
       expect(Date.now() - entered).toBeLessThan(2_000)
       expect(session.state()).not.toBe('idle')
       await record.waitFor((events) => events.some((e) => e.type === 'interactionRequested'), '没有等到交互')
@@ -352,10 +331,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       record.subscription.dispose()
     })
 
-    /**
-     * 目标的一生（审查 R-10）：设 → 暂停 → 改正文（仍暂停）→ 继续 → 清除。暂停 / 继续是幂等的；
-     * 没有目标时暂停抛 kernel.not_found。
-     */
     test('C-GOAL-LIFECYCLE', async () => {
       const session = await openNew()
       const snapshot = () => session.controls().goalSnapshot ?? null
@@ -389,7 +364,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
     })
 
     test('C-POSTURE-ISOLATION', async () => {
-      /* 两条会话互不依赖：并发开，顺带压一下同 cwd 下的开会话路径。 */
       const [a, b] = await Promise.all([openNew('ask'), openNew('full-access')])
       const ra = recorder(a)
       const rb = recorder(b)
@@ -411,7 +385,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       }
       const aApprovals = ra.events.filter((e) => e.type === 'interactionRequested').length
       const bApprovals = rb.events.filter((e) => e.type === 'interactionRequested').length
-      // A（ask + write 级工具）每轮都要审批；B（full-access）从不出审批
       expect(aApprovals).toBe(2)
       expect(bApprovals).toBe(0)
       ra.subscription.dispose()
@@ -432,11 +405,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect(session.state()).toBe('idle')
     })
 
-    /*
-     * C-CUSTOM-PROVIDER-CONFIGURED：手动加的服务商必须**当场**算「已配置」。真机上翻过车：写完 models.yml 之后
-     * configured 仍报 false（判据只看凭据表），入口页于是挂着「还没有配置任何模型服务商」，而用户在设置页里明明刚加好。
-     * 同时钉回读：编辑界面靠 providers() 带回的端点回填 API 格式与 Base URL，丢了就退回占位符。
-     */
     test('C-CUSTOM-PROVIDER-CONFIGURED', async () => {
       const before = await target.engine.models.providers()
       await target.engine.models.upsertCustomProvider({
@@ -453,19 +421,11 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
         api: 'openai-completions',
         baseUrl: 'https://mine.test/v1',
       })
-      /* 没有凭据表里的钥匙也照样算配置好了 —— 这就是 models.yml 里写死 key 的那一类服务商。 */
       expect(before.some((p) => p.id === 'conformance-mine')).toBe(false)
       await target.engine.models.removeCustomProvider('conformance-mine')
       expect((await target.engine.models.providers()).some((p) => p.id === 'conformance-mine')).toBe(false)
     })
 
-    /**
-     * MCP 在线目录检索（`mcp.catalog`）的**离线**契约点：空关键词不发请求、返回空数组。
-     *
-     * 只钉这一条，是因为真实目录是第三方服务：一致性子集跑在 `bun run all` 里，让 CI 依赖
-     * registry.smithery.ai 的可用性与内容，等于给闸门装一个随时会红的外部开关。结果**形状**的
-     * 校验（名字合法、正文能直接写盘）落在各实现自己的用例里，那里可以喂固定的报文。
-     */
     test('C-MCP-CATALOG-EMPTY', async () => {
       expect(await target.engine.mcp.catalog('')).toEqual([])
       expect(await target.engine.mcp.catalog('   ')).toEqual([])
@@ -483,10 +443,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       record.subscription.dispose()
     })
 
-    /*
-     * C-COMMANDS：命令表来自引擎（不是 Poietica 自己的清单）；本地命令「开始即返回、文字走 commandOutput、
-     * 收口补 timelineReset 与 contextUsage（本地命令不走轮终，压缩后的读数只能在这里补）、回到 idle」；不认识的命令抛 engine.command_unknown，**不**当成一句话发给模型。
-     */
     test('C-COMMANDS', async () => {
       const session = await openNew()
       const commands = await session.commands()
@@ -494,7 +450,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect(names).toContain('compact')
       expect(new Set(names).size).toBe(names.length)
       expect(commands.find((command) => command.name === 'compact')?.source).toBe('builtin')
-      /* GUI 宿主办不了的（搬目录、删会话文件）不进表，点名也不执行 */
       expect(names).not.toContain('move')
       await expect(session.runCommand('/move /tmp')).rejects.toMatchObject({ code: EngineErrorCode.commandUnknown })
       await expect(session.runCommand('/session delete')).rejects.toMatchObject({
@@ -532,11 +487,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       record.subscription.dispose()
     })
 
-    /*
-     * C-SUBAGENT-UNKNOWN：子代理通道与后台作业的「不认识」口径。界面拿着的号可能是重开前的旧子代理、早已结束的作业：
-     * 停止答 false、分页交空页（都不抛，面板照样画得出来）；只有「引导」要如实报 subagent_not_running —— 那句话没送到，
-     * 静默吞掉就是撒谎。空文本先于一切报 invalid_params。
-     */
     test('C-SUBAGENT-UNKNOWN', async () => {
       const session = await openNew()
       expect(await session.cancelSubagent('Nobody')).toBe(false)
@@ -552,28 +502,18 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect((empty as AppError).code).toBe(SystemErrorCode.invalidParams)
     })
 
-    /*
-     * C-DRAFT-CONTROLS：三个断言 —— 只读（调它**不开会话**）、默认姿态是 auto-edit、草稿给的 model / thinking / posture 原样回显。
-     * 两个引擎比的是「草稿表怎么组装」：档位候选的**来源**各不一样（omp 烤在模型目录里、FakeEngine 由 opts 注入），
-     * 所以这里只断言形状与回显。
-     */
     test('C-DRAFT-CONTROLS', async () => {
       const openedBefore = target.openedCount?.() ?? null
 
       const draft = await target.engine.draftControls({})
       if (openedBefore !== null) expect(target.openedCount?.()).toBe(openedBefore)
-      /* 默认姿态是 auto-edit，与 threads.create 同一条默认值。 */
       expect(draft.posture).toBe('auto-edit')
       expect(draft.planMode).toBe(false)
       expect(draft.goal).toBeNull()
       expect(draft.context).toBeNull()
-      /*
-       * 两档可用性也在草稿表里：入口页据此决定画不画计划 / 目标选择器。两个引擎都报**布尔**，真实现现读 agent 设置。
-       */
       expect(typeof draft.available.plan).toBe('boolean')
       expect(typeof draft.available.goal).toBe('boolean')
 
-      /* 草稿给的三格原样回显；模型取目录里第一条（两个引擎都至少有它）。 */
       const first = draft.model.choices[0]
       const alias = first === undefined ? null : (target.draftAliasOf?.(first.ref) ?? null)
       if (first !== undefined) {
@@ -586,13 +526,7 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect(withThinking.thinking.current).toBe('low')
     })
 
-    /*
-     * C-DEFAULT-SELECTION：「新对话默认模型 + 档位」是**一份**持久意图（omp 的 `modelRoles.default:档位`）。
-     * 断言四件事：写它只发 onDidChangeDefaults、不发 onDidChange（不该让会话池换代）；读回原样；
-     * 只换模型保留档位、null 去掉档位；草稿表（没给模型时）整份用这份意图。
-     */
     test('C-DEFAULT-SELECTION', async () => {
-      /* 目录可能是空的（替身没配模型）：意图照样能写能读，草稿表对目录外的 ref 原样回显 */
       const ref = (await target.engine.draftControls({})).model.choices[0]?.ref ?? { provider: 'conformance', id: 'm1' }
       const counts = { change: 0, defaults: 0 }
       const subs = [
@@ -653,12 +587,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       await reopened.dispose()
     })
 
-    /*
-     * C-READ-PAGE：没开着的会话的冷读（SessionFilesPort.readPage，读写分离）。三件事：
-     * - 与「重新打开会话再 page()」**逐页相同**（第一页与往前翻的那一页都比），带工具调用的轮也一样 —— 冷读与活会话是同一个产地；
-     * - 只读：不开会话（openedCount 不动）；
-     * - 口径同 EngineSession.page：认不出的子代理号交空页、不抛；文件不在报 session_file_missing。
-     */
     test('C-READ-PAGE', async () => {
       const first = await openNew()
       const record = recorder(first)
@@ -682,7 +610,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       await first.dispose()
 
       const openedBefore = target.openedCount?.()
-      /* 三次只读翻页互不依赖、也不开会话：并发取。 */
       const [cold, coldOlder, coldUnknown] = await Promise.all([
         target.engine.sessionFiles.readPage(file, 'main', null),
         target.engine.sessionFiles.readPage(file, 'main', 't3'),
@@ -713,7 +640,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect((missing as AppError).code).toBe(EngineErrorCode.sessionFileMissing)
     })
 
-    /* 附带上下文（SubmitInput.context）只给模型：气泡上只有原文，重开以后也摘得干干净净 */
     test('C-SUBMIT-CONTEXT', async () => {
       const first = await openNew()
       const record = recorder(first)
@@ -745,10 +671,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       await reopened.dispose()
     })
 
-    /*
-     * C-SIDE-*：侧边提问（omp 的 /btw）。端口语义只钉四件事：开问即返回、答案按 offset 流出并以整份快照收口；
-     * 不碰主时间线与主状态；同一时刻只答一问；话题跟着会话文件走（重开读得回来）。
-     */
     test('C-SIDE-ASK', async () => {
       const session = await openNew()
       const record = recorder(session)
@@ -762,7 +684,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect(done === undefined ? undefined : latestSideTurn(done).status).toBe('complete')
       expect(done === undefined ? '' : latestSideTurn(done).answer).toContain('side answer')
       expect(splicedAnswer(record.events, topic.id, 0)).toContain('side answer')
-      /* 不进主会话：主时间线一轮都没有，主状态一次都没变 */
       expect(record.events.some((e) => e.type === 'timeline' || e.type === 'state')).toBe(false)
       expect(turnCount(await session.page('main', null))).toBe(0)
       expect(session.isBusy()).toBe(false)
@@ -778,7 +699,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       const record = recorder(session)
       target.script([[{ kind: 'text', text: 'one' }]])
       const first = session.askSide('first', null)
-      /* 第一问还在开问：第二问不排队、当场拒 */
       const second = await session.askSide('second', null).catch((error: unknown) => error)
       expect(second).toBeInstanceOf(AppError)
       expect((second as AppError).code).toBe(EngineErrorCode.sideBusy)
@@ -811,7 +731,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect(stopped === undefined ? undefined : latestSideTurn(stopped).status).toBe('cancelled')
       expect(session.isBusy()).toBe(false)
       expect(session.cancelSide(null)).toBe(false)
-      /* 停下之后马上能再问 */
       target.script([[{ kind: 'text', text: 'again' }]])
       const next = await session.askSide('again?', null)
       await record.waitFor((events) => sideSettled(events, next.id), '再问没有答完')
@@ -860,10 +779,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       await reopened.dispose()
     })
 
-    /*
-     * C-SIDE-READ：没开着的会话的侧边话题冷读（SessionFilesPort.sideTopics，性能方案 P4）。
-     * 与「重新打开会话再 sideTopics()」同一张表；只读（不开会话）；从没问过的交空表。
-     */
     test('C-SIDE-READ', async () => {
       const first = await openNew()
       const record = recorder(first)
@@ -894,10 +809,6 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       await reopened.dispose()
     })
 
-    /*
-     * C-COMMAND-CATALOG：不开会话的命令表。入口页（没有 history）不列只对已有对话有意义的命令（compact）；
-     * 没开着的对话（history: true）列出来；冷表里的每一条活会话里都有（冷表少的只是要会话装起来才有的那些）。
-     */
     test('C-COMMAND-CATALOG', async () => {
       const openedBefore = target.openedCount?.()
       const entry = (await target.engine.commandCatalog(target.cwd)).map((command) => command.name)

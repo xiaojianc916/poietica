@@ -1,4 +1,3 @@
-// 子进程：模拟 Core。真正的 stdout 只经 writeFrame 写帧；console.log 模拟 omp/原生模块的杂散输出。
 import { noopLogger } from '@poietica/foundation'
 import { RpcPeer } from '../../index'
 import { createStdioTransport } from '../../stdio'

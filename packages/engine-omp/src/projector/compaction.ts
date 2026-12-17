@@ -1,10 +1,3 @@
-/*
- * 压缩那一格的载荷：历史与增量两条路共用这一份口径（各写一份就会一边带 token 数、一边不带）。
- *
- * 状态只有四档：running（增量那条路开门）、completed、cancelled（人中止 / 扩展否决）、failed（omp 报了错）。
- * 「跳过」（没有可压的、没有模型）不是一次压缩：那一格直接撤掉，不留一行「完成」骗人。
- */
-
 import type { CompactionMarkerPayload } from '@poietica/agent-model'
 
 /**
@@ -13,7 +6,6 @@ import type { CompactionMarkerPayload } from '@poietica/agent-model'
  */
 export const SUPERSEDED_SUMMARY = '[Superseded compaction summary elided after a newer compaction]'
 
-/** 一条压缩摘要（omp 的 CompactionSummaryMessage）里要读的那几格；history 的 OmpMessage 按结构兼容 */
 export interface CompactionMessage {
   readonly role?: string
   readonly summary?: string
@@ -24,7 +16,6 @@ export interface CompactionMessage {
   readonly warning?: string
 }
 
-/** 落了盘的一次压缩（role: compactionSummary）：一定已经做完，所以恒为 completed */
 export function compactionPayloadOf(message: CompactionMessage): CompactionMarkerPayload {
   const summary = message.summary
   const superseded = summary === SUPERSEDED_SUMMARY
@@ -45,7 +36,6 @@ export function compactionPayloadOf(message: CompactionMessage): CompactionMarke
   }
 }
 
-/** omp 的 auto_compaction_end（只取要读的那几格） */
 export interface CompactionEndEvent {
   readonly aborted?: unknown
   readonly skipped?: unknown
@@ -70,7 +60,6 @@ export function compactionEndPayload(
   if (result !== undefined) return compactionPayloadOf(persisted ?? result)
   if (error !== undefined) return { state: 'failed', error }
   if (event.skipped === true) return null
-  /* shake 这类就地改写：没有 result，也不是失败 —— 做完了 */
   return { state: 'completed' }
 }
 

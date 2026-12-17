@@ -3,11 +3,6 @@ import { Button as BaseButton } from 'nsh/base'
 import { cn } from './cn'
 import { shadow } from './theme'
 
-/*
- * Button：设计系统 button.tsx 的 7 变体 × 5 尺寸。
- * 颜色走 nsh theme 令牌类；阴影不是 theme 值类型，用 shadow() 取双主题 CSS。
- */
-
 export type ButtonVariant = 'default' | 'destructive' | 'dangerSoft' | 'outline' | 'secondary' | 'soft' | 'ghost'
 export type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon'
 

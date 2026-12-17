@@ -14,40 +14,24 @@ import type { z } from 'zod'
 import { toEngineError } from '../errors'
 import type { OmpMcpManager } from '../omp-context'
 
-/** 用户级 MCP 配置文件：<ompAgentDir>/mcp.json（omp 自己的位置，不自己拼 JSON）。 */
 const MCP_CONFIG_NAME = 'mcp.json'
 
-/** omp 的名称判据（字母数字与 `_ . - :`、词间单个空格、≤100）拒绝时给的中文说明。 */
 const NAME_HINT = '只能包含字母、数字、连字符、下划线、点与冒号，词之间只允许一个空格，最长 100 个字符'
 
-/** McpPort 需要的东西：omp 的 agent 目录、各工作区共享的 manager（状态要汇总它们）、logger。 */
 export interface McpPortDeps {
   readonly ompAgentDir: string
   /** 各工作区共享的 MCP manager（omp 知识 #22）：服务器归工作区，不再归某个会话 */
   readonly managers: () => Iterable<OmpMcpManager>
   readonly logger: Logger
-  /** 配置写完之后调用：持有者据此让旧连接退役（不然空闲工作区会带着旧配置撑到宽限期满） */
   readonly onConfigChanged?: () => void
 }
 
-/**
- * MCP 端口。读配置走 omp 的 loadAllMCPConfigs（只读配置，不发起连接）；写的是用户级
- * <ompAgentDir>/mcp.json，一律经 omp 的 mcp/config-writer，不自己拼 JSON（校验、原子写、
- * disabledServers 的清理规则都是它的事）。状态从各工作区共享的 manager 汇总。
- */
 export class OmpMcpPort implements McpPort {
   readonly #change = new Emitter<z.infer<typeof McpStatus>[]>()
   readonly onDidChangeStatus = this.#change.event
 
   constructor(private readonly d: McpPortDeps) {}
 
-  /**
-   * 配置里有哪些服务器（用户级 + 项目级 + 各工具自己的配置，omp 认得多少就报多少）。
-   *
-   * loadAllMCPConfigs 会把 disabledServers 里的服务器**整份滤掉**（实测：加进停用名单后
-   * configs 里就没有它了），所以停用的那几台要另从用户级文件里补回来 —— 否则界面上的
-   * 「已停用」一栏永远是空的，人也就没法再把它打开。
-   */
   async list(): Promise<z.infer<typeof McpServerInfo>[]> {
     try {
       const loaded = await loadAllMCPConfigs(process.cwd())
@@ -77,11 +61,8 @@ export class OmpMcpPort implements McpPort {
     }
   }
 
-  /** 写一台服务器：不认识就 add，认识就 update（omp 的 config-writer 负责校验与原子写）。 */
   async upsert(server: z.infer<typeof McpServerInfo>): Promise<void> {
     try {
-      /* 名字不合 omp 的判据时 add/update 会抛裸 Error，经 toEngineError 只剩英文原文；这里用 omp 自己的判据
-       * 提前拦下，换成带中文说明的 kernel.invalid_params。 */
       const nameProblem = validateServerName(server.name)
       if (nameProblem !== undefined) {
         throw new AppError(SystemErrorCode.invalidParams, `MCP 服务器名称不合法：${NAME_HINT}`, { omp: nameProblem })
@@ -91,7 +72,6 @@ export class OmpMcpPort implements McpPort {
       const known = (await loadAllMCPConfigs(process.cwd())).configs
       if (server.name in known) await updateMCPServer(file, server.name, config)
       else await addMCPServer(file, server.name, config)
-      /* 配置里带着 enabled，这里把它同时落到 disabledServers：omp 的列出判据看的是那一格。 */
       await setServerDisabled(file, server.name, !server.enabled)
       this.d.onConfigChanged?.()
       this.#fire()
@@ -100,7 +80,6 @@ export class OmpMcpPort implements McpPort {
     }
   }
 
-  /** 删一台服务器：omp 的 removeMCPServer 要求它确实存在，不存在时如实转成 AppError。 */
   async remove(name: string): Promise<void> {
     try {
       await removeMCPServer(this.#configFile(), name)
@@ -111,10 +90,6 @@ export class OmpMcpPort implements McpPort {
     }
   }
 
-  /**
-   * 各工作区共享 manager 的汇总，按服务器名合并（当前的在前）。最后一个会话关掉后，
-   * 宽限期里的服务器仍在线，状态照报；没有任何工作区就没有状态。
-   */
   async status(): Promise<z.infer<typeof McpStatus>[]> {
     try {
       const merged = new Map<string, z.infer<typeof McpStatus>>()
@@ -129,15 +104,10 @@ export class OmpMcpPort implements McpPort {
     }
   }
 
-  /**
-   * 在线目录检索（omp 19.0 起 Smithery 已于 2026-10-31 关停 API，omp 同步删除了整块 SDK）。
-   * 目录源头没了，如实回空数组：契约与界面不动，等 omp 提供替代目录时再接回来。
-   */
   async catalog(_query: string): Promise<z.infer<typeof McpCatalogEntry>[]> {
     return []
   }
 
-  /** 连接状态有变（连上 / 断开 / 工作区释放）时由 MCP 工作区调一次：按名汇总后 fire。 */
   refreshStatus(): void {
     void this.status().then(
       (rows) => this.#change.fire(rows),
@@ -145,7 +115,6 @@ export class OmpMcpPort implements McpPort {
     )
   }
 
-  /** 端口释放（AgentEngine.dispose 时一并释放监听器）。 */
   dispose(): void {
     this.#change.dispose()
   }
@@ -159,14 +128,12 @@ export class OmpMcpPort implements McpPort {
   }
 }
 
-/** 契约的 transport 三档（omp 的 stdio / http / sse 与它逐字对应）。 */
 function transportOf(config: { type?: string }): 'stdio' | 'http' | 'sse' {
   if (config.type === 'http') return 'http'
   if (config.type === 'sse') return 'sse'
   return 'stdio'
 }
 
-/** 契约的 server → omp 的 MCPServerConfig：transport 决定必填字段，其余原样透传。 */
 function mcpConfigOf(server: z.infer<typeof McpServerInfo>): never {
   const raw = server.config
   if (server.transport === 'stdio') {
@@ -181,10 +148,6 @@ function mcpConfigOf(server: z.infer<typeof McpServerInfo>): never {
   return { type: server.transport, url, ...raw } as never
 }
 
-/**
- * 一个工作区共享的 MCP 管理器的状态。omp 的 MCPManager 没有批量状态接口
- * （只有 getAllServerNames / getConnectionStatus / getConnection），所以逐个名字问。
- */
 function statusOf(manager: OmpMcpManager): readonly z.infer<typeof McpStatus>[] {
   const names = manager.getAllServerNames?.() ?? []
   return names.map((name) => ({
@@ -195,11 +158,6 @@ function statusOf(manager: OmpMcpManager): readonly z.infer<typeof McpStatus>[] 
   }))
 }
 
-/**
- * omp 的三态 + 配置开关 → 契约的四态：connected / connecting 原样，
- * **disconnected → failed**（契约没有「断开」这一格，而「断开」在界面上与「连不上」是同一件事：
- * 都用不了、都要给错误提示），disabled 由 disabledServers 决定而不是这里的连接态。
- */
 function stateOf(state: string | undefined): 'connecting' | 'connected' | 'failed' | 'disabled' {
   if (state === 'connected') return 'connected'
   if (state === 'connecting') return 'connecting'

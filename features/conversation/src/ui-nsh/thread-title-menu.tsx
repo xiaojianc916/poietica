@@ -3,15 +3,6 @@ import { effect, signal, Text, View } from 'nsh'
 import { Input } from 'nsh/base'
 import { ShimmerText } from './timeline/shimmer-text'
 
-/*
- * 对话页头：机器图标 + 点标题就地改名 + 下拉菜单（照 threads/view/thread-title-menu.tsx）。
- *
- * 菜单次序与原版同一份：置顶 / 重命名 / 导出会话 / 复制会话链接 / 复制 Session ID，
- * 最后一条分隔线后是各功能贡献的「创建定时任务」。给不出的动作不画，不摆假按钮。
- *
- * 标题不缓存：整格从 props 读，调用方订阅着线程库；改名期间下拉箭头让位，保存后回来。
- */
-
 export interface ThreadTitleMenuProps {
   readonly title: string
   readonly pinned: boolean
@@ -44,7 +35,6 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
     if (next !== '') props.onRename?.(next)
   }
 
-  /* 快捷键 conversation.renameThread：请求序号变了就进入就地编辑；autoFocus 把光标与全选带进来。 */
   let handledRename = 0
   effect(() => {
     const request = props.renameRequest?.() ?? 0
@@ -145,7 +135,6 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
               icon="Pencil"
               label="重命名"
               onSelect={() => {
-                /* 菜单先收起一帧再挂编辑框：与 DOM 版等关闭动画走完同一个次序，焦点不会被弹层抢回去。 */
                 setTimeout(beginRename, 0)
               }}
             />
@@ -189,7 +178,6 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
   )
 }
 
-/* 标题本身：点一下进入就地改名；没有改名动作时只是文字，不装成按钮。生成标题时不可点。 */
 function TitleLabel(props: {
   readonly title: string
   readonly titling?: () => boolean
@@ -240,7 +228,6 @@ const TITLE_STYLE = {
   numberOfLines: 1,
 } as const
 
-/* 生成标题时用原版同一道 2 秒扫光：底色 cp-ink-subtle，光带 cp-ink。 */
 function TitleText(props: { readonly title: string; readonly titling: () => boolean }) {
   return (
     <If

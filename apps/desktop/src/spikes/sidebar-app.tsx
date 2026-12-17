@@ -2,11 +2,6 @@ import { Sidebar } from '@poietica/feature-threads/ui-nsh'
 import { mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 侧栏夹具：两条线程 + 一个项目，菜单动作的结果写到屏幕上供测试断言。
- * 不走真实 Core：右键菜单是纯界面行为。
- */
-
 function SidebarApp() {
   const last = signal('无动作')
   return (

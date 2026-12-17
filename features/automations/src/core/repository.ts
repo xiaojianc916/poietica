@@ -3,13 +3,10 @@ import { type Automation, type AutomationDraft, type AutomationRun, ScheduleRule
 
 export const RUN_HISTORY_LIMIT = 50
 
-/** 认领超过该时长仍未被派发/释放，视为持有者已崩溃，下一轮回收。 */
 export const CLAIM_STALE_MS = 10 * 60_000
-/** 派发失败退避：30 秒起、15 分钟封顶、最多 5 次。 */
 export const DISPATCH_RETRY_BASE_MS = 30_000
 export const DISPATCH_RETRY_CAP_MS = 15 * 60_000
 export const DISPATCH_MAX_ATTEMPTS = 5
-/** 全库保留的任务定义上限；所有状态都占名额，删除才释放。 */
 export const AUTOMATION_CREATE_LIMIT = 20
 
 interface AutomationRow {
@@ -72,7 +69,6 @@ const RUN_COLUMNS = `id, automation_id AS automationId, thread_id AS threadId, t
   scheduled_for AS scheduledFor, started_at AS startedAt, settled_at AS settledAt, outcome, message,
   summary, attention, dispatch_status AS dispatchStatus, attempts`
 
-/** 规则损坏时退回 cron/at：宁可按兼容展示跑，也不让整条任务读不出来。 */
 function ruleOf(raw: string | null): Automation['schedule']['rule'] {
   if (raw === null) return null
   try {
@@ -135,7 +131,6 @@ export interface DispatchFailure {
   readonly failedAt: number
   readonly error: string
   readonly kind: 'transient' | 'permanent'
-  /** 放弃本轮后的下一个正常窗口；null 表示没有下一次。 */
   readonly nextRunAt: number | null
 }
 
@@ -305,13 +300,11 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
     },
     claimDue(now) {
       return db.transaction(() => {
-        /* 截止时刻已过：先停用，避免被本轮或下一轮正常窗口再认领。 */
         db.prepare(
           `UPDATE automations_automations SET enabled = 0, next_run_at = NULL, retry_at = NULL,
              claimed_at = NULL, dispatch_status = 'idle', updated_at = ?
            WHERE enabled = 1 AND end_at IS NOT NULL AND end_at < ?`,
         ).run(now, now)
-        // 持有者崩溃留下的认领：超过 CLAIM_STALE_MS 没人结算才允许回收。
         db.prepare(
           `UPDATE automations_automations SET claimed_at = NULL, dispatch_status = 'idle', updated_at = ?
            WHERE claimed_at IS NOT NULL AND claimed_at <= ?`,
@@ -379,7 +372,6 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
       const giveUp = failure.kind === 'permanent' || exhausted
       if (giveUp) {
         const hasNext = failure.kind === 'transient' && exhausted && failure.nextRunAt !== null
-        // 循环任务重试耗尽：放弃本轮，跳下一个正常窗口；一次性/永久失败：停用等人工处理。
         db.prepare(
           `UPDATE automations_automations SET
              claimed_at = NULL, dispatch_status = ?, dispatch_attempts = ?, retry_at = NULL,
@@ -397,7 +389,6 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
         return
       }
       const delay = Math.min(DISPATCH_RETRY_BASE_MS * 2 ** (attempts - 1), DISPATCH_RETRY_CAP_MS)
-      // next_run_at 保持不变：重试复用同一个 runId，也不会绕过退避。
       db.prepare(
         `UPDATE automations_automations SET
            claimed_at = NULL, dispatch_status = 'failed_to_dispatch', dispatch_attempts = ?,
@@ -506,11 +497,6 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
       return rows.map(read)
     },
     trimRuns(automationId) {
-      /*
-       * 只裁**已收口**的行：`running` / `awaiting` 是「这个任务正在跑」的唯一依据（runner.isRunning 读 openRun），
-       * 裁掉它 = 下一次 tick 认为没在跑 → 同一任务并发开第二个运行，且原运行的超时看护（poll）随之撤销。
-       * 高频表达式（`* * * * *`）+ 一条等批准的运行，每分钟一条 `skipped`，50 分钟就够把那条 running 挤出前 50。
-       */
       db.prepare(
         `DELETE FROM automations_runs
          WHERE automation_id = ? AND outcome NOT IN ('running', 'awaiting') AND id NOT IN (

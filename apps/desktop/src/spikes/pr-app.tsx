@@ -2,10 +2,6 @@ import { CodeReviewPage, PrSession } from '@poietica/feature-review/ui-nsh/pr'
 import { effect, mount, signal, Text, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
-/*
- * 代码审查整页夹具：两条 PR（一条可合并、一条有冲突草稿）+ 评论与检查项。
- */
-
 const REPO = {
   owner: 'xiaojianc',
   name: 'poietica',

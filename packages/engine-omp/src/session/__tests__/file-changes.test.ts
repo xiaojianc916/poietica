@@ -4,11 +4,6 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { captureBefore, changesOf, readText, writePathsOf } from '../file-changes'
 
-/*
- * 撤销一轮的改动全靠这份前后正文：写完之后工作区里只剩新内容，
- * 所以「读旧的那一份」必须发生在工具动手之前，且读不准的（二进制、太大）宁可记不下来。
- */
-
 const made: string[] = []
 
 function tempDir(): string {

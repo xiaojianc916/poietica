@@ -6,10 +6,6 @@ import { fakeClock } from '@poietica/test-kit'
 import { attachmentsContract } from '../../contract'
 import attachments from '../index'
 
-/**
- * 契约方法经真实内核走一遍。`ownerKey` 只放行 `ui:` 前缀 —— UI 只能整体替换自己那一份引用，放开成任意 ownerKey 就等于让 UI 能误删
- * Core 的引用。
- */
 async function harness() {
   const clock = fakeClock()
   const h = await createCoreHarness({

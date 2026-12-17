@@ -1,22 +1,13 @@
 import { agentTypeIn, delegateRowsOf, isDelegateCall } from './delegate'
 import type { BackgroundTaskView, Row, SubagentView, TaskState, ToolRow } from './model'
 
-/*
- * 状态条里的子代理行（照 `features/conversation/src/ui/status/agent-rows.ts`）：
- * 有生命周期帧就以它为准，否则退回时间线上的派发调用（老会话没有总线帧也能列出）。
- * 状态条只数它们、取三张脸，并把卡片交给右坞子代理通道打开。
- */
-
 export interface AgentRow {
   readonly key: string
   readonly title: string
   readonly startedAt: number
   readonly endedAt?: number
-  /** 通道地址：有它这一行才点得开（右坞子代理标签）。 */
   readonly agentId?: string
-  /** 类型名（Scout / General Purpose）：脸的机身色只认它。 */
   readonly type?: string
-  /** 终态行才有；运行中的退回调用行没有状态。 */
   readonly status?: TaskState
 }
 
@@ -116,11 +107,6 @@ export interface StatusChipEnded {
 
 export type StatusChip = StatusChipGit | StatusChipTodos | StatusChipRunning | StatusChipEnded
 
-/*
- * 输入框上沿那排状态胶囊的事实：每件有内容的事各出一枚，全部为空就整排不挂载。
- * 顺序照原版：先报还剩多少事（待办），再报这一轮改了什么（Git），然后是在跑的资源，
- * 最后把已经结束的子代理收成一枚带脸的头像胶囊。
- */
 export function statusChipsOf(input: {
   readonly git: StatusChipGit | undefined
   readonly todos: readonly { readonly status: string }[]
@@ -138,7 +124,6 @@ export function statusChipsOf(input: {
     })
   }
 
-  /* 干净仓库不挂 Git 胶囊：与旧面板同一道门，0/0 不是内容。 */
   if (input.git !== undefined && input.git.added + input.git.removed > 0) {
     chips.push(input.git)
   }

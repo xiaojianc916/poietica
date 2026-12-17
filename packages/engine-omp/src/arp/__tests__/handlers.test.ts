@@ -50,7 +50,6 @@ describe('omp ARP handlers', () => {
       await engine.settings.setPythonInterpreter('C:\\Python315\\python.exe')
       expect(await call(['settings', 'getPythonInterpreter'], [])).toBe('C:\\Python315\\python.exe')
 
-      /* void 方法仍然折成 {}：桥上不能回 undefined。 */
       expect(await call(['settings', 'setPythonInterpreter'], ['C:\\Python315\\python.exe'])).toEqual({})
     } finally {
       await arp.dispose()

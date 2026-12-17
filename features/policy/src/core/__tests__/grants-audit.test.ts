@@ -9,10 +9,6 @@ import { fakeClock } from '@poietica/test-kit'
 import { policyContract } from '../../contract'
 import policy from '../index'
 
-/*
- * 授权管理页背后的事实链：记录落在 policy_grants、发放与撤销各写一条 Journal 事件、
- * 撤销之后再裁决又回到「要问」。这里走真实内核 + 真实 journal/settings 模块，不钉实现细节。
- */
 async function harness() {
   const clock = fakeClock()
   const h = await createCoreHarness({
@@ -115,7 +111,6 @@ describe('policy.check', () => {
     })
     expect(second).toMatchObject({ action: 'allow', rule: 'policy.session_grant' })
 
-    /* 别的会话不受这条记录影响 */
     const other = await client.call('policy.check', {
       sessionKey: 't2',
       preset: 'ask',

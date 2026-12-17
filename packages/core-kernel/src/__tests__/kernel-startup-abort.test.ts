@@ -3,11 +3,6 @@ import { Deferred } from '@poietica/foundation'
 import { defineCoreModule } from '../module'
 import { makeKernel } from './helpers'
 
-/*
- * 启动途中被叫停（Host 断开 / core.shutdown 落在 setup、onReady 还没跑完的时候）。
- * 修复前：关停与启动交错执行 —— 关停钩子与 db.close 跑在 onReady 中间，start 随后照样把状态写回 ready；
- * 退出回调在 serve 里是 start 返回之后才挂的，于是 Core 永远不退出（Host 已经死了的话，就是孤儿进程）。
- */
 const settle = (ms = 10): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 function slowReadyModule(gate: Deferred<void>, ran: string[]) {

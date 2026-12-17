@@ -1,12 +1,3 @@
-/*
- * 时间线投影：Core 交来的页与增量事件，折成界面要画的行。
- *
- * 事实来源只有这一条：快照（timeline.subscribe）与增量（timeline.events）。
- * 提交行（submissions）另存一份，只补「还没有真实轮次」的那几句 —— Core 一旦开了轮，
- * 真正的用户气泡从 run.started 的 prompt 来，提交行就此退场。
- * 这里不依赖 React / DOM，行是纯 JSON，便于测试与像素夹具。
- */
-
 export interface AgentRefJSON {
   readonly agentId: string
   readonly role?: 'child' | 'member'
@@ -19,7 +10,6 @@ export interface ToolFrame {
   readonly name: string
   readonly state: 'running' | 'done' | 'error'
   readonly input?: unknown
-  /** 参数还在流（streamInput 工具）：入参只是预览，工具还没开始跑。 */
   readonly inputPending?: true
   readonly intent?: string
   readonly output?: unknown
@@ -91,7 +81,6 @@ export interface TurnJSON {
   readonly prompt?: string
   readonly triggerPromptId?: string
   readonly clientTurnId?: string
-  /** 提交时带的附件号；Core 页载荷只回号，文件名/类型由 TimelineSession 再向 attachments.get 取。 */
   readonly attachmentIds?: readonly string[]
   readonly durationMs?: number
   readonly usage?: TranscriptUsageJSON
@@ -169,7 +158,6 @@ function timeOf(value: string | undefined): number | undefined {
   return Number.isFinite(at) ? at : undefined
 }
 
-/** 任务表 → 子代理表（`kind === 'subagent'` 的那些，照原版 subagentOf）。 */
 export function subagentsOf(tasks: ReadonlyMap<string, TaskJSON>): readonly SubagentView[] {
   const out: SubagentView[] = []
   for (const task of tasks.values()) {
@@ -187,7 +175,6 @@ export function subagentsOf(tasks: ReadonlyMap<string, TaskJSON>): readonly Suba
   return out
 }
 
-/** 后台作业（非子代理的 detached task）：状态条的「N 运行中」与停止钮读它。 */
 export interface BackgroundTaskView {
   readonly taskId: string
   readonly description: string
@@ -209,7 +196,6 @@ export function backgroundTaskOf(task: TaskJSON): BackgroundTaskView | null {
   }
 }
 
-/** 任务表 → 后台作业表（非子代理的 detached task；子代理走 subagentsOf）。 */
 export function backgroundTasksOf(tasks: ReadonlyMap<string, TaskJSON>): readonly BackgroundTaskView[] {
   const out: BackgroundTaskView[] = []
   for (const task of tasks.values()) {
@@ -219,7 +205,6 @@ export function backgroundTasksOf(tasks: ReadonlyMap<string, TaskJSON>): readonl
   return out
 }
 
-/** 快照里可能有多份待办（引擎按 todoId 记账），面板只画最近更新的那一份；没有或全空为空数组。 */
 export function latestTodoItemsOf(todos: ReadonlyMap<string, TodoJSON>): readonly TodoItemJSON[] {
   let latest: TodoJSON | undefined
   for (const todo of todos.values()) {
@@ -234,7 +219,6 @@ export interface PageJSON {
   readonly tasks?: readonly TaskJSON[]
   readonly todos?: readonly TodoJSON[]
   readonly hasMoreOlder?: boolean
-  /** 整条对话的轮次目录（rigid / cold entries）：minimap 用，尚未载入的轮也在里面。 */
   readonly outline?: readonly OutlineEntryJSON[]
 }
 
@@ -245,7 +229,6 @@ export interface OutlineEntryJSON {
   readonly reply?: string | null
 }
 
-/** 已载入轮次在目录里的身份与题面（正文答复由行现算）。 */
 export interface TurnOutlineJSON {
   readonly ordinal: number
   readonly prompt: string
@@ -270,7 +253,6 @@ export interface SubmissionJSON {
     readonly kind: 'image' | 'file'
     readonly size: number
     readonly previewUrl: string | null
-    /** 本地图片缩略图（仅本次会话发送时由草稿带过来的预览，线路上没有）。 */
     readonly previewData?: string
   }[]
   readonly skills: readonly string[]
@@ -328,7 +310,6 @@ export interface NoticeRow {
   readonly text: string
 }
 
-/** 一次上下文压缩（omp 的 marker `compaction`）；字段由原版 compactionMarkerPayload 的同一套词表读。 */
 export interface CompactionRow {
   readonly kind: 'compaction'
   readonly key: string
@@ -343,7 +324,6 @@ export interface CompactionRow {
   readonly superseded?: boolean
 }
 
-/** 自动重试那一格（notice 帧 source=auto_retry，detail.retry 里带进展）；成功恢复时不画。 */
 export interface RetryRow {
   readonly kind: 'retry'
   readonly key: string
@@ -363,10 +343,6 @@ export interface InteractionRow {
   readonly request: unknown
 }
 
-/**
- * 一轮结束后的封条：过程折在它下面，点开才展开。终局决定文案与能不能折 ——
- * 被打断与出错的那一轮永远摊开（人要看的是它坏在哪）。
- */
 export interface SealRow {
   readonly kind: 'seal'
   readonly key: string
@@ -403,7 +379,6 @@ function tokenCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
-/** 压缩标记 → 行；认不出的载荷按 running 兜底（与 compactionMarkerPayload 同一条规则）。 */
 export function compactionRowOf(marker: MarkerJSON, turn: number): CompactionRow {
   const payload = recordOf(marker.payload)
   const state =
@@ -434,7 +409,6 @@ export function compactionRowOf(marker: MarkerJSON, turn: number): CompactionRow
 const RETRY_STATES = new Set(['running', 'failed', 'cancelled', 'recovered'])
 const RETRY_SOURCE = 'auto_retry'
 
-/** 自动重试的 notice 帧 → RetryRow；recovered 返回 null（这一格撤掉）；不是或形状不对返回 undefined（照普通提示）。 */
 function retryRowOf(turn: number, frame: NoticeFrame): RetryRow | null | undefined {
   if (frame.source !== RETRY_SOURCE) return undefined
   const detail = recordOf(frame.detail)
@@ -461,10 +435,6 @@ function retryRowOf(turn: number, frame: NoticeFrame): RetryRow | null | undefin
   }
 }
 
-/**
- * 提示帧 → 行。info 没有样子（原版投影不收）；自动重试走 RetryRow；其余 error/warning 走 ErrorNotice。
- * null = 这一帧要撤掉已有行（重试恢复）。
- */
 export function noticeRowOf(turn: number, frame: NoticeFrame): Row | null | undefined {
   if (frame.level === 'info') return undefined
   const retry = retryRowOf(turn, frame)
@@ -506,7 +476,6 @@ function toolRow(turn: number, frame: ToolFrame): ToolRow {
   }
 }
 
-/** 快照 → 行。轮的顺序即 items 的顺序，帧的顺序即 steps/frames 的顺序。 */
 export function rowsFromPage(page: PageJSON): Row[] {
   const rows: Row[] = []
   const firstTurn = page.items.find((item): item is TurnJSON => item.kind === 'turn')?.ordinal ?? 0
@@ -565,7 +534,6 @@ function outcomeOf(state: TurnJSON['state']): SealRow['outcome'] | undefined {
   return undefined
 }
 
-/** 只有过程才有折起来的意义：没有思考与工具的一轮不画封条。 */
 function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outcome']): SealRow | undefined {
   const hasProcess = frames.some((frame) => frame.kind === 'thinking' || frame.kind === 'tool')
   if (!hasProcess) return undefined
@@ -580,7 +548,6 @@ function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outc
   }
 }
 
-/** 快照里的待答交互：只画还需要人回答的那些，已解决的由正文里的那一格自己收掉。 */
 export function interactionRowsOf(
   interactions: readonly InteractionJSON[],
   turnOf: (toolCallId?: string) => number,
@@ -597,16 +564,6 @@ export function interactionRowsOf(
     }))
 }
 
-/*
- * 提交行的气泡：只在正文里还没有同一句的真实轮次时出现（去重由 thread-session 的 #recompute 做）。
- *
- * 三种状态都要画，别在 started 时就摘掉 —— 那会让气泡「先显示后消失再出现」：
- * Core 收到提交后 status 变 started、turnId 也填上，但真实轮次要等时间线快照/增量到达才进正文，
- * 中间那段空隙里气泡就没了。原版（transcript-store 的 withSubmissionRows）对 deliverAs='turn'
- * 只排除 queued，pending / started 都保留，直到 seen 里出现同一条 clientTurnId。
- *
- * 定时任务投进来的那段话（origin === 'automation'）一律不画：它不是人打的字。
- */
 export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
   if (submission.origin === 'automation') return undefined
   if (submission.status === 'queued') return undefined

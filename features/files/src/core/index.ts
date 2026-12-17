@@ -15,7 +15,6 @@ export default defineCoreModule({
   dependsOn: ['workspaces'],
   setup(ctx) {
     const workspaces = ctx.services.get(WorkspacesServiceToken)
-    /* 每次调用都问一遍：工作区被移走、目录被删之后自然报 workspaces.not_found / directory_missing。 */
     const rootOf = (workspaceId: string): string => workspaces.requireUsable(workspaceId).path
     const service = createFilesService({
       git: createFilesGit((what, cause) => {
@@ -52,7 +51,6 @@ export default defineCoreModule({
         try {
           targets.set(workspaceId, rootOf(workspaceId))
         } catch (cause: unknown) {
-          /* 界面手里的工作区可能刚被移走：这一个不看，其余照常。 */
           ctx.logger.warn('files watch skipped', { workspaceId, error: String(cause) })
         }
       }

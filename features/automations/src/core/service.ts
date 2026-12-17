@@ -8,8 +8,6 @@ import type { Runner } from './runner'
 import { nextOf, PROBLEM_TEXT, previewOf, type ScheduleProblem } from './schedule'
 import { compatCronOf } from './schedule-rule'
 
-/** 更新用的一格 patch。差别只在 exactOptionalPropertyTypes：线上传来的是 zod 的 .partial() 输出，缺席的键在类型上是
- * T | undefined，这里明确收下并当作「不改这一格」。 */
 export type AutomationPatch = { readonly [K in keyof AutomationDraft]?: AutomationDraft[K] | undefined }
 
 export interface AutomationsService {
@@ -24,9 +22,7 @@ export interface AutomationsService {
   runs(id: string, limit: number): AutomationRun[]
   previewSchedule(schedule: Schedule, count: number): { times: number[]; problem: ScheduleProblem | null }
   recompute(id: string): Automation
-  /** agent 工具据此拦下运行中的管理操作。 */
   inRun(threadId: string): boolean
-  /** 运行中的任务可以停掉自己的后续排程；当前这一轮继续跑。 */
   pauseSelf(threadId: string): Automation
   report(threadId: string, summary: string, attention: boolean): AutomationRun[]
 }
@@ -44,7 +40,6 @@ function assertLimits(draft: AutomationDraft, now: number): void {
   }
 }
 
-/** 编辑器存盘不带 rule：计划三格没变就保留原规则，改了则明确改回 cron/at。 */
 function mergedSchedule(current: Schedule, next: Schedule | undefined): Schedule {
   if (next === undefined) return current
   if (next.rule !== undefined) return next
@@ -52,7 +47,6 @@ function mergedSchedule(current: Schedule, next: Schedule | undefined): Schedule
   return { ...next, rule: unchanged ? (current.rule ?? null) : null }
 }
 
-/** 规则存在时由服务端写兼容 cron：UI 不必复制一份展示表达式，改规则也不会留下旧 cron。 */
 function normalizedSchedule(schedule: Schedule): Schedule {
   if (schedule.rule == null) return schedule
   return { ...schedule, cron: compatCronOf(schedule.rule), at: null }
@@ -96,7 +90,6 @@ export function createAutomationsService(d: {
     return automation
   }
 
-  /** 一次性任务的时间已过不是 issue：要么已经跑过，要么是用户停用后才过期 —— 都只是「没有下一次」。 */
   const recompute = (id: string): Automation => {
     const automation = require_(id)
     const now = clock.now()
@@ -107,7 +100,6 @@ export function createAutomationsService(d: {
     return require_(id)
   }
 
-  /** 续用 → 记着的那条必须还在、且在任务的工作区里；null 表示下次运行新建一条再记下。 */
   const normalizeThread = (draft: AutomationDraft): AutomationDraft => {
     if (draft.threadMode === 'new') return draft.threadId === null ? draft : { ...draft, threadId: null }
     if (draft.threadId === null) return draft
@@ -126,7 +118,6 @@ export function createAutomationsService(d: {
     get: require_,
     create(draft) {
       const now = clock.now()
-      /* 全库上限，所有状态都占名额；Core 是唯一写者，同步 COUNT + INSERT 之间没有可穿插的 await。 */
       if (repo.count() >= AUTOMATION_CREATE_LIMIT) {
         throw new AppError(
           automationsErrors.create_limit,
@@ -143,13 +134,11 @@ export function createAutomationsService(d: {
       const next = mergePatch(require_(id), patch)
       const now = clock.now()
       assertSchedule(next.schedule, now, patch.schedule === undefined)
-      /* 只在显式改截止时校验：已结束的任务仍要能改名/改提示词。 */
       if (patch.endAt !== undefined) assertLimits(next, now)
       const updated = repo.update(id, normalizeThread(next), now)
       if (updated === null) {
         throw new AppError(automationsErrors.not_found, '定时任务不存在')
       }
-      /* 计划或限额改了，旧窗口的退避重试不再有意义。 */
       if (patch.schedule !== undefined || patch.maxRuns !== undefined || patch.endAt !== undefined) {
         repo.resetDispatch(id, now)
       }

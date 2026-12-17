@@ -6,10 +6,6 @@ import { auditErrors } from './errors'
 export * from './entities'
 export { auditErrors } from './errors'
 
-/**
- * 审计视图（§13.5）：事实源是 Journal，这里只做「按类别 / 工具 / 风险 / 工作区」的读取与导出，
- * 不另存一份副本。threadId 不给就是跨线程看 —— 「这一周哪些高风险裁决被拒绝过」是审计的常见问法。
- */
 export const auditContract = defineContract({
   id: 'audit',
   namespaces: ['audit'],

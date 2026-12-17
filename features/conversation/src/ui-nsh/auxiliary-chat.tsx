@@ -16,25 +16,13 @@ import {
 } from './side-session'
 import type { ThreadSession } from './timeline/thread-session'
 
-/*
- * 右坞「辅助对话」：omp 的 /btw 侧边提问。拿这条对话此刻的上下文与模型问一句，
- * 不进会话文件、不碰主轮，主轮跑着也能问。
- *
- * 版式照 features/composer/src/ui/view/auxiliary-composer.tsx + auxiliary-composer.css：
- * 问题是一颗靠右的浅底气泡、答案是不带底的正文（TextView）、状态只拿字色说、
- * 底部 40 高的药丸（加号 24 / 输入 14 / 模型思考 / 发送或停止 24），失败与提醒贴着药丸上沿。
- */
-
 const RECENT_LIMIT = 5
 const PALETTE_LIMIT = 20
 const STICK_SLACK = 24
 
 export interface AuxiliaryChatPanelProps {
-  /** 当前对话的会话；入口页没有（坞也不出现在入口页）。 */
   readonly session: ThreadSession | null
-  /** 辅助对话的账（按对话分账，由外壳持有）。 */
   readonly side: SideSession
-  /** 把一段答案放进主对话的输入框。 */
   readonly onInsert?: (threadId: string, text: string) => void
 }
 

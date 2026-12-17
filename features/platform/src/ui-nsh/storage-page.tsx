@@ -21,13 +21,6 @@ import {
   View,
 } from 'nsh'
 
-/*
- * 存储页（照 platform 的 storage-page.tsx 与 storage-usage.tsx）：
- * 「占用」卡是总账 + 对账单 —— 一枚总量读数、一枚重新测量按钮，一条按大小拼起来的短棒总线，
- * 下面是按大小排的账（色签 + 名称 + 点线引导 + 读数 + 占比）；「清理」三行（浏览器缓存 / 内置浏览器数据 /
- * 日志）；「位置」一行打开数据文件夹。
- */
-
 export interface StorageEntryView {
   readonly id: string
   readonly label: string
@@ -44,7 +37,6 @@ export interface StorageCore {
   request<T>(method: string, params?: unknown): Promise<T>
 }
 
-/** 一格一色，按契约 id 定档（不按屏幕顺序轮转）；-1 是「内置工具」的灰。 */
 const SERIES_BY_ID: Readonly<Record<string, number>> = {
   conversations: 0,
   database: 1,
@@ -61,11 +53,8 @@ const SERIES_BY_ID: Readonly<Record<string, number>> = {
 const SERIES_COLORS = ['#4099ff', '#46bf72', '#7b5ce5', '#ff5c5c', '#ff8a30', '#42c8c8'] as const
 
 const MB = 1024 * 1024
-/* 低于一档的读数写字节：一排「0.1 MB」不如「128 字节」直观。 */
 const TINY = 0.1 * MB
-/* 占比那列只到 0.1%：再小的一律写「<0.1%」，不四舍五入成 0.0%。 */
 const SHARE_FLOOR = 0.1
-/* 短棒从左到右接力弹出的节拍：一格比上一格晚 90ms。 */
 const DRAW_STEP_MS = 90
 
 export class StorageSession {
@@ -101,7 +90,6 @@ export class StorageSession {
     this.failure.set(null)
     try {
       await this.#core.request('storage.clear', { target })
-      /* 清完必须重扫：缓存里的数字已经不对了。 */
       await this.load(true)
     } catch (error) {
       if (!this.#closed) this.failure.set({ where: 'clear', text: `没有清干净：${messageOf(error)}` })
@@ -440,7 +428,6 @@ function drawLeader(cx: CanvasRenderingContext2D, size: { readonly width: number
   }
 }
 
-/* 同名两格并一格（数据库 + agent 数据都叫「Agent 数据」），只留真占了地方的，从大到小读。 */
 function segmentsOf(usage: StorageUsageView): readonly Segment[] {
   const merged: { id: string; label: string; bytes: number }[] = []
   for (const entry of usage.entries) {
@@ -452,7 +439,6 @@ function segmentsOf(usage: StorageUsageView): readonly Segment[] {
   const sum = list.reduce((acc, item) => acc + item.bytes, 0)
   const total = usage.entries.reduce((acc, entry) => acc + entry.bytes, 0)
   const sizes = list.map((item) => (sum > 0 ? (item.bytes / sum) * total : 0))
-  /* 一段至少留 0.2%：几百字节的那几格按比例会被压没。 */
   const widths = sizes.map((size) => (total > 0 ? Math.max(0.2, (size / total) * 100) : 0))
   const scale = widths.reduce((acc, width) => acc + width, 0)
 
@@ -478,14 +464,12 @@ function seriesColor(series: number): string {
 
 const BYTES_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
 
-/** 原设计系统 formatBytes 的逐字写法：B / KB / MB，一位小数，数字与单位之间是 U+00A0。 */
 function formatBytes(value: number): string {
   if (value < 1024) return `${BYTES_FORMAT.format(value)}\u00A0B`
   if (value < 1024 * 1024) return `${BYTES_FORMAT.format(value / 1024)}\u00A0KB`
   return `${BYTES_FORMAT.format(value / (1024 * 1024))}\u00A0MB`
 }
 
-/** 原版的 splitUnit：按最后一个空格切开数字与单位（U+00A0 不会被切开，行为与原版一致）。 */
 function splitUnit(text: string): { value: string; unit: string } {
   const at = text.lastIndexOf(' ')
   return at === -1 ? { value: text, unit: '' } : { value: text.slice(0, at), unit: text.slice(at + 1) }
