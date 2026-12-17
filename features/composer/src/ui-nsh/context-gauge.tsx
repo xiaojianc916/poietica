@@ -21,6 +21,19 @@ function labelInk(): string {
   return colorScheme() === 'dark' ? '#cfd3d6' : '#61666b'
 }
 
+function ringTrack(): string {
+  return colorScheme() === 'dark' ? '#ffffff29' : '#0000001f'
+}
+
+function barTrack(): string {
+  return colorScheme() === 'dark' ? 'rgb(255 255 255 / 7.8%)' : 'rgb(38 49 72 / 5.9%)'
+}
+
+/* Windows 弹层落在独立窗口里，无法模糊主窗口背后内容；玻璃底改取 popup-surface 叠在主背景上的实色，避免透出背后画面。 */
+function panelSurface(): string {
+  return colorScheme() === 'dark' ? '#2b2c2e' : '#fbfcfc'
+}
+
 function ringColor(level: 'ok' | 'warn' | 'high' | 'critical'): string {
   if (level === 'warn') return WARN
   if (level === 'high') return HIGH
@@ -65,8 +78,7 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
         width: 264,
         padding: 12,
         borderRadius: 16,
-        backgroundColor: color('popup-surface'),
-        backdropFilter: 'blur(40px) saturate(150%)',
+        backgroundColor: panelSurface(),
         boxShadow: raw('popup-elevation'),
       }}
       trigger={
@@ -104,7 +116,7 @@ function Ring(props: { readonly fraction: number; readonly tint: string }) {
         cx.clearRect(0, 0, size.width, size.height)
         cx.lineWidth = 2
         cx.lineCap = 'round'
-        cx.strokeStyle = '#0000001f'
+        cx.strokeStyle = ringTrack()
         cx.beginPath()
         cx.arc(center, center, RADIUS, 0, Math.PI * 2)
         cx.stroke()
@@ -142,7 +154,7 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
           marginTop: 10,
           marginBottom: 12,
           borderRadius: 999,
-          backgroundColor: 'rgb(38 49 72 / 5.9%)',
+          backgroundColor: barTrack(),
           overflow: 'hidden',
         }}
       >
