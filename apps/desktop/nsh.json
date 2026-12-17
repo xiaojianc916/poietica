@@ -41,7 +41,11 @@
     "windows": true,
     "application": true,
     "network": {
-      "hosts": ["avatars.githubusercontent.com"]
+      "hosts": ["avatars.githubusercontent.com"],
+      "http": [
+        { "host": "api.github.com", "methods": ["GET", "POST", "PUT"], "pathPrefixes": ["/repos/"] },
+        { "host": "api.github.com", "methods": ["POST"], "paths": ["/graphql"] }
+      ]
     },
     "openUrl": true,
     "notifications": true,

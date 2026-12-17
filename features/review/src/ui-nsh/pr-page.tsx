@@ -1,11 +1,19 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, Button, Icon, Spinner, TextField } from '@poietica/design-system/nsh'
 import { Clipboard, effect, type JSX, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
+import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
 import { PrAvatar } from './avatar'
+import { type GithubAccess, GithubClient } from './github-client'
+import type {
+  GithubCommentView,
+  GithubIssueSummaryView,
+  GithubIssueView,
+  GithubMergeMethodView,
+  GithubPullSummaryView,
+  GithubPullView,
+  GithubRepositoryView,
+} from './github-model'
 import {
-  type GithubIssueSummaryView,
-  type GithubPullSummaryView,
-  type GithubRepositoryView,
   isNarrowReview,
   mergeReviewEntries,
   type PrFilter,
@@ -14,38 +22,13 @@ import {
   visibleReviewEntries,
 } from './pr-list'
 
-export type { GithubIssueSummaryView, GithubPullSummaryView, GithubRepositoryView }
-
-export interface GithubPullView extends GithubPullSummaryView {
-  readonly additions: number
-  readonly deletions: number
-  readonly changedFiles: number
-  readonly commits: number
-  readonly comments: number
-  readonly reviews: number
-  readonly reviewState: 'approved' | 'changes_requested' | 'review_required' | 'none'
-  readonly body: string
-  readonly labels: readonly string[]
-  readonly checks: readonly {
-    readonly name: string
-    readonly state: 'success' | 'failure' | 'pending' | 'neutral' | 'skipped'
-  }[]
-}
-
-export interface GithubIssueView extends GithubIssueSummaryView {
-  readonly body: string
-  readonly labels: readonly string[]
-  readonly comments: number
-}
-
-export interface GithubCommentView {
-  readonly id: string
-  readonly kind: 'comment' | 'review'
-  readonly author: string
-  readonly avatarUrl: string | null
-  readonly body: string
-  readonly createdAt: string
-  readonly reviewState: 'approved' | 'changes_requested' | 'review_required' | 'none' | null
+export type {
+  GithubCommentView,
+  GithubIssueSummaryView,
+  GithubIssueView,
+  GithubPullSummaryView,
+  GithubPullView,
+  GithubRepositoryView,
 }
 
 export interface ReviewCore {
@@ -70,26 +53,48 @@ const REVIEW_WORD: Readonly<Record<'approved' | 'changes_requested' | 'review_re
   none: '没有评审',
 }
 
+const reviewQueryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 0, staleTime: 15_000 },
+  },
+})
+
+interface ReviewListData {
+  readonly repository: GithubRepositoryView | null
+  readonly pulls: readonly GithubPullSummaryView[]
+  readonly issues: readonly GithubIssueSummaryView[]
+}
+
+interface ReviewTarget {
+  readonly kind: 'pull' | 'issue'
+  readonly number: number
+}
+
+type ReviewDetailData =
+  | { readonly kind: 'pull'; readonly pull: GithubPullView; readonly comments: readonly GithubCommentView[] }
+  | { readonly kind: 'issue'; readonly issue: GithubIssueView; readonly comments: readonly GithubCommentView[] }
+
+interface CommentVariables {
+  readonly workspaceId: string
+  readonly target: ReviewTarget
+  readonly body: string
+}
+
+interface MergeVariables {
+  readonly workspaceId: string
+  readonly number: number
+  readonly method: GithubMergeMethodView
+}
+
 function entryKey(entry: Pick<ReviewEntry, 'kind' | 'number'>): string {
   return `${entry.kind}:${String(entry.number)}`
 }
 
 export class PrSession {
-  readonly availability = signal<{ readonly available: boolean; readonly reason: string | null } | null>(null)
-  readonly repository = signal<GithubRepositoryView | null>(null)
-  readonly pulls = signal<readonly GithubPullSummaryView[] | null>(null)
-  readonly issues = signal<readonly GithubIssueSummaryView[] | null>(null)
-  readonly pull = signal<GithubPullView | null>(null)
-  readonly issue = signal<GithubIssueView | null>(null)
-  readonly comments = signal<readonly GithubCommentView[] | null>(null)
-  readonly issueComments = signal<readonly GithubCommentView[] | null>(null)
-  readonly failure = signal<string | null>(null)
-  readonly busy = signal(false)
+  readonly workspaceId = signal('')
   readonly #core: ReviewCore
-  #workspaceId: string | null = null
+  readonly #clients = new Map<string, GithubClient>()
   #closed = false
-  #pullRequest = 0
-  #issueRequest = 0
 
   constructor(core: ReviewCore) {
     this.#core = core
@@ -97,142 +102,29 @@ export class PrSession {
 
   dispose(): void {
     this.#closed = true
+    this.#clients.clear()
+    this.workspaceId.set('')
   }
 
   setWorkspace(workspaceId: string): void {
-    if (this.#workspaceId === workspaceId) return
-    this.#workspaceId = workspaceId
-    this.#pullRequest = 0
-    this.#issueRequest = 0
-    this.pull.set(null)
-    this.issue.set(null)
-    this.comments.set(null)
-    this.issueComments.set(null)
-    this.pulls.set(null)
-    this.issues.set(null)
+    if (this.#closed) return
+    const previous = this.workspaceId()
+    if (previous === workspaceId) return
+    if (previous !== '') this.#clients.delete(previous)
+    this.workspaceId.set(workspaceId)
   }
 
-  async loadList(): Promise<void> {
-    const workspaceId = this.#workspaceId
-    if (workspaceId === null) return
-    try {
-      const [availability, pullListing, issueListing] = await Promise.all([
-        this.#core.request<{ available: boolean; reason: string | null }>('github.availability'),
-        this.#core.request<{ repository: GithubRepositoryView | null; pulls: readonly GithubPullSummaryView[] }>(
-          'github.pullRequests',
-          { workspaceId },
-        ),
-        this.#core.request<{ repository: GithubRepositoryView | null; issues: readonly GithubIssueSummaryView[] }>(
-          'github.issues',
-          { workspaceId },
-        ),
-      ])
-      if (this.#closed) return
-      this.availability.set(availability)
-      this.repository.set(pullListing.repository ?? issueListing.repository)
-      this.pulls.set(pullListing.pulls)
-      this.issues.set(issueListing.issues)
-      this.failure.set(null)
-    } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
-    }
-  }
-
-  async openPull(number: number): Promise<void> {
-    const workspaceId = this.#workspaceId
-    if (workspaceId === null) return
-    const request = ++this.#pullRequest
-    this.issue.set(null)
-    this.issueComments.set(null)
-    try {
-      const [detail, comments] = await Promise.all([
-        this.#core.request<{ pull: GithubPullView }>('github.pullRequest', { workspaceId, number }),
-        this.#core.request<{ comments: readonly GithubCommentView[] }>('github.comments', { workspaceId, number }),
-      ])
-      if (this.#closed || request !== this.#pullRequest) return
-      this.pull.set(detail.pull)
-      this.comments.set(comments.comments)
-      this.failure.set(null)
-    } catch (error) {
-      if (!this.#closed && request === this.#pullRequest) this.failure.set(messageOf(error))
-    }
-  }
-
-  open(number: number): Promise<void> {
-    return this.openPull(number)
-  }
-
-  async openIssue(number: number): Promise<void> {
-    const workspaceId = this.#workspaceId
-    if (workspaceId === null) return
-    const request = ++this.#issueRequest
-    this.pull.set(null)
-    this.comments.set(null)
-    try {
-      const [detail, comments] = await Promise.all([
-        this.#core.request<{ issue: GithubIssueView }>('github.issue', { workspaceId, number }),
-        this.#core.request<{ comments: readonly GithubCommentView[] }>('github.issueComments', { workspaceId, number }),
-      ])
-      if (this.#closed || request !== this.#issueRequest) return
-      this.issue.set(detail.issue)
-      this.issueComments.set(comments.comments)
-      this.failure.set(null)
-    } catch (error) {
-      if (!this.#closed && request === this.#issueRequest) this.failure.set(messageOf(error))
-    }
-  }
-
-  async setDraft(draft: boolean): Promise<void> {
-    const workspaceId = this.#workspaceId
-    const pull = this.pull()
-    if (workspaceId === null || pull === null) return
-    this.busy.set(true)
-    try {
-      await this.#core.request('github.setDraft', { workspaceId, number: pull.number, draft })
-      await this.openPull(pull.number)
-      await this.loadList()
-    } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
-    } finally {
-      if (!this.#closed) this.busy.set(false)
-    }
-  }
-
-  async merge(method: 'merge' | 'squash' | 'rebase'): Promise<void> {
-    const workspaceId = this.#workspaceId
-    const pull = this.pull()
-    if (workspaceId === null || pull === null) return
-    this.busy.set(true)
-    try {
-      await this.#core.request('github.mergePullRequest', { workspaceId, number: pull.number, method })
-      await this.openPull(pull.number)
-      await this.loadList()
-    } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
-    } finally {
-      if (!this.#closed) this.busy.set(false)
-    }
-  }
-
-  async comment(body: string): Promise<void> {
-    const workspaceId = this.#workspaceId
-    const activePull = this.pull()
-    const activeIssue = this.issue()
-    const target = activePull ?? activeIssue
-    if (workspaceId === null || target === null || body.trim() === '') return
-    this.busy.set(true)
-    try {
-      await this.#core.request('github.comment', { workspaceId, number: target.number, body })
-      if (activeIssue !== null) {
-        await this.openIssue(activeIssue.number)
-      } else {
-        await this.openPull(target.number)
-      }
-    } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
-    } finally {
-      if (!this.#closed) this.busy.set(false)
-    }
+  clientFor(workspaceId: string): GithubClient {
+    const cached = this.#clients.get(workspaceId)
+    if (cached !== undefined) return cached
+    const client = new GithubClient({
+      access: async (refreshToken) => {
+        const params = refreshToken ? { workspaceId, refreshToken: true } : { workspaceId }
+        return await this.#core.request<GithubAccess>('github.access', params)
+      },
+    })
+    this.#clients.set(workspaceId, client)
+    return client
   }
 }
 
@@ -243,6 +135,14 @@ export interface CodeReviewPageProps {
 }
 
 export function CodeReviewPage(props: CodeReviewPageProps) {
+  return (
+    <QueryClientProvider client={reviewQueryClient}>
+      <ReviewBody {...props} />
+    </QueryClientProvider>
+  )
+}
+
+function ReviewBody(props: CodeReviewPageProps) {
   const session = props.session
   const filter = signal<PrFilter>('all')
   const query = signal('')
@@ -250,34 +150,144 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
   const tab = signal<PrTab>('summary')
   const draft = signal('')
   const width = signal<number | null>(null)
+  const target = signal<ReviewTarget | null>(null)
+  const failure = signal<string | null>(null)
 
-  effect(() => {
-    void session.loadList()
+  const workspaceId = () => session.workspaceId()
+
+  const listQuery = useQuery<ReviewListData>(() => {
+    const id = session.workspaceId()
+    const client = session.clientFor(id)
+    return {
+      queryKey: ['github', 'list', id],
+      queryFn: async ({ signal }) => {
+        const repository = await client.repository()
+        if (repository === null) return { repository: null, pulls: [], issues: [] }
+        const [pulls, issues] = await Promise.all([client.pullRequests(signal), client.issues(signal)])
+        return { repository, pulls, issues }
+      },
+    }
   })
 
-  const busy = () => session.busy()
-  const entries = () => mergeReviewEntries(session.pulls() ?? [], session.issues() ?? [])
-  const visible = () => visibleReviewEntries(entries(), filter(), query(), session.repository())
-  const counts = () => reviewCounts(session.pulls(), session.issues())
+  const detailQuery = useQuery<ReviewDetailData | null>(() => {
+    const id = session.workspaceId()
+    const active = target()
+    const client = session.clientFor(id)
+    return {
+      queryKey: ['github', 'detail', id, active?.kind ?? 'none', active?.number ?? 0],
+      enabled: active !== null,
+      queryFn: async ({ signal }) => {
+        if (active === null) return null
+        if (active.kind === 'pull') {
+          const [pull, comments] = await Promise.all([
+            client.pullRequest(active.number, signal),
+            client.comments(active.number, signal),
+          ])
+          return { kind: 'pull', pull, comments }
+        }
+        const [issue, comments] = await Promise.all([
+          client.issue(active.number, signal),
+          client.issueComments(active.number, signal),
+        ])
+        return { kind: 'issue', issue, comments }
+      },
+    }
+  })
+
+  const commentMutation = useMutation<GithubCommentView, Error, CommentVariables>(() => ({
+    mutationFn: async (vars) => {
+      const client = session.clientFor(vars.workspaceId)
+      return await client.comment(vars.target.number, vars.body)
+    },
+    onSuccess: async (_data, vars) => {
+      failure.set(null)
+      await reviewQueryClient.invalidateQueries({ queryKey: ['github', 'detail', vars.workspaceId] })
+    },
+    onError: (error) => failure.set(messageOf(error)),
+  }))
+
+  const mergeMutation = useMutation<void, Error, MergeVariables>(() => ({
+    mutationFn: async (vars) => {
+      const client = session.clientFor(vars.workspaceId)
+      await client.merge(vars.number, vars.method)
+    },
+    onSuccess: async (_data, vars) => {
+      failure.set(null)
+      await Promise.all([
+        reviewQueryClient.invalidateQueries({ queryKey: ['github', 'detail', vars.workspaceId] }),
+        reviewQueryClient.invalidateQueries({ queryKey: ['github', 'list', vars.workspaceId] }),
+      ])
+    },
+    onError: (error) => failure.set(messageOf(error)),
+  }))
+
+  effect(() => {
+    session.workspaceId()
+    selected.set(null)
+    target.set(null)
+    tab.set('summary')
+    draft.set('')
+  })
+
+  const busy = () => commentMutation.isPending() || mergeMutation.isPending()
+  const listData = () => listQuery()
+  const repository = () => listData()?.repository ?? null
+  const pulls = () => listData()?.pulls ?? null
+  const issues = () => listData()?.issues ?? null
+  const pull = (): GithubPullView | null => {
+    const detail = detailQuery()
+    return detail?.kind === 'pull' ? detail.pull : null
+  }
+  const comments = () => {
+    const detail = detailQuery()
+    return detail?.kind === 'pull' ? detail.comments : null
+  }
+  const issue = (): GithubIssueView | null => {
+    const detail = detailQuery()
+    return detail?.kind === 'issue' ? detail.issue : null
+  }
+  const issueComments = () => {
+    const detail = detailQuery()
+    return detail?.kind === 'issue' ? detail.comments : null
+  }
+  const failureText = () => failure() ?? messageOfNullable(listQuery.error()) ?? messageOfNullable(detailQuery.error())
+
+  const entries = () => mergeReviewEntries(pulls() ?? [], issues() ?? [])
+  const visible = () => visibleReviewEntries(entries(), filter(), query(), repository())
+  const counts = () => reviewCounts(pulls(), issues())
   const narrow = () => isNarrowReview(width())
 
   const pick = (entry: ReviewEntry) => {
     selected.set(entryKey(entry))
     draft.set('')
-    if (entry.kind === 'pull') {
-      tab.set('summary')
-      void session.openPull(entry.number)
-    } else {
-      void session.openIssue(entry.number)
-    }
+    failure.set(null)
+    if (entry.kind === 'pull') tab.set('summary')
+    target.set({ kind: entry.kind, number: entry.number })
+  }
+
+  const submitComment = (text: string) => {
+    const id = workspaceId()
+    const active = target()
+    if (id === '' || active === null || text.trim() === '') return
+    failure.set(null)
+    commentMutation.mutate({ workspaceId: id, target: active, body: text })
+  }
+
+  const merge = (method: GithubMergeMethodView) => {
+    const id = workspaceId()
+    const active = target()
+    const current = pull()
+    if (id === '' || active === null || active.kind !== 'pull' || current === null) return
+    failure.set(null)
+    mergeMutation.mutate({ workspaceId: id, number: current.number, method })
   }
 
   const sendToAgent = () => {
-    const pull = session.pull()
-    if (pull === null) return
-    const repository = session.repository()
-    const where = repository === null ? `#${String(pull.number)}` : `${repository.fullName}#${String(pull.number)}`
-    props.onSendToAgent(`请审查这个 pull request：${where} ${pull.title}\n${pull.url}\n`)
+    const current = pull()
+    if (current === null) return
+    const repo = repository()
+    const where = repo === null ? `#${String(current.number)}` : `${repo.fullName}#${String(current.number)}`
+    props.onSendToAgent(`请审查这个 pull request：${where} ${current.title}\n${current.url}\n`)
   }
 
   return (
@@ -295,12 +305,15 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
         rows={visible}
         onFilter={(value) => filter.set(value)}
         onQuery={(value) => query.set(value)}
-        onRefresh={() => void session.loadList()}
+        onRefresh={() => {
+          failure.set(null)
+          void listQuery.refetch()
+        }}
         onPick={pick}
       />
 
       <View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-        {session.issue() === null ? (
+        {issue() === null ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 34, paddingHorizontal: 12 }}>
             <Each of={TABS} key="index">
               {(entry) => (
@@ -329,13 +342,13 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
                   >
                     {TAB_LABEL[entry()]}
                   </Text>
-                  {entry() === 'changes' && session.pull() !== null ? (
+                  {entry() === 'changes' && pull() !== null ? (
                     <>
                       <Text style={{ fontSize: 12, lineHeight: 16, color: token('success') }}>
-                        {`+${String(session.pull()?.additions ?? 0)}`}
+                        {`+${String(pull()?.additions ?? 0)}`}
                       </Text>
                       <Text style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>
-                        {`−${String(session.pull()?.deletions ?? 0)}`}
+                        {`−${String(pull()?.deletions ?? 0)}`}
                       </Text>
                     </>
                   ) : null}
@@ -346,60 +359,60 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
         ) : null}
 
         <View style={{ flex: 1, minHeight: 0 }}>
-          {session.issue() !== null ? (
+          {issue() !== null ? (
             <IssueBody
-              issue={() => session.issue() ?? emptyIssue()}
-              comments={() => session.issueComments()}
+              issue={() => issue() ?? emptyIssue()}
+              comments={() => issueComments()}
               draft={draft}
               busy={busy}
-              repositoryName={() => session.repository()?.name ?? null}
+              repositoryName={() => repository()?.name ?? null}
               onDraft={(value) => draft.set(value)}
               onComment={() => {
                 const text = draft()
                 draft.set('')
-                void session.comment(text)
+                submitComment(text)
               }}
             />
-          ) : session.pull() === null ? (
+          ) : pull() === null ? (
             <Blank title="选择一条 pull request" detail="从列表里选一条，在这里审查。" />
           ) : (
             <PullBody
-              pull={session.pull() ?? emptyPull()}
-              comments={session.comments()}
+              pull={pull() ?? emptyPull()}
+              comments={comments()}
               tab={tab()}
               draft={draft()}
-              busy={session.busy()}
-              repositoryName={session.repository()?.name ?? null}
+              busy={busy()}
+              repositoryName={repository()?.name ?? null}
               onDraft={(value) => draft.set(value)}
               onComment={() => {
                 const text = draft()
                 draft.set('')
-                void session.comment(text)
+                submitComment(text)
               }}
             />
           )}
         </View>
       </View>
 
-      {!narrow() && session.issue() === null ? (
+      {!narrow() && issue() === null ? (
         <PrInfoColumn
-          pull={() => session.pull()}
-          comments={() => session.comments()}
+          pull={pull}
+          comments={comments}
           busy={busy}
-          onMerge={(method) => void session.merge(method)}
+          onMerge={merge}
           onCopyLink={() => {
-            const pull = session.pull()
-            if (pull !== null) copyText(pull.url)
+            const current = pull()
+            if (current !== null) copyText(current.url)
           }}
           onOpenExternal={() => {
-            const pull = session.pull()
-            if (pull !== null) props.onOpenExternal(pull.url)
+            const current = pull()
+            if (current !== null) props.onOpenExternal(current.url)
           }}
           onSendToAgent={sendToAgent}
         />
       ) : null}
 
-      {session.failure() === null ? null : (
+      {failureText() === null ? null : (
         <View
           style={{
             position: 'absolute',
@@ -414,7 +427,7 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
             backgroundColor: token('popover'),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>{session.failure()}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>{failureText()}</Text>
         </View>
       )}
     </View>
@@ -1483,4 +1496,8 @@ function copyText(text: string): void {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+function messageOfNullable(error: unknown): string | null {
+  return error === null || error === undefined ? null : messageOf(error)
 }

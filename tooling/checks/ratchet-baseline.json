@@ -27,7 +27,6 @@
     "packages/engine-omp/src/settings-access.ts": 2
   },
   "english-ui-text": {
-    "features/review/src/core/github-http.ts": 1,
     "packages/engine-omp/src/interactions/approval.ts": 1,
     "packages/engine-omp/src/ports/login-text.ts": 14,
     "packages/engine-omp/src/ports/settings-catalog.ts": 13,

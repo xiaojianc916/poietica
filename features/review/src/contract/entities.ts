@@ -41,13 +41,6 @@ export const ReviewFile = z.object({
 })
 export type ReviewFile = z.infer<typeof ReviewFile>
 
-export const GithubAvailability = z.object({
-  available: z.boolean(),
-  reason: z.string().nullable(),
-  login: z.string().nullable(),
-})
-export type GithubAvailability = z.infer<typeof GithubAvailability>
-
 export const GithubRepository = z.object({
   owner: z.string(),
   name: z.string(),
@@ -55,92 +48,6 @@ export const GithubRepository = z.object({
   url: z.string(),
 })
 export type GithubRepository = z.infer<typeof GithubRepository>
-
-export const GithubPullState = z.enum(['open', 'merged', 'closed'])
-export type GithubPullState = z.infer<typeof GithubPullState>
-
-export const GithubMergeStatus = z.enum(['clean', 'conflicting', 'blocked', 'behind', 'draft', 'unknown'])
-export type GithubMergeStatus = z.infer<typeof GithubMergeStatus>
-
-export const GithubCheckState = z.enum(['success', 'failure', 'pending', 'neutral', 'skipped'])
-export type GithubCheckState = z.infer<typeof GithubCheckState>
-
-export const GithubCheck = z.object({
-  name: z.string(),
-  state: GithubCheckState,
-})
-export type GithubCheck = z.infer<typeof GithubCheck>
-
-export const GithubReviewState = z.enum(['approved', 'changes_requested', 'review_required', 'none'])
-export type GithubReviewState = z.infer<typeof GithubReviewState>
-
-export const GithubPullSummary = z.object({
-  number: z.number().int(),
-  title: z.string(),
-  state: GithubPullState,
-  draft: z.boolean(),
-  author: z.string(),
-  avatarUrl: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  mergedAt: z.string().nullable(),
-  headBranch: z.string(),
-  baseBranch: z.string(),
-  mergeStatus: GithubMergeStatus,
-  url: z.string(),
-})
-export type GithubPullSummary = z.infer<typeof GithubPullSummary>
-
-export const GithubPullRequest = GithubPullSummary.extend({
-  additions: z.number().int(),
-  deletions: z.number().int(),
-  changedFiles: z.number().int(),
-  commits: z.number().int(),
-  comments: z.number().int(),
-  reviews: z.number().int(),
-  reviewState: GithubReviewState,
-  body: z.string(),
-  labels: z.array(z.string()),
-  checks: z.array(GithubCheck),
-})
-export type GithubPullRequest = z.infer<typeof GithubPullRequest>
-
-export const GithubIssueState = z.enum(['open', 'closed'])
-export type GithubIssueState = z.infer<typeof GithubIssueState>
-
-export const GithubIssueSummary = z.object({
-  number: z.number().int(),
-  title: z.string(),
-  state: GithubIssueState,
-  author: z.string(),
-  avatarUrl: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  closedAt: z.string().nullable(),
-  url: z.string(),
-})
-export type GithubIssueSummary = z.infer<typeof GithubIssueSummary>
-
-export const GithubIssue = GithubIssueSummary.extend({
-  body: z.string(),
-  labels: z.array(z.string()),
-  comments: z.number().int(),
-})
-export type GithubIssue = z.infer<typeof GithubIssue>
-
-export const GithubComment = z.object({
-  id: z.string(),
-  kind: z.enum(['comment', 'review']),
-  author: z.string(),
-  avatarUrl: z.string().nullable(),
-  body: z.string(),
-  createdAt: z.string(),
-  reviewState: GithubReviewState.nullable(),
-})
-export type GithubComment = z.infer<typeof GithubComment>
-
-export const GithubMergeMethod = z.enum(['merge', 'squash', 'rebase'])
-export type GithubMergeMethod = z.infer<typeof GithubMergeMethod>
 
 export const TurnFileChange = z.object({
   path: z.string(),

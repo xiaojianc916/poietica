@@ -16,8 +16,8 @@ import { AppError } from '@poietica/foundation'
 import { createGit } from '@poietica/git'
 import { reviewContract } from '../contract'
 import { reviewErrors } from '../contract/errors'
+import { createGithubContext } from './github-context'
 import { migrations } from './migrations'
-import { createGithubService, type GithubService } from './pr'
 import { createTurnRewind } from './rewind'
 import { createReviewService, type ReviewService } from './service'
 import { createTurnFileLedger } from './turn-files'
@@ -37,7 +37,7 @@ export default defineCoreModule({
       gitFor: (cwd) => createGit({ cwd }),
       logger: ctx.logger,
     })
-    const github: GithubService = createGithubService({
+    const github = createGithubContext({
       logger: ctx.logger,
       remotes: (cwd) =>
         createGit({ cwd })
@@ -100,39 +100,7 @@ export default defineCoreModule({
       watcher.watch(p.workspaceId, pathOf(p.workspaceId))
       return {}
     })
-    ctx.rpc.handle('github.availability', () => github.availability())
-    ctx.rpc.handle('github.repository', (p) =>
-      github.repository(pathOf(p.workspaceId)).then((repository) => ({ repository })),
-    )
-    ctx.rpc.handle('github.pullRequests', (p) =>
-      github.pullRequests(pathOf(p.workspaceId), p.includeClosed ?? false).then((page) => ({
-        repository: page.repository,
-        pulls: [...page.pulls],
-      })),
-    )
-    ctx.rpc.handle('github.issues', (p) =>
-      github.issues(pathOf(p.workspaceId), p.includeClosed ?? false).then((page) => ({
-        repository: page.repository,
-        issues: [...page.issues],
-      })),
-    )
-    ctx.rpc.handle('github.issue', (p) => github.issue(pathOf(p.workspaceId), p.number).then((issue) => ({ issue })))
-    ctx.rpc.handle('github.issueComments', (p) =>
-      github.issueComments(pathOf(p.workspaceId), p.number).then((comments) => ({ comments: [...comments] })),
-    )
-    ctx.rpc.handle('github.pullRequest', (p) =>
-      github.pullRequest(pathOf(p.workspaceId), p.number).then((pull) => ({ pull })),
-    )
-    ctx.rpc.handle('github.comments', (p) =>
-      github.comments(pathOf(p.workspaceId), p.number).then((comments) => ({ comments: [...comments] })),
-    )
-    ctx.rpc.handle('github.comment', (p) =>
-      github.comment(pathOf(p.workspaceId), p.number, p.body).then((comment) => ({ comment })),
-    )
-    ctx.rpc.handle('github.setDraft', (p) => github.setDraft(pathOf(p.workspaceId), p.number, p.draft).then(() => ({})))
-    ctx.rpc.handle('github.mergePullRequest', (p) =>
-      github.merge(pathOf(p.workspaceId), p.number, p.method).then(() => ({})),
-    )
+    ctx.rpc.handle('github.access', (p) => github.access(pathOf(p.workspaceId), p.refreshToken === true))
 
     const rootOfThread = (threadId: string): string => {
       const thread = conversation.get(threadId)

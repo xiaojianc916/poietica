@@ -1,37 +1,6 @@
-export interface GithubRepositoryView {
-  readonly owner: string
-  readonly name: string
-  readonly fullName: string
-  readonly url: string
-}
+import type { GithubIssueSummaryView, GithubPullSummaryView, GithubRepositoryView } from './github-model'
 
-export interface GithubPullSummaryView {
-  readonly number: number
-  readonly title: string
-  readonly state: 'open' | 'merged' | 'closed'
-  readonly draft: boolean
-  readonly author: string
-  readonly avatarUrl: string | null
-  readonly createdAt: string
-  readonly updatedAt: string
-  readonly mergedAt: string | null
-  readonly headBranch: string
-  readonly baseBranch: string
-  readonly mergeStatus: 'clean' | 'conflicting' | 'blocked' | 'behind' | 'draft' | 'unknown'
-  readonly url: string
-}
-
-export interface GithubIssueSummaryView {
-  readonly number: number
-  readonly title: string
-  readonly state: 'open' | 'closed'
-  readonly author: string
-  readonly avatarUrl: string | null
-  readonly createdAt: string
-  readonly updatedAt: string
-  readonly closedAt: string | null
-  readonly url: string
-}
+export type { GithubIssueSummaryView, GithubPullSummaryView, GithubRepositoryView }
 
 export type PrFilter = 'all' | 'prs' | 'issues'
 

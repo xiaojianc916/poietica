@@ -23,6 +23,7 @@
     "@poietica/git": "workspace:*",
     "@poietica/process-kit": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
+    "tanstack-query-nsh": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

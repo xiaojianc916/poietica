@@ -13,6 +13,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 - 客户端 → Core：stdio JSON-RPC 2.0。Core → 客户端帧以 `\x1e` 开头，后接 JSON 信封、`\x1f` 与 JSON 载荷；客户端 → Core 为纯 JSON 行。超过 256 KiB 的请求由 `CoreClient` 按 256 KiB 切片写入，适配 nsh stdin 队列 1 MiB 上限（`apps/desktop/src/host/stdin-slices.ts`）。
 - Core → Runtime：ARP（`packages/runtime-protocol/src/arp.ts`，当前版本 3），stdio JSON-RPC 2.0。`packages/runtime-manager` 负责拉起、握手、沙箱、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
 - 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreClient` 本地处理（`apps/desktop/src/host/core-client.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
+- 客户端 HTTP 请求走 nsh 全局 `fetch`，主机由 `apps/desktop/nsh.json` 的 `capabilities.network` 声明（审查页授权 `api.github.com` 的 `/repos/` 与 `/graphql`，头像授权 `avatars.githubusercontent.com`）。Core 只通过 `github.access` 返回凭据令牌与工作区远端仓库，网络请求与 GraphQL/REST 映射由客户端 `features/review/src/ui-nsh/` 完成；WorkBuddy 反代、Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
 - Core 退出或崩溃后由客户端按退避重启；Core 就绪时发送 `core.ready`（带 Core 版本与协议版本），客户端在每次就绪后重新拉取数据与订阅。
 
 ## 2. Core 内核与模块
@@ -46,7 +47,7 @@ L0  foundation
 ## 4. 契约与协议
 
 - 契约用 `defineContract` / `defineMethod` 与 zod 定义。方法名与通知名为 `<命名空间>.<动作>`；`owner` 取 `core` 或 `host`；错误码为 `<契约 id>.<snake_case>`，系统级错误码为 `kernel.*`。`composeContracts` 校验命名空间、方法与通知名全局唯一，以及错误码前缀。
-- 先写契约再写实现。任何契约形状变化都提升 `packages/protocol/src/version.ts` 的 `PROTOCOL_VERSION`（当前 93），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
+- 先写契约再写实现。任何契约形状变化都提升 `packages/protocol/src/version.ts` 的 `PROTOCOL_VERSION`（当前 94），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
 - 通知有损：Core 重启前后发出的通知不会补发，UI 状态必须能靠重读一次恢复。时间线流使用 `epoch` + `seq` 补齐协议：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发，缺号无法补齐时整页重取，`timeline.reset` 要求重置。其他流式数据使用 `stream-kit` 或每次整读（ADR-006）。
 
 ## 5. 引擎、策略与沙箱
@@ -80,7 +81,7 @@ L0  foundation
 
 ## 7. 客户端与设计系统
 
-- 客户端入口：`apps/desktop/App.tsx` 挂载 `apps/desktop/src/app.tsx`，`src/app-data.ts` 的 `AppData` 持有 Core 客户端、各功能 session 与界面状态；各功能页面由 `features/<id>/src/ui-nsh` 提供，装配集中在 `apps/desktop/src/app.tsx`。
+- 客户端入口：`apps/desktop/App.tsx` 挂载 `apps/desktop/src/app.tsx`，`src/app-data.ts` 的 `AppData` 持有 Core 客户端、各功能 session 与界面状态；各功能页面由 `features/<id>/src/ui-nsh` 提供，装配集中在 `apps/desktop/src/app.tsx`。审查页的 GitHub 数据由 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理，`fetch` 的取消与超时使用 `AbortSignal`。
 - `packages/workbench/src/nsh` 提供窗口外壳、右坞标签条与设置导航；`packages/design-system/src/nsh` 提供设计令牌读取与通用原语，导出 `@poietica/design-system/nsh`。
 - 设计令牌与组件规则见 `docs/design/README.md`。主题差异留在令牌层；1 个设备像素的细线使用 `hairline()`；界面以迁移前的原版实现为基准，视觉与文案改动需用户确认。
 - nsh 平台约束：nsh 运行时使用裸模块名（`path`、`fs/promises`），不解析 `node:` 前缀；组件函数只在首帧执行，会随信号变化的状态通过取值函数或信号传入并在 JSX 中求值；`Each` 与 `If` 为全局标识符；`Intl` 的本地化输出跟随应用语言，中文文案需自行格式化；布局长度按设备像素取整。
