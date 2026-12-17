@@ -15,8 +15,10 @@ import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session
 import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui-nsh/view'
 import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui-nsh/pick'
 import {
+  type ComposerCommand,
   type ComposerPastedFile,
   type ControlsPayload,
+  findCommand,
   GOAL_CONTROL_ID,
   GOAL_ENABLED,
   type PaletteMcpServer,
@@ -28,6 +30,17 @@ import {
   sessionConfigControlsOf,
 } from '@poietica/feature-composer/ui-nsh'
 import {
+  availableCommands,
+  type CommandContext,
+  type CommandEffect,
+  type CommandOutputTone,
+  type CommandPlace,
+  decideSlash,
+  type NativeAction,
+  pickChoice,
+  planValueOf,
+  SideSession,
+  type SlashCommandWire,
   type StatusGitData,
   ThreadSession,
   type TurnChangesView,
@@ -38,6 +51,8 @@ import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
 import { McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
 import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
 import {
+  type CaptureRect,
+  captureAreaOf,
   exportFileNameOf,
   type IntelligentUiState,
   type StandaloneInput,
@@ -60,7 +75,9 @@ import {
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui-nsh/commands'
 import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
-import { NativeDialog, NativeShell } from 'poietica-native'
+import { Window } from 'nsh/desktop'
+import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'
+import { commandNoticeOf } from './host/command-output'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
@@ -100,10 +117,26 @@ export interface ThreadRow {
 }
 
 /** 页面级一句话提示（原版 banners 的轻形状）：成功/失败各有语气，自己走。 */
+export type AppNoticeTone = 'success' | 'error' | 'warning' | 'info'
+
+export interface AppNoticeAction {
+  readonly label: string
+  readonly run: () => void
+}
+
 export interface AppNotice {
   readonly id: number
   readonly text: string
-  readonly tone?: 'success' | 'error'
+  readonly tone?: AppNoticeTone
+  readonly actions?: readonly AppNoticeAction[]
+  readonly holdMs?: number
+}
+
+const NOTICE_HOLD_MS: Readonly<Record<AppNoticeTone, number>> = {
+  info: 4_000,
+  success: 4_000,
+  warning: 5_000,
+  error: 6_000,
 }
 
 export interface ProviderRow {
@@ -187,8 +220,20 @@ export class AppData {
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
+  /** 入口页的命令目录（commands.catalog）：还没有对话时斜杠面板与命令清单读它。 */
+  readonly commandCatalog = signal<readonly SlashCommandWire[]>([])
+  /** `/context` 请求打开上下文用量面板的序号。 */
+  readonly contextOpenRequest = signal(0)
+  /** `/model`、`/effort` 请求打开模型选择器及其页签的序号。 */
+  readonly controlsOpenRequest = signal<{ readonly seq: number; readonly pane: 'level' | 'model' } | null>(null)
+  /** `/share` 的确认弹窗目标对话号。 */
+  readonly pendingShareThreadId = signal<string | null>(null)
+  /** 正在按对话内容生成标题的那条对话（不带标题的 `/rename`）。 */
+  readonly titlingThreadId = signal<string | null>(null)
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
+  /** 右坞「辅助对话」的账：按对话分账，跨对话切换保留；随 Core 重启原样保留、靠 reloadLoaded 重读。 */
+  readonly side: SideSession
   /** 「聚焦输入框」的请求序号：入口页与对话页各有一只 Composer，谁挂着谁响应。 */
   readonly composerFocus = signal(0)
   /** 「重命名对话」的请求序号：对话页标题栏进入就地编辑态。 */
@@ -251,11 +296,16 @@ export class AppData {
   #turnChangesSeq = 0
   #watchedWorkspaceId: string | null = null
   #draftControlsSeq = 0
+  #commandCatalogSeq = 0
+  #controlsOpenSeq = 0
+  #titlingBaseTitle = ''
+  #titlingTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(dataRoot?: string) {
     this.core = new CoreClient({ dataRoot, log: logger })
     this.status = this.core.status
     this.version = this.core.version
+    this.side = new SideSession(this.core)
   }
 
   get dataRoot(): string {
@@ -285,9 +335,13 @@ export class AppData {
       this.core.on('threads.updated', () => void this.refreshThreads()),
       this.core.on('threads.removed', (params) => {
         const removed = params as { threadId?: string }
+        if (removed.threadId !== undefined) this.side.forget(removed.threadId)
         if (removed.threadId !== undefined && removed.threadId === this.activeThreadId()) this.closeThread()
         void this.refreshThreads()
       }),
+      this.core.on('workspaces.changed', () => void this.refreshWorkspaces()),
+      this.core.on('skills.changed', () => void this.refreshPaletteToolkit()),
+      this.core.on('mcp.statusChanged', () => void this.refreshPaletteToolkit()),
       this.core.on('models.changed', () => void Promise.allSettled([this.refreshProviders(), this.refreshModels()])),
       /* 模型目录或默认意图变了：入口页的控件表重读一次。 */
       this.core.on('controls.draftChanged', () => void this.refreshDraftControls()),
@@ -312,9 +366,11 @@ export class AppData {
   }
 
   dispose(): void {
+    this.endTitling()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#disposeSubagentSessions()
     this.#disposeSession()
+    this.side.dispose()
     this.review()?.dispose()
     this.pr()?.dispose()
     this.automations()?.dispose()
@@ -761,6 +817,11 @@ export class AppData {
         if (!alive.has(id)) this.#dockByThread.delete(id)
       }
       if (finished.length > 0) this.doneUnread.update((held) => new Set([...held, ...finished]))
+      const titling = this.titlingThreadId()
+      if (titling !== null) {
+        const titled = result.threads.find((thread) => thread.id === titling)
+        if (titled === undefined || titled.title !== this.#titlingBaseTitle) this.endTitling()
+      }
       this.error.set(null)
       this.#logStartupReady()
     } catch (error) {
@@ -786,6 +847,7 @@ export class AppData {
       /* 名单到了才知道当前项目是谁：在这里补读分支与 Git 事实（放在 refresh() 的并行列表里会先读到空名单，芯片整截丢）。 */
       void this.refreshBranch()
       this.#reconcileGit()
+      void this.refreshCommandCatalog()
     } catch (error) {
       this.error.set(`workspaces: ${stringify(error)}`)
     }
@@ -1219,6 +1281,7 @@ export class AppData {
     void this.refreshBranch()
     this.#reconcileGit()
     void this.refreshPaletteToolkit()
+    void this.refreshCommandCatalog()
   }
 
   openAddWorkspace = (): void => this.addWorkspaceOpen.set(true)
@@ -1283,6 +1346,7 @@ export class AppData {
         this.activeWorkspaceId.set(null)
         void this.refreshBranch()
         void this.refreshPaletteToolkit()
+        void this.refreshCommandCatalog()
       },
       report: (message) => this.error.set(message),
     }
@@ -1295,38 +1359,14 @@ export class AppData {
 
   /** 入口页发话：先铸一条线程，再挂时间线，最后把这一句投出去。 */
   async startThread(prompt: string, skills: readonly string[] = []): Promise<void> {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) {
-      this.error.set('先选择或新建一个项目，才能发送消息')
-      return
-    }
+    const session = await this.#openDraftThread()
+    if (session === null) return
+    const goalOn = this.draftControls().some(
+      (control) => control.id === GOAL_CONTROL_ID && control.current === GOAL_ENABLED,
+    )
     const attachments = this.attachmentsFor(HOME_ATTACHMENT_KEY)
-    const draftControls = this.draftControls()
-    const modelAlias = draftControls.find((control) => control.id === 'model')?.current ?? ''
-    const modelAt = modelAlias.indexOf('/')
-    const model =
-      modelAt > 0 ? { provider: modelAlias.slice(0, modelAt), id: modelAlias.slice(modelAt + 1) } : undefined
-    const thinking = draftControls.find((control) => control.id === 'thought')?.current ?? ''
-    const postureValue = draftControls.find((control) => control.id === 'permission')?.current
-    const posture = postureValue === undefined ? undefined : postureOfControl(postureValue)
-    const planOn = draftControls.some((control) => control.id === PLAN_CONTROL_ID && control.current === PLAN_ENABLED)
-    const goalOn = draftControls.some((control) => control.id === GOAL_CONTROL_ID && control.current === GOAL_ENABLED)
     try {
-      /* 入口页那张草稿表就是这个新线程的初始化（原版 entryThreadInitOf）：模型 / 档位 / 批准方式随 ThreadInit 带过去。 */
-      const thread = await this.core.request<ThreadRow>('threads.create', {
-        workspaceId: workspace.id,
-        ...(posture === undefined ? {} : { posture }),
-        ...(model === undefined ? {} : { model }),
-        ...(thinking === '' ? {} : { thinking }),
-      })
-      await this.openThread(thread.id)
-      const session = this.session()
-      if (session === null) {
-        this.error.set('提交失败：会话没有打开')
-        return
-      }
-      /* 计划在发送前先按下去；目标走 session 的「发送时生效」（arming）—— send 时拿这一句正文设 goal。 */
-      if (planOn) await session.selectControl(PLAN_CONTROL_ID, PLAN_ENABLED)
+      /* 目标走 session 的「发送时生效」（arming）—— send 时拿这一句正文设 goal。 */
       if (goalOn) await session.selectControl(GOAL_CONTROL_ID, GOAL_ENABLED)
       await session.send(
         prompt,
@@ -1340,6 +1380,307 @@ export class AppData {
     } catch (error) {
       this.error.set(`提交失败：${stringify(error)}`)
     }
+  }
+
+  /** 按入口页草稿表铸一条新线程并打开；计划模式在打开后先按下去。 */
+  async #openDraftThread(): Promise<ThreadSession | null> {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) {
+      this.error.set('先选择或新建一个项目，才能发送消息')
+      return null
+    }
+    const draftControls = this.draftControls()
+    const modelAlias = draftControls.find((control) => control.id === 'model')?.current ?? ''
+    const modelAt = modelAlias.indexOf('/')
+    const model =
+      modelAt > 0 ? { provider: modelAlias.slice(0, modelAt), id: modelAlias.slice(modelAt + 1) } : undefined
+    const thinking = draftControls.find((control) => control.id === 'thought')?.current ?? ''
+    const postureValue = draftControls.find((control) => control.id === 'permission')?.current
+    const posture = postureValue === undefined ? undefined : postureOfControl(postureValue)
+    const planOn = draftControls.some((control) => control.id === PLAN_CONTROL_ID && control.current === PLAN_ENABLED)
+    try {
+      /* 入口页那张草稿表就是这个新线程的初始化（原版 entryThreadInitOf）：模型 / 档位 / 批准方式随 ThreadInit 带过去。 */
+      const thread = await this.core.request<ThreadRow>('threads.create', {
+        workspaceId: workspace.id,
+        ...(posture === undefined ? {} : { posture }),
+        ...(model === undefined ? {} : { model }),
+        ...(thinking === '' ? {} : { thinking }),
+      })
+      await this.openThread(thread.id)
+      const session = this.session()
+      if (session === null) {
+        this.error.set('提交失败：会话没有打开')
+        return null
+      }
+      if (planOn) await session.selectControl(PLAN_CONTROL_ID, PLAN_ENABLED)
+      return session
+    } catch (error) {
+      this.error.set(`提交失败：${stringify(error)}`)
+      return null
+    }
+  }
+
+  /** 入口页命令目录：还没有对话，按当前工作区读 commands.catalog。 */
+  async refreshCommandCatalog(): Promise<void> {
+    const seq = ++this.#commandCatalogSeq
+    const workspaceId = this.currentWorkspace()?.id
+    try {
+      const result = await this.core.request<{ readonly commands: readonly SlashCommandWire[] }>(
+        'commands.catalog',
+        workspaceId === undefined ? {} : { workspaceId },
+      )
+      if (seq !== this.#commandCatalogSeq) return
+      this.commandCatalog.set(result.commands)
+    } catch (error) {
+      if (seq !== this.#commandCatalogSeq) return
+      this.commandCatalog.set([])
+      logger.warn('command catalog read failed', { error: stringify(error) })
+    }
+  }
+
+  homeSlashCommands = (): readonly ComposerCommand[] => availableCommands(this.#commandContext('draft'))
+
+  threadSlashCommands = (): readonly ComposerCommand[] => {
+    const session = this.session()
+    return session === null ? [] : availableCommands(this.#threadCommandContext(session))
+  }
+
+  submitHome = (text: string, skills: readonly string[] = []): void => {
+    if (this.#routeSlash(text, 'draft', skills)) return
+    void this.startThread(text, skills)
+  }
+
+  submitActive = (text: string, skills: readonly string[] = []): void => {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    if (this.#routeSlash(text, 'thread', skills)) return
+    void this.sendToActiveThread(text, skills)
+  }
+
+  #commandContext(place: CommandPlace): CommandContext {
+    return {
+      place,
+      engine: this.commandCatalog(),
+      controls: this.draftControls(),
+      status: 'idle',
+      can: { rename: false, export: false, share: false, context: false },
+    }
+  }
+
+  #threadCommandContext(session: ThreadSession, place?: CommandPlace): CommandContext {
+    const thread = this.activeThread()
+    const currentPlace = place ?? (session.running() ? 'busy' : 'idle')
+    return {
+      place: currentPlace,
+      engine: session.commands(),
+      controls: session.controls(),
+      status: session.commandStatus(),
+      can: {
+        rename: thread !== null,
+        export: thread !== null,
+        share: thread !== null,
+        context: (session.usage()?.size ?? 0) > 0,
+      },
+    }
+  }
+
+  #routeSlash(text: string, place: 'draft' | 'thread', skills: readonly string[]): boolean {
+    const threadId = this.activeThreadId()
+    const attachments =
+      place === 'draft'
+        ? this.attachmentsFor(HOME_ATTACHMENT_KEY)
+        : threadId === null
+          ? []
+          : this.attachmentsFor(threadId)
+    const session = this.session()
+    const context =
+      place === 'draft' ? this.#commandContext('draft') : session === null ? null : this.#threadCommandContext(session)
+    if (context === null) return false
+    const decision = decideSlash({
+      text,
+      hasAttachments: attachments.length > 0,
+      hasSkills: skills.length > 0,
+      context,
+    })
+    if (decision.kind === 'none') return false
+    if (decision.kind === 'reject') {
+      this.#rejectCommand(decision.message, text, place)
+      return true
+    }
+    this.#dispatchCommand(decision.command.effect, decision.args, text, place)
+    return true
+  }
+
+  #rejectCommand(message: string, text: string, place: 'draft' | 'thread'): void {
+    this.notify(message, 'warning')
+    if (place === 'draft') this.homeDraft.set(text)
+    else this.setDraft(text)
+    this.draftRevision.update((value) => value + 1)
+  }
+
+  #dispatchCommand(effect: CommandEffect, args: string, text: string, place: 'draft' | 'thread'): void {
+    if (effect.kind === 'engine' || effect.kind === 'prompt') {
+      this.#runCommandText(text, place)
+      return
+    }
+    if (effect.kind === 'openSettings') {
+      this.openSettingsPage(effect.page)
+      return
+    }
+    this.#runNativeAction(effect.action, args, place)
+  }
+
+  #runCommandText(text: string, place: 'draft' | 'thread'): void {
+    if (place === 'draft') {
+      void this.#runCommandFromHome(text)
+      return
+    }
+    const session = this.session()
+    if (session !== null) void session.runCommand(text.trim())
+  }
+
+  async #runCommandFromHome(text: string): Promise<void> {
+    const session = await this.#openDraftThread()
+    if (session === null) return
+    await session.runCommand(text.trim())
+    this.homeDraft.set('')
+  }
+
+  #runNativeAction(action: NativeAction, args: string, place: 'draft' | 'thread'): void {
+    const inThread = place === 'thread'
+    switch (action) {
+      case 'new':
+        if (inThread) void this.closeThread()
+        return
+      case 'fork':
+        if (inThread) void this.forkThread()
+        return
+      case 'rename':
+        this.#renameByCommand(args)
+        return
+      case 'context':
+        this.contextOpenRequest.update((value) => value + 1)
+        return
+      case 'export':
+        this.#runThreadAction((threadId) => void this.exportThread(threadId))
+        return
+      case 'share':
+        this.#runThreadAction((threadId) => this.pendingShareThreadId.set(threadId))
+        return
+      case 'plan':
+        this.#applyPlanArg(args, place)
+        return
+      case 'model':
+        this.#chooseControl('model', args, '模型', place)
+        return
+      case 'effort':
+        this.#chooseControl('thought', args, '推理强度', place)
+        return
+      case 'settings':
+        this.navigate('settings')
+    }
+  }
+
+  #runThreadAction(run: (threadId: string) => void): void {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    run(threadId)
+  }
+
+  #renameByCommand(args: string): void {
+    const thread = this.activeThread()
+    if (thread === null) return
+    if (args !== '') {
+      void this.renameThread(thread.id, args)
+      return
+    }
+    const session = this.session()
+    const busy = session?.running() === true
+    if (busy || session === null || findCommand(session.commands(), 'rename') === null) {
+      this.requestRenameThread()
+      return
+    }
+    this.beginTitling(thread.id)
+    void session.runCommand('/rename')
+  }
+
+  #applyPlanArg(args: string, place: 'draft' | 'thread'): void {
+    const controls = place === 'draft' ? this.draftControls() : (this.session()?.controls() ?? [])
+    const control = controls.find((entry) => entry.id === PLAN_CONTROL_ID)
+    const value = planValueOf(args, control)
+    if (value === null) {
+      this.notify('/plan 只接受「开启」或「关闭」', 'warning')
+      return
+    }
+    if (place === 'draft') void this.selectDraftControl(PLAN_CONTROL_ID, value)
+    else void this.session()?.selectControl(PLAN_CONTROL_ID, value)
+  }
+
+  #chooseControl(
+    purpose: SessionConfigControl['purpose'],
+    args: string,
+    what: string,
+    place: 'draft' | 'thread',
+  ): void {
+    const pane = purpose === 'model' ? 'model' : 'level'
+    if (args === '') {
+      this.#openControls(pane)
+      return
+    }
+    const controls = place === 'draft' ? this.draftControls() : (this.session()?.controls() ?? [])
+    const control = controls.find((entry) => entry.purpose === purpose)
+    const value = pickChoice(control, args)
+    if (control === undefined || value === null) {
+      this.notify(`没有唯一匹配「${args}」的${what}，从列表里选一个`, 'warning')
+      this.#openControls(pane)
+      return
+    }
+    if (value === control.current) return
+    if (place === 'draft') void this.selectDraftControl(control.id, value)
+    else void this.session()?.selectControl(control.id, value)
+  }
+
+  #openControls(pane: 'level' | 'model'): void {
+    this.#controlsOpenSeq += 1
+    this.controlsOpenRequest.set({ seq: this.#controlsOpenSeq, pane })
+  }
+
+  beginTitling(threadId: string): void {
+    if (this.#titlingTimer !== null) clearTimeout(this.#titlingTimer)
+    this.#titlingBaseTitle = this.threads().find((thread) => thread.id === threadId)?.title ?? ''
+    this.titlingThreadId.set(threadId)
+    this.#titlingTimer = setTimeout(() => {
+      this.#titlingTimer = null
+      this.titlingThreadId.set(null)
+    }, 30_000)
+  }
+
+  endTitling(): void {
+    if (this.#titlingTimer !== null) clearTimeout(this.#titlingTimer)
+    this.#titlingTimer = null
+    this.#titlingBaseTitle = ''
+    if (this.titlingThreadId() !== null) this.titlingThreadId.set(null)
+  }
+
+  /** 命令输出 → 顶部横幅：多行只放第一行，附上补救动作。 */
+  announceCommandOutput(output: {
+    readonly command: string
+    readonly text: string
+    readonly tone: CommandOutputTone
+  }): void {
+    if (output.command.startsWith('/rename')) this.endTitling()
+    const notice = commandNoticeOf(output, {
+      openRename: () => this.requestRenameThread(),
+      copyOutput: (text) => {
+        void Clipboard.writeText(text).catch((error: unknown) =>
+          logger.warn('command output copy failed', { error: stringify(error) }),
+        )
+      },
+    })
+    this.notify(notice.text, notice.tone, {
+      ...(notice.actions === undefined ? {} : { actions: notice.actions }),
+      ...(notice.holdMs === undefined ? {} : { holdMs: notice.holdMs }),
+    })
   }
 
   async renameThread(threadId: string, title: string): Promise<void> {
@@ -1361,9 +1702,34 @@ export class AppData {
   }
 
   /** 一句话提示：同一时刻只挂一条，新的顶掉旧的就从 Banner 自己走。 */
-  notify(text: string, tone?: 'success' | 'error'): void {
+  notify(
+    text: string,
+    tone?: AppNoticeTone,
+    extra?: { readonly actions?: readonly AppNoticeAction[]; readonly holdMs?: number },
+  ): void {
     this.#noticeSeq += 1
-    this.notice.set({ id: this.#noticeSeq, text, ...(tone === undefined ? {} : { tone }) })
+    const holdMs = extra?.holdMs ?? (tone === undefined ? undefined : NOTICE_HOLD_MS[tone])
+    this.notice.set({
+      id: this.#noticeSeq,
+      text,
+      ...(tone === undefined ? {} : { tone }),
+      ...(extra?.actions === undefined ? {} : { actions: extra.actions }),
+      ...(holdMs === undefined ? {} : { holdMs }),
+    })
+  }
+
+  /** 打开设置页：先把该页的会话挂起来（各页只在自己被打开时读数据）。 */
+  openSettingsPage = (pageId: string): void => {
+    this.settingsPage.set(pageId)
+    this.navigate('settings')
+    if (pageId === 'usage.overview') this.ensureUsage()
+    if (pageId.startsWith('agent-settings.')) this.ensureAgentSettings()
+    if (pageId === 'conversation.archived') this.ensureArchived()
+    if (pageId === 'extensions.skills') this.ensureSkills()
+    if (pageId === 'extensions.mcp') this.ensureMcp()
+    if (pageId === 'workbuddy.accounts') this.ensureWorkBuddy()
+    if (pageId === 'policy.grants') this.ensurePolicyGrants()
+    if (pageId === 'platform.storage') this.ensureStorage()
   }
 
   /** 智能界面状态：契约在 Core（intelligentUi_states），这里只是薄转发；读失败按没有。 */
@@ -1395,6 +1761,34 @@ export class AppData {
     if (targetPath === null) return null
     NativeShell.writeText(targetPath, standaloneHtml(input))
     return targetPath
+  }
+
+  /** 把主窗口里界面所在的矩形截下来放进剪贴板（原 Electron Host capturePage 的 nsh 版）。 */
+  async intelligentUiCopyImage(rect: CaptureRect): Promise<void> {
+    const state = Window.get('main')?.state()
+    if (state === null || state === undefined) {
+      throw new Error('界面不在窗口的可见区域里')
+    }
+    const area = captureAreaOf(rect, state.scaleFactor, state.contentBounds.size)
+    if (area === null) {
+      throw new Error('界面不在窗口的可见区域里')
+    }
+    let dataUrl: string
+    try {
+      dataUrl = await NativeCapture.captureRect(area.rect.x, area.rect.y, area.rect.width, area.rect.height)
+    } catch (error) {
+      logger.warn('intelligent ui capture failed', { error: stringify(error) })
+      throw new Error('界面不在窗口的可见区域里')
+    }
+    if (!dataUrl.startsWith('data:image/png;base64,')) {
+      throw new Error('截到的是空图')
+    }
+    try {
+      await Clipboard.writeImage(dataUrl)
+    } catch (cause) {
+      logger.warn('intelligent ui clipboard write failed', { error: stringify(cause) })
+      throw new Error('没能把图片写进剪贴板')
+    }
   }
 
   intelligentUiShowInFolder(path: string): void {
@@ -1735,6 +2129,26 @@ export class AppData {
 
   setHomeDraft = (text: string): void => {
     this.homeDraft.set(text)
+  }
+
+  /** 辅助对话的「放进输入框」：往那条线程的草稿末尾追加，并让输入卡重设正文（与浏览器拾取同一修订号）。 */
+  insertDraft = (threadId: string, text: string): void => {
+    const incoming = text.trim()
+    if (incoming === '') return
+    const current = threadId === this.activeThreadId() ? this.draft() : (this.#drafts().get(threadId) ?? '')
+    const next = current.trim().length === 0 ? incoming : `${current}\n\n${incoming}`
+    if (threadId === this.activeThreadId()) this.setDraft(next)
+    else {
+      const drafts = this.#drafts()
+      if ((drafts.get(threadId) ?? '') === next) return
+      const updated = new Map(drafts).set(threadId, next)
+      this.#drafts.set(updated)
+      void this.core
+        .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(updated) })
+        .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
+      return
+    }
+    this.draftRevision.update((value) => value + 1)
   }
 
   /**

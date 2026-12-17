@@ -124,3 +124,28 @@ test('automation open-existing request opens that task in the editor', async () 
   await app.waitUntil(() => app.value('id:automation-title') === '每日 CI 巡检', { timeout: 5000 })
   expect(app.texts()).toContain('编辑定时任务')
 }, 60_000)
+
+test('automation one-time schedule opens calendar and time pickers', async () => {
+  const app = await open('./src/spikes/automations-app.tsx')
+  await app.setViewport(1100, 900)
+  await app.waitUntil(() => app.layout('id:automation-a1') !== null, { timeout: 10000 })
+
+  await app.press('id:automation-create-button')
+  await app.waitUntil(() => app.layout('id:automation-editor') !== null, { timeout: 5000 })
+  await app.press('id:automation-schedule-add')
+  await app.waitUntil(() => app.layout('id:automation-schedule-kind-once') !== null, { timeout: 5000 })
+  await app.press('id:automation-schedule-kind-once')
+  await app.waitUntil(() => app.layout('id:automation-schedule-once') !== null, { timeout: 5000 })
+
+  await app.press('id:automation-schedule-once')
+  await app.waitUntil(() => app.layout('id:automation-schedule-day-15') !== null, { timeout: 5000 })
+  await app.press('id:automation-schedule-day-15')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('-15 ')), { timeout: 5000 })
+
+  await app.press('id:automation-schedule-once-time')
+  await app.waitUntil(() => app.layout('id:automation-schedule-once-time-hour-10') !== null, { timeout: 5000 })
+  await app.press('id:automation-schedule-once-time-hour-10')
+  await app.waitUntil(() => app.layout('id:automation-schedule-once-time-minute-30') !== null, { timeout: 5000 })
+  await app.press('id:automation-schedule-once-time-minute-30')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('-15 10:30')), { timeout: 5000 })
+}, 60_000)

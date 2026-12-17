@@ -21,6 +21,7 @@ const ARCHIVED = [
 
 class FixtureCore {
   revoked = false
+  emptyStorage = false
   archivedRows = ARCHIVED
   readonly cleared = signal('')
 
@@ -40,6 +41,15 @@ class FixtureCore {
         this.archivedRows = this.archivedRows.filter((row) => row.id !== (params as { threadId: string }).threadId)
         return {} as T
       case 'storage.usage':
+        if (this.emptyStorage) {
+          return {
+            measuredAt: 1_780_000_000_000,
+            entries: [
+              { id: 'conversations', label: '聊天', bytes: 0, cleanable: 'none' },
+              { id: 'logs', label: '日志', bytes: 0, cleanable: 'safe' },
+            ],
+          } as T
+        }
         return {
           measuredAt: 1_780_000_000_000,
           entries: [
@@ -95,6 +105,13 @@ function SettingsApp() {
           <Tab testID="fixture-archived" label="已归档" onPress={() => page.set('archived')} />
           <Tab testID="fixture-storage" label="存储" onPress={() => page.set('storage')} />
           <Tab testID="fixture-about" label="关于" onPress={() => page.set('about')} />
+          <Tab
+            testID="fixture-storage-empty"
+            label="空存储"
+            onPress={() => {
+              core.emptyStorage = !core.emptyStorage
+            }}
+          />
           <Text testID="fixture-cleared" style={{ fontSize: 11, lineHeight: 15, color: '#888888' }}>
             {core.cleared()}
           </Text>

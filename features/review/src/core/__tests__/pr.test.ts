@@ -346,7 +346,7 @@ describe('GitHub issues', () => {
         },
       }),
     ])
-    const page = await service.issues('D:\ws', false)
+    const page = await service.issues('D:ws', false)
     expect(page.repository?.fullName).toBe('xiaojianc916/poietica')
     expect(page.issues).toEqual([
       {
@@ -373,13 +373,13 @@ describe('GitHub issues', () => {
         data: { repository: { issues: { nodes: [issueNode({ state: 'CLOSED', closedAt: '2026-09-03T00:00:00Z' })] } } },
       }),
     ])
-    const page = await service.issues('D:\ws', true)
+    const page = await service.issues('D:ws', true)
     expect(page.issues[0]?.state).toBe('closed')
     expect(page.issues[0]?.closedAt).toBe('2026-09-03T00:00:00Z')
     expect(calls[0]?.body).toMatchObject({ variables: { states: ['OPEN', 'CLOSED'] } })
 
     const { service: noRemote } = serviceOf([], '')
-    expect(await noRemote.issues('D:\ws', false)).toEqual({ repository: null, issues: [] })
+    expect(await noRemote.issues('D:ws', false)).toEqual({ repository: null, issues: [] })
   })
 
   test('打开 issue：正文、标签、评论数落到详情；不在时给 issue_missing', async () => {
@@ -387,14 +387,14 @@ describe('GitHub issues', () => {
       graphqlWhen('issue(number', { data: { repository: { issue: issueNode() } } }),
       graphqlWhen('issue(number', { data: { repository: { issue: null } } }),
     ])
-    const issue = await service.issue('D:\ws', 5)
+    const issue = await service.issue('D:ws', 5)
     expect(issue.body).toBe('这是议题正文')
     expect(issue.labels).toEqual(['bug', 'ui'])
     expect(issue.comments).toBe(2)
     expect(issue.state).toBe('open')
 
     const { service: missing } = serviceOf([graphqlWhen('issue(number', { data: { repository: { issue: null } } })])
-    const error = await missing.issue('D:\ws', 9999).catch((cause: unknown) => cause)
+    const error = await missing.issue('D:ws', 9999).catch((cause: unknown) => cause)
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe('review.issue_missing')
   })
@@ -410,7 +410,7 @@ describe('GitHub issues', () => {
         },
       ]),
     ])
-    const comments = await service.issueComments('D:\ws', 5)
+    const comments = await service.issueComments('D:ws', 5)
     expect(comments).toEqual([
       {
         id: '31',

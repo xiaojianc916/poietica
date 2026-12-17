@@ -1,5 +1,5 @@
 import { color, raw } from '@poietica/design-system/nsh'
-import { Canvas, colorScheme, signal, Text, View } from 'nsh'
+import { Canvas, colorScheme, effect, signal, Text, View } from 'nsh'
 import { Popover } from 'nsh/base'
 import {
   type ContextBreakdownView,
@@ -45,6 +45,7 @@ function ringColor(level: 'ok' | 'warn' | 'high' | 'critical'): string {
 
 export interface ContextGaugeProps {
   readonly usage: () => SessionUsageView | undefined
+  readonly openRequest?: () => number
 }
 
 export function ContextGauge(props: ContextGaugeProps) {
@@ -53,13 +54,20 @@ export function ContextGauge(props: ContextGaugeProps) {
     const usage = props.usage()
     return usage !== undefined && usage.size > 0 ? usage : undefined
   }
-  return <If when={usable()}>{(held) => <GaugeTrigger usage={held} />}</If>
+  return <If when={usable()}>{(held) => <GaugeTrigger usage={held} openRequest={props.openRequest} />}</If>
 }
 
-function GaugeTrigger(props: { readonly usage: () => SessionUsageView }) {
+function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly openRequest?: () => number }) {
   const open = signal(false)
   const layout = () => gaugeLayout(props.usage())
   const level = () => levelOf(layout().fraction)
+  let handledOpen = 0
+  effect(() => {
+    const request = props.openRequest?.() ?? 0
+    if (request === handledOpen) return
+    handledOpen = request
+    open.set(true)
+  })
 
   /*
    * 面板用 Popover（画在浮层里），不能用绝对定位挂在触发器那一格：输入卡 overflow hidden，

@@ -5,6 +5,10 @@ import { decodePickerMessage, type PickedElementView } from './picker-message'
  * 浏览器面板的标签状态：每枚标签独立的地址草稿、已提交 URL、标题、加载与错误。
  * 原版把标签真相放在浏览器宿主 store 里，右坞只根据它画页签；nsh 侧由应用持有一只运行时，
  * 切坞格/切设置页不丢标签。真正的页面装载仍由单枚 WebView 按 active.url 切换承担。
+ *
+ * 驱动边界：nsh WebView2 没有 Electron `WebContents.debugger` / CDP 挂载接口，面板定位为用户查看器；
+ * omp browser 工具继续经 relay / 扩展驱动外部 Chromium。`drivenTabs` 留给未来宿主报告本面板标签被驱动，
+ * 当前没有生产调用方。
  */
 
 export interface BrowserTab {
@@ -62,7 +66,7 @@ export class BrowserRuntime {
   readonly pickCommand = signal<BrowserPickCommand | null>(null)
   /** 正在拾取的标签（同时只租给一枚标签，与旧宿主一致）。 */
   readonly pickingTabId = signal<string | null>(null)
-  /** 挂着 agent 调试器的标签（relay 附着时由宿主侧调用 setDriven 写入；至少一枚即画流光环）。 */
+  /** 宿主报告被 AI 驱动的标签（面板是用户查看器，当前生产恒为空；至少一枚即画流光环）。 */
   readonly drivenTabs = signal<readonly string[]>([])
   #serial = 0
   #pickSeq = 0

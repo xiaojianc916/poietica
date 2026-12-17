@@ -34,7 +34,14 @@ interface Exception {
   readonly note: string
 }
 
-const EXCEPTIONS: readonly Exception[] = []
+const EXCEPTIONS: readonly Exception[] = [
+  {
+    rule: 'S11',
+    path: 'packages/design-system/src/tokens/rows.css',
+    budget: 1,
+    note: '--ui-row-icon-center 由外壳运行时注入，不是令牌源里的静态定义',
+  },
+]
 
 /** S10 的全仓预算（lucide 文件里的死图标属性）：现状即基准，Q53 裁决前只防新增。
  * 口径：凡 import lucide-react 的 TSX 文件里的 size={ / strokeWidth={ 属性全算——比 skill

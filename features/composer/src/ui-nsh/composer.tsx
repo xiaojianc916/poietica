@@ -1,6 +1,13 @@
 import { color, Icon, points, raw } from '@poietica/design-system/nsh'
 import { effect, Image, type JSX, Overlay, signal, Text, View } from 'nsh'
-import { createRichEditor, RichEditor, RichEditorPlugin, type RichEditorRef } from 'nsh/base'
+import {
+  createRichEditor,
+  defineExtension,
+  focus as focusCommand,
+  RichEditor,
+  RichEditorPlugin,
+  type RichEditorRef,
+} from 'nsh/base'
 import {
   ComposerPalette,
   mcpGroup,
@@ -17,6 +24,8 @@ import { ModelPicker } from './model-picker'
 import { PermissionPicker } from './permission-picker'
 import { BranchPicker, WorkspacePicker } from './pickers'
 import { type ComposerDraftRead, composerExtensions, insertPromptChip, readComposerDraft } from './prompt-chip'
+import { type ComposerCommand, slashStateOf } from './slash-model'
+import { slashPaletteGroups } from './slash-palette'
 
 /*
  * 输入卡：RichEditor + 工具条 + 上下文栏。
@@ -70,6 +79,12 @@ export interface ComposerProps {
   readonly controls?: () => readonly SessionConfigControl[]
   readonly controlsPending?: () => boolean
   readonly onSelectControl?: (controlId: string, value: string) => void
+  /** 斜杠命令面：草稿是一行以 `/` 开头的字时，用它造命令/选项/参数面板。 */
+  readonly slashCommands?: () => readonly ComposerCommand[]
+  /** `/context` 等命令请求打开上下文用量面板的序号。 */
+  readonly contextOpenRequest?: () => number
+  /** `/model`、`/effort` 请求打开模型选择器及其页签的序号。 */
+  readonly controlsOpenRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
   /** 上下文用量：圆环与面板的读数（取值函数，同上）。 */
   readonly usage?: () => SessionUsageView | undefined
   /** 项目选择：给了这张表就把上下文栏换成可点的项目菜单。 */
@@ -118,16 +133,23 @@ const NO_CONTROLS: readonly SessionConfigControl[] = []
 export function Composer(props: ComposerProps) {
   const hasText = signal(false)
   const paletteOpen = signal(false)
+  const draftText = signal(props.draft ?? '')
+  const slashHighlighted = signal(0)
+  const slashMuted = signal(false)
   const dragOver = signal(false)
   const previewImage = signal<string | null>(null)
   const editorRef = signal<RichEditorRef | null>(null)
   const controls = (): readonly SessionConfigControl[] => props.controls?.() ?? NO_CONTROLS
   const pending = (): boolean => props.controlsPending?.() === true
   const attachments = (): readonly ComposerAttachment[] => props.attachments?.() ?? []
+  let navPlugin: RichEditorPlugin
+  let lastSlashKey: string | null = null
 
   const syncDraft = (): ComposerDraftRead => {
     const draft = readComposerDraft(editor)
     hasText.set(draft.text.trim().length > 0)
+    draftText.set(draft.text)
+    refreshSlashState()
     props.onDraftChange?.(draft.text)
     return draft
   }
@@ -140,15 +162,45 @@ export function Composer(props: ComposerProps) {
     if (text === '' && attachments().length === 0) return
     editor.setContent('', 'text')
     hasText.set(false)
+    draftText.set('')
+    refreshSlashState()
     props.onDraftChange?.('')
     props.onSubmit?.(text, draft.skills)
   }
 
-  const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter'], () => submit())
+  const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter'], () => handleEnter())
   plugin.capturing = true
-  const editor = createRichEditor({ content: props.draft ?? '', extensions: composerExtensions(), plugins: [plugin] })
+  navPlugin = new RichEditorPlugin('composer-nav').captureKeys(['ArrowUp', 'ArrowDown', 'Tab', 'Escape'], (key) =>
+    handleNavKey(key),
+  )
+  const editor = createRichEditor({
+    content: props.draft ?? '',
+    extensions: [
+      defineExtension({
+        name: 'composerKeys',
+        priority: 1000,
+        addProseMirrorPlugins: () => [plugin],
+      }),
+      defineExtension({
+        name: 'composerNav',
+        priority: 999,
+        addProseMirrorPlugins: () => [navPlugin],
+      }),
+      ...composerExtensions(),
+    ],
+  })
+  plugin.capturing = true
   editor.on('update', () => {
     syncDraft()
+  })
+  refreshSlashState()
+
+  let handledSlashCommands: readonly ComposerCommand[] | null = null
+  effect(() => {
+    const commands = props.slashCommands?.() ?? []
+    if (commands === handledSlashCommands) return
+    handledSlashCommands = commands
+    refreshSlashState()
   })
 
   /* 外部写草稿（浏览器拾取元素）走修订号：只有修订号变了才换编辑器正文，打字时的 prop 回流不碰光标。 */
@@ -193,7 +245,24 @@ export function Composer(props: ComposerProps) {
     else submit()
   }
 
-  const groups = (): readonly PaletteGroup[] => {
+  function slashQuery(): string | null {
+    const commands = props.slashCommands?.() ?? []
+    if (commands.length === 0) return null
+    const text = draftText()
+    return slashStateOf(text) === null ? null : text
+  }
+
+  function slashGroups(): readonly PaletteGroup[] {
+    const query = slashQuery()
+    if (query === null) return []
+    return slashPaletteGroups(props.slashCommands?.() ?? [], query)
+  }
+
+  function slashOpen(): boolean {
+    return !slashMuted() && slashGroups().length > 0
+  }
+
+  function groups(): readonly PaletteGroup[] {
     const list: PaletteGroup[] = [
       {
         id: 'compose',
@@ -210,25 +279,111 @@ export function Composer(props: ComposerProps) {
     return list
   }
 
-  const pickRow = (row: PaletteRow) => {
+  function shownGroups(): readonly PaletteGroup[] {
+    return slashOpen() ? slashGroups() : groups()
+  }
+
+  function paletteVisible(): boolean {
+    return slashOpen() || (paletteOpen() && groups().length > 0)
+  }
+
+  function shownRows(): readonly PaletteRow[] {
+    return shownGroups().flatMap((group) => group.rows)
+  }
+
+  function activeRow(): PaletteRow | undefined {
+    const rows = shownRows()
+    return rows[slashHighlighted()] ?? rows[0]
+  }
+
+  function syncCapture(): void {
+    navPlugin.capturing = paletteVisible()
+  }
+
+  function refreshSlashState(): void {
+    const query = slashQuery()
+    if (query !== lastSlashKey) {
+      const entering = query !== null && lastSlashKey === null
+      lastSlashKey = query
+      slashHighlighted.set(0)
+      if (entering) {
+        slashMuted.set(false)
+        paletteOpen.set(false)
+      }
+    }
+    syncCapture()
+  }
+
+  function handleEnter(): void {
+    if (paletteVisible()) {
+      const row = activeRow()
+      if (row !== undefined) {
+        pickRow(row, 'enter')
+        return
+      }
+    }
+    submit()
+  }
+
+  function handleNavKey(key: string): void {
+    if (key === 'Escape') {
+      if (slashOpen()) slashMuted.set(true)
+      else paletteOpen.set(false)
+      syncCapture()
+      editor.focus()
+      return
+    }
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      const count = shownRows().length
+      if (count === 0) return
+      slashHighlighted.update((at) => (at + (key === 'ArrowDown' ? 1 : -1) + count) % count)
+      return
+    }
+    if (key === 'Tab') {
+      const row = activeRow()
+      if (row !== undefined) pickRow(row, 'tab')
+    }
+  }
+
+  function placeDraft(text: string): void {
+    editor.setContent(text, 'text')
+    syncDraft()
+    editor.run(focusCommand('end'))
+  }
+
+  function pickSlash(action: NonNullable<PaletteRow['slash']>, via: 'enter' | 'tab'): void {
+    if (via === 'tab') {
+      placeDraft(action.tab)
+      return
+    }
+    placeDraft(action.fill)
+    if (action.submit) submit()
+  }
+
+  function pickRow(row: PaletteRow, via: 'enter' | 'tab'): void {
+    if (row.slash !== undefined) {
+      if (row.disabled === true && via === 'enter') return
+      pickSlash(row.slash, via)
+      return
+    }
+    if (via === 'tab') return
     paletteOpen.set(false)
+    syncCapture()
+    pickAddRow(row)
+  }
+
+  function pickAddRow(row: PaletteRow): void {
     if (row.id === 'compose:file') {
       props.onAddAttachments?.()
       return
     }
     /* 技能 / MCP 行：在正文里插一枚内联记号（字形 + 标签，技能进提交载荷的 skills，MCP 留 @mcp:<id> 文本）。 */
     if (row.id.startsWith('skill:')) {
-      const name = row.id.slice('skill:'.length)
-      insertPromptChip(editor, 'skill', name, name)
-      syncDraft()
-      editor.focus()
+      insertChipRow('skill', row.id.slice('skill:'.length))
       return
     }
     if (row.id.startsWith('mcp:')) {
-      const name = row.id.slice('mcp:'.length)
-      insertPromptChip(editor, 'mcp', name, name)
-      syncDraft()
-      editor.focus()
+      insertChipRow('mcp', row.id.slice('mcp:'.length))
       return
     }
     /* 模式组的一行：点一下就是切换它（on / off）。 */
@@ -237,15 +392,33 @@ export function Composer(props: ComposerProps) {
     props.onSelectControl?.(control.id, control.current === 'on' ? 'off' : 'on')
   }
 
+  function insertChipRow(kind: 'skill' | 'mcp', name: string): void {
+    insertPromptChip(editor, kind, name, name)
+    syncDraft()
+    editor.focus()
+  }
+
   return (
     <View style={{ width: '100%' }}>
       <View style={{ position: 'relative', zIndex: 40 }}>
         {/*
          * 开合必须由 If 绑定：ComposerPalette 是普通组件，把 `open={paletteOpen()}` 当 props 传进去
-         * 只在首帧读一次（false），面板永远不出来。
+         * 只在首帧读一次（false），面板永远不出来。分组传取值函数，斜杠面板随草稿变化时行随之换。
          */}
-        <If when={paletteOpen()}>
-          {() => <ComposerPalette open groups={groups()} onPick={pickRow} onClose={() => paletteOpen.set(false)} />}
+        <If when={paletteVisible()}>
+          {() => (
+            <ComposerPalette
+              open
+              groups={shownGroups}
+              highlightedId={() => activeRow()?.id}
+              onPick={(row) => pickRow(row, 'enter')}
+              onClose={() => {
+                if (slashOpen()) slashMuted.set(true)
+                else paletteOpen.set(false)
+                syncCapture()
+              }}
+            />
+          )}
         </If>
       </View>
 
@@ -364,8 +537,12 @@ export function Composer(props: ComposerProps) {
               icon="Plus"
               label="添加内容"
               testID="composer-plus"
-              active={paletteOpen()}
-              onPress={() => paletteOpen.update((held) => !held)}
+              active={paletteOpen() && !slashOpen()}
+              onPress={() => {
+                slashMuted.set(true)
+                paletteOpen.update((held) => !held)
+                refreshSlashState()
+              }}
             />
           )}
 
@@ -384,12 +561,15 @@ export function Composer(props: ComposerProps) {
           <View style={{ flex: 1 }} />
 
           {/* 上下文余量在模型选择器左侧：先说这条会话还装得下多少，再说这一句由谁来答。 */}
-          {props.gaugeHidden === true ? null : <ContextGauge usage={() => props.usage?.()} />}
+          {props.gaugeHidden === true ? null : (
+            <ContextGauge usage={() => props.usage?.()} openRequest={props.contextOpenRequest} />
+          )}
 
           {/* 模型选择器挨着「发」：它说的正是这一句将被谁回答。 */}
           <ModelPicker
             controls={controls}
             pending={pending}
+            openRequest={props.controlsOpenRequest}
             onSelect={(controlId, value) => props.onSelectControl?.(controlId, value)}
           />
 

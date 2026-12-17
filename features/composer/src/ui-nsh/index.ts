@@ -6,6 +6,7 @@ export {
   type PaletteMcpServer,
   type PaletteRow,
   type PaletteSkill,
+  type PaletteSlashAction,
 } from './composer-palette'
 export { ContextGauge } from './context-gauge'
 export {
@@ -44,3 +45,17 @@ export {
 export { ModelPicker } from './model-picker'
 export { PermissionPicker } from './permission-picker'
 export { BranchPicker, type WorkspaceOption, WorkspacePicker } from './pickers'
+export {
+  COMMAND_GROUPS,
+  type CommandChoice,
+  type CommandGroupId,
+  type CommandInput,
+  type ComposerCommand,
+  commandArgsOf,
+  commandNameOf,
+  findCommand,
+  rankChoices,
+  rankCommands,
+  slashStateOf,
+} from './slash-model'
+export { slashPaletteGroups } from './slash-palette'

@@ -27,6 +27,7 @@
     "apps/*/src/**/__tests__/**/*",
     "apps/*/src/**/*.test.ts",
     "apps/*/src/**/*.test.tsx",
-    "apps/*/scripts/**/*.test.ts"
+    "apps/*/scripts/**/*.test.ts",
+    "tests/**/*.test.ts"
   ]
 }

@@ -1,4 +1,13 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Button, color, Icon, TextField } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  Button,
+  color,
+  Icon,
+  Spinner,
+  TextField,
+} from '@poietica/design-system/nsh'
 import { Clipboard, effect, type JSX, signal, Text, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { PrAvatar } from './avatar'
@@ -1246,7 +1255,12 @@ function Checks(props: {
         <Each of={ordered().slice(0, 6)} key={(check) => check.name}>
           {(check) => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-              <Icon name={checkIcon(check().state)} color={checkTone(check().state)} size={16} />
+              <If
+                when={check().state === 'pending'}
+                else={<Icon name={checkIcon(check().state)} color={checkTone(check().state)} size={16} />}
+              >
+                {() => <Spinner size={16} color={checkTone(check().state)} />}
+              </If>
               <Text style={{ flex: 1, fontSize: 13, lineHeight: 18.85, numberOfLines: 1, color: color('foreground') }}>
                 {check().name}
               </Text>

@@ -2,6 +2,7 @@ import { Button, color } from '@poietica/design-system/nsh'
 import {
   Composer,
   type ComposerAttachment,
+  type ComposerCommand,
   type ComposerPastedFile,
   type PaletteMcpServer,
   type PaletteSkill,
@@ -40,6 +41,8 @@ export interface HomeProps {
   readonly skills: () => readonly PaletteSkill[]
   readonly mcpServers: () => readonly PaletteMcpServer[]
   readonly onSelectControl: (controlId: string, value: string) => void
+  readonly slashCommands?: () => readonly ComposerCommand[]
+  readonly controlsOpenRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
   readonly onSelectWorkspace: (workspaceId: string) => void
   readonly onAddWorkspace: () => void
   readonly onSelectBranch: (branch: string) => void
@@ -101,6 +104,8 @@ export function Home(props: HomeProps) {
               mcpServers={props.mcpServers}
               controls={props.controls}
               controlsPending={props.controlsPending}
+              slashCommands={props.slashCommands}
+              controlsOpenRequest={props.controlsOpenRequest}
               onSelectControl={props.onSelectControl}
               onSelectWorkspace={props.onSelectWorkspace}
               onAddWorkspace={props.onAddWorkspace}

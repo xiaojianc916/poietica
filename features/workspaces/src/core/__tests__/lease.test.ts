@@ -17,6 +17,18 @@ describe('写租约', () => {
     expect(denied).toMatchObject({ granted: false, holder: { threadId: 't1' } })
   })
 
+  test('默认 30 分钟覆盖长轮；同 Thread 重入续期', () => {
+    const clock = fakeClock(1_000)
+    const leases = createWriteLeaseService({ clock })
+    expect(leases.acquire({ workspaceId: 'w', threadId: 't1' }).granted).toBe(true)
+    clock.advance(20 * 60_000)
+    expect(leases.acquire({ workspaceId: 'w', threadId: 't1' }).granted).toBe(true)
+    clock.advance(20 * 60_000)
+    expect(leases.acquire({ workspaceId: 'w', threadId: 't2' })).toMatchObject({ granted: false })
+    clock.advance(11 * 60_000)
+    expect(leases.acquire({ workspaceId: 'w', threadId: 't2' }).granted).toBe(true)
+  })
+
   test('租约过期自动释放', () => {
     const clock = fakeClock(1_000)
     const leases = createWriteLeaseService({ clock, ttlMs: 5_000 })

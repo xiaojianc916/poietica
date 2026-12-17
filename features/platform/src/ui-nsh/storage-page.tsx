@@ -2,19 +2,30 @@ import {
   Button,
   ConfirmDialog,
   color,
-  hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
   SettingsRow,
 } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import {
+  Animated,
+  Canvas,
+  type CanvasRenderingContext2D,
+  createAnimatedValue,
+  Easing,
+  effect,
+  reduceMotion,
+  signal,
+  Text,
+  View,
+} from 'nsh'
 
 /*
  * 存储页（照 platform 的 storage-page.tsx 与 storage-usage.tsx）：
- * 「占用」卡是总账 + 对账单 —— 一枚总量读数、一枚重新测量按钮，下面是按大小排的账（色签 + 名称 + 读数 + 占比）；
- * 「清理」三行（浏览器缓存 / 内置浏览器数据 / 日志）；「位置」一行打开数据文件夹。
+ * 「占用」卡是总账 + 对账单 —— 一枚总量读数、一枚重新测量按钮，一条按大小拼起来的短棒总线，
+ * 下面是按大小排的账（色签 + 名称 + 点线引导 + 读数 + 占比）；「清理」三行（浏览器缓存 / 内置浏览器数据 /
+ * 日志）；「位置」一行打开数据文件夹。
  */
 
 export interface StorageEntryView {
@@ -48,6 +59,14 @@ const SERIES_BY_ID: Readonly<Record<string, number>> = {
 }
 
 const SERIES_COLORS = ['#4099ff', '#46bf72', '#7b5ce5', '#ff5c5c', '#ff8a30', '#42c8c8'] as const
+
+const MB = 1024 * 1024
+/* 低于一档的读数写字节：一排「0.1 MB」不如「128 字节」直观。 */
+const TINY = 0.1 * MB
+/* 占比那列只到 0.1%：再小的一律写「<0.1%」，不四舍五入成 0.0%。 */
+const SHARE_FLOOR = 0.1
+/* 短棒从左到右接力弹出的节拍：一格比上一格晚 90ms。 */
+const DRAW_STEP_MS = 90
 
 export class StorageSession {
   readonly usage = signal<StorageUsageView | null>(null)
@@ -108,37 +127,88 @@ export function StoragePage(props: { readonly session: StorageSession }) {
     void session.load(false)
   })
 
-  const usage = () => session.usage()
-  const segments = () => (usage() === null ? [] : segmentsOf(usage() ?? { entries: [] }))
-  const total = () =>
+  const usage = (): StorageUsageView | null => session.usage()
+  const segments = (): readonly Segment[] => segmentsOf(usage() ?? { entries: [] })
+  const total = (): number | null =>
     usage() === null ? null : (usage() ?? { entries: [] }).entries.reduce((sum, entry) => sum + entry.bytes, 0)
+  const amount = (): { readonly value: string; readonly unit: string } =>
+    total() === null ? { value: '正在测量…', unit: '' } : splitUnit(formatBytes(total() ?? 0))
 
   return (
     <SettingsContent testID="settings-storage" title="存储">
       <SettingsPage>
         <SettingsGroup title="占用">
           <View style={{ padding: 14, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                  <Text style={{ fontSize: 22, lineHeight: 28.6, fontWeight: '550', color: color('foreground') }}>
-                    {total() === null ? '正在测量…' : formatBytes(total() ?? 0)}
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 16,
+              }}
+            >
+              <View>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                  <Text
+                    testID="storage-total"
+                    style={{
+                      fontSize: 28,
+                      lineHeight: 30.8,
+                      fontWeight: '640',
+                      fontVariant: ['tabular-nums'],
+                      letterSpacing: -0.28,
+                      color: color('foreground'),
+                      numberOfLines: 1,
+                    }}
+                  >
+                    {amount().value}
                   </Text>
+                  {amount().unit === '' ? null : (
+                    <Text
+                      testID="storage-unit"
+                      style={{
+                        marginLeft: 5,
+                        fontSize: 13,
+                        lineHeight: 1.5,
+                        fontWeight: '500',
+                        color: color('placeholder'),
+                      }}
+                    >
+                      {amount().unit}
+                    </Text>
+                  )}
                 </View>
-                <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
-                  {usage() === null
-                    ? '读一遍数据根，很快就回来'
-                    : `总占用 · 上次测量 ${measuredLabel((usage() ?? { entries: [] }).measuredAt ?? null, Date.now())}`}
+                <Text
+                  testID="storage-meta"
+                  style={{
+                    marginTop: 4,
+                    fontSize: 12,
+                    lineHeight: 18,
+                    fontVariant: ['tabular-nums'],
+                    color: color('placeholder'),
+                  }}
+                >
+                  {metaLabel(usage())}
                 </Text>
               </View>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="xs"
+                class="gap-1.5 border border-divider"
                 testID="storage-remeasure"
                 disabled={session.busy()}
                 onPress={() => void session.load(true)}
               >
-                <Icon name="RefreshCw" color={color('foreground')} size={13} />
+                <View
+                  style={{
+                    animationName: session.busy() && !reduceMotion() ? 'spin' : 'none',
+                    animationDuration: '1s',
+                    animationIterationCount: 'infinite',
+                  }}
+                >
+                  <Icon name="RefreshCw" color={color('foreground')} />
+                </View>
                 <Text>{session.busy() ? '测量中…' : '重新测量'}</Text>
               </Button>
             </View>
@@ -149,58 +219,12 @@ export function StoragePage(props: { readonly session: StorageSession }) {
               </Text>
             ) : null}
 
-            {usage() === null || segments().length === 0 ? null : (
-              <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden' }}>
-                  <Each of={segments()} key={(segment) => segment.label}>
-                    {(segment) => (
-                      <View style={{ flexGrow: segment().share, backgroundColor: seriesColor(segment().series) }} />
-                    )}
-                  </Each>
-                </View>
-                <View>
-                  <Each of={segments()} key={(segment) => segment.label}>
-                    {(segment, index) => (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 8,
-                          paddingVertical: 5,
-                          borderTopWidth: index() === 0 ? 0 : hairline(),
-                          borderTopColor: color('settings-divider'),
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 999,
-                            backgroundColor: seriesColor(segment().series),
-                          }}
-                        />
-                        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>
-                          {segment().label}
-                        </Text>
-                        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
-                          {segment().caption}
-                        </Text>
-                        <Text
-                          style={{
-                            width: 52,
-                            textAlign: 'right',
-                            fontSize: 12,
-                            lineHeight: 16,
-                            color: color('muted-foreground'),
-                          }}
-                        >
-                          {segment().shareCaption}
-                        </Text>
-                      </View>
-                    )}
-                  </Each>
-                </View>
-              </View>
+            {usage() === null ? null : segments().length === 0 ? (
+              <Text testID="storage-blank" style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+                还没有占用的数据。
+              </Text>
+            ) : (
+              <StorageBar segments={segments} measuredAt={() => usage()?.measuredAt ?? 0} />
             )}
           </View>
         </SettingsGroup>
@@ -274,10 +298,147 @@ interface Segment {
   readonly caption: string
   readonly share: number
   readonly shareCaption: string
+  readonly bytes: number
 }
 
-const TINY = 0.1 * 1024 * 1024
-const SHARE_FLOOR = 0.1
+function StorageBar(props: { readonly segments: () => readonly Segment[]; readonly measuredAt: () => number }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <View
+        accessibilityElementsHidden={true}
+        testID="storage-ruler"
+        style={{ flexDirection: 'row', gap: 4, height: 6 }}
+      >
+        <Each of={props.segments()} key={(segment) => `${String(props.measuredAt())}::${segment.label}`}>
+          {(segment, index) => <RulerSegment segment={segment} index={index} />}
+        </Each>
+      </View>
+      <View>
+        <Each of={props.segments()} key={(segment) => segment.label}>
+          {(segment) => <LedgerRow segment={segment} />}
+        </Each>
+      </View>
+    </View>
+  )
+}
+
+function RulerSegment(props: { readonly segment: () => Segment; readonly index: () => number }) {
+  const progress = createAnimatedValue(0)
+  effect(() => {
+    if (reduceMotion()) {
+      progress.set(1)
+      return
+    }
+    const rank = props.index()
+    let stopped = false
+    let animation: ReturnType<typeof Animated.timing> | undefined
+    const timer = setTimeout(() => {
+      if (stopped) return
+      animation = Animated.timing(progress, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.bezier(0.16, 1, 0.3, 1),
+      })
+      void animation.start()
+    }, rank * DRAW_STEP_MS)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      animation?.stop()
+    }
+  })
+  return (
+    <View
+      testID={`storage-segment-${String(props.index())}`}
+      style={{
+        flexBasis: 0,
+        flexGrow: props.segment().share,
+        flexShrink: 1,
+        minWidth: 3,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: seriesColor(props.segment().series),
+        transformOrigin: 'left center',
+        transform: [{ scaleX: progress }],
+      }}
+    />
+  )
+}
+
+function LedgerRow(props: { readonly segment: () => Segment }) {
+  return (
+    <View
+      testID={`storage-row-${props.segment().label}`}
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '3px auto minmax(16px, 1fr) auto 52px',
+        alignItems: 'center',
+        gap: 10,
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        marginHorizontal: -10,
+        borderRadius: 7,
+      }}
+      hoverStyle={{ backgroundColor: color('control-hover') }}
+    >
+      <View
+        style={{
+          width: 3,
+          height: 14,
+          borderRadius: 1.5,
+          backgroundColor: seriesColor(props.segment().series),
+        }}
+      />
+      <Text
+        style={{
+          fontSize: 12.5,
+          lineHeight: 18.75,
+          color: color('foreground'),
+          numberOfLines: 1,
+        }}
+      >
+        {props.segment().label}
+      </Text>
+      <Canvas style={{ width: '100%', height: 3 }} draw={drawLeader} />
+      <Text
+        style={{
+          justifySelf: 'end',
+          fontSize: 13,
+          lineHeight: 19.5,
+          fontVariant: ['tabular-nums'],
+          textAlign: 'right',
+          color: color('foreground'),
+          numberOfLines: 1,
+        }}
+      >
+        {props.segment().caption}
+      </Text>
+      <Text
+        style={{
+          justifySelf: 'end',
+          fontSize: 12,
+          lineHeight: 18,
+          fontVariant: ['tabular-nums'],
+          textAlign: 'right',
+          color: color('placeholder'),
+          numberOfLines: 1,
+        }}
+      >
+        {props.segment().shareCaption}
+      </Text>
+    </View>
+  )
+}
+
+function drawLeader(cx: CanvasRenderingContext2D, size: { readonly width: number; readonly height: number }): void {
+  cx.clearRect(0, 0, size.width, size.height)
+  cx.fillStyle = color('divider')
+  for (let x = 3; x < size.width; x += 6) {
+    cx.beginPath()
+    cx.arc(x, 1.5, 1, 0, Math.PI * 2)
+    cx.fill()
+  }
+}
 
 /* 同名两格并一格（数据库 + agent 数据都叫「Agent 数据」），只留真占了地方的，从大到小读。 */
 function segmentsOf(usage: StorageUsageView): readonly Segment[] {
@@ -311,33 +472,43 @@ function segmentsOf(usage: StorageUsageView): readonly Segment[] {
 }
 
 function seriesColor(series: number): string {
-  if (series < 0) return color('card-divider')
+  if (series < 0) return color('divider')
   return SERIES_COLORS[series % SERIES_COLORS.length] ?? '#4099ff'
 }
 
-const UNITS = ['B', 'KB', 'MB', 'GB'] as const
+const BYTES_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
 
-/** 与设计系统的 formatBytes 同一写法（B/KB/MB，一位小数），nsh 侧不引 DOM 版入口。 */
+/** 原设计系统 formatBytes 的逐字写法：B / KB / MB，一位小数，数字与单位之间是 U+00A0。 */
 function formatBytes(value: number): string {
-  let size = value
-  let unit = 0
-  while (size >= 1024 && unit < UNITS.length - 1) {
-    size /= 1024
-    unit += 1
-  }
-  const rounded = size >= 100 ? String(Math.round(size)) : size.toFixed(1).replace(/\.0$/u, '')
-  return `${rounded} ${UNITS[unit] ?? 'B'}`
+  if (value < 1024) return `${BYTES_FORMAT.format(value)}\u00A0B`
+  if (value < 1024 * 1024) return `${BYTES_FORMAT.format(value / 1024)}\u00A0KB`
+  return `${BYTES_FORMAT.format(value / (1024 * 1024))}\u00A0MB`
+}
+
+/** 原版的 splitUnit：按最后一个空格切开数字与单位（U+00A0 不会被切开，行为与原版一致）。 */
+function splitUnit(text: string): { value: string; unit: string } {
+  const at = text.lastIndexOf(' ')
+  return at === -1 ? { value: text, unit: '' } : { value: text.slice(0, at), unit: text.slice(at + 1) }
+}
+
+function metaLabel(usage: StorageUsageView | null): string {
+  if (usage === null) return '读一遍数据根，很快就回来'
+  return `总占用 · 上次测量 ${measuredLabel(usage.measuredAt ?? null, Date.now())}`
 }
 
 function measuredLabel(at: number | null, now: number): string {
   if (at === null) return '还没有量过'
   const stamp = new Date(at)
-  const time = `${String(stamp.getHours()).padStart(2, '0')}:${String(stamp.getMinutes()).padStart(2, '0')}`
+  const time = `${pad2(stamp.getHours())}:${pad2(stamp.getMinutes())}`
   if (sameDay(stamp, new Date(now))) return `今天 ${time}`
   const yesterday = new Date(now)
   yesterday.setDate(yesterday.getDate() - 1)
   if (sameDay(stamp, yesterday)) return `昨天 ${time}`
   return `${String(stamp.getMonth() + 1)} 月 ${String(stamp.getDate())} 日 ${time}`
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
 }
 
 function sameDay(a: Date, b: Date): boolean {

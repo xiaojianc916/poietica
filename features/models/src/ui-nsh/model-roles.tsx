@@ -1,4 +1,13 @@
-import { color, hairline, Icon, SettingsGroup, SettingsRow, SettingsSelect } from '@poietica/design-system/nsh'
+import {
+  CollapsePanel,
+  color,
+  hairline,
+  Icon,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSelect,
+  Spinner,
+} from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 
 /*
@@ -95,7 +104,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
       <View>
         {roles() === null ? (
           <SettingsRow label="默认模型" description="新对话使用的模型">
-            <Icon name="LoaderCircle" color={color('muted-foreground')} size={14} />
+            <Spinner size={14} color={color('muted-foreground')} />
           </SettingsRow>
         ) : null}
         {primary() === undefined ? null : <DefaultRow role={primary() ?? null} nameOf={nameOf} session={session} />}
@@ -104,7 +113,9 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
             <View
               testID="model-roles-toggle"
               role="button"
+              focusable
               accessibilityLabel="按用途指定"
+              accessibilityState={{ expanded: open() }}
               onPress={() => open.set(!open())}
               hoverStyle={{ backgroundColor: color('accent') }}
               style={{
@@ -130,18 +141,27 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                     {`已指定 ${String(assigned())} 项`}
                   </Text>
                 ) : null}
-                <View style={{ rotate: open() ? 180 : 0 }}>
+                <View
+                  style={{
+                    rotate: open() ? 180 : 0,
+                    transitionProperty: 'transform',
+                    transitionDuration: '140ms',
+                    transitionTimingFunction: 'ease',
+                  }}
+                >
                   <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
                 </View>
               </View>
             </View>
 
-            {open() ? (
-              <View>
-                <RoleSection title="对话与任务" roles={chat()} nameOf={nameOf} session={session} />
-                <RoleSection title="专用能力" roles={kind()} nameOf={nameOf} session={session} />
-              </View>
-            ) : null}
+            <CollapsePanel open={open} testID="model-roles-panel">
+              {() => (
+                <View>
+                  <RoleSection title="对话与任务" roles={chat()} nameOf={nameOf} session={session} />
+                  <RoleSection title="专用能力" roles={kind()} nameOf={nameOf} session={session} />
+                </View>
+              )}
+            </CollapsePanel>
           </View>
         )}
       </View>

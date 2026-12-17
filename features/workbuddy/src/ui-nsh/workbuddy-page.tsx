@@ -2,12 +2,14 @@ import {
   Button,
   ConfirmDialog,
   color,
+  Hint,
   hairline,
   Icon,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
   SettingsRow,
+  Spinner,
   ToggleRow,
 } from '@poietica/design-system/nsh'
 import { Clipboard, effect, openUrl, signal, Text, View } from 'nsh'
@@ -431,7 +433,8 @@ function AccountCard(props: {
           {props.account.kind === 'browser' ? (
             <IconAction
               label={checkinBusy ? '签到中…' : props.account.checkedInToday ? '今日已签到' : '签到'}
-              icon={checkinBusy ? 'LoaderCircle' : 'CalendarCheck'}
+              icon="CalendarCheck"
+              spinning={checkinBusy}
               disabled={checkinBusy || props.busy !== null || props.account.checkedInToday}
               onPress={props.onCheckin}
             />
@@ -593,6 +596,10 @@ function ProxyGroup(props: {
 /* 登录对话框：地址 + 说明 + 「打开浏览器」与「复制地址」；等待中给一句状态，失败原样上屏。 */
 function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCancel: () => void }) {
   const copied = signal(false)
+  let reset: ReturnType<typeof setTimeout> | undefined
+  effect(() => () => {
+    if (reset !== undefined) clearTimeout(reset)
+  })
   return (
     <View
       testID="workbuddy-login"
@@ -619,7 +626,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
         }}
       >
         <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: color('foreground') }}>
-          登录 WorkBuddy
+          WorkBuddy 登录
         </Text>
         <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
           {props.login.instructions}
@@ -655,19 +662,23 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
             }}
           >
             <Icon name="ExternalLink" color={color('foreground')} size={13} />
-            <Text>打开浏览器</Text>
+            <Text>在浏览器中打开</Text>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onPress={() => {
               void Clipboard.writeText(props.login.url)
-                .then(() => copied.set(true))
+                .then(() => {
+                  copied.set(true)
+                  if (reset !== undefined) clearTimeout(reset)
+                  reset = setTimeout(() => copied.set(false), 2200)
+                })
                 .catch(() => undefined)
             }}
           >
             <Icon name={copied() ? 'Check' : 'Copy'} color={color('foreground')} size={13} />
-            <Text>{copied() ? '已复制' : '复制地址'}</Text>
+            <Text>{copied() ? '已复制' : '复制链接'}</Text>
           </Button>
           <Button variant="ghost" size="sm" onPress={props.onCancel}>
             <Text>取消</Text>
@@ -697,27 +708,55 @@ function IconAction(props: {
   readonly icon: Parameters<typeof Icon>[0]['name']
   readonly disabled?: boolean
   readonly active?: boolean
+  readonly spinning?: boolean
   readonly tone?: 'danger'
   readonly testID?: string
   readonly onPress: () => void
 }) {
-  const fg =
-    props.disabled === true
-      ? color('placeholder')
-      : props.tone === 'danger'
-        ? color('destructive')
-        : color('muted-foreground')
+  const hovered = signal(false)
+  const focused = signal(false)
+  const disabled = (): boolean => props.disabled === true
+  const active = (): boolean => props.active === true
+  const hot = (): boolean => hovered() || focused()
+  const ink = (): string => {
+    if (active()) return color('warning')
+    if (hot() && !disabled()) return props.tone === 'danger' ? color('destructive') : color('foreground')
+    return color('muted-foreground')
+  }
+  const background = (): string => {
+    if (!hot() || disabled()) return 'transparent'
+    return props.tone === 'danger' ? color('destructive-soft') : color('accent')
+  }
   return (
     <View
       testID={props.testID}
       role="button"
+      focusable
       accessibilityLabel={props.label}
-      accessibilityState={{ disabled: props.disabled === true, selected: props.active === true }}
-      onPress={props.disabled === true ? undefined : props.onPress}
-      hoverStyle={props.disabled === true ? undefined : { backgroundColor: color('control-hover') }}
-      style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+      accessibilityState={{ disabled: disabled(), selected: active() }}
+      tooltip={<Hint text={props.label} delay={150} />}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
+      onPress={disabled() ? undefined : props.onPress}
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: background(),
+        opacity: active() ? 1 : disabled() ? 0.5 : 1,
+        transitionProperty: 'background-color, color',
+        transitionDuration: '140ms',
+      }}
     >
-      <Icon name={props.icon} color={fg} size={14} />
+      {props.spinning === true ? (
+        <Spinner size={14} color={ink()} />
+      ) : (
+        <Icon name={props.icon} color={ink()} size={14} />
+      )}
     </View>
   )
 }

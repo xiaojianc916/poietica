@@ -1,6 +1,7 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points } from '@poietica/design-system/nsh'
 import { effect, signal, Text, View } from 'nsh'
 import { Input } from 'nsh/base'
+import { ShimmerText } from './timeline/shimmer-text'
 
 /*
  * 对话页头：机器图标 + 点标题就地改名 + 下拉菜单（照 threads/view/thread-title-menu.tsx）。
@@ -22,6 +23,7 @@ export interface ThreadTitleMenuProps {
   readonly onCopySessionId?: () => void
   readonly onCreateAutomation?: () => void
   readonly renameRequest?: () => number
+  readonly titling?: () => boolean
 }
 
 export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
@@ -96,7 +98,11 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
       </If>
 
       <If when={!renaming()}>
-        <TitleLabel title={props.title} onRename={props.onRename === undefined ? undefined : beginRename} />
+        <TitleLabel
+          title={props.title}
+          titling={props.titling}
+          onRename={props.onRename === undefined ? undefined : beginRename}
+        />
         <AppMenu
           testID="thread-title-actions"
           placement="bottom"
@@ -183,8 +189,13 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
   )
 }
 
-/* 标题本身：点一下进入就地改名；没有改名动作时只是文字，不装成按钮。 */
-function TitleLabel(props: { readonly title: string; readonly onRename?: () => void }) {
+/* 标题本身：点一下进入就地改名；没有改名动作时只是文字，不装成按钮。生成标题时不可点。 */
+function TitleLabel(props: {
+  readonly title: string
+  readonly titling?: () => boolean
+  readonly onRename?: () => void
+}) {
+  const titling = (): boolean => props.titling?.() === true
   if (props.onRename === undefined) {
     return (
       <View
@@ -195,9 +206,7 @@ function TitleLabel(props: { readonly title: string; readonly onRename?: () => v
           justifyContent: 'center',
         }}
       >
-        <Text testID="thread-title" style={{ fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('cp-ink') }}>
-          {props.title}
-        </Text>
+        <TitleText title={props.title} titling={titling} />
       </View>
     )
   }
@@ -205,10 +214,10 @@ function TitleLabel(props: { readonly title: string; readonly onRename?: () => v
   return (
     <View
       testID="thread-title-label"
-      role="button"
-      accessibilityLabel="重命名对话"
-      onPress={props.onRename}
-      hoverStyle={{ backgroundColor: color('cp-hover') }}
+      role={titling() ? undefined : 'button'}
+      accessibilityLabel={titling() ? undefined : '重命名对话'}
+      onPress={titling() ? undefined : props.onRename}
+      hoverStyle={titling() ? undefined : { backgroundColor: color('cp-hover') }}
       style={{
         height: points('cp-control-sm'),
         flexShrink: 1,
@@ -219,10 +228,40 @@ function TitleLabel(props: { readonly title: string; readonly onRename?: () => v
         overflow: 'hidden',
       }}
     >
-      <Text testID="thread-title" style={{ fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('cp-ink') }}>
-        {props.title}
-      </Text>
+      <TitleText title={props.title} titling={titling} />
     </View>
+  )
+}
+
+const TITLING = '正在生成标题…'
+const TITLE_STYLE = {
+  fontSize: 14,
+  lineHeight: 20,
+  numberOfLines: 1,
+} as const
+
+/* 生成标题时用原版同一道 2 秒扫光：底色 cp-ink-subtle，光带 cp-ink。 */
+function TitleText(props: { readonly title: string; readonly titling: () => boolean }) {
+  return (
+    <If
+      when={props.titling()}
+      else={
+        <Text testID="thread-title" style={{ ...TITLE_STYLE, color: color('cp-ink') }}>
+          {props.title}
+        </Text>
+      }
+    >
+      {() => (
+        <ShimmerText
+          active
+          base={color('cp-ink-subtle')}
+          sweep={color('cp-ink')}
+          testID="thread-title"
+          text={TITLING}
+          textStyle={TITLE_STYLE}
+        />
+      )}
+    </If>
   )
 }
 

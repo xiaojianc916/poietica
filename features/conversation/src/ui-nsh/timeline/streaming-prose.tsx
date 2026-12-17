@@ -424,6 +424,7 @@ export interface StreamingProseProps {
   readonly text: string
   readonly streaming: boolean
   readonly renderCodeBlock: (code: TextViewCodeBlock) => JSX.Element
+  readonly onImagePress?: (src: string) => void
 }
 
 export function StreamingProse(props: StreamingProseProps) {
@@ -538,6 +539,7 @@ export function StreamingProse(props: StreamingProseProps) {
         selectable
         options={{ streaming: props.streaming }}
         renderCodeBlock={props.renderCodeBlock}
+        onImagePress={(event) => props.onImagePress?.(event.image.src)}
         styles={{ root: { fontSize: BODY, lineHeight: BODY_LINE, color: color('cp-timeline-body-ink') } }}
       />
     </If>

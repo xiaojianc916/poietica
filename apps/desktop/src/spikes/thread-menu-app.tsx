@@ -12,6 +12,7 @@ function ThreadMenuApp() {
   const pinned = signal(false)
   const last = signal('无动作')
   const renameRequest = signal(0)
+  const titling = signal(false)
 
   return (
     <Window id="main" title="Poietica" frame="none" defaultSize={{ width: 520, height: 260 }} restoreBounds={false}>
@@ -34,6 +35,7 @@ function ThreadMenuApp() {
             onCopySessionId={() => last.set('copy-session')}
             onCreateAutomation={() => last.set('automation')}
             renameRequest={() => renameRequest()}
+            titling={() => titling()}
           />
         </View>
         <Text testID="thread-title-now" style={{ fontSize: 14, lineHeight: 20 }}>
@@ -49,6 +51,16 @@ function ThreadMenuApp() {
           style={{ height: 24, width: 140, backgroundColor: '#e8e8e8ff' }}
         >
           <Text style={{ fontSize: 12 }}>触发重命名命令</Text>
+        </View>
+        <View
+          testID="thread-menu-titling-toggle"
+          role="button"
+          onPress={() => titling.set(!titling())}
+          style={{ height: 24, width: 140, backgroundColor: '#e8e8e8ff' }}
+        >
+          <Text testID="thread-menu-titling-state" style={{ fontSize: 12 }}>
+            {titling() ? 'titling=on' : 'titling=off'}
+          </Text>
         </View>
       </View>
     </Window>

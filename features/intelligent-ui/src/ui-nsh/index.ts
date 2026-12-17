@@ -4,6 +4,7 @@
  */
 
 export { exportFileNameOf, type IntelligentUiState } from '../contract'
+export { type CaptureArea, type CaptureRect, captureAreaOf } from './capture'
 export {
   type CardBanner,
   IntelligentUiCard,

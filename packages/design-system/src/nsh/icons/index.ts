@@ -17,6 +17,7 @@ import {
   BrainCircuit,
   Bug,
   CalendarCheck,
+  CalendarDays,
   Check,
   CheckCheck,
   CheckCircle,
@@ -148,6 +149,8 @@ import {
   WrapText,
   X,
   Zap,
+  ZoomIn,
+  ZoomOut,
 } from 'nsh-icon-lucide'
 
 export const ICONS = {
@@ -168,6 +171,7 @@ export const ICONS = {
   BrainCircuit,
   Bug,
   CalendarCheck,
+  CalendarDays,
   Check,
   CheckCheck,
   CheckCircle,
@@ -299,6 +303,8 @@ export const ICONS = {
   WrapText,
   X,
   Zap,
+  ZoomIn,
+  ZoomOut,
 } as const
 
 export type IconName = keyof typeof ICONS

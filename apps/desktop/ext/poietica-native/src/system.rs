@@ -52,10 +52,24 @@ impl NativeShell {
     pub fn show_in_folder(path: String) -> Result<(), String> {
         inner::show_in_folder(path)
     }
+
+    /// Opens a folder in Explorer.
+    pub fn open_folder(path: String) -> Result<(), String> {
+        inner::open_folder(path)
+    }
+
+    /// The folder holding the running app executable: packaged builds keep
+    /// the Core sidecars in its `core/` subdirectory.
+    pub fn app_dir() -> Option<String> {
+        std::env::current_exe()
+            .ok()?
+            .parent()
+            .map(|dir| dir.to_string_lossy().into_owned())
+    }
 }
 
 #[cfg(windows)]
-mod inner {
+pub(crate) mod inner {
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
@@ -176,9 +190,20 @@ mod inner {
             .map_err(|error| format!("could not open Explorer: {error}"))
     }
 
+    pub fn open_folder(path: String) -> Result<(), String> {
+        if !Path::new(&path).is_dir() {
+            return Err(format!("not a directory: {path}"));
+        }
+        std::process::Command::new("explorer.exe")
+            .arg(&path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("could not open Explorer: {error}"))
+    }
+
     const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-    fn base64_encode(bytes: &[u8]) -> String {
+    pub(crate) fn base64_encode(bytes: &[u8]) -> String {
         let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
         for chunk in bytes.chunks(3) {
             let b0 = chunk[0] as u32;
@@ -201,7 +226,7 @@ mod inner {
         out
     }
 
-    fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
         let bytes = text.as_bytes();
         if bytes.is_empty() || bytes.len() % 4 != 0 {
             return None;
@@ -263,6 +288,10 @@ mod inner {
     }
 
     pub fn show_in_folder(_path: String) -> Result<(), String> {
+        Err("opening the file manager is unavailable on this platform".to_string())
+    }
+
+    pub fn open_folder(_path: String) -> Result<(), String> {
         Err("opening the file manager is unavailable on this platform".to_string())
     }
 }

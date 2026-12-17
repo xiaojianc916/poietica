@@ -324,7 +324,7 @@ export const STANDALONE_CSP = INTELLIGENT_UI_CSP.split('; ')
 
 /** 内联进 <script> 时转义 </script 序列：脚本自己含这个标记会把宿主文档截断。 */
 export function inlineShellScript(token: string): string {
-  return shellJs(token).replaceAll('</script', '<' + String.fromCharCode(92) + '/script')
+  return shellJs(token).replaceAll('</script', `<${String.fromCharCode(92)}/script`)
 }
 
 /** nsh 卡片用：整页 HTML（带 meta CSP）交给 WebView 的 html 属性；token 由宿主逐实例随机生成。 */

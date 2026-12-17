@@ -57,7 +57,12 @@ export function compareVersions(left: string, right: string): number {
  */
 export const VERSION_SOURCE = 'apps/desktop/package.json'
 
-export const VERSION_FILES = ['package.json', 'apps/desktop/package.json', 'apps/core/package.json'] as const
+export const VERSION_FILES = [
+  'package.json',
+  'apps/desktop/package.json',
+  'apps/desktop/nsh.json',
+  'apps/core/package.json',
+] as const
 
 /**
  * 锁文件由包管理器重算、不手改（手写解析等于造第二个事实）。漏掉它的代价实测过：

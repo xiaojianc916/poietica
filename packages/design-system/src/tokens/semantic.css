@@ -1,0 +1,97 @@
+/*
+ * Public semantic mapping.
+ *
+ * Feature code should consume semantic utilities such
+ * as bg-background, text-muted-foreground and border-divider.
+ *
+ * 这一层是对外的工具类词汇表，不是实现：每个键生成一族 Tailwind 类。少数键当前没有消费点
+ * 仍然保留 —— 词汇表缺一角比多一角更难用，删了它下次要用的人只会写一个硬编码值回来。
+ */
+@theme {
+  --color-background: var(--ui-background);
+  --color-foreground: var(--ui-foreground);
+  --color-surface: var(--ui-surface);
+  --color-chrome: var(--ui-chrome);
+  --color-ground: var(--ui-ground);
+  /*
+   * 卡片面与浮层高亮：功能里已经在用 bg-[var(--ui-card)] / bg-[var(--ui-popup-highlight)]，
+   * 收成语义工具类，解析值不变。
+   */
+  --color-card: var(--ui-card);
+  --color-popup-highlight: var(--ui-popup-highlight);
+
+  --color-sidebar: var(--ui-sidebar);
+  --color-sidebar-accent: var(--ui-sidebar-accent);
+  --color-sidebar-accent-foreground: var(--ui-sidebar-accent-foreground);
+
+  --color-tab-active: var(--ui-tab-active);
+  --color-tab-hover: var(--ui-tab-hover);
+  --color-control-hover: var(--ui-control-hover);
+
+  --color-divider: var(--ui-divider);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-input);
+  /* 输入框族的另三支：zcode 的 bg-input / border-input-border / border-input-border-hover。 */
+  --color-input-surface: var(--ui-input-surface);
+  --color-input-border: var(--ui-input-border);
+  --color-input-border-hover: var(--ui-input-border-hover);
+  --color-ring: var(--ui-ring);
+
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-primary-foreground);
+
+  --color-secondary: var(--ui-secondary);
+  --color-secondary-foreground: var(--ui-secondary-foreground);
+
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--ui-muted-foreground);
+  --color-launcher: var(--ui-launcher);
+
+  --color-placeholder: var(--ui-placeholder);
+
+  --color-accent: var(--ui-accent);
+  --color-accent-foreground: var(--ui-accent-foreground);
+
+  --color-popover: var(--ui-popover);
+  --color-popover-foreground: var(--ui-popover-foreground);
+
+  /* 菜单的表面与线：zcode 的 bg-menu / bg-menu-hover / border-popover-border 三支。 */
+  --color-menu: var(--ui-menu);
+  --color-menu-hover: var(--ui-menu-hover);
+  --color-menu-border: var(--ui-menu-border);
+
+  --color-destructive: var(--ui-destructive);
+  --color-destructive-foreground: var(--ui-destructive-foreground);
+
+  --color-warning: var(--ui-warning);
+  --color-warning-foreground: var(--ui-warning-foreground);
+
+  --color-success: var(--ui-success);
+  --color-success-foreground: var(--ui-success-foreground);
+
+  --color-info: var(--ui-info);
+  --color-info-foreground: var(--ui-info-foreground);
+
+  --text-micro: var(--ui-font-size-micro);
+  --text-micro--line-height: 1rem;
+
+  --text-caption: var(--ui-font-size-caption);
+  --text-caption--line-height: 1rem;
+
+  --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
+
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+  --radius-xl: var(--ui-radius-xl);
+  --radius-2xl: var(--ui-radius-2xl);
+
+  --shadow-sm: var(--ui-shadow-sm);
+  --shadow-md: var(--ui-shadow-md);
+  --shadow-lg: var(--ui-shadow-lg);
+  --shadow-xl: var(--ui-shadow-xl);
+
+  --ease-standard: var(--ui-ease-standard);
+  --ease-emphasized: var(--ui-ease-emphasized);
+}

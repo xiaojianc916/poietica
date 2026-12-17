@@ -148,76 +148,70 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
         </View>
       }
     >
-      <>
-        <Each of={COMMAND_ROWS} key={(row) => row.id}>
-          {(row) => {
-            const entry = row()
-            if (entry.kind === 'divider') return <AppMenuSeparator />
-            if (entry.kind === 'zoom') {
-              return <ZoomRow level={zoomLevel} onZoom={(level) => props.runtime.setActiveZoom(level)} />
-            }
-            return (
-              <AppMenuItem disabled testID={`browser-menu-${entry.id}`} spacing={false}>
-                <Text
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontSize: 12,
-                    lineHeight: 16,
-                    numberOfLines: 1,
-                    color: color('foreground'),
-                  }}
-                >
-                  {entry.label ?? ''}
-                </Text>
-                {entry.submenu === true ? (
-                  <Icon name="ChevronRight" color={color('muted-foreground')} size={14} />
-                ) : null}
-              </AppMenuItem>
-            )
-          }}
-        </Each>
-        <AppMenuSeparator />
-        <If
-          when={recent().length > 0}
-          else={
-            <AppMenuItem disabled spacing={false}>
-              <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: color('foreground') }}>
-                没有最近关闭的标签页
-              </Text>
-            </AppMenuItem>
+      <Each of={COMMAND_ROWS} key={(row) => row.id}>
+        {(row) => {
+          const entry = row()
+          if (entry.kind === 'divider') return <AppMenuSeparator />
+          if (entry.kind === 'zoom') {
+            return <ZoomRow level={zoomLevel} onZoom={(level) => props.runtime.setActiveZoom(level)} />
           }
-        >
-          <>
-            <Each of={recent()} key={(item, index) => `${item.url}#${index}`}>
-              {(item, index) => (
-                <AppMenuItem
-                  testID={`browser-reopen-${index()}`}
-                  onSelect={() => {
-                    open.set(false)
-                    props.runtime.reopenClosed(index())
-                  }}
-                >
-                  <Icon name="History" color={color('muted-foreground')} size={14} />
-                  <Text
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      fontSize: 12,
-                      lineHeight: 16,
-                      numberOfLines: 1,
-                      color: color('foreground'),
-                    }}
-                  >
-                    {item().title}
-                  </Text>
-                  <Icon name="ChevronRight" color={color('muted-foreground')} size={14} />
-                </AppMenuItem>
-              )}
-            </Each>
-          </>
-        </If>
-      </>
+          return (
+            <AppMenuItem disabled testID={`browser-menu-${entry.id}`} spacing={false}>
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  numberOfLines: 1,
+                  color: color('foreground'),
+                }}
+              >
+                {entry.label ?? ''}
+              </Text>
+              {entry.submenu === true ? <Icon name="ChevronRight" color={color('muted-foreground')} size={14} /> : null}
+            </AppMenuItem>
+          )
+        }}
+      </Each>
+      <AppMenuSeparator />
+      <If
+        when={recent().length > 0}
+        else={
+          <AppMenuItem disabled spacing={false}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+              没有最近关闭的标签页
+            </Text>
+          </AppMenuItem>
+        }
+      >
+        <Each of={recent()} key={(item, index) => `${item.url}#${index}`}>
+          {(item, index) => (
+            <AppMenuItem
+              testID={`browser-reopen-${index()}`}
+              onSelect={() => {
+                open.set(false)
+                props.runtime.reopenClosed(index())
+              }}
+            >
+              <Icon name="History" color={color('muted-foreground')} size={14} />
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  numberOfLines: 1,
+                  color: color('foreground'),
+                }}
+              >
+                {item().title}
+              </Text>
+              <Icon name="ChevronRight" color={color('muted-foreground')} size={14} />
+            </AppMenuItem>
+          )}
+        </Each>
+      </If>
     </AppMenu>
   )
 }

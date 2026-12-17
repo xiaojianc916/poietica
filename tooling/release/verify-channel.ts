@@ -1,18 +1,20 @@
 #!/usr/bin/env bun
 /**
  * 按客户端真正会去访问的那条地址，验证刚发布的版本已经出现在更新通道上：
- * electron-updater 拉的是仓库 latest release 上的 latest.yml，就查那一个地址与它指向的资产，
- * 验的是「用户机器上会发生的事」。
+ * nsh/updater（updater.github）拉的是仓库 latest release 上的 latest.json，就查那一个地址与它
+ * 指向的 Windows 归档，验的是「用户机器上会发生的事」。
  *
  * 用法：bun run verify:channel <tag>
  */
 
 import process from 'node:process'
 
+import { type UpdaterManifest, WINDOWS_PLATFORM } from './latest-json'
 import { REPO_BASE } from './version'
 
 const ATTEMPTS = 18
 const RETRY_MS = 5_000
+const APP_ID = 'com.poietica.Poietica'
 
 /**
  * 本仓的 bun preset 不带 DOM lib，全局 `Response` 成员是残缺的（没有 ok / status / text）；
@@ -24,24 +26,26 @@ type HttpResponse = {
   text(): Promise<string>
 }
 
-/** electron-updater 认的 latest.yml：一个版本、一个路径、一份 sha512。 */
-export type Manifest = {
-  readonly version?: string
-  readonly path?: string
-  readonly sha512?: string
-  readonly files?: ReadonlyArray<{ readonly url?: string; readonly sha512?: string }>
-}
+/** nsh 的 latest.json：应用 id、版本，以及每个平台的归档地址、sha256 与体积。 */
+export type Manifest = UpdaterManifest
 
 export function channelFault(manifest: Manifest, tag: string): string | null {
   const version = tag.replace(/^v/, '')
   if (manifest.version !== version) {
     return `the published manifest is ${manifest.version}, expected ${version}`
   }
-  if (!manifest.path || !manifest.sha512) {
-    return 'the published manifest has no installer or no sha512'
+  if (manifest.id !== APP_ID) {
+    return `the published manifest is for ${manifest.id}, expected ${APP_ID}`
   }
-  if (!manifest.path.endsWith('-setup.exe')) {
-    return `the published installer is not an NSIS setup: ${manifest.path}`
+  const entry = manifest.platforms?.[WINDOWS_PLATFORM]
+  if (!entry?.url || !entry.sha256 || !Number.isInteger(entry.size) || (entry.size ?? 0) <= 0) {
+    return `the published manifest has no complete ${WINDOWS_PLATFORM} archive entry`
+  }
+  if (!entry.url.includes(`/releases/download/${tag}/`)) {
+    return `the published archive does not point at ${tag}: ${entry.url}`
+  }
+  if (!entry.url.endsWith('.zip')) {
+    return `the published archive is not a Windows zip: ${entry.url}`
   }
   return null
 }
@@ -70,18 +74,13 @@ async function verify(endpoint: string, tag: string): Promise<Manifest> {
       if (!response.ok) {
         throw new Error(`${endpoint} 返回了 ${response.status}`)
       }
-      const manifest = Bun.YAML.parse(await response.text()) as Manifest
+      const manifest = JSON.parse(await response.text()) as Manifest
       const fault = channelFault(manifest, tag)
       if (fault) {
         throw new Error(fault)
       }
-      const url = `${REPO_BASE}/releases/download/${tag}/${encodeURIComponent(manifest.path ?? '')}`
+      const url = manifest.platforms?.[WINDOWS_PLATFORM]?.url ?? ''
       await requireAsset(url)
-      /*
-       * 差分下载的那一份块索引。缺了它客户端不会报错 —— 它会安静地退回整包下载，
-       * 每次更新重下上百 MB。静默的降级只能靠这里挡住。
-       */
-      await requireAsset(`${url}.blockmap`)
       return manifest
     } catch (error) {
       lastError = error
@@ -98,10 +97,11 @@ async function main(): Promise<void> {
   if (!tag) {
     throw new Error('用法：bun run verify:channel <tag>')
   }
-  /* electron-updater 的默认检查地址就是仓库 latest release 上的 latest.yml。 */
-  const endpoint = `${REPO_BASE}/releases/latest/download/latest.yml`
+  /* nsh/updater 的 github 默认检查地址就是仓库 latest release 上的 latest.json。 */
+  const endpoint = `${REPO_BASE}/releases/latest/download/latest.json`
   const manifest = await verify(endpoint, tag)
-  console.log(`更新通道正常：${manifest.version}（${manifest.path}）`)
+  const url = manifest.platforms?.[WINDOWS_PLATFORM]?.url ?? ''
+  console.log(`更新通道正常：${manifest.version}（${url.split('/').at(-1) ?? url}）`)
 }
 
 if (import.meta.main) {

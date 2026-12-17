@@ -23,12 +23,15 @@ export interface ReplyActionHostProps {
 
 export function ReplyActionHost(props: ReplyActionHostProps) {
   const hovering = signal(false)
-  const visible = (): boolean => props.latest() || hovering()
+  const focused = signal(false)
+  const visible = (): boolean => props.latest() || hovering() || focused()
   return (
     <View
       testID={`turn-end-${props.plan().turn}`}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
       style={{ minWidth: 0 }}
     >
       {props.children()}
@@ -55,6 +58,9 @@ function ReplyActionsRow(props: {
         marginTop: 4,
         opacity: props.visible() ? 1 : 0,
         pointerEvents: props.visible() ? 'auto' : 'none',
+        transitionProperty: 'opacity',
+        transitionDuration: '120ms',
+        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
       <CopyReplyButton text={plan().text} turn={plan().turn} />
@@ -120,6 +126,7 @@ function CopyReplyButton(props: { readonly text: string; readonly turn: number }
     <View
       testID={`reply-copy-${props.turn}`}
       role="button"
+      focusable
       accessibilityLabel={copied() ? '已复制' : '复制回复'}
       onPress={copy}
       onMouseEnter={() => hovering.set(true)}
@@ -149,6 +156,7 @@ function TurnActionButton(props: {
     <View
       testID={props.testID}
       role="button"
+      focusable={!disabled()}
       accessibilityLabel={label()}
       accessibilityState={{ disabled: disabled() }}
       onPress={() => {

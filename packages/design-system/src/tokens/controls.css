@@ -1,0 +1,88 @@
+:root {
+  --ui-control-height-sm: 2rem;
+  --ui-control-height-md: 2.25rem;
+  --ui-control-height-lg: 2.5rem;
+
+  /*
+   * 菜单行不承担触控命中区，比表单控件矮一档。
+   * 34 = DeepSeek Harness .item 的 min-height（正本 Menu.module.css，装机版本 2026-10-01）。
+   */
+  --ui-menu-row-height: 34px;
+
+  /*
+   * 图标档位只声明 16 这一档。
+   *
+   * 本仓图标一律是 24 网格描边字形，渲染到边长 S 时，网格一格占
+   *
+   *     (S / 24) × dpr = (S / 24) × 1.5 = S / 16   个设备像素
+   *
+   * 要让字形的每条边落在设备像素边界上，S / 16 必须是整数 —— 站得住的只有 16 与 32。
+   * 20px 一格占 1.25 个设备像素，24px 占 1.5 个，从定义上就画不清楚。
+   *
+   * S = 16 是最优解：一格恰好一个设备像素，24 网格与设备栅格严格 1:1。
+   * 32 同样合法，出现消费点时再补，不预存空档。
+   */
+  --ui-icon-size-sm: 16px;
+
+  /*
+   * 描边宽度，单位是网格格数。
+   *
+   * 承上：S = 16 时一格 = 一个设备像素，所以描边格数就是设备像素数，必须取整数。
+   * 图标库的作者值是 1.5 格 —— 在 dpr 1.5 下解出 1.5 个设备像素，半个像素只能以
+   * 50% 覆盖率画成灰边，这是全站发虚的直接成因。
+   *
+   * 2 也是 Lucide / Feather / Tabler / Heroicons outline 的作者值，原因相同。
+   * CSS 的 stroke-width 优先级高于 SVG 表现属性，所以一条声明即可统一全部。
+   */
+  --ui-icon-stroke: 2;
+
+  /*
+   * 当前语境的图标档位。容器改这一个变量，档位就整片跟着走 —— 尺寸是语境的属性，
+   * 不是每个调用点各自的口味。
+   */
+  --ui-icon: var(--ui-icon-size-sm);
+  /*
+   * 发丝线 1 CSS 像素。Chromium 会把 1px 边框吸附到设备像素边界；写 calc(1px / dpr)
+   * 得到 0.8px 这类值，反而强制它渲染一条跨两列的半透明线 —— 那是发虚的成因而非解法。
+   * Windows 原生控件的分隔线同样是 1 DIP。
+   */
+  --ui-hairline: 1px;
+
+  --ui-region-divider-width: 1px;
+  --ui-focus-ring-width: 2px;
+  --ui-focus-ring-offset: 2px;
+}
+
+/*
+ * 图标的默认几何，特异性为 0，且只当「默认」（@layer base，Q53 裁决）：svg 上的
+ * size-* 等工具类能赢过它；组件 CSS 的类规则（无层）仍然压得过它，改图标尺寸走
+ * 组件 CSS 或容器上的 --ui-icon。
+ *
+ * display: block 是必需的：inline 的 svg 参与行盒基线对齐，而本仓存在 19.5px 这类非整数行高，
+ * 基线会把图标的 y 推到半个设备像素上。
+ *
+ * 自绘图形（如 restore-spinner）在自己的类规则里声明 stroke-width，不受这里影响 —— 线宽属于它自己的几何。
+ */
+@layer base {
+  :where(svg) {
+    display: block;
+    flex: none;
+    inline-size: var(--ui-icon);
+    block-size: var(--ui-icon);
+    stroke-width: var(--ui-icon-stroke);
+  }
+}
+
+/*
+ * 文件类型图标换成 img 之后要自己拿尺寸：:where(svg) 管不到它，而 img 默认按固有尺寸铺开。
+ * 盒子与字形同一条 --ui-icon；尺寸类不收 className（工具类会被这条压住，见 file-type-mark.tsx）。
+ */
+@layer base {
+  :where(img[data-file-mark]) {
+    display: block;
+    flex: none;
+    inline-size: var(--ui-icon);
+    block-size: var(--ui-icon);
+    object-fit: contain;
+  }
+}

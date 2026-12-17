@@ -28,3 +28,16 @@ test('general sections', async () => {
   await app.waitUntil(() => app.texts().join(' | ').includes('Python 安装成功'), { timeout: 5000 })
   expect(app.texts().join(' | ')).toContain('已就绪（Python 3.15.2）')
 }, 60_000)
+
+test('python busy spinner rotates', async () => {
+  const app = await open('./src/spikes/sections-app.tsx')
+  await app.setViewport(760, 800)
+  await app.waitUntil(() => app.texts().some((text) => text.includes('Python 内核')), { timeout: 10000 })
+  await app.press('id:fixture-python-busy')
+  await app.waitUntil(() => app.texts().some((text) => text.includes('下载中')), { timeout: 5000 })
+  await app.wait(300)
+  const before = await app.screenshot('.artifacts/pixel/nsh-python-busy-a.png')
+  await app.wait(450)
+  const after = await app.screenshot('.artifacts/pixel/nsh-python-busy-b.png')
+  expect(Array.from(before).join(',')).not.toBe(Array.from(after).join(','))
+}, 60_000)

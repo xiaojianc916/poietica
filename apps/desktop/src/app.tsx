@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, Banner, ConfirmDialog, color, Icon } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, Banner, ConfirmDialog, color, Icon, Spinner } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui-nsh/tool-card'
@@ -168,11 +168,58 @@ export function PoieticaApp() {
   let settledRunning = false
   effect(() => {
     const running = data.session()?.running() ?? false
+    const threadId = data.activeThreadId()
     const notify = data.preferences()?.general.notifyOnCompletion === true
     if (settledRunning && !running && notify) {
-      void Notifications.show({ id: 'turn-done', title: 'Poietica', body: '这一轮已经完成' }).catch(() => undefined)
+      const id = threadId === null ? 'turn-done' : `thread:${threadId}`
+      void Notifications.show({ id, title: 'Poietica', body: '这一轮已经完成' }).catch(() => undefined)
     }
     settledRunning = running
+  })
+
+  /* 框定时任务的「需要你来看」：标题与正文由 Core 定，点通知回到对应对话。 */
+  effect(() => {
+    const off = data.core.on('automations.attention', (params) => {
+      const attention = params as {
+        readonly runId?: string
+        readonly threadId?: string | null
+        readonly title?: string
+        readonly body?: string
+      }
+      if (typeof attention.title !== 'string') return
+      const id = `automation:${attention.threadId ?? ''}:${attention.runId ?? ''}`
+      void Notifications.show({
+        id,
+        title: attention.title,
+        body: typeof attention.body === 'string' ? attention.body : '',
+      }).catch(() => undefined)
+    })
+    return off
+  })
+
+  /* 斜杠命令输出：每条会话的最近一条输出，序号变了亮一次横幅。 */
+  let outputSession: ThreadSession | null = null
+  let lastOutputSeq = 0
+  effect(() => {
+    const session = data.session()
+    if (session !== outputSession) {
+      outputSession = session
+      lastOutputSeq = 0
+    }
+    const output = session?.commandOutput() ?? null
+    if (output === null || output.seq === lastOutputSeq) return
+    lastOutputSeq = output.seq
+    data.announceCommandOutput(output)
+  })
+
+  effect(() => {
+    const off = Notifications.on('press', (press) => {
+      const at = press.id.indexOf('thread:')
+      if (at === -1) return
+      const threadId = press.id.slice(at + 'thread:'.length)
+      if (threadId !== '') void data.openThread(threadId)
+    })
+    return off
   })
 
   return (
@@ -192,7 +239,7 @@ export function PoieticaApp() {
               pages={SETTINGS_PAGES}
               groups={SETTINGS_GROUPS}
               activeId={data.settingsPage()}
-              onSelect={(pageId) => openSettingsPage(data, pageId)}
+              onSelect={(pageId) => data.openSettingsPage(pageId)}
               onBack={() => data.navigate('home')}
             />
           ) : (
@@ -277,13 +324,45 @@ export function PoieticaApp() {
         {(notice) => (
           <Banner
             text={() => notice().text}
-            tone={() => notice().tone}
+            tone={() => {
+              const tone = notice().tone
+              return tone === 'success' || tone === 'error' ? tone : undefined
+            }}
+            icon={() => {
+              const tone = notice().tone
+              if (tone === 'warning') return 'TriangleAlert'
+              if (tone === 'info') return 'Info'
+              return undefined
+            }}
+            actions={() =>
+              (notice().actions ?? []).map((action) => ({
+                label: action.label,
+                onClick: () => {
+                  if (data.notice()?.id === notice().id) data.notice.set(null)
+                  action.run()
+                },
+              }))
+            }
+            holdMs={() => notice().holdMs}
             onDone={() => {
               if (data.notice()?.id === notice().id) data.notice.set(null)
             }}
           />
         )}
       </If>
+      <ConfirmDialog
+        open={data.pendingShareThreadId() !== null}
+        testID="share-thread-dialog"
+        title="分享这条对话？"
+        description="会把这条对话加密上传，生成一条链接并复制到剪贴板。拿到链接的人都能打开它。"
+        confirmLabel="生成并复制链接"
+        onClose={() => data.pendingShareThreadId.set(null)}
+        onConfirm={() => {
+          const threadId = data.pendingShareThreadId()
+          data.pendingShareThreadId.set(null)
+          if (threadId !== null) void data.shareThread(threadId)
+        }}
+      />
       <ConfirmDialog
         open={pendingRestart()}
         testID="restart-update-dialog"
@@ -332,15 +411,7 @@ export function PoieticaApp() {
 /** 主区的面：对话优先；其余按侧栏选中的功能页。 */
 /** 切设置页：先把该页的会话挂起来（各页只在自己被打开时读数据）。 */
 function openSettingsPage(data: AppData, pageId: string): void {
-  data.settingsPage.set(pageId)
-  if (pageId === 'usage.overview') data.ensureUsage()
-  if (pageId.startsWith('agent-settings.')) data.ensureAgentSettings()
-  if (pageId === 'conversation.archived') data.ensureArchived()
-  if (pageId === 'extensions.skills') data.ensureSkills()
-  if (pageId === 'extensions.mcp') data.ensureMcp()
-  if (pageId === 'workbuddy.accounts') data.ensureWorkBuddy()
-  if (pageId === 'policy.grants') data.ensurePolicyGrants()
-  if (pageId === 'platform.storage') data.ensureStorage()
+  data.openSettingsPage(pageId)
 }
 
 /** 快捷键命令 → 外壳动作。命令表里没有落点的 id 返回 undefined，不 bind。 */
@@ -535,6 +606,7 @@ function intelligentUiRenderer(data: AppData, threadId: string): ToolCardRendere
           saveState: (target: string, callId: string, title: string, state: IntelligentUiState) =>
             data.intelligentUiSaveState(target, callId, title, state),
           exportHtml: (input: StandaloneInput) => data.intelligentUiExport(input),
+          copyImage: (rect) => data.intelligentUiCopyImage(rect),
           showInFolder: (path: string) => data.intelligentUiShowInFolder(path),
           banner: (banner: CardBanner) =>
             data.notify(
@@ -570,6 +642,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       pinned={thread?.pinned === true}
       sessionId={thread?.sessionId ?? null}
       renameRequest={() => data.renameRequest()}
+      titling={() => data.titlingThreadId() === data.activeThreadId()}
       focusRequest={() => data.composerFocus()}
       onOpenSubagent={(subagent) => data.openSubagent(subagent)}
       git={() => {
@@ -592,7 +665,10 @@ function threadOf(data: AppData, session: ThreadSession) {
       onRewrite={(turn) => void data.rewriteThread(turn)}
       onRetry={() => data.retryActiveThread()}
       toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, session.threadId))}
-      onSubmit={(text, skills) => void data.sendToActiveThread(text, skills)}
+      slashCommands={() => data.threadSlashCommands()}
+      contextOpenRequest={() => data.contextOpenRequest()}
+      controlsOpenRequest={() => data.controlsOpenRequest()}
+      onSubmit={(text, skills) => data.submitActive(text, skills)}
       attachments={() => data.activeAttachments()}
       onAddAttachments={() => void data.addActiveAttachments()}
       onRemoveAttachment={(attachmentId) => {
@@ -643,7 +719,12 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
     id: tab.id,
     title: tab.title,
     icon: 'Globe',
-    iconNode: () => <Icon name={tab.loading ? 'LoaderCircle' : 'Globe'} color={color('foreground')} size={16} />,
+    iconNode: () =>
+      tab.loading ? (
+        <Spinner size={16} color={color('foreground')} />
+      ) : (
+        <Icon name="Globe" color={color('foreground')} size={16} />
+      ),
   }))
 }
 
@@ -801,7 +882,11 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
   if (panel === 'auxiliary') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <AuxiliaryChatPanel session={data.session()} />
+        <AuxiliaryChatPanel
+          session={data.session()}
+          side={data.side}
+          onInsert={(threadId, text) => data.insertDraft(threadId, text)}
+        />
       </View>
     )
   }
@@ -1033,6 +1118,8 @@ function homeOf(data: AppData) {
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}
       controls={() => data.draftControls()}
       controlsPending={() => data.draftControlsPending()}
+      slashCommands={() => data.homeSlashCommands()}
+      controlsOpenRequest={() => data.controlsOpenRequest()}
       branch={() => data.branch()}
       branches={() => data.branches()}
       skills={() => data.paletteSkills()}
@@ -1049,7 +1136,7 @@ function homeOf(data: AppData) {
       onSelectBranch={(branch) => void data.switchBranch(branch)}
       onCreateBranch={(branch) => void data.createBranch(branch)}
       onOpenSettings={() => data.navigate('settings')}
-      onSend={(text, skills) => void data.startThread(text, skills)}
+      onSend={(text, skills) => data.submitHome(text, skills)}
       draft={data.homeDraft()}
       draftRevision={() => data.draftRevision()}
       onDraftChange={(text) => data.setHomeDraft(text)}

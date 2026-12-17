@@ -1,6 +1,7 @@
 import { AppDialog, color, Icon, points, Switch as SettingSwitch } from '@poietica/design-system/nsh'
-import { colorScheme, effect, type JSX, Scroll, signal, Text, View, WebView, type WebViewRef } from 'nsh'
+import { colorScheme, effect, type JSX, Scroll, signal, Text, View, type ViewRef, WebView, type WebViewRef } from 'nsh'
 import { Input, Slider } from 'nsh/base'
+import { Window } from 'nsh/desktop'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
 import {
   type FrameMessage,
@@ -14,6 +15,7 @@ import {
   viewDraftOf,
   viewTitleOf,
 } from './bridge'
+import type { CaptureRect } from './capture'
 import type { StandaloneInput } from './export'
 import { createRecentCache, HEIGHT_CACHE_LIMIT } from './height-cache'
 import {
@@ -33,7 +35,8 @@ import { librariesUsedBy } from './vendor-utils'
  * 对话内智能界面卡片（nsh 版）：WebView 装外壳页（shellHtml），界面 HTML 写进同一文档，
  * 小桥（window.poietica）在闭包里；宿主与外壳之间走 WebView 字符串消息，外壳每条消息包 token。
  * 功能对齐 Electron 版：参数流式预览 → 定稿成真界面、高度跟随、调整面板、展开对话框、导出 HTML、
- * 状态经 intelligentUi.getState / setState 回写。桌面端截图复制（copyImage）在 nsh 尚无截图 API，暂不提供。
+ * 状态经 intelligentUi.getState / setState 回写。桌面端「复制为图片」经 poietica-native 截主窗口里界面那
+ * 一块的像素，再写系统剪贴板；展开对话框的表头工具条与行内工具条是同一份按钮。
  */
 
 export interface IntelligentUiRowView {
@@ -61,6 +64,7 @@ export interface IntelligentUiDeps {
   readonly loadState: (threadId: string, callId: string) => Promise<IntelligentUiState | null>
   readonly saveState: (threadId: string, callId: string, title: string, state: IntelligentUiState) => Promise<void>
   readonly exportHtml: (input: StandaloneInput) => Promise<string | null>
+  readonly copyImage: (rect: CaptureRect) => Promise<void>
   readonly showInFolder: (path: string) => void
   readonly banner: (banner: CardBanner) => void
   readonly bannerError: (cause: unknown, title: string) => void
@@ -463,9 +467,22 @@ function parseShellMessage(raw: string, token: string): FrameMessage | null {
   return parseFrameMessage(bag.message)
 }
 
+function waitFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+}
+
+/** 等界面真的画过一帧再截图（原版 painted 的两次帧等待）。 */
+async function painted(): Promise<void> {
+  await waitFrame()
+  await waitFrame()
+}
+
 function FrameViewport(props: {
   readonly shell: string
   readonly bindRef: (ref: WebViewRef | null) => void
+  readonly bindViewport: (ref: ViewRef | null) => void
   readonly wide: () => boolean
   readonly height: () => number
   readonly scale: () => number
@@ -477,6 +494,7 @@ function FrameViewport(props: {
 }) {
   return (
     <View
+      ref={(node) => props.bindViewport(node ?? null)}
       onLayout={(event) => props.onWidth(event.bounds.size.width)}
       style={{
         position: 'relative',
@@ -509,11 +527,14 @@ function FrameTools(props: {
   readonly hovered: () => boolean
   readonly tweaking: () => boolean
   readonly groupCount: () => number
+  readonly capturing: () => boolean
+  readonly placement?: 'row' | 'header'
   readonly onToggleTweak: () => void
+  readonly onCopy: () => void
   readonly onExport: () => void
   readonly onExpand?: () => void
 }) {
-  const lit = (): boolean => props.hovered() || props.tweaking()
+  const lit = (): boolean => props.placement === 'header' || props.hovered() || props.tweaking()
   return (
     <View
       testID="intelligent-ui-tools"
@@ -522,9 +543,9 @@ function FrameTools(props: {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 2,
+        gap: props.placement === 'header' ? 4 : 2,
         opacity: lit() ? 1 : 0,
-        pointerEvents: lit() ? 'auto' : 'none',
+        pointerEvents: props.capturing() ? 'none' : lit() ? 'auto' : 'none',
       }}
     >
       <If when={props.groupCount() > 0}>
@@ -536,6 +557,7 @@ function FrameTools(props: {
           onPress={props.onToggleTweak}
         />
       </If>
+      <ShellIconButton testID="intelligent-ui-copy" label="复制为图片" icon="Image" onPress={props.onCopy} />
       <ShellIconButton testID="intelligent-ui-export" label="导出 HTML" icon="Download" onPress={props.onExport} />
       <If when={props.onExpand !== undefined}>
         <ShellIconButton
@@ -557,8 +579,10 @@ function InlineFrameBar(props: {
   readonly toolsVisible: () => boolean
   readonly hovered: () => boolean
   readonly tweaking: () => boolean
+  readonly capturing: () => boolean
   readonly groupCount: () => number
   readonly onToggleTweak: () => void
+  readonly onCopy: () => void
   readonly onExport: () => void
   readonly onExpand?: () => void
 }) {
@@ -573,7 +597,9 @@ function InlineFrameBar(props: {
           hovered={props.hovered}
           tweaking={props.tweaking}
           groupCount={props.groupCount}
+          capturing={props.capturing}
           onToggleTweak={props.onToggleTweak}
+          onCopy={props.onCopy}
           onExport={props.onExport}
           {...(props.onExpand === undefined ? {} : { onExpand: props.onExpand })}
         />
@@ -618,6 +644,7 @@ function ExpandedDialog(props: {
   readonly setExpanded: (open: boolean) => void
   readonly titles: () => string
   readonly inner: () => JSX.Element
+  readonly tools: () => JSX.Element | null
 }) {
   return (
     <AppDialog
@@ -625,7 +652,8 @@ function ExpandedDialog(props: {
       open={props.expanded()}
       onOpenChange={(event) => props.setExpanded(event.open)}
       headerTitle={props.titles()}
-      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%' }}
+      headerExtra={props.tools}
+      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: color('cp-ground') }}
     >
       <Scroll style={{ flexGrow: 1, minHeight: 0 }}>
         <If when={props.expanded()}>{props.inner()}</If>
@@ -641,7 +669,28 @@ interface HtmlFrameProps {
   readonly stateKey: string
   readonly mode: 'inline' | 'expanded'
   readonly onExpand?: () => void
+  readonly onTools?: (tools: JSX.Element | null) => void
   readonly onEscape?: () => void
+}
+
+async function measuredCaptureRect(ref: ViewRef): Promise<CaptureRect | null> {
+  const measured = await ref.measure()
+  if (measured === null) return null
+  const rect = {
+    x: measured.pagePosition.x,
+    y: measured.pagePosition.y,
+    width: measured.bounds.size.width,
+    height: measured.bounds.size.height,
+  }
+  return rect.width < 1 || rect.height < 1 ? null : rect
+}
+
+function captureClipped(rect: CaptureRect): boolean {
+  const content = Window.get('main')?.state()?.contentBounds.size
+  return (
+    content !== undefined &&
+    (rect.x < 0 || rect.y < 0 || rect.x + rect.width > content.width || rect.y + rect.height > content.height)
+  )
 }
 
 function HtmlFrame(props: HtmlFrameProps) {
@@ -659,9 +708,11 @@ function HtmlFrame(props: HtmlFrameProps) {
   const ask = signal<FrameAsk | null>(null)
   const groups = signal<readonly TweakGroup[]>([])
   const tweaking = signal(false)
+  const capturing = signal(false)
   const hovered = signal(false)
   const stageWidth = signal(0)
   const webview = signal<WebViewRef | null>(null)
+  const viewportRef = signal<ViewRef | null>(null)
 
   const liveOf = () => props.row().state === 'done'
   const streamingOf = () => props.row().inputPending === true
@@ -765,6 +816,54 @@ function HtmlFrame(props: HtmlFrameProps) {
     }
   }
 
+  const copyImage = async (): Promise<void> => {
+    if (!liveReady() || capturing()) return
+    const ref = viewportRef()
+    if (ref === null) return
+    capturing.set(true)
+    try {
+      await painted()
+      const rect = await measuredCaptureRect(ref)
+      if (rect === null) {
+        props.deps.bannerError('界面不在窗口的可见区域里', '没能复制为图片')
+        return
+      }
+      const clipped = captureClipped(rect)
+      await props.deps.copyImage(rect)
+      props.deps.banner({
+        severity: 'success',
+        title: '已复制为图片',
+        ...(clipped ? { detail: '界面比窗口大，只截了窗口里看得见的那一部分' } : {}),
+      })
+    } catch (cause) {
+      props.deps.bannerError(cause, '没能复制为图片')
+    } finally {
+      capturing.set(false)
+    }
+  }
+
+  effect(() => {
+    if (props.mode !== 'expanded' || props.onTools === undefined) return
+    const onTools = props.onTools
+    if (!liveReady()) {
+      onTools(null)
+      return () => onTools(null)
+    }
+    onTools(
+      <FrameTools
+        placement="header"
+        hovered={() => true}
+        tweaking={tweaking}
+        groupCount={() => groups().length}
+        capturing={capturing}
+        onToggleTweak={() => tweaking.set(!tweaking())}
+        onCopy={() => void copyImage()}
+        onExport={() => void exportCurrent()}
+      />,
+    )
+    return () => onTools(null)
+  })
+
   return (
     <View
       testID={props.mode === 'inline' ? 'intelligent-ui' : 'intelligent-ui-expanded'}
@@ -775,6 +874,7 @@ function HtmlFrame(props: HtmlFrameProps) {
       <FrameViewport
         shell={shell}
         bindRef={(ref) => webview.set(ref)}
+        bindViewport={(ref) => viewportRef.set(ref)}
         wide={() => viewOf().wide}
         height={frameHeight}
         scale={scale}
@@ -799,8 +899,10 @@ function HtmlFrame(props: HtmlFrameProps) {
           toolsVisible={liveReady}
           hovered={hovered}
           tweaking={tweaking}
+          capturing={capturing}
           groupCount={() => groups().length}
           onToggleTweak={() => tweaking.set(!tweaking())}
+          onCopy={() => void copyImage()}
           onExport={() => void exportCurrent()}
           {...(props.onExpand === undefined ? {} : { onExpand: props.onExpand })}
         />
@@ -830,6 +932,7 @@ function HtmlFrame(props: HtmlFrameProps) {
 function HtmlCard(props: IntelligentUiCardProps) {
   const expanded = signal(false)
   const placeholderHeight = signal<number | null>(null)
+  const headerTools = signal<JSX.Element | null>(null)
   const callId = props.row().toolCallId
   const stateKey = `${props.threadId}\u0000${callId}`
   const titles = () => viewTitleOf(props.row().input)
@@ -841,6 +944,7 @@ function HtmlCard(props: IntelligentUiCardProps) {
       deps={props.deps}
       stateKey={`${stateKey}\u0000expanded`}
       mode="expanded"
+      onTools={(tools) => headerTools.set(tools)}
       onEscape={() => expanded.set(false)}
     />
   )
@@ -867,7 +971,13 @@ function HtmlCard(props: IntelligentUiCardProps) {
           onCollapse={() => expanded.set(false)}
         />
       </If>
-      <ExpandedDialog expanded={expanded} setExpanded={(open) => expanded.set(open)} titles={titles} inner={inner} />
+      <ExpandedDialog
+        expanded={expanded}
+        setExpanded={(open) => expanded.set(open)}
+        titles={titles}
+        inner={inner}
+        tools={() => headerTools()}
+      />
     </>
   )
 }

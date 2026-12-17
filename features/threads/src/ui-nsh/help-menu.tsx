@@ -1,4 +1,13 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, BrandMark, color, Icon, points } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  BrandMark,
+  color,
+  Icon,
+  points,
+  Spinner,
+} from '@poietica/design-system/nsh'
 import { signal, Text, View } from 'nsh'
 
 /*
@@ -112,7 +121,7 @@ export function HelpMenu(props: HelpMenuProps) {
         </Text>
         <View style={{ flex: 1 }} />
         <If when={props.updatePhase() === 'checking'}>
-          <Icon name="LoaderCircle" color={color('muted-foreground')} />
+          <Spinner size={16} color={color('muted-foreground')} />
         </If>
       </AppMenuItem>
 

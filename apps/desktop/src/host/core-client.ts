@@ -1,12 +1,14 @@
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
-import { type Signal, signal } from 'nsh'
+import { appInfo, type Signal, signal } from 'nsh'
 import path from 'path'
-import { NativeShell } from 'poietica-native'
+import { NativeShell, NativeStorage } from 'poietica-native'
 import type { Logger } from './log'
 import { spawnCore } from './platform'
 import { dpapiCipher } from './secret-cipher'
 import { stdinSlices } from './stdin-slices'
+import { HostStorage, type StorageClearKind } from './storage'
+import { nativeStorageBackend } from './storage-native'
 
 /*
  * Core 客户端：nsh 外壳 ↔ poietica-core.exe 的 stdio JSON-RPC。
@@ -61,7 +63,9 @@ export class CoreClient {
   readonly #keymap: Record<string, string | null> = {}
   readonly #hostFile: string
   readonly #vault: SecretVault
+  readonly #storage: HostStorage
   #saveTimer: ReturnType<typeof setTimeout> | undefined
+  #budgetTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
   #closed = false
@@ -73,14 +77,22 @@ export class CoreClient {
     this.status = signal<CoreStatus>('starting')
     this.version = signal('')
     this.attempt = signal(0)
-    this.#dataRoot = options.dataRoot ?? `${process.dataDir}\\core-data`
-    const root = path.dirname(this.#dataRoot)
+    /* nsh.json 的 dataDir 指向旧 Electron 的 %APPDATA%\Poietica：Core 的 DataLayout 根、
+     * Host 状态文件与旧库/omp 会话共用同一数据根。 */
+    this.#dataRoot = options.dataRoot ?? process.dataDir ?? fallbackDataRoot()
+    const root = this.#dataRoot
     this.#hostFile = path.join(root, 'host.json')
     this.#log = options.log
     this.#vault = createSecretVault({
       file: path.join(root, 'secrets', 'vault.json'),
       cipher: dpapiCipher,
       logger: options.log,
+    })
+    this.#storage = new HostStorage({
+      dataRoot: this.#dataRoot,
+      webviewDir: webviewDirOf(),
+      log: options.log,
+      backend: nativeStorageBackend,
     })
   }
 
@@ -99,12 +111,14 @@ export class CoreClient {
     await mkdir(this.#dataRoot, { recursive: true })
     await this.#loadHostState()
     this.#spawn()
+    this.#scheduleBudgets()
   }
 
   dispose(): void {
     this.#closed = true
     if (this.#retry !== undefined) clearTimeout(this.#retry)
     if (this.#saveTimer !== undefined) clearTimeout(this.#saveTimer)
+    if (this.#budgetTimer !== undefined) clearTimeout(this.#budgetTimer)
     void this.#saveHostState()
     this.#child?.kill()
     for (const pending of this.#pending.values()) {
@@ -124,9 +138,9 @@ export class CoreClient {
   }
 
   request<T>(method: string, params: unknown = {}): Promise<T> {
-    /* 宿主自有方法（偏好、界面记忆）不进 Core：Electron 主进程那一半在这里补上。 */
+    /* 宿主自有方法（偏好、界面记忆、存储页）不进 Core：Electron 主进程那一半在这里补上。 */
     const local = this.#localRequest(method, params)
-    if (local !== undefined) return Promise.resolve(local as T)
+    if (local !== undefined) return Promise.resolve(local) as Promise<T>
     if (this.#closed) return Promise.reject(new Error('core client disposed'))
     const child = this.#child
     if (child === undefined) return Promise.reject(new Error('core is not running'))
@@ -209,6 +223,15 @@ export class CoreClient {
         this.#emitLocal('keymap.changed', { overrides: this.#keymap })
         return { overrides: this.#keymap }
       }
+      case 'storage.usage':
+        return this.#storage.report({ refresh: fieldOf(params, 'refresh') === true })
+      case 'storage.clear':
+        return this.#storage.clear(storageClearKindOf(fieldOf(params, 'target')))
+      case 'storage.openDataFolder':
+        return this.#storage.openDataFolder()
+      case 'side.subscribe':
+      case 'side.unsubscribe':
+        return {}
       default:
         return undefined
     }
@@ -283,6 +306,21 @@ export class CoreClient {
 
   #emitLocal(method: string, params: unknown): void {
     for (const listener of this.#listeners.get(method) ?? []) listener(params)
+  }
+
+  /* 缓存预算（storage-budget.ts）：启动一分钟后量一次，超出预算清掉，不与首屏抢 I/O。 */
+  #scheduleBudgets(): void {
+    if (this.#budgetTimer !== undefined) return
+    this.#budgetTimer = setTimeout(() => {
+      this.#budgetTimer = undefined
+      if (this.#closed) return
+      void this.#storage
+        .enforceBudgets()
+        .then((trimmed) => {
+          if (trimmed.length > 0) this.#log.info('chromium caches over budget cleared', { trimmed })
+        })
+        .catch((error: unknown) => this.#log.warn('chromium cache budget failed', { error: String(error) }))
+    }, BUDGET_DELAY_MS)
   }
 
   #spawn(): void {
@@ -439,4 +477,30 @@ function recordOf(value: unknown, key: string): Record<string, unknown> | undefi
 function fieldOf(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') return undefined
   return Reflect.get(value, key)
+}
+
+function storageClearKindOf(value: unknown): StorageClearKind {
+  if (value === 'cache' || value === 'logs' || value === 'browser') return value
+  throw new Error(`unknown storage target: ${String(value)}`)
+}
+
+const BUDGET_DELAY_MS = 60_000
+
+function fallbackDataRoot(): string {
+  const appData = process.env.APPDATA
+  if (appData !== undefined && appData !== '') return path.join(appData, 'Poietica')
+  throw new Error('process.dataDir 和 APPDATA 都不可用，无法确定数据根')
+}
+
+/* nsh 的 WebView2 profile 在 %LOCALAPPDATA%\<app id>\WebView2（cache_dir/<app id>）：由引擎报出，
+ * 不随 dataDir 改名。 */
+function webviewDirOf(): string | null {
+  const profile = NativeStorage.webviewProfileDir()
+  if (profile !== null) return profile
+  const localAppData = process.env.LOCALAPPDATA
+  const appId = appInfo().id
+  if (localAppData !== undefined && localAppData !== '' && appId !== null && appId !== '') {
+    return path.join(localAppData, appId, 'WebView2')
+  }
+  return null
 }

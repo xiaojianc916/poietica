@@ -1,4 +1,4 @@
-import { Button, color, hairline, Icon, SettingsGroup, SettingsRow } from '@poietica/design-system/nsh'
+import { Button, color, hairline, Icon, SettingsGroup, SettingsRow, Spinner } from '@poietica/design-system/nsh'
 import { Animated, createAnimatedValue, Easing, effect, signal, Text, View } from 'nsh'
 
 /*
@@ -19,6 +19,7 @@ export interface PythonStatusView {
 
 export interface PythonCore {
   request<T>(method: string, params?: unknown): Promise<T>
+  on?(method: string, listener: (params: unknown) => void): () => void
 }
 
 export class PythonSession {
@@ -27,15 +28,22 @@ export class PythonSession {
   readonly busy = signal(false)
   readonly installed = signal(false)
   readonly #core: PythonCore
-  #asked = false
+  readonly #unsubscribes: (() => void)[] = []
   #closed = false
 
   constructor(core: PythonCore) {
     this.#core = core
+    if (core.on !== undefined)
+      this.#unsubscribes.push(core.on('python.statusChanged', (next) => this.applyStatus(next)))
   }
 
   dispose(): void {
     this.#closed = true
+    for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
+  }
+
+  applyStatus(next: unknown): void {
+    if (!this.#closed) this.status.set(next as PythonStatusView)
   }
 
   async load(): Promise<void> {
@@ -54,17 +62,10 @@ export class PythonSession {
       /* 装机是后台跑的，这条命令交回时状态已经定局；过程中界面靠按秒重读。 */
       const next = await this.#core.request<PythonStatusView>('python.install')
       if (this.#closed) return
-      this.#asked = true
       this.status.set(next)
-      if (next.state === 'ready') {
-        this.#asked = false
-        this.installed.set(true)
-      }
+      if (next.state === 'ready') this.installed.set(true)
     } catch (error) {
-      if (!this.#closed) {
-        this.#asked = false
-        this.failure.set(messageOf(error))
-      }
+      if (!this.#closed) this.failure.set(messageOf(error))
     } finally {
       if (!this.#closed) this.busy.set(false)
     }
@@ -102,7 +103,7 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
       >
         {working() ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name="LoaderCircle" color={color('muted-foreground')} size={14} />
+            <Spinner size={14} color={color('muted-foreground')} />
             <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
               {session.status()?.state === 'installing' ? '安装中' : '下载中'}
             </Text>

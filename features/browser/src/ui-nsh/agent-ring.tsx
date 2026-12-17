@@ -6,7 +6,7 @@ import { Canvas, type CanvasPaint, colorScheme, effect, reduceMotion, signal } f
  * （照 `ui/browser-panel.css` 的 `[data-browser-agent-ring]::after`）：
  * 底环是主色本体，保证减弱动效时仍看得出「agent 正在用」；两道 conic 渐变分别
  * 2400ms 顺时针与 5600ms 逆时针。色彩用 oklab 在主色与主题底/前景之间混出亮斑。
- * 真实驱动状态由 BrowserRuntime.drivenTabs 注入（relay 附着标签时置位）。
+ * 真实驱动状态由 BrowserRuntime.drivenTabs 注入（当前面板是用户查看器，没有生产置位；预留给未来宿主报告）。
  *
  * nsh 的 Canvas 不把 AnimatedNode 接进 createConicGradient 的角度（JS API 转 float 时成 NaN），
  * 所以这里用 signal 按帧推进角度，让 Canvas 因读到 signal 变化重新录制；环只有三条描边。

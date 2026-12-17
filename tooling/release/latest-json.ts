@@ -1,53 +1,89 @@
 #!/usr/bin/env bun
 /**
- * 把 electron-builder 已产出的 `latest.yml` 补成发布资产（electron-updater 认的就是它，
- * 不再手搓第二份清单 —— 两边不一致，客户端会去拉一个不存在的地址）。做 electron-builder
- * 不做而发布必须有的两件事：校验 latest.yml 指向的正是刚构建的安装包；把 sha512（base64）
- * 换算成十六进制写进 SHA256SUMS.txt 旁边的校验和清单。仓库地址从 electron-builder.yml 的
- * publish 段读，不重复声明。
+ * 用 nsh update-manifest 为刚打好的 Windows 更新归档生成 latest.json 与校验和清单。
+ * nsh 负责写清单（客户端 updater 认的那份）；这里补它不做的两件事：校验清单确实指向刚打出来的
+ * 归档（版本、平台、URL、sha256、体积），以及把整份发布目录逐文件算成 SHA256SUMS.txt。
  *
- *   bun run latest-json <bundleDir> <outDir> <tag>
+ *   bun run latest-json <archive> <outDir> <tag> [previousArchive]
  */
 
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 
 import { REPO_BASE } from './version'
 
-export type UpdaterManifest = {
-  readonly version: string
-  readonly files: ReadonlyArray<{
-    readonly url: string
-    readonly sha512: string
-    readonly size?: number
-  }>
-  readonly path: string
-  readonly sha512: string
-  readonly releaseDate?: string
+export const WINDOWS_PLATFORM = 'windows-x86_64'
+const ROOT = path.resolve(import.meta.dir, '../..')
+const NSH_SCRIPT = path.join(ROOT, 'tooling/nsh/nsh.ts')
+const ENTRY_DIR = path.join(ROOT, 'apps/desktop')
+
+export type UpdaterPlatform = {
+  readonly url?: string
+  readonly sha256?: string
+  readonly size?: number
 }
 
-/** electron-builder 的 latest.yml 必须在、且必须指向这一版。 */
-export function manifestFault(manifest: UpdaterManifest | undefined, tag: string, installer: string): string | null {
+export type UpdaterManifest = {
+  readonly id?: string
+  readonly version?: string
+  readonly platforms?: Readonly<Record<string, UpdaterPlatform>>
+}
+
+export function archiveName(appName: string, version: string): string {
+  return `${appName}-${version}-${WINDOWS_PLATFORM}.zip`
+}
+
+/** 下载地址由仓库基址与 tag 拼出；manifestFault 与发布脚本共用同一条式子。 */
+export function downloadUrl(base: string, tag: string, archive: string): string {
+  return `${base}/releases/download/${tag}/${encodeURIComponent(archive)}`
+}
+
+export function manifestFault(
+  manifest: UpdaterManifest | undefined,
+  input: { readonly tag: string; readonly archive: string; readonly appId: string; readonly repoBase: string },
+): string | null {
   if (!manifest) {
-    return 'latest.yml 缺失：electron-builder 没有产出更新清单'
+    return 'latest.json 缺失：nsh update-manifest 没有产出更新清单'
   }
-  const version = tag.replace(/^v/, '')
+  const version = input.tag.replace(/^v/, '')
   if (manifest.version !== version) {
-    return `latest.yml 的版本是 ${manifest.version}，不是 ${version}`
+    return `latest.json 的版本是 ${manifest.version}，不是 ${version}`
   }
-  if (manifest.path !== installer) {
-    return `latest.yml 指向 ${manifest.path}，不是 ${installer}`
+  if (manifest.id !== input.appId) {
+    return `latest.json 的应用 id 是 ${manifest.id}，不是 ${input.appId}`
   }
-  if (!manifest.sha512) {
-    return 'latest.yml 没有 sha512：客户端无法校验下载来的安装包'
+  const entry = manifest.platforms?.[WINDOWS_PLATFORM]
+  if (!entry) {
+    return `latest.json 缺少 ${WINDOWS_PLATFORM} 平台条目`
+  }
+  const expected = downloadUrl(input.repoBase, input.tag, input.archive)
+  if (entry.url !== expected) {
+    return `latest.json 指向 ${entry.url}，不是 ${expected}`
+  }
+  if (!entry.sha256 || !/^[0-9a-f]{64}$/i.test(entry.sha256)) {
+    return 'latest.json 没有合法的 sha256：客户端无法校验下载来的归档'
+  }
+  if (!Number.isInteger(entry.size) || (entry.size ?? 0) <= 0) {
+    return 'latest.json 没有合法的归档体积'
   }
   return null
 }
 
-/** 下载地址由仓库基址与 tag 拼出，与 electron-builder 的 publish 段同源。 */
-export function downloadUrl(base: string, tag: string, installer: string): string {
-  return `${base}/releases/download/${tag}/${encodeURIComponent(installer)}`
+interface DesktopConfig {
+  readonly name?: string
+  readonly id?: string
+  readonly version?: string
+}
+
+async function desktopConfig(): Promise<Required<DesktopConfig>> {
+  const parsed = JSON.parse(await readFile(path.join(ENTRY_DIR, 'nsh.json'), 'utf8')) as DesktopConfig
+  if (!parsed.name || !parsed.id || !parsed.version) {
+    throw new Error('apps/desktop/nsh.json 缺 name / id / version')
+  }
+  return { name: parsed.name, id: parsed.id, version: parsed.version }
 }
 
 function fail(message: string): never {
@@ -56,42 +92,61 @@ function fail(message: string): never {
 }
 
 async function main(): Promise<void> {
-  const [bundleDir, outDir, tag] = process.argv.slice(2)
-  if (!bundleDir || !outDir || !tag) {
-    console.error('用法：bun run latest-json <bundleDir> <outDir> <tag>')
+  const [archivePath, outDir, tag, previousArchive] = process.argv.slice(2)
+  if (!archivePath || !outDir || !tag) {
+    console.error('用法：bun run latest-json <archive> <outDir> <tag> [previousArchive]')
     process.exit(2)
   }
+  const config = await desktopConfig()
+  const version = tag.replace(/^v/, '')
+  const expectedArchive = archiveName(config.name, version)
+  if (path.basename(archivePath) !== expectedArchive) {
+    fail(`归档名是 ${path.basename(archivePath)}，应为 ${expectedArchive}`)
+  }
+  if (!existsSync(archivePath)) fail(`找不到归档：${archivePath}`)
 
-  const raw = await readFile(path.join(bundleDir, 'latest.yml'), 'utf8').catch(() => null)
-  if (raw === null) {
-    fail(`${bundleDir} 下没有 latest.yml：electron-builder 的 publish 段没配，或构建没跑完`)
+  const baseUrl = `${REPO_BASE}/releases/download/${tag}`
+  const args = [
+    NSH_SCRIPT,
+    'update-manifest',
+    archivePath,
+    '--entry',
+    ENTRY_DIR,
+    '--base-url',
+    baseUrl,
+    '--out',
+    outDir,
+  ]
+  if (previousArchive) args.push('--previous', previousArchive)
+  const result = spawnSync(process.execPath, ['run', ...args], { cwd: ROOT, stdio: 'inherit' })
+  if (result.status !== 0) {
+    fail(`nsh update-manifest 失败（退出码 ${String(result.status ?? '未知')}）`)
   }
 
-  const manifest = Bun.YAML.parse(raw) as UpdaterManifest
-  const installer = (await readdir(bundleDir)).find((name) => name.endsWith('-setup.exe'))
-  if (!installer) {
-    fail(`${bundleDir} 下没有 *-setup.exe`)
-  }
+  const manifestPath = path.join(outDir, 'latest.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as UpdaterManifest
+  const fault = manifestFault(manifest, { tag, archive: expectedArchive, appId: config.id, repoBase: REPO_BASE })
+  if (fault) fail(fault)
 
-  const fault = manifestFault(manifest, tag, installer)
-  if (fault) {
-    fail(fault)
-  }
-
-  /* latest.yml 原样搬过去：electron-updater 在 release 页面上找的就是这个名字，
-     重新序列化一遍只会引入差异。 */
-  await writeFile(path.join(outDir, 'latest.yml'), raw, 'utf8')
-
-  /* 校验和清单：latest.yml 的 sha512 与安装包逐字节算出来的一致才入账。 */
-  const bytes = await readFile(path.join(bundleDir, installer))
+  const entry = manifest.platforms?.[WINDOWS_PLATFORM]
+  const bytes = await readFile(archivePath)
   const sha256 = Bun.SHA256.hash(bytes, 'hex')
-  const sha512 = new Bun.CryptoHasher('sha512').update(bytes).digest('base64')
-  if (sha512 !== manifest.sha512) {
-    fail(`${installer} 的 sha512 与 latest.yml 里的不一致：清单不可信`)
+  const size = (await stat(archivePath)).size
+  if (sha256 !== entry?.sha256 || size !== entry?.size) {
+    fail(`${expectedArchive} 的 sha256 / 体积与 latest.json 不一致：清单不可信`)
   }
 
-  await writeFile(path.join(outDir, 'SHA256SUMS.txt'), `${sha256}  ${installer}\n${sha256}  latest.yml\n`, 'utf8')
-  console.log(`latest.yml -> ${downloadUrl(REPO_BASE, tag, installer)}`)
+  const files = (await readdir(outDir, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name !== 'SHA256SUMS.txt')
+    .map((entry) => entry.name)
+    .sort()
+  const lines: string[] = []
+  for (const name of files) {
+    const digest = Bun.SHA256.hash(await readFile(path.join(outDir, name)), 'hex')
+    lines.push(`${digest}  ${name}`)
+  }
+  await writeFile(path.join(outDir, 'SHA256SUMS.txt'), `${lines.join('\n')}\n`, 'utf8')
+  console.log(`latest.json -> ${downloadUrl(REPO_BASE, tag, expectedArchive)}`)
 }
 
 if (import.meta.main) {

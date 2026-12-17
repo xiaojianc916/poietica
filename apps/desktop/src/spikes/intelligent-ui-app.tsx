@@ -147,6 +147,9 @@ function IntelligentUiApp() {
             return '/tmp/ui.html'
           },
           showInFolder: (path) => core.record(`show:${path}`),
+          copyImage: async (rect) => {
+            core.record(`copy:${Math.round(rect.x)},${Math.round(rect.y)}`)
+          },
           banner: (banner) => core.record(`banner:${banner.title}`),
           bannerError: (cause, title) => core.record(`error:${title}:${String(cause)}`),
         }}

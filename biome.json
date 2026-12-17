@@ -276,7 +276,12 @@
       }
     },
     {
-      "includes": ["apps/desktop/src/host/core-client.ts", "features/secrets/src/vault/index.ts"],
+      "includes": [
+        "apps/desktop/src/host/core-client.ts",
+        "apps/desktop/src/host/platform.ts",
+        "apps/desktop/src/host/storage.ts",
+        "features/secrets/src/vault/index.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -291,6 +296,19 @@
         "rules": {
           "suspicious": {
             "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/design-system/src/tokens/accessibility.css"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          },
+          "complexity": {
+            "noImportantStyles": "off"
           }
         }
       }

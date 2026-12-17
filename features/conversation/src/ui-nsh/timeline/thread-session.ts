@@ -21,6 +21,7 @@ import {
   sessionUsageOf,
 } from '@poietica/feature-composer/ui-nsh'
 import { signal } from 'nsh'
+import type { CommandOutputTone, CommandOutputView, CommandStatus, SlashCommandWire } from '../slash-commands'
 import {
   applyEvent,
   dropStartedSubmissions,
@@ -142,6 +143,10 @@ export class ThreadSession {
   readonly goal = signal<SessionGoalView | undefined>(undefined)
   /** 命令表里有没有 `/retry`（末轮报错时尾部「重试」按钮的门）。 */
   readonly retryAvailable = signal(false)
+  /** 引擎回报的命令表（进斜杠面板与命令清单）。 */
+  readonly commands = signal<readonly SlashCommandWire[]>([])
+  /** 最近一条命令输出（横幅按序号变化触发）。 */
+  readonly commandOutput = signal<CommandOutputView | null>(null)
   /** 正在加载更早页面准备跳转的那一轮（minimap 忙碌态，存 admissionId）。 */
   readonly revealing = signal<string | null>(null)
   #transcript = signal<TranscriptState>(emptyState())
@@ -155,6 +160,8 @@ export class ThreadSession {
   #started = false
   #closed = false
   #client = 0
+  #commandSeq = 0
+  #lastCommand = ''
   /** 在输入卡里点了「目标」还没发送：下一句 send 时用这一句的正文作为 goal 设下去（原版 appliesOnSubmit）。 */
   #goalArmed = false
   readonly #core: CoreLink
@@ -281,11 +288,11 @@ export class ThreadSession {
   async #refreshCommands(): Promise<void> {
     if (this.#closed || this.agentId !== 'main') return
     try {
-      const result = await this.#core.request<{ readonly commands: readonly { readonly name: string }[] }>(
-        'commands.list',
-        { threadId: this.threadId },
-      )
+      const result = await this.#core.request<{ readonly commands: readonly SlashCommandWire[] }>('commands.list', {
+        threadId: this.threadId,
+      })
       if (this.#closed) return
+      this.commands.set(result.commands)
       this.retryAvailable.set(result.commands.some((command) => command.name === 'retry'))
     } catch (error) {
       if (this.#closed) return
@@ -295,7 +302,34 @@ export class ThreadSession {
 
   /** 末轮报错尾部「重试这一轮」：就是 omp 的 `/retry`，由 Core 命令通道执行。 */
   async runRetry(): Promise<void> {
-    await this.#core.request('commands.run', { threadId: this.threadId, text: '/retry' })
+    await this.runCommand('/retry')
+  }
+
+  /** 把一行命令交给 Core 的命令通道；失败折成错误输出（界面横幅显示）。 */
+  async runCommand(text: string): Promise<void> {
+    this.#lastCommand = text.trim()
+    try {
+      await this.#core.request<Record<string, never>>('commands.run', { threadId: this.threadId, text })
+    } catch (error) {
+      if (this.#closed) return
+      this.#sayCommand(messageOf(error), 'error')
+    }
+  }
+
+  /** 末轮状态（命令清单判 `/retry` 可用性）：失败 → error，被打断 → interrupted。 */
+  commandStatus = (): CommandStatus => {
+    let latest: TurnInfo | undefined
+    for (const info of this.turnInfos()) {
+      if (latest === undefined || info.turn > latest.turn) latest = info
+    }
+    if (latest?.state === 'failed') return 'error'
+    if (latest?.state === 'cancelled') return 'interrupted'
+    return 'idle'
+  }
+
+  #sayCommand(text: string, tone: CommandOutputTone): void {
+    this.#commandSeq += 1
+    this.commandOutput.set({ seq: this.#commandSeq, command: this.#lastCommand, text, tone })
   }
 
   async start(): Promise<void> {
@@ -562,6 +596,11 @@ export class ThreadSession {
       core.on('commands.changed', (params) => {
         const changed = params as { threadId?: string }
         if (changed.threadId === this.threadId) void this.#refreshCommands()
+      }),
+      core.on('commands.output', (params) => {
+        const output = params as { threadId?: string; text?: string; tone?: CommandOutputTone }
+        if (output.threadId !== this.threadId || typeof output.text !== 'string') return
+        this.#sayCommand(output.text, output.tone ?? 'info')
       }),
       core.on('core.ready', () => void this.#resubscribe()),
     )

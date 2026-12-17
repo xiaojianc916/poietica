@@ -37,6 +37,7 @@ export interface SkillInfoView {
 
 export interface SkillsCore {
   request<T>(method: string, params?: unknown): Promise<T>
+  on?(method: string, listener: (params: unknown) => void): () => void
 }
 
 type SourceFilter = 'all' | 'managed' | 'project' | 'builtin'
@@ -55,14 +56,23 @@ export class SkillsSession {
   readonly busy = signal(false)
   readonly document = signal<SkillDocumentView | null>(null)
   readonly #core: SkillsCore
+  readonly #unsubscribes: (() => void)[] = []
   #closed = false
 
   constructor(core: SkillsCore) {
     this.#core = core
+    if (core.on !== undefined) {
+      this.#unsubscribes.push(
+        core.on('skills.changed', () => {
+          if (!this.#closed) void this.load()
+        }),
+      )
+    }
   }
 
   dispose(): void {
     this.#closed = true
+    for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
   report(error: unknown): void {

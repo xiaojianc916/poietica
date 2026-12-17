@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { Scroll, type Signal, signal, Text, View } from 'nsh'
+import { effect, Scroll, type Signal, signal, Text, View } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
 /*
@@ -24,6 +24,7 @@ const DOT = 4
 export interface ModelPickerProps {
   readonly controls: () => readonly SessionConfigControl[]
   readonly pending: () => boolean
+  readonly openRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
   readonly onSelect: (controlId: string, value: string) => void
 }
 
@@ -47,6 +48,15 @@ function ModelMenu(
   const pane = signal<Pane>('level')
   const band = () => (props.level() === undefined ? undefined : chosen(props.level() as SessionConfigControl))
   const name = () => (props.model() === undefined ? undefined : chosen(props.model() as SessionConfigControl))
+  let handledOpen = 0
+  effect(() => {
+    const request = props.openRequest?.() ?? null
+    if (request === null || request.seq === handledOpen) return
+    handledOpen = request.seq
+    if (props.pending()) return
+    pane.set(request.pane)
+    open.set(true)
+  })
 
   return (
     <AppMenu

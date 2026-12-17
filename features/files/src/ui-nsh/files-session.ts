@@ -6,6 +6,7 @@ import { signal } from 'nsh'
 
 export interface FilesCore {
   request<T>(method: string, params?: unknown): Promise<T>
+  on?(method: string, listener: (params: unknown) => void): () => void
 }
 
 export interface FileEntryView {
@@ -44,12 +45,15 @@ export class FilesSession {
   readonly dirs = signal<ReadonlyMap<string, readonly FileEntryView[]>>(new Map())
   readonly expanded = signal<ReadonlySet<string>>(new Set())
   readonly #core: FilesCore
+  readonly #unsubscribes: (() => void)[] = []
   #workspaceId: string
   #closed = false
 
   constructor(core: FilesCore, workspaceId: string) {
     this.#core = core
     this.#workspaceId = workspaceId
+    if (core.on !== undefined)
+      this.#unsubscribes.push(core.on('files.changed', (params) => this.onFilesChanged(params)))
   }
 
   async start(): Promise<void> {
@@ -93,6 +97,46 @@ export class FilesSession {
 
   dispose(): void {
     this.#closed = true
+    for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
+  }
+
+  /** 工作区里有文件变了（files.changed，去抖后合并）：重读受影响的那一格与已展开的目录。 */
+  onFilesChanged(params: unknown): void {
+    if (this.#closed) return
+    const event = params as { readonly workspaceId?: string; readonly paths?: readonly string[] | null }
+    if (event.workspaceId !== this.#workspaceId) return
+    const paths = event.paths
+    const affected = (target: string): boolean => {
+      if (paths === null || paths === undefined) return true
+      if (target === '') return true
+      return paths.some(
+        (changed) => changed === target || changed.startsWith(`${target}/`) || target.startsWith(`${changed}/`),
+      )
+    }
+    const opened = this.file()
+    if (opened !== null && affected(opened.path)) void this.openFile(opened.path)
+    const current = this.path()
+    if (affected(current)) void this.refreshCurrent()
+    for (const dir of this.expanded()) {
+      if (dir !== current && affected(dir)) void this.loadDir(dir)
+    }
+  }
+
+  async refreshCurrent(): Promise<void> {
+    const path = this.path()
+    try {
+      const result = await this.#core.request<{
+        path: string
+        entries: readonly FileEntryView[]
+        truncated: boolean
+      }>('files.list', { workspaceId: this.#workspaceId, path })
+      if (this.#closed || path !== this.path()) return
+      this.entries.set(result.entries)
+      this.truncated.set(result.truncated)
+      this.error.set(null)
+    } catch (error) {
+      if (!this.#closed) this.error.set(messageOf(error))
+    }
   }
 
   setWorkspace(workspaceId: string): void {

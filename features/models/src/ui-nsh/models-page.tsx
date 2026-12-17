@@ -1,5 +1,6 @@
 import {
   Button,
+  CollapsePanel,
   ConfirmDialog,
   color,
   hairline,
@@ -466,7 +467,7 @@ function ProviderItem(props: {
       }}
     >
       {trigger}
-      <If when={props.open()}>
+      <CollapsePanel open={props.open} testID={`provider-panel-${props.provider().id}`}>
         {() => (
           <View
             style={{
@@ -503,7 +504,7 @@ function ProviderItem(props: {
             )}
           </View>
         )}
-      </If>
+      </CollapsePanel>
     </View>
   )
 }
@@ -544,51 +545,55 @@ function AddProviderItem(props: {
           <Icon name="ChevronDown" color={color('muted-foreground')} size={16} />
         </View>
       </View>
-      <View
-        style={{
-          borderTopWidth: hairline(),
-          borderTopColor: color('settings-divider'),
-          backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
-          padding: 14,
-        }}
-      >
-        <View style={{ flexDirection: 'row' }}>
-          <Segmented
-            testID="models-add-mode"
-            tone="raised"
-            accessibilityLabel="添加方式"
-            value={mode()}
-            options={modes}
-            onChange={(value) => mode.set(value)}
-          />
-        </View>
-        <View style={{ paddingTop: 12 }}>
-          {mode() === 'catalog' ? (
-            <CatalogAddTab
-              session={props.session}
-              login={props.login}
-              data={props.data}
-              onImported={(id) => {
-                props.onClose()
-                props.onOpen(id)
-              }}
-              onVisibilityChange={props.onVisibilityChange}
-              run={props.run}
-            />
-          ) : (
-            <ProviderForm
-              session={props.session}
-              disabled={() => props.session.mutating()}
-              onSaved={(id) => {
-                props.onClose()
-                props.onOpen(id)
-              }}
-              onCancel={props.onClose}
-              run={props.run}
-            />
-          )}
-        </View>
-      </View>
+      <CollapsePanel open={() => true} testID="provider-add-panel">
+        {() => (
+          <View
+            style={{
+              borderTopWidth: hairline(),
+              borderTopColor: color('settings-divider'),
+              backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
+              padding: 14,
+            }}
+          >
+            <View style={{ flexDirection: 'row' }}>
+              <Segmented
+                testID="models-add-mode"
+                tone="raised"
+                accessibilityLabel="添加方式"
+                value={mode()}
+                options={modes}
+                onChange={(value) => mode.set(value)}
+              />
+            </View>
+            <View style={{ paddingTop: 12 }}>
+              {mode() === 'catalog' ? (
+                <CatalogAddTab
+                  session={props.session}
+                  login={props.login}
+                  data={props.data}
+                  onImported={(id) => {
+                    props.onClose()
+                    props.onOpen(id)
+                  }}
+                  onVisibilityChange={props.onVisibilityChange}
+                  run={props.run}
+                />
+              ) : (
+                <ProviderForm
+                  session={props.session}
+                  disabled={() => props.session.mutating()}
+                  onSaved={(id) => {
+                    props.onClose()
+                    props.onOpen(id)
+                  }}
+                  onCancel={props.onClose}
+                  run={props.run}
+                />
+              )}
+            </View>
+          </View>
+        )}
+      </CollapsePanel>
     </View>
   )
 }

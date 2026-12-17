@@ -82,10 +82,11 @@ describe('锁文件', () => {
 })
 
 describe('声明处', () => {
-  it('唯一来源在列表里，且列表只收仓库自己的 package.json', () => {
+  it('唯一来源在列表里，且列表只收仓库自己的版本声明文件', () => {
     expect(VERSION_FILES).toContain(VERSION_SOURCE)
+    expect(VERSION_FILES).toContain('apps/desktop/nsh.json')
     for (const file of VERSION_FILES) {
-      expect(file).toMatch(/^(apps\/[^/]+\/)?package\.json$/)
+      expect(file).toMatch(/^(apps\/[^/]+\/)?(package\.json|nsh\.json)$/)
     }
   })
 

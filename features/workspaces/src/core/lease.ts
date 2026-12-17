@@ -1,9 +1,11 @@
 import type { Clock } from '@poietica/foundation'
 import type { WriteLease, WriteLeaseService } from '../core-api'
 
+/** 默认 30 分钟；同 Thread 重入续期，长轮不必每 60 秒重新抢租约。 */
+const DEFAULT_TTL_MS = 30 * 60_000
+
 export interface CreateWriteLeaseServiceOptions {
   readonly clock: Clock
-  /** 默认 60 秒；持有者不再续租，到期即视为释放 */
   readonly ttlMs?: number
 }
 
@@ -12,7 +14,7 @@ export interface CreateWriteLeaseServiceOptions {
  * 重启后租约自然消失，不需要持久化；过期即视为释放。
  */
 export function createWriteLeaseService(o: CreateWriteLeaseServiceOptions): WriteLeaseService {
-  const ttl = Math.max(o.ttlMs ?? 60_000, 1_000)
+  const ttl = Math.max(o.ttlMs ?? DEFAULT_TTL_MS, 1_000)
   const leases = new Map<string, WriteLease>()
   let next = 0
 

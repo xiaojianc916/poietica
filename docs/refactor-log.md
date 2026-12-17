@@ -6,25 +6,11 @@
 
 ## 待决问题
 
-- **Journal 保留期限与时间线独立索引**（2026-12-03）：omp 会话文件是对话内容的唯一来源，Journal 仍完整复制工具帧；`integrity` 把序号无空洞当硬约束，当前没有保留策略可删行。需先把时间线索引改为由 omp 会话重建（ADR-005 待做），再决定 Journal 只保留产品事件（策略裁决、检查点、用量、交互）。
-- **Journal 压缩后 VACUUM**（2026-11-26）：压缩只把空闲页还给 freelist，SQLite 文件不会缩小；VACUUM 是整库操作，`storage-sqlite` 的 sql-guard 禁止。是否在迁移或压缩后由内核统一执行一次 VACUUM（代价约一倍临时磁盘与一次整库重写）待裁决。
-- **检查点体积与保留策略**（2026-12-03）：`checkpoints/<hash>.git` 每轮写入整棵工作树，实测单工作区 62 MB pack / 7,470 个对象；ADR-010 的大文件阈值与排除规则未实现，也没有保留策略与 `git gc`。待裁决：补排除规则（`node_modules`、构建产物、大二进制），或保留最近 N 轮并定期 gc。
-- **写租约续租**（2026-12-01）：`WriteLeaseService` 默认 TTL 60 秒且无续租，长轮次 60 秒后同一工作区可被另一线程取得租约。待裁决：补心跳续租或调大 TTL。
-- **engine-omp 两处官方实现替换**（2026-11-14）：
-  - `ports/draft-controls.ts` 的思考梯子自实现 `resolveThinkingLevelForModel`；官方实现接受 `off` / `inherit`、认 `thinking.effortMap` 别名、未知值返回 `undefined`，替换前需裁决入口页胶囊如何显示 `off` / `auto`。
-  - `ports/model-helpers.ts` 的 `enabledModels` 匹配器只做精确与 glob 匹配；官方 `filterAvailableModelsByEnabledPatterns` 还认角色别名与裸子串，替换会改变“模型是否启用”的边角结论。
-- **浏览器 agent 驱动流光环的驱动源**（2026-12-16）：`agent-ring.tsx` 与 `BrowserRuntime.setDriven` 已完成，但面板是应用内 WebView2，omp browser 工具走 relay / 扩展 / CDP 驱动外部 Chromium，当前没有生产调用方调用 `setDriven`。待裁决：在 nsh 实现 relay 桥与 WebView2 CDP 适配、面板改接外部 Chromium，或面板只做用户查看器（流光环仅随未来宿主报告点亮）。
-- **智能界面「复制为图片」缺失**（2026-12-16）：原版依赖 Electron `capturePage`，nsh `WebViewRef` 没有截图 API，卡片暂不提供该按钮，导出 HTML 可用；待 nsh 提供截图能力后补。
-- **发布打包链未适配 nsh 产物**（2026-12-16）：`tooling/release/` 仍按 electron-builder / electron-updater 产物（NSIS setup + blockmap + latest.yml）工作，`electron-builder.yml` 已随旧构建配置删除，仓库地址改为从根 `package.json` 读取。下一次发包前需改为 nsh package / `nsh/updater` 的产物与清单格式。
-- **MCP 在线目录来源**（2026-11-26）：Smithery 停服后 omp 19 删除目录 SDK，`mcp.catalog` 恒返回空数组；待裁决撤掉搜索框与结果区、换用可用目录源，或保留入口并提示目录已下线。
-- **令牌生成器来源缺失**（2026-12-16）：`bun run nsh:tokens` 读取的 `packages/design-system/src/tokens/*.css` 在旧界面清理时删除，脚本当前报 ENOENT；令牌事实现在位于 `apps/desktop/nsh.json` 与 `packages/design-system/src/nsh/theme/tokens.generated.ts`。待裁决恢复 CSS 来源，或改为直接维护生成物并移除该脚本。
-- **安全与凭据遗留**（ADR-008）：L2 受限令牌 / 低完整性级别与工作区外写入拒绝、网络白名单代理强制面、审批超时配置化、账号 / OAuth 凭据迁移、WorkBuddy 账号令牌与 `models.yml` 反代 `baseUrl` 凭据迁移。
-- **WorkBuddy 反代增强项**（2026-11-03）：模型级休息（按账号与模型）、按账号并发上限、会话亲和 / 会话级钉号；免费窗口账本仍读 magpie 的 `usage.jsonl`，单独运行 Poietica 时该格不出现。
-- **附件预览边界**（2026-12-15）：pending / started 气泡图片的 `previewData` 不落盘（重启后草稿缩略图靠 sha256 重建，发送中的 SubmissionJSON 不再携带 previewData）；本地预览读取上限 1.5 MB。
+当前无待决问题；本轮未实现的长期事项已在「偏差与裁决 · 产品与运行时裁决」中明确取舍。
 
 ## 偏差与裁决
 
-### nsh 原生迁移（2026-12-13 至 2026-12-16）
+### nsh 原生迁移（2026-12-13 至 2026-12-17）
 
 架构已切换为纯 nsh 原生客户端（`apps/desktop`，TSX + Rust 扩展 `poietica-native`）+ Core + Runtime；旧 Electron/React 源码、`ui-kernel`、`host-kernel`、`conversation-kit`、`features/update`、旧构建配置与像素工具链已删除（提交 `a1ac6aff`）。界面按迁移前的原版实现与截图基准逐页复刻。
 
@@ -39,18 +25,35 @@
 - 图标使用 `nsh-icon` 的 Lucide 名称表；文件类型与品牌标记使用预栅格 PNG data URI（nsh 只打包应用目录内文件，TS 跨包导入不受限）。
 - `DiffView` 需要显式高度；`Overlay` 使用 `class="inset-0"` 铺满窗口；`TextView` 通过 `renderCodeBlock` 自绘代码块抬头；Canvas conic gradient 的 `startAngle` 需由 signal 推进（传 AnimatedNode 会得到 NaN）。
 - nsh 侧不为 UI 拉入 zod 契约或 omp 类型：`@oh-my-pi/pi-ai` 会把 `@types/node` 拖进类型图并覆盖 nsh 环境声明，`ui-nsh` 对契约形状使用本地轻形状并保持与 contract 同步。
+- `nsh test apps/desktop` 会尝试打包应用目录下所有 `*.test.ts`，宿主的 Bun 测试（`storage.ts` / `command-output.ts`）放在根 `tests/` 并纳入 `tsconfig.tests.json`，避免被当成 nsh 应用测试。
+- `RichEditorPlugin.captureKeys` 需经 `defineExtension` 以高于 `StarterKit` 的 priority（1000 以上）挂入，否则按键先被 StarterKit 的键位处理；`setContent` 后光标停在文档起点，需要 `focus('end')` 把光标移到末尾。
+- `nsh test` 注入的 `MemoryClipboard` 只实现文本；`Clipboard.writeImage` / `readImage` 在测试进程里恒为空。图片剪贴板需在开发实例或打包实例中验证。
 
 **遗留偏差与限制**：
 
 - 窗口控制为自绘按钮，失去 Win11 最大化按钮的 snap 悬停面板；CJK 600/700 合成加粗，用户已接受（E-01 / E-03）。
-- 未识别工具抽屉退成 JSON 展示；`DiffView` 高度按首尾公共行估算；行内文件引用保持代码字形；流式正文没有逐段波浪淡入（E-05 / E-06 / E-07 / E-08）。
-- 存储页短棒入场与转圈、Python 忙碌图标、模型角色折叠过渡为静态实现；反向代理 Tooltip 与复制对勾有简化；一次性定时任务使用 `YYYY-MM-DD HH:MM` 文本胶囊（E-11 / E-13 / E-14 / E-17 / E-20）。
-- 旧轮回复操作使用悬停显隐（nsh 无 focus-within）；异常停止（aborted / error）默认收起过程，按用户验收要求偏离原版始终摊开的行为。
-- 智能界面复制为图片、浏览器 agent 驱动源、发布打包链、令牌生成器来源均见待决问题。
+- 未识别工具抽屉退成 JSON 展示；`DiffView` 高度按首尾公共行估算；行内文件引用保持代码字形（E-05 / E-06 / E-07）。
+- 存储页的内置浏览器（WebView2）缓存与站点数据按 profile 目录量删：nsh 未暴露 WebView2 会话级 `clearCache` / `clearStorageData`，运行中的 WebView2 可能占住部分文件，清理按实际释放字节回报；缓存预算强制已迁移（Host 启动 60 秒后检查 `Cache` 与 `Code Cache`，超出则清对应目录）。
+- 旧轮回复操作支持悬停与键盘焦点显隐（`onFocusIn` / `onFocusOut`）；异常停止（aborted / error）默认收起过程，按用户验收要求偏离原版始终摊开的行为。
+- 附件预览边界（2026-12-15）：pending / started 气泡图片的 `previewData` 不落盘（重启后草稿缩略图靠 sha256 重建，发送中的 SubmissionJSON 不再携带 previewData）；本地预览读取上限 1.5 MB。
+- 复制为图片走 GDI `PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT)`；失败时依次回退 `PrintWindow(0)` 与桌面 DC `BitBlt`，回退路径在窗口被遮挡时会截到遮挡内容。产出 PNG 使用 stored deflate，体积大于常规压缩 PNG。
 
-**已关闭项**：E-10、E-15、E-18、E-19、E-21、E-22、E-23、E-24、E-25 已随迁移完成；minimap 动效与滚顶加载、浏览器缩放 / 元素拾取 / 标签并入右坞、终端 ConPTY（`ext/poietica-native/src/pty.rs`）、附件草稿缩略图与灯箱、设置页 `hairline()` 细线均已完成。凭据保险库（`features/secrets/src/vault` + `NativeCrypto` DPAPI）、`shell.trashItem`、原生文件夹 / zip / 保存对话框与智能界面 WebView 卡片已迁移。
+**已关闭项**：E-10、E-15、E-18、E-19、E-21、E-22、E-23、E-24、E-25 已随迁移完成；minimap 动效与滚顶加载、浏览器缩放 / 元素拾取 / 标签并入右坞、终端 ConPTY（`ext/poietica-native/src/pty.rs`）、附件草稿缩略图、设置页 `hairline()` 细线均已完成。凭据保险库（`features/secrets/src/vault` + `NativeCrypto` DPAPI）、`shell.trashItem`、原生文件夹 / zip / 保存对话框与智能界面 WebView 卡片已迁移。存储页宿主能力（`apps/desktop/src/host/storage.ts` + `NativeStorage`：硬链接去重扫描、清理、缓存）、辅助对话的流式与话题账（`side-session.ts`，side.topic / side.delta / side.notice 订阅）、定时任务系统通知与通知点击回对话、技能 / MCP / Python / 文件 / 工作区的通知订阅已补齐。输入卡斜杠命令已迁移：`commands.catalog` / `commands.list` 命令表、三阶段斜杠面板与键盘选择、`commands.run` 执行、`commands.output` 横幅（多行摘要、手动改名、复制全部输出）、`/share` 确认弹窗与 `/context`、`/model`、`/effort` 的控件打开请求；命令清单与路由判定在 `slash-commands.ts`，输出横幅换算在 `command-output.ts`，会话侧命令表、输出与末轮状态在 `ThreadSession`。图片灯箱已补齐：正文图片经 `TextView.parse` + `imagesOfDocument` 分组，用户附件与工具截图各自成组，支持翻页、计数、缩放（按钮 / 键盘 / 滚轮 / 双击 / 拖拽 / 捏合）与关闭；无头环境 `Image.onLoad` 不触发时按 data URI 头解析尺寸回退。智能界面复制为图片已补齐：`NativeCapture.captureRect` 抓主窗口客户区像素，`captureAreaOf` 换算 DPR 与可见裁切，行内与展开对话框表头共用工具条，实测 128×96 窗口区域抓到有效红色像素并经 `Clipboard.writeImage` 写入系统剪贴板（读回尺寸一致）。发布打包链已改为 nsh 产物：`dist` / `desktop:package` 输出 `apps/desktop/release`，发布脚本把 Core sidecars 复制到 `Poietica/core/`，用系统 bsdtar 重打 `<Name>-<version>-windows-x86_64.zip`，`latest-json` 调 `nsh update-manifest` 生成 `latest.json`（含上一版差分补丁路径）与 `SHA256SUMS.txt`，`verify-channel` 校验 GitHub latest release 的清单与归档 HEAD，`apps/desktop/nsh.json` 已配置 `updater.github`；本版不签名，发布脚本的上传与推送未在仓库外实际执行。UI 动效与交互已补齐：流式正文逐段波浪淡入（`streaming-prose.tsx` + `wave-plan.ts`，E-08 关闭）、Python 忙碌图标与跨组件 Loader 旋转（`Spinner`）、模型角色与供应商折叠面板身高 160ms ease-out 过渡（`CollapsePanel`）、反向代理账号动作 Tooltip 与复制对勾 2.2 秒复位（E-13 / E-14 / E-17 关闭）、一次性定时任务自绘日历与时刻弹层（E-20 关闭）、标题生成扫光（复用 `ShimmerText`）、旧轮回复操作悬停与键盘焦点显隐。缓存预算强制已迁移：Host 启动 60 秒后检查 WebView2 `Cache`（超过 128MB × 1.25）与 `Code Cache`（超过 64MB），超出则清对应目录并记录日志。
 
 ### 产品与运行时裁决
+
+- **数据根复用 `%APPDATA%\Poietica`**（2026-12-17）：`apps/desktop/nsh.json` 的 `dataDir` 设为 `${homeDir}/AppData/Roaming/Poietica`；`CoreClient` 默认数据根取 `process.dataDir`，Host 状态 `host.json`、凭据库 `secrets/vault.json`、`storage-usage.json` 与 Core 的 `DataLayout` 共用该根，复用旧 Electron 的 `core/poietica.db`、`omp/`、附件与日志目录；WebView2 profile 走 `NativeStorage.webviewProfileDir()`（按 app id）。
+- **令牌源恢复**（2026-12-17）：从提交 `c4612272` 恢复 `packages/design-system/src/tokens/` 的 CSS 令牌源；`bun run nsh:tokens` 重新生成 `apps/desktop/nsh.json` 的 `theme` / `tailwind` 与 `packages/design-system/src/nsh/theme/tokens.generated.ts`，`--check` 已通过。
+- **浏览器驱动边界**（2026-12-17）：nsh 0.9 的 WebView2 封装没有 `WebContents.debugger` / CDP 挂载接口；浏览器面板定位为用户查看器，不实现 relay 桥或改接外部 Chromium，omp browser 工具继续经 relay / 扩展驱动外部 Chromium。`BrowserRuntime.drivenTabs` 与流光环保留给未来宿主报告本面板标签被驱动，生产路径保持为空。
+- **缓存预算强制**（2026-12-17）：Host 启动 60 秒后检查 WebView2 `EBWebView/Default/Cache`（超过 128MB × 1.25）与 `Code Cache`（超过 64MB），超出则清对应目录并记录 `chromium caches over budget cleared`。
+- **Journal 与 SQLite 维护**（2026-12-17）：Journal 保持完整事件与序号无空洞约束，不按时间删行；时间线独立索引迁移后单独立项评估保留期。自动 VACUUM 不执行（受 `sql-guard` 禁止），备份走 `VACUUM INTO`，空间回收留给停机维护。
+- **检查点保留策略**（2026-12-17）：继续每轮保存完整工作树检查点，不自动删除也不定期 `git gc`；大文件排除与保留策略待检查点格式单独升级时处理。
+- **写租约 TTL**（2026-12-17）：不增加心跳续租，默认 TTL 从 60 秒调到 30 分钟；同 Thread 重入续期。
+- **engine-omp 两处本地实现**（2026-12-17）：保留 `resolveThinkingLevelForModel` 与 `enabledModels` 的现有本地实现，避免替换官方 helper 改变入口页 `off` / `auto` 展示与模型启用边角结论。
+- **MCP 在线目录**（2026-12-17）：MCP 页不展示在线目录（Smithery 停服且 omp 19 已删 SDK），保留本地过滤、导入 JSON、手动新建与 `mcp.catalog` 转发契约。
+- **安全与凭据范围**（2026-12-17）：本轮沿用 DPAPI 保险库与本机 L1 边界；L2 受限令牌 / 低完整性级别、审批超时配置化、账号 / OAuth 与 WorkBuddy 令牌迁移按 ADR-008 作为后续独立安全切片，不阻塞 nsh 界面与发布链。
+- **WorkBuddy 反代增强项**（2026-12-17）：不实现模型级休息、账号并发上限、会话亲和；免费窗口账本继续依赖 magpie `usage.jsonl`，单独运行 Poietica 时该格不出现。
+- **发布签名口径**（2026-12-17）：发布链沿用不签名决定（`nsh update-manifest` 不带 `--key`，清单由 SHA-256 校验下载内容，SmartScreen 提示未知发布者）；后续提供 updater 密钥后再配置 `updater.publicKey` 与签名清单。
 
 - **删除只读档**（2026-11-22）：`Posture` 与策略预设恢复三档 `ask` / `auto-edit` / `full-access`；存量 `read-only` 前向迁移为 `ask`；网络出口不再有单独的“关闭”档，硬关网络需另立独立开关。
 - **Python 改为复用系统解释器**（2026-11-22）：不随包安装或删除 Python；`python.status` 增加 `outdated`，删除 `python.remove` / `python.busy`；探测 `py -0p`、注册表、PATH、`%LOCALAPPDATA%\Programs\Python` 与 Program Files 并实跑验证；uv / Astral 管理的解释器默认不算系统 Python；安装钉住官方 3.15.2，最低版本 3.11；启动时清理旧 `tools/python` 与 staging 目录；界面无删除按钮。

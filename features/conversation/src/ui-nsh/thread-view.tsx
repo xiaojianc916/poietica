@@ -1,5 +1,10 @@
 import { AppDialog, Button, ConfirmDialog, color, Icon, points, TextField } from '@poietica/design-system/nsh'
-import { Composer, type ComposerAttachment, type ComposerPastedFile } from '@poietica/feature-composer/ui-nsh'
+import {
+  Composer,
+  type ComposerAttachment,
+  type ComposerCommand,
+  type ComposerPastedFile,
+} from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
 import {
   Clipboard,
@@ -8,7 +13,6 @@ import {
   Image,
   List,
   type ListRef,
-  Overlay,
   reduceMotion,
   Scroll,
   signal,
@@ -16,6 +20,8 @@ import {
   View,
 } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
+import { ImageLightbox } from './image-lightbox'
+import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { ThreadTitleMenu } from './thread-title-menu'
 import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
@@ -151,6 +157,10 @@ export interface ThreadViewProps {
   readonly onCreateAutomation?: () => void
   readonly renameRequest?: () => number
   readonly focusRequest?: () => number
+  readonly slashCommands?: () => readonly ComposerCommand[]
+  readonly contextOpenRequest?: () => number
+  readonly controlsOpenRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
+  readonly titling?: () => boolean
   readonly onSubmit?: (text: string, skills?: readonly string[]) => void
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
@@ -180,11 +190,14 @@ export function ThreadView(props: ThreadViewProps) {
   const toolState = signal<Readonly<Record<string, ToolUIState>>>({})
   const hoveredTool = signal<string | null>(null)
   const sealOpen = signal<Readonly<Record<number, boolean>>>({})
-  const lightbox = signal<string | null>(null)
+  const lightbox = signal<LightboxRequest | null>(null)
   /* 「回到最新」：列表引用与「是否贴底」两个信号。 */
   const listRef = signal<ListRef | null>(null)
   const atLatest = signal(true)
-  const openImage = (src: string) => lightbox.set(src)
+  const openImages: OpenLightbox = (images, index) => {
+    if (images.length === 0) return
+    lightbox.set({ images, index: Math.max(0, Math.min(index, images.length - 1)) })
+  }
   const toggleSeal = (turn: number) => {
     sealOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? CLOSED_SEAL) }))
   }
@@ -332,6 +345,7 @@ export function ThreadView(props: ThreadViewProps) {
             onCopySessionId={props.onCopySessionId}
             onCreateAutomation={props.onCreateAutomation}
             renameRequest={props.renameRequest}
+            titling={props.titling}
           />
           <View style={{ flex: 1 }} />
         </View>
@@ -398,7 +412,7 @@ export function ThreadView(props: ThreadViewProps) {
               hoveredTool={hoveredTool}
               sealOpen={sealOpen}
               subagents={subagents}
-              onOpenImage={openImage}
+              onOpenImage={openImages}
               onToggleSeal={toggleSeal}
               onToggleTool={toggleTool}
               onChooseToolTab={chooseToolTab}
@@ -546,6 +560,9 @@ export function ThreadView(props: ThreadViewProps) {
                 controls={() => session()?.controls() ?? []}
                 controlsPending={() => session()?.controlsPending() ?? true}
                 usage={() => session()?.usage()}
+                slashCommands={props.slashCommands}
+                contextOpenRequest={props.contextOpenRequest}
+                controlsOpenRequest={props.controlsOpenRequest}
                 onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
                 onDraftChange={(text) => props.onDraftChange?.(text)}
                 onSubmit={(text, skills) => {
@@ -565,47 +582,13 @@ export function ThreadView(props: ThreadViewProps) {
         </If>
       </View>
 
-      {lightbox() === null ? null : (
-        <Overlay
-          class="inset-0"
-          onPressOutside={() => lightbox.set(null)}
-          onCancel={() => lightbox.set(null)}
-          style={{ backgroundColor: 'rgb(0 0 0 / 0.88)' }}
-        >
-          {/* 灯箱：铺满窗口的深色底，图片按窗口缩放；点背景或按 Esc 关闭（缩放/翻页在后续切片）。 */}
-          <View
-            testID="image-lightbox"
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-            onPress={() => lightbox.set(null)}
-          >
-            <Image
-              src={lightbox() ?? ''}
-              accessibilityLabel="图片预览"
-              style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: points('radius-md') }}
-            />
-          </View>
-          <View
-            testID="image-lightbox-close"
-            role="button"
-            accessibilityLabel="关闭"
-            onPress={() => lightbox.set(null)}
-            hoverStyle={{ backgroundColor: 'rgb(255 255 255 / 0.2)' }}
-            style={{
-              position: 'absolute',
-              top: 16,
-              right: 16,
-              width: 32,
-              height: 32,
-              borderRadius: 999,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'rgb(255 255 255 / 0.12)',
-            }}
-          >
-            <Icon name="X" color="#ffffff" size={18} />
-          </View>
-        </Overlay>
-      )}
+      <ImageLightbox
+        request={() => lightbox()}
+        onIndexChange={(index) => {
+          lightbox.update((current) => (current === null ? null : { ...current, index }))
+        }}
+        onClose={() => lightbox.set(null)}
+      />
       <If when={pendingRewind() !== null}>
         <RewindDialog pending={pendingRewind} onCancel={cancelRewind} onConfirm={confirmRewind} />
       </If>
@@ -1078,7 +1061,7 @@ interface ToolCardProps {
   readonly toolState: () => Readonly<Record<string, ToolUIState>>
   readonly hoveredTool: () => string | null
   readonly subagents: () => readonly SubagentView[]
-  readonly onOpenImage: (src: string) => void
+  readonly onOpenImage: OpenLightbox
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
@@ -1104,7 +1087,7 @@ function ToolCard(props: ToolCardProps) {
                 onToggle: () => props.onToggleTool(props.row.key),
                 onHover: (hovering) => props.onHoverTool(hovering ? props.row.key : null),
                 onHoverLink: (hovering) => props.onHoverTool(hovering ? `${props.row.key}:link` : null),
-                onOpenImage: props.onOpenImage,
+                onOpenImage: (src: string) => props.onOpenImage([{ src, alt: '' }], 0),
               })
             }
           </If>
@@ -1183,7 +1166,7 @@ function ToolDrawer(props: {
   readonly row: ToolRow
   readonly facets: ToolFacets
   readonly state: ToolUIState
-  readonly onOpenImage: (src: string) => void
+  readonly onOpenImage: OpenLightbox
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
@@ -1249,7 +1232,7 @@ function TabsDrawer(props: {
   readonly row: ToolRow
   readonly facets: ToolFacets
   readonly state: ToolUIState
-  readonly onOpenImage: (src: string) => void
+  readonly onOpenImage: OpenLightbox
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const active = () => (props.facets.response === null ? 'request' : props.state.tab)
@@ -1314,9 +1297,14 @@ function ToolPanel(props: {
   readonly part: string
   readonly text: string
   readonly images?: readonly ToolImage[]
-  readonly onOpenImage: (src: string) => void
+  readonly onOpenImage: OpenLightbox
   readonly seam?: boolean
 }) {
+  const slides = (): readonly LightboxImage[] =>
+    (props.images ?? []).map((image, at) => ({
+      src: `data:${image.mimeType};base64,${image.data}`,
+      alt: `截图 ${String(at + 1)}`,
+    }))
   const panel = (
     <Scroll testID={`tool-scroll-${props.row.key}-${props.part}`} style={{ maxHeight: TOOL_OUTPUT_MAX }}>
       <View style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
@@ -1337,7 +1325,7 @@ function ToolPanel(props: {
                   role="button"
                   focusable
                   accessibilityLabel="查看截图"
-                  onPress={() => props.onOpenImage(`data:${image().mimeType};base64,${image().data}`)}
+                  onPress={() => props.onOpenImage(slides(), index())}
                   style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
                 >
                   <Image
@@ -1584,7 +1572,7 @@ interface ToolContentProps {
   readonly hoveredTool: () => string | null
   readonly sealOpen: () => Readonly<Record<number, boolean>>
   readonly subagents: () => readonly SubagentView[]
-  readonly onOpenImage: (src: string) => void
+  readonly onOpenImage: OpenLightbox
   readonly onToggleSeal: (turn: number) => void
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
@@ -1941,7 +1929,17 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
   )
 }
 
-function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: (src: string) => void }) {
+function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: OpenLightbox }) {
+  const openUserImage = (target: UserRow['images'][number]): void => {
+    const slides: LightboxImage[] = []
+    let slideIndex = 0
+    for (const [at, candidate] of props.row.images.entries()) {
+      if (candidate.previewData === undefined) continue
+      if (candidate === target) slideIndex = slides.length
+      slides.push({ src: candidate.previewData, alt: `图片 ${String(at + 1)}` })
+    }
+    props.onOpenImage(slides, slideIndex)
+  }
   if (props.row.automation !== undefined) {
     return (
       <View
@@ -2010,9 +2008,7 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: (s
                     testID={`said-image-${props.row.key.split(':').join('-')}-${image.name}`}
                     role="button"
                     accessibilityLabel={`预览 ${image.name}`}
-                    onPress={() => {
-                      if (image.previewData !== undefined) props.onOpenImage(image.previewData)
-                    }}
+                    onPress={() => openUserImage(image)}
                     style={{ width: 18, height: 18 }}
                   >
                     <Image src={image.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
@@ -2065,7 +2061,16 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: (s
   )
 }
 
-function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpenImage: (src: string) => void }) {
+function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpenImage: OpenLightbox }) {
+  const openMarkdownImage = (src: string): void => {
+    const images = imagesOfDocument(TextView.parse(props.row.text))
+    if (images.length === 0) {
+      props.onOpenImage([{ src, alt: '' }], 0)
+      return
+    }
+    const at = images.findIndex((image) => image.src === src)
+    props.onOpenImage(images, at === -1 ? 0 : at)
+  }
   /* 流式结束后再留一会儿给最后一批字的波浪淡完（原版 useWaveReveal 的 lingering≈400ms），再接回完整 TextView。 */
   const lingering = signal(false)
   let lastKey = props.row.key
@@ -2098,7 +2103,7 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
               selectable
               options={{ streaming: props.row.streaming }}
               renderCodeBlock={(code) => <CodeBlock code={code} />}
-              onImagePress={(event) => props.onOpenImage(event.image.src)}
+              onImagePress={(event) => openMarkdownImage(event.image.src)}
               styles={proseStyles()}
             />
           }
@@ -2107,6 +2112,7 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
             text={props.row.text}
             streaming={props.row.streaming}
             renderCodeBlock={(code) => <CodeBlock code={code} />}
+            onImagePress={openMarkdownImage}
           />
         </If>
       </View>

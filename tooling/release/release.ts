@@ -6,13 +6,14 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { closeSync, openSync, readSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 
+import { archiveName, type UpdaterManifest, WINDOWS_PLATFORM } from './latest-json'
 import {
   type Bump,
   bumped,
@@ -26,9 +27,15 @@ import {
 
 const MAIN_BRANCH = 'main'
 const BUNDLE_DIR = 'apps/desktop/release'
+const CORE_DIST_DIR = 'apps/core/dist'
 const STAGE_DIR = 'dist-release'
+const CORE_FILES = ['poietica-core.exe', 'poietica-runtime.exe', 'pi_natives.win32-x64-baseline.node'] as const
+const OPTIONAL_CORE_FILES = ['pi_natives.win32-x64-modern.node'] as const
 /* 本脚本由 bun 跑起来，process.execPath 就是那个 bun —— 不指望 PATH 上恰好还有一个。 */
 const BUN = process.execPath
+/* Windows 自带的 bsdtar 支持按扩展名（-a）打 zip，不必额外装打包工具。 */
+const TAR_EXE =
+  process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar'
 
 class Abort extends Error {}
 
@@ -119,15 +126,11 @@ async function confirm(question: string, fallback = true): Promise<boolean> {
 }
 
 /**
- * 这一版刻意不签名：没有证书，SmartScreen 会对每个用户弹一次「未知发布者」。
- * CSC_LINK 一旦被设上，electron-builder 就会用那把证书签 —— 那不是本流程的决定。
+ * nsh package 的 Windows 更新归档未传 --sign：与旧 Electron 链一致，这一版不签名
+ * （SmartScreen 会提示未知发布者；updater 用清单里的 sha256 校验下载内容）。
  */
 function reportSigning(): void {
-  if (process.env.CSC_LINK === undefined) {
-    console.log('    CSC_LINK 未设置：按 15 页 §10.4 的决定，这一版不签名（SmartScreen 会提示未知发布者）')
-    return
-  }
-  console.log('    CSC_LINK 已设置：这一版会用环境变量里的证书签名')
+  console.log('    本版不签名：按 15 页 §10.4 的决定（SmartScreen 会提示未知发布者）')
 }
 
 async function readCurrentVersion(): Promise<string> {
@@ -328,7 +331,7 @@ async function gate(): Promise<void> {
     console.log('    已跳过门禁。')
     return
   }
-  run(BUN, 'run', 'check')
+  run(BUN, 'run', 'all')
 }
 
 function applyVersion(target: string): void {
@@ -338,233 +341,142 @@ function applyVersion(target: string): void {
   run(BUN, 'run', 'check:versions', `v${target}`)
 }
 
-/**
- * 打出来的包里 node_modules 只该有运行时真正 import 的那几个 —— 打包器的否定模式 matcher
- * 会把生产依赖树整棵塞进 asar，谁误加一个渲染层依赖，安装包悄悄胖几十 MB 而构建照样绿，
- * 这个闸门让它打包后立刻现形。`@lydell/node-pty` 由 terminal 的 host 动态加载，electron-updater
- * 由 update 的 host 加载；其余依赖都已被 electron-vite 内联进 out/**。
- */
-const RUNTIME_DEPENDENCIES = ['@lydell/node-pty', 'electron-updater']
-
-const RUNTIME_DEPENDENCY_CLOSURE = [
-  'builder-util-runtime',
-  'fs-extra',
-  'graceful-fs',
-  'jsonfile',
-  'universalify',
-  'js-yaml',
-  'argparse',
-  'semver',
-  'lazy-val',
-  'lodash.escaperegexp',
-  'lodash.isequal',
-  'tiny-typed-emitter',
-  'sax',
-  'debug',
-  'ms',
-  '@lydell/node-pty-win32-x64',
-]
-
-/**
- * 直接读 asar 的头部清单，不依赖外部命令：发布链要能离线跑。
- * 布局是 [16 字节头][JSON 目录][补齐到 4 字节][文件数据]，JSON 的字节数在偏移 12。
- * 要 original-fs：在 Electron 进程里 node:fs 会把 .asar 当目录接管。
- */
-function asarNodeModules(archive: string): string[] {
-  const fd = openSync(archive, 'r')
-
-  try {
-    const head = Buffer.alloc(16)
-
-    if (readSync(fd, head, 0, 16, 0) !== 16) {
-      throw new Abort(`${archive} 读不到 asar 头部。`)
-    }
-
-    const jsonBytes = head.readUInt32LE(12)
-    const directory = Buffer.alloc(jsonBytes)
-
-    readSync(fd, directory, 0, jsonBytes, 16)
-
-    const header = JSON.parse(directory.toString('utf8')) as {
-      files?: {
-        node_modules?: { files?: Record<string, { files?: Record<string, unknown> } | undefined> }
-      }
-    }
-    const entries = header.files?.node_modules?.files ?? {}
-    const names: string[] = []
-
-    for (const [name, entry] of Object.entries(entries)) {
-      /* 作用域包在 asar 里是「@scope/包名」两层：@scope 目录本身不是一个依赖。 */
-      if (name.startsWith('@')) {
-        for (const child of Object.keys(entry?.files ?? {})) {
-          names.push(`${name}/${child}`)
-        }
-        continue
-      }
-      names.push(name)
-    }
-    return names
-  } finally {
-    closeSync(fd)
-  }
+interface DesktopNshConfig {
+  readonly name: string
+  readonly id: string
+  readonly version: string
 }
 
-function assertLeanPackage(): void {
-  const archive = path.join(BUNDLE_DIR, 'win-unpacked', 'resources', 'app.asar')
-  const expected = new Set([...RUNTIME_DEPENDENCIES, ...RUNTIME_DEPENDENCY_CLOSURE])
-  const found = asarNodeModules(archive)
-  const unexpected = found.filter((name) => !expected.has(name))
-
-  if (unexpected.length > 0) {
-    throw new Abort(
-      [
-        `asar 里混进了 ${unexpected.length} 个不该随包发布的依赖：${unexpected.join(', ')}`,
-        '',
-        '多半是往 apps/desktop/package.json 的 dependencies 里加了东西。',
-        '渲染层依赖（进 out/**）与主进程依赖（也被 electron-vite 打进 out/**）请放 devDependencies：',
-        `唯一该留在 dependencies 的是 ${RUNTIME_DEPENDENCIES.join('、')}。`,
-      ].join('\n'),
-    )
-  }
-
-  console.log(`    包内依赖 ${found.length} 个，符合预期。`)
-}
-
-async function resolveInstaller(target: string): Promise<string> {
-  const files = await readdir(BUNDLE_DIR).catch(() => [] as string[])
-  const installers = files.filter((name) => name.endsWith('-setup.exe'))
-  const installer = installers.find((name) => name.includes(`_${target}_`))
-
-  if (!installer) {
-    throw new Abort(
-      installers.length === 0
-        ? `${BUNDLE_DIR} 下没有生成任何安装包。`
-        : `没有找到 ${target} 的安装包，只找到：${installers.join(', ')}`,
-    )
-  }
-
-  const strays = installers.filter((name) => name !== installer)
-  if (strays.length > 0) {
-    throw new Abort(`构建目录里混进了其它版本的安装包（${strays.join(', ')}），此刻发布的东西不可信。`)
-  }
-
-  const blockmap = `${installer}.blockmap`
-  if (!files.includes(blockmap)) {
-    throw new Abort(`没有生成 ${blockmap}：electron-builder.yml 的 nsis.differentialPackage 被关掉了。`)
-  }
-  return installer
-}
-
-async function stageInstaller(installer: string): Promise<void> {
-  await mkdir(STAGE_DIR, { recursive: true })
-  await copyFile(path.join(BUNDLE_DIR, installer), path.join(STAGE_DIR, installer))
-  await copyFile(path.join(BUNDLE_DIR, `${installer}.blockmap`), path.join(STAGE_DIR, `${installer}.blockmap`))
-}
-
-async function reportAssets(installer: string): Promise<{
-  version?: string
-  path?: string
-  sha512?: string
-}> {
-  const digests = new Map<string, string>()
-
-  for (const name of (await readdir(STAGE_DIR)).sort()) {
-    const bytes = await readFile(path.join(STAGE_DIR, name))
-    digests.set(name, Bun.SHA256.hash(bytes, 'hex'))
-  }
-
-  const manifest = Bun.YAML.parse(await readFile(path.join(STAGE_DIR, 'latest.yml'), 'utf8')) as {
+async function desktopConfig(): Promise<DesktopNshConfig> {
+  const parsed = JSON.parse(await readFile('apps/desktop/nsh.json', 'utf8')) as {
+    name?: string
+    id?: string
     version?: string
-    path?: string
-    sha512?: string
   }
-  const size = (await stat(path.join(STAGE_DIR, installer))).size / 1024 / 1024
+  if (!parsed.name || !parsed.id || !parsed.version) {
+    throw new Abort('apps/desktop/nsh.json 缺 name / id / version。')
+  }
+  return { name: parsed.name, id: parsed.id, version: parsed.version }
+}
 
+function assertPackageLayout(packagedDir: string, name: string): void {
+  const required = [path.join(packagedDir, `${name}.exe`), path.join(packagedDir, 'nsh', 'bundle.nshc')]
+  const missing = required.filter((file) => !existsSync(file))
+  if (missing.length > 0) {
+    throw new Abort(`nsh 打包目录 ${packagedDir} 不完整，缺少：${missing.join(', ')}`)
+  }
+}
+
+async function copyCoreIntoPackage(packagedDir: string): Promise<void> {
+  const target = path.join(packagedDir, 'core')
+  await mkdir(target, { recursive: true })
+  for (const name of CORE_FILES) {
+    const source = path.join(CORE_DIST_DIR, name)
+    if (!existsSync(source)) {
+      throw new Abort(`Core 构建产物缺少必需文件：${source}（先跑 bun run core:build 与 core:verify-dist）`)
+    }
+    await copyFile(source, path.join(target, name))
+  }
+  for (const name of OPTIONAL_CORE_FILES) {
+    const source = path.join(CORE_DIST_DIR, name)
+    if (existsSync(source)) await copyFile(source, path.join(target, name))
+  }
+  console.log(`    已随包复制 Core 文件 ${CORE_FILES.length} 个到 ${target}`)
+}
+
+function zipPackage(packagedDir: string, archivePath: string): void {
+  rmSync(archivePath, { force: true })
+  run(TAR_EXE, '-a', '-c', '-f', path.resolve(archivePath), '-C', path.resolve(BUNDLE_DIR), path.basename(packagedDir))
+}
+
+async function reportAssets(archive: string): Promise<UpdaterManifest> {
+  const manifest = JSON.parse(await readFile(path.join(STAGE_DIR, 'latest.json'), 'utf8')) as UpdaterManifest
+  const files = (await readdir(STAGE_DIR, { withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .sort()
+  const digests = new Map<string, string>()
+  for (const name of files) {
+    digests.set(name, Bun.SHA256.hash(await readFile(path.join(STAGE_DIR, name)), 'hex'))
+  }
+  const size = (await stat(path.join(STAGE_DIR, archive))).size / 1024 / 1024
   console.log('')
-  console.log(`    安装包   ${installer}`)
+  console.log(`    更新归档 ${archive}`)
   console.log(`    体积     ${size.toFixed(1)} MB`)
-  console.log(`    SHA256   ${digests.get(installer)?.slice(0, 16)}…`)
+  console.log(`    SHA256   ${digests.get(archive)?.slice(0, 16)}…`)
   console.log(`    校验和   ${digests.size} 个资产`)
-  for (const name of [...digests.keys()].sort()) {
+  for (const name of files) {
     console.log(`             ${name}`)
   }
-  console.log(`    清单版本 ${manifest.version}`)
+  console.log(`    清单版本 ${manifest.version}（${manifest.id}）`)
   console.log('')
   return manifest
 }
 
 async function buildAndStage(target: string, tag: string, current: string): Promise<string> {
   console.log('\n[5] 清空构建目录')
-  console.log('    残留产物会让清单指向旧版本的安装包，校验照样能过，客户端会陷入更新死循环。')
+  console.log('    残留产物会让清单指向旧版本的归档，校验照样能过，客户端会陷入更新死循环。')
   await rm(BUNDLE_DIR, { recursive: true, force: true })
   await rm(STAGE_DIR, { recursive: true, force: true })
 
   console.log('\n[6] 构建安装包（这一步最久，编译 Core 与界面）')
   run(BUN, 'run', 'build:release')
-  assertLeanPackage()
+  const config = await desktopConfig()
+  if (config.version !== target) {
+    throw new Abort(`apps/desktop/nsh.json 的版本是 ${config.version}，不是 ${target}。`)
+  }
+  const packagedDir = path.join(BUNDLE_DIR, config.name)
+  assertPackageLayout(packagedDir, config.name)
+  await copyCoreIntoPackage(packagedDir)
+  const archive = archiveName(config.name, target)
+  zipPackage(packagedDir, path.join(BUNDLE_DIR, archive))
   /* 十几分钟没人会一直盯着终端。跑完敲一下铃，把人叫回来做后面的确认。 */
   process.stdout.write('\u0007')
 
   console.log('\n[7] 收集产物')
-  const installer = await resolveInstaller(target)
-  await stageInstaller(installer)
-  await stagePreviousBlockmap(current)
-  run(BUN, 'run', 'latest-json', BUNDLE_DIR, STAGE_DIR, tag)
+  await mkdir(STAGE_DIR, { recursive: true })
+  const stagedArchive = path.join(STAGE_DIR, archive)
+  await copyFile(path.join(BUNDLE_DIR, archive), stagedArchive)
+  const previous = await stagePreviousArchive(current, config.name)
+  const latestArgs = [BUN, 'run', 'latest-json', stagedArchive, STAGE_DIR, tag]
+  if (previous !== null) latestArgs.push(previous)
+  run(...latestArgs)
 
-  const manifest = await reportAssets(installer)
-
+  const manifest = await reportAssets(archive)
   if (manifest.version !== target) {
     throw new Abort(`清单里的版本是 ${manifest.version}，不是 ${target}。`)
   }
-  if (manifest.path !== installer || !manifest.sha512) {
-    throw new Abort('清单指向的安装包和刚构建出来的这个对不上。')
+  if (!manifest.platforms?.[WINDOWS_PLATFORM]?.url) {
+    throw new Abort('清单没有指向刚构建出来的 Windows 更新归档。')
   }
 
   console.log('    下一步会推送 tag 并创建 release —— 这是最后一个能无痕退出的地方。')
   if (!(await confirm('以上信息正确，继续发布？'))) {
     throw new Abort('已取消。产物留在 dist-release，未推送任何东西。')
   }
-  return installer
+  return archive
 }
 
 /**
- * 差分下载要两份块索引：旧的那份从上一个 release 取回来、按原名字放进这一版资产里（客户端按
- * 「新版本资产名里把版本号换成旧版本号」拼地址，electron-updater 的 providers/Provider.ts）。
- * 不能用这一版的块索引顶替 —— 块索引内容寻址，顶替的后果是客户端照错的比对表拼文件、末了
- * sha512 校验不过、退回整包下载。取不到不算失败：第一个带块索引的版本本就没有旧的。
+ * 差分下载要上一版的归档：从上一个 release 取回来传给 nsh update-manifest，生成对应补丁
+ * 随这一版一起上传。取不到不算失败：首次发布或上一版没有更新归档时，客户端整包下载一次。
  */
-async function stagePreviousBlockmap(previousVersion: string): Promise<void> {
+async function stagePreviousArchive(previousVersion: string, appName: string): Promise<string | null> {
   const previousTag = `v${previousVersion}`
+  const previousArchive = archiveName(appName, previousVersion)
   const listed = capture('gh', 'release', 'view', previousTag, '--json', 'assets', '--jq', '.assets[].name')
-  const name = (listed ?? '')
-    .split('\n')
-    .map((entry) => entry.trim())
-    .find((candidate) => candidate.endsWith('-setup.exe.blockmap') && candidate.includes(`_${previousVersion}_`))
-
-  if (name === undefined || name.length === 0) {
-    console.log(`    ${previousTag} 没有块索引：这一版不带差分基准，客户端整包下载一次`)
-    return
+  const names = (listed ?? '').split(/\r?\n/).map((entry) => entry.trim())
+  if (!names.includes(previousArchive)) {
+    console.log(`    ${previousTag} 没有 ${previousArchive}：这一版不生成差分补丁`)
+    return null
   }
-
-  /* gh 直接把字节写进 stage：capture 按文本读，二进制会坏在半路。 */
-  if (capture('gh', 'release', 'download', previousTag, '--pattern', name, '--dir', STAGE_DIR) === null) {
-    console.log(`    取不到 ${previousTag} 的 ${name}：这一版不带差分基准`)
-    return
+  const dir = path.join(STAGE_DIR, 'previous')
+  await mkdir(dir, { recursive: true })
+  if (capture('gh', 'release', 'download', previousTag, '--pattern', previousArchive, '--dir', dir) === null) {
+    console.log(`    取不到 ${previousTag} 的 ${previousArchive}：这一版不生成差分补丁`)
+    return null
   }
-
-  /* 取回来的必须真是块索引，别让一份坏比对表跟着这一版发给所有客户端。 */
-  try {
-    const parsed = JSON.parse(Bun.gunzipSync(await readFile(path.join(STAGE_DIR, name))).toString()) as {
-      files?: unknown
-    }
-
-    if (!Array.isArray(parsed.files)) {
-      throw new Error('块索引里没有 files')
-    }
-  } catch (cause) {
-    console.warn(`    ${name} 不是一份能用的块索引，这一版不带差分基准`, cause)
-    await rm(path.join(STAGE_DIR, name), { force: true })
-  }
+  return path.join(dir, previousArchive)
 }
 
 type PublishState = { committed: boolean; tagPushed: boolean }
@@ -586,22 +498,14 @@ async function commitAndTag(tag: string, branch: string, state: PublishState): P
   state.tagPushed = true
 }
 
-async function createRelease(tag: string, installer: string, yes: boolean, draft: boolean): Promise<void> {
-  console.log('\n[9] 发布：上传安装包、清单、校验和到 GitHub Release')
+async function createRelease(tag: string, yes: boolean, draft: boolean): Promise<void> {
+  console.log('\n[9] 发布：上传更新归档、清单、补丁与校验和到 GitHub Release')
 
-  const blockmaps = (await readdir(STAGE_DIR)).filter((name) => name.endsWith('.blockmap'))
-  const createArgs = [
-    'release',
-    'create',
-    tag,
-    `${STAGE_DIR}/${installer}`,
-    `${STAGE_DIR}/latest.yml`,
-    `${STAGE_DIR}/SHA256SUMS.txt`,
-    ...blockmaps.map((name) => `${STAGE_DIR}/${name}`),
-    '--title',
-    tag,
-    '--generate-notes',
-  ]
+  const assets = (await readdir(STAGE_DIR, { withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => `${STAGE_DIR}/${entry.name}`)
+    .sort()
+  const createArgs = ['release', 'create', tag, ...assets, '--title', tag, '--generate-notes']
 
   const prerelease = tag.includes('-')
   if (draft) {
@@ -619,19 +523,13 @@ async function createRelease(tag: string, installer: string, yes: boolean, draft
   run('gh', ...createArgs)
 }
 
-async function publish(options: {
-  branch: string
-  tag: string
-  installer: string
-  yes: boolean
-  draft: boolean
-}): Promise<void> {
-  const { branch, tag, installer, yes, draft } = options
+async function publish(options: { branch: string; tag: string; yes: boolean; draft: boolean }): Promise<void> {
+  const { branch, tag, yes, draft } = options
   const state: PublishState = { committed: false, tagPushed: false }
 
   try {
     await commitAndTag(tag, branch, state)
-    await createRelease(tag, installer, yes, draft)
+    await createRelease(tag, yes, draft)
 
     /* 草稿与预发布都不进稳定通道，验了也对不上，跳过。 */
     if (!draft && !tag.includes('-')) {
@@ -753,8 +651,8 @@ async function main(): Promise<void> {
 
   try {
     applyVersion(target)
-    const installer = await buildAndStage(target, tag, current)
-    await publish({ branch, tag, installer, yes, draft })
+    await buildAndStage(target, tag, current)
+    await publish({ branch, tag, yes, draft })
   } finally {
     restoreVersionFiles()
   }

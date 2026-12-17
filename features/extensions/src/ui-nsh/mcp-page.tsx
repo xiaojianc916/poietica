@@ -41,6 +41,7 @@ export interface McpStatusView {
 
 export interface McpCore {
   request<T>(method: string, params?: unknown): Promise<T>
+  on?(method: string, listener: (params: unknown) => void): () => void
 }
 
 const BUILTIN_MANAGED = ['poietica-automations']
@@ -51,14 +52,22 @@ export class McpSession {
   readonly failure = signal<string | null>(null)
   readonly busy = signal(false)
   readonly #core: McpCore
+  readonly #unsubscribes: (() => void)[] = []
   #closed = false
 
   constructor(core: McpCore) {
     this.#core = core
+    if (core.on !== undefined) this.#unsubscribes.push(core.on('mcp.statusChanged', (next) => this.applyStatuses(next)))
   }
 
   dispose(): void {
     this.#closed = true
+    for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
+  }
+
+  applyStatuses(params: unknown): void {
+    const event = params as { readonly servers?: readonly McpStatusView[] }
+    if (!this.#closed && Array.isArray(event.servers)) this.statuses.set(event.servers)
   }
 
   async load(): Promise<void> {
@@ -651,7 +660,7 @@ function McpJson(props: {
   const parsed = () => (text().trim() === '' ? null : parseMcpImport(text()))
   const entries = () => {
     const result = parsed()
-    return result !== null && result.ok ? result.value : []
+    return result?.ok === true ? result.value : []
   }
   const parseError = () => {
     const result = parsed()

@@ -9,6 +9,9 @@
       "path": "../../packages/design-system"
     },
     {
+      "path": "../../packages/runtime-layout"
+    },
+    {
       "path": "../../packages/workbench"
     }
   ],

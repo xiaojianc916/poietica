@@ -1,5 +1,6 @@
 import { Animated, createAnimatedValue, Easing, effect, Text, View } from 'nsh'
 import { Icon } from './icon'
+import { Spinner } from './spinner'
 import { color, shadow } from './theme'
 
 /*
@@ -42,7 +43,7 @@ export interface BannerProps {
   /** 语气。success 自带绿勾、error 自带红警示；不给就自己带 icon。 */
   readonly tone?: () => 'success' | 'error' | undefined
   /** 前面的字形（图标名）；给了 tone 时不画（那两档的字形才是正主）。 */
-  readonly icon?: () => 'LoaderCircle' | undefined
+  readonly icon?: () => 'LoaderCircle' | 'TriangleAlert' | 'Info' | undefined
   /** 接着句子往下说的动作，各自渲染成蓝色可点文字。 */
   readonly actions?: () => readonly BannerAction[]
   /**
@@ -127,8 +128,10 @@ export function Banner(props: BannerProps) {
           <Icon name="CheckCircle" color={color('success')} />
         ) : props.tone?.() === 'error' ? (
           <Icon name="TriangleAlert" color={color('destructive')} />
-        ) : props.icon?.() === undefined ? null : (
-          <Icon name="LoaderCircle" color={color('warning')} />
+        ) : props.icon?.() === undefined ? null : props.icon() === 'LoaderCircle' ? (
+          <Spinner size={16} color={color('warning')} />
+        ) : (
+          <Icon name={props.icon() ?? 'LoaderCircle'} color={color('warning')} />
         )}
 
         <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 22, color: color('background') }}>

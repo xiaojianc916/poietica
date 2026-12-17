@@ -101,6 +101,23 @@ function SectionsApp() {
             ).length,
           )}`}
         </Text>
+        <View
+          testID="fixture-python-busy"
+          role="button"
+          accessibilityLabel="python busy"
+          onPress={() =>
+            core.python.set({
+              state: 'downloading',
+              progress: null,
+              version: null,
+              interpreter: null,
+              error: null,
+            })
+          }
+          style={{ height: 24, width: 140, backgroundColor: '#e8e8e8ff' }}
+        >
+          <Text style={{ fontSize: 12 }}>python busy</Text>
+        </View>
       </View>
     </Window>
   )
