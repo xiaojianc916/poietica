@@ -4,7 +4,6 @@ import {
   AppMenuSeparator,
   Button,
   ConfirmDialog,
-  color,
   Icon,
   Segmented,
   Switch,
@@ -17,7 +16,7 @@ import {
   sessionConfigControlsOf,
   sessionControlRows,
 } from '@poietica/feature-composer/ui-nsh'
-import { effect, Scroll, type Signal, signal, Text, View } from 'nsh'
+import { effect, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { AutomationRunHistory } from './automation-run-history'
 import { AutomationScheduleField } from './automation-schedule-field'
 import {
@@ -198,7 +197,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
   const blocked = () => !ready() || !dirty() || saving()
 
   return (
-    <View testID="automation-editor" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
+    <View testID="automation-editor" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
       <Breadcrumb
         title={automation() === null ? '新建任务' : (automation()?.title ?? '')}
         saving={saving()}
@@ -206,10 +205,10 @@ export function AutomationEditor(props: AutomationEditorProps) {
       />
       <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View style={{ width: '100%', maxWidth: 768, alignSelf: 'center', paddingHorizontal: 32, paddingBottom: 64 }}>
-          <Text style={{ marginTop: 24, fontSize: 24, lineHeight: 32, fontWeight: '600', color: color('foreground') }}>
+          <Text style={{ marginTop: 24, fontSize: 24, lineHeight: 32, fontWeight: '600', color: token('foreground') }}>
             {automation() === null ? '新建定时任务' : '编辑定时任务'}
           </Text>
-          <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 20, color: color('muted-foreground') }}>
+          <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>
             配置任务的执行时间、指令和运行方式。
           </Text>
 
@@ -366,7 +365,7 @@ function SettingsForm(props: {
             <StatusBadge enabled={props.enabled()} />
             {props.hasSchedule() ? (
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>启用周期任务</Text>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>启用周期任务</Text>
                 <Switch
                   testID="automation-enabled"
                   size="md"
@@ -393,9 +392,9 @@ function SettingsForm(props: {
             fontSize: 14,
             lineHeight: 20,
             borderWidth: 1,
-            borderColor: color('divider'),
+            borderColor: token('divider'),
             borderRadius: 12,
-            backgroundColor: color('popover'),
+            backgroundColor: token('popover'),
           }}
         />
       </Field>
@@ -486,17 +485,17 @@ function EditorAlerts(props: {
   return (
     <>
       {props.message === null ? null : (
-        <Text style={{ marginBottom: 16, fontSize: 14, lineHeight: 20, color: color('destructive') }}>
+        <Text style={{ marginBottom: 16, fontSize: 14, lineHeight: 20, color: token('destructive') }}>
           {props.message}
         </Text>
       )}
       {props.dispatch === null ? null : (
-        <Text style={{ marginBottom: 16, fontSize: 14, lineHeight: 20, color: color('destructive') }}>
+        <Text style={{ marginBottom: 16, fontSize: 14, lineHeight: 20, color: token('destructive') }}>
           {props.dispatch}
         </Text>
       )}
       {props.issue === null ? null : (
-        <Text style={{ marginBottom: 16, fontSize: 14, lineHeight: 20, color: color('destructive') }}>
+        <Text style={{ marginBottom: 16, fontSize: 14, lineHeight: 20, color: token('destructive') }}>
           {props.issue}
         </Text>
       )}
@@ -515,16 +514,16 @@ function Breadcrumb(props: { readonly title: string; readonly saving: boolean; r
         role="button"
         accessibilityLabel="返回自动化"
         disabled={props.saving}
-        hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+        hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         onPress={() => {
           if (!props.saving) props.onBack()
         }}
         style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
       >
-        <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>自动化</Text>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>自动化</Text>
       </View>
-      <Icon name="ChevronRight" color={color('cp-ink-subtle')} size={14} />
-      <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('foreground') }}>
+      <Icon name="ChevronRight" color={token('cp-ink-subtle')} size={14} />
+      <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: token('foreground') }}>
         {props.title}
       </Text>
     </View>
@@ -541,7 +540,7 @@ function StatusBadge(props: { readonly enabled: boolean }) {
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 10,
-        backgroundColor: color('sidebar-accent'),
+        backgroundColor: token('sidebar-accent'),
       }}
     >
       <View
@@ -549,10 +548,10 @@ function StatusBadge(props: { readonly enabled: boolean }) {
           width: 6,
           height: 6,
           borderRadius: 999,
-          backgroundColor: props.enabled ? color('success') : color('muted-foreground'),
+          backgroundColor: props.enabled ? token('success') : token('muted-foreground'),
         }}
       />
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
         {props.enabled ? '运行中' : '已暂停'}
       </Text>
     </View>
@@ -563,11 +562,11 @@ function Field(props: { readonly label: string; readonly aside?: string; readonl
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
           {props.label}
         </Text>
         {props.aside === undefined ? null : (
-          <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             {props.aside}
           </Text>
         )}
@@ -618,17 +617,17 @@ function EditActions(props: {
             role="button"
             accessibilityLabel="更多操作"
             accessibilityState={{ expanded: open() }}
-            hoverStyle={{ backgroundColor: color('divider') }}
+            hoverStyle={{ backgroundColor: token('divider') }}
             style={{
               width: 32,
               height: 32,
               borderRadius: 8,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: color('divider'),
+              backgroundColor: token('divider'),
             }}
           >
-            <Icon name="Ellipsis" color={color('foreground')} />
+            <Icon name="Ellipsis" color={token('foreground')} />
           </View>
         }
       >
@@ -640,8 +639,8 @@ function EditActions(props: {
               props.onToggleEnabled(!props.enabled)
             }}
           >
-            <Icon name={props.enabled ? 'CirclePause' : 'CirclePlay'} color={color('foreground')} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+            <Icon name={props.enabled ? 'CirclePause' : 'CirclePlay'} color={token('foreground')} />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
               {props.enabled ? '暂停' : '启用'}
             </Text>
           </AppMenuItem>
@@ -656,8 +655,8 @@ function EditActions(props: {
             props.onDelete()
           }}
         >
-          <Icon name="Trash" color={color('destructive')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}>删除</Text>
+          <Icon name="Trash" color={token('destructive')} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>删除</Text>
         </AppMenuItem>
       </AppMenu>
     </>
@@ -673,15 +672,15 @@ function OptionRow(props: {
   return (
     <View style={{ gap: 6, paddingHorizontal: 16, paddingVertical: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{props.label}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
         <View style={{ flex: 1 }} />
         {props.children as never}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Text style={{ fontSize: 12, lineHeight: 20, color: color('muted-foreground') }}>{props.help}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.help}</Text>
         {props.link === undefined ? null : (
           <View role="button" accessibilityLabel={props.link.label} onPress={props.link.onPress}>
-            <Text style={{ fontSize: 12, lineHeight: 20, color: color('foreground') }}>{props.link.label}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 20, color: token('foreground') }}>{props.link.label}</Text>
           </View>
         )}
       </View>
@@ -705,9 +704,9 @@ function RunOptionsField(props: {
       <View
         style={{
           borderWidth: 1,
-          borderColor: color('divider'),
+          borderColor: token('divider'),
           borderRadius: 12,
-          backgroundColor: color('popover'),
+          backgroundColor: token('popover'),
           overflow: 'hidden',
         }}
       >
@@ -727,7 +726,7 @@ function RunOptionsField(props: {
             onChange={(value) => props.onThreadModeChange(value)}
           />
         </OptionRow>
-        <View style={{ height: 1, backgroundColor: color('divider-subtle') }} />
+        <View style={{ height: 1, backgroundColor: token('divider-subtle') }} />
         <OptionRow label="通知" help={NOTIFY_HELP[props.notify()]}>
           <Segmented
             testID="automation-notify"
@@ -738,7 +737,7 @@ function RunOptionsField(props: {
         </OptionRow>
         {props.hasSchedule() ? (
           <>
-            <View style={{ height: 1, backgroundColor: color('divider-subtle') }} />
+            <View style={{ height: 1, backgroundColor: token('divider-subtle') }} />
             <OptionRow label="错过补跑" help="应用没开着时错过的那一次，下次启动后补跑一次（错过多次也只补一次）。">
               <Switch
                 testID="automation-catch-up"

@@ -1,5 +1,5 @@
-import { color, hairline } from '@poietica/design-system/nsh'
-import { Image, type JSX, signal, Text, View } from 'nsh'
+import { hairline } from '@poietica/design-system/nsh'
+import { Image, type JSX, signal, Text, token, View } from 'nsh'
 
 export interface PrAvatarProps {
   readonly login: string
@@ -36,9 +36,9 @@ export function PrAvatar(props: PrAvatarProps) {
         borderRadius: box() / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: color('muted'),
+        backgroundColor: token('muted'),
         borderWidth: hairline(),
-        borderColor: color('border'),
+        borderColor: token('border'),
       }}
     >
       <Text
@@ -46,7 +46,7 @@ export function PrAvatar(props: PrAvatarProps) {
           fontSize: FONT[props.size ?? 'sm'],
           lineHeight: FONT[props.size ?? 'sm'],
           fontWeight: '500',
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {initials()}
@@ -69,7 +69,7 @@ export function PrAvatar(props: PrAvatarProps) {
         borderRadius: box() / 2,
         objectFit: 'cover',
         borderWidth: hairline(),
-        borderColor: color('border'),
+        borderColor: token('border'),
       }}
     />
   )

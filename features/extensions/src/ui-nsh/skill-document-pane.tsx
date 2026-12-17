@@ -1,5 +1,5 @@
-import { color, hairline, Icon, shadow } from '@poietica/design-system/nsh'
-import { type JSX, Scroll, type Signal, signal, Text, View } from 'nsh'
+import { hairline, Icon } from '@poietica/design-system/nsh'
+import { type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { documentPath, pathCrumbs, type SkillDocumentView } from './skill-document'
 
@@ -26,7 +26,7 @@ export function SkillDocumentPane(props: SkillDocumentPaneProps) {
   return (
     <View
       testID="skill-document"
-      style={{ flex: 1, minHeight: 0, flexDirection: 'column', backgroundColor: color('background') }}
+      style={{ flex: 1, minHeight: 0, flexDirection: 'column', backgroundColor: token('background') }}
     >
       {document() === undefined ? (
         <Text
@@ -35,7 +35,7 @@ export function SkillDocumentPane(props: SkillDocumentPaneProps) {
             paddingHorizontal: 14,
             fontSize: 11.5,
             lineHeight: 17.8,
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           还没有打开任何技能。
@@ -51,7 +51,7 @@ export function SkillDocumentPane(props: SkillDocumentPaneProps) {
               gap: 8,
               paddingHorizontal: 10,
               borderBottomWidth: hairline(),
-              borderBottomColor: color('card-divider'),
+              borderBottomColor: token('card-divider'),
             }}
           >
             <View
@@ -81,15 +81,15 @@ export function SkillDocumentPane(props: SkillDocumentPaneProps) {
                         fontSize: 11,
                         lineHeight: 16.5,
                         numberOfLines: 1,
-                        color: index() === lastIndex() ? color('foreground') : color('muted-foreground'),
+                        color: index() === lastIndex() ? token('foreground') : token('muted-foreground'),
                       }}
                     >
                       {crumb().label}
                     </Text>
                     {index() === lastIndex() ? null : (
-                      <Text style={{ fontSize: 11, lineHeight: 16.5, opacity: 0.55, color: color('muted-foreground') }}>
-                        ›
-                      </Text>
+                      <View style={{ opacity: 0.55 }}>
+                        <Icon name="ChevronRight" color={token('muted-foreground')} size={12} />
+                      </View>
                     )}
                   </View>
                 )}
@@ -121,7 +121,7 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
         gap: 2,
         padding: 2,
         borderRadius: 7,
-        backgroundColor: color('sunken'),
+        backgroundColor: token('sunken'),
       }}
     >
       <Each of={MODES} key={(option) => option.value}>
@@ -134,20 +134,20 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
               accessibilityLabel={option().label}
               accessibilityState={{ pressed: active() }}
               onPress={() => props.mode.set(option().value)}
-              focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${color('ring')}` }}
+              focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
+              classList={{ 'shadow-xs dark:shadow-xs-dark': active() }}
               style={{
                 paddingVertical: 2,
                 paddingHorizontal: 8,
                 borderRadius: 5,
-                backgroundColor: active() ? color('background') : 'transparent',
-                boxShadow: active() ? shadow('xs') : undefined,
+                backgroundColor: active() ? token('background') : 'transparent',
               }}
             >
               <Text
                 style={{
                   fontSize: 11,
                   lineHeight: 16.5,
-                  color: active() ? color('foreground') : color('muted-foreground'),
+                  color: active() ? token('foreground') : token('muted-foreground'),
                 }}
               >
                 {option().label}
@@ -174,7 +174,7 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
         <Text style={factValueStyle()}>{facts()?.description ?? '没有提供说明。'}</Text>
       </FactRow>
       <FactRow label="调用">
-        <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 17.25, color: color('foreground') }}>
+        <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 17.25, color: token('foreground') }}>
           {`/skill:${facts()?.name ?? ''}`}
         </Text>
       </FactRow>
@@ -183,7 +183,7 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
       </FactRow>
       {facts()?.type === undefined ? null : (
         <FactRow label="类型">
-          <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 17.25, color: color('foreground') }}>
+          <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 17.25, color: token('foreground') }}>
             {facts()?.type ?? ''}
           </Text>
         </FactRow>
@@ -204,11 +204,11 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
             paddingVertical: 9,
             paddingHorizontal: 10,
             borderRadius: 8,
-            backgroundColor: `color-mix(in oklab, ${color('destructive')} 8%, transparent)`,
+            backgroundColor: `color-mix(in oklab, ${token('destructive')} 8%, transparent)`,
           }}
         >
-          <Icon name="AlertTriangle" color={color('destructive')} size={14} />
-          <Text style={{ flex: 1, fontSize: 11, lineHeight: 15.95, color: color('destructive') }}>
+          <Icon name="AlertTriangle" color={token('destructive')} size={14} />
+          <Text style={{ flex: 1, fontSize: 11, lineHeight: 15.95, color: token('destructive') }}>
             {issues().join('；')}
           </Text>
         </View>
@@ -231,7 +231,7 @@ function FactRow(props: { readonly label: string; readonly children: JSX.Element
         gap: 10,
         paddingVertical: 7,
         borderBottomWidth: hairline(),
-        borderBottomColor: color('card-divider'),
+        borderBottomColor: token('card-divider'),
       }}
     >
       <Text
@@ -240,7 +240,7 @@ function FactRow(props: { readonly label: string; readonly children: JSX.Element
           flexShrink: 0,
           fontSize: 11.5,
           lineHeight: 17.25,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {props.label}
@@ -251,14 +251,14 @@ function FactRow(props: { readonly label: string; readonly children: JSX.Element
 }
 
 function factValueStyle() {
-  return { fontSize: 11.5, lineHeight: 17.25, color: color('foreground') }
+  return { fontSize: 11.5, lineHeight: 17.25, color: token('foreground') }
 }
 
 function proseStyles() {
   const base = 14
   const headingLine = base * 1.25
   return {
-    root: { fontSize: base, lineHeight: base * 1.65, color: color('foreground') },
+    root: { fontSize: base, lineHeight: base * 1.65, color: token('foreground') },
     paragraph: { marginTop: base * 0.7, marginBottom: 0 },
     heading: { marginTop: base * 0.7 * 1.4, marginBottom: 0, fontWeight: '600' as const, lineHeight: headingLine },
     heading1: { fontSize: base * 1.231, lineHeight: base * 1.231 * 1.25 },
@@ -268,7 +268,7 @@ function proseStyles() {
     heading5: { fontSize: base, lineHeight: headingLine },
     heading6: { fontSize: base, lineHeight: headingLine },
     code: { backgroundColor: 'transparent' },
-    codeBlock: { backgroundColor: color('sunken') },
+    codeBlock: { backgroundColor: token('sunken') },
   }
 }
 
@@ -281,7 +281,7 @@ function SourceView(props: { readonly markdown: () => string }) {
           paddingHorizontal: 14,
           fontSize: 11.5,
           lineHeight: 17.825,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         这份 SKILL.md 是空的。
@@ -299,7 +299,7 @@ function SourceView(props: { readonly markdown: () => string }) {
           flexShrink: 0,
           paddingLeft: 8,
           paddingRight: 4,
-          backgroundColor: color('background'),
+          backgroundColor: token('background'),
         }}
       >
         <Text
@@ -310,7 +310,7 @@ function SourceView(props: { readonly markdown: () => string }) {
             lineHeight: 18.975,
             textAlign: 'right',
             opacity: 0.6,
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           {numbers()}
@@ -323,7 +323,7 @@ function SourceView(props: { readonly markdown: () => string }) {
             fontFamily: MONO,
             fontSize: 11.5,
             lineHeight: 18.975,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.markdown()}

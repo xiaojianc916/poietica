@@ -1,6 +1,5 @@
-import { color } from '@poietica/design-system/nsh'
 import { Composer, type SessionConfigControl, type SessionUsageView } from '@poietica/feature-composer/ui-nsh'
-import { mount, signal, Text, View } from 'nsh'
+import { mount, signal, Text, token, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
 const CONTROLS: readonly SessionConfigControl[] = [
@@ -84,7 +83,7 @@ function ComposerApp() {
       <View
         style={{
           flex: 1,
-          backgroundColor: color('cp-ground'),
+          backgroundColor: token('cp-ground'),
           paddingHorizontal: 24,
           gap: 12,
         }}

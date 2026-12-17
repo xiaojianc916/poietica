@@ -1,5 +1,5 @@
-import { color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { effect, Image, type JSX, Overlay, signal, Text, View } from 'nsh'
+import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
+import { effect, Image, type JSX, Overlay, signal, Text, token, View } from 'nsh'
 import {
   createRichEditor,
   defineExtension,
@@ -373,14 +373,14 @@ export function Composer(props: ComposerProps) {
           const uris = event.uris.filter((uri) => uri.startsWith('file:'))
           if (uris.length > 0) props.onDropFiles?.(uris)
         }}
+        class="shadow-input-lift dark:shadow-input-lift-dark"
         style={{
           position: 'relative',
           zIndex: 1,
           borderWidth: 1,
-          borderColor: dragOver() ? color('cp-accent') : color('cp-edge'),
-          borderRadius: points('cp-radius'),
-          backgroundColor: color('cp-input-surface'),
-          boxShadow: raw('cp-input-lift'),
+          borderColor: dragOver() ? token('cp-accent') : token('cp-edge'),
+          borderRadius: token('cp-radius'),
+          backgroundColor: token('cp-input-surface'),
           overflow: 'hidden',
         }}
       >
@@ -401,38 +401,38 @@ export function Composer(props: ComposerProps) {
                   paddingLeft: 6,
                   paddingRight: 3,
                   borderRadius: 6,
-                  backgroundColor: color('cp-hover'),
+                  backgroundColor: token('cp-hover'),
                 }}
               >
                 {attachment.kind === 'image' && attachment.previewData !== undefined ? (
-                  <View
+                  <Button
+                    variant="ghost"
                     testID={`composer-attachment-preview-${attachment.id}`}
-                    role="button"
                     accessibilityLabel={`预览 ${attachment.name}`}
-                    onPress={() => previewImage.set(attachment.previewData ?? null)}
+                    class="size-[18px] rounded-none p-0"
                     style={{ width: 18, height: 18 }}
+                    onPress={() => previewImage.set(attachment.previewData ?? null)}
                   >
                     <Image src={attachment.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
-                  </View>
+                  </Button>
                 ) : (
                   <Icon
                     name={attachment.kind === 'image' ? 'Image' : 'Paperclip'}
-                    color={color('cp-ink-muted')}
+                    color={token('cp-ink-muted')}
                     size={12}
                   />
                 )}
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
                   {attachment.name}
                 </Text>
-                <View
+                <IconButton
                   testID={`composer-attachment-remove-${attachment.id}`}
-                  role="button"
-                  accessibilityLabel={`移除 ${attachment.name}`}
+                  label={`移除 ${attachment.name}`}
+                  class="size-[18px] rounded p-0"
                   onPress={() => props.onRemoveAttachment?.(attachment.id)}
-                  style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Icon name="X" color={color('cp-ink-muted')} size={11} />
-                </View>
+                  <Icon name="X" color={token('cp-ink-muted')} size={11} />
+                </IconButton>
               </View>
             ))}
           </View>
@@ -453,14 +453,14 @@ export function Composer(props: ComposerProps) {
           placeholder={props.placeholder ?? '问我任何问题，输入 / 使用命令'}
           style={{ minHeight: 65, maxHeight: 208 }}
           styles={{
-            root: { fontSize: points('cp-font-editor'), color: color('cp-ink') },
+            root: { fontSize: token('cp-font-editor'), color: token('cp-ink') },
             content: {
-              paddingTop: points('cp-pad-top'),
-              paddingHorizontal: points('cp-pad-x'),
+              paddingTop: token('cp-pad-top'),
+              paddingHorizontal: token('cp-pad-x'),
               paddingBottom: 0,
-              lineHeight: points('cp-font-editor') * 1.625,
+              lineHeight: token('cp-font-editor') * 1.625,
             },
-            placeholder: { color: color('cp-placeholder'), fontSize: points('cp-font'), lineHeight: 24 },
+            placeholder: { color: token('cp-placeholder'), fontSize: token('cp-font'), lineHeight: 24 },
           }}
         />
 
@@ -468,10 +468,10 @@ export function Composer(props: ComposerProps) {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: points('cp-control-gap'),
-            paddingTop: points('cp-pad-mid'),
-            paddingHorizontal: points('cp-inset'),
-            paddingBottom: points('cp-inset'),
+            gap: token('cp-control-gap'),
+            paddingTop: token('cp-pad-mid'),
+            paddingHorizontal: token('cp-inset'),
+            paddingBottom: token('cp-inset'),
           }}
         >
           {props.addHidden === true ? null : (
@@ -527,18 +527,18 @@ export function Composer(props: ComposerProps) {
           style={{
             position: 'relative',
             zIndex: 0,
-            marginTop: -points('cp-radius'),
-            paddingTop: points('cp-radius') + points('cp-pad-mid') / 2,
-            paddingBottom: points('cp-pad-mid') / 2,
-            paddingLeft: points('cp-inset'),
-            paddingRight: points('cp-inset'),
-            minHeight: points('cp-control') + points('cp-pad-mid') + points('cp-radius'),
+            marginTop: -token('cp-radius'),
+            paddingTop: token('cp-radius') + token('cp-pad-mid') / 2,
+            paddingBottom: token('cp-pad-mid') / 2,
+            paddingLeft: token('cp-inset'),
+            paddingRight: token('cp-inset'),
+            minHeight: token('cp-control') + token('cp-pad-mid') + token('cp-radius'),
             flexDirection: 'row',
             alignItems: 'center',
-            gap: points('cp-control-gap'),
-            backgroundColor: color('cp-shelf'),
-            borderBottomLeftRadius: points('cp-radius'),
-            borderBottomRightRadius: points('cp-radius'),
+            gap: token('cp-control-gap'),
+            backgroundColor: token('cp-shelf'),
+            borderBottomLeftRadius: token('cp-radius'),
+            borderBottomRightRadius: token('cp-radius'),
           }}
         >
           <ContextBar
@@ -559,7 +559,7 @@ export function Composer(props: ComposerProps) {
           class="inset-0"
           onPressOutside={() => previewImage.set(null)}
           onCancel={() => previewImage.set(null)}
-          style={{ backgroundColor: 'rgb(0 0 0 / 0.88)' }}
+          style={{ backgroundColor: token('overlay-scrim') }}
         >
           <View
             testID="composer-image-preview"
@@ -569,28 +569,18 @@ export function Composer(props: ComposerProps) {
             <Image
               src={previewImage() ?? ''}
               accessibilityLabel="附件图片预览"
-              style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: points('radius-md') }}
+              style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: token('radius-md') }}
             />
           </View>
-          <View
+          <IconButton
             testID="composer-image-preview-close"
-            role="button"
-            accessibilityLabel="关闭图片预览"
+            label="关闭图片预览"
+            class="absolute right-4 top-4 size-8 rounded-full p-0"
+            style={{ backgroundColor: token('inverse-wash') }}
             onPress={() => previewImage.set(null)}
-            style={{
-              position: 'absolute',
-              top: 16,
-              right: 16,
-              width: 32,
-              height: 32,
-              borderRadius: 999,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'rgb(255 255 255 / 0.12)',
-            }}
           >
-            <Icon name="X" color="#ffffff" size={18} />
-          </View>
+            <Icon name="X" color={token('inverse-ink')} size={18} />
+          </IconButton>
         </Overlay>
       )}
     </View>
@@ -599,32 +589,30 @@ export function Composer(props: ComposerProps) {
 
 function SubmitButton(props: { readonly active: boolean; readonly running: boolean; readonly onPress: () => void }) {
   return (
-    <View
+    <Button
+      variant="ghost"
       testID="composer-submit"
-      role="button"
       accessibilityLabel={props.running ? '停止' : '发送'}
+      class="rounded-full p-0 font-normal"
       onPress={props.onPress}
-      hoverStyle={props.active ? { backgroundColor: color('cp-accent-hover') } : undefined}
+      hoverStyle={props.active ? { backgroundColor: token('cp-accent-hover') } : undefined}
       activeStyle={props.active ? { transform: [{ scale: 0.96 }] } : undefined}
       style={{
-        width: points('cp-control'),
-        height: points('cp-control'),
+        width: token('cp-control'),
+        height: token('cp-control'),
         flexShrink: 0,
         borderRadius: 999,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: props.active ? color('cp-accent') : color('cp-accent-idle'),
+        backgroundColor: props.active ? token('cp-accent') : token('cp-accent-idle'),
         boxShadow: props.active
-          ? `inset 0 1px 0 color-mix(in srgb, ${color('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${color('cp-accent')} 32%, transparent)`
+          ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
           : 'none',
-        cursor: props.active ? 'pointer' : 'default',
         transitionProperty: 'background-color, transform',
         transitionDuration: 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name={props.running ? 'Square' : 'ArrowUp'} color={color('cp-accent-foreground')} />
-    </View>
+      <Icon name={props.running ? 'Square' : 'ArrowUp'} color={token('cp-accent-foreground')} />
+    </Button>
   )
 }
 
@@ -636,25 +624,22 @@ function ToolButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <View
+    <IconButton
       testID={props.testID}
-      role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ expanded: props.active }}
-      onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+      label={props.label}
+      expanded={props.active}
+      class="rounded-full p-0"
       style={{
-        width: points('cp-pill'),
-        height: points('cp-pill'),
+        width: token('cp-pill'),
+        height: token('cp-pill'),
         flexShrink: 0,
-        borderRadius: 999,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: props.active ? color('cp-input-hover') : 'transparent',
+        backgroundColor: props.active ? token('cp-input-hover') : 'transparent',
       }}
+      onPress={props.onPress}
+      hoverStyle={{ backgroundColor: token('cp-input-hover') }}
     >
-      <Icon name={props.icon} color={props.active ? color('cp-ink') : color('cp-ink-muted')} />
-    </View>
+      <Icon name={props.icon} color={props.active ? token('cp-ink') : token('cp-ink-muted')} />
+    </IconButton>
   )
 }
 
@@ -666,29 +651,28 @@ function ModeChips(props: {
   return (
     <>
       {active().length === 0 ? null : (
-        <View style={{ width: 1, height: 16, alignSelf: 'center', backgroundColor: color('cp-hairline') }} />
+        <View style={{ width: 1, height: 16, alignSelf: 'center', backgroundColor: token('cp-hairline') }} />
       )}
       {active().map((control) => (
-        <View
+        <Button
+          variant="ghost"
           testID={`composer-mode-chip-${control.id}`}
-          role="button"
           accessibilityLabel={`退出${control.label}`}
+          class="justify-start rounded-full px-0 py-0 font-normal"
           onPress={() => props.onSelect(control.id, 'off')}
-          hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-input-hover') }}
           style={{
-            height: points('cp-pill'),
+            height: token('cp-pill'),
             flexShrink: 0,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: points('cp-pill-gap'),
-            paddingLeft: points('cp-pill-lead'),
-            paddingRight: points('cp-pill-trail'),
+            gap: token('cp-pill-gap'),
+            paddingLeft: token('cp-pill-lead'),
+            paddingRight: token('cp-pill-trail'),
             borderRadius: 999,
           }}
         >
-          <Icon name={control.id === 'goal' ? 'Goal' : 'Siren'} color={color('cp-ink-muted')} />
-          <Text style={{ fontSize: 13, lineHeight: 13, color: color('cp-ink-muted') }}>{control.label}</Text>
-        </View>
+          <Icon name={control.id === 'goal' ? 'Goal' : 'Siren'} color={token('cp-ink-muted')} />
+          <Text style={{ fontSize: 13, lineHeight: 13, color: token('cp-ink-muted') }}>{control.label}</Text>
+        </Button>
       ))}
     </>
   )
@@ -709,10 +693,10 @@ function ContextBar(props: {
     <>
       {props.workspaces() === undefined ? (
         <>
-          <Icon name="FolderClosed" color={color('cp-ink-muted')} />
+          <Icon name="FolderClosed" color={token('cp-ink-muted')} />
           <Text
             testID="composer-context-label"
-            style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-ink-muted') }}
+            style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-muted') }}
           >
             {props.workspaceName() ?? '选择项目'}
           </Text>

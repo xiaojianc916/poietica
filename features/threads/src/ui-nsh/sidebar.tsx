@@ -3,15 +3,13 @@ import {
   AppMenu,
   AppMenuItem,
   Button,
-  color,
   Icon,
+  IconButton,
   type IconName,
-  points,
-  ScrollArea,
   StateDot,
   TextField,
 } from '@poietica/design-system/nsh'
-import { Overlay, signal, Text, View } from 'nsh'
+import { computed, List, Overlay, signal, Text, token, View } from 'nsh'
 import { HelpMenu, type UpdatePhase } from './help-menu'
 
 interface NavRow {
@@ -58,6 +56,10 @@ export interface SidebarWorkspace {
   readonly name: string
   readonly exists?: boolean
 }
+
+type SidebarRow =
+  | { readonly kind: 'workspace'; readonly key: string; readonly workspace: SidebarWorkspace; readonly open: boolean }
+  | { readonly kind: 'thread'; readonly key: string; readonly thread: SidebarThread }
 
 export interface SidebarProps {
   readonly workspaces: readonly SidebarWorkspace[]
@@ -139,6 +141,24 @@ export function Sidebar(props: SidebarProps) {
   const groupBy = signal<GroupBy>('workspace')
   const archivedFilter = signal<ArchivedFilter>('hide')
   const activeId = () => props.activeThreadId
+  const hovered = signal<string | null>(null)
+  const rows = (): readonly SidebarRow[] => {
+    const out: SidebarRow[] = []
+    for (const group of groups()) {
+      if (group.workspace !== null) {
+        out.push({
+          kind: 'workspace',
+          key: `workspace:${group.id}`,
+          workspace: group.workspace,
+          open: !collapsed().has(group.id),
+        })
+      }
+      if (group.workspace === null || !collapsed().has(group.id)) {
+        for (const thread of group.threads) out.push({ kind: 'thread', key: thread.id, thread })
+      }
+    }
+    return out
+  }
 
   const groups = (): readonly SidebarThreadGroup[] => {
     const needle = query().trim().toLowerCase()
@@ -234,7 +254,7 @@ export function Sidebar(props: SidebarProps) {
               paddingRight: ROW_TRAIL,
             }}
           >
-            <Text style={{ fontSize: 13, lineHeight: 17.6, color: color('cp-ink') }}>项目</Text>
+            <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('cp-ink') }}>项目</Text>
           </View>
         </If>
 
@@ -246,9 +266,9 @@ export function Sidebar(props: SidebarProps) {
               height: HEADER_BUTTON,
               flexDirection: 'row',
               alignItems: 'center',
-              borderRadius: points('radius-sm'),
+              borderRadius: token('radius-sm'),
               paddingHorizontal: 1,
-              backgroundColor: color('input-surface'),
+              backgroundColor: token('input-surface'),
             }}
           >
             <HeaderButton icon="Search" label="搜索会话" active onPress={() => searching.set(false)} />
@@ -270,25 +290,19 @@ export function Sidebar(props: SidebarProps) {
                 }}
               />
             </View>
-            <View
-              role="button"
-              accessibilityLabel="清除搜索"
+            <IconButton
+              label="清除搜索"
+              size="xs"
+              class="size-6 rounded-md p-0"
+              style={{ marginRight: 2 }}
               onPress={() => {
                 query.set('')
                 searching.set(false)
               }}
-              hoverStyle={{ backgroundColor: color('sidebar-accent') }}
-              style={{
-                width: HEADER_BUTTON - 4,
-                height: HEADER_BUTTON - 4,
-                marginRight: 2,
-                borderRadius: points('radius-md'),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+              hoverStyle={{ backgroundColor: token('sidebar-accent') }}
             >
-              <Icon name="X" color={color('cp-ink-muted')} />
-            </View>
+              <Icon name="X" color={token('cp-ink-muted')} />
+            </IconButton>
           </View>
         </If>
 
@@ -305,56 +319,31 @@ export function Sidebar(props: SidebarProps) {
         </If>
       </View>
 
-      <ScrollArea style={{ flex: 1, minHeight: 0 }} showBar={false}>
-        <View style={{ paddingHorizontal: ROW_INSET, paddingBottom: 8 }}>
-          <Each of={groups()} key={(group) => group.id}>
-            {(group) => (
-              <View style={{ gap: SECTION_GAP }}>
-                <If when={group().workspace}>
-                  {(workspace) => (
-                    <WorkspaceHeader
-                      workspace={workspace()}
-                      open={!collapsed().has(group().id)}
-                      onToggle={() => toggleGroup(group().id)}
-                      onPress={() => props.onSelectWorkspace?.(workspace().id)}
-                      onCreate={() => props.onCreateThreadIn?.(workspace().id)}
-                      onRemove={
-                        props.onRemoveWorkspace === undefined
-                          ? undefined
-                          : () => props.onRemoveWorkspace?.(workspace().id)
-                      }
-                    />
-                  )}
-                </If>
-                <If when={group().workspace === null || !collapsed().has(group().id)}>
-                  <View style={{ gap: SECTION_GAP }}>
-                    <Each of={group().threads} key={(thread) => thread.id}>
-                      {(thread) => (
-                        <ThreadItem
-                          thread={thread()}
-                          active={activeId() === thread().id}
-                          onPress={() => props.onOpenThread(thread().id)}
-                          onPin={(pinned) => props.onSetPinned?.(thread().id, pinned)}
-                          onArchive={() => props.onArchive?.(thread().id)}
-                          onMenu={(x, y) =>
-                            menu.set({
-                              threadId: thread().id,
-                              title: thread().title,
-                              pinned: thread().pinned === true,
-                              x,
-                              y,
-                            })
-                          }
-                        />
-                      )}
-                    </Each>
-                  </View>
-                </If>
-              </View>
-            )}
-          </Each>
-        </View>
-      </ScrollArea>
+      <List
+        each={rows()}
+        keyExtractor={(row) => row.key}
+        estimatedItemSize={ROW_HEIGHT}
+        scrollbar={false}
+        contentStyle={{ paddingHorizontal: ROW_INSET, paddingBottom: 8, gap: SECTION_GAP }}
+        style={{ flex: 1, minHeight: 0 }}
+      >
+        {(row) => (
+          <SidebarCell
+            row={row}
+            activeId={activeId}
+            hovered={() => hovered()}
+            onHover={(key) => hovered.set(key)}
+            onToggleGroup={toggleGroup}
+            onOpenThread={(id) => props.onOpenThread(id)}
+            onSelectWorkspace={props.onSelectWorkspace}
+            onCreateThreadIn={props.onCreateThreadIn}
+            onRemoveWorkspace={props.onRemoveWorkspace}
+            onSetPinned={props.onSetPinned}
+            onArchive={props.onArchive}
+            onMenu={(entry) => menu.set(entry)}
+          />
+        )}
+      </List>
 
       <If when={menu()}>
         {(current) => (
@@ -457,6 +446,106 @@ export function Sidebar(props: SidebarProps) {
   )
 }
 
+function SidebarCell(props: {
+  readonly row: () => SidebarRow
+  readonly activeId: () => string | null
+  readonly hovered: () => string | null
+  readonly onHover: (key: string | null) => void
+  readonly onToggleGroup: (workspaceId: string) => void
+  readonly onOpenThread: (threadId: string) => void
+  readonly onSelectWorkspace?: (workspaceId: string) => void
+  readonly onCreateThreadIn?: (workspaceId: string) => void
+  readonly onRemoveWorkspace?: (workspaceId: string) => void
+  readonly onSetPinned?: (threadId: string, pinned: boolean) => void
+  readonly onArchive?: (threadId: string) => void
+  readonly onMenu: (entry: ThreadMenu) => void
+}) {
+  const isWorkspace = computed(() => props.row().kind === 'workspace')
+  const workspace = computed(() => {
+    const current = props.row()
+    return current.kind === 'workspace' ? current.workspace : null
+  })
+  const open = computed(() => {
+    const current = props.row()
+    return current.kind === 'workspace' ? current.open : false
+  })
+  const currentKey = (): string => props.row().key
+  const hovering = (): boolean => props.hovered() === currentKey()
+
+  return (
+    <If
+      when={isWorkspace()}
+      else={
+        <ThreadRow
+          row={props.row}
+          activeId={props.activeId}
+          hovered={props.hovered}
+          onHover={props.onHover}
+          onOpenThread={props.onOpenThread}
+          onSetPinned={props.onSetPinned}
+          onArchive={props.onArchive}
+          onMenu={props.onMenu}
+        />
+      }
+    >
+      <If when={workspace()}>
+        {(held) => (
+          <WorkspaceHeader
+            workspace={held}
+            open={() => open()}
+            hovering={hovering}
+            onHover={(on) => props.onHover(on ? currentKey() : null)}
+            onToggle={() => props.onToggleGroup(held().id)}
+            onPress={() => props.onSelectWorkspace?.(held().id)}
+            onCreate={() => props.onCreateThreadIn?.(held().id)}
+            onRemove={props.onRemoveWorkspace === undefined ? undefined : () => props.onRemoveWorkspace?.(held().id)}
+          />
+        )}
+      </If>
+    </If>
+  )
+}
+
+function ThreadRow(props: {
+  readonly row: () => SidebarRow
+  readonly activeId: () => string | null
+  readonly hovered: () => string | null
+  readonly onHover: (key: string | null) => void
+  readonly onOpenThread: (threadId: string) => void
+  readonly onSetPinned?: (threadId: string, pinned: boolean) => void
+  readonly onArchive?: (threadId: string) => void
+  readonly onMenu: (entry: ThreadMenu) => void
+}) {
+  const thread = computed(() => {
+    const current = props.row()
+    return current.kind === 'thread' ? current.thread : null
+  })
+  return (
+    <If when={thread()}>
+      {(held) => (
+        <ThreadItem
+          thread={held}
+          active={() => props.activeId() === held().id}
+          hovering={() => props.hovered() === props.row().key}
+          onHover={(on) => props.onHover(on ? props.row().key : null)}
+          onPress={() => props.onOpenThread(held().id)}
+          onPin={(pinned) => props.onSetPinned?.(held().id, pinned)}
+          onArchive={() => props.onArchive?.(held().id)}
+          onMenu={(x, y) =>
+            props.onMenu({
+              threadId: held().id,
+              title: held().title,
+              pinned: held().pinned === true,
+              x,
+              y,
+            })
+          }
+        />
+      )}
+    </If>
+  )
+}
+
 function NavItem(props: {
   readonly row: NavRow
   readonly count?: () => number
@@ -465,23 +554,22 @@ function NavItem(props: {
 }) {
   const count = () => (props.count === undefined ? 0 : props.count())
   return (
-    <View
+    <Button
+      variant="ghost"
       testID={`nav-${props.row.id}`}
-      role="button"
+      class="w-full justify-start rounded-lg px-0 py-0 font-normal"
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+      hoverStyle={{ backgroundColor: token('sidebar-accent') }}
       style={{
         height: ROW_HEIGHT,
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: ROW_GAP,
         paddingLeft: ROW_LEAD,
         paddingRight: ROW_TRAIL,
-        borderRadius: points('radius-lg'),
-        backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
+        borderRadius: token('radius-lg'),
+        backgroundColor: props.active ? token('sidebar-accent') : 'transparent',
       }}
     >
-      <Icon name={props.row.icon} color={color('muted-foreground')} />
+      <Icon name={props.row.icon} color={token('muted-foreground')} />
       <Text
         style={{
           flexShrink: 1,
@@ -489,7 +577,7 @@ function NavItem(props: {
           lineHeight: 16,
           numberOfLines: 1,
           fontWeight: '500',
-          color: props.active ? color('foreground') : color('muted-foreground'),
+          color: props.active ? token('foreground') : token('muted-foreground'),
         }}
       >
         {props.row.label}
@@ -503,13 +591,13 @@ function NavItem(props: {
             fontSize: 12,
             lineHeight: 16,
             fontVariant: ['tabular-nums'],
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           {String(count())}
         </Text>
       </If>
-    </View>
+    </Button>
   )
 }
 
@@ -522,26 +610,19 @@ function HeaderButton(props: {
   const hovering = signal(false)
   const lit = (): boolean => hovering() || props.active
   return (
-    <View
-      role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ expanded: props.active }}
+    <IconButton
+      label={props.label}
+      expanded={props.active}
+      size="xs"
+      class="size-7 shrink-0 rounded-md p-0"
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('sidebar-accent') }}
-      style={{
-        width: HEADER_BUTTON,
-        height: HEADER_BUTTON,
-        flexShrink: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: points('radius-md'),
-        backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
-      }}
+      hoverStyle={{ backgroundColor: token('sidebar-accent') }}
+      style={{ backgroundColor: props.active ? token('sidebar-accent') : 'transparent' }}
     >
-      <Icon name={props.icon} color={lit() ? color('foreground') : color('cp-ink-muted')} />
-    </View>
+      <Icon name={props.icon} color={lit() ? token('foreground') : token('cp-ink-muted')} />
+    </IconButton>
   )
 }
 
@@ -563,37 +644,37 @@ function ViewOptionsButton(props: {
           role="button"
           accessibilityLabel="视图选项"
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             width: HEADER_BUTTON,
             height: HEADER_BUTTON,
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: points('radius-md'),
-            backgroundColor: open() ? color('sidebar-accent') : 'transparent',
+            borderRadius: token('radius-md'),
+            backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >
-          <Icon name="Menu" color={open() ? color('foreground') : color('cp-ink-muted')} />
+          <Icon name="Menu" color={open() ? token('foreground') : token('cp-ink-muted')} />
         </View>
       }
     >
       <MenuLabel text="分组方式" />
       <AppMenuItem checked={props.groupBy() === 'workspace'} onSelect={() => props.onGroupByChange('workspace')}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>按工作区</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>按工作区</Text>
       </AppMenuItem>
       <AppMenuItem checked={props.groupBy() === 'flat'} onSelect={() => props.onGroupByChange('flat')}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>单列表</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>单列表</Text>
       </AppMenuItem>
       <MenuLabel text="筛选会话" />
       <AppMenuItem checked={props.archivedFilter() === 'hide'} onSelect={() => props.onArchivedFilterChange('hide')}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>隐藏已归档</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>隐藏已归档</Text>
       </AppMenuItem>
       <AppMenuItem checked={props.archivedFilter() === 'show'} onSelect={() => props.onArchivedFilterChange('show')}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>全部对话（显示已归档）</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>全部对话（显示已归档）</Text>
       </AppMenuItem>
       <AppMenuItem checked={props.archivedFilter() === 'only'} onSelect={() => props.onArchivedFilterChange('only')}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>仅显示已归档</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>仅显示已归档</Text>
       </AppMenuItem>
     </AppMenu>
   )
@@ -602,7 +683,7 @@ function ViewOptionsButton(props: {
 function MenuLabel(props: { readonly text: string }) {
   return (
     <View style={{ paddingVertical: 4, paddingHorizontal: 8 }}>
-      <Text style={{ fontSize: 11, lineHeight: 16, fontWeight: '400', color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 11, lineHeight: 16, fontWeight: '400', color: token('muted-foreground') }}>
         {props.text}
       </Text>
     </View>
@@ -610,21 +691,25 @@ function MenuLabel(props: { readonly text: string }) {
 }
 
 function WorkspaceHeader(props: {
-  readonly workspace: SidebarWorkspace
-  readonly open: boolean
+  readonly workspace: () => SidebarWorkspace
+  readonly open: () => boolean
+  readonly hovering: () => boolean
+  readonly onHover: (hovering: boolean) => void
   readonly onToggle: () => void
   readonly onPress: () => void
   readonly onCreate: () => void
   readonly onRemove?: () => void
 }) {
-  const label = props.workspace.exists === false ? `${props.workspace.name}（目录缺失）` : props.workspace.name
-  const hovering = signal(false)
+  const label = (): string => {
+    const workspace = props.workspace()
+    return workspace.exists === false ? `${workspace.name}（目录缺失）` : workspace.name
+  }
   return (
     <View
-      testID={`workspace-${props.workspace.id}`}
-      onMouseEnter={() => hovering.set(true)}
-      onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+      testID={`workspace-${props.workspace().id}`}
+      onMouseEnter={() => props.onHover(true)}
+      onMouseLeave={() => props.onHover(false)}
+      hoverStyle={{ backgroundColor: token('sidebar-accent') }}
       style={{
         height: ROW_HEIGHT,
         flexDirection: 'row',
@@ -632,66 +717,59 @@ function WorkspaceHeader(props: {
         paddingLeft: 0,
         paddingRight: ROW_TRAIL,
         gap: 0,
-        borderRadius: points('radius-lg'),
+        borderRadius: token('radius-lg'),
       }}
     >
-      <View
-        role="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: props.open }}
+      <Button
+        variant="ghost"
+        accessibilityLabel={label()}
+        expanded={props.open()}
+        class="min-w-0 flex-1 justify-start rounded-lg px-0 py-0 font-normal"
         onPress={() => {
           props.onToggle()
           props.onPress()
         }}
         style={{
-          flex: 1,
-          minWidth: 0,
           height: ROW_HEIGHT,
-          flexDirection: 'row',
-          alignItems: 'center',
           gap: ROW_GAP,
           paddingLeft: ROW_LEAD,
         }}
       >
-        <Icon name={props.open ? 'FolderOpen' : 'FolderClosed'} color={color('cp-ink-muted')} />
+        <Icon name={props.open() ? 'FolderOpen' : 'FolderClosed'} color={token('cp-ink-muted')} />
         <Text
           style={{
             flexShrink: 1,
             fontSize: 13,
             lineHeight: 17.6,
             numberOfLines: 1,
-            color: props.workspace.exists === false ? color('cp-ink-subtle') : color('cp-ink'),
+            color: props.workspace().exists === false ? token('cp-ink-subtle') : token('cp-ink'),
           }}
         >
-          {label}
+          {label()}
         </Text>
-        <If when={props.workspace.exists === false}>
-          <Icon name="CircleAlert" color={color('cp-ink-subtle')} />
+        <If when={props.workspace().exists === false}>
+          <Icon name="CircleAlert" color={token('cp-ink-subtle')} />
         </If>
-      </View>
+      </Button>
 
-      <View
-        role="button"
-        testID={`workspace-create-${props.workspace.id}`}
-        accessibilityLabel={`在${label}中新建对话`}
+      <IconButton
+        testID={`workspace-create-${props.workspace().id}`}
+        label={`在${label()}中新建对话`}
+        size="xs"
+        class="size-5 rounded-md p-0"
         onPress={props.onCreate}
-        hoverStyle={{ backgroundColor: color('cp-hover') }}
+        hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={{
-          width: ROW_ACTION,
-          height: ROW_ACTION,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: points('radius-md'),
-          opacity: hovering() ? 1 : 0,
-          pointerEvents: hovering() ? 'auto' : 'none',
+          opacity: props.hovering() ? 1 : 0,
+          pointerEvents: props.hovering() ? 'auto' : 'none',
         }}
       >
-        <Icon name="SquarePen" color={color('cp-ink-muted')} size={14} />
-      </View>
+        <Icon name="SquarePen" color={token('cp-ink-muted')} size={14} />
+      </IconButton>
 
       <If when={props.onRemove !== undefined}>
         <AppMenu
-          testID={`workspace-menu-${props.workspace.id}`}
+          testID={`workspace-menu-${props.workspace().id}`}
           placement="bottom"
           align="end"
           offset={6}
@@ -699,26 +777,26 @@ function WorkspaceHeader(props: {
           trigger={
             <View
               role="button"
-              testID={`workspace-more-${props.workspace.id}`}
-              accessibilityLabel={`项目操作：${props.workspace.name}`}
-              hoverStyle={{ backgroundColor: color('cp-hover') }}
+              testID={`workspace-more-${props.workspace().id}`}
+              accessibilityLabel={`项目操作：${props.workspace().name}`}
+              hoverStyle={{ backgroundColor: token('cp-hover') }}
               style={{
                 width: ROW_ACTION,
                 height: ROW_ACTION,
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderRadius: points('radius-md'),
-                opacity: hovering() ? 1 : 0,
-                pointerEvents: hovering() ? 'auto' : 'none',
+                borderRadius: token('radius-md'),
+                opacity: props.hovering() ? 1 : 0,
+                pointerEvents: props.hovering() ? 'auto' : 'none',
               }}
             >
-              <Icon name="MoreHorizontal" color={color('cp-ink-muted')} size={14} />
+              <Icon name="MoreHorizontal" color={token('cp-ink-muted')} size={14} />
             </View>
           }
         >
-          <AppMenuItem testID={`workspace-remove-${props.workspace.id}`} onSelect={() => props.onRemove?.()}>
-            <Icon name="Trash2" color={color('destructive')} size={14} />
-            <Text style={{ fontSize: 13, lineHeight: 18, color: color('destructive') }}>删除项目</Text>
+          <AppMenuItem testID={`workspace-remove-${props.workspace().id}`} onSelect={() => props.onRemove?.()}>
+            <Icon name="Trash2" color={token('destructive')} size={14} />
+            <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>删除项目</Text>
           </AppMenuItem>
         </AppMenu>
       </If>
@@ -727,33 +805,33 @@ function WorkspaceHeader(props: {
 }
 
 function ThreadItem(props: {
-  readonly thread: SidebarThread
-  readonly active: boolean
+  readonly thread: () => SidebarThread
+  readonly active: () => boolean
+  readonly hovering: () => boolean
+  readonly onHover: (hovering: boolean) => void
   readonly onPress: () => void
   readonly onPin: (pinned: boolean) => void
   readonly onArchive: () => void
   readonly onMenu: (x: number, y: number) => void
 }) {
-  const hovering = signal(false)
-  const pending = (): PendingKind | null => pendingOf(props.thread.pendingInteraction)
+  const pending = (): PendingKind | null => pendingOf(props.thread().pendingInteraction)
   return (
-    <View
-      testID={`thread-${props.thread.id}`}
-      role="button"
+    <Button
+      variant="ghost"
+      testID={`thread-${props.thread().id}`}
+      class="relative w-full justify-start rounded-lg px-0 py-0 font-normal"
       onPress={props.onPress}
       onContextMenu={(event) => props.onMenu(event.pagePosition.x, event.pagePosition.y)}
-      onMouseEnter={() => hovering.set(true)}
-      onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+      onMouseEnter={() => props.onHover(true)}
+      onMouseLeave={() => props.onHover(false)}
+      hoverStyle={{ backgroundColor: token('sidebar-accent') }}
       style={{
         position: 'relative',
         height: ROW_HEIGHT,
-        flexDirection: 'row',
-        alignItems: 'center',
         paddingLeft: THREAD_LEAD,
         paddingRight: ROW_TRAIL,
-        borderRadius: points('radius-lg'),
-        backgroundColor: props.active ? color('sidebar-accent') : 'transparent',
+        borderRadius: token('radius-lg'),
+        backgroundColor: props.active() ? token('sidebar-accent') : 'transparent',
       }}
     >
       <ThreadLeadMark thread={props.thread} />
@@ -763,24 +841,24 @@ function ThreadItem(props: {
           fontSize: 13,
           lineHeight: 17.6,
           numberOfLines: 1,
-          color: color('cp-ink'),
+          color: token('cp-ink'),
         }}
       >
-        {props.thread.title}
+        {props.thread().title}
       </Text>
       <View style={{ flex: 1 }} />
       <View style={{ width: ROW_ACTION * 2 + 8, height: ROW_ACTION, justifyContent: 'center' }}>
-        <If when={hovering()}>
+        <If when={props.hovering()}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
             <RowAction
-              icon={props.thread.pinned === true ? 'PinOff' : 'Pin'}
-              label={props.thread.pinned === true ? '取消固定' : '固定'}
-              onPress={() => props.onPin(props.thread.pinned !== true)}
+              icon={props.thread().pinned === true ? 'PinOff' : 'Pin'}
+              label={props.thread().pinned === true ? '取消固定' : '固定'}
+              onPress={() => props.onPin(props.thread().pinned !== true)}
             />
             <RowAction icon="Archive" label="归档" onPress={props.onArchive} />
           </View>
         </If>
-        <If when={!hovering()}>
+        <If when={!props.hovering()}>
           <If when={pending()}>
             {(current) => (
               <Text
@@ -791,14 +869,14 @@ function ThreadItem(props: {
                   bottom: 0,
                   fontSize: 12,
                   lineHeight: ROW_ACTION,
-                  color: color('warning'),
+                  color: token('warning'),
                 }}
               >
                 {PENDING_COMPACT[current()]}
               </Text>
             )}
           </If>
-          <If when={pending() === null && (props.thread.elapsed ?? '') !== ''}>
+          <If when={pending() === null && (props.thread().elapsed ?? '') !== ''}>
             <Text
               style={{
                 position: 'absolute',
@@ -807,24 +885,25 @@ function ThreadItem(props: {
                 bottom: 0,
                 fontSize: 12,
                 lineHeight: ROW_ACTION,
-                color: color('cp-ink-subtle'),
+                color: token('cp-ink-subtle'),
               }}
             >
-              {props.thread.elapsed ?? ''}
+              {props.thread().elapsed ?? ''}
             </Text>
           </If>
         </If>
       </View>
-    </View>
+    </Button>
   )
 }
 
-function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
-  const pending = (): PendingKind | null => pendingOf(props.thread.pendingInteraction)
+function ThreadLeadMark(props: { readonly thread: () => SidebarThread }) {
+  const pending = (): PendingKind | null => pendingOf(props.thread().pendingInteraction)
   const running = (): boolean =>
-    pending() === null && (props.thread.state === 'running' || props.thread.state === 'awaiting')
-  const done = (): boolean => pending() === null && !running() && props.thread.doneUnread === true
-  const automation = (): boolean => pending() === null && !running() && !done() && props.thread.origin === 'automation'
+    pending() === null && (props.thread().state === 'running' || props.thread().state === 'awaiting')
+  const done = (): boolean => pending() === null && !running() && props.thread().doneUnread === true
+  const automation = (): boolean =>
+    pending() === null && !running() && !done() && props.thread().origin === 'automation'
 
   return (
     <>
@@ -853,7 +932,7 @@ function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
       </If>
       <If when={automation()}>
         <View accessibilityLabel="定时任务" style={{ position: 'absolute', left: 8, top: 8, width: 16, height: 16 }}>
-          <Icon name="AlarmClock" color={color('cp-ink-subtle')} />
+          <Icon name="AlarmClock" color={token('cp-ink-subtle')} />
         </View>
       </If>
     </>
@@ -862,21 +941,15 @@ function ThreadLeadMark(props: { readonly thread: SidebarThread }) {
 
 function RowAction(props: { readonly icon: IconName; readonly label: string; readonly onPress: () => void }) {
   return (
-    <View
-      role="button"
-      accessibilityLabel={props.label}
+    <IconButton
+      label={props.label}
+      size="xs"
+      class="size-5 rounded-md p-0"
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-hover') }}
-      style={{
-        width: ROW_ACTION,
-        height: ROW_ACTION,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: points('radius-md'),
-      }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
-      <Icon name={props.icon} color={color('cp-ink-muted')} />
-    </View>
+      <Icon name={props.icon} color={token('cp-ink-muted')} />
+    </IconButton>
   )
 }
 
@@ -900,9 +973,9 @@ function ThreadContextMenu(props: {
         width: 184,
         padding: 4,
         borderWidth: 1,
-        borderColor: color('menu-border'),
+        borderColor: token('menu-border'),
         borderRadius: 8,
-        backgroundColor: color('menu'),
+        backgroundColor: token('menu'),
       }}
     >
       <MenuRow label="重命名" testID="thread-menu-rename" onPress={() => props.onRename()} />
@@ -912,7 +985,7 @@ function ThreadContextMenu(props: {
         onPress={() => props.onSetPinned(!props.menu.pinned)}
       />
       <MenuRow label="归档" testID="thread-menu-archive" onPress={() => props.onArchive()} />
-      <View style={{ height: 0.5, marginVertical: 4, backgroundColor: color('menu-border') }} />
+      <View style={{ height: 0.5, marginVertical: 4, backgroundColor: token('menu-border') }} />
       <MenuRow label="删除" testID="thread-menu-delete" destructive onPress={() => props.onDelete()} />
     </Overlay>
   )
@@ -930,14 +1003,14 @@ function MenuRow(props: {
       role="menuitem"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: props.destructive === true ? color('destructive-soft') : color('menu-hover') }}
+      hoverStyle={{ backgroundColor: props.destructive === true ? token('destructive-soft') : token('menu-hover') }}
       style={{ minHeight: 28, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 6 }}
     >
       <Text
         style={{
           fontSize: 13,
           lineHeight: 18,
-          color: props.destructive === true ? color('destructive') : color('foreground'),
+          color: props.destructive === true ? token('destructive') : token('foreground'),
         }}
       >
         {props.label}

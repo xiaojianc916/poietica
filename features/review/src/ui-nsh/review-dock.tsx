@@ -2,13 +2,12 @@ import {
   AppMenu,
   AppMenuItem,
   AppMenuSeparator,
-  color,
   FileTypeMark,
   Icon,
   type IconName,
   TextField,
 } from '@poietica/design-system/nsh'
-import { colorScheme, effect, Scroll, signal, Text, View } from 'nsh'
+import { effect, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView } from 'nsh/base'
 import type { ReviewFileView, ReviewSession } from './review-session'
 
@@ -22,8 +21,6 @@ const ICON_BUTTON = 24
 const DIFF_ROW = 20
 const DIFF_MAX = 640
 const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
-const EMERALD = 'oklch(69.6% 0.17 162.48)'
-const ROSE = 'oklch(64.5% 0.246 16.439)'
 
 export interface ReviewDockPanelProps {
   readonly session: ReviewSession
@@ -118,7 +115,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
 
       {session.error() === null ? null : (
         <View style={{ paddingHorizontal: 10, paddingVertical: 6 }}>
-          <Text style={{ fontSize: 12, lineHeight: 15.6, color: color('destructive') }}>{session.error()}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 15.6, color: token('destructive') }}>{session.error()}</Text>
         </View>
       )}
 
@@ -126,10 +123,10 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
         <Scroll style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
           {all().length === 0 ? (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 40 }}>
-              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
                 尚无文件变更
               </Text>
-              <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.5, color: color('foreground') }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.5, color: token('foreground') }}>
                 项目变更将显示在此处
               </Text>
             </View>
@@ -179,7 +176,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                 borderRadius: 999,
               }}
             >
-              <Icon name="Search" color={color('placeholder')} />
+              <Icon name="Search" color={token('placeholder')} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <TextField
                   testID="review-tree-filter"
@@ -203,7 +200,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                   onPress={() => query.set('')}
                   style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Icon name="X" color={color('muted-foreground')} size={14} />
+                  <Icon name="X" color={token('muted-foreground')} size={14} />
                 </View>
               </If>
             </View>
@@ -247,7 +244,7 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
         <View
           role="button"
           accessibilityLabel="比较基准"
-          hoverStyle={{ backgroundColor: color('dock-hover') }}
+          hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
             height: ICON_BUTTON,
             flexDirection: 'row',
@@ -257,9 +254,9 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
             borderRadius: 6,
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('foreground') }}>{picked()}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('foreground') }}>{picked()}</Text>
           <View style={{ opacity: 0.4 }}>
-            <Icon name="ChevronDown" color={color('foreground')} size={14} />
+            <Icon name="ChevronDown" color={token('foreground')} size={14} />
           </View>
         </View>
       }
@@ -275,7 +272,7 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
               if (base !== null) void props.session.setBase(base)
             }}
           >
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{entry().label}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{entry().label}</Text>
           </AppMenuItem>
         )}
       </Each>
@@ -292,7 +289,7 @@ function MoreMenu(props: { readonly session: ReviewSession }) {
         <View
           role="button"
           accessibilityLabel="更多操作"
-          hoverStyle={{ backgroundColor: color('dock-hover') }}
+          hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
             width: ICON_BUTTON,
             height: ICON_BUTTON,
@@ -302,26 +299,26 @@ function MoreMenu(props: { readonly session: ReviewSession }) {
             opacity: 0.6,
           }}
         >
-          <Icon name="MoreHorizontal" color={color('foreground')} />
+          <Icon name="MoreHorizontal" color={token('foreground')} />
         </View>
       }
     >
       <AppMenuItem onSelect={() => void props.session.refresh()}>
-        <Icon name="RefreshCw" color={color('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>刷新</Text>
+        <Icon name="RefreshCw" color={token('muted-foreground')} size={14} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>刷新</Text>
       </AppMenuItem>
       <AppMenuSeparator />
       <AppMenuItem disabled onSelect={() => undefined}>
-        <Icon name="WrapText" color={color('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>启用自动换行</Text>
+        <Icon name="WrapText" color={token('muted-foreground')} size={14} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>启用自动换行</Text>
       </AppMenuItem>
       <AppMenuItem disabled onSelect={() => undefined}>
-        <Icon name="Type" color={color('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>启用文字差异</Text>
+        <Icon name="Type" color={token('muted-foreground')} size={14} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>启用文字差异</Text>
       </AppMenuItem>
       <AppMenuItem disabled onSelect={() => undefined}>
-        <Icon name="Pilcrow" color={color('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>隐藏空白字符</Text>
+        <Icon name="Pilcrow" color={token('muted-foreground')} size={14} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>隐藏空白字符</Text>
       </AppMenuItem>
     </AppMenu>
   )
@@ -362,7 +359,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
           role="button"
           accessibilityLabel="提交或推送"
           disabled={busy()}
-          hoverStyle={{ backgroundColor: color('dock-hover') }}
+          hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
             height: ICON_BUTTON,
             flexDirection: 'row',
@@ -372,14 +369,14 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
             paddingHorizontal: 8,
             borderRadius: 6,
             borderWidth: 1,
-            borderColor: `color-mix(in srgb, ${color('foreground')} 15%, transparent)`,
+            borderColor: `color-mix(in srgb, ${token('foreground')} 15%, transparent)`,
             opacity: busy() ? 0.5 : 1,
           }}
         >
           <View style={{ opacity: 0.6 }}>
-            <Icon name="GitCommitHorizontal" color={color('foreground')} size={14} />
+            <Icon name="GitCommitHorizontal" color={token('foreground')} size={14} />
           </View>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
             {busy() ? '正在提交…' : '提交或推送'}
           </Text>
         </View>
@@ -403,29 +400,29 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
             height: 16,
             borderRadius: 999,
             borderWidth: 1,
-            borderColor: color('divider'),
+            borderColor: token('divider'),
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
           <If when={stageAll()}>
-            <Icon name="Check" color={color('foreground')} size={12} />
+            <Icon name="Check" color={token('foreground')} size={12} />
           </If>
         </View>
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>包含未暂存的更改</Text>
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>包含未暂存的更改</Text>
       </AppMenuItem>
       <AppMenuSeparator />
       <AppMenuItem testID="review-commit-run" disabled={!canCommit()} onSelect={() => run(false)}>
-        <Icon name="GitCommitHorizontal" color={color('muted-foreground')} size={14} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>提交</Text>
+        <Icon name="GitCommitHorizontal" color={token('muted-foreground')} size={14} />
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>提交</Text>
       </AppMenuItem>
       <AppMenuItem testID="review-commit-push" disabled={!canCommit()} onSelect={() => run(true)}>
-        <Icon name="ArrowUp" color={color('muted-foreground')} size={14} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>提交并推送</Text>
+        <Icon name="ArrowUp" color={token('muted-foreground')} size={14} />
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>提交并推送</Text>
       </AppMenuItem>
       <AppMenuItem testID="review-push" disabled={busy()} onSelect={() => void props.session.push()}>
-        <Icon name="Upload" color={color('muted-foreground')} size={14} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>推送</Text>
+        <Icon name="Upload" color={token('muted-foreground')} size={14} />
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>推送</Text>
       </AppMenuItem>
     </AppMenu>
   )
@@ -449,7 +446,7 @@ function IconAction(props: {
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('dock-hover') }}
+      hoverStyle={{ backgroundColor: token('dock-hover') }}
       style={{
         width: ICON_BUTTON,
         height: ICON_BUTTON,
@@ -459,7 +456,7 @@ function IconAction(props: {
         opacity: lit() ? 1 : 0.6,
       }}
     >
-      <Icon name={props.icon} color={color('foreground')} />
+      <Icon name={props.icon} color={token('foreground')} />
     </View>
   )
 }
@@ -468,8 +465,12 @@ function Tally(props: { readonly added: number; readonly removed: number; readon
   const size = props.dense === true ? 11 : 13
   return (
     <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text style={{ fontSize: size, lineHeight: size * 1.3, fontFamily: MONO, color: EMERALD }}>+{props.added}</Text>
-      <Text style={{ fontSize: size, lineHeight: size * 1.3, fontFamily: MONO, color: ROSE }}>−{props.removed}</Text>
+      <Text style={{ fontSize: size, lineHeight: size * 1.3, fontFamily: MONO, color: token('diff-added-ink') }}>
+        +{props.added}
+      </Text>
+      <Text style={{ fontSize: size, lineHeight: size * 1.3, fontFamily: MONO, color: token('diff-removed-ink') }}>
+        −{props.removed}
+      </Text>
     </View>
   )
 }
@@ -477,7 +478,7 @@ function Tally(props: { readonly added: number; readonly removed: number; readon
 function Note(props: { readonly children: string }) {
   return (
     <View style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
-      <Text style={{ fontSize: 12, lineHeight: 17.4, opacity: 0.5, color: color('foreground') }}>{props.children}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, opacity: 0.5, color: token('foreground') }}>{props.children}</Text>
     </View>
   )
 }
@@ -494,7 +495,7 @@ function FileCard(props: {
   const hovering = signal(false)
   return (
     <View style={{ flexDirection: 'column' }}>
-      <View style={{ position: 'sticky', top: 0, backgroundColor: color('background') }}>
+      <View style={{ position: 'sticky', top: 0, backgroundColor: token('background') }}>
         <View style={{ marginHorizontal: 6 }}>
           <View
             testID={`review-file-${props.file.path}`}
@@ -523,7 +524,7 @@ function FileCard(props: {
                 fontSize: 14,
                 lineHeight: 18.9,
                 numberOfLines: 1,
-                color: color('foreground'),
+                color: token('foreground'),
               }}
             >
               {fileName}
@@ -536,7 +537,7 @@ function FileCard(props: {
                   lineHeight: 18.9,
                   numberOfLines: 1,
                   opacity: 0.5,
-                  color: color('foreground'),
+                  color: token('foreground'),
                 }}
               >
                 {fileDir}
@@ -581,10 +582,10 @@ function EmptyBand(props: { readonly children: string }) {
         height: 44,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: color('sunken'),
+        backgroundColor: token('sunken'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>{props.children}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{props.children}</Text>
     </View>
   )
 }
@@ -716,7 +717,7 @@ function TreeRowView(props: {
       accessibilityLabel={props.row.label}
       accessibilityState={{ selected: props.selected, expanded: folder ? undefined : undefined }}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('sunken') }}
+      hoverStyle={{ backgroundColor: token('sunken') }}
       style={{
         height: TREE_ROW_HEIGHT,
         flexDirection: 'row',
@@ -725,7 +726,7 @@ function TreeRowView(props: {
         paddingLeft: paddingStart(props.row.depth, folder),
         paddingRight: 8,
         borderRadius: 6,
-        backgroundColor: props.selected ? color('cp-hover') : 'transparent',
+        backgroundColor: props.selected ? token('cp-hover') : 'transparent',
       }}
     >
       <Each of={guides} key={(index) => index}>
@@ -745,7 +746,7 @@ function TreeRowView(props: {
       </Each>
       {folder ? (
         <View style={{ opacity: 0.4 }}>
-          <Icon name="ChevronRight" color={color('foreground')} />
+          <Icon name="ChevronRight" color={token('foreground')} />
         </View>
       ) : props.row.depth === 0 ? null : (
         <View style={{ width: 16 }} />
@@ -763,7 +764,7 @@ function TreeRowView(props: {
           fontWeight: folder ? '500' : '400',
           numberOfLines: 1,
           opacity: folder ? 0.7 : 1,
-          color: color('foreground'),
+          color: token('foreground'),
         }}
       >
         {props.row.label}
@@ -781,9 +782,9 @@ function ChangeMark(props: { readonly status: string }) {
   const bare = letter !== ''
   const ink =
     props.status === 'deleted'
-      ? color('cp-diff-removed-text')
+      ? token('cp-diff-removed-text')
       : props.status === 'added' || props.status === 'untracked'
-        ? color('cp-diff-added-text')
+        ? token('cp-diff-added-text')
         : modifiedMarkInk()
   return (
     <View
@@ -809,19 +810,19 @@ function ChangeMark(props: { readonly status: string }) {
 }
 
 function dockRule(): string {
-  return color('card-divider')
+  return token('card-divider')
 }
 
 function modifiedMarkInk(): string {
-  return colorScheme() === 'dark' ? '#ff8549' : '#923b0f'
+  return token('diff-modified-ink')
 }
 
 function guideColor(): string {
-  return colorScheme() === 'dark' ? '#383838' : '#f1f1f1'
+  return token('guide-line')
 }
 
 function headHover(): string {
-  return colorScheme() === 'dark' ? 'color-mix(in srgb, #ffffff 5%, transparent)' : '#f1f2f2'
+  return token('head-hover')
 }
 
 function patchRows(patch: string): number {

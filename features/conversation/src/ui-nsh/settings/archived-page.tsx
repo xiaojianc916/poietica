@@ -1,7 +1,6 @@
 import {
   Button,
   ConfirmDialog,
-  color,
   hairline,
   Icon,
   SettingsContent,
@@ -11,7 +10,7 @@ import {
   SettingsSelect,
   TextField,
 } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 
 export interface ArchivedThreadView {
   readonly id: string
@@ -223,7 +222,7 @@ export function ArchivedPage(props: ArchivedPageProps) {
               disabled={pending() !== null || deleteInProgress() || listed().length === 0}
               onPress={requestDeleteAll}
             >
-              <Icon name="Trash2" color={color('destructive')} size={14} />
+              <Icon name="Trash2" color={token('destructive')} size={14} />
               <Text>{session.deletingAll() ? '正在删除…' : '全部删除'}</Text>
             </Button>
           </SettingsRow>
@@ -237,7 +236,7 @@ export function ArchivedPage(props: ArchivedPageProps) {
                 value={query()}
                 placeholder="搜索已归档聊天"
                 accessibilityLabel="搜索已归档聊天"
-                leading={<Icon name="Search" color={color('muted-foreground')} size={16} />}
+                leading={<Icon name="Search" color={token('muted-foreground')} size={16} />}
                 onChange={(value) => query.set(value)}
               />
             </View>
@@ -339,7 +338,7 @@ function ArchivedRow(props: {
             left: 14,
             right: 14,
             height: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
             pointerEvents: 'none',
           }}
         />
@@ -351,7 +350,7 @@ function ArchivedRow(props: {
             lineHeight: 16.9,
             fontWeight: '550',
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.item.title}
@@ -362,7 +361,7 @@ function ArchivedRow(props: {
             lineHeight: 15.4,
             fontVariant: ['tabular-nums'],
             numberOfLines: 1,
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           {stampOf(props.item.updatedAt)}
@@ -371,7 +370,7 @@ function ArchivedRow(props: {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <DeleteButton label={`永久删除 ${props.item.title}`} disabled={props.busy} onPress={props.onDelete} />
         <Button variant="soft" size="xs" style={{ gap: 6 }} disabled={props.busy} onPress={props.onRestore}>
-          <Icon name="ArchiveRestore" color={color('foreground')} size={14} />
+          <Icon name="ArchiveRestore" color={token('foreground')} size={14} />
           <Text>{props.restoring ? '处理中…' : '取消归档'}</Text>
         </Button>
       </View>
@@ -398,11 +397,11 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
         borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active() ? `color-mix(in srgb, ${color('destructive')} 10%, transparent)` : 'transparent',
+        backgroundColor: active() ? `color-mix(in srgb, ${token('destructive')} 10%, transparent)` : 'transparent',
         opacity: props.disabled ? 0.5 : 1,
       }}
     >
-      <Icon name="Trash2" color={active() ? color('destructive') : color('muted-foreground')} size={14} />
+      <Icon name="Trash2" color={active() ? token('destructive') : token('muted-foreground')} size={14} />
     </View>
   )
 }
@@ -418,9 +417,9 @@ function ArchivedMessage(props: { readonly text: string; readonly error?: boolea
         paddingVertical: 16,
         paddingHorizontal: 14,
         borderWidth: hairline(),
-        borderColor: color('settings-frame'),
+        borderColor: token('settings-frame'),
         borderRadius: 10,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
       }}
     >
       <Text
@@ -428,7 +427,7 @@ function ArchivedMessage(props: { readonly text: string; readonly error?: boolea
           fontSize: 12,
           lineHeight: 18,
           textAlign: 'center',
-          color: props.error === true ? color('destructive') : color('muted-foreground'),
+          color: props.error === true ? token('destructive') : token('muted-foreground'),
         }}
       >
         {props.text}

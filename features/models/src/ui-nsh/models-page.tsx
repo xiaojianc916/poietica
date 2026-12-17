@@ -2,7 +2,6 @@ import {
   Button,
   CollapsePanel,
   ConfirmDialog,
-  color,
   hairline,
   Icon,
   type IconName,
@@ -11,7 +10,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { colorScheme, effect, Scroll, signal, Text, View } from 'nsh'
+import { effect, Scroll, signal, Text, token, View } from 'nsh'
 import { canSignInOf, ModelsLoginController, ModelsLoginDialog, ProviderAuth, signedInOf } from './models-auth'
 import { ProviderForm } from './models-form'
 import type { ModelsSession } from './models-session'
@@ -201,7 +200,7 @@ function ConfiguredModels(props: {
               right: 14,
               bottom: 0,
               height: hairline(),
-              backgroundColor: color('settings-divider'),
+              backgroundColor: token('settings-divider'),
             }}
           />
         </View>
@@ -237,7 +236,7 @@ function ConfiguredModels(props: {
             marginLeft: 14,
             fontSize: 12,
             lineHeight: 17.4,
-            color: color('primary'),
+            color: token('primary'),
           }}
         >
           {showAll() ? '收起模型列表' : '查看全部模型'}
@@ -274,14 +273,14 @@ function ConfiguredModelRow(props: {
             left: 14,
             right: 14,
             height: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
             pointerEvents: 'none',
           }}
         />
       ) : null}
       <View style={{ flexShrink: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>{name()}</Text>
-        <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>{name()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
           {`${props.model().model} · ${formatCount(props.model().maxContextSize)} 上下文`}
         </Text>
       </View>
@@ -339,7 +338,7 @@ function ProviderWorkspace(props: {
           style={{ gap: 6 }}
           onPress={() => openId.set(open() === ADD_PROVIDER ? null : ADD_PROVIDER)}
         >
-          <Icon name="Plus" color={color('foreground')} size={14} />
+          <Icon name="Plus" color={token('foreground')} size={14} />
           <Text>添加供应商</Text>
         </Button>
       </View>
@@ -423,7 +422,7 @@ function ProviderItem(props: {
             lineHeight: 17.55,
             fontWeight: '550',
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.provider().id}
@@ -436,7 +435,7 @@ function ProviderItem(props: {
             fontSize: 12,
             lineHeight: 17.4,
             fontVariant: ['tabular-nums'],
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           {meta()}
@@ -448,7 +447,7 @@ function ProviderItem(props: {
             transitionDuration: 140,
           }}
         >
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={16} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
       </View>
     </View>
@@ -457,7 +456,7 @@ function ProviderItem(props: {
   return (
     <View
       style={{
-        ...(props.divided() ? { borderTopWidth: hairline(), borderTopColor: color('settings-divider') } : {}),
+        ...(props.divided() ? { borderTopWidth: hairline(), borderTopColor: token('settings-divider') } : {}),
       }}
     >
       {trigger}
@@ -466,8 +465,8 @@ function ProviderItem(props: {
           <View
             style={{
               borderTopWidth: hairline(),
-              borderTopColor: color('settings-divider'),
-              backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
+              borderTopColor: token('settings-divider'),
+              backgroundColor: token('inset-surface'),
               padding: 14,
             }}
           >
@@ -532,11 +531,11 @@ function AddProviderItem(props: {
           paddingHorizontal: 14,
         }}
       >
-        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>
+        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
           添加供应商
         </Text>
         <View style={{ rotate: 180, transitionProperty: 'all', transitionDuration: 140 }}>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={16} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
       </View>
       <CollapsePanel open={() => true} testID="provider-add-panel">
@@ -544,8 +543,8 @@ function AddProviderItem(props: {
           <View
             style={{
               borderTopWidth: hairline(),
-              borderTopColor: color('settings-divider'),
-              backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
+              borderTopColor: token('settings-divider'),
+              backgroundColor: token('inset-surface'),
               padding: 14,
             }}
           >
@@ -638,7 +637,7 @@ function CatalogAddTab(props: {
               role="button"
               accessibilityLabel="返回目录列表"
               onPress={() => selected.set(null)}
-              hoverStyle={{ backgroundColor: color('sunken') }}
+              hoverStyle={{ backgroundColor: token('sunken') }}
               style={{
                 alignSelf: 'flex-start',
                 flexDirection: 'row',
@@ -649,14 +648,14 @@ function CatalogAddTab(props: {
                 borderRadius: 6,
               }}
             >
-              <Icon name="ArrowLeft" color={color('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>返回目录列表</Text>
+              <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>返回目录列表</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>
+              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
                 {selected()?.name ?? ''}
               </Text>
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
                 {`${String(selected()?.models.length ?? 0)}\u00A0个模型`}
               </Text>
             </View>
@@ -698,9 +697,9 @@ function CatalogAddTab(props: {
                 flexDirection: 'column',
                 maxHeight: 280,
                 borderWidth: hairline(),
-                borderColor: color('settings-divider'),
+                borderColor: token('settings-divider'),
                 borderRadius: 10,
-                backgroundColor: color('card'),
+                backgroundColor: token('card'),
                 overflow: 'hidden',
               }}
             >
@@ -755,8 +754,8 @@ function CatalogRow(props: {
         gap: 12,
         paddingVertical: 9,
         paddingHorizontal: 12,
-        ...(props.divided() ? { borderTopWidth: hairline(), borderTopColor: color('settings-divider') } : {}),
-        backgroundColor: active() ? (colorScheme() === 'dark' ? '#303030' : color('accent')) : 'transparent',
+        ...(props.divided() ? { borderTopWidth: hairline(), borderTopColor: token('settings-divider') } : {}),
+        backgroundColor: active() ? token('list-active') : 'transparent',
         opacity: props.disabled() ? 0.5 : 1,
       }}
     >
@@ -768,7 +767,7 @@ function CatalogRow(props: {
             lineHeight: 17.4,
             fontWeight: '550',
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.provider().name}
@@ -781,7 +780,7 @@ function CatalogRow(props: {
           fontSize: 11,
           lineHeight: 15.4,
           fontVariant: ['tabular-nums'],
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {`${String(props.provider().models.length)}\u00A0个模型`}
@@ -819,11 +818,11 @@ function ModelsIconButton(props: {
         borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active() ? color('settings-divider') : 'transparent',
+        backgroundColor: active() ? token('settings-divider') : 'transparent',
         opacity: props.disabled() ? 0.45 : 1,
       }}
     >
-      <Icon name={props.name} color={active() ? color('foreground') : color('muted-foreground')} size={16} />
+      <Icon name={props.name} color={active() ? token('foreground') : token('muted-foreground')} size={16} />
     </View>
   )
 }
@@ -836,7 +835,7 @@ function BlockLabel(props: { readonly text: string }) {
         lineHeight: 15.4,
         fontWeight: '600',
         letterSpacing: 0.44,
-        color: color('muted-foreground'),
+        color: token('muted-foreground'),
       }}
     >
       {props.text}
@@ -852,11 +851,11 @@ function Pill(props: { readonly text: string }) {
         paddingVertical: 1,
         paddingHorizontal: 7,
         borderWidth: hairline(),
-        borderColor: color('settings-divider'),
+        borderColor: token('settings-divider'),
         borderRadius: 999,
       }}
     >
-      <Text style={{ fontSize: 10, lineHeight: 14, fontWeight: '500', color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 10, lineHeight: 14, fontWeight: '500', color: token('muted-foreground') }}>
         {props.text}
       </Text>
     </View>
@@ -870,12 +869,12 @@ function Notice(props: { readonly text: string }) {
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('settings-frame'),
+        borderColor: token('settings-frame'),
         borderRadius: 10,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>{props.text}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>{props.text}</Text>
     </View>
   )
 }
@@ -891,12 +890,12 @@ function NoticeBar(props: { readonly text: string; readonly retryLabel: string; 
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('settings-frame'),
+        borderColor: token('settings-frame'),
         borderRadius: 10,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
       }}
     >
-      <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+      <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
         {props.text}
       </Text>
       <Button size="xs" variant="soft" onPress={props.onRetry}>
@@ -914,7 +913,7 @@ function ModelsEmpty(props: { readonly text: string }) {
         lineHeight: 17.4,
         paddingVertical: 18,
         paddingHorizontal: 14,
-        color: color('muted-foreground'),
+        color: token('muted-foreground'),
       }}
     >
       {props.text}
@@ -927,14 +926,14 @@ function cardStyle() {
     flexDirection: 'column' as const,
     overflow: 'hidden' as const,
     borderWidth: hairline(),
-    borderColor: color('settings-frame'),
+    borderColor: token('settings-frame'),
     borderRadius: 10,
-    backgroundColor: color('card'),
+    backgroundColor: token('card'),
   }
 }
 
 function hoverLift(): string {
-  return colorScheme() === 'dark' ? '#2e2e2e' : color('accent')
+  return token('list-hover')
 }
 
 function formatCount(value: number): string {

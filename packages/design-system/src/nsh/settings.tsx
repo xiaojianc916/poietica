@@ -1,8 +1,9 @@
-import { type JSX, Scroll, type StyleProp, Text, View, type ViewStyle } from 'nsh'
+import { type JSX, Scroll, type StyleProp, Text, token, View, type ViewStyle } from 'nsh'
+import { Select } from 'nsh/base'
+import { Button } from './button'
 import { Icon } from './icon'
-import { AppMenu, AppMenuItem } from './menu'
 import { Switch } from './switch'
-import { color, hairline, points } from './theme'
+import { hairline } from './theme'
 
 export interface SettingsContentProps {
   readonly title: string
@@ -12,7 +13,7 @@ export interface SettingsContentProps {
 
 export function SettingsContent(props: SettingsContentProps) {
   return (
-    <View testID={props.testID} style={{ flex: 1, minHeight: 0, backgroundColor: color('background') }}>
+    <View testID={props.testID} style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{
@@ -25,7 +26,7 @@ export function SettingsContent(props: SettingsContentProps) {
           }}
         >
           <Text
-            style={{ fontSize: 19, lineHeight: 23.75, fontWeight: '640', color: color('foreground'), marginBottom: 22 }}
+            style={{ fontSize: 19, lineHeight: 23.75, fontWeight: '640', color: token('foreground'), marginBottom: 22 }}
           >
             {props.title}
           </Text>
@@ -64,7 +65,7 @@ export function SettingsGroup(props: {
               lineHeight: 15.4,
               fontWeight: '600',
               letterSpacing: 0.44,
-              color: color('muted-foreground'),
+              color: token('muted-foreground'),
             }}
           >
             {props.title.toUpperCase()}
@@ -78,9 +79,9 @@ export function SettingsGroup(props: {
         <View
           style={{
             borderWidth: hairline(),
-            borderColor: color('settings-frame'),
+            borderColor: token('settings-frame'),
             borderRadius: 10,
-            backgroundColor: color('card'),
+            backgroundColor: token('card'),
             overflow: 'hidden',
           }}
         >
@@ -120,20 +121,20 @@ export function SettingsRow(props: SettingsRowProps) {
             left: 14,
             right: 14,
             height: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
             pointerEvents: 'none',
           }}
         />
       ) : null}
       <View style={{ flexShrink: 1, gap: 2 }}>
-        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '500', color: color('foreground') }}>
+        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '500', color: token('foreground') }}>
           {props.label}
         </Text>
         {props.description === undefined ? null : (
-          <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>{props.description}</Text>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>{props.description}</Text>
         )}
         {props.warning === undefined ? null : (
-          <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('destructive') }}>{props.warning}</Text>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('destructive') }}>{props.warning}</Text>
         )}
       </View>
       <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
@@ -179,45 +180,48 @@ export function SettingsSelect(props: {
 }) {
   const label = () => props.options.find((option) => option.value === props.value)?.label ?? props.value
   return (
-    <AppMenu
-      align="end"
+    <Select
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
+      items={props.options.map((option) => ({ value: option.value, title: option.label }))}
+      value={props.value}
+      onChange={(event) => {
+        if (event.value !== null) props.onChange(event.value)
+      }}
+      popupClass="shadow-md dark:shadow-md-dark"
+      popupStyle={{
+        minWidth: 190,
+        padding: 4,
+        borderWidth: 1,
+        borderColor: token('menu-border'),
+        borderRadius: 8,
+        backgroundColor: token('menu'),
+      }}
+      itemClass="min-h-7 flex-row items-center gap-2 rounded px-2 py-1 text-foreground hover:bg-menu-hover focus:bg-menu-hover"
+      itemStyle={{ fontSize: 13, lineHeight: 18 }}
       trigger={
-        <View
-          testID={props.testID}
-          role="button"
-          accessibilityLabel={props.accessibilityLabel}
+        <Button
+          variant="outline"
+          class="h-7 w-[190px] justify-between gap-1.5 px-2 py-0 font-normal shadow-none dark:shadow-none"
           style={[
             {
-              width: 190,
               height: 28,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 6,
               paddingLeft: 8,
               paddingRight: 4,
               borderWidth: 1,
-              borderColor: color('input-border'),
-              borderRadius: points('radius-md'),
-              backgroundColor: color('input-surface'),
+              borderColor: token('input-border'),
+              borderRadius: token('radius-md'),
+              backgroundColor: token('input-surface'),
             },
             props.style,
           ]}
         >
-          <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: color('foreground') }}>
+          <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: token('foreground') }}>
             {label()}
           </Text>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
-        </View>
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
+        </Button>
       }
-    >
-      <Each of={props.options} key={(option) => option.value}>
-        {(option) => (
-          <AppMenuItem checked={option().value === props.value} onSelect={() => props.onChange(option().value)}>
-            <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{option().label}</Text>
-          </AppMenuItem>
-        )}
-      </Each>
-    </AppMenu>
+    />
   )
 }

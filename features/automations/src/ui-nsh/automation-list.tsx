@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, ConfirmDialog, color, Icon, Switch } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, ConfirmDialog, Icon, Switch } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 import {
   type AutomationRunView,
   type AutomationView,
@@ -47,11 +47,11 @@ export function AutomationList(props: AutomationListProps) {
             paddingHorizontal: 24,
             paddingVertical: 64,
             borderWidth: 1,
-            borderColor: color('divider'),
+            borderColor: token('divider'),
             borderRadius: 16,
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>还没有定时任务</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>还没有定时任务</Text>
           <CreateButton onPress={props.onCreateBlank} />
         </View>
       ) : (
@@ -65,19 +65,19 @@ export function AutomationList(props: AutomationListProps) {
                     accessibilityLabel={tab()}
                     accessibilityState={{ selected: filter() === tab() }}
                     onPress={() => filter.set(tab())}
-                    hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+                    hoverStyle={{ backgroundColor: token('sidebar-accent') }}
                     style={{
                       paddingHorizontal: 10,
                       paddingVertical: 4,
                       borderRadius: 8,
-                      backgroundColor: filter() === tab() ? color('sidebar-accent') : 'transparent',
+                      backgroundColor: filter() === tab() ? token('sidebar-accent') : 'transparent',
                     }}
                   >
                     <Text
                       style={{
                         fontSize: 12,
                         lineHeight: 16,
-                        color: filter() === tab() ? color('foreground') : color('muted-foreground'),
+                        color: filter() === tab() ? token('foreground') : token('muted-foreground'),
                       }}
                     >
                       {tab()}
@@ -92,17 +92,17 @@ export function AutomationList(props: AutomationListProps) {
               role="button"
               accessibilityLabel="刷新自动化目录"
               onPress={() => void props.session.refresh()}
-              hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+              hoverStyle={{ backgroundColor: token('sidebar-accent') }}
               style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Icon name="RefreshCw" color={color('muted-foreground')} />
+              <Icon name="RefreshCw" color={token('muted-foreground')} />
             </View>
             <CreateButton onPress={props.onCreateBlank} />
           </View>
 
           <KeepAwakeRow />
 
-          <Text style={{ marginTop: 24, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ marginTop: 24, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             已创建任务
           </Text>
 
@@ -113,7 +113,7 @@ export function AutomationList(props: AutomationListProps) {
                 textAlign: 'center',
                 fontSize: 12,
                 lineHeight: 16,
-                color: color('muted-foreground'),
+                color: token('muted-foreground'),
               }}
             >
               这个筛选下没有任务
@@ -154,10 +154,10 @@ function CreateButton(props: { readonly onPress: () => void }) {
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: 10,
-        backgroundColor: color('foreground'),
+        backgroundColor: token('foreground'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: color('background') }}>创建定时任务</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: token('background') }}>创建定时任务</Text>
     </View>
   )
 }
@@ -175,12 +175,12 @@ function KeepAwakeRow() {
         paddingHorizontal: 20,
         paddingVertical: 14,
         borderWidth: 1,
-        borderColor: color('divider'),
+        borderColor: token('divider'),
         borderRadius: 16,
       }}
     >
-      <Icon name="Info" color={color('muted-foreground')} />
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>运行会话时保持电脑唤醒</Text>
+      <Icon name="Info" color={token('muted-foreground')} />
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>运行会话时保持电脑唤醒</Text>
       <View style={{ flex: 1 }} />
       <Switch
         testID="automation-keep-awake-switch"
@@ -213,9 +213,9 @@ function TaskCard(props: {
       style={{
         flexDirection: 'column',
         borderWidth: 1,
-        borderColor: color('divider'),
+        borderColor: token('divider'),
         borderRadius: 12,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
         paddingHorizontal: 16,
         paddingVertical: 14,
       }}
@@ -229,7 +229,7 @@ function TaskCard(props: {
             lineHeight: 16,
             fontWeight: '500',
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.automation.title}
@@ -249,33 +249,33 @@ function TaskCard(props: {
           fontSize: 12,
           lineHeight: 20,
           numberOfLines: 2,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {props.automation.prompt}
       </Text>
 
       {props.automation.issue === null ? null : (
-        <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: color('destructive') }}>
+        <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: token('destructive') }}>
           {props.automation.issue}
         </Text>
       )}
       {dispatchNote === null ? null : (
-        <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: color('destructive') }}>{dispatchNote}</Text>
+        <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: token('destructive') }}>{dispatchNote}</Text>
       )}
 
       <View style={{ flex: 1, minHeight: 0 }} />
 
       <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 1 }}>
-          <Icon name="Clock" color={paused() ? color('muted-foreground') : color('success')} />
+          <Icon name="Clock" color={paused() ? token('muted-foreground') : token('success')} />
           <Text
             style={{
               flexShrink: 1,
               fontSize: 12,
               lineHeight: 16,
               numberOfLines: 1,
-              color: paused() ? color('muted-foreground') : color('success'),
+              color: paused() ? token('muted-foreground') : token('success'),
             }}
           >
             {planLineOf(props.automation)}
@@ -288,10 +288,10 @@ function TaskCard(props: {
             paddingHorizontal: 8,
             paddingVertical: 2,
             borderRadius: 8,
-            backgroundColor: color('sidebar-accent'),
+            backgroundColor: token('sidebar-accent'),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             {`已运行 ${String(runs().length)}\u00A0次`}
           </Text>
         </View>
@@ -327,7 +327,7 @@ function TaskMenu(props: {
           role="button"
           accessibilityLabel={`${props.automation.title}的操作`}
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             width: 24,
             height: 24,
@@ -337,7 +337,7 @@ function TaskMenu(props: {
             justifyContent: 'center',
           }}
         >
-          <Icon name="Ellipsis" color={color('muted-foreground')} />
+          <Icon name="Ellipsis" color={token('muted-foreground')} />
         </View>
       }
     >
@@ -350,8 +350,8 @@ function TaskMenu(props: {
             void props.session.runNow(props.automation.id)
           }}
         >
-          <Icon name="Play" color={color('foreground')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>立即运行</Text>
+          <Icon name="Play" color={token('foreground')} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>立即运行</Text>
         </AppMenuItem>
       ) : (
         <AppMenuItem
@@ -361,8 +361,8 @@ function TaskMenu(props: {
             void props.session.cancel(props.active?.id ?? '')
           }}
         >
-          <Icon name="Square" color={color('foreground')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>停止运行</Text>
+          <Icon name="Square" color={token('foreground')} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>停止运行</Text>
         </AppMenuItem>
       )}
 
@@ -374,8 +374,8 @@ function TaskMenu(props: {
             void props.session.setEnabled(props.automation.id, !props.automation.enabled)
           }}
         >
-          <Icon name={props.automation.enabled ? 'Pause' : 'CirclePlay'} color={color('foreground')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+          <Icon name={props.automation.enabled ? 'Pause' : 'CirclePlay'} color={token('foreground')} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
             {props.automation.enabled ? '暂停' : '启用'}
           </Text>
         </AppMenuItem>
@@ -389,8 +389,8 @@ function TaskMenu(props: {
           props.onOpen()
         }}
       >
-        <Icon name="Pencil" color={color('foreground')} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>编辑定时任务</Text>
+        <Icon name="Pencil" color={token('foreground')} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>编辑定时任务</Text>
       </AppMenuItem>
 
       <AppMenuSeparator />
@@ -403,8 +403,8 @@ function TaskMenu(props: {
           props.onDelete()
         }}
       >
-        <Icon name="Trash" color={color('destructive')} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}>删除</Text>
+        <Icon name="Trash" color={token('destructive')} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>删除</Text>
       </AppMenuItem>
     </AppMenu>
   )
@@ -435,8 +435,8 @@ function ConfirmDelete(props: {
 
 function TemplateGallery(props: { readonly onPick: (template: AutomationTemplateView) => void }) {
   return (
-    <View style={{ marginTop: 40, borderTopWidth: 1, borderTopColor: color('divider'), paddingTop: 32 }}>
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>定时任务模板</Text>
+    <View style={{ marginTop: 40, borderTopWidth: 1, borderTopColor: token('divider'), paddingTop: 32 }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>定时任务模板</Text>
       <View
         style={{
           marginTop: 12,
@@ -452,20 +452,20 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
               role="button"
               accessibilityLabel={`使用模板：${template().title}`}
               onPress={() => props.onPick(template())}
-              hoverStyle={{ backgroundColor: color('popup-highlight') }}
+              hoverStyle={{ backgroundColor: token('popup-highlight') }}
               style={{
                 flexDirection: 'column',
                 borderWidth: 1,
-                borderColor: color('divider'),
+                borderColor: token('divider'),
                 borderRadius: 12,
-                backgroundColor: color('card'),
+                backgroundColor: token('card'),
                 paddingHorizontal: 16,
                 paddingVertical: 14,
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name={TEMPLATE_GLYPHS[template().id] ?? 'FileText'} color={color('muted-foreground')} size={14} />
-                <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: color('foreground') }}>
+                <Icon name={TEMPLATE_GLYPHS[template().id] ?? 'FileText'} color={token('muted-foreground')} size={14} />
+                <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: token('foreground') }}>
                   {template().title}
                 </Text>
               </View>
@@ -475,13 +475,13 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
                   fontSize: 12,
                   lineHeight: 20,
                   numberOfLines: 2,
-                  color: color('muted-foreground'),
+                  color: token('muted-foreground'),
                 }}
               >
                 {template().description}
               </Text>
               <View style={{ flex: 1, minHeight: 0 }} />
-              <Text style={{ marginTop: 10, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+              <Text style={{ marginTop: 10, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
                 {describeSchedule(template().schedule)}
               </Text>
             </View>

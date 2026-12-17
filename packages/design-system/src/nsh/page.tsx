@@ -1,6 +1,5 @@
 import type { JSX } from 'nsh'
-import { Scroll, Text, View } from 'nsh'
-import { color, points } from './theme'
+import { Scroll, Text, token, View } from 'nsh'
 
 export interface PageProps {
   readonly title: string
@@ -12,20 +11,20 @@ export interface PageProps {
 
 export function Page(props: PageProps) {
   return (
-    <View testID={props.testID ?? 'page'} style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
+    <View testID={props.testID ?? 'page'} style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
       <View
         style={{
-          height: points('cp-control') + 8,
+          height: token('cp-control') + 8,
           flexShrink: 0,
           flexDirection: 'row',
           alignItems: 'flex-end',
           paddingHorizontal: 24,
         }}
       >
-        <View style={{ height: points('cp-control'), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: color('cp-ink') }}>{props.title}</Text>
+        <View style={{ height: token('cp-control'), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: token('cp-ink') }}>{props.title}</Text>
           {props.subtitle === undefined ? null : (
-            <Text style={{ fontSize: 12, lineHeight: 20, color: color('muted-foreground') }}>{props.subtitle}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.subtitle}</Text>
           )}
         </View>
         <View style={{ flex: 1 }} />
@@ -59,16 +58,16 @@ export function Section(props: SectionProps) {
   return (
     <View style={{ gap: 8 }}>
       {props.title === undefined ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: token('muted-foreground') }}>
           {props.title}
         </Text>
       )}
       <View
         style={{
           borderWidth: 1,
-          borderColor: color('border'),
-          borderRadius: points('radius-lg'),
-          backgroundColor: color('card'),
+          borderColor: token('border'),
+          borderRadius: token('radius-lg'),
+          backgroundColor: token('card'),
           overflow: 'hidden',
         }}
       >
@@ -96,13 +95,13 @@ export function SettingRow(props: SettingRowProps) {
         paddingVertical: 8,
         paddingHorizontal: 14,
         borderBottomWidth: props.last === true ? 0 : 1,
-        borderBottomColor: color('cp-hairline'),
+        borderBottomColor: token('cp-hairline'),
       }}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{props.title}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>{props.title}</Text>
         {props.description === undefined ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>{props.description}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{props.description}</Text>
         )}
       </View>
       {props.children}

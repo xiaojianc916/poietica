@@ -1,5 +1,5 @@
-import { color, Icon } from '@poietica/design-system/nsh'
-import { Scroll, Text, View } from 'nsh'
+import { Icon } from '@poietica/design-system/nsh'
+import { Scroll, Text, token, View } from 'nsh'
 import type { SessionConfigControl } from './controls'
 import type { PaletteGroup, PaletteRow } from './palette-model'
 
@@ -90,8 +90,8 @@ export function ComposerPalette(props: ComposerPaletteProps) {
         zIndex: 40,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: color('cp-menu-edge'),
-        backgroundColor: color('popover'),
+        borderColor: token('cp-menu-edge'),
+        backgroundColor: token('popover'),
         overflow: 'hidden',
       }}
     >
@@ -121,7 +121,7 @@ function PaletteGroupItem(props: {
       style={{
         padding: 4,
         borderTopWidth: props.first() ? 0 : 1,
-        borderTopColor: color('cp-menu-line'),
+        borderTopColor: token('cp-menu-line'),
       }}
     >
       <Text
@@ -130,7 +130,7 @@ function PaletteGroupItem(props: {
           paddingHorizontal: 8,
           fontSize: 12,
           lineHeight: 16,
-          color: color('cp-ink-subtle'),
+          color: token('cp-ink-subtle'),
         }}
       >
         {group().heading}
@@ -144,7 +144,7 @@ function PaletteGroupItem(props: {
 
 function PaletteRowItem(props: { readonly row: () => PaletteRow; readonly props: ComposerPaletteProps }) {
   const row = props.row
-  const textColor = (): string => (row().disabled === true ? color('cp-ink-subtle') : color('cp-ink'))
+  const textColor = (): string => (row().disabled === true ? token('cp-ink-subtle') : token('cp-ink'))
   return (
     <View
       testID={`palette-row-${row().id.split(':').join('-')}`}
@@ -155,7 +155,7 @@ function PaletteRowItem(props: { readonly row: () => PaletteRow; readonly props:
         if (row().disabled === true) return
         props.props.onPick(row())
       }}
-      hoverStyle={{ backgroundColor: color('menu-hover') }}
+      hoverStyle={{ backgroundColor: token('menu-hover') }}
       style={{
         height: 28,
         flexDirection: 'row',
@@ -163,24 +163,24 @@ function PaletteRowItem(props: { readonly row: () => PaletteRow; readonly props:
         gap: 8,
         paddingHorizontal: 8,
         borderRadius: 8,
-        backgroundColor: props.props.highlightedId?.() === row().id ? color('menu-hover') : 'transparent',
+        backgroundColor: props.props.highlightedId?.() === row().id ? token('menu-hover') : 'transparent',
       }}
     >
-      {row().icon === undefined ? null : <Icon name={row().icon ?? 'Circle'} color={color('cp-ink-muted')} />}
+      {row().icon === undefined ? null : <Icon name={row().icon ?? 'Circle'} color={token('cp-ink-muted')} />}
       <Text style={{ flexShrink: 0, fontSize: 13, lineHeight: 18, color: textColor() }}>{row().label}</Text>
       {row().argument === undefined ? null : <PaletteMeta text={row().argument ?? ''} />}
       {row().detail === undefined ? null : <PaletteDetail text={row().detail ?? ''} />}
       <View style={{ flex: 1 }} />
       {row().hint === undefined ? null : <PaletteMeta text={row().hint ?? ''} />}
       {row().trail === undefined ? null : <PaletteMeta text={row().trail ?? ''} />}
-      {row().checked === true ? <Icon name="Check" color={color('cp-ink')} /> : null}
+      {row().checked === true ? <Icon name="Check" color={token('cp-ink')} /> : null}
     </View>
   )
 }
 
 function PaletteMeta(props: { readonly text: string }) {
   return (
-    <Text style={{ flexShrink: 0, fontSize: 12, lineHeight: 18, color: color('cp-ink-subtle') }}>{props.text}</Text>
+    <Text style={{ flexShrink: 0, fontSize: 12, lineHeight: 18, color: token('cp-ink-subtle') }}>{props.text}</Text>
   )
 }
 
@@ -193,7 +193,7 @@ function PaletteDetail(props: { readonly text: string }) {
         fontSize: 12,
         lineHeight: 18,
         numberOfLines: 1,
-        color: color('cp-ink-subtle'),
+        color: token('cp-ink-subtle'),
       }}
     >
       {props.text}

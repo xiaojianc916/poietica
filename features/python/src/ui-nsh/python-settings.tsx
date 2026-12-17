@@ -1,5 +1,5 @@
-import { Button, color, hairline, Icon, SettingsGroup, SettingsRow, Spinner } from '@poietica/design-system/nsh'
-import { Animated, createAnimatedValue, Easing, effect, signal, Text, View } from 'nsh'
+import { Button, hairline, Icon, SettingsGroup, SettingsRow, Spinner } from '@poietica/design-system/nsh'
+import { Animated, createAnimatedValue, Easing, effect, signal, Text, token, View } from 'nsh'
 
 export interface PythonStatusView {
   readonly state: 'absent' | 'outdated' | 'downloading' | 'installing' | 'ready' | 'failed'
@@ -93,8 +93,8 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
       >
         {working() ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Spinner size={14} color={color('muted-foreground')} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+            <Spinner size={14} color={token('muted-foreground')} />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
               {session.status()?.state === 'installing' ? '安装中' : '下载中'}
             </Text>
           </View>
@@ -110,7 +110,7 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
 
       {copy().detail === null ? null : (
         <View style={{ paddingVertical: 11, paddingHorizontal: 14 }}>
-          <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
             {copy().detail ?? ''}
           </Text>
         </View>
@@ -128,19 +128,19 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
             paddingHorizontal: 10,
             borderRadius: 8,
             borderWidth: hairline(),
-            borderColor: color('success'),
+            borderColor: token('success'),
           }}
         >
-          <Icon name="CircleCheck" color={color('success')} size={14} />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>Python 安装成功</Text>
+          <Icon name="CircleCheck" color={token('success')} size={14} />
+          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>Python 安装成功</Text>
           <View
             role="button"
             accessibilityLabel="关闭提示"
             onPress={() => session.installed.set(false)}
-            hoverStyle={{ backgroundColor: color('control-hover') }}
+            hoverStyle={{ backgroundColor: token('control-hover') }}
             style={{ width: 18, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Icon name="X" color={color('muted-foreground')} size={12} />
+            <Icon name="X" color={token('muted-foreground')} size={12} />
           </View>
         </View>
       ) : null}
@@ -167,7 +167,7 @@ function IndeterminateProgress(props: { readonly label: string }) {
         marginBottom: 11,
         borderRadius: 999,
         overflow: 'hidden',
-        backgroundColor: color('card-divider'),
+        backgroundColor: token('card-divider'),
       }}
     >
       <View
@@ -175,7 +175,7 @@ function IndeterminateProgress(props: { readonly label: string }) {
           width: '33%',
           height: 2,
           borderRadius: 999,
-          backgroundColor: color('primary'),
+          backgroundColor: token('primary'),
           translate: travel,
         }}
       />

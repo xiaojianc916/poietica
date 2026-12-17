@@ -1,5 +1,5 @@
-import { color, Icon } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { Icon } from '@poietica/design-system/nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 import { Terminal, type TerminalRef } from 'nsh/base'
 import { LocalPty } from 'poietica-native'
 import type { TerminalProcess, TerminalRuntime, TerminalTab } from './terminal-runtime'
@@ -56,7 +56,7 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
           gap: 4,
           paddingHorizontal: 10,
           borderBottomWidth: 1,
-          borderBottomColor: color('card-divider'),
+          borderBottomColor: token('card-divider'),
         }}
       >
         <Each of={runtime.tabs()} key={(tab) => tab.id}>
@@ -67,7 +67,7 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
               accessibilityLabel={tab().title}
               accessibilityState={{ selected: runtime.activeId() === tab().id }}
               onPress={() => runtime.select(tab().id)}
-              hoverStyle={{ backgroundColor: color('dock-hover') }}
+              hoverStyle={{ backgroundColor: token('dock-hover') }}
               style={{
                 height: 24,
                 flexDirection: 'row',
@@ -75,10 +75,10 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
                 gap: 4,
                 paddingHorizontal: 8,
                 borderRadius: 6,
-                backgroundColor: runtime.activeId() === tab().id ? color('control-hover') : 'transparent',
+                backgroundColor: runtime.activeId() === tab().id ? token('control-hover') : 'transparent',
               }}
             >
-              <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{tab().title}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{tab().title}</Text>
               <View
                 testID={`terminal-close-${tab().id}`}
                 role="button"
@@ -86,7 +86,7 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
                 onPress={() => runtime.close(tab().id)}
                 style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon name="X" color={color('muted-foreground')} size={12} />
+                <Icon name="X" color={token('muted-foreground')} size={12} />
               </View>
             </View>
           )}
@@ -97,10 +97,10 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
           role="button"
           accessibilityLabel="新建终端"
           onPress={() => runtime.open()}
-          hoverStyle={{ backgroundColor: color('dock-hover') }}
+          hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="Plus" color={color('muted-foreground')} size={14} />
+          <Icon name="Plus" color={token('muted-foreground')} size={14} />
         </View>
       </View>
 
@@ -108,7 +108,7 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
         style={{
           flex: 1,
           minHeight: 0,
-          backgroundColor: color('terminal-background'),
+          backgroundColor: token('terminal-background'),
           paddingHorizontal: 10,
           paddingVertical: 6,
         }}

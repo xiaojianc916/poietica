@@ -1,5 +1,4 @@
-import { Canvas, View } from 'nsh'
-import { color } from './theme'
+import { Canvas, token, View } from 'nsh'
 
 export type StateDotState = 'done' | 'warning' | 'ongoing' | 'error' | 'idle'
 
@@ -7,7 +6,7 @@ export function StateDot(props: { readonly state: StateDotState; readonly testID
   const edge = props.state === 'ongoing' ? 14 : 10
 
   if (props.state === 'ongoing') {
-    const tint = color('muted-foreground')
+    const tint = token('muted-foreground')
     return (
       <Canvas
         testID={props.testID}
@@ -34,12 +33,12 @@ export function StateDot(props: { readonly state: StateDotState; readonly testID
 
   const ink =
     props.state === 'done'
-      ? color('success')
+      ? token('success')
       : props.state === 'warning'
-        ? color('warning')
+        ? token('warning')
         : props.state === 'error'
-          ? color('destructive')
-          : color('muted-foreground')
+          ? token('destructive')
+          : token('muted-foreground')
 
   return (
     <View testID={props.testID} style={{ width: edge, height: edge, alignItems: 'center', justifyContent: 'center' }}>

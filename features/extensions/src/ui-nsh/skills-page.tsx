@@ -4,7 +4,6 @@ import {
   AppMenuSeparator,
   Button,
   ConfirmDialog,
-  color,
   hairline,
   Icon,
   SettingsContent,
@@ -13,7 +12,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { Clipboard, effect, keymap, signal, Text, View, type ViewRef } from 'nsh'
+import { Clipboard, effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh'
 import { type SkillDocumentView, skillDocumentOf } from './skill-document'
 
 export type { SkillDocumentFacts, SkillDocumentView } from './skill-document'
@@ -240,7 +239,7 @@ export function SkillsPage(props: SkillsPageProps) {
               accessibilityLabel="搜索技能"
               value={query()}
               placeholder="搜索名称、说明或路径"
-              leading={<Icon name="Search" color={color('muted-foreground')} size={14} />}
+              leading={<Icon name="Search" color={token('muted-foreground')} size={14} />}
               onFocus={() => searchFocused.set(true)}
               onBlur={() => {
                 searchFocused.set(false)
@@ -263,7 +262,7 @@ export function SkillsPage(props: SkillsPageProps) {
               <View
                 role="button"
                 accessibilityLabel="安装技能"
-                hoverStyle={{ backgroundColor: color('divider') }}
+                hoverStyle={{ backgroundColor: token('divider') }}
                 style={{
                   height: 26,
                   flexDirection: 'row',
@@ -271,21 +270,21 @@ export function SkillsPage(props: SkillsPageProps) {
                   gap: 4,
                   paddingHorizontal: 10,
                   borderRadius: 8,
-                  backgroundColor: color('divider'),
+                  backgroundColor: token('divider'),
                 }}
               >
-                <Icon name="Plus" color={color('foreground')} size={13} />
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>安装</Text>
+                <Icon name="Plus" color={token('foreground')} size={13} />
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>安装</Text>
               </View>
             }
           >
             <AppMenuItem onSelect={() => startInstall('directory')} testID="skills-install-directory">
-              <Icon name="FolderOpen" color={color('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>从文件夹安装</Text>
+              <Icon name="FolderOpen" color={token('muted-foreground')} size={14} />
+              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从文件夹安装</Text>
             </AppMenuItem>
             <AppMenuItem onSelect={() => startInstall('zip')} testID="skills-install-zip">
-              <Icon name="FileArchive" color={color('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>从 zip 安装</Text>
+              <Icon name="FileArchive" color={token('muted-foreground')} size={14} />
+              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从 zip 安装</Text>
             </AppMenuItem>
           </AppMenu>
         </View>
@@ -299,9 +298,9 @@ export function SkillsPage(props: SkillsPageProps) {
             style={{
               paddingVertical: 6,
               borderWidth: hairline(),
-              borderColor: color('settings-frame'),
+              borderColor: token('settings-frame'),
               borderRadius: 12,
-              backgroundColor: color('card'),
+              backgroundColor: token('card'),
               overflow: 'hidden',
             }}
           >
@@ -385,7 +384,7 @@ function SkillRow(props: {
       onMouseLeave={() => hovered.set(false)}
       onFocusIn={() => focusedWithin.set(true)}
       onFocusOut={() => focusedWithin.set(false)}
-      hoverStyle={{ backgroundColor: color('accent') }}
+      hoverStyle={{ backgroundColor: token('accent') }}
       style={{
         position: 'relative',
         minHeight: 58,
@@ -396,7 +395,7 @@ function SkillRow(props: {
         paddingVertical: 7,
         paddingHorizontal: 10,
         borderRadius: 9,
-        backgroundColor: props.focused() ? color('accent') : 'transparent',
+        backgroundColor: props.focused() ? token('accent') : 'transparent',
       }}
     >
       {props.divided() ? (
@@ -407,7 +406,7 @@ function SkillRow(props: {
             left: 20,
             right: 20,
             height: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
             pointerEvents: 'none',
           }}
         />
@@ -417,7 +416,7 @@ function SkillRow(props: {
         role="button"
         accessibilityLabel={props.skill.name}
         onPress={props.onOpen}
-        focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${color('ring')}` }}
+        focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 8 }}
       >
         <View
@@ -428,10 +427,10 @@ function SkillRow(props: {
             borderRadius: 8,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: color('divider'),
+            backgroundColor: token('divider'),
           }}
         >
-          <Icon name="PackageOpen" color={color('muted-foreground')} size={14} />
+          <Icon name="PackageOpen" color={token('muted-foreground')} size={14} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text
@@ -440,7 +439,7 @@ function SkillRow(props: {
               lineHeight: 16.9,
               fontWeight: '550',
               numberOfLines: 1,
-              color: color('foreground'),
+              color: token('foreground'),
             }}
           >
             {props.skill.name}
@@ -450,7 +449,7 @@ function SkillRow(props: {
               fontSize: 12,
               lineHeight: 16.8,
               numberOfLines: 1,
-              color: color('muted-foreground'),
+              color: token('muted-foreground'),
             }}
           >
             {props.skill.description === '' ? props.skill.path : props.skill.description}
@@ -466,7 +465,7 @@ function SkillRow(props: {
             accessibilityLabel={`${props.skill.name} 的更多操作`}
             onMouseEnter={() => moreHovered.set(true)}
             onMouseLeave={() => moreHovered.set(false)}
-            hoverStyle={{ backgroundColor: color('divider') }}
+            hoverStyle={{ backgroundColor: token('divider') }}
             style={{
               width: 22,
               height: 22,
@@ -479,15 +478,15 @@ function SkillRow(props: {
           >
             <Icon
               name="MoreHorizontal"
-              color={moreHovered() ? color('foreground') : color('muted-foreground')}
+              color={moreHovered() ? token('foreground') : token('muted-foreground')}
               size={15}
             />
           </View>
         }
       >
         <AppMenuItem closeOnSelect={false} onSelect={copyPath}>
-          <Icon name={copied() ? 'Check' : 'Copy'} color={color('muted-foreground')} size={14} />
-          <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>
+          <Icon name={copied() ? 'Check' : 'Copy'} color={token('muted-foreground')} size={14} />
+          <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>
             {copied() ? '已复制' : '复制路径'}
           </Text>
         </AppMenuItem>
@@ -495,8 +494,8 @@ function SkillRow(props: {
           <>
             <AppMenuSeparator />
             <AppMenuItem destructive onSelect={props.onTrash}>
-              <Icon name="Trash2" color={color('destructive')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: color('destructive') }}>移到回收站</Text>
+              <Icon name="Trash2" color={token('destructive')} size={14} />
+              <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>移到回收站</Text>
             </AppMenuItem>
           </>
         ) : null}
@@ -523,12 +522,12 @@ function CardMessage(props: { readonly text: string }) {
         paddingVertical: 40,
         paddingHorizontal: 14,
         borderWidth: hairline(),
-        borderColor: color('settings-frame'),
+        borderColor: token('settings-frame'),
         borderRadius: 12,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: token('muted-foreground') }}>
         {props.text}
       </Text>
     </View>
@@ -546,12 +545,12 @@ function ErrorBar(props: { readonly text: string; readonly onRetry: () => void }
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('destructive'),
+        borderColor: token('destructive'),
         borderRadius: 10,
       }}
     >
-      <Icon name="CircleAlert" color={color('destructive')} size={14} />
-      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: color('foreground') }}>
+      <Icon name="CircleAlert" color={token('destructive')} size={14} />
+      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: token('foreground') }}>
         {`技能操作失败：${props.text}`}
       </Text>
       <Button variant="ghost" size="xs" onPress={props.onRetry}>

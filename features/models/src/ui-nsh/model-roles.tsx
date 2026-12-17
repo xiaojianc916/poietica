@@ -1,6 +1,5 @@
 import {
   CollapsePanel,
-  color,
   hairline,
   Icon,
   SettingsGroup,
@@ -8,7 +7,7 @@ import {
   SettingsSelect,
   Spinner,
 } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 
 export interface ModelRoleCandidateView {
   readonly selector: string
@@ -92,7 +91,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
       <View>
         {roles() === null ? (
           <SettingsRow label="默认模型" description="新对话使用的模型">
-            <Spinner size={14} color={color('muted-foreground')} />
+            <Spinner size={14} color={token('muted-foreground')} />
           </SettingsRow>
         ) : null}
         {primary() === undefined ? null : <DefaultRow role={primary() ?? null} nameOf={nameOf} session={session} />}
@@ -105,7 +104,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
               accessibilityLabel="按用途指定"
               accessibilityState={{ expanded: open() }}
               onPress={() => open.set(!open())}
-              hoverStyle={{ backgroundColor: color('accent') }}
+              hoverStyle={{ backgroundColor: token('accent') }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -116,16 +115,16 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
               }}
             >
               <View style={{ flexShrink: 1, gap: 2 }}>
-                <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '500', color: color('foreground') }}>
+                <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '500', color: token('foreground') }}>
                   按用途指定
                 </Text>
-                <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+                <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
                   为快速任务、深度思考、子任务等单独选择模型
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 {assigned() > 0 ? (
-                  <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+                  <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
                     {`已指定 ${String(assigned())} 项`}
                   </Text>
                 ) : null}
@@ -137,7 +136,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                     transitionTimingFunction: 'ease',
                   }}
                 >
-                  <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+                  <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
                 </View>
               </View>
             </View>
@@ -196,7 +195,7 @@ function RoleSection(props: {
           left: 14,
           right: 14,
           height: hairline(),
-          backgroundColor: color('settings-divider'),
+          backgroundColor: token('settings-divider'),
           pointerEvents: 'none',
         }}
       />

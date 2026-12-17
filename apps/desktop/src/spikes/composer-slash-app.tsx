@@ -1,11 +1,10 @@
-import { color } from '@poietica/design-system/nsh'
 import {
   Composer,
   type ComposerCommand,
   type SessionConfigControl,
   type SessionUsageView,
 } from '@poietica/feature-composer/ui-nsh'
-import { mount, signal, Text, View } from 'nsh'
+import { mount, signal, Text, token, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
 const COMMANDS: readonly ComposerCommand[] = [
@@ -109,7 +108,7 @@ function ComposerSlashApp() {
       defaultSize={{ width: 820, height: 460 }}
       restoreBounds={false}
     >
-      <View style={{ flex: 1, backgroundColor: color('cp-ground'), paddingHorizontal: 24, gap: 12 }}>
+      <View style={{ flex: 1, backgroundColor: token('cp-ground'), paddingHorizontal: 24, gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 6, paddingTop: 8 }}>
           <Probe testID="probe-context" label="打开上下文" onPress={openContext} />
           <Probe testID="probe-model" label="打开模型" onPress={() => openControls('model')} />

@@ -1,8 +1,7 @@
 import type { JSX } from 'nsh'
-import { Text, View } from 'nsh'
+import { Text, token, View } from 'nsh'
 import { Button } from './button'
 import { AppDialog } from './dialog'
-import { color, shadow } from './theme'
 
 export interface ConfirmDialogProps {
   readonly open: boolean
@@ -24,23 +23,23 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       open={props.open}
       title={props.title}
       testID={props.testID}
+      class="shadow-xl dark:shadow-xl-dark"
       style={{
         maxWidth: 448,
         padding: 20,
         gap: 20,
         borderWidth: 0,
-        backgroundColor: color('popover'),
-        boxShadow: shadow('xl'),
+        backgroundColor: token('popover'),
       }}
       onOpenChange={(event) => event.open === false && props.busy !== true && props.onClose()}
     >
       <View style={{ gap: 0 }}>
         <View style={{ gap: 0 }}>
-          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: '600', color: color('foreground') }}>
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: '600', color: token('foreground') }}>
             {props.title}
           </Text>
           {props.description === undefined ? null : (
-            <Text style={{ fontSize: 14, lineHeight: 24, marginTop: 10, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 14, lineHeight: 24, marginTop: 10, color: token('muted-foreground') }}>
               {props.description}
             </Text>
           )}
@@ -49,8 +48,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <Button
             variant="ghost"
-            class="rounded-lg shadow-none"
-            style={{ boxShadow: 'none' }}
+            class="rounded-lg shadow-none dark:shadow-none"
             testID="confirm-cancel"
             disabled={props.busy === true}
             onPress={() => props.onClose()}
@@ -59,8 +57,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </Button>
           <Button
             variant={props.destructive === true ? 'destructive' : 'default'}
-            class="rounded-lg shadow-none"
-            style={{ boxShadow: 'none' }}
+            class="rounded-lg shadow-none dark:shadow-none"
             testID="confirm-accept"
             disabled={props.busy === true}
             onPress={() => props.onConfirm()}

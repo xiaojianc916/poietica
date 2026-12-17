@@ -1,5 +1,16 @@
-import { color, Icon, points } from '@poietica/design-system/nsh'
-import { effect, type JSX, PanResponder, reduceMotion, signal, View } from 'nsh'
+import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
+import {
+  batch,
+  effect,
+  type JSX,
+  LayoutAnimation,
+  type LayoutAnimationConfig,
+  PanResponder,
+  reduceMotion,
+  signal,
+  token,
+  View,
+} from 'nsh'
 import { currentWindow, type WindowRef } from 'nsh/desktop'
 
 const SIDEBAR_MIN = 220
@@ -13,15 +24,15 @@ const DEFAULT_DOCK = 560
 const CHROME_HEIGHT = 36
 const CARD_GAP = 8
 const CARD_RADIUS = 16
-const TOGGLE_SIZE = 24
 const TOGGLE_LEAD = 8
 const TOGGLE_GAP = 4
-const CARD_CONTROL = 24
 const WINDOW_MIN_WIDTH = 44
 const WINDOW_CLOSE_WIDTH = 48
 
-const LAYOUT_DURATION = 220
-const LAYOUT_BEZIER: readonly [number, number, number, number] = [0.2, 0, 0, 1]
+const LAYOUT: LayoutAnimationConfig = {
+  duration: 220,
+  update: { type: 'bezier', bezier: [0.2, 0, 0, 1] },
+}
 
 const SPLITTER_HIT = 8
 const SPLITTER_GRIP = 1.5
@@ -29,21 +40,9 @@ const SPLITTER_HOVER_DELAY = 50
 
 const fit = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
-function cubicBezier(progress: number, [x1, y1, x2, y2]: readonly [number, number, number, number]): number {
-  const curve = (a: number, b: number, t: number): number => {
-    const inv = 1 - t
-    return 3 * inv * inv * t * a + 3 * inv * t * t * b + t * t * t
-  }
-  let low = 0
-  let high = 1
-  let t = progress
-  for (let step = 0; step < 14; step += 1) {
-    if (Math.abs(curve(x1, x2, t) - progress) < 1e-4) break
-    if (curve(x1, x2, t) < progress) low = t
-    else high = t
-    t = (low + high) / 2
-  }
-  return curve(y1, y2, t)
+function animateLayout(update: () => void): void {
+  if (!reduceMotion()) LayoutAnimation.configureNext(LAYOUT)
+  update()
 }
 
 export interface WindowShellProps {
@@ -71,27 +70,6 @@ export function WindowShell(props: WindowShellProps) {
   const viewport = signal(0)
   const dragging = signal<'sidebar' | 'dock' | null>(null)
 
-  const frames: Record<'sidebar' | 'dock', number> = { sidebar: 0, dock: 0 }
-  const tween = (region: 'sidebar' | 'dock', write: (value: number) => void, to: number): void => {
-    const running = frames[region]
-    if (running !== 0) {
-      cancelAnimationFrame(running)
-      frames[region] = 0
-    }
-    const from = region === 'sidebar' ? sidebarProgress() : dockProgress()
-    if (from === to || reduceMotion()) {
-      write(to)
-      return
-    }
-    const start = Date.now()
-    const step = (): void => {
-      const progress = Math.min(1, (Date.now() - start) / LAYOUT_DURATION)
-      write(from + (to - from) * cubicBezier(progress, LAYOUT_BEZIER))
-      frames[region] = progress < 1 ? requestAnimationFrame(step) : 0
-    }
-    frames[region] = requestAnimationFrame(step)
-  }
-
   const room = (): number => (viewport() <= 0 ? Number.POSITIVE_INFINITY : viewport() - MAIN_MIN)
   const sidebarCap = (): number => fit(room() - (dockOpen() ? DOCK_MIN : 0), SIDEBAR_MIN, SIDEBAR_MAX)
   const dockCap = (): number => fit(room() - sidebarColumn(), DOCK_MIN, DOCK_MAX)
@@ -117,16 +95,24 @@ export function WindowShell(props: WindowShellProps) {
 
   const toggleSidebar = (): void => {
     const open = !sidebarOpen()
-    sidebarOpen.set(open)
+    animateLayout(() =>
+      batch(() => {
+        sidebarOpen.set(open)
+        sidebarProgress.set(open ? 1 : 0)
+      }),
+    )
     props.onToggleSidebar?.()
-    tween('sidebar', (value) => sidebarProgress.set(value), open ? 1 : 0)
   }
 
   const closeDock = (): void => {
     if (!dockOpen()) return
-    dockOpen.set(false)
+    animateLayout(() =>
+      batch(() => {
+        dockOpen.set(false)
+        dockProgress.set(0)
+      }),
+    )
     props.onCloseDock?.()
-    tween('dock', (value) => dockProgress.set(value), 0)
   }
 
   let shownDock = props.dockOpen === true
@@ -137,8 +123,12 @@ export function WindowShell(props: WindowShellProps) {
     if (open === shownDock && fullscreen === shownFullscreen) return
     shownDock = open
     shownFullscreen = fullscreen
-    dockOpen.set(open)
-    tween('dock', (value) => dockProgress.set(value), open ? 1 : 0)
+    animateLayout(() =>
+      batch(() => {
+        dockOpen.set(open)
+        dockProgress.set(open ? 1 : 0)
+      }),
+    )
   })
 
   let shownSidebar = props.sidebarOpen ?? true
@@ -146,8 +136,12 @@ export function WindowShell(props: WindowShellProps) {
     const open = props.sidebarOpen ?? true
     if (open === shownSidebar) return
     shownSidebar = open
-    sidebarOpen.set(open)
-    tween('sidebar', (value) => sidebarProgress.set(value), open ? 1 : 0)
+    animateLayout(() =>
+      batch(() => {
+        sidebarOpen.set(open)
+        sidebarProgress.set(open ? 1 : 0)
+      }),
+    )
   })
 
   return (
@@ -155,33 +149,25 @@ export function WindowShell(props: WindowShellProps) {
       testID="window-root"
       class="font-sans"
       onLayout={(event) => viewport.set(event.bounds.size.width)}
-      style={{ flex: 1, backgroundColor: color('chrome') }}
+      style={{ flex: 1, backgroundColor: token('chrome') }}
     >
       <View
         testID="chrome"
         style={{ height: CHROME_HEIGHT, flexDirection: 'row', alignItems: 'stretch', flexShrink: 0 }}
       >
         <View desktop={{ windowDrag: true }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-          <View
+          <IconButton
             testID="sidebar-toggle"
             desktop={{ windowDrag: false }}
-            role="button"
-            accessibilityLabel={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
+            label={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
+            class="size-6 rounded-md p-0"
+            style={{ marginLeft: TOGGLE_LEAD, marginRight: TOGGLE_GAP }}
+            hoverStyle={{ backgroundColor: token('sidebar-accent') }}
+            activeStyle={{ backgroundColor: token('control-hover') }}
             onPress={toggleSidebar}
-            hoverStyle={{ backgroundColor: color('sidebar-accent') }}
-            activeStyle={{ backgroundColor: color('control-hover') }}
-            style={{
-              width: TOGGLE_SIZE,
-              height: TOGGLE_SIZE,
-              marginLeft: TOGGLE_LEAD,
-              marginRight: TOGGLE_GAP,
-              borderRadius: points('radius-md'),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
           >
-            <Icon name="PanelLeft" color={color('muted-foreground')} />
-          </View>
+            <Icon name="PanelLeft" color={token('muted-foreground')} />
+          </IconButton>
         </View>
         <View style={{ flexDirection: 'row', flexShrink: 0 }}>
           <WindowButton id="minimize" win={win} />
@@ -198,7 +184,7 @@ export function WindowShell(props: WindowShellProps) {
             width: sidebarColumn(),
             flexShrink: 0,
             minWidth: 0,
-            backgroundColor: color('chrome'),
+            backgroundColor: token('chrome'),
           }}
         >
           <View
@@ -230,7 +216,7 @@ export function WindowShell(props: WindowShellProps) {
               marginBottom: CARD_GAP,
               borderRadius: CARD_RADIUS,
               overflow: 'hidden',
-              backgroundColor: color('background'),
+              backgroundColor: token('background'),
             }}
           >
             {props.main}
@@ -244,7 +230,7 @@ export function WindowShell(props: WindowShellProps) {
             width: dockColumn(),
             flexShrink: 0,
             minWidth: 0,
-            backgroundColor: color('chrome'),
+            backgroundColor: token('chrome'),
           }}
         >
           <View
@@ -270,7 +256,7 @@ export function WindowShell(props: WindowShellProps) {
                   marginBottom: CARD_GAP,
                   borderRadius: CARD_RADIUS,
                   overflow: 'hidden',
-                  backgroundColor: color('background'),
+                  backgroundColor: token('background'),
                 }}
               >
                 {props.dock}
@@ -315,9 +301,13 @@ export function WindowShell(props: WindowShellProps) {
             open={dockOpen()}
             onToggle={() => {
               const next = !dockOpen()
-              dockOpen.set(next)
+              animateLayout(() =>
+                batch(() => {
+                  dockOpen.set(next)
+                  dockProgress.set(next ? 1 : 0)
+                }),
+              )
               props.onToggleDock?.()
-              tween('dock', (value) => dockProgress.set(value), next ? 1 : 0)
             }}
           />
         </View>
@@ -422,33 +412,26 @@ function Splitter(props: {
 }
 
 function gripColor(): string {
-  return `color-mix(in oklab, ${color('foreground')} 22%, ${color('divider')})`
+  return `color-mix(in oklab, ${token('foreground')} 22%, ${token('divider')})`
 }
 
 function DockToggle(props: { readonly open: boolean; readonly onToggle: () => void }) {
   const hovering = signal(false)
   const lit = (): boolean => hovering() || props.open
   return (
-    <View
+    <IconButton
       testID="thread-dock-toggle"
-      role="button"
-      accessibilityLabel={props.open ? '收起辅助面板' : '打开辅助面板'}
-      accessibilityState={{ expanded: props.open }}
+      label={props.open ? '收起辅助面板' : '打开辅助面板'}
+      expanded={props.open}
+      class="size-6 rounded-md p-0"
+      style={{ opacity: lit() ? 1 : 0.6 }}
       onPress={props.onToggle}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('control-hover') }}
-      style={{
-        width: CARD_CONTROL,
-        height: CARD_CONTROL,
-        borderRadius: points('radius-md'),
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: lit() ? 1 : 0.6,
-      }}
+      hoverStyle={{ backgroundColor: token('control-hover') }}
     >
-      <Icon name="PanelRight" color={lit() ? color('foreground') : color('muted-foreground')} />
-    </View>
+      <Icon name="PanelRight" color={lit() ? token('foreground') : token('muted-foreground')} />
+    </IconButton>
   )
 }
 
@@ -460,34 +443,32 @@ function WindowButton(props: { readonly id: 'minimize' | 'maximize' | 'close'; r
     else if (props.id === 'close') props.win.close()
     else props.win.setMode(maximized() ? 'normal' : 'maximized')
   }
+  const label = (): string => {
+    if (props.id === 'minimize') return '最小化'
+    if (props.id === 'close') return '关闭'
+    return maximized() ? '还原' : '最大化'
+  }
   return (
-    <View
+    <Button
+      variant="ghost"
       testID={`window-${props.id}`}
       desktop={{ windowDrag: false }}
+      accessibilityLabel={label()}
+      class="rounded-none p-0 font-normal"
       onPress={press}
-      hoverStyle={{ backgroundColor: isClose ? '#c42b1c' : windowHover() }}
-      activeStyle={{ backgroundColor: isClose ? '#b3251a' : windowActive() }}
+      hoverStyle={{ backgroundColor: isClose ? token('window-close-hover') : token('window-hover') }}
+      activeStyle={{ backgroundColor: isClose ? token('window-close-active') : token('window-active') }}
       style={{
         width: isClose ? WINDOW_CLOSE_WIDTH : WINDOW_MIN_WIDTH,
         height: CHROME_HEIGHT,
-        alignItems: 'center',
-        justifyContent: 'center',
       }}
     >
       <Icon
         name={props.id === 'minimize' ? 'Minus' : props.id === 'maximize' ? (maximized() ? 'Copy' : 'Square') : 'X'}
-        color={color('muted-foreground')}
+        color={token('muted-foreground')}
       />
-    </View>
+    </Button>
   )
-}
-
-function windowHover(): string {
-  return `color-mix(in srgb, ${color('foreground')} 5%, transparent)`
-}
-
-function windowActive(): string {
-  return `color-mix(in srgb, ${color('foreground')} 9%, transparent)`
 }
 
 function ResizeEdges() {

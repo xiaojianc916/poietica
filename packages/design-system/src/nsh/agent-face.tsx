@@ -1,5 +1,4 @@
-import { Canvas, type CanvasRenderingContext2D, effect, Path2D, reduceMotion, signal, View } from 'nsh'
-import { color } from './theme'
+import { Canvas, type CanvasRenderingContext2D, effect, Path2D, reduceMotion, signal, token, View } from 'nsh'
 
 const AGENT_FACE_COLORS = [
   '#54B9A6',
@@ -79,12 +78,12 @@ function drawEyes(cx: CanvasRenderingContext2D, expression: EyeExpression): void
 function drawBadge(cx: CanvasRenderingContext2D): void {
   cx.beginPath()
   cx.arc(3, 17, 5.5, 0, Math.PI * 2)
-  cx.fillStyle = color('success')
+  cx.fillStyle = token('success')
   cx.fill()
-  cx.strokeStyle = color('cp-ground')
+  cx.strokeStyle = token('cp-ground')
   cx.lineWidth = 1.5
   cx.stroke()
-  cx.strokeStyle = color('success-foreground')
+  cx.strokeStyle = token('success-foreground')
   cx.lineWidth = 1.5
   cx.lineCap = 'round'
   cx.lineJoin = 'round'

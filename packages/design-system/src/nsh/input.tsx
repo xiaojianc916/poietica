@@ -1,7 +1,6 @@
 import type { InputStyle, JSX, StyleProp } from 'nsh'
-import { View } from 'nsh'
+import { token, View } from 'nsh'
 import { Input } from 'nsh/base'
-import { color, points } from './theme'
 
 export interface TextFieldProps {
   inputRef?: (ref: { focus(): void }) => void
@@ -35,11 +34,11 @@ export function TextField(props: TextFieldProps) {
           minHeight: 32,
           paddingHorizontal: 10,
           borderWidth: 1,
-          borderColor: color('settings-input-border'),
-          borderRadius: points('radius-md'),
-          backgroundColor: color('settings-input-surface'),
+          borderColor: token('settings-input-border'),
+          borderRadius: token('radius-md'),
+          backgroundColor: token('settings-input-surface'),
         }}
-        focusWithinStyle={{ borderColor: color('settings-input-focus') }}
+        focusWithinStyle={{ borderColor: token('settings-input-focus') }}
       >
         {props.leading}
         <Input
@@ -64,12 +63,12 @@ export function TextField(props: TextFieldProps) {
               paddingVertical: 7,
               borderWidth: 0,
               backgroundColor: 'transparent',
-              color: color('foreground'),
+              color: token('foreground'),
               fontSize: 12,
               lineHeight: 16,
-              placeholderColor: color('placeholder'),
-              caretColor: color('foreground'),
-              selectionColor: color('selection-background'),
+              placeholderColor: token('placeholder'),
+              caretColor: token('foreground'),
+              selectionColor: token('selection-background'),
             },
             props.style,
           ]}
@@ -103,19 +102,19 @@ export function TextField(props: TextFieldProps) {
           paddingHorizontal: 10,
           paddingVertical: 7,
           borderWidth: 1,
-          borderColor: color('settings-input-border'),
-          borderRadius: points('radius-md'),
-          backgroundColor: color('settings-input-surface'),
-          color: color('foreground'),
+          borderColor: token('settings-input-border'),
+          borderRadius: token('radius-md'),
+          backgroundColor: token('settings-input-surface'),
+          color: token('foreground'),
           fontSize: 12,
           lineHeight: 16,
-          placeholderColor: color('placeholder'),
-          caretColor: color('foreground'),
-          selectionColor: color('selection-background'),
+          placeholderColor: token('placeholder'),
+          caretColor: token('foreground'),
+          selectionColor: token('selection-background'),
         },
         props.style,
       ]}
-      focusStyle={{ borderColor: color('settings-input-focus') }}
+      focusStyle={{ borderColor: token('settings-input-focus') }}
       disabledStyle={{ opacity: 0.45 }}
     />
   )

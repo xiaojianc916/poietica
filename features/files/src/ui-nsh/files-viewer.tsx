@@ -1,5 +1,5 @@
-import { color, Icon } from '@poietica/design-system/nsh'
-import { Scroll, signal, Text, View } from 'nsh'
+import { Icon } from '@poietica/design-system/nsh'
+import { Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, TextView } from 'nsh/base'
 import { dockRule } from './files-dock'
 import type { FilesSession, TurnDiffView } from './files-session'
@@ -30,7 +30,7 @@ export function FilesViewerPanel(props: FilesViewerPanelProps) {
             borderBottomColor: dockRule(),
           }}
         >
-          <Icon name="FileText" color={color('muted-foreground')} />
+          <Icon name="FileText" color={token('muted-foreground')} />
           <Text
             testID="files-viewer-path"
             style={{
@@ -40,7 +40,7 @@ export function FilesViewerPanel(props: FilesViewerPanelProps) {
               lineHeight: 16,
               numberOfLines: 1,
               opacity: 0.7,
-              color: color('foreground'),
+              color: token('foreground'),
             }}
           >
             {file()?.path ?? '文件预览'}
@@ -53,7 +53,7 @@ export function FilesViewerPanel(props: FilesViewerPanelProps) {
               const path = file()?.path
               if (path !== undefined) void props.session.openFile(path)
             }}
-            hoverStyle={{ backgroundColor: color('dock-hover') }}
+            hoverStyle={{ backgroundColor: token('dock-hover') }}
             style={{
               width: HEADER_ACTION,
               height: HEADER_ACTION,
@@ -64,13 +64,13 @@ export function FilesViewerPanel(props: FilesViewerPanelProps) {
               opacity: 0.6,
             }}
           >
-            <Icon name="RefreshCw" color={color('foreground')} />
+            <Icon name="RefreshCw" color={token('foreground')} />
           </View>
         </View>
 
         {file() === null ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>选择一个文件查看。</Text>
+            <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>选择一个文件查看。</Text>
           </View>
         ) : (
           <Scroll style={{ flex: 1, minHeight: 0 }}>
@@ -89,7 +89,7 @@ export function FilesViewerPanel(props: FilesViewerPanelProps) {
                 }}
               />
               {file()?.truncated === true ? (
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground'), marginTop: 8 }}>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground'), marginTop: 8 }}>
                   只读了文件开头一段。
                 </Text>
               ) : null}
@@ -122,7 +122,7 @@ function TurnDiffPanel(props: {
           borderBottomColor: dockRule(),
         }}
       >
-        <Icon name="FileText" color={color('muted-foreground')} />
+        <Icon name="FileText" color={token('muted-foreground')} />
         <Text
           testID="files-turn-diff-path"
           style={{
@@ -133,7 +133,7 @@ function TurnDiffPanel(props: {
             lineHeight: 16,
             numberOfLines: 1,
             opacity: 0.7,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {diff().path}
@@ -146,7 +146,7 @@ function TurnDiffPanel(props: {
             lineHeight: 16,
             fontVariant: 'tabular-nums',
             opacity: 0.6,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {label()}
@@ -158,7 +158,7 @@ function TurnDiffPanel(props: {
           accessibilityLabel="自动换行"
           accessibilityState={{ selected: props.wrap() }}
           onPress={() => props.wrap.set(!props.wrap())}
-          hoverStyle={{ backgroundColor: color('dock-hover') }}
+          hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
             width: HEADER_ACTION,
             height: HEADER_ACTION,
@@ -166,20 +166,20 @@ function TurnDiffPanel(props: {
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 6,
-            backgroundColor: props.wrap() ? color('dock-hover') : 'transparent',
+            backgroundColor: props.wrap() ? token('dock-hover') : 'transparent',
             opacity: props.wrap() ? 1 : 0.6,
           }}
         >
-          <Icon name="TextWrap" color={color('foreground')} />
+          <Icon name="TextWrap" color={token('foreground')} />
         </View>
       </View>
 
       {diff().binary ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 24 }}>
-          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
             二进制文件
           </Text>
-          <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.5, color: color('foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.5, color: token('foreground') }}>
             没有可对比的文本。图片、音视频、压缩包不能按行比较。
           </Text>
         </View>

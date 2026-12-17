@@ -1,6 +1,6 @@
-import { color, Icon, points, shadow } from '@poietica/design-system/nsh'
+import { Icon } from '@poietica/design-system/nsh'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui-nsh'
-import { Clipboard, effect, reduceMotion, Scroll, type ScrollRef, type Signal, signal, Text, View } from 'nsh'
+import { Clipboard, effect, reduceMotion, Scroll, type ScrollRef, type Signal, signal, Text, token, View } from 'nsh'
 import { Input, TextView } from 'nsh/base'
 import {
   EMPTY_SIDE_THREAD,
@@ -218,11 +218,11 @@ function AuxiliaryFeed(props: {
       {threadId() === null ? (
         <Text
           style={{
-            paddingVertical: points('cp-stack'),
-            paddingHorizontal: points('cp-gutter'),
-            fontSize: points('cp-font-caption'),
-            lineHeight: points('cp-font-caption') * 1.5,
-            color: color('cp-ink-subtle'),
+            paddingVertical: token('cp-stack'),
+            paddingHorizontal: token('cp-gutter'),
+            fontSize: token('cp-font-caption'),
+            lineHeight: token('cp-font-caption') * 1.5,
+            color: token('cp-ink-subtle'),
           }}
         >
           打开一条对话后，可以在这里就它随口问一句。
@@ -254,7 +254,7 @@ function AuxiliaryComposer(props: {
 }) {
   const { thread, topic, running } = props.view
   return (
-    <View style={{ flexShrink: 0, paddingHorizontal: points('cp-inset'), paddingBottom: points('cp-inset') }}>
+    <View style={{ flexShrink: 0, paddingHorizontal: token('cp-inset'), paddingBottom: token('cp-inset') }}>
       <View style={{ position: 'relative', zIndex: 40 }}>
         <If when={props.paletteOpen()}>
           {() => (
@@ -269,17 +269,17 @@ function AuxiliaryComposer(props: {
       </View>
       <View
         testID="auxiliary-composer"
+        class="shadow-sm dark:shadow-sm-dark"
         style={{
-          height: points('cp-control-sm') + points('cp-pad-mid') * 2,
+          height: token('cp-control-sm') + token('cp-pad-mid') * 2,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: points('cp-control-gap'),
-          paddingHorizontal: points('cp-inset'),
+          gap: token('cp-control-gap'),
+          paddingHorizontal: token('cp-inset'),
           borderWidth: 1,
-          borderColor: color('cp-edge'),
+          borderColor: token('cp-edge'),
           borderRadius: 999,
-          backgroundColor: color('cp-surface'),
-          boxShadow: shadow('sm'),
+          backgroundColor: token('cp-surface'),
         }}
       >
         <View
@@ -288,18 +288,18 @@ function AuxiliaryComposer(props: {
           accessibilityLabel="话题"
           accessibilityState={{ expanded: props.paletteOpen() }}
           onPress={() => props.paletteOpen.update((held) => !held)}
-          hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-input-hover') }}
           style={{
-            width: points('cp-control-sm'),
-            height: points('cp-control-sm'),
+            width: token('cp-control-sm'),
+            height: token('cp-control-sm'),
             flexShrink: 0,
             borderRadius: 999,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: props.paletteOpen() ? color('cp-input-hover') : 'transparent',
+            backgroundColor: props.paletteOpen() ? token('cp-input-hover') : 'transparent',
           }}
         >
-          <Icon name="Plus" color={props.paletteOpen() ? color('cp-ink') : color('cp-ink-muted')} />
+          <Icon name="Plus" color={props.paletteOpen() ? token('cp-ink') : token('cp-ink-muted')} />
         </View>
 
         <Input
@@ -312,18 +312,18 @@ function AuxiliaryComposer(props: {
           style={{
             flex: 1,
             minWidth: 0,
-            height: points('cp-control-sm'),
-            minHeight: points('cp-control-sm'),
+            height: token('cp-control-sm'),
+            minHeight: token('cp-control-sm'),
             paddingHorizontal: 0,
             paddingVertical: 0,
             borderWidth: 0,
             backgroundColor: 'transparent',
-            color: color('cp-ink'),
-            fontSize: points('cp-font-label'),
+            color: token('cp-ink'),
+            fontSize: token('cp-font-label'),
             lineHeight: 19,
-            placeholderColor: color('cp-placeholder'),
-            caretColor: color('cp-ink'),
-            selectionColor: color('selection-background'),
+            placeholderColor: token('cp-placeholder'),
+            caretColor: token('cp-ink'),
+            selectionColor: token('selection-background'),
           }}
           focusStyle={{ borderWidth: 0 }}
         />
@@ -353,24 +353,23 @@ function StopButton(props: { readonly onPress: () => void }) {
       role="button"
       accessibilityLabel="停止回答"
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-accent-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-accent-hover') }}
       activeStyle={{ transform: [{ scale: 0.96 }] }}
       style={{
-        width: points('cp-control-sm'),
-        height: points('cp-control-sm'),
+        width: token('cp-control-sm'),
+        height: token('cp-control-sm'),
         flexShrink: 0,
         borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: color('cp-accent'),
-        boxShadow: `inset 0 1px 0 color-mix(in srgb, ${color('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${color('cp-accent')} 32%, transparent)`,
-        cursor: 'pointer',
+        backgroundColor: token('cp-accent'),
+        boxShadow: `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`,
         transitionProperty: 'background-color, transform',
         transitionDuration: 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name="Square" color={color('cp-accent-foreground')} />
+      <Icon name="Square" color={token('cp-accent-foreground')} />
     </View>
   )
 }
@@ -384,26 +383,25 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
       accessibilityLabel="发送"
       accessibilityState={{ disabled: !active() }}
       onPress={props.onPress}
-      hoverStyle={active() ? { backgroundColor: color('cp-accent-hover') } : undefined}
+      hoverStyle={active() ? { backgroundColor: token('cp-accent-hover') } : undefined}
       activeStyle={active() ? { transform: [{ scale: 0.96 }] } : undefined}
       style={{
-        width: points('cp-control-sm'),
-        height: points('cp-control-sm'),
+        width: token('cp-control-sm'),
+        height: token('cp-control-sm'),
         flexShrink: 0,
         borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active() ? color('cp-accent') : color('cp-accent-idle'),
+        backgroundColor: active() ? token('cp-accent') : token('cp-accent-idle'),
         boxShadow: active()
-          ? `inset 0 1px 0 color-mix(in srgb, ${color('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${color('cp-accent')} 32%, transparent)`
+          ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
           : 'none',
-        cursor: active() ? 'pointer' : 'default',
         transitionProperty: 'background-color, transform',
         transitionDuration: 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name="ArrowUp" color={color('cp-accent-foreground')} />
+      <Icon name="ArrowUp" color={token('cp-accent-foreground')} />
     </View>
   )
 }
@@ -414,16 +412,14 @@ function SideIntro(props: {
 }) {
   const recent = (): readonly SideTopicView[] => props.topics().slice(0, RECENT_LIMIT)
   return (
-    <View
-      style={{ paddingVertical: points('cp-stack'), paddingHorizontal: points('cp-gutter'), gap: points('cp-stack') }}
-    >
+    <View style={{ paddingVertical: token('cp-stack'), paddingHorizontal: token('cp-gutter'), gap: token('cp-stack') }}>
       {props.topics().length === 0 ? null : (
-        <View style={{ gap: points('cp-control-gap') }}>
+        <View style={{ gap: token('cp-control-gap') }}>
           <Text
             style={{
-              fontSize: points('cp-font-micro'),
-              lineHeight: points('cp-font-micro') * 1.5,
-              color: color('cp-ink-subtle'),
+              fontSize: token('cp-font-micro'),
+              lineHeight: token('cp-font-micro') * 1.5,
+              color: token('cp-ink-subtle'),
             }}
           >
             最近的话题
@@ -436,24 +432,24 @@ function SideIntro(props: {
                   role="button"
                   accessibilityLabel={titleOfTopic(item())}
                   onPress={() => props.onOpen(item().id)}
-                  hoverStyle={{ backgroundColor: color('cp-hover') }}
+                  hoverStyle={{ backgroundColor: token('cp-hover') }}
                   style={{
                     minHeight: 24,
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: points('cp-control-gap'),
-                    paddingHorizontal: points('cp-pad-mid'),
-                    borderRadius: points('cp-radius-item'),
+                    gap: token('cp-control-gap'),
+                    paddingHorizontal: token('cp-pad-mid'),
+                    borderRadius: token('cp-radius-item'),
                   }}
                 >
                   <Text
                     style={{
                       flex: 1,
                       minWidth: 0,
-                      fontSize: points('cp-font-caption'),
-                      lineHeight: points('cp-font-caption') * 1.5,
+                      fontSize: token('cp-font-caption'),
+                      lineHeight: token('cp-font-caption') * 1.5,
                       numberOfLines: 1,
-                      color: color('cp-ink-muted'),
+                      color: token('cp-ink-muted'),
                     }}
                   >
                     {titleOfTopic(item())}
@@ -462,9 +458,9 @@ function SideIntro(props: {
                     <Text
                       style={{
                         flexShrink: 0,
-                        fontSize: points('cp-font-micro'),
-                        lineHeight: points('cp-font-micro') * 1.5,
-                        color: color('cp-ink-subtle'),
+                        fontSize: token('cp-font-micro'),
+                        lineHeight: token('cp-font-micro') * 1.5,
+                        color: token('cp-ink-subtle'),
                       }}
                     >
                       {sideTopicMeta(item()) ?? ''}
@@ -488,9 +484,7 @@ function SideTopic(props: {
   readonly onRetry: (question: string) => void
 }) {
   return (
-    <View
-      style={{ paddingVertical: points('cp-stack'), paddingHorizontal: points('cp-gutter'), gap: points('cp-stack') }}
-    >
+    <View style={{ paddingVertical: token('cp-stack'), paddingHorizontal: token('cp-gutter'), gap: token('cp-stack') }}>
       <View
         testID="auxiliary-back"
         role="button"
@@ -501,22 +495,22 @@ function SideTopic(props: {
           alignSelf: 'flex-start',
           flexDirection: 'row',
           alignItems: 'center',
-          gap: points('cp-pill-gap'),
-          paddingRight: points('cp-pad-mid'),
+          gap: token('cp-pill-gap'),
+          paddingRight: token('cp-pad-mid'),
         }}
       >
-        <Icon name="ChevronLeft" color={color('cp-ink-subtle')} />
+        <Icon name="ChevronLeft" color={token('cp-ink-subtle')} />
         <Text
           style={{
-            fontSize: points('cp-font-caption'),
-            lineHeight: points('cp-font-caption') * 1.5,
-            color: color('cp-ink-subtle'),
+            fontSize: token('cp-font-caption'),
+            lineHeight: token('cp-font-caption') * 1.5,
+            color: token('cp-ink-subtle'),
           }}
         >
           全部话题
         </Text>
       </View>
-      <View style={{ gap: points('cp-stack') }}>
+      <View style={{ gap: token('cp-stack') }}>
         <Each of={props.topic().turns} key={(turn, index) => `${props.topic().id}:${String(index)}:${turn.question}`}>
           {(turn, index) => (
             <SideTurn
@@ -543,7 +537,7 @@ function SideTurn(props: {
   const answering = (): boolean => props.turn().status === 'running'
   const retryable = (): boolean => props.last() && !answering() && props.turn().status !== 'complete'
   return (
-    <View style={{ gap: points('cp-control-gap') }}>
+    <View style={{ gap: token('cp-control-gap') }}>
       <TurnQuestion question={() => props.turn().question} />
       <TurnAnswer turn={props.turn} answering={answering} />
       <TurnOutcome turn={props.turn} />
@@ -566,13 +560,13 @@ function TurnQuestion(props: { readonly question: () => string }) {
       style={{
         alignSelf: 'flex-end',
         maxWidth: '90%',
-        paddingVertical: points('cp-pad-mid'),
-        paddingHorizontal: points('cp-pad-x'),
-        borderRadius: points('cp-radius'),
-        backgroundColor: color('cp-timeline-user-surface'),
-        color: color('cp-timeline-body-ink'),
-        fontSize: points('cp-font-label'),
-        lineHeight: points('cp-font-label') * 1.5,
+        paddingVertical: token('cp-pad-mid'),
+        paddingHorizontal: token('cp-pad-x'),
+        borderRadius: token('cp-radius'),
+        backgroundColor: token('cp-timeline-user-surface'),
+        color: token('cp-timeline-body-ink'),
+        fontSize: token('cp-font-label'),
+        lineHeight: token('cp-font-label') * 1.5,
       }}
     >
       {props.question()}
@@ -604,23 +598,23 @@ function TurnAnswerBody(props: { readonly answer: () => string; readonly answeri
 
 function Thinking() {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: points('cp-pill-gap') }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: token('cp-pill-gap') }}>
       <View
         style={{
-          width: points('cp-icon'),
-          height: points('cp-icon'),
+          width: token('cp-icon'),
+          height: token('cp-icon'),
           animationName: reduceMotion() ? 'none' : 'spin',
           animationDuration: '1s',
           animationIterationCount: 'infinite',
         }}
       >
-        <Icon name="LoaderCircle" color={color('cp-ink-subtle')} />
+        <Icon name="LoaderCircle" color={token('cp-ink-subtle')} />
       </View>
       <Text
         style={{
-          fontSize: points('cp-font-caption'),
-          lineHeight: points('cp-font-caption') * 1.5,
-          color: color('cp-ink-subtle'),
+          fontSize: token('cp-font-caption'),
+          lineHeight: token('cp-font-caption') * 1.5,
+          color: token('cp-ink-subtle'),
         }}
       >
         正在想…
@@ -644,9 +638,9 @@ function TurnOutcome(props: { readonly turn: () => SideTurnView }) {
       {outcome() === null ? null : (
         <Text
           style={{
-            fontSize: points('cp-font-caption'),
-            lineHeight: points('cp-font-caption') * 1.5,
-            color: outcome()?.error === true ? color('cp-timeline-danger-text') : color('cp-ink-subtle'),
+            fontSize: token('cp-font-caption'),
+            lineHeight: token('cp-font-caption') * 1.5,
+            color: outcome()?.error === true ? token('cp-timeline-danger-text') : token('cp-ink-subtle'),
           }}
         >
           {outcome()?.text ?? ''}
@@ -665,7 +659,7 @@ function TurnActions(props: {
 }) {
   const answered = (): boolean => props.answer().trim() !== ''
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: points('cp-pill-gap') }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: token('cp-pill-gap') }}>
       {answered() ? (
         <>
           <CopyButton text={props.answer} />
@@ -692,24 +686,24 @@ function RetryButton(props: { readonly busy: () => boolean; readonly onPress: ()
       onPress={() => {
         if (!props.busy()) props.onPress()
       }}
-      hoverStyle={props.busy() ? undefined : { backgroundColor: color('cp-hover') }}
+      hoverStyle={props.busy() ? undefined : { backgroundColor: token('cp-hover') }}
       style={{
-        height: points('cp-control-xs'),
+        height: token('cp-control-xs'),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: points('cp-pill-gap'),
-        paddingHorizontal: points('cp-pad-mid'),
-        borderRadius: points('cp-radius-item'),
+        gap: token('cp-pill-gap'),
+        paddingHorizontal: token('cp-pad-mid'),
+        borderRadius: token('cp-radius-item'),
         opacity: props.busy() ? 0.5 : 1,
       }}
     >
-      <Icon name="RotateCcw" color={color('cp-ink-subtle')} />
+      <Icon name="RotateCcw" color={token('cp-ink-subtle')} />
       <Text
         style={{
-          fontSize: points('cp-font-caption'),
-          lineHeight: points('cp-font-caption') * 1.5,
-          color: color('cp-ink-subtle'),
+          fontSize: token('cp-font-caption'),
+          lineHeight: token('cp-font-caption') * 1.5,
+          color: token('cp-ink-subtle'),
         }}
       >
         重问一次
@@ -730,16 +724,16 @@ function IconButton(props: {
       role="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
       style={{
-        width: points('cp-control-xs'),
-        height: points('cp-control-xs'),
+        width: token('cp-control-xs'),
+        height: token('cp-control-xs'),
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: points('cp-radius-item'),
+        borderRadius: token('cp-radius-item'),
       }}
     >
-      <Icon name={props.icon} color={color('cp-ink-subtle')} />
+      <Icon name={props.icon} color={token('cp-ink-subtle')} />
     </View>
   )
 }
@@ -766,16 +760,16 @@ function CopyButton(props: { readonly text: () => string }) {
       role="button"
       accessibilityLabel={copied() ? '已复制' : '复制回答'}
       onPress={copy}
-      hoverStyle={{ backgroundColor: color('cp-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
       style={{
-        width: points('cp-control-xs'),
-        height: points('cp-control-xs'),
+        width: token('cp-control-xs'),
+        height: token('cp-control-xs'),
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: points('cp-radius-item'),
+        borderRadius: token('cp-radius-item'),
       }}
     >
-      <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? color('cp-ink') : color('cp-ink-subtle')} />
+      <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? token('cp-ink') : token('cp-ink-subtle')} />
     </View>
   )
 }
@@ -792,27 +786,27 @@ function Notice(props: {
         flexShrink: 0,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: points('cp-control-gap'),
-        marginLeft: points('cp-inset'),
-        marginRight: points('cp-inset'),
-        marginBottom: points('cp-control-gap'),
-        paddingTop: points('cp-pad-mid'),
-        paddingBottom: points('cp-pad-mid'),
-        paddingLeft: points('cp-pad-x'),
-        paddingRight: points('cp-pad-mid'),
+        gap: token('cp-control-gap'),
+        marginLeft: token('cp-inset'),
+        marginRight: token('cp-inset'),
+        marginBottom: token('cp-control-gap'),
+        paddingTop: token('cp-pad-mid'),
+        paddingBottom: token('cp-pad-mid'),
+        paddingLeft: token('cp-pad-x'),
+        paddingRight: token('cp-pad-mid'),
         borderWidth: 1,
-        borderColor: color('cp-edge'),
-        borderRadius: points('cp-notice-radius'),
-        backgroundColor: color('cp-surface'),
+        borderColor: token('cp-edge'),
+        borderRadius: token('cp-notice-radius'),
+        backgroundColor: token('cp-surface'),
       }}
     >
       <Text
         style={{
           flex: 1,
           minWidth: 0,
-          fontSize: points('cp-font-caption'),
-          lineHeight: points('cp-font-caption') * 1.5,
-          color: props.tone() === 'error' ? color('cp-timeline-danger-text') : color('cp-ink-muted'),
+          fontSize: token('cp-font-caption'),
+          lineHeight: token('cp-font-caption') * 1.5,
+          color: props.tone() === 'error' ? token('cp-timeline-danger-text') : token('cp-ink-muted'),
         }}
       >
         {props.text()}
@@ -822,16 +816,16 @@ function Notice(props: {
         role="button"
         accessibilityLabel="关闭提示"
         onPress={props.onClose}
-        hoverStyle={{ backgroundColor: color('cp-hover') }}
+        hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={{
-          width: points('cp-control-xs'),
-          height: points('cp-control-xs'),
+          width: token('cp-control-xs'),
+          height: token('cp-control-xs'),
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: points('cp-radius-item'),
+          borderRadius: token('cp-radius-item'),
         }}
       >
-        <Icon name="X" color={color('cp-ink-subtle')} />
+        <Icon name="X" color={token('cp-ink-subtle')} />
       </View>
     </View>
   )
@@ -841,16 +835,16 @@ function answerStyles() {
   const mono = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
   return {
     root: {
-      fontSize: points('cp-font-label'),
-      lineHeight: points('cp-font-label') * 1.65,
-      color: color('cp-timeline-body-ink'),
+      fontSize: token('cp-font-label'),
+      lineHeight: token('cp-font-label') * 1.65,
+      color: token('cp-timeline-body-ink'),
     },
     paragraph: { marginTop: 0 },
     heading: { marginTop: 0, fontWeight: '600' as const },
     code: {
       fontFamily: mono,
       fontSize: '0.857em' as const,
-      backgroundColor: color('cp-hover'),
+      backgroundColor: token('cp-hover'),
       borderRadius: 4,
       paddingHorizontal: 4,
     },
@@ -867,8 +861,8 @@ function answerStyles() {
       padding: 0,
       margin: 0,
       fontFamily: mono,
-      fontSize: points('cp-font-label'),
-      lineHeight: points('cp-font-label') * 1.65,
+      fontSize: token('cp-font-label'),
+      lineHeight: token('cp-font-label') * 1.65,
     },
   }
 }

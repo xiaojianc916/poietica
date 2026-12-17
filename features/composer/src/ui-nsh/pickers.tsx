@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 import { Input } from 'nsh/base'
 
 export interface WorkspaceOption {
@@ -42,17 +42,17 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
         <View
           role="button"
           accessibilityLabel="切换项目"
-          hoverStyle={{ backgroundColor: color('cp-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
-            height: points('cp-control'),
+            height: token('cp-control'),
             flexDirection: 'row',
             alignItems: 'center',
-            gap: points('cp-control-gap'),
-            paddingHorizontal: points('cp-inset'),
-            borderRadius: points('cp-radius'),
+            gap: token('cp-control-gap'),
+            paddingHorizontal: token('cp-inset'),
+            borderRadius: token('cp-radius'),
           }}
         >
-          <Icon name="FolderClosed" color={color('cp-ink-muted')} />
+          <Icon name="FolderClosed" color={token('cp-ink-muted')} />
           <Text
             testID="composer-context-label"
             style={{
@@ -60,7 +60,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
               fontSize: 13,
               lineHeight: 19.5,
               numberOfLines: 1,
-              color: active() === undefined ? color('cp-ink-subtle') : color('cp-ink'),
+              color: active() === undefined ? token('cp-ink-subtle') : token('cp-ink'),
             }}
           >
             {active()?.name ?? '选择项目'}
@@ -107,13 +107,13 @@ function WorkspaceBody(props: {
           marginHorizontal: 4,
           marginBottom: 4,
           borderBottomWidth: 1,
-          borderBottomColor: color('cp-picker-rule'),
+          borderBottomColor: token('cp-picker-rule'),
           paddingTop: 4,
           paddingHorizontal: 4,
           paddingBottom: 8,
         }}
       >
-        <Icon name="Search" color={color('cp-ink-subtle')} />
+        <Icon name="Search" color={token('cp-ink-subtle')} />
         <Input
           testID="composer-workspace-search"
           accessibilityLabel="搜索项目"
@@ -125,7 +125,7 @@ function WorkspaceBody(props: {
             minWidth: 0,
             fontSize: 13,
             lineHeight: 19.5,
-            color: color('cp-ink'),
+            color: token('cp-ink'),
             backgroundColor: 'transparent',
           }}
         />
@@ -134,14 +134,14 @@ function WorkspaceBody(props: {
       <Each of={props.matches()} key={(choice) => choice.id}>
         {(choice) => (
           <AppMenuItem testID={`workspace-option-${choice().id}`} onSelect={() => props.onChoose(choice().id)}>
-            <Icon name="FolderClosed" color={color('cp-ink-muted')} />
+            <Icon name="FolderClosed" color={token('cp-ink-muted')} />
             <Text
-              style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: color('foreground') }}
+              style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
             >
               {choice().name}
             </Text>
             <View style={{ flex: 1 }} />
-            {choice().id === props.currentId ? <Icon name="Check" color={color('foreground')} /> : null}
+            {choice().id === props.currentId ? <Icon name="Check" color={token('foreground')} /> : null}
           </AppMenuItem>
         )}
       </Each>
@@ -154,7 +154,7 @@ function WorkspaceBody(props: {
             paddingBottom: 8,
             fontSize: 12,
             lineHeight: 18,
-            color: color('cp-ink-subtle'),
+            color: token('cp-ink-subtle'),
           }}
         >
           {props.choices.length === 0 ? '还没有项目。' : '没有匹配的项目。'}
@@ -163,8 +163,8 @@ function WorkspaceBody(props: {
 
       <AppMenuSeparator />
       <AppMenuItem testID="workspace-option-add" onSelect={() => props.onBrowse()}>
-        <Icon name="Plus" color={color('cp-ink-muted')} />
-        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: color('foreground') }}>新建项目</Text>
+        <Icon name="Plus" color={token('cp-ink-muted')} />
+        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>新建项目</Text>
       </AppMenuItem>
     </>
   )
@@ -211,18 +211,18 @@ export function BranchPicker(props: BranchPickerProps) {
           testID="composer-branch"
           role="button"
           accessibilityLabel="切换分支"
-          hoverStyle={{ backgroundColor: color('cp-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
-            height: points('cp-control'),
+            height: token('cp-control'),
             flexDirection: 'row',
             alignItems: 'center',
-            gap: points('cp-control-gap'),
-            paddingHorizontal: points('cp-inset'),
-            borderRadius: points('cp-radius'),
+            gap: token('cp-control-gap'),
+            paddingHorizontal: token('cp-inset'),
+            borderRadius: token('cp-radius'),
           }}
         >
-          <Icon name="GitBranch" color={color('cp-ink-muted')} />
-          <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: color('cp-ink') }}>
+          <Icon name="GitBranch" color={token('cp-ink-muted')} />
+          <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('cp-ink') }}>
             {label}
           </Text>
         </View>
@@ -271,13 +271,13 @@ function BranchBody(props: {
           marginHorizontal: 4,
           marginBottom: 4,
           borderBottomWidth: 1,
-          borderBottomColor: color('cp-picker-rule'),
+          borderBottomColor: token('cp-picker-rule'),
           paddingTop: 4,
           paddingHorizontal: 4,
           paddingBottom: 8,
         }}
       >
-        <Icon name="Search" color={color('cp-ink-subtle')} />
+        <Icon name="Search" color={token('cp-ink-subtle')} />
         <Input
           testID="composer-branch-search"
           accessibilityLabel="搜索或新建分支"
@@ -289,7 +289,7 @@ function BranchBody(props: {
             minWidth: 0,
             fontSize: 13,
             lineHeight: 19.5,
-            color: color('cp-ink'),
+            color: token('cp-ink'),
             backgroundColor: 'transparent',
           }}
         />
@@ -303,14 +303,14 @@ function BranchBody(props: {
               disabled={props.busy}
               onSelect={() => props.onSwitch(name())}
             >
-              <Icon name="GitBranch" color={color('cp-ink-muted')} />
+              <Icon name="GitBranch" color={token('cp-ink-muted')} />
               <Text
-                style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: color('foreground') }}
+                style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
               >
                 {name()}
               </Text>
               <View style={{ flex: 1 }} />
-              {name() === props.branch ? <Icon name="Check" color={color('foreground')} /> : null}
+              {name() === props.branch ? <Icon name="Check" color={token('foreground')} /> : null}
             </AppMenuItem>
           )}
         </Each>
@@ -323,7 +323,7 @@ function BranchBody(props: {
               paddingBottom: 8,
               fontSize: 12,
               lineHeight: 18,
-              color: color('cp-ink-subtle'),
+              color: token('cp-ink-subtle'),
             }}
           >
             没有匹配的分支。
@@ -337,8 +337,8 @@ function BranchBody(props: {
         disabled={!props.creatable() || props.busy}
         onSelect={() => props.onCreate(props.draft())}
       >
-        <Icon name="Plus" color={color('cp-ink-muted')} />
-        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: color('foreground') }}>
+        <Icon name="Plus" color={token('cp-ink-muted')} />
+        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>
           {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
         </Text>
       </AppMenuItem>

@@ -48,7 +48,7 @@
 - 契约：先写契约再写实现；方法名为 `<命名空间>.<动作>`，`owner` 取 `core` 或 `host`，错误码为 `<契约 id>.<snake_case>`；新契约在 `packages/protocol/src/index.ts` 的 `composeContracts` 登记；契约形状变化时提升 `packages/protocol/src/version.ts` 的 `PROTOCOL_VERSION` 并运行 `bun run protocol:snapshot`。
 - 迁移：只操作本功能前缀的对象；已发版迁移不可改写，schema 变化追加版本化前向迁移；迁移前备份，事务失败回滚并只读打开；只读模式下不写库、不启动写入任务（见 `docs/adr/004-data-migrations.md`）。
 - 启动与异步：Core 会崩溃重启，通知有损，UI 状态要能靠重读一次恢复，并在每次 Core 就绪后重新拉取与订阅。不吞异常，`catch` 至少记录一条带上下文的 warn，`void promise` 必须带 `.catch`；状态机收尾放 `finally`；每个 `await` 后重新检查是否已释放、取消或代次变化；按会话索引的 `Map` / `Set` 必须有删除路径。Windows 上文件被占用时 rename / unlink 可能报 `EPERM` / `EBUSY`，子进程退出与端口释放较慢，关停要留超时预算。
-- nsh 界面：组件与令牌来自 `@poietica/design-system`，令牌位于 `apps/desktop/nsh.json` 与 `packages/design-system/src/nsh/theme/tokens.generated.ts`；1 像素细线使用 `hairline()`。组件函数只在首帧执行，随信号变化的值要传取值函数或信号并在 JSX 中求值；`Each`、`If` 为全局标识符。界面文案与视觉以 `docs/refactor-log.md` 记录的原版实现与基准为准，不擅自改动。
+- nsh 界面：组件与令牌来自 `@poietica/design-system`，主题令牌只在 `apps/desktop/nsh.json` 定义，通过 `token()` 与 Tailwind 令牌类读取，阴影使用 `tailwind.shadow` 的 `shadow-*` 类；1 像素细线使用 `hairline()`。设计系统原语包装 `nsh/base` 的 `Switch`、`Tabs`、`Collapsible`、`Select`、`Scroll` 等组件；可增长集合使用 `List`；动效使用 nsh 原生动画；组件函数只在首帧执行，随信号变化的值要传取值函数或信号并在 JSX 中求值；`Each`、`If` 为全局标识符。界面文案与视觉以 `docs/refactor-log.md` 记录的原版实现与基准为准，不擅自改动。
 
 ## 测试
 

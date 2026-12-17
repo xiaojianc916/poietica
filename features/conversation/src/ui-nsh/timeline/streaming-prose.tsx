@@ -1,6 +1,5 @@
-import { color } from '@poietica/design-system/nsh'
-import type { JSX } from 'nsh'
-import { effect, reduceMotion, signal, Text, View } from 'nsh'
+import type { AnimatedValue, JSX } from 'nsh'
+import { createAnimatedValue, Easing, effect, reduceMotion, signal, Text, token, View } from 'nsh'
 import {
   TextView,
   type TextViewBlock,
@@ -8,7 +7,7 @@ import {
   type TextViewDocument,
   type TextViewInline,
 } from 'nsh/base'
-import { planWave, WAVE, waveSettledAt } from './wave-plan'
+import { planWave, WAVE } from './wave-plan'
 
 const BODY = 14
 const BODY_LINE = 23.1
@@ -17,7 +16,7 @@ const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 interface FadeSegment {
   readonly from: number
   readonly to: number
-  readonly start: number
+  readonly anim: AnimatedValue
 }
 
 interface InlineStyle {
@@ -39,7 +38,7 @@ interface TextChunk {
   readonly key: string
   readonly text: string
   readonly style: InlineStyle
-  readonly fade?: number
+  readonly fade?: AnimatedValue
 }
 
 interface ListItemLayout {
@@ -174,17 +173,11 @@ function flatTextOf(doc: TextViewDocument): string {
   return parts.join('')
 }
 
-function fadeAt(segment: FadeSegment, now: number): number {
-  const t = Math.min(1, Math.max(0, (now - segment.start) / WAVE.fadeMs))
-  return 1 - (1 - t) ** 3
-}
-
 function pushRunChunks(
   run: TextRun,
   runStart: number,
   runIndex: number,
   segments: readonly FadeSegment[],
-  now: number,
   chunks: TextChunk[],
 ): void {
   const runEnd = runStart + run.text.length
@@ -205,22 +198,17 @@ function pushRunChunks(
       key: `${String(runIndex)}-${String(from)}-${String(to)}-${active === undefined ? 'plain' : String(active.from)}`,
       text: run.text.slice(from - runStart, to - runStart),
       style: run.style,
-      ...(active === undefined ? {} : { fade: fadeAt(active, now) }),
+      ...(active === undefined ? {} : { fade: active.anim }),
     })
   }
 }
 
-function splitRuns(
-  runs: readonly TextRun[],
-  start: number,
-  segments: readonly FadeSegment[],
-  now: number,
-): readonly TextChunk[] {
+function splitRuns(runs: readonly TextRun[], start: number, segments: readonly FadeSegment[]): readonly TextChunk[] {
   const chunks: TextChunk[] = []
   let runStart = start
   for (let r = 0; r < runs.length; r += 1) {
     const run = runs[r]!
-    pushRunChunks(run, runStart, r, segments, now, chunks)
+    pushRunChunks(run, runStart, r, segments, chunks)
     runStart += run.text.length
   }
   return chunks
@@ -236,11 +224,10 @@ function layoutTextBlock(
   inList: boolean,
   cursor: BlockCursor,
   segments: readonly FadeSegment[],
-  now: number,
 ): LayoutBlock {
   const runs: TextRun[] = []
   flattenInline(block.content, EMPTY_STYLE, runs)
-  const chunks = splitRuns(runs, cursor.at, segments, now)
+  const chunks = splitRuns(runs, cursor.at, segments)
   cursor.at += runs.reduce((sum, run) => sum + run.text.length, 0)
   if (block.type === 'heading') {
     return { key: `${key}:${String(block.level)}`, kind: 'heading', level: block.level, chunks }
@@ -253,7 +240,6 @@ function layoutList(
   key: string,
   cursor: BlockCursor,
   segments: readonly FadeSegment[],
-  now: number,
 ): LayoutBlock {
   const start = block.start ?? 1
   const items: ListItemLayout[] = block.items.map((item, j) => {
@@ -261,7 +247,7 @@ function layoutList(
     return {
       key: itemKey,
       marker: block.ordered === true ? `${String(start + j)}.` : '•',
-      blocks: layoutBlocks(item.children, itemKey, true, cursor, segments, now),
+      blocks: layoutBlocks(item.children, itemKey, true, cursor, segments),
     }
   })
   return { key, kind: 'list', items }
@@ -273,20 +259,19 @@ function layoutBlocks(
   inList: boolean,
   cursor: BlockCursor,
   segments: readonly FadeSegment[],
-  now: number,
 ): LayoutBlock[] {
   const out: LayoutBlock[] = []
   for (let i = 0; i < blocks.length; i += 1) {
     const block = blocks[i]!
     const key = `${path}.${String(i)}:${block.type}`
     if (block.type === 'paragraph' || block.type === 'heading') {
-      out.push(layoutTextBlock(block, key, inList, cursor, segments, now))
+      out.push(layoutTextBlock(block, key, inList, cursor, segments))
     } else if (block.type === 'list') {
-      out.push(layoutList(block, key, cursor, segments, now))
+      out.push(layoutList(block, key, cursor, segments))
     } else if (block.type === 'codeBlock') {
       out.push({ key, kind: 'code', code: block })
     } else if (block.type === 'blockquote') {
-      out.push({ key, kind: 'quote', blocks: layoutBlocks(block.children, key, inList, cursor, segments, now) })
+      out.push({ key, kind: 'quote', blocks: layoutBlocks(block.children, key, inList, cursor, segments) })
     } else if (block.type === 'rule') {
       out.push({ key, kind: 'rule' })
     }
@@ -294,8 +279,8 @@ function layoutBlocks(
   return out
 }
 
-function buildBlocks(doc: TextViewDocument, segments: readonly FadeSegment[], now: number): readonly LayoutBlock[] {
-  return layoutBlocks(doc.blocks, 'b', false, { at: 0 }, segments, now)
+function buildBlocks(doc: TextViewDocument, segments: readonly FadeSegment[]): readonly LayoutBlock[] {
+  return layoutBlocks(doc.blocks, 'b', false, { at: 0 }, segments)
 }
 
 function chunkStyle(chunk: TextChunk): Record<string, unknown> {
@@ -305,26 +290,22 @@ function chunkStyle(chunk: TextChunk): Record<string, unknown> {
   if (style.italic === true) out.fontStyle = 'italic'
   if (style.strike === true) out.textDecorationLine = 'line-through'
   if (style.underline === true) out.textDecorationLine = 'underline'
-  let ink: string = color('cp-timeline-body-ink')
+  let ink: string = token('cp-timeline-body-ink')
   if (style.link === true) {
-    ink = color('cp-timeline-link-ink')
+    ink = token('cp-timeline-link-ink')
     out.textDecorationLine = 'underline'
   }
   if (style.color !== undefined) ink = style.color
-  out.color = chunk.fade === undefined ? ink : withAlpha(ink, chunk.fade)
+  out.color = ink
+  if (chunk.fade !== undefined) out.opacity = chunk.fade
   if (style.code === true) {
     out.fontFamily = MONO
     out.fontSize = 12
-    out.backgroundColor = color('cp-timeline-inline-code-surface')
+    out.backgroundColor = token('cp-timeline-inline-code-surface')
     out.borderRadius = 4
     out.paddingHorizontal = 4
   }
   return out
-}
-
-function withAlpha(css: string, alpha: number): string {
-  if (alpha >= 1) return css
-  return `color-mix(in srgb, ${css} ${(Math.max(0, alpha) * 100).toFixed(1)}%, transparent)`
 }
 
 function textOf(chunks: readonly TextChunk[], style: Record<string, unknown>): JSX.Element {
@@ -341,11 +322,11 @@ function renderBlock(value: LayoutBlock, renderCodeBlock: (code: TextViewCodeBlo
   if (value.kind === 'paragraph' || value.kind === 'heading') return renderTextBlock(value)
   if (value.kind === 'code') return <View style={{ marginTop: 9.8 }}>{renderCodeBlock(value.code)}</View>
   if (value.kind === 'rule') {
-    return <View style={{ height: 1, marginTop: 9.8, backgroundColor: color('cp-hairline') }} />
+    return <View style={{ height: 1, marginTop: 9.8, backgroundColor: token('cp-hairline') }} />
   }
   if (value.kind === 'quote') {
     return (
-      <View style={{ marginTop: 9.8, paddingLeft: 12.3, borderLeftWidth: 2, borderLeftColor: color('cp-hairline') }}>
+      <View style={{ marginTop: 9.8, paddingLeft: 12.3, borderLeftWidth: 2, borderLeftColor: token('cp-hairline') }}>
         {renderBlocks(value.blocks, renderCodeBlock)}
       </View>
     )
@@ -359,7 +340,7 @@ function renderTextBlock(value: Extract<LayoutBlock, { readonly kind: 'paragraph
       marginTop: value.inList ? 0 : 9.8,
       fontSize: BODY,
       lineHeight: BODY_LINE,
-      color: color('cp-timeline-body-ink'),
+      color: token('cp-timeline-body-ink'),
     })
   }
   return textOf(value.chunks, {
@@ -367,7 +348,7 @@ function renderTextBlock(value: Extract<LayoutBlock, { readonly kind: 'paragraph
     fontSize: value.level === 1 ? 17.23 : value.level === 2 ? 15.08 : BODY,
     lineHeight: value.level === 1 ? 21.5 : value.level === 2 ? 18.8 : 17.5,
     fontWeight: '600',
-    color: color('cp-timeline-body-ink'),
+    color: token('cp-timeline-body-ink'),
   })
 }
 
@@ -393,7 +374,7 @@ function renderList(
               textAlign: 'right',
               fontSize: BODY,
               lineHeight: BODY_LINE,
-              color: color('cp-timeline-quiet-text'),
+              color: token('cp-timeline-quiet-text'),
             }}
           >
             {item.marker}
@@ -415,55 +396,38 @@ export interface StreamingProseProps {
 export function StreamingProse(props: StreamingProseProps) {
   const parsed = signal<{ readonly doc: TextViewDocument; readonly fallback: boolean } | null>(null)
   const segments = signal<readonly FadeSegment[]>([])
-  const tick = signal(0)
   let initialized = false
   let knownFlat = ''
   let cursor = 0
-  let fadeClock = 0
   let activeSegments: FadeSegment[] = []
-  let ticker: ReturnType<typeof setInterval> | null = null
-
-  const stopTicker = (): void => {
-    if (ticker !== null) {
-      clearInterval(ticker)
-      ticker = null
-    }
-  }
 
   const clearFade = (): void => {
-    stopTicker()
-    fadeClock = 0
+    for (const segment of activeSegments) segment.anim.stop()
     activeSegments = []
     segments.set([])
   }
 
-  const pump = (): void => {
-    fadeClock += 33
-    const held = activeSegments.filter((segment) => fadeClock < waveSettledAt(segment, WAVE))
-    if (held.length !== activeSegments.length) {
-      activeSegments = held
-      segments.set(held)
-    }
-    tick.update((value) => value + 1)
-    if (activeSegments.length === 0) stopTicker()
-  }
-
-  const startTicker = (): void => {
-    if (ticker !== null) return
-    ticker = setInterval(pump, 33)
+  const settle = (segment: FadeSegment): void => {
+    activeSegments = activeSegments.filter((held) => held !== segment)
+    segments.set(activeSegments)
   }
 
   const appendWave = (flat: string): void => {
     const now = Date.now()
     const plan = planWave(flat, knownFlat.length, now, cursor, WAVE)
     cursor = plan.cursor
+    const added: FadeSegment[] = []
     for (const segment of plan.segments) {
+      const anim = createAnimatedValue(0)
       const delay = Math.max(0, segment.start - now)
-      activeSegments = [...activeSegments, { from: segment.from, to: segment.to, start: fadeClock + delay }]
+      const held: FadeSegment = { from: segment.from, to: segment.to, anim }
+      added.push(held)
+      void anim.timing(1, { duration: WAVE.fadeMs, delay, easing: Easing.out(Easing.cubic) }).then((result) => {
+        if (result.finished) settle(held)
+      })
     }
+    activeSegments = [...activeSegments, ...added]
     segments.set(activeSegments)
-    tick.update((value) => value + 1)
-    startTicker()
     knownFlat = flat
   }
 
@@ -504,14 +468,13 @@ export function StreamingProse(props: StreamingProseProps) {
   })
 
   effect(() => () => {
-    stopTicker()
+    clearFade()
   })
 
   const layout = () => {
     const value = parsed()
     if (value === null || value.fallback) return []
-    void tick()
-    return buildBlocks(value.doc, segments(), fadeClock)
+    return buildBlocks(value.doc, segments())
   }
 
   return (
@@ -525,7 +488,7 @@ export function StreamingProse(props: StreamingProseProps) {
         options={{ streaming: props.streaming }}
         renderCodeBlock={props.renderCodeBlock}
         onImagePress={(event) => props.onImagePress?.(event.image.src)}
-        styles={{ root: { fontSize: BODY, lineHeight: BODY_LINE, color: color('cp-timeline-body-ink') } }}
+        styles={{ root: { fontSize: BODY, lineHeight: BODY_LINE, color: token('cp-timeline-body-ink') } }}
       />
     </If>
   )

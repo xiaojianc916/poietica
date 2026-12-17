@@ -1,5 +1,5 @@
-import { type JSX, Scroll, type ScrollRef, type StyleProp, signal, View, type ViewStyle } from 'nsh'
-import { Scrollbar } from 'nsh/base'
+import { type JSX, Scroll, type StyleProp, type ViewStyle } from 'nsh'
+import type { ScrollbarTheme } from 'nsh/base'
 
 export interface ScrollAreaProps {
   children?: JSX.Element
@@ -10,36 +10,33 @@ export interface ScrollAreaProps {
   testID?: string
 }
 
-export function ScrollArea(props: ScrollAreaProps) {
-  const scroller = signal<ScrollRef | null>(null)
+const BAR_LOOK = {
+  vertical: {
+    class: 'absolute inset-y-0 right-0 w-[5px] bg-transparent',
+    thumbClass: 'w-[5px] rounded-full bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover',
+  },
+  horizontal: {
+    class: 'absolute inset-x-0 bottom-0 h-[5px] bg-transparent',
+    thumbClass: 'h-[5px] rounded-full bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover',
+  },
+} as const
 
+function scrollbarTheme(horizontal: boolean): ScrollbarTheme {
+  return horizontal
+    ? { mode: 'always', minThumbLength: 20, horizontal: BAR_LOOK.horizontal }
+    : { mode: 'always', minThumbLength: 20, vertical: BAR_LOOK.vertical }
+}
+
+export function ScrollArea(props: ScrollAreaProps) {
   return (
-    <View style={[{ flex: 1, minHeight: 0, minWidth: 0, position: 'relative' }, props.style]}>
-      <Scroll
-        ref={(ref) => scroller.set(ref)}
-        scrollbar={false}
-        horizontal={props.horizontal}
-        contentStyle={props.contentStyle}
-        style={{ flex: 1 }}
-        testID={props.testID}
-      >
-        {props.children}
-      </Scroll>
-      {props.showBar === false ? null : (
-        <Scrollbar
-          scroll={scroller() ?? undefined}
-          axis={props.horizontal ? 'horizontal' : 'vertical'}
-          mode="always"
-          minThumbLength={20}
-          style={
-            props.horizontal
-              ? { position: 'absolute', left: 0, right: 0, bottom: 0, height: 5 }
-              : { position: 'absolute', top: 0, right: 0, bottom: 0, width: 5 }
-          }
-          thumbClass="bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover"
-          thumbStyle={{ borderRadius: 999 }}
-        />
-      )}
-    </View>
+    <Scroll
+      horizontal={props.horizontal}
+      scrollbar={props.showBar === false ? false : scrollbarTheme(props.horizontal === true)}
+      contentStyle={props.contentStyle}
+      style={[{ flex: 1, minHeight: 0, minWidth: 0 }, props.style]}
+      testID={props.testID}
+    >
+      {props.children}
+    </Scroll>
   )
 }

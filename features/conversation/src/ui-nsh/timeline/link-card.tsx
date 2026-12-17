@@ -1,5 +1,5 @@
-import { color, Icon } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { Button, Icon } from '@poietica/design-system/nsh'
+import { Text, token, View } from 'nsh'
 import type { LinkRow } from './model'
 import { ShimmerText } from './shimmer-text'
 
@@ -29,33 +29,30 @@ export interface LinkCardProps {
 export function LinkCard(props: LinkCardProps) {
   const text = () => say(props.row.link)
   const inFlight = () => props.live() && props.row.link.state === 'retrying'
-  const ink = () => (props.hovered() || props.open() ? color('cp-ink') : color('cp-timeline-quiet-text'))
+  const ink = () => (props.hovered() || props.open() ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
     <View style={{ paddingVertical: 4 }}>
-      <View
+      <Button
+        variant="ghost"
         testID={`link-row-${props.row.key}`}
-        role="button"
         accessibilityLabel={text().line}
-        accessibilityState={{ expanded: props.open() }}
+        expanded={props.open()}
+        class="max-w-[608px] min-h-6 self-start justify-start gap-1.5 rounded-md px-0 py-0 font-normal"
         onPress={props.onToggle}
         onMouseEnter={() => props.onHover(true)}
         onMouseLeave={() => props.onHover(false)}
         style={{
           minHeight: 24,
           maxWidth: 608,
-          flexDirection: 'row',
-          alignItems: 'center',
           gap: 6,
-          alignSelf: 'flex-start',
-          cursor: 'pointer',
         }}
       >
         <Icon name="Wifi" color={ink()} />
         {inFlight() ? (
           <ShimmerText
             active
-            base={color('cp-timeline-quiet-text')}
-            sweep={color('cp-ink')}
+            base={token('cp-timeline-quiet-text')}
+            sweep={token('cp-ink')}
             shrink
             testID={`link-label-${props.row.key}`}
             text={text().line}
@@ -80,9 +77,9 @@ export function LinkCard(props: LinkCardProps) {
             rotate: props.open() ? 0 : -90,
           }}
         >
-          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+          <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
         </View>
-      </View>
+      </Button>
       <If when={props.open()}>
         <View
           testID={`link-body-${props.row.key}`}
@@ -93,10 +90,10 @@ export function LinkCard(props: LinkCardProps) {
             borderRadius: 8,
             paddingVertical: 10,
             paddingHorizontal: 12,
-            backgroundColor: color('cp-timeline-drawer-surface'),
+            backgroundColor: token('cp-timeline-drawer-surface'),
           }}
         >
-          <Text style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-ink-muted') }}>{text().detail}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-muted') }}>{text().detail}</Text>
         </View>
       </If>
     </View>

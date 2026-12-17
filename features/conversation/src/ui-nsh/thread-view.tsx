@@ -1,4 +1,4 @@
-import { AppDialog, Button, ConfirmDialog, color, Icon, points, TextField } from '@poietica/design-system/nsh'
+import { AppDialog, Button, ConfirmDialog, Icon, TextField } from '@poietica/design-system/nsh'
 import {
   Composer,
   type ComposerAttachment,
@@ -6,19 +6,7 @@ import {
   type ComposerPastedFile,
 } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
-import {
-  Clipboard,
-  colorScheme,
-  effect,
-  Image,
-  List,
-  type ListRef,
-  reduceMotion,
-  Scroll,
-  signal,
-  Text,
-  View,
-} from 'nsh'
+import { Clipboard, effect, Image, List, type ListRef, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
@@ -292,17 +280,17 @@ export function ThreadView(props: ThreadViewProps) {
   }
 
   return (
-    <View testID="thread" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
+    <View testID="thread" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
       <If when={!embedded()}>
         <View
           testID="thread-header"
           style={{
-            height: points('cp-control') + 8,
+            height: token('cp-control') + 8,
             flexShrink: 0,
             flexDirection: 'row',
             alignItems: 'flex-end',
             paddingHorizontal: GUTTER,
-            backgroundColor: color('cp-ground'),
+            backgroundColor: token('cp-ground'),
           }}
         >
           <ThreadTitleMenu
@@ -414,19 +402,19 @@ export function ThreadView(props: ThreadViewProps) {
             }}
           >
             <View
-              hoverStyle={{ backgroundColor: color('cp-overlay-hover') }}
+              hoverStyle={{ backgroundColor: token('cp-overlay-hover') }}
               style={{
-                width: points('cp-control'),
-                height: points('cp-control'),
+                width: token('cp-control'),
+                height: token('cp-control'),
                 borderRadius: 999,
                 borderWidth: 1,
-                borderColor: color('cp-to-latest-edge'),
-                backgroundColor: color('cp-surface'),
+                borderColor: token('cp-to-latest-edge'),
+                backgroundColor: token('cp-surface'),
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Icon name="ArrowDown" color={color('cp-ink')} />
+              <Icon name="ArrowDown" color={token('cp-ink')} />
             </View>
           </View>
         </If>
@@ -446,8 +434,8 @@ export function ThreadView(props: ThreadViewProps) {
             top: 0,
             left: 0,
             right: 0,
-            height: points('cp-line') * 2,
-            backgroundColor: color('cp-ground'),
+            height: token('cp-line') * 2,
+            backgroundColor: token('cp-ground'),
             maskImage:
               'linear-gradient(to bottom, rgb(0 0 0 / 1), rgb(0 0 0 / 0.942) 20%, rgb(0 0 0 / 0.683) 40%, rgb(0 0 0 / 0.317) 60%, rgb(0 0 0 / 0.058) 80%, rgb(0 0 0 / 0) 100%)',
             pointerEvents: 'none',
@@ -475,8 +463,8 @@ export function ThreadView(props: ThreadViewProps) {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: GUTTER + points('cp-radius'),
-                backgroundColor: color('cp-ground'),
+                height: GUTTER + token('cp-radius'),
+                backgroundColor: token('cp-ground'),
               }}
             />
             <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center', pointerEvents: 'auto' }}>
@@ -502,7 +490,7 @@ export function ThreadView(props: ThreadViewProps) {
               {error() === null ? null : (
                 <Text
                   testID="thread-error"
-                  style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-danger-text'), marginBottom: 8 }}
+                  style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-danger-text'), marginBottom: 8 }}
                 >
                   {error()}
                 </Text>
@@ -582,15 +570,15 @@ function RewindDialog(props: {
             padding: 20,
             gap: 20,
             borderWidth: 0,
-            backgroundColor: color('popover'),
-            boxShadow: '0 20px 40px rgb(0 0 0 / 20%)',
+            backgroundColor: token('popover'),
           }}
+          class="shadow-float dark:shadow-float"
         >
           <View style={{ gap: 10 }}>
-            <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: '600', color: color('foreground') }}>
+            <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: '600', color: token('foreground') }}>
               撤销本轮文件改动
             </Text>
-            <Text style={{ fontSize: 14, lineHeight: 24, color: color('muted-foreground') }}>{description()}</Text>
+            <Text style={{ fontSize: 14, lineHeight: 24, color: token('muted-foreground') }}>{description()}</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button
@@ -669,11 +657,11 @@ function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJS
         paddingRight: 5,
         borderTopLeftRadius: 16,
         borderTopRightRadius: 16,
-        backgroundColor: color('cp-dock-glass'),
+        backgroundColor: token('cp-dock-glass'),
       }}
     >
-      <Icon name="ShieldAlert" color={color('cp-ink-muted')} />
-      <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: color('cp-ink') }}>
+      <Icon name="ShieldAlert" color={token('cp-ink-muted')} />
+      <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: token('cp-ink') }}>
         {detail === undefined ? title : `${title}：${detail}`}
       </Text>
       {kind === 'approval' ? (
@@ -731,7 +719,7 @@ function InteractionShell(props: { testID: string; children: JSX.Element }) {
         paddingHorizontal: 12,
         borderTopLeftRadius: 16,
         borderTopRightRadius: 16,
-        backgroundColor: color('cp-dock-glass'),
+        backgroundColor: token('cp-dock-glass'),
       }}
     >
       {props.children}
@@ -745,8 +733,8 @@ function ConfirmBar(props: { session: ThreadSession; request: unknown }) {
   return (
     <InteractionShell testID="confirm-bar">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Icon name="ShieldAlert" color={color('cp-ink-muted')} />
-        <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>
+        <Icon name="ShieldAlert" color={token('cp-ink-muted')} />
+        <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, color: token('cp-ink') }}>
           {message === undefined ? title : `${title}：${message}`}
         </Text>
         <ActionPill label="确认" lead onPress={() => void props.session.respond({ kind: 'confirm', value: true })} />
@@ -761,7 +749,7 @@ function SelectBar(props: { session: ThreadSession; request: unknown }) {
   const options = stringList(props.request, 'options')
   return (
     <InteractionShell testID="select-bar">
-      <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>{title}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-ink') }}>{title}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
         <Each of={options} key="index">
           {(option) => (
@@ -785,7 +773,7 @@ function InputBar(props: { session: ThreadSession; request: unknown }) {
   const answer = (value: string | null) => void props.session.respond({ kind: 'input', value })
   return (
     <InteractionShell testID="input-bar">
-      <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>{title}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-ink') }}>{title}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ flex: 1 }}>
           <TextField
@@ -846,7 +834,7 @@ function QuestionBar(props: { session: ThreadSession; request: unknown }) {
       <Each of={questions} key={(question) => question.id}>
         {(question) => (
           <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-ink') }}>{question().prompt}</Text>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-ink') }}>{question().prompt}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
               <Each of={question().options} key={(option) => option.id}>
                 {(option) => (
@@ -939,7 +927,7 @@ function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView
         paddingBottom: 4,
         borderTopLeftRadius: 16,
         borderTopRightRadius: 16,
-        backgroundColor: color('cp-dock-glass'),
+        backgroundColor: token('cp-dock-glass'),
         gap: 2,
       }}
     >
@@ -948,18 +936,18 @@ function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView
           <View
             style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 5 }}
           >
-            <Icon name="Clock" color={color('cp-ink-muted')} />
-            <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: color('cp-ink-muted') }}>
+            <Icon name="Clock" color={token('cp-ink-muted')} />
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: token('cp-ink-muted') }}>
               {item().text}
             </Text>
             <View
               role="button"
               accessibilityLabel="撤回"
               onPress={() => void props.session.withdraw(item().id)}
-              hoverStyle={{ backgroundColor: color('cp-hover') }}
+              hoverStyle={{ backgroundColor: token('cp-hover') }}
               style={{ width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Icon name="X" color={color('cp-ink-muted')} size={14} />
+              <Icon name="X" color={token('cp-ink-muted')} size={14} />
             </View>
           </View>
         )}
@@ -974,14 +962,14 @@ function ActionPill(props: { label: string; lead?: boolean; onPress: () => void 
       role="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-input-hover') }}
       style={{
         height: 28,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 10,
         borderRadius: 999,
-        backgroundColor: props.lead === true ? color('sidebar-accent') : color('cp-hover'),
+        backgroundColor: props.lead === true ? token('sidebar-accent') : token('cp-hover'),
       }}
     >
       <Text
@@ -989,7 +977,7 @@ function ActionPill(props: { label: string; lead?: boolean; onPress: () => void 
           fontSize: 13,
           lineHeight: 13,
           fontWeight: props.lead === true ? '600' : '500',
-          color: color('cp-ink'),
+          color: token('cp-ink'),
         }}
       >
         {props.label}
@@ -1058,10 +1046,10 @@ function StandardToolCard(props: ToolCardProps) {
   const hovered = () => props.hoveredTool() === props.row.key
   const ink = () =>
     props.row.state === 'error'
-      ? color('cp-timeline-danger-text')
+      ? token('cp-timeline-danger-text')
       : hovered()
-        ? color('cp-ink')
-        : color('cp-timeline-quiet-text')
+        ? token('cp-ink')
+        : token('cp-timeline-quiet-text')
 
   return (
     <>
@@ -1079,8 +1067,8 @@ function StandardToolCard(props: ToolCardProps) {
         <Icon name={toolIcon(props.row.name)} color={ink()} />
         <ShimmerText
           active={props.row.state === 'running'}
-          base={props.row.state === 'running' ? color('cp-timeline-quiet-text') : ink()}
-          sweep={color('cp-ink')}
+          base={props.row.state === 'running' ? token('cp-timeline-quiet-text') : ink()}
+          sweep={token('cp-ink')}
           shrink
           testID={`tool-label-${props.row.key}`}
           text={toolLine(props.row.name, props.row.input)}
@@ -1097,7 +1085,7 @@ function StandardToolCard(props: ToolCardProps) {
             rotate: open() ? 0 : -90,
           }}
         >
-          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+          <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
         </View>
       </View>
 
@@ -1128,11 +1116,11 @@ function ToolDrawer(props: {
     <View
       testID={`tool-drawer-${props.row.key}`}
       style={{
-        marginTop: points('cp-control-gap'),
+        marginTop: token('cp-control-gap'),
         marginLeft: TOOL_INDENT,
         maxWidth: TOOL_BODY_MAX,
-        borderRadius: points('cp-radius-item'),
-        backgroundColor: color('cp-timeline-drawer-surface'),
+        borderRadius: token('cp-radius-item'),
+        backgroundColor: token('cp-timeline-drawer-surface'),
         overflow: 'hidden',
       }}
     >
@@ -1221,21 +1209,21 @@ function TabButton(props: { label: string; selected: boolean; onPress: () => voi
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('cp-timeline-output-surface') }}
+      hoverStyle={{ backgroundColor: token('cp-timeline-output-surface') }}
       style={{
-        height: points('cp-control-sm'),
+        height: token('cp-control-sm'),
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 10,
-        borderRadius: points('cp-radius-item'),
-        backgroundColor: props.selected ? color('cp-timeline-tabs-active') : 'transparent',
+        borderRadius: token('cp-radius-item'),
+        backgroundColor: props.selected ? token('cp-timeline-tabs-active') : 'transparent',
       }}
     >
       <Text
         style={{
           fontSize: 13,
           lineHeight: 13,
-          color: props.selected ? color('cp-ink') : color('cp-ink-subtle'),
+          color: props.selected ? token('cp-ink') : token('cp-ink-subtle'),
         }}
       >
         {props.label}
@@ -1286,7 +1274,7 @@ function ToolPanel(props: {
                     style={{
                       maxWidth: '100%',
                       maxHeight: TOOL_OUTPUT_MAX,
-                      borderRadius: points('cp-radius-item'),
+                      borderRadius: token('cp-radius-item'),
                     }}
                   />
                 </View>
@@ -1308,7 +1296,7 @@ function ToolPanel(props: {
           left: 0,
           right: 0,
           height: 1,
-          backgroundColor: color('cp-timeline-seam'),
+          backgroundColor: token('cp-timeline-seam'),
           pointerEvents: 'none',
         }}
       />
@@ -1321,15 +1309,15 @@ function DiffFilePanel(props: {
 }) {
   const height = () => diffHeight(diffVisibleRows(props.file.oldText, props.file.newText))
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: color('cp-hairline') }}>
+    <View style={{ borderTopWidth: 1, borderTopColor: token('cp-hairline') }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12 }}>
-        <Icon name="FileText" color={color('cp-ink-subtle')} />
+        <Icon name="FileText" color={token('cp-ink-subtle')} />
         <Text
           style={{
             fontFamily: MONO,
             fontSize: 12,
             lineHeight: 18,
-            color: color('cp-timeline-quiet-text'),
+            color: token('cp-timeline-quiet-text'),
             numberOfLines: 1,
           }}
         >
@@ -1432,8 +1420,8 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
       style={{
         marginTop: 9.8,
         borderWidth: 1,
-        borderColor: color('region-divider-color'),
-        borderRadius: points('radius-xl'),
+        borderColor: token('region-divider-color'),
+        borderRadius: token('radius-xl'),
         overflow: 'hidden',
       }}
     >
@@ -1445,12 +1433,12 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
           alignItems: 'center',
           paddingLeft: 12,
           paddingRight: 8,
-          backgroundColor: colorScheme() === 'dark' ? color('popover') : color('cp-timeline-output-surface'),
+          backgroundColor: token('code-header-surface'),
           borderBottomWidth: 1,
-          borderBottomColor: colorScheme() === 'dark' ? 'transparent' : color('region-divider-color'),
+          borderBottomColor: token('code-header-rule'),
         }}
       >
-        <Text style={{ fontSize: 14, lineHeight: 24, color: color('cp-timeline-quiet-text') }}>
+        <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-timeline-quiet-text') }}>
           {props.code.language ?? 'text'}
         </Text>
         <View style={{ flex: 1 }} />
@@ -1459,10 +1447,10 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
           role="button"
           accessibilityLabel={copied() ? '已复制' : '复制代码'}
           onPress={copy}
-          hoverStyle={{ backgroundColor: color('cp-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name={copied() ? 'Check' : 'Copy'} color={color('cp-timeline-quiet-text')} size={14} />
+          <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-timeline-quiet-text')} size={14} />
         </View>
       </View>
       <Scroll style={{ maxHeight: CODE_BLOCK_MAX }}>
@@ -1649,7 +1637,7 @@ function ProcessGroupRow(
   const testKey = () => group().key.split(':').join('-')
   const rowWidth = () => (thinking() ? GRID : TOOL_MAX)
   const labelColor = () =>
-    hovering() || group().live ? color('cp-timeline-body-ink') : color('cp-timeline-quiet-text')
+    hovering() || group().live ? token('cp-timeline-body-ink') : token('cp-timeline-quiet-text')
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
       <If when={group().tools.length === 0}>
@@ -1686,7 +1674,7 @@ function ProcessGroupRow(
           }}
         >
           <If when={!thinking()}>
-            <Icon name={glyph()} color={color('cp-timeline-quiet-text')} />
+            <Icon name={glyph()} color={token('cp-timeline-quiet-text')} />
           </If>
           <If when={thinking()}>
             <RollingThought frameKey={liveThought()?.key ?? ''} text={liveThought()?.text ?? ''} />
@@ -1711,8 +1699,8 @@ function ProcessGroupRow(
             >
               <ShimmerText
                 active
-                base={color('cp-timeline-quiet-text')}
-                sweep={color('cp-ink')}
+                base={token('cp-timeline-quiet-text')}
+                sweep={token('cp-ink')}
                 shrink
                 testID={`group-label-${testKey()}`}
                 text={liveTool() === null ? summary() : toolLine(liveTool()!.name, liveTool()!.input)}
@@ -1721,10 +1709,10 @@ function ProcessGroupRow(
             </If>
           </If>
           <If when={additions() > 0}>
-            <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-added-text') }}>+{additions()}</Text>
+            <Text style={{ fontSize: 13, lineHeight: 17, color: token('cp-diff-added-text') }}>+{additions()}</Text>
           </If>
           <If when={deletions() > 0}>
-            <Text style={{ fontSize: 13, lineHeight: 17, color: color('cp-diff-removed-text') }}>−{deletions()}</Text>
+            <Text style={{ fontSize: 13, lineHeight: 17, color: token('cp-diff-removed-text') }}>−{deletions()}</Text>
           </If>
           <View
             style={{
@@ -1736,7 +1724,7 @@ function ProcessGroupRow(
               opacity: hovering() || state().open ? 1 : 0,
             }}
           >
-            <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+            <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
           </View>
         </View>
       </If>
@@ -1864,12 +1852,12 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
           paddingTop: 4,
           borderTopWidth: 1,
           borderBottomWidth: 1,
-          borderColor: color('cp-hairline'),
+          borderColor: token('cp-hairline'),
           gap: 2,
         }}
       >
-        <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-ink-subtle') }}>定时任务触发</Text>
-        <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>
+        <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-ink-subtle') }}>定时任务触发</Text>
+        <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>
           {props.row.automation}
         </Text>
       </View>
@@ -1883,15 +1871,15 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
           maxWidth: 512,
           paddingVertical: 10,
           paddingHorizontal: 14,
-          borderRadius: points('radius-xl'),
-          backgroundColor: color('cp-timeline-user-surface'),
+          borderRadius: token('radius-xl'),
+          backgroundColor: token('cp-timeline-user-surface'),
           borderWidth: props.row.undelivered === true ? 1 : 0,
-          borderColor: color('cp-edge'),
+          borderColor: token('cp-edge'),
           borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
         }}
       >
         {props.row.text === '' ? null : (
-          <Text style={{ fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') }}>{props.row.text}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>{props.row.text}</Text>
         )}
         {props.row.images.length === 0 && props.row.files.length === 0 ? null : (
           <View
@@ -1914,11 +1902,11 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                   gap: 4,
                   paddingHorizontal: 6,
                   borderRadius: 6,
-                  backgroundColor: color('cp-hover'),
+                  backgroundColor: token('cp-hover'),
                 }}
               >
                 {image.previewData === undefined ? (
-                  <Icon name="Image" color={color('cp-ink-muted')} size={12} />
+                  <Icon name="Image" color={token('cp-ink-muted')} size={12} />
                 ) : (
                   <View
                     testID={`said-image-${props.row.key.split(':').join('-')}-${image.name}`}
@@ -1934,7 +1922,7 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                   style={{
                     fontSize: 12,
                     lineHeight: 16,
-                    color: color('cp-timeline-body-ink'),
+                    color: token('cp-timeline-body-ink'),
                     maxWidth: 140,
                     numberOfLines: 1,
                   }}
@@ -1953,15 +1941,15 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                   gap: 4,
                   paddingHorizontal: 6,
                   borderRadius: 6,
-                  backgroundColor: color('cp-hover'),
+                  backgroundColor: token('cp-hover'),
                 }}
               >
-                <Icon name="Paperclip" color={color('cp-ink-muted')} size={12} />
+                <Icon name="Paperclip" color={token('cp-ink-muted')} size={12} />
                 <Text
                   style={{
                     fontSize: 12,
                     lineHeight: 16,
-                    color: color('cp-timeline-body-ink'),
+                    color: token('cp-timeline-body-ink'),
                     maxWidth: 140,
                     numberOfLines: 1,
                   }}
@@ -2052,7 +2040,7 @@ function SealView(props: {
         marginTop: 16,
         paddingBottom: 8,
         borderBottomWidth: 1,
-        borderBottomColor: color('cp-turn-seal-rule'),
+        borderBottomColor: token('cp-turn-seal-rule'),
       }}
     >
       <View
@@ -2074,7 +2062,7 @@ function SealView(props: {
           style={{
             fontSize: 14,
             lineHeight: 17.5,
-            color: hovered() ? color('cp-ink') : color('cp-timeline-quiet-text'),
+            color: hovered() ? token('cp-ink') : token('cp-timeline-quiet-text'),
           }}
         >
           {sealLabel(props.row)}
@@ -2088,7 +2076,7 @@ function SealView(props: {
             rotate: open() ? 0 : -90,
           }}
         >
-          <Icon name="ChevronDown" color={color('cp-timeline-quiet-text')} />
+          <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
         </View>
       </View>
     </View>
@@ -2155,43 +2143,43 @@ function toolIcon(name: string): Parameters<typeof Icon>[0]['name'] {
 
 function proseStyles() {
   return {
-    root: { fontSize: 14, lineHeight: 23.1, color: color('cp-timeline-body-ink') },
+    root: { fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') },
     paragraph: { marginTop: 9.8 },
     heading: { marginTop: 13.7, fontWeight: '600' as const },
     heading1: { fontSize: '1.231em' as const, lineHeight: 21.5 },
     heading2: { fontSize: '1.077em' as const, lineHeight: 18.8 },
     heading3: { fontSize: '1em' as const, lineHeight: 17.5 },
-    strong: { fontWeight: '600' as const, color: color('cp-timeline-body-ink') },
-    link: { color: color('cp-timeline-link-ink'), textDecorationLine: 'underline' as const },
+    strong: { fontWeight: '600' as const, color: token('cp-timeline-body-ink') },
+    link: { color: token('cp-timeline-link-ink'), textDecorationLine: 'underline' as const },
     list: { marginTop: 9.8 },
     listItem: { marginTop: 0 },
-    listMarker: { marginTop: 9.8, color: color('cp-timeline-quiet-text') },
+    listMarker: { marginTop: 9.8, color: token('cp-timeline-quiet-text') },
     blockquote: {
       paddingLeft: 12.3,
       borderLeftWidth: 2,
-      borderLeftColor: color('cp-hairline'),
-      color: color('cp-timeline-quiet-text'),
+      borderLeftColor: token('cp-hairline'),
+      color: token('cp-timeline-quiet-text'),
     },
     code: {
       fontFamily: 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace',
       fontSize: '0.857em' as const,
-      backgroundColor: color('cp-timeline-inline-code-surface'),
+      backgroundColor: token('cp-timeline-inline-code-surface'),
       borderRadius: 4,
       paddingHorizontal: 4,
     },
     codeBlock: {
       marginTop: 9.8,
       borderWidth: 1,
-      borderColor: color('cp-edge'),
-      borderRadius: points('radius-xl'),
+      borderColor: token('cp-edge'),
+      borderRadius: token('radius-xl'),
       padding: 12,
-      backgroundColor: color('cp-timeline-output-surface'),
+      backgroundColor: token('cp-timeline-output-surface'),
     },
     codeBlockCode: {
       fontFamily: 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace',
       fontSize: 12,
       lineHeight: 19,
     },
-    image: { borderRadius: points('radius-md') },
+    image: { borderRadius: token('radius-md') },
   }
 }

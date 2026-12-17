@@ -1,5 +1,5 @@
-import { color, css, hairline, Icon, points } from '@poietica/design-system/nsh'
-import { Clipboard, effect, type JSX, Scroll, signal, Text, View } from 'nsh'
+import { Button, hairline, Icon } from '@poietica/design-system/nsh'
+import { Clipboard, effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
@@ -62,7 +62,7 @@ function StatusRowFrame(props: {
   readonly onHover: (hovering: boolean) => void
   readonly children: JSX.Element
 }) {
-  const ink = () => (props.hovered && props.expandable ? color('cp-ink') : color('cp-timeline-quiet-text'))
+  const ink = () => (props.hovered && props.expandable ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
       <View
@@ -83,7 +83,6 @@ function StatusRowFrame(props: {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
-          cursor: props.expandable ? 'pointer' : 'auto',
         }}
       >
         <Icon name={props.icon} color={ink()} />
@@ -106,8 +105,8 @@ function StatusRowFrame(props: {
         >
           <ShimmerText
             active
-            base={color('cp-timeline-quiet-text')}
-            sweep={color('cp-ink')}
+            base={token('cp-timeline-quiet-text')}
+            sweep={token('cp-ink')}
             shrink
             text={props.label}
             textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
@@ -145,8 +144,8 @@ function StatusDrawer(props: { readonly testID: string; readonly children: JSX.E
         marginTop: 6,
         marginLeft: TOOL_INDENT,
         maxWidth: TOOL_BODY_MAX,
-        borderRadius: points('cp-radius-item'),
-        backgroundColor: color('cp-timeline-drawer-surface'),
+        borderRadius: token('cp-radius-item'),
+        backgroundColor: token('cp-timeline-drawer-surface'),
         overflow: 'hidden',
       }}
     >
@@ -165,26 +164,23 @@ function CopyButton(props: {
   readonly onPress: () => void
 }) {
   const hovering = signal(false)
-  const ink = () => (hovering() || props.copied() ? color('cp-ink') : color('cp-timeline-quiet-text'))
+  const ink = () => (hovering() || props.copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
-    <View
+    <Button
+      variant="ghost"
       testID={props.testID}
-      role="button"
-      focusable
       accessibilityLabel={props.copied() ? props.copiedLabel : props.label}
+      class="h-6 shrink-0 justify-start gap-1 rounded-md px-1.5 py-0 font-normal"
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
       style={{
-        flexShrink: 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
         height: 24,
+        gap: 4,
         paddingHorizontal: 6,
-        borderRadius: points('radius-sm'),
-        backgroundColor: hovering() || props.copied() ? color('cp-hover') : 'transparent',
-        cursor: 'pointer',
+        borderRadius: token('radius-sm'),
+        backgroundColor: hovering() || props.copied() ? token('cp-hover') : 'transparent',
         transitionProperty: 'all',
         transitionDuration: 100,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -194,7 +190,7 @@ function CopyButton(props: {
       <Text style={{ fontSize: 13, lineHeight: 19.5, color: ink() }}>
         {props.copied() ? props.copiedLabel : props.label}
       </Text>
-    </View>
+    </Button>
   )
 }
 
@@ -255,7 +251,7 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
                 marginBottom: caption() === null ? 0 : 8,
                 fontSize: 13,
                 lineHeight: 19.5,
-                color: color('cp-ink-muted'),
+                color: token('cp-ink-muted'),
               }}
             >
               {notes() ?? ''}
@@ -265,7 +261,7 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
               <Text
                 testID={`compaction-caption-${key()}`}
-                style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-quiet-text') }}
+                style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}
               >
                 {caption() ?? ''}
               </Text>
@@ -353,7 +349,7 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
             <Text
               testID={`retry-caption-${key()}`}
-              style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-quiet-text') }}
+              style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}
             >
               {String(failedCount())} 次请求失败
             </Text>
@@ -369,10 +365,10 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
             <Each of={runs()} key={(run) => `${run.from}-${run.to}`}>
               {(run) => (
                 <View style={{ flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-timeline-quiet-text') }}>
+                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}>
                     {requestsOf(run())}
                   </Text>
-                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: color('cp-ink-muted') }}>
+                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-muted') }}>
                     {run().text === '' ? '（没有报错信息）' : run().text}
                   </Text>
                 </View>
@@ -391,12 +387,12 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
   const warning = () => props.row.level === 'warning'
   const verb = () => (warning() ? '提示' : '报错')
   const markColor = () => {
-    if (copied()) return color('cp-ink')
-    if (warning()) return color('cp-timeline-quiet-text')
-    return color('cp-timeline-danger-text')
+    if (copied()) return token('cp-ink')
+    if (warning()) return token('cp-timeline-quiet-text')
+    return token('cp-timeline-danger-text')
   }
-  const textColor = () => (hovering() || copied() ? color('cp-ink') : color('cp-timeline-quiet-text'))
-  const fade = css('cp-error-rule-fade')
+  const textColor = () => (hovering() || copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const fade = token('cp-error-rule-fade')
   return (
     <View
       testID={`notice-${props.row.key.split(':').join('-')}`}
@@ -405,7 +401,7 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
         paddingVertical: PROSE_GAP,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: points('cp-timeline-error-gap'),
+        gap: token('cp-timeline-error-gap'),
       }}
     >
       <View
@@ -413,13 +409,14 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
           flex: 1,
           minWidth: 12,
           height: hairline(),
-          backgroundImage: `linear-gradient(to right, transparent, ${color('cp-error-rule')} ${fade})`,
+          backgroundImage: `linear-gradient(to right, transparent, ${token('cp-error-rule')} ${fade})`,
         }}
       />
-      <View
+      <Button
+        variant="ghost"
         testID={`notice-copy-${props.row.key.split(':').join('-')}`}
-        role="button"
         accessibilityLabel={copied() ? `${verb()}信息已复制` : `复制完整${verb()}信息`}
+        class="max-w-[480px] min-w-0 shrink justify-start gap-1.5 whitespace-normal rounded-md px-0 py-0 font-normal"
         onPress={() => copy(props.row.text)}
         onMouseEnter={() => hovering.set(true)}
         onMouseLeave={() => hovering.set(false)}
@@ -427,10 +424,7 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
           flex: '0 1 auto',
           minWidth: 0,
           maxWidth: 480,
-          flexDirection: 'row',
-          alignItems: 'center',
           gap: 6,
-          cursor: 'pointer',
         }}
       >
         <Icon name={copied() ? 'Check' : warning() ? 'TriangleAlert' : 'CircleAlert'} size={14} color={markColor()} />
@@ -446,13 +440,13 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
         >
           {props.row.text}
         </Text>
-      </View>
+      </Button>
       <View
         style={{
           flex: 1,
           minWidth: 12,
           height: hairline(),
-          backgroundImage: `linear-gradient(to left, transparent, ${color('cp-error-rule')} ${fade})`,
+          backgroundImage: `linear-gradient(to left, transparent, ${token('cp-error-rule')} ${fade})`,
         }}
       />
     </View>

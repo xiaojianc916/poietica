@@ -1,14 +1,5 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  Button,
-  color,
-  Icon,
-  Spinner,
-  TextField,
-} from '@poietica/design-system/nsh'
-import { Clipboard, effect, type JSX, signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Button, Icon, Spinner, TextField } from '@poietica/design-system/nsh'
+import { Clipboard, effect, type JSX, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { PrAvatar } from './avatar'
 import {
@@ -293,7 +284,7 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
     <View
       testID="review-page"
       onLayout={(event) => width.set(event.bounds.size.width)}
-      style={{ flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: color('cp-ground') }}
+      style={{ flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: token('cp-ground') }}
     >
       <PrSidebar
         counts={counts}
@@ -318,7 +309,7 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
                   accessibilityLabel={TAB_LABEL[entry()]}
                   accessibilityState={{ selected: tab() === entry() }}
                   onPress={() => tab.set(entry())}
-                  hoverStyle={{ backgroundColor: color('accent') }}
+                  hoverStyle={{ backgroundColor: token('accent') }}
                   style={{
                     height: 24,
                     flexDirection: 'row',
@@ -326,24 +317,24 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
                     gap: 6,
                     paddingHorizontal: 10,
                     borderRadius: 6,
-                    backgroundColor: tab() === entry() ? color('accent') : 'transparent',
+                    backgroundColor: tab() === entry() ? token('accent') : 'transparent',
                   }}
                 >
                   <Text
                     style={{
                       fontSize: 12,
                       lineHeight: 16,
-                      color: tab() === entry() ? color('foreground') : color('muted-foreground'),
+                      color: tab() === entry() ? token('foreground') : token('muted-foreground'),
                     }}
                   >
                     {TAB_LABEL[entry()]}
                   </Text>
                   {entry() === 'changes' && session.pull() !== null ? (
                     <>
-                      <Text style={{ fontSize: 12, lineHeight: 16, color: color('success') }}>
+                      <Text style={{ fontSize: 12, lineHeight: 16, color: token('success') }}>
                         {`+${String(session.pull()?.additions ?? 0)}`}
                       </Text>
-                      <Text style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}>
+                      <Text style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>
                         {`−${String(session.pull()?.deletions ?? 0)}`}
                       </Text>
                     </>
@@ -419,11 +410,11 @@ export function CodeReviewPage(props: CodeReviewPageProps) {
             paddingHorizontal: 12,
             borderRadius: 10,
             borderWidth: 1,
-            borderColor: color('destructive'),
-            backgroundColor: color('popover'),
+            borderColor: token('destructive'),
+            backgroundColor: token('popover'),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>{session.failure()}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>{session.failure()}</Text>
         </View>
       )}
     </View>
@@ -457,10 +448,10 @@ function PrSidebar(props: {
         <View style={{ paddingHorizontal: 12, paddingTop: 4, gap: 6 }}>
           {props.rows().length === 0 ? (
             <View style={{ alignItems: 'center', paddingVertical: 48, gap: 4 }}>
-              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
                 {props.query().trim() === '' ? '没有 pull request' : '没有匹配项'}
               </Text>
-              <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
                 {props.query().trim() === '' ? '这个仓库的 pull request 会显示在这里。' : '没有符合该搜索的内容。'}
               </Text>
             </View>
@@ -518,7 +509,7 @@ function PrInfoColumn(props: {
         <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, gap: 28 }}>
           <InfoSection label="合并状态">
             {props.pull() === null ? (
-              <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>
                 pull request 不可用
               </Text>
             ) : (
@@ -529,7 +520,7 @@ function PrInfoColumn(props: {
             <CommentDigest comments={props.comments} />
           </InfoSection>
           <InfoSection label="评审">
-            <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('foreground') }}>
+            <Text style={{ fontSize: 13, lineHeight: 18.85, color: token('foreground') }}>
               {props.pull() === null ? REVIEW_WORD.none : REVIEW_WORD[(props.pull() ?? emptyPull()).reviewState]}
             </Text>
           </InfoSection>
@@ -562,7 +553,7 @@ function SidebarHead(props: {
             lineHeight: 20,
             fontWeight: '600',
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           代码审查
@@ -575,14 +566,14 @@ function SidebarHead(props: {
               accessibilityLabel="筛选"
               style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Icon name="Funnel" color={color('muted-foreground')} size={14} />
+              <Icon name="Funnel" color={token('muted-foreground')} size={14} />
             </View>
           }
         >
           <Each of={FILTERS} key={(tab) => tab.value}>
             {(tab) => (
               <AppMenuItem checked={props.filter() === tab().value} onSelect={() => props.onFilter(tab().value)}>
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{tab().label}</Text>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{tab().label}</Text>
               </AppMenuItem>
             )}
           </Each>
@@ -595,13 +586,13 @@ function SidebarHead(props: {
               accessibilityLabel="更多代码审查操作"
               style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Icon name="MoreHorizontal" color={color('muted-foreground')} size={14} />
+              <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
             </View>
           }
         >
           <AppMenuItem disabled={props.busy()} onSelect={props.onRefresh}>
-            <Icon name="RefreshCw" color={color('muted-foreground')} size={14} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>刷新</Text>
+            <Icon name="RefreshCw" color={token('muted-foreground')} size={14} />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>刷新</Text>
           </AppMenuItem>
           {narrowed() ? (
             <>
@@ -612,8 +603,8 @@ function SidebarHead(props: {
                   props.onQuery('')
                 }}
               >
-                <Icon name="X" color={color('muted-foreground')} size={14} />
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>清除筛选</Text>
+                <Icon name="X" color={token('muted-foreground')} size={14} />
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>清除筛选</Text>
               </AppMenuItem>
             </>
           ) : null}
@@ -631,11 +622,11 @@ function SidebarHead(props: {
           paddingRight: 4,
           borderRadius: 999,
           borderWidth: 1,
-          borderColor: color('border'),
-          backgroundColor: color('surface'),
+          borderColor: token('border'),
+          backgroundColor: token('surface'),
         }}
       >
-        <Icon name="Search" color={color('placeholder')} size={14} />
+        <Icon name="Search" color={token('placeholder')} size={14} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <TextField
             testID="pr-search"
@@ -652,7 +643,7 @@ function SidebarHead(props: {
             onPress={() => props.onQuery('')}
             style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Icon name="X" color={color('muted-foreground')} size={14} />
+            <Icon name="X" color={token('muted-foreground')} size={14} />
           </View>
         )}
       </View>
@@ -676,7 +667,7 @@ function FilterTabs(props: {
             accessibilityLabel={`${tab().label}, ${String(props.counts()[tab().value])}`}
             accessibilityState={{ selected: props.filter() === tab().value }}
             onPress={() => props.onFilter(tab().value)}
-            hoverStyle={{ backgroundColor: color('accent') }}
+            hoverStyle={{ backgroundColor: token('accent') }}
             style={{
               height: 20,
               flexDirection: 'row',
@@ -684,19 +675,19 @@ function FilterTabs(props: {
               gap: 4,
               paddingHorizontal: 6,
               borderRadius: 6,
-              backgroundColor: props.filter() === tab().value ? color('accent') : 'transparent',
+              backgroundColor: props.filter() === tab().value ? token('accent') : 'transparent',
             }}
           >
             <Text
               style={{
                 fontSize: 11,
                 lineHeight: 15,
-                color: props.filter() === tab().value ? color('foreground') : color('muted-foreground'),
+                color: props.filter() === tab().value ? token('foreground') : token('muted-foreground'),
               }}
             >
               {tab().label}
             </Text>
-            <Text style={{ fontSize: 11, lineHeight: 15, opacity: 0.7, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 11, lineHeight: 15, opacity: 0.7, color: token('muted-foreground') }}>
               {String(props.counts()[tab().value])}
             </Text>
           </View>
@@ -720,7 +711,7 @@ function ReviewRow(props: {
       accessibilityLabel={`#${String(entry().number)} ${entry().title}`}
       accessibilityState={{ selected: props.selected() }}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('accent') }}
+      hoverStyle={{ backgroundColor: token('accent') }}
       style={{
         flexDirection: 'column',
         gap: 4,
@@ -728,10 +719,10 @@ function ReviewRow(props: {
         paddingLeft: 12,
         paddingRight: 4,
         borderRadius: 8,
-        backgroundColor: props.selected() ? color('accent') : 'transparent',
+        backgroundColor: props.selected() ? token('accent') : 'transparent',
       }}
     >
-      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', numberOfLines: 2, color: color('foreground') }}>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', numberOfLines: 2, color: token('foreground') }}>
         {entry().title}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -744,15 +735,15 @@ function ReviewRow(props: {
             entry().kind === 'pull' ? `pr-avatar-${String(entry().number)}` : `issue-avatar-${String(entry().number)}`
           }
         />
-        <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
           {entry().author}
         </Text>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>·</Text>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>·</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
           {relativeTime(entry().createdAt)}
         </Text>
         <View style={{ flex: 1 }} />
-        <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.8, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.8, color: token('muted-foreground') }}>
           {`#${String(entry().number)}`}
         </Text>
       </View>
@@ -793,7 +784,7 @@ function PullBody(props: {
                 gap: 6,
                 paddingHorizontal: 10,
                 borderRadius: 999,
-                backgroundColor: color('accent'),
+                backgroundColor: token('accent'),
               }}
             >
               <Icon name={presentation.icon} color={presentation.tone} size={14} />
@@ -801,7 +792,7 @@ function PullBody(props: {
                 {presentation.label}
               </Text>
             </View>
-            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
               {props.repositoryName === null
                 ? `#${String(props.pull.number)}`
                 : `${props.repositoryName} #${String(props.pull.number)}`}
@@ -814,7 +805,7 @@ function PullBody(props: {
               lineHeight: 32,
               fontWeight: '600',
               letterSpacing: -0.4,
-              color: color('foreground'),
+              color: token('foreground'),
             }}
           >
             {props.pull.title}
@@ -826,15 +817,15 @@ function PullBody(props: {
               size="sm"
               testID={`pr-detail-avatar-${String(props.pull.number)}`}
             />
-            <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: color('foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>
               {props.pull.author}
             </Text>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>·</Text>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>·</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
               {relativeTimeAgo(props.pull.createdAt)}
             </Text>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>·</Text>
-            <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, numberOfLines: 1, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>·</Text>
+            <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, numberOfLines: 1, color: token('muted-foreground') }}>
               {`${props.pull.headBranch} → ${props.pull.baseBranch}`}
             </Text>
           </View>
@@ -855,8 +846,8 @@ function PullBody(props: {
               padding: 8,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: color('border'),
-              backgroundColor: color('surface'),
+              borderColor: token('border'),
+              backgroundColor: token('surface'),
             }}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -880,11 +871,11 @@ function PullBody(props: {
                 borderRadius: 8,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: color('primary'),
+                backgroundColor: token('primary'),
                 opacity: props.draft.trim() === '' || props.busy ? 0.4 : 1,
               }}
             >
-              <Icon name="ArrowUp" color={color('primary-foreground')} size={14} />
+              <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
             </View>
           </View>
         </View>
@@ -897,18 +888,18 @@ function SummaryTab(props: { readonly pull: GithubPullView; readonly comments: r
   return (
     <View style={{ marginTop: 16, gap: 12 }}>
       {props.pull.body.trim() === '' ? (
-        <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>没有提供正文。</Text>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>没有提供正文。</Text>
       ) : (
         <TextView markdown={props.pull.body} selectable styles={proseStyles()} />
       )}
       <View style={{ marginTop: 16, gap: 8 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
           {`评论 ${String(props.comments?.length ?? 0)}`}
         </Text>
         {props.comments === null ? (
-          <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>正在加载评论…</Text>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>正在加载评论…</Text>
         ) : props.comments.length === 0 ? (
-          <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: token('muted-foreground') }}>
             没有评论
           </Text>
         ) : (
@@ -924,19 +915,19 @@ function SummaryTab(props: { readonly pull: GithubPullView; readonly comments: r
 function ChangesTab(props: { readonly pull: GithubPullView }) {
   return (
     <View style={{ marginTop: 16, gap: 12 }}>
-      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>改动</Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>改动</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>
           {`${String(props.pull.changedFiles)} 个文件有改动`}
         </Text>
         <Text
-          style={{ fontSize: 14, lineHeight: 20, color: color('success') }}
+          style={{ fontSize: 14, lineHeight: 20, color: token('success') }}
         >{`+${String(props.pull.additions)}`}</Text>
-        <Text style={{ fontSize: 14, lineHeight: 20, color: color('destructive') }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: token('destructive') }}>
           {`−${String(props.pull.deletions)}`}
         </Text>
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
         这里暂不展示逐文件的 diff。去 GitHub 上打开这条 pull request 查看。
       </Text>
     </View>
@@ -946,11 +937,11 @@ function ChangesTab(props: { readonly pull: GithubPullView }) {
 function TimelineTab(props: { readonly comments: readonly GithubCommentView[] | null }) {
   return (
     <View style={{ marginTop: 16, gap: 12 }}>
-      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>动态</Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>动态</Text>
       {props.comments === null ? (
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>正在加载动态…</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>正在加载动态…</Text>
       ) : props.comments.length === 0 ? (
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>暂无动态</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>暂无动态</Text>
       ) : (
         <Each of={props.comments} key={(comment) => comment.id}>
           {(comment) => <CommentCard comment={comment} />}
@@ -969,7 +960,7 @@ function CommentCard(props: { readonly comment: () => GithubCommentView }) {
         gap: 10,
         padding: 12,
         borderRadius: 12,
-        backgroundColor: color('surface'),
+        backgroundColor: token('surface'),
       }}
     >
       <PrAvatar
@@ -980,14 +971,14 @@ function CommentCard(props: { readonly comment: () => GithubCommentView }) {
       />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-          <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: color('foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: token('foreground') }}>
             {props.comment().author}
           </Text>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             {relativeTime(props.comment().createdAt)}
           </Text>
           {word() === '' ? null : (
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>{`· ${word()}`}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{`· ${word()}`}</Text>
           )}
         </View>
         {props.comment().body.trim() === '' ? null : (
@@ -1031,7 +1022,7 @@ function IssueBody(props: {
                 gap: 6,
                 paddingHorizontal: 10,
                 borderRadius: 999,
-                backgroundColor: color('accent'),
+                backgroundColor: token('accent'),
               }}
             >
               <Icon name={presentation().icon} color={presentation().tone} size={14} />
@@ -1039,7 +1030,7 @@ function IssueBody(props: {
                 {presentation().label}
               </Text>
             </View>
-            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
               {props.repositoryName() === null
                 ? `#${String(props.issue().number)}`
                 : `${props.repositoryName() ?? ''} #${String(props.issue().number)}`}
@@ -1052,7 +1043,7 @@ function IssueBody(props: {
               lineHeight: 32,
               fontWeight: '600',
               letterSpacing: -0.4,
-              color: color('foreground'),
+              color: token('foreground'),
             }}
           >
             {props.issue().title}
@@ -1064,29 +1055,29 @@ function IssueBody(props: {
               size="sm"
               testID={`issue-detail-avatar-${String(props.issue().number)}`}
             />
-            <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: color('foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>
               {props.issue().author}
             </Text>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>·</Text>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>·</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
               {relativeTimeAgo(props.issue().createdAt)}
             </Text>
           </View>
 
           <View style={{ marginTop: 16, gap: 12 }}>
             {props.issue().body.trim() === '' ? (
-              <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>没有提供正文。</Text>
+              <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>没有提供正文。</Text>
             ) : (
               <TextView markdown={props.issue().body} selectable styles={proseStyles()} />
             )}
             <View style={{ marginTop: 16, gap: 8 }}>
-              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
                 {`评论 ${String(commentCount())}`}
               </Text>
               {props.comments() === null ? (
-                <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>正在加载评论…</Text>
+                <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>正在加载评论…</Text>
               ) : commentCount() === 0 ? (
-                <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
+                <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: token('muted-foreground') }}>
                   没有评论
                 </Text>
               ) : (
@@ -1109,8 +1100,8 @@ function IssueBody(props: {
               padding: 8,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: color('border'),
-              backgroundColor: color('surface'),
+              borderColor: token('border'),
+              backgroundColor: token('surface'),
             }}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -1134,11 +1125,11 @@ function IssueBody(props: {
                 borderRadius: 8,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: color('primary'),
+                backgroundColor: token('primary'),
                 opacity: props.draft().trim() === '' || props.busy() ? 0.4 : 1,
               }}
             >
-              <Icon name="ArrowUp" color={color('primary-foreground')} size={14} />
+              <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
             </View>
           </View>
         </View>
@@ -1153,7 +1144,7 @@ function InfoSection(props: { readonly label: string; readonly children: JSX.Ele
       <View
         style={{ minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
       >
-        <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>{props.label}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>{props.label}</Text>
       </View>
       <View style={{ gap: 8 }}>{props.children}</View>
     </View>
@@ -1167,13 +1158,13 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon
           name={props.pull.mergeStatus === 'conflicting' ? 'GitMergeConflict' : 'CheckCircle'}
-          color={props.pull.mergeStatus === 'conflicting' ? color('destructive') : color('success')}
+          color={props.pull.mergeStatus === 'conflicting' ? token('destructive') : token('success')}
           size={16}
         />
-        <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('foreground') }}>{label()}</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18.85, color: token('foreground') }}>{label()}</Text>
       </View>
       {props.pull.mergeStatus === 'conflicting' ? (
-        <Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>
           {`请先解决与 ${props.pull.baseBranch} 的冲突，之后才能合并。`}
         </Text>
       ) : null}
@@ -1186,22 +1177,22 @@ function CommentDigest(props: { readonly comments: () => readonly GithubCommentV
   return (
     <If
       when={props.comments() !== null}
-      else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>正在读取…</Text>}
+      else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>正在读取…</Text>}
     >
       {() => (
         <If
           when={shown().length > 0}
-          else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>没有评论</Text>}
+          else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>没有评论</Text>}
         >
           {() => (
             <Each of={shown()} key={(comment) => comment.id}>
               {(comment) => (
                 <View style={{ gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                    <Text style={{ fontSize: 13, lineHeight: 18.85, fontWeight: '500', color: color('foreground') }}>
+                    <Text style={{ fontSize: 13, lineHeight: 18.85, fontWeight: '500', color: token('foreground') }}>
                       {comment().author}
                     </Text>
-                    <Text style={{ fontSize: 13, lineHeight: 18.85, opacity: 0.7, color: color('muted-foreground') }}>
+                    <Text style={{ fontSize: 13, lineHeight: 18.85, opacity: 0.7, color: token('muted-foreground') }}>
                       {relativeTime(comment().createdAt)}
                     </Text>
                   </View>
@@ -1211,7 +1202,7 @@ function CommentDigest(props: { readonly comments: () => readonly GithubCommentV
                         fontSize: 12,
                         lineHeight: 16.8,
                         numberOfLines: 2,
-                        color: color('muted-foreground'),
+                        color: token('muted-foreground'),
                       }}
                     >
                       {comment().body.replace(/\s+/gu, ' ').trim()}
@@ -1237,7 +1228,7 @@ function Checks(props: {
   return (
     <If
       when={ordered().length > 0}
-      else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: color('muted-foreground') }}>没有检查项</Text>}
+      else={<Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>没有检查项</Text>}
     >
       {() => (
         <Each of={ordered().slice(0, 6)} key={(check) => check.name}>
@@ -1249,7 +1240,7 @@ function Checks(props: {
               >
                 {() => <Spinner size={16} color={checkTone(check().state)} />}
               </If>
-              <Text style={{ flex: 1, fontSize: 13, lineHeight: 18.85, numberOfLines: 1, color: color('foreground') }}>
+              <Text style={{ flex: 1, fontSize: 13, lineHeight: 18.85, numberOfLines: 1, color: token('foreground') }}>
                 {check().name}
               </Text>
             </View>
@@ -1281,22 +1272,22 @@ function MergeButton(props: {
             paddingHorizontal: 10,
             borderRadius: 8,
             borderWidth: 1,
-            borderColor: color('border'),
+            borderColor: token('border'),
             opacity: props.pull === null || props.busy ? 0.5 : 1,
           }}
         >
-          <Icon name="GitMerge" color={color('muted-foreground')} size={14} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Icon name="GitMerge" color={token('muted-foreground')} size={14} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             {props.busy ? '合并中…' : '合并'}
           </Text>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={13} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
         </View>
       }
     >
       {blocked ? (
         <>
           <AppMenuItem disabled>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
               {`请先解决与 ${props.pull?.baseBranch ?? '基线分支'} 的冲突`}
             </Text>
           </AppMenuItem>
@@ -1304,13 +1295,13 @@ function MergeButton(props: {
         </>
       ) : null}
       <AppMenuItem disabled={blocked} onSelect={() => props.onMerge('merge')}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>创建合并提交</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>创建合并提交</Text>
       </AppMenuItem>
       <AppMenuItem disabled={blocked} onSelect={() => props.onMerge('squash')}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>压缩并合并</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>压缩并合并</Text>
       </AppMenuItem>
       <AppMenuItem disabled={blocked} onSelect={() => props.onMerge('rebase')}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>变基并合并</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>变基并合并</Text>
       </AppMenuItem>
     </AppMenu>
   )
@@ -1327,10 +1318,10 @@ function IconButton(props: {
       role="button"
       accessibilityLabel={props.label}
       onPress={props.disabled ? undefined : props.onPress}
-      hoverStyle={props.disabled ? undefined : { backgroundColor: color('accent') }}
+      hoverStyle={props.disabled ? undefined : { backgroundColor: token('accent') }}
       style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Icon name={props.icon} color={props.disabled ? color('placeholder') : color('muted-foreground')} size={14} />
+      <Icon name={props.icon} color={props.disabled ? token('placeholder') : token('muted-foreground')} size={14} />
     </View>
   )
 }
@@ -1338,8 +1329,8 @@ function IconButton(props: {
 function Blank(props: { readonly title: string; readonly detail: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 24 }}>
-      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>{props.title}</Text>
-      <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>{props.title}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: token('muted-foreground') }}>
         {props.detail}
       </Text>
     </View>
@@ -1353,18 +1344,18 @@ interface StateView {
 }
 
 function stateOf(pull: GithubPullSummaryView): StateView {
-  if (pull.state === 'merged') return { label: '已合并', tone: color('info'), icon: 'GitMerge' }
-  if (pull.state === 'closed') return { label: '已关闭', tone: color('muted-foreground'), icon: 'GitPullRequestClosed' }
-  if (pull.draft) return { label: '草稿', tone: color('muted-foreground'), icon: 'GitPullRequestDraft' }
+  if (pull.state === 'merged') return { label: '已合并', tone: token('info'), icon: 'GitMerge' }
+  if (pull.state === 'closed') return { label: '已关闭', tone: token('muted-foreground'), icon: 'GitPullRequestClosed' }
+  if (pull.draft) return { label: '草稿', tone: token('muted-foreground'), icon: 'GitPullRequestDraft' }
   if (pull.mergeStatus === 'conflicting') {
-    return { label: '有冲突', tone: color('destructive'), icon: 'GitMergeConflict' }
+    return { label: '有冲突', tone: token('destructive'), icon: 'GitMergeConflict' }
   }
-  return { label: '已开启', tone: color('success'), icon: 'GitPullRequest' }
+  return { label: '已开启', tone: token('success'), icon: 'GitPullRequest' }
 }
 
 function issueStateOf(issue: GithubIssueSummaryView): StateView {
-  if (issue.state === 'closed') return { label: '已关闭', tone: color('muted-foreground'), icon: 'CircleSlash' }
-  return { label: '已开启', tone: color('success'), icon: 'CircleDot' }
+  if (issue.state === 'closed') return { label: '已关闭', tone: token('muted-foreground'), icon: 'CircleSlash' }
+  return { label: '已开启', tone: token('success'), icon: 'CircleDot' }
 }
 
 function stateViewOf(entry: ReviewEntry): StateView {
@@ -1398,10 +1389,10 @@ function checkIcon(
 }
 
 function checkTone(state: 'success' | 'failure' | 'pending' | 'neutral' | 'skipped'): string {
-  if (state === 'success') return color('success')
-  if (state === 'failure') return color('destructive')
-  if (state === 'pending') return color('warning')
-  return color('muted-foreground')
+  if (state === 'success') return token('success')
+  if (state === 'failure') return token('destructive')
+  if (state === 'pending') return token('warning')
+  return token('muted-foreground')
 }
 
 function sortChecks(

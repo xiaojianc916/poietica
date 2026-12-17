@@ -3,7 +3,6 @@ import {
   AppMenuItem,
   Button,
   ConfirmDialog,
-  color,
   hairline,
   Icon,
   Segmented,
@@ -13,7 +12,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { effect, type JSX, signal, Text, View } from 'nsh'
+import { effect, type JSX, signal, Text, token, View } from 'nsh'
 import { type McpEntry, type McpField, mcpEntryFromForm, parseMcpImport, serverNameError } from './mcp-config'
 
 export interface McpServerView {
@@ -159,7 +158,7 @@ export function McpPage(props: { readonly session: McpSession }) {
         />
 
         {session.failure() === null ? null : (
-          <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>
+          <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
             {session.failure()}
           </Text>
         )}
@@ -207,8 +206,8 @@ function McpToolbar(props: {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <ScopePill />
-        <View style={{ width: hairline(), height: 16, backgroundColor: color('settings-divider') }} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+        <View style={{ width: hairline(), height: 16, backgroundColor: token('settings-divider') }} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
           {`MCP ${String(props.count)}`}
         </Text>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -222,27 +221,27 @@ function McpToolbar(props: {
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>已安装</Text>
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>已安装</Text>
         <View
           role="button"
           accessibilityLabel="导入 JSON"
           onPress={props.onImport}
-          hoverStyle={{ backgroundColor: color('control-hover') }}
+          hoverStyle={{ backgroundColor: token('control-hover') }}
           style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="Download" color={color('muted-foreground')} size={14} />
+          <Icon name="Download" color={token('muted-foreground')} size={14} />
         </View>
         <View
           role="button"
           accessibilityLabel="刷新"
           onPress={props.onRefresh}
-          hoverStyle={{ backgroundColor: color('control-hover') }}
+          hoverStyle={{ backgroundColor: token('control-hover') }}
           style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="RotateCw" color={color('muted-foreground')} size={14} />
+          <Icon name="RotateCw" color={token('muted-foreground')} size={14} />
         </View>
         <Button variant="soft" size="sm" testID="mcp-new" onPress={props.onNew}>
-          <Icon name="Plus" color={color('foreground')} size={14} />
+          <Icon name="Plus" color={token('foreground')} size={14} />
           <Text>新建</Text>
         </Button>
       </View>
@@ -264,7 +263,7 @@ function McpInstalled(props: {
   return (
     <>
       {props.loaded() ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>正在读取 MCP 配置…</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>正在读取 MCP 配置…</Text>
       )}
       {props.loaded() && props.shown().length === 0 ? (
         <EmptyState
@@ -316,9 +315,9 @@ function ServerCard(props: {
         paddingVertical: 12,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('settings-frame'),
+        borderColor: token('settings-frame'),
         borderRadius: 10,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
       }}
     >
       <View style={{ width: 30, height: 30 }}>
@@ -329,10 +328,10 @@ function ServerCard(props: {
             borderRadius: 8,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: color('divider'),
+            backgroundColor: token('divider'),
           }}
         >
-          <Icon name="Plug" color={color('muted-foreground')} size={14} />
+          <Icon name="Plug" color={token('muted-foreground')} size={14} />
         </View>
         <View
           style={{
@@ -343,8 +342,8 @@ function ServerCard(props: {
             height: 8,
             borderRadius: 999,
             borderWidth: 1,
-            borderColor: color('card'),
-            backgroundColor: props.live ? color('success') : color('placeholder'),
+            borderColor: token('card'),
+            backgroundColor: props.live ? token('success') : token('placeholder'),
           }}
         />
       </View>
@@ -355,12 +354,12 @@ function ServerCard(props: {
             lineHeight: 16.9,
             fontWeight: '550',
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.server.name}
         </Text>
-        <Text style={{ fontSize: 11, lineHeight: 15.4, numberOfLines: 1, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, numberOfLines: 1, color: token('muted-foreground') }}>
           {description}
         </Text>
       </View>
@@ -398,20 +397,20 @@ function EmptyState(props: {
         paddingVertical: 48,
         paddingHorizontal: 24,
         borderWidth: hairline(),
-        borderColor: color('settings-frame'),
+        borderColor: token('settings-frame'),
         borderRadius: 16,
       }}
     >
-      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: color('foreground') }}>{props.title}</Text>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>{props.detail}</Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>{props.title}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{props.detail}</Text>
       {props.onNew === undefined || props.onImport === undefined ? null : (
         <View style={{ marginTop: 8, flexDirection: 'row', gap: 8 }}>
           <Button variant="default" size="sm" onPress={props.onNew}>
-            <Icon name="Plus" color={color('primary-foreground')} size={14} />
+            <Icon name="Plus" color={token('primary-foreground')} size={14} />
             <Text>新建 MCP 服务器</Text>
           </Button>
           <Button variant="outline" size="sm" onPress={props.onImport}>
-            <Icon name="Download" color={color('foreground')} size={14} />
+            <Icon name="Download" color={token('foreground')} size={14} />
             <Text>导入</Text>
           </Button>
         </View>
@@ -434,24 +433,24 @@ function ScopePill() {
             gap: 6,
             paddingHorizontal: 8,
             borderRadius: 8,
-            backgroundColor: color('divider'),
+            backgroundColor: token('divider'),
           }}
         >
-          <Icon name="Monitor" color={color('muted-foreground')} size={13} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>用户</Text>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={13} />
+          <Icon name="Monitor" color={token('muted-foreground')} size={13} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>用户</Text>
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
         </View>
       }
     >
       <AppMenuItem checked onSelect={() => undefined}>
-        <Icon name="Monitor" color={color('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>用户</Text>
+        <Icon name="Monitor" color={token('muted-foreground')} size={14} />
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>用户</Text>
       </AppMenuItem>
       <AppMenuItem disabled>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('muted-foreground') }}>工作区</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>工作区</Text>
       </AppMenuItem>
       <AppMenuItem disabled>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: color('muted-foreground') }}>当前仅支持用户作用域</Text>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>当前仅支持用户作用域</Text>
       </AppMenuItem>
     </AppMenu>
   )
@@ -471,15 +470,15 @@ function CreatePanel(props: {
         <View style={{ flex: 1, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View role="button" accessibilityLabel="返回 MCP 服务器列表" onPress={props.onClose}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>MCP 服务器</Text>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>MCP 服务器</Text>
             </View>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>›</Text>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>新建 MCP 服务器</Text>
+            <Icon name="ChevronRight" color={token('muted-foreground')} size={12} />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>新建 MCP 服务器</Text>
           </View>
-          <Text style={{ fontSize: 19, lineHeight: 23.75, fontWeight: '640', color: color('foreground') }}>
+          <Text style={{ fontSize: 19, lineHeight: 23.75, fontWeight: '640', color: token('foreground') }}>
             新建 MCP 服务器
           </Text>
-          <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
             填写新的 MCP 配置，保存后返回列表。
           </Text>
         </View>
@@ -604,9 +603,9 @@ function McpForm(props: {
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
         <View style={{ rotate: envOpen() ? 0 : -90 }}>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={13} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
         </View>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>环境变量（可选）</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>环境变量（可选）</Text>
       </View>
       {envOpen() ? (
         <TextField
@@ -618,7 +617,7 @@ function McpForm(props: {
       ) : null}
 
       {banner() === null ? null : (
-        <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>
+        <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
           {banner() ?? ''}
         </Text>
       )}
@@ -673,7 +672,7 @@ function McpJson(props: {
   return (
     <View testID="mcp-json" style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>作用域</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>作用域</Text>
         <ScopePill />
       </View>
       <Field label="完整配置">
@@ -690,17 +689,17 @@ function McpJson(props: {
           }}
         />
       </Field>
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
         {'支持直接粘贴 {"server-name": {...}} 或 {"mcpServers": {"server-name": {...}}}。'}
       </Text>
       {parseError() === null ? null : (
-        <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>
+        <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
           {parseError() ?? ''}
         </Text>
       )}
       {entries().length === 0 ? null : (
         <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             {`选择要导入的服务器（${String(selected().size)}/${String(entries().length)}）`}
           </Text>
           <CheckRow
@@ -720,7 +719,7 @@ function McpJson(props: {
         </View>
       )}
       {error() === null && props.failure === null ? null : (
-        <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>
+        <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
           {error() ?? props.failure ?? ''}
         </Text>
       )}
@@ -752,7 +751,7 @@ function CheckRow(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ checked: props.checked }}
       onPress={() => props.onChange(!props.checked)}
-      hoverStyle={{ backgroundColor: color('control-hover') }}
+      hoverStyle={{ backgroundColor: token('control-hover') }}
       style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, borderRadius: 6 }}
     >
       <View
@@ -761,15 +760,15 @@ function CheckRow(props: {
           height: 14,
           borderRadius: 4,
           borderWidth: 1,
-          borderColor: props.checked ? color('primary') : color('input-border'),
-          backgroundColor: props.checked ? color('primary') : 'transparent',
+          borderColor: props.checked ? token('primary') : token('input-border'),
+          backgroundColor: props.checked ? token('primary') : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        {props.checked ? <Icon name="Check" color={color('primary-foreground')} size={10} /> : null}
+        {props.checked ? <Icon name="Check" color={token('primary-foreground')} size={10} /> : null}
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{props.label}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
     </View>
   )
 }
@@ -777,10 +776,10 @@ function CheckRow(props: {
 function Field(props: { readonly label: string; readonly error?: string | undefined; readonly children: JSX.Element }) {
   return (
     <View style={{ gap: 4 }}>
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>{props.label}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{props.label}</Text>
       {props.children}
       {props.error === undefined ? null : (
-        <Text role="alert" style={{ fontSize: 11, lineHeight: 15.4, color: color('destructive') }}>
+        <Text role="alert" style={{ fontSize: 11, lineHeight: 15.4, color: token('destructive') }}>
           {props.error}
         </Text>
       )}

@@ -1,5 +1,5 @@
-import { color, FileTypeMark, hairline, Icon } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { Button, FileTypeMark, hairline, Icon } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 import {
   addedLabel,
   baseNameOf,
@@ -29,8 +29,8 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
   const view = () => props.view()
   const statColor = (kind: 'added' | 'removed'): string =>
     reverted()
-      ? color('cp-timeline-quiet-text')
-      : color(kind === 'added' ? 'cp-diff-added-text' : 'cp-diff-removed-text')
+      ? token('cp-timeline-quiet-text')
+      : token(kind === 'added' ? 'cp-diff-added-text' : 'cp-diff-removed-text')
   return (
     <View
       testID={`turn-changes-${view().turn}`}
@@ -40,14 +40,14 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
         marginTop: 16,
         overflow: 'hidden',
         borderWidth: hairline(),
-        borderColor: color('card-frame'),
+        borderColor: token('card-frame'),
         borderRadius: 12,
-        backgroundColor: color('card'),
+        backgroundColor: token('card'),
       }}
     >
       <View
         testID={`turn-changes-head-${view().turn}`}
-        hoverStyle={{ backgroundColor: color('cp-hover') }}
+        hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={{
           height: 40,
           flexDirection: 'row',
@@ -57,25 +57,21 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
           paddingHorizontal: 8,
         }}
       >
-        <View
+        <Button
+          variant="ghost"
           testID={`turn-changes-toggle-${view().turn}`}
-          role="button"
+          expanded={props.expanded()}
           accessibilityLabel={`${fileCountLabel(view().fileCount)}，${addedLabel(view().added)} ${removedLabel(view().removed)}`}
-          accessibilityState={{ expanded: props.expanded() }}
+          class="min-w-0 flex-1 justify-start gap-2 rounded-md px-1 py-0 font-normal"
           onPress={props.onToggle}
           style={{
-            flex: 1,
-            minWidth: 0,
             height: 40,
-            flexDirection: 'row',
-            alignItems: 'center',
             gap: 8,
             paddingHorizontal: 4,
-            cursor: 'pointer',
           }}
         >
           <View style={{ rotate: props.expanded() ? 0 : -90 }}>
-            <Icon name="ChevronDown" size={14} color={color('cp-ink-subtle')} />
+            <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} />
           </View>
           <Text
             style={{
@@ -85,7 +81,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
               lineHeight: 17.5,
               fontWeight: '500',
               numberOfLines: 1,
-              color: reverted() ? color('cp-timeline-quiet-text') : color('cp-ink'),
+              color: reverted() ? token('cp-timeline-quiet-text') : token('cp-ink'),
             }}
           >
             {fileCountLabel(view().fileCount)}
@@ -98,7 +94,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
               {removedLabel(view().removed)}
             </Text>
           </View>
-        </View>
+        </Button>
 
         <RewindButton view={view} busy={props.busy} onPress={props.onRewind} />
       </View>
@@ -107,7 +103,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
         <View
           style={{
             borderTopWidth: hairline(),
-            borderTopColor: color('cp-hairline'),
+            borderTopColor: token('cp-hairline'),
           }}
         >
           <Each of={view().files} key={(file) => file.path}>
@@ -127,45 +123,41 @@ function RewindButton(props: {
   const hovering = signal(false)
   const disabled = (): boolean => props.view().reverted || props.busy()
   return (
-    <View
+    <Button
+      variant="ghost"
       testID={`turn-changes-rewind-${props.view().turn}`}
-      role="button"
       accessibilityLabel={
         props.view().reverted ? '这一轮的改动已撤销' : `撤销这一轮的 ${String(props.view().fileCount)} 个文件改动`
       }
-      accessibilityState={{ disabled: disabled() }}
-      onPress={() => {
-        if (!disabled()) props.onPress()
-      }}
+      disabled={disabled()}
+      class="h-7 shrink-0 justify-start gap-1.5 rounded-lg px-2 py-0 font-normal"
+      onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
+      hoverStyle={disabled() ? undefined : { backgroundColor: token('cp-hover') }}
       style={{
-        flexShrink: 0,
         height: 28,
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: 6,
         paddingHorizontal: 8,
         borderRadius: 8,
-        backgroundColor: hovering() && !disabled() ? color('cp-hover') : 'transparent',
-        cursor: disabled() ? 'default' : 'pointer',
+        backgroundColor: hovering() && !disabled() ? token('cp-hover') : 'transparent',
       }}
     >
       <Icon
         name="Undo2"
         size={14}
-        color={disabled() ? color('cp-timeline-quiet-text') : hovering() ? color('cp-ink') : color('cp-ink-subtle')}
+        color={disabled() ? token('cp-timeline-quiet-text') : hovering() ? token('cp-ink') : token('cp-ink-subtle')}
       />
       <Text
         style={{
           fontSize: PROSE_SIZE,
           lineHeight: 17.5,
-          color: disabled() ? color('cp-timeline-quiet-text') : hovering() ? color('cp-ink') : color('cp-ink-subtle'),
+          color: disabled() ? token('cp-timeline-quiet-text') : hovering() ? token('cp-ink') : token('cp-ink-subtle'),
         }}
       >
         {props.view().reverted ? '已撤销' : '撤销'}
       </Text>
-    </View>
+    </Button>
   )
 }
 
@@ -184,7 +176,7 @@ function TurnChangesFileRow(props: {
       focusable={openable()}
       accessibilityLabel={openable() ? `在右坞打开 ${file().path} 的改动` : undefined}
       onPress={() => props.onOpenDiff?.(file().path)}
-      hoverStyle={openable() ? { backgroundColor: color('cp-hover') } : undefined}
+      hoverStyle={openable() ? { backgroundColor: token('cp-hover') } : undefined}
       style={{
         width: '100%',
         flexDirection: 'row',
@@ -194,7 +186,6 @@ function TurnChangesFileRow(props: {
         paddingBottom: 6,
         paddingHorizontal: 8,
         borderRadius: openable() ? 6 : 0,
-        cursor: openable() ? 'pointer' : 'auto',
       }}
     >
       <View style={{ alignSelf: 'center', flexShrink: 0 }}>
@@ -208,7 +199,7 @@ function TurnChangesFileRow(props: {
             fontSize: AUX_SIZE,
             lineHeight: 17,
             numberOfLines: 1,
-            color: color('cp-ink'),
+            color: token('cp-ink'),
           }}
         >
           {baseNameOf(file().path)}
@@ -221,7 +212,7 @@ function TurnChangesFileRow(props: {
               fontSize: CAPTION_SIZE,
               lineHeight: 14,
               numberOfLines: 1,
-              color: color('cp-ink-subtle'),
+              color: token('cp-ink-subtle'),
             }}
           >
             {dir()}
@@ -230,12 +221,12 @@ function TurnChangesFileRow(props: {
       </View>
       <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {file().added > 0 ? (
-          <Text style={{ fontFamily: MONO, fontSize: AUX_SIZE, lineHeight: 17, color: color('cp-diff-added-text') }}>
+          <Text style={{ fontFamily: MONO, fontSize: AUX_SIZE, lineHeight: 17, color: token('cp-diff-added-text') }}>
             {addedLabel(file().added)}
           </Text>
         ) : null}
         {file().removed > 0 ? (
-          <Text style={{ fontFamily: MONO, fontSize: AUX_SIZE, lineHeight: 17, color: color('cp-diff-removed-text') }}>
+          <Text style={{ fontFamily: MONO, fontSize: AUX_SIZE, lineHeight: 17, color: token('cp-diff-removed-text') }}>
             {removedLabel(file().removed)}
           </Text>
         ) : null}

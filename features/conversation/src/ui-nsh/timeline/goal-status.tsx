@@ -1,6 +1,6 @@
-import { color, Icon, points, shadow } from '@poietica/design-system/nsh'
+import { Icon } from '@poietica/design-system/nsh'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui-nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
 
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
@@ -106,8 +106,8 @@ function GoalChip(props: GoalStatusBarProps) {
   }
 
   const chipBackground = (): string =>
-    open() || hovering() ? `color-mix(in srgb, ${color('input-surface')} 50%, transparent)` : color('input-surface')
-  const chipBorder = (): string => (open() || hovering() ? color('input-border-hover') : color('input-border'))
+    open() || hovering() ? `color-mix(in srgb, ${token('input-surface')} 50%, transparent)` : token('input-surface')
+  const chipBorder = (): string => (open() || hovering() ? token('input-border-hover') : token('input-border'))
 
   return (
     <Popover
@@ -117,14 +117,14 @@ function GoalChip(props: GoalStatusBarProps) {
       align="center"
       offset={8}
       margin={12}
+      popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{
         width: 320,
         padding: 0,
         borderWidth: 1,
-        borderColor: color('menu-border'),
+        borderColor: token('menu-border'),
         borderRadius: 12,
-        backgroundColor: color('cp-goal-bar-surface'),
-        boxShadow: shadow('md'),
+        backgroundColor: token('cp-goal-bar-surface'),
         overflow: 'hidden',
       }}
       trigger={
@@ -136,7 +136,7 @@ function GoalChip(props: GoalStatusBarProps) {
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
           style={{
-            height: points('cp-control'),
+            height: token('cp-control'),
             maxWidth: 256,
             flexDirection: 'row',
             alignItems: 'center',
@@ -149,7 +149,7 @@ function GoalChip(props: GoalStatusBarProps) {
             backgroundColor: chipBackground(),
           }}
         >
-          <Icon name="Goal" size={16} color={color('cp-timeline-body-ink')} />
+          <Icon name="Goal" size={16} color={token('cp-timeline-body-ink')} />
           <View
             onLayout={(event) => available.set(event.bounds.size.width)}
             style={{ position: 'relative', flexShrink: 1, minWidth: 0, overflow: 'hidden' }}
@@ -160,7 +160,7 @@ function GoalChip(props: GoalStatusBarProps) {
                 lineHeight: 14,
                 numberOfLines: 1,
                 textOverflow: 'clip',
-                color: color('cp-timeline-body-ink'),
+                color: token('cp-timeline-body-ink'),
                 ...(overflow() ? { maskImage: 'linear-gradient(to right, black calc(100% - 1rem), transparent)' } : {}),
               }}
             >
@@ -189,7 +189,7 @@ function GoalChip(props: GoalStatusBarProps) {
               fontSize: 12,
               lineHeight: 12,
               fontVariant: 'tabular-nums',
-              color: color('cp-ink-subtle'),
+              color: token('cp-ink-subtle'),
             }}
           >
             {secondary()}
@@ -219,7 +219,7 @@ function GoalCard(props: {
 }) {
   const status = (): SessionGoalStatus | undefined => props.goal()?.status
   return (
-    <View testID="goal-card" style={{ padding: 8, backgroundColor: color('cp-goal-bar-surface') }}>
+    <View testID="goal-card" style={{ padding: 8, backgroundColor: token('cp-goal-bar-surface') }}>
       <Text
         testID="goal-card-objective"
         style={{
@@ -227,7 +227,7 @@ function GoalCard(props: {
           paddingHorizontal: 8,
           fontSize: 14,
           lineHeight: 21,
-          color: color('cp-goal-bar-primary'),
+          color: token('cp-goal-bar-primary'),
         }}
       >
         {props.goal()?.objective ?? ''}
@@ -249,7 +249,7 @@ function GoalCard(props: {
             fontSize: 12,
             lineHeight: 16.8,
             fontVariant: 'tabular-nums',
-            color: color('cp-goal-bar-tertiary'),
+            color: token('cp-goal-bar-tertiary'),
           }}
         >
           已运行 {props.elapsed()}
@@ -270,7 +270,7 @@ function GoalCard(props: {
             paddingBottom: 8,
             fontSize: 12,
             lineHeight: 16.8,
-            color: color('cp-goal-bar-error'),
+            color: token('cp-goal-bar-error'),
           }}
         >
           {props.error() ?? ''}
@@ -288,7 +288,7 @@ function GoalActionButton(props: {
   const hovering = signal(false)
   const label = (): string => (props.kind === 'pause' ? '暂停' : '继续')
   const ink = (): string =>
-    hovering() && !props.disabled ? color('cp-goal-bar-primary') : color('cp-goal-bar-secondary')
+    hovering() && !props.disabled ? token('cp-goal-bar-primary') : token('cp-goal-bar-secondary')
   return (
     <View
       testID={`goal-action-${props.kind}`}
@@ -309,10 +309,9 @@ function GoalActionButton(props: {
         justifyContent: 'center',
         gap: 4,
         paddingHorizontal: 8,
-        borderRadius: points('radius-sm'),
-        backgroundColor: hovering() && !props.disabled ? color('cp-goal-bar-hover') : 'transparent',
+        borderRadius: token('radius-sm'),
+        backgroundColor: hovering() && !props.disabled ? token('cp-goal-bar-hover') : 'transparent',
         opacity: props.disabled ? 0.4 : 1,
-        cursor: props.disabled ? 'auto' : 'pointer',
       }}
     >
       <Icon name={props.kind === 'pause' ? 'Pause' : 'Play'} size={14} color={ink()} />

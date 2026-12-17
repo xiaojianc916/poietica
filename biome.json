@@ -299,19 +299,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["packages/design-system/src/tokens/accessibility.css"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noDescendingSpecificity": "off"
-          },
-          "complexity": {
-            "noImportantStyles": "off"
-          }
-        }
-      }
     }
   ],
   "assist": {

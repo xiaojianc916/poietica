@@ -1,5 +1,5 @@
-import { color, Icon, TextField } from '@poietica/design-system/nsh'
-import { colorScheme, Scroll, signal, Text, View } from 'nsh'
+import { Icon, TextField } from '@poietica/design-system/nsh'
+import { Scroll, signal, Text, token, View } from 'nsh'
 import type { FileEntryView, FilesSession } from './files-session'
 
 const ROW_PX = 28
@@ -36,7 +36,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
         }}
       >
         <View style={{ opacity: 0.5 }}>
-          <Icon name="FolderTree" color={color('foreground')} />
+          <Icon name="FolderTree" color={token('foreground')} />
         </View>
         <Text
           style={{
@@ -46,7 +46,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
             fontWeight: '500',
             numberOfLines: 1,
             opacity: 0.7,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.workspaceName ?? '工作区'}
@@ -78,7 +78,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
             borderRadius: 999,
           }}
         >
-          <Icon name="Search" color={color('placeholder')} />
+          <Icon name="Search" color={token('placeholder')} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <TextField
               testID="files-tree-filter"
@@ -132,7 +132,7 @@ function HeaderAction(props: {
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('dock-hover') }}
+      hoverStyle={{ backgroundColor: token('dock-hover') }}
       style={{
         width: HEADER_ACTION,
         height: HEADER_ACTION,
@@ -143,7 +143,7 @@ function HeaderAction(props: {
         opacity: props.disabled === true ? 0.3 : hovering() ? 1 : 0.6,
       }}
     >
-      <Icon name={props.icon} color={color('foreground')} />
+      <Icon name={props.icon} color={token('foreground')} />
     </View>
   )
 }
@@ -220,7 +220,7 @@ function TreeRow(props: {
       role="button"
       accessibilityLabel={props.entry.name}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('sunken') }}
+      hoverStyle={{ backgroundColor: token('sunken') }}
       style={{
         height: ROW_PX,
         flexDirection: 'row',
@@ -229,7 +229,7 @@ function TreeRow(props: {
         paddingLeft: paddingStart(props.depth, folder),
         paddingRight: 8,
         borderRadius: 6,
-        backgroundColor: props.selected ? color('cp-hover') : 'transparent',
+        backgroundColor: props.selected ? token('cp-hover') : 'transparent',
       }}
     >
       <Each of={guides} key={(index) => index}>
@@ -241,7 +241,7 @@ function TreeRow(props: {
               bottom: 0,
               left: 8 + index() * INDENT + 8,
               width: 1,
-              backgroundColor: color('divider-subtle'),
+              backgroundColor: token('divider-subtle'),
               opacity: props.guides() ? 1 : 0,
             }}
           />
@@ -249,7 +249,7 @@ function TreeRow(props: {
       </Each>
       <If when={folder}>
         <View style={{ opacity: 0.4 }}>
-          <Icon name={props.expanded ? 'ChevronDown' : 'ChevronRight'} color={color('foreground')} />
+          <Icon name={props.expanded ? 'ChevronDown' : 'ChevronRight'} color={token('foreground')} />
         </View>
         <Text
           style={{
@@ -259,7 +259,7 @@ function TreeRow(props: {
             fontWeight: '500',
             numberOfLines: 1,
             opacity: 0.7,
-            color: color('foreground'),
+            color: token('foreground'),
           }}
         >
           {props.entry.name}
@@ -269,14 +269,14 @@ function TreeRow(props: {
         <If when={props.depth > 0}>
           <View style={{ width: 16 }} />
         </If>
-        <Icon name="FileText" color={color('muted-foreground')} />
+        <Icon name="FileText" color={token('muted-foreground')} />
         <Text
           style={{
             flexShrink: 1,
             fontSize: 12,
             lineHeight: 16,
             numberOfLines: 1,
-            color: color('foreground'),
+            color: token('foreground'),
             opacity: props.entry.ignored ? 0.5 : 1,
           }}
         >
@@ -288,6 +288,5 @@ function TreeRow(props: {
 }
 
 export function dockRule(): string {
-  if (colorScheme() !== 'dark') return color('card-divider')
-  return `color-mix(in srgb, ${color('foreground')} 10%, transparent)`
+  return token('dock-rule')
 }

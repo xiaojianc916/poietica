@@ -1,6 +1,5 @@
 import {
   Button,
-  color,
   hairline,
   Icon,
   SettingsContent,
@@ -9,7 +8,7 @@ import {
   SettingsRow,
   ToggleRow,
 } from '@poietica/design-system/nsh'
-import { appInfo, Clipboard, effect, signal, Text, View } from 'nsh'
+import { appInfo, Clipboard, effect, signal, Text, token, View } from 'nsh'
 
 export interface AboutCore {
   request<T>(method: string, params?: unknown): Promise<T>
@@ -86,19 +85,19 @@ export function AboutPage(props: AboutPageProps) {
             paddingVertical: 16,
             paddingHorizontal: 14,
             borderWidth: hairline(),
-            borderColor: color('settings-frame'),
+            borderColor: token('settings-frame'),
             borderRadius: 10,
-            backgroundColor: color('card'),
+            backgroundColor: token('card'),
           }}
         >
           <View style={{ gap: 2 }}>
-            <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: color('foreground') }}>
+            <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: token('foreground') }}>
               Poietica
             </Text>
-            <Text testID="about-version" style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+            <Text testID="about-version" style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
               {`Version ${info.version ?? '…'}`}
             </Text>
-            <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
               {`使用 nsh 与 Bun 构建（${info.development ? '开发版' : '打包版'}）。`}
             </Text>
           </View>
@@ -113,18 +112,18 @@ export function AboutPage(props: AboutPageProps) {
                   paddingVertical: 12,
                   paddingHorizontal: 14,
                   borderWidth: hairline(),
-                  borderColor: color('settings-frame'),
+                  borderColor: token('settings-frame'),
                   borderRadius: 10,
-                  backgroundColor: color('card'),
+                  backgroundColor: token('card'),
                 }}
               >
-                <Text style={{ fontSize: 10, lineHeight: 14, color: color('muted-foreground') }}>
+                <Text style={{ fontSize: 10, lineHeight: 14, color: token('muted-foreground') }}>
                   {principle().index}
                 </Text>
-                <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: color('foreground') }}>
+                <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: token('foreground') }}>
                   {principle().title}
                 </Text>
-                <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+                <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
                   {principle().description}
                 </Text>
               </View>
@@ -137,9 +136,9 @@ export function AboutPage(props: AboutPageProps) {
             paddingVertical: 10,
             paddingHorizontal: 14,
             borderWidth: hairline(),
-            borderColor: color('settings-frame'),
+            borderColor: token('settings-frame'),
             borderRadius: 10,
-            backgroundColor: color('card'),
+            backgroundColor: token('card'),
             gap: 8,
           }}
         >
@@ -172,7 +171,7 @@ export function AboutPage(props: AboutPageProps) {
         <SettingsGroup title="诊断">
           <SettingsRow label="复制诊断信息" description="把版本与引擎目录复制到剪贴板，便于排查">
             <Button variant="soft" size="xs" onPress={copyDiagnostics}>
-              <Icon name={copied() ? 'Check' : 'Copy'} color={color('foreground')} size={13} />
+              <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={13} />
               <Text>{copied() ? '已复制' : '复制'}</Text>
             </Button>
           </SettingsRow>
@@ -196,12 +195,12 @@ export function AboutPage(props: AboutPageProps) {
 function Detail(props: { readonly label: string; readonly value: string; readonly testID?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
-      <Text style={{ width: 88, flexShrink: 0, fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+      <Text style={{ width: 88, flexShrink: 0, fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
         {props.label}
       </Text>
       <Text
         testID={props.testID}
-        style={{ flex: 1, fontSize: 12, lineHeight: 17.4, numberOfLines: 1, color: color('foreground') }}
+        style={{ flex: 1, fontSize: 12, lineHeight: 17.4, numberOfLines: 1, color: token('foreground') }}
       >
         {props.value}
       </Text>

@@ -1,7 +1,6 @@
-import { Animated, createAnimatedValue, Easing, effect, Text, View } from 'nsh'
+import { Animated, createAnimatedValue, Easing, effect, Text, token, View } from 'nsh'
 import { Icon } from './icon'
 import { Spinner } from './spinner'
-import { color, shadow } from './theme'
 
 const FADE_MS = 1000
 const ENTER_MS = 160
@@ -65,6 +64,7 @@ export function Banner(props: BannerProps) {
       <View
         role="alert"
         testID="banner"
+        class="shadow-lg dark:shadow-lg-dark"
         style={{
           maxWidth: MAX_WIDTH,
           flexDirection: 'row',
@@ -73,23 +73,22 @@ export function Banner(props: BannerProps) {
           paddingVertical: 12,
           paddingHorizontal: 16,
           borderRadius: 10,
-          backgroundColor: color('foreground'),
-          boxShadow: shadow('lg'),
+          backgroundColor: token('foreground'),
           opacity: phase,
           transform: [{ translateY: rise }],
         }}
       >
         {props.tone?.() === 'success' ? (
-          <Icon name="CheckCircle" color={color('success')} />
+          <Icon name="CheckCircle" color={token('success')} />
         ) : props.tone?.() === 'error' ? (
-          <Icon name="TriangleAlert" color={color('destructive')} />
+          <Icon name="TriangleAlert" color={token('destructive')} />
         ) : props.icon?.() === undefined ? null : props.icon() === 'LoaderCircle' ? (
-          <Spinner size={16} color={color('warning')} />
+          <Spinner size={16} color={token('warning')} />
         ) : (
-          <Icon name={props.icon() ?? 'LoaderCircle'} color={color('warning')} />
+          <Icon name={props.icon() ?? 'LoaderCircle'} color={token('warning')} />
         )}
 
-        <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 22, color: color('background') }}>
+        <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 22, color: token('background') }}>
           {props.text()}
           <Each of={props.actions?.() ?? []} key={(action) => action.label}>
             {(action) => (
@@ -97,7 +96,8 @@ export function Banner(props: BannerProps) {
                 role="button"
                 accessibilityLabel={action().label}
                 onPress={() => action().onClick()}
-                style={{ fontSize: 14, lineHeight: 22, color: '#5e9fe8' }}
+                class="text-(color:--inverse-link)"
+                style={{ fontSize: 14, lineHeight: 22 }}
               >
                 {`${action().prefix ?? ''}${action().label}`}
               </Text>
@@ -108,6 +108,7 @@ export function Banner(props: BannerProps) {
         <If when={progress() !== undefined}>
           <View
             accessibilityElementsHidden
+            class="bg-(--inverse-track)"
             style={{
               position: 'absolute',
               right: 16,
@@ -115,15 +116,14 @@ export function Banner(props: BannerProps) {
               left: 16,
               height: 3,
               borderRadius: 999,
-              backgroundColor: 'rgb(255 255 255 / 18%)',
               overflow: 'hidden',
             }}
           >
             <View
+              class="bg-(--inverse-link)"
               style={{
                 width: `${String(Math.round((progress() ?? 0) * 100))}%` as `${number}%`,
                 height: 3,
-                backgroundColor: '#5e9fe8',
               }}
             />
           </View>

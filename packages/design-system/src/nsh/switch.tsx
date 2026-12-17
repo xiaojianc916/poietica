@@ -1,5 +1,5 @@
-import { Animated, createAnimatedValue, Easing, effect, signal, View } from 'nsh'
-import { color } from './theme'
+import { effect, signal, token } from 'nsh'
+import { Switch as BaseSwitch } from 'nsh/base'
 
 export type SwitchSize = 'sm' | 'md'
 
@@ -8,11 +8,12 @@ interface SwitchDims {
   readonly height: number
   readonly thumb: number
   readonly pad: number
+  readonly travel: number
 }
 
 const DIMS: Readonly<Record<SwitchSize, SwitchDims>> = {
-  sm: { width: 32, height: 18, thumb: 14, pad: 2 },
-  md: { width: 42, height: 24, thumb: 18, pad: 3 },
+  sm: { width: 32, height: 18, thumb: 14, pad: 2, travel: 14 },
+  md: { width: 42, height: 24, thumb: 18, pad: 3, travel: 18 },
 }
 
 export interface SwitchProps {
@@ -28,56 +29,39 @@ export interface SwitchProps {
 export function Switch(props: SwitchProps) {
   const dims = DIMS[props.size ?? 'md']
   const checked = signal(props.value ?? props.defaultValue ?? false)
-  const travel = () => (checked() ? dims.width - dims.thumb - dims.pad : dims.pad)
-  const offset = createAnimatedValue(travel())
 
   effect(() => {
     if (props.value !== undefined && props.value !== checked()) checked.set(props.value)
   })
-  effect(() => {
-    const animation = Animated.timing(offset, {
-      toValue: travel(),
-      duration: 140,
-      easing: Easing.inOut(Easing.ease),
-    })
-    animation.start()
-    return () => animation.stop()
-  })
-
-  const toggle = () => {
-    if (props.disabled === true) return
-    const next = !checked()
-    if (props.value === undefined) checked.set(next)
-    props.onChange?.(next)
-  }
 
   return (
-    <View
+    <BaseSwitch
       testID={props.testID}
-      role="switch"
-      focusable
+      checked={checked()}
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
-      accessibilityState={{ checked: checked(), disabled: props.disabled === true }}
-      onPress={toggle}
-      style={{
+      disabledStyle={{ opacity: 0.45 }}
+      trackStyle={{
         width: dims.width,
         height: dims.height,
         borderRadius: 999,
-        justifyContent: 'center',
-        backgroundColor: checked() ? color('switch-checked') : color('input'),
-        opacity: props.disabled === true ? 0.45 : 1,
+        padding: dims.pad,
+        backgroundColor: checked() ? token('switch-checked') : token('input'),
       }}
-    >
-      <View
-        style={{
-          width: dims.thumb,
-          height: dims.thumb,
-          borderRadius: 999,
-          backgroundColor: '#ffffff',
-          translate: offset,
-        }}
-      />
-    </View>
+      thumbStyle={{
+        width: dims.thumb,
+        height: dims.thumb,
+        borderRadius: 999,
+        backgroundColor: token('switch-thumb'),
+        translate: checked() ? dims.travel : 0,
+        transitionProperty: 'transform',
+        transitionDuration: 140,
+        transitionTimingFunction: 'ease-in-out',
+      }}
+      onChange={(event) => {
+        if (props.value === undefined) checked.set(event.checked)
+        props.onChange?.(event.checked)
+      }}
+    />
   )
 }

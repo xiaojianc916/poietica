@@ -1,5 +1,5 @@
-import { color, Icon, points } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { Icon } from '@poietica/design-system/nsh'
+import { Text, token, View } from 'nsh'
 import {
   defineExtension,
   type RichEditorSession,
@@ -22,7 +22,7 @@ export { type ComposerDraftRead, readComposerDraft } from './prompt-chip-model'
 
 const MOTION_MS = 140
 const MOTION_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
-const CHIP_HEIGHT = points('cp-font-editor') * 1.625
+const CHIP_HEIGHT = token('cp-font-editor') * 1.625
 const LABEL_MAX_WIDTH = 240 - 8 - 14 - 3
 
 export function insertPromptChip(editor: RichEditorSession, kind: PromptChipKind, id: string, name: string): boolean {
@@ -44,7 +44,7 @@ function PromptChipView(props: RichNodeViewProps) {
     <View
       testID={testID()}
       accessibilityLabel={label()}
-      hoverStyle={{ backgroundColor: color('cp-chip-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-chip-hover') }}
       style={{
         height: CHIP_HEIGHT,
         maxWidth: 240,
@@ -53,20 +53,20 @@ function PromptChipView(props: RichNodeViewProps) {
         gap: 3,
         paddingLeft: 4,
         paddingRight: 4,
-        borderRadius: points('radius-md'),
+        borderRadius: token('radius-md'),
         transitionProperty: 'background-color',
         transitionDuration: MOTION_MS,
         transitionTimingFunction: MOTION_EASE,
       }}
     >
-      <Icon name={kind() === CHIP_KIND_MCP ? 'Layers' : 'Zap'} color={color('cp-chip-ink')} size={14} />
+      <Icon name={kind() === CHIP_KIND_MCP ? 'Layers' : 'Zap'} color={token('cp-chip-ink')} size={14} />
       <Text
         style={{
           maxWidth: LABEL_MAX_WIDTH,
-          fontSize: points('cp-font-editor'),
+          fontSize: token('cp-font-editor'),
           lineHeight: CHIP_HEIGHT,
           numberOfLines: 1,
-          color: color('cp-chip-ink'),
+          color: token('cp-chip-ink'),
         }}
       >
         {label()}

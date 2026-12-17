@@ -1,6 +1,17 @@
-import { color, hairline, Icon, points } from '@poietica/design-system/nsh'
+import { hairline, Icon } from '@poietica/design-system/nsh'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
-import { colorScheme, effect, reduceMotion, signal, Text, View, type ViewStyle, WebView, type WebViewRef } from 'nsh'
+import {
+  colorScheme,
+  effect,
+  reduceMotion,
+  signal,
+  Text,
+  token,
+  View,
+  type ViewStyle,
+  WebView,
+  type WebViewRef,
+} from 'nsh'
 import { Input } from 'nsh/base'
 import { AGENT_RING_WIDTH, AgentRing } from './agent-ring'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
@@ -19,8 +30,7 @@ function tint(css: string, percent: number): string {
 }
 
 function dockRule(): string {
-  if (colorScheme() !== 'dark') return color('card-divider')
-  return tint(color('foreground'), 10)
+  return token('dock-rule')
 }
 
 function viewportStyle(runtime: BrowserRuntime): ViewStyle {
@@ -167,7 +177,7 @@ export function BrowserPage(props: BrowserPageProps) {
   const loading = (): boolean => active()?.loading === true
 
   return (
-    <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
+    <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
       <View
         style={{
           height: 40,
@@ -191,7 +201,7 @@ export function BrowserPage(props: BrowserPageProps) {
               bottom: -hairline(),
               height: 2,
               pointerEvents: 'none',
-              backgroundColor: tint(color('foreground'), 40),
+              backgroundColor: tint(token('foreground'), 40),
               animationName: reduceMotion() ? 'none' : 'pulse',
               animationDuration: '2s',
               animationIterationCount: 'infinite',
@@ -257,17 +267,17 @@ export function BrowserPage(props: BrowserPageProps) {
             paddingHorizontal: 10,
             paddingVertical: 0,
             borderWidth: 1,
-            borderColor: color('divider'),
-            borderRadius: points('radius-md'),
+            borderColor: token('divider'),
+            borderRadius: token('radius-md'),
             backgroundColor: 'transparent',
-            color: color('foreground'),
+            color: token('foreground'),
             fontSize: 12,
             lineHeight: 16,
-            placeholderColor: tint(color('foreground'), 50),
-            caretColor: color('foreground'),
-            selectionColor: color('selection-background'),
+            placeholderColor: tint(token('foreground'), 50),
+            caretColor: token('foreground'),
+            selectionColor: token('selection-background'),
           }}
-          focusStyle={{ borderColor: color('divider') }}
+          focusStyle={{ borderColor: token('divider') }}
         />
         <ToolbarButton
           testID="browser-pick"
@@ -291,7 +301,7 @@ export function BrowserPage(props: BrowserPageProps) {
 
         {active()?.error == null ? null : (
           <View style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{active()?.error ?? ''}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>{active()?.error ?? ''}</Text>
           </View>
         )}
 
@@ -308,10 +318,10 @@ export function BrowserPage(props: BrowserPageProps) {
             }}
           >
             <View style={{ opacity: 0.3 }}>
-              <Icon name="Globe" color={color('foreground')} size={24} />
+              <Icon name="Globe" color={token('foreground')} size={24} />
             </View>
-            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>浏览器</Text>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground'), opacity: 0.5 }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>浏览器</Text>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground'), opacity: 0.5 }}>
               粘贴或输入 URL 以打开网页。
             </Text>
           </View>
@@ -360,9 +370,9 @@ function ToolbarButton(props: {
   const disabled = () => props.disabled === true
   const pressed = () => props.pressed === true
   const opacity = () => (disabled() ? 0.3 : pressed() ? 1 : 0.6)
-  const background = () => (pressed() ? tint(color('foreground'), 10) : 'transparent')
+  const background = () => (pressed() ? tint(token('foreground'), 10) : 'transparent')
   const iconColor = () =>
-    props.accent === true && !disabled() && (pressed() || hovered()) ? color('primary') : color('foreground')
+    props.accent === true && !disabled() && (pressed() || hovered()) ? token('primary') : token('foreground')
   return (
     <View
       testID={props.testID}
@@ -381,7 +391,7 @@ function ToolbarButton(props: {
       hoverStyle={
         disabled()
           ? undefined
-          : { backgroundColor: pressed() ? tint(color('foreground'), 10) : color('launcher'), opacity: 1 }
+          : { backgroundColor: pressed() ? tint(token('foreground'), 10) : token('launcher'), opacity: 1 }
       }
       style={{
         width: 24,
@@ -392,7 +402,6 @@ function ToolbarButton(props: {
         borderRadius: 8,
         backgroundColor: background(),
         opacity: opacity(),
-        cursor: disabled() ? 'auto' : 'pointer',
       }}
     >
       <Icon name={props.icon} color={iconColor()} size={16} />

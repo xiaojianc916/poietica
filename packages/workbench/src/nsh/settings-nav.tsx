@@ -1,5 +1,5 @@
-import { color, Icon, type IconName, points, ScrollArea } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { Button, Icon, type IconName, ScrollArea } from '@poietica/design-system/nsh'
+import { Text, token, View } from 'nsh'
 
 export interface SettingsNavPage {
   readonly id: string
@@ -34,26 +34,24 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
   }
 
   return (
-    <View testID="settings-nav" style={{ flex: 1, minHeight: 0, paddingTop: 8, backgroundColor: color('sidebar') }}>
-      <View
+    <View testID="settings-nav" style={{ flex: 1, minHeight: 0, paddingTop: 8, backgroundColor: token('sidebar') }}>
+      <Button
+        variant="ghost"
         testID="settings-back"
-        role="button"
         accessibilityLabel="返回"
+        class="mx-2 justify-start gap-2 rounded-lg px-2 py-0 font-normal"
         onPress={() => props.onBack()}
-        hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+        hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         style={{
           height: 32,
-          marginHorizontal: 8,
-          flexDirection: 'row',
-          alignItems: 'center',
           gap: 8,
           paddingHorizontal: 8,
-          borderRadius: points('row-radius'),
+          borderRadius: token('row-radius'),
         }}
       >
-        <Icon name="ArrowLeft" color={color('muted-foreground')} />
-        <Text style={{ fontSize: 12, lineHeight: 14.4, color: color('muted-foreground') }}>返回</Text>
-      </View>
+        <Icon name="ArrowLeft" color={token('muted-foreground')} />
+        <Text style={{ fontSize: 12, lineHeight: 14.4, color: token('muted-foreground') }}>返回</Text>
+      </Button>
 
       <ScrollArea style={{ flex: 1, minHeight: 0, marginTop: 8 }} showBar={false}>
         <View style={{ paddingHorizontal: 8 }}>
@@ -62,36 +60,35 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
               <View style={{ gap: 1, marginBottom: 14 }}>
                 <Each of={section().pages} key={(page) => page.id}>
                   {(page) => (
-                    <View
+                    <Button
+                      variant="ghost"
                       testID={`settings-page-${page().id}`}
-                      role="button"
                       accessibilityLabel={page().title}
+                      class="w-full justify-start gap-2 rounded-lg px-2 py-0 font-normal"
                       onPress={() => props.onSelect(page().id)}
-                      hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+                      hoverStyle={{ backgroundColor: token('sidebar-accent') }}
                       style={{
                         height: 32,
-                        flexDirection: 'row',
-                        alignItems: 'center',
                         gap: 8,
                         paddingHorizontal: 8,
-                        borderRadius: points('row-radius'),
-                        backgroundColor: page().id === props.activeId ? color('sidebar-accent') : 'transparent',
+                        borderRadius: token('row-radius'),
+                        backgroundColor: page().id === props.activeId ? token('sidebar-accent') : 'transparent',
                       }}
                     >
                       <Icon
                         name={page().icon}
-                        color={page().id === props.activeId ? color('foreground') : color('muted-foreground')}
+                        color={page().id === props.activeId ? token('foreground') : token('muted-foreground')}
                       />
                       <Text
                         style={{
                           fontSize: 12,
                           lineHeight: 14.4,
-                          color: page().id === props.activeId ? color('foreground') : color('muted-foreground'),
+                          color: page().id === props.activeId ? token('foreground') : token('muted-foreground'),
                         }}
                       >
                         {page().title}
                       </Text>
-                    </View>
+                    </Button>
                   )}
                 </Each>
               </View>

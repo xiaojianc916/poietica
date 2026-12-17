@@ -1,5 +1,5 @@
-import { Button, color, Page, Section, Segmented } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { Button, Page, Section, Segmented } from '@poietica/design-system/nsh'
+import { Text, token, View } from 'nsh'
 import { DiffView } from 'nsh/base'
 import type { ReviewSession } from './review-session'
 
@@ -30,13 +30,13 @@ export function ReviewPage(props: ReviewPageProps) {
       </View>
 
       {session.error() === null ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{session.error()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>{session.error()}</Text>
       )}
 
       <Section title={`改动（${String(files().length)}）`}>
         {files().length === 0 ? (
           <View style={{ paddingVertical: 16, paddingHorizontal: 14 }}>
-            <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>没有待审查的改动。</Text>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>没有待审查的改动。</Text>
           </View>
         ) : (
           <Each of={files()} key={(file) => file.path}>
@@ -45,7 +45,7 @@ export function ReviewPage(props: ReviewPageProps) {
                 testID={`review-file-${file().path}`}
                 role="button"
                 onPress={() => void session.select(file().path)}
-                hoverStyle={{ backgroundColor: color('accent') }}
+                hoverStyle={{ backgroundColor: token('accent') }}
                 style={{
                   minHeight: 40,
                   flexDirection: 'row',
@@ -53,15 +53,15 @@ export function ReviewPage(props: ReviewPageProps) {
                   gap: 10,
                   paddingHorizontal: 14,
                   borderBottomWidth: 1,
-                  borderBottomColor: color('cp-hairline'),
-                  backgroundColor: session.selected() === file().path ? color('accent') : 'transparent',
+                  borderBottomColor: token('cp-hairline'),
+                  backgroundColor: session.selected() === file().path ? token('accent') : 'transparent',
                 }}
               >
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground'), numberOfLines: 1 }}>
+                  <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground'), numberOfLines: 1 }}>
                     {file().path}
                   </Text>
-                  <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+                  <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
                     {file().change} · +{String(file().additions)} −{String(file().deletions)}
                   </Text>
                 </View>

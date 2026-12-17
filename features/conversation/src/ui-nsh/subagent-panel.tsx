@@ -1,13 +1,11 @@
-import { AgentFace, agentColor, color, hairline, Icon, points, shadow } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { AgentFace, agentColor, hairline, Icon } from '@poietica/design-system/nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 import { Input } from 'nsh/base'
 import { ThreadView } from './thread-view'
 import { faceStatusOf } from './timeline/delegate'
 import type { TaskState } from './timeline/model'
 import type { ThreadSession } from './timeline/thread-session'
 
-const HEADER_RULE = '#333333'
-const STOP_FRAME = '#4c4c4c'
 const STOP_CONFIRM_MS = 3000
 
 const STATUS_LABEL: Readonly<Record<TaskState, string>> = {
@@ -100,12 +98,12 @@ export function SubagentPanel(props: SubagentPanelProps) {
           paddingBottom: 8,
           paddingHorizontal: 12,
           borderBottomWidth: hairline(),
-          borderBottomColor: HEADER_RULE,
+          borderBottomColor: token('header-rule'),
         }}
       >
         <AgentFace
           name={props.type()}
-          color={props.type() === '' ? color('cp-ink-subtle') : agentColor(props.type())}
+          color={props.type() === '' ? token('cp-ink-subtle') : agentColor(props.type())}
           status={faceStatusOf(props.status())}
           showCompletionMark={props.status() === 'completed'}
           size={14}
@@ -119,7 +117,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
             fontSize: 13,
             lineHeight: 18,
             numberOfLines: 1,
-            color: color('cp-ink'),
+            color: token('cp-ink'),
           }}
         >
           {title()}
@@ -127,7 +125,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
         {props.status() === undefined ? null : (
           <Text
             testID={`subagent-status-${props.agentId}`}
-            style={{ flexShrink: 0, fontSize: 12, lineHeight: 16, color: color('cp-ink-subtle') }}
+            style={{ flexShrink: 0, fontSize: 12, lineHeight: 16, color: token('cp-ink-subtle') }}
           >
             {STATUS_LABEL[props.status() ?? 'running']}
           </Text>
@@ -160,7 +158,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
             paddingHorizontal: 12,
             fontSize: 12,
             lineHeight: 17,
-            color: color('cp-diff-removed-text'),
+            color: token('cp-diff-removed-text'),
           }}
         >
           {notice() ?? ''}
@@ -173,18 +171,18 @@ export function SubagentPanel(props: SubagentPanelProps) {
           style={{ flexShrink: 0, paddingHorizontal: 10, paddingBottom: 10 }}
         >
           <View
+            class="shadow-sm dark:shadow-sm-dark"
             style={{
-              height: points('cp-control-sm') + points('cp-pad-mid') * 2,
+              height: token('cp-control-sm') + token('cp-pad-mid') * 2,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: points('cp-control-gap'),
-              paddingLeft: points('cp-inset') * 2,
-              paddingRight: points('cp-inset'),
+              gap: token('cp-control-gap'),
+              paddingLeft: token('cp-inset') * 2,
+              paddingRight: token('cp-inset'),
               borderWidth: hairline(),
-              borderColor: color('cp-edge'),
+              borderColor: token('cp-edge'),
               borderRadius: 999,
-              backgroundColor: color('cp-surface'),
-              boxShadow: shadow('sm'),
+              backgroundColor: token('cp-surface'),
             }}
           >
             <Input
@@ -204,9 +202,9 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 backgroundColor: 'transparent',
                 fontSize: 14,
                 lineHeight: 20,
-                color: color('cp-ink'),
-                placeholderColor: color('cp-placeholder'),
-                caretColor: color('cp-ink'),
+                color: token('cp-ink'),
+                placeholderColor: token('cp-placeholder'),
+                caretColor: token('cp-ink'),
               }}
             />
             <View
@@ -214,19 +212,19 @@ export function SubagentPanel(props: SubagentPanelProps) {
               role="button"
               accessibilityLabel="发送引导"
               onPress={() => steer()}
-              hoverStyle={{ backgroundColor: color('cp-accent-hover') }}
+              hoverStyle={{ backgroundColor: token('cp-accent-hover') }}
               style={{
-                width: points('cp-control-sm'),
-                height: points('cp-control-sm'),
+                width: token('cp-control-sm'),
+                height: token('cp-control-sm'),
                 flexShrink: 0,
                 borderRadius: 999,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor:
-                  busy() !== null || draft().trim() === '' ? color('cp-accent-idle') : color('cp-accent'),
+                  busy() !== null || draft().trim() === '' ? token('cp-accent-idle') : token('cp-accent'),
               }}
             >
-              <Icon name="ArrowUp" color={color('cp-accent-foreground')} size={14} />
+              <Icon name="ArrowUp" color={token('cp-accent-foreground')} size={14} />
             </View>
           </View>
         </View>
@@ -272,8 +270,8 @@ function ConfirmStopButton(props: {
   }
 
   const label = (): string => (armed() ? '确认停止' : '停止')
-  const accent = (): string => (armed() ? color('cp-diff-removed-text') : color('cp-ink'))
-  const frame = (): string => (armed() ? color('cp-diff-removed-text') : STOP_FRAME)
+  const accent = (): string => (armed() ? token('cp-diff-removed-text') : token('cp-ink'))
+  const frame = (): string => (armed() ? token('cp-diff-removed-text') : token('control-frame-strong'))
 
   return (
     <View
@@ -285,8 +283,8 @@ function ConfirmStopButton(props: {
       onBlur={disarm}
       hoverStyle={{
         backgroundColor: armed()
-          ? `color-mix(in oklab, ${color('cp-diff-removed-text')} 12%, transparent)`
-          : color('cp-hover'),
+          ? `color-mix(in oklab, ${token('cp-diff-removed-text')} 12%, transparent)`
+          : token('cp-hover'),
       }}
       style={{
         flexShrink: 0,

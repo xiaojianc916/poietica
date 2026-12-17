@@ -1,6 +1,5 @@
-import { reduceMotion, View } from 'nsh'
+import { token, View } from 'nsh'
 import { Icon } from './icon'
-import { color } from './theme'
 
 export interface SpinnerProps {
   readonly size?: number
@@ -14,18 +13,15 @@ export function Spinner(props: SpinnerProps) {
     <View
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
+      class="animate-spin motion-reduce:animate-none"
       style={{
         width: props.size ?? 14,
         height: props.size ?? 14,
         alignItems: 'center',
         justifyContent: 'center',
-        animationName: reduceMotion() ? 'none' : 'spin',
-        animationDuration: '1000ms',
-        animationTimingFunction: 'linear',
-        animationIterationCount: 'infinite',
       }}
     >
-      <Icon name="LoaderCircle" color={props.color ?? color('muted-foreground')} size={props.size ?? 14} />
+      <Icon name="LoaderCircle" color={props.color ?? token('muted-foreground')} size={props.size ?? 14} />
     </View>
   )
 }

@@ -1,13 +1,5 @@
-import {
-  Button,
-  color,
-  hairline,
-  Icon,
-  SettingsContent,
-  SettingsGroup,
-  SettingsPage,
-} from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { Button, hairline, Icon, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system/nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 
 export interface PolicyGrantView {
   readonly id: string
@@ -129,16 +121,16 @@ function GrantRow(props: { grant: PolicyGrantView; divided: boolean; busy: boole
             left: 14,
             right: 14,
             height: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
             pointerEvents: 'none',
           }}
         />
       ) : null}
       <View style={{ flexShrink: 1, gap: 2 }}>
-        <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('foreground') }}>
+        <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('foreground') }}>
           {props.grant.toolName}
         </Text>
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
           {`会话 ${props.grant.sessionKey.slice(0, 12)} · 到期 ${expiryOf(props.grant.expiresAt)}`}
         </Text>
       </View>
@@ -160,7 +152,7 @@ function EmptyState(props: { readonly text: string }) {
         paddingHorizontal: 14,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: token('muted-foreground') }}>
         {props.text}
       </Text>
     </View>
@@ -179,23 +171,23 @@ function Banner(props: { readonly text: string; readonly tone: 'error' | 'succes
         paddingHorizontal: 12,
         borderRadius: 10,
         borderWidth: hairline(),
-        borderColor: props.tone === 'error' ? color('destructive') : color('success'),
+        borderColor: props.tone === 'error' ? token('destructive') : token('success'),
       }}
     >
       <Icon
         name={props.tone === 'error' ? 'CircleAlert' : 'CircleCheck'}
-        color={props.tone === 'error' ? color('destructive') : color('success')}
+        color={props.tone === 'error' ? token('destructive') : token('success')}
         size={16}
       />
-      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: color('foreground') }}>{props.text}</Text>
+      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: token('foreground') }}>{props.text}</Text>
       <View
         role="button"
         accessibilityLabel="关闭提示"
         onPress={props.onDismiss}
-        hoverStyle={{ backgroundColor: color('control-hover') }}
+        hoverStyle={{ backgroundColor: token('control-hover') }}
         style={{ width: 20, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Icon name="X" color={color('muted-foreground')} size={14} />
+        <Icon name="X" color={token('muted-foreground')} size={14} />
       </View>
     </View>
   )

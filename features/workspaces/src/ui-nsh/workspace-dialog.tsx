@@ -1,5 +1,5 @@
-import { AppDialog, Button, color, TextField } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppDialog, Button, TextField } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 
 export interface WorkspaceDialogProps {
   readonly open: boolean
@@ -20,7 +20,7 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
   return (
     <AppDialog open={props.open} title="添加项目" onOpenChange={(event) => event.open === false && props.onClose()}>
       <View style={{ gap: 12 }}>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>
           输入项目文件夹的绝对路径（例如 D:\code\my-repo）。
         </Text>
         <TextField

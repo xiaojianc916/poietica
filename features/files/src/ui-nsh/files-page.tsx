@@ -1,5 +1,5 @@
-import { color, Page, Section } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { Page, Section } from '@poietica/design-system/nsh'
+import { Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { FileEntryView, FilesSession } from './files-session'
 
@@ -16,7 +16,7 @@ export function FilesPage(props: FilesPageProps) {
   return (
     <Page testID="files-page" title="文件" subtitle={title()}>
       {session.error() === null ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>{session.error()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>{session.error()}</Text>
       )}
 
       <Section title={session.path() === '' ? '工作区根目录' : session.path()}>
@@ -25,7 +25,7 @@ export function FilesPage(props: FilesPageProps) {
           role="button"
           accessibilityLabel="上一级"
           onPress={() => void session.up()}
-          hoverStyle={{ backgroundColor: color('accent') }}
+          hoverStyle={{ backgroundColor: token('accent') }}
           style={{
             height: 32,
             flexDirection: 'row',
@@ -33,18 +33,18 @@ export function FilesPage(props: FilesPageProps) {
             gap: 8,
             paddingHorizontal: 14,
             borderBottomWidth: 1,
-            borderBottomColor: color('cp-hairline'),
+            borderBottomColor: token('cp-hairline'),
           }}
         >
-          <Text style={{ fontSize: 13, lineHeight: 18, color: color('muted-foreground') }}>..</Text>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>上一级</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>..</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>上一级</Text>
         </View>
         <Each of={session.entries()} key={(entry) => entry.path}>
           {(entry) => <EntryRow entry={entry()} onPress={() => void session.openEntry(entry())} />}
         </Each>
         {session.truncated() ? (
           <View style={{ paddingVertical: 8, paddingHorizontal: 14 }}>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
               还有没列出的条目（超过上限）。
             </Text>
           </View>
@@ -55,7 +55,7 @@ export function FilesPage(props: FilesPageProps) {
         session.binary() || session.image() ? (
           <Section title="预览">
             <View style={{ paddingVertical: 16, paddingHorizontal: 14 }}>
-              <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>
                 {session.image() ? '这是一张图片，图片预览随 M5 的资源通道落地。' : '这是二进制文件，不预览正文。'}
               </Text>
             </View>
@@ -84,7 +84,7 @@ export function FilesPage(props: FilesPageProps) {
               }}
             />
             {file()?.truncated === true ? (
-              <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground'), marginTop: 8 }}>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground'), marginTop: 8 }}>
                 只读了文件开头一段。
               </Text>
             ) : null}
@@ -101,7 +101,7 @@ function EntryRow(props: { entry: FileEntryView; onPress: () => void }) {
       testID={`file-${props.entry.path}`}
       role="button"
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('accent') }}
+      hoverStyle={{ backgroundColor: token('accent') }}
       style={{
         height: 32,
         flexDirection: 'row',
@@ -109,7 +109,7 @@ function EntryRow(props: { entry: FileEntryView; onPress: () => void }) {
         gap: 8,
         paddingHorizontal: 14,
         borderBottomWidth: 1,
-        borderBottomColor: color('cp-hairline'),
+        borderBottomColor: token('cp-hairline'),
       }}
     >
       <Text
@@ -118,7 +118,7 @@ function EntryRow(props: { entry: FileEntryView; onPress: () => void }) {
           fontSize: 13,
           lineHeight: 18,
           numberOfLines: 1,
-          color: props.entry.ignored ? color('muted-foreground') : color('foreground'),
+          color: props.entry.ignored ? token('muted-foreground') : token('foreground'),
         }}
       >
         {props.entry.kind === 'directory' ? `${props.entry.name}/` : props.entry.name}

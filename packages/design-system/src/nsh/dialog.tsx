@@ -1,8 +1,9 @@
 import type { JSX, StyleProp, ViewStyle } from 'nsh'
-import { Text, View } from 'nsh'
+import { Text, token, View } from 'nsh'
 import { Dialog } from 'nsh/base'
+import { IconButton } from './button'
+import { cn } from './cn'
 import { Icon } from './icon'
-import { color, points, shadow } from './theme'
 
 export interface AppDialogProps {
   open: boolean
@@ -13,6 +14,7 @@ export interface AppDialogProps {
   children?: JSX.Element
   footer?: JSX.Element
   showCloseButton?: boolean
+  class?: string
   style?: StyleProp<ViewStyle>
   testID?: string
   closeOnBackdropPress?: boolean
@@ -27,7 +29,8 @@ export function AppDialog(props: AppDialogProps) {
       animation="fade"
       closeOnBackdropPress={props.closeOnBackdropPress}
       testID={props.testID}
-      backdropStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.24)' }}
+      class={cn('shadow-md dark:shadow-md-dark', props.class)}
+      backdropStyle={{ backgroundColor: token('overlay-backdrop') }}
       style={[
         {
           margin: 'auto',
@@ -36,10 +39,9 @@ export function AppDialog(props: AppDialogProps) {
           padding: 16,
           gap: 16,
           borderWidth: 1,
-          borderColor: color('border'),
-          borderRadius: points('radius-2xl'),
-          backgroundColor: color('popover'),
-          boxShadow: shadow('md'),
+          borderColor: token('border'),
+          borderRadius: token('radius-2xl'),
+          backgroundColor: token('popover'),
         },
         props.style,
       ]}
@@ -61,7 +63,7 @@ export function AppDialog(props: AppDialogProps) {
               fontSize: 14,
               lineHeight: 22.75,
               fontWeight: '500',
-              color: color('foreground'),
+              color: token('foreground'),
             }}
           >
             {typeof props.headerTitle === 'function' ? props.headerTitle() : props.headerTitle}
@@ -69,15 +71,14 @@ export function AppDialog(props: AppDialogProps) {
           <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {props.headerExtra?.() ?? null}
             {props.showCloseButton === false ? null : (
-              <View
-                role="button"
-                accessibilityLabel="关闭"
+              <IconButton
+                label="关闭"
+                size="xs"
+                class="size-6 rounded-lg p-0 hover:bg-control-hover"
                 onPress={() => props.onOpenChange?.({ open: false, reason: 'close' })}
-                hoverStyle={{ backgroundColor: color('control-hover') }}
-                style={{ width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon name="X" color={color('muted-foreground')} size={16} />
-              </View>
+                <Icon name="X" color={token('muted-foreground')} size={16} />
+              </IconButton>
             )}
           </View>
         </View>

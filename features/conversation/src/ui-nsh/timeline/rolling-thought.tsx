@@ -1,8 +1,19 @@
-import { color } from '@poietica/design-system/nsh'
-import { Animated, computed, createAnimatedValue, Easing, effect, reduceMotion, signal, Text, View } from 'nsh'
+import {
+  Animated,
+  type AnimatedValue,
+  computed,
+  createAnimatedValue,
+  Easing,
+  effect,
+  reduceMotion,
+  signal,
+  Text,
+  token,
+  View,
+} from 'nsh'
 import { ShimmerText } from './shimmer-text'
 import { readThoughtSentence } from './thought-sentence'
-import { planWave, WAVE, waveSettledAt } from './wave-plan'
+import { planWave, WAVE } from './wave-plan'
 
 export interface RollingThoughtProps {
   readonly frameKey: string
@@ -12,7 +23,7 @@ export interface RollingThoughtProps {
 interface FadeSegment {
   readonly from: number
   readonly to: number
-  readonly start: number
+  readonly anim: AnimatedValue
 }
 
 const LINE_HEIGHT = 23.1
@@ -30,7 +41,6 @@ export function RollingThought(props: RollingThoughtProps) {
   const textWidth = signal(0)
   const offset = createAnimatedValue(0)
   const fading = signal<readonly FadeSegment[]>([])
-  const tick = signal(0)
   const previous = signal<string | null>(null)
   const enterY = createAnimatedValue(0)
   const enterOpacity = createAnimatedValue(1)
@@ -42,34 +52,18 @@ export function RollingThought(props: RollingThoughtProps) {
   let waveKey = activeKey
   let waveText = placeholder() ? '' : currentText
   let waveCursor = 0
-  let fadeClock = 0
   let fadeSegments: FadeSegment[] = []
   let switchTimer: ReturnType<typeof setTimeout> | null = null
-  let ticker: ReturnType<typeof setInterval> | null = null
-
-  const stopTicker = (): void => {
-    if (ticker !== null) {
-      clearInterval(ticker)
-      ticker = null
-    }
-  }
 
   const clearFade = (): void => {
-    stopTicker()
-    fadeClock = 0
+    for (const segment of fadeSegments) segment.anim.stop()
     fadeSegments = []
     fading.set([])
   }
 
-  const pump = (): void => {
-    fadeClock += 33
-    const held = fadeSegments.filter((segment) => fadeClock < waveSettledAt(segment, WAVE))
-    if (held.length !== fadeSegments.length) {
-      fadeSegments = held
-      fading.set(held)
-    }
-    tick.update((value) => value + 1)
-    if (fadeSegments.length === 0) stopTicker()
+  const settle = (segment: FadeSegment): void => {
+    fadeSegments = fadeSegments.filter((held) => held !== segment)
+    fading.set(fadeSegments)
   }
 
   effect(() => {
@@ -106,13 +100,18 @@ export function RollingThought(props: RollingThoughtProps) {
     const now = Date.now()
     const plan = planWave(text, known, now, waveCursor, WAVE)
     waveCursor = plan.cursor
+    const added: FadeSegment[] = []
     for (const segment of plan.segments) {
+      const anim = createAnimatedValue(0)
       const delay = Math.max(0, segment.start - now)
-      fadeSegments = [...fadeSegments, { from: segment.from, to: segment.to, start: fadeClock + delay }]
+      const held: FadeSegment = { from: segment.from, to: segment.to, anim }
+      added.push(held)
+      void anim.timing(1, { duration: WAVE.fadeMs, delay, easing: Easing.out(Easing.cubic) }).then((result) => {
+        if (result.finished) settle(held)
+      })
     }
+    fadeSegments = [...fadeSegments, ...added]
     fading.set(fadeSegments)
-    tick.update((value) => value + 1)
-    if (ticker === null) ticker = setInterval(pump, 33)
     waveText = text
   }
 
@@ -147,21 +146,12 @@ export function RollingThought(props: RollingThoughtProps) {
 
   effect(() => () => {
     if (switchTimer !== null) clearTimeout(switchTimer)
-    stopTicker()
+    clearFade()
   })
 
   const overflowing = () => boxWidth() > 0 && textWidth() + TAIL > boxWidth()
   const baseX = () => (overflowing() ? boxWidth() - TAIL - textWidth() : 0)
   const settledLength = () => fading()[0]?.from ?? lineText().length
-  const fadeColor = (segment: FadeSegment): string => {
-    void tick()
-    const t = Math.min(1, Math.max(0, (fadeClock - segment.start) / WAVE.fadeMs))
-    const alpha = 1 - (1 - t) ** 3
-    const quiet = color('cp-timeline-quiet-text')
-    if (alpha >= 1) return quiet
-    return `color-mix(in srgb, ${quiet} ${(alpha * 100).toFixed(1)}%, transparent)`
-  }
-
   const measureText = (width: number): void => {
     const old = textWidth()
     if (!reduceMotion() && !placeholder() && old > 0 && width > old) {
@@ -208,7 +198,7 @@ export function RollingThought(props: RollingThoughtProps) {
           }}
         >
           <Text
-            style={{ fontSize: 14, lineHeight: LINE_HEIGHT, numberOfLines: 1, color: color('cp-timeline-quiet-text') }}
+            style={{ fontSize: 14, lineHeight: LINE_HEIGHT, numberOfLines: 1, color: token('cp-timeline-quiet-text') }}
           >
             {previous() ?? ''}
           </Text>
@@ -226,20 +216,20 @@ export function RollingThought(props: RollingThoughtProps) {
                   fontSize: 14,
                   lineHeight: LINE_HEIGHT,
                   numberOfLines: 1,
-                  color: color('cp-timeline-quiet-text'),
+                  color: token('cp-timeline-quiet-text'),
                 }}
               >
                 {lineText().slice(0, settledLength())}
                 {fading().map((segment) => (
-                  <Text style={{ color: fadeColor(segment) }}>{lineText().slice(segment.from, segment.to)}</Text>
+                  <Text style={{ opacity: segment.anim }}>{lineText().slice(segment.from, segment.to)}</Text>
                 ))}
               </Text>
             }
           >
             <ShimmerText
               active
-              base={color('cp-timeline-quiet-text')}
-              sweep={color('cp-ink')}
+              base={token('cp-timeline-quiet-text')}
+              sweep={token('cp-ink')}
               text="正在思考"
               textStyle={{ width: textWidth(), fontSize: 14, lineHeight: LINE_HEIGHT, numberOfLines: 1 }}
             />

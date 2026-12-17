@@ -1,9 +1,33 @@
-import { raw, shadow } from '@poietica/design-system/nsh'
-import { colorScheme } from 'nsh'
+import { colorScheme, type Tokens, token } from 'nsh'
 
-type RawKey = Parameters<typeof raw>[0]
+type ColorKey = keyof Pick<
+  Tokens,
+  | 'background'
+  | 'cp-timeline-body-ink'
+  | 'cp-ink-muted'
+  | 'cp-ink-subtle'
+  | 'cp-timeline-output-surface'
+  | 'card'
+  | 'sunken'
+  | 'cp-edge'
+  | 'input-border'
+  | 'cp-hover'
+  | 'cp-accent'
+  | 'cp-accent-foreground'
+  | 'cp-timeline-link-ink'
+  | 'ring'
+  | 'success'
+  | 'warning'
+  | 'destructive'
+  | 'font-sans'
+  | 'font-mono'
+  | 'prose-size'
+  | 'radius-md'
+  | 'radius-lg'
+  | 'radius-xl'
+>
 
-const COLORS: Readonly<Record<string, RawKey>> = {
+const COLORS: Readonly<Record<string, ColorKey>> = {
   '--color-background': 'background',
   '--color-text': 'cp-timeline-body-ink',
   '--color-text-muted': 'cp-ink-muted',
@@ -29,9 +53,15 @@ const COLORS: Readonly<Record<string, RawKey>> = {
   '--radius-lg': 'radius-xl',
 }
 
-const SHADOWS: Readonly<Record<string, Parameters<typeof shadow>[0]>> = {
-  '--shadow-sm': 'sm',
-  '--shadow': 'md',
+const SHADOWS: Readonly<Record<'light' | 'dark', Readonly<Record<string, string>>>> = {
+  light: {
+    '--shadow-sm': '0 1px 2px rgb(0 0 0 / 8%)',
+    '--shadow': '0 4px 12px rgb(0 0 0 / 12%)',
+  },
+  dark: {
+    '--shadow-sm': '0 1px 2px rgb(0 0 0 / 24%)',
+    '--shadow': '0 4px 12px rgb(0 0 0 / 32%)',
+  },
 }
 
 function safeValue(value: string): string | null {
@@ -47,12 +77,13 @@ export function themeNow(): 'dark' | 'light' {
 export function tokensCss(): string {
   const declarations: string[] = []
   for (const [name, key] of Object.entries(COLORS)) {
-    const value = safeValue(raw(key))
+    const raw = token(key)
+    if (typeof raw !== 'string') continue
+    const value = safeValue(raw)
     if (value !== null) declarations.push(`${name}:${value}`)
   }
-  for (const [name, key] of Object.entries(SHADOWS)) {
-    const value = safeValue(shadow(key))
-    if (value !== null) declarations.push(`${name}:${value}`)
+  for (const [name, value] of Object.entries(SHADOWS[themeNow()])) {
+    declarations.push(`${name}:${value}`)
   }
   return `:root{${declarations.join(';')}}`
 }

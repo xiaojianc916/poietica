@@ -83,7 +83,6 @@
     "nsh": "bun run tooling/nsh/nsh.ts",
     "nsh:dev": "bun run tooling/nsh/nsh.ts run apps/desktop",
     "nsh:test": "bun run tooling/nsh/nsh.ts test apps/desktop --target windows",
-    "nsh:tokens": "bun run tooling/nsh/tokens.ts",
     "nsh:seed": "bun run tooling/nsh/seed-workspace.ts"
   },
   "devDependencies": {

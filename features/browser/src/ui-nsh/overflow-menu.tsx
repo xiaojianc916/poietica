@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 import type { BrowserRuntime } from './browser-runtime'
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomPercent } from './zoom'
 
@@ -40,7 +40,7 @@ function ZoomStep(props: {
       role="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: color('menu-hover') }}
+      hoverStyle={{ backgroundColor: token('menu-hover') }}
       style={{
         width: 24,
         height: 24,
@@ -50,7 +50,7 @@ function ZoomStep(props: {
         borderRadius: 6,
       }}
     >
-      <Icon name={props.icon} color={color('foreground')} size={16} />
+      <Icon name={props.icon} color={token('foreground')} size={16} />
     </View>
   )
 }
@@ -60,7 +60,7 @@ function ZoomRow(props: { readonly level: () => number; readonly onZoom: (level:
     <View
       accessibilityLabel="缩放"
       style={{
-        minHeight: points('control-height-sm'),
+        minHeight: token('control-height-sm'),
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
@@ -68,7 +68,7 @@ function ZoomRow(props: { readonly level: () => number; readonly onZoom: (level:
       }}
     >
       <Text
-        style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('foreground') }}
+        style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('foreground') }}
       >
         缩放
       </Text>
@@ -88,7 +88,7 @@ function ZoomRow(props: { readonly level: () => number; readonly onZoom: (level:
           lineHeight: 16,
           fontWeight: '400',
           opacity: 0.7,
-          color: color('foreground'),
+          color: token('foreground'),
         }}
       >
         {`${String(zoomPercent(props.level()))}%`}
@@ -123,7 +123,7 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
           role="button"
           accessibilityLabel="更多操作"
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('launcher'), opacity: 1 }}
+          hoverStyle={{ backgroundColor: token('launcher'), opacity: 1 }}
           style={{
             width: 24,
             height: 24,
@@ -135,7 +135,7 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
             opacity: 0.6,
           }}
         >
-          <Icon name="MoreHorizontal" color={color('foreground')} size={16} />
+          <Icon name="MoreHorizontal" color={token('foreground')} size={16} />
         </View>
       }
     >
@@ -155,12 +155,12 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
                   fontSize: 12,
                   lineHeight: 16,
                   numberOfLines: 1,
-                  color: color('foreground'),
+                  color: token('foreground'),
                 }}
               >
                 {entry.label ?? ''}
               </Text>
-              {entry.submenu === true ? <Icon name="ChevronRight" color={color('muted-foreground')} size={14} /> : null}
+              {entry.submenu === true ? <Icon name="ChevronRight" color={token('muted-foreground')} size={14} /> : null}
             </AppMenuItem>
           )
         }}
@@ -170,7 +170,7 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
         when={recent().length > 0}
         else={
           <AppMenuItem disabled spacing={false}>
-            <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
               没有最近关闭的标签页
             </Text>
           </AppMenuItem>
@@ -185,7 +185,7 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
                 props.runtime.reopenClosed(index())
               }}
             >
-              <Icon name="History" color={color('muted-foreground')} size={14} />
+              <Icon name="History" color={token('muted-foreground')} size={14} />
               <Text
                 style={{
                   flex: 1,
@@ -193,12 +193,12 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
                   fontSize: 12,
                   lineHeight: 16,
                   numberOfLines: 1,
-                  color: color('foreground'),
+                  color: token('foreground'),
                 }}
               >
                 {item().title}
               </Text>
-              <Icon name="ChevronRight" color={color('muted-foreground')} size={14} />
+              <Icon name="ChevronRight" color={token('muted-foreground')} size={14} />
             </AppMenuItem>
           )}
         </Each>

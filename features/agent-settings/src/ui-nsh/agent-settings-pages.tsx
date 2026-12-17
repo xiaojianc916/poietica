@@ -1,6 +1,5 @@
 import {
   Button,
-  color,
   hairline,
   Icon,
   SettingsContent,
@@ -12,7 +11,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 import type {
   AgentSettingsSession,
   CapabilitiesView,
@@ -313,8 +312,8 @@ function LoadingState(props: { readonly label: string }) {
   return (
     <View style={{ minHeight: 128, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Spinner size={16} color={color('muted-foreground')} />
-        <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>{props.label}</Text>
+        <Spinner size={16} color={token('muted-foreground')} />
+        <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>{props.label}</Text>
       </View>
     </View>
   )
@@ -331,14 +330,14 @@ function ErrorState(props: { readonly message: string; readonly onRetry: () => v
         paddingHorizontal: 24,
       }}
     >
-      <Icon name="CircleAlert" color={color('destructive')} size={24} />
+      <Icon name="CircleAlert" color={token('destructive')} size={24} />
       <Text
         style={{
           marginTop: 12,
           fontSize: 14,
           lineHeight: 20,
           fontWeight: '600',
-          color: color('foreground'),
+          color: token('foreground'),
         }}
       >
         暂时无法完成操作
@@ -350,7 +349,7 @@ function ErrorState(props: { readonly message: string; readonly onRetry: () => v
           textAlign: 'center',
           fontSize: 12,
           lineHeight: 20,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {props.message}
@@ -371,14 +370,14 @@ function ErrorBar(props: { readonly message: string }) {
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('destructive'),
+        borderColor: token('destructive'),
         borderRadius: 10,
       }}
     >
-      <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: color('destructive') }}>
+      <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: token('destructive') }}>
         暂时无法完成操作
       </Text>
-      <Text style={{ marginTop: 2, fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+      <Text style={{ marginTop: 2, fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
         {props.message}
       </Text>
     </View>

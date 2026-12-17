@@ -1,5 +1,4 @@
-import { color } from '@poietica/design-system/nsh'
-import { effect, Image, pixelRatio, signal, View } from 'nsh'
+import { effect, Image, pixelRatio, signal, token, View } from 'nsh'
 import { ShimmerText } from './shimmer-text'
 import { WHALE_TAIL } from './whale-tail.generated'
 
@@ -34,7 +33,7 @@ export function RunningStatus(props: RunningStatusProps) {
             height: 1,
             marginTop: 8,
             marginBottom: 10,
-            backgroundColor: color('cp-running-rule'),
+            backgroundColor: token('cp-running-rule'),
           }}
         />
       </If>
@@ -43,8 +42,8 @@ export function RunningStatus(props: RunningStatusProps) {
         <WhaleTail />
         <ShimmerText
           active
-          base={color('cp-deep-diving')}
-          sweep={color('cp-deep-diving-shimmer')}
+          base={token('cp-deep-diving')}
+          sweep={token('cp-deep-diving-shimmer')}
           testID="running-status-text"
           text={durationLabel(elapsed())}
           textStyle={{ fontSize: 12, lineHeight: 15, fontVariant: ['tabular-nums'] }}
@@ -63,7 +62,7 @@ function WhaleTail() {
     <Image
       src={sourceOf()}
       accessibilityLabel=""
-      style={{ width: 14, height: 14, tintColor: color('cp-deep-diving') }}
+      style={{ width: 14, height: 14, tintColor: token('cp-deep-diving') }}
     />
   )
 }

@@ -1,5 +1,4 @@
-import { color } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { Text, token, View } from 'nsh'
 import {
   type AutomationRunView,
   describeMoment,
@@ -17,9 +16,9 @@ export interface AutomationRunHistoryProps {
 }
 
 function outcomeColor(outcome: AutomationRunView['outcome']): string {
-  if (outcome === 'failed') return color('destructive')
-  if (outcome === 'skipped' || outcome === 'cancelled') return color('muted-foreground')
-  return color('foreground')
+  if (outcome === 'failed') return token('destructive')
+  if (outcome === 'skipped' || outcome === 'cancelled') return token('muted-foreground')
+  return token('foreground')
 }
 
 export function AutomationRunHistory(props: AutomationRunHistoryProps) {
@@ -27,15 +26,15 @@ export function AutomationRunHistory(props: AutomationRunHistoryProps) {
     <If when={props.runs().length > 0} else={<AutomationRunEmpty />}>
       {() => (
         <View style={{ gap: 12 }}>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             这里只显示保留的最近运行记录；对话正文单独保留。
           </Text>
           <View
             style={{
               borderWidth: 1,
-              borderColor: color('divider'),
+              borderColor: token('divider'),
               borderRadius: 12,
-              backgroundColor: color('background'),
+              backgroundColor: token('background'),
               overflow: 'hidden',
             }}
           >
@@ -76,7 +75,7 @@ function RunRow(props: {
         paddingHorizontal: 16,
         paddingVertical: 12,
         borderTopWidth: props.first ? 0 : 1,
-        borderTopColor: color('divider-subtle'),
+        borderTopColor: token('divider-subtle'),
       }}
     >
       <Text style={{ fontSize: 12, lineHeight: 16, color: outcomeColor(props.run.outcome) }}>
@@ -88,10 +87,10 @@ function RunRow(props: {
             paddingHorizontal: 6,
             paddingVertical: 2,
             borderRadius: 4,
-            backgroundColor: color('sidebar-accent'),
+            backgroundColor: token('sidebar-accent'),
           }}
         >
-          <Text style={{ fontSize: 11, lineHeight: 15, color: color('muted-foreground') }}>{trigger()}</Text>
+          <Text style={{ fontSize: 11, lineHeight: 15, color: token('muted-foreground') }}>{trigger()}</Text>
         </View>
       )}
       {props.run.attention ? (
@@ -100,14 +99,14 @@ function RunRow(props: {
             paddingHorizontal: 6,
             paddingVertical: 2,
             borderRadius: 4,
-            backgroundColor: `color-mix(in srgb, ${color('warning')} 10%, transparent)`,
+            backgroundColor: `color-mix(in srgb, ${token('warning')} 10%, transparent)`,
           }}
         >
-          <Text style={{ fontSize: 11, lineHeight: 15, color: color('warning') }}>需要关注</Text>
+          <Text style={{ fontSize: 11, lineHeight: 15, color: token('warning') }}>需要关注</Text>
         </View>
       ) : null}
       {props.run.threadId === null ? (
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>没有关联对话</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>没有关联对话</Text>
       ) : (
         <View
           role="button"
@@ -117,36 +116,36 @@ function RunRow(props: {
             if (threadId !== null) props.onOpenThread(threadId)
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>打开对话</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>打开对话</Text>
         </View>
       )}
       <View style={{ flex: 1 }} />
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
         {describeMoment(props.run.startedAt)}
       </Text>
       {isTerminal(props.run.outcome) ? null : (
         <View
           role="button"
           accessibilityLabel="停止"
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           onPress={() => props.onCancel(props.run.id)}
           style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>停止</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>停止</Text>
         </View>
       )}
       {props.run.summary ? (
-        <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+        <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: token('foreground') }}>
           {props.run.summary}
         </Text>
       ) : null}
       {props.run.message ? (
-        <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+        <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
           {props.run.message}
         </Text>
       ) : null}
       {props.run.settledAt === null ? null : (
-        <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+        <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
           {`结束于 ${formatDateTime(props.run.settledAt)}`}
         </Text>
       )}
@@ -161,13 +160,13 @@ export function AutomationRunEmpty() {
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: color('divider'),
+        borderColor: token('divider'),
         borderRadius: 16,
         paddingHorizontal: 24,
         paddingVertical: 112,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>没有运行记录</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>没有运行记录</Text>
     </View>
   )
 }

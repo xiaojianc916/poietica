@@ -1,14 +1,5 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  BrandMark,
-  color,
-  Icon,
-  points,
-  Spinner,
-} from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, BrandMark, Icon, Spinner } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 
 export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'disabled' | 'error'
 
@@ -58,18 +49,18 @@ export function HelpMenu(props: HelpMenuProps) {
           role="button"
           accessibilityLabel="帮助"
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             width: HEADER_BUTTON,
             height: HEADER_BUTTON,
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: points('radius-md'),
-            backgroundColor: open() ? color('sidebar-accent') : 'transparent',
+            borderRadius: token('radius-md'),
+            backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >
-          <Icon name="CircleQuestionMark" color={open() ? color('foreground') : color('cp-ink-muted')} />
+          <Icon name="CircleQuestionMark" color={open() ? token('foreground') : token('cp-ink-muted')} />
         </View>
       }
     >
@@ -79,8 +70,8 @@ export function HelpMenu(props: HelpMenuProps) {
           props.onOpenUrl(props.docsUrl)
         }}
       >
-        <Icon name="BookOpen" color={color('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: color('foreground') }}>
+        <Icon name="BookOpen" color={token('muted-foreground')} />
+        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
           项目文档
         </Text>
       </AppMenuItem>
@@ -93,16 +84,16 @@ export function HelpMenu(props: HelpMenuProps) {
           props.onCheckUpdate()
         }}
       >
-        <Icon name="Download" color={color('muted-foreground')} />
+        <Icon name="Download" color={token('muted-foreground')} />
         <Text
           accessibilityLabel={hintOf(props.updatePhase())}
-          style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: color('foreground') }}
+          style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}
         >
           检查更新
         </Text>
         <View style={{ flex: 1 }} />
         <If when={props.updatePhase() === 'checking'}>
-          <Spinner size={16} color={color('muted-foreground')} />
+          <Spinner size={16} color={token('muted-foreground')} />
         </If>
       </AppMenuItem>
 
@@ -112,8 +103,8 @@ export function HelpMenu(props: HelpMenuProps) {
           props.onOpenUrl(props.repositoryUrl)
         }}
       >
-        <BrandMark name="github" color={color('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: color('foreground') }}>
+        <BrandMark name="github" color={token('muted-foreground')} />
+        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
           GitHub
         </Text>
       </AppMenuItem>
@@ -127,8 +118,8 @@ export function HelpMenu(props: HelpMenuProps) {
           props.onOpenDevtools()
         }}
       >
-        <Icon name="Code" color={color('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: color('foreground') }}>
+        <Icon name="Code" color={token('muted-foreground')} />
+        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
           开发者工具
         </Text>
       </AppMenuItem>

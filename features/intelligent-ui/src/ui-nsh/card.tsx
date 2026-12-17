@@ -1,5 +1,17 @@
-import { AppDialog, color, Icon, points, Switch as SettingSwitch } from '@poietica/design-system/nsh'
-import { colorScheme, effect, type JSX, Scroll, signal, Text, View, type ViewRef, WebView, type WebViewRef } from 'nsh'
+import { AppDialog, Icon, Switch as SettingSwitch } from '@poietica/design-system/nsh'
+import {
+  colorScheme,
+  effect,
+  type JSX,
+  Scroll,
+  signal,
+  Text,
+  token,
+  View,
+  type ViewRef,
+  WebView,
+  type WebViewRef,
+} from 'nsh'
 import { Input, Slider } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
@@ -108,14 +120,14 @@ function ShellIconButton(props: {
       style={{
         width: 28,
         height: 28,
-        borderRadius: points('radius-sm'),
+        borderRadius: token('radius-sm'),
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: props.pressed === true ? color('cp-hover') : 'transparent',
+        backgroundColor: props.pressed === true ? token('cp-hover') : 'transparent',
       }}
-      hoverStyle={{ backgroundColor: color('cp-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
-      <Icon name={props.icon} color={props.pressed === true ? color('cp-ink') : color('cp-timeline-quiet-text')} />
+      <Icon name={props.icon} color={props.pressed === true ? token('cp-ink') : token('cp-timeline-quiet-text')} />
     </View>
   )
 }
@@ -127,7 +139,7 @@ function PendingLine(props: {
 }) {
   const empty = () => props.html().trim() === ''
   return (
-    <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-timeline-quiet-text') }}>
+    <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-timeline-quiet-text') }}>
       {props.streaming() ? '正在生成' : '正在准备'}界面「{props.title()}」{empty() ? '' : ` · ${sizeOf(props.html())}`}
     </Text>
   )
@@ -136,7 +148,7 @@ function PendingLine(props: {
 function ViewFailure(props: { readonly message: string; readonly title: string }) {
   return (
     <View testID="intelligent-ui-failure" style={{ marginVertical: 4, paddingVertical: 6 }}>
-      <Text style={{ fontSize: 13, lineHeight: 20, color: color('cp-timeline-quiet-text') }}>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-timeline-quiet-text') }}>
         界面「{props.title}」没能显示：{props.message}
       </Text>
     </View>
@@ -146,9 +158,9 @@ function ViewFailure(props: { readonly message: string; readonly title: string }
 function FrameError(props: { readonly error: string; readonly onFix: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: color('destructive') }}>界面出错：{props.error}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>界面出错：{props.error}</Text>
       <View role="button" focusable onPress={props.onFix} style={{ paddingVertical: 2 }}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-timeline-link-ink') }}>让 agent 修复</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>让 agent 修复</Text>
       </View>
     </View>
   )
@@ -173,16 +185,16 @@ function AskBar(props: {
         marginTop: 4,
         paddingHorizontal: 10,
         paddingVertical: 6,
-        borderRadius: points('radius-lg'),
-        backgroundColor: color('cp-timeline-output-surface'),
+        borderRadius: token('radius-lg'),
+        backgroundColor: token('cp-timeline-output-surface'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-ink') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink') }}>
         {lead()}：{props.ask.kind === 'open' ? said() : `「${said()}」`}
       </Text>
       {props.ask.kind === 'draft' ? null : (
         <View role="button" focusable onPress={() => props.onAct(props.ask)}>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-timeline-link-ink') }}>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>
             {props.ask.kind === 'open' ? '打开' : '发送'}
           </Text>
         </View>
@@ -193,11 +205,11 @@ function AskBar(props: {
           focusable
           onPress={() => props.onAct({ kind: 'draft', text: props.ask.kind === 'open' ? '' : props.ask.text })}
         >
-          <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-timeline-link-ink') }}>放进输入框</Text>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>放进输入框</Text>
         </View>
       )}
       <View role="button" focusable onPress={props.onDone}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-timeline-quiet-text') }}>忽略</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>忽略</Text>
       </View>
     </View>
   )
@@ -219,14 +231,14 @@ function RangeTweak(props: {
         value={Number(props.value())}
         accessibilityLabel={props.label}
         trackStyle={{ height: 24, justifyContent: 'center' }}
-        indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: color('muted') }}
-        rangeStyle={{ height: 4, borderRadius: 2, backgroundColor: color('primary') }}
-        thumbStyle={{ width: 14, height: 14, borderRadius: 7, backgroundColor: color('primary') }}
+        indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: token('muted') }}
+        rangeStyle={{ height: 4, borderRadius: 2, backgroundColor: token('primary') }}
+        thumbStyle={{ width: 14, height: 14, borderRadius: 7, backgroundColor: token('primary') }}
         onChange={(event) => {
           if (typeof event.value === 'number') props.onChange(event.value)
         }}
       />
-      <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: color('cp-ink') }}>
+      <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: token('cp-ink') }}>
         {String(props.value())}
         {props.control.unit}
       </Text>
@@ -248,12 +260,12 @@ function ColorTweak(props: {
           width: 96,
           height: 26,
           borderWidth: 1,
-          borderColor: color('cp-edge'),
-          borderRadius: points('radius-md'),
+          borderColor: token('cp-edge'),
+          borderRadius: token('radius-md'),
           paddingHorizontal: 8,
           fontSize: 12,
-          color: color('cp-ink'),
-          backgroundColor: color('cp-timeline-output-surface'),
+          color: token('cp-ink'),
+          backgroundColor: token('cp-timeline-output-surface'),
         }}
         onChange={(event) => props.onChange(event.value)}
       />
@@ -261,9 +273,9 @@ function ColorTweak(props: {
         style={{
           width: 24,
           height: 18,
-          borderRadius: points('radius-md'),
+          borderRadius: token('radius-md'),
           borderWidth: 1,
-          borderColor: color('cp-edge'),
+          borderColor: token('cp-edge'),
           backgroundColor: String(props.value()),
         }}
       />
@@ -288,16 +300,16 @@ function SelectOptionPill(props: {
         borderRadius: 999,
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: props.selected() ? color('cp-accent') : color('cp-edge'),
-        backgroundColor: props.selected() ? color('cp-accent') : 'transparent',
+        borderColor: props.selected() ? token('cp-accent') : token('cp-edge'),
+        backgroundColor: props.selected() ? token('cp-accent') : 'transparent',
       }}
-      hoverStyle={{ backgroundColor: props.selected() ? color('cp-accent') : color('cp-hover') }}
+      hoverStyle={{ backgroundColor: props.selected() ? token('cp-accent') : token('cp-hover') }}
     >
       <Text
         style={{
           fontSize: 12,
           lineHeight: 16,
-          color: props.selected() ? color('cp-accent-foreground') : color('cp-ink'),
+          color: props.selected() ? token('cp-accent-foreground') : token('cp-ink'),
         }}
       >
         {props.label()}
@@ -314,7 +326,7 @@ function TweakField(props: {
   const label = (): string => props.control.label
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28, minWidth: 0 }}>
-      <Text style={{ width: 96, fontSize: 12, lineHeight: 16, color: color('cp-timeline-quiet-text') }}>{label()}</Text>
+      <Text style={{ width: 96, fontSize: 12, lineHeight: 16, color: token('cp-timeline-quiet-text') }}>{label()}</Text>
       <If when={props.control.type === 'range'}>
         <RangeTweak
           control={props.control as Extract<TweakControl, { type: 'range' }>}
@@ -367,7 +379,7 @@ function TweakGroupView(props: {
         paddingVertical: 4,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: color('cp-ink') }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: token('cp-ink') }}>
         {props.group().label}
       </Text>
       <Each of={props.group().controls} key={(control) => control.key}>
@@ -392,12 +404,12 @@ function TweakGroupView(props: {
         }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 }}
       >
-        <Icon name="RotateCcw" size={12} color={changed() ? color('cp-timeline-link-ink') : color('cp-ink-subtle')} />
+        <Icon name="RotateCcw" size={12} color={changed() ? token('cp-timeline-link-ink') : token('cp-ink-subtle')} />
         <Text
           style={{
             fontSize: 12,
             lineHeight: 16,
-            color: changed() ? color('cp-timeline-link-ink') : color('cp-ink-subtle'),
+            color: changed() ? token('cp-timeline-link-ink') : token('cp-ink-subtle'),
           }}
         >
           重置
@@ -422,15 +434,15 @@ function TweakPanel(props: {
         paddingHorizontal: 12,
         paddingVertical: 10,
         borderWidth: 1,
-        borderColor: color('cp-edge'),
-        borderRadius: points('radius-lg'),
-        backgroundColor: color('cp-timeline-output-surface'),
+        borderColor: token('cp-edge'),
+        borderRadius: token('radius-lg'),
+        backgroundColor: token('cp-timeline-output-surface'),
       }}
     >
       <Each of={props.groups()} key={(group) => group.id}>
         {(group) => <TweakGroupView group={group} onChange={props.onChange} />}
       </Each>
-      <Text style={{ flexBasis: '100%', fontSize: 12, lineHeight: 16, color: color('cp-timeline-quiet-text') }}>
+      <Text style={{ flexBasis: '100%', fontSize: 12, lineHeight: 16, color: token('cp-timeline-quiet-text') }}>
         调过的值会在你下一句话时一并告诉 agent。
       </Text>
     </View>
@@ -615,16 +627,16 @@ function ExpandedPlaceholder(props: {
         gap: 12,
         borderWidth: 1,
         borderStyle: 'dashed',
-        borderColor: color('cp-edge'),
-        borderRadius: points('radius-lg'),
+        borderColor: token('cp-edge'),
+        borderRadius: token('radius-lg'),
         padding: 12,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-timeline-quiet-text') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>
         界面「{props.titles()}」已展开
       </Text>
       <View role="button" focusable onPress={props.onCollapse}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('cp-timeline-link-ink') }}>收起</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>收起</Text>
       </View>
     </View>
   )
@@ -644,7 +656,7 @@ function ExpandedDialog(props: {
       onOpenChange={(event) => props.setExpanded(event.open)}
       headerTitle={props.titles()}
       headerExtra={props.tools}
-      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: color('cp-ground') }}
+      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: token('cp-ground') }}
     >
       <Scroll style={{ flexGrow: 1, minHeight: 0 }}>
         <If when={props.expanded()}>{props.inner()}</If>

@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, Banner, ConfirmDialog, color, Icon, Spinner } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, Banner, ConfirmDialog, Icon, Spinner } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui-nsh/tool-card'
@@ -53,6 +53,7 @@ import {
   setFpsEnabled,
   signal,
   Text,
+  token,
   View,
 } from 'nsh'
 import { Scrollbar } from 'nsh/base'
@@ -144,11 +145,11 @@ export function PoieticaApp() {
       motion: { idle: 1200, enter: 120, exit: 120 },
       vertical: {
         style: { width: 5, backgroundColor: 'transparent' },
-        thumbStyle: { width: 5, borderRadius: 999, backgroundColor: color('scrollbar-thumb') },
+        thumbStyle: { width: 5, borderRadius: 999, backgroundColor: token('scrollbar-thumb') },
       },
       horizontal: {
         style: { height: 5, backgroundColor: 'transparent' },
-        thumbStyle: { height: 5, borderRadius: 999, backgroundColor: color('scrollbar-thumb') },
+        thumbStyle: { height: 5, borderRadius: 999, backgroundColor: token('scrollbar-thumb') },
       },
     })
     return () => Scrollbar.setTheme(null)
@@ -691,9 +692,9 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
     icon: 'Globe',
     iconNode: () =>
       tab.loading ? (
-        <Spinner size={16} color={color('foreground')} />
+        <Spinner size={16} color={token('foreground')} />
       ) : (
-        <Icon name="Globe" color={color('foreground')} size={16} />
+        <Icon name="Globe" color={token('foreground')} size={16} />
       ),
   }))
 }
@@ -722,7 +723,7 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
         iconNode: () => (
           <AgentFace
             name={tab.type}
-            color={tab.type === '' ? color('cp-ink-subtle') : agentColor(tab.type)}
+            color={tab.type === '' ? token('cp-ink-subtle') : agentColor(tab.type)}
             status={undefined}
             idle
             size={16}
@@ -1011,10 +1012,10 @@ function reviewOf(data: AppData) {
   if (workspace === null) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: color('foreground') }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
           还没有工作区
         </Text>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
           先添加一个工作区，这里会展示它远端仓库上的 pull request。
         </Text>
       </View>
@@ -1106,7 +1107,7 @@ function homeOf(data: AppData) {
 function centered(text: string) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 13, lineHeight: 20, color: color('muted-foreground') }}>{text}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>{text}</Text>
     </View>
   )
 }

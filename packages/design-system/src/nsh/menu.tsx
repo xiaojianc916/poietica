@@ -1,6 +1,7 @@
 import type { JSX, StyleProp, ViewStyle } from 'nsh'
+import { token } from 'nsh'
 import { Menu as BaseMenu, MenuItem, MenuSeparator } from 'nsh/base'
-import { color, shadow } from './theme'
+import { cn } from './cn'
 
 export interface AppMenuProps {
   trigger: JSX.Element
@@ -24,16 +25,15 @@ export function AppMenu(props: AppMenuProps) {
       placement={props.placement ?? 'bottom'}
       align={props.align ?? 'start'}
       offset={props.offset ?? 4}
-      popupClass={props.popupClass}
+      popupClass={cn('shadow-md dark:shadow-md-dark', props.popupClass)}
       testID={props.testID}
       popupStyle={[
         {
           padding: 4,
           borderRadius: 8,
           borderWidth: 1,
-          borderColor: color('menu-border'),
-          backgroundColor: color('menu'),
-          boxShadow: shadow('md'),
+          borderColor: token('menu-border'),
+          backgroundColor: token('menu'),
           minWidth: 168,
         },
         props.popupStyle,
@@ -82,7 +82,7 @@ export function AppMenuItem(props: AppMenuItemProps) {
         props.style,
       ]}
       hoverStyle={{
-        backgroundColor: props.destructive ? color('destructive-soft') : color('menu-hover'),
+        backgroundColor: props.destructive ? token('destructive-soft') : token('menu-hover'),
       }}
     >
       {props.children}
@@ -93,7 +93,7 @@ export function AppMenuItem(props: AppMenuItemProps) {
 export function AppMenuSeparator(props: { style?: StyleProp<ViewStyle> }) {
   return (
     <MenuSeparator
-      style={[{ height: 0.5, backgroundColor: color('menu-border'), marginTop: 4, marginBottom: 6 }, props.style]}
+      style={[{ height: 0.5, backgroundColor: token('menu-border'), marginTop: 4, marginBottom: 6 }, props.style]}
     />
   )
 }

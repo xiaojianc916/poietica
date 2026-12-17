@@ -1,6 +1,6 @@
-import { color, Icon } from '@poietica/design-system/nsh'
+import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
 import type { JSX } from 'nsh'
-import { Clipboard, effect, signal, Text, View } from 'nsh'
+import { Clipboard, effect, signal, Text, token, View } from 'nsh'
 import { type ReplyPlan, usageLabel } from './reply-plan'
 
 const FORK = '从这一运行分叉'
@@ -88,7 +88,7 @@ function ReplyActionsRow(props: {
             marginLeft: 4,
             fontSize: 13,
             lineHeight: 13,
-            color: color('cp-timeline-quiet-text'),
+            color: token('cp-timeline-quiet-text'),
           }}
         >
           {usageLabel(plan().usage) ?? ''}
@@ -115,21 +115,20 @@ function CopyReplyButton(props: { readonly text: string; readonly turn: number }
       })
       .catch(() => undefined)
   }
-  const ink = (): string => (hovering() || copied() ? color('cp-ink') : color('cp-timeline-quiet-text'))
+  const ink = (): string => (hovering() || copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
-    <View
+    <IconButton
       testID={`reply-copy-${props.turn}`}
-      role="button"
-      focusable
-      accessibilityLabel={copied() ? '已复制' : '复制回复'}
+      label={copied() ? '已复制' : '复制回复'}
+      class="size-7 rounded-md p-0"
       onPress={copy}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('cp-hover') }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
       style={actionButtonStyle(hovering() || copied())}
     >
       <Icon name={copied() ? 'Check' : 'Copy'} size={14} color={ink()} />
-    </View>
+    </IconButton>
   )
 }
 
@@ -145,29 +144,28 @@ function TurnActionButton(props: {
   const hovering = signal(false)
   const disabled = (): boolean => props.unavailable !== null
   const label = (): string => (disabled() ? `${props.name}（${props.unavailable ?? ''}）` : props.name)
-  const ink = (): string => (hovering() && !disabled() ? color('cp-ink') : color('cp-timeline-quiet-text'))
+  const ink = (): string => (hovering() && !disabled() ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
-    <View
+    <Button
+      variant="ghost"
       testID={props.testID}
-      role="button"
-      focusable={!disabled()}
+      disabled={disabled()}
       accessibilityLabel={label()}
-      accessibilityState={{ disabled: disabled() }}
+      class="size-7 rounded-md p-0 font-normal"
       onPress={() => {
-        if (!disabled() && props.turn !== null) props.onPress?.(props.turn)
+        if (props.turn !== null) props.onPress?.(props.turn)
       }}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={disabled() ? undefined : { backgroundColor: color('cp-hover') }}
+      hoverStyle={disabled() ? undefined : { backgroundColor: token('cp-hover') }}
       style={{
         ...actionButtonStyle(hovering() && !disabled()),
-        cursor: disabled() ? 'default' : 'pointer',
       }}
     >
       <View style={props.split === true ? { rotate: 90 } : undefined}>
         <Icon name={props.icon} size={14} color={ink()} />
       </View>
-    </View>
+    </Button>
   )
 }
 
@@ -180,39 +178,32 @@ function actionButtonStyle(lit: boolean) {
     justifyContent: 'center' as const,
     padding: 0,
     borderRadius: 6,
-    backgroundColor: lit ? color('cp-hover') : 'transparent',
-    cursor: 'pointer' as const,
+    backgroundColor: lit ? token('cp-hover') : 'transparent',
   }
 }
 
 export function RetryTurn(props: { readonly onRetry: () => void }) {
-  const hovering = signal(false)
   return (
     <View testID="retry-turn" style={{ flexDirection: 'row', paddingTop: 4, paddingBottom: 4 }}>
-      <View
+      <Button
         testID="retry-turn-action"
-        role="button"
         accessibilityLabel="重试这一轮"
+        variant="ghost"
+        class="justify-start gap-1.5 rounded-lg px-2.5 py-1 font-normal"
         onPress={props.onRetry}
-        onMouseEnter={() => hovering.set(true)}
-        onMouseLeave={() => hovering.set(false)}
+        hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
           paddingTop: 4,
           paddingBottom: 4,
           paddingHorizontal: 10,
           borderWidth: 1,
-          borderColor: color('cp-hairline'),
+          borderColor: token('cp-hairline'),
           borderRadius: 8,
-          backgroundColor: hovering() ? color('cp-hover') : 'transparent',
-          cursor: 'pointer',
         }}
       >
-        <Icon name="RotateCcw" size={14} color={color('cp-ink-muted')} />
-        <Text style={{ fontSize: 13, lineHeight: 18.2, color: color('cp-ink-muted') }}>重试这一轮</Text>
-      </View>
+        <Icon name="RotateCcw" size={14} color={token('cp-ink-muted')} />
+        <Text style={{ fontSize: 13, lineHeight: 18.2, color: token('cp-ink-muted') }}>重试这一轮</Text>
+      </Button>
     </View>
   )
 }

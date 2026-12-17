@@ -4,19 +4,18 @@ import {
   AppMenuItem,
   AppMenuSeparator,
   Button,
-  color,
   Hint,
   Icon,
   ScrollArea,
   TextField,
 } from '@poietica/design-system/nsh'
-import { type JSX, mount, signal, Text, View } from 'nsh'
+import { type JSX, mount, signal, Text, token, View } from 'nsh'
 import { Window } from 'nsh/desktop'
 
 function Section(props: { title: string; children?: JSX.Element }) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.44, color: token('muted-foreground') }}>
         {props.title}
       </Text>
       {props.children}
@@ -29,7 +28,7 @@ function PrimitivesSpike() {
   const menuChoice = signal('none')
 
   return (
-    <View style={{ flex: 1, backgroundColor: color('background'), padding: 24, gap: 18 }}>
+    <View style={{ flex: 1, backgroundColor: token('background'), padding: 24, gap: 18 }}>
       <Section title="BUTTON VARIANTS">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <Button testID="btn-default">默认</Button>
@@ -47,7 +46,7 @@ function PrimitivesSpike() {
           <Button size="default">default</Button>
           <Button size="lg">lg</Button>
           <Button size="icon" accessibilityLabel="设置">
-            <Icon name="Settings" color={color('muted-foreground')} />
+            <Icon name="Settings" color={token('muted-foreground')} />
           </Button>
         </View>
       </Section>
@@ -83,19 +82,19 @@ function PrimitivesSpike() {
           <Button testID="dialog-open" variant="secondary" onPress={() => dialogOpen.set(true)}>
             打开对话框
           </Button>
-          <Text testID="menu-choice" style={{ fontSize: 12, color: color('muted-foreground') }}>
+          <Text testID="menu-choice" style={{ fontSize: 12, color: token('muted-foreground') }}>
             {menuChoice()}
           </Text>
         </View>
       </Section>
 
       <Section title="SCROLL AREA">
-        <View style={{ height: 160, borderWidth: 1, borderColor: color('divider'), borderRadius: 8 }}>
+        <View style={{ height: 160, borderWidth: 1, borderColor: token('divider'), borderRadius: 8 }}>
           <ScrollArea testID="scroll-area">
             <View style={{ padding: 8, gap: 6 }}>
               <Each of={Array.from({ length: 30 }, (_, index) => index)} key={(index) => String(index)}>
                 {(index) => (
-                  <Text style={{ fontSize: 12, color: color('foreground') }}>第 {index() + 1} 行 · scroll area</Text>
+                  <Text style={{ fontSize: 12, color: token('foreground') }}>第 {index() + 1} 行 · scroll area</Text>
                 )}
               </Each>
             </View>
@@ -109,8 +108,8 @@ function PrimitivesSpike() {
         title="对话框标题"
         testID="dialog"
       >
-        <Text style={{ fontSize: 14, fontWeight: '600', color: color('foreground') }}>对话框标题</Text>
-        <Text style={{ fontSize: 14, color: color('muted-foreground') }}>对话框正文，用来核对遮罩与卡片几何。</Text>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: token('foreground') }}>对话框标题</Text>
+        <Text style={{ fontSize: 14, color: token('muted-foreground') }}>对话框正文，用来核对遮罩与卡片几何。</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
           <Button variant="outline" onPress={() => dialogOpen.set(false)}>
             取消

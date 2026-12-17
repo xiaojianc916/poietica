@@ -1,7 +1,6 @@
 import {
   Button,
   ConfirmDialog,
-  color,
   Hint,
   hairline,
   Icon,
@@ -12,7 +11,7 @@ import {
   Spinner,
   ToggleRow,
 } from '@poietica/design-system/nsh'
-import { Clipboard, effect, openUrl, signal, Text, View } from 'nsh'
+import { Clipboard, effect, openUrl, signal, Text, token, View } from 'nsh'
 
 export interface WorkBuddyAccountView {
   readonly id: string
@@ -249,7 +248,7 @@ export function WorkBuddyPage(props: { readonly session: WorkBuddySession }) {
       <SettingsPage>
         {snapshot() === null ? (
           session.error() === null ? (
-            <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
               正在读取 WorkBuddy 账号…
             </Text>
           ) : (
@@ -344,7 +343,7 @@ function AccountsGroup(props: {
             paddingHorizontal: 14,
             fontSize: 12,
             lineHeight: 18,
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           还没有 WorkBuddy 账号。登录后，这里会显示套餐、积分和每日签到。
@@ -368,7 +367,7 @@ function AccountsGroup(props: {
         role="button"
         accessibilityLabel="添加 WorkBuddy 账号"
         onPress={props.busy() === null ? props.onAdd : undefined}
-        hoverStyle={{ backgroundColor: color('control-hover') }}
+        hoverStyle={{ backgroundColor: token('control-hover') }}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -376,12 +375,12 @@ function AccountsGroup(props: {
           paddingVertical: 11,
           paddingHorizontal: 14,
           borderTopWidth: hairline(),
-          borderTopColor: color('settings-divider'),
+          borderTopColor: token('settings-divider'),
           borderStyle: 'dashed',
         }}
       >
-        <Icon name="Plus" color={color('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>添加 WorkBuddy 账号</Text>
+        <Icon name="Plus" color={token('muted-foreground')} size={14} />
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>添加 WorkBuddy 账号</Text>
       </View>
     </SettingsGroup>
   )
@@ -402,7 +401,7 @@ function AccountCard(props: {
       testID={`workbuddy-account-${props.account.id}`}
       style={{
         borderTopWidth: hairline(),
-        borderTopColor: color('settings-divider'),
+        borderTopColor: token('settings-divider'),
         paddingVertical: 12,
         paddingHorizontal: 14,
         gap: 8,
@@ -441,15 +440,15 @@ function AccountCard(props: {
 
       <Credits account={props.account} />
       {checkinText === null ? null : (
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>{checkinText}</Text>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>{checkinText}</Text>
       )}
       {props.account.statusMessage !== null && props.account.status !== 'expired' ? (
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('destructive') }}>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('destructive') }}>
           {props.account.statusMessage}
         </Text>
       ) : null}
       {props.account.restReason === null ? null : (
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
           {props.account.restReason}
         </Text>
       )}
@@ -461,7 +460,7 @@ function AccountIdentity(props: { readonly account: WorkBuddyAccountView }) {
   const rest = restLabel(props.account)
   return (
     <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-      <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: color('foreground') }}>
+      <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: token('foreground') }}>
         {props.account.label}
       </Text>
       <Badge
@@ -494,9 +493,9 @@ function Credits(props: { readonly account: WorkBuddyAccountView }) {
   return (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>{usageLine(primary)}</Text>
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>{usageLine(primary)}</Text>
         {primary.runsOut === null ? null : (
-          <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
             {`${formatCredit(primary.runsOut)} 积分即将到期`}
           </Text>
         )}
@@ -506,13 +505,13 @@ function Credits(props: { readonly account: WorkBuddyAccountView }) {
         <View
           accessibilityLabel={`${primary.name} 剩余 ${String(Math.round(percent))}%`}
           role="progressbar"
-          style={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: color('card-divider') }}
+          style={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: token('card-divider') }}
         >
           <View
             style={{
               width: `${String(percent)}%` as unknown as number,
               height: 4,
-              backgroundColor: color('primary'),
+              backgroundColor: token('primary'),
             }}
           />
         </View>
@@ -546,7 +545,7 @@ function ProxyGroup(props: {
             fontSize: 12,
             lineHeight: 16,
             numberOfLines: 1,
-            color: color('muted-foreground'),
+            color: token('muted-foreground'),
           }}
         >
           {props.proxy.endpoint ?? '未启动'}
@@ -562,7 +561,7 @@ function ProxyGroup(props: {
         warning={conflict ? (props.proxy.providerMessage ?? undefined) : undefined}
         divided
       >
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
           {PROVIDER_TEXT[props.proxy.providerState]}
         </Text>
         {props.hasAccounts && props.proxy.enabled && props.proxy.providerState !== 'registered' ? (
@@ -599,7 +598,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
         left: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(0, 0, 0, 0.32)',
+        backgroundColor: token('scrim-strong'),
       }}
     >
       <View
@@ -609,14 +608,14 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
           padding: 18,
           borderRadius: 14,
           borderWidth: hairline(),
-          borderColor: color('settings-frame'),
-          backgroundColor: color('popover'),
+          borderColor: token('settings-frame'),
+          backgroundColor: token('popover'),
         }}
       >
-        <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: color('foreground') }}>
+        <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
           WorkBuddy 登录
         </Text>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
           {props.login.instructions}
         </Text>
         <View
@@ -624,20 +623,20 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
             paddingVertical: 8,
             paddingHorizontal: 10,
             borderRadius: 8,
-            backgroundColor: color('input-surface'),
+            backgroundColor: token('input-surface'),
             borderWidth: 1,
-            borderColor: color('input-border'),
+            borderColor: token('input-border'),
           }}
         >
-          <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 15, color: color('foreground') }}>
+          <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 15, color: token('foreground') }}>
             {props.login.url}
           </Text>
         </View>
         {props.login.state === 'waiting' ? (
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>等待浏览器完成授权…</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>等待浏览器完成授权…</Text>
         ) : null}
         {props.login.state === 'failed' ? (
-          <Text role="alert" style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}>
+          <Text role="alert" style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>
             {props.login.message ?? '登录失败'}
           </Text>
         ) : null}
@@ -649,7 +648,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
               void openUrl(props.login.url).catch(() => undefined)
             }}
           >
-            <Icon name="ExternalLink" color={color('foreground')} size={13} />
+            <Icon name="ExternalLink" color={token('foreground')} size={13} />
             <Text>在浏览器中打开</Text>
           </Button>
           <Button
@@ -665,7 +664,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
                 .catch(() => undefined)
             }}
           >
-            <Icon name={copied() ? 'Check' : 'Copy'} color={color('foreground')} size={13} />
+            <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={13} />
             <Text>{copied() ? '已复制' : '复制链接'}</Text>
           </Button>
           <Button variant="ghost" size="sm" onPress={props.onCancel}>
@@ -680,12 +679,12 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
 function Badge(props: { readonly text: string; readonly tone?: 'warning' | 'danger' }) {
   const fg =
     props.tone === 'danger'
-      ? color('destructive')
+      ? token('destructive')
       : props.tone === 'warning'
-        ? color('warning')
-        : color('muted-foreground')
+        ? token('warning')
+        : token('muted-foreground')
   return (
-    <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 999, backgroundColor: color('divider') }}>
+    <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 999, backgroundColor: token('divider') }}>
       <Text style={{ fontSize: 10, lineHeight: 14, fontWeight: '500', color: fg }}>{props.text}</Text>
     </View>
   )
@@ -707,13 +706,13 @@ function IconAction(props: {
   const active = (): boolean => props.active === true
   const hot = (): boolean => hovered() || focused()
   const ink = (): string => {
-    if (active()) return color('warning')
-    if (hot() && !disabled()) return props.tone === 'danger' ? color('destructive') : color('foreground')
-    return color('muted-foreground')
+    if (active()) return token('warning')
+    if (hot() && !disabled()) return props.tone === 'danger' ? token('destructive') : token('foreground')
+    return token('muted-foreground')
   }
   const background = (): string => {
     if (!hot() || disabled()) return 'transparent'
-    return props.tone === 'danger' ? color('destructive-soft') : color('accent')
+    return props.tone === 'danger' ? token('destructive-soft') : token('accent')
   }
   return (
     <View
@@ -750,7 +749,7 @@ function IconAction(props: {
 }
 
 function Muted(props: { readonly text: string }) {
-  return <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>{props.text}</Text>
+  return <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>{props.text}</Text>
 }
 
 function ErrorBar(props: { readonly text: string }) {
@@ -764,12 +763,12 @@ function ErrorBar(props: { readonly text: string }) {
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('destructive'),
+        borderColor: token('destructive'),
         borderRadius: 10,
       }}
     >
-      <Icon name="CircleAlert" color={color('destructive')} size={14} />
-      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: color('foreground') }}>{props.text}</Text>
+      <Icon name="CircleAlert" color={token('destructive')} size={14} />
+      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: token('foreground') }}>{props.text}</Text>
     </View>
   )
 }

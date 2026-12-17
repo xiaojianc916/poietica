@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { effect, Scroll, type Signal, signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
+import { effect, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
 const PANEL = 224
@@ -56,14 +56,14 @@ function ModelMenu(
       placement="top"
       align="end"
       offset={6}
+      popupClass="shadow-model-panel-lift dark:shadow-model-panel-lift-dark"
       popupStyle={{
         width: PANEL,
         padding: 4,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: color('cp-model-panel-edge'),
-        backgroundColor: color('menu'),
-        boxShadow: raw('cp-model-panel-lift'),
+        borderColor: token('cp-model-panel-edge'),
+        backgroundColor: token('menu'),
       }}
       trigger={
         <View
@@ -71,17 +71,17 @@ function ModelMenu(
           role="button"
           accessibilityLabel="模型与思考档位"
           accessibilityState={{ expanded: open(), disabled: props.pending() }}
-          hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-input-hover') }}
           style={{
-            height: points('cp-model-pill'),
+            height: token('cp-model-pill'),
             maxWidth: '100%',
             flexShrink: 0,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: points('cp-model-pill-gap'),
-            paddingHorizontal: points('cp-model-pill-pad'),
+            gap: token('cp-model-pill-gap'),
+            paddingHorizontal: token('cp-model-pill-pad'),
             borderRadius: 999,
-            backgroundColor: open() ? color('cp-input-hover') : 'transparent',
+            backgroundColor: open() ? token('cp-input-hover') : 'transparent',
           }}
         >
           {name() === undefined ? null : (
@@ -92,7 +92,7 @@ function ModelMenu(
                 fontSize: 14,
                 lineHeight: 19,
                 numberOfLines: 1,
-                color: color('cp-model-pill-ink'),
+                color: token('cp-model-pill-ink'),
               }}
             >
               {name()}
@@ -101,7 +101,7 @@ function ModelMenu(
           {band() === undefined ? null : (
             <Text
               testID="composer-model-band"
-              style={{ flexShrink: 0, fontSize: 14, lineHeight: 19, color: color('cp-model-pill-level-ink') }}
+              style={{ flexShrink: 0, fontSize: 14, lineHeight: 19, color: token('cp-model-pill-level-ink') }}
             >
               {band()}
             </Text>
@@ -162,7 +162,7 @@ function BandPane(props: {
         role={props.hasModel ? 'button' : undefined}
         accessibilityLabel={props.hasModel ? '切换模型' : undefined}
         onPress={props.hasModel ? props.onOpenModel : undefined}
-        hoverStyle={props.hasModel ? { backgroundColor: color('menu-hover') } : undefined}
+        hoverStyle={props.hasModel ? { backgroundColor: token('menu-hover') } : undefined}
         style={{
           alignSelf: 'center',
           alignItems: 'center',
@@ -173,13 +173,13 @@ function BandPane(props: {
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ fontSize: 15, lineHeight: 18, fontWeight: '600', color: color('cp-model-level-ink') }}>
+          <Text style={{ fontSize: 15, lineHeight: 18, fontWeight: '600', color: token('cp-model-level-ink') }}>
             {props.band}
           </Text>
-          {props.hasModel ? <Icon name="ChevronRight" color={color('cp-model-quiet-ink')} size={14} /> : null}
+          {props.hasModel ? <Icon name="ChevronRight" color={token('cp-model-quiet-ink')} size={14} /> : null}
         </View>
         {props.name === undefined ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 15, color: color('cp-model-name-ink') }}>{props.name}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 15, color: token('cp-model-name-ink') }}>{props.name}</Text>
         )}
       </View>
 
@@ -220,8 +220,7 @@ function Rail(props: {
         height: RAIL,
         alignSelf: 'center',
         borderRadius: 999,
-        backgroundColor: color('cp-model-rail-face'),
-        cursor: 'pointer',
+        backgroundColor: token('cp-model-rail-face'),
       }}
     >
       <View
@@ -232,7 +231,7 @@ function Rail(props: {
           bottom: 0,
           width: stopOffset(at, count),
           borderRadius: 999,
-          backgroundColor: color('cp-model-rail-fill'),
+          backgroundColor: token('cp-model-rail-fill'),
           transitionProperty: 'all',
           transitionDuration: 140,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -252,14 +251,14 @@ function Rail(props: {
               marginTop: -DOT / 2,
               borderRadius: 999,
               pointerEvents: 'none',
-              backgroundColor:
-                index() <= at ? 'rgb(255 255 255 / 30%)' : 'color-mix(in srgb, #c3c3c3 26%, transparent)',
+              backgroundColor: index() <= at ? token('model-rail-dot-on') : token('model-rail-dot-off'),
             }}
           />
         )}
       </Each>
 
       <View
+        class="shadow-model-thumb-lift dark:shadow-model-thumb-lift-dark"
         style={{
           position: 'absolute',
           top: '50%',
@@ -270,9 +269,8 @@ function Rail(props: {
           marginTop: -THUMB / 2,
           borderRadius: 999,
           borderWidth: 1,
-          borderColor: color('cp-model-thumb-edge'),
-          backgroundColor: color('cp-model-thumb-face'),
-          boxShadow: raw('cp-model-thumb-lift'),
+          borderColor: token('cp-model-thumb-edge'),
+          backgroundColor: token('cp-model-thumb-face'),
           transitionProperty: 'all',
           transitionDuration: 140,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -312,12 +310,12 @@ function ModelPane(props: {
               }}
             >
               <Text
-                style={{ flexShrink: 1, fontSize: 14, lineHeight: 19, numberOfLines: 1, color: color('foreground') }}
+                style={{ flexShrink: 1, fontSize: 14, lineHeight: 19, numberOfLines: 1, color: token('foreground') }}
               >
                 {choice().label}
               </Text>
               <View style={{ flex: 1 }} />
-              {choice().value === props.model.current ? <Icon name="Check" color={color('foreground')} /> : null}
+              {choice().value === props.model.current ? <Icon name="Check" color={token('foreground')} /> : null}
             </AppMenuItem>
           )}
         </Each>

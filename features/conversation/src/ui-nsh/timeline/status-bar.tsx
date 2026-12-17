@@ -1,16 +1,6 @@
-import {
-  AgentFace,
-  AppMenu,
-  AppMenuItem,
-  agentColor,
-  color,
-  FileTypeMark,
-  hairline,
-  Icon,
-  shadow,
-} from '@poietica/design-system/nsh'
+import { AgentFace, AppMenu, AppMenuItem, agentColor, FileTypeMark, hairline, Icon } from '@poietica/design-system/nsh'
 import type { SessionGoalView } from '@poietica/feature-composer/ui-nsh'
-import { effect, type JSX, Scroll, signal, Text, View } from 'nsh'
+import { effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
 import { Input, Popover } from 'nsh/base'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { faceStatusOf } from './delegate'
@@ -201,14 +191,14 @@ function ChipPopover(props: ChipPopoverProps) {
       align="center"
       offset={8}
       margin={12}
+      popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{
         width: CARD_WIDTH,
         padding: 0,
         borderWidth: hairline(),
-        borderColor: color('menu-border'),
+        borderColor: token('menu-border'),
         borderRadius: 12,
-        backgroundColor: color('menu'),
-        boxShadow: shadow('md'),
+        backgroundColor: token('menu'),
         overflow: 'hidden',
       }}
       trigger={
@@ -253,12 +243,11 @@ function ChipButton(props: {
         gap: 6,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: lit() ? color('input-border-hover') : color('input-border'),
+        borderColor: lit() ? token('input-border-hover') : token('input-border'),
         borderRadius: 999,
         backgroundColor: lit()
-          ? `color-mix(in srgb, ${color('input-surface')} 50%, transparent)`
-          : color('input-surface'),
-        cursor: 'pointer',
+          ? `color-mix(in srgb, ${token('input-surface')} 50%, transparent)`
+          : token('input-surface'),
       }}
     >
       {props.children()}
@@ -267,7 +256,7 @@ function ChipButton(props: {
 }
 
 function chipLabelStyle(): { readonly fontSize: number; readonly lineHeight: number; readonly color: string } {
-  return { fontSize: 14, lineHeight: 14, color: color('cp-timeline-body-ink') }
+  return { fontSize: 14, lineHeight: 14, color: token('cp-timeline-body-ink') }
 }
 
 function addedStyle(size = 14) {
@@ -276,7 +265,7 @@ function addedStyle(size = 14) {
     fontSize: size,
     lineHeight: size,
     fontVariant: 'tabular-nums' as const,
-    color: color('cp-diff-added-text'),
+    color: token('cp-diff-added-text'),
   }
 }
 
@@ -286,7 +275,7 @@ function removedStyle(size = 14) {
     fontSize: size,
     lineHeight: size,
     fontVariant: 'tabular-nums' as const,
-    color: color('cp-diff-removed-text'),
+    color: token('cp-diff-removed-text'),
   }
 }
 
@@ -299,7 +288,7 @@ function TodoStatusChip(props: { readonly chip: () => TodosChip; readonly todos:
       accessibilityLabel={() => `${label()} ${props.chip().done}/${props.chip().total} 项待办`}
       face={() => (
         <>
-          <Icon name="ListChecks" color={color('cp-timeline-body-ink')} />
+          <Icon name="ListChecks" color={token('cp-timeline-body-ink')} />
           <Text style={chipLabelStyle()}>
             {label()} {props.chip().done}/{props.chip().total}
           </Text>
@@ -326,17 +315,17 @@ function TodoLine(props: { readonly todo: () => TodoItemJSON }) {
   const status = (): TodoItemJSON['status'] => props.todo().status
   const ink = (): string =>
     status() === 'done'
-      ? color('cp-placeholder')
+      ? token('cp-placeholder')
       : status() === 'in_progress'
-        ? color('cp-timeline-body-ink')
-        : color('cp-ink-subtle')
+        ? token('cp-timeline-body-ink')
+        : token('cp-ink-subtle')
   const glyph = (): 'CheckCircle2' | 'ArrowRight' | 'Circle' =>
     status() === 'done' ? 'CheckCircle2' : status() === 'in_progress' ? 'ArrowRight' : 'Circle'
   const glyphInk = (): string =>
     status() === 'done'
-      ? color('cp-diff-added-text')
+      ? token('cp-diff-added-text')
       : status() === 'in_progress'
-        ? color('cp-timeline-body-ink')
+        ? token('cp-timeline-body-ink')
         : ink()
   return (
     <View
@@ -384,7 +373,7 @@ function RunningStatusChip(props: {
           {props.chip().agents.length > 0 ? (
             <AgentAvatars agents={() => props.chip().agents} />
           ) : (
-            <Icon name="Activity" color={color('cp-timeline-body-ink')} />
+            <Icon name="Activity" color={token('cp-timeline-body-ink')} />
           )}
           <Text style={chipLabelStyle()}>{props.chip().count} 运行中</Text>
         </>
@@ -476,7 +465,7 @@ function AgentAvatars(props: { readonly agents: () => readonly AgentRow[] }) {
               justifyContent: 'center',
               overflow: 'hidden',
               borderWidth: hairline(),
-              borderColor: color('input-surface'),
+              borderColor: token('input-surface'),
               borderRadius: 999,
               marginLeft: index() === 0 ? 0 : -6,
             }}
@@ -515,14 +504,13 @@ function AgentCardRow(props: {
       focusable={openable()}
       accessibilityLabel={openable() ? `打开子代理 ${agent().title}` : undefined}
       onPress={open}
-      hoverStyle={openable() ? { backgroundColor: color('menu-hover') } : undefined}
+      hoverStyle={openable() ? { backgroundColor: token('menu-hover') } : undefined}
       style={{
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: 12,
         padding: 8,
         borderRadius: 10,
-        cursor: openable() ? 'pointer' : 'auto',
       }}
     >
       <View
@@ -550,13 +538,13 @@ function AgentCardRow(props: {
             fontWeight: '600',
             lineHeight: 21.6,
             numberOfLines: 1,
-            color: color('cp-timeline-body-ink'),
+            color: token('cp-timeline-body-ink'),
           }}
         >
           {agent().title}
         </Text>
         {agent().type === undefined ? null : (
-          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: color('cp-ink-subtle') }}>
+          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('cp-ink-subtle') }}>
             {agent().type}
           </Text>
         )}
@@ -565,7 +553,7 @@ function AgentCardRow(props: {
             fontSize: 13,
             lineHeight: 18.2,
             fontVariant: 'tabular-nums',
-            color: color('cp-ink-subtle'),
+            color: token('cp-ink-subtle'),
           }}
         >
           {cardMetaOf(agent(), props.now?.())}
@@ -601,10 +589,10 @@ function BackgroundTaskCardRow(props: {
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 10,
-          backgroundColor: color('cp-tile-face'),
+          backgroundColor: token('cp-tile-face'),
         }}
       >
-        <Icon name="SquareTerminal" size={18} color={color('cp-ink')} />
+        <Icon name="SquareTerminal" size={18} color={token('cp-ink')} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text
@@ -613,12 +601,12 @@ function BackgroundTaskCardRow(props: {
             fontWeight: '600',
             lineHeight: 21.6,
             numberOfLines: 1,
-            color: color('cp-timeline-body-ink'),
+            color: token('cp-timeline-body-ink'),
           }}
         >
           {props.task().description}
         </Text>
-        <Text style={{ fontSize: 13, lineHeight: 18.2, fontVariant: 'tabular-nums', color: color('cp-ink-subtle') }}>
+        <Text style={{ fontSize: 13, lineHeight: 18.2, fontVariant: 'tabular-nums', color: token('cp-ink-subtle') }}>
           {meta()}
         </Text>
       </View>
@@ -628,7 +616,7 @@ function BackgroundTaskCardRow(props: {
           role="button"
           accessibilityLabel={`停止「${props.task().description}」`}
           onPress={props.onStop}
-          hoverStyle={{ backgroundColor: color('menu-hover') }}
+          hoverStyle={{ backgroundColor: token('menu-hover') }}
           style={{
             width: 24,
             height: 24,
@@ -638,7 +626,7 @@ function BackgroundTaskCardRow(props: {
             borderRadius: 999,
           }}
         >
-          <Icon name="Square" size={14} color={color('cp-ink-subtle')} />
+          <Icon name="Square" size={14} color={token('cp-ink-subtle')} />
         </View>
       )}
     </View>
@@ -646,7 +634,7 @@ function BackgroundTaskCardRow(props: {
 }
 
 function agentFaceColor(type: string | undefined): string {
-  return type === undefined ? color('cp-ink-subtle') : agentColor(type)
+  return type === undefined ? token('cp-ink-subtle') : agentColor(type)
 }
 
 function cardMetaOf(agent: AgentRow, now: number | undefined): string {
@@ -698,7 +686,7 @@ function GitStatusChip(props: {
       accessibilityLabel={() => `${label()}，新增 ${props.chip().added} 行，删除 ${props.chip().removed} 行`}
       face={() => (
         <>
-          <Icon name="FileDiff" color={color('cp-timeline-body-ink')} />
+          <Icon name="FileDiff" color={token('cp-timeline-body-ink')} />
           <Text style={chipLabelStyle()}>{label()}</Text>
           <Text style={addedStyle()}>+{props.chip().added}</Text>
           <Text style={removedStyle()}>-{props.chip().removed}</Text>
@@ -774,7 +762,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
               paddingBottom: 6,
             }}
           >
-            <Text style={{ fontSize: 14, lineHeight: 19.6, color: color('cp-ink-subtle') }}>最近一次文件修改</Text>
+            <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink-subtle') }}>最近一次文件修改</Text>
             <View
               testID="git-card-open-review"
               role="button"
@@ -782,13 +770,13 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
               onPress={openReview}
               onMouseEnter={() => reviewHover.set(true)}
               onMouseLeave={() => reviewHover.set(false)}
-              style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 2, cursor: 'pointer' }}
+              style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 2 }}
             >
               <Text
                 style={{
                   fontSize: 14,
                   lineHeight: 19.6,
-                  color: reviewHover() ? color('cp-ink-subtle') : color('cp-timeline-body-ink'),
+                  color: reviewHover() ? token('cp-ink-subtle') : token('cp-timeline-body-ink'),
                 }}
               >
                 查看全部变更
@@ -796,7 +784,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
               <Icon
                 name="ChevronRight"
                 size={14}
-                color={reviewHover() ? color('cp-ink-subtle') : color('cp-timeline-body-ink')}
+                color={reviewHover() ? token('cp-ink-subtle') : token('cp-timeline-body-ink')}
               />
             </View>
           </View>
@@ -813,7 +801,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
               </Each>
             </View>
           </Scroll>
-          <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: color('menu-border') }} />
+          <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: token('menu-border') }} />
         </>
       )}
       <View style={{ gap: 2, paddingTop: 4, paddingBottom: 8, paddingHorizontal: 8 }}>
@@ -829,14 +817,14 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           }}
         >
           <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="FolderGit2" size={20} color={color('cp-ink-subtle')} />
+            <Icon name="FolderGit2" size={20} color={token('cp-ink-subtle')} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={{ fontSize: 14, lineHeight: 19.6, color: color('cp-ink') }}>
+            <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>
               Git · {props.workspaceName?.() ?? '工作区'}
             </Text>
             {props.workspacePath?.() === undefined || props.workspacePath?.() === null ? null : (
-              <Text style={{ fontSize: 13, lineHeight: 18.2, numberOfLines: 1, color: color('cp-ink-subtle') }}>
+              <Text style={{ fontSize: 13, lineHeight: 18.2, numberOfLines: 1, color: token('cp-ink-subtle') }}>
                 {props.workspacePath?.() ?? ''}
               </Text>
             )}
@@ -863,8 +851,8 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             paddingHorizontal: 8,
           }}
         >
-          <Icon name="FileDiff" size={16} color={color('cp-ink-subtle')} />
-          <Text style={{ fontSize: 14, lineHeight: 19.6, color: color('cp-ink') }}>待同步</Text>
+          <Icon name="FileDiff" size={16} color={token('cp-ink-subtle')} />
+          <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>待同步</Text>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
             <SyncStat status={status} />
           </View>
@@ -875,7 +863,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           role="button"
           accessibilityLabel="提交并推送"
           onPress={() => props.onCommitView()}
-          hoverStyle={{ backgroundColor: color('menu-hover') }}
+          hoverStyle={{ backgroundColor: token('menu-hover') }}
           style={{
             minHeight: 36,
             flexDirection: 'row',
@@ -885,11 +873,10 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             paddingBottom: 4,
             paddingHorizontal: 8,
             borderRadius: 8,
-            cursor: 'pointer',
           }}
         >
-          <Icon name="Upload" size={16} color={color('cp-ink-subtle')} />
-          <Text style={{ fontSize: 14, lineHeight: 19.6, color: color('cp-ink') }}>提交并推送</Text>
+          <Icon name="Upload" size={16} color={token('cp-ink-subtle')} />
+          <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>提交并推送</Text>
         </View>
       </View>
     </View>
@@ -911,7 +898,7 @@ function GitFileRow(props: {
       focusable={props.openable}
       accessibilityLabel={props.openable ? `打开 ${path()} 的改动` : undefined}
       onPress={props.onOpen}
-      hoverStyle={props.openable ? { backgroundColor: color('menu-hover') } : undefined}
+      hoverStyle={props.openable ? { backgroundColor: token('menu-hover') } : undefined}
       style={{
         minHeight: 32,
         flexDirection: 'row',
@@ -921,7 +908,6 @@ function GitFileRow(props: {
         paddingBottom: 4,
         paddingHorizontal: 8,
         borderRadius: 8,
-        cursor: props.openable ? 'pointer' : 'auto',
       }}
     >
       <FileTypeMark name={path()} size={16} />
@@ -933,7 +919,7 @@ function GitFileRow(props: {
             fontSize: 14,
             lineHeight: 19.6,
             numberOfLines: 1,
-            color: color('cp-timeline-body-ink'),
+            color: token('cp-timeline-body-ink'),
           }}
         >
           {name()}
@@ -946,7 +932,7 @@ function GitFileRow(props: {
               fontSize: 13,
               lineHeight: 18.2,
               numberOfLines: 1,
-              color: color('cp-ink-subtle'),
+              color: token('cp-ink-subtle'),
             }}
           >
             {directory()}
@@ -966,7 +952,7 @@ function SyncStat(props: { readonly status: () => StatusGitStatus | undefined })
   const upstream = () => props.status()?.upstream ?? null
   if (props.status() === undefined) return null
   return stat() === null ? (
-    <Text style={{ fontSize: 13, lineHeight: 18.2, color: color('cp-placeholder') }}>
+    <Text style={{ fontSize: 13, lineHeight: 18.2, color: token('cp-placeholder') }}>
       {upstream() === null ? '未设置上游' : '没有可比较的提交'}
     </Text>
   ) : (
@@ -1022,7 +1008,7 @@ function GitBranchRow(props: {
           testID="git-card-branch"
           role="button"
           accessibilityLabel="切换分支"
-          hoverStyle={interactive ? { backgroundColor: color('menu-hover') } : undefined}
+          hoverStyle={interactive ? { backgroundColor: token('menu-hover') } : undefined}
           style={{
             width: '100%',
             minHeight: 36,
@@ -1033,14 +1019,13 @@ function GitBranchRow(props: {
             paddingBottom: 4,
             paddingHorizontal: 8,
             borderRadius: 8,
-            cursor: interactive ? 'pointer' : 'default',
           }}
         >
-          <Icon name="GitBranch" size={16} color={color('cp-ink-subtle')} />
-          <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: color('cp-ink') }}>
+          <Icon name="GitBranch" size={16} color={token('cp-ink-subtle')} />
+          <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('cp-ink') }}>
             {label()}
           </Text>
-          {interactive ? <Icon name="ChevronDown" size={14} color={color('cp-ink-subtle')} /> : null}
+          {interactive ? <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} /> : null}
         </View>
       }
     >
@@ -1090,10 +1075,10 @@ function GitBranchMenuBody(props: {
           paddingBottom: 8,
           paddingHorizontal: 4,
           borderBottomWidth: hairline(),
-          borderBottomColor: color('cp-picker-rule'),
+          borderBottomColor: token('cp-picker-rule'),
         }}
       >
-        <Icon name="Search" color={color('cp-ink-subtle')} />
+        <Icon name="Search" color={token('cp-ink-subtle')} />
         <Input
           testID="git-card-branch-search"
           accessibilityLabel="搜索或新建分支"
@@ -1105,7 +1090,7 @@ function GitBranchMenuBody(props: {
             minWidth: 0,
             fontSize: 13,
             lineHeight: 19.5,
-            color: color('cp-ink'),
+            color: token('cp-ink'),
             backgroundColor: 'transparent',
           }}
         />
@@ -1119,20 +1104,20 @@ function GitBranchMenuBody(props: {
                 disabled={props.busy()}
                 onSelect={() => props.onSwitch(name())}
               >
-                <Icon name="GitBranch" color={color('cp-ink-muted')} />
+                <Icon name="GitBranch" color={token('cp-ink-muted')} />
                 <Text
                   style={{
                     flexShrink: 1,
                     fontSize: 13,
                     lineHeight: 19.5,
                     numberOfLines: 1,
-                    color: color('foreground'),
+                    color: token('foreground'),
                   }}
                 >
                   {name()}
                 </Text>
                 <View style={{ flex: 1 }} />
-                {name() === props.current() ? <Icon name="Check" color={color('foreground')} /> : null}
+                {name() === props.current() ? <Icon name="Check" color={token('foreground')} /> : null}
               </AppMenuItem>
             )}
           </Each>
@@ -1144,7 +1129,7 @@ function GitBranchMenuBody(props: {
                 paddingHorizontal: 8,
                 fontSize: 12,
                 lineHeight: 18,
-                color: color('cp-ink-subtle'),
+                color: token('cp-ink-subtle'),
               }}
             >
               没有匹配的分支。
@@ -1152,14 +1137,14 @@ function GitBranchMenuBody(props: {
           ) : null}
         </View>
       </Scroll>
-      <View style={{ height: hairline(), marginTop: 4, marginBottom: 6, backgroundColor: color('menu-border') }} />
+      <View style={{ height: hairline(), marginTop: 4, marginBottom: 6, backgroundColor: token('menu-border') }} />
       <AppMenuItem
         testID="git-branch-create"
         disabled={!props.creatable() || props.busy()}
         onSelect={() => props.onCreate(props.draft())}
       >
-        <Icon name="Plus" color={color('cp-ink-muted')} />
-        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: color('foreground') }}>
+        <Icon name="Plus" color={token('cp-ink-muted')} />
+        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>
           {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
         </Text>
       </AppMenuItem>
@@ -1205,11 +1190,11 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
-          <Icon name="GitBranch" size={16} color={color('cp-ink-subtle')} />
-          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: color('cp-ink') }}>
+          <Icon name="GitBranch" size={16} color={token('cp-ink-subtle')} />
+          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('cp-ink') }}>
             {status()?.branch ?? '分离 HEAD'}
           </Text>
-          <Icon name="ChevronDown" size={14} color={color('cp-ink-subtle')} />
+          <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} />
         </View>
         <View style={{ flexShrink: 0, flexDirection: 'row', gap: 8 }}>
           <Text style={addedStyle(13)}>+{grouped(status()?.added ?? 0)}</Text>
@@ -1236,9 +1221,9 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             backgroundColor: 'transparent',
             fontSize: 14,
             lineHeight: 22.4,
-            color: color('cp-ink'),
-            placeholderColor: color('cp-placeholder'),
-            caretColor: color('cp-ink'),
+            color: token('cp-ink'),
+            placeholderColor: token('cp-placeholder'),
+            caretColor: token('cp-ink'),
           }}
         />
         <View
@@ -1246,7 +1231,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
           role="button"
           accessibilityLabel="自动生成提交信息"
           onPress={() => draft.set(`更新 ${files().length} 个文件`)}
-          hoverStyle={{ backgroundColor: color('menu-hover') }}
+          hoverStyle={{ backgroundColor: token('menu-hover') }}
           style={{
             position: 'absolute',
             top: 6,
@@ -1256,10 +1241,9 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 999,
-            cursor: 'pointer',
           }}
         >
-          <Icon name="Sparkles" size={16} color={color('cp-ink-subtle')} />
+          <Icon name="Sparkles" size={16} color={token('cp-ink-subtle')} />
         </View>
       </View>
 
@@ -1275,7 +1259,6 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
           gap: 8,
           paddingTop: 8,
           paddingBottom: 8,
-          cursor: 'default',
         }}
       >
         <View
@@ -1286,14 +1269,14 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: hairline(),
-            borderColor: stageAll() ? color('cp-ink') : `color-mix(in srgb, ${color('cp-ink')} 30%, transparent)`,
+            borderColor: stageAll() ? token('cp-ink') : `color-mix(in srgb, ${token('cp-ink')} 30%, transparent)`,
             borderRadius: 999,
-            backgroundColor: stageAll() ? color('cp-ink') : 'transparent',
+            backgroundColor: stageAll() ? token('cp-ink') : 'transparent',
           }}
         >
-          {stageAll() ? <Icon name="Check" size={11} color={color('cp-ground')} /> : null}
+          {stageAll() ? <Icon name="Check" size={11} color={token('cp-ground')} /> : null}
         </View>
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18.2, color: color('cp-ink') }}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18.2, color: token('cp-ink') }}>
           包含未暂存的更改
         </Text>
         <Text
@@ -1302,14 +1285,14 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             fontSize: 13,
             lineHeight: 18.2,
             fontVariant: 'tabular-nums',
-            color: color('cp-ink-subtle'),
+            color: token('cp-ink-subtle'),
           }}
         >
           {files().length} 个文件
         </Text>
       </View>
 
-      <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: color('menu-border') }} />
+      <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: token('menu-border') }} />
 
       <CommitActionRow
         testID="git-commit-submit"
@@ -1354,7 +1337,7 @@ function CommitActionRow(props: {
       onPress={() => {
         if (!props.disabled) props.onPress()
       }}
-      hoverStyle={props.disabled ? undefined : { backgroundColor: color('menu-hover') }}
+      hoverStyle={props.disabled ? undefined : { backgroundColor: token('menu-hover') }}
       style={{
         minHeight: 36,
         flexDirection: 'row',
@@ -1365,13 +1348,12 @@ function CommitActionRow(props: {
         paddingHorizontal: 8,
         borderRadius: 8,
         opacity: props.disabled ? 0.5 : 1,
-        cursor: props.disabled ? 'default' : 'pointer',
       }}
     >
-      <Icon name={props.icon} size={16} color={color('cp-ink-subtle')} />
-      <Text style={{ flex: 1, fontSize: 14, lineHeight: 19.6, color: color('cp-ink') }}>{props.label}</Text>
+      <Icon name={props.icon} size={16} color={token('cp-ink-subtle')} />
+      <Text style={{ flex: 1, fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>{props.label}</Text>
       {props.kbd === undefined ? null : (
-        <Text style={{ fontSize: 11, lineHeight: 14, color: color('cp-ink-subtle') }}>{props.kbd}</Text>
+        <Text style={{ fontSize: 11, lineHeight: 14, color: token('cp-ink-subtle') }}>{props.kbd}</Text>
       )}
     </View>
   )

@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, color, hairline, Icon, shadow } from '@poietica/design-system/nsh'
-import { effect, Scroll, type ScrollRef, signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, hairline, Icon } from '@poietica/design-system/nsh'
+import { effect, Scroll, type ScrollRef, signal, Text, token, View } from 'nsh'
 import { Input, Popover } from 'nsh/base'
 import {
   DEFAULT_SCHEDULE,
@@ -60,7 +60,7 @@ const ROW = 28
 const COLUMN_MAX = 208
 
 function accentSoft(): string {
-  return `color-mix(in srgb, ${color('sidebar-accent')} 60%, transparent)`
+  return `color-mix(in srgb, ${token('sidebar-accent')} 60%, transparent)`
 }
 
 interface ChipOption {
@@ -93,7 +93,7 @@ function ChipMenu(props: {
           role="button"
           accessibilityLabel={props.label}
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             height: 28,
             flexDirection: 'row',
@@ -102,13 +102,13 @@ function ChipMenu(props: {
             paddingLeft: 10,
             paddingRight: 6,
             borderRadius: 999,
-            backgroundColor: open() ? color('sidebar-accent') : accentSoft(),
+            backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('foreground') }}>
             {current()}
           </Text>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
         </View>
       }
     >
@@ -127,7 +127,7 @@ function ChipMenu(props: {
                 flex: 1,
                 fontSize: 12,
                 lineHeight: 16,
-                color: color('foreground'),
+                color: token('foreground'),
                 ...(props.tabular === true ? { fontVariant: ['tabular-nums'] } : {}),
               }}
             >
@@ -167,7 +167,7 @@ function TimeColumn(props: {
             <AppMenuItem
               closeOnSelect={false}
               checked={option() === props.selected()}
-              checkedStyle={{ backgroundColor: color('popup-highlight') }}
+              checkedStyle={{ backgroundColor: token('popup-highlight') }}
               testID={props.testIDPrefix === undefined ? undefined : `${props.testIDPrefix}-${option()}`}
               onSelect={() => props.onPick(option())}
               style={{ minHeight: ROW, justifyContent: 'center', paddingHorizontal: 0, borderRadius: 4 }}
@@ -180,7 +180,7 @@ function TimeColumn(props: {
                   lineHeight: 16,
                   fontVariant: ['tabular-nums'],
                   fontWeight: option() === props.selected() ? '500' : '400',
-                  color: color('foreground'),
+                  color: token('foreground'),
                 }}
               >
                 {option()}
@@ -217,7 +217,7 @@ function TimePicker(props: {
           role="button"
           accessibilityLabel={props.accessibilityLabel ?? '运行时间'}
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             height: 28,
             flexDirection: 'row',
@@ -226,13 +226,13 @@ function TimePicker(props: {
             paddingLeft: 10,
             paddingRight: 6,
             borderRadius: 999,
-            backgroundColor: open() ? color('sidebar-accent') : accentSoft(),
+            backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'], color: color('foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'], color: token('foreground') }}>
             {props.time()}
           </Text>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
         </View>
       }
     >
@@ -244,7 +244,7 @@ function TimePicker(props: {
           testIDPrefix={`${testID}-hour`}
           onPick={(hour) => props.onChange(`${hour}:${minutes()}`)}
         />
-        <View style={{ width: 1, flexShrink: 0, backgroundColor: color('divider') }} />
+        <View style={{ width: 1, flexShrink: 0, backgroundColor: token('divider') }} />
         <TimeColumn
           label="分钟"
           options={MINUTES}
@@ -282,7 +282,7 @@ function WeekdayPicker(props: {
           role="button"
           accessibilityLabel="星期"
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             height: 28,
             maxWidth: 176,
@@ -292,13 +292,13 @@ function WeekdayPicker(props: {
             paddingLeft: 10,
             paddingRight: 6,
             borderRadius: 999,
-            backgroundColor: open() ? color('sidebar-accent') : accentSoft(),
+            backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
           }}
         >
-          <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('foreground') }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('foreground') }}>
             {label()}
           </Text>
-          <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+          <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
         </View>
       }
     >
@@ -315,7 +315,7 @@ function WeekdayPicker(props: {
                 props.onChange(WEEKDAY_ORDER.filter((value) => next.includes(value)))
               }}
             >
-              <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+              <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
                 {WEEKDAY_LABELS[day()]}
               </Text>
             </AppMenuItem>
@@ -347,7 +347,7 @@ function ScheduleMenu(props: {
             role="button"
             accessibilityLabel="添加计划"
             accessibilityState={{ expanded: open() }}
-            hoverStyle={{ backgroundColor: color('popup-highlight') }}
+            hoverStyle={{ backgroundColor: token('popup-highlight') }}
             style={{
               height: 44,
               width: '100%',
@@ -356,13 +356,13 @@ function ScheduleMenu(props: {
               gap: 8,
               paddingHorizontal: 16,
               borderWidth: 1,
-              borderColor: color('divider'),
+              borderColor: token('divider'),
               borderRadius: 12,
-              backgroundColor: color('popover'),
+              backgroundColor: token('popover'),
             }}
           >
-            <Icon name="Plus" color={color('muted-foreground')} />
-            <Text style={{ fontSize: 14, lineHeight: 20, color: color('muted-foreground') }}>添加计划</Text>
+            <Icon name="Plus" color={token('muted-foreground')} />
+            <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>添加计划</Text>
           </View>
         ) : (
           <View
@@ -370,7 +370,7 @@ function ScheduleMenu(props: {
             role="button"
             accessibilityLabel="计划频率"
             accessibilityState={{ expanded: open() }}
-            hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+            hoverStyle={{ backgroundColor: token('sidebar-accent') }}
             style={{
               height: 28,
               flexDirection: 'row',
@@ -379,13 +379,13 @@ function ScheduleMenu(props: {
               paddingLeft: 12,
               paddingRight: 8,
               borderRadius: 999,
-              backgroundColor: open() ? color('sidebar-accent') : accentSoft(),
+              backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
             }}
           >
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
               {LABELS[props.selected() ?? 'daily']}
             </Text>
-            <Icon name="ChevronDown" color={color('muted-foreground')} size={14} />
+            <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
           </View>
         )
       }
@@ -399,7 +399,7 @@ function ScheduleMenu(props: {
               props.onPick(kind())
             }}
           >
-            <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: color('foreground') }}>{LABELS[kind()]}</Text>
+            <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>{LABELS[kind()]}</Text>
           </AppMenuItem>
         )}
       </Each>
@@ -423,9 +423,9 @@ function RowShell(props: {
         gap: 4,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: color('divider'),
+        borderColor: token('divider'),
         borderRadius: 12,
-        backgroundColor: color('popover'),
+        backgroundColor: token('popover'),
         paddingVertical: 4,
         paddingLeft: 7,
         paddingRight: 8,
@@ -438,11 +438,11 @@ function RowShell(props: {
         testID="automation-schedule-clear"
         role="button"
         accessibilityLabel="移除计划"
-        hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+        hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         onPress={props.onClear}
         style={{ padding: 6, borderRadius: 8 }}
       >
-        <Icon name="X" color={color('muted-foreground')} size={16} />
+        <Icon name="X" color={token('muted-foreground')} size={16} />
       </View>
     </View>
   )
@@ -512,7 +512,7 @@ function IntervalRow(props: {
 }) {
   return (
     <RowShell selected={() => 'interval'} onPick={props.onPick} onClear={props.onClear}>
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>每</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>每</Text>
       <Input
         accessibilityLabel="间隔"
         value={String(props.rule().interval)}
@@ -532,7 +532,7 @@ function IntervalRow(props: {
           fontVariant: ['tabular-nums'],
           borderRadius: 999,
           backgroundColor: accentSoft(),
-          color: color('foreground'),
+          color: token('foreground'),
         }}
       />
       <ChipMenu
@@ -568,7 +568,7 @@ function IntervalRow(props: {
       ) : null}
       {props.rule().unit === 'minute' ? null : (
         <>
-          <Text style={{ paddingHorizontal: 2, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>
+          <Text style={{ paddingHorizontal: 2, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
             于
           </Text>
           {props.rule().unit === 'hourly' ? (
@@ -587,7 +587,7 @@ function IntervalRow(props: {
             />
           )}
           {props.rule().unit === 'hourly' ? null : (
-            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
               {formatGmtOffset()}
             </Text>
           )}
@@ -600,7 +600,7 @@ function IntervalRow(props: {
           fontSize: 12,
           lineHeight: 16,
           numberOfLines: 1,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {describeRule(props.rule())}
@@ -670,12 +670,12 @@ function OnceCalendar(props: {
           focusable
           accessibilityLabel="上个月"
           onPress={() => shiftMonth(-1)}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 }}
         >
-          <Icon name="ChevronLeft" color={color('muted-foreground')} size={14} />
+          <Icon name="ChevronLeft" color={token('muted-foreground')} size={14} />
         </View>
-        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '550', color: color('foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '550', color: token('foreground') }}>
           {`${String(props.view().year)}年${String(props.view().month + 1)}月`}
         </Text>
         <View
@@ -684,16 +684,16 @@ function OnceCalendar(props: {
           focusable
           accessibilityLabel="下个月"
           onPress={() => shiftMonth(1)}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 }}
         >
-          <Icon name="ChevronRight" color={color('muted-foreground')} size={14} />
+          <Icon name="ChevronRight" color={token('muted-foreground')} size={14} />
         </View>
       </View>
       <View style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', justifyItems: 'center' }}>
         <Each of={WEEK_HEADERS} key="index">
           {(label) => (
-            <Text style={{ height: 18, fontSize: 11, lineHeight: 18, color: color('muted-foreground') }}>
+            <Text style={{ height: 18, fontSize: 11, lineHeight: 18, color: token('muted-foreground') }}>
               {label()}
             </Text>
           )}
@@ -712,7 +712,7 @@ function OnceCalendar(props: {
                 accessibilityLabel={`${String(props.view().year)}年${String(props.view().month + 1)}月${String(day())}日`}
                 accessibilityState={{ selected: day() === selectedDay() }}
                 onPress={() => props.onPickDay(day())}
-                hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+                hoverStyle={{ backgroundColor: token('sidebar-accent') }}
                 style={{
                   width: 32,
                   height: 28,
@@ -721,9 +721,9 @@ function OnceCalendar(props: {
                   borderRadius: 6,
                   backgroundColor:
                     day() === selectedDay()
-                      ? color('primary')
+                      ? token('primary')
                       : isToday(day())
-                        ? color('sidebar-accent')
+                        ? token('sidebar-accent')
                         : 'transparent',
                 }}
               >
@@ -732,7 +732,7 @@ function OnceCalendar(props: {
                     fontSize: 12,
                     lineHeight: 16,
                     fontVariant: ['tabular-nums'],
-                    color: day() === selectedDay() ? color('primary-foreground') : color('foreground'),
+                    color: day() === selectedDay() ? token('primary-foreground') : token('foreground'),
                   }}
                 >
                   {String(day())}
@@ -780,14 +780,14 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
       align="start"
       offset={4}
       margin={12}
+      popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{
         width: 252,
         padding: 10,
         borderWidth: hairline(),
-        borderColor: color('divider'),
+        borderColor: token('divider'),
         borderRadius: 12,
-        backgroundColor: color('popover'),
-        boxShadow: shadow('md'),
+        backgroundColor: token('popover'),
       }}
       trigger={
         <View
@@ -796,7 +796,7 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
           focusable
           accessibilityLabel="运行时间"
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('sidebar-accent') }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             height: 28,
             flexDirection: 'row',
@@ -805,13 +805,13 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
             paddingLeft: 10,
             paddingRight: 8,
             borderRadius: 999,
-            backgroundColor: open() ? color('sidebar-accent') : accentSoft(),
+            backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'], color: color('foreground') }}>
+          <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'], color: token('foreground') }}>
             {localInputOf(props.at())}
           </Text>
-          <Icon name="CalendarDays" color={color('muted-foreground')} size={14} />
+          <Icon name="CalendarDays" color={token('muted-foreground')} size={14} />
         </View>
       }
     >
@@ -825,10 +825,10 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
             gap: 8,
             paddingTop: 8,
             borderTopWidth: hairline(),
-            borderTopColor: color('divider'),
+            borderTopColor: token('divider'),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>时刻</Text>
+          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>时刻</Text>
           <TimePicker
             time={time}
             onChange={pickTime}
@@ -937,7 +937,7 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
                     fontFamily: 'Consolas, "SFMono-Regular", Menlo, monospace',
                     borderRadius: 999,
                     backgroundColor: accentSoft(),
-                    color: color('foreground'),
+                    color: token('foreground'),
                   }}
                 />
               )}
@@ -962,7 +962,7 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
         {() => (
           <Text
             testID="automation-schedule-feedback"
-            style={{ fontSize: 12, lineHeight: 16, color: color('destructive') }}
+            style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}
           >
             {feedback() ?? ''}
           </Text>
@@ -999,7 +999,7 @@ function PeriodicDetail(props: {
           onPick={(day) => cronOf(scheduleFor('monthly', props.time(), props.weekdays(), Number(day)))}
         />
       ) : null}
-      <Text style={{ paddingHorizontal: 2, fontSize: 12, lineHeight: 16, color: color('muted-foreground') }}>于</Text>
+      <Text style={{ paddingHorizontal: 2, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>于</Text>
       {current() === 'hourly' ? (
         <ChipMenu
           label="分钟"
@@ -1025,7 +1025,7 @@ function PeriodicDetail(props: {
         />
       )}
       {current() === 'hourly' ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: color('muted-foreground') }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
           {formatGmtOffset()}
         </Text>
       )}
@@ -1036,7 +1036,7 @@ function PeriodicDetail(props: {
           fontSize: 12,
           lineHeight: 16,
           numberOfLines: 1,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {describeSchedule(props.cron())}

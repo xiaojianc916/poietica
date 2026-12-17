@@ -1,7 +1,7 @@
 import type { JSX, StyleProp, ViewStyle } from 'nsh'
-import { Button as BaseButton } from 'nsh/base'
+import { split } from 'nsh'
+import { Button as BaseButton, type ButtonProps as BaseButtonProps } from 'nsh/base'
 import { cn } from './cn'
-import { shadow } from './theme'
 
 export type ButtonVariant = 'default' | 'destructive' | 'dangerSoft' | 'outline' | 'secondary' | 'soft' | 'ghost'
 export type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon'
@@ -10,11 +10,12 @@ const BASE =
   'flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
 
 const VARIANT: Record<ButtonVariant, string> = {
-  default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-  destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+  default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm dark:shadow-sm-dark',
+  destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm dark:shadow-sm-dark',
   dangerSoft: 'bg-destructive-soft text-destructive hover:bg-destructive-soft-hover',
-  outline: 'border border-divider bg-background hover:bg-accent hover:text-accent-foreground',
-  secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+  outline:
+    'border border-divider bg-background hover:bg-accent hover:text-accent-foreground shadow-sm dark:shadow-sm-dark',
+  secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 shadow-sm dark:shadow-sm-dark',
   soft: 'bg-divider text-foreground hover:bg-divider/70',
   ghost: 'hover:bg-accent hover:text-accent-foreground',
 }
@@ -27,37 +28,41 @@ const SIZE: Record<ButtonSize, string> = {
   icon: 'h-9 w-9',
 }
 
-const SHADOWED = new Set<ButtonVariant>(['default', 'destructive', 'outline', 'secondary'])
-
-export interface ButtonProps {
+export interface ButtonProps extends Omit<BaseButtonProps, 'class' | 'style'> {
   variant?: ButtonVariant
   size?: ButtonSize
   class?: string
   style?: StyleProp<ViewStyle>
-  disabled?: boolean
-  selected?: boolean
-  onPress?: () => void
-  children?: JSX.Element
-  accessibilityLabel?: string
-  tooltip?: JSX.Element
-  testID?: string
 }
 
 export function Button(props: ButtonProps) {
-  const variant = props.variant ?? 'default'
-  const style = SHADOWED.has(variant) ? [{ boxShadow: shadow('sm') }, props.style] : props.style
+  const [own, rest] = split(props, ['variant', 'size', 'class', 'style'])
+  const variant = own.variant ?? 'default'
   return (
     <BaseButton
-      class={cn(BASE, VARIANT[variant], SIZE[props.size ?? 'default'], props.class)}
-      style={style}
-      disabled={props.disabled}
-      selected={props.selected}
-      onPress={props.onPress}
-      accessibilityLabel={props.accessibilityLabel}
-      tooltip={props.tooltip}
-      testID={props.testID}
+      {...rest}
+      class={cn(BASE, VARIANT[variant], SIZE[own.size ?? 'default'], own.class)}
+      style={own.style}
+    />
+  )
+}
+
+export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'accessibilityLabel'> {
+  readonly label: string
+  readonly children: JSX.Element
+}
+
+export function IconButton(props: IconButtonProps) {
+  const [own, rest] = split(props, ['label', 'variant', 'size', 'class', 'children'])
+  return (
+    <Button
+      {...rest}
+      variant={own.variant ?? 'ghost'}
+      size={own.size ?? 'icon'}
+      accessibilityLabel={own.label}
+      class={cn('rounded-md focus-visible:ring-2', own.class)}
     >
-      {props.children}
-    </BaseButton>
+      {own.children}
+    </Button>
   )
 }

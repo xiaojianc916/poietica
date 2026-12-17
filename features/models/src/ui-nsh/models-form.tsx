@@ -1,5 +1,6 @@
-import { Button, color, hairline, Icon, SettingsSelect, TextField } from '@poietica/design-system/nsh'
-import { colorScheme, type JSX, signal, Text, View } from 'nsh'
+import { Button, hairline, Icon, SettingsSelect, TextField } from '@poietica/design-system/nsh'
+import type { JSX } from 'nsh'
+import { signal, Text, token, View } from 'nsh'
 import { SecretInput } from './models-auth'
 import type { ModelsSession } from './models-session'
 import {
@@ -135,7 +136,7 @@ export function ProviderForm(props: ProviderFormProps) {
 function Field(props: { readonly label: string; readonly children: JSX.Element }) {
   return (
     <View style={{ flexDirection: 'column', gap: 6, paddingVertical: 7 }}>
-      <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: token('muted-foreground') }}>
         {props.label}
       </Text>
       <View style={{ display: 'flex', width: '100%' }}>{props.children}</View>
@@ -170,39 +171,39 @@ function ModelListEditor(props: {
           lineHeight: 15.4,
           fontWeight: '600',
           letterSpacing: 0.44,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         模型
-        <Text style={{ color: color('destructive') }}>*</Text>
+        <Text style={{ color: token('destructive') }}>*</Text>
       </Text>
       <View
         style={{
           flexDirection: 'column',
           overflow: 'hidden',
           borderWidth: hairline(),
-          borderColor: color('settings-divider'),
+          borderColor: token('settings-divider'),
           borderRadius: 10,
-          backgroundColor: colorScheme() === 'dark' ? color('card') : color('popover'),
+          backgroundColor: token('inset-surface'),
         }}
       >
         <View
           style={{
             ...gridStyle,
             borderBottomWidth: hairline(),
-            borderBottomColor: color('settings-divider'),
-            backgroundColor: color('sunken'),
+            borderBottomColor: token('settings-divider'),
+            backgroundColor: token('sunken'),
           }}
         >
-          <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: token('muted-foreground') }}>
             模型 ID
-            <Text style={{ color: color('destructive') }}>*</Text>
+            <Text style={{ color: token('destructive') }}>*</Text>
           </Text>
-          <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: token('muted-foreground') }}>
             上下文
-            <Text style={{ color: color('destructive') }}>*</Text>
+            <Text style={{ color: token('destructive') }}>*</Text>
           </Text>
-          <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 11, lineHeight: 15.4, fontWeight: '550', color: token('muted-foreground') }}>
             显示名
           </Text>
           <View />
@@ -214,7 +215,7 @@ function ModelListEditor(props: {
               <View
                 style={{
                   ...gridStyle,
-                  ...(index() > 0 ? { borderTopWidth: hairline(), borderTopColor: color('settings-divider') } : {}),
+                  ...(index() > 0 ? { borderTopWidth: hairline(), borderTopColor: token('settings-divider') } : {}),
                 }}
               >
                 <TextField
@@ -250,7 +251,7 @@ function ModelListEditor(props: {
       </View>
       <View style={{ display: 'flex' }}>
         <Button size="xs" variant="soft" style={{ gap: 6 }} disabled={props.disabled()} onPress={props.onAdd}>
-          <Icon name="Plus" color={color('foreground')} size={14} />
+          <Icon name="Plus" color={token('foreground')} size={14} />
           <Text>添加模型</Text>
         </Button>
       </View>
@@ -260,7 +261,7 @@ function ModelListEditor(props: {
           fontSize: 11,
           lineHeight: 15.4,
           numberOfLines: 1,
-          color: color('muted-foreground'),
+          color: token('muted-foreground'),
         }}
       >
         {props.message() ?? ''}
@@ -273,7 +274,7 @@ function ModelListEditor(props: {
           marginTop: 4,
           paddingTop: 10,
           borderTopWidth: hairline(),
-          borderTopColor: color('settings-divider'),
+          borderTopColor: token('settings-divider'),
         }}
       >
         {props.onRemoveProvider === undefined ? null : (
@@ -284,7 +285,7 @@ function ModelListEditor(props: {
         <View style={{ flex: 1 }} />
         {props.disabled() ? (
           <View style={{ animationName: 'spin', animationDuration: 800, animationIterationCount: 'infinite' }}>
-            <Icon name="LoaderCircle" color={color('muted-foreground')} size={14} />
+            <Icon name="LoaderCircle" color={token('muted-foreground')} size={14} />
           </View>
         ) : null}
         {props.onCancel === undefined ? null : (
@@ -331,11 +332,11 @@ export function RemoveButton(props: {
         borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active() ? color('settings-divider') : 'transparent',
+        backgroundColor: active() ? token('settings-divider') : 'transparent',
         opacity: props.disabled() ? 0.45 : 1,
       }}
     >
-      <Icon name="Trash2" color={active() ? color('foreground') : color('muted-foreground')} size={16} />
+      <Icon name="Trash2" color={active() ? token('foreground') : token('muted-foreground')} size={16} />
     </View>
   )
 }

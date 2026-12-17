@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, color, Icon, points } from '@poietica/design-system/nsh'
-import { effect, signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon } from '@poietica/design-system/nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 import { Input } from 'nsh/base'
 import { ShimmerText } from './timeline/shimmer-text'
 
@@ -47,7 +47,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
     <View
       testID="thread-title-menu"
       style={{
-        height: points('cp-control'),
+        height: token('cp-control'),
         flexDirection: 'row',
         alignItems: 'center',
         gap: 2,
@@ -55,10 +55,10 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
         maxWidth: '55%',
       }}
     >
-      <Icon name="Laptop" color={color('cp-ink-muted')} />
+      <Icon name="Laptop" color={token('cp-ink-muted')} />
 
       <If when={renaming()}>
-        <View style={{ height: points('cp-control'), minWidth: 256, flexShrink: 1 }}>
+        <View style={{ height: token('cp-control'), minWidth: 256, flexShrink: 1 }}>
           <Input
             testID="thread-title-rename"
             accessibilityLabel="重命名对话"
@@ -73,13 +73,13 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
             }}
             style={{
               width: '100%',
-              minHeight: points('cp-control'),
-              height: points('cp-control'),
+              minHeight: token('cp-control'),
+              height: token('cp-control'),
               paddingHorizontal: 6,
               borderWidth: 0,
               borderRadius: 8,
-              backgroundColor: color('cp-hover'),
-              color: color('cp-ink'),
+              backgroundColor: token('cp-hover'),
+              color: token('cp-ink'),
               fontSize: 14,
               lineHeight: 20,
             }}
@@ -106,18 +106,18 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
               role="button"
               accessibilityLabel="对话操作"
               accessibilityState={{ expanded: menuOpen() }}
-              hoverStyle={{ backgroundColor: color('cp-hover') }}
+              hoverStyle={{ backgroundColor: token('cp-hover') }}
               style={{
-                width: points('cp-control-sm'),
-                height: points('cp-control-sm'),
+                width: token('cp-control-sm'),
+                height: token('cp-control-sm'),
                 flexShrink: 0,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 8,
-                backgroundColor: menuOpen() ? color('cp-hover') : 'transparent',
+                backgroundColor: menuOpen() ? token('cp-hover') : 'transparent',
               }}
             >
-              <Icon name="ChevronDown" color={color('cp-ink-subtle')} />
+              <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
             </View>
           }
         >
@@ -188,7 +188,7 @@ function TitleLabel(props: {
     return (
       <View
         style={{
-          height: points('cp-control-sm'),
+          height: token('cp-control-sm'),
           minWidth: 0,
           paddingHorizontal: 6,
           justifyContent: 'center',
@@ -205,9 +205,9 @@ function TitleLabel(props: {
       role={titling() ? undefined : 'button'}
       accessibilityLabel={titling() ? undefined : '重命名对话'}
       onPress={titling() ? undefined : props.onRename}
-      hoverStyle={titling() ? undefined : { backgroundColor: color('cp-hover') }}
+      hoverStyle={titling() ? undefined : { backgroundColor: token('cp-hover') }}
       style={{
-        height: points('cp-control-sm'),
+        height: token('cp-control-sm'),
         flexShrink: 1,
         minWidth: 0,
         paddingHorizontal: 6,
@@ -233,7 +233,7 @@ function TitleText(props: { readonly title: string; readonly titling: () => bool
     <If
       when={props.titling()}
       else={
-        <Text testID="thread-title" style={{ ...TITLE_STYLE, color: color('cp-ink') }}>
+        <Text testID="thread-title" style={{ ...TITLE_STYLE, color: token('cp-ink') }}>
           {props.title}
         </Text>
       }
@@ -241,8 +241,8 @@ function TitleText(props: { readonly title: string; readonly titling: () => bool
       {() => (
         <ShimmerText
           active
-          base={color('cp-ink-subtle')}
-          sweep={color('cp-ink')}
+          base={token('cp-ink-subtle')}
+          sweep={token('cp-ink')}
           testID="thread-title"
           text={TITLING}
           textStyle={TITLE_STYLE}
@@ -260,8 +260,8 @@ function MenuAction(props: {
 }) {
   return (
     <AppMenuItem testID={props.testID} onSelect={props.onSelect}>
-      <Icon name={props.icon} color={color('muted-foreground')} />
-      <Text style={{ fontSize: 13, lineHeight: 18, color: color('foreground') }}>{props.label}</Text>
+      <Icon name={props.icon} color={token('muted-foreground')} />
+      <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>{props.label}</Text>
     </AppMenuItem>
   )
 }

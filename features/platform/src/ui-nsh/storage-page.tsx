@@ -1,7 +1,6 @@
 import {
   Button,
   ConfirmDialog,
-  color,
   Icon,
   SettingsContent,
   SettingsGroup,
@@ -18,6 +17,7 @@ import {
   reduceMotion,
   signal,
   Text,
+  token,
   View,
 } from 'nsh'
 
@@ -50,7 +50,7 @@ const SERIES_BY_ID: Readonly<Record<string, number>> = {
   tools: -1,
 }
 
-const SERIES_COLORS = ['#4099ff', '#46bf72', '#7b5ce5', '#ff5c5c', '#ff8a30', '#42c8c8'] as const
+const SERIES_KEYS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6'] as const
 
 const MB = 1024 * 1024
 const TINY = 0.1 * MB
@@ -146,7 +146,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                       fontWeight: '640',
                       fontVariant: ['tabular-nums'],
                       letterSpacing: -0.28,
-                      color: color('foreground'),
+                      color: token('foreground'),
                       numberOfLines: 1,
                     }}
                   >
@@ -160,7 +160,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                         fontSize: 13,
                         lineHeight: 1.5,
                         fontWeight: '500',
-                        color: color('placeholder'),
+                        color: token('placeholder'),
                       }}
                     >
                       {amount().unit}
@@ -174,7 +174,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                     fontSize: 12,
                     lineHeight: 18,
                     fontVariant: ['tabular-nums'],
-                    color: color('placeholder'),
+                    color: token('placeholder'),
                   }}
                 >
                   {metaLabel(usage())}
@@ -195,20 +195,20 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                     animationIterationCount: 'infinite',
                   }}
                 >
-                  <Icon name="RefreshCw" color={color('foreground')} />
+                  <Icon name="RefreshCw" color={token('foreground')} />
                 </View>
                 <Text>{session.busy() ? '测量中…' : '重新测量'}</Text>
               </Button>
             </View>
 
             {session.failure()?.where === 'read' ? (
-              <Text role="alert" style={{ fontSize: 11, lineHeight: 15.4, color: color('destructive') }}>
+              <Text role="alert" style={{ fontSize: 11, lineHeight: 15.4, color: token('destructive') }}>
                 {session.failure()?.text}
               </Text>
             ) : null}
 
             {usage() === null ? null : segments().length === 0 ? (
-              <Text testID="storage-blank" style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+              <Text testID="storage-blank" style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
                 还没有占用的数据。
               </Text>
             ) : (
@@ -367,7 +367,7 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
         marginHorizontal: -10,
         borderRadius: 7,
       }}
-      hoverStyle={{ backgroundColor: color('control-hover') }}
+      hoverStyle={{ backgroundColor: token('control-hover') }}
     >
       <View
         style={{
@@ -381,7 +381,7 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
         style={{
           fontSize: 12.5,
           lineHeight: 18.75,
-          color: color('foreground'),
+          color: token('foreground'),
           numberOfLines: 1,
         }}
       >
@@ -395,7 +395,7 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
           lineHeight: 19.5,
           fontVariant: ['tabular-nums'],
           textAlign: 'right',
-          color: color('foreground'),
+          color: token('foreground'),
           numberOfLines: 1,
         }}
       >
@@ -408,7 +408,7 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
           lineHeight: 18,
           fontVariant: ['tabular-nums'],
           textAlign: 'right',
-          color: color('placeholder'),
+          color: token('placeholder'),
           numberOfLines: 1,
         }}
       >
@@ -420,7 +420,7 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
 
 function drawLeader(cx: CanvasRenderingContext2D, size: { readonly width: number; readonly height: number }): void {
   cx.clearRect(0, 0, size.width, size.height)
-  cx.fillStyle = color('divider')
+  cx.fillStyle = token('divider')
   for (let x = 3; x < size.width; x += 6) {
     cx.beginPath()
     cx.arc(x, 1.5, 1, 0, Math.PI * 2)
@@ -458,8 +458,8 @@ function segmentsOf(usage: StorageUsageView): readonly Segment[] {
 }
 
 function seriesColor(series: number): string {
-  if (series < 0) return color('divider')
-  return SERIES_COLORS[series % SERIES_COLORS.length] ?? '#4099ff'
+  if (series < 0) return token('divider')
+  return token(SERIES_KEYS[series % SERIES_KEYS.length] ?? 'chart-1')
 }
 
 const BYTES_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })

@@ -1,5 +1,5 @@
-import { AppDialog, Button, color, hairline, Icon, Segmented, TextField } from '@poietica/design-system/nsh'
-import { Clipboard, effect, openUrl, signal, Text, View } from 'nsh'
+import { AppDialog, Button, hairline, Icon, Segmented, TextField } from '@poietica/design-system/nsh'
+import { Clipboard, effect, openUrl, signal, Text, token, View } from 'nsh'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
 
@@ -284,10 +284,10 @@ function AccountSection(props: {
             }}
           >
             <View style={{ minWidth: 0, flexShrink: 1, gap: 2 }}>
-              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>
+              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
                 {props.entry()?.name ?? ''}
               </Text>
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
                 使用订阅账号登录，无需 API Key。
               </Text>
             </View>
@@ -309,7 +309,7 @@ function AccountSection(props: {
             }}
           >
             <View style={{ minWidth: 0, flexShrink: 1, gap: 2 }}>
-              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: color('foreground') }}>
+              <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
                 已登录
               </Text>
               <Text
@@ -317,7 +317,7 @@ function AccountSection(props: {
                   fontSize: 12,
                   lineHeight: 17.4,
                   numberOfLines: 1,
-                  color: color('muted-foreground'),
+                  color: token('muted-foreground'),
                 }}
               >
                 {props.entry()?.account ?? props.entry()?.name ?? ''}
@@ -335,7 +335,7 @@ function AccountSection(props: {
         )}
       </If>
       {error() === null ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>{error()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>{error()}</Text>
       )}
     </View>
   )
@@ -416,7 +416,7 @@ function ApiKeySection(props: {
               alignSelf: 'flex-start',
               fontSize: 12,
               lineHeight: 17.4,
-              color: color('muted-foreground'),
+              color: token('muted-foreground'),
             }}
           >
             没有 Key？在浏览器中登录获取
@@ -424,7 +424,7 @@ function ApiKeySection(props: {
         )}
       </If>
       {error() === null ? null : (
-        <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('destructive') }}>{error()}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>{error()}</Text>
       )}
     </View>
   )
@@ -460,7 +460,7 @@ export function SecretInput(props: {
         accessibilityLabel={revealed() ? '隐藏 API Key' : '显示 API Key'}
         accessibilityState={{ disabled: props.disabled === true }}
         onPress={props.disabled === true ? undefined : toggle}
-        hoverStyle={props.disabled === true ? undefined : { backgroundColor: color('control-hover') }}
+        hoverStyle={props.disabled === true ? undefined : { backgroundColor: token('control-hover') }}
         style={{
           position: 'absolute',
           top: 2,
@@ -473,7 +473,7 @@ export function SecretInput(props: {
           opacity: props.disabled === true ? 0.45 : 1,
         }}
       >
-        <Icon name={revealed() ? 'EyeOff' : 'Eye'} color={color('muted-foreground')} size={16} />
+        <Icon name={revealed() ? 'EyeOff' : 'Eye'} color={token('muted-foreground')} size={16} />
       </View>
     </View>
   )
@@ -584,8 +584,8 @@ function LoginOutcome(props: { readonly flow: () => LoginFlow | null }) {
           return (
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="CircleAlert" color={color('destructive')} size={16} />
-                <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: '550', color: color('foreground') }}>
+                <Icon name="CircleAlert" color={token('destructive')} size={16} />
+                <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: '550', color: token('foreground') }}>
                   登录失败
                 </Text>
               </View>
@@ -595,10 +595,10 @@ function LoginOutcome(props: { readonly flow: () => LoginFlow | null }) {
                   paddingVertical: 8,
                   paddingHorizontal: 10,
                   borderRadius: 8,
-                  backgroundColor: color('muted'),
+                  backgroundColor: token('muted'),
                 }}
               >
-                <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>
+                <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
                   {current.message}
                 </Text>
               </View>
@@ -608,13 +608,13 @@ function LoginOutcome(props: { readonly flow: () => LoginFlow | null }) {
         return (
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="CircleCheck" color={color('success')} size={16} />
-              <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: '550', color: color('foreground') }}>
+              <Icon name="CircleCheck" color={token('success')} size={16} />
+              <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: '550', color: token('foreground') }}>
                 {current.key ? '已获取 API Key' : '登录成功'}
               </Text>
             </View>
             {current.account === null ? null : (
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
                 {`已登录为 ${current.account}`}
               </Text>
             )}
@@ -630,7 +630,7 @@ function DeviceCodeBody(props: { readonly flow: () => LoginFlow | null; readonly
   return (
     <View style={{ gap: 12 }}>
       <Waiting text={props.flow()?.progress ?? '等待在网页上确认…'} />
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
         在打开的网页中输入下面的验证码。
       </Text>
       <DeviceCode code={() => auth()?.code ?? ''} />
@@ -644,7 +644,7 @@ function DeviceCodeBody(props: { readonly flow: () => LoginFlow | null; readonly
             if (url !== undefined) void openUrl(url).catch(() => undefined)
           }}
         >
-          <Icon name="ExternalLink" color={color('foreground')} size={14} />
+          <Icon name="ExternalLink" color={token('foreground')} size={14} />
           <Text>打开网页</Text>
         </Button>
       </View>
@@ -658,7 +658,7 @@ function BrowserBody(props: { readonly flow: () => LoginFlow | null; readonly co
   return (
     <View style={{ gap: 12 }}>
       <Waiting text={props.flow()?.progress ?? '等待在浏览器中完成授权…'} />
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
         {auth()?.instructions ?? '授权页已在浏览器中打开，完成后这里会自动继续。'}
       </Text>
       <AuthLinks url={() => auth()?.url ?? ''} />
@@ -681,9 +681,9 @@ function Waiting(props: { readonly text: string }) {
   return (
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ animationName: 'spin', animationDuration: 800, animationIterationCount: 'infinite' }}>
-        <Icon name="LoaderCircle" color={color('muted-foreground')} size={14} />
+        <Icon name="LoaderCircle" color={token('muted-foreground')} size={14} />
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: color('muted-foreground') }}>{props.text}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{props.text}</Text>
     </View>
   )
 }
@@ -721,11 +721,11 @@ function AuthLinks(props: { readonly url: () => string }) {
           if (url !== '') void openUrl(url).catch(() => undefined)
         }}
       >
-        <Icon name="ExternalLink" color={color('foreground')} size={14} />
+        <Icon name="ExternalLink" color={token('foreground')} size={14} />
         <Text>重新打开</Text>
       </Button>
       <Button size="xs" variant="ghost" style={{ gap: 5 }} onPress={() => copy(props.url())}>
-        <Icon name={copied() ? 'Check' : 'Copy'} color={color('foreground')} size={14} />
+        <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={14} />
         <Text>{copied() ? '已复制' : '复制链接'}</Text>
       </Button>
     </View>
@@ -745,18 +745,18 @@ function DeviceCode(props: { readonly code: () => string }) {
         paddingLeft: 16,
         paddingRight: 12,
         borderWidth: hairline(),
-        borderColor: color('divider'),
+        borderColor: token('divider'),
         borderRadius: 10,
       }}
     >
       <Text
         style={{
-          fontFamily: color('font-mono'),
+          fontFamily: token('font-mono'),
           fontSize: 20,
           lineHeight: 28,
           fontWeight: '600',
           letterSpacing: 2.4,
-          color: color('foreground'),
+          color: token('foreground'),
         }}
       >
         {props.code()}
@@ -768,7 +768,7 @@ function DeviceCode(props: { readonly code: () => string }) {
         style={{ gap: 5 }}
         onPress={() => copy(props.code())}
       >
-        <Icon name={copied() ? 'Check' : 'Copy'} color={color('foreground')} size={14} />
+        <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={14} />
         <Text>{copied() ? '已复制' : '复制'}</Text>
       </Button>
     </View>
@@ -793,7 +793,7 @@ function PromptForm(props: { readonly prompt: () => PromptEvent; readonly onSubm
   }
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>{props.prompt().message}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>{props.prompt().message}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <TextField
@@ -822,7 +822,7 @@ function ManualCode(props: { readonly prompt: () => PromptEvent; readonly onSubm
         <Text
           role="button"
           onPress={() => open.set(true)}
-          style={{ alignSelf: 'flex-start', fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}
+          style={{ alignSelf: 'flex-start', fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}
         >
           浏览器没有自动跳回？
         </Text>
@@ -835,7 +835,7 @@ function ManualCodeForm(props: { readonly prompt: () => PromptEvent; readonly on
   const value = signal('')
   return (
     <View style={{ gap: 6, paddingTop: 4 }}>
-      <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>{props.prompt().message}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>{props.prompt().message}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <TextField

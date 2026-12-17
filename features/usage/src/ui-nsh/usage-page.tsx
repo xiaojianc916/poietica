@@ -1,13 +1,5 @@
-import {
-  color,
-  Hint,
-  hairline,
-  Segmented,
-  SettingsContent,
-  SettingsGroup,
-  SettingsPage,
-} from '@poietica/design-system/nsh'
-import { Canvas, type CanvasRenderingContext2D, colorScheme, type MouseEvent, signal, Text, View } from 'nsh'
+import { Hint, hairline, Segmented, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system/nsh'
+import { Canvas, type CanvasRenderingContext2D, type MouseEvent, signal, Text, token, View } from 'nsh'
 import {
   busiestOf,
   dateOf,
@@ -37,7 +29,11 @@ const SPANS: readonly { readonly value: '7' | '30'; readonly label: string }[] =
 
 const HEATMAP_WEEKS = 26
 const HEAT_SWATCH = 10
-const SERIES_INKS = ['#4099ff', '#46bf72', '#7b5ce5', '#ff5c5c', '#ff8a30', '#42c8c8'] as const
+const SERIES_INK_KEYS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6'] as const
+
+function seriesInk(index: number): string {
+  return token(SERIES_INK_KEYS[index % SERIES_INK_KEYS.length] ?? 'chart-1')
+}
 
 const HEIGHT_VB = 240
 const PAD_Y_VB = 16
@@ -106,7 +102,7 @@ export function UsagePage(props: UsagePageProps) {
         <SettingsGroup title="每日 Token 趋势图">
           <View style={{ padding: 14, gap: 12 }}>
             {series().length === 0 ? (
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('muted-foreground') }}>
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
                 这一段还没有按模型的账。
               </Text>
             ) : (
@@ -150,11 +146,11 @@ function SettingsError(props: { readonly text: string }) {
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: color('destructive'),
+        borderColor: token('destructive'),
         borderRadius: 10,
       }}
     >
-      <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '550', color: color('destructive') }}>{props.text}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '550', color: token('destructive') }}>{props.text}</Text>
     </View>
   )
 }
@@ -177,7 +173,7 @@ function MetricCell(props: {
             bottom: 14,
             left: 0,
             width: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
           }}
         />
       )}
@@ -189,11 +185,11 @@ function MetricCell(props: {
             left: 14,
             right: 14,
             height: hairline(),
-            backgroundColor: color('settings-divider'),
+            backgroundColor: token('settings-divider'),
           }}
         />
       )}
-      <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>{props.label}</Text>
+      <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>{props.label}</Text>
       <Text
         style={{
           fontSize: props.long ? 14 : 22,
@@ -201,7 +197,7 @@ function MetricCell(props: {
           fontWeight: missing ? '400' : '550',
           fontVariant: ['tabular-nums'],
           numberOfLines: props.long ? 2 : 1,
-          color: missing ? color('placeholder') : color('foreground'),
+          color: missing ? token('placeholder') : token('foreground'),
         }}
       >
         {props.value ?? '—'}
@@ -236,11 +232,11 @@ function Heatmap(props: { readonly days: () => readonly { readonly date: string;
         </Each>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 3 }}>
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>较少</Text>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>较少</Text>
         <Each of={HEAT_LEVELS} key="index">
           {(level) => <View style={heatCellStyle(level(), HEAT_SWATCH)} />}
         </Each>
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: color('muted-foreground') }}>较多</Text>
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>较多</Text>
       </View>
     </View>
   )
@@ -252,18 +248,18 @@ function heatCellStyle(level: number, size: number | undefined) {
     level === 0
       ? base
       : level === 1
-        ? `color-mix(in oklch, ${color('info')} 30%, ${base})`
+        ? `color-mix(in oklch, ${token('info')} 30%, ${base})`
         : level === 2
-          ? `color-mix(in oklch, ${color('info')} 55%, ${base})`
+          ? `color-mix(in oklch, ${token('info')} 55%, ${base})`
           : level === 3
-            ? `color-mix(in oklch, ${color('info')} 78%, ${base})`
-            : color('info')
+            ? `color-mix(in oklch, ${token('info')} 78%, ${base})`
+            : token('info')
   const style = { aspectRatio: 1, borderRadius: 2, backgroundColor: background }
   return size === undefined ? style : { ...style, width: size, height: size }
 }
 
 function heatBase(): string {
-  return colorScheme() === 'dark' ? color('divider') : '#f5f5f5'
+  return token('heatmap-empty')
 }
 
 function tooltipOf(day: { readonly date: string; readonly count: number }): string | undefined {
@@ -314,10 +310,10 @@ function ModelTrend(props: TrendProps) {
                   width: 10,
                   height: 10,
                   borderRadius: 3,
-                  backgroundColor: SERIES_INKS[index() % SERIES_INKS.length] ?? SERIES_INKS[0],
+                  backgroundColor: seriesInk(index()),
                 }}
               />
-              <Text style={{ fontSize: 12, lineHeight: 18, color: color('foreground') }}>{line().label}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 18, color: token('foreground') }}>{line().label}</Text>
             </View>
           )}
         </Each>
@@ -351,7 +347,7 @@ function ModelTrend(props: TrendProps) {
                       width: hairline(),
                       borderWidth: 0,
                       borderLeftWidth: hairline(),
-                      borderLeftColor: color('divider'),
+                      borderLeftColor: token('divider'),
                       borderStyle: 'dashed',
                       transform: 'translateX(-50%)',
                     }}
@@ -371,7 +367,7 @@ function ModelTrend(props: TrendProps) {
                         borderRadius: 999,
                         left: `${String(anchor())}%` as `${number}%`,
                         top: `${String((point / HEIGHT_VB) * 100)}%` as `${number}%`,
-                        backgroundColor: SERIES_INKS[index() % SERIES_INKS.length] ?? SERIES_INKS[0],
+                        backgroundColor: seriesInk(index()),
                         transform: 'translate(-50%, -50%)',
                       }}
                     />
@@ -397,7 +393,7 @@ function ModelTrend(props: TrendProps) {
                         paddingVertical: 6,
                         paddingHorizontal: 10,
                         borderRadius: 6,
-                        backgroundColor: color('tooltip-surface'),
+                        backgroundColor: token('tooltip-surface'),
                       }}
                     >
                       <Each of={spend()} key={(row) => row.label}>
@@ -408,10 +404,10 @@ function ModelTrend(props: TrendProps) {
                                 width: 8,
                                 height: 8,
                                 borderRadius: 2,
-                                backgroundColor: SERIES_INKS[row().ink % SERIES_INKS.length] ?? SERIES_INKS[0],
+                                backgroundColor: seriesInk(row().ink),
                               }}
                             />
-                            <Text style={{ fontSize: 12, lineHeight: 17.4, color: color('tooltip-ink') }}>
+                            <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('tooltip-ink') }}>
                               {row().label}
                             </Text>
                             <View style={{ flex: 1 }} />
@@ -421,7 +417,7 @@ function ModelTrend(props: TrendProps) {
                                 lineHeight: 17.4,
                                 fontVariant: ['tabular-nums'],
                                 numberOfLines: 1,
-                                color: color('tooltip-ink'),
+                                color: token('tooltip-ink'),
                               }}
                             >
                               {`${formatTokens(row().tokens)} token`}
@@ -454,7 +450,7 @@ function ModelTrend(props: TrendProps) {
                     fontSize: 11,
                     lineHeight: 16,
                     numberOfLines: 1,
-                    color: color('muted-foreground'),
+                    color: token('muted-foreground'),
                   }}
                 >
                   {axisLabelOf(day().date)}
@@ -561,7 +557,7 @@ function drawTrend(
 ): void {
   const lines = series()
   const busiest = busiestOf(lines.flatMap((line) => line.days))
-  const grid = color('divider')
+  const grid = token('divider')
   cx.clearRect(0, 0, size.width, size.height)
   cx.strokeStyle = grid
   cx.lineWidth = 1
@@ -581,7 +577,7 @@ function drawTrend(
     const line = lines[index] as ModelSeries
     const spots = spotsOf(line, busiest, size.width)
     if (spots.length === 0) continue
-    cx.strokeStyle = SERIES_INKS[index % SERIES_INKS.length] ?? SERIES_INKS[0]
+    cx.strokeStyle = seriesInk(index)
     cx.beginPath()
     strokeMonotonePath(cx, spots)
     cx.stroke()
@@ -610,7 +606,7 @@ function spendOf(
   index: number,
 ): readonly { readonly ink: number; readonly label: string; readonly tokens: number }[] {
   return series
-    .map((line, at) => ({ ink: at % SERIES_INKS.length, label: line.label, tokens: line.days[index]?.count ?? 0 }))
+    .map((line, at) => ({ ink: at % SERIES_INK_KEYS.length, label: line.label, tokens: line.days[index]?.count ?? 0 }))
     .filter((row) => row.tokens > 0)
 }
 

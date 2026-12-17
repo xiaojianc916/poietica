@@ -1,10 +1,9 @@
-import { AppMenu, AppMenuItem, color, Icon, type IconName, points } from '@poietica/design-system/nsh'
-import { type JSX, signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, Icon, type IconName } from '@poietica/design-system/nsh'
+import { type JSX, signal, Text, token, View } from 'nsh'
 
 const STRIP_HEIGHT = 40
 const CARD_RADIUS = 16
 const CARD_CONTROL = 24
-const TAB_ACTIVE = '#262626'
 const TAB_MIN = 96
 const TAB_MAX = 176
 const TAB_RADIUS = 6
@@ -76,11 +75,11 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
                 gap: 12,
                 paddingHorizontal: 12,
                 borderRadius: 8,
-                backgroundColor: color('launcher'),
+                backgroundColor: token('launcher'),
               }}
             >
               <View style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={offer().icon} color={color('foreground')} />
+                <Icon name={offer().icon} color={token('foreground')} />
               </View>
               <View style={{ flexShrink: 1, minWidth: 0 }}>
                 <Text
@@ -89,7 +88,7 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
                     lineHeight: 20,
                     fontWeight: '500',
                     numberOfLines: 1,
-                    color: color('foreground'),
+                    color: token('foreground'),
                   }}
                 >
                   {offer().title}
@@ -100,7 +99,7 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
                       fontSize: 12,
                       lineHeight: 16,
                       numberOfLines: 1,
-                      color: color('muted-foreground'),
+                      color: token('muted-foreground'),
                     }}
                   >
                     {offer().description ?? ''}
@@ -116,7 +115,7 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
 }
 
 function launcherHover(): string {
-  return `color-mix(in srgb, ${color('foreground')} 7%, transparent)`
+  return `color-mix(in srgb, ${token('foreground')} 7%, transparent)`
 }
 
 function TabStrip(props: DockProps & { readonly leftInset: number; readonly rightInset: number }) {
@@ -175,26 +174,26 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
           accessibilityLabel="新建标签页"
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
-          hoverStyle={{ backgroundColor: color('launcher') }}
+          hoverStyle={{ backgroundColor: token('launcher') }}
           style={{
             width: CARD_CONTROL,
             height: CARD_CONTROL,
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: points('radius-md'),
+            borderRadius: token('radius-md'),
             opacity: lit() ? 1 : 0.6,
           }}
         >
-          <Icon name="Plus" color={lit() ? color('foreground') : color('muted-foreground')} />
+          <Icon name="Plus" color={lit() ? token('foreground') : token('muted-foreground')} />
         </View>
       }
     >
       <Each of={props.offers} key={(offer) => offer.id}>
         {(offer) => (
           <AppMenuItem testID={`dock-new-${offer().id}`} onSelect={() => props.onOpen(offer().id)}>
-            <Icon name={offer().icon} color={color('muted-foreground')} size={14} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: color('foreground') }}>{offer().title}</Text>
+            <Icon name={offer().icon} color={token('muted-foreground')} size={14} />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{offer().title}</Text>
           </AppMenuItem>
         )}
       </Each>
@@ -216,7 +215,7 @@ function DockTab(props: {
       accessibilityLabel={props.tab.title}
       accessibilityState={{ selected: props.active }}
       onPress={() => props.onSelect()}
-      hoverStyle={{ backgroundColor: TAB_ACTIVE }}
+      hoverStyle={{ backgroundColor: token('dock-tab-active') }}
       style={{
         minWidth: TAB_MIN,
         maxWidth: TAB_MAX,
@@ -228,7 +227,7 @@ function DockTab(props: {
         paddingLeft: 6,
         paddingRight: 6,
         borderRadius: TAB_RADIUS,
-        backgroundColor: props.active ? TAB_ACTIVE : 'transparent',
+        backgroundColor: props.active ? token('dock-tab-active') : 'transparent',
       }}
     >
       <View
@@ -241,12 +240,12 @@ function DockTab(props: {
         style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}
       >
         <If when={hoveringIcon()}>
-          <Icon name="X" color={color('foreground')} />
+          <Icon name="X" color={token('foreground')} />
         </If>
         <If when={!hoveringIcon()}>
           {() =>
             props.tab.iconNode === undefined ? (
-              <Icon name={props.tab.icon} color={color('foreground')} />
+              <Icon name={props.tab.icon} color={token('foreground')} />
             ) : (
               props.tab.iconNode()
             )
@@ -259,7 +258,7 @@ function DockTab(props: {
           fontSize: 12,
           lineHeight: 16,
           numberOfLines: 1,
-          color: color('foreground'),
+          color: token('foreground'),
         }}
       >
         {props.tab.title}
@@ -284,19 +283,19 @@ function StripButton(props: {
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: color('launcher') }}
+      hoverStyle={{ backgroundColor: token('launcher') }}
       style={{
         width: CARD_CONTROL,
         height: CARD_CONTROL,
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: points('radius-md'),
+        borderRadius: token('radius-md'),
         opacity: lit() ? 1 : 0.6,
-        backgroundColor: props.active === true ? color('launcher') : 'transparent',
+        backgroundColor: props.active === true ? token('launcher') : 'transparent',
       }}
     >
-      <Icon name={props.icon} color={lit() ? color('foreground') : color('muted-foreground')} />
+      <Icon name={props.icon} color={lit() ? token('foreground') : token('muted-foreground')} />
     </View>
   )
 }

@@ -1,5 +1,5 @@
-import { AgentFace, agentColor, color } from '@poietica/design-system/nsh'
-import { Text, View } from 'nsh'
+import { AgentFace, agentColor } from '@poietica/design-system/nsh'
+import { Text, token, View } from 'nsh'
 import type { DelegateRow } from './delegate'
 import { delegateRowsOf } from './delegate'
 import type { SubagentView, ToolRow } from './model'
@@ -47,7 +47,6 @@ function DelegateLine(props: {
         alignItems: 'center',
         gap: 6,
         alignSelf: 'flex-start',
-        cursor: openable() ? 'pointer' : 'auto',
       }}
     >
       <AgentFace
@@ -75,7 +74,7 @@ function DelegateLine(props: {
           fontSize: 14,
           lineHeight: 24,
           numberOfLines: 1,
-          color: color('cp-placeholder'),
+          color: token('cp-placeholder'),
         }}
       >
         {props.line().description}

@@ -1,4 +1,4 @@
-import { Button, color } from '@poietica/design-system/nsh'
+import { Button } from '@poietica/design-system/nsh'
 import {
   Composer,
   type ComposerAttachment,
@@ -8,7 +8,7 @@ import {
   type PaletteSkill,
   type SessionConfigControl,
 } from '@poietica/feature-composer/ui-nsh'
-import { Animated, colorScheme, createAnimatedValue, Easing, effect, Image, Text, View } from 'nsh'
+import { Animated, colorScheme, createAnimatedValue, Easing, effect, Image, Text, token, View } from 'nsh'
 import { MASCOT_DARK, MASCOT_LIGHT } from './assets/mascot.generated'
 
 const GRID = 768
@@ -50,8 +50,8 @@ export function Home(props: HomeProps) {
   const needsSetup = () => props.providersReady && props.providerConfigured.every((configured) => !configured)
 
   return (
-    <View testID="home" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
-      <View style={{ height: 40, flexShrink: 0, backgroundColor: color('cp-ground') }} />
+    <View testID="home" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
+      <View style={{ height: 40, flexShrink: 0, backgroundColor: token('cp-ground') }} />
       <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
         <View
           style={{
@@ -66,7 +66,7 @@ export function Home(props: HomeProps) {
           <View testID="entry-notices" style={{ width: '100%', maxWidth: GRID, marginBottom: 'auto' }}>
             {needsSetup() ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-                <Text testID="setup-hint" style={{ fontSize: 13, lineHeight: 19.5, color: color('muted-foreground') }}>
+                <Text testID="setup-hint" style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}>
                   还没有配置任何模型服务商
                 </Text>
                 <Button variant="secondary" size="xs" testID="setup-button" onPress={() => props.onOpenSettings()}>

@@ -1,6 +1,5 @@
-import { Text } from 'nsh'
+import { Text, token } from 'nsh'
 import { Tooltip as BaseTooltip } from 'nsh/base'
-import { color, points } from './theme'
 
 export function Hint(props: { text: string; delay?: number }) {
   return (
@@ -10,13 +9,13 @@ export function Hint(props: { text: string; delay?: number }) {
       align="center"
       offset={4}
       style={{
-        borderRadius: points('radius-md'),
+        borderRadius: token('radius-md'),
         paddingHorizontal: 12,
         paddingVertical: 6,
-        backgroundColor: color('tooltip-surface'),
+        backgroundColor: token('tooltip-surface'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, color: color('tooltip-ink') }}>{props.text}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('tooltip-ink') }}>{props.text}</Text>
     </BaseTooltip>
   )
 }

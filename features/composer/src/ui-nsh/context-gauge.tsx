@@ -1,5 +1,4 @@
-import { color, raw } from '@poietica/design-system/nsh'
-import { Canvas, colorScheme, effect, signal, Text, View } from 'nsh'
+import { Canvas, effect, signal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
 import {
   type ContextBreakdownView,
@@ -13,32 +12,11 @@ import {
 const RADIUS = 5.5
 const _CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
-const WARN = '#b45309'
-const HIGH = '#c2410c'
-const CRITICAL = '#dc2626'
-
-function labelInk(): string {
-  return colorScheme() === 'dark' ? '#cfd3d6' : '#61666b'
-}
-
-function ringTrack(): string {
-  return colorScheme() === 'dark' ? '#ffffff29' : '#0000001f'
-}
-
-function barTrack(): string {
-  return colorScheme() === 'dark' ? 'rgb(255 255 255 / 7.8%)' : 'rgb(38 49 72 / 5.9%)'
-}
-
-/* Windows 弹层落在独立窗口里，无法模糊主窗口背后内容；玻璃底改取 popup-surface 叠在主背景上的实色，避免透出背后画面。 */
-function panelSurface(): string {
-  return colorScheme() === 'dark' ? '#2b2c2e' : '#fbfcfc'
-}
-
 function ringColor(level: 'ok' | 'warn' | 'high' | 'critical'): string {
-  if (level === 'warn') return WARN
-  if (level === 'high') return HIGH
-  if (level === 'critical') return CRITICAL
-  return color('popup-label')
+  if (level === 'warn') return token('gauge-warn')
+  if (level === 'high') return token('gauge-high')
+  if (level === 'critical') return token('gauge-critical')
+  return token('popup-label')
 }
 
 export interface ContextGaugeProps {
@@ -74,12 +52,12 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
       align="end"
       offset={8}
       margin={12}
+      popupClass="shadow-popup-elevation dark:shadow-popup-elevation-dark"
       popupStyle={{
         width: 264,
         padding: 12,
         borderRadius: 16,
-        backgroundColor: panelSurface(),
-        boxShadow: raw('popup-elevation'),
+        backgroundColor: token('popup-surface-solid'),
       }}
       trigger={
         <View
@@ -87,14 +65,14 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
           role="button"
           accessibilityLabel={`上下文已用 ${layout().label}`}
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('cp-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
             width: 24,
             height: 24,
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 8,
-            backgroundColor: open() ? color('cp-hover') : 'transparent',
+            backgroundColor: open() ? token('cp-hover') : 'transparent',
           }}
         >
           <Ring fraction={layout().fraction} tint={ringColor(level())} />
@@ -116,7 +94,7 @@ function Ring(props: { readonly fraction: number; readonly tint: string }) {
         cx.clearRect(0, 0, size.width, size.height)
         cx.lineWidth = 2
         cx.lineCap = 'round'
-        cx.strokeStyle = ringTrack()
+        cx.strokeStyle = token('gauge-track')
         cx.beginPath()
         cx.arc(center, center, RADIUS, 0, Math.PI * 2)
         cx.stroke()
@@ -136,12 +114,12 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
   return (
     <View testID="context-gauge-panel" role="dialog" accessibilityLabel="上下文已用" style={{ gap: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 12, lineHeight: 20, color: color('popup-label') }}>上下文已用</Text>
-        <Text style={{ fontSize: 12, lineHeight: 20, fontWeight: '500', color: color('popup-ink') }}>
+        <Text style={{ fontSize: 12, lineHeight: 20, color: token('popup-label') }}>上下文已用</Text>
+        <Text style={{ fontSize: 12, lineHeight: 20, fontWeight: '500', color: token('popup-ink') }}>
           {layout().reading}
         </Text>
         <View style={{ flex: 1 }} />
-        <Text style={{ fontSize: 12, lineHeight: 20, fontWeight: '500', color: color('popup-ink') }}>
+        <Text style={{ fontSize: 12, lineHeight: 20, fontWeight: '500', color: token('popup-ink') }}>
           ~{formatTokens(layout().used)} / {formatTokens(layout().size)}
         </Text>
       </View>
@@ -154,7 +132,7 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
           marginTop: 10,
           marginBottom: 12,
           borderRadius: 999,
-          backgroundColor: barTrack(),
+          backgroundColor: token('gauge-bar-track'),
           overflow: 'hidden',
         }}
       >
@@ -210,9 +188,9 @@ function GaugeRow(props: { readonly label: string; readonly tint: string; readon
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ width: 8, height: 8, marginRight: 6, borderRadius: 2, backgroundColor: tintOf(props.tint) }} />
-        <Text style={{ fontSize: 12, lineHeight: 20, color: labelInk() }}>{props.label}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 20, color: token('gauge-label') }}>{props.label}</Text>
       </View>
-      <Text style={{ fontSize: 12, lineHeight: 20, color: color('popup-ink') }}>{props.value}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 20, color: token('popup-ink') }}>{props.value}</Text>
     </View>
   )
 }
@@ -220,18 +198,18 @@ function GaugeRow(props: { readonly label: string; readonly tint: string; readon
 function tintOf(tint: string | undefined): string {
   switch (tint) {
     case 'tools':
-      return '#a78bfa'
+      return token('breakdown-tools')
     case 'context':
-      return '#4ed17e'
+      return token('breakdown-context')
     case 'skills':
-      return '#f7ad31'
+      return token('breakdown-skills')
     case 'messages':
-      return '#4d93f8'
+      return token('breakdown-messages')
     case 'cache':
-      return '#979da6'
+      return token('breakdown-cache')
     case 'spend':
-      return '#cfd3d6'
+      return token('breakdown-spend')
     default:
-      return '#adb2b8'
+      return token('breakdown-other')
   }
 }

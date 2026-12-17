@@ -1,5 +1,4 @@
-import { color } from '@poietica/design-system/nsh'
-import { Canvas, type CanvasPaint, colorScheme, effect, reduceMotion, signal } from 'nsh'
+import { Canvas, type CanvasPaint, effect, reduceMotion, signal, token } from 'nsh'
 
 export const AGENT_RING_WIDTH = 3
 const RING_RADIUS = 6
@@ -15,20 +14,10 @@ interface RingColors {
 }
 
 export function agentRingColors(): RingColors {
-  const primary = color('primary')
-  const background = color('background')
-  const foreground = color('foreground')
-  if (colorScheme() === 'dark') {
-    return {
-      line: primary,
-      glow: `color-mix(in oklab, ${foreground} 26%, ${primary})`,
-      hi: `color-mix(in oklab, ${foreground} 68%, ${primary})`,
-    }
-  }
   return {
-    line: primary,
-    glow: `color-mix(in oklab, ${background} 34%, ${primary})`,
-    hi: `color-mix(in oklab, ${background} 72%, ${primary})`,
+    line: token('primary'),
+    glow: token('agent-ring-glow'),
+    hi: token('agent-ring-hi'),
   }
 }
 

@@ -1,5 +1,4 @@
-import { color } from '@poietica/design-system/nsh'
-import { effect, Scroll, signal, Text, View } from 'nsh'
+import { effect, Scroll, signal, Text, token, View } from 'nsh'
 import { AutomationEditor } from './automation-editor'
 import { AutomationList } from './automation-list'
 import { type AutomationDraftView, localTimeZone } from './automation-view'
@@ -111,7 +110,7 @@ function AutomationsListScreen(
   },
 ) {
   return (
-    <View testID="automations-page" style={{ flex: 1, minHeight: 0, backgroundColor: color('cp-ground') }}>
+    <View testID="automations-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{
@@ -123,18 +122,18 @@ function AutomationsListScreen(
             paddingBottom: 64,
           }}
         >
-          <Text style={{ fontSize: 30, lineHeight: 36, fontWeight: '600', color: color('foreground') }}>自动化</Text>
-          <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 20, color: color('muted-foreground') }}>
+          <Text style={{ fontSize: 30, lineHeight: 36, fontWeight: '600', color: token('foreground') }}>自动化</Text>
+          <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>
             按计划运行任务，或在需要时随时执行。关闭此页面不会停止任务，应用退出期间不执行。
           </Text>
 
           {props.session.error() === null ? null : (
-            <Text style={{ marginTop: 16, fontSize: 14, lineHeight: 20, color: color('destructive') }}>
+            <Text style={{ marginTop: 16, fontSize: 14, lineHeight: 20, color: token('destructive') }}>
               {props.session.error()}
             </Text>
           )}
           {props.session.watchError() === null ? null : (
-            <Text style={{ marginTop: 16, fontSize: 14, lineHeight: 20, color: color('destructive') }}>
+            <Text style={{ marginTop: 16, fontSize: 14, lineHeight: 20, color: token('destructive') }}>
               {props.session.watchError()}
             </Text>
           )}
@@ -148,7 +147,7 @@ function AutomationsListScreen(
                   textAlign: 'center',
                   fontSize: 12,
                   lineHeight: 16,
-                  color: color('muted-foreground'),
+                  color: token('muted-foreground'),
                 }}
               >
                 {props.session.error() === null ? '正在读取自动化目录…' : '未能读取目录；请修复上述问题后刷新。'}

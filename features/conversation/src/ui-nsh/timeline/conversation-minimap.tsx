@@ -1,7 +1,5 @@
-import { color } from '@poietica/design-system/nsh'
 import {
   Animated,
-  colorScheme,
   createAnimatedValue,
   Easing,
   effect,
@@ -11,6 +9,7 @@ import {
   type ScrollRef,
   signal,
   Text,
+  token,
   View,
 } from 'nsh'
 import { RAIL_PITCH_PX, RAIL_VISIBLE_TURNS, railCentre, railWeight } from './minimap-geometry'
@@ -51,9 +50,13 @@ function railColors(): {
   cardEdge: string
   cardFace: string
 } {
-  return colorScheme() === 'dark'
-    ? { rest: '#464646', active: '#909090', aimed: '#dfdfdf', cardEdge: '#343434', cardFace: '#2c2c2c' }
-    : { rest: '#d2d3d3', active: '#767779', aimed: '#1a1c1f', cardEdge: '#e2e2e2', cardFace: '#ffffff' }
+  return {
+    rest: token('minimap-rest'),
+    active: token('minimap-active'),
+    aimed: token('minimap-aimed'),
+    cardEdge: token('minimap-card-edge'),
+    cardFace: token('minimap-card-face'),
+  }
 }
 
 function labelOf(mark: TurnMarkView, index: number, count: number): string {
@@ -275,7 +278,6 @@ function MinimapTick(props: {
         flexDirection: 'row',
         alignItems: 'flex-start',
         padding: 0,
-        cursor: 'pointer',
       }}
     >
       <View
@@ -322,6 +324,7 @@ function PreviewCard(props: {
     >
       <View
         testID="minimap-preview"
+        class="shadow-minimap-card"
         style={{
           paddingTop: 6,
           paddingBottom: 6,
@@ -330,7 +333,6 @@ function PreviewCard(props: {
           borderColor: colors().cardEdge,
           borderRadius: 8,
           backgroundColor: colors().cardFace,
-          boxShadow: '0 1px 2px rgb(0 0 0 / 6%), 0 4px 12px rgb(0 0 0 / 8%)',
           opacity: props.visible() && view() !== undefined ? 1 : 0,
           pointerEvents: 'none',
           transitionProperty: 'opacity',
@@ -347,7 +349,7 @@ function PreviewCard(props: {
               lineHeight: 16.8,
               fontWeight: '600',
               numberOfLines: 1,
-              color: color('cp-ink'),
+              color: token('cp-ink'),
             }}
           >
             {view()?.prompt.trim() || UNNAMED}
@@ -360,7 +362,7 @@ function PreviewCard(props: {
               lineHeight: 16.8,
               maxHeight: 50.4,
               numberOfLines: 3,
-              color: color('cp-ink-subtle'),
+              color: token('cp-ink-subtle'),
             }}
           >
             {view()?.reply?.trim() || NO_REPLY}

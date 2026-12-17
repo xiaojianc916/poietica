@@ -10,6 +10,7 @@ import {
   reduceMotion,
   signal,
   Text,
+  token,
   View,
 } from 'nsh'
 import {
@@ -39,10 +40,6 @@ const ICON_SIZE = 32
 const BUTTON_PAD = 8
 const NAV_PAD_V = 24
 const NAV_PAD_H = 16
-const BUTTON_COLOR = 'hsla(0, 0%, 100%, 0.8)'
-const BUTTON_ACTIVE = '#ffffff'
-const BUTTON_DISABLED = 'hsla(0, 0%, 100%, 0.4)'
-const BUTTON_SHADOW = 'drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.8))'
 
 export interface ImageLightboxProps {
   readonly request: () => LightboxRequest | null
@@ -303,7 +300,7 @@ function LightboxBody(props: ImageLightboxProps) {
         style={{
           flex: 1,
           position: 'relative',
-          backgroundColor: 'rgb(0 0 0 / 82%)',
+          backgroundColor: token('lightbox-scrim'),
           backdropFilter: 'blur(2px)',
           opacity: phase,
           alignItems: 'center',
@@ -344,8 +341,8 @@ function LightboxBody(props: ImageLightboxProps) {
 
         <If when={failed()}>
           <View style={{ alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Icon name="TriangleAlert" color="hsla(0, 0%, 100%, 0.8)" size={48} />
-            <Text style={{ fontSize: 14, lineHeight: 20, color: 'hsla(0, 0%, 100%, 0.8)' }}>图片无法显示</Text>
+            <Icon name="TriangleAlert" color={token('lightbox-ink')} size={48} />
+            <Text style={{ fontSize: 14, lineHeight: 20, color: token('lightbox-ink') }}>图片无法显示</Text>
           </View>
         </If>
 
@@ -427,10 +424,10 @@ function LightboxBody(props: ImageLightboxProps) {
             left: 0,
             margin: BUTTON_PAD,
             padding: BUTTON_PAD,
-            filter: BUTTON_SHADOW,
           }}
+          class="drop-shadow-lightbox"
         >
-          <Text style={{ fontSize: 16, lineHeight: ICON_SIZE, color: BUTTON_COLOR }}>
+          <Text style={{ fontSize: 16, lineHeight: ICON_SIZE, color: token('lightbox-ink') }}>
             {`${String(index() + 1)} / ${String(total())}`}
           </Text>
         </View>
@@ -449,8 +446,8 @@ function ToolbarButton(props: {
 }) {
   const hovered = signal(false)
   const ink = () => {
-    if (props.disabled) return BUTTON_DISABLED
-    return hovered() ? BUTTON_ACTIVE : BUTTON_COLOR
+    if (props.disabled) return token('lightbox-ink-disabled')
+    return hovered() ? token('lightbox-ink-active') : token('lightbox-ink')
   }
   return (
     <View
@@ -470,9 +467,8 @@ function ToolbarButton(props: {
         height: props.wide === true ? ICON_SIZE + NAV_PAD_V * 2 : ICON_SIZE + BUTTON_PAD * 2,
         alignItems: 'center',
         justifyContent: 'center',
-        cursor: props.disabled ? 'default' : 'pointer',
-        filter: BUTTON_SHADOW,
       }}
+      class="drop-shadow-lightbox"
     >
       <Icon name={props.icon} color={ink()} size={ICON_SIZE} />
     </View>

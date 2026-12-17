@@ -1,8 +1,6 @@
-import { AppMenu, AppMenuItem, color, Icon } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 import type { PostureView } from './automation-view'
-
-const ALERT_INK = '#e46620'
 
 interface PostureOption {
   readonly value: PostureView
@@ -64,7 +62,7 @@ export function PosturePicker(props: PosturePickerProps) {
           role="button"
           accessibilityLabel="批准方式"
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-input-hover') }}
           style={{
             height: 26,
             flexShrink: 0,
@@ -74,19 +72,19 @@ export function PosturePicker(props: PosturePickerProps) {
             paddingLeft: 6,
             paddingRight: 10,
             borderRadius: 999,
-            backgroundColor: open() ? color('cp-input-hover') : 'transparent',
+            backgroundColor: open() ? token('cp-input-hover') : 'transparent',
           }}
         >
           <Icon
             name={current()?.icon ?? 'ShieldAlert'}
-            color={current()?.alert === true ? ALERT_INK : color('cp-ink-muted')}
+            color={current()?.alert === true ? token('caution-ink') : token('cp-ink-muted')}
             size={14}
           />
           <Text
             style={{
               fontSize: 13,
               lineHeight: 13,
-              color: current()?.alert === true ? ALERT_INK : color('cp-ink-muted'),
+              color: current()?.alert === true ? token('caution-ink') : token('cp-ink-muted'),
             }}
           >
             {current()?.pill ?? ''}
@@ -105,18 +103,22 @@ export function PosturePicker(props: PosturePickerProps) {
             }}
           >
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name={option().icon} color={option().alert ? ALERT_INK : color('popup-icon')} size={16} />
+              <Icon
+                name={option().icon}
+                color={option().alert ? token('caution-ink') : token('popup-icon')}
+                size={16}
+              />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{
                     fontSize: 14,
                     lineHeight: 20,
-                    color: option().alert ? ALERT_INK : color('foreground'),
+                    color: option().alert ? token('caution-ink') : token('foreground'),
                   }}
                 >
                   {option().title}
                 </Text>
-                <Text style={{ fontSize: 12, lineHeight: 16, color: color('cp-ink-subtle') }}>{option().detail}</Text>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-ink-subtle') }}>{option().detail}</Text>
               </View>
             </View>
           </AppMenuItem>

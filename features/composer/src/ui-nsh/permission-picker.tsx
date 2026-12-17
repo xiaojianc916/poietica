@@ -1,8 +1,6 @@
-import { AppMenu, AppMenuItem, color, Icon, points, raw } from '@poietica/design-system/nsh'
-import { signal, Text, View } from 'nsh'
+import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
 import type { SessionConfigControl } from './controls'
-
-const ALERT_INK = '#e46620'
 
 interface PostureOption {
   readonly value: string
@@ -70,14 +68,14 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
       }}
       placement="top"
       offset={6}
+      popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{
         width: 336,
         padding: 4,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: color('menu-border'),
-        backgroundColor: color('menu'),
-        boxShadow: raw('shadow-md'),
+        borderColor: token('menu-border'),
+        backgroundColor: token('menu'),
       }}
       trigger={
         <View
@@ -85,22 +83,22 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
           role="button"
           accessibilityLabel="批准方式"
           accessibilityState={{ expanded: open(), disabled: props.pending() }}
-          hoverStyle={{ backgroundColor: color('cp-input-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-input-hover') }}
           style={{
-            height: points('cp-pill'),
+            height: token('cp-pill'),
             flexShrink: 0,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: points('cp-pill-gap'),
-            paddingLeft: points('cp-pill-lead'),
-            paddingRight: points('cp-pill-trail'),
+            gap: token('cp-pill-gap'),
+            paddingLeft: token('cp-pill-lead'),
+            paddingRight: token('cp-pill-trail'),
             borderRadius: 999,
-            backgroundColor: open() ? color('cp-input-hover') : 'transparent',
+            backgroundColor: open() ? token('cp-input-hover') : 'transparent',
           }}
         >
           <Icon
             name={current()?.icon ?? 'ShieldAlert'}
-            color={current()?.alert === true ? ALERT_INK : color('cp-ink-muted')}
+            color={current()?.alert === true ? token('caution-ink') : token('cp-ink-muted')}
           />
           {props.iconOnly === true ? null : (
             <Text
@@ -108,7 +106,7 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
               style={{
                 fontSize: 13,
                 lineHeight: 13,
-                color: current()?.alert === true ? ALERT_INK : color('cp-ink-muted'),
+                color: current()?.alert === true ? token('caution-ink') : token('cp-ink-muted'),
               }}
             >
               {current()?.pill ?? ''}
@@ -136,13 +134,13 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
 }
 
 function PostureRow(props: { readonly option: PostureOption; readonly selected: boolean }) {
-  const ink = () => (props.option.alert ? ALERT_INK : color('foreground'))
+  const ink = () => (props.option.alert ? token('caution-ink') : token('foreground'))
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Icon name={props.option.icon} color={props.option.alert ? ALERT_INK : color('popup-icon')} />
+      <Icon name={props.option.icon} color={props.option.alert ? token('caution-ink') : token('popup-icon')} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: 14, lineHeight: 20, color: ink() }}>{props.option.title}</Text>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: color('cp-ink-subtle') }}>{props.option.detail}</Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-ink-subtle') }}>{props.option.detail}</Text>
       </View>
       {props.selected ? <Icon name="Check" color={ink()} /> : null}
     </View>
