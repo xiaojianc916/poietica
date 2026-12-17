@@ -110,7 +110,7 @@ test('automation open-existing request opens that task in the editor', async () 
   expect(app.texts()).toContain('编辑定时任务')
 }, 60_000)
 
-test('automation one-time schedule opens calendar and time pickers', async () => {
+test('automation one-time schedule picks a date and edits time', async () => {
   const app = await open('./src/spikes/automations-app.tsx')
   await app.setViewport(1100, 900)
   await app.waitUntil(() => app.layout('id:automation-a1') !== null, { timeout: 10000 })
@@ -127,10 +127,7 @@ test('automation one-time schedule opens calendar and time pickers', async () =>
   await app.press('id:automation-schedule-day-15')
   await app.waitUntil(() => app.texts().some((text) => text.includes('-15 ')), { timeout: 5000 })
 
-  await app.press('id:automation-schedule-once-time')
-  await app.waitUntil(() => app.layout('id:automation-schedule-once-time-hour-10') !== null, { timeout: 5000 })
-  await app.press('id:automation-schedule-once-time-hour-10')
-  await app.waitUntil(() => app.layout('id:automation-schedule-once-time-minute-30') !== null, { timeout: 5000 })
-  await app.press('id:automation-schedule-once-time-minute-30')
+  await app.press('text:09')
+  for (const key of ['1', '0', '3', '0']) await app.keyboard.press(key)
   await app.waitUntil(() => app.texts().some((text) => text.includes('-15 10:30')), { timeout: 5000 })
 }, 60_000)

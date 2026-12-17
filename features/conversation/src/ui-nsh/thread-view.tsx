@@ -6,7 +6,7 @@ import {
   type ComposerPastedFile,
 } from '@poietica/feature-composer/ui-nsh'
 import type { JSX } from 'nsh'
-import { Clipboard, effect, Image, List, type ListRef, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
+import { Clipboard, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
@@ -38,7 +38,6 @@ import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
 import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
-import { StreamingProse } from './timeline/streaming-prose'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
@@ -1975,48 +1974,18 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
     const at = images.findIndex((image) => image.src === src)
     props.onOpenImage(images, at === -1 ? 0 : at)
   }
-  const lingering = signal(false)
-  let lastKey = props.row.key
-  effect(() => {
-    const key = props.row.key
-    const streaming = props.row.streaming
-    if (key !== lastKey) {
-      lastKey = key
-      lingering.set(streaming)
-    }
-    if (streaming) {
-      lingering.set(true)
-      return
-    }
-    if (!lingering()) return
-    const timer = setTimeout(() => lingering.set(false), 420)
-    return () => clearTimeout(timer)
-  })
-  const waveView = () => !reduceMotion() && (props.row.streaming || lingering())
   return (
     <View style={{ paddingVertical: PROSE_GAP }}>
       <View style={{ marginTop: -9.8 }}>
-        <If
-          when={waveView()}
-          else={
-            <TextView
-              testID={`reply-${props.row.key}`}
-              markdown={props.row.text}
-              selectable
-              options={{ streaming: props.row.streaming }}
-              renderCodeBlock={(code) => <CodeBlock code={code} />}
-              onImagePress={(event) => openMarkdownImage(event.image.src)}
-              styles={proseStyles()}
-            />
-          }
-        >
-          <StreamingProse
-            text={props.row.text}
-            streaming={props.row.streaming}
-            renderCodeBlock={(code) => <CodeBlock code={code} />}
-            onImagePress={openMarkdownImage}
-          />
-        </If>
+        <TextView
+          testID={props.row.streaming ? 'streaming-prose' : `reply-${props.row.key}`}
+          markdown={props.row.text}
+          selectable
+          options={{ streaming: props.row.streaming }}
+          renderCodeBlock={(code) => <CodeBlock code={code} />}
+          onImagePress={(event) => openMarkdownImage(event.image.src)}
+          styles={proseStyles()}
+        />
       </View>
     </View>
   )

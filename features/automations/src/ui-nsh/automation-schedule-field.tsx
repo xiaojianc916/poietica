@@ -1,6 +1,6 @@
-import { AppMenu, AppMenuItem, hairline, Icon } from '@poietica/design-system/nsh'
-import { effect, Scroll, type ScrollRef, signal, Text, token, View } from 'nsh'
-import { Input, Popover } from 'nsh/base'
+import { AppMenu, AppMenuItem, hairline, Icon, TextField } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
+import { type CalendarEntry, DatePicker, TimeField } from 'nsh/base'
 import {
   DEFAULT_SCHEDULE,
   describeRule,
@@ -51,13 +51,9 @@ const LABELS: Readonly<Record<FieldKind, string>> = {
 
 const OPTIONS: readonly FieldKind[] = ['once', 'hourly', 'daily', 'weekdays', 'weekly', 'monthly', 'interval', 'custom']
 
-const HOURS: readonly string[] = Array.from({ length: 24 }, (_, hour) => pad2(hour))
 const MINUTES: readonly string[] = Array.from({ length: 60 }, (_, minute) => pad2(minute))
 const MONTH_DAYS: readonly string[] = Array.from({ length: 31 }, (_, index) => String(index + 1))
 const MONTHS: readonly string[] = Array.from({ length: 12 }, (_, index) => String(index + 1))
-
-const ROW = 28
-const COLUMN_MAX = 208
 
 function accentSoft(): string {
   return `color-mix(in srgb, ${token('sidebar-accent')} 60%, transparent)`
@@ -140,120 +136,27 @@ function ChipMenu(props: {
   )
 }
 
-function TimeColumn(props: {
-  readonly label: string
-  readonly options: readonly string[]
-  readonly selected: () => string
-  readonly onPick: (value: string) => void
-  readonly testIDPrefix?: string
-}) {
-  const scroller = signal<ScrollRef | null>(null)
-  let revealed = false
-  effect(() => {
-    const ref = scroller()
-    if (ref === null || revealed) return
-    revealed = true
-    const index = props.options.indexOf(props.selected())
-    if (index < 0) return
-    const y = index * ROW - COLUMN_MAX / 2 + ROW / 2
-    ref.scrollTo({ y: Math.max(0, y) })
-  })
-
-  return (
-    <View style={{ width: 48, maxHeight: COLUMN_MAX }}>
-      <Scroll ref={(ref) => scroller.set(ref)} style={{ maxHeight: COLUMN_MAX }}>
-        <Each of={props.options} key="index">
-          {(option) => (
-            <AppMenuItem
-              closeOnSelect={false}
-              checked={option() === props.selected()}
-              checkedStyle={{ backgroundColor: token('popup-highlight') }}
-              testID={props.testIDPrefix === undefined ? undefined : `${props.testIDPrefix}-${option()}`}
-              onSelect={() => props.onPick(option())}
-              style={{ minHeight: ROW, justifyContent: 'center', paddingHorizontal: 0, borderRadius: 4 }}
-            >
-              <Text
-                style={{
-                  flex: 1,
-                  textAlign: 'center',
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontVariant: ['tabular-nums'],
-                  fontWeight: option() === props.selected() ? '500' : '400',
-                  color: token('foreground'),
-                }}
-              >
-                {option()}
-              </Text>
-            </AppMenuItem>
-          )}
-        </Each>
-      </Scroll>
-    </View>
-  )
-}
-
-function TimePicker(props: {
+function ScheduleTimeField(props: {
   readonly time: () => string
   readonly onChange: (time: string) => void
   readonly testID?: string
   readonly accessibilityLabel?: string
 }) {
-  const open = signal(false)
-  const testID = props.testID ?? 'automation-schedule-time-trigger'
-  const hours = () => props.time().split(':')[0] ?? '00'
-  const minutes = () => props.time().split(':')[1] ?? '00'
   return (
-    <AppMenu
-      open={open()}
-      onOpenChange={(event) => open.set(event.open)}
-      placement="bottom"
-      align="start"
-      offset={4}
-      popupStyle={{ width: 'auto', minWidth: 0, padding: 4 }}
-      trigger={
-        <View
-          testID={testID}
-          role="button"
-          accessibilityLabel={props.accessibilityLabel ?? '运行时间'}
-          accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-          style={{
-            height: 28,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 2,
-            paddingLeft: 10,
-            paddingRight: 6,
-            borderRadius: 999,
-            backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
-          }}
-        >
-          <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'], color: token('foreground') }}>
-            {props.time()}
-          </Text>
-          <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-        </View>
-      }
-    >
-      <View style={{ flexDirection: 'row', gap: 4 }}>
-        <TimeColumn
-          label="小时"
-          options={HOURS}
-          selected={hours}
-          testIDPrefix={`${testID}-hour`}
-          onPick={(hour) => props.onChange(`${hour}:${minutes()}`)}
-        />
-        <View style={{ width: 1, flexShrink: 0, backgroundColor: token('divider') }} />
-        <TimeColumn
-          label="分钟"
-          options={MINUTES}
-          selected={minutes}
-          testIDPrefix={`${testID}-minute`}
-          onPick={(minute) => props.onChange(`${hours()}:${minute}`)}
-        />
-      </View>
-    </AppMenu>
+    <TimeField
+      testID={props.testID ?? 'automation-schedule-time-trigger'}
+      value={props.time()}
+      precision="minute"
+      hourCycle="h23"
+      accessibilityLabel={props.accessibilityLabel ?? '运行时间'}
+      onChange={(event) => {
+        if (event.value !== props.time()) props.onChange(event.value)
+      }}
+      class="h-7 flex-row items-center rounded-full px-2"
+      style={{ backgroundColor: accentSoft() }}
+      segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent"
+      separatorClass="text-xs text-muted-foreground"
+    />
   )
 }
 
@@ -513,11 +416,12 @@ function IntervalRow(props: {
   return (
     <RowShell selected={() => 'interval'} onPick={props.onPick} onClear={props.onClear}>
       <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>每</Text>
-      <Input
+      <TextField
+        variant="bare"
         accessibilityLabel="间隔"
         value={String(props.rule().interval)}
-        onChange={(event) => {
-          const next = Number(event.value)
+        onChange={(value) => {
+          const next = Number(value)
           if (Number.isInteger(next) && next >= 1 && next <= 200) {
             props.onChange({ ...props.rule(), interval: next, anchorAt: Date.now() })
           }
@@ -581,7 +485,7 @@ function IntervalRow(props: {
               onPick={(minute) => props.onChange({ ...props.rule(), minute: Number(minute) })}
             />
           ) : (
-            <TimePicker
+            <ScheduleTimeField
               time={() => timeOfRule(props.rule())}
               onChange={(time) => props.onChange(withTime(props.rule(), time))}
             />
@@ -629,157 +533,77 @@ export function defaultOnceAt(now = Date.now()): number {
   return d.getTime()
 }
 
-const WEEK_HEADERS = ['一', '二', '三', '四', '五', '六', '日'] as const
-
-function calendarCells(year: number, month: number): readonly number[] {
-  const offset = (new Date(year, month, 1).getDay() + 6) % 7
-  const total = new Date(year, month + 1, 0).getDate()
-  return Array.from({ length: 42 }, (_, index) => {
-    const day = index - offset + 1
-    return day >= 1 && day <= total ? day : 0
-  })
+function isoDateOf(at: number): string {
+  const date = new Date(at)
+  return `${String(date.getFullYear())}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
-function OnceCalendar(props: {
-  readonly at: () => number
-  readonly view: () => { readonly year: number; readonly month: number }
-  readonly setView: (view: { readonly year: number; readonly month: number }) => void
-  readonly onPickDay: (day: number) => void
-}) {
-  const selectedDay = (): number => {
-    const date = new Date(props.at())
-    const view = props.view()
-    return date.getFullYear() === view.year && date.getMonth() === view.month ? date.getDate() : 0
-  }
-  const isToday = (day: number): boolean => {
-    const date = new Date()
-    const view = props.view()
-    return date.getFullYear() === view.year && date.getMonth() === view.month && date.getDate() === day
-  }
-  const shiftMonth = (delta: number): void => {
-    const view = props.view()
-    const next = new Date(view.year, view.month + delta, 1)
-    props.setView({ year: next.getFullYear(), month: next.getMonth() })
-  }
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 28 }}>
-        <View
-          testID="automation-schedule-prev-month"
-          role="button"
-          focusable
-          accessibilityLabel="上个月"
-          onPress={() => shiftMonth(-1)}
-          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-          style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 }}
-        >
-          <Icon name="ChevronLeft" color={token('muted-foreground')} size={14} />
-        </View>
-        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '550', color: token('foreground') }}>
-          {`${String(props.view().year)}年${String(props.view().month + 1)}月`}
-        </Text>
-        <View
-          testID="automation-schedule-next-month"
-          role="button"
-          focusable
-          accessibilityLabel="下个月"
-          onPress={() => shiftMonth(1)}
-          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-          style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 }}
-        >
-          <Icon name="ChevronRight" color={token('muted-foreground')} size={14} />
-        </View>
+function isoDateTimeOf(at: number): string {
+  const date = new Date(at)
+  return `${isoDateOf(at)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+}
+
+function atOfDateTime(value: string | null): number | null {
+  if (value === null) return null
+  const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2})/.exec(value.trim())
+  if (match === null) return null
+  const [, year, month, day, hour, minute] = match
+  const at = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), 0, 0).getTime()
+  return Number.isFinite(at) ? at : null
+}
+
+const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'] as const
+
+function renderOnceItem(item: CalendarEntry) {
+  if (item.kind === 'previous') {
+    return (
+      <View testID="automation-schedule-prev-month">
+        <Icon name="ChevronLeft" color={token('muted-foreground')} size={14} />
       </View>
-      <View style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', justifyItems: 'center' }}>
-        <Each of={WEEK_HEADERS} key="index">
-          {(label) => (
-            <Text style={{ height: 18, fontSize: 11, lineHeight: 18, color: token('muted-foreground') }}>
-              {label()}
-            </Text>
-          )}
-        </Each>
+    )
+  }
+  if (item.kind === 'next') {
+    return (
+      <View testID="automation-schedule-next-month">
+        <Icon name="ChevronRight" color={token('muted-foreground')} size={14} />
       </View>
-      <View style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', rowGap: 2, justifyItems: 'center' }}>
-        <Each of={calendarCells(props.view().year, props.view().month)} key="index">
-          {(day) =>
-            day() === 0 ? (
-              <View style={{ width: 32, height: 28 }} />
-            ) : (
-              <View
-                testID={`automation-schedule-day-${String(day())}`}
-                role="button"
-                focusable
-                accessibilityLabel={`${String(props.view().year)}年${String(props.view().month + 1)}月${String(day())}日`}
-                accessibilityState={{ selected: day() === selectedDay() }}
-                onPress={() => props.onPickDay(day())}
-                hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-                style={{
-                  width: 32,
-                  height: 28,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 6,
-                  backgroundColor:
-                    day() === selectedDay()
-                      ? token('primary')
-                      : isToday(day())
-                        ? token('sidebar-accent')
-                        : 'transparent',
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    fontVariant: ['tabular-nums'],
-                    color: day() === selectedDay() ? token('primary-foreground') : token('foreground'),
-                  }}
-                >
-                  {String(day())}
-                </Text>
-              </View>
-            )
-          }
-        </Each>
-      </View>
-    </View>
-  )
+    )
+  }
+  if (item.kind === 'weekday') {
+    return (
+      <Text style={{ fontSize: 11, lineHeight: 18, color: token('muted-foreground') }}>
+        {WEEKDAY_NAMES[item.value] ?? ''}
+      </Text>
+    )
+  }
+  if (item.kind === 'monthToggle' || item.kind === 'month') {
+    return <Text>{String(item.value)}月</Text>
+  }
+  if (item.kind === 'yearToggle' || item.kind === 'year') {
+    return <Text>{String(item.value)}</Text>
+  }
+  return <Text testID={`automation-schedule-day-${String(item.value)}`}>{String(item.value)}</Text>
 }
 
 function OnceInput(props: { readonly at: () => number; readonly onChange: (at: number) => void }) {
-  const open = signal(false)
-  const view = signal({ year: new Date(props.at()).getFullYear(), month: new Date(props.at()).getMonth() })
-  const date = (): Date => new Date(props.at())
-  const time = (): string => `${pad2(date().getHours())}:${pad2(date().getMinutes())}`
-  const syncView = (): void => {
-    const current = date()
-    view.set({ year: current.getFullYear(), month: current.getMonth() })
-  }
-  const pickDay = (day: number): void => {
-    const current = date()
-    const next = new Date(current)
-    next.setFullYear(view().year, view().month, day)
-    next.setHours(current.getHours(), current.getMinutes(), 0, 0)
-    props.onChange(next.getTime())
-  }
-  const pickTime = (next: string): void => {
-    const [hour = '00', minute = '00'] = next.split(':')
-    const current = date()
-    const updated = new Date(current)
-    updated.setHours(Number(hour), Number(minute), 0, 0)
-    props.onChange(updated.getTime())
-  }
   return (
-    <Popover
-      open={open()}
-      onOpenChange={(event) => {
-        open.set(event.open)
-        if (event.open) syncView()
+    <DatePicker
+      value={isoDateTimeOf(props.at())}
+      onChange={(event) => {
+        const value = typeof event.value === 'string' ? event.value : null
+        const next = atOfDateTime(value)
+        if (next !== null && next !== props.at()) props.onChange(next)
       }}
+      timePrecision="minute"
+      hourCycle="h23"
       placement="bottom"
       align="start"
       offset={4}
       margin={12}
+      accessibilityLabel="运行时间"
+      timeAccessibilityLabel="运行时刻"
+      previousAccessibilityLabel="上个月"
+      nextAccessibilityLabel="下个月"
       popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{
         width: 252,
@@ -789,13 +613,19 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
         borderRadius: 12,
         backgroundColor: token('popover'),
       }}
+      headerClass="flex-row items-center justify-between"
+      bodyClass="gap-1"
+      rowClass="flex-row justify-between"
+      itemClass="h-7 min-w-7 items-center justify-center rounded-md text-xs tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring selected:bg-primary selected:text-primary-foreground data-today:bg-sidebar-accent"
+      timeClass="mt-2 gap-8 border-t border-divider pt-2"
+      timeLabel={<Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>时刻</Text>}
+      timeFieldClass="h-7 flex-row items-center rounded-md px-2"
+      segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent"
+      separatorClass="text-xs text-muted-foreground"
+      renderItem={renderOnceItem}
       trigger={
         <View
           testID="automation-schedule-once"
-          role="button"
-          focusable
-          accessibilityLabel="运行时间"
-          accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             height: 28,
@@ -805,7 +635,7 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
             paddingLeft: 10,
             paddingRight: 8,
             borderRadius: 999,
-            backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
+            backgroundColor: accentSoft(),
           }}
         >
           <Text style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'], color: token('foreground') }}>
@@ -814,30 +644,7 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
           <Icon name="CalendarDays" color={token('muted-foreground')} size={14} />
         </View>
       }
-    >
-      <View style={{ gap: 8 }}>
-        <OnceCalendar at={props.at} view={view} setView={(next) => view.set(next)} onPickDay={pickDay} />
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            paddingTop: 8,
-            borderTopWidth: hairline(),
-            borderTopColor: token('divider'),
-          }}
-        >
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>时刻</Text>
-          <TimePicker
-            time={time}
-            onChange={pickTime}
-            testID="automation-schedule-once-time"
-            accessibilityLabel="运行时刻"
-          />
-        </View>
-      </View>
-    </Popover>
+    />
   )
 }
 
@@ -921,12 +728,13 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
             </If>
             <If when={props.schedule().at === null && kind() === 'custom'}>
               {() => (
-                <Input
+                <TextField
+                  variant="bare"
                   testID="automation-schedule-cron"
                   accessibilityLabel="crontab 表达式"
                   placeholder="0 9 * * *"
                   value={cron() ?? ''}
-                  onChange={(event) => props.onChange({ cron: event.value, at: null, rule: null })}
+                  onChange={(value) => props.onChange({ cron: value, at: null, rule: null })}
                   style={{
                     height: 28,
                     minWidth: 176,
@@ -1010,7 +818,7 @@ function PeriodicDetail(props: {
           onPick={(minute) => cronOf(scheduleFor('hourly', `00:${minute}`))}
         />
       ) : (
-        <TimePicker
+        <ScheduleTimeField
           time={props.time}
           onChange={(next) => {
             const kind = current()

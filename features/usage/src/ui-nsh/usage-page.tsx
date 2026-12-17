@@ -1,6 +1,8 @@
-import { Hint, hairline, Segmented, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system/nsh'
-import { Canvas, type CanvasRenderingContext2D, type MouseEvent, signal, Text, token, View } from 'nsh'
+import { hairline, Segmented, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system/nsh'
+import { signal, Text, token, View } from 'nsh'
+import { Cell, Grid, Line, Plot, PlotAxis } from 'nsh/base/plot'
 import {
+  type ActivityDay,
   busiestOf,
   dateOf,
   formatTokens,
@@ -29,25 +31,46 @@ const SPANS: readonly { readonly value: '7' | '30'; readonly label: string }[] =
 
 const HEATMAP_WEEKS = 26
 const HEAT_SWATCH = 10
+const PLOT_HEIGHT = 180
+const AXIS_LABELS = 14
+const HEAT_WEEK_DOMAIN = Array.from({ length: HEATMAP_WEEKS }, (_, week) => String(week))
+const HEAT_WEEKDAY_DOMAIN = ['0', '1', '2', '3', '4', '5', '6']
 const SERIES_INK_KEYS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6'] as const
+const SERIES_STROKES = [
+  'stroke-chart-1 stroke-2',
+  'stroke-chart-2 stroke-2',
+  'stroke-chart-3 stroke-2',
+  'stroke-chart-4 stroke-2',
+  'stroke-chart-5 stroke-2',
+  'stroke-chart-6 stroke-2',
+] as const
+const SERIES_HOVER_DOTS = [
+  'size-2.5 rounded-full border-2 border-background bg-chart-1',
+  'size-2.5 rounded-full border-2 border-background bg-chart-2',
+  'size-2.5 rounded-full border-2 border-background bg-chart-3',
+  'size-2.5 rounded-full border-2 border-background bg-chart-4',
+  'size-2.5 rounded-full border-2 border-background bg-chart-5',
+  'size-2.5 rounded-full border-2 border-background bg-chart-6',
+] as const
 
 function seriesInk(index: number): string {
   return token(SERIES_INK_KEYS[index % SERIES_INK_KEYS.length] ?? 'chart-1')
 }
 
-const HEIGHT_VB = 240
-const PAD_Y_VB = 16
-const INSET_SHARE = 0.025
-const PLOT_HEIGHT = 180
-const AXIS_LABELS = 14
-const NO_MODEL_DAYS: readonly never[] = []
+function seriesStroke(index: number): string {
+  return SERIES_STROKES[index % SERIES_STROKES.length] ?? SERIES_STROKES[0]
+}
+
+function seriesHoverDot(index: number): string {
+  return SERIES_HOVER_DOTS[index % SERIES_HOVER_DOTS.length] ?? SERIES_HOVER_DOTS[0]
+}
 
 export function UsagePage(props: UsagePageProps) {
   const session = props.session
   const span = () => session.days()
   const windowDays = () => Number(span())
   const ledger = () => session.ledger()
-  const modelDays = () => session.modelDays() ?? NO_MODEL_DAYS
+  const modelDays = () => session.modelDays() ?? []
   const series = () => labelModels(modelSeries(modelDays(), new Date(), windowDays()), props.modelNames())
   const overview = () => summarize(props.threadTimes(), new Date(), windowDays())
   const tokens = () => {
@@ -206,31 +229,84 @@ function MetricCell(props: {
   )
 }
 
-function Heatmap(props: { readonly days: () => readonly { readonly date: string; readonly count: number }[] }) {
+interface HeatRow {
+  readonly date: string
+  readonly count: number
+  readonly week: string
+  readonly weekday: string
+  readonly level: string
+}
+
+function heatRows(days: readonly ActivityDay[], busiest: number): HeatRow[] {
+  return days.map((day, index) => ({
+    date: day.date,
+    count: day.count,
+    week: String(Math.floor(index / 7)),
+    weekday: String(index % 7),
+    level: String(levelOf(day.count, busiest)),
+  }))
+}
+
+function heatMix(percent: number, base: string): string {
+  return `color-mix(in oklch, ${token('info')} ${String(percent)}%, ${base})`
+}
+
+function heatColorScale() {
+  const base = token('heatmap-empty')
+  return {
+    type: 'ordinal' as const,
+    domain: HEAT_LEVELS.map(String),
+    range: [base, heatMix(30, base), heatMix(55, base), heatMix(78, base), token('info')],
+  }
+}
+
+function heatHintOf(days: readonly ActivityDay[], index: number | null): string | undefined {
+  if (index === null) return undefined
+  const day = days[index]
+  return day === undefined ? undefined : tooltipOf(day)
+}
+
+function tooltipOf(day: ActivityDay): string | undefined {
+  if (day.count <= 0) return undefined
+  const date = dateOf(day.date)
+  return `${String(date.getMonth() + 1)}月${String(date.getDate())}日：${formatTokens(day.count)} token`
+}
+
+function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
+  const hovered = signal<number | null>(null)
   const busiest = () => busiestOf(props.days())
+  const rows = () => heatRows(props.days(), busiest())
+  const hint = () => heatHintOf(props.days(), hovered())
+
   return (
     <View testID="usage-heatmap" style={{ gap: 10 }}>
-      <View
-        style={{
-          display: 'grid',
-          gridAutoFlow: 'column',
-          gridTemplateColumns: `repeat(${String(HEATMAP_WEEKS)}, minmax(0, 1fr))`,
-          gridTemplateRows: 'repeat(7, auto)',
-          gap: 3,
-        }}
+      <Plot
+        data={rows()}
+        xScale={{ type: 'band', domain: HEAT_WEEK_DOMAIN, paddingInner: 0.12, paddingOuter: 0 }}
+        yScale={{ type: 'band', domain: HEAT_WEEKDAY_DOMAIN, paddingInner: 0.12, paddingOuter: 0 }}
+        colorScale={heatColorScale()}
+        accessibilityLabel={`Token 热力图，最近 ${String(HEATMAP_WEEKS)} 周每日用量`}
+        accessibilityValue={{ text: hint() }}
+        tooltipOffset={8}
+        tooltipContent={
+          <If when={hint() !== undefined}>
+            <View
+              style={{
+                borderRadius: token('radius-md'),
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                backgroundColor: token('tooltip-surface'),
+              }}
+            >
+              <Text style={{ fontSize: 12, lineHeight: 16, color: token('tooltip-ink') }}>{hint()}</Text>
+            </View>
+          </If>
+        }
+        onHoverChange={({ index }) => hovered.set(index)}
+        style={{ width: '100%', aspectRatio: HEATMAP_WEEKS / 7 }}
       >
-        <Each of={props.days()} key={(day) => day.date}>
-          {(day) => {
-            const hint = () => tooltipOf(day())
-            return (
-              <View
-                tooltip={hint() === undefined ? undefined : <Hint text={hint() ?? ''} />}
-                style={heatCellStyle(levelOf(day().count, busiest()), undefined)}
-              />
-            )
-          }}
-        </Each>
-      </View>
+        <Cell color="level" cornerRadii={2} hoverCellClass="rounded-sm outline-2 outline-offset-1 outline-foreground" />
+      </Plot>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 3 }}>
         <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>较少</Text>
         <Each of={HEAT_LEVELS} key="index">
@@ -243,61 +319,112 @@ function Heatmap(props: { readonly days: () => readonly { readonly date: string;
 }
 
 function heatCellStyle(level: number, size: number | undefined) {
-  const base = heatBase()
+  const base = token('heatmap-empty')
   const background =
     level === 0
       ? base
       : level === 1
-        ? `color-mix(in oklch, ${token('info')} 30%, ${base})`
+        ? heatMix(30, base)
         : level === 2
-          ? `color-mix(in oklch, ${token('info')} 55%, ${base})`
+          ? heatMix(55, base)
           : level === 3
-            ? `color-mix(in oklch, ${token('info')} 78%, ${base})`
+            ? heatMix(78, base)
             : token('info')
   const style = { aspectRatio: 1, borderRadius: 2, backgroundColor: background }
   return size === undefined ? style : { ...style, width: size, height: size }
 }
 
-function heatBase(): string {
-  return token('heatmap-empty')
+interface TrendRow {
+  readonly date: string
+  readonly count: number
 }
 
-function tooltipOf(day: { readonly date: string; readonly count: number }): string | undefined {
-  if (day.count <= 0) return undefined
-  const date = dateOf(day.date)
-  return `${String(date.getMonth() + 1)}月${String(date.getDate())}日：${formatTokens(day.count)} token`
+function trendRowsOf(days: readonly ActivityDay[]): TrendRow[] {
+  return days.map((day) => ({ date: day.date, count: day.count }))
 }
 
-interface TrendProps {
-  readonly series: () => readonly ModelSeries[]
+function trendDomain(top: number): [number, number] {
+  return top <= 0 ? [0, 1] : [-top / 13, (top * 14) / 13]
 }
 
-function ModelTrend(props: TrendProps) {
-  const hovered = signal<number | null>(null)
-  const boxWidth = signal(0)
+function trendGrid(top: number): number[] {
+  return [0, 0.25, 0.5, 0.75, 1].map((share) => share * top)
+}
 
-  const days = () => props.series()[0]?.days ?? []
-  const busiest = () => busiestOf(props.series().flatMap((line) => line.days))
-
-  const track = (event: MouseEvent) => {
-    const count = days().length
-    const width = boxWidth()
-    if (count === 0 || width <= 0) return
-    const share = event.position.x / width
-    const within = (share - INSET_SHARE) / (1 - INSET_SHARE * 2)
-    const index = Math.round(within * (count - 1))
-    hovered.set(Math.min(count - 1, Math.max(0, index)))
+function labelledTicks(count: number): number[] {
+  if (count <= AXIS_LABELS) return Array.from({ length: count }, (_, index) => index)
+  const every = count > 45 ? 7 : 5
+  const kept: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    if (index === 0 || index === count - 1 || index % every === 0) kept.push(index)
   }
+  return kept
+}
 
+function axisLabelOf(key: string): string {
+  const date = dateOf(key)
+  return `${String(date.getMonth() + 1)}/${String(date.getDate())}`
+}
+
+function trendValueOf(days: readonly ActivityDay[], index: number | null): string | undefined {
+  if (index === null) return undefined
+  const day = days[index]
+  if (day === undefined) return undefined
+  return `${axisLabelOf(day.date)}：${formatTokens(day.count)} token`
+}
+
+function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; readonly index: () => number | null }) {
   const spend = () => {
-    const index = hovered()
+    const index = props.index()
     return index === null ? [] : spendOf(props.series(), index)
   }
-  const anchor = () => {
-    const index = hovered()
-    const list = days()
-    return index === null || list.length === 0 ? 0 : (xOf(index, list.length) / 1) * 100
-  }
+  return (
+    <If when={spend().length > 0}>
+      <View
+        style={{
+          gap: 4,
+          paddingVertical: 6,
+          paddingHorizontal: 10,
+          borderRadius: 6,
+          backgroundColor: token('tooltip-surface'),
+        }}
+      >
+        <Each of={spend()} key={(row) => row.label}>
+          {(row) => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 2,
+                  backgroundColor: seriesInk(row().ink),
+                }}
+              />
+              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('tooltip-ink') }}>{row().label}</Text>
+              <View style={{ flex: 1 }} />
+              <Text
+                style={{
+                  fontSize: 12,
+                  lineHeight: 17.4,
+                  fontVariant: ['tabular-nums'],
+                  numberOfLines: 1,
+                  color: token('tooltip-ink'),
+                }}
+              >
+                {`${formatTokens(row().tokens)} token`}
+              </Text>
+            </View>
+          )}
+        </Each>
+      </View>
+    </If>
+  )
+}
+
+function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
+  const hovered = signal<number | null>(null)
+  const days = () => props.series()[0]?.days ?? []
+  const busiest = () => busiestOf(props.series().flatMap((line) => line.days))
 
   return (
     <View testID="usage-trend" style={{ gap: 12 }}>
@@ -319,292 +446,50 @@ function ModelTrend(props: TrendProps) {
         </Each>
       </View>
 
-      <View
+      <Plot
         testID="usage-trend-plot"
-        style={{ position: 'relative', height: PLOT_HEIGHT }}
-        onLayout={(event) => boxWidth.set(event.bounds.size.width)}
-        onMouseMove={track}
-        onMouseLeave={() => hovered.set(null)}
+        data={trendRowsOf(days())}
+        y="count"
+        xScale={{ type: 'point' }}
+        yScale={{ type: 'linear', domain: trendDomain(busiest()) }}
+        accessibilityLabel="每日 Token 趋势图"
+        accessibilityValue={{ text: trendValueOf(days(), hovered()) }}
+        crossLineClass="w-px h-full bg-divider"
+        tooltipOffset={10}
+        tooltipContent={<TrendTooltip series={props.series} index={hovered} />}
+        onHoverChange={({ index }) => hovered.set(index)}
+        class="mb-6"
+        style={{ height: PLOT_HEIGHT }}
       >
-        <Canvas
-          accessibilityLabel="每日 Token 趋势图"
-          role="image"
-          style={{ width: '100%', height: PLOT_HEIGHT }}
-          draw={(cx, size) => drawTrend(cx, size, props.series)}
-        />
-
-        <If when={hovered() !== null}>
-          {() => (
-            <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'none' }}>
-              <If when={spend().length > 0}>
-                {() => (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: 12,
-                      bottom: 12,
-                      left: `${String(anchor())}%` as `${number}%`,
-                      width: hairline(),
-                      borderWidth: 0,
-                      borderLeftWidth: hairline(),
-                      borderLeftColor: token('divider'),
-                      borderStyle: 'dashed',
-                      transform: 'translateX(-50%)',
-                    }}
-                  />
-                )}
-              </If>
-
-              <Each of={props.series()} key={(line) => line.model}>
-                {(line, index) => {
-                  const point = yPointOf(line().days[hovered() ?? 0]?.count ?? 0, busiest())
-                  return (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        width: 9,
-                        height: 9,
-                        borderRadius: 999,
-                        left: `${String(anchor())}%` as `${number}%`,
-                        top: `${String((point / HEIGHT_VB) * 100)}%` as `${number}%`,
-                        backgroundColor: seriesInk(index()),
-                        transform: 'translate(-50%, -50%)',
-                      }}
-                    />
-                  )
-                }}
-              </Each>
-
-              <If when={spend().length > 0}>
-                {() => {
-                  const margin = Math.min(176, boxWidth() * 0.35)
-                  const width = boxWidth()
-                  const anchorPx = width * (anchor() / 100)
-                  const clamped = Math.min(Math.max(anchorPx, margin), Math.max(margin, width - margin))
-                  return (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: clamped,
-                        transform: 'translateX(-50%)',
-                        maxWidth: Math.min(352, width * 0.7),
-                        gap: 4,
-                        paddingVertical: 6,
-                        paddingHorizontal: 10,
-                        borderRadius: 6,
-                        backgroundColor: token('tooltip-surface'),
-                      }}
-                    >
-                      <Each of={spend()} key={(row) => row.label}>
-                        {(row) => (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <View
-                              style={{
-                                width: 8,
-                                height: 8,
-                                borderRadius: 2,
-                                backgroundColor: seriesInk(row().ink),
-                              }}
-                            />
-                            <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('tooltip-ink') }}>
-                              {row().label}
-                            </Text>
-                            <View style={{ flex: 1 }} />
-                            <Text
-                              style={{
-                                fontSize: 12,
-                                lineHeight: 17.4,
-                                fontVariant: ['tabular-nums'],
-                                numberOfLines: 1,
-                                color: token('tooltip-ink'),
-                              }}
-                            >
-                              {`${formatTokens(row().tokens)} token`}
-                            </Text>
-                          </View>
-                        )}
-                      </Each>
-                    </View>
-                  )
-                }}
-              </If>
-            </View>
-          )}
-        </If>
-      </View>
-
-      <View style={{ position: 'relative', height: 16 }}>
-        <Each of={days()} key={(day) => day.date}>
-          {(day, index) => (
-            <If when={labelledColumns(days().length).has(index())}>
-              {() => (
-                <Text
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: `${String(axisPercentOf(index(), days().length))}%` as `${number}%`,
-                    width: 44,
-                    marginLeft: -22,
-                    textAlign: 'center',
-                    fontSize: 11,
-                    lineHeight: 16,
-                    numberOfLines: 1,
-                    color: token('muted-foreground'),
-                  }}
-                >
-                  {axisLabelOf(day().date)}
-                </Text>
-              )}
-            </If>
+        <Grid y={trendGrid(busiest())} class="stroke-divider" style={{ strokeDasharray: '3 3' }} />
+        <Each of={props.series()} key={(line) => line.model}>
+          {(line, index) => (
+            <Line
+              data={trendRowsOf(line().days)}
+              y="count"
+              curve="natural"
+              class={seriesStroke(index())}
+              hoverDotClass={seriesHoverDot(index())}
+            />
           )}
         </Each>
-      </View>
+        <PlotAxis
+          tickValues={labelledTicks(days().length)}
+          format={(value) => axisLabelOf(days()[value]?.date ?? '')}
+          labelClass="pt-2 text-xs text-muted-foreground"
+        />
+      </Plot>
     </View>
   )
 }
 
-function xRatioOf(index: number, count: number): number {
-  const share = count <= 1 ? 0.5 : index / (count - 1)
-  return INSET_SHARE + (1 - INSET_SHARE * 2) * share
+interface SpendRow {
+  readonly ink: number
+  readonly label: string
+  readonly tokens: number
 }
 
-function axisPercentOf(index: number, count: number): number {
-  return xRatioOf(index, count) * 100
-}
-
-function xOf(index: number, count: number): number {
-  return xRatioOf(index, count)
-}
-
-function ratioOf(count: number, busiest: number): number {
-  return busiest <= 0 ? 0 : count / busiest
-}
-
-function yPointOf(count: number, busiest: number): number {
-  return HEIGHT_VB - PAD_Y_VB - ratioOf(count, busiest) * (HEIGHT_VB - PAD_Y_VB * 2)
-}
-
-interface Spot {
-  readonly x: number
-  readonly y: number
-}
-
-function spotsOf(line: ModelSeries, busiest: number, width: number): readonly Spot[] {
-  return line.days.map((day, index) => ({
-    x: width * xRatioOf(index, line.days.length),
-    y: (yPointOf(day.count, busiest) / HEIGHT_VB) * PLOT_HEIGHT,
-  }))
-}
-
-function segmentSlopes(spots: readonly Spot[]): readonly number[] {
-  const deltas: number[] = []
-  for (let index = 0; index < spots.length - 1; index += 1) {
-    const left = spots[index] as Spot
-    const right = spots[index + 1] as Spot
-    deltas.push((right.y - left.y) / (right.x - left.x || 1))
-  }
-  return deltas
-}
-
-function monotoneSlopes(deltas: readonly number[]): readonly number[] {
-  const slopes: number[] = [deltas[0] ?? 0]
-  for (let index = 1; index < deltas.length; index += 1) {
-    const previous = deltas[index - 1] ?? 0
-    const next = deltas[index] ?? 0
-    slopes.push(previous * next <= 0 ? 0 : (previous + next) / 2)
-  }
-  slopes.push(deltas.at(-1) ?? 0)
-  for (let index = 0; index < deltas.length; index += 1) {
-    const delta = deltas[index] ?? 0
-    if (delta === 0) {
-      slopes[index] = 0
-      slopes[index + 1] = 0
-      continue
-    }
-    const alpha = (slopes[index] ?? 0) / delta
-    const beta = (slopes[index + 1] ?? 0) / delta
-    const square = alpha * alpha + beta * beta
-    if (square > 9) {
-      const scale = 3 / Math.sqrt(square)
-      slopes[index] = scale * alpha * delta
-      slopes[index + 1] = scale * beta * delta
-    }
-  }
-  return slopes
-}
-
-function strokeMonotonePath(cx: CanvasRenderingContext2D, spots: readonly Spot[]): void {
-  const first = spots[0]
-  if (first === undefined) return
-  cx.moveTo(first.x, first.y)
-  if (spots.length === 1) return
-  const slopes = monotoneSlopes(segmentSlopes(spots))
-  for (let index = 0; index < spots.length - 1; index += 1) {
-    const left = spots[index] as Spot
-    const right = spots[index + 1] as Spot
-    const run = (right.x - left.x) / 3
-    const out = (slopes[index] ?? 0) * run
-    const into = (slopes[index + 1] ?? 0) * run
-    cx.bezierCurveTo(left.x + run, left.y + out, right.x - run, right.y - into, right.x, right.y)
-  }
-}
-
-function drawTrend(
-  cx: CanvasRenderingContext2D,
-  size: { readonly width: number; readonly height: number },
-  series: () => readonly ModelSeries[],
-): void {
-  const lines = series()
-  const busiest = busiestOf(lines.flatMap((line) => line.days))
-  const grid = token('divider')
-  cx.clearRect(0, 0, size.width, size.height)
-  cx.strokeStyle = grid
-  cx.lineWidth = 1
-  cx.setLineDash([3, 3])
-  for (let rung = 0; rung <= 4; rung += 1) {
-    const y = (size.height * (HEIGHT_VB - PAD_Y_VB - (rung / 4) * (HEIGHT_VB - PAD_Y_VB * 2))) / HEIGHT_VB
-    cx.beginPath()
-    cx.moveTo(0, y)
-    cx.lineTo(size.width, y)
-    cx.stroke()
-  }
-  cx.setLineDash([])
-  cx.lineWidth = 2
-  cx.lineCap = 'round'
-  cx.lineJoin = 'round'
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] as ModelSeries
-    const spots = spotsOf(line, busiest, size.width)
-    if (spots.length === 0) continue
-    cx.strokeStyle = seriesInk(index)
-    cx.beginPath()
-    strokeMonotonePath(cx, spots)
-    cx.stroke()
-  }
-}
-
-function labelledColumns(count: number): ReadonlySet<number> {
-  if (count <= AXIS_LABELS) {
-    return new Set(Array.from({ length: count }, (_, index) => index))
-  }
-  const every = count > 45 ? 7 : 5
-  const kept = new Set<number>()
-  for (let index = 0; index < count; index += 1) {
-    if (index === 0 || index === count - 1 || index % every === 0) kept.add(index)
-  }
-  return kept
-}
-
-function axisLabelOf(key: string): string {
-  const date = dateOf(key)
-  return `${String(date.getMonth() + 1)}/${String(date.getDate())}`
-}
-
-function spendOf(
-  series: readonly ModelSeries[],
-  index: number,
-): readonly { readonly ink: number; readonly label: string; readonly tokens: number }[] {
+function spendOf(series: readonly ModelSeries[], index: number): readonly SpendRow[] {
   return series
     .map((line, at) => ({ ink: at % SERIES_INK_KEYS.length, label: line.label, tokens: line.days[index]?.count ?? 0 }))
     .filter((row) => row.tokens > 0)

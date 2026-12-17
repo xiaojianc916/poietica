@@ -1,7 +1,16 @@
-import { AgentFace, AppMenu, AppMenuItem, agentColor, FileTypeMark, hairline, Icon } from '@poietica/design-system/nsh'
+import {
+  AgentFace,
+  AppMenu,
+  AppMenuItem,
+  agentColor,
+  FileTypeMark,
+  hairline,
+  Icon,
+  TextField,
+} from '@poietica/design-system/nsh'
 import type { SessionGoalView } from '@poietica/feature-composer/ui-nsh'
 import { effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
-import { Input, Popover } from 'nsh/base'
+import { Popover } from 'nsh/base'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { faceStatusOf } from './delegate'
 import { GoalStatusChip } from './goal-status'
@@ -1079,12 +1088,13 @@ function GitBranchMenuBody(props: {
         }}
       >
         <Icon name="Search" color={token('cp-ink-subtle')} />
-        <Input
+        <TextField
+          variant="bare"
           testID="git-card-branch-search"
           accessibilityLabel="搜索或新建分支"
           placeholder="搜索或新建分支…"
           value={props.query()}
-          onChange={(event) => props.query.set(event.value)}
+          onChange={(value) => props.query.set(value)}
           style={{
             flex: 1,
             minWidth: 0,
@@ -1203,13 +1213,14 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
       </View>
 
       <View style={{ position: 'relative', marginTop: 6, marginBottom: 2 }}>
-        <Input
+        <TextField
+          variant="bare"
           testID="git-commit-message"
           accessibilityLabel="提交信息"
           multiline
           value={draft()}
           placeholder="提交信息（留空将自动生成）"
-          onChange={(event) => draft.set(event.value)}
+          onChange={(value) => draft.set(value)}
           style={{
             minHeight: 92,
             width: '100%',

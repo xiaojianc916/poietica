@@ -34,8 +34,7 @@
     "titleBar": {
       "style": "hidden",
       "height": 36
-    },
-    "frame": "none"
+    }
   },
   "capabilities": {
     "windows": true,

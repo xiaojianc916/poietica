@@ -1,6 +1,5 @@
-import { AgentFace, agentColor, hairline, Icon } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, hairline, Icon, TextField } from '@poietica/design-system/nsh'
 import { effect, signal, Text, token, View } from 'nsh'
-import { Input } from 'nsh/base'
 import { ThreadView } from './thread-view'
 import { faceStatusOf } from './timeline/delegate'
 import type { TaskState } from './timeline/model'
@@ -185,13 +184,14 @@ export function SubagentPanel(props: SubagentPanelProps) {
               backgroundColor: token('cp-surface'),
             }}
           >
-            <Input
+            <TextField
+              variant="bare"
               testID={`subagent-steer-field-${props.agentId}`}
               accessibilityLabel="引导这个子代理"
               value={draft()}
               placeholder="引导这个子代理（它在下一步之前读到）..."
               disabled={busy() === 'cancel'}
-              onChange={(event) => draft.set(event.value)}
+              onChange={(value) => draft.set(value)}
               onSubmit={() => {
                 if (busy() === null && draft().trim() !== '') steer()
               }}

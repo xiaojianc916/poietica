@@ -1,8 +1,9 @@
 import type { InputStyle, JSX, StyleProp } from 'nsh'
 import { token, View } from 'nsh'
-import { Input } from 'nsh/base'
+import { Input, type InputProps } from 'nsh/base'
 
 export interface TextFieldProps {
+  variant?: 'outlined' | 'bare'
   inputRef?: (ref: { focus(): void }) => void
   value?: string
   defaultValue?: string
@@ -12,15 +13,47 @@ export interface TextFieldProps {
   masked?: boolean
   maxLength?: number
   autoFocus?: boolean
+  selectTextOnFocus?: InputProps['selectTextOnFocus']
+  submitBehavior?: InputProps['submitBehavior']
   leading?: JSX.Element
   style?: StyleProp<InputStyle>
+  focusStyle?: InputProps['focusStyle']
   testID?: string
   accessibilityLabel?: string
   onChange?: (value: string) => void
   onSubmit?: () => void
   onFocus?: () => void
   onBlur?: () => void
+  onKeyPress?: InputProps['onKeyPress']
   onCompositionChange?: (event: { composing: boolean; text: string }) => void
+}
+
+const BARE_STYLE: InputStyle = {
+  paddingHorizontal: 0,
+  paddingVertical: 0,
+  borderWidth: 0,
+  backgroundColor: 'transparent',
+  color: token('foreground'),
+  placeholderColor: token('placeholder'),
+  caretColor: token('foreground'),
+  selectionColor: token('selection-background'),
+}
+
+const OUTLINED_STYLE: InputStyle = {
+  width: '100%',
+  minHeight: 32,
+  paddingHorizontal: 10,
+  paddingVertical: 7,
+  borderWidth: 1,
+  borderColor: token('settings-input-border'),
+  borderRadius: token('radius-md'),
+  backgroundColor: token('settings-input-surface'),
+  color: token('foreground'),
+  fontSize: 12,
+  lineHeight: 16,
+  placeholderColor: token('placeholder'),
+  caretColor: token('foreground'),
+  selectionColor: token('selection-background'),
 }
 
 export function TextField(props: TextFieldProps) {
@@ -49,12 +82,15 @@ export function TextField(props: TextFieldProps) {
           disabled={props.disabled}
           maxLength={props.maxLength}
           autoFocus={props.autoFocus}
+          selectTextOnFocus={props.selectTextOnFocus}
+          submitBehavior={props.submitBehavior}
           testID={props.testID}
           accessibilityLabel={props.accessibilityLabel}
           onChange={(event) => props.onChange?.(event.value)}
           onSubmit={() => props.onSubmit?.()}
           onFocus={props.onFocus}
           onBlur={props.onBlur}
+          onKeyPress={props.onKeyPress}
           style={[
             {
               flex: 1,
@@ -77,6 +113,7 @@ export function TextField(props: TextFieldProps) {
       </View>
     )
   }
+  const bare = props.variant === 'bare'
   return (
     <Input
       ref={props.inputRef}
@@ -88,33 +125,18 @@ export function TextField(props: TextFieldProps) {
       masked={props.masked}
       maxLength={props.maxLength}
       autoFocus={props.autoFocus}
+      selectTextOnFocus={props.selectTextOnFocus}
+      submitBehavior={props.submitBehavior}
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
       onChange={(event) => props.onChange?.(event.value)}
       onSubmit={() => props.onSubmit?.()}
       onFocus={props.onFocus}
       onBlur={props.onBlur}
+      onKeyPress={props.onKeyPress}
       onCompositionChange={props.onCompositionChange}
-      style={[
-        {
-          width: '100%',
-          minHeight: 32,
-          paddingHorizontal: 10,
-          paddingVertical: 7,
-          borderWidth: 1,
-          borderColor: token('settings-input-border'),
-          borderRadius: token('radius-md'),
-          backgroundColor: token('settings-input-surface'),
-          color: token('foreground'),
-          fontSize: 12,
-          lineHeight: 16,
-          placeholderColor: token('placeholder'),
-          caretColor: token('foreground'),
-          selectionColor: token('selection-background'),
-        },
-        props.style,
-      ]}
-      focusStyle={{ borderColor: token('settings-input-focus') }}
+      style={[bare ? BARE_STYLE : OUTLINED_STYLE, props.style]}
+      focusStyle={props.focusStyle ?? (bare ? undefined : { borderColor: token('settings-input-focus') })}
       disabledStyle={{ opacity: 0.45 }}
     />
   )

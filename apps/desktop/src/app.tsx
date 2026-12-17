@@ -214,7 +214,6 @@ export function PoieticaApp() {
     <Window
       id="main"
       title="Poietica"
-      frame="none"
       defaultSize={{ width: 1280, height: 800 }}
       minSize={{ width: 960, height: 600 }}
       defaultPosition="center"

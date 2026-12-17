@@ -1,7 +1,7 @@
-import { Icon } from '@poietica/design-system/nsh'
+import { Icon, TextField } from '@poietica/design-system/nsh'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui-nsh'
 import { Clipboard, effect, reduceMotion, Scroll, type ScrollRef, type Signal, signal, Text, token, View } from 'nsh'
-import { Input, TextView } from 'nsh/base'
+import { TextView } from 'nsh/base'
 import {
   EMPTY_SIDE_THREAD,
   latestSideTurn,
@@ -302,12 +302,13 @@ function AuxiliaryComposer(props: {
           <Icon name="Plus" color={props.paletteOpen() ? token('cp-ink') : token('cp-ink-muted')} />
         </View>
 
-        <Input
+        <TextField
+          variant="bare"
           testID="auxiliary-input"
           accessibilityLabel="侧边提问"
           value={props.draft()}
           placeholder={topic() === undefined ? '问问侧边聊天...' : '接着问...'}
-          onChange={(event) => props.draft.set(event.value)}
+          onChange={(value) => props.draft.set(value)}
           onSubmit={props.onSubmit}
           style={{
             flex: 1,

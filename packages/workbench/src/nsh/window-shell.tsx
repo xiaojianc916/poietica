@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
+import { Icon, IconButton } from '@poietica/design-system/nsh'
 import {
   batch,
   effect,
@@ -11,7 +11,7 @@ import {
   token,
   View,
 } from 'nsh'
-import { currentWindow, type WindowRef } from 'nsh/desktop'
+import { TitleBar } from 'nsh/base'
 
 const SIDEBAR_MIN = 220
 const SIDEBAR_MAX = 360
@@ -26,8 +26,6 @@ const CARD_GAP = 8
 const CARD_RADIUS = 16
 const TOGGLE_LEAD = 8
 const TOGGLE_GAP = 4
-const WINDOW_MIN_WIDTH = 44
-const WINDOW_CLOSE_WIDTH = 48
 
 const LAYOUT: LayoutAnimationConfig = {
   duration: 220,
@@ -59,8 +57,6 @@ export interface WindowShellProps {
 }
 
 export function WindowShell(props: WindowShellProps) {
-  const win: WindowRef = currentWindow()
-
   const sidebarOpen = signal(props.sidebarOpen ?? true)
   const dockOpen = signal(props.dockOpen ?? false)
   const sidebarIntent = signal(DEFAULT_SIDEBAR)
@@ -151,30 +147,22 @@ export function WindowShell(props: WindowShellProps) {
       onLayout={(event) => viewport.set(event.bounds.size.width)}
       style={{ flex: 1, backgroundColor: token('chrome') }}
     >
-      <View
+      <TitleBar
         testID="chrome"
-        style={{ height: CHROME_HEIGHT, flexDirection: 'row', alignItems: 'stretch', flexShrink: 0 }}
+        style={{ height: CHROME_HEIGHT, flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}
       >
-        <View desktop={{ windowDrag: true }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-          <IconButton
-            testID="sidebar-toggle"
-            desktop={{ windowDrag: false }}
-            label={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
-            class="size-6 rounded-md p-0"
-            style={{ marginLeft: TOGGLE_LEAD, marginRight: TOGGLE_GAP }}
-            hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-            activeStyle={{ backgroundColor: token('control-hover') }}
-            onPress={toggleSidebar}
-          >
-            <Icon name="PanelLeft" color={token('muted-foreground')} />
-          </IconButton>
-        </View>
-        <View style={{ flexDirection: 'row', flexShrink: 0 }}>
-          <WindowButton id="minimize" win={win} />
-          <WindowButton id="maximize" win={win} />
-          <WindowButton id="close" win={win} />
-        </View>
-      </View>
+        <IconButton
+          testID="sidebar-toggle"
+          label={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
+          class="size-6 rounded-md p-0"
+          style={{ marginLeft: TOGGLE_LEAD, marginRight: TOGGLE_GAP }}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
+          activeStyle={{ backgroundColor: token('control-hover') }}
+          onPress={toggleSidebar}
+        >
+          <Icon name="PanelLeft" color={token('muted-foreground')} />
+        </IconButton>
+      </TitleBar>
 
       <View style={{ flex: 1, flexDirection: 'row', minHeight: 0 }}>
         <View
@@ -432,42 +420,6 @@ function DockToggle(props: { readonly open: boolean; readonly onToggle: () => vo
     >
       <Icon name="PanelRight" color={lit() ? token('foreground') : token('muted-foreground')} />
     </IconButton>
-  )
-}
-
-function WindowButton(props: { readonly id: 'minimize' | 'maximize' | 'close'; readonly win: WindowRef }) {
-  const isClose = props.id === 'close'
-  const maximized = () => props.win.state()?.mode === 'maximized'
-  const press = () => {
-    if (props.id === 'minimize') props.win.minimize()
-    else if (props.id === 'close') props.win.close()
-    else props.win.setMode(maximized() ? 'normal' : 'maximized')
-  }
-  const label = (): string => {
-    if (props.id === 'minimize') return '最小化'
-    if (props.id === 'close') return '关闭'
-    return maximized() ? '还原' : '最大化'
-  }
-  return (
-    <Button
-      variant="ghost"
-      testID={`window-${props.id}`}
-      desktop={{ windowDrag: false }}
-      accessibilityLabel={label()}
-      class="rounded-none p-0 font-normal"
-      onPress={press}
-      hoverStyle={{ backgroundColor: isClose ? token('window-close-hover') : token('window-hover') }}
-      activeStyle={{ backgroundColor: isClose ? token('window-close-active') : token('window-active') }}
-      style={{
-        width: isClose ? WINDOW_CLOSE_WIDTH : WINDOW_MIN_WIDTH,
-        height: CHROME_HEIGHT,
-      }}
-    >
-      <Icon
-        name={props.id === 'minimize' ? 'Minus' : props.id === 'maximize' ? (maximized() ? 'Copy' : 'Square') : 'X'}
-        color={token('muted-foreground')}
-      />
-    </Button>
   )
 }
 

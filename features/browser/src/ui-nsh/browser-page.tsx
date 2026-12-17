@@ -1,4 +1,4 @@
-import { hairline, Icon } from '@poietica/design-system/nsh'
+import { hairline, Icon, TextField } from '@poietica/design-system/nsh'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
 import {
   colorScheme,
@@ -12,7 +12,6 @@ import {
   WebView,
   type WebViewRef,
 } from 'nsh'
-import { Input } from 'nsh/base'
 import { AGENT_RING_WIDTH, AgentRing } from './agent-ring'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
 import { BrowserOverflowMenu } from './overflow-menu'
@@ -243,16 +242,17 @@ export function BrowserPage(props: BrowserPageProps) {
             }
           }}
         />
-        <Input
+        <TextField
+          variant="bare"
           testID="browser-address"
-          ref={(ref) => {
+          inputRef={(ref) => {
             addressRef = ref
           }}
           accessibilityLabel="地址栏"
           value={active()?.address ?? ''}
           placeholder="输入网址后回车"
           selectTextOnFocus
-          onChange={(event) => editAddress(event.value)}
+          onChange={editAddress}
           onSubmit={commitAddress}
           onFocus={() => {
             const tab = active()

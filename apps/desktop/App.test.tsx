@@ -7,8 +7,6 @@ test('shell geometry', async () => {
   expect(app.texts()).toContain('项目')
   expect(app.layout('id:chrome')).toMatchObject({ height: 36 })
   expect(app.layout('id:sidebar')).toMatchObject({ width: 280 })
-  expect(app.layout('id:window-minimize')).toMatchObject({ width: 44, height: 36 })
-  expect(app.layout('id:window-close')).toMatchObject({ width: 48, height: 36 })
 })
 
 test('keymap shortcuts open settings and return to a new conversation', async () => {

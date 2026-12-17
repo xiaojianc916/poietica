@@ -1,6 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, TextField } from '@poietica/design-system/nsh'
 import { effect, signal, Text, token, View } from 'nsh'
-import { Input } from 'nsh/base'
 import { ShimmerText } from './timeline/shimmer-text'
 
 export interface ThreadTitleMenuProps {
@@ -59,14 +58,15 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
 
       <If when={renaming()}>
         <View style={{ height: token('cp-control'), minWidth: 256, flexShrink: 1 }}>
-          <Input
+          <TextField
+            variant="bare"
             testID="thread-title-rename"
             accessibilityLabel="重命名对话"
             value={draft()}
             autoFocus
             selectTextOnFocus
             submitBehavior="blurAndSubmit"
-            onChange={(event) => draft.set(event.value)}
+            onChange={(value) => draft.set(value)}
             onSubmit={() => commitRename()}
             onKeyPress={(event) => {
               if (event.key === 'Escape') renaming.set(false)

@@ -1,4 +1,4 @@
-import { AppDialog, Icon, Switch as SettingSwitch } from '@poietica/design-system/nsh'
+import { AppDialog, Icon, Switch as SettingSwitch, Slider, TextField } from '@poietica/design-system/nsh'
 import {
   colorScheme,
   effect,
@@ -12,7 +12,6 @@ import {
   WebView,
   type WebViewRef,
 } from 'nsh'
-import { Input, Slider } from 'nsh/base'
 import { Window } from 'nsh/desktop'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
 import {
@@ -230,13 +229,7 @@ function RangeTweak(props: {
         step={props.control.step}
         value={Number(props.value())}
         accessibilityLabel={props.label}
-        trackStyle={{ height: 24, justifyContent: 'center' }}
-        indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: token('muted') }}
-        rangeStyle={{ height: 4, borderRadius: 2, backgroundColor: token('primary') }}
-        thumbStyle={{ width: 14, height: 14, borderRadius: 7, backgroundColor: token('primary') }}
-        onChange={(event) => {
-          if (typeof event.value === 'number') props.onChange(event.value)
-        }}
+        onChange={props.onChange}
       />
       <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: token('cp-ink') }}>
         {String(props.value())}
@@ -253,7 +246,8 @@ function ColorTweak(props: {
 }) {
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Input
+      <TextField
+        variant="bare"
         value={String(props.value())}
         accessibilityLabel={props.label}
         style={{
@@ -267,7 +261,7 @@ function ColorTweak(props: {
           color: token('cp-ink'),
           backgroundColor: token('cp-timeline-output-surface'),
         }}
-        onChange={(event) => props.onChange(event.value)}
+        onChange={props.onChange}
       />
       <View
         style={{

@@ -13,13 +13,20 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 | 角色                              | 导出                                                                                                             |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 按钮与输入                        | `Button`、`IconButton`、`TextField`、`Switch`、`Segmented`、`StateDot`                                           |
+| 按钮与输入                        | `Button`、`IconButton`、`TextField`（`outlined` / `bare`）、`Slider`、`Switch`、`Segmented`、`StateDot`          |
 | 浮层                              | `AppDialog`、`ConfirmDialog`、`AppMenu`、`AppMenuItem`、`AppMenuSeparator`、`Tooltip`                            |
 | 设置页                            | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`                 |
 | 标记与资产                        | `Icon`（nsh-icon Lucide 名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`Banner`、`Page`、`ScrollArea`、`cn` |
 | 外壳（`@poietica/workbench/nsh`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                      |
 
-设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`Switch` 包装 `Switch`，`Segmented` 包装 `Tabs`/`Tab`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 包装 `Dialog`，`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。
+设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Segmented` 包装 `Tabs`/`Tab`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 包装 `Dialog`，`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面不直接引入 `nsh/base` 的控件；文档与复合元素（`TextView`、`DiffView`、`Terminal`）和浮层原语（`Popover`）按需直接使用。
+
+官方组件的使用边界：
+
+- 窗口标题栏使用 `nsh/base` 的 `TitleBar`，窗口保留系统标题栏按钮（`nsh.json` 的 `titleBar.style` 为 `hidden`，不设 `frame: none`）；`TitleBar` 负责拖动、双击与为系统按钮让位。
+- 图表与热力图使用 `nsh/base/plot` 的 `Plot`、`Line`、`Grid`、`PlotAxis`、`Cell` 等图形，不手绘 Canvas 图表、坐标轴与悬停命中。
+- Markdown 只由 `TextView` 渲染；流式回复传 `options={{ streaming: true }}`，不维护第二套 Markdown 解析或分段淡入渲染器。
+- 日期使用 `nsh/base` 的 `Calendar` / `DatePicker`，时刻使用 `TimeField`；不手写日历网格、时刻列或滚动选择器。
 
 ## 规则
 
@@ -44,7 +51,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 | 开关切换                                  | 轨道颜色瞬时切换，滑块 `transition-transform` 140ms `ease-in-out`                       | 保留过渡，无额外动效 |
 | 分段选择                                  | `Tabs` 原生滑动指示器，弹簧跟随选中项                                                   | 直接跳转             |
 | 按钮与行悬停/按下                         | `transition-colors` 与 `hover:` / `active:` 状态样式；发送键按下缩放 0.96（140ms）      | 保留颜色反馈，无缩放 |
-| 对话流式正文                              | 新增片段以 `AnimatedValue` 驱动透明度，320ms ease-out 交错淡入；段落随内容更新          | 直接显示全文         |
+| 对话流式正文                              | `TextView` 的 `streaming` 选项按块保留与增量更新，只重建变化的块                        | 同左                 |
 | 思考句切换与滚动                          | `Animated.timing` 260ms `cubic-bezier(0.4, 0, 0.2, 1)` 上下滚入滚出；宽度增长时横向回卷 | 直接替换             |
 | 标题扫光、加载旋转                        | `Animated.loop` 扫光 2s 线性；`animate-spin` 旋转                                       | 停止动画，静态显示   |
 | 迷你地图脉冲与预览卡                      | `Animated.loop` 900ms 呼吸；预览卡 140ms 透明度过渡与弹簧位移                           | 停止脉冲，直接显隐   |

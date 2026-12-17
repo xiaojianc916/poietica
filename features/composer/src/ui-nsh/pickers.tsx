@@ -1,6 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, TextField } from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
-import { Input } from 'nsh/base'
 
 export interface WorkspaceOption {
   readonly id: string
@@ -114,12 +113,13 @@ function WorkspaceBody(props: {
         }}
       >
         <Icon name="Search" color={token('cp-ink-subtle')} />
-        <Input
+        <TextField
+          variant="bare"
           testID="composer-workspace-search"
           accessibilityLabel="搜索项目"
           placeholder="搜索项目…"
           value={props.query()}
-          onChange={(event) => props.query.set(event.value)}
+          onChange={(value) => props.query.set(value)}
           style={{
             flex: 1,
             minWidth: 0,
@@ -278,12 +278,13 @@ function BranchBody(props: {
         }}
       >
         <Icon name="Search" color={token('cp-ink-subtle')} />
-        <Input
+        <TextField
+          variant="bare"
           testID="composer-branch-search"
           accessibilityLabel="搜索或新建分支"
           placeholder="搜索或新建分支…"
           value={props.query()}
-          onChange={(event) => props.query.set(event.value)}
+          onChange={(value) => props.query.set(value)}
           style={{
             flex: 1,
             minWidth: 0,

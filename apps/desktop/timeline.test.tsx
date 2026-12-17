@@ -53,7 +53,7 @@ test('timeline live: 新消息气泡接在旧对话后面，动态过程组第�
   await app.screenshot('.artifacts/pixel/nsh-timeline-live-tools.png')
 }, 120_000)
 
-test('timeline live: 回复有流式波浪视图；正常完成与异常停止后过程都能收起再点开', async () => {
+test('timeline live: 流式回复由 TextView 增量渲染；正常完成与异常停止后过程都能收起再点开', async () => {
   const app = await launch()
   await app.press('id:live-start')
   await app.press('id:live-thought-start')
