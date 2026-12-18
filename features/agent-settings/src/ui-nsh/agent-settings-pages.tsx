@@ -58,7 +58,6 @@ export function AgentSettingsPage(props: AgentSettingsPageProps) {
                     <SettingsRow
                       label={setting().label}
                       description={setting().description}
-                      warning={setting().warning ?? undefined}
                       divided={index() > 0}
                     >
                       <SettingControl

@@ -96,7 +96,20 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
         ) : null}
         {primary() === undefined ? null : <DefaultRow role={primary() ?? null} nameOf={nameOf} session={session} />}
         {others().length === 0 ? null : (
-          <View>
+          <View style={{ position: 'relative' }}>
+            {primary() === undefined ? null : (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 14,
+                  right: 14,
+                  height: hairline(),
+                  backgroundColor: token('settings-divider'),
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
             <View
               testID="model-roles-toggle"
               role="button"

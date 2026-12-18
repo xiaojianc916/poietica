@@ -409,7 +409,7 @@ function EmptyState(props: {
             <Icon name="Plus" color={token('primary-foreground')} size={14} />
             <Text>新建 MCP 服务器</Text>
           </Button>
-          <Button variant="outline" size="sm" onPress={props.onImport}>
+          <Button variant="soft" size="sm" onPress={props.onImport}>
             <Icon name="Download" color={token('foreground')} size={14} />
             <Text>导入</Text>
           </Button>

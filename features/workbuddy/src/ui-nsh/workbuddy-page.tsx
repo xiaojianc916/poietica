@@ -331,7 +331,7 @@ function AccountsGroup(props: {
     <SettingsGroup
       title="账号"
       headerAction={
-        <Button variant="ghost" size="xs" disabled={props.busy() !== null} onPress={props.onRefresh}>
+        <Button variant="soft" size="xs" disabled={props.busy() !== null} onPress={props.onRefresh}>
           <Text>{props.busy() === 'usage' ? '刷新中…' : '刷新积分'}</Text>
         </Button>
       }

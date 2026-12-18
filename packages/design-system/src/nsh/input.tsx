@@ -28,7 +28,7 @@ export interface TextFieldProps {
   onCompositionChange?: (event: { composing: boolean; text: string }) => void
 }
 
-const BARE_STYLE: InputStyle = {
+const bareStyle = (): InputStyle => ({
   paddingHorizontal: 0,
   paddingVertical: 0,
   borderWidth: 0,
@@ -37,9 +37,9 @@ const BARE_STYLE: InputStyle = {
   placeholderColor: token('placeholder'),
   caretColor: token('foreground'),
   selectionColor: token('selection-background'),
-}
+})
 
-const OUTLINED_STYLE: InputStyle = {
+const outlinedStyle = (): InputStyle => ({
   width: '100%',
   minHeight: 32,
   paddingHorizontal: 10,
@@ -54,7 +54,7 @@ const OUTLINED_STYLE: InputStyle = {
   placeholderColor: token('placeholder'),
   caretColor: token('foreground'),
   selectionColor: token('selection-background'),
-}
+})
 
 export function TextField(props: TextFieldProps) {
   if (props.leading !== undefined) {
@@ -135,7 +135,7 @@ export function TextField(props: TextFieldProps) {
       onBlur={props.onBlur}
       onKeyPress={props.onKeyPress}
       onCompositionChange={props.onCompositionChange}
-      style={[bare ? BARE_STYLE : OUTLINED_STYLE, props.style]}
+      style={[bare ? bareStyle() : outlinedStyle(), props.style]}
       focusStyle={props.focusStyle ?? (bare ? undefined : { borderColor: token('settings-input-focus') })}
       disabledStyle={{ opacity: 0.45 }}
     />

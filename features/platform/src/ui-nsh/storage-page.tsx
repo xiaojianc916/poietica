@@ -181,9 +181,9 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                 </Text>
               </View>
               <Button
-                variant="ghost"
+                variant="soft"
                 size="xs"
-                class="gap-1.5 border border-divider"
+                class="gap-1.5"
                 testID="storage-remeasure"
                 disabled={session.busy()}
                 onPress={() => void session.load(true)}
