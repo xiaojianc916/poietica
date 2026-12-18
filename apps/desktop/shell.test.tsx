@@ -9,6 +9,15 @@ test('shell columns and splitter drag', async () => {
   expect(app.layout('id:sidebar')).toMatchObject({ width: 280 })
   expect(app.layout('id:dock-column')).toMatchObject({ width: 560 })
   expect(app.layout('id:dock-panel')).toMatchObject({ width: 552 })
+  const main = app.layout('id:main-panel')
+  const dock = app.layout('id:dock-panel')
+  expect(main).not.toBeNull()
+  expect(dock).not.toBeNull()
+  if (main !== null && dock !== null) {
+    expect(800 - (main.y + main.height)).toBe(8)
+    expect(800 - (dock.y + dock.height)).toBe(8)
+    expect(1280 - (dock.x + dock.width)).toBe(8)
+  }
 
   await app.drag('id:splitter-start', { x: -60 })
   await app.waitUntil(() => app.layout('id:dock-column')?.width === 620, { timeout: 5000 })

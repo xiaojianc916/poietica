@@ -242,7 +242,7 @@ export function WindowShell(props: WindowShellProps) {
                 testID="dock-panel"
                 style={{
                   width: Math.max(0, dockSize() - CARD_GAP),
-                  height: '100%',
+                  alignSelf: 'stretch',
                   flexShrink: 0,
                   marginRight: CARD_GAP,
                   marginBottom: CARD_GAP,
