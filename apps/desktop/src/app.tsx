@@ -97,6 +97,7 @@ export function PoieticaApp() {
   const terminals = new TerminalRuntime(spawnLocalShell, () => data.currentWorkspace()?.path ?? null)
   const browsers = new BrowserRuntime()
   const pendingDelete = signal<string | null>(null)
+  const pointer = signal<{ readonly x: number; readonly y: number } | null>(null)
   const pendingWorkspaceDelete = signal<{ readonly id: string; readonly name: string } | null>(null)
   const askDelete = (threadId: string) => {
     if (data.preferences()?.general.confirmBeforeDelete === true) pendingDelete.set(threadId)
@@ -282,8 +283,10 @@ export function PoieticaApp() {
             />
           )
         }
-        main={mainOf(data, browsers)}
+        main={mainOf(data, browsers, pointer)}
         dock={dockFor(data, terminals, browsers)}
+        onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
+        onPointerLeave={() => pointer.set(null)}
         dockOpen={dockOpenFor(data)}
         dockFullscreen={dockFullscreenFor(data)}
         dockToggle={data.surface() !== 'settings' && data.activeThreadId() !== null}
@@ -528,7 +531,11 @@ function browserOf(data: AppData, browsers: BrowserRuntime) {
   )
 }
 
-function mainOf(data: AppData, browsers: BrowserRuntime) {
+function mainOf(
+  data: AppData,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+) {
   const session = data.activeThreadId() === null ? null : data.session()
   if (session !== null) return threadOf(data, session)
   const surface = data.surface()
@@ -539,7 +546,7 @@ function mainOf(data: AppData, browsers: BrowserRuntime) {
   if (surface === 'usage') return usageOf(data)
   if (surface === 'browser') return browserOf(data, browsers)
   if (surface === 'automations') return automationsOf(data)
-  return homeOf(data)
+  return homeOf(data, pointer)
 }
 
 function automationToolRenderer(data: AppData): ToolCardRenderer {
@@ -1067,9 +1074,12 @@ function automationsOf(data: AppData) {
   )
 }
 
-function homeOf(data: AppData) {
+function homeOf(data: AppData, pointer: () => { readonly x: number; readonly y: number } | null) {
   return (
     <Home
+      autoTour={() => data.mascotAutoTour()}
+      followPointer={() => data.mascotFollowPointer()}
+      pointer={pointer}
       providerConfigured={data.providers().map((provider) => provider.configured)}
       providersReady={data.providersLoaded()}
       workspaceName={data.currentWorkspace()?.name ?? null}

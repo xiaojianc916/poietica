@@ -366,7 +366,7 @@ function StopButton(props: { readonly onPress: () => void }) {
         backgroundColor: token('cp-accent'),
         boxShadow: `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`,
         transitionProperty: 'background-color, transform',
-        transitionDuration: 140,
+        transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
@@ -398,7 +398,7 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
           ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
           : 'none',
         transitionProperty: 'background-color, transform',
-        transitionDuration: 140,
+        transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >

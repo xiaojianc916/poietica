@@ -7,7 +7,7 @@ export type ButtonVariant = 'default' | 'destructive' | 'dangerSoft' | 'outline'
 export type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon'
 
 const BASE =
-  'flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
+  'flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
 
 const VARIANT: Record<ButtonVariant, string> = {
   default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm dark:shadow-sm-dark',

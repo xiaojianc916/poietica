@@ -1,5 +1,5 @@
 import { AppDialog, Button, hairline, Icon, Segmented, TextField } from '@poietica/design-system/nsh'
-import { Clipboard, effect, openUrl, signal, Text, token, View } from 'nsh'
+import { Clipboard, effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
 
@@ -680,7 +680,13 @@ function BrowserBody(props: { readonly flow: () => LoginFlow | null; readonly co
 function Waiting(props: { readonly text: string }) {
   return (
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <View style={{ animationName: 'spin', animationDuration: 800, animationIterationCount: 'infinite' }}>
+      <View
+        style={{
+          animationName: reduceMotion() ? 'none' : 'spin',
+          animationDuration: 800,
+          animationIterationCount: 'infinite',
+        }}
+      >
         <Icon name="LoaderCircle" color={token('muted-foreground')} size={14} />
       </View>
       <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{props.text}</Text>

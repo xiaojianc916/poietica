@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
-import { effect, Scroll, type Signal, signal, Text, token, View } from 'nsh'
+import { effect, reduceMotion, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
 const PANEL = 224
@@ -233,7 +233,7 @@ function Rail(props: {
           borderRadius: 999,
           backgroundColor: token('cp-model-rail-fill'),
           transitionProperty: 'all',
-          transitionDuration: 140,
+          transitionDuration: reduceMotion() ? 0 : 140,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
@@ -272,7 +272,7 @@ function Rail(props: {
           borderColor: token('cp-model-thumb-edge'),
           backgroundColor: token('cp-model-thumb-face'),
           transitionProperty: 'all',
-          transitionDuration: 140,
+          transitionDuration: reduceMotion() ? 0 : 140,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />

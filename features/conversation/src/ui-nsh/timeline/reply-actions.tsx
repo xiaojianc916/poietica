@@ -1,6 +1,6 @@
 import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
 import type { JSX } from 'nsh'
-import { Clipboard, effect, signal, Text, token, View } from 'nsh'
+import { Clipboard, effect, reduceMotion, signal, Text, token, View } from 'nsh'
 import { type ReplyPlan, usageLabel } from './reply-plan'
 
 const FORK = '从这一运行分叉'
@@ -53,7 +53,7 @@ function ReplyActionsRow(props: {
         opacity: props.visible() ? 1 : 0,
         pointerEvents: props.visible() ? 'auto' : 'none',
         transitionProperty: 'opacity',
-        transitionDuration: '120ms',
+        transitionDuration: reduceMotion() ? 0 : '120ms',
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >

@@ -1,5 +1,5 @@
 import { Icon } from '@poietica/design-system/nsh'
-import { Text, token, View } from 'nsh'
+import { reduceMotion, Text, token, View } from 'nsh'
 import {
   defineExtension,
   type RichEditorSession,
@@ -55,7 +55,7 @@ function PromptChipView(props: RichNodeViewProps) {
         paddingRight: 4,
         borderRadius: token('radius-md'),
         transitionProperty: 'background-color',
-        transitionDuration: MOTION_MS,
+        transitionDuration: reduceMotion() ? 0 : MOTION_MS,
         transitionTimingFunction: MOTION_EASE,
       }}
     >

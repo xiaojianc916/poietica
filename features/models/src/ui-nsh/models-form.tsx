@@ -1,6 +1,6 @@
 import { Button, hairline, Icon, SettingsSelect, TextField } from '@poietica/design-system/nsh'
 import type { JSX } from 'nsh'
-import { signal, Text, token, View } from 'nsh'
+import { reduceMotion, signal, Text, token, View } from 'nsh'
 import { SecretInput } from './models-auth'
 import type { ModelsSession } from './models-session'
 import {
@@ -284,7 +284,13 @@ function ModelListEditor(props: {
         )}
         <View style={{ flex: 1 }} />
         {props.disabled() ? (
-          <View style={{ animationName: 'spin', animationDuration: 800, animationIterationCount: 'infinite' }}>
+          <View
+            style={{
+              animationName: reduceMotion() ? 'none' : 'spin',
+              animationDuration: 800,
+              animationIterationCount: 'infinite',
+            }}
+          >
             <Icon name="LoaderCircle" color={token('muted-foreground')} size={14} />
           </View>
         ) : null}

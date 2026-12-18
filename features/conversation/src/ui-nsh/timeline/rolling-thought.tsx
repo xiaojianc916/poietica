@@ -53,7 +53,7 @@ export function RollingThought(props: RollingThoughtProps) {
   let waveText = placeholder() ? '' : currentText
   let waveCursor = 0
   let fadeSegments: FadeSegment[] = []
-  let switchTimer: ReturnType<typeof setTimeout> | null = null
+  let rollAnimation: ReturnType<typeof Animated.parallel> | null = null
 
   const clearFade = (): void => {
     for (const segment of fadeSegments) segment.anim.stop()
@@ -85,15 +85,19 @@ export function RollingThought(props: RollingThoughtProps) {
     enterOpacity.set(0)
     exitY.set(0)
     exitOpacity.set(1)
-    Animated.timing(enterY, { toValue: 0, duration: 260, easing: ROLL_EASE }).start()
-    Animated.timing(enterOpacity, { toValue: 1, duration: 260, easing: ROLL_EASE }).start()
-    Animated.timing(exitY, { toValue: -ROLL_DISTANCE, duration: 260, easing: ROLL_EASE }).start()
-    Animated.timing(exitOpacity, { toValue: 0, duration: 260, easing: ROLL_EASE }).start()
-    if (switchTimer !== null) clearTimeout(switchTimer)
-    switchTimer = setTimeout(() => {
-      previous.set(null)
-      switchTimer = null
-    }, 260)
+    rollAnimation?.stop()
+    const animation = Animated.parallel([
+      Animated.timing(enterY, { toValue: 0, duration: 260, easing: ROLL_EASE }),
+      Animated.timing(enterOpacity, { toValue: 1, duration: 260, easing: ROLL_EASE }),
+      Animated.timing(exitY, { toValue: -ROLL_DISTANCE, duration: 260, easing: ROLL_EASE }),
+      Animated.timing(exitOpacity, { toValue: 0, duration: 260, easing: ROLL_EASE }),
+    ])
+    rollAnimation = animation
+    void animation.start().then((result) => {
+      if (rollAnimation !== animation) return
+      rollAnimation = null
+      if (result.finished) previous.set(null)
+    })
   })
 
   const appendWave = (text: string, known: number): void => {
@@ -145,7 +149,7 @@ export function RollingThought(props: RollingThoughtProps) {
   })
 
   effect(() => () => {
-    if (switchTimer !== null) clearTimeout(switchTimer)
+    rollAnimation?.stop()
     clearFade()
   })
 

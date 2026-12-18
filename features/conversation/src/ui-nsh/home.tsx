@@ -8,8 +8,8 @@ import {
   type PaletteSkill,
   type SessionConfigControl,
 } from '@poietica/feature-composer/ui-nsh'
-import { Animated, colorScheme, createAnimatedValue, Easing, effect, Image, Text, token, View } from 'nsh'
-import { MASCOT_DARK, MASCOT_LIGHT } from './assets/mascot.generated'
+import { Text, token, View } from 'nsh'
+import { Mascot, type MascotPointer } from './mascot/mascot'
 
 const GRID = 768
 const GUTTER = 24
@@ -44,6 +44,9 @@ export interface HomeProps {
   readonly onRemoveAttachment?: (attachmentId: string) => void
   readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
   readonly onDropFiles?: (uris: readonly string[]) => void
+  readonly autoTour: () => boolean
+  readonly followPointer: () => boolean
+  readonly pointer?: () => MascotPointer | null
 }
 
 export function Home(props: HomeProps) {
@@ -75,7 +78,7 @@ export function Home(props: HomeProps) {
               </View>
             ) : null}
           </View>
-          <Mascot />
+          <Mascot autoTour={props.autoTour} followPointer={props.followPointer} pointer={props.pointer} />
         </View>
 
         <View style={{ flexShrink: 0, paddingTop: 8, paddingBottom: GUTTER, paddingHorizontal: GUTTER }}>
@@ -113,25 +116,6 @@ export function Home(props: HomeProps) {
 
         <View style={{ flex: 1, minHeight: 0 }} />
       </View>
-    </View>
-  )
-}
-
-function Mascot() {
-  const bob = createAnimatedValue(0)
-  effect(() => {
-    const float = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bob, { toValue: -4, duration: 2400, easing: Easing.inOut(Easing.ease) }),
-        Animated.timing(bob, { toValue: 0, duration: 2400, easing: Easing.inOut(Easing.ease) }),
-      ]),
-    )
-    float.start()
-    return () => float.stop()
-  })
-  return (
-    <View testID="mascot" style={{ width: 144, height: 144, transform: [{ translateY: bob }] }}>
-      <Image src={colorScheme() === 'dark' ? MASCOT_DARK : MASCOT_LIGHT} style={{ width: 144, height: 144 }} />
     </View>
   )
 }

@@ -120,6 +120,27 @@
   },
   "overrides": [
     {
+      "includes": [
+        "features/conversation/src/ui-nsh/mascot/engine.ts",
+        "features/conversation/src/ui-nsh/mascot/renderer.ts",
+        "features/conversation/src/ui-nsh/mascot/rings.ts",
+        "features/conversation/src/ui-nsh/mascot/emotions.ts",
+        "features/conversation/src/ui-nsh/mascot/types.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 40
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/agent-model/src/ops/apply.ts"],
       "linter": {
         "rules": {

@@ -1,0 +1,5 @@
+{
+  "extends": "../../../../tooling/tsconfig/nsh.json",
+  "include": ["."],
+  "exclude": ["__tests__/**", "**/__tests__/**", "**/*.test.ts", "**/*.test.tsx", ".tsbuild"]
+}

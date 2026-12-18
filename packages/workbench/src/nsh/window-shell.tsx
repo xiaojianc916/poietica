@@ -54,6 +54,8 @@ export interface WindowShellProps {
   readonly onToggleSidebar?: () => void
   readonly dockToggle?: boolean
   readonly onToggleDock?: () => void
+  readonly onPointerMove?: (point: { readonly x: number; readonly y: number }) => void
+  readonly onPointerLeave?: () => void
 }
 
 export function WindowShell(props: WindowShellProps) {
@@ -145,6 +147,8 @@ export function WindowShell(props: WindowShellProps) {
       testID="window-root"
       class="font-sans"
       onLayout={(event) => viewport.set(event.bounds.size.width)}
+      onMouseMove={(event) => props.onPointerMove?.(event.pagePosition)}
+      onMouseLeave={() => props.onPointerLeave?.()}
       style={{ flex: 1, backgroundColor: token('chrome') }}
     >
       <TitleBar
@@ -391,8 +395,8 @@ function Splitter(props: {
           backgroundImage: `linear-gradient(to bottom, transparent, ${gripColor()}, transparent)`,
           opacity: hovering() || props.active() ? 1 : 0,
           transitionProperty: 'opacity',
-          transitionDuration: 110,
-          transitionDelay: hovering() ? SPLITTER_HOVER_DELAY : 0,
+          transitionDuration: reduceMotion() ? 0 : 110,
+          transitionDelay: reduceMotion() ? 0 : hovering() ? SPLITTER_HOVER_DELAY : 0,
         }}
       />
     </View>

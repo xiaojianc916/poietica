@@ -1,5 +1,6 @@
 import {
   Animated,
+  type AnimatedValue,
   createAnimatedValue,
   Easing,
   effect,
@@ -130,6 +131,23 @@ function MinimapRail(props: ConversationMinimapProps) {
     const index = shownIndex()
     return index >= 0 ? marks()[index] : undefined
   }
+  const cardY = createAnimatedValue(0)
+  let cardPlaced = false
+  let cardTarget = 0
+  effect(() => {
+    const index = shownIndex()
+    if (index < 0) return
+    const target = cardTop()
+    if (!cardPlaced || reduceMotion()) {
+      cardPlaced = true
+      cardTarget = target
+      cardY.set(target)
+      return
+    }
+    if (Math.abs(target - cardTarget) <= 0.1) return
+    cardTarget = target
+    void cardY.spring(target, { stiffness: 484, damping: 44 })
+  })
 
   return (
     <View
@@ -189,7 +207,7 @@ function MinimapRail(props: ConversationMinimapProps) {
         </Scroll>
       </View>
 
-      <PreviewCard mark={previewOf} top={cardTop} visible={() => shownIndex() >= 0} />
+      <PreviewCard mark={previewOf} top={cardY} visible={() => shownIndex() >= 0} />
     </View>
   )
 
@@ -284,11 +302,13 @@ function MinimapTick(props: {
         style={{
           marginTop: (RAIL_PITCH_PX - railRunIn()) / 2,
           height: railRunIn(),
-          width: railLen() + props.weight() * RAIL_GAIN,
+          width: railWidth(),
           backgroundColor: barColor(),
           opacity: pulse,
-          transitionProperty: 'all',
-          transitionDuration: 140,
+          transformOrigin: 'left center',
+          scale: [(railLen() + props.weight() * RAIL_GAIN) / railWidth(), 1],
+          transitionProperty: 'transform, background-color, opacity',
+          transitionDuration: reduceMotion() ? 0 : 140,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
@@ -298,7 +318,7 @@ function MinimapTick(props: {
 
 function PreviewCard(props: {
   readonly mark: () => TurnMarkView | undefined
-  readonly top: () => number
+  readonly top: AnimatedValue
   readonly visible: () => boolean
 }) {
   const retained = signal<TurnMarkView | undefined>(undefined)
@@ -308,18 +328,17 @@ function PreviewCard(props: {
   })
   const view = (): TurnMarkView | undefined => props.mark() ?? retained()
   const colors = () => railColors()
+  const reduced = (): boolean => reduceMotion()
   return (
     <View
       accessibilityElementsHidden
       style={{
         position: 'absolute',
         left: railWidth() + 8,
-        top: props.top(),
+        top: 0,
         width: CARD_WIDTH,
-        transform: 'translateY(-50%)',
+        transform: [{ translateY: props.top }],
         pointerEvents: 'none',
-        transitionProperty: 'all',
-        transitionTimingFunction: 'spring(484, 44)',
       }}
     >
       <View
@@ -333,11 +352,12 @@ function PreviewCard(props: {
           borderColor: colors().cardEdge,
           borderRadius: 8,
           backgroundColor: colors().cardFace,
+          translate: '0 -50%',
           opacity: props.visible() && view() !== undefined ? 1 : 0,
           pointerEvents: 'none',
           transitionProperty: 'opacity',
-          transitionDuration: 140,
-          transitionDelay: props.visible() ? 0 : 60,
+          transitionDuration: reduced() ? 0 : 140,
+          transitionDelay: props.visible() || reduced() ? 0 : 60,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       >

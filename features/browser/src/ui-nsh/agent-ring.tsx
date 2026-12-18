@@ -1,30 +1,85 @@
-import { Canvas, type CanvasPaint, effect, reduceMotion, signal, token } from 'nsh'
+import {
+  Animated,
+  type AnimatedValue,
+  Canvas,
+  type CanvasRenderingContext2D,
+  type CanvasSize,
+  createAnimatedValue,
+  Easing,
+  effect,
+  Path2D,
+  reduceMotion,
+  token,
+} from 'nsh'
 
 export const AGENT_RING_WIDTH = 3
 const RING_RADIUS = 6
 const SWEEP_A_MS = 2400
 const SWEEP_B_MS = 5600
 const TURN = Math.PI * 2
-const FRAME_MS = 16
 
-interface RingColors {
-  readonly line: string
-  readonly glow: string
-  readonly hi: string
+function transparentOf(color: string): string {
+  const rgb = color.slice(0, 7)
+  return rgb.startsWith('#') && rgb.length === 7 ? `${rgb}00` : 'transparent'
 }
 
-export function agentRingColors(): RingColors {
-  return {
-    line: token('primary'),
-    glow: token('agent-ring-glow'),
-    hi: token('agent-ring-hi'),
+function ringPath(size: CanvasSize): Path2D {
+  const outer = new Path2D()
+  outer.roundRect(0, 0, size.width, size.height, RING_RADIUS)
+  const inner = new Path2D()
+  inner.roundRect(
+    AGENT_RING_WIDTH,
+    AGENT_RING_WIDTH,
+    size.width - AGENT_RING_WIDTH * 2,
+    size.height - AGENT_RING_WIDTH * 2,
+    Math.max(0, RING_RADIUS - AGENT_RING_WIDTH),
+  )
+  outer.addPath(inner)
+  return outer
+}
+
+function paintConic(
+  cx: CanvasRenderingContext2D,
+  sweep: AnimatedValue,
+  color: string,
+  stops: readonly (readonly [number, number])[],
+  size: CanvasSize,
+): void {
+  cx.save()
+  cx.translate(size.width / 2, size.height / 2)
+  cx.rotate(sweep)
+  const gradient = cx.createConicGradient(-Math.PI / 2, 0, 0)
+  const clear = transparentOf(color)
+  for (const [at, alpha] of stops) {
+    gradient.addColorStop(at, alpha > 0 ? color : clear)
   }
+  cx.fillStyle = gradient
+  const reach = size.width + size.height
+  cx.fillRect(-reach, -reach, reach * 2, reach * 2)
+  cx.restore()
 }
+
+const GLOW_STOPS = [
+  [0, 0],
+  [0.1, 1],
+  [0.24, 0],
+  [0.68, 0],
+  [0.8, 1],
+  [1, 0],
+] as const
+
+const HI_STOPS = [
+  [0, 0],
+  [0.42, 0],
+  [0.52, 1],
+  [0.62, 0],
+  [1, 0],
+] as const
 
 export function AgentRing(props: { readonly testID?: string }) {
-  const colors = () => agentRingColors()
-  const sweepA = signal(0)
-  const sweepB = signal(0)
+  const sweepA = createAnimatedValue(0)
+  const sweepB = createAnimatedValue(0)
+  const ring = { current: null as Path2D | null, width: 0, height: 0 }
 
   effect(() => {
     if (reduceMotion()) {
@@ -32,13 +87,16 @@ export function AgentRing(props: { readonly testID?: string }) {
       sweepB.set(0)
       return
     }
-    const started = Date.now()
-    const timer = setInterval(() => {
-      const elapsed = Date.now() - started
-      sweepA.set(((elapsed % SWEEP_A_MS) / SWEEP_A_MS) * TURN)
-      sweepB.set(-((elapsed % SWEEP_B_MS) / SWEEP_B_MS) * TURN)
-    }, FRAME_MS)
-    return () => clearInterval(timer)
+    const a = Animated.loop(Animated.timing(sweepA, { toValue: TURN, duration: SWEEP_A_MS, easing: Easing.linear }))
+    const b = Animated.loop(Animated.timing(sweepB, { toValue: -TURN, duration: SWEEP_B_MS, easing: Easing.linear }))
+    void a.start()
+    void b.start()
+    return () => {
+      a.stop()
+      b.stop()
+      sweepA.set(0)
+      sweepB.set(0)
+    }
   })
 
   return (
@@ -48,37 +106,21 @@ export function AgentRing(props: { readonly testID?: string }) {
       draw={(cx, size) => {
         cx.clearRect(0, 0, size.width, size.height)
         if (size.width <= AGENT_RING_WIDTH * 2 || size.height <= AGENT_RING_WIDTH * 2) return
-        const inset = AGENT_RING_WIDTH / 2
-        const radius = Math.max(0, RING_RADIUS - inset)
-        const width = size.width - AGENT_RING_WIDTH
-        const height = size.height - AGENT_RING_WIDTH
-        const stroke = (paint: CanvasPaint): void => {
-          cx.strokeStyle = paint
-          cx.lineWidth = AGENT_RING_WIDTH
-          cx.lineJoin = 'round'
-          cx.beginPath()
-          cx.roundRect(inset, inset, width, height, radius)
-          cx.stroke()
+        if (ring.current === null || ring.width !== size.width || ring.height !== size.height) {
+          ring.current = ringPath(size)
+          ring.width = size.width
+          ring.height = size.height
         }
-        const palette = colors()
-        stroke(palette.line)
-        const startB = sweepB() - Math.PI / 2
-        const glow = cx.createConicGradient(startB, size.width / 2, size.height / 2)
-        glow.addColorStop(0, palette.line)
-        glow.addColorStop(0.1, palette.glow)
-        glow.addColorStop(0.24, palette.line)
-        glow.addColorStop(0.68, palette.line)
-        glow.addColorStop(0.8, palette.glow)
-        glow.addColorStop(1, palette.line)
-        stroke(glow)
-        const startA = sweepA() - Math.PI / 2
-        const hi = cx.createConicGradient(startA, size.width / 2, size.height / 2)
-        hi.addColorStop(0, palette.line)
-        hi.addColorStop(0.42, palette.line)
-        hi.addColorStop(0.52, palette.hi)
-        hi.addColorStop(0.62, palette.line)
-        hi.addColorStop(1, palette.line)
-        stroke(hi)
+        const path = ring.current
+        const line = token('primary')
+        cx.fillStyle = line
+        cx.fill(path, 'evenodd')
+        if (reduceMotion()) return
+        cx.save()
+        cx.clip(path, 'evenodd')
+        paintConic(cx, sweepB, token('agent-ring-glow'), GLOW_STOPS, size)
+        paintConic(cx, sweepA, token('agent-ring-hi'), HI_STOPS, size)
+        cx.restore()
       }}
     />
   )

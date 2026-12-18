@@ -11,7 +11,7 @@ import {
   Spinner,
   ToggleRow,
 } from '@poietica/design-system/nsh'
-import { Clipboard, effect, openUrl, signal, Text, token, View } from 'nsh'
+import { Clipboard, effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 
 export interface WorkBuddyAccountView {
   readonly id: string
@@ -736,7 +736,7 @@ function IconAction(props: {
         backgroundColor: background(),
         opacity: active() ? 1 : disabled() ? 0.5 : 1,
         transitionProperty: 'background-color, color',
-        transitionDuration: '140ms',
+        transitionDuration: reduceMotion() ? 0 : '140ms',
       }}
     >
       {props.spinning === true ? (

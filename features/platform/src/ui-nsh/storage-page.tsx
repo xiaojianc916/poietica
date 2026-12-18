@@ -317,23 +317,14 @@ function RulerSegment(props: { readonly segment: () => Segment; readonly index: 
       progress.set(1)
       return
     }
-    const rank = props.index()
-    let stopped = false
-    let animation: ReturnType<typeof Animated.timing> | undefined
-    const timer = setTimeout(() => {
-      if (stopped) return
-      animation = Animated.timing(progress, {
-        toValue: 1,
-        duration: 420,
-        easing: Easing.bezier(0.16, 1, 0.3, 1),
-      })
-      void animation.start()
-    }, rank * DRAW_STEP_MS)
-    return () => {
-      stopped = true
-      clearTimeout(timer)
-      animation?.stop()
-    }
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 420,
+      delay: props.index() * DRAW_STEP_MS,
+      easing: Easing.bezier(0.16, 1, 0.3, 1),
+    })
+    void animation.start()
+    return () => animation.stop()
   })
   return (
     <View

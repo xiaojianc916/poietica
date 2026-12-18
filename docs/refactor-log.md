@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### 动画与吉祥物官方方式对齐（2026-12-18）
+
+按 nsh「构建界面」动画文档统一动效工具为单一通道：能用 transition / motion / Animated / Canvas 动画值表达的都在 UI 线程原生播放，不保留两套实现或兼容分支；只有角色物理模拟（吉祥物）与离散表情调度保留 JS 计时，且不逐帧驱动样式。
+
+- **吉祥物恢复为原生 Canvas 实现**：删除入口页静态 PNG（`features/conversation/src/ui-nsh/assets/mascot.generated.ts`）与 4pt 摆动，迁入原版 emotion-ball 的几何与 32 套表情数据，渲染层改为 nsh Canvas，驱动层保留 rAF 状态机（眼环弹簧、眨眼、池内轮换、注视、自旋、撒花、待机动作、自动巡演）。入口页通过 `WindowShell` 的鼠标事件跟踪指针注视，点击触发自旋；`mascot.autoTour` 与 `mascot.followPointer` 已接入；配色使用 `cp-mascot-body` / `cp-mascot-body-highlight` / `cp-mascot-body-shade` / `cp-mascot-eye` 主题令牌。无第二轮渲染路径。
+- **流光环改用 Canvas 动画值**：`agent-ring` 去掉 16ms `setInterval` 逐帧推信号，改为固定圆角框 `Path2D` 裁剪 + `AnimatedValue.rotate` 旋转 conic 渐变的原生重放（2400ms / 5600ms 线性循环，还原原版透明叠层）。未采用 `Shader`：本机 Windows wgpu/DXC 创建管线失败（`validator version 1,7 does not support target profile`），`Shader` 无法出图；Canvas 动画值同样保证动画期间不运行 JS。
+- **定时器动画收口**：存储占用条改用 `Animated.timing` 的 `delay`；横幅停留与淡出改用 `Animated.sequence` / `Animated.delay`；思考句退场改用 `Animated.parallel` 完成回调清场；迷你地图预览卡改用 `AnimatedValue.spring`（stiffness 484，damping 44）驱动 `translateY`，轨道条宽度改用 `scale` 过渡。视觉时长与缓动保持不变；各 transition / keyframe 动画补齐 `reduceMotion()` 守卫，减弱动态效果下直接到位。
+
 ### nsh 原生迁移（2026-12-13 至 2026-12-17）
 
 架构已切换为纯 nsh 原生客户端（`apps/desktop`，TSX + Rust 扩展 `poietica-native`）+ Core + Runtime；旧 Electron/React 源码、`ui-kernel`、`host-kernel`、`conversation-kit`、`features/update`、旧构建配置与像素工具链已删除（提交 `a1ac6aff`）。界面按迁移前的原版实现与截图基准逐页复刻。

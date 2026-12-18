@@ -10,7 +10,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system/nsh'
-import { effect, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { canSignInOf, ModelsLoginController, ModelsLoginDialog, ProviderAuth, signedInOf } from './models-auth'
 import { ProviderForm } from './models-form'
 import type { ModelsSession } from './models-session'
@@ -444,7 +444,7 @@ function ProviderItem(props: {
           style={{
             rotate: props.open() ? 180 : 0,
             transitionProperty: 'all',
-            transitionDuration: 140,
+            transitionDuration: reduceMotion() ? 0 : 140,
           }}
         >
           <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
@@ -534,7 +534,7 @@ function AddProviderItem(props: {
         <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
           添加供应商
         </Text>
-        <View style={{ rotate: 180, transitionProperty: 'all', transitionDuration: 140 }}>
+        <View style={{ rotate: 180, transitionProperty: 'all', transitionDuration: reduceMotion() ? 0 : 140 }}>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
       </View>

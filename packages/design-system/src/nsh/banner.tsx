@@ -1,4 +1,4 @@
-import { Animated, createAnimatedValue, Easing, effect, Text, token, View } from 'nsh'
+import { Animated, createAnimatedValue, Easing, effect, reduceMotion, Text, token, View } from 'nsh'
 import { Icon } from './icon'
 import { Spinner } from './spinner'
 
@@ -29,22 +29,32 @@ export function Banner(props: BannerProps) {
   const rise = createAnimatedValue(ENTER_RISE)
 
   effect(() => {
+    const reduced = reduceMotion()
+    const duration = reduced ? 0 : ENTER_MS
     const animation = Animated.parallel([
-      Animated.timing(phase, { toValue: 1, duration: ENTER_MS, easing: Easing.out(Easing.ease) }),
-      Animated.timing(rise, { toValue: 0, duration: ENTER_MS, easing: Easing.out(Easing.ease) }),
+      Animated.timing(phase, { toValue: 1, duration, easing: Easing.out(Easing.ease) }),
+      Animated.timing(rise, { toValue: 0, duration, easing: Easing.out(Easing.ease) }),
     ])
-    animation.start()
+    void animation.start()
     return () => animation.stop()
   })
 
   effect(() => {
     const hold = props.holdMs?.()
     if (hold === null) return
-    const timer = setTimeout(() => {
-      const fade = Animated.timing(phase, { toValue: 0, duration: FADE_MS, easing: Easing.linear })
-      void fade.start().then(() => props.onDone())
-    }, hold ?? 3000)
-    return () => clearTimeout(timer)
+    const reduced = reduceMotion()
+    const animation = Animated.sequence([
+      Animated.delay(reduced ? 0 : (hold ?? 3000)),
+      Animated.timing(phase, {
+        toValue: 0,
+        duration: reduced ? 0 : FADE_MS,
+        easing: Easing.linear,
+      }),
+    ])
+    void animation.start().then((result) => {
+      if (result.finished) props.onDone()
+    })
+    return () => animation.stop()
   })
 
   const progress = (): number | undefined => props.progress?.()

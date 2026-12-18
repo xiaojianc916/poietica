@@ -7,7 +7,7 @@ import {
   SettingsSelect,
   Spinner,
 } from '@poietica/design-system/nsh'
-import { effect, signal, Text, token, View } from 'nsh'
+import { effect, reduceMotion, signal, Text, token, View } from 'nsh'
 
 export interface ModelRoleCandidateView {
   readonly selector: string
@@ -132,7 +132,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                   style={{
                     rotate: open() ? 180 : 0,
                     transitionProperty: 'transform',
-                    transitionDuration: '140ms',
+                    transitionDuration: reduceMotion() ? 0 : '140ms',
                     transitionTimingFunction: 'ease',
                   }}
                 >

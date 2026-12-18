@@ -1,5 +1,5 @@
 import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
-import { effect, Image, type JSX, Overlay, signal, Text, token, View } from 'nsh'
+import { effect, Image, type JSX, Overlay, reduceMotion, signal, Text, token, View } from 'nsh'
 import {
   createRichEditor,
   defineExtension,
@@ -607,7 +607,7 @@ function SubmitButton(props: { readonly active: boolean; readonly running: boole
           ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
           : 'none',
         transitionProperty: 'background-color, transform',
-        transitionDuration: 140,
+        transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >

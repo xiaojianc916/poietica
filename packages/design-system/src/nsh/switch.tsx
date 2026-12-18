@@ -1,4 +1,4 @@
-import { effect, signal, token } from 'nsh'
+import { effect, reduceMotion, signal, token } from 'nsh'
 import { Switch as BaseSwitch } from 'nsh/base'
 
 export type SwitchSize = 'sm' | 'md'
@@ -55,7 +55,7 @@ export function Switch(props: SwitchProps) {
         backgroundColor: token('switch-thumb'),
         translate: checked() ? dims.travel : 0,
         transitionProperty: 'transform',
-        transitionDuration: 140,
+        transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'ease-in-out',
       }}
       onChange={(event) => {

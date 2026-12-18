@@ -1,5 +1,5 @@
 import { Button, hairline, Icon } from '@poietica/design-system/nsh'
-import { Clipboard, effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
+import { Clipboard, effect, type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
@@ -123,7 +123,7 @@ function StatusRowFrame(props: {
               opacity: props.open || props.hovered ? 1 : 0,
               rotate: props.open ? 0 : -90,
               transitionProperty: 'all',
-              transitionDuration: 140,
+              transitionDuration: reduceMotion() ? 0 : 140,
               transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
             }}
           >
@@ -182,7 +182,7 @@ function CopyButton(props: {
         borderRadius: token('radius-sm'),
         backgroundColor: hovering() || props.copied() ? token('cp-hover') : 'transparent',
         transitionProperty: 'all',
-        transitionDuration: 100,
+        transitionDuration: reduceMotion() ? 0 : 100,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >

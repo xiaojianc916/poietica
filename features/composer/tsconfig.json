@@ -1,21 +1,5 @@
 {
-  "extends": "../../tooling/tsconfig/dom.json",
-  "include": ["src"],
-  "references": [
-    {
-      "path": "../../packages/agent-model"
-    },
-    {
-      "path": "../../packages/design-system"
-    },
-    {
-      "path": "../../packages/foundation"
-    },
-    {
-      "path": "../../packages/omp-types"
-    },
-    {
-      "path": "../../packages/runtime-protocol"
-    }
-  ]
+  "extends": "../../tooling/tsconfig/nsh.json",
+  "include": ["src/ui-nsh"],
+  "exclude": ["src/ui-nsh/**/__tests__/**", "src/ui-nsh/**/*.test.ts", "src/ui-nsh/**/*.test.tsx", ".tsbuild"]
 }
