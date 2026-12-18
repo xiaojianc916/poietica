@@ -229,7 +229,8 @@ function Rail(props: {
           left: 0,
           top: 0,
           bottom: 0,
-          width: stopOffset(at, count),
+          /* 填充延到滑块右缘，避免窄盒圆角被压小后在滑块左侧露出蓝边。 */
+          width: stopOffset(at, count) + THUMB / 2,
           borderRadius: 999,
           backgroundColor: token('cp-model-rail-fill'),
           transitionProperty: 'all',
