@@ -1,7 +1,6 @@
 import {
   Button,
   hairline,
-  Icon,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
@@ -171,7 +170,6 @@ export function AboutPage(props: AboutPageProps) {
         <SettingsGroup title="诊断">
           <SettingsRow label="复制诊断信息" description="把版本与引擎目录复制到剪贴板，便于排查">
             <Button variant="soft" size="xs" onPress={copyDiagnostics}>
-              <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={13} />
               <Text>{copied() ? '已复制' : '复制'}</Text>
             </Button>
           </SettingsRow>
