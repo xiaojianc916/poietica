@@ -729,6 +729,7 @@ function WorkspaceHeader(props: {
           props.onToggle()
           props.onPress()
         }}
+        hoverStyle={{ backgroundColor: 'transparent' }}
         style={{
           height: ROW_HEIGHT,
           gap: ROW_GAP,
