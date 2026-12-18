@@ -21,7 +21,7 @@ const BAR_LOOK = {
   },
 } as const
 
-function scrollbarTheme(horizontal: boolean): ScrollbarTheme {
+export function scrollbarTheme(horizontal: boolean): ScrollbarTheme {
   return horizontal
     ? { mode: 'always', minThumbLength: 20, horizontal: BAR_LOOK.horizontal }
     : { mode: 'always', minThumbLength: 20, vertical: BAR_LOOK.vertical }

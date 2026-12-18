@@ -1,13 +1,13 @@
-import { AppMenu, AppMenuItem, Icon, type IconName } from '@poietica/design-system/nsh'
-import { type JSX, signal, Text, token, View } from 'nsh'
+import { AppMenu, AppMenuItem, Button, Hint, Icon, IconButton, type IconName } from '@poietica/design-system/nsh'
+import { type JSX, reduceMotion, signal, Text, token, View } from 'nsh'
+import { Tab, Tabs } from 'nsh/base'
 
 const STRIP_HEIGHT = 40
 const CARD_RADIUS = 16
 const CARD_CONTROL = 24
-const TAB_MIN = 96
-const TAB_MAX = 176
-const TAB_RADIUS = 6
-const LAUNCHER_ROW_MIN = 40
+const TAB_HEIGHT = 24
+const TAB_ICON = 16
+const TAB_PAD_X = 6
 const STRIP_GAP = 4
 
 export interface DockTabItem {
@@ -15,6 +15,7 @@ export interface DockTabItem {
   readonly title: string
   readonly icon: IconName
   readonly iconNode?: () => JSX.Element
+  readonly hint?: string
 }
 
 export interface DockOffer {
@@ -59,24 +60,17 @@ export function Dock(props: DockProps) {
 function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpen: (id: string) => void }) {
   return (
     <View testID="dock-launcher" style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: '100%', maxWidth: 320, paddingHorizontal: 24, gap: 8 }}>
+      <View style={{ width: '100%', maxWidth: 320, marginTop: 24, paddingHorizontal: 24, gap: 8 }}>
         <Each of={props.offers} key={(offer) => offer.id}>
           {(offer) => (
-            <View
+            <Button
               testID={`dock-offer-${offer().id}`}
-              role="button"
+              variant="ghost"
               accessibilityLabel={offer().title}
+              class="h-10 justify-start gap-3 rounded-lg px-3 py-0 text-left transition-none"
+              style={{ backgroundColor: token('launcher') }}
+              hoverStyle={{ backgroundColor: token('launcher-hover') }}
               onPress={() => props.onOpen(offer().id)}
-              hoverStyle={{ backgroundColor: launcherHover() }}
-              style={{
-                minHeight: LAUNCHER_ROW_MIN,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                paddingHorizontal: 12,
-                borderRadius: 8,
-                backgroundColor: token('launcher'),
-              }}
             >
               <View style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={offer().icon} color={token('foreground')} />
@@ -106,16 +100,12 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
                   </Text>
                 </If>
               </View>
-            </View>
+            </Button>
           )}
         </Each>
       </View>
     </View>
   )
-}
-
-function launcherHover(): string {
-  return `color-mix(in srgb, ${token('foreground')} 7%, transparent)`
 }
 
 function TabStrip(props: DockProps & { readonly leftInset: number; readonly rightInset: number }) {
@@ -132,9 +122,7 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
         paddingRight: props.rightInset,
       }}
     >
-      <View
-        style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: STRIP_GAP, overflow: 'hidden' }}
-      >
+      <Tabs accessibilityLabel="辅助面板标签页" class="flex-1 min-w-0 flex-row items-center gap-1 overflow-hidden">
         <Each of={props.tabs()} key={(tab) => tab.id}>
           {(tab) => (
             <DockTab
@@ -145,16 +133,30 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
             />
           )}
         </Each>
-      </View>
+      </Tabs>
 
       <NewTabMenu offers={props.offers} onOpen={(id) => props.onOpenOffer(id)} />
       <If when={props.onToggleFullscreen !== undefined}>
-        <StripButton
-          icon={props.fullscreen === true ? 'Minimize2' : 'Maximize2'}
+        <IconButton
+          testID="dock-fullscreen"
           label={props.fullscreen === true ? '退出全屏显示' : '全屏显示'}
-          active={props.fullscreen === true}
+          variant="ghost"
+          size="icon"
+          expanded={props.fullscreen === true}
+          tooltip={<Hint text={props.fullscreen === true ? '退出全屏显示' : '全屏显示'} />}
+          class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:bg-launcher hover:opacity-100 aria-expanded:opacity-100"
+          style={
+            props.fullscreen === true
+              ? { backgroundColor: `color-mix(in srgb, ${token('foreground')} 10%, transparent)` }
+              : undefined
+          }
           onPress={() => props.onToggleFullscreen?.()}
-        />
+        >
+          <Icon
+            name={props.fullscreen === true ? 'Minimize2' : 'Maximize2'}
+            color={props.fullscreen === true ? token('foreground') : token('muted-foreground')}
+          />
+        </IconButton>
       </If>
     </View>
   )
@@ -167,11 +169,13 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
     <AppMenu
       testID="dock-new-tab"
       align="end"
+      popupStyle={{ minWidth: 160 }}
       trigger={
         <View
           testID="dock-new-tab-trigger"
           role="button"
           accessibilityLabel="新建标签页"
+          tooltip={<Hint text="新建标签页" />}
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
           hoverStyle={{ backgroundColor: token('launcher') }}
@@ -181,7 +185,7 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: token('radius-md'),
+            borderRadius: 8,
             opacity: lit() ? 1 : 0.6,
           }}
         >
@@ -192,7 +196,7 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
       <Each of={props.offers} key={(offer) => offer.id}>
         {(offer) => (
           <AppMenuItem testID={`dock-new-${offer().id}`} onSelect={() => props.onOpen(offer().id)}>
-            <Icon name={offer().icon} color={token('muted-foreground')} size={14} />
+            <Icon name={offer().icon} color={token('muted-foreground')} />
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{offer().title}</Text>
           </AppMenuItem>
         )}
@@ -208,94 +212,87 @@ function DockTab(props: {
   readonly onClose: () => void
 }) {
   const hoveringIcon = signal(false)
+  const fade = (): number => (reduceMotion() ? 0 : 150)
   return (
     <View
-      testID={`dock-tab-${props.tab.id}`}
-      role="button"
-      accessibilityLabel={props.tab.title}
-      accessibilityState={{ selected: props.active }}
-      onPress={() => props.onSelect()}
-      hoverStyle={{ backgroundColor: token('dock-tab-active') }}
-      style={{
-        minWidth: TAB_MIN,
-        maxWidth: TAB_MAX,
-        flexShrink: 0,
-        height: STRIP_HEIGHT - 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 2,
-        paddingLeft: 6,
-        paddingRight: 6,
-        borderRadius: TAB_RADIUS,
-        backgroundColor: props.active ? token('dock-tab-active') : 'transparent',
+      onKeyDown={(event) => {
+        if (event.key === 'Delete') props.onClose()
       }}
+      style={{ flexShrink: 0, flexDirection: 'row' }}
     >
-      <View
-        testID={`dock-tab-close-${props.tab.id}`}
-        role="button"
-        accessibilityLabel={`关闭${props.tab.title}`}
-        onPress={() => props.onClose()}
-        onMouseEnter={() => hoveringIcon.set(true)}
-        onMouseLeave={() => hoveringIcon.set(false)}
-        style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}
+      <Tab
+        testID={`dock-tab-${props.tab.id}`}
+        selected={props.active}
+        accessibilityLabel={props.tab.title}
+        accessibilityDescription="Delete 关闭"
+        tooltip={props.tab.hint === undefined ? undefined : <Hint text={props.tab.hint} />}
+        onPress={props.onSelect}
+        class="group min-w-24 max-w-44 shrink-0 flex-row items-center gap-0.5 rounded-sm px-1.5 py-1 text-xs transition-none selected:bg-dock-tab-active hover:bg-dock-tab-active"
       >
-        <If when={hoveringIcon()}>
-          <Icon name="X" color={token('foreground')} />
-        </If>
-        <If when={!hoveringIcon()}>
-          {() =>
-            props.tab.iconNode === undefined ? (
-              <Icon name={props.tab.icon} color={token('foreground')} />
-            ) : (
-              props.tab.iconNode()
-            )
-          }
-        </If>
-      </View>
-      <Text
-        style={{
-          flexShrink: 1,
-          fontSize: 12,
-          lineHeight: 16,
-          numberOfLines: 1,
-          color: token('foreground'),
-        }}
-      >
-        {props.tab.title}
-      </Text>
-    </View>
-  )
-}
-
-function StripButton(props: {
-  readonly icon: IconName
-  readonly label: string
-  readonly active?: boolean
-  readonly onPress: () => void
-}) {
-  const hovering = signal(false)
-  const lit = (): boolean => hovering() || props.active === true
-  return (
-    <View
-      role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ expanded: props.active === true }}
-      onPress={props.onPress}
-      onMouseEnter={() => hovering.set(true)}
-      onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: token('launcher') }}
-      style={{
-        width: CARD_CONTROL,
-        height: CARD_CONTROL,
-        flexShrink: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: token('radius-md'),
-        opacity: lit() ? 1 : 0.6,
-        backgroundColor: props.active === true ? token('launcher') : 'transparent',
-      }}
-    >
-      <Icon name={props.icon} color={lit() ? token('foreground') : token('muted-foreground')} />
+        <View
+          style={{
+            width: TAB_ICON,
+            height: TAB_ICON,
+            flexShrink: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: hoveringIcon() ? 0 : 1,
+            transitionProperty: 'opacity',
+            transitionDuration: fade(),
+            transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            pointerEvents: 'none',
+          }}
+        >
+          <If when={props.tab.iconNode !== undefined} else={<Icon name={props.tab.icon} color={token('foreground')} />}>
+            {props.tab.iconNode?.() ?? null}
+          </If>
+        </View>
+        <Text
+          style={{
+            flexShrink: 1,
+            minWidth: 0,
+            fontSize: 12,
+            lineHeight: 16,
+            numberOfLines: 1,
+            color: token('foreground'),
+          }}
+        >
+          {props.tab.title}
+        </Text>
+        <View
+          testID={`dock-tab-close-${props.tab.id}`}
+          accessible={false}
+          focusable={false}
+          onPress={() => props.onClose()}
+          onMouseEnter={() => hoveringIcon.set(true)}
+          onMouseLeave={() => hoveringIcon.set(false)}
+          style={{
+            position: 'absolute',
+            left: TAB_PAD_X,
+            top: (TAB_HEIGHT - TAB_ICON) / 2,
+            width: TAB_ICON,
+            height: TAB_ICON,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: TAB_ICON,
+              height: TAB_ICON,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: hoveringIcon() ? 1 : 0,
+              transitionProperty: 'opacity',
+              transitionDuration: fade(),
+              transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
+              pointerEvents: 'none',
+            }}
+          >
+            <Icon name="X" color={token('foreground')} />
+          </View>
+        </View>
+      </Tab>
     </View>
   )
 }

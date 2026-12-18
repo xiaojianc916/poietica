@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, Banner, ConfirmDialog, Icon, Spinner } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, Banner, ConfirmDialog, FileTypeMark, Icon, Spinner } from '@poietica/design-system/nsh'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui-nsh'
 import { AutomationsPage } from '@poietica/feature-automations/ui-nsh'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui-nsh/tool-card'
@@ -15,8 +15,9 @@ import { ArchivedPage } from '@poietica/feature-conversation/ui-nsh/archived'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui-nsh/auxiliary'
 import { SkillDocumentPane, SkillsPage } from '@poietica/feature-extensions/ui-nsh'
 import { McpPage } from '@poietica/feature-extensions/ui-nsh/mcp'
-import { FilesDockPanel } from '@poietica/feature-files/ui-nsh/dock'
-import { FilesViewerPanel } from '@poietica/feature-files/ui-nsh/viewer'
+import { FilesDockPanel, FilesDockPlaceholder } from '@poietica/feature-files/ui-nsh/dock'
+import type { FilesSession } from '@poietica/feature-files/ui-nsh/session'
+import { FilesViewerPanel, PanelPlaceholder } from '@poietica/feature-files/ui-nsh/viewer'
 import {
   type CardBanner,
   IntelligentUiCard,
@@ -445,7 +446,13 @@ function keymapAction(
     case 'files.openPanel':
       return () => openDockShortcut(data, 'files')
     case 'terminal.toggle':
-      return () => openDockShortcut(data, 'terminal')
+      return () => {
+        if (data.activeThreadId() === null) return
+        const wasOpen = data.dockOpen() && data.dockPanel() === 'terminal'
+        if (!wasOpen && terminals.tabs().length === 0) terminals.open()
+        if (wasOpen) data.closeDock()
+        else data.openDockPanel('terminal')
+      }
     case 'terminal.new':
       return () => {
         if (data.activeThreadId() === null) return
@@ -705,52 +712,102 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
   }))
 }
 
-function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
-  const tabs = (): DockTabItem[] => {
-    const held = data.dockPanes()
-    const views: DockTabItem[] = []
-    for (const offer of DOCK_OFFERS) {
-      if (!held.includes(offer.id)) continue
-      if (offer.id === 'browser') {
-        views.push(...browserDockTabs(browsers))
-        continue
-      }
-      views.push({ id: offer.id, title: offer.title, icon: offer.icon })
-      if (offer.id === 'files' && held.includes('files.viewer')) {
-        views.push({ id: 'files.viewer', title: '文件预览', icon: 'FileText' })
-      }
-    }
-    const active = data.activeThreadId()
-    for (const tab of data.subagentTabsOf(active)) {
-      views.push({
-        id: `subagent:${tab.agentId}`,
-        title: tab.title,
-        icon: 'MessageSquareText',
-        iconNode: () => (
-          <AgentFace
-            name={tab.type}
-            color={tab.type === '' ? token('cp-ink-subtle') : agentColor(tab.type)}
-            status={undefined}
-            idle
-            size={16}
-          />
-        ),
-      })
-    }
-    return views
+function fileDockTabs(files: FilesSession | null): DockTabItem[] {
+  if (files === null) return []
+  return files.tabs().map((tab) => ({
+    id: tab.id,
+    title: baseName(tab.path),
+    hint: tab.path,
+    icon: 'FileText',
+    iconNode: () => <FileTypeMark name={tab.path} />,
+  }))
+}
+
+function terminalDockTabs(terminals: TerminalRuntime): DockTabItem[] {
+  return terminals.tabs().map((tab) => ({ id: tab.id, title: tab.title, icon: 'SquareTerminal' }))
+}
+
+function baseName(path: string): string {
+  const tail = path.slice(path.lastIndexOf('/') + 1)
+  return tail === '' ? path : tail
+}
+
+function offerDockTabs(
+  data: AppData,
+  terminals: TerminalRuntime,
+  browsers: BrowserRuntime,
+  offer: (typeof DOCK_OFFERS)[number],
+  hasPane: boolean,
+): DockTabItem[] {
+  if (offer.id === 'browser') {
+    return hasPane || browsers.tabs().length > 0 ? browserDockTabs(browsers) : []
   }
+  if (offer.id === 'files') {
+    const fileTabs = fileDockTabs(data.files())
+    return hasPane ? [{ id: offer.id, title: offer.title, icon: offer.icon }, ...fileTabs] : fileTabs
+  }
+  if (offer.id === 'terminal') {
+    const terminalTabs = terminalDockTabs(terminals)
+    return hasPane || terminalTabs.length > 0 ? terminalTabs : []
+  }
+  return hasPane ? [{ id: offer.id, title: offer.title, icon: offer.icon }] : []
+}
+
+function allDockTabs(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): DockTabItem[] {
+  const held = data.dockPanes()
+  const views = DOCK_OFFERS.flatMap((offer) => offerDockTabs(data, terminals, browsers, offer, held.includes(offer.id)))
+  for (const tab of data.subagentTabsOf(data.activeThreadId())) {
+    views.push({
+      id: `subagent:${tab.agentId}`,
+      title: tab.title,
+      icon: 'MessageSquareText',
+      iconNode: () => (
+        <AgentFace
+          name={tab.type}
+          color={tab.type === '' ? token('cp-ink-subtle') : agentColor(tab.type)}
+          status={undefined}
+          idle
+          size={16}
+        />
+      ),
+    })
+  }
+  return views
+}
+
+function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
+  const tabs = (): DockTabItem[] => allDockTabs(data, terminals, browsers)
   const closePane = (id: string): void => {
     if (browsers.tabs().some((tab) => tab.id === id)) {
       browsers.close(id)
       if (browsers.tabs().length === 0) data.closeDockPane('browser')
       return
     }
-    if (id.startsWith('subagent:')) data.closeSubagentTab(id.slice('subagent:'.length))
-    else data.closeDockPane(id as DockPaneId)
+    if (id.startsWith('subagent:')) {
+      data.closeSubagentTab(id.slice('subagent:'.length))
+      return
+    }
+    if (
+      data
+        .files()
+        ?.tabs()
+        .some((tab) => tab.id === id)
+    ) {
+      data.closeFileTab(id)
+      return
+    }
+    if (terminals.tabs().some((tab) => tab.id === id)) {
+      terminals.close(id)
+      if (terminals.tabs().length === 0) data.closeDockPane('terminal')
+      return
+    }
+    data.closeDockPane(id as DockPaneId)
   }
   const activeId = (): string | null => {
     const panel = data.dockPanel()
     if (panel === 'browser') return browsers.activeId() ?? panel
+    if (panel === 'files.viewer') return data.files()?.activeTabId() ?? null
+    if (panel === 'terminal') return terminals.activeId() ?? null
     return panel
   }
   return (
@@ -766,6 +823,11 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
           data.openDockPanel('browser')
           return
         }
+        if (id === 'terminal') {
+          terminals.open()
+          data.openDockPanel('terminal')
+          return
+        }
         if (isDockPane(id)) data.openDockPanel(id)
       }}
       onSelect={(id) => {
@@ -775,8 +837,17 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
           browsers.select(id)
           data.openDockPanel('browser')
         } else if (id.startsWith('subagent:')) data.openDockPanel(id as DockPaneId)
-        else if (id === 'files.viewer') data.openFilePreview(data.files()?.file()?.path ?? '')
-        else if (isDockPane(id)) data.openDockPanel(id)
+        else if (
+          data
+            .files()
+            ?.tabs()
+            .some((tab) => tab.id === id)
+        )
+          data.selectFileTab(id)
+        else if (terminals.tabs().some((tab) => tab.id === id)) {
+          terminals.select(id)
+          data.openDockPanel('terminal')
+        } else if (isDockPane(id)) data.openDockPanel(id)
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
     >
@@ -815,22 +886,28 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
     )
   }
   if (panel === 'files') {
-    if (files === null) return null
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <FilesDockPanel
-          session={files}
-          workspaceName={workspaceName}
-          onOpenFile={(path) => data.openFilePreview(path)}
-        />
+        {files === null ? (
+          <FilesDockPlaceholder />
+        ) : (
+          <FilesDockPanel
+            session={files}
+            workspaceName={workspaceName}
+            onOpenFile={(path) => data.openFilePreview(path)}
+          />
+        )}
       </View>
     )
   }
   if (panel === 'files.viewer') {
-    if (files === null) return null
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <FilesViewerPanel session={files} />
+        {files === null ? (
+          <PanelPlaceholder title="还没有打开文件" description="在「文件」里点一个文件，或者点对话里提到的文件名。" />
+        ) : (
+          <FilesViewerPanel session={files} />
+        )}
       </View>
     )
   }
@@ -860,14 +937,21 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
     )
   }
   if (panel === 'review') {
-    if (review === null) return null
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <ReviewDockPanel
-          session={review}
-          workspaceName={workspaceName}
-          commitRequest={() => data.reviewCommitRequest()}
-        />
+        {review === null ? (
+          <PanelPlaceholder
+            icon="FileDiff"
+            title="还没有工作区"
+            description="先添加一个工作区，这里会展示它的 git 改动。"
+          />
+        ) : (
+          <ReviewDockPanel
+            session={review}
+            workspaceName={workspaceName}
+            commitRequest={() => data.reviewCommitRequest()}
+          />
+        )}
       </View>
     )
   }
@@ -1038,7 +1122,7 @@ function reviewOf(data: AppData) {
 
 function filesOf(data: AppData) {
   const files = data.files()
-  if (files === null) return centered('先添加一个项目。')
+  if (files === null) return <FilesDockPlaceholder />
   return <FilesDockPanel session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
 }
 

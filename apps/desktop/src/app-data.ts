@@ -646,7 +646,7 @@ export class AppData {
       this.#ensureFiles()
       const files = this.files()
       if (files === null) return
-      files.setTurnDiff({ turn, path, before: patch.before, after: patch.after, binary: patch.binary })
+      files.openTurnDiff({ turn, path, before: patch.before, after: patch.after, binary: patch.binary })
       this.dockPanel.set('files.viewer')
       this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
       this.dockOpen.set(true)
@@ -1106,19 +1106,35 @@ export class AppData {
     this.dockPanel.set(panel)
     this.dockPanes.update((held) => (held.includes(panel) ? held : [...held, panel]))
     this.dockOpen.set(true)
-    if (panel === 'files') this.#ensureFiles()
+    if (panel === 'files' || panel === 'files.viewer') this.#ensureFiles()
     if (panel === 'review') this.#ensureReview()
     this.#rememberDock()
   }
 
   openFilePreview = (path: string): void => {
     if (this.activeThreadId() === null) return
+    this.#ensureFiles()
     void this.files()?.openFile(path)
     this.dockPanel.set('files.viewer')
     this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
     this.dockOpen.set(true)
-    this.#ensureFiles()
     this.#rememberDock()
+  }
+
+  selectFileTab = (id: string): void => {
+    if (this.activeThreadId() === null) return
+    this.files()?.selectTab(id)
+    this.dockPanel.set('files.viewer')
+    this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
+    this.dockOpen.set(true)
+    this.#rememberDock()
+  }
+
+  closeFileTab = (id: string): void => {
+    const files = this.files()
+    if (files === null) return
+    const remaining = files.closeTab(id)
+    if (remaining === 0 && this.dockPanel() === 'files.viewer') this.closeDockPane('files.viewer')
   }
 
   closeDockPane = (panel: DockPaneId): void => {

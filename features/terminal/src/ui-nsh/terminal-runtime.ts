@@ -86,11 +86,14 @@ export class TerminalRuntime {
     try {
       process?.close()
     } catch {}
+    const held = this.tabs()
+    const index = held.findIndex((tab) => tab.id === id)
+    const next = held[index + 1] ?? held[index - 1] ?? null
     this.#outputs.delete(id)
-    const held = this.tabs().filter((tab) => tab.id !== id)
-    this.tabs.set(held)
+    const remaining = held.filter((tab) => tab.id !== id)
+    this.tabs.set(remaining)
     if (this.activeId() === id) {
-      this.activeId.set(held.at(-1)?.id ?? null)
+      this.activeId.set(next?.id ?? null)
       if (this.activeId() === null) this.#ref?.reset()
     }
     if (this.#processes.size === 0 && this.#pollTimer !== null) {

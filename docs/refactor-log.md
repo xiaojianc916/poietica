@@ -10,6 +10,17 @@
 
 ## 偏差与裁决
 
+### 右坞「文件」「审查」「终端」官方组件收敛（2026-12-18）
+
+按 nsh「构建界面」文档收敛右坞三格与坞标签条，删除自绘树、手写标签条、手写复选框和单份补丁缓存等第二套实现：
+
+- **共享文件树**：`packages/design-system/src/nsh/file-tree.tsx` 包装 `nsh/base` 的 `Tree`，`FileTree` 保留原版的 28 行高、引导线、悬停/焦点样式，文件统一由 `FileTypeMark` 画自身类型图标；`pathTreeRows` / `pathTreeItems` 把路径集折成树供文件筛选结果与审查变更树共用。审查树保留 240 默认宽、180–480 可拖拽范围、悬停整栏引导线与 220ms `LayoutAnimation` 宽度过渡（拖拽直接跟随）。
+- **文件格**：`FilesSession` 按原版补回 `files.search` 筛选、全部折叠、定位当前文件、刷新全部已读目录、底部截断提示；文件预览按文件分标签并显示文件类型图标、文件名与路径提示，标签可切换/关闭。文件查看器补回类型图标、自动换行与读取失败/二进制占位。无头环境不支持的图片/二进制缩略仍按占位呈现，图片预览能力沿用 nsh 客户端不注册资源协议的既有偏差。
+- **审查格**：差异卡改用官方 `List`，可同时展开多张卡并按文件缓存补丁；工具栏、比较基准菜单、更多菜单、提交菜单与变更树全部改用 `Tree`、`List`、`Checkbox`、`Button`/`IconButton`、`AppMenu`/`AppMenuItem`。提交菜单恢复原版的 320 宽圆角浮层、圆形勾选、`Ctrl+↵` 标记、未暂存统计与 Git 品牌标记；更多菜单补回自动换行、文字差异开关与复制 `git apply` 命令。合并基准与阶段状态统一从 `git.status` 读取。
+- **终端格**：删除终端面板内的自绘标签条与自动新建终端的 effect，标签回到外层坞标签条；空状态恢复「没有打开的终端」与「新建终端」按钮，关闭当前终端选中相邻标签。`terminal.toggle` 恢复开合切换语义。
+- **坞标签条**：外层标签条改用 `Tabs`/`Tab`，保留原版几何（96–176 宽、24 高、6 圆角、悬停/选中同底、图标 150ms 淡入叉号、Delete 关闭）且不设指示器，保持原有无滑块动画；标签条支持文件多标签、终端多标签与外层格混排。
+- **偏差**：`Tree` 的官方交互为单击选中、双击/Return 触发 `onAction`，右坞文件树与变更树统一采用该语义（原版单击即打开）；提交信息框未接入 `Ctrl+↵` 快捷键（受 `TextField` 事件限制）。新增角色令牌（`file-tree-row-hover`、`review-mark-*`、`review-empty-*`、`review-splitter-active`、`review-splitter-glow-ink`、`launcher-hover`）均定义在 `apps/desktop/nsh.json`。`packages/design-system/src/nsh/menu.tsx` 为 `AppMenuItem` 透传 `accessibilityDescription`；`scroll-area.tsx` 导出 `scrollbarTheme` 供 `List` 使用。
+
 ### 动画与吉祥物官方方式对齐（2026-12-18）
 
 按 nsh「构建界面」动画文档统一动效工具为单一通道：能用 transition / motion / Animated / Canvas 动画值表达的都在 UI 线程原生播放，不保留两套实现或兼容分支；只有角色物理模拟（吉祥物）与离散表情调度保留 JS 计时，且不逐帧驱动样式。

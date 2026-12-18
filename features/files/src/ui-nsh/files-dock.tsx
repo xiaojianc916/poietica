@@ -1,11 +1,9 @@
-import { Icon, TextField } from '@poietica/design-system/nsh'
-import { Scroll, signal, Text, token, View } from 'nsh'
-import type { FileEntryView, FilesSession } from './files-session'
+import { FileTree, Hint, hairline, Icon, IconButton, type IconName, TextField } from '@poietica/design-system/nsh'
+import { effect, signal, Text, token, View } from 'nsh'
+import type { TreeRef } from 'nsh/base'
+import type { FilesSession } from './files-session'
 
-const ROW_PX = 28
-const INDENT = 16
 const HEADER_HEIGHT = 32
-const HEADER_ACTION = 24
 const FILTER_HEIGHT = 28
 
 export interface FilesDockPanelProps {
@@ -15,11 +13,47 @@ export interface FilesDockPanelProps {
 }
 
 export function FilesDockPanel(props: FilesDockPanelProps) {
-  const query = signal('')
   const session = props.session
-  const file = () => session.file()
-  const treeHover = signal(false)
-  const collapsed = signal<ReadonlySet<string>>(new Set())
+  const treeGuides = signal(false)
+  const treeSelected = signal<string | null>(null)
+  const treeRef = signal<TreeRef | null>(null)
+
+  effect(() => {
+    const target = session.revealTarget()
+    const ref = treeRef()
+    if (target === null || ref === null) return
+    ref.revealItem(target)
+    void Promise.resolve().then(() => session.revealed(target))
+  })
+
+  const query = (): string => session.query()
+  const filtering = (): boolean => query().trim() !== ''
+  const activePath = (): string | null => session.activeTab()?.path ?? null
+  const hasRows = (): boolean => session.treeItems().length > 0
+  const note = (): string => {
+    if (filtering()) {
+      const state = session.searchState()
+      if (state.phase === 'failed') return '筛选失败，稍后再试。'
+      return state.phase === 'ready' ? '没有匹配的文件。' : '正在筛选…'
+    }
+    const phase = session.rootPhase()
+    if (phase === 'failed') return '读不到这个工作区的目录。'
+    return phase === 'ready' ? '这个工作区是空的。' : '正在读取…'
+  }
+  const footer = (): string | null => {
+    if (filtering()) {
+      const state = session.searchState()
+      return state.phase === 'ready' && state.truncated
+        ? `结果太多，只列出前 ${String(state.hits.length)} 个；再多打几个字。`
+        : null
+    }
+    return session.anyTruncated() ? '有的目录条目太多，只列出了一部分；用上方的筛选找文件。' : null
+  }
+
+  const openFile = (path: string): void => {
+    if (props.onOpenFile !== undefined) props.onOpenFile(path)
+    else void session.openFile(path)
+  }
 
   return (
     <View testID="files-dock" style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
@@ -31,7 +65,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
           alignItems: 'center',
           gap: 4,
           paddingHorizontal: 10,
-          borderBottomWidth: 1,
+          borderBottomWidth: hairline(),
           borderBottomColor: dockRule(),
         }}
       >
@@ -40,7 +74,8 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
         </View>
         <Text
           style={{
-            flexShrink: 1,
+            flex: 1,
+            minWidth: 0,
             fontSize: 12,
             lineHeight: 16,
             fontWeight: '500',
@@ -51,15 +86,23 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
         >
           {props.workspaceName ?? '工作区'}
         </Text>
-        <View style={{ flex: 1 }} />
-        <HeaderAction
+        <DockIconAction
+          testID="files-reveal"
           icon="Crosshair"
           label="在树中定位当前文件"
-          disabled={file() === null}
-          onPress={() => undefined}
+          disabled={activePath() === null}
+          onPress={() => {
+            const path = activePath()
+            if (path !== null) void session.reveal(path)
+          }}
         />
-        <HeaderAction icon="ListCollapse" label="全部折叠" onPress={() => collapsed.set(new Set())} />
-        <HeaderAction icon="RefreshCw" label="刷新" onPress={() => void session.loadDir('')} />
+        <DockIconAction
+          testID="files-collapse-all"
+          icon="ListCollapse"
+          label="全部折叠"
+          onPress={() => session.collapseAll()}
+        />
+        <DockIconAction testID="files-refresh" icon="RefreshCw" label="刷新" onPress={() => void session.reload()} />
       </View>
 
       <View style={{ flexShrink: 0, flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 8 }}>
@@ -73,7 +116,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
             gap: 6,
             paddingLeft: 10,
             paddingRight: 8,
-            borderWidth: 1,
+            borderWidth: hairline(),
             borderColor: dockRule(),
             borderRadius: 999,
           }}
@@ -82,207 +125,118 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <TextField
               testID="files-tree-filter"
+              variant="bare"
               value={query()}
               placeholder="筛选文件…"
-              onChange={(value) => query.set(value)}
+              onChange={(value) => session.setQuery(value)}
+              onKeyPress={(event) => {
+                if (event.key === 'Escape' && query() !== '') session.clearQuery()
+              }}
               style={{
+                flex: 1,
+                minWidth: 0,
                 minHeight: 24,
                 paddingVertical: 0,
-                borderWidth: 0,
-                backgroundColor: 'transparent',
                 fontSize: 12,
+                lineHeight: 16,
               }}
+            />
+          </View>
+          <View testID="files-tree-clear-wrap" classList={{ invisible: query() === '' }}>
+            <DockIconAction
+              testID="files-tree-clear"
+              icon="X"
+              label="清除筛选"
+              disabled={query() === ''}
+              onPress={() => session.clearQuery()}
             />
           </View>
         </View>
       </View>
 
-      <Scroll
-        style={{ flex: 1, minHeight: 0 }}
-        onMouseEnter={() => treeHover.set(true)}
-        onMouseLeave={() => treeHover.set(false)}
-      >
-        <View style={{ paddingHorizontal: 8, paddingBottom: 8 }}>
-          <TreeRows
-            session={session}
-            path=""
-            depth={0}
-            query={query}
-            guides={treeHover}
-            collapsed={collapsed}
-            onOpenFile={(path) => props.onOpenFile?.(path)}
-          />
-        </View>
-      </Scroll>
+      <If when={hasRows()} else={<Note>{note()}</Note>}>
+        <FileTree
+          ref={(node) => treeRef.set(node)}
+          testID="files-tree"
+          items={session.treeItems()}
+          expanded={session.expandedIds()}
+          selected={treeSelected()}
+          activeId={activePath()}
+          accessibilityLabel="工作区文件"
+          guides={treeGuides()}
+          dimmed={(id) => session.isDimmed(id)}
+          onExpandedChange={({ expanded }) => session.setTreeExpanded(expanded)}
+          onSelectedChange={({ selected }) => treeSelected.set(selected)}
+          onAction={({ id }) => {
+            if (!session.isTreeFolder(id)) openFile(id)
+          }}
+          onMouseEnter={() => treeGuides.set(true)}
+          onMouseLeave={() => treeGuides.set(false)}
+        />
+      </If>
+
+      <If when={footer() !== null}>
+        <Note>{footer() ?? ''}</Note>
+      </If>
     </View>
   )
 }
 
-function HeaderAction(props: {
-  readonly icon: 'Crosshair' | 'ListCollapse' | 'RefreshCw'
-  readonly label: string
-  readonly disabled?: boolean
-  readonly onPress: () => void
-}) {
-  const hovering = signal(false)
+export function FilesDockPlaceholder() {
   return (
     <View
-      role="button"
-      accessibilityLabel={props.label}
-      onPress={props.onPress}
-      onMouseEnter={() => hovering.set(true)}
-      onMouseLeave={() => hovering.set(false)}
+      testID="files-placeholder"
+      style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}
+    >
+      <View style={{ opacity: 0.3 }}>
+        <Icon name="FolderTree" color={token('foreground')} />
+      </View>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>还没有工作区</Text>
+      <Text
+        style={{
+          fontSize: 12,
+          lineHeight: 16,
+          opacity: 0.5,
+          color: token('foreground'),
+          textAlign: 'center',
+        }}
+      >
+        先添加一个工作区，这里会列出它的文件。
+      </Text>
+    </View>
+  )
+}
+
+export function DockIconAction(props: {
+  readonly icon: IconName
+  readonly label: string
+  readonly testID?: string
+  readonly disabled?: boolean
+  readonly active?: boolean
+  readonly onPress: () => void
+}) {
+  return (
+    <IconButton
+      testID={props.testID}
+      label={props.label}
+      disabled={props.disabled}
+      variant="ghost"
+      size="icon"
+      tooltip={<Hint text={props.label} />}
+      accessibilityState={{ pressed: props.active === true }}
+      class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 disabled:opacity-30 aria-pressed:bg-dock-hover aria-pressed:opacity-100"
       hoverStyle={{ backgroundColor: token('dock-hover') }}
-      style={{
-        width: HEADER_ACTION,
-        height: HEADER_ACTION,
-        flexShrink: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 6,
-        opacity: props.disabled === true ? 0.3 : hovering() ? 1 : 0.6,
-      }}
+      onPress={props.onPress}
     >
       <Icon name={props.icon} color={token('foreground')} />
-    </View>
+    </IconButton>
   )
 }
 
-function paddingStart(depth: number, folder: boolean): number {
-  if (folder || depth === 0) return 8 + depth * INDENT
-  return 8 + (depth - 1) * INDENT
-}
-
-function TreeRows(props: {
-  readonly session: FilesSession
-  readonly path: string
-  readonly depth: number
-  readonly query: () => string
-  readonly guides: () => boolean
-  readonly collapsed: { (): ReadonlySet<string>; set: (value: ReadonlySet<string>) => void }
-  readonly onOpenFile: (path: string) => void
-}) {
-  const needle = (): string => props.query().trim().toLowerCase()
-  const entries = () => {
-    const held = props.session.entriesOf(props.path)
-    const text = needle()
-    return text === '' ? held : held.filter((entry) => entry.name.toLowerCase().includes(text))
-  }
-  const isOpen = (path: string): boolean => props.session.expanded().has(path) && !props.collapsed().has(path)
+export function Note(props: { readonly children: string }) {
   return (
-    <Each of={entries()} key={(entry) => entry.path}>
-      {(entry) => (
-        <View>
-          <TreeRow
-            entry={entry()}
-            depth={props.depth}
-            expanded={isOpen(entry().path)}
-            selected={props.session.file()?.path === entry().path}
-            guides={props.guides}
-            onPress={() => {
-              if (entry().kind === 'directory') void props.session.toggleDir(entry().path)
-              else {
-                void props.session.openFile(entry().path)
-                props.onOpenFile(entry().path)
-              }
-            }}
-          />
-          {entry().kind === 'directory' && isOpen(entry().path) ? (
-            <TreeRows
-              session={props.session}
-              path={entry().path}
-              depth={props.depth + 1}
-              query={props.query}
-              guides={props.guides}
-              collapsed={props.collapsed}
-              onOpenFile={props.onOpenFile}
-            />
-          ) : null}
-        </View>
-      )}
-    </Each>
-  )
-}
-
-function TreeRow(props: {
-  readonly entry: FileEntryView
-  readonly depth: number
-  readonly expanded: boolean
-  readonly selected: boolean
-  readonly guides: () => boolean
-  readonly onPress: () => void
-}) {
-  const folder = props.entry.kind === 'directory'
-  const guides = Array.from({ length: props.depth }, (_, index) => index)
-  return (
-    <View
-      testID={`tree-${props.entry.path}`}
-      role="button"
-      accessibilityLabel={props.entry.name}
-      onPress={props.onPress}
-      hoverStyle={{ backgroundColor: token('sunken') }}
-      style={{
-        height: ROW_PX,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingLeft: paddingStart(props.depth, folder),
-        paddingRight: 8,
-        borderRadius: 6,
-        backgroundColor: props.selected ? token('cp-hover') : 'transparent',
-      }}
-    >
-      <Each of={guides} key={(index) => index}>
-        {(index) => (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 8 + index() * INDENT + 8,
-              width: 1,
-              backgroundColor: token('divider-subtle'),
-              opacity: props.guides() ? 1 : 0,
-            }}
-          />
-        )}
-      </Each>
-      <If when={folder}>
-        <View style={{ opacity: 0.4 }}>
-          <Icon name={props.expanded ? 'ChevronDown' : 'ChevronRight'} color={token('foreground')} />
-        </View>
-        <Text
-          style={{
-            flexShrink: 1,
-            fontSize: 13,
-            lineHeight: 17.6,
-            fontWeight: '500',
-            numberOfLines: 1,
-            opacity: 0.7,
-            color: token('foreground'),
-          }}
-        >
-          {props.entry.name}
-        </Text>
-      </If>
-      <If when={!folder}>
-        <If when={props.depth > 0}>
-          <View style={{ width: 16 }} />
-        </If>
-        <Icon name="FileText" color={token('muted-foreground')} />
-        <Text
-          style={{
-            flexShrink: 1,
-            fontSize: 12,
-            lineHeight: 16,
-            numberOfLines: 1,
-            color: token('foreground'),
-            opacity: props.entry.ignored ? 0.5 : 1,
-          }}
-        >
-          {props.entry.name}
-        </Text>
-      </If>
+    <View style={{ flexShrink: 0, paddingHorizontal: 10, paddingVertical: 8 }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.5, color: token('foreground') }}>{props.children}</Text>
     </View>
   )
 }

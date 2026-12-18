@@ -52,6 +52,7 @@ export interface AppMenuItemProps {
   checked?: boolean | null
   checkedStyle?: StyleProp<ViewStyle>
   closeOnSelect?: boolean
+  accessibilityDescription?: string
   style?: StyleProp<ViewStyle>
   spacing?: boolean
   testID?: string
@@ -66,6 +67,7 @@ export function AppMenuItem(props: AppMenuItemProps) {
       checked={props.checked}
       checkedStyle={props.checkedStyle}
       closeOnSelect={props.closeOnSelect}
+      accessibilityDescription={props.accessibilityDescription}
       testID={props.testID}
       class="text-sm"
       style={[

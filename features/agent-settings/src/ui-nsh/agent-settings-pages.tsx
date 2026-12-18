@@ -55,11 +55,7 @@ export function AgentSettingsPage(props: AgentSettingsPageProps) {
               <SettingsGroup title={group().label}>
                 <Each of={group().settings} key={(setting) => setting.path}>
                   {(setting, index) => (
-                    <SettingsRow
-                      label={setting().label}
-                      description={setting().description}
-                      divided={index() > 0}
-                    >
+                    <SettingsRow label={setting().label} description={setting().description} divided={index() > 0}>
                       <SettingControl
                         entry={setting()}
                         saving={session.saving() === setting().path}

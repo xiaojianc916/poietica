@@ -14,6 +14,12 @@ export interface ReviewFileView {
   readonly binary: boolean
 }
 
+export interface ReviewChangeView {
+  readonly path: string
+  readonly change: string
+  readonly oldPath: string | null
+}
+
 export type ReviewBase = 'HEAD' | 'index'
 
 export interface ReviewStatusView {
@@ -21,22 +27,41 @@ export interface ReviewStatusView {
   readonly branch: string | null
   readonly ahead: number
   readonly behind: number
+  readonly staged: readonly ReviewChangeView[]
+  readonly unstaged: readonly ReviewChangeView[]
 }
+
+export type ReviewPatchView =
+  { readonly phase: 'loading' } | { readonly phase: 'ready'; readonly patch: string } | { readonly phase: 'failed' }
+
+export type ReviewPhase = 'asking' | 'notARepository' | 'unreadable' | 'ready'
 
 export class ReviewSession {
   readonly base = signal<ReviewBase>('HEAD')
   readonly status = signal<ReviewStatusView | null>(null)
   readonly files = signal<readonly ReviewFileView[]>([])
+  readonly patches = signal<ReadonlyMap<string, ReviewPatchView>>(new Map())
+  readonly phase = signal<ReviewPhase>('asking')
   readonly selected = signal<string | null>(null)
   readonly patch = signal<string | null>(null)
   readonly error = signal<string | null>(null)
   #workspaceId: string
   readonly #core: ReviewCore
+  readonly #unsubscribes: (() => void)[] = []
   #closed = false
+  #refreshSeq = 0
 
   constructor(core: ReviewCore, workspaceId: string) {
     this.#core = core
     this.#workspaceId = workspaceId
+    if (core.on !== undefined) {
+      this.#unsubscribes.push(
+        core.on('git.changed', (params) => {
+          const event = params as { readonly workspaceId?: string }
+          if (event.workspaceId === this.#workspaceId) void this.refresh()
+        }),
+      )
+    }
   }
 
   async start(): Promise<void> {
@@ -45,6 +70,7 @@ export class ReviewSession {
 
   dispose(): void {
     this.#closed = true
+    for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
   setWorkspace(workspaceId: string): void {
@@ -52,6 +78,11 @@ export class ReviewSession {
     this.#workspaceId = workspaceId
     this.selected.set(null)
     this.patch.set(null)
+    this.patches.set(new Map())
+    this.files.set([])
+    this.status.set(null)
+    this.phase.set('asking')
+    this.error.set(null)
     void this.refresh()
   }
 
@@ -60,40 +91,47 @@ export class ReviewSession {
     this.base.set(base)
     this.selected.set(null)
     this.patch.set(null)
+    this.patches.set(new Map())
     await this.refresh()
   }
 
   async refresh(): Promise<void> {
+    if (this.#closed) return
+    const seq = ++this.#refreshSeq
     try {
-      const result = await this.#core.request<{ files: readonly ReviewFileView[] }>('git.review', {
+      const status = await this.#core.request<ReviewStatusView>('git.status', { workspaceId: this.#workspaceId })
+      if (this.#closed || seq !== this.#refreshSeq) return
+      this.status.set(status)
+      if (!status.isRepo) {
+        this.files.set([])
+        this.patches.set(new Map())
+        this.selected.set(null)
+        this.patch.set(null)
+        this.phase.set('notARepository')
+        this.error.set(null)
+        return
+      }
+      const result = await this.#core.request<{ readonly files: readonly ReviewFileView[] }>('git.review', {
         workspaceId: this.#workspaceId,
         base: this.base(),
       })
-      if (this.#closed) return
+      if (this.#closed || seq !== this.#refreshSeq) return
       this.files.set(result.files)
+      this.patches.set(new Map())
+      this.selected.set(null)
+      this.patch.set(null)
+      this.phase.set('ready')
       this.error.set(null)
     } catch (error) {
-      if (this.#closed) return
+      if (this.#closed || seq !== this.#refreshSeq) return
       this.error.set(messageOf(error))
-    }
-    try {
-      const status = await this.#core.request<{
-        isRepo: boolean
-        branch: string | null
-        ahead: number
-        behind: number
-      }>('git.status', { workspaceId: this.#workspaceId })
-      if (this.#closed) return
-      this.status.set(status)
-    } catch (error) {
-      if (this.#closed) return
-      this.error.set(messageOf(error))
+      this.phase.set('unreadable')
     }
   }
 
   async openFile(path: string): Promise<void> {
-    if (this.selected() === path) return
-    await this.select(path)
+    this.selected.set(path)
+    await this.loadPatch(path)
   }
 
   async select(path: string): Promise<void> {
@@ -103,19 +141,38 @@ export class ReviewSession {
       return
     }
     this.selected.set(path)
+    this.patch.set(null)
+    await this.loadPatch(path)
+  }
+
+  async loadPatch(path: string): Promise<void> {
+    if (this.#closed) return
+    const held = this.patches().get(path)
+    if (held !== undefined && held.phase !== 'failed') return
+    const base = this.base()
+    const workspaceId = this.#workspaceId
+    this.#setPatch(path, { phase: 'loading' })
     try {
-      const result = await this.#core.request<{ patch: string }>('git.filePatch', {
-        workspaceId: this.#workspaceId,
+      const result = await this.#core.request<{ readonly patch: string }>('git.filePatch', {
+        workspaceId,
         path,
-        base: this.base(),
+        base,
       })
-      if (this.#closed) return
-      this.patch.set(result.patch)
+      if (this.#closed || base !== this.base() || workspaceId !== this.#workspaceId) return
+      this.#setPatch(path, { phase: 'ready', patch: result.patch })
+      if (this.selected() === path) this.patch.set(result.patch)
     } catch (error) {
-      if (this.#closed) return
+      if (this.#closed || base !== this.base() || workspaceId !== this.#workspaceId) return
+      this.#setPatch(path, { phase: 'failed' })
       this.error.set(messageOf(error))
-      this.patch.set(null)
+      if (this.selected() === path) this.patch.set(null)
     }
+  }
+
+  #setPatch(path: string, value: ReviewPatchView): void {
+    const next = new Map(this.patches())
+    next.set(path, value)
+    this.patches.set(next)
   }
 
   async toggleStage(path: string): Promise<void> {
@@ -123,7 +180,7 @@ export class ReviewSession {
     try {
       await this.#core.request(method, { workspaceId: this.#workspaceId, paths: [path] })
       await this.refresh()
-      if (this.selected() === path) this.selected.set(null)
+      this.selected.set(null)
       this.patch.set(null)
     } catch (error) {
       if (this.#closed) return
@@ -154,6 +211,35 @@ export class ReviewSession {
       if (this.#closed) return
       this.error.set(`推送失败：${messageOf(error)}`)
     }
+  }
+
+  async applyCommand(): Promise<string> {
+    const files = this.files()
+    if (files.length === 0) return ''
+    const base = this.base()
+    const workspaceId = this.#workspaceId
+    const chunks: string[] = []
+    for (const file of files) {
+      if (this.#closed) return ''
+      const patch = await this.#patchTextFor(file.path, base)
+      if (this.#closed || base !== this.base() || workspaceId !== this.#workspaceId) return ''
+      if (patch !== '') chunks.push(patch)
+    }
+    return `git apply --3way - <<'PATCH'
+${chunks.join('')}
+PATCH
+`
+  }
+
+  async #patchTextFor(path: string, base: ReviewBase): Promise<string> {
+    const held = this.patches().get(path)
+    if (held !== undefined && held.phase === 'ready') return held.patch
+    const result = await this.#core.request<{ readonly patch: string }>('git.filePatch', {
+      workspaceId: this.#workspaceId,
+      path,
+      base,
+    })
+    return result.patch
   }
 }
 

@@ -11,15 +11,16 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 组件
 
-| 角色                              | 导出                                                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 按钮与输入                        | `Button`、`IconButton`、`TextField`（`outlined` / `bare`）、`Slider`、`Switch`、`Segmented`、`StateDot`          |
-| 浮层                              | `AppDialog`、`ConfirmDialog`、`AppMenu`、`AppMenuItem`、`AppMenuSeparator`、`Tooltip`                            |
-| 设置页                            | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`                 |
-| 标记与资产                        | `Icon`（nsh-icon Lucide 名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`Banner`、`Page`、`ScrollArea`、`cn` |
-| 外壳（`@poietica/workbench/nsh`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                      |
+| 角色                              | 导出                                                                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 按钮与输入                        | `Button`、`IconButton`、`TextField`（`outlined` / `bare`）、`Slider`、`Switch`、`Checkbox`、`Segmented`、`StateDot`                |
+| 浮层                              | `AppDialog`、`ConfirmDialog`、`AppMenu`、`AppMenuItem`、`AppMenuSeparator`、`Tooltip`                                              |
+| 设置页                            | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`                                   |
+| 标记与资产                        | `Icon`（nsh-icon Lucide 名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`Banner`、`Page`、`ScrollArea`、`scrollbarTheme`、`cn` |
+| 树                                | `FileTree`（包装 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                         |
+| 外壳（`@poietica/workbench/nsh`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                                        |
 
-设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Segmented` 包装 `Tabs`/`Tab`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 包装 `Dialog`，`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面不直接引入 `nsh/base` 的控件；文档与复合元素（`TextView`、`DiffView`、`Terminal`）和浮层原语（`Popover`）按需直接使用。
+设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Checkbox` 包装 `Checkbox`，`Segmented` 包装 `Tabs`/`Tab`，`FileTree` 包装 `Tree`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 包装 `Dialog`，`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面不直接引入 `nsh/base` 的控件；文档与复合元素（`TextView`、`DiffView`、`Terminal`）和浮层原语（`Popover`）按需直接使用；坞标签条直接由 `Tabs`/`Tab` 承担标签语义与键盘导航。
 
 官方组件的使用边界：
 
@@ -32,8 +33,9 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 1. 功能界面只组合设计系统原语、令牌与 nsh 基础组件；被两个以上功能共用且不认识业务的界面沉淀到 `packages/design-system/src/nsh/`。
 2. 组件函数只在首帧执行一次。会随信号变化的值传取值函数或信号，并在 JSX 中求值，不提前读成局部常量或 props 快照；令牌颜色通过函数每次现取，不在模块顶层缓存。
-3. 列表使用 `Each` + `key`；`Each` 与 `If` 是全局标识符，无需且不能 import。条件渲染的 `when` 直接传对象或布尔表达式，避免泛型被推断为 boolean。
-4. 可增长且拥有独立滚动区域的集合（对话时间线、侧栏会话列表）使用 `List` + `keyExtractor`，行级状态存放在父层按 id 的 signal 中；页面级 `Scroll` 中的短区块保持 `Scroll`。
+3. 短列表使用 `Each` + `key`；`Each` 与 `If` 是全局标识符，无需且不能 import。条件渲染的 `when` 直接传对象或布尔表达式，避免泛型被推断为 boolean。
+4. 可增长且拥有独立滚动区域的集合（对话时间线、侧栏会话列表、审查差异卡、文件树与变更树）使用 `List` + `keyExtractor` 或 `FileTree`（包装 `Tree`），行级状态存放在父层按 id 的 signal 中；页面级 `Scroll` 中的短区块保持 `Scroll`。
+   4a. 标签条与文档内分组切换使用 `Tabs` + `Tab`（或包装它的 `Segmented`），不手写可切换的 `View` 行组。文件出现的位置使用 `FileTypeMark`，不使用通用 `FileText` 图标代替自身类型。
 5. 设置页骨架使用 `SettingsContent` / `SettingsPage` / `SettingsGroup` / `SettingsRow` / `ToggleRow`，不自行绘制行高、卡框与分隔线。
 6. 放在输入卡等 `overflow: hidden` 容器内的弹层使用 `Popover` / `Menu` / `Overlay` 等 nsh 浮层原语，不使用绝对定位放在容器内部。
 7. 命令与操作使用 `Button` / `IconButton` 承载焦点、键盘、禁用与无障碍，图标按钮必须有 `accessibilityLabel`；图标使用 `Icon` 组件，不使用文字字符或 emoji。
