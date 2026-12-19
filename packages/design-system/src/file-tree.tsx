@@ -115,6 +115,7 @@ export interface FileTreeProps {
 }
 
 const INDENT = 16
+const ROW_HEIGHT = 28
 
 function paddingStart(depth: number, folder: boolean): number {
   if (folder || depth === 0) return 8 + depth * INDENT
@@ -131,7 +132,8 @@ function RowContent(
       class="group-hover:bg-file-tree-row-hover"
       style={{
         flex: 1,
-        height: '100%',
+        width: '100%',
+        height: ROW_HEIGHT,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
@@ -147,7 +149,7 @@ function RowContent(
             style={{
               position: 'absolute',
               top: -2,
-              bottom: 0,
+              height: ROW_HEIGHT + 2,
               left: 16 + index() * INDENT,
               width: hairline(),
               backgroundColor: token('guide-line'),
@@ -215,7 +217,7 @@ function RowContent(
 
 export function FileTree(props: FileTreeProps) {
   const itemClass =
-    'group h-7 flex-row items-center rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cp-accent'
+    'group w-full h-7 flex-row items-center rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cp-accent'
   return (
     <Tree
       testID={props.testID}
