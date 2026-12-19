@@ -674,30 +674,79 @@ function ModeChips(props: {
   return (
     <>
       {active().length === 0 ? null : (
-        <View style={{ width: 1, height: 16, alignSelf: 'center', backgroundColor: token('cp-hairline') }} />
+        <View
+          style={{
+            width: (token('cp-px') * 4) / 3,
+            height: token('cp-icon'),
+            alignSelf: 'center',
+            backgroundColor: token('cp-mode-chip-rule'),
+          }}
+        />
       )}
       {active().map((control) => (
-        <Button
-          variant="ghost"
-          testID={`composer-mode-chip-${control.id}`}
-          accessibilityLabel={`退出${control.label}`}
-          class="justify-start rounded-full px-0 py-0 font-normal"
-          onPress={() => props.onSelect(control.id, 'off')}
-          hoverStyle={{ backgroundColor: token('cp-input-hover') }}
-          style={{
-            height: token('cp-pill'),
-            flexShrink: 0,
-            gap: token('cp-pill-gap'),
-            paddingLeft: token('cp-pill-lead'),
-            paddingRight: token('cp-pill-trail'),
-            borderRadius: 999,
-          }}
-        >
-          <Icon name={control.id === 'goal' ? 'Goal' : 'Siren'} color={token('cp-ink-muted')} />
-          <Text style={{ fontSize: 13, lineHeight: 13, color: token('cp-ink-muted') }}>{control.label}</Text>
-        </Button>
+        <ModeChip control={control} onRemove={() => props.onSelect(control.id, 'off')} />
       ))}
     </>
+  )
+}
+
+function ModeChip(props: { readonly control: SessionConfigControl; readonly onRemove: () => void }) {
+  const hovering = signal(false)
+  return (
+    <Button
+      variant="ghost"
+      testID={`composer-mode-chip-${props.control.id}`}
+      accessibilityLabel={`退出${props.control.label}`}
+      class="justify-start rounded-full px-0 py-0 font-normal"
+      onPress={props.onRemove}
+      onMouseEnter={() => hovering.set(true)}
+      onMouseLeave={() => hovering.set(false)}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
+      style={{
+        height: token('cp-pill'),
+        flexShrink: 0,
+        gap: token('cp-pill-gap'),
+        paddingLeft: token('cp-pill-lead'),
+        paddingRight: token('cp-pill-trail'),
+        borderRadius: 999,
+      }}
+    >
+      <View
+        style={{
+          width: token('cp-icon'),
+          height: token('cp-icon'),
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <If
+          when={hovering()}
+          else={<Icon name={props.control.id === 'goal' ? 'Goal' : 'Siren'} color={token('cp-ink-muted')} />}
+        >
+          <View
+            style={{
+              width: token('cp-icon'),
+              height: token('cp-icon'),
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 999,
+              backgroundColor: token('cp-ink-subtle'),
+            }}
+          >
+            <Icon name="X" color={token('cp-surface')} size={token('cp-icon') - 6} />
+          </View>
+        </If>
+      </View>
+      <Text
+        style={{
+          fontSize: 13,
+          lineHeight: 13,
+          color: hovering() ? token('cp-ink') : token('cp-ink-muted'),
+        }}
+      >
+        {props.control.label}
+      </Text>
+    </Button>
   )
 }
 
