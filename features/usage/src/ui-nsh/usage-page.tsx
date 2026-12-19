@@ -305,7 +305,13 @@ function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
         onHoverChange={({ index }) => hovered.set(index)}
         style={{ width: '100%', aspectRatio: HEATMAP_WEEKS / 7 }}
       >
-        <Cell color="level" cornerRadii={2} hoverCellClass="rounded-sm outline-2 outline-offset-1 outline-foreground" />
+        <Cell
+          x="week"
+          y="weekday"
+          color="level"
+          cornerRadii={2}
+          hoverCellClass="rounded-sm outline-2 outline-offset-1 outline-foreground"
+        />
       </Plot>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 3 }}>
         <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>较少</Text>
