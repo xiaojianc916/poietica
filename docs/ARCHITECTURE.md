@@ -4,16 +4,16 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 
 ## 1. 进程与通信
 
-| 进程    | 入口                                                                                                         | 职责                                                                                                                                                                                                                                           |
-| ------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 客户端  | `apps/desktop`（`nsh.json`、`App.tsx`、`src/app.tsx`）                                                       | 界面（`features/*/src/ui-nsh`、`packages/workbench/src/nsh`、`packages/design-system/src/nsh`）与 Host 能力（`apps/desktop/src/host/`：看护 Core、Host 状态与凭据库、系统对话框与外壳操作；Rust 扩展在 `apps/desktop/ext/poietica-native/`）。 |
-| Core    | `apps/core`（`poietica-core.exe serve --data-root <绝对路径>`）                                              | `core-kernel` 装配模块；SQLite、迁移、Journal、outbox、持久任务与工作流、策略、agent 工具、契约 RPC 与通知。                                                                                                                                   |
-| Runtime | `apps/core` 的 `runtime` 入口（编译后的 `poietica-runtime.exe`；开发期由 Bun 以 `runtime` 模式启动同一入口） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                             |
+| 进程    | 入口                                                                                                         | 职责                                                                                                                                                                                                                               |
+| ------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 客户端  | `apps/desktop`（`nsh.json`、`App.tsx`、`src/app.tsx`）                                                       | 界面（`features/*/src/ui`、`packages/workbench/src`、`packages/design-system/src`）与 Host 能力（`apps/desktop/src/host/`：看护 Core、Host 状态与凭据库、系统对话框与外壳操作；Rust 扩展在 `apps/desktop/ext/poietica-native/`）。 |
+| Core    | `apps/core`（`poietica-core.exe serve --data-root <绝对路径>`）                                              | `core-kernel` 装配模块；SQLite、迁移、Journal、outbox、持久任务与工作流、策略、agent 工具、契约 RPC 与通知。                                                                                                                       |
+| Runtime | `apps/core` 的 `runtime` 入口（编译后的 `poietica-runtime.exe`；开发期由 Bun 以 `runtime` 模式启动同一入口） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                 |
 
 - 客户端 → Core：stdio JSON-RPC 2.0。Core → 客户端帧以 `\x1e` 开头，后接 JSON 信封、`\x1f` 与 JSON 载荷；客户端 → Core 为纯 JSON 行。超过 256 KiB 的请求由 `CoreClient` 按 256 KiB 切片写入，适配 nsh stdin 队列 1 MiB 上限（`apps/desktop/src/host/stdin-slices.ts`）。
 - Core → Runtime：ARP（`packages/runtime-protocol/src/arp.ts`，当前版本 3），stdio JSON-RPC 2.0。`packages/runtime-manager` 负责拉起、握手、沙箱、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
 - 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreClient` 本地处理（`apps/desktop/src/host/core-client.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
-- 客户端 HTTP 请求走 nsh 全局 `fetch`，主机由 `apps/desktop/nsh.json` 的 `capabilities.network` 声明（审查页授权 `api.github.com` 的 `/repos/` 与 `/graphql`，头像授权 `avatars.githubusercontent.com`）。Core 只通过 `github.access` 返回凭据令牌与工作区远端仓库，网络请求与 GraphQL/REST 映射由客户端 `features/review/src/ui-nsh/` 完成；WorkBuddy 反代、Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
+- 客户端 HTTP 请求走 nsh 全局 `fetch`，主机由 `apps/desktop/nsh.json` 的 `capabilities.network` 声明（审查页授权 `api.github.com` 的 `/repos/` 与 `/graphql`，头像授权 `avatars.githubusercontent.com`）。Core 只通过 `github.access` 返回凭据令牌与工作区远端仓库，网络请求与 GraphQL/REST 映射由客户端 `features/review/src/ui/` 完成；WorkBuddy 反代、Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
 - Core 退出或崩溃后由客户端按退避重启；Core 就绪时发送 `core.ready`（带 Core 版本与协议版本），客户端在每次就绪后重新拉取数据与订阅。
 
 ## 2. Core 内核与模块
@@ -36,9 +36,9 @@ L0  foundation
 ```
 
 - 包只能依赖更低层（`tooling/depcruise/layers.json`，同层白名单在 `tooling/depcruise/same-layer.json`）。功能按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别：0 平台（platform、secrets、settings）、1 基础状态、2 能力、3 主干（conversation）、4 插件。
-- 功能包 `features/<id>/src/` 的子入口：`contract`（跨进程 zod 契约）、`core-api`（Core 进程内服务令牌与事件）、`core`（Bun 实现）、`ui-nsh`（nsh 界面）；按需暴露专用子入口（如 `./ui-nsh/*`、`./vault`、`./picker-runtime`）。跨功能协作只能经 `contract` / `core-api` / `ui-nsh`，只有 `core` 可跨功能 import `core-api`，不得跨功能 import `core` 实现。
+- 功能包 `features/<id>/src/` 的子入口：`contract`（跨进程 zod 契约）、`core-api`（Core 进程内服务令牌与事件）、`core`（Bun 实现）、`ui`（nsh 界面）；按需暴露专用子入口（如 `./ui/*`、`./vault`、`./picker-runtime`）。跨功能协作只能经 `contract` / `core-api` / `ui`，只有 `core` 可跨功能 import `core-api`，不得跨功能 import `core` 实现。
 - 只有 `packages/engine-omp` 可 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`。业务只依赖 `@poietica/runtime-protocol`，omp 公开类型经 `@poietica/omp-types` 导出。
-- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui-nsh` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。
+- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。依赖只能来自本包 `package.json` 的声明。
 - 强制手段有三层：bun isolated linker 与 `manifest-deps`；tsconfig 运行时预设与项目引用（`bun run refs`）；dependency-cruiser（`tooling/depcruise/config.cjs`）。`bun run lint` 同时执行 biome、`no-biome-ignore`、`editor-project-map`、`manifest-coverage`、`style-boundaries`、`check:omp-doc`、`assembly --check`、`check:omp-upgrade`、`check:ratchet`。
 - 装配清单由脚本生成，不手改：`bun run assembly:contracts` 生成 `packages/protocol/src/contracts.generated.ts`，`bun run assembly:core` 生成 `apps/core/src/modules.generated.ts`；`apps/core/src/modules.ts` 只保留人工的 `retiredCoreModules`。
@@ -81,8 +81,8 @@ L0  foundation
 
 ## 7. 客户端与设计系统
 
-- 客户端入口：`apps/desktop/App.tsx` 挂载 `apps/desktop/src/app.tsx`，`src/app-data.ts` 的 `AppData` 持有 Core 客户端、各功能 session 与界面状态；各功能页面由 `features/<id>/src/ui-nsh` 提供，装配集中在 `apps/desktop/src/app.tsx`。审查页的 GitHub 数据由 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理，`fetch` 的取消与超时使用 `AbortSignal`。
-- `packages/workbench/src/nsh` 提供窗口外壳、右坞标签条与设置导航；`packages/design-system/src/nsh` 提供设计令牌读取与通用原语，导出 `@poietica/design-system/nsh`。
+- 客户端入口：`apps/desktop/App.tsx` 挂载 `apps/desktop/src/app.tsx`，`src/app-data.ts` 的 `AppData` 持有 Core 客户端、各功能 session 与界面状态；各功能页面由 `features/<id>/src/ui` 提供，装配集中在 `apps/desktop/src/app.tsx`。审查页的 GitHub 数据由 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理，`fetch` 的取消与超时使用 `AbortSignal`。
+- `packages/workbench/src` 提供窗口外壳、右坞标签条与设置导航；`packages/design-system/src` 提供设计令牌读取与通用原语，导出 `@poietica/design-system`。
 - 设计令牌与组件规则见 `docs/design/README.md`。主题差异留在令牌层；1 个设备像素的细线使用 `hairline()`；界面以迁移前的原版实现为基准，视觉与文案改动需用户确认。
 - nsh 平台约束：nsh 运行时使用裸模块名（`path`、`fs/promises`），不解析 `node:` 前缀；组件函数只在首帧执行，会随信号变化的状态通过取值函数或信号传入并在 JSX 中求值；`Each` 与 `If` 为全局标识符；`Intl` 的本地化输出跟随应用语言，中文文案需自行格式化；布局长度按设备像素取整。
 
@@ -107,10 +107,10 @@ L0  foundation
 
 **加功能**：
 
-1. `bun run new:feature <id> --parts core,core-api,ui-nsh --tier <0-4>`（`contract` 总是生成；级别缺省 4）。
+1. `bun run new:feature <id> --parts core,core-api,ui --tier <0-4>`（`contract` 总是生成；级别缺省 4）。
 2. 写 `contract/` 的 zod 实体、方法和通知，错误码用 `defineErrors`；形状变化提升 `PROTOCOL_VERSION`。
 3. 实现 `core/`：服务、`repository.ts`（写 SQL 的唯一位置）、`migrations.ts`、RPC handler。
-4. 实现 `ui-nsh/`，在 `apps/desktop/src/app.tsx` 装配；在 `apps/core/package.json` 与 `apps/desktop/package.json` 加入功能包依赖。
+4. 实现 `ui/`，在 `apps/desktop/src/app.tsx` 装配；在 `apps/core/package.json` 与 `apps/desktop/package.json` 加入功能包依赖。
 5. 运行 `bun install` → `bun run assembly:contracts` → `bun run assembly:core` → `bun run refs` → `bun run protocol:snapshot` → `bun run all`；界面改动运行 `bun run nsh:test`。
 6. 有偏差或未决问题记入 `docs/refactor-log.md`。
 

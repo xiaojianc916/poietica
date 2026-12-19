@@ -28,5 +28,5 @@ export function vendorText(asset: string): string | null {
   return VENDOR_TEXT[asset] ?? null
 }
 `
-writeFileSync(path.join(ROOT, 'features/intelligent-ui/src/ui-nsh/vendor.generated.ts'), out)
+writeFileSync(path.join(ROOT, 'features/intelligent-ui/src/ui/vendor.generated.ts'), out)
 console.log('wrote', out.length)

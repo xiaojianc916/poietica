@@ -78,32 +78,32 @@ describe('depcruise 配置的自检', () => {
     expect(src).toContain('^packages/(workbench|core-kernel)/')
   })
 
-  test('真实解析：core-api 只在 core 子入口跨功能可用，ui-nsh / contract 被拒', async () => {
+  test('真实解析：core-api 只在 core 子入口跨功能可用，ui / contract 被拒', async () => {
     const importFrom = (specifier: string) => `import { FakeServiceToken } from '${specifier}'\nvoid FakeServiceToken\n`
     const result = await cruiseFixture('features', {
       'attachments/src/core-api/index.ts': 'export const FakeServiceToken = true\n',
       'conversation/src/core/legal.ts': importFrom('../../../attachments/src/core-api'),
       'conversation/src/core-api/own.ts': importFrom('../contract'),
-      'conversation/src/ui-nsh/illegal.ts': importFrom('../../../attachments/src/core-api'),
+      'conversation/src/ui/illegal.ts': importFrom('../../../attachments/src/core-api'),
       'conversation/src/contract/illegal.ts': importFrom('../../../attachments/src/core-api'),
       'conversation/src/contract/index.ts': 'export const Dummy = true\n',
     })
 
     expect(violationsOf(result, 'feature-core-api-cross-process').sort()).toEqual([
       'features/conversation/src/contract/illegal.ts',
-      'features/conversation/src/ui-nsh/illegal.ts',
+      'features/conversation/src/ui/illegal.ts',
     ])
   })
 
   test('真实解析：跨功能不得 import 对方的 core 实现', async () => {
     const result = await cruiseFixture('features', {
       'attachments/src/core/index.ts': 'export const implementation = true\n',
-      'conversation/src/ui-nsh/illegal.ts':
+      'conversation/src/ui/illegal.ts':
         "import { implementation } from '../../../attachments/src/core'\nvoid implementation\n",
       'conversation/src/core/own.ts': 'export const own = true\n',
     })
 
-    expect(violationsOf(result, 'feature-cross-impl')).toEqual(['features/conversation/src/ui-nsh/illegal.ts'])
+    expect(violationsOf(result, 'feature-cross-impl')).toEqual(['features/conversation/src/ui/illegal.ts'])
   })
 })
 

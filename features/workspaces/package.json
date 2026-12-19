@@ -7,8 +7,8 @@
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts",
-    "./ui-nsh": "./src/ui-nsh/workspace-dialog.tsx",
-    "./ui-nsh/commands": "./src/ui-nsh/workspace-commands.ts"
+    "./ui": "./src/ui/workspace-dialog.tsx",
+    "./ui/commands": "./src/ui/workspace-commands.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

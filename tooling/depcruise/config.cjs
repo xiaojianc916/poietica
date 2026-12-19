@@ -109,7 +109,7 @@ module.exports = {
     {
       name: 'feature-cross-impl',
       severity: 'error',
-      comment: '功能之间只能经 contract / core-api / ui-nsh 协作；不得跨功能 import 对方的 core 实现',
+      comment: '功能之间只能经 contract / core-api / ui 协作；不得跨功能 import 对方的 core 实现',
       from: { path: '^features/([^/]+)/', pathNot: TEST },
       to: { path: '^features/[^/]+/src/core/', pathNot: '^features/$1/' },
     },
@@ -117,14 +117,14 @@ module.exports = {
       name: 'feature-core-api-cross-process',
       severity: 'error',
       comment: 'core-api 只在 Core 进程内用：只有 core 子入口可以 import 别的功能的 core-api（测试除外）',
-      from: { path: '^features/([^/]+)/src/(ui-nsh|contract)/', pathNot: TEST },
+      from: { path: '^features/([^/]+)/src/(ui|contract)/', pathNot: TEST },
       to: { path: '^features/[^/]+/src/core-api/', pathNot: '^features/$1/' },
     },
     {
       name: 'feature-subentry-core',
       severity: 'error',
       from: { path: '^features/([^/]+)/src/core/' },
-      to: { path: '^features/$1/src/ui-nsh/' },
+      to: { path: '^features/$1/src/ui/' },
     },
     {
       name: 'feature-core-runtime',
@@ -134,10 +134,10 @@ module.exports = {
       to: { path: `${NM}(react|react-dom|electron|zustand)/` },
     },
     {
-      name: 'feature-ui-nsh-runtime',
+      name: 'feature-ui-runtime',
       severity: 'error',
-      comment: 'ui-nsh 是 nsh 外壳运行时：不得依赖 electron / react / zustand / node-pty / electron-updater',
-      from: { path: '^features/[^/]+/src/ui-nsh/', pathNot: TEST },
+      comment: 'ui 是 nsh 外壳运行时：不得依赖 electron / react / zustand / node-pty / electron-updater',
+      from: { path: '^features/[^/]+/src/ui/', pathNot: TEST },
       to: { path: `(${NM}(react|react-dom|electron|zustand|@lydell/node-pty|electron-updater)/|^bun:)` },
     },
     {

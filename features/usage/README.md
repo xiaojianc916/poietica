@@ -11,12 +11,12 @@
 
 ## 子入口
 
-| 入口             | 内容                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `contract`       | `usage.tokenDays`、`usage.modelDays`、`usage.messageCount`；`from <= to` 且小于 400 天；无通知 |
-| `core`           | 迁移与三张表、订阅 conversation 事件、三个按天查询                                             |
-| `ui-nsh`         | 设置页、概览指标、Token 热力图、模型趋势图与模型名对照                                         |
-| `ui-nsh/session` | `UsageSession`，供装配层复用                                                                   |
+| 入口         | 内容                                                                                           |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `contract`   | `usage.tokenDays`、`usage.modelDays`、`usage.messageCount`；`from <= to` 且小于 400 天；无通知 |
+| `core`       | 迁移与三张表、订阅 conversation 事件、三个按天查询                                             |
+| `ui`         | 设置页、概览指标、Token 热力图、模型趋势图与模型名对照                                         |
+| `ui/session` | `UsageSession`，供装配层复用                                                                   |
 
 ## 对外接口
 

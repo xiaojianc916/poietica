@@ -34,6 +34,17 @@
     "packages/engine-omp/src/session/command-output.ts": 50,
     "packages/workbuddy-client/src/plugin/workbuddy.ts": 8
   },
-  "tool-payload-parsing": {},
+  "tool-payload-parsing": {
+    "features/browser/src/ui/picker-message.ts": 1,
+    "features/composer/src/ui/prompt-chip-model.ts": 2,
+    "features/conversation/src/ui/lightbox-model.ts": 4,
+    "features/conversation/src/ui/timeline/model.ts": 3,
+    "features/conversation/src/ui/timeline/shimmer-text.tsx": 1,
+    "features/conversation/src/ui/timeline/tool-view.ts": 3,
+    "features/extensions/src/ui/mcp-config.ts": 6,
+    "features/intelligent-ui/src/ui/bridge.ts": 16,
+    "features/intelligent-ui/src/ui/card.tsx": 1,
+    "features/workspaces/src/ui/workspace-commands.ts": 1
+  },
   "platform-branch": {}
 }

@@ -21,6 +21,23 @@ const SKIP_DIRS = new Set(['node_modules', '.tsbuild', 'dist', 'out', 'release']
 
 const posix = (p: string) => p.split(path.sep).join('/')
 
+function isCompositeProject(root: string, project: string): boolean {
+  let file = path.join(root, project, 'tsconfig.json')
+  const seen = new Set<string>()
+  while (existsSync(file) && !seen.has(file)) {
+    seen.add(file)
+    const raw = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '')
+    const cfg = JSON.parse(raw) as TsConfig & { extends?: string; compilerOptions?: { composite?: boolean } }
+    if (typeof cfg.compilerOptions?.composite === 'boolean') return cfg.compilerOptions.composite
+    if (cfg.extends === undefined || !cfg.extends.startsWith('.')) return false
+    const base = cfg.extends.endsWith('.json') ? cfg.extends : `${cfg.extends}.json`
+    const next = path.resolve(path.dirname(file), base)
+    if (!existsSync(next)) return true
+    file = next
+  }
+  return false
+}
+
 export function listProjects(root: string): string[] {
   const out = new Set<string>()
   for (const pattern of PROJECT_PATTERNS) {
@@ -124,7 +141,8 @@ export function computeReferences(root: string): Map<string, string[]> {
         const target = resolveSpecifier(root, file, spec)
         if (target === null) continue
         const owner = owningProject(root, target, projectSet)
-        if (owner !== null && owner !== project) refs.add(path.posix.relative(project, owner))
+        if (owner !== null && owner !== project && isCompositeProject(root, owner))
+          refs.add(path.posix.relative(project, owner))
       }
     }
     result.set(project, [...refs].sort())

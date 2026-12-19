@@ -17,14 +17,14 @@ describe('scaffold templates', () => {
   })
 
   test('renderFeature：只生成请求的子入口，nsh 子入口走 TSX', () => {
-    const files = renderFeature('agent-settings', ['core', 'ui-nsh'])
+    const files = renderFeature('agent-settings', ['core', 'ui'])
     const pkg = JSON.parse(files['features/agent-settings/package.json']!)
-    expect(Object.keys(pkg.exports)).toEqual(['./contract', './core', './ui-nsh'])
+    expect(Object.keys(pkg.exports)).toEqual(['./contract', './core', './ui'])
     expect(files['features/agent-settings/src/core/index.ts']).toBeDefined()
     expect(JSON.parse(files['features/agent-settings/src/core/tsconfig.json']!).extends).toBe(
       '../../../../tooling/tsconfig/bun.json',
     )
-    expect(files['features/agent-settings/src/ui-nsh/index.tsx']).toContain("from 'nsh'")
+    expect(files['features/agent-settings/src/ui/index.tsx']).toContain("from 'nsh'")
     expect(files['features/agent-settings/src/contract/index.ts']).toContain("namespaces: ['agentSettings']")
     expect(pkg.dependencies['@poietica/core-kernel']).toBe('workspace:*')
   })

@@ -7,7 +7,7 @@
 - `git.review` / `git.filePatch` 按需读取改动与补丁，`git.status` / `git.branches` / `git.switchBranch` / `git.createBranch`、`git.stage` / `git.unstage`、`git.commit`、`git.push`、`git.watch` / `git.unwatch` 提供 Git 事实与操作；同一份 Git 事实供状态条与分支 chip 使用。
 - GitHub 侧识别远端 `owner/name`；`github.pullRequests` / `github.issues` 提供列表，正文、评论、检查项按需读取；支持评论、Draft 切换与 merge / squash / rebase；`github.issue` / `github.issueComments` 读取议题详情。
 - 回合改动：`review.turnChanges` 汇总每轮文件，`review.turnFilePatch` 取补丁，`review.previewTurnRewind` / `review.applyTurnRewind` 预览并应用撤销（优先走 checkpoints）。
-- 界面（`ui-nsh`）：`review-dock.tsx` 右坞审查面板（比较基准、文件树、差异、提交菜单）、`review-page.tsx` 代码审查页、`pr-page.tsx` PR / 议题三栏页（窄窗折叠右栏、头像）、`review-session.ts` 与 `pr-list.ts` 会话及纯逻辑。
+- 界面（`ui`）：`review-dock.tsx` 右坞审查面板（比较基准、文件树、差异、提交菜单）、`review-page.tsx` 代码审查页、`pr-page.tsx` PR / 议题三栏页（窄窗折叠右栏、头像）、`review-session.ts` 与 `pr-list.ts` 会话及纯逻辑。
 
 ## 子入口
 
@@ -15,7 +15,7 @@
 | ---------- | -------------------------------------------------------------------------------- |
 | `contract` | `git.*`、`github.*`、`review.*`；通知 `git.changed`、`review.turnChangesChanged` |
 | `core`     | Git 调用与错误翻译、GitHub GraphQL + REST 客户端、仓库监听、回合改动与撤销       |
-| `ui-nsh`   | 审查面板与代码审查页；子入口 `./ui-nsh/session`、`./ui-nsh/dock`、`./ui-nsh/pr`  |
+| `ui`       | 审查面板与代码审查页；子入口 `./ui/session`、`./ui/dock`、`./ui/pr`              |
 
 ## 对外接口
 

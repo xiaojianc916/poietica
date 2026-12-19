@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./nsh": "./src/nsh/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@poietica/design-system": "workspace:*"

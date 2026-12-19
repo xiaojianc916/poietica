@@ -7,7 +7,7 @@
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts",
-    "./ui-nsh": "./src/ui-nsh/grants-page.tsx"
+    "./ui": "./src/ui/grants-page.tsx"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",

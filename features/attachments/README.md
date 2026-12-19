@@ -17,7 +17,7 @@
 | `contract` | `attachments.importPaths` / `importData` / `get` / `setOwnerRefs`；`Attachment`、`MAX_ATTACHMENT_BYTES` 与错误码 |
 | `core`     | 入库、去重、引用表、回收定时器与 RPC handler                                                                     |
 | `core-api` | `AttachmentsServiceToken`：入库、解析、展示与引用维护                                                            |
-| `ui-nsh`   | 草稿附件的解析、序列化、缩略图与引用同步（`attachment-draft.ts`），不拥有输入框                                  |
+| `ui`       | 草稿附件的解析、序列化、缩略图与引用同步（`attachment-draft.ts`），不拥有输入框                                  |
 
 ## 对外接口
 

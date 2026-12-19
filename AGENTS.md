@@ -19,7 +19,7 @@
 ## 项目结构
 
 - Windows 本地 AI agent 桌面应用。`apps/desktop` 为 nsh 原生客户端（TSX，原生能力在 `ext/poietica-native`），`apps/core` 为 Bun 编译的 Core（`poietica-core.exe`，运行时入口 `poietica-runtime.exe`），两者通过 stdio JSON-RPC 通信。
-- Core 由 `core-kernel` 装配模块；功能以垂直切片放在 `features/<id>/src/`，子入口包括 `contract`、`core-api`、`core`、`ui-nsh`；`packages/*` 为平台包，`apps/*` 只负责组装，`*.generated.ts` 由 `bun run assembly:core` / `assembly:contracts` 生成，不手改。
+- Core 由 `core-kernel` 装配模块；功能以垂直切片放在 `features/<id>/src/`，子入口包括 `contract`、`core-api`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，`*.generated.ts` 由 `bun run assembly:core` / `assembly:contracts` 生成，不手改。
 - 引擎为 omp（`@oh-my-pi/*`），只经 `@poietica/runtime-protocol` 接入，唯一实现为 `packages/engine-omp`；omp 随包发布，数据位于 `%APPDATA%\Poietica\omp\`，与系统全局 omp 隔离。
 
 ## 命令
@@ -32,11 +32,11 @@
 
 ## 依赖与边界
 
-- `packages/*` 只能依赖更低层（`tooling/depcruise/layers.json`）；`features/*` 按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别；功能之间只经 `contract` / `core-api` / `ui-nsh` 协作，`core-api` 只有 `core` 子入口可以跨功能 import。
+- `packages/*` 只能依赖更低层（`tooling/depcruise/layers.json`）；`features/*` 按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别；功能之间只经 `contract` / `core-api` / `ui` 协作，`core-api` 只有 `core` 子入口可以跨功能 import。
 - 只有 `packages/engine-omp` 能 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`；业务只认 `@poietica/runtime-protocol`。
 - 只能 import 本包 `package.json` 声明的依赖；第三方版本只写在根 `package.json` 的 `catalog`，子包使用 `"catalog:"`；依赖改动后运行 `bun install`；禁止循环依赖。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。
-- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui-nsh` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、core-kernel/events、product-model、zod 与功能 contract；omp 公开类型只从 `omp-types` 取。
+- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、core-kernel/events、product-model、zod 与功能 contract；omp 公开类型只从 `omp-types` 取。
 - 数据路径只来自 `DataLayout`；nsh 运行时使用裸模块名（`path`、`fs/promises`），不解析 `node:` 前缀；Bun 侧使用 `node:path`。内置只读默认配置放在 `config/`，经 `@poietica/config/<文件>.json` 构建期导入。
 
 ## 代码约定

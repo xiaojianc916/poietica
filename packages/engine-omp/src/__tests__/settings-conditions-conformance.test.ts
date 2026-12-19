@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = path.resolve(import.meta.dir, '../../../..')
-const featureFile = path.join(repoRoot, 'features/agent-settings/src/ui-nsh/conditions.ts')
+const featureFile = path.join(repoRoot, 'features/agent-settings/src/ui/conditions.ts')
 const ompEntry = path.dirname(fileURLToPath(import.meta.resolve('@oh-my-pi/pi-coding-agent')))
 const ompFile = path.join(ompEntry, 'config/settings-ui.ts')
 

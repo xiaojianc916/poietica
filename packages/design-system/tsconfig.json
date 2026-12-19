@@ -1,6 +1,6 @@
 {
-  "extends": "../../tooling/tsconfig/dom.json",
+  "extends": "../../tooling/tsconfig/nsh.json",
   "include": ["src"],
   "references": [],
-  "exclude": ["src/nsh", "src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", ".tsbuild"]
+  "exclude": ["src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", ".tsbuild"]
 }

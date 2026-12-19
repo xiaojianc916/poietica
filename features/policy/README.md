@@ -8,7 +8,7 @@
 - **放行记录**：用户选「本会话都批准」后写 `policy_grants`（24 小时）并记录 `policy.granted`；`policy.grants.list` 列出未过期记录，`policy.grants.revoke` 撤销并写 `policy.revoked`。
 - **网络规则**：`network.allowlist` / `network.not_allowlisted` / `network.unparsed` 只进入裁决结果，不拦截实际流量。
 - **服务与设置**：`PolicyServiceToken`、`PolicyAudit`；设置项 `policy.preset`（默认 `auto-edit`）；表由本功能迁移创建。
-- **界面（`ui-nsh`）**：设置页「授权管理」列出未过期放行记录并可逐条撤销。
+- **界面（`ui`）**：设置页「授权管理」列出未过期放行记录并可逐条撤销。
 
 ## 子入口
 
@@ -17,7 +17,7 @@
 | `contract` | `policy.check`、`policy.grants.list`、`policy.grants.revoke`；`PolicyPreset` / `PolicyDecision` 等实体 |
 | `core`     | 策略判定、放行记录仓储、审计事件写入与设置项注册                                                       |
 | `core-api` | `PolicyServiceToken` 与服务类型                                                                        |
-| `ui-nsh`   | 授权管理页与 `PolicyGrantsSession`                                                                     |
+| `ui`       | 授权管理页与 `PolicyGrantsSession`                                                                     |
 
 ## 边界
 

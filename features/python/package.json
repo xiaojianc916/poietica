@@ -6,7 +6,7 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui-nsh": "./src/ui-nsh/python-settings.tsx"
+    "./ui": "./src/ui/python-settings.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

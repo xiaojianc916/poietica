@@ -1,10 +1,10 @@
 export type Runtime = 'neutral' | 'dom' | 'node' | 'bun'
-export type FeaturePart = 'core' | 'core-api' | 'ui-nsh'
+export type FeaturePart = 'core' | 'core-api' | 'ui'
 export type FileMap = Record<string, string>
 
 export const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 export const RUNTIMES: readonly Runtime[] = ['neutral', 'dom', 'node', 'bun']
-export const FEATURE_PARTS: readonly FeaturePart[] = ['core', 'core-api', 'ui-nsh']
+export const FEATURE_PARTS: readonly FeaturePart[] = ['core', 'core-api', 'ui']
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
 export const camel = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
@@ -46,7 +46,7 @@ const PART_RUNTIME: Record<FeaturePart | 'contract', Runtime> = {
   contract: 'neutral',
   'core-api': 'neutral',
   core: 'bun',
-  'ui-nsh': 'dom',
+  ui: 'dom',
 }
 
 function partSource(id: string, part: FeaturePart | 'contract'): FileMap {
@@ -62,7 +62,7 @@ function partSource(id: string, part: FeaturePart | 'contract'): FileMap {
       return {
         'index.ts': `import { defineCoreModule } from '@poietica/core-kernel'\nimport { ${c}Contract } from '../contract'\n\nexport default defineCoreModule({\n  id: '${id}',\n  contract: ${c}Contract,\n  setup(_ctx) {},\n})\n`,
       }
-    case 'ui-nsh':
+    case 'ui':
       return {
         'index.tsx': `import { Text, View } from 'nsh'\n\nexport function ${c[0]?.toUpperCase()}${c.slice(1)}Page() {\n  return (\n    <View>\n      <Text>${id}</Text>\n    </View>\n  )\n}\n`,
       }
@@ -82,7 +82,7 @@ function partDeps(part: FeaturePart | 'contract'): { deps: Record<string, string
       return { deps: { '@poietica/foundation': 'workspace:*', '@poietica/core-kernel': 'workspace:*' }, dev: {} }
     case 'core':
       return { deps: { '@poietica/core-kernel': 'workspace:*' }, dev: { '@types/bun': 'catalog:' } }
-    case 'ui-nsh':
+    case 'ui':
       return { deps: { '@poietica/design-system': 'workspace:*' }, dev: {} }
   }
 }
@@ -101,7 +101,7 @@ export function renderFeature(id: string, parts: readonly FeaturePart[]): FileMa
     const source = partSource(id, part)
     const entry = Object.keys(source).find((name) => name === 'index.ts' || name === 'index.tsx') ?? 'index.ts'
     exportsMap[`./${part}`] = `./src/${part}/${entry}`
-    if (part !== 'ui-nsh') {
+    if (part !== 'ui') {
       files[`${base}/src/${part}/tsconfig.json`] = json({
         extends: `../../../../tooling/tsconfig/${PART_RUNTIME[part]}.json`,
         include: ['.'],

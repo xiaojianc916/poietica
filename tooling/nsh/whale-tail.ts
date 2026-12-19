@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
-const SRC = path.join(ROOT, 'features/conversation/src/ui-nsh/timeline/assets/whale-tail.png')
-const OUT = path.join(ROOT, 'features/conversation/src/ui-nsh/timeline/whale-tail.generated.ts')
+const SRC = path.join(ROOT, 'features/conversation/src/ui/timeline/assets/whale-tail.png')
+const OUT = path.join(ROOT, 'features/conversation/src/ui/timeline/whale-tail.generated.ts')
 
 const bytes = readFileSync(SRC)
 const uri = `data:image/png;base64,${bytes.toString('base64')}`

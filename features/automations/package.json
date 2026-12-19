@@ -6,11 +6,11 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui-nsh": "./src/ui-nsh/automations-page.tsx",
-    "./ui-nsh/session": "./src/ui-nsh/automations-session.ts",
-    "./ui-nsh/editor": "./src/ui-nsh/automation-editor.tsx",
-    "./ui-nsh/tool-card": "./src/ui-nsh/automation-tool-card.tsx",
-    "./ui-nsh/view": "./src/ui-nsh/automation-view.ts"
+    "./ui": "./src/ui/automations-page.tsx",
+    "./ui/session": "./src/ui/automations-session.ts",
+    "./ui/editor": "./src/ui/automation-editor.tsx",
+    "./ui/tool-card": "./src/ui/automation-tool-card.tsx",
+    "./ui/view": "./src/ui/automation-view.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

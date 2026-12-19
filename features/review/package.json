@@ -6,10 +6,10 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui-nsh": "./src/ui-nsh/review-page.tsx",
-    "./ui-nsh/session": "./src/ui-nsh/review-session.ts",
-    "./ui-nsh/dock": "./src/ui-nsh/review-dock.tsx",
-    "./ui-nsh/pr": "./src/ui-nsh/pr-page.tsx"
+    "./ui": "./src/ui/review-page.tsx",
+    "./ui/session": "./src/ui/review-session.ts",
+    "./ui/dock": "./src/ui/review-dock.tsx",
+    "./ui/pr": "./src/ui/pr-page.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

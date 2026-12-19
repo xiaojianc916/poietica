@@ -5,8 +5,8 @@
   "type": "module",
   "exports": {
     "./contract": "./src/contract/index.ts",
-    "./ui-nsh": "./src/ui-nsh/terminal-dock.tsx",
-    "./ui-nsh/runtime": "./src/ui-nsh/terminal-runtime.ts"
+    "./ui": "./src/ui/terminal-dock.tsx",
+    "./ui/runtime": "./src/ui/terminal-runtime.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

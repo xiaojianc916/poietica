@@ -9,7 +9,7 @@
 - **主题与通知**：`theme.set` 与 `prefs.update({ theme })` 等价；通知为 `prefs.changed`、`theme.changed`（解析后的深浅色）、`keymap.changed`。
 - **界面记忆**：`uiState` 按 `UiStateKey` 枚举保存布局、草稿、批准方式、吉祥物选项等键值；`UI_STATE_RESTORE` 声明每个键的恢复阶段与失败处置。
 - **设置注册表桥接**：`core` 半边只把 `prefs.*` 的值作为 `SettingsProvider` 注册到统一设置注册表，值仍由客户端持有，不复制到 Core DB。
-- **设置页（`ui-nsh`）**：通用、外观、快捷键页；通用页支持注入其它功能贡献的组（如 Python 运行时组、模型角色组），快捷键页可录制与恢复默认。
+- **设置页（`ui`）**：通用、外观、快捷键页；通用页支持注入其它功能贡献的组（如 Python 运行时组、模型角色组），快捷键页可录制与恢复默认。
 
 ## 子入口
 
@@ -17,7 +17,7 @@
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `contract` | `prefs.*`、`uiState.*`、`theme.*`、`keymap.*`；`Preferences`、`PreferencesPatch`、`UiStateKey`、`UI_STATE_RESTORE`、`KeyOverrides` |
 | `core`     | 把客户端偏好接入统一设置注册表的 provider                                                                                          |
-| `ui-nsh`   | 通用与外观设置页；子入口 `./ui-nsh/keymap`、`./ui-nsh/keymap-model`、`./ui-nsh/keymap-commands`                                    |
+| `ui`       | 通用与外观设置页；子入口 `./ui/keymap`、`./ui/keymap-model`、`./ui/keymap-commands`                                                |
 
 ## 对外接口
 

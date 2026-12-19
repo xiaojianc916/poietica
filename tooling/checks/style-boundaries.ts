@@ -17,10 +17,10 @@ const SKIP_DIRS = new Set([
 ])
 
 const COLOR_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'packages/design-system/src/nsh/agent-face.tsx': 'agent 身份配色是数据色，不随主题变化',
-  'features/intelligent-ui/src/ui-nsh/token-css.ts': 'WebView 文档的 CSS 令牌桥',
-  'features/intelligent-ui/src/ui-nsh/shell.ts': 'WebView 文档的基础样式表',
-  'features/browser/src/ui-nsh/picker-runtime.ts': '注入 WebView 页面的元素拾取样式',
+  'packages/design-system/src/agent-face.tsx': 'agent 身份配色是数据色，不随主题变化',
+  'features/intelligent-ui/src/ui/token-css.ts': 'WebView 文档的 CSS 令牌桥',
+  'features/intelligent-ui/src/ui/shell.ts': 'WebView 文档的基础样式表',
+  'features/browser/src/ui/picker-runtime.ts': '注入 WebView 页面的元素拾取样式',
 }
 
 const UI_PREFIXES = [

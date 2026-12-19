@@ -6,7 +6,7 @@
 
 - `contract`：共享常量（外壳地址、CDN 白名单、随包库清单、设计令牌名、各项上限），状态的两条 RPC（`intelligentUi.getState` / `intelligentUi.setState`，Core），以及导出相关的接口（`intelligentUi.copyImage` / `intelligentUi.exportHtml`）；nsh 客户端由装配层实现导出 HTML 与打开文件夹，复制为图片缺少 nsh 截图 API，暂不提供按钮（见 `docs/refactor-log.md`）。
 - `core`：注册 agent 工具 `intelligent_ui`（参数校验，`streamInput` 边写边推）与 `intelligent_ui_guide`；状态表 `intelligent_ui_states`（model / view / tweaks）；向 conversation 的 `TurnContextRegistry` 登记「上次交给模型之后变过的状态」，随下一句交给模型；线程删除经 `conversation.threadRemoved` outbox 清账，启动时对账。
-- `ui-nsh`：WebView 外壳页（`shellHtml` 带 CSP 与 token 封套消息）、`bridge` / `session` / `export` / `height-cache` / `vendor.generated` 随包库（d3、Chart.js、Lucide）；`IntelligentUiCard` 负责流式预览、定稿渲染、高度跟随、调整面板、展开对话框与导出 HTML。
+- `ui`：WebView 外壳页（`shellHtml` 带 CSP 与 token 封套消息）、`bridge` / `session` / `export` / `height-cache` / `vendor.generated` 随包库（d3、Chart.js、Lucide）；`IntelligentUiCard` 负责流式预览、定稿渲染、高度跟随、调整面板、展开对话框与导出 HTML。
 
 随包库许可：d3（ISC）、Chart.js（MIT）、Lucide（ISC），版本见 contract 的 `INTELLIGENT_UI_LIBRARIES`，与本包 `package.json` 一致。
 

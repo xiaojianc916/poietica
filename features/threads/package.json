@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./ui-nsh": "./src/ui-nsh/index.ts",
+    "./ui": "./src/ui/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts"
   },

@@ -6,13 +6,7 @@
       "path": "../../features/preferences/src/contract"
     },
     {
-      "path": "../../packages/design-system"
-    },
-    {
       "path": "../../packages/runtime-layout"
-    },
-    {
-      "path": "../../packages/workbench"
     }
   ],
   "exclude": ["src/**/__tests__/**"]

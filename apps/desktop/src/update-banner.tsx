@@ -1,4 +1,4 @@
-import { Banner } from '@poietica/design-system/nsh'
+import { Banner } from '@poietica/design-system'
 import { signal } from 'nsh'
 import type { UpdateController } from './update-controller'
 import { updateBannerNotice } from './update-notice'

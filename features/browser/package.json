@@ -6,10 +6,10 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./picker-runtime": "./src/ui-nsh/picker-runtime.ts",
-    "./ui-nsh": "./src/ui-nsh/browser-page.tsx",
-    "./ui-nsh/runtime": "./src/ui-nsh/browser-runtime.ts",
-    "./ui-nsh/pick": "./src/ui-nsh/pick-delivery.ts"
+    "./picker-runtime": "./src/ui/picker-runtime.ts",
+    "./ui": "./src/ui/browser-page.tsx",
+    "./ui/runtime": "./src/ui/browser-runtime.ts",
+    "./ui/pick": "./src/ui/pick-delivery.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

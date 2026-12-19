@@ -6,8 +6,8 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui-nsh": "./src/ui-nsh/usage-page.tsx",
-    "./ui-nsh/session": "./src/ui-nsh/usage-session.ts"
+    "./ui": "./src/ui/usage-page.tsx",
+    "./ui/session": "./src/ui/usage-session.ts"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

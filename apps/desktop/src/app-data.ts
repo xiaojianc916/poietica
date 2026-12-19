@@ -1,4 +1,4 @@
-import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui-nsh/session'
+import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui/session'
 import {
   bytesToBase64,
   collectDraftAttachmentIds,
@@ -9,11 +9,11 @@ import {
   MAX_DRAFT_ATTACHMENT_BYTES,
   parseDraftAttachments,
   serializeDraftAttachments,
-} from '@poietica/feature-attachments/ui-nsh'
-import type { AutomationOpenRequest } from '@poietica/feature-automations/ui-nsh'
-import { AutomationsSession } from '@poietica/feature-automations/ui-nsh/session'
-import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui-nsh/view'
-import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui-nsh/pick'
+} from '@poietica/feature-attachments/ui'
+import type { AutomationOpenRequest } from '@poietica/feature-automations/ui'
+import { AutomationsSession } from '@poietica/feature-automations/ui/session'
+import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui/view'
+import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui/pick'
 import {
   type ComposerCommand,
   type ComposerPastedFile,
@@ -28,7 +28,7 @@ import {
   postureOfControl,
   type SessionConfigControl,
   sessionConfigControlsOf,
-} from '@poietica/feature-composer/ui-nsh'
+} from '@poietica/feature-composer/ui'
 import {
   availableCommands,
   type CommandContext,
@@ -45,11 +45,11 @@ import {
   ThreadSession,
   type TurnChangesView,
   type TurnRewindPreview,
-} from '@poietica/feature-conversation/ui-nsh'
-import { ArchivedSession } from '@poietica/feature-conversation/ui-nsh/archived'
-import { SkillsSession } from '@poietica/feature-extensions/ui-nsh'
-import { McpSession } from '@poietica/feature-extensions/ui-nsh/mcp'
-import { FilesSession } from '@poietica/feature-files/ui-nsh/session'
+} from '@poietica/feature-conversation/ui'
+import { ArchivedSession } from '@poietica/feature-conversation/ui/archived'
+import { SkillsSession } from '@poietica/feature-extensions/ui'
+import { McpSession } from '@poietica/feature-extensions/ui/mcp'
+import { FilesSession } from '@poietica/feature-files/ui/session'
 import {
   type CaptureRect,
   captureAreaOf,
@@ -57,23 +57,23 @@ import {
   type IntelligentUiState,
   type StandaloneInput,
   standaloneHtml,
-} from '@poietica/feature-intelligent-ui/ui-nsh'
-import { ModelRolesSession } from '@poietica/feature-models/ui-nsh/roles'
-import { ModelsSession } from '@poietica/feature-models/ui-nsh/session'
-import { StorageSession } from '@poietica/feature-platform/ui-nsh/storage'
-import { PolicyGrantsSession } from '@poietica/feature-policy/ui-nsh'
+} from '@poietica/feature-intelligent-ui/ui'
+import { ModelRolesSession } from '@poietica/feature-models/ui/roles'
+import { ModelsSession } from '@poietica/feature-models/ui/session'
+import { StorageSession } from '@poietica/feature-platform/ui/storage'
+import { PolicyGrantsSession } from '@poietica/feature-policy/ui'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
-import { PythonSession } from '@poietica/feature-python/ui-nsh'
-import { PrSession } from '@poietica/feature-review/ui-nsh/pr'
-import { ReviewSession } from '@poietica/feature-review/ui-nsh/session'
-import { UsageSession } from '@poietica/feature-usage/ui-nsh/session'
-import { WorkBuddySession } from '@poietica/feature-workbuddy/ui-nsh'
+import { PythonSession } from '@poietica/feature-python/ui'
+import { PrSession } from '@poietica/feature-review/ui/pr'
+import { ReviewSession } from '@poietica/feature-review/ui/session'
+import { UsageSession } from '@poietica/feature-usage/ui/session'
+import { WorkBuddySession } from '@poietica/feature-workbuddy/ui'
 import {
   deliverCurrentWorkspace,
   discardCurrentWorkspace,
   isolateCurrentWorkspace,
   type WorkspaceCommandHost,
-} from '@poietica/feature-workspaces/ui-nsh/commands'
+} from '@poietica/feature-workspaces/ui/commands'
 import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
 import { pickSavePath, revealPath, Window } from 'nsh/desktop'
 import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'

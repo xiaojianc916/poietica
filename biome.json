@@ -19,7 +19,7 @@
       "!packages/protocol/src/__tests__/contract.snapshot.json",
       "!**/*.svg",
       "!**/*.min.js",
-      "!features/intelligent-ui/src/ui-nsh/vendor.generated.ts",
+      "!features/intelligent-ui/src/ui/vendor.generated.ts",
       "!docs/baseline"
     ],
     "maxSize": 2097152
@@ -121,11 +121,11 @@
   "overrides": [
     {
       "includes": [
-        "features/conversation/src/ui-nsh/mascot/engine.ts",
-        "features/conversation/src/ui-nsh/mascot/renderer.ts",
-        "features/conversation/src/ui-nsh/mascot/rings.ts",
-        "features/conversation/src/ui-nsh/mascot/emotions.ts",
-        "features/conversation/src/ui-nsh/mascot/types.ts"
+        "features/conversation/src/ui/mascot/engine.ts",
+        "features/conversation/src/ui/mascot/renderer.ts",
+        "features/conversation/src/ui/mascot/rings.ts",
+        "features/conversation/src/ui/mascot/emotions.ts",
+        "features/conversation/src/ui/mascot/types.ts"
       ],
       "linter": {
         "rules": {
@@ -212,7 +212,7 @@
       }
     },
     {
-      "includes": ["features/browser/src/ui-nsh/picker-runtime.ts", "tooling/refs/sync.ts"],
+      "includes": ["features/browser/src/ui/picker-runtime.ts", "tooling/refs/sync.ts"],
       "linter": {
         "rules": {
           "complexity": {

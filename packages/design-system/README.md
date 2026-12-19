@@ -1,6 +1,6 @@
 # @poietica/design-system
 
-nsh 客户端设计系统：基础原语与令牌读取，唯一导出 `@poietica/design-system/nsh`。
+nsh 客户端设计系统：基础原语与令牌读取，唯一导出 `@poietica/design-system`。
 
 - 设计规范与组件规则见 [docs/design/README.md](../../docs/design/README.md)。
 - 令牌只在 `apps/desktop/nsh.json` 定义，通过 `nsh` 的 `token()` 与 Tailwind 令牌类读取；阴影使用 `tailwind.shadow` 的 `shadow-*` 类；1 像素细线通过 `hairline` 读取。

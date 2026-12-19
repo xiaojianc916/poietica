@@ -3,7 +3,7 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const GLYPHS = path.join(ROOT, 'packages/design-system/src/mark/local-glyphs.tsx')
-const OUT_FILE = path.join(ROOT, 'packages/design-system/src/nsh/brand-marks.generated.ts')
+const OUT_FILE = path.join(ROOT, 'packages/design-system/src/brand-marks.generated.ts')
 const TMP = path.join(ROOT, '.artifacts/brand-marks')
 const PORT = (() => {
   const index = Bun.argv.indexOf('--port')

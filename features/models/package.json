@@ -6,9 +6,9 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui-nsh": "./src/ui-nsh/models-page.tsx",
-    "./ui-nsh/session": "./src/ui-nsh/models-session.ts",
-    "./ui-nsh/roles": "./src/ui-nsh/model-roles.tsx"
+    "./ui": "./src/ui/models-page.tsx",
+    "./ui/session": "./src/ui/models-session.ts",
+    "./ui/roles": "./src/ui/model-roles.tsx"
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",

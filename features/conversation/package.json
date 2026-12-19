@@ -7,11 +7,11 @@
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./core-api": "./src/core-api/index.ts",
-    "./ui-nsh": "./src/ui-nsh/index.ts",
-    "./ui-nsh/model": "./src/ui-nsh/timeline/model.ts",
-    "./ui-nsh/group": "./src/ui-nsh/timeline/group.ts",
-    "./ui-nsh/auxiliary": "./src/ui-nsh/auxiliary-chat.tsx",
-    "./ui-nsh/archived": "./src/ui-nsh/settings/archived-page.tsx"
+    "./ui": "./src/ui/index.ts",
+    "./ui/model": "./src/ui/timeline/model.ts",
+    "./ui/group": "./src/ui/timeline/group.ts",
+    "./ui/auxiliary": "./src/ui/auxiliary-chat.tsx",
+    "./ui/archived": "./src/ui/settings/archived-page.tsx"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",
