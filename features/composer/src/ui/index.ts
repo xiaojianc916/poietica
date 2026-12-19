@@ -1,4 +1,10 @@
-export { Composer, type ComposerAttachment, type ComposerPastedFile, type ComposerProps } from './composer'
+export {
+  Composer,
+  type ComposerAttachment,
+  type ComposerImagePreview,
+  type ComposerPastedFile,
+  type ComposerProps,
+} from './composer'
 export {
   ComposerPalette,
   type PaletteGroup,

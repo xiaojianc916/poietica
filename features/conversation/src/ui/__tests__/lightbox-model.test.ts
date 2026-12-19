@@ -98,8 +98,8 @@ describe('文档图片收集', () => {
 
 describe('灯箱几何与倍率', () => {
   test('留白 8% 与 1 倍适应尺寸不放大到源尺寸以上', () => {
-    expect(lightboxPadding({ width: 1000, height: 500 })).toBe(40)
-    expect(lightboxArea({ width: 1000, height: 500 })).toEqual({ width: 920, height: 420 })
+    expect(lightboxPadding({ width: 1000, height: 500 })).toBe(80)
+    expect(lightboxArea({ width: 1000, height: 500 })).toEqual({ width: 840, height: 340 })
     expect(fitImageRect({ width: 16, height: 16 }, { width: 800, height: 600 })).toEqual({
       width: 16,
       height: 16,

@@ -8,7 +8,9 @@ import {
   type PaletteSkill,
   type SessionConfigControl,
 } from '@poietica/feature-composer/ui'
-import { Text, token, View } from 'nsh'
+import { signal, Text, token, View } from 'nsh'
+import { ImageLightbox } from './image-lightbox'
+import type { LightboxRequest, OpenLightbox } from './lightbox-model'
 import { Mascot, type MascotPointer } from './mascot/mascot'
 
 const GRID = 768
@@ -51,6 +53,11 @@ export interface HomeProps {
 
 export function Home(props: HomeProps) {
   const needsSetup = () => props.providersReady && props.providerConfigured.every((configured) => !configured)
+  const lightbox = signal<LightboxRequest | null>(null)
+  const openImages: OpenLightbox = (images, index) => {
+    if (images.length === 0) return
+    lightbox.set({ images, index: Math.max(0, Math.min(index, images.length - 1)) })
+  }
 
   return (
     <View testID="home" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
@@ -108,6 +115,7 @@ export function Home(props: HomeProps) {
               attachments={props.attachments}
               onAddAttachments={props.onAddAttachments}
               onRemoveAttachment={props.onRemoveAttachment}
+              onOpenImage={openImages}
               onPasteAttachments={props.onPasteAttachments}
               onDropFiles={props.onDropFiles}
             />
@@ -116,6 +124,13 @@ export function Home(props: HomeProps) {
 
         <View style={{ flex: 1, minHeight: 0 }} />
       </View>
+      <ImageLightbox
+        request={() => lightbox()}
+        onIndexChange={(index) => {
+          lightbox.update((current) => (current === null ? null : { ...current, index }))
+        }}
+        onClose={() => lightbox.set(null)}
+      />
     </View>
   )
 }

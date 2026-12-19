@@ -8,6 +8,7 @@ import {
   hydrateDraftAttachmentPreviews,
   MAX_DRAFT_ATTACHMENT_BYTES,
   parseDraftAttachments,
+  previewSrcOfBytes,
   serializeDraftAttachments,
 } from '@poietica/feature-attachments/ui'
 import type { AutomationOpenRequest } from '@poietica/feature-automations/ui'
@@ -2166,8 +2167,7 @@ export class AppData {
     if (attachment.kind !== 'image' || sha === undefined || sha.length < 2) return undefined
     try {
       const bytes = await this.core.readAttachmentBytes(sha)
-      if (bytes.length > 1_500_000) return undefined
-      return `data:${attachment.mime};base64,${bytesToBase64(bytes)}`
+      return previewSrcOfBytes(bytes, attachment.mime)
     } catch (error) {
       logger.warn('attachment preview read failed', { sha256: sha, error: stringify(error) })
       return undefined
@@ -2214,11 +2214,8 @@ export class AppData {
           mime: entry.mime === '' ? 'application/octet-stream' : entry.mime,
           base64,
         })
-        added.push(
-          attachment.kind === 'image' && entry.bytes.length <= 1_500_000
-            ? { ...attachment, previewData: `data:${attachment.mime};base64,${base64}` }
-            : attachment,
-        )
+        const previewData = attachment.kind === 'image' ? previewSrcOfBytes(entry.bytes, attachment.mime) : undefined
+        added.push(previewData === undefined ? attachment : { ...attachment, previewData })
       } catch (error) {
         this.notify(`添加附件失败：${stringify(error)}`, 'error')
       }

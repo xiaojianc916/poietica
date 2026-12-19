@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton } from '@poietica/design-system'
+import { Button, Icon, IconButton, Pressable, Spinner } from '@poietica/design-system'
 import { effect, Image, type JSX, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
   createRichEditor,
@@ -41,6 +41,11 @@ export interface ComposerPastedFile {
   readonly data: Uint8Array
 }
 
+export interface ComposerImagePreview {
+  readonly src: string
+  readonly alt?: string
+}
+
 export interface ComposerProps {
   readonly workspaceName: string | null
   readonly placeholder?: string
@@ -73,6 +78,7 @@ export interface ComposerProps {
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
   readonly onRemoveAttachment?: (attachmentId: string) => void
+  readonly onOpenImage?: (images: readonly ComposerImagePreview[], index: number) => void
   readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
   readonly onDropFiles?: (uris: readonly string[]) => void
   readonly focusRequest?: () => number
@@ -92,7 +98,6 @@ export function Composer(props: ComposerProps) {
   const keyboardHighlight = signal(false)
   const slashMuted = signal(false)
   const dragOver = signal(false)
-  const previewImage = signal<string | null>(null)
   const composerWidth = signal(0)
   let composerAnchor: ViewRef | null = null
   const editorRef = signal<RichEditorRef | null>(null)
@@ -101,6 +106,17 @@ export function Composer(props: ComposerProps) {
   const attachments = (): readonly ComposerAttachment[] => props.attachments?.() ?? []
   const imageAttachments = (): readonly ComposerAttachment[] =>
     attachments().filter((attachment) => attachment.kind === 'image')
+  const openImageAttachment = (attachmentId: string): void => {
+    const images: ComposerImagePreview[] = []
+    let index = 0
+    for (const attachment of imageAttachments()) {
+      if (attachment.previewData === undefined) continue
+      if (attachment.id === attachmentId) index = images.length
+      images.push({ src: attachment.previewData, alt: attachment.name })
+    }
+    if (images.length === 0) return
+    props.onOpenImage?.(images, index)
+  }
   let navPlugin: RichEditorPlugin
   let lastSlashKey: string | null = null
   let lastSyncedRevision = -1
@@ -477,50 +493,24 @@ export function Composer(props: ComposerProps) {
         {imageAttachments().length === 0 ? null : (
           <View
             testID="composer-attachments"
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingTop: 8 }}
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: token('cp-control-gap'),
+              paddingTop: token('cp-pad-top'),
+              paddingHorizontal: token('cp-pad-x'),
+              paddingBottom: 0,
+            }}
           >
-            {imageAttachments().map((attachment) => (
-              <View
-                testID={`composer-attachment-${attachment.id}`}
-                style={{
-                  maxWidth: 220,
-                  height: 24,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingLeft: 6,
-                  paddingRight: 3,
-                  borderRadius: 6,
-                  backgroundColor: token('cp-hover'),
-                }}
-              >
-                {attachment.previewData !== undefined ? (
-                  <Button
-                    variant="ghost"
-                    testID={`composer-attachment-preview-${attachment.id}`}
-                    accessibilityLabel={`预览 ${attachment.name}`}
-                    class="size-[18px] rounded-none p-0"
-                    style={{ width: 18, height: 18 }}
-                    onPress={() => previewImage.set(attachment.previewData ?? null)}
-                  >
-                    <Image src={attachment.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
-                  </Button>
-                ) : (
-                  <Icon name="Image" color={token('cp-ink-muted')} size={12} />
-                )}
-                <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
-                  {attachment.name}
-                </Text>
-                <IconButton
-                  testID={`composer-attachment-remove-${attachment.id}`}
-                  label={`移除 ${attachment.name}`}
-                  class="size-[18px] rounded p-0"
-                  onPress={() => props.onRemoveAttachment?.(attachment.id)}
-                >
-                  <Icon name="X" color={token('cp-ink-muted')} size={11} />
-                </IconButton>
-              </View>
-            ))}
+            <Each of={imageAttachments()} key={(attachment) => attachment.id}>
+              {(attachment) => (
+                <ComposerImageTile
+                  attachment={attachment}
+                  onRemove={() => props.onRemoveAttachment?.(attachment().id)}
+                  onOpen={() => openImageAttachment(attachment().id)}
+                />
+              )}
+            </Each>
           </View>
         )}
 
@@ -640,35 +630,121 @@ export function Composer(props: ComposerProps) {
           />
         </View>
       )}
-      {previewImage() === null ? null : (
-        <Overlay
-          class="inset-0"
-          onPressOutside={() => previewImage.set(null)}
-          onCancel={() => previewImage.set(null)}
-          style={{ backgroundColor: token('overlay-scrim') }}
+    </View>
+  )
+}
+
+function extensionLabelOf(name: string): string {
+  const dot = name.lastIndexOf('.')
+  const extension = dot > 0 ? name.slice(dot + 1) : ''
+  return extension === '' ? '文件' : extension.slice(0, 5).toUpperCase()
+}
+
+function tileFaceStyle() {
+  return {
+    width: 64,
+    height: 64,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    overflow: 'hidden' as const,
+    borderWidth: 1,
+    borderColor: token('cp-tile-edge'),
+    borderRadius: token('cp-tile-corner'),
+    backgroundColor: token('cp-tile-face'),
+  }
+}
+
+function ComposerImageTile(props: {
+  readonly attachment: () => ComposerAttachment
+  readonly onRemove: () => void
+  readonly onOpen: () => void
+}) {
+  const hovered = signal(false)
+  const focused = signal(false)
+  const loaded = signal(false)
+  const failed = signal(false)
+  const shown = (): boolean => hovered() || focused()
+  const image = () => props.attachment()
+  return (
+    <View
+      testID={`composer-attachment-${image().id}`}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
+      style={{ position: 'relative', width: 64, height: 64 }}
+    >
+      {image().previewData !== undefined && !failed() ? (
+        <Pressable
+          testID={`composer-attachment-preview-${image().id}`}
+          accessibilityLabel={`预览 ${image().name}`}
+          onPress={props.onOpen}
+          style={tileFaceStyle()}
         >
-          <View
-            testID="composer-image-preview"
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-            onPress={() => previewImage.set(null)}
-          >
-            <Image
-              src={previewImage() ?? ''}
-              accessibilityLabel="附件图片预览"
-              style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: token('radius-md') }}
-            />
-          </View>
-          <IconButton
-            testID="composer-image-preview-close"
-            label="关闭图片预览"
-            class="absolute right-4 top-4 size-8 rounded-full p-0"
-            style={{ backgroundColor: token('inverse-wash') }}
-            onPress={() => previewImage.set(null)}
-          >
-            <Icon name="X" color={token('inverse-ink')} size={18} />
-          </IconButton>
-        </Overlay>
+          <Image
+            src={image().previewData ?? ''}
+            fadeDuration={0}
+            onLoad={() => loaded.set(true)}
+            onError={() => failed.set(true)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: loaded() ? 1 : 0,
+              transitionProperty: 'opacity',
+              transitionDuration: reduceMotion() ? 0 : 140,
+              transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+            }}
+          />
+          {loaded() ? null : (
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+              }}
+            >
+              <Spinner size={16} color={token('cp-ink-subtle')} />
+            </View>
+          )}
+        </Pressable>
+      ) : (
+        <View style={{ ...tileFaceStyle(), gap: 4 }}>
+          <Icon name="FileText" color={token('cp-ink-subtle')} size={16} />
+          <Text style={{ fontSize: 14, lineHeight: 14, color: token('cp-ink-subtle') }}>
+            {extensionLabelOf(image().name)}
+          </Text>
+        </View>
       )}
+      <IconButton
+        testID={`composer-attachment-remove-${image().id}`}
+        label={`移除 ${image().name}`}
+        class="rounded-full p-0"
+        onPress={props.onRemove}
+        hoverStyle={{ backgroundColor: token('cp-tile-badge-hover') }}
+        style={{
+          position: 'absolute',
+          top: token('cp-tile-inset'),
+          right: token('cp-tile-inset'),
+          width: 20,
+          height: 20,
+          borderRadius: 999,
+          padding: 0,
+          backgroundColor: token('cp-tile-badge-face'),
+          opacity: shown() ? 1 : 0,
+          pointerEvents: shown() ? 'auto' : 'none',
+          transitionProperty: 'opacity',
+          transitionDuration: reduceMotion() ? 0 : 140,
+          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        }}
+      >
+        <Icon name="X" color={token('cp-tile-badge-ink')} size={12} />
+      </IconButton>
     </View>
   )
 }

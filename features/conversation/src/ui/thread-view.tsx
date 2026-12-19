@@ -551,6 +551,7 @@ export function ThreadView(props: ThreadViewProps) {
                 attachments={props.attachments}
                 onAddAttachments={props.onAddAttachments}
                 onRemoveAttachment={props.onRemoveAttachment}
+                onOpenImage={openImages}
                 onPasteAttachments={props.onPasteAttachments}
                 onDropFiles={props.onDropFiles}
               />

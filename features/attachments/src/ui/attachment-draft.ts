@@ -11,30 +11,34 @@ export interface DraftAttachmentView {
   readonly sha256?: string
 }
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+const BASE64_CHUNK = 0x6000
+const BINARY_CHUNK = 0x1000
 
-function encodeTriplet(bytes: Uint8Array, i: number, end: number): string {
-  const a = bytes[i] ?? 0
-  const b = i + 1 < end ? (bytes[i + 1] ?? 0) : 0
-  const c = i + 2 < end ? (bytes[i + 2] ?? 0) : 0
-  const triplet = (a << 16) | (b << 8) | c
-  const third = i + 1 < end ? ALPHABET[(triplet >> 6) & 63] : '='
-  const fourth = i + 2 < end ? ALPHABET[triplet & 63] : '='
-  return `${ALPHABET[(triplet >> 18) & 63] ?? ''}${ALPHABET[(triplet >> 12) & 63] ?? ''}${third ?? ''}${fourth ?? ''}`
+function binaryStringOf(bytes: Uint8Array, start: number, end: number): string {
+  let binary = ''
+  for (let at = start; at < end; at += BINARY_CHUNK) {
+    const slice = bytes.subarray(at, Math.min(end, at + BINARY_CHUNK))
+    binary += String.fromCharCode.apply(null, slice as unknown as number[])
+  }
+  return binary
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
-  const chunks: string[] = []
-  const groupBytes = 3 * 4096
-  for (let offset = 0; offset < bytes.length; offset += groupBytes) {
-    const end = Math.min(bytes.length, offset + groupBytes)
-    let chunk = ''
-    for (let i = offset; i < end; i += 3) {
-      chunk += encodeTriplet(bytes, i, end)
-    }
-    chunks.push(chunk)
+  const parts: string[] = []
+  for (let start = 0; start < bytes.length; start += BASE64_CHUNK) {
+    const end = Math.min(bytes.length, start + BASE64_CHUNK)
+    parts.push(btoa(binaryStringOf(bytes, start, end)))
   }
-  return chunks.join('')
+  return parts.join('')
+}
+
+export function previewSrcOfBytes(bytes: Uint8Array, mime: string): string | undefined {
+  if (!mime.startsWith('image/')) return undefined
+  try {
+    return URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: mime }))
+  } catch {
+    return undefined
+  }
 }
 
 export function fileUriToPath(uri: string): string | null {

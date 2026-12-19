@@ -157,6 +157,30 @@ import {
 const MONITOR_ACTIVITY_ICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='20' height='14' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4M5 10h3l2-4 3 8 2-4h4'/%3E%3C/svg%3E"
 
+function svgDataUri(body: string, fill: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${fill}">${body}</svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+const LIGHTBOX_CLOSE_ICON = svgDataUri(
+  '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>',
+  'currentColor',
+)
+const LIGHTBOX_PREVIOUS_ICON = svgDataUri('<path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>', 'currentColor')
+const LIGHTBOX_NEXT_ICON = svgDataUri('<path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>', 'currentColor')
+const LIGHTBOX_ERROR_ICON = svgDataUri(
+  '<path d="M21.9,21.9l-8.49-8.49l0,0L3.59,3.59l0,0L2.1,2.1L0.69,3.51L3,5.83V19c0,1.1,0.9,2,2,2h13.17l2.31,2.31L21.9,21.9z M5,18 l3.5-4.5l2.5,3.01L12.17,15l3,3H5z M21,18.17L5.83,3H19c1.1,0,2,0.9,2,2V18.17z"/>',
+  'currentColor',
+)
+const LIGHTBOX_LOADING_ICON = svgDataUri(
+  Array.from(
+    { length: 8 },
+    (_, index) =>
+      `<line x1="12" y1="6.5" x2="12" y2="1.8" stroke="currentColor" stroke-linecap="round" stroke-width="2.6" stroke-opacity="${String((index + 1) / 8)}" transform="rotate(${String((360 / 8) * index)} 12 12)"/>`,
+  ).join(''),
+  'none',
+)
+
 export const ICONS = {
   Activity,
   AlarmClock,
@@ -244,6 +268,11 @@ export const ICONS = {
   ListCollapse,
   ListFilter,
   ListTodo,
+  LightboxClose: LIGHTBOX_CLOSE_ICON,
+  LightboxError: LIGHTBOX_ERROR_ICON,
+  LightboxLoading: LIGHTBOX_LOADING_ICON,
+  LightboxNext: LIGHTBOX_NEXT_ICON,
+  LightboxPrevious: LIGHTBOX_PREVIOUS_ICON,
   LoaderCircle,
   LogIn,
   Maximize,

@@ -227,7 +227,7 @@ export function imagesOfDocument(document: unknown): readonly LightboxImage[] {
 }
 
 export function lightboxPadding(viewport: LightboxSize): number {
-  return Math.min(viewport.width, viewport.height) * SLIDE_PADDING_RATIO
+  return viewport.width * SLIDE_PADDING_RATIO
 }
 
 export function lightboxArea(viewport: LightboxSize): LightboxSize {
