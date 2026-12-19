@@ -1,4 +1,4 @@
-import { defineCoreModule } from '@poietica/core-kernel'
+import { type CoreModule, defineCoreModule } from '@poietica/core-kernel'
 import {
   SessionPoolFactoryToken,
   SubmissionServiceToken,
@@ -13,7 +13,8 @@ import { TurnContextHub } from './turn-context'
 import { TurnService } from './turn-service'
 
 export { createSubmissionsRepository } from './repository'
-export default defineCoreModule({
+
+const runsCoreModule: CoreModule = defineCoreModule({
   id: 'runs',
   tablePrefix: 'conversation',
   setup(ctx) {
@@ -25,6 +26,8 @@ export default defineCoreModule({
     ctx.services.provide(TurnServiceToken, new TurnService({ clock: ctx.clock, logger: ctx.logger }))
   },
 })
+
+export default runsCoreModule
 
 export { eventsFromPage, pagesToPage } from './journal-rebuild'
 export { IDLE_TTL_MS, MAX_IDLE_SESSIONS, SessionPool, SWEEP_INTERVAL_MS } from './session-pool'

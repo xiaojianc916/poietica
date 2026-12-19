@@ -65,7 +65,7 @@ function render(): string {
         `  ${f.id.includes('-') ? `'${f.id}'` : f.id}: {\n    id: '${f.id}',\n    kind: '${f.kind}',\n    tier: ${f.tier},\n    processes: [${f.processes.map((p) => `'${p}'`).join(', ')}],\n    hasContract: ${f.contract},\n    module: ${f.variable},\n  },`,
     )
     .join('\n')
-  return `// 由 tooling/assembly/core-modules.ts 生成；不要手改。\n\nimport type { CoreModule, CoreModuleDescriptor } from '@poietica/core-kernel'\n${imports}\n\nexport interface FeatureDescriptor extends CoreModuleDescriptor {\n  readonly hasContract: boolean\n}\n\nexport const featureDescriptors = {\n${descriptors}\n} as const satisfies Record<string, FeatureDescriptor>\n\nexport const coreModules: readonly CoreModule[] = Object.values(featureDescriptors).map(\n  (descriptor) => descriptor.module,\n)\n`
+  return `// 由 tooling/assembly/core-modules.ts 生成；不要手改。\n\nimport type { CoreModule, CoreModuleDescriptor } from '@poietica/core-kernel'\n${imports}\n\nexport interface FeatureDescriptor extends CoreModuleDescriptor {\n  readonly hasContract: boolean\n}\n\nexport const featureDescriptors: Readonly<Record<string, FeatureDescriptor>> = {\n${descriptors}\n} as const satisfies Record<string, FeatureDescriptor>\n\nexport const coreModules: readonly CoreModule[] = Object.values(featureDescriptors).map(\n  (descriptor) => descriptor.module,\n)\n`
 }
 
 const expected = render()

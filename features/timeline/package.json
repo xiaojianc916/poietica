@@ -16,7 +16,7 @@
     "@poietica/stream-kit": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4"
+    "@types/bun": "^1.5.0"
   },
   "poietica": {
     "kind": "domain"

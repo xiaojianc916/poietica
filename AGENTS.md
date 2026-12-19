@@ -24,7 +24,7 @@
 
 ## 命令
 
-- 环境要求 Bun 1.4.4+。`bun run all` 是提交前必须通过的主检查（typecheck + format:check + lint + test）；界面改动同时运行 `bun run nsh:test`。
+- 环境要求 Bun 1.5.0+。`bun run all` 是提交前必须通过的主检查（typecheck + format:check + lint + test）；界面改动同时运行 `bun run nsh:test`。
 - `bun run dev` 构建 Core 并启动 nsh 桌面端；`bun run nsh check apps/desktop` 做 nsh 类型检查；`bun test <路径>` 运行部分测试（在仓库根执行）。
 - `bun run format`、`bun run refs`、`bun run protocol:snapshot`、`bun run core:build`、`bun run core:probe`。
 - `bun run new:package` / `bun run new:feature` 是创建包或功能的唯一入口；`bun run version:set <x.y.z>` 同步版本号并递增 `nsh.json` 构建号；`bun run release` 按 nsh 官方链路构建、签名更新清单与 OTA 包并创建 GitHub Release。

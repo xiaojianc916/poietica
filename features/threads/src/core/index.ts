@@ -1,4 +1,4 @@
-import { defineCoreModule } from '@poietica/core-kernel'
+import { type CoreModule, defineCoreModule } from '@poietica/core-kernel'
 import { ThreadsRepositoryToken, ThreadsServiceToken } from '../core-api'
 import { createReclaimRepository } from './reclaim-repository'
 import { createThreadsRepository } from './repository'
@@ -8,7 +8,7 @@ export { createReclaimRepository } from './reclaim-repository'
 export { createThreadsRepository } from './repository'
 export { ThreadService } from './thread-service'
 
-export default defineCoreModule({
+const threadsCoreModule: CoreModule = defineCoreModule({
   id: 'threads',
   tablePrefix: 'conversation',
   setup(ctx) {
@@ -26,3 +26,5 @@ export default defineCoreModule({
     )
   },
 })
+
+export default threadsCoreModule

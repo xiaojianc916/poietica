@@ -1,4 +1,4 @@
-import { defineCoreModule } from '@poietica/core-kernel'
+import { type CoreModule, defineCoreModule } from '@poietica/core-kernel'
 import { EventRouterFactoryToken, TimelineServiceToken } from '../core-api'
 import { EventRouter } from './event-router'
 import { TimelineHub } from './timeline-hub'
@@ -13,7 +13,7 @@ export {
 } from './timeline-channel'
 export { TimelineHub } from './timeline-hub'
 
-export default defineCoreModule({
+const timelineCoreModule: CoreModule = defineCoreModule({
   id: 'timeline',
   setup(ctx) {
     const hub = new TimelineHub({ clock: ctx.clock })
@@ -22,3 +22,5 @@ export default defineCoreModule({
     ctx.lifecycle.onShutdown(() => hub.dispose())
   },
 })
+
+export default timelineCoreModule

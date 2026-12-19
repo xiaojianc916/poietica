@@ -30,7 +30,7 @@ export interface FeatureDescriptor extends CoreModuleDescriptor {
   readonly hasContract: boolean
 }
 
-export const featureDescriptors = {
+export const featureDescriptors: Readonly<Record<string, FeatureDescriptor>> = {
   'agent-settings': {
     id: 'agent-settings',
     kind: 'domain',

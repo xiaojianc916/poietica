@@ -57,7 +57,7 @@ docs/                  架构、ADR、设计规范、omp SDK 参考、重构日�
 
 ## 开发
 
-需要 **Bun 1.4.4+**（`packageManager` 锁定，`bun check` 做类型检查）。桌面端开发与测试还需要 nsh CLI（默认位于 `%LOCALAPPDATA%\nsh\nsh\bin\nsh.exe`，可用 `NSH_BIN` 覆盖）。CI 跑在 `windows-latest`。
+需要 **Bun 1.5.0+**（`packageManager` 锁定，`bun check` 做类型检查）。桌面端开发与测试还需要 nsh CLI（默认位于 `%LOCALAPPDATA%\nsh\nsh\bin\nsh.exe`，可用 `NSH_BIN` 覆盖）。CI 跑在 `windows-latest`。
 
 ```bash
 bun install

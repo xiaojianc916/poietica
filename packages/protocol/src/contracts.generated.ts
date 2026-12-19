@@ -24,7 +24,7 @@ import { usageContract } from '@poietica/feature-usage/contract'
 import { workbuddyContract } from '@poietica/feature-workbuddy/contract'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
 
-export const featureContracts = [
+export const featureContracts: readonly Contract[] = [
   agentSettingsContract,
   attachmentsContract,
   auditContract,

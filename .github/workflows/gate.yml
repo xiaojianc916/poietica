@@ -28,10 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # 版本取自 package.json 的 packageManager（bun@1.4.4）。bun install 走仓库的 isolated linker（bunfig.toml）。
+      # 版本取自 package.json 的 packageManager（bun@1.5.0）。bun install 走仓库的 isolated linker（bunfig.toml）。
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - uses: actions/cache@v4
         with:

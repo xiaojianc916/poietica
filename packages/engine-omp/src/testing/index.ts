@@ -1,3 +1,4 @@
+import '../omp-resolve-compat'
 import type { MockContent, MockResponse } from '@oh-my-pi/pi-ai/providers/mock'
 import { type Logger, noopLogger } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'

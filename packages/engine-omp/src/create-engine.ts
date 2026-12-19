@@ -1,3 +1,4 @@
+import './omp-resolve-compat'
 import { tmpdir } from 'node:os'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'

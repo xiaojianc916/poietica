@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AgentEvent, TranscriptFrame } from '@poietica/agent-model'
-import { defineCoreModule } from '@poietica/core-kernel'
+import { type CoreModule, defineCoreModule } from '@poietica/core-kernel'
 import { type Logger, noopLogger } from '@poietica/foundation'
 import type { ModuleDatabase } from '@poietica/storage-sqlite'
 import { type JournalIntegrity, type JournalSegment, type JournalService, JournalServiceToken } from '../core-api'
@@ -746,7 +746,7 @@ CREATE TABLE journal_meta (
   },
 ] as const
 
-export default defineCoreModule({
+const journalCoreModule: CoreModule = defineCoreModule({
   id: 'journal',
   migrations: journalMigrations,
   setup(ctx) {
@@ -768,3 +768,5 @@ export default defineCoreModule({
     })
   },
 })
+
+export default journalCoreModule

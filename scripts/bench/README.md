@@ -16,7 +16,7 @@ bun run bench -- --compare artifacts/bench/baseline.json --max-regression 10
 
 前置条件：
 
-- Bun 1.4.5+。
+- Bun 1.5.0+。
 - `process` 套件需要先构建 Core：`bun run core:build`，产物位于 `apps/core/dist/`。
 - `nsh` 套件需要 nsh CLI（默认 `%LOCALAPPDATA%\nsh\nsh\bin\nsh.exe`，可用 `NSH_BIN` 覆盖）。
 
