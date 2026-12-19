@@ -185,7 +185,7 @@ function MetricCell(props: {
   readonly column: number
   readonly row: number
 }) {
-  const missing = props.value === undefined
+  const missing = (): boolean => props.value === undefined
   return (
     <View style={{ position: 'relative', gap: 4, paddingVertical: 12, paddingHorizontal: 14 }}>
       {props.column === 0 ? null : (
@@ -217,10 +217,10 @@ function MetricCell(props: {
         style={{
           fontSize: props.long ? 14 : 22,
           lineHeight: props.long ? 19.6 : 28.6,
-          fontWeight: missing ? '400' : '550',
+          fontWeight: missing() ? '400' : '550',
           fontVariant: ['tabular-nums'],
           numberOfLines: props.long ? 2 : 1,
-          color: missing ? token('placeholder') : token('foreground'),
+          color: missing() ? token('placeholder') : token('foreground'),
         }}
       >
         {props.value ?? '—'}
