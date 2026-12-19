@@ -10,7 +10,6 @@ export interface Site {
   readonly appName: string
   readonly runtime?: string
   readonly keys: string
-  readonly models: readonly ModelSpec[]
   readonly messages?: boolean
   readonly noImages?: ReadonlySet<string>
   readonly electron?: {
@@ -20,8 +19,6 @@ export interface Site {
   }
   readonly billingLanguage?: string
 }
-
-export type ModelSpec = readonly [string, string, number] | readonly [string, string, number, readonly string[]]
 
 export interface Auth {
   type?: string

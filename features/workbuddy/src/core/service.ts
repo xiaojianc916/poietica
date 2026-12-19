@@ -462,7 +462,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
   async function seedCatalogue(): Promise<void> {
     if (modelsCache !== null) return
     const persisted = await providerModelsFromRegistry()
-    modelsCache = persisted.length > 0 ? persisted : (await listModelCatalogue()).models
+    if (persisted.length > 0) modelsCache = persisted
   }
 
   async function loadCatalogue(): Promise<void> {
@@ -511,8 +511,6 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
   }
 
   async function ensureProvider(): Promise<void> {
-    if (modelsCache === null) await loadCatalogue()
-    if (chatModels().length === 0) throw new AppError(workbuddyErrors.proxy_failed, 'WorkBuddy 没有可用模型')
     const existing = (await models.providers()).find((provider) => provider.id === PROVIDER_ID)
     if (existing === undefined || isOwnProvider(existing)) {
       await writeProvider(true)

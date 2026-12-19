@@ -369,12 +369,12 @@ describe('WorkBuddy 反代与模型目录', () => {
     }
   })
 
-  test('上游读不到时退回静态表，反代照样注册', async () => {
+  test('上游读不到且没有已保存目录时不写静态表，反代照样注册', async () => {
     const stub = stubConfig(null)
     try {
       const h = seed()
       const enabled = await h.service.setEnabled(true)
-      expect(h.providers.at(-1)?.models?.map((model) => model.id)).toContain('deepseek-v4.1-flash')
+      expect(h.providers.at(-1)?.models).toEqual([])
       expect(enabled.proxy.providerState).toBe('registered')
       h.close()
     } finally {

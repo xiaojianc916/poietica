@@ -31,7 +31,6 @@ import type {
   ModelInfo,
   ModelItem,
   ModelList,
-  ModelSpec,
   PackageRow,
   Promotion,
   ProviderConfig,
@@ -54,43 +53,6 @@ const AGED_MS = 86400 * 1000
 const AHEAD_RETRY_MS = 60 * 1000
 const AHEAD_RETRY_MOST = 30 * 60 * 1000
 
-const CN_MODELS: readonly ModelSpec[] = [
-  ['auto', 'Auto', 168000],
-  ['hy4-preview-f', 'Hy4 preview', 1000000, ['high']],
-  ['hy3', 'Hy3', 192000, ['low', 'high']],
-  ['hy3-x', 'Hy3-X', 192000, ['low', 'high']],
-  ['deepseek-v4.1-flash', 'Deepseek-V4.1-Flash', 1000000, ['none', 'low', 'high', 'max']],
-  ['glm-5.3', 'GLM-5.3', 1000000, ['low', 'high', 'max']],
-  ['glm-5.3-flash', 'GLM-5.3-Flash', 1000000, ['low', 'high', 'max']],
-  ['glm-5.2', 'GLM-5.2', 1000000, ['high', 'xhigh']],
-  ['glm-5.1', 'GLM-5.1', 200000],
-  ['glm-5v-turbo', 'GLM-5v-Turbo', 200000],
-  ['minimax-m3', 'MiniMax-M3', 512000],
-  ['kimi-k3-1', 'Kimi-K3', 1000000, ['low', 'high', 'xhigh']],
-  ['kimi-k2.7', 'Kimi-K2.7-Code', 256000],
-  ['kimi-k2.6', 'Kimi-K2.6', 256000],
-  ['deepseek-v4-pro', 'Deepseek-V4-Pro', 1000000, ['none', 'high', 'xhigh']],
-]
-
-const AI_MODELS: readonly ModelSpec[] = [
-  ['default-model', 'Default', 176000],
-  ['fast-model', 'Fast', 200000],
-  ['balanced-model', 'Balanced', 256000],
-  ['primary-model', 'Primary', 272000],
-  ['deep-model', 'Deep', 176000],
-  ['gpt-5.5', 'GPT-5.5', 1000000],
-  ['gpt-5.4', 'GPT-5.4', 272000],
-  ['gpt-5.3-codex', 'GPT-5.3-Codex', 272000],
-  ['gemini-3.1-pro', 'Gemini-3.1-Pro', 400000],
-  ['gemini-3.5-flash', 'Gemini-3.5-Flash', 1000000],
-  ['glm-5.3', 'GLM-5.3', 1000000, ['low', 'high', 'max']],
-  ['glm-5.2', 'GLM-5.2', 1000000, ['high', 'xhigh']],
-  ['hy3', 'Hy3', 192000, ['low', 'high']],
-  ['kimi-k3', 'Kimi-K3', 1000000],
-  ['kimi-k2.6', 'Kimi-K2.6', 256000],
-  ['minimax-m3', 'MiniMax-M3', 512000],
-]
-
 const SITES: Record<string, Site> = {
   workbuddy: {
     id: 'workbuddy',
@@ -104,7 +66,6 @@ const SITES: Record<string, Site> = {
     appName: 'WorkBuddy',
     runtime: 'local-agent',
     keys: 'https://www.workbuddy.cn/profile/keys',
-    models: CN_MODELS,
     messages: true,
   },
   'workbuddy-ai': {
@@ -119,7 +80,6 @@ const SITES: Record<string, Site> = {
     appName: 'workbuddy-ai',
     runtime: 'local-agent',
     keys: 'https://www.workbuddy.ai/profile/keys',
-    models: AI_MODELS,
     noImages: new Set(['glm-5.3', 'glm-5.2']),
     electron: { name: 'WorkBuddyAI', chrome: '138.0.7204.251', version: '37.10.3' },
     billingLanguage: 'en',
@@ -4195,23 +4155,6 @@ function variants(efforts: readonly string[] | undefined): Record<string, { reas
   return Object.fromEntries((efforts ?? []).map((e) => [e, { reasoningEffort: e }]))
 }
 
-function configModels(site: Site): Record<string, ProviderConfig> {
-  return Object.fromEntries(
-    site.models.map(([id, name, context, efforts]) => [
-      id,
-      {
-        name,
-        limit: { context, output: 0 },
-        tool_call: true,
-        attachment: !textOnly(site, id),
-        modalities: { input: textOnly(site, id) ? ['text'] : ['text', 'image'], output: ['text'] },
-        ...(nativeOf(site, id) ? { provider: { npm: NPM_MESSAGES, api: apiMessages(site) } } : {}),
-        ...(efforts ? { reasoning: true, variants: variants(efforts) } : {}),
-      },
-    ]),
-  )
-}
-
 export function itemOf(info: unknown, id = ''): ModelItem | null {
   if (!info || typeof info !== 'object') return null
   const m = info as Record<string, unknown>
@@ -4883,7 +4826,7 @@ function makePlugin(site: Site) {
         p.name ??= site.name
         p.npm ??= NPM
         p.api ??= api(site)
-        p.models = shown({ ...configModels(site), ...(p.models ?? {}) })
+        p.models = shown(p.models ?? {})
       },
       'chat.headers': async (input: ChatHeadersInput | undefined, output: { headers: Record<string, string> }) => {
         const id = input?.model?.providerID ?? input?.provider?.info?.id
@@ -5515,7 +5458,6 @@ export const _internal = {
   answeredBefore,
   nativeOf,
   modelOf,
-  configModels,
   freeWindowOf,
   tokensShort,
   freeWindowRows,

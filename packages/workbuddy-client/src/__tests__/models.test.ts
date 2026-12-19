@@ -33,23 +33,11 @@ function stubFetch(config: unknown | (() => Response)) {
 }
 
 describe('WorkBuddy 模型目录', () => {
-  test('没有账号时用插件里的静态表', async () => {
-    const models = await listModels()
-    const deepseek = models.find((model) => model.id === 'deepseek-v4.1-flash')
-    expect(deepseek).toBeDefined()
-    expect(deepseek?.api).toBe('chat')
-    expect(deepseek?.contextWindow).toBeGreaterThan(0)
-    expect(models.every((model) => model.id !== '')).toBe(true)
+  test('没有账号时不编造静态模型表', async () => {
+    expect(await listModels()).toEqual([])
   })
 
-  test('0.2.13 的目录里带思考档位的模型仍然可读', async () => {
-    const models = await listModels()
-    const deepseek = models.find((model) => model.id === 'deepseek-v4.1-flash')
-    expect(deepseek?.reasoning).toBe(true)
-    expect(models.every((model) => model.api === 'chat')).toBe(true)
-  })
-
-  test('有账号时用上游自己的目录，静态表里没有的模型也在', async () => {
+  test('有账号时用上游自己的目录', async () => {
     const stub = stubFetch({
       code: 0,
       data: {
@@ -103,17 +91,17 @@ describe('WorkBuddy 模型目录', () => {
     }
   })
 
-  test('上游答不上来时退回静态表，不把目录读空', async () => {
+  test('上游答不上来时不给静态模型列表', async () => {
     const stub = stubFetch(() => Response.json({ code: 500, msg: 'boom' }, { status: 500 }))
     try {
       const models = await listModels(CREDENTIALS)
-      expect(models.map((model) => model.id)).toContain('deepseek-v4.1-flash')
+      expect(models).toEqual([])
     } finally {
       stub.restore()
     }
   })
 
-  test('实时目录与静态回退可区分', async () => {
+  test('实时目录与回退可区分', async () => {
     const ok = stubFetch({
       code: 0,
       data: { agents: [{ name: 'cli', models: ['fast-model'] }], models: [{ id: 'fast-model', name: '快速' }] },
@@ -129,17 +117,17 @@ describe('WorkBuddy 模型目录', () => {
     try {
       const fallback = await listModelCatalogue(CREDENTIALS)
       expect(fallback.live).toBe(false)
-      expect(fallback.models.map((model) => model.id)).toContain('deepseek-v4.1-flash')
+      expect(fallback.models).toEqual([])
     } finally {
       bad.restore()
     }
   })
 
-  test('上游给了一张空表时也退回静态表', async () => {
+  test('上游给了一张空表时不给静态模型列表', async () => {
     const stub = stubFetch({ code: 0, data: { agents: [], models: [] } })
     try {
       const models = await listModels(CREDENTIALS)
-      expect(models.map((model) => model.id)).toContain('deepseek-v4.1-flash')
+      expect(models).toEqual([])
     } finally {
       stub.restore()
     }
