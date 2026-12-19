@@ -89,6 +89,7 @@ export function Composer(props: ComposerProps) {
   const paletteOpen = signal(false)
   const draftText = signal(props.draft ?? '')
   const slashHighlighted = signal(0)
+  const keyboardHighlight = signal(false)
   const slashMuted = signal(false)
   const dragOver = signal(false)
   const previewImage = signal<string | null>(null)
@@ -235,6 +236,16 @@ export function Composer(props: ComposerProps) {
     syncNewFileChips()
   })
 
+  let lastPaletteVisible = false
+  effect(() => {
+    const visible = paletteVisible()
+    if (visible === lastPaletteVisible) return
+    lastPaletteVisible = visible
+    if (!visible) return
+    slashHighlighted.set(0)
+    keyboardHighlight.set(false)
+  })
+
   const active = () =>
     (hasText() || attachments().length > 0) && props.workspaceName !== null && props.disabled !== true
   const press = () => {
@@ -303,6 +314,7 @@ export function Composer(props: ComposerProps) {
       const entering = query !== null && lastSlashKey === null
       lastSlashKey = query
       slashHighlighted.set(0)
+      keyboardHighlight.set(false)
       if (entering) {
         slashMuted.set(false)
         paletteOpen.set(false)
@@ -322,6 +334,17 @@ export function Composer(props: ComposerProps) {
     submit()
   }
 
+  function moveHighlight(key: 'ArrowUp' | 'ArrowDown'): void {
+    const count = shownRows().length
+    if (count === 0) return
+    if (!keyboardHighlight()) {
+      keyboardHighlight.set(true)
+      slashHighlighted.set(key === 'ArrowUp' ? count - 1 : 0)
+      return
+    }
+    slashHighlighted.update((at) => (at + (key === 'ArrowDown' ? 1 : -1) + count) % count)
+  }
+
   function handleNavKey(key: string): void {
     if (key === 'Escape') {
       if (slashOpen()) slashMuted.set(true)
@@ -331,9 +354,7 @@ export function Composer(props: ComposerProps) {
       return
     }
     if (key === 'ArrowUp' || key === 'ArrowDown') {
-      const count = shownRows().length
-      if (count === 0) return
-      slashHighlighted.update((at) => (at + (key === 'ArrowDown' ? 1 : -1) + count) % count)
+      moveHighlight(key)
       return
     }
     if (key === 'Tab') {
@@ -423,7 +444,7 @@ export function Composer(props: ComposerProps) {
               <ComposerPalette
                 open
                 groups={shownGroups}
-                highlightedId={() => activeRow()?.id}
+                highlightedId={() => (keyboardHighlight() ? activeRow()?.id : undefined)}
                 onPick={(row) => pickRow(row, 'enter')}
                 onClose={closePalette}
               />
