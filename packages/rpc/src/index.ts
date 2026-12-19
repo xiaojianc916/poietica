@@ -11,6 +11,7 @@ export {
   PAYLOAD_SEPARATOR,
   RawJson,
 } from './frame'
+export { FrameByteDecoder, MAX_FRAME_BYTES } from './frame-bytes'
 export {
   CANCEL_METHOD,
   type ErrorMessage,

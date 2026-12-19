@@ -320,6 +320,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["scripts/bench/nsh/client.bench.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     }
   ],
   "assist": {

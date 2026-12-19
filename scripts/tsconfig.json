@@ -4,5 +4,43 @@
     "types": ["bun", "node"]
   },
   "include": ["."],
-  "references": []
+  "exclude": [
+    "${configDir}/.tsbuild",
+    "${configDir}/**/__tests__/**",
+    "${configDir}/**/*.test.ts",
+    "${configDir}/**/*.test.tsx",
+    "${configDir}/bench/nsh/**"
+  ],
+  "references": [
+    {
+      "path": "../features/journal/src/core"
+    },
+    {
+      "path": "../features/timeline/src/core"
+    },
+    {
+      "path": "../packages/agent-model"
+    },
+    {
+      "path": "../packages/diff"
+    },
+    {
+      "path": "../packages/foundation"
+    },
+    {
+      "path": "../packages/rpc"
+    },
+    {
+      "path": "../packages/runtime-layout"
+    },
+    {
+      "path": "../packages/runtime-protocol"
+    },
+    {
+      "path": "../packages/storage-sqlite"
+    },
+    {
+      "path": "../packages/test-kit"
+    }
+  ]
 }

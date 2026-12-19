@@ -6,7 +6,14 @@ exact = true
 
 [test]
 preload = ["./tooling/test/preload.ts"]
-pathIgnorePatterns = ["**/node_modules/**", "**/out/**", "**/dist/**", "**/.tsbuild/**", "**/apps/desktop/*.test.tsx"]
+pathIgnorePatterns = [
+  "**/node_modules/**",
+  "**/out/**",
+  "**/dist/**",
+  "**/.tsbuild/**",
+  "**/apps/desktop/*.test.tsx",
+  "**/scripts/bench/nsh/**",
+]
 
 [fmt]
 # 格式化的唯一配置源；Biome 只保留 lint（配置见 biome.json）。
