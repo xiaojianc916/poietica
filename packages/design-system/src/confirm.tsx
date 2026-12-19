@@ -1,6 +1,7 @@
 import type { JSX } from 'nsh'
 import { Text, token, View } from 'nsh'
 import { Button } from './button'
+import { cn } from './cn'
 import { AppDialog } from './dialog'
 
 export interface ConfirmDialogProps {
@@ -47,7 +48,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <Button
-            variant="ghost"
+            variant="secondary"
             class="rounded-lg shadow-none dark:shadow-none"
             testID="confirm-cancel"
             disabled={props.busy === true}
@@ -57,12 +58,17 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </Button>
           <Button
             variant={props.destructive === true ? 'destructive' : 'default'}
-            class="rounded-lg shadow-none dark:shadow-none"
+            class={cn(
+              'rounded-lg shadow-none dark:shadow-none',
+              props.destructive === true &&
+                'dark:bg-destructive-soft dark:text-destructive dark:hover:bg-destructive-soft-hover',
+            )}
             testID="confirm-accept"
+            busy={props.busy === true}
             disabled={props.busy === true}
             onPress={() => props.onConfirm()}
           >
-            <Text>{props.confirmLabel ?? '确认'}</Text>
+            <Text>{props.busy === true ? '处理中…' : (props.confirmLabel ?? '确认')}</Text>
           </Button>
         </View>
       </View>
