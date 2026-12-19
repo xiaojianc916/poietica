@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, TextField } from '@poietica/design-system'
-import { effect, signal, Text, token, View, type ViewStyle } from 'nsh'
+import { effect, Overlay, signal, Text, token, View, type ViewRef, type ViewStyle } from 'nsh'
 import { ShimmerText } from './timeline/shimmer-text'
 
 export interface ThreadTitleMenuProps {
@@ -21,6 +21,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
   const renaming = signal(false)
   const draft = signal('')
   let renameTimer: ReturnType<typeof setTimeout> | undefined
+  let menuAnchor: ViewRef | null = null
 
   effect(() => () => {
     if (renameTimer !== undefined) {
@@ -52,6 +53,9 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
 
   return (
     <View
+      ref={(ref) => {
+        menuAnchor = ref
+      }}
       testID="thread-title-menu"
       style={{
         height: token('cp-control'),
@@ -65,34 +69,39 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
       <Icon name="Laptop" color={token('cp-ink-muted')} />
 
       <If when={renaming()}>
-        <View style={{ height: token('cp-control'), minWidth: 256, flexShrink: 1 }}>
-          <TextField
-            variant="bare"
-            testID="thread-title-rename"
-            accessibilityLabel="重命名对话"
-            value={draft()}
-            autoFocus
-            selectTextOnFocus
-            submitBehavior="blurAndSubmit"
-            onChange={(value) => draft.set(value)}
-            onSubmit={() => commitRename()}
-            onKeyPress={(event) => {
-              if (event.key === 'Escape') renaming.set(false)
-            }}
-            style={{
-              width: '100%',
-              minHeight: token('cp-control'),
-              height: token('cp-control'),
-              paddingHorizontal: 6,
-              borderWidth: 0,
-              borderRadius: 8,
-              backgroundColor: token('cp-hover'),
-              color: token('cp-ink'),
-              fontSize: 14,
-              lineHeight: 20,
-            }}
-          />
-        </View>
+        {() => (
+          <>
+            <View style={{ height: token('cp-control'), minWidth: 256, flexShrink: 1 }}>
+              <TextField
+                variant="bare"
+                testID="thread-title-rename"
+                accessibilityLabel="重命名对话"
+                value={draft()}
+                autoFocus
+                selectTextOnFocus
+                submitBehavior="blurAndSubmit"
+                onChange={(value) => draft.set(value)}
+                onSubmit={() => commitRename()}
+                onKeyPress={(event) => {
+                  if (event.key === 'Escape') renaming.set(false)
+                }}
+                style={{
+                  width: '100%',
+                  minHeight: token('cp-control'),
+                  height: token('cp-control'),
+                  paddingHorizontal: 6,
+                  borderWidth: 0,
+                  borderRadius: 8,
+                  backgroundColor: token('cp-hover'),
+                  color: token('cp-ink'),
+                  fontSize: 14,
+                  lineHeight: 20,
+                }}
+              />
+            </View>
+            <Overlay anchor={menuAnchor} onPressOutside={() => commitRename()} />
+          </>
+        )}
       </If>
 
       <If when={!renaming()}>
