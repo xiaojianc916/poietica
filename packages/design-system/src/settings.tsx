@@ -197,6 +197,7 @@ export function SettingsSelect(props: {
         borderRadius: 8,
         backgroundColor: token('menu'),
       }}
+      listStyle={{ maxHeight: 256 }}
       itemClass="min-h-7 flex-row items-center gap-2 rounded px-2 py-1 text-foreground hover:bg-menu-hover focus:bg-menu-hover"
       itemStyle={{ fontSize: 13, lineHeight: 18 }}
       trigger={
