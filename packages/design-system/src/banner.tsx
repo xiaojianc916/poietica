@@ -1,12 +1,15 @@
 import { Animated, createAnimatedValue, Easing, effect, reduceMotion, Text, token, View } from 'nsh'
 import { Icon } from './icon'
-import { Spinner } from './spinner'
 
+const HOLD_MS = 3000
 const FADE_MS = 1000
 const ENTER_MS = 160
 const ENTER_RISE = 6
 const TOP = 40
 const MAX_WIDTH = 640
+const EDGE_GAP = 24
+const ENTER_EASE = Easing.bezier(0, 0, 0.58, 1)
+const FADE_EASE = Easing.bezier(0.25, 0.1, 0.25, 1)
 
 export interface BannerAction {
   readonly prefix?: string
@@ -25,15 +28,19 @@ export interface BannerProps {
 }
 
 export function Banner(props: BannerProps) {
-  const phase = createAnimatedValue(0)
-  const rise = createAnimatedValue(ENTER_RISE)
+  const initialReduced = reduceMotion()
+  const phase = createAnimatedValue(initialReduced ? 1 : 0)
+  const rise = createAnimatedValue(initialReduced ? 0 : -ENTER_RISE)
 
   effect(() => {
-    const reduced = reduceMotion()
-    const duration = reduced ? 0 : ENTER_MS
+    if (reduceMotion()) {
+      phase.set(1)
+      rise.set(0)
+      return
+    }
     const animation = Animated.parallel([
-      Animated.timing(phase, { toValue: 1, duration, easing: Easing.out(Easing.ease) }),
-      Animated.timing(rise, { toValue: 0, duration, easing: Easing.out(Easing.ease) }),
+      Animated.timing(phase, { toValue: 1, duration: ENTER_MS, easing: ENTER_EASE }),
+      Animated.timing(rise, { toValue: 0, duration: ENTER_MS, easing: ENTER_EASE }),
     ])
     void animation.start()
     return () => animation.stop()
@@ -42,13 +49,12 @@ export function Banner(props: BannerProps) {
   effect(() => {
     const hold = props.holdMs?.()
     if (hold === null) return
-    const reduced = reduceMotion()
     const animation = Animated.sequence([
-      Animated.delay(reduced ? 0 : (hold ?? 3000)),
+      Animated.delay(hold ?? HOLD_MS),
       Animated.timing(phase, {
         toValue: 0,
-        duration: reduced ? 0 : FADE_MS,
-        easing: Easing.linear,
+        duration: FADE_MS,
+        easing: FADE_EASE,
       }),
     ])
     void animation.start().then((result) => {
@@ -62,82 +68,123 @@ export function Banner(props: BannerProps) {
   return (
     <View
       style={{
-        position: 'absolute',
+        position: 'fixed',
         top: TOP,
         right: 0,
         left: 0,
+        paddingHorizontal: EDGE_GAP,
         alignItems: 'center',
-        pointerEvents: 'box-none',
-        zIndex: 120,
+        pointerEvents: 'none',
+        zIndex: token('z-banner'),
       }}
     >
-      <View
-        role="alert"
-        testID="banner"
-        class="shadow-lg dark:shadow-lg-dark"
-        style={{
-          maxWidth: MAX_WIDTH,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          paddingVertical: 12,
-          paddingHorizontal: 16,
-          borderRadius: 10,
-          backgroundColor: token('foreground'),
-          opacity: phase,
-          transform: [{ translateY: rise }],
-        }}
-      >
-        {props.tone?.() === 'success' ? (
-          <Icon name="CheckCircle" color={token('success')} />
-        ) : props.tone?.() === 'error' ? (
-          <Icon name="TriangleAlert" color={token('destructive')} />
-        ) : props.icon?.() === undefined ? null : props.icon() === 'LoaderCircle' ? (
-          <Spinner size={16} color={token('warning')} />
-        ) : (
-          <Icon name={props.icon() ?? 'LoaderCircle'} color={token('warning')} />
-        )}
-
-        <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 22, color: token('background') }}>
-          {props.text()}
-          <Each of={props.actions?.() ?? []} key={(action) => action.label}>
-            {(action) => (
-              <Text
-                role="button"
-                accessibilityLabel={action().label}
-                onPress={() => action().onClick()}
-                class="text-(color:--inverse-link)"
-                style={{ fontSize: 14, lineHeight: 22 }}
-              >
-                {`${action().prefix ?? ''}${action().label}`}
-              </Text>
-            )}
-          </Each>
-        </Text>
-
-        <If when={progress() !== undefined}>
-          <View
-            accessibilityElementsHidden
-            class="bg-(--inverse-track)"
-            style={{
-              position: 'absolute',
-              right: 16,
-              bottom: 6,
-              left: 16,
-              height: 3,
-              borderRadius: 999,
-              overflow: 'hidden',
-            }}
-          >
+      <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignItems: 'center', pointerEvents: 'none' }}>
+        <View
+          role="alert"
+          testID="banner"
+          class="shadow-lg dark:shadow-lg-dark"
+          style={{
+            width: 'max-content',
+            maxWidth: '100%',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            paddingVertical: 12,
+            paddingHorizontal: 16,
+            borderRadius: token('radius-lg'),
+            backgroundColor: token('banner-fill'),
+            opacity: phase,
+            transform: [{ translateY: rise }],
+            pointerEvents: 'none',
+          }}
+        >
+          <If when={props.tone?.() !== undefined || props.icon?.() !== undefined}>
             <View
-              class="bg-(--inverse-link)"
+              accessibilityElementsHidden
               style={{
-                width: `${String(Math.round((progress() ?? 0) * 100))}%` as `${number}%`,
-                height: 3,
+                width: 16,
+                height: 16,
+                flexShrink: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-            />
-          </View>
-        </If>
+            >
+              {props.tone?.() === 'success' ? (
+                <Icon name="CheckCircle" size={16} color={token('success')} />
+              ) : props.tone?.() === 'error' ? (
+                <Icon name="TriangleAlert" size={16} color={token('destructive')} />
+              ) : props.icon?.() === 'LoaderCircle' ? (
+                <View
+                  class="animate-spin"
+                  style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="LoaderCircle" size={16} color={token('warning')} />
+                </View>
+              ) : (
+                <Icon name={props.icon?.() ?? 'TriangleAlert'} size={16} color={token('warning')} />
+              )}
+            </View>
+          </If>
+
+          <Text style={{ flexShrink: 1, minWidth: 0, fontSize: 14, lineHeight: 22, color: token('banner-label') }}>
+            {props.text()}
+            <Each of={props.actions?.() ?? []} key={(action) => action.label}>
+              {(action) => (
+                <Text>
+                  <Text>{action().prefix ?? ''}</Text>
+                  <Text
+                    role="button"
+                    accessibilityLabel={action().label}
+                    onPress={() => action().onClick()}
+                    style={{
+                      marginHorizontal: 3,
+                      fontSize: 14,
+                      lineHeight: 22,
+                      color: token('ui-palette-blue-400'),
+                      cursor: 'pointer',
+                      pointerEvents: 'auto',
+                    }}
+                    hoverStyle={{ opacity: 0.8 }}
+                  >
+                    {action().label}
+                  </Text>
+                </Text>
+              )}
+            </Each>
+          </Text>
+
+          <If when={progress() !== undefined}>
+            <View
+              accessibilityElementsHidden
+              style={{
+                position: 'absolute',
+                right: 16,
+                bottom: 6,
+                left: 16,
+                height: 3,
+                borderRadius: 999,
+                backgroundColor: token('banner-progress-track'),
+                overflow: 'hidden',
+                pointerEvents: 'none',
+              }}
+            >
+              <View
+                style={{
+                  width: '100%',
+                  height: 3,
+                  borderRadius: 999,
+                  backgroundColor: token('ui-palette-blue-400'),
+                  transformOrigin: 'left center',
+                  transform: [{ scaleX: (progress() ?? 0) / 100 }],
+                  transitionProperty: 'transform',
+                  transitionDuration: reduceMotion() ? 0 : 200,
+                  transitionTimingFunction: 'ease',
+                  pointerEvents: 'none',
+                }}
+              />
+            </View>
+          </If>
+        </View>
       </View>
     </View>
   )

@@ -109,6 +109,7 @@ export interface ThreadViewProps {
   readonly onCommitGit?: (message: string, stageAll: boolean, push: boolean) => Promise<void>
   readonly onPushGit?: () => Promise<void>
   readonly onCancelBackgroundTask?: (taskId: string) => Promise<boolean>
+  readonly onCancelSubagent?: (agentId: string) => Promise<boolean>
   readonly turnChanges?: () => readonly TurnChangesView[]
   readonly onOpenTurnDiff?: (turn: number, path: string) => void
   readonly onPreviewRewind?: (turn: number) => Promise<TurnRewindPreview | null>
@@ -502,6 +503,7 @@ export function ThreadView(props: ThreadViewProps) {
                 onPushGit={props.onPushGit}
                 onOpenSubagent={props.onOpenSubagent}
                 onCancelBackgroundTask={props.onCancelBackgroundTask}
+                onCancelSubagent={props.onCancelSubagent}
               />
               <ExtraBars session={session()} />
               {error() === null ? null : (

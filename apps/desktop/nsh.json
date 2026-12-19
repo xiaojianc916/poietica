@@ -384,6 +384,9 @@
         "accent": "#f2f2f3",
         "accent-foreground": "oklch(0.2 0.01 90)",
         "background": "oklch(1 0 0)",
+        "banner-fill": "oklch(0.19 0.01 90)",
+        "banner-label": "oklch(1 0 0)",
+        "banner-progress-track": "rgb(255 255 255 / 18%)",
         "border": "#e0e0e0",
         "card": "oklch(1 0 0)",
         "card-divider": "#ededed",
@@ -576,6 +579,9 @@
         "accent": "#383836",
         "accent-foreground": "oklch(1 0 0)",
         "background": "#181818",
+        "banner-fill": "#202020",
+        "banner-label": "#c3c3c3",
+        "banner-progress-track": "rgb(0 0 0 / 22%)",
         "border": "rgb(255 255 255 / 16%)",
         "card": "#232323",
         "card-divider": "rgb(255 255 255 / 16%)",
@@ -729,7 +735,11 @@
       "popup-elevation": "0 0 0 0.5px #0000000a, 0 3px 8px 0 rgb(0 0 0 / 3.9%), 0 0 20px 0 rgb(0 0 0 / 5.1%)",
       "popup-elevation-dark": "0 0 0 0.5px #ffffff29, 0 3px 8px 0 rgb(0 0 0 / 3.9%), 0 0 20px 0 rgb(0 0 0 / 5.1%)",
       "float": "0 20px 40px rgb(0 0 0 / 20%)",
-      "minimap-card": "0 1px 2px rgb(0 0 0 / 6%), 0 4px 12px rgb(0 0 0 / 8%)"
+      "minimap-card": "0 1px 2px rgb(0 0 0 / 6%), 0 4px 12px rgb(0 0 0 / 8%)",
+      "composer-soft": "0 1px 3px rgb(0 0 0 / 4%), 0 6px 18px rgb(0 0 0 / 4%)",
+      "composer-soft-dark": "0 0 #0000",
+      "status-panel": "0 4px 20px rgb(0 0 0 / 8%)",
+      "status-panel-dark": "0 4px 20px rgb(0 0 0 / 8%)"
     },
     "dropShadow": {
       "lightbox": "2px 2px 2px rgba(0, 0, 0, 0.8)"

@@ -181,6 +181,7 @@ export interface BackgroundTaskView {
   readonly status: TaskState
   readonly startedAt?: number
   readonly endedAt?: number
+  readonly resultSummary?: string
 }
 
 export function backgroundTaskOf(task: TaskJSON): BackgroundTaskView | null {
@@ -193,6 +194,7 @@ export function backgroundTaskOf(task: TaskJSON): BackgroundTaskView | null {
     status: task.state,
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(endedAt === undefined ? {} : { endedAt }),
+    ...(task.resultSummary === undefined || task.resultSummary === '' ? {} : { resultSummary: task.resultSummary }),
   }
 }
 

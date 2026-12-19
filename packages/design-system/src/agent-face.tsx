@@ -75,19 +75,61 @@ function drawEyes(cx: CanvasRenderingContext2D, expression: EyeExpression): void
   cx.restore()
 }
 
-function drawBadge(cx: CanvasRenderingContext2D): void {
+export type AgentResultKind = 'completed' | 'stopped' | 'failed'
+
+function resultFill(result: AgentResultKind): string {
+  if (result === 'completed') return token('success')
+  if (result === 'failed') return token('destructive')
+  return token('muted-foreground')
+}
+
+function resultInk(result: AgentResultKind): string {
+  if (result === 'completed') return token('success-foreground')
+  if (result === 'failed') return token('destructive-foreground')
+  return token('background')
+}
+
+function drawResultSymbol(cx: CanvasRenderingContext2D, result: AgentResultKind): void {
+  if (result === 'completed') {
+    cx.beginPath()
+    cx.moveTo(0.5, 17)
+    cx.lineTo(2.2, 18.7)
+    cx.lineTo(5.5, 15.3)
+    cx.stroke()
+    return
+  }
+  if (result === 'stopped') {
+    cx.beginPath()
+    cx.roundRect(1, 15, 4, 4, 0.5)
+    cx.fill()
+    return
+  }
+  cx.beginPath()
+  cx.roundRect(2.25, 13.7, 1.5, 4, 0.75)
+  cx.fill()
+  cx.beginPath()
+  cx.arc(3, 19.4, 0.8, 0, Math.PI * 2)
+  cx.fill()
+}
+
+function drawBadge(cx: CanvasRenderingContext2D, result: AgentResultKind): void {
   cx.beginPath()
   cx.arc(3, 17, 5.5, 0, Math.PI * 2)
-  cx.fillStyle = token('success')
+  cx.fillStyle = token('background')
   cx.fill()
-  cx.strokeStyle = token('cp-ground')
+  cx.beginPath()
+  cx.arc(3, 17, 5.5, 0, Math.PI * 2)
+  cx.fillStyle = resultFill(result)
+  cx.fill()
+  cx.strokeStyle = token('background')
   cx.lineWidth = 1.5
   cx.stroke()
-  cx.strokeStyle = token('success-foreground')
+  cx.fillStyle = resultInk(result)
+  cx.strokeStyle = resultInk(result)
   cx.lineWidth = 1.5
   cx.lineCap = 'round'
   cx.lineJoin = 'round'
-  cx.stroke(new Path2D('m0.5 17 1.7 1.7 3.3-3.4'))
+  drawResultSymbol(cx, result)
 }
 
 export interface AgentFaceProps {
@@ -95,6 +137,8 @@ export interface AgentFaceProps {
   readonly status?: AgentFaceStatus | undefined
   readonly idle?: boolean
   readonly showCompletionMark?: boolean
+  readonly result?: AgentResultKind
+  readonly outlineColor?: string
   readonly color?: string
   readonly size?: number
   readonly testID?: string
@@ -144,7 +188,12 @@ export function AgentFace(props: AgentFaceProps) {
     return () => clearInterval(blink)
   })
 
-  const pad = () => (props.showCompletionMark === true ? size() * 0.2 : 0)
+  const badge = (): AgentResultKind | undefined =>
+    props.result ?? (props.showCompletionMark === true ? 'completed' : undefined)
+  const pad = (): number => {
+    if (badge() !== undefined) return size() * 0.2
+    return props.outlineColor === undefined ? 0 : 1
+  }
   const canvasSize = () => size() + pad() * 2
 
   return (
@@ -167,6 +216,13 @@ export function AgentFace(props: AgentFaceProps) {
           cx.save()
           cx.translate(offset, offset)
           cx.scale(scale, scale)
+          if (props.outlineColor !== undefined) {
+            cx.strokeStyle = props.outlineColor
+            cx.lineWidth = 2 / scale
+            cx.beginPath()
+            cx.roundRect(0, 0, 20, 20, 7)
+            cx.stroke()
+          }
           cx.fillStyle = bodyColor()
           cx.beginPath()
           cx.roundRect(0, 0, 20, 20, 7)
@@ -176,7 +232,8 @@ export function AgentFace(props: AgentFaceProps) {
           cx.fillStyle = '#ffffff'
           drawEyes(cx, expression())
           cx.restore()
-          if (props.showCompletionMark === true) drawBadge(cx)
+          const mark = badge()
+          if (mark !== undefined) drawBadge(cx, mark)
           cx.restore()
         }}
       />

@@ -643,6 +643,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       onCommitGit={data.commitGit}
       onPushGit={data.pushGit}
       onCancelBackgroundTask={data.cancelBackgroundTask}
+      onCancelSubagent={(agentId) => data.cancelSubagent(agentId)}
       turnChanges={() => data.turnChanges()}
       onOpenTurnDiff={(turn, path) => void data.openTurnDiff(turn, path)}
       onPreviewRewind={data.previewTurnRewind}

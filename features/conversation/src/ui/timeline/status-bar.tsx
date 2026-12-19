@@ -11,30 +11,20 @@ import {
 } from '@poietica/design-system'
 import type { SessionGoalView } from '@poietica/feature-composer/ui'
 import { effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
-import { Popover } from 'nsh/base'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
-import { faceStatusOf } from './delegate'
 import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'
+import { createStatusCapsuleShared, StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 import type { ThreadSession } from './thread-session'
 
-const CARD_WIDTH = 368
-const AGENT_STATUS_LABEL: Readonly<Record<TaskState, string>> = {
+const ACTIVITY_RESULT_LABEL: Readonly<Record<'completed' | 'stopped' | 'failed', string>> = {
   completed: '完成',
+  stopped: '停止',
   failed: '失败',
-  killed: '停止',
-  lost: '中断',
-  running: '运行中',
-  timed_out: '超时',
 }
-const TASK_STATUS_LABEL: Readonly<Record<TaskState, string>> = {
-  running: '运行中',
-  completed: '已完成',
-  failed: '失败',
-  timed_out: '已超时',
-  killed: '已停止',
-  lost: '已中断',
-}
+const SUBAGENT_AVATAR_MAX = 3
+const SUBAGENT_AVATAR_SIZE = 16
+const SUBAGENT_AVATAR_OVERLAP = 6
 
 export interface StatusGitFile {
   readonly path: string
@@ -81,14 +71,17 @@ export interface StatusBarProps {
     readonly type: string
   }) => void
   readonly onCancelBackgroundTask?: (taskId: string) => Promise<boolean>
+  readonly onCancelSubagent?: (agentId: string) => Promise<boolean>
 }
 
 type GitChip = Extract<StatusChip, { kind: 'git' }>
-type TodosChip = Extract<StatusChip, { kind: 'todos' }>
-type RunningChip = Extract<StatusChip, { kind: 'running' }>
-type EndedChip = Extract<StatusChip, { kind: 'ended' }>
+type TodoChip = Extract<StatusChip, { kind: 'todo' }>
+type ActivityChip = Extract<StatusChip, { kind: 'activity' }>
+type ActivityResult = 'completed' | 'stopped' | 'failed'
+type ActivityStatusState = 'running' | 'completed' | 'failed'
 
 export function ConversationStatusBar(props: StatusBarProps) {
+  const shared = createStatusCapsuleShared()
   const session = (): ThreadSession | null => props.session()
   const gitFacts = (): StatusGitData | null => props.git?.() ?? null
   const rows = () => session()?.rows() ?? []
@@ -112,27 +105,32 @@ export function ConversationStatusBar(props: StatusBarProps) {
       endedAgents: ended(),
       backgroundTasks: session()?.backgroundTasks() ?? [],
     })
-  const goalVisible = () => {
-    const goal = props.goal()
-    return goal !== undefined && goal.status !== 'complete'
-  }
+  const hasKeepLabel = (): boolean => chips().some((chip) => chip.kind === 'activity')
+  const visible = (): boolean => props.goal() !== undefined || chips().length > 0
+
   return (
-    <If when={goalVisible() || chips().length > 0}>
-      <View
-        testID="conversation-status-bar"
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          paddingBottom: 8,
-        }}
-      >
-        <GoalStatusChip goal={props.goal} onPause={props.onPauseGoal} onResume={props.onResumeGoal} />
-        <Each of={chips()} key={(chip) => chip.kind}>
-          {(chip) => <StatusChipItem chip={chip} {...props} session={session} git={gitFacts} ended={ended} />}
-        </Each>
+    <If when={visible()}>
+      <View style={{ width: '100%', minWidth: 0, maxWidth: '100%', paddingHorizontal: 12 }}>
+        <View
+          testID="conversation-status-bar"
+          onLayout={(event) => shared.setRowWidth(event.bounds.size.width)}
+          style={{
+            width: '100%',
+            minWidth: 0,
+            maxWidth: '100%',
+            flexDirection: 'row',
+            flexWrap: hasKeepLabel() ? 'wrap' : 'nowrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: shared.rowGap(),
+            paddingBottom: 16,
+          }}
+        >
+          <GoalStatusChip shared={shared} goal={props.goal} onPause={props.onPauseGoal} onResume={props.onResumeGoal} />
+          <Each of={chips()} key={(chip) => chip.kind}>
+            {(chip) => <StatusChipItem chip={chip} shared={shared} {...props} session={session} git={gitFacts} />}
+          </Each>
+        </View>
       </View>
     </If>
   )
@@ -141,19 +139,22 @@ export function ConversationStatusBar(props: StatusBarProps) {
 function StatusChipItem(
   props: StatusBarProps & {
     readonly chip: () => StatusChip
+    readonly shared: StatusCapsuleShared
     readonly session: () => ThreadSession | null
     readonly git: () => StatusGitData | null
-    readonly ended: () => readonly AgentRow[]
   },
 ) {
+  const todoChip = () => props.chip() as TodoChip
   const gitChip = () => props.chip() as GitChip
-  const todosChip = () => props.chip() as TodosChip
-  const runningChip = () => props.chip() as RunningChip
-  const endedChip = () => props.chip() as EndedChip
+  const activityChip = () => props.chip() as ActivityChip
   return (
     <>
+      <If when={props.chip().kind === 'todo'}>
+        <TodoStatusChip shared={props.shared} chip={todoChip} todos={() => props.session()?.todoItems() ?? []} />
+      </If>
       <If when={props.chip().kind === 'git'}>
         <GitStatusChip
+          shared={props.shared}
           chip={gitChip}
           git={props.git}
           workspaceName={props.workspaceName}
@@ -167,197 +168,156 @@ function StatusChipItem(
           onPushGit={props.onPushGit}
         />
       </If>
-      <If when={props.chip().kind === 'todos'}>
-        <TodoStatusChip chip={todosChip} todos={() => props.session()?.todoItems() ?? []} />
-      </If>
-      <If when={props.chip().kind === 'running'}>
-        <RunningStatusChip
-          chip={runningChip}
+      <If when={props.chip().kind === 'activity'}>
+        <ActivityStatusChip
+          shared={props.shared}
+          chip={activityChip}
           onOpenSubagent={props.onOpenSubagent}
           onCancelBackgroundTask={props.onCancelBackgroundTask}
+          onCancelSubagent={props.onCancelSubagent}
         />
-      </If>
-      <If when={props.chip().kind === 'ended'}>
-        <EndedStatusChip chip={endedChip} onOpenSubagent={props.onOpenSubagent} />
       </If>
     </>
   )
 }
 
-interface ChipPopoverProps {
-  readonly testID: string
-  readonly accessibilityLabel: () => string
-  readonly face: () => JSX.Element
-  readonly card: (close: () => void) => JSX.Element
+function secondaryTextStyle(color: string): {
+  flexShrink: number
+  fontSize: number
+  lineHeight: number
+  fontVariant: 'tabular-nums'
+  color: string
+} {
+  return {
+    flexShrink: 0,
+    fontSize: 12,
+    lineHeight: 14 * 1.625,
+    fontVariant: 'tabular-nums',
+    color,
+  }
 }
 
-function ChipPopover(props: ChipPopoverProps) {
-  const open = signal(false)
-  return (
-    <Popover
-      open={open()}
-      onOpenChange={(event) => open.set(event.open)}
-      placement="top"
-      align="center"
-      offset={8}
-      margin={12}
-      popupClass="shadow-md dark:shadow-md-dark"
-      popupStyle={{
-        width: CARD_WIDTH,
-        padding: 0,
-        borderWidth: hairline(),
-        borderColor: token('menu-border'),
-        borderRadius: 12,
-        backgroundColor: token('menu'),
-        overflow: 'hidden',
-      }}
-      trigger={
-        <ChipButton testID={props.testID} open={open} accessibilityLabel={props.accessibilityLabel}>
-          {props.face}
-        </ChipButton>
-      }
-    >
-      <CardSlot open={open} card={props.card} />
-    </Popover>
-  )
-}
-
-function CardSlot(props: {
-  readonly open: ReturnType<typeof signal<boolean>>
-  readonly card: (close: () => void) => JSX.Element
-}) {
-  return props.card(() => props.open.set(false))
-}
-
-function ChipButton(props: {
-  readonly testID: string
-  readonly open: () => boolean
-  readonly accessibilityLabel: () => string
-  readonly children: () => JSX.Element
-}) {
-  const hovering = signal(false)
-  const lit = (): boolean => hovering() || props.open()
-  return (
-    <Pressable
-      testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel()}
-      accessibilityState={{ expanded: props.open() }}
-      onMouseEnter={() => hovering.set(true)}
-      onMouseLeave={() => hovering.set(false)}
-      style={{
-        height: 32,
-        maxWidth: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 12,
-        borderWidth: hairline(),
-        borderColor: lit() ? token('input-border-hover') : token('input-border'),
-        borderRadius: 999,
-        backgroundColor: lit()
-          ? `color-mix(in srgb, ${token('input-surface')} 50%, transparent)`
-          : token('input-surface'),
-      }}
-    >
-      {props.children()}
-    </Pressable>
-  )
-}
-
-function chipLabelStyle(): { readonly fontSize: number; readonly lineHeight: number; readonly color: string } {
-  return { fontSize: 14, lineHeight: 14, color: token('cp-timeline-body-ink') }
-}
-
-function addedStyle(size = 14) {
+function addedStyle(size = 14): {
+  flexShrink: number
+  fontSize: number
+  lineHeight: number
+  fontVariant: 'tabular-nums'
+  color: string
+} {
   return {
     flexShrink: 0,
     fontSize: size,
-    lineHeight: size,
-    fontVariant: 'tabular-nums' as const,
+    lineHeight: size * 1.4,
+    fontVariant: 'tabular-nums',
     color: token('cp-diff-added-text'),
   }
 }
 
-function removedStyle(size = 14) {
+function removedStyle(size = 14): {
+  flexShrink: number
+  fontSize: number
+  lineHeight: number
+  fontVariant: 'tabular-nums'
+  color: string
+} {
   return {
     flexShrink: 0,
     fontSize: size,
-    lineHeight: size,
-    fontVariant: 'tabular-nums' as const,
+    lineHeight: size * 1.4,
+    fontVariant: 'tabular-nums',
     color: token('cp-diff-removed-text'),
   }
 }
 
-function TodoStatusChip(props: { readonly chip: () => TodosChip; readonly todos: () => readonly TodoItemJSON[] }) {
-  const finished = () => props.chip().done === props.chip().total
-  const label = () => (finished() ? '已完成' : '处理中')
+function TodoStatusChip(props: {
+  readonly shared: StatusCapsuleShared
+  readonly chip: () => TodoChip
+  readonly todos: () => readonly TodoItemJSON[]
+}) {
+  const allDone = (): boolean => {
+    const chip = props.chip()
+    return chip.total > 0 && chip.done === chip.total
+  }
+  const inProgress = (): boolean => props.todos().some((todo) => todo.status === 'in_progress')
+  const label = (): string => (inProgress() ? '处理中' : allDone() ? '已完成' : '待处理')
+  const icon = (): JSX.Element =>
+    allDone() ? (
+      <Icon name="CheckCircle2" size={16} color={token('success')} />
+    ) : (
+      <Icon name="ListChecks" size={16} color={token('cp-timeline-body-ink')} />
+    )
+  const secondary = (): JSX.Element => {
+    const chip = props.chip()
+    return (
+      <Text style={secondaryTextStyle(token('cp-ink-subtle'))}>{`${String(chip.done)}/${String(chip.total)}`}</Text>
+    )
+  }
   return (
-    <ChipPopover
+    <StatusCapsule
+      shared={props.shared}
+      id="todo"
       testID="status-chip-todos"
-      accessibilityLabel={() => `${label()} ${props.chip().done}/${props.chip().total} 项待办`}
-      face={() => (
-        <>
-          <Icon name="ListChecks" color={token('cp-timeline-body-ink')} />
-          <Text style={chipLabelStyle()}>
-            {label()} {props.chip().done}/{props.chip().total}
-          </Text>
-        </>
-      )}
-      card={() => <TodoCard todos={props.todos} />}
+      icon={icon}
+      label={label}
+      hasSecondary={() => true}
+      secondary={secondary}
+      popup={() => <TodoCard todos={props.todos} />}
     />
   )
 }
 
 function TodoCard(props: { readonly todos: () => readonly TodoItemJSON[] }) {
   return (
-    <Scroll style={{ maxHeight: 360 }}>
-      <View testID="todo-card" style={{ gap: 2, padding: 8 }}>
-        <Each of={props.todos()} key={(todo, index) => `${String(index)}:${todo.title}`}>
-          {(todo) => <TodoLine todo={todo} />}
-        </Each>
-      </View>
-    </Scroll>
+    <View testID="todo-card" style={{ width: '100%', minWidth: 0 }}>
+      <Each of={props.todos()} key={(todo, index) => `${String(index)}:${todo.title}`}>
+        {(todo) => <TodoLine todo={todo} />}
+      </Each>
+    </View>
   )
 }
 
 function TodoLine(props: { readonly todo: () => TodoItemJSON }) {
+  let revealed = false
   const status = (): TodoItemJSON['status'] => props.todo().status
-  const ink = (): string =>
-    status() === 'done'
-      ? token('cp-placeholder')
-      : status() === 'in_progress'
-        ? token('cp-timeline-body-ink')
-        : token('cp-ink-subtle')
   const glyph = (): 'CheckCircle2' | 'ArrowRight' | 'Circle' =>
     status() === 'done' ? 'CheckCircle2' : status() === 'in_progress' ? 'ArrowRight' : 'Circle'
   const glyphInk = (): string =>
     status() === 'done'
-      ? token('cp-diff-added-text')
+      ? token('success')
       : status() === 'in_progress'
         ? token('cp-timeline-body-ink')
-        : ink()
+        : token('cp-placeholder')
+  const textInk = (): string => (status() === 'done' ? token('cp-placeholder') : token('cp-timeline-body-ink'))
   return (
     <View
+      ref={(node) => {
+        if (node === null || revealed || status() !== 'in_progress') return
+        revealed = true
+        node.reveal({ vertical: 'nearest' })
+      }}
       style={{
+        boxSizing: 'border-box',
+        minHeight: 32,
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 10,
+        gap: 8,
         paddingTop: 6,
         paddingBottom: 6,
         paddingHorizontal: 8,
         borderRadius: 8,
       }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
-      <View style={{ marginTop: 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={glyph()} size={16} color={glyphInk()} />
+      <View style={{ marginTop: 2, width: 14, height: 14, flexShrink: 0, alignItems: 'center' }}>
+        <Icon name={glyph()} size={14} color={glyphInk()} />
       </View>
       <Text
         style={{
           flex: 1,
           minWidth: 0,
           fontSize: 14,
-          lineHeight: 21,
-          color: ink(),
+          lineHeight: 20,
+          color: textInk(),
           ...(status() === 'done' ? { textDecorationLine: 'line-through' as const } : {}),
         }}
       >
@@ -367,313 +327,8 @@ function TodoLine(props: { readonly todo: () => TodoItemJSON }) {
   )
 }
 
-function RunningStatusChip(props: {
-  readonly chip: () => RunningChip
-  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
-  readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
-}) {
-  const now = useNow()
-  return (
-    <ChipPopover
-      testID="status-chip-running"
-      accessibilityLabel={() => `${props.chip().count} 项任务运行中`}
-      face={() => (
-        <>
-          {props.chip().agents.length > 0 ? (
-            <AgentAvatars agents={() => props.chip().agents} />
-          ) : (
-            <Icon name="Activity" color={token('cp-timeline-body-ink')} />
-          )}
-          <Text style={chipLabelStyle()}>{props.chip().count} 运行中</Text>
-        </>
-      )}
-      card={(close) => (
-        <RunningCard
-          chip={props.chip}
-          now={now}
-          onOpenSubagent={props.onOpenSubagent}
-          onCancelBackgroundTask={props.onCancelBackgroundTask}
-          close={close}
-        />
-      )}
-    />
-  )
-}
-
-function RunningCard(props: {
-  readonly chip: () => RunningChip
-  readonly now: () => number
-  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
-  readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
-  readonly close: () => void
-}) {
-  return (
-    <Scroll style={{ maxHeight: 380 }}>
-      <View testID="running-card" style={{ gap: 2, padding: 8 }}>
-        <Each of={props.chip().agents} key={(agent) => agent.key}>
-          {(agent) => (
-            <AgentCardRow agent={agent} now={props.now} close={props.close} onOpenSubagent={props.onOpenSubagent} />
-          )}
-        </Each>
-        <Each of={props.chip().tasks} key={(task) => task.taskId}>
-          {(task) => (
-            <BackgroundTaskCardRow
-              task={task}
-              now={props.now}
-              onStop={
-                props.onCancelBackgroundTask === undefined
-                  ? undefined
-                  : () => void props.onCancelBackgroundTask?.(task().taskId)
-              }
-            />
-          )}
-        </Each>
-      </View>
-    </Scroll>
-  )
-}
-
-function EndedStatusChip(props: {
-  readonly chip: () => EndedChip
-  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
-}) {
-  return (
-    <ChipPopover
-      testID="status-chip-ended"
-      accessibilityLabel={() => `${props.chip().agents.length} 个子代理已结束`}
-      face={() => (
-        <>
-          <AgentAvatars agents={() => props.chip().agents} />
-          <Text style={chipLabelStyle()}>已结束</Text>
-        </>
-      )}
-      card={(close) => (
-        <Scroll style={{ maxHeight: 380 }}>
-          <View testID="ended-card" style={{ gap: 2, padding: 8 }}>
-            <Each of={props.chip().agents} key={(agent) => agent.key}>
-              {(agent) => <AgentCardRow agent={agent} close={close} onOpenSubagent={props.onOpenSubagent} />}
-            </Each>
-          </View>
-        </Scroll>
-      )}
-    />
-  )
-}
-
-function AgentAvatars(props: { readonly agents: () => readonly AgentRow[] }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
-      <Each of={props.agents().slice(0, 3)} key={(agent) => agent.key}>
-        {(agent, index) => (
-          <View
-            style={{
-              width: 20,
-              height: 20,
-              flexShrink: 0,
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
-              borderWidth: hairline(),
-              borderColor: token('input-surface'),
-              borderRadius: 999,
-              marginLeft: index() === 0 ? 0 : -6,
-            }}
-          >
-            <AgentFace
-              name={agent().type ?? agent().title}
-              color={agentFaceColor(agent().type)}
-              status={faceStatusOf(agent().status)}
-              size={20}
-            />
-          </View>
-        )}
-      </Each>
-    </View>
-  )
-}
-
-function AgentCardRow(props: {
-  readonly agent: () => AgentRow
-  readonly now?: () => number
-  readonly close: () => void
-  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
-}) {
-  const agent = () => props.agent()
-  const openable = () => agent().agentId !== undefined && props.onOpenSubagent !== undefined
-  const open = (): void => {
-    const current = agent()
-    if (current.agentId === undefined || props.onOpenSubagent === undefined) return
-    props.close()
-    props.onOpenSubagent({ agentId: current.agentId, title: current.title, type: current.type ?? '' })
-  }
-  return (
-    <Pressable
-      testID={`agent-row-${agent().key}`}
-      disabled={!openable()}
-      accessibilityLabel={openable() ? `打开子代理 ${agent().title}` : undefined}
-      onPress={open}
-      hoverStyle={openable() ? { backgroundColor: token('menu-hover') } : undefined}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 12,
-        padding: 8,
-        borderRadius: 10,
-      }}
-    >
-      <View
-        style={{
-          width: 32,
-          height: 32,
-          flexShrink: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-          borderRadius: 999,
-        }}
-      >
-        <AgentFace
-          name={agent().type ?? agent().title}
-          color={agentFaceColor(agent().type)}
-          status={faceStatusOf(agent().status)}
-          size={32}
-        />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text
-          style={{
-            fontSize: 16,
-            fontWeight: '600',
-            lineHeight: 21.6,
-            numberOfLines: 1,
-            color: token('cp-timeline-body-ink'),
-          }}
-        >
-          {agent().title}
-        </Text>
-        {agent().type === undefined ? null : (
-          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('cp-ink-subtle') }}>
-            {agent().type}
-          </Text>
-        )}
-        <Text
-          style={{
-            fontSize: 13,
-            lineHeight: 18.2,
-            fontVariant: 'tabular-nums',
-            color: token('cp-ink-subtle'),
-          }}
-        >
-          {cardMetaOf(agent(), props.now?.())}
-        </Text>
-      </View>
-    </Pressable>
-  )
-}
-
-function BackgroundTaskCardRow(props: {
-  readonly task: () => BackgroundTaskView
-  readonly now: () => number
-  readonly onStop?: () => void
-}) {
-  const elapsed = (): number | undefined => {
-    const start = props.task().startedAt
-    return start === undefined || start <= 0 ? undefined : props.now() - start
-  }
-  const meta = (): string => {
-    const span = elapsed()
-    return `${TASK_STATUS_LABEL[props.task().status]}${span === undefined ? '' : ` ${formatSpan(span)}`}`
-  }
-  return (
-    <View
-      testID={`background-task-${props.task().taskId}`}
-      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 8, borderRadius: 10 }}
-    >
-      <View
-        style={{
-          width: 32,
-          height: 32,
-          flexShrink: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: 10,
-          backgroundColor: token('cp-tile-face'),
-        }}
-      >
-        <Icon name="SquareTerminal" size={18} color={token('cp-ink')} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text
-          style={{
-            fontSize: 16,
-            fontWeight: '600',
-            lineHeight: 21.6,
-            numberOfLines: 1,
-            color: token('cp-timeline-body-ink'),
-          }}
-        >
-          {props.task().description}
-        </Text>
-        <Text style={{ fontSize: 13, lineHeight: 18.2, fontVariant: 'tabular-nums', color: token('cp-ink-subtle') }}>
-          {meta()}
-        </Text>
-      </View>
-      {props.onStop === undefined ? null : (
-        <Pressable
-          testID={`background-task-stop-${props.task().taskId}`}
-          accessibilityLabel={`停止「${props.task().description}」`}
-          onPress={props.onStop}
-          hoverStyle={{ backgroundColor: token('menu-hover') }}
-          style={{
-            width: 24,
-            height: 24,
-            flexShrink: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 999,
-          }}
-        >
-          <Icon name="Square" size={14} color={token('cp-ink-subtle')} />
-        </Pressable>
-      )}
-    </View>
-  )
-}
-
-function agentFaceColor(type: string | undefined): string {
-  return type === undefined ? token('cp-ink-subtle') : agentColor(type)
-}
-
-function cardMetaOf(agent: AgentRow, now: number | undefined): string {
-  if (agent.status === undefined) {
-    if (now === undefined || agent.startedAt <= 0) return '运行中'
-    return `运行中 ${formatSpan(now - agent.startedAt)}`
-  }
-  const label = AGENT_STATUS_LABEL[agent.status]
-  if (agent.endedAt === undefined || agent.startedAt <= 0) return label
-  return `${label} ${formatSpan(agent.endedAt - agent.startedAt)}`
-}
-
-export function formatSpan(elapsedMs: number): string {
-  const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  if (hours > 0) return `${hours}小时`
-  if (minutes === 0) return `${seconds}秒`
-  return seconds === 0 ? `${minutes}分` : `${minutes}分${seconds}秒`
-}
-
-function useNow(): () => number {
-  const now = signal(Date.now())
-  effect(() => {
-    const timer = setInterval(() => now.set(Date.now()), 1000)
-    return () => clearInterval(timer)
-  })
-  return now
-}
-
-function GitStatusChip(props: {
+interface GitChipProps {
+  readonly shared: StatusCapsuleShared
   readonly chip: () => GitChip
   readonly git: () => StatusGitData | null
   readonly workspaceName?: () => string | null
@@ -685,21 +340,27 @@ function GitStatusChip(props: {
   readonly onRefreshGit?: () => void
   readonly onCommitGit?: (message: string, stageAll: boolean, push: boolean) => Promise<void>
   readonly onPushGit?: () => Promise<void>
-}) {
-  const label = () => (props.chip().files > 0 ? `${props.chip().files} 个文件变更` : '文件变更')
+}
+
+function GitStatusChip(props: GitChipProps) {
+  const label = (): string => `${String(props.chip().files)} 个文件变更`
+  const icon = (): JSX.Element => <Icon name="FileDiff" size={16} color={token('cp-timeline-body-ink')} />
+  const secondary = (): JSX.Element => (
+    <>
+      <Text style={secondaryTextStyle(token('cp-diff-added-text'))}>{`+${String(props.chip().added)}`}</Text>
+      <Text style={secondaryTextStyle(token('cp-diff-removed-text'))}>{`−${String(props.chip().removed)}`}</Text>
+    </>
+  )
   return (
-    <ChipPopover
+    <StatusCapsule
+      shared={props.shared}
+      id="git"
       testID="status-chip-git"
-      accessibilityLabel={() => `${label()}，新增 ${props.chip().added} 行，删除 ${props.chip().removed} 行`}
-      face={() => (
-        <>
-          <Icon name="FileDiff" color={token('cp-timeline-body-ink')} />
-          <Text style={chipLabelStyle()}>{label()}</Text>
-          <Text style={addedStyle()}>+{props.chip().added}</Text>
-          <Text style={removedStyle()}>-{props.chip().removed}</Text>
-        </>
-      )}
-      card={(close) => (
+      icon={icon}
+      label={label}
+      hasSecondary={() => true}
+      secondary={secondary}
+      popup={(close) => (
         <GitCard
           git={props.git}
           workspaceName={props.workspaceName}
@@ -716,6 +377,833 @@ function GitStatusChip(props: {
       )}
     />
   )
+}
+
+interface ActivityStatusItem {
+  readonly state: ActivityStatusState
+  readonly count: number
+}
+
+interface ActivityView {
+  readonly runningCount: number
+  readonly completed: number
+  readonly failed: number
+  readonly stopped: number
+  readonly statuses: readonly ActivityStatusItem[]
+  readonly label: string
+  readonly hint: string
+  readonly fallbackResult: ActivityResult
+}
+
+interface ActivityAvatarView {
+  readonly key: string
+  readonly name: string
+  readonly color: string
+  readonly status?: 'pending' | 'running' | 'done' | 'failed'
+  readonly idle: boolean
+  readonly running: boolean
+  readonly result?: ActivityResult
+}
+
+type RunningActivityItem =
+  | {
+      readonly kind: 'agent'
+      readonly key: string
+      readonly title: string
+      readonly startedAt?: number
+      readonly agent: AgentRow
+    }
+  | {
+      readonly kind: 'task'
+      readonly key: string
+      readonly title: string
+      readonly startedAt?: number
+      readonly task: BackgroundTaskView
+    }
+
+type EndedActivityItem =
+  | {
+      readonly kind: 'agent'
+      readonly key: string
+      readonly title: string
+      readonly startedAt?: number
+      readonly endedAt?: number
+      readonly result: ActivityResult
+      readonly agent: AgentRow
+    }
+  | {
+      readonly kind: 'task'
+      readonly key: string
+      readonly title: string
+      readonly startedAt?: number
+      readonly endedAt?: number
+      readonly result: ActivityResult
+      readonly task: BackgroundTaskView
+    }
+
+function activityResultOf(status: TaskState | undefined): ActivityResult | undefined {
+  if (status === undefined || status === 'running') return undefined
+  if (status === 'completed') return 'completed'
+  if (status === 'killed') return 'stopped'
+  return 'failed'
+}
+
+function countResult(counter: { completed: number; failed: number; stopped: number }, result: ActivityResult): void {
+  if (result === 'completed') counter.completed += 1
+  else if (result === 'failed') counter.failed += 1
+  else counter.stopped += 1
+}
+
+interface ActivityCounts {
+  readonly completed: number
+  readonly failed: number
+  readonly stopped: number
+}
+
+function activityCountsOf(chip: ActivityChip): ActivityCounts {
+  const counts = { completed: 0, failed: 0, stopped: 0 }
+  for (const task of chip.endedTasks) countResult(counts, activityResultOf(task.status) ?? 'completed')
+  for (const agent of chip.endedAgents) countResult(counts, activityResultOf(agent.status) ?? 'completed')
+  return counts
+}
+
+function activityStatusesOf(runningCount: number, counts: ActivityCounts): readonly ActivityStatusItem[] {
+  const statuses: ActivityStatusItem[] = []
+  const finishedCount = counts.completed + counts.failed
+  if (runningCount > 0) statuses.push({ state: 'running', count: runningCount })
+  else if (finishedCount > 0) statuses.push({ state: 'completed', count: finishedCount })
+  if (counts.failed > 0) statuses.push({ state: 'failed', count: counts.failed })
+  return statuses
+}
+
+function activityHintOf(label: string, runningCount: number, counts: ActivityCounts): string {
+  const finishedCount = counts.completed + counts.failed
+  const mainCount = runningCount > 0 ? runningCount : finishedCount > 0 ? finishedCount : null
+  const failed = counts.failed > 0 ? ` · 失败 ${String(counts.failed)}` : ''
+  return `${label}${mainCount === null ? '' : ` ${String(mainCount)}`}${failed}`
+}
+
+function activityFallbackResultOf(counts: ActivityCounts): ActivityResult {
+  if (counts.failed > 0) return 'failed'
+  return counts.completed === 0 && counts.stopped > 0 ? 'stopped' : 'completed'
+}
+
+function activityViewOf(chip: ActivityChip): ActivityView {
+  const runningCount = chip.runningAgents.length + chip.runningTasks.length
+  const counts = activityCountsOf(chip)
+  const label = runningCount > 0 ? '活跃中' : '已结束'
+  return {
+    runningCount,
+    ...counts,
+    statuses: activityStatusesOf(runningCount, counts),
+    label,
+    hint: activityHintOf(label, runningCount, counts),
+    fallbackResult: activityFallbackResultOf(counts),
+  }
+}
+
+function activitySummaryPlain(view: ActivityView): string {
+  const parts = view.statuses.map((item) => (item.state === 'failed' ? `· ${String(item.count)}` : String(item.count)))
+  return parts.length === 0 ? view.label : `${view.label} ${parts.join(' ')}`
+}
+
+function avatarOf(agent: AgentRow, result: ActivityResult | undefined): ActivityAvatarView {
+  const name = agent.type ?? agent.title
+  const status: ActivityAvatarView['status'] =
+    result === undefined ? 'running' : result === 'completed' ? 'done' : result === 'failed' ? 'failed' : undefined
+  return {
+    key: agent.key,
+    name,
+    color: agent.type === undefined ? token('cp-ink-subtle') : agentColor(agent.type),
+    status,
+    idle: result === 'stopped',
+    running: result === undefined,
+    ...(result === undefined ? {} : { result }),
+  }
+}
+
+function activityAvatarsOf(chip: ActivityChip): readonly ActivityAvatarView[] {
+  const entries = [
+    ...chip.runningAgents.map((agent) => avatarOf(agent, undefined)),
+    ...chip.endedAgents.map((agent) => avatarOf(agent, activityResultOf(agent.status))),
+  ]
+  const priority = [...entries].sort((left, right) => {
+    const leftResult = left.result === undefined ? 0 : 1
+    const rightResult = right.result === undefined ? 0 : 1
+    if (leftResult !== rightResult) return leftResult - rightResult
+    const leftRunning = left.running ? 0 : 1
+    const rightRunning = right.running ? 0 : 1
+    return leftRunning - rightRunning
+  })
+  const selected = priority.slice(0, SUBAGENT_AVATAR_MAX)
+  return [...selected].sort((left, right) => {
+    const leftResult = left.result === undefined ? 0 : 1
+    const rightResult = right.result === undefined ? 0 : 1
+    return rightResult - leftResult
+  })
+}
+
+function runningActivitiesOf(chip: ActivityChip): readonly RunningActivityItem[] {
+  const list: RunningActivityItem[] = [
+    ...chip.runningTasks.map((task) => ({
+      kind: 'task' as const,
+      key: `task:${task.taskId}`,
+      title: task.description,
+      ...(task.startedAt === undefined ? {} : { startedAt: task.startedAt }),
+      task,
+    })),
+    ...chip.runningAgents.map((agent) => ({
+      kind: 'agent' as const,
+      key: `agent:${agent.key}`,
+      title: agent.title,
+      ...(agent.startedAt > 0 ? { startedAt: agent.startedAt } : {}),
+      agent,
+    })),
+  ]
+  return list.sort((left, right) => {
+    const leftStart = left.startedAt ?? Number.MAX_SAFE_INTEGER
+    const rightStart = right.startedAt ?? Number.MAX_SAFE_INTEGER
+    if (leftStart !== rightStart) return leftStart - rightStart
+    return left.key.localeCompare(right.key)
+  })
+}
+
+function endedActivitiesOf(chip: ActivityChip): readonly EndedActivityItem[] {
+  return [
+    ...chip.endedTasks.map((task) => ({
+      kind: 'task' as const,
+      key: `task:${task.taskId}`,
+      title: task.description,
+      ...(task.startedAt === undefined ? {} : { startedAt: task.startedAt }),
+      ...(task.endedAt === undefined ? {} : { endedAt: task.endedAt }),
+      result: activityResultOf(task.status) ?? 'completed',
+      task,
+    })),
+    ...chip.endedAgents.map((agent) => ({
+      kind: 'agent' as const,
+      key: `agent:${agent.key}`,
+      title: agent.title,
+      ...(agent.startedAt > 0 ? { startedAt: agent.startedAt } : {}),
+      ...(agent.endedAt === undefined ? {} : { endedAt: agent.endedAt }),
+      result: activityResultOf(agent.status) ?? 'completed',
+      agent,
+    })),
+  ]
+}
+
+function ActivityStatusChip(props: {
+  readonly shared: StatusCapsuleShared
+  readonly chip: () => ActivityChip
+  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
+  readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
+  readonly onCancelSubagent?: StatusBarProps['onCancelSubagent']
+}) {
+  const now = signal(Date.now())
+  effect(() => {
+    const chip = props.chip()
+    if (chip.runningAgents.length + chip.runningTasks.length === 0) return undefined
+    now.set(Date.now())
+    const timer = setInterval(() => now.set(Date.now()), 1000)
+    return () => clearInterval(timer)
+  })
+  const view = (): ActivityView => activityViewOf(props.chip())
+  return (
+    <StatusCapsule
+      shared={props.shared}
+      id="activity"
+      testID="status-chip-activity"
+      keepLabel
+      icon={() => <ActivityIcon chip={props.chip} />}
+      summary={() => <ActivitySummary chip={props.chip} />}
+      measure={() => activitySummaryPlain(view())}
+      hint={() => view().hint}
+      popup={(close) => (
+        <ActivityCard
+          chip={props.chip}
+          now={now}
+          onOpenSubagent={props.onOpenSubagent}
+          onCancelBackgroundTask={props.onCancelBackgroundTask}
+          onCancelSubagent={props.onCancelSubagent}
+          close={close}
+        />
+      )}
+    />
+  )
+}
+
+function ActivityIcon(props: { readonly chip: () => ActivityChip }) {
+  const avatars = (): readonly ActivityAvatarView[] => activityAvatarsOf(props.chip())
+  const fallback = () => avatars().length === 0
+  return (
+    <If when={fallback()} else={<AvatarStack avatars={avatars} />}>
+      <ActivityFallbackIcon chip={props.chip} />
+    </If>
+  )
+}
+
+function AvatarStack(props: { readonly avatars: () => readonly ActivityAvatarView[] }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Each of={props.avatars()} key={(avatar) => avatar.key}>
+        {(avatar, index) => (
+          <View
+            style={{
+              width: SUBAGENT_AVATAR_SIZE,
+              height: SUBAGENT_AVATAR_SIZE,
+              marginLeft: index() === 0 ? 0 : -SUBAGENT_AVATAR_OVERLAP,
+              zIndex: index() + 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AgentFace
+              name={avatar().name}
+              color={avatar().color}
+              status={avatar().status}
+              idle={avatar().idle}
+              result={avatar().result === 'completed' ? 'completed' : undefined}
+              outlineColor={token('input-surface')}
+              size={SUBAGENT_AVATAR_SIZE}
+            />
+          </View>
+        )}
+      </Each>
+    </View>
+  )
+}
+
+function ActivityFallbackIcon(props: { readonly chip: () => ActivityChip }) {
+  const completedBadge = (): boolean => {
+    const chip = props.chip()
+    const totalEnded = chip.endedAgents.length + chip.endedTasks.length
+    const running = chip.runningAgents.length + chip.runningTasks.length
+    return running === 0 && totalEnded > 0 && activityViewOf(chip).fallbackResult === 'completed'
+  }
+  return (
+    <View style={{ position: 'relative', width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="MonitorActivity" size={16} color={token('cp-timeline-body-ink')} />
+      {completedBadge() ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: -2,
+            bottom: -2,
+            width: 10,
+            height: 10,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: token('input-surface'),
+            backgroundColor: token('success'),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="Check" size={7} color={token('success-foreground')} />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+function activityLabelStyle(): {
+  fontSize: number
+  lineHeight: number
+  numberOfLines: number
+  color: string
+} {
+  return { fontSize: 14, lineHeight: 14 * 1.625, numberOfLines: 1, color: token('cp-timeline-body-ink') }
+}
+
+function activityCountStyle(): {
+  fontSize: number
+  lineHeight: number
+  numberOfLines: number
+  color: string
+  fontVariant: 'tabular-nums'
+} {
+  return {
+    fontSize: 12,
+    lineHeight: 14 * 1.625,
+    numberOfLines: 1,
+    color: token('cp-ink-subtle'),
+    fontVariant: 'tabular-nums',
+  }
+}
+
+function activityDotStyle(): {
+  fontSize: number
+  lineHeight: number
+  numberOfLines: number
+  color: string
+} {
+  return { fontSize: 14, lineHeight: 14 * 1.625, numberOfLines: 1, color: token('cp-placeholder') }
+}
+
+function ActivitySummary(props: { readonly chip: () => ActivityChip }) {
+  const view = (): ActivityView => activityViewOf(props.chip())
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Text style={activityLabelStyle()}>{view().label}</Text>
+      <Each of={view().statuses} key={(item) => item.state}>
+        {(item) => <ActivityStatusPart item={item} />}
+      </Each>
+    </View>
+  )
+}
+
+function ActivityStatusPart(props: { readonly item: () => ActivityStatusItem }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      {props.item().state === 'failed' ? (
+        <>
+          <Text style={activityDotStyle()}>·</Text>
+          <Icon name="CircleAlert" size={12} color={token('destructive')} />
+        </>
+      ) : null}
+      <Text style={activityCountStyle()}>{String(props.item().count)}</Text>
+    </View>
+  )
+}
+
+function ActivityCard(props: {
+  readonly chip: () => ActivityChip
+  readonly now: () => number
+  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
+  readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
+  readonly onCancelSubagent?: StatusBarProps['onCancelSubagent']
+  readonly close: () => void
+}) {
+  const running = (): readonly RunningActivityItem[] => runningActivitiesOf(props.chip())
+  const ended = (): readonly EndedActivityItem[] => endedActivitiesOf(props.chip())
+  return (
+    <View testID="activity-card" style={{ width: '100%', minWidth: 0 }}>
+      <Each of={running()} key={(item) => item.key}>
+        {(item) => (
+          <RunningActivityRow
+            item={item}
+            now={props.now}
+            onOpenSubagent={props.onOpenSubagent}
+            onCancelBackgroundTask={props.onCancelBackgroundTask}
+            onCancelSubagent={props.onCancelSubagent}
+            close={props.close}
+          />
+        )}
+      </Each>
+      <Each of={ended()} key={(item) => item.key}>
+        {(item) => <EndedActivityRow item={item} onOpenSubagent={props.onOpenSubagent} close={props.close} />}
+      </Each>
+    </View>
+  )
+}
+
+function activityRowStyle(): {
+  position: 'relative'
+  minWidth: number
+  flexDirection: 'row'
+  alignItems: 'flex-start'
+  gap: number
+  padding: number
+  borderRadius: number
+} {
+  return {
+    position: 'relative',
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 8,
+    borderRadius: 8,
+  }
+}
+
+function activityIconColumnStyle(): {
+  height: number
+  marginTop: number
+  flexShrink: number
+  alignItems: 'center'
+} {
+  return { height: 16, marginTop: 2, flexShrink: 0, alignItems: 'center' }
+}
+
+function activityBodyStyle(): {
+  flex: number
+  minWidth: number
+  gap: number
+} {
+  return { flex: 1, minWidth: 0, gap: 6 }
+}
+
+function activityTitleStyle(): {
+  fontSize: number
+  lineHeight: number
+  numberOfLines: number
+  color: string
+} {
+  return { fontSize: 14, lineHeight: 20, numberOfLines: 2, color: token('cp-timeline-body-ink') }
+}
+
+function activityMetaStyle(): {
+  minWidth: number
+  flexDirection: 'row'
+  alignItems: 'center'
+  flexWrap: 'wrap'
+  columnGap: number
+  rowGap: number
+} {
+  return {
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    rowGap: 4,
+  }
+}
+
+function activityMetaTextStyle(): {
+  flexShrink: number
+  fontSize: number
+  lineHeight: number
+  fontVariant: 'tabular-nums'
+  color: string
+} {
+  return {
+    flexShrink: 0,
+    fontSize: 12,
+    lineHeight: 16,
+    fontVariant: 'tabular-nums',
+    color: token('cp-ink-subtle'),
+  }
+}
+
+function RunningActivityRow(props: {
+  readonly item: () => RunningActivityItem
+  readonly now: () => number
+  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
+  readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
+  readonly onCancelSubagent?: StatusBarProps['onCancelSubagent']
+  readonly close: () => void
+}) {
+  const task = () => props.item() as Extract<RunningActivityItem, { kind: 'task' }>
+  const agent = () => props.item() as Extract<RunningActivityItem, { kind: 'agent' }>
+  return (
+    <>
+      <If when={props.item().kind === 'task'}>
+        <RunningTaskRow item={task} now={props.now} onCancelBackgroundTask={props.onCancelBackgroundTask} />
+      </If>
+      <If when={props.item().kind === 'agent'}>
+        <RunningAgentRow
+          item={agent}
+          now={props.now}
+          onOpenSubagent={props.onOpenSubagent}
+          onCancelSubagent={props.onCancelSubagent}
+          close={props.close}
+        />
+      </If>
+    </>
+  )
+}
+
+function RunningTaskRow(props: {
+  readonly item: () => Extract<RunningActivityItem, { kind: 'task' }>
+  readonly now: () => number
+  readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
+}) {
+  const task = (): BackgroundTaskView => props.item().task
+  const elapsed = (): string | null => {
+    const startedAt = task().startedAt
+    return startedAt === undefined ? null : formatRunningElapsed(props.now() - startedAt)
+  }
+  const cancel = (): void => {
+    const result = props.onCancelBackgroundTask?.(task().taskId)
+    if (result !== undefined) void result.catch(() => undefined)
+  }
+  return (
+    <View style={activityRowStyle()} hoverStyle={{ backgroundColor: token('cp-hover') }}>
+      <View style={activityIconColumnStyle()}>
+        <Icon name="SquareTerminal" size={16} color={token('cp-ink-subtle')} />
+      </View>
+      <View style={activityBodyStyle()}>
+        <Text style={activityTitleStyle()}>{task().description}</Text>
+        <View style={activityMetaStyle()}>
+          {elapsed() === null ? null : <Text style={activityMetaTextStyle()}>{elapsed() ?? ''}</Text>}
+          {props.onCancelBackgroundTask === undefined ? null : (
+            <StopActivityButton
+              testID={`activity-stop-${task().taskId}`}
+              accessibilityLabel="停止运行中的后台任务"
+              onPress={cancel}
+            />
+          )}
+        </View>
+      </View>
+    </View>
+  )
+}
+
+function StopActivityButton(props: {
+  readonly testID: string
+  readonly accessibilityLabel: string
+  readonly disabled?: boolean
+  readonly onPress: () => void
+}) {
+  return (
+    <Pressable
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ disabled: props.disabled === true }}
+      focusable={props.disabled !== true}
+      onPress={() => {
+        if (props.disabled === true) return
+        props.onPress()
+      }}
+      hoverStyle={props.disabled === true ? undefined : { backgroundColor: token('cp-hover') }}
+      style={{
+        marginLeft: 'auto',
+        height: 24,
+        flexShrink: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        paddingHorizontal: 6,
+        borderRadius: token('radius-sm'),
+        opacity: props.disabled === true ? 0.5 : 1,
+      }}
+    >
+      <Icon name="CircleStop" size={12} color={token('cp-timeline-body-ink')} />
+      <Text style={{ fontSize: 14, lineHeight: 14, color: token('cp-timeline-body-ink') }}>停止</Text>
+    </Pressable>
+  )
+}
+
+function RunningAgentRow(props: {
+  readonly item: () => Extract<RunningActivityItem, { kind: 'agent' }>
+  readonly now: () => number
+  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
+  readonly onCancelSubagent?: StatusBarProps['onCancelSubagent']
+  readonly close: () => void
+}) {
+  const agent = (): AgentRow => props.item().agent
+  const pending = signal(false)
+  let alive = true
+  effect(() => () => {
+    alive = false
+  })
+  const openable = (): boolean => agent().agentId !== undefined && props.onOpenSubagent !== undefined
+  const open = (): void => {
+    const current = agent()
+    if (current.agentId === undefined || props.onOpenSubagent === undefined) return
+    props.close()
+    props.onOpenSubagent({ agentId: current.agentId, title: current.title, type: current.type ?? '' })
+  }
+  const stoppable = (): boolean => agent().agentId !== undefined && props.onCancelSubagent !== undefined
+  const stop = (): void => {
+    const agentId = agent().agentId
+    if (agentId === undefined || props.onCancelSubagent === undefined || pending()) return
+    pending.set(true)
+    void props
+      .onCancelSubagent(agentId)
+      .catch(() => false)
+      .finally(() => {
+        if (alive) pending.set(false)
+      })
+  }
+  const elapsed = (): string => {
+    const startedAt = props.item().startedAt
+    return formatRunningElapsed(startedAt === undefined ? 0 : props.now() - startedAt)
+  }
+  return (
+    <View style={activityRowStyle()} hoverStyle={{ backgroundColor: token('cp-hover') }}>
+      {openable() ? (
+        <Pressable
+          accessibilityLabel={`打开子智能体 ${agent().title}`}
+          onPress={open}
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+            borderRadius: 8,
+          }}
+        />
+      ) : null}
+      <View style={[activityIconColumnStyle(), { pointerEvents: 'none' }]}>
+        <AgentFace
+          name={agent().type ?? agent().title}
+          color={agentFaceColor(agent().type)}
+          status="running"
+          size={16}
+        />
+      </View>
+      <View style={[activityBodyStyle(), { pointerEvents: 'none' }]}>
+        <Text style={activityTitleStyle()}>{agent().title}</Text>
+        <View style={activityMetaStyle()}>
+          <Text style={activityMetaTextStyle()}>{elapsed()}</Text>
+          {stoppable() ? (
+            <View style={{ marginLeft: 'auto', pointerEvents: 'auto', zIndex: 2 }}>
+              <StopActivityButton
+                testID={`activity-stop-agent-${agent().agentId ?? ''}`}
+                accessibilityLabel="停止运行中的智能体"
+                disabled={pending()}
+                onPress={stop}
+              />
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  )
+}
+
+function EndedActivityRow(props: {
+  readonly item: () => EndedActivityItem
+  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
+  readonly close: () => void
+}) {
+  const agent = () => props.item() as Extract<EndedActivityItem, { kind: 'agent' }>
+  const task = () => props.item() as Extract<EndedActivityItem, { kind: 'task' }>
+  return (
+    <>
+      <If when={props.item().kind === 'agent'}>
+        <EndedAgentRow item={agent} onOpenSubagent={props.onOpenSubagent} close={props.close} />
+      </If>
+      <If when={props.item().kind === 'task'}>
+        <EndedTaskRow item={task} />
+      </If>
+    </>
+  )
+}
+
+function activityDuration(item: EndedActivityItem): string | null {
+  const startedAt = item.startedAt
+  const endedAt = item.endedAt
+  if (startedAt === undefined || endedAt === undefined || endedAt < startedAt) return null
+  return formatDuration(Math.max(0, Math.floor((endedAt - startedAt) / 1000)))
+}
+
+function EndedActivityMeta(props: { readonly item: () => EndedActivityItem }) {
+  const duration = (): string | null => activityDuration(props.item())
+  return (
+    <View style={activityMetaStyle()}>
+      <Text style={activityMetaTextStyle()}>{ACTIVITY_RESULT_LABEL[props.item().result]}</Text>
+      {duration() === null ? null : <Text style={activityMetaTextStyle()}>{duration() ?? ''}</Text>}
+    </View>
+  )
+}
+
+function EndedAgentRow(props: {
+  readonly item: () => Extract<EndedActivityItem, { kind: 'agent' }>
+  readonly onOpenSubagent?: StatusBarProps['onOpenSubagent']
+  readonly close: () => void
+}) {
+  const agent = (): AgentRow => props.item().agent
+  const result = (): ActivityResult => props.item().result
+  const openable = (): boolean => agent().agentId !== undefined && props.onOpenSubagent !== undefined
+  const open = (): void => {
+    const current = agent()
+    if (current.agentId === undefined || props.onOpenSubagent === undefined) return
+    props.close()
+    props.onOpenSubagent({ agentId: current.agentId, title: current.title, type: current.type ?? '' })
+  }
+  const status = (): 'done' | 'failed' | undefined =>
+    result() === 'completed' ? 'done' : result() === 'failed' ? 'failed' : undefined
+  const content = () => (
+    <>
+      <View style={activityIconColumnStyle()}>
+        <AgentFace
+          name={agent().type ?? agent().title}
+          color={agentFaceColor(agent().type)}
+          status={status()}
+          idle={result() === 'stopped'}
+          result={result()}
+          size={16}
+        />
+      </View>
+      <View style={activityBodyStyle()}>
+        <Text style={activityTitleStyle()}>{agent().title}</Text>
+        <EndedActivityMeta item={props.item} />
+      </View>
+    </>
+  )
+  return (
+    <If
+      when={openable()}
+      else={
+        <View style={activityRowStyle()} hoverStyle={{ backgroundColor: token('cp-hover') }}>
+          {content()}
+        </View>
+      }
+    >
+      <Pressable
+        accessibilityLabel={`打开子智能体 ${agent().title}`}
+        onPress={open}
+        hoverStyle={{ backgroundColor: token('cp-hover') }}
+        style={activityRowStyle()}
+      >
+        {content()}
+      </Pressable>
+    </If>
+  )
+}
+
+function EndedTaskRow(props: { readonly item: () => Extract<EndedActivityItem, { kind: 'task' }> }) {
+  const task = (): BackgroundTaskView => props.item().task
+  const summary = (): string | null => {
+    const value = task().resultSummary?.trim() ?? ''
+    return value === '' || value === task().description.trim() ? null : value
+  }
+  return (
+    <View style={activityRowStyle()} hoverStyle={{ backgroundColor: token('cp-hover') }}>
+      <View style={activityIconColumnStyle()}>
+        <Icon name="SquareTerminal" size={16} color={token('cp-ink-subtle')} />
+      </View>
+      <View style={activityBodyStyle()}>
+        <Text style={activityTitleStyle()}>{task().description}</Text>
+        {summary() === null ? null : (
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 17,
+              numberOfLines: 2,
+              color: token('cp-ink-subtle'),
+            }}
+          >
+            {summary() ?? ''}
+          </Text>
+        )}
+        <EndedActivityMeta item={props.item} />
+      </View>
+    </View>
+  )
+}
+
+function agentFaceColor(type: string | undefined): string {
+  return type === undefined ? token('cp-ink-subtle') : agentColor(type)
+}
+
+function formatDuration(totalSeconds: number): string {
+  const total = Math.max(0, Math.floor(totalSeconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const rest = total % 60
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${String(hours)}小时`)
+  if (minutes > 0) parts.push(`${String(minutes)}分`)
+  if (rest > 0 || parts.length === 0) parts.push(`${String(rest)}秒`)
+  return parts.join(' ')
+}
+
+function formatRunningElapsed(elapsedMs: number): string {
+  const total = Math.max(1, Math.floor(elapsedMs / 1000))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  if (minutes > 0) return `已运行 ${String(minutes)} 分 ${String(seconds)} 秒`
+  return `已运行 ${String(total)} 秒`
+}
+
+export function formatSpan(elapsedMs: number): string {
+  return formatDuration(Math.max(1, Math.floor(elapsedMs / 1000)))
 }
 
 interface GitCardProps {
@@ -745,7 +1233,6 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
   const data = () => props.git()
   const files = () => data()?.files ?? []
   const status = () => data()?.status
-  const reviewHover = signal(false)
   const openFile = (path: string): void => {
     props.close()
     props.onOpenReviewFile?.(path)
@@ -755,7 +1242,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
     props.onOpenReview?.()
   }
   return (
-    <View testID="git-card" style={{ flexDirection: 'column' }}>
+    <View testID="git-card" style={{ width: '100%', minWidth: 0, flexDirection: 'column' }}>
       {files().length === 0 ? null : (
         <>
           <View
@@ -763,74 +1250,73 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 12,
-              paddingTop: 12,
-              paddingHorizontal: 16,
-              paddingBottom: 6,
+              gap: 4,
+              paddingLeft: 8,
+              paddingRight: 4,
+              paddingTop: 4,
+              paddingBottom: 4,
             }}
           >
-            <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink-subtle') }}>最近一次文件修改</Text>
+            <Text
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: 12,
+                lineHeight: 16,
+                numberOfLines: 1,
+                color: token('cp-ink-subtle'),
+              }}
+            >
+              最近一次文件修改
+            </Text>
             <Pressable
               testID="git-card-open-review"
               accessibilityLabel="查看全部变更"
+              hoverStyle={{ backgroundColor: token('cp-hover') }}
               onPress={openReview}
-              onMouseEnter={() => reviewHover.set(true)}
-              onMouseLeave={() => reviewHover.set(false)}
-              style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              style={{
+                height: 24,
+                flexShrink: 0,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingLeft: 8,
+                paddingRight: 4,
+                borderRadius: token('radius-sm'),
+              }}
             >
-              <Text
-                style={{
-                  fontSize: 14,
-                  lineHeight: 19.6,
-                  color: reviewHover() ? token('cp-ink-subtle') : token('cp-timeline-body-ink'),
-                }}
-              >
-                查看全部变更
-              </Text>
-              <Icon
-                name="ChevronRight"
-                size={14}
-                color={reviewHover() ? token('cp-ink-subtle') : token('cp-timeline-body-ink')}
-              />
+              <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-timeline-body-ink') }}>查看全部变更</Text>
+              <Icon name="ChevronRight" size={16} color={token('cp-ink-subtle')} />
             </Pressable>
           </View>
-          <Scroll style={{ maxHeight: 264 }}>
-            <View style={{ gap: 1, paddingTop: 10, paddingBottom: 14, paddingHorizontal: 8 }}>
-              <Each of={files()} key={(file) => file.path}>
-                {(file) => (
-                  <GitFileRow
-                    file={file}
-                    openable={props.onOpenReviewFile !== undefined}
-                    onOpen={() => openFile(file().path)}
-                  />
-                )}
-              </Each>
-            </View>
-          </Scroll>
-          <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: token('menu-border') }} />
+          <GitFileList
+            files={files}
+            openable={props.onOpenReviewFile !== undefined}
+            onOpen={(path) => openFile(path)}
+          />
+          <View style={{ height: hairline(), marginTop: 8, backgroundColor: token('menu-border') }} />
         </>
       )}
-      <View style={{ gap: 2, paddingTop: 4, paddingBottom: 8, paddingHorizontal: 8 }}>
+      <View style={{ gap: 2, paddingTop: 8, paddingBottom: 0 }}>
         <View
           style={{
-            minHeight: 52,
             flexDirection: 'row',
             alignItems: 'flex-start',
-            gap: 12,
-            paddingTop: 6,
-            paddingBottom: 6,
+            gap: 8,
+            paddingTop: 4,
+            paddingBottom: 4,
             paddingHorizontal: 8,
           }}
         >
-          <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="FolderGit2" size={20} color={token('cp-ink-subtle')} />
+          <View style={{ width: 16, height: 16, marginTop: 2, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="FolderGit2" size={16} color={token('cp-ink-subtle')} />
           </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>
               Git · {props.workspaceName?.() ?? '工作区'}
             </Text>
             {props.workspacePath?.() === undefined || props.workspacePath?.() === null ? null : (
-              <Text style={{ fontSize: 13, lineHeight: 18.2, numberOfLines: 1, color: token('cp-ink-subtle') }}>
+              <Text style={{ fontSize: 12, lineHeight: 16.8, numberOfLines: 1, color: token('cp-ink-subtle') }}>
                 {props.workspacePath?.() ?? ''}
               </Text>
             )}
@@ -848,18 +1334,16 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
 
         <View
           style={{
-            minHeight: 36,
+            height: 32,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 12,
-            paddingTop: 4,
-            paddingBottom: 4,
+            gap: 8,
             paddingHorizontal: 8,
           }}
         >
           <Icon name="FileDiff" size={16} color={token('cp-ink-subtle')} />
           <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>待同步</Text>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
             <SyncStat status={status} />
           </View>
         </View>
@@ -868,16 +1352,14 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           testID="git-card-commit-push"
           accessibilityLabel="提交并推送"
           onPress={() => props.onCommitView()}
-          hoverStyle={{ backgroundColor: token('menu-hover') }}
+          hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
-            minHeight: 36,
+            height: 32,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 12,
-            paddingTop: 4,
-            paddingBottom: 4,
+            gap: 8,
             paddingHorizontal: 8,
-            borderRadius: 8,
+            borderRadius: token('radius-sm'),
           }}
         >
           <Icon name="Upload" size={16} color={token('cp-ink-subtle')} />
@@ -885,6 +1367,49 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
         </Pressable>
       </View>
     </View>
+  )
+}
+
+function scrollMaskStyle(offsetY: number, viewportHeight: number, contentHeight: number): string | undefined {
+  if (contentHeight <= viewportHeight + 1) return undefined
+  const hasTop = offsetY > 1
+  const hasBottom = offsetY + viewportHeight < contentHeight - 1
+  if (hasTop && hasBottom)
+    return 'linear-gradient(to bottom, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)'
+  if (hasTop) return 'linear-gradient(to bottom, transparent 0, black 24px, black 100%)'
+  if (hasBottom) return 'linear-gradient(to bottom, black 0, black calc(100% - 24px), transparent 100%)'
+  return undefined
+}
+
+function GitFileList(props: {
+  readonly files: () => readonly StatusGitFile[]
+  readonly openable: boolean
+  readonly onOpen: (path: string) => void
+}) {
+  const offsetY = signal(0)
+  const viewportHeight = signal(0)
+  const contentHeight = signal(0)
+  const mask = (): string | undefined => scrollMaskStyle(offsetY(), viewportHeight(), contentHeight())
+  return (
+    <Scroll
+      onLayout={(event) => viewportHeight.set(event.bounds.size.height)}
+      onScroll={(event) => {
+        offsetY.set(event.offset.y)
+        viewportHeight.set(event.size.height)
+        contentHeight.set(event.contentSize.height)
+      }}
+      style={{
+        maxHeight: 256,
+        marginHorizontal: -8,
+        ...(mask() === undefined ? {} : { maskImage: mask() }),
+      }}
+    >
+      <View onLayout={(event) => contentHeight.set(event.bounds.size.height)} style={{ gap: 1, paddingHorizontal: 8 }}>
+        <Each of={props.files()} key={(file) => file.path}>
+          {(file) => <GitFileRow file={file} openable={props.openable} onOpen={() => props.onOpen(file().path)} />}
+        </Each>
+      </View>
+    </Scroll>
   )
 }
 
@@ -902,24 +1427,22 @@ function GitFileRow(props: {
       disabled={!props.openable}
       accessibilityLabel={props.openable ? `打开 ${path()} 的改动` : undefined}
       onPress={props.onOpen}
-      hoverStyle={props.openable ? { backgroundColor: token('menu-hover') } : undefined}
+      hoverStyle={props.openable ? { backgroundColor: token('cp-hover') } : undefined}
       style={{
-        minHeight: 32,
+        height: 32,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        paddingTop: 4,
-        paddingBottom: 4,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: token('radius-sm'),
       }}
     >
       <FileTypeMark name={path()} size={16} />
-      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 8, overflow: 'hidden' }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
         <Text
           style={{
-            flexShrink: 0,
-            maxWidth: 80,
+            flexShrink: 1,
+            minWidth: 0,
             fontSize: 14,
             lineHeight: 19.6,
             numberOfLines: 1,
@@ -933,19 +1456,19 @@ function GitFileRow(props: {
             style={{
               flexShrink: 1,
               minWidth: 0,
-              fontSize: 13,
-              lineHeight: 18.2,
+              fontSize: 14,
+              lineHeight: 19.6,
               numberOfLines: 1,
-              color: token('cp-ink-subtle'),
+              color: token('cp-placeholder'),
             }}
           >
             {directory()}
           </Text>
         )}
       </View>
-      <View style={{ flexShrink: 0, flexDirection: 'row', gap: 6 }}>
-        <Text style={addedStyle(13)}>+{props.file().added}</Text>
-        <Text style={removedStyle(13)}>-{props.file().removed}</Text>
+      <View style={{ flexShrink: 0, flexDirection: 'row', gap: 4 }}>
+        <Text style={addedStyle(12)}>+{props.file().added}</Text>
+        <Text style={removedStyle(12)}>−{props.file().removed}</Text>
       </View>
     </Pressable>
   )
@@ -956,13 +1479,13 @@ function SyncStat(props: { readonly status: () => StatusGitStatus | undefined })
   const upstream = () => props.status()?.upstream ?? null
   if (props.status() === undefined) return null
   return stat() === null ? (
-    <Text style={{ fontSize: 13, lineHeight: 18.2, color: token('cp-placeholder') }}>
+    <Text style={{ fontSize: 12, lineHeight: 16.8, color: token('cp-placeholder') }}>
       {upstream() === null ? '未设置上游' : '没有可比较的提交'}
     </Text>
   ) : (
     <>
-      <Text style={addedStyle(13)}>+{grouped(stat()?.added ?? 0)}</Text>
-      <Text style={removedStyle(13)}>-{grouped(stat()?.removed ?? 0)}</Text>
+      <Text style={addedStyle(12)}>+{grouped(stat()?.added ?? 0)}</Text>
+      <Text style={removedStyle(12)}>−{grouped(stat()?.removed ?? 0)}</Text>
     </>
   )
 }
@@ -1011,17 +1534,15 @@ function GitBranchRow(props: {
         <Pressable
           testID="git-card-branch"
           accessibilityLabel="切换分支"
-          hoverStyle={interactive ? { backgroundColor: token('menu-hover') } : undefined}
+          hoverStyle={interactive ? { backgroundColor: token('cp-hover') } : undefined}
           style={{
             width: '100%',
-            minHeight: 36,
+            height: 32,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 12,
-            paddingTop: 4,
-            paddingBottom: 4,
+            gap: 8,
             paddingHorizontal: 8,
-            borderRadius: 8,
+            borderRadius: token('radius-sm'),
           }}
         >
           <Icon name="GitBranch" size={16} color={token('cp-ink-subtle')} />
@@ -1190,7 +1711,14 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
   return (
     <View
       testID="git-commit-panel"
-      style={{ minWidth: 0, flexDirection: 'column', paddingTop: 14, paddingBottom: 8, paddingHorizontal: 16 }}
+      style={{
+        width: '100%',
+        minWidth: 0,
+        flexDirection: 'column',
+        paddingTop: 6,
+        paddingBottom: 4,
+        paddingHorizontal: 8,
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
@@ -1339,8 +1867,9 @@ function CommitActionRow(props: {
       onPress={() => {
         if (!props.disabled) props.onPress()
       }}
-      hoverStyle={props.disabled ? undefined : { backgroundColor: token('menu-hover') }}
+      hoverStyle={props.disabled ? undefined : { backgroundColor: token('cp-hover') }}
       style={{
+        boxSizing: 'border-box',
         minHeight: 36,
         flexDirection: 'row',
         alignItems: 'center',

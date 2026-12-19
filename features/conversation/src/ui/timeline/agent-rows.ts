@@ -80,6 +80,12 @@ export function agentRowsOf(
   return { ended, running }
 }
 
+export interface StatusChipTodo {
+  readonly kind: 'todo'
+  readonly done: number
+  readonly total: number
+}
+
 export interface StatusChipGit {
   readonly kind: 'git'
   readonly files: number
@@ -87,25 +93,15 @@ export interface StatusChipGit {
   readonly removed: number
 }
 
-export interface StatusChipTodos {
-  readonly kind: 'todos'
-  readonly done: number
-  readonly total: number
+export interface StatusChipActivity {
+  readonly kind: 'activity'
+  readonly runningAgents: readonly AgentRow[]
+  readonly runningTasks: readonly BackgroundTaskView[]
+  readonly endedAgents: readonly AgentRow[]
+  readonly endedTasks: readonly BackgroundTaskView[]
 }
 
-export interface StatusChipRunning {
-  readonly kind: 'running'
-  readonly agents: readonly AgentRow[]
-  readonly tasks: readonly BackgroundTaskView[]
-  readonly count: number
-}
-
-export interface StatusChipEnded {
-  readonly kind: 'ended'
-  readonly agents: readonly AgentRow[]
-}
-
-export type StatusChip = StatusChipGit | StatusChipTodos | StatusChipRunning | StatusChipEnded
+export type StatusChip = StatusChipTodo | StatusChipGit | StatusChipActivity
 
 export function statusChipsOf(input: {
   readonly git: StatusChipGit | undefined
@@ -118,7 +114,7 @@ export function statusChipsOf(input: {
 
   if (input.todos.length > 0) {
     chips.push({
-      kind: 'todos',
+      kind: 'todo',
       done: input.todos.filter((item) => item.status === 'done').length,
       total: input.todos.length,
     })
@@ -129,13 +125,15 @@ export function statusChipsOf(input: {
   }
 
   const runningTasks = input.backgroundTasks.filter((task) => task.status === 'running')
-  const count = input.runningAgents.length + runningTasks.length
-  if (count > 0) {
-    chips.push({ kind: 'running', agents: input.runningAgents, tasks: runningTasks, count })
-  }
-
-  if (input.endedAgents.length > 0) {
-    chips.push({ kind: 'ended', agents: input.endedAgents })
+  const endedTasks = input.backgroundTasks.filter((task) => task.status !== 'running')
+  if (input.runningAgents.length + runningTasks.length + input.endedAgents.length + endedTasks.length > 0) {
+    chips.push({
+      kind: 'activity',
+      runningAgents: input.runningAgents,
+      runningTasks,
+      endedAgents: input.endedAgents,
+      endedTasks,
+    })
   }
 
   return chips

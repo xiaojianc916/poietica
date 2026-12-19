@@ -1,7 +1,7 @@
 import { Icon, Pressable } from '@poietica/design-system'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui'
 import { effect, signal, Text, token, View } from 'nsh'
-import { Popover } from 'nsh/base'
+import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
   active: '进行中',
@@ -24,42 +24,38 @@ function goalSpan(seconds: number): string {
   return parts.join(' ')
 }
 
-export interface GoalStatusBarProps {
+export interface GoalStatusChipProps {
+  readonly shared: StatusCapsuleShared
   readonly goal: () => SessionGoalView | undefined
   readonly onPause: () => Promise<string | null>
   readonly onResume: () => Promise<string | null>
 }
 
-export function GoalStatusBar(props: GoalStatusBarProps) {
+export function GoalStatusChip(props: GoalStatusChipProps) {
   return (
-    <View style={{ paddingBottom: 8, flexDirection: 'row', justifyContent: 'center' }}>
-      <GoalStatusChip {...props} />
-    </View>
+    <If when={props.goal()}>
+      {(held) => <GoalCapsule shared={props.shared} goal={held} onPause={props.onPause} onResume={props.onResume} />}
+    </If>
   )
 }
 
-export function GoalStatusChip(props: GoalStatusBarProps) {
-  const visible = () => {
-    const goal = props.goal()
-    return goal !== undefined && goal.status !== 'complete'
-  }
-  return <If when={visible()}>{() => <GoalChip {...props} />}</If>
+interface GoalCapsuleProps {
+  readonly shared: StatusCapsuleShared
+  readonly goal: () => SessionGoalView
+  readonly onPause: () => Promise<string | null>
+  readonly onResume: () => Promise<string | null>
 }
 
-function GoalChip(props: GoalStatusBarProps) {
-  const open = signal(false)
-  const hovering = signal(false)
+function GoalCapsule(props: GoalCapsuleProps) {
   const pending = signal(false)
   const error = signal<string | null>(null)
   const now = signal(Date.now())
-  const natural = signal(0)
-  const available = signal(0)
   let errorTimer: ReturnType<typeof setTimeout> | undefined
 
   effect(() => {
     const goal = props.goal()
     now.set(Date.now())
-    if (goal?.status !== 'active') return undefined
+    if (goal.status !== 'active') return undefined
     const timer = setInterval(() => now.set(Date.now()), 1000)
     return () => clearInterval(timer)
   })
@@ -69,18 +65,16 @@ function GoalChip(props: GoalStatusBarProps) {
 
   const elapsedSeconds = (): number => {
     const goal = props.goal()
-    if (goal === undefined) return 0
     const base = Math.max(0, Math.floor(goal.wallClockMs / 1000))
     if (goal.status !== 'active') return base
     return base + Math.max(0, Math.floor((now() - goal.receivedAt) / 1000))
   }
   const elapsed = (): string => goalSpan(elapsedSeconds())
-  const secondary = (): string => {
+  const secondary = (): string | undefined => {
     const goal = props.goal()
-    if (goal === undefined) return ''
-    return goal.status === 'active' ? `已运行 ${elapsed()}` : STATUS_TEXT[goal.status]
+    if (goal.status === 'complete') return undefined
+    return goal.status === 'active' ? elapsed() : STATUS_TEXT[goal.status]
   }
-  const overflow = (): boolean => natural() > available() + 1
 
   const fail = (message: string): void => {
     error.set(message)
@@ -105,120 +99,66 @@ function GoalChip(props: GoalStatusBarProps) {
       .finally(() => pending.set(false))
   }
 
-  const chipBackground = (): string =>
-    open() || hovering() ? `color-mix(in srgb, ${token('input-surface')} 50%, transparent)` : token('input-surface')
-  const chipBorder = (): string => (open() || hovering() ? token('input-border-hover') : token('input-border'))
+  const goalIcon = () => {
+    const status = props.goal().status
+    return (
+      <Icon
+        name={status === 'complete' ? 'CircleCheckBig' : 'Goal'}
+        size={16}
+        color={status === 'complete' ? token('success') : token('cp-timeline-body-ink')}
+      />
+    )
+  }
+  const secondaryText = (): string => secondary() ?? ''
 
   return (
-    <Popover
-      open={open()}
-      onOpenChange={(event) => open.set(event.open)}
-      placement="top"
-      align="center"
-      offset={8}
-      margin={12}
-      popupClass="shadow-md dark:shadow-md-dark"
-      popupStyle={{
-        width: 320,
-        padding: 0,
-        borderWidth: 1,
-        borderColor: token('menu-border'),
-        borderRadius: 12,
-        backgroundColor: token('cp-goal-bar-surface'),
-        overflow: 'hidden',
-      }}
-      trigger={
-        <Pressable
-          testID="goal-chip"
-          accessibilityLabel={`目标：${props.goal()?.objective ?? ''}，${secondary()}`}
-          accessibilityState={{ expanded: open() }}
-          onMouseEnter={() => hovering.set(true)}
-          onMouseLeave={() => hovering.set(false)}
-          style={{
-            height: token('cp-control'),
-            maxWidth: 256,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            paddingLeft: 8,
-            paddingRight: 10,
-            borderWidth: 1,
-            borderColor: chipBorder(),
-            borderRadius: 999,
-            backgroundColor: chipBackground(),
-          }}
-        >
-          <Icon name="Goal" size={16} color={token('cp-timeline-body-ink')} />
-          <View
-            onLayout={(event) => available.set(event.bounds.size.width)}
-            style={{ position: 'relative', flexShrink: 1, minWidth: 0, overflow: 'hidden' }}
-          >
-            <Text
-              style={{
-                fontSize: 14,
-                lineHeight: 14,
-                numberOfLines: 1,
-                textOverflow: 'clip',
-                color: token('cp-timeline-body-ink'),
-                ...(overflow() ? { maskImage: 'linear-gradient(to right, black calc(100% - 1rem), transparent)' } : {}),
-              }}
-            >
-              {props.goal()?.objective ?? ''}
-            </Text>
-            <Text
-              onLayout={(event) => natural.set(event.bounds.size.width)}
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                width: 'max-content',
-                fontSize: 14,
-                lineHeight: 14,
-                numberOfLines: 1,
-                opacity: 0,
-                pointerEvents: 'none',
-              }}
-            >
-              {props.goal()?.objective ?? ''}
-            </Text>
-          </View>
-          <Text
-            style={{
-              flexShrink: 0,
-              fontSize: 12,
-              lineHeight: 12,
-              fontVariant: 'tabular-nums',
-              color: token('cp-ink-subtle'),
-            }}
-          >
-            {secondary()}
-          </Text>
-        </Pressable>
-      }
-    >
-      <GoalCard
-        goal={props.goal}
-        elapsed={elapsed}
-        pending={pending}
-        error={error}
-        onPause={() => run('pause')}
-        onResume={() => run('resume')}
-      />
-    </Popover>
+    <StatusCapsule
+      shared={props.shared}
+      id="goal"
+      testID="goal-chip"
+      icon={goalIcon}
+      label={() => props.goal().objective}
+      hasSecondary={() => secondary() !== undefined}
+      secondary={() => <Text style={goalSecondaryStyle()}>{secondaryText()}</Text>}
+      popup={() => (
+        <GoalCard
+          goal={props.goal}
+          elapsed={elapsed}
+          pending={pending}
+          error={error}
+          onPause={() => run('pause')}
+          onResume={() => run('resume')}
+        />
+      )}
+    />
   )
 }
 
+function goalSecondaryStyle(): {
+  fontSize: number
+  lineHeight: number
+  fontVariant: 'tabular-nums'
+  color: string
+} {
+  return {
+    fontSize: 12,
+    lineHeight: 14 * 1.625,
+    fontVariant: 'tabular-nums',
+    color: token('cp-ink-subtle'),
+  }
+}
+
 function GoalCard(props: {
-  readonly goal: () => SessionGoalView | undefined
+  readonly goal: () => SessionGoalView
   readonly elapsed: () => string
   readonly pending: () => boolean
   readonly error: () => string | null
   readonly onPause: () => void
   readonly onResume: () => void
 }) {
-  const status = (): SessionGoalStatus | undefined => props.goal()?.status
+  const status = (): SessionGoalStatus => props.goal().status
   return (
-    <View testID="goal-card" style={{ padding: 8, backgroundColor: token('cp-goal-bar-surface') }}>
+    <View testID="goal-card" style={{ width: '100%', minWidth: 0, backgroundColor: token('menu') }}>
       <Text
         testID="goal-card-objective"
         style={{
@@ -226,20 +166,21 @@ function GoalCard(props: {
           paddingHorizontal: 8,
           fontSize: 14,
           lineHeight: 21,
-          color: token('cp-goal-bar-primary'),
+          color: token('cp-timeline-body-ink'),
         }}
       >
-        {props.goal()?.objective ?? ''}
+        {props.goal().objective}
       </Text>
       <View
         style={{
+          boxSizing: 'border-box',
           minHeight: 32,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          padding: 8,
-          boxSizing: 'border-box',
+          paddingHorizontal: 8,
+          paddingVertical: 8,
         }}
       >
         <Text
@@ -248,7 +189,7 @@ function GoalCard(props: {
             fontSize: 12,
             lineHeight: 16.8,
             fontVariant: 'tabular-nums',
-            color: token('cp-goal-bar-tertiary'),
+            color: token('cp-ink-subtle'),
           }}
         >
           已运行 {props.elapsed()}
@@ -258,6 +199,9 @@ function GoalCard(props: {
         </If>
         <If when={status() === 'paused'}>
           <GoalActionButton disabled={props.pending()} kind="resume" onPress={props.onResume} />
+        </If>
+        <If when={status() === 'complete'}>
+          <Icon name="CircleCheckBig" size={16} color={token('success')} />
         </If>
       </View>
       <If when={props.error() !== null}>
@@ -284,21 +228,17 @@ function GoalActionButton(props: {
   readonly disabled: boolean
   readonly onPress: () => void
 }) {
-  const hovering = signal(false)
   const label = (): string => (props.kind === 'pause' ? '暂停' : '继续')
-  const ink = (): string =>
-    hovering() && !props.disabled ? token('cp-goal-bar-primary') : token('cp-goal-bar-secondary')
   return (
     <Pressable
       testID={`goal-action-${props.kind}`}
       focusable={!props.disabled}
       accessibilityLabel={label()}
       accessibilityState={{ disabled: props.disabled }}
+      hoverStyle={props.disabled ? undefined : { backgroundColor: token('cp-hover') }}
       onPress={() => {
         if (!props.disabled) props.onPress()
       }}
-      onMouseEnter={() => hovering.set(true)}
-      onMouseLeave={() => hovering.set(false)}
       style={{
         height: 24,
         flexShrink: 0,
@@ -308,12 +248,11 @@ function GoalActionButton(props: {
         gap: 4,
         paddingHorizontal: 8,
         borderRadius: token('radius-sm'),
-        backgroundColor: hovering() && !props.disabled ? token('cp-goal-bar-hover') : 'transparent',
-        opacity: props.disabled ? 0.4 : 1,
+        opacity: props.disabled ? 0.5 : 1,
       }}
     >
-      <Icon name={props.kind === 'pause' ? 'Pause' : 'Play'} size={14} color={ink()} />
-      <Text style={{ fontSize: 14, lineHeight: 14, color: ink() }}>{label()}</Text>
+      <Icon name={props.kind === 'pause' ? 'Pause' : 'Play'} size={14} color={token('cp-timeline-body-ink')} />
+      <Text style={{ fontSize: 14, lineHeight: 14, color: token('cp-timeline-body-ink') }}>{label()}</Text>
     </Pressable>
   )
 }

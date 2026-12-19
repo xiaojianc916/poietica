@@ -29,12 +29,14 @@ import {
   Circle,
   CircleAlert,
   CircleCheck,
+  CircleCheckBig,
   CircleDot,
   CircleDotDashed,
   CirclePause,
   CirclePlay,
   CircleQuestionMark,
   CircleSlash,
+  CircleStop,
   CircleX,
   Clock,
   Code,
@@ -152,6 +154,9 @@ import {
   ZoomOut,
 } from 'nsh-icon-lucide'
 
+const MONITOR_ACTIVITY_ICON =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='20' height='14' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4M5 10h3l2-4 3 8 2-4h4'/%3E%3C/svg%3E"
+
 export const ICONS = {
   Activity,
   AlarmClock,
@@ -183,12 +188,14 @@ export const ICONS = {
   Circle,
   CircleAlert,
   CircleCheck,
+  CircleCheckBig,
   CircleDot,
   CircleDotDashed,
   CirclePause,
   CirclePlay,
   CircleQuestionMark,
   CircleSlash,
+  CircleStop,
   CircleX,
   Clock,
   Code,
@@ -247,6 +254,7 @@ export const ICONS = {
   Minimize2,
   Minus,
   Monitor,
+  MonitorActivity: MONITOR_ACTIVITY_ICON,
   MoreHorizontal,
   MousePointerClick,
   PackageOpen,

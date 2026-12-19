@@ -7,23 +7,34 @@ const LABELS = { download: '下载', later: '稍后', install: '重启并安装'
 
 export function UpdateBanner(props: { readonly updates: UpdateController }) {
   const dismissed = signal<string | null>(null)
-  const notice = () => updateBannerNotice(props.updates.state(), dismissed())
+  const entries = () => {
+    const notice = updateBannerNotice(props.updates.state(), dismissed())
+    if (notice === null) return []
+    const phase = props.updates.state().phase
+    return [{ key: `${notice.version}:${phase}:${notice.tone ?? 'none'}`, notice }]
+  }
 
   return (
-    <If when={notice()}>
-      {(current) => (
+    <Each of={entries()} key={(entry) => entry.key}>
+      {(entry) => (
         <Banner
-          text={() => current().text}
-          tone={() => current().tone}
-          icon={() => (current().spinning === true ? 'LoaderCircle' : undefined)}
-          holdMs={() => (current().persistent === true ? null : undefined)}
-          progress={() => current().progress}
+          text={() => entry().notice.text}
+          tone={() => {
+            const tone = entry().notice.tone
+            return tone === 'success' || tone === 'error' ? tone : undefined
+          }}
+          icon={() => (entry().notice.spinning === true ? 'LoaderCircle' : undefined)}
+          holdMs={() => (entry().notice.persistent === true ? null : undefined)}
+          progress={() => {
+            const progress = entry().notice.progress
+            return progress === undefined ? undefined : Math.round(progress * 100)
+          }}
           actions={() =>
-            current().actions.map((action) => ({
+            entry().notice.actions.map((action) => ({
               label: LABELS[action],
               onClick: () => {
                 if (action === 'later') {
-                  dismissed.set(current().version)
+                  dismissed.set(entry().notice.version)
                   return
                 }
                 if (action === 'download') {
@@ -39,11 +50,12 @@ export function UpdateBanner(props: { readonly updates: UpdateController }) {
             }))
           }
           onDone={() => {
-            if (current().tone === 'success' && current().version === '') props.updates.clearLatest()
-            else dismissed.set(current().version)
+            const notice = entry().notice
+            if (notice.tone === 'success' && notice.version === '') props.updates.clearLatest()
+            else dismissed.set(notice.version)
           }}
         />
       )}
-    </If>
+    </Each>
   )
 }

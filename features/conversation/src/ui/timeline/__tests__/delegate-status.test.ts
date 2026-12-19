@@ -89,7 +89,7 @@ describe('状态条行与胶囊', () => {
     expect(out.running[0]?.type).toBe('Scout')
   })
 
-  test('胶囊顺序：待办 → Git（干净仓库不挂）→ 运行中 → 已结束', () => {
+  test('胶囊顺序：待办 → Git（干净仓库不挂）→ 活动（运行与结束合并）', () => {
     const chips = statusChipsOf({
       git: { kind: 'git', files: 2, added: 12, removed: 4 },
       todos: [{ status: 'done' }, { status: 'pending' }],
@@ -100,10 +100,13 @@ describe('状态条行与胶囊', () => {
         { taskId: 'bg-2', description: '旧的', status: 'completed' },
       ],
     })
-    expect(chips.map((chip) => chip.kind)).toEqual(['todos', 'git', 'running', 'ended'])
-    expect(chips[0]).toEqual({ kind: 'todos', done: 1, total: 2 })
-    const running = chips[2]
-    expect(running?.kind === 'running' ? running.count : 0).toBe(2)
+    expect(chips.map((chip) => chip.kind)).toEqual(['todo', 'git', 'activity'])
+    expect(chips[0]).toEqual({ kind: 'todo', done: 1, total: 2 })
+    const activity = chips[2]
+    expect(activity?.kind === 'activity' ? activity.runningAgents.length : 0).toBe(1)
+    expect(activity?.kind === 'activity' ? activity.runningTasks.length : 0).toBe(1)
+    expect(activity?.kind === 'activity' ? activity.endedAgents.length : 0).toBe(1)
+    expect(activity?.kind === 'activity' ? activity.endedTasks.length : 0).toBe(1)
     expect(
       statusChipsOf({
         git: { kind: 'git', files: 0, added: 0, removed: 0 },
