@@ -10,6 +10,7 @@ import {
   StarterKit,
 } from 'nsh/base'
 import {
+  CHIP_KIND_FILE,
   CHIP_KIND_MCP,
   CHIP_KIND_SKILL,
   chipAttrs,
@@ -32,8 +33,20 @@ export function insertPromptChip(editor: RichEditorSession, kind: PromptChipKind
   return editor.insertContent([chip, space], 'json')
 }
 
+function chipKindOfProps(props: RichNodeViewProps): PromptChipKind {
+  const kind = props.node.attrs.kind
+  if (kind === CHIP_KIND_MCP || kind === CHIP_KIND_FILE) return kind
+  return CHIP_KIND_SKILL
+}
+
+function chipIconOf(kind: PromptChipKind): 'Layers' | 'FileText' | 'Zap' {
+  if (kind === CHIP_KIND_MCP) return 'Layers'
+  if (kind === CHIP_KIND_FILE) return 'FileText'
+  return 'Zap'
+}
+
 function PromptChipView(props: RichNodeViewProps) {
-  const kind = (): PromptChipKind => (props.node.attrs.kind === CHIP_KIND_MCP ? CHIP_KIND_MCP : CHIP_KIND_SKILL)
+  const kind = (): PromptChipKind => chipKindOfProps(props)
   const name = (): string => {
     const value = props.node.attrs.name
     return typeof value === 'string' ? value : ''
@@ -59,7 +72,7 @@ function PromptChipView(props: RichNodeViewProps) {
         transitionTimingFunction: MOTION_EASE,
       }}
     >
-      <Icon name={kind() === CHIP_KIND_MCP ? 'Layers' : 'Zap'} color={token('cp-chip-ink')} size={14} />
+      <Icon name={chipIconOf(kind())} color={token('cp-chip-ink')} size={14} />
       <Text
         style={{
           maxWidth: LABEL_MAX_WIDTH,

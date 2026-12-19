@@ -1,8 +1,9 @@
 export const PROMPT_CHIP_NODE = 'promptChip'
 export const CHIP_KIND_SKILL = 'skill'
 export const CHIP_KIND_MCP = 'mcp'
+export const CHIP_KIND_FILE = 'file'
 
-export type PromptChipKind = typeof CHIP_KIND_SKILL | typeof CHIP_KIND_MCP
+export type PromptChipKind = typeof CHIP_KIND_SKILL | typeof CHIP_KIND_MCP | typeof CHIP_KIND_FILE
 
 export interface PromptDocNode {
   readonly type?: string
@@ -15,6 +16,7 @@ export interface ComposerDraftRead {
   readonly text: string
   readonly skills: readonly string[]
   readonly mcp: readonly string[]
+  readonly files: readonly string[]
 }
 
 export function chipAttrs(kind: PromptChipKind, id: string, name: string): Record<string, unknown> {
@@ -34,7 +36,7 @@ function chipNameOf(node: PromptDocNode): string | undefined {
 function chipKindOf(node: PromptDocNode): PromptChipKind | undefined {
   if (node.type !== PROMPT_CHIP_NODE) return undefined
   const kind = node.attrs?.kind
-  if (kind === CHIP_KIND_SKILL || kind === CHIP_KIND_MCP) return kind
+  if (kind === CHIP_KIND_SKILL || kind === CHIP_KIND_MCP || kind === CHIP_KIND_FILE) return kind
   return undefined
 }
 
@@ -51,29 +53,41 @@ function inlineText(node: PromptDocNode): string {
     const id = typeof node.attrs?.id === 'string' ? node.attrs.id : ''
     return `@mcp:${id}`
   }
-  if (kind === CHIP_KIND_SKILL) return ''
+  if (kind === CHIP_KIND_SKILL || kind === CHIP_KIND_FILE) return ''
   return (node.content ?? []).map(inlineText).join('')
 }
 
-function collectChips(node: PromptDocNode, skills: Map<string, string>, mcp: Map<string, string>): void {
-  const kind = chipKindOf(node)
+interface ChipBuckets {
+  readonly skill: Set<string>
+  readonly mcp: Set<string>
+  readonly file: Set<string>
+}
+
+function chipKeyOf(kind: PromptChipKind, node: PromptDocNode): string | undefined {
+  const id = typeof node.attrs?.id === 'string' ? node.attrs.id : undefined
   const name = chipNameOf(node)
-  if (kind === CHIP_KIND_SKILL && name !== undefined) {
-    if (!skills.has(name)) skills.set(name, name)
-  } else if (kind === CHIP_KIND_MCP) {
-    const id = typeof node.attrs?.id === 'string' ? node.attrs.id : name
-    if (id !== undefined && !mcp.has(id)) mcp.set(id, name ?? id)
-  }
-  for (const child of node.content ?? []) collectChips(child, skills, mcp)
+  if (kind === CHIP_KIND_SKILL) return name
+  return id ?? name
+}
+
+function addChip(node: PromptDocNode, buckets: ChipBuckets): void {
+  const kind = chipKindOf(node)
+  if (kind === undefined) return
+  const key = chipKeyOf(kind, node)
+  if (key !== undefined) buckets[kind].add(key)
+}
+
+function collectChips(node: PromptDocNode, buckets: ChipBuckets): void {
+  addChip(node, buckets)
+  for (const child of node.content ?? []) collectChips(child, buckets)
 }
 
 export function readComposerDoc(doc: PromptDocNode): ComposerDraftRead {
   const blocks = doc.content ?? []
-  const skills = new Map<string, string>()
-  const mcp = new Map<string, string>()
-  collectChips(doc, skills, mcp)
+  const buckets: ChipBuckets = { skill: new Set(), mcp: new Set(), file: new Set() }
+  collectChips(doc, buckets)
   const text = blocks.map(inlineText).join('\n\n')
-  return { text, skills: [...skills.keys()], mcp: [...mcp.keys()] }
+  return { text, skills: [...buckets.skill], mcp: [...buckets.mcp], files: [...buckets.file] }
 }
 
 export function readComposerDraft(editor: { getJSON(): PromptDocNode }): ComposerDraftRead {

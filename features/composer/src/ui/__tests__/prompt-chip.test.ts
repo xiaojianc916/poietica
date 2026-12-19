@@ -5,7 +5,7 @@ function text(value: string): PromptDocNode {
   return { type: 'text', text: value }
 }
 
-function chip(kind: 'skill' | 'mcp', name: string): PromptDocNode {
+function chip(kind: 'skill' | 'mcp' | 'file', name: string): PromptDocNode {
   return { type: 'promptChip', attrs: { kind, id: name, name, text: kind === 'mcp' ? `@mcp:${name}` : '' } }
 }
 
@@ -23,6 +23,7 @@ describe('输入卡草稿投影', () => {
       text: ' review this @mcp:github',
       skills: ['code-review'],
       mcp: ['github'],
+      files: [],
     })
   })
 
@@ -44,7 +45,22 @@ describe('输入卡草稿投影', () => {
       text: '第一段\n第二行\n\n下一段 @mcp:github',
       skills: ['code-review'],
       mcp: ['github'],
+      files: [],
     })
+  })
+
+  test('文件记号进 files、正文不留字', () => {
+    const doc: PromptDocNode = {
+      type: 'doc',
+      content: [para(chip('file', 'report.txt'), text(' 看一下 '), chip('skill', 'code-review'))],
+    }
+    expect(readComposerDoc(doc)).toEqual({
+      text: ' 看一下 ',
+      skills: ['code-review'],
+      mcp: [],
+      files: ['report.txt'],
+    })
+    expect(hasPromptChip(doc, 'file', 'report.txt')).toBe(true)
   })
 
   test('去重判据按类型与 id：同一名字的技能和 MCP 互不冲突', () => {

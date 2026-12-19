@@ -98,11 +98,15 @@ export function Composer(props: ComposerProps) {
   const controls = (): readonly SessionConfigControl[] => props.controls?.() ?? NO_CONTROLS
   const pending = (): boolean => props.controlsPending?.() === true
   const attachments = (): readonly ComposerAttachment[] => props.attachments?.() ?? []
+  const imageAttachments = (): readonly ComposerAttachment[] =>
+    attachments().filter((attachment) => attachment.kind === 'image')
   let navPlugin: RichEditorPlugin
   let lastSlashKey: string | null = null
+  let lastSyncedRevision = -1
 
   const syncDraft = (): ComposerDraftRead => {
     const draft = readComposerDraft(editor)
+    lastSyncedRevision = editor.revision
     hasText.set(draft.text.trim().length > 0)
     draftText.set(draft.text)
     refreshSlashState()
@@ -117,6 +121,7 @@ export function Composer(props: ComposerProps) {
     const text = draft.text.trim()
     if (text === '' && attachments().length === 0) return
     editor.setContent('', 'text')
+    lastSyncedRevision = editor.revision
     hasText.set(false)
     draftText.set('')
     refreshSlashState()
@@ -146,10 +151,49 @@ export function Composer(props: ComposerProps) {
     ],
   })
   plugin.capturing = true
-  editor.on('update', () => {
-    syncDraft()
-  })
+  editor.on('update', handleEditorUpdate)
+  restoreInitialFileChips()
   refreshSlashState()
+
+  function handleEditorUpdate(): void {
+    if (editor.revision === lastSyncedRevision) return
+    const draft = syncDraft()
+    reconcileFileAttachments(draft)
+  }
+
+  function restoreInitialFileChips(): void {
+    if (!editor.isFocused) editor.run(focusCommand('end'))
+    if (insertMissingFileChips()) syncDraft()
+  }
+
+  function syncNewFileChips(): void {
+    if (!attachments().some((attachment) => attachment.kind === 'file')) return
+    if (!editor.isFocused) editor.run(focusCommand('end'))
+    if (insertMissingFileChips()) lastSyncedRevision = editor.revision
+  }
+
+  function insertMissingFileChips(): boolean {
+    let inserted = false
+    for (const attachment of attachments()) {
+      if (attachment.kind !== 'file') continue
+      if (insertPromptChip(editor, 'file', attachment.id, attachment.name)) inserted = true
+    }
+    return inserted
+  }
+
+  function resetEditorContent(content: string): void {
+    editor.setContent(content, 'text')
+    editor.run(focusCommand('end'))
+    syncDraft()
+    if (insertMissingFileChips()) lastSyncedRevision = editor.revision
+  }
+
+  function reconcileFileAttachments(draft: ComposerDraftRead): void {
+    for (const attachment of attachments()) {
+      if (attachment.kind !== 'file') continue
+      if (!draft.files.includes(attachment.id)) props.onRemoveAttachment?.(attachment.id)
+    }
+  }
 
   let handledSlashCommands: readonly ComposerCommand[] | null = null
   effect(() => {
@@ -164,8 +208,7 @@ export function Composer(props: ComposerProps) {
     const revision = props.draftRevision?.() ?? 0
     if (revision === handledDraftRevision) return
     handledDraftRevision = revision
-    editor.setContent(props.draft ?? '', 'text')
-    syncDraft()
+    resetEditorContent(props.draft ?? '')
   })
 
   let handledFocus = 0
@@ -184,8 +227,12 @@ export function Composer(props: ComposerProps) {
     const first = mountedThread === undefined
     mountedThread = thread
     if (first) return
-    editor.setContent(props.draft ?? '', 'text')
-    syncDraft()
+    resetEditorContent(props.draft ?? '')
+  })
+
+  effect(() => {
+    attachments()
+    syncNewFileChips()
   })
 
   const active = () =>
@@ -296,8 +343,7 @@ export function Composer(props: ComposerProps) {
   }
 
   function placeDraft(text: string): void {
-    editor.setContent(text, 'text')
-    syncDraft()
+    resetEditorContent(text)
     editor.run(focusCommand('end'))
   }
 
@@ -407,12 +453,12 @@ export function Composer(props: ComposerProps) {
           overflow: 'hidden',
         }}
       >
-        {attachments().length === 0 ? null : (
+        {imageAttachments().length === 0 ? null : (
           <View
             testID="composer-attachments"
             style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingTop: 8 }}
           >
-            {attachments().map((attachment) => (
+            {imageAttachments().map((attachment) => (
               <View
                 testID={`composer-attachment-${attachment.id}`}
                 style={{
@@ -427,7 +473,7 @@ export function Composer(props: ComposerProps) {
                   backgroundColor: token('cp-hover'),
                 }}
               >
-                {attachment.kind === 'image' && attachment.previewData !== undefined ? (
+                {attachment.previewData !== undefined ? (
                   <Button
                     variant="ghost"
                     testID={`composer-attachment-preview-${attachment.id}`}
@@ -439,11 +485,7 @@ export function Composer(props: ComposerProps) {
                     <Image src={attachment.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
                   </Button>
                 ) : (
-                  <Icon
-                    name={attachment.kind === 'image' ? 'Image' : 'Paperclip'}
-                    color={token('cp-ink-muted')}
-                    size={12}
-                  />
+                  <Icon name="Image" color={token('cp-ink-muted')} size={12} />
                 )}
                 <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-ink'), maxWidth: 160, numberOfLines: 1 }}>
                   {attachment.name}
