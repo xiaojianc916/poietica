@@ -11,7 +11,13 @@ export {
   type WorkBuddyProxyAccounts,
   type WorkBuddyProxyOptions,
 } from './proxy'
-export { createSession, listModels, startBrowserSignIn } from './session'
+export {
+  createSession,
+  listModelCatalogue,
+  listModels,
+  startBrowserSignIn,
+  type WorkBuddyModelCatalogue,
+} from './session'
 export type {
   WorkBuddyAuthType,
   WorkBuddyCheckin,

@@ -46,6 +46,15 @@ interface Harness {
 interface SeedOptions {
   readonly clock?: () => number
   readonly providers?: { id: string; name: string; custom: boolean }[]
+  readonly registryModels?: readonly {
+    readonly provider: string
+    readonly id: string
+    readonly name: string
+    readonly enabled: boolean
+    readonly contextWindow: number | null
+    readonly reasoning: boolean
+    readonly vision: boolean
+  }[]
   readonly settings?: Record<string, string>
 }
 
@@ -109,6 +118,7 @@ function seed(
   const written: Harness['providers'][number][] = []
   let catalog = options.providers ?? []
   const models = {
+    models: async () => options.registryModels ?? [],
     providers: async () => catalog,
     upsertCustomProvider: async (def: Harness['providers'][number]) => {
       written.push(def)
@@ -313,6 +323,49 @@ describe('WorkBuddy 反代与模型目录', () => {
       h.close()
     } finally {
       stub.restore()
+    }
+  })
+
+  test('启动先用已落盘的服务商模型清单，在线目录失败也不退回静态默认表', async () => {
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async () =>
+      Response.json({ code: 500, msg: 'boom' }, { status: 500 })) as unknown as typeof fetch
+    const h = seed(
+      {},
+      {},
+      {
+        providers: [{ id: 'workbuddy', name: 'workbuddy', custom: true }],
+        settings: { provider_registered: '1' },
+        registryModels: [
+          {
+            provider: 'workbuddy',
+            id: 'fast-model',
+            name: '快速',
+            enabled: true,
+            contextWindow: 300000,
+            reasoning: true,
+            vision: true,
+          },
+          {
+            provider: 'workbuddy',
+            id: 'balanced-model',
+            name: '均衡',
+            enabled: true,
+            contextWindow: 300000,
+            reasoning: true,
+            vision: true,
+          },
+        ],
+      },
+    )
+    try {
+      await h.service.start()
+      await settle()
+      expect(h.providers.at(-1)?.models?.map((model) => model.id)).toEqual(['fast-model', 'balanced-model'])
+      expect(h.repository.settings().provider_registered).toBe('1')
+    } finally {
+      globalThis.fetch = realFetch
+      h.close()
     }
   })
 

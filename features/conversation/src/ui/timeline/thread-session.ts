@@ -590,6 +590,9 @@ export class ThreadSession {
         if (changed.threadId !== this.threadId || changed.usage === undefined) return
         this.usage.set(sessionUsageOf(changed.usage))
       }),
+      core.on('models.changed', () => {
+        if (this.agentId === 'main') void this.#refreshControls()
+      }),
       core.on('commands.changed', (params) => {
         const changed = params as { threadId?: string }
         if (changed.threadId === this.threadId) void this.#refreshCommands()

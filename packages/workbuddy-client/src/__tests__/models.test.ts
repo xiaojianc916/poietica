@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { listModels } from '../session'
+import { listModelCatalogue, listModels } from '../session'
 import type { WorkBuddyCredentials } from '../types'
 
 const CREDENTIALS: WorkBuddyCredentials = {
@@ -110,6 +110,28 @@ describe('WorkBuddy 模型目录', () => {
       expect(models.map((model) => model.id)).toContain('deepseek-v4.1-flash')
     } finally {
       stub.restore()
+    }
+  })
+
+  test('实时目录与静态回退可区分', async () => {
+    const ok = stubFetch({
+      code: 0,
+      data: { agents: [{ name: 'cli', models: ['fast-model'] }], models: [{ id: 'fast-model', name: '快速' }] },
+    })
+    try {
+      const live = await listModelCatalogue(CREDENTIALS)
+      expect(live.live).toBe(true)
+      expect(live.models.map((model) => model.id)).toEqual(['fast-model'])
+    } finally {
+      ok.restore()
+    }
+    const bad = stubFetch(() => Response.json({ code: 500, msg: 'boom' }, { status: 500 }))
+    try {
+      const fallback = await listModelCatalogue(CREDENTIALS)
+      expect(fallback.live).toBe(false)
+      expect(fallback.models.map((model) => model.id)).toContain('deepseek-v4.1-flash')
+    } finally {
+      bad.restore()
     }
   })
 

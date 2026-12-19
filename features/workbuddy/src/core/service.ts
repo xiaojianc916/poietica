@@ -6,7 +6,7 @@ import {
   type WorkBuddyUsage as ClientUsage,
   configureWorkBuddyState,
   createSession,
-  listModels,
+  listModelCatalogue,
   randomProxySecret,
   startBrowserSignIn,
   startWorkBuddyProxy,
@@ -441,13 +441,38 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     return null
   }
 
+  async function providerModelsFromRegistry(): Promise<readonly WorkBuddyModel[]> {
+    try {
+      const rows = await models.models()
+      return rows
+        .filter((row) => row.provider === PROVIDER_ID)
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          contextWindow: row.contextWindow,
+          reasoning: row.reasoning,
+          vision: row.vision,
+          api: 'chat',
+        }))
+    } catch {
+      return []
+    }
+  }
+
+  async function seedCatalogue(): Promise<void> {
+    if (modelsCache !== null) return
+    const persisted = await providerModelsFromRegistry()
+    modelsCache = persisted.length > 0 ? persisted : (await listModelCatalogue()).models
+  }
+
   async function loadCatalogue(): Promise<void> {
     const account = catalogueAccount()
     try {
-      modelsCache = await listModels(account ?? undefined)
+      const catalogue = await listModelCatalogue(account ?? undefined)
+      if (catalogue.live || modelsCache === null) modelsCache = catalogue.models
     } catch (cause) {
       logger.warn('读取 WorkBuddy 模型目录失败', { error: errorMessageOf(cause) })
-      if (modelsCache === null) modelsCache = await listModels()
+      if (modelsCache === null) modelsCache = (await listModelCatalogue()).models
     }
   }
 
@@ -599,7 +624,6 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
       },
       onModelOffline: (model) => {
         logger.warn('WorkBuddy 模型已下线', { model })
-        modelsCache = null
         void loadCatalogue()
           .then(async () => {
             if (proxy !== null) await writeProvider(false)
@@ -915,7 +939,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
       if (enabled && repository.list().length > 0) {
         try {
           const fastStarted = Date.now()
-          if (modelsCache === null) modelsCache = await listModels()
+          await seedCatalogue()
           const afterList = Date.now()
           await startServer()
           const afterServer = Date.now()

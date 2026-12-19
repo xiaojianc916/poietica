@@ -192,23 +192,39 @@ function liveOf(items: readonly ModelItem[], fallback: readonly WorkBuddyModel[]
   })
 }
 
-export async function listModels(auth?: WorkBuddyCredentials): Promise<readonly WorkBuddyModel[]> {
+const LIVE_PROBE = '__workbuddy_live_probe__'
+
+export interface WorkBuddyModelCatalogue {
+  readonly models: readonly WorkBuddyModel[]
+  readonly live: boolean
+}
+
+export async function listModelCatalogue(auth?: WorkBuddyCredentials): Promise<WorkBuddyModelCatalogue> {
   const plugin = await pluginFor({})
   const config: PluginConfig = {}
   await plugin.config(config)
   const models: Record<string, ModelConfigShape> = config.provider?.workbuddy?.models ?? {}
   const declared = Object.entries(models).map(([id, model]) => modelOf(id, model))
-  if (auth === undefined) return declared
-  let live: Record<string, unknown>
+  if (auth === undefined) return { models: declared, live: false }
+  const configured = config.provider?.workbuddy
+  if (configured === undefined) return { models: declared, live: false }
+  let live: Record<string, unknown> | undefined
   try {
-    live = (await plugin.provider.models({}, { auth: vendorAuthOf(auth) })) as Record<string, unknown>
+    live = (await plugin.provider.models(
+      { ...configured, models: { [LIVE_PROBE]: { name: LIVE_PROBE } } },
+      { auth: vendorAuthOf(auth) },
+    )) as Record<string, unknown>
   } catch {
-    return declared
+    return { models: declared, live: false }
   }
-  if (!isRecord(live)) return declared
+  if (!isRecord(live) || LIVE_PROBE in live) return { models: declared, live: false }
   const items: ModelItem[] = Object.entries(live).map(([id, info]) => itemOf(info, id) ?? { id })
-  if (items.length === 0) return declared
-  return liveOf(items, declared)
+  if (items.length === 0) return { models: declared, live: false }
+  return { models: liveOf(items, declared), live: true }
+}
+
+export async function listModels(auth?: WorkBuddyCredentials): Promise<readonly WorkBuddyModel[]> {
+  return (await listModelCatalogue(auth)).models
 }
 
 export async function createSession(
