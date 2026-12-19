@@ -606,7 +606,7 @@ describe('WorkBuddy 会话黏号', () => {
     expiredOptions.onAccountAnswered?.('a1', 'conv-1')
     expired.repository.updateUsage('a1', 'Free plan', usageJsonOf('2026-11-20T00:00:00.000Z'), NOW, NOW)
     expired.repository.setStatus('a1', 'expired', 'WorkBuddy 拒绝了这次登录，请重新登录', NOW)
-    expect((await expiredOptions.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a2', 'a1'])
+    expect((await expiredOptions.accounts('conv-1')).accounts.map((account) => account.id)).toEqual(['a2'])
     expired.close()
   })
 })
@@ -788,5 +788,68 @@ describe('WorkBuddy 签到日期口径', () => {
     await h.service.checkin('a1')
     expect(h.repository.get('a1')?.checkin?.day).toBe('2026-11-03')
     h.close()
+  })
+})
+
+describe('WorkBuddy 账号身份归并（0.2.56）', () => {
+  function loginReply(pathname: string, who: Record<string, unknown>): Response {
+    if (pathname === '/v2/plugin/auth/state') {
+      return Response.json({ code: 0, data: { state: 'st', authUrl: 'https://copilot.tencent.com/login' } })
+    }
+    if (pathname === '/v2/plugin/auth/token') {
+      return Response.json({
+        code: 0,
+        data: { accessToken: 'access-new', refreshToken: 'refresh-new', expiresIn: 3600 },
+      })
+    }
+    if (pathname === '/v2/plugin/login/account') return Response.json({ code: 0, data: who })
+    return Response.json({ code: 0, data: {} })
+  }
+
+  function loginStub(who: Record<string, unknown>): () => void {
+    const real = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+      return loginReply(url.pathname, who)
+    }) as typeof fetch
+    return () => {
+      globalThis.fetch = real
+    }
+  }
+
+  async function waitLabel(h: ReturnType<typeof seed>, label: string): Promise<void> {
+    const deadline = Date.now() + 1000
+    while (Date.now() < deadline) {
+      if (h.repository.list().some((record) => record.label === label)) return
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+  }
+
+  test('同一 uid 与企业下昵称改了也归到原账号，不新增一行', async () => {
+    const h = seed()
+    const restore = loginStub({ uid: 'u1', nickname: '新昵称' })
+    try {
+      await h.service.startBrowserLogin(null)
+      await waitLabel(h, '新昵称')
+      expect(h.repository.list()).toHaveLength(1)
+      expect(h.repository.get('a1')?.label).toBe('新昵称')
+    } finally {
+      restore()
+      h.close()
+    }
+  })
+
+  test('同一 uid 但企业不同：分开成另一个账号', async () => {
+    const h = seed()
+    const restore = loginStub({ uid: 'u1', nickname: '新昵称', enterpriseId: 'ent-1', enterpriseName: 'East' })
+    try {
+      await h.service.startBrowserLogin(null)
+      await waitLabel(h, '新昵称 · East')
+      expect(h.repository.list()).toHaveLength(2)
+      expect(h.repository.get('a1')?.label).toBe('稻黄草')
+    } finally {
+      restore()
+      h.close()
+    }
   })
 })

@@ -1,4 +1,5 @@
 export { WorkBuddyClientError, type WorkBuddyClientErrorCode } from './errors'
+export { configureWorkBuddyState, type WorkBuddyClientState } from './plugin/workbuddy'
 export {
   createWorkBuddyProxyHandler,
   randomProxySecret,

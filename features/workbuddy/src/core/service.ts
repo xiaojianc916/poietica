@@ -4,6 +4,7 @@ import type { CustomProviderDef, ModelsPort } from '@poietica/runtime-protocol'
 import {
   type WorkBuddyCheckin as ClientCheckin,
   type WorkBuddyUsage as ClientUsage,
+  configureWorkBuddyState,
   createSession,
   listModels,
   randomProxySecret,
@@ -83,6 +84,7 @@ export interface WorkBuddyService {
 
 interface LoginAttempt {
   readonly accountId: string | null
+  readonly controller: AbortController
   cancelled: boolean
 }
 
@@ -213,6 +215,10 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
   const startProxy = deps.startProxy ?? startWorkBuddyProxy
   const openSession = deps.openSession ?? createSession
   const saved = repository.settings()
+  configureWorkBuddyState({
+    load: () => repository.settings().client_state ?? null,
+    save: (json) => repository.setSetting('client_state', json),
+  })
   let enabled = saved[SETTING_ENABLED] !== '0'
   let autoCheckin = saved[SETTING_AUTO_CHECKIN] !== '0'
   let preferredId =
@@ -326,7 +332,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
         noteAnswered(record.id)
       },
       onLog(entry) {
-        logger.warn('WorkBuddy 续期结果没能落库', { account: record.id, level: entry.level, message: entry.message })
+        logger.warn(entry.message, { account: record.id, level: entry.level })
       },
     })
     sessions.set(record.id, created)
@@ -393,7 +399,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
 
   async function proxyAccounts(session: string | undefined): Promise<WorkBuddyProxyAccounts> {
     const at = now()
-    const records = orderedRecords(at)
+    const records = orderedRecords(at).filter((record) => record.status !== 'expired')
     const usable = records.filter((record) => record.restUntil <= at)
     const resting = records.filter((record) => record.restUntil > at)
     const handed = await handedAccounts(usable, stuckRecord(session, at), at)
@@ -528,7 +534,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     if (failure.kind === 'restricted') return atLeast(REST_RESTRICTED_MS)
     if (failure.kind === 'exhausted') return atLeast(REST_EXHAUSTED_MS)
     if (failure.kind === 'unknown') return unknownRestMs(accountId, at)
-    if (failure.kind === 'model_state') return null
+    if (failure.kind === 'model_state' || failure.kind === 'model_offline') return null
     if (named !== null) return named
     return rateLimitRestMs(accountId, at)
   }
@@ -540,6 +546,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     rate_limit: '请求太密，先缓一缓',
     unknown: '上游这次没答上来，先跳过它',
     model_state: '这个模型此刻在模型侧不可用，换一个账号试',
+    model_offline: '这个模型已经下线，换一个账号试',
   }
 
   function noteAccountFailure(accountId: string, failure: AccountFailure): void {
@@ -589,6 +596,15 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
         repository.clearRest(accountId, at)
         repository.setStatus(accountId, 'ok', null, at)
         changed()
+      },
+      onModelOffline: (model) => {
+        logger.warn('WorkBuddy 模型已下线', { model })
+        modelsCache = null
+        void loadCatalogue()
+          .then(async () => {
+            if (proxy !== null) await writeProvider(false)
+          })
+          .catch((cause) => logger.warn('WorkBuddy 模型目录刷新失败', { error: errorMessageOf(cause) }))
       },
       log: (message, data) => logger.warn(message, data),
     })
@@ -698,6 +714,21 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     repository.setSetting(SETTING_PREFERRED, accountId)
   }
 
+  function findSameAccount(credentials: WorkBuddyCredentials, label: string): AccountRecord | null {
+    if (credentials.uid === '') return null
+    const own = credentials.type === 'oauth' && !credentials.uid.startsWith('anonymous_')
+    if (own) {
+      const mine = credentials.enterpriseId.trim()
+      const matches = repository
+        .list()
+        .filter((record) => record.authType === 'oauth' && record.uid === credentials.uid)
+      const exact = matches.find((record) => record.enterpriseId.trim() === mine)
+      if (exact !== undefined) return exact
+      if (matches.some((record) => record.enterpriseId.trim() !== mine)) return null
+    }
+    return repository.findByIdentity(credentials.uid, label)
+  }
+
   function upsertAccount(credentials: WorkBuddyCredentials, accountId: string | null): string {
     const at = now()
     const label =
@@ -706,7 +737,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
       accountId === null
         ? credentials.uid === ''
           ? null
-          : repository.findByIdentity(credentials.uid, label)
+          : findSameAccount(credentials, label)
         : repository.get(accountId)
     if (existing !== null) {
       repository.updateAuth(existing.id, authPatchOf(credentials), at)
@@ -835,7 +866,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
     const at = now()
     const day = localDay(at)
     for (const record of repository.list()) {
-      if (record.authType !== 'oauth' || !checkinDue(record, day, at)) continue
+      if (record.authType !== 'oauth' || record.status === 'expired' || !checkinDue(record, day, at)) continue
       try {
         await checkinRecord(record, false)
       } catch {}
@@ -843,6 +874,7 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
   }
 
   async function refreshAccountUsage(record: AccountRecord): Promise<void> {
+    if (record.status === 'expired') return
     try {
       const at = now()
       const usage = await (await sessionFor(record)).usage()
@@ -929,16 +961,17 @@ export function createWorkBuddyService(deps: WorkBuddyServiceDeps): WorkBuddySer
         throw appErrorOf(cause, { code: workbuddyErrors.login_failed, message: 'WorkBuddy 登录失败，请重试' })
       })
       const loginId = randomUUID()
-      const attempt: LoginAttempt = { accountId, cancelled: false }
+      const attempt: LoginAttempt = { accountId, controller: new AbortController(), cancelled: false }
       logins.set(loginId, attempt)
       emitLogin({ loginId, state: 'waiting', accountId, message: signIn.instructions })
-      void runBrowserCallback(loginId, attempt, signIn.callback)
+      void runBrowserCallback(loginId, attempt, () => signIn.callback(attempt.controller.signal))
       return { loginId, url: signIn.url, instructions: signIn.instructions }
     },
     cancelLogin(loginId) {
       const attempt = logins.get(loginId)
       if (attempt === undefined) return
       attempt.cancelled = true
+      attempt.controller.abort()
       emitLogin({ loginId, state: 'failed', accountId: null, message: '登录已取消' })
       logins.delete(loginId)
     },

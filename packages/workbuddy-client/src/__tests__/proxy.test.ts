@@ -36,6 +36,7 @@ interface Harness {
   readonly answered: string[]
   readonly asked: string[]
   readonly seen: Request[]
+  readonly modelOffline: { model: string; accountId: string }[]
 }
 
 function harnessOf(
@@ -47,6 +48,7 @@ function harnessOf(
   const answered: string[] = []
   const asked: string[] = []
   const seen: Request[] = []
+  const modelOffline: { model: string; accountId: string }[] = []
   const options: WorkBuddyProxyOptions = {
     secret: SECRET,
     accounts: async () => {
@@ -66,9 +68,10 @@ function harnessOf(
     models: () => MODELS,
     onAccountFailure: (accountId, failure) => failures.push({ accountId, failure }),
     onAccountAnswered: (accountId) => answered.push(accountId),
+    onModelOffline: (model, accountId) => modelOffline.push({ model, accountId }),
     upstream: 'https://upstream.test/v2/chat/completions',
   }
-  return { handler: createWorkBuddyProxyHandler(options, () => NOW), failures, answered, asked, seen }
+  return { handler: createWorkBuddyProxyHandler(options, () => NOW), failures, answered, asked, seen, modelOffline }
 }
 
 function chatRequest(init: { headers?: Record<string, string> } = {}): Request {
@@ -186,6 +189,33 @@ describe('WorkBuddy 本地反代', () => {
     expect(alone.status).toBe(400)
     expect(await alone.json()).toMatchObject({ code: 11133 })
     expect(last.failures).toEqual([])
+  })
+
+  test('400 模型下线（11166 / model_not_found）换下一个号试，不把这个号记成失败', async () => {
+    const offline = JSON.stringify({
+      error: {
+        message: 'model [deepseek-v4.1-flash] is offline since 2026-12-03 — the model is retired there',
+        type: 'invalid_request_error',
+        code: 'model_not_found',
+      },
+      code: 11166,
+    })
+    const h = harnessOf(
+      (id) => new Response(id === 'one' ? offline : 'ok', { status: id === 'one' ? 400 : 200 }),
+      ['one', 'two'],
+    )
+    const response = await h.handler(chatRequest())
+    expect(response.status).toBe(200)
+    expect(h.asked).toEqual(['one', 'two'])
+    expect(h.failures).toEqual([])
+    expect(h.modelOffline).toEqual([{ model: 'deepseek-v4.1-flash', accountId: 'one' }])
+
+    const alone = harnessOf(() => new Response(offline, { status: 400 }), ['one'])
+    const last = await alone.handler(chatRequest())
+    expect(last.status).toBe(400)
+    expect(await last.json()).toMatchObject({ error: { code: 'model_not_found' } })
+    expect(alone.failures).toEqual([])
+    expect(alone.modelOffline).toEqual([{ model: 'deepseek-v4.1-flash', accountId: 'one' }])
   })
 
   test('渠道拒绝（permission_error 但没有 11140）不算账号受限', async () => {

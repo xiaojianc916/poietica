@@ -124,4 +124,56 @@ describe('WorkBuddy 签到', () => {
       claim.restore()
     }
   })
+
+  test('WorkBuddy AI 也能签到，签到两问带 Electron UA（0.2.71 / 0.2.76）', async () => {
+    const real = globalThis.fetch
+    const seen: { path: string; agent: string | null; lang: string | null }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+      const headers = new Headers(init?.headers)
+      seen.push({ path: url.pathname, agent: headers.get('user-agent'), lang: headers.get('accept-language') })
+      if (url.pathname === '/v2/billing/meter/checkin-activity-status') {
+        return answer({ active: true, todayCheckedIn: false })
+      }
+      return answer({ credit: 5, streak_days: 2 })
+    }) as typeof fetch
+    try {
+      const result = await _internal.checkinOf(_internal.SITES['workbuddy-ai']!, auth(), { waits: [0, 0] })
+      expect(result).toMatchObject({ outcome: 'claimed', credit: 5, streak: 2 })
+      expect(seen.map((row) => row.path)).toEqual([STATUS, CLAIM])
+      expect(seen[0]?.agent).toContain('WorkBuddyAI/5.12.5')
+      expect(seen[0]?.agent).toContain('Electron/37.10.3')
+      expect(seen[0]?.lang).toBeNull()
+    } finally {
+      globalThis.fetch = real
+    }
+  })
+
+  test('签到读失败时把回复正文的消息写进结论并脱敏，不只剩状态码（0.2.70）', async () => {
+    const html = new Response('<html><body><h1>服务维护中</h1></body></html>', { status: 403 })
+    const served = serve({ [STATUS]: () => html })
+    try {
+      expect(await _internal.checkinOf(SITE, auth(), { waits: [0, 0] })).toEqual({
+        outcome: 'failed',
+        message: '服务维护中',
+      })
+    } finally {
+      served.restore()
+    }
+    const token = 'secret-access-token-123'
+    const leak = new Response(
+      JSON.stringify({ code: 10000, message: `request failed for ${token} via Bearer abcdef` }),
+      { status: 400 },
+    )
+    const leaked = serve({ [STATUS]: () => leak })
+    try {
+      const result = await _internal.checkinOf(SITE, { ...auth(), access: token }, { waits: [0, 0] })
+      expect(result.outcome).toBe('failed')
+      expect(result.message).not.toContain(token)
+      expect(result.message).toContain('…')
+      expect(result.message).not.toContain('abcdef')
+    } finally {
+      leaked.restore()
+    }
+  })
 })

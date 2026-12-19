@@ -6,7 +6,8 @@ export interface WorkBuddyProxyAccount {
   readonly session: WorkBuddySession
 }
 
-export type WorkBuddyFailureKind = 'sign_in' | 'restricted' | 'exhausted' | 'rate_limit' | 'unknown' | 'model_state'
+export type WorkBuddyFailureKind =
+  'sign_in' | 'restricted' | 'exhausted' | 'rate_limit' | 'unknown' | 'model_state' | 'model_offline'
 
 export interface WorkBuddyAccountFailure {
   readonly kind: WorkBuddyFailureKind
@@ -28,6 +29,7 @@ export interface WorkBuddyProxyOptions {
   readonly onAccountFailure?: (accountId: string, failure: WorkBuddyAccountFailure) => void
   readonly onAccountRenewed?: (accountId: string) => void
   readonly onAccountAnswered?: (accountId: string, session?: string) => void
+  readonly onModelOffline?: (model: string, accountId: string) => void
   readonly upstream?: string
   readonly log?: (message: string, data?: Record<string, unknown>) => void
 }
@@ -50,6 +52,9 @@ const RESTRICTED_CODE = 11140
 const EXHAUSTED = /credits exhausted|额度已用尽/i
 const EXHAUSTED_CODE = 14018
 const MODEL_STATE_CODE = 11133
+const MODEL_OFFLINE_CODE = 11166
+const MODEL_OFFLINE =
+  /model \[[^\]\s]+\] is offline since|["']?code["']?\s*:\s*["']?model_not_found|the model is retired there/i
 const RESET_AT = /(?:reset at|将在|将于)\s*(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})/i
 const RESET_OFFSET = /\b(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?\b/i
 const MAX_RESET_AHEAD_MS = 7 * 24 * 60 * 60 * 1000
@@ -152,13 +157,14 @@ function kindOf(status: number, text: string): WorkBuddyFailureKind | null {
   if (status === 429) {
     return codes.includes(EXHAUSTED_CODE) || EXHAUSTED.test(text) ? 'exhausted' : 'rate_limit'
   }
-  if (status === 400) return badRequestKind(codes, text)
+  if (status === 400 || status === 404 || status === 422) return badRequestKind(codes, text)
   if (status >= 500 || status === 408) return 'unknown'
   return null
 }
 
 function badRequestKind(codes: readonly number[], text: string): WorkBuddyFailureKind | null {
   if (codes.includes(EXHAUSTED_CODE) || EXHAUSTED.test(text)) return 'exhausted'
+  if (codes.includes(MODEL_OFFLINE_CODE) || MODEL_OFFLINE.test(text)) return 'model_offline'
   if (codes.includes(MODEL_STATE_CODE)) return 'model_state'
   return null
 }
@@ -267,7 +273,12 @@ async function askAccount(
   }
   const judged = await judgeFailure(response, at, model)
   if (judged.failure === null) return { done: judged.response }
-  if (judged.failure.kind !== 'model_state') options.onAccountFailure?.(account.id, judged.failure)
+  if (judged.failure.kind === 'model_offline' && model !== undefined) {
+    options.onModelOffline?.(model, account.id)
+  }
+  if (judged.failure.kind !== 'model_state' && judged.failure.kind !== 'model_offline') {
+    options.onAccountFailure?.(account.id, judged.failure)
+  }
   return { done: null, response: judged.response, reason: 'WorkBuddy 没有可用账号', kind: judged.failure.kind }
 }
 

@@ -10,6 +10,15 @@
 
 ## 偏差与裁决
 
+### WorkBuddy 反代对齐 magpie 插件 0.2.76（2026-12-19）
+
+- **协议与请求头**：桌面端默认版本更新到 WorkBuddy 5.13.1（CLI 2.185.0）与 WorkBuddy AI 5.12.5（CLI 2.181.0），支持 `WORKBUDDY_*_APP_VERSION` / `CLI_VERSION` 覆盖与 macOS 已安装客户端读取；聊天头带 `X-Private-Data: true`，`custom:` / `custom-local:` 模型按客户端去掉 `X-Private-Data` 与 `X-Agent-Intent`；OpenAI SDK 头更新到 7.39.0；WorkBuddy AI 的签到两问带 Electron UA，积分读取带 `Accept-Language: en`。
+- **请求与响应修缮**：Chat Completions 请求在转发前把 `file` / `input_file` / `document` / `input_audio` 等不支持的 content part 规范化为文本内容或 `[attachment: …]` 占位（纯文本文件上限 64 KiB）；提供工具时摘掉 DeepSeek 收尾工具调用标签（DSML），只剩标签的回复以 502 截断错误结束（SSE error frame 或 JSON error）。
+- **登录与续期**：浏览器登录轮询单次 15 秒、连续 3 次无应答即失败并点出主机与代理/VPN；5 分钟超时区分「页面一直答未完成」；取消登录经 `AbortSignal` 立即停止轮询。刷新令牌被 12153 / `invalid_grant` / `refresh token revoked` 拒绝后保持登录失效（进程内与持久状态），不再反复花掉刷新令牌；空体 550 先向 billing API 探测 401；续期失败保留当前 access token 并写日志；拒绝文本附首次拒绝时间与「未发往 WorkBuddy」。
+- **模型目录与签到**：`glm-5.4` 与 `glm-5.3-flash` 在 WorkBuddy AI 按配置支持图片，`glm-5.3` / `glm-5.2` 仍按纯文本；目录包含配置里的 `custom:` 模型与企业的 `/console/enterprises/<id>/config/models` 模型；11166 / `model_not_found` 的离线模型从每个账号的列表中过滤一周并换号，账号不休息；WorkBuddy AI 恢复每日签到；签到读取失败的消息包含回复正文（脱敏），不再只剩状态码。
+- **账号与持久状态**：插件学到的状态（salt、提示词经验、离线模型、失效登录标记）经 `configureWorkBuddyState` 存进 `workbuddy_settings.client_state`，Core 重启后会话 id、目录过滤与失效登录保持一致；登录按 `uid` + `enterpriseId` 归并账号（昵称变化不新增账号，企业不同分开）；`expired` 账号不参与反代路由，也不在定时任务与刷新积分时再次请求上游。
+- **未移植项**：magpie 宿主的跨进程续期锁、ledger 增量读取与 `/v2/report` 上报没有对应宿主能力，不移植；模型级休息、账号并发上限与会话亲和仍按 2026-12-17 裁决不实现。
+
 ### 官方能力与契约收敛（2026-12-19）
 
 按 nsh 0.10 文档与 `longbridge/nsh` 的 API 收敛剩余第二实现与旧宿主契约：

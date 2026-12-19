@@ -11,7 +11,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
-import { osFamily, sdkOsLabel } from '@poietica/platform-kit'
+import { type OsFamily, osFamily, sdkOsLabel } from '@poietica/platform-kit'
 import { upstreamFetch } from '../net'
 import type {
   Auth,
@@ -43,8 +43,7 @@ import type {
   UsageWindow,
 } from './types'
 
-const POLL_MS = 1000
-const SIGN_IN_MS = 5 * 60 * 1000
+const SIGN_IN = { poll: 1000, total: 5 * 60 * 1000, ask: 15000, unanswered: 3 }
 const EARLY_MS = 60 * 1000
 const LEAD_MS = 5 * 60 * 1000
 const KEEP_RENEWED_MS = 60 * 1000
@@ -100,8 +99,8 @@ const SITES: Record<string, Site> = {
     authID: 'workbuddy-desktop',
     platform: 'workbuddy',
     ai: false,
-    app: '5.9.3',
-    cli: '2.165.0',
+    app: '5.13.1',
+    cli: '2.185.0',
     appName: 'WorkBuddy',
     runtime: 'local-agent',
     keys: 'https://www.workbuddy.cn/profile/keys',
@@ -115,21 +114,102 @@ const SITES: Record<string, Site> = {
     authID: 'workbuddy-desktop-ai',
     platform: 'workbuddy-ai',
     ai: true,
-    app: '5.9.3',
-    cli: '2.165.0',
+    app: '5.12.5',
+    cli: '2.181.0',
     appName: 'workbuddy-ai',
     runtime: 'local-agent',
     keys: 'https://www.workbuddy.ai/profile/keys',
     models: AI_MODELS,
-    noImages: /^glm-/,
+    noImages: new Set(['glm-5.3', 'glm-5.2']),
+    electron: { name: 'WorkBuddyAI', chrome: '138.0.7204.251', version: '37.10.3' },
+    billingLanguage: 'en',
   },
 }
 
 const OFF_TAKEN = new Set(['deepseek-v4.1-flash', 'deepseek-v4.1-flash-sg'])
 
 function textOnly(site: Site, model: string) {
-  return !!site.noImages?.test(model)
+  return !!site.noImages?.has(model)
 }
+
+const VERSION_TEXT = /^\d+\.\d+\.\d+$/
+
+function newerVersion(candidate: string, fallback: string): boolean {
+  if (!VERSION_TEXT.test(candidate) || !VERSION_TEXT.test(fallback)) return false
+  const a = candidate.split('.').map(Number)
+  const b = fallback.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return false
+}
+
+function installedClient(
+  root = '/Applications/WorkBuddy.app',
+  family: OsFamily = osFamily,
+): { app?: string; cli?: string } {
+  if (family !== 'macos') return {}
+  const out: { app?: string; cli?: string } = {}
+  try {
+    const plist = readFileSync(join(root, 'Contents', 'Info.plist'), 'utf8')
+    const m = /<key>CFBundleShortVersionString<\/key>\s*<string>\s*([^<]+?)\s*<\/string>/.exec(plist)
+    if (m?.[1] !== undefined && VERSION_TEXT.test(m[1])) out.app = m[1]
+  } catch {}
+  try {
+    const raw = JSON.parse(
+      readFileSync(join(root, 'Contents', 'Resources', 'app.asar.unpacked', 'cli', 'package.json'), 'utf8'),
+    ) as { name?: unknown; version?: unknown }
+    if (raw?.name === '@genie/agent-cli' && typeof raw.version === 'string' && VERSION_TEXT.test(raw.version)) {
+      out.cli = raw.version
+    }
+  } catch {}
+  return out
+}
+
+function clientVersionOf(
+  site: Site,
+  env: NodeJS.ProcessEnv = process.env,
+  local: { app?: string; cli?: string } = installedClient(),
+): { app: string; cli: string } {
+  const ai = site.id === 'workbuddy-ai'
+  const names = ai
+    ? ['WORKBUDDY_AI_APP_VERSION', 'WORKBUDDY_AI_CLI_VERSION']
+    : ['WORKBUDDY_APP_VERSION', 'WORKBUDDY_CLI_VERSION']
+  const picked = (name: string, fallback: string, key: 'app' | 'cli'): string => {
+    const forced = typeof env[name] === 'string' ? String(env[name]).trim() : ''
+    if (VERSION_TEXT.test(forced)) return forced
+    const installed = !ai ? local[key] : undefined
+    return installed !== undefined && newerVersion(installed, fallback) ? installed : fallback
+  }
+  return {
+    app: picked(names[0] ?? '', site.app, 'app'),
+    cli: picked(names[1] ?? '', site.cli, 'cli'),
+  }
+}
+
+const LOCAL_CLIENT = process.env.NODE_ENV === 'test' ? {} : installedClient()
+const CLIENT_VERSIONS: Record<string, { app: string; cli: string }> = {
+  workbuddy: clientVersionOf(SITES.workbuddy as Site, process.env, LOCAL_CLIENT),
+  'workbuddy-ai': clientVersionOf(SITES['workbuddy-ai'] as Site, process.env, {}),
+}
+const appOf = (site: Site): string => CLIENT_VERSIONS[site.id]?.app ?? site.app
+const cliOf = (site: Site): string => CLIENT_VERSIONS[site.id]?.cli ?? site.cli
+
+const CHECKIN_PATHS = new Set(['/v2/billing/meter/checkin-activity-status', '/v2/billing/meter/daily-checkin'])
+
+function checkinAgent(site: Site, family: OsFamily = osFamily): string {
+  const e = site.electron
+  const app = appOf(site)
+  if (!e || newerVersion('5.12.0', app)) return ''
+  const os = family === 'macos' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64'
+  return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) ${e.name}/${app} ${site.appName}/${app} Chrome/${e.chrome} Electron/${e.version} Safari/537.36`
+}
+
+const RESOURCE_PATHS = new Set([
+  '/billing/meter/get-user-resource-summary',
+  '/billing/meter/get-user-resource-paid-packages',
+  '/billing/meter/get-user-resource-free-packages',
+])
 
 const NPM = '@ai-sdk/openai-compatible'
 const hex = (): string => randomBytes(16).toString('hex')
@@ -153,6 +233,10 @@ class WBError extends Error {
   readonly status: number
   readonly said: string | undefined
   bare?: boolean
+  signIn?: string
+  known?: boolean
+  heldAt?: number
+  why?: string
 
   constructor(message: string, code: number | string | undefined, status: number, said: string | undefined) {
     super(message)
@@ -168,17 +252,18 @@ async function call(
   path: string,
   headers: Record<string, string> = {},
   body?: unknown,
+  signal: AbortSignal = AbortSignal.timeout(30000),
 ): Promise<Record<string, unknown>> {
   const res = await upstreamFetch(site.endpoint + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': `WorkBuddy/${site.app}`,
+      'User-Agent': `WorkBuddy/${appOf(site)}`,
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30000),
+    signal,
   })
   if (!res.ok) {
     const text = await res.text()
@@ -304,6 +389,67 @@ function ahead(a: Auth): boolean {
 const renewing = new Map<string, Promise<Auth>>()
 const renewed = new Map<string, { next: Auth; at: number }>()
 
+const refusedRefresh = new Map<string, { e: WBError; at: number; access?: string; why?: string }>()
+const refusedKey = (site: Site, refresh: string | undefined): string => `${site.id}\n${refresh ?? ''}`
+const refusedSaid = (
+  e: { readonly said?: string | undefined; readonly message?: string | undefined } | undefined,
+): string => String(e?.said ?? e?.message ?? '').slice(0, 300)
+const refusedWhy = (e: { readonly said?: string | undefined; readonly message?: string | undefined }): string =>
+  `it refused the refresh token too (${refusedSaid(e)})`
+
+function signInGone(e: unknown): boolean {
+  if (!(e instanceof WBError)) return false
+  if (e.signIn === 'expired' || Number(e.code) === 12153) return true
+  const said = `${e.said ?? ''} ${e.message ?? ''}`
+  return /invalid_grant/i.test(said) || (e.status === 401 && /refresh token revoked/i.test(said))
+}
+
+function refreshRefused(e: unknown): boolean {
+  return e instanceof WBError && (e.status === 401 || /invalid_grant/i.test(e.message ?? '') || signInGone(e))
+}
+
+function stampOf(ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number): string => String(n).padStart(2, '0')
+  const off = -d.getTimezoneOffset()
+  const sign = off < 0 ? '-' : '+'
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ${sign}${p(Math.floor(Math.abs(off) / 60))}:${p(Math.abs(off) % 60)}`
+}
+
+function unsentWhy(why: string, at: number | undefined): string {
+  return `${why}${at ? `, first at ${stampOf(at)}` : ''}; not sent to WorkBuddy: this account is held signed out until it is signed in again`
+}
+
+function refusedOnce(site: Site, a: Auth, e: WBError): void {
+  if (!a.refresh) return
+  const k = refusedKey(site, a.refresh)
+  const was = refusedRefresh.get(k)
+  const held: { e: WBError; at: number; access?: string; why?: string } = {
+    ...was,
+    e,
+    at: was?.at || e.heldAt || Date.now(),
+  }
+  if (signInGone(e)) {
+    if (a.access) held.access = a.access
+    held.why = refusedWhy(e)
+    keepInvalid(site.id, a, refusedSaid(e), held.at)
+  }
+  refusedRefresh.set(k, held)
+  if (refusedRefresh.size > 64) {
+    const first = refusedRefresh.keys().next().value
+    if (first !== undefined) refusedRefresh.delete(first)
+  }
+}
+
+function refusedSignIn(site: Site, a: Auth | undefined): string | undefined {
+  if (!a?.refresh || !a.access || a.source === 'desktop' || a.source === 'key') return undefined
+  const r = refusedRefresh.get(refusedKey(site, a.refresh))
+  if (r?.access === a.access) return unsentWhy(r.why ?? refusedWhy(r.e), r.at)
+  const kept = invalidAt(site.id, a)
+  if (kept) return unsentWhy(`it refused the refresh token too (${kept.reason || 'WorkBuddy refused it'})`, kept.at)
+  return undefined
+}
+
 const aheadHeld = new Map<string, { n: number; until: number }>()
 const aheadKey = (site: Site, a: Auth): string => `${site.id}\n${a.refresh ?? ''}`
 function aheadFailed(key: string): void {
@@ -321,6 +467,27 @@ function refreshable(a: Auth) {
 
 function renew(site: Site, a: Auth, save?: (next: Auth) => Promise<unknown>) {
   const key = `${site.id}\n${a.refresh}`
+  const refused = refusedRefresh.get(key)
+  if (refused) {
+    return Promise.reject(
+      Object.assign(new WBError(refused.e.message, refused.e.code, refused.e.status, refused.e.said), {
+        known: true,
+        heldAt: refused.at,
+        ...(signInGone(refused.e) ? { signIn: 'expired' } : {}),
+      }),
+    )
+  }
+  const kept = invalidAt(site.id, a)
+  if (kept) {
+    const why = kept.reason || 'WorkBuddy refused this sign-in'
+    return Promise.reject(
+      Object.assign(new WBError(`WorkBuddy: ${why}`, 12153, 401, why), {
+        known: true,
+        heldAt: kept.at,
+        signIn: 'expired',
+      }),
+    )
+  }
   const done = renewed.get(key)
   if (done && Date.now() - done.at < KEEP_RENEWED_MS) return Promise.resolve(merged(a, done.next))
   let r = renewing.get(key)
@@ -402,6 +569,28 @@ function unsavedFor(site: Site, a: Auth): { next: Auth; keys: string[] } | undef
   return next && { next, keys }
 }
 
+function withUnsaved(site: Site, client: AuthStore | null | undefined, a: Auth): Auth {
+  if (!client || a?.source === 'desktop') return a
+  const unsaved = unsavedFor(site, a)
+  return unsaved ? merged(a, unsaved.next) : a
+}
+
+async function savedElsewhere(
+  getAuth: (() => Promise<Auth | undefined>) | undefined,
+  not: readonly string[],
+  survey = false,
+): Promise<Auth | null> {
+  if (typeof getAuth !== 'function') return null
+  for (const ms of survey ? [0, ...SETTLE_MS] : [0]) {
+    if (ms) await sleep(ms)
+    const now = await getAuth().catch(() => null)
+    if (now?.type === 'oauth' && now.source !== 'desktop' && now.access && !not.includes(now.access)) {
+      return now
+    }
+  }
+  return null
+}
+
 function merged(a: Auth, next: Auth): Auth {
   const out: Auth = { ...a }
   for (const k of TOKEN_FIELDS) if (k in next) out[k] = next[k]
@@ -409,7 +598,46 @@ function merged(a: Auth, next: Auth): Auth {
 }
 const TOKEN_FIELDS = ['access', 'refresh', 'expires', 'refreshExpiresAt', 'domain', 'tokenType']
 
-async function fresh(site: Site, client: AuthStore | null, a: Auth) {
+async function keptSaid(site: Site, client: AuthStore | null | undefined, e: unknown, early: boolean): Promise<void> {
+  const t = thrown(e)
+  const net =
+    e instanceof Error
+      ? ((e.cause as { code?: unknown } | undefined)?.code ?? (e as { code?: unknown }).code)
+      : undefined
+  const why = `${t?.message ?? String(e)}${!(e instanceof WBError) && typeof net === 'string' && !String(t?.message ?? '').includes(net) ? ` (${net})` : ''}`
+  const when = early ? 'ahead of its end' : 'near its end'
+  const next = early ? 'tried again after a wait' : 'tried again at the next request'
+  try {
+    await client?.app?.log?.({
+      body: {
+        service: site.id,
+        level: 'warn',
+        message: `renewing the ${site.name} sign-in ${when} failed: ${why}; its current access token is kept, and renewal is ${next}`,
+      },
+    })
+  } catch {}
+}
+
+async function goneSaid(site: Site, client: AuthStore | null | undefined, e: unknown, early: boolean): Promise<void> {
+  const t = thrown(e)
+  const net =
+    e instanceof Error
+      ? ((e.cause as { code?: unknown } | undefined)?.code ?? (e as { code?: unknown }).code)
+      : undefined
+  const why = `${t?.message ?? String(e)}${!(e instanceof WBError) && typeof net === 'string' && !String(t?.message ?? '').includes(net) ? ` (${net})` : ''}`
+  const when = early ? 'ahead of its end' : 'near its end'
+  try {
+    await client?.app?.log?.({
+      body: {
+        service: site.id,
+        level: 'warn',
+        message: `renewing the ${site.name} sign-in ${when} failed: ${why}; WorkBuddy said the sign-in is gone, so it is marked and its requests are answered signed out until it is signed in again`,
+      },
+    })
+  } catch {}
+}
+
+async function fresh(site: Site, client: AuthStore | null, a: Auth, getAuth?: () => Promise<Auth | undefined>) {
   const unsaved = client && a.source !== 'desktop' ? unsavedFor(site, a) : undefined
   if (unsaved) {
     a = merged(a, unsaved.next)
@@ -417,6 +645,16 @@ async function fresh(site: Site, client: AuthStore | null, a: Auth) {
   }
   const early = !stale(a)
   const key = aheadKey(site, a)
+  const known = refusedSignIn(site, a)
+  if (known) {
+    const saved = await savedElsewhere(getAuth, [a.access ?? ''], true)
+    if (saved) return await fresh(site, client, saved, getAuth)
+    throw Object.assign(new Error(`WorkBuddy token refresh: ${known}`), {
+      signIn: 'expired',
+      known: true,
+      why: known,
+    })
+  }
   if (early && !ahead(a)) return a
   if (early && aheadWaiting(key)) return a
   if (!refreshable(a)) {
@@ -429,9 +667,30 @@ async function fresh(site: Site, client: AuthStore | null, a: Auth) {
     else aheadHeld.delete(key)
     return next
   } catch (e) {
-    if (early) aheadFailed(key)
     const t = thrown(e)
-    if (a.access) return a
+    if (e instanceof WBError && signInGone(e) && a.source !== 'desktop') {
+      const saved = await savedElsewhere(getAuth, [a.access ?? ''], true)
+      if (saved) return await fresh(site, client, saved, getAuth)
+      refusedOnce(site, a, e)
+      if (t?.known) {
+        throw Object.assign(new Error(`WorkBuddy token refresh: ${t.said ?? t.message ?? e}`), {
+          signIn: 'expired',
+          known: true,
+          why: unsentWhy(refusedWhy(t), refusedRefresh.get(refusedKey(site, a.refresh))?.at),
+        })
+      }
+      await goneSaid(site, client, e, early)
+      throw Object.assign(new Error(`WorkBuddy token refresh: ${t?.said ?? t?.message ?? e}`), {
+        signIn: 'expired',
+        known: true,
+        why: refusedWhy(t),
+      })
+    }
+    if (early) aheadFailed(key)
+    if (a.access) {
+      await keptSaid(site, client, e, early)
+      return a
+    }
     if (t?.bare) throw e
     throw new Error(`WorkBuddy token refresh: ${t?.said ?? t?.message ?? e}`)
   }
@@ -442,6 +701,8 @@ async function refreshed(site: Site, auth: Auth) {
   const unsaved = unsavedFor(site, auth)
   let next: Auth | undefined = unsaved && merged(auth, unsaved.next)
   if (unsaved) for (const k of unsaved.keys) unsavedSignIns.delete(k)
+  const known = refusedSignIn(site, next ?? auth)
+  if (known) throw Object.assign(new Error(`WorkBuddy token refresh: ${known}`), { signIn: 'expired' })
   if (!next || (next.expires && next.expires - Date.now() <= LEAD_MS)) {
     const a = next ?? auth
     if (!refreshable(a)) throw new Error('this WorkBuddy account is signed out; sign in again')
@@ -449,6 +710,23 @@ async function refreshed(site: Site, auth: Auth) {
       next = await renew(site, a)
     } catch (e) {
       const t = thrown(e)
+      if (e instanceof WBError && refreshRefused(e)) refusedOnce(site, a, e)
+      if (e instanceof WBError && signInGone(e)) {
+        if (t?.known) {
+          throw Object.assign(
+            new Error(
+              `WorkBuddy token refresh: ${unsentWhy(
+                refusedWhy(t),
+                refusedRefresh.get(refusedKey(site, a.refresh))?.at ?? t.heldAt,
+              )}`,
+            ),
+            { signIn: 'expired' },
+          )
+        }
+        throw Object.assign(new Error(`WorkBuddy token refresh: ${t.said ?? t.message ?? e}`), {
+          signIn: 'expired',
+        })
+      }
       if (t?.bare) throw e
       throw new Error(`WorkBuddy token refresh: ${t?.said ?? t?.message ?? e}`)
     }
@@ -475,19 +753,27 @@ function sign(site: Site, a: Auth, headers: Headers) {
   headers.set('X-Agent-Intent', 'craft')
   headers.set('X-Agent-Purpose', 'conversation')
   headers.set('X-IDE-Name', 'WorkBuddy')
-  headers.set('X-IDE-Version', site.app)
+  headers.set('X-IDE-Version', appOf(site))
   for (const [k, v] of Object.entries(enterpriseHeaders(a))) headers.set(k, v)
 }
 
 function cliAgent(site: Site) {
-  return `WorkBuddy/${site.app} ${site.appName}/${site.app} CLI/${site.cli}`
+  const app = appOf(site)
+  return `WorkBuddy/${app} ${site.appName}/${app} CLI/${cliOf(site)}`
 }
 
-const OPENAI_SDK = '6.25.0'
+const OPENAI_SDK = '7.39.0'
 const NODE = 'v22.21.1'
 const SDK_ARCH: Record<string, string> = { x64: 'x64', arm64: 'arm64', arm: 'arm', ia32: 'x32', x32: 'x32' }
+const customModel = (model: string | undefined): boolean => typeof model === 'string' && /^custom(-local)?:/.test(model)
 
-function chatHeaders(site: Site, headers: Headers) {
+function chatHeaders(site: Site, headers: Headers, model?: string) {
+  if (customModel(model)) {
+    headers.delete('X-Private-Data')
+    headers.delete('X-Agent-Intent')
+  } else {
+    headers.set('X-Private-Data', 'true')
+  }
   headers.set('X-Agent-Type', 'main')
   if (site.runtime) headers.set('X-Agent-Runtime', site.runtime)
   else headers.delete('X-Agent-Runtime')
@@ -566,7 +852,203 @@ function accountName(who: Record<string, unknown>, ent: { id: string; name: stri
 
 const SESSION = 'x-magpie-workbuddy-session'
 
-const SALT = randomBytes(16).toString('hex')
+const STATE_KEEP = 256
+const OFFLINE_FOR = 7 * 24 * 3600 * 1000
+const INVALID_KEEP = 64
+
+interface InvalidMark {
+  readonly at: number
+  readonly reason: string
+  readonly tokens: string
+}
+
+interface SiteState {
+  moved?: string[]
+  comma?: string[]
+  afterTools?: string[]
+  offline?: Record<string, number>
+  invalid?: Record<string, InvalidMark>
+}
+
+interface PluginState {
+  salt: string
+  sites: Record<string, SiteState>
+}
+
+export interface WorkBuddyClientState {
+  load(): string | null
+  save(json: string): void
+}
+
+let stateBackend: WorkBuddyClientState | null = null
+let STATE: PluginState = { salt: '', sites: {} }
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+function readState(raw: string | null): PluginState {
+  let v: unknown = null
+  try {
+    v = raw === null ? null : JSON.parse(raw)
+  } catch {}
+  const state: PluginState = { salt: '', sites: {} }
+  if (!isRecord(v)) return state
+  if (typeof v.salt === 'string' && /^[0-9a-f]{32}$/.test(v.salt)) state.salt = v.salt
+  if (!isRecord(v.sites)) return state
+  for (const [id, site] of Object.entries(v.sites)) {
+    if (!isRecord(site)) continue
+    const out: SiteState = {}
+    for (const kind of ['moved', 'comma', 'afterTools'] as const) {
+      const list = site[kind]
+      if (Array.isArray(list)) {
+        out[kind] = list.filter((x): x is string => typeof x === 'string').slice(-STATE_KEEP)
+      }
+    }
+    if (isRecord(site.offline)) {
+      const offline: Record<string, number> = {}
+      for (const [k, t] of Object.entries(site.offline)) if (typeof t === 'number') offline[k] = t
+      out.offline = offline
+    }
+    if (isRecord(site.invalid)) {
+      const invalid: Record<string, InvalidMark> = {}
+      for (const [k, m] of Object.entries(site.invalid)) {
+        if (!isRecord(m)) continue
+        if (typeof m.at !== 'number' || typeof m.reason !== 'string' || typeof m.tokens !== 'string') continue
+        invalid[k] = { at: m.at, reason: m.reason, tokens: m.tokens }
+      }
+      out.invalid = invalid
+    }
+    state.sites[id] = out
+  }
+  return state
+}
+
+function saveState(): void {
+  if (stateBackend === null) return
+  try {
+    stateBackend.save(JSON.stringify(STATE))
+  } catch {}
+}
+
+export function configureWorkBuddyState(backend: WorkBuddyClientState | null): void {
+  stateBackend = backend
+  STATE = readState(backend?.load() ?? null)
+  refusedRefresh.clear()
+  renewing.clear()
+  renewed.clear()
+  aheadHeld.clear()
+  unsavedSignIns.clear()
+  desktopHeld.clear()
+}
+
+function salt(): string {
+  if (!STATE.salt) {
+    STATE.salt = hex()
+    saveState()
+  }
+  return STATE.salt
+}
+
+type LearnedKind = 'moved' | 'comma' | 'afterTools'
+
+function learnedHas(siteId: string, kind: LearnedKind, value: string | undefined): boolean {
+  if (value === undefined) return false
+  const list = STATE.sites[siteId]?.[kind]
+  return Array.isArray(list) && list.includes(value)
+}
+
+function siteState(siteId: string): SiteState {
+  const existing = STATE.sites[siteId]
+  if (existing !== undefined) return existing
+  const created: SiteState = {}
+  STATE.sites[siteId] = created
+  return created
+}
+
+function learnedAdd(siteId: string, kind: LearnedKind, value: string | undefined): void {
+  if (value === undefined) return
+  const site = siteState(siteId)
+  const list = (Array.isArray(site[kind]) ? site[kind] : []).filter((x) => x !== value)
+  list.push(value)
+  site[kind] = list.slice(-STATE_KEEP)
+  saveState()
+}
+
+function digestOf(text: string): string {
+  return text ? createHash('sha256').update(text).digest('hex') : ''
+}
+
+function offlineHas(siteId: string, id: string, now: number = Date.now()): boolean {
+  const at = STATE.sites[siteId]?.offline?.[id]
+  return typeof at === 'number' && now - at < OFFLINE_FOR
+}
+
+function keepOffline(siteId: string, id: string, at: number = Date.now()): void {
+  const site = siteState(siteId)
+  const out: [string, number][] = Object.entries(site.offline ?? {}).filter(
+    ([k, t]) => k !== id && at - t < OFFLINE_FOR,
+  )
+  out.push([id, at])
+  site.offline = Object.fromEntries(out.slice(-STATE_KEEP))
+  saveState()
+}
+
+function dropOffline(siteId: string, id: string): void {
+  const offline = STATE.sites[siteId]?.offline
+  if (offline === undefined || !(id in offline)) return
+  delete offline[id]
+  saveState()
+}
+
+function shownOffline(siteId: string, ms: Record<string, unknown>): Record<string, unknown> {
+  const now = Date.now()
+  const keys = Object.keys(ms)
+  if (!keys.some((id) => offlineHas(siteId, id, now))) return ms
+  return Object.fromEntries(Object.entries(ms).filter(([id]) => !offlineHas(siteId, id, now)))
+}
+
+function invalidKey(a: Auth | undefined): string {
+  if (!a || typeof a !== 'object' || a.source === 'desktop' || a.source === 'key') return ''
+  if (typeof a.uid !== 'string' || !a.uid || a.uid.startsWith('anonymous_')) return ''
+  const ent = typeof a.enterpriseId === 'string' ? a.enterpriseId.trim() : ''
+  return createHash('sha256').update(`sign-in\n${a.uid}\n${ent}`).digest('hex')
+}
+
+function tokenDigest(a: Auth | undefined): string {
+  return createHash('sha256')
+    .update(`${a?.access ?? ''}\n${a?.refresh ?? ''}`)
+    .digest('hex')
+}
+
+function invalidAt(siteId: string, a: Auth | undefined): { at: number; reason: string } | undefined {
+  const key = invalidKey(a)
+  if (!key) return undefined
+  const held = STATE.sites[siteId]?.invalid?.[key]
+  if (!held) return undefined
+  if (held.tokens !== tokenDigest(a)) {
+    if (typeof held.tokens === 'string') dropInvalid(siteId, key)
+    return undefined
+  }
+  return { at: held.at, reason: held.reason }
+}
+
+function keepInvalid(siteId: string, a: Auth, reason: string, at: number = Date.now()): void {
+  const key = invalidKey(a)
+  if (!key) return
+  const site = siteState(siteId)
+  const out = Object.entries(site.invalid ?? {}).filter(([k]) => k !== key)
+  out.push([key, { at, reason: reason.slice(0, 300), tokens: tokenDigest(a) }])
+  site.invalid = Object.fromEntries(out.slice(-INVALID_KEEP))
+  saveState()
+}
+
+function dropInvalid(siteId: string, key: string): void {
+  const invalid = STATE.sites[siteId]?.invalid
+  if (invalid === undefined || !(key in invalid)) return
+  delete invalid[key]
+  saveState()
+}
 
 interface Ids {
   readonly set: string[]
@@ -575,7 +1057,7 @@ interface Ids {
 }
 
 function idFor(kind: string, key: string | readonly string[]) {
-  const h = createHash('sha256').update(`${SALT}|${kind}|`)
+  const h = createHash('sha256').update(`${salt()}|${kind}|`)
   let held = ''
   for (let piece of typeof key === 'string' ? [key] : key) {
     if (held) piece = held + piece
@@ -1135,9 +1617,357 @@ function withSystem(body: unknown) {
   }
 }
 
+const FILE_TEXT_MAX = 64 * 1024
+const TEXT_MIMES = new Set([
+  'application/json',
+  'application/ld+json',
+  'application/xml',
+  'application/xhtml+xml',
+  'application/yaml',
+  'application/x-yaml',
+  'application/toml',
+  'application/javascript',
+  'application/x-javascript',
+  'application/typescript',
+  'application/x-sh',
+  'application/x-shellscript',
+  'application/sql',
+  'application/graphql',
+  'application/csv',
+  'application/x-ndjson',
+  'application/jsonl',
+])
+const TEXT_EXTS = new Set([
+  '.txt',
+  '.md',
+  '.markdown',
+  '.json',
+  '.jsonl',
+  '.ndjson',
+  '.yaml',
+  '.yml',
+  '.toml',
+  '.xml',
+  '.html',
+  '.htm',
+  '.css',
+  '.scss',
+  '.less',
+  '.csv',
+  '.tsv',
+  '.ini',
+  '.cfg',
+  '.conf',
+  '.env',
+  '.log',
+  '.sql',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.fish',
+  '.ps1',
+  '.bat',
+  '.cmd',
+  '.py',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.ts',
+  '.mts',
+  '.cts',
+  '.tsx',
+  '.jsx',
+  '.go',
+  '.rs',
+  '.java',
+  '.kt',
+  '.kts',
+  '.c',
+  '.h',
+  '.cc',
+  '.cpp',
+  '.cxx',
+  '.hpp',
+  '.cs',
+  '.rb',
+  '.php',
+  '.swift',
+  '.scala',
+  '.lua',
+  '.r',
+  '.pl',
+  '.ex',
+  '.exs',
+  '.erl',
+  '.hs',
+  '.ml',
+  '.clj',
+  '.dart',
+  '.zig',
+  '.nim',
+  '.vue',
+  '.svelte',
+  '.proto',
+  '.graphql',
+  '.gql',
+  '.tf',
+  '.hcl',
+  '.diff',
+  '.patch',
+  '.gitignore',
+  '.dockerfile',
+  '.makefile',
+])
+const TEXT_BASENAMES = new Set(['makefile', 'dockerfile', 'readme', 'license'])
+
+function isTextFile(mime: unknown, name: string): boolean {
+  const m =
+    String(mime ?? '')
+      .toLowerCase()
+      .split(';')[0]
+      ?.trim() ?? ''
+  if (m) {
+    if (m.startsWith('text/') || TEXT_MIMES.has(m) || m.endsWith('+json') || m.endsWith('+xml')) return true
+    if (m !== 'application/octet-stream') return false
+  }
+  const base = name.replace(/^.*[/\\]/, '').toLowerCase()
+  if (!base) return false
+  if (TEXT_BASENAMES.has(base)) return true
+  const dot = base.lastIndexOf('.')
+  return dot >= 0 && TEXT_EXTS.has(base.slice(dot))
+}
+
+function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+interface DataUrlInfo {
+  readonly mime: string
+  readonly isBase64: boolean
+  readonly payload: string
+}
+
+function parseDataUrl(raw: string): DataUrlInfo | null {
+  if (!raw.startsWith('data:')) return null
+  const comma = raw.indexOf(',')
+  if (comma < 0) return null
+  const meta = raw.slice(5, comma)
+  const parts = meta.split(';')
+  const isBase64 = parts.some((x) => x.trim().toLowerCase() === 'base64')
+  const mime = (parts[0] ?? '').trim().toLowerCase()
+  return { mime, isBase64, payload: raw.slice(comma + 1) }
+}
+
+function base64ByteLength(b64: string): number {
+  let len = 0
+  let pad = 0
+  for (let i = 0; i < b64.length; i++) {
+    const c = b64.charCodeAt(i)
+    if (c === 32 || c === 10 || c === 13 || c === 9) continue
+    len++
+    if (c === 61) pad++
+  }
+  if (!len) return 0
+  return Math.max(0, Math.floor((len * 3) / 4) - Math.min(pad, 2))
+}
+
+function decodeBase64Prefix(b64: string, maxBytes: number): { buf: Buffer; truncated: boolean } | null {
+  const maxChars = Math.ceil((maxBytes + 4) / 3) * 4
+  const clean = /\s/.test(b64) ? b64.replace(/\s+/g, '') : b64
+  if (!clean || !/^[A-Za-z0-9+/=_-]+$/.test(clean)) return null
+  const slice = clean.length > maxChars ? clean.slice(0, maxChars) : clean
+  const buf = Buffer.from(slice, 'base64')
+  const truncated = clean.length > maxChars || buf.length > maxBytes
+  return { buf: buf.length > maxBytes ? buf.subarray(0, maxBytes) : buf, truncated }
+}
+
+function decodeUtf8Strict(buf: Buffer, truncated: boolean): string | null {
+  if (buf.includes(0)) return null
+  const dec = new TextDecoder('utf-8', { fatal: true })
+  const maxTrim = truncated ? Math.min(3, buf.length) : 0
+  for (let trim = 0; trim <= maxTrim; trim++) {
+    try {
+      return dec.decode(trim ? buf.subarray(0, buf.length - trim) : buf)
+    } catch {
+      if (trim === maxTrim) return null
+    }
+  }
+  return null
+}
+
+function formatTextFile(name: string, text: string, truncated: boolean, totalBytes: number): ContentPart {
+  const head = name ? `[file: ${name}]\n` : '[file]\n'
+  const tail = truncated ? `\n...[truncated${totalBytes ? `, ${formatByteSize(totalBytes)} total` : ''}]` : ''
+  return { type: 'text', text: head + text + tail }
+}
+
+interface FileFields {
+  readonly name: string
+  readonly mime: string
+  readonly rawData: string
+  readonly fileId: string
+  readonly fileUrl: string
+  readonly srcText: string | null
+}
+
+function fileFieldsOf(p: ContentPart): FileFields {
+  const r = p as Record<string, unknown>
+  const f = p.type === 'file' && isRecord(r.file) ? r.file : r
+  const src = p.type === 'document' && isRecord(r.source) ? r.source : null
+  const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+  const name = str(f.filename) || str(f.name) || str(r.filename) || str(r.title)
+  const rawData =
+    typeof f.file_data === 'string'
+      ? f.file_data
+      : typeof r.file_data === 'string'
+        ? r.file_data
+        : typeof src?.data === 'string'
+          ? src.data
+          : ''
+  return {
+    name,
+    mime: str(f.mime_type) || str(f.media_type) || str(r.mime_type) || str(r.media_type) || str(src?.media_type),
+    rawData,
+    fileId: str(f.file_id) || str(r.file_id) || str(src?.file_id),
+    fileUrl: str(f.file_url) || str(f.url) || str(r.file_url) || str(r.url) || str(src?.url),
+    srcText: src?.type === 'text' && rawData ? rawData : null,
+  }
+}
+
+function textFilePart(name: string, text: string): ContentPart {
+  const bytes = Buffer.byteLength(text, 'utf8')
+  if (bytes <= FILE_TEXT_MAX) return formatTextFile(name, text, false, bytes)
+  const cut =
+    decodeUtf8Strict(Buffer.from(text, 'utf8').subarray(0, FILE_TEXT_MAX), true) ?? text.slice(0, FILE_TEXT_MAX)
+  return formatTextFile(name, cut, true, bytes)
+}
+
+function decodedBase64Text(name: string, payload: string): ContentPart | null {
+  const d = decodeBase64Prefix(payload, FILE_TEXT_MAX)
+  if (d === null) return null
+  const text = decodeUtf8Strict(d.buf, d.truncated)
+  if (text === null) return null
+  return formatTextFile(name, text, d.truncated, base64ByteLength(payload))
+}
+
+function dataUrlText(name: string, mime: string, rawData: string): ContentPart | null {
+  const parsed = parseDataUrl(rawData)
+  if (parsed === null || parsed.isBase64) return decodedBase64Text(name, parsed?.payload ?? rawData)
+  let decoded = parsed.payload
+  try {
+    decoded = decodeURIComponent(parsed.payload)
+  } catch {}
+  return isTextFile(mime, name) && !decoded.includes('\0') ? textFilePart(name, decoded) : null
+}
+
+function dataByteSize(rawData: string): number {
+  const parsed = parseDataUrl(rawData)
+  if (parsed === null) return base64ByteLength(rawData)
+  if (parsed.isBase64) return base64ByteLength(parsed.payload)
+  try {
+    return Buffer.byteLength(decodeURIComponent(parsed.payload), 'utf8')
+  } catch {
+    return Buffer.byteLength(parsed.payload, 'utf8')
+  }
+}
+
+function attachmentPart(p: ContentPart, fields: FileFields, byteSize: number): ContentPart {
+  const meta: string[] = []
+  if (fields.name) meta.push(fields.name)
+  if (fields.mime) meta.push(fields.mime)
+  if (byteSize >= 0) meta.push(formatByteSize(byteSize))
+  if (!fields.rawData && fields.fileId) meta.push(`file_id=${fields.fileId}`)
+  if (!fields.rawData && fields.fileUrl) meta.push(fields.fileUrl)
+  if (!meta.length) meta.push(p.type ?? 'file')
+  return { type: 'text', text: `[attachment: ${meta.join(', ')}]` }
+}
+
+function normalizeFilePart(p: ContentPart): ContentPart {
+  const fields = fileFieldsOf(p)
+  if (fields.srcText !== null) return textFilePart(fields.name, fields.srcText)
+  let mime = fields.mime
+  if (fields.rawData) {
+    const parsed = parseDataUrl(fields.rawData)
+    if (parsed?.mime && !mime) mime = parsed.mime
+    if (isTextFile(mime, fields.name)) {
+      const textPart = dataUrlText(fields.name, mime, fields.rawData)
+      if (textPart !== null) return textPart
+    }
+  }
+  return attachmentPart(p, { ...fields, mime }, fields.rawData ? dataByteSize(fields.rawData) : -1)
+}
+
+function normalizePart(p: unknown): ContentPart | null {
+  if (typeof p === 'string') return { type: 'text', text: p }
+  if (!isRecord(p)) return null
+  const part = p as ContentPart
+  if (part.type === 'text' || part.type === 'image_url') return part
+  if (part.type === 'input_text' || part.type === 'output_text') {
+    return { type: 'text', text: typeof part.text === 'string' ? part.text : '' }
+  }
+  if (part.type === 'input_image') {
+    const r = p
+    if (typeof r.image_url === 'string' && r.image_url) {
+      return {
+        type: 'image_url',
+        image_url: { url: r.image_url, ...(r.detail ? { detail: r.detail } : {}) },
+      }
+    }
+    if (isRecord(r.image_url) && typeof r.image_url.url === 'string' && r.image_url.url) {
+      return { type: 'image_url', image_url: r.image_url }
+    }
+    if (typeof r.url === 'string' && r.url) {
+      return { type: 'image_url', image_url: { url: r.url, ...(r.detail ? { detail: r.detail } : {}) } }
+    }
+    return { type: 'text', text: `[attachment: image${r.file_id ? `, file_id=${String(r.file_id)}` : ''}]` }
+  }
+  if (part.type === 'file' || part.type === 'input_file' || part.type === 'document') {
+    return normalizeFilePart(part)
+  }
+  if (part.type === 'input_audio' || part.type === 'audio') {
+    const r = p
+    const a = isRecord(r.input_audio) ? r.input_audio : isRecord(r.audio) ? r.audio : r
+    const meta = ['audio']
+    if (typeof a.format === 'string' && a.format.trim()) meta.push(a.format.trim())
+    if (typeof a.data === 'string' && a.data) meta.push(formatByteSize(base64ByteLength(a.data)))
+    return { type: 'text', text: `[attachment: ${meta.join(', ')}]` }
+  }
+  return {
+    type: 'text',
+    text: `[unsupported content: ${typeof part.type === 'string' && part.type ? part.type : 'unknown'}]`,
+  }
+}
+
+function normalizeParts(messages: ChatMessage[]): boolean {
+  let changed = false
+  for (const m of messages) {
+    if (!Array.isArray(m?.content)) continue
+    let here = false
+    for (const p of m.content) {
+      if (!isRecord(p) || (p.type !== 'text' && p.type !== 'image_url')) {
+        here = true
+        break
+      }
+    }
+    if (!here) continue
+    const out: ContentPart[] = []
+    for (const p of m.content) {
+      const n = normalizePart(p)
+      if (n) out.push(n)
+    }
+    m.content = out.length ? out : [{ type: 'text', text: '' }]
+    changed = true
+  }
+  return changed
+}
+
 function systemOn(b: Chat | null) {
   if (!Array.isArray(b?.messages) || !b.messages.length) return false
-  let changed = unflag(b.messages)
+  let changed = normalizeParts(b.messages)
+  if (unflag(b.messages)) changed = true
   if (b.max_completion_tokens !== undefined) {
     if (b.max_tokens === undefined) b.max_tokens = b.max_completion_tokens
     delete b.max_completion_tokens
@@ -1889,54 +2719,346 @@ function unsaid(res: Response) {
   return new Response(body, { status: res.status, statusText: res.statusText, headers })
 }
 
+const DSML_CLOSE = String.raw`<\s*\/\s*[|｜][\s|｜]*DSML[\s|｜]*[A-Za-z_]+\s*>`
+const DSML_RESIDUE_LINE = new RegExp(String.raw`^\s*(?:${DSML_CLOSE}\s*)+$`)
+const DSML_CLOSE_START = String.raw`<(?:\s*(?:\/(?:\s*(?:[|｜](?:[\s|｜]*(?:D(?:S(?:M(?:L(?:[\s|｜]*(?:[A-Za-z_]+(?:\s*>?)?)?)?)?)?)?)?)?)?)?)?)?`
+const DSML_RESIDUE_SO_FAR = new RegExp(
+  String.raw`^\s*(?:` + DSML_CLOSE + String.raw`\s*)*(?:` + DSML_CLOSE_START + ')?$',
+)
+const CUT_SHORT = "the model's tool call, written as text, was cut short; it is not sent on as the answer"
+const DSML_CUT = `${CUT_SHORT} (all that was left of it was DeepSeek's closing tool-call tags, plugins#2381)`
+const filled = (v: unknown): boolean =>
+  v !== undefined &&
+  v !== null &&
+  v !== '' &&
+  !(Array.isArray(v) && v.length === 0) &&
+  !(isRecord(v) && Object.keys(v).length === 0)
+
+interface DsmlText {
+  readonly st: { visible: boolean; dropped: number }
+  push(text: string): string
+  end(): string
+  rest(): string
+}
+
+function dsmlText(): DsmlText {
+  let cur = ''
+  let passing = false
+  let pre = ''
+  const st = { visible: false, dropped: 0 }
+  const take = (text: string, end: boolean): string => {
+    let out = ''
+    for (const piece of text.split(/(\n)/)) {
+      if (!piece) continue
+      if (piece === '\n') {
+        if (passing) out += '\n'
+        else if (DSML_RESIDUE_LINE.test(cur)) st.dropped++
+        else out += cur + '\n'
+        cur = ''
+        passing = false
+        continue
+      }
+      if (passing) {
+        out += piece
+        continue
+      }
+      cur += piece
+      if (!DSML_RESIDUE_SO_FAR.test(cur)) {
+        out += cur
+        cur = ''
+        passing = true
+      }
+    }
+    if (end && !passing && cur) {
+      if (DSML_RESIDUE_LINE.test(cur)) st.dropped++
+      else out += cur
+      cur = ''
+    }
+    if (st.visible) return out
+    pre += out
+    if (!/\S/.test(pre)) return ''
+    st.visible = true
+    out = pre
+    pre = ''
+    return out
+  }
+  return {
+    st,
+    push: (text: string) => take(text, false),
+    end: () => take('', true),
+    rest() {
+      const r = pre
+      pre = ''
+      return r
+    },
+  }
+}
+
+function offersTools(chat: Chat | null | undefined): boolean {
+  const r = chat as Record<string, unknown> | null | undefined
+  if (!isRecord(r)) return false
+  return (Array.isArray(r.tools) && r.tools.length > 0) || (Array.isArray(r.functions) && r.functions.length > 0)
+}
+
+const hasCall = (o: unknown): boolean => {
+  if (!isRecord(o)) return false
+  const calls = o.tool_calls
+  if (Array.isArray(calls) ? calls.length > 0 : !!calls) return true
+  const fn = o.function_call
+  return fn != null && fn !== '' && !(isRecord(fn) && Object.keys(fn).length === 0)
+}
+
+function dsmlCutError(site: Site): Record<string, unknown> {
+  return { message: `${site.name}: ${DSML_CUT}`, type: 'api_error', code: null, status: 502 }
+}
+
+async function undsml(res: Response, site: Site): Promise<Response> {
+  const type = res.headers.get('content-type') ?? ''
+  if (!res.body || res.status >= 400) return res
+  const headers = new Headers(res.headers)
+  headers.delete('content-length')
+  headers.delete('content-encoding')
+  if (!/event-stream/i.test(type)) {
+    if (!/json/i.test(type)) return res
+    const text = await res.text()
+    const again = (t: string, status: number = res.status): Response =>
+      new Response(t, {
+        status,
+        statusText: status === res.status ? res.statusText : 'Bad Gateway',
+        headers,
+      })
+    let v: unknown
+    try {
+      v = JSON.parse(text)
+    } catch {
+      return again(text)
+    }
+    const root = isRecord(v) ? v : null
+    const choices = root !== null && Array.isArray(root.choices) ? root.choices : []
+    const first = choices.length === 1 && isRecord(choices[0]) ? choices[0] : null
+    const msg = first !== null && isRecord(first.message) ? first.message : null
+    if (msg === null || typeof msg.content !== 'string' || !/DSML/.test(msg.content)) return again(text)
+    const t = dsmlText()
+    const said = t.push(msg.content) + t.end()
+    if (!t.st.dropped) return again(text)
+    if (!t.st.visible && !hasCall(msg) && first?.finish_reason !== 'content_filter') {
+      headers.set('content-type', 'application/json')
+      return again(JSON.stringify({ error: dsmlCutError(site) }), 502)
+    }
+    msg.content = t.st.visible ? said : t.rest()
+    return again(JSON.stringify(v))
+  }
+  const dec = new TextDecoder()
+  const enc = new TextEncoder()
+  const t = dsmlText()
+  let rest = ''
+  let called = false
+  let ended = false
+  let cut = false
+  const chunkOf = (ev: string): Record<string, unknown> | null => {
+    const m = /^data:\s?(.*)$/m.exec(ev)
+    if (!m || m[1] === '[DONE]') return null
+    try {
+      const v: unknown = JSON.parse(m[1] ?? '')
+      return isRecord(v) ? v : null
+    } catch {
+      return null
+    }
+  }
+  const cutFrame = (): string => `data: ${JSON.stringify({ error: dsmlCutError(site) })}`
+  const judge = (finish: unknown): boolean => {
+    ended = true
+    return !t.st.visible && t.st.dropped > 0 && !called && finish !== 'content_filter'
+  }
+  const event = (ev: string): string[] => {
+    if (cut) return /^data:\s?\[DONE\]/m.test(ev) ? [ev] : []
+    if (/^data:\s?\[DONE\]/m.test(ev)) {
+      if (ended) return [ev]
+      if (judge(null)) {
+        cut = true
+        return [cutFrame(), ev]
+      }
+      const left = t.end() + t.rest()
+      if (!left) return [ev]
+      return [
+        `data: ${JSON.stringify({ object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: left }, finish_reason: null }] })}`,
+        ev,
+      ]
+    }
+    const v = chunkOf(ev)
+    const choices = v !== null && Array.isArray(v.choices) ? v.choices : null
+    if (v === null || choices === null || choices.length !== 1 || ended) return [ev]
+    const c = isRecord(choices[0]) ? choices[0] : null
+    if (c === null) return [ev]
+    const d = isRecord(c.delta) ? c.delta : null
+    if (hasCall(d)) called = true
+    const finish = c.finish_reason
+    const named = finish != null && finish !== ''
+    const had = d !== null && typeof d.content === 'string' && d.content !== ''
+    let said = had && d !== null ? t.push(String(d.content)) : ''
+    if (named) {
+      said += t.end()
+      if (judge(finish)) {
+        cut = true
+        return [cutFrame()]
+      }
+      said += t.rest()
+    }
+    if (!had && !said) return [ev]
+    if (d === null) return [ev]
+    d.content = said
+    if (!said) {
+      const others = Object.keys(d).filter((k) => k !== 'role' && k !== 'content' && filled(d[k]))
+      if (!others.length && !named && !filled(v.usage) && !filled(c.logprobs)) return []
+    }
+    return [`data: ${JSON.stringify(v)}`]
+  }
+  const body = res.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, ctl) {
+        rest = (rest + dec.decode(chunk, { stream: true })).replace(/\r\n/g, '\n')
+        const evs = rest.split('\n\n')
+        rest = evs.pop() ?? ''
+        const out = evs.flatMap(event)
+        if (out.length) ctl.enqueue(enc.encode(out.map((e) => `${e}\n\n`).join('')))
+      },
+      flush(ctl) {
+        rest += dec.decode()
+        const out = rest.trim() ? event(rest) : []
+        if (!ended && !cut) {
+          if (judge(null)) out.push(cutFrame())
+          else {
+            const left = t.end() + t.rest()
+            if (left) {
+              out.push(
+                `data: ${JSON.stringify({ object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: left }, finish_reason: null }] })}`,
+              )
+            }
+          }
+        }
+        if (out.length) ctl.enqueue(enc.encode(out.map((e) => `${e}\n\n`).join('')))
+      },
+    }),
+  )
+  return new Response(body, { status: res.status, statusText: res.statusText, headers })
+}
+
+function unreached(site: Site, err: unknown, times = 1): Error {
+  const host = new URL(site.endpoint).host
+  const why = String((err as { message?: string } | undefined)?.message ?? err)
+    .trim()
+    .replace(/\.$/, '')
+  const asked = times > 1 ? `${times} times in a row` : 'in time'
+  return new Error(
+    `${site.name} (${host}) didn't answer ${asked}: ${why}. ` +
+      `A proxy, VPN or firewall between this app and ${host} is holding the request: check the proxy/VPN settings for this subscription and sign in again.`,
+  )
+}
+
+async function asked(
+  site: Site,
+  path: string,
+  headers: Record<string, string>,
+  signal: AbortSignal | undefined,
+  ms: number,
+): Promise<Record<string, unknown>> {
+  const timeout = AbortSignal.timeout(ms)
+  const either = signal ? AbortSignal.any([signal, timeout]) : timeout
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const held = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new DOMException('The operation timed out.', 'TimeoutError')), ms + 1000)
+  })
+  try {
+    return await Promise.race([call(site, 'GET', path, headers, undefined, either), held])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 async function poll(
   site: Site,
   path: string,
   headers: Record<string, string>,
   retry: readonly (string | number)[],
   deadline: number,
+  signal?: AbortSignal,
+  page = '',
 ): Promise<Record<string, unknown>> {
   const retries = new Set<string | number>(retry)
+  let missed = 0
+  let notYet = 0
+  let last: unknown
   for (;;) {
-    if (Date.now() > deadline) throw new Error(`${site.name} sign-in timed out`)
+    if (signal?.aborted) throw signal.reason ?? new DOMException('the sign-in was cancelled', 'AbortError')
+    const left = deadline - Date.now()
+    if (left <= 0) {
+      if (missed) throw unreached(site, last, missed)
+      const mins = Math.round(SIGN_IN.total / 60000)
+      if (notYet && page) {
+        throw new Error(
+          `${site.name} answered "not finished yet" for ${mins} minutes (${notYet} checks): its page never finished this sign-in. ` +
+            `If the page said you were signed in without asking you to, sign out on ${page} or use a private window, then sign in again.`,
+        )
+      }
+      throw new Error(`${site.name} didn't confirm the sign-in within ${mins} minutes; sign in again`)
+    }
     try {
-      const data = await call(site, 'GET', path, headers)
+      const data = await asked(site, path, headers, signal, Math.min(SIGN_IN.ask, left))
+      missed = 0
       if (data && Object.keys(data).length) return data
     } catch (e) {
+      if (signal?.aborted) throw e
       const t = thrown(e)
-      if (!(t.code != null && retries.has(t.code)) && t.status !== 408 && t.status !== 429) throw e
+      if (!(e instanceof WBError)) {
+        last = e
+        missed++
+        if (missed >= SIGN_IN.unanswered) throw unreached(site, e, missed)
+      } else if (t.code != null && retries.has(t.code)) {
+        missed = 0
+        notYet++
+      } else if (t.status === 408 || t.status === 429) {
+        missed = 0
+        notYet++
+      } else throw e
     }
-    await sleep(POLL_MS)
+    await sleep(SIGN_IN.poll)
   }
 }
 
 async function browserSignIn(site: Site): Promise<SignIn> {
-  const state = await call(
-    site,
-    'POST',
-    `/v2/plugin/auth/state?platform=${encodeURIComponent(site.platform)}`,
-    {
-      'X-No-Authorization': 'true',
-      'X-No-User-Id': 'true',
-      'X-No-Enterprise-Id': 'true',
-      'X-No-Department-Info': 'true',
-    },
-    {},
-  )
+  let state: Record<string, unknown>
+  try {
+    state = await call(
+      site,
+      'POST',
+      `/v2/plugin/auth/state?platform=${encodeURIComponent(site.platform)}`,
+      {
+        'X-No-Authorization': 'true',
+        'X-No-User-Id': 'true',
+        'X-No-Enterprise-Id': 'true',
+        'X-No-Department-Info': 'true',
+      },
+      {},
+    )
+  } catch (e) {
+    if (e instanceof WBError || (e as { name?: string }).name === 'AbortError') throw e
+    throw unreached(site, e)
+  }
   if (!state?.state || !state?.authUrl) throw new Error(`${site.name} gave no sign-in page`)
   const url = new URL(String(state.authUrl))
   if (url.protocol !== 'https:') throw new Error(`${site.name}'s sign-in page isn't https`)
-  url.searchParams.set('version', site.app)
+  url.searchParams.set('version', appOf(site))
   url.searchParams.set('loginSessionId', hex())
   return {
     url: url.toString(),
     instructions: `Sign in to ${site.name} in the browser; this finishes by itself.`,
     method: 'auto',
-    async callback() {
+    async callback(_code, options = {}) {
       try {
-        const deadline = Date.now() + SIGN_IN_MS
+        const { signal } = options
+        const deadline = Date.now() + SIGN_IN.total
         const q = encodeURIComponent(String(state.state))
-        const token = await poll(site, `/v2/plugin/auth/token?state=${q}`, {}, [11217], deadline)
+        const token = await poll(site, `/v2/plugin/auth/token?state=${q}`, {}, [11217], deadline, signal, url.host)
         if (!token.accessToken) return { type: 'failed', error: `${site.name} sent back no token` }
         const a: Auth = { ...merge({}, token as TokenGrant), access: String(token.accessToken) }
         const who = await poll(
@@ -1950,6 +3072,8 @@ async function browserSignIn(site: Site): Promise<SignIn> {
           },
           [12151],
           deadline,
+          signal,
+          url.host,
         )
         a.uid = String(who.uid ?? '')
         const ent = await enterpriseOf(site, a, who)
@@ -1957,7 +3081,7 @@ async function browserSignIn(site: Site): Promise<SignIn> {
         return success(site, a, String(accountName(who, ent)))
       } catch (e) {
         const t = thrown(e)
-        return { type: 'failed', error: t.message ?? '' }
+        return { type: 'failed', error: t.message ?? String(e) }
       }
     },
   }
@@ -2020,7 +3144,7 @@ function notDesktop(site: Site): string {
   try {
     const t = JSON.parse(readFileSync(desktopFile(site), 'utf8'))?.auth ?? {}
     if (t.accessToken?.$wbEncrypted || t.refreshToken?.$wbEncrypted)
-      return `${site.name} desktop keeps its sign-in encrypted (WorkBuddy 5.6 and later), which magpie can't read; sign in with "${site.name} account (browser)" instead`
+      return `${site.name} desktop keeps its sign-in encrypted (WorkBuddy 5.6 and later), which this app can't read; sign in with "${site.name} account (browser)" instead`
   } catch {}
   return `${site.name} desktop isn't signed in`
 }
@@ -2048,13 +3172,18 @@ function desktopSignIn(site: Site): SignIn {
 
 const desktopHeld = new Map<string, Auth>()
 
-async function current(site: Site, client: AuthStore | null | undefined, auth: Auth): Promise<Auth> {
-  if (auth?.source !== 'desktop') return fresh(site, client ?? null, auth)
+async function current(
+  site: Site,
+  client: AuthStore | null | undefined,
+  auth: Auth,
+  getAuth?: () => Promise<Auth | undefined>,
+): Promise<Auth> {
+  if (auth?.source !== 'desktop') return fresh(site, client ?? null, auth, getAuth)
   const d = readDesktop(site)
   if (!d) throw new Error(notDesktop(site))
   const k = `${site.id}|${d.uid}`
   const h = desktopHeld.get(k)
-  const a = await fresh(site, null, h && (h.expires ?? 0) >= (d.expires ?? 0) ? h : d)
+  const a = await fresh(site, null, h && (h.expires ?? 0) >= (d.expires ?? 0) ? h : d, getAuth)
   desktopHeld.set(k, a)
   return a
 }
@@ -2132,17 +3261,21 @@ function meterAsked(
   body: Record<string, unknown> = {},
   signal: AbortSignal = AbortSignal.timeout(20000),
 ) {
+  const agent = (CHECKIN_PATHS.has(path) && checkinAgent(site)) || `WorkBuddy/${appOf(site)}`
+  const lang: Record<string, string> =
+    RESOURCE_PATHS.has(path) && site.billingLanguage ? { 'Accept-Language': site.billingLanguage } : {}
   return upstreamFetch(endpointOf(site, a) + path, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': `WorkBuddy/${site.app}`,
+      'User-Agent': agent,
       Authorization: `Bearer ${a.access}`,
       'X-User-Id': a.uid ?? '',
       'X-Domain': domainOf(site, a),
       'X-Product': 'SaaS',
       'X-IDE-Type': 'WorkBuddy',
+      ...lang,
       ...enterpriseHeaders(a),
     },
     body: JSON.stringify(body),
@@ -2155,29 +3288,25 @@ const EDGE_READS = 2 * 1024 * 1024
 const byteLength = (b: unknown): number =>
   typeof b === 'string' ? Buffer.byteLength(b) : b instanceof ArrayBuffer || ArrayBuffer.isView(b) ? b.byteLength : 0
 
-async function unanswered(site: Site, a: Auth, body: unknown, err: unknown, signal: AbortSignal | null | undefined) {
-  const failed = thrown(err)
-  if (signal?.aborted || failed?.name === 'AbortError' || failed?.name === 'TimeoutError') throw err
-  const size = byteLength(body)
-  if (size <= EDGE_READS) throw err
-  if (a.source === 'key') throw err
-  let status = 0
-  let challenge = ''
+async function meterRefusal(site: Site, a: Auth): Promise<{ challenge: string } | null> {
+  if (a.source === 'key') return null
   try {
     const res = await meterAsked(site, a, '/billing/meter/get-user-resource-summary', {}, AbortSignal.timeout(20000))
-    status = res.status
-    challenge = res.headers.get('www-authenticate') ?? ''
-    await res.body?.cancel()
+    await res.body?.cancel().catch(() => undefined)
+    return res.status === 401 ? { challenge: res.headers.get('www-authenticate') ?? '' } : null
   } catch {
-    throw err
+    return null
   }
-  if (status !== 401) throw err
-  const mb = (size / (1024 * 1024)).toFixed(1)
-  const note = `It closes the connection on a refused request over 2 MiB (this one was ${mb} MiB) instead of answering, which is why it read as ECONNRESET.`
+}
+
+function edgeRefused(site: Site, a: Auth, note: string, challenge: string): Response {
   const message =
     `${site.name} refused this account's sign-in (401). ${note} ` +
-    (a.source === 'desktop' ? `Sign in to ${site.name} desktop again.` : `Sign in to ${site.name} again in magpie.`)
-  const headers = { 'content-type': 'application/json', ...(challenge ? { 'www-authenticate': challenge } : {}) }
+    (a.source === 'desktop' ? `Sign in to ${site.name} desktop again.` : `Sign in to ${site.name} again.`)
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    ...(challenge ? { 'www-authenticate': challenge } : {}),
+  }
   const res = new Response(JSON.stringify({ error: { message, type: 'authentication_error', code: 401 } }), {
     status: 401,
     statusText: 'Unauthorized',
@@ -2187,13 +3316,39 @@ async function unanswered(site: Site, a: Auth, body: unknown, err: unknown, sign
   return res
 }
 
+async function unanswered(site: Site, a: Auth, body: unknown, err: unknown, signal: AbortSignal | null | undefined) {
+  const failed = thrown(err)
+  if (signal?.aborted || failed?.name === 'AbortError' || failed?.name === 'TimeoutError') throw err
+  const size = byteLength(body)
+  if (size <= EDGE_READS) throw err
+  const asked = await meterRefusal(site, a)
+  if (asked === null) throw err
+  const mb = (size / (1024 * 1024)).toFixed(1)
+  return edgeRefused(
+    site,
+    a,
+    `It closes the connection on a refused request over 2 MiB (this one was ${mb} MiB) instead of answering, which is why it read as ECONNRESET.`,
+    asked.challenge,
+  )
+}
+
+async function emptyRefusal(
+  site: Site,
+  a: Auth,
+  res: Response,
+  signal: AbortSignal | null | undefined,
+): Promise<Response> {
+  if (res.status !== 550 || signal?.aborted) return res
+  const asked = await meterRefusal(site, a)
+  if (asked === null) return res
+  await res.body?.cancel().catch(() => undefined)
+  return edgeRefused(site, a, 'It answered 550 with an empty reply instead of 401.', asked.challenge)
+}
+
 const edgeNotes = new WeakMap<Response, string>()
 
 const invalidToken = (res: Response): boolean =>
   res?.status === 401 && /invalid_token/i.test(res.headers.get('www-authenticate') ?? '')
-
-const refreshRefused = (e: unknown): boolean =>
-  e instanceof WBError && (e.status === 401 || /invalid_grant/i.test(e.message))
 
 async function reissued(
   site: Site,
@@ -2239,10 +3394,23 @@ async function reissued(
     return next.access !== a.access ? { a: next } : { why: 'renewing it gave the same token', kind: 'unknown' }
   } catch (e) {
     const t = thrown(e)
-    if (refreshRefused(e)) {
-      const saved = await newer(true)
+    if (e instanceof WBError && refreshRefused(e)) {
+      const saved = await newer(!t.known)
       if (saved) return { a: saved }
-      return { why: `it refused the refresh token too (${t.said ?? t.message})`, kind: 'refresh refused' }
+      refusedOnce(site, a, e)
+      const k = refusedKey(site, a.refresh)
+      const held = refusedRefresh.get(k)
+      if (held !== undefined && a.access !== undefined) held.access = a.access
+      const why = refusedWhy(t)
+      if (held !== undefined) held.why = why
+      const at = held?.at
+      if (t?.known) {
+        return {
+          why: `${why}${at ? `, first at ${stampOf(at)}` : ''}; the refresh token was not spent again`,
+          kind: 'refresh refused',
+        }
+      }
+      return { why, kind: 'refresh refused' }
     }
     return { why: `renewing it failed: ${t?.said ?? t?.message ?? e}`, kind: 'unknown' }
   }
@@ -2255,13 +3423,13 @@ function refusedText(site: Site, a: Auth, why: string | undefined, note: string 
   return (
     `${site.name} refused this account's sign-in (401)${why ? `; ${why}` : ''}. ${note ? `${note} ` : ''}` +
     (a.source === 'desktop'
-      ? `Sign in to ${site.name} desktop again; magpie reads its sign-in on the next request.`
-      : `Sign in to it again in magpie: Providers → ${site.name} → this account's Sign in again.`)
+      ? `Sign in to ${site.name} desktop again; this app reads its sign-in on the next request.`
+      : `Sign in with the ${site.name} account (browser) entry again.`)
   )
 }
 
 function keyRefused(site: Site, expired: boolean, note: string | undefined) {
-  const message = `${site.name} refused this API key (401). ${note ? `${note} ` : ''}Check the key at ${site.keys}, then add it again in magpie: Providers → ${site.name}.`
+  const message = `${site.name} refused this API key (401). ${note ? `${note} ` : ''}Check the key at ${site.keys}, then add it again.`
   return new Response(JSON.stringify({ error: { message, type: 'authentication_error', code: 401 } }), {
     status: 401,
     statusText: 'Unauthorized',
@@ -2288,8 +3456,10 @@ async function meter(
   const raw = await res.text()
   let env: Envelope = {}
   let parsed = true
+  let parsedValue: unknown = null
   try {
-    env = JSON.parse(raw) ?? {}
+    parsedValue = JSON.parse(raw)
+    env = (parsedValue ?? {}) as Envelope
   } catch {
     parsed = false
   }
@@ -2301,10 +3471,25 @@ async function meter(
   const said: { status: number; code: number; invalidToken?: boolean } = { status: res.status, code }
   if (!res.ok) said.invalidToken = invalidToken(res)
   const err = (message: string) => Object.assign(new Error(message), said)
+  const field = (v: unknown): string => (typeof v === 'string' && v.trim() ? v : '')
+  const record = isRecord(parsedValue) ? parsedValue : {}
+  const errorObj = isRecord(record.error) ? record.error : {}
+  let more = field(env.message) || field(errorObj.message) || (parsed ? '' : raw.trim().slice(0, 16384))
+  more = (
+    /^\s*</.test(more) ? more.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ') : more
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (more) {
+    const access = a?.access ?? ''
+    if (access.length >= 8) more = more.split(access).join('…')
+    more = more.replace(/\beyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]*/g, '…').replace(/\b(bearer)\s+[^\s"',;]+/gi, '$1 …')
+    if (more.length > 200) more = `${more.slice(0, 200).trimEnd()}…`
+  }
   if (!res.ok) {
-    if (code) throw err(env.msg || `error ${code}`)
+    if (code) throw err(env.msg || (more ? `error ${code}: ${more}` : `error ${code}`))
     if (env.msg) throw err(env.msg)
-    throw err(statusText(res.status))
+    throw err(more || statusText(res.status))
   }
   if (code) throw err(env.msg || `error ${code}`)
   return (env.data as Record<string, unknown> | null | undefined) ?? null
@@ -2372,7 +3557,7 @@ async function decideClaimError(site: Site, a: Auth, e: unknown): Promise<{ outc
     } catch {
       return { outcome: null }
     }
-    return { outcome: { outcome: 'ineligible', message: "WorkBuddy's check-in takes WorkBuddy's own app" } }
+    return { outcome: { outcome: 'ineligible', message: `${site.name}'s check-in takes ${site.name}'s own app` } }
   }
   if (t?.unreadable) return { outcome: { outcome: 'failed', message: `check-in: ${t.message}` } }
   if (answered(t)) return { outcome: { outcome: 'failed', message: t.message } }
@@ -3204,35 +4389,63 @@ async function liveModels(site: Site, a: Auth) {
     models?: ModelDetail[]
     modelPromotions?: unknown
   }
+  const models = Array.isArray(cfg.models) ? cfg.models : []
   const out: ModelItem[] = []
+  const seen = new Set<string>()
+  const add = (id: string, d: ModelDetail | undefined): void => {
+    seen.add(id)
+    const m: ModelItem = { id, name: String((d as { name?: string } | undefined)?.name ?? id) }
+    if (d) {
+      const detail = d as ModelDetail & {
+        maxInputTokens?: number
+        maxOutputTokens?: number
+        supportsImages?: boolean
+      }
+      if (detail.maxInputTokens !== undefined) m.context = detail.maxInputTokens
+      if (detail.maxOutputTokens !== undefined) m.output = detail.maxOutputTokens
+      m.images = detail.supportsImages === true && !textOnly(site, id)
+      Object.assign(m, priceOf({ ...detail, id }, cfg.modelPromotions))
+      const es = effortsOf(d, site, id)
+      if (es.length) {
+        const canOff = (d as ModelDetail & { reasoning?: { canDisableThinking?: boolean } }).reasoning
+          ?.canDisableThinking
+        const onlyReasoning = (d as ModelDetail & { onlyReasoning?: boolean }).onlyReasoning
+        const off = (!onlyReasoning && (canOff == null || canOff)) || OFF_TAKEN.has(id)
+        m.efforts = [...(off ? ['none'] : []), ...es]
+        const def = defaultEffortOf(d, es)
+        if (def) m.effort = def
+      }
+    }
+    out.push(m)
+  }
+  let cli = false
   for (const agent of cfg.agents ?? []) {
     if (agent.name !== 'cli') continue
-    for (const id of agent.models ?? []) {
-      const d = (cfg.models ?? []).find((x: ModelDetail) => x.id === id)
-      const m: ModelItem = { id, name: String((d as { name?: string } | undefined)?.name ?? id) }
-      if (d) {
-        const detail = d as ModelDetail & {
-          maxInputTokens?: number
-          maxOutputTokens?: number
-          supportsImages?: boolean
-        }
-        if (detail.maxInputTokens !== undefined) m.context = detail.maxInputTokens
-        if (detail.maxOutputTokens !== undefined) m.output = detail.maxOutputTokens
-        m.images = detail.supportsImages === true && !textOnly(site, id)
-        Object.assign(m, priceOf({ ...detail, id }, cfg.modelPromotions))
-        const es = effortsOf(d, site, id)
-        if (es.length) {
-          const canOff = (d as ModelDetail & { reasoning?: { canDisableThinking?: boolean } }).reasoning
-            ?.canDisableThinking
-          const onlyReasoning = (d as ModelDetail & { onlyReasoning?: boolean }).onlyReasoning
-          const off = (!onlyReasoning && (canOff == null || canOff)) || OFF_TAKEN.has(id)
-          m.efforts = [...(off ? ['none'] : []), ...es]
-          const def = defaultEffortOf(d, es)
-          if (def) m.effort = def
-        }
-      }
-      out.push(m)
+    cli = true
+    for (const id of agent.models ?? [])
+      add(
+        id,
+        models.find((x) => x.id === id),
+      )
+  }
+  if (cli) {
+    for (const d of models) {
+      if (typeof d?.id === 'string' && d.id.startsWith('custom:') && !seen.has(d.id)) add(d.id, d)
     }
+  }
+  if (cli && typeof a?.enterpriseId === 'string' && a.enterpriseId.trim()) {
+    try {
+      const entHeaders = new Headers()
+      sign(site, a, entHeaders)
+      entHeaders.set('Accept', 'application/json')
+      const url = `${endpointOf(site, a)}/console/enterprises/${encodeURIComponent(a.enterpriseId.trim())}/config/models`
+      const entRes = await upstreamFetch(url, { headers: entHeaders, signal: AbortSignal.timeout(5000) })
+      const entEnv = (await entRes.json().catch(() => ({}))) as Envelope
+      const list = entRes.ok && !entEnv?.code && Array.isArray(entEnv?.data) ? (entEnv.data as ModelDetail[]) : []
+      for (const d of list) {
+        if (typeof d?.id === 'string' && d.id.startsWith('custom:') && !seen.has(d.id)) add(d.id, d)
+      }
+    } catch {}
   }
   tellApartAlike(out)
   return out
@@ -3296,18 +4509,16 @@ interface MagpieHost {
 }
 
 async function recoverFrom400(input: {
+  readonly siteId: string
   readonly res: Response
   readonly body: string
   readonly sysKey: string
   readonly model: string | undefined
-  readonly commaSystems: Set<string>
-  readonly refusedSystems: Set<string>
-  readonly endsAfterTools: Set<string | undefined>
   readonly send: (b: string) => Promise<Response>
   readonly shaped: (b: string) => string
 }): Promise<{ res: Response; body: string }> {
   let { res, body } = input
-  const { sysKey, model, send, shaped, commaSystems, refusedSystems, endsAfterTools } = input
+  const { siteId, sysKey, model, send, shaped } = input
   let text = await res.text()
   const roles = new Set<string>()
   const paused = REFUSED.test(text) ? commaPaused(body, roles) : null
@@ -3316,23 +4527,25 @@ async function recoverFrom400(input: {
     res = await send(shaped(body))
     if (res.status === 400) text = await res.text()
     else if (sysKey && roles.has('system')) {
-      commaSystems.add(sysKey)
-      if (commaSystems.size > 256) commaSystems.delete(commaSystems.values().next().value ?? sysKey)
+      learnedAdd(siteId, 'comma', sysKey)
     }
   }
   const moved =
-    res.status === 400 && REFUSED.test(text) && sysKey && !refusedSystems.has(sysKey) ? systemAsUser(body) : null
+    res.status === 400 && REFUSED.test(text) && sysKey && !learnedHas(siteId, 'moved', sysKey)
+      ? systemAsUser(body)
+      : null
   if (moved) {
-    refusedSystems.add(sysKey)
-    if (refusedSystems.size > 256) refusedSystems.delete(refusedSystems.values().next().value ?? sysKey)
+    learnedAdd(siteId, 'moved', sysKey)
     body = moved
     res = await send(shaped(body))
     if (res.status === 400) text = await res.text()
   }
   const again =
-    res.status === 400 && !endsAfterTools.has(model) && AFTER_TOOLS_REFUSED.test(text) ? replyAfterTools(body) : null
+    res.status === 400 && !learnedHas(siteId, 'afterTools', model) && AFTER_TOOLS_REFUSED.test(text)
+      ? replyAfterTools(body)
+      : null
   if (again) {
-    endsAfterTools.add(model)
+    learnedAdd(siteId, 'afterTools', model)
     res = await send(again)
   } else if (res.status === 400) {
     res = new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers })
@@ -3341,14 +4554,12 @@ async function recoverFrom400(input: {
 }
 
 async function recoverChat400(input: {
+  readonly siteId: string
   readonly res: Response
   readonly body: RequestInit['body']
   readonly signed: number
   readonly sysKey: string
   readonly model: string | undefined
-  readonly commaSystems: Set<string>
-  readonly refusedSystems: Set<string>
-  readonly endsAfterTools: Set<string | undefined>
   readonly send: (b: string) => Promise<Response>
   readonly shaped: (b: string) => string
 }): Promise<{ res: Response; body: RequestInit['body'] }> {
@@ -3368,13 +4579,11 @@ async function recoverChat400(input: {
   const body = unsigned ?? input.body
   if (res.status !== 400) return { res, body }
   const recovered = await recoverFrom400({
+    siteId: input.siteId,
     res,
     body: body as string,
     sysKey: input.sysKey,
     model: input.model,
-    commaSystems: input.commaSystems,
-    refusedSystems: input.refusedSystems,
-    endsAfterTools: input.endsAfterTools,
     send: input.send,
     shaped: input.shaped,
   })
@@ -3388,9 +4597,12 @@ async function finish(
   names: Map<string, string>,
   renewed: boolean,
   keptFor: string,
+  offeredSite: Site | null,
 ): Promise<Response> {
   if (res.status >= 400) return await explained(res)
-  const filtered = native ? res : unsaid(await renamed(res, names))
+  const raw = native ? res : await renamed(res, names)
+  const stripped = native ? raw : offeredSite === null ? raw : await undsml(raw, offeredSite)
+  const filtered = native ? res : unsaid(stripped)
   const shaped = native ? filtered : await extraKept(await tidied(filtered), keptFor)
   return kept(shaped, renewed ? 'renewed' : 'kept')
 }
@@ -3441,8 +4653,8 @@ async function retryWithoutThinking(
 }
 async function prepareAuth(
   site: Site,
-  client: AuthStore,
-  getAuth: () => Promise<Auth | undefined>,
+  a: Auth,
+  stored: Auth,
   input: Request | string,
   init: RequestInit | undefined,
 ): Promise<{
@@ -3453,11 +4665,6 @@ async function prepareAuth(
   body: RequestInit['body']
   began: string | undefined
 }> {
-  const stored = await getAuth()
-  const keyed = stored?.type === 'api' ? keyAccount(stored) : null
-  if (stored?.type !== 'oauth' && !keyed) throw new Error(`${site.name} isn't signed in`)
-  if (!stored) throw new Error(`${site.name} isn't signed in`)
-  const a = keyed ?? (await current(site, client, stored))
   const req = input instanceof Request ? input : null
   const headers = new Headers(init?.headers ?? req?.headers)
   headers.delete('authorization')
@@ -3519,16 +4726,119 @@ async function prepareChat(input: {
   const extra = completion ? extraConversation(chat, session) : ''
   const signed = extra ? extraFieldsOn(chat, extraScope(site, auth, chat.model, extra)) : 0
   if (signed) changed = true
-  chatHeaders(site, headers)
+  chatHeaders(site, headers, chat.model)
   const who = scopeOf(auth)
   const ids = attendChat(headers, chat, session, who)
   return { kind: 'ready', body, chat, changed, names, completion, who, ids, extra, signed }
 }
 
+async function resolveLoaderAuth(
+  site: Site,
+  client: AuthStore,
+  getAuth: () => Promise<Auth | undefined>,
+): Promise<{ kind: 'ready'; auth: Auth; stored: Auth } | { kind: 'failed'; response: Response }> {
+  const stored = await getAuth()
+  if (!stored || (stored.type !== 'oauth' && stored.type !== 'api')) {
+    throw new Error(`${site.name} isn't signed in`)
+  }
+  const keyed = stored.type === 'api' ? keyAccount(stored) : null
+  const seen = keyed ?? withUnsaved(site, client, stored)
+  const known = keyed === null ? refusedSignIn(site, seen) : undefined
+  if (known !== undefined) {
+    return { kind: 'failed', response: signedOut(site, seen, known, true, undefined) }
+  }
+  try {
+    const auth = keyed ?? (await current(site, client, stored, getAuth))
+    return { kind: 'ready', auth, stored }
+  } catch (e) {
+    const t = thrown(e)
+    if (t?.signIn !== 'expired') throw e
+    const why = t.why ?? (t.said ? `it refused the refresh token too (${t.said})` : (t.message ?? String(e)))
+    return {
+      kind: 'failed',
+      response: signedOut(site, stored, why, stored.source !== 'desktop', undefined),
+    }
+  }
+}
+
+async function finalizeReply(input: {
+  readonly site: Site
+  readonly res: Response
+  readonly model: string | undefined
+  readonly auth: Auth
+  readonly native: boolean
+  readonly names: Map<string, string>
+  readonly renewed: boolean
+  readonly keptFor: string
+  readonly offered: boolean
+  readonly effortList: (a: Auth) => Promise<ModelList | null>
+}): Promise<Response> {
+  let { res } = input
+  if (res.status >= 400) {
+    const text = await res.text()
+    const off = offlineSaid(text, input.model)
+    if (off) {
+      keepOffline(input.site.id, off.id)
+      return offlineAnswer(input.site, res, text, off, off.replacement ? await input.effortList(input.auth) : null)
+    }
+    res = new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers })
+  } else if (input.model && offlineHas(input.site.id, input.model)) {
+    dropOffline(input.site.id, input.model)
+  }
+  return await finish(res, input.native, input.names, input.renewed, input.keptFor, input.offered ? input.site : null)
+}
+
+async function usageSummary(
+  site: Site,
+  client: AuthStore,
+  getAuth: () => Promise<Auth | undefined>,
+  auth: Auth,
+  initial: Auth,
+): Promise<
+  | { readonly kind: 'ready'; readonly a: Auth; readonly sum: Record<string, unknown> | null; readonly said: string }
+  | { readonly kind: 'blocked'; readonly usage: Usage }
+> {
+  let a = initial
+  const SUMMARY = '/billing/meter/get-user-resource-summary'
+  let said = 'kept'
+  let sum: Record<string, unknown> | null = null
+  try {
+    sum = await meter(site, a, SUMMARY)
+  } catch (e) {
+    const t = thrown(e)
+    if (t?.status !== 401) throw e
+    const r = await reissued(site, client, getAuth, a, auth.access)
+    if (!r.a) {
+      return {
+        kind: 'blocked',
+        usage: {
+          windows: [],
+          error: refusedText(site, a, r.why, undefined),
+          signIn: gone(a, r, t.invalidToken) ? 'expired' : 'kept',
+        },
+      }
+    }
+    a = r.a
+    try {
+      sum = await meter(site, a, SUMMARY)
+    } catch (e) {
+      const t = thrown(e)
+      if (t?.status !== 401) throw e
+      return {
+        kind: 'blocked',
+        usage: {
+          windows: [],
+          error: refusedText(site, a, 'it refused the token renewed for it too', undefined),
+          signIn: a.source !== 'desktop' && t.invalidToken ? 'expired' : 'kept',
+        },
+      }
+    }
+    said = 'renewed'
+  }
+  return { kind: 'ready', a, sum, said }
+}
+
 function makePlugin(site: Site) {
-  const endsAfterTools = new Set<string | undefined>()
-  const refusedSystems = new Set<string>()
-  const commaSystems = new Set<string>()
   return async ({ client, magpie }: { client: AuthStore; magpie?: MagpieHost }) => {
     const lists = new Map<string, { at: number; list: ModelList }>()
     const listKey = (a: Auth): string => `${a.uid ?? ''}|${a.enterpriseId ?? ''}|${a.source === 'key' ? a.key : ''}`
@@ -3536,11 +4846,14 @@ function makePlugin(site: Site) {
       const k = listKey(a)
       const was = lists.get(k)
       if (!fresh && was && Date.now() - was.at < PRICE_TTL) return was.list
-      const list = await liveModels(site, a)
-      lists.set(k, { at: Date.now(), list })
+      const now = Date.now()
+      const list = (await liveModels(site, a)).filter((m) => !offlineHas(site.id, m.id, now))
+      lists.set(k, { at: now, list })
       if (lists.size > 64) lists.delete(lists.keys().next().value ?? k)
       return list
     }
+    const shown = (models: Record<string, unknown> | undefined): Record<string, unknown> =>
+      shownOffline(site.id, models ?? {})
     const unlisted = new Map<string, number>()
     const effortList = async (a: Auth): Promise<ModelList | null> => {
       if (a.source === 'key' && !remoteConfig(String(a.key ?? ''))) return null
@@ -3570,7 +4883,7 @@ function makePlugin(site: Site) {
         p.name ??= site.name
         p.npm ??= NPM
         p.api ??= api(site)
-        p.models = { ...configModels(site), ...(p.models ?? {}) }
+        p.models = shown({ ...configModels(site), ...(p.models ?? {}) })
       },
       'chat.headers': async (input: ChatHeadersInput | undefined, output: { headers: Record<string, string> }) => {
         const id = input?.model?.providerID ?? input?.provider?.info?.id
@@ -3584,48 +4897,59 @@ function makePlugin(site: Site) {
             const a = keyAccount(auth)
             if (!a || !remoteConfig(a.key)) {
               if (freeOnly()) throw new Error(`${site.name} lists no prices for this key, and "Free models only" is on`)
-              return provider.models
+              return shown(provider.models)
             }
             let ms: ModelList
             try {
               ms = await listed(a, true)
             } catch (e) {
               if (freeOnly()) throw e
-              return provider.models
+              return shown(provider.models)
             }
-            if (!ms.length && !freeOnly()) return provider.models
-            return Object.fromEntries(onlyFree(ms).map((m) => [m.id, modelOf(site, provider, m)]))
+            if (!ms.length && !freeOnly()) return shown(provider.models)
+            return shown(Object.fromEntries(onlyFree(ms).map((m) => [m.id, modelOf(site, provider, m)])))
           }
-          if (auth?.type !== 'oauth' || !(auth.access || auth.source)) return provider.models
+          if (auth?.type !== 'oauth' || !(auth.access || auth.source)) return shown(provider.models)
           let ms: ModelList
           try {
             const a = await current(site, client, auth)
             ms = await listed(a, true)
           } catch (e) {
             if (freeOnly()) throw e
-            return provider.models
+            return shown(provider.models)
           }
-          if (!ms.length && !freeOnly()) return provider.models
-          return Object.fromEntries(onlyFree(ms).map((m) => [m.id, modelOf(site, provider, m)]))
+          if (!ms.length && !freeOnly()) return shown(provider.models)
+          return shown(Object.fromEntries(onlyFree(ms).map((m) => [m.id, modelOf(site, provider, m)])))
         },
       },
       auth: {
         provider: site.id,
         refreshLead: LEAD_MS,
         refresh: (auth: Auth) => refreshed(site, auth),
-        ...(site.ai
-          ? {}
-          : {
-              async checkin(getAuth: () => Promise<Auth | undefined>) {
-                const auth = await getAuth()
-                if (auth?.type === 'api')
-                  return { outcome: 'ineligible', message: 'check-in needs a signed-in account, not an API key' }
-                if (auth?.type !== 'oauth' || !(auth.access || auth.source))
-                  return { outcome: 'failed', message: 'not signed in' }
-                const a = await current(site, client, auth)
-                return await checkinOf(site, a, { waits: [2000, 4000] })
-              },
-            }),
+        async checkin(getAuth: () => Promise<Auth | undefined>) {
+          const auth = await getAuth()
+          if (auth?.type === 'api')
+            return { outcome: 'ineligible', message: 'check-in needs a signed-in account, not an API key' }
+          if (auth?.type !== 'oauth' || !(auth.access || auth.source))
+            return { outcome: 'failed', message: 'not signed in' }
+          const seen = withUnsaved(site, client, auth)
+          const known = refusedSignIn(site, seen)
+          if (known !== undefined) return { outcome: 'ineligible', message: refusedText(site, seen, known, undefined) }
+          let a: Auth
+          try {
+            a = await current(site, client, seen, getAuth)
+          } catch (e) {
+            const t = thrown(e)
+            if (t?.signIn === 'expired') {
+              return {
+                outcome: 'ineligible',
+                message: refusedText(site, auth, t.why ?? t.message ?? String(e), undefined),
+              }
+            }
+            throw e
+          }
+          return await checkinOf(site, a, { waits: [2000, 4000] })
+        },
         options: [
           {
             key: FREE_ONLY,
@@ -3648,8 +4972,11 @@ function makePlugin(site: Site) {
             baseURL: '',
             apiKey: '',
             async fetch(input: Request | string, init?: RequestInit): Promise<Response> {
-              const trip = await prepareAuth(site, client, getAuth, input, init)
-              let a = trip.auth
+              const found = await resolveLoaderAuth(site, client, getAuth)
+              if (found.kind === 'failed') return found.response
+              let a = found.auth
+              const trip = await prepareAuth(site, a, found.stored, input, init)
+              a = trip.auth
               const req = trip.req
               const headers = trip.headers
               const session = trip.session
@@ -3675,6 +5002,8 @@ function makePlugin(site: Site) {
               const completion = prep.completion
               let who = prep.who
               let ids: Ids = prep.ids
+              const model = chat?.model
+              const offered = completion && offersTools(chat)
               const post = (b: string | ArrayBuffer | ArrayBufferView | null | undefined): Promise<Response> => {
                 const z = gzipped(completion, b)
                 if (z) headers.set('Content-Encoding', 'gzip')
@@ -3682,22 +5011,31 @@ function makePlugin(site: Site) {
                 const sent = (z ?? b) as RequestInit['body']
                 const method = init?.method ?? req?.method
                 const target = req ? moved(site, a, req.url) : moved(site, a, String(input))
-                return upstreamFetch(target, { ...init, ...(method ? { method } : {}), headers, body: sent }).catch(
-                  (e) => {
-                    return unanswered(site, a, z ?? b, e, init?.signal)
-                  },
+                return upstreamFetch(target, {
+                  ...init,
+                  ...(method ? { method } : {}),
+                  headers,
+                  body: sent,
+                }).then(
+                  (res) => emptyRefusal(site, a, res, init?.signal),
+                  (e) => unanswered(site, a, z ?? b, e, init?.signal),
                 )
               }
               let renewed = false
               const ours = new WeakSet()
-              const out = (why: string, expired: boolean, res: Response): Response => {
-                const r = signedOut(site, a, why, expired && a.source !== 'desktop', edgeNotes.get(res))
+              const out = (why: string, expired: boolean, res?: Response): Response => {
+                const note = res === undefined ? undefined : edgeNotes.get(res)
+                const r = signedOut(site, a, why, expired && a.source !== 'desktop', note)
                 ours.add(r)
                 return r
               }
               const resendable = (b: unknown): boolean =>
                 b == null || typeof b === 'string' || b instanceof ArrayBuffer || ArrayBuffer.isView(b)
               const send = async (b: string | ArrayBuffer | ArrayBufferView | null | undefined): Promise<Response> => {
+                if (!renewed) {
+                  const knownSent = refusedSignIn(site, a)
+                  if (knownSent !== undefined) return out(knownSent, true)
+                }
                 const res = await post(b)
                 if (res.status !== 401) return res
                 if (renewed) return out('it refused the token renewed for it too', invalidToken(res), res)
@@ -3713,6 +5051,7 @@ function makePlugin(site: Site) {
                 renewed = true
                 a = r.a
                 sign(site, a, headers)
+                chatHeaders(site, headers, model)
                 const nextWho = scopeOf(a)
                 ids = reattend(headers, ids, who, nextWho)
                 who = nextWho
@@ -3720,13 +5059,12 @@ function makePlugin(site: Site) {
                 if (again.status !== 401) return again
                 return out('it refused the token renewed for it too', invalidToken(again), again)
               }
-              const model = chat?.model
-              const sysKey = native ? '' : systemKeyOf(chat)
-              if (sysKey && refusedSystems.has(sysKey) && systemAsUserOn(chat)) changed = true
-              if (sysKey && commaSystems.has(sysKey) && commaPausedOn(chat)) changed = true
+              const sysKey = native ? '' : digestOf(systemKeyOf(chat))
+              if (sysKey && learnedHas(site.id, 'moved', sysKey) && systemAsUserOn(chat)) changed = true
+              if (sysKey && learnedHas(site.id, 'comma', sysKey) && commaPausedOn(chat)) changed = true
               const shaped = (b: string): string =>
-                !native && endsAfterTools.has(model) ? (replyAfterTools(b) ?? b) : b
-              if (!native && endsAfterTools.has(model) && replyAfterToolsOn(chat)) changed = true
+                !native && learnedHas(site.id, 'afterTools', model) ? (replyAfterTools(b) ?? b) : b
+              if (!native && learnedHas(site.id, 'afterTools', model) && replyAfterToolsOn(chat)) changed = true
               if (changed) body = JSON.stringify(chat)
               chat = {}
               let res = await send(body as string | ArrayBuffer | ArrayBufferView | null | undefined)
@@ -3735,14 +5073,12 @@ function makePlugin(site: Site) {
               }
               if (res.status === 400 && !native) {
                 const recovered = await recoverChat400({
+                  siteId: site.id,
                   res,
                   body,
                   signed: prep.signed,
                   sysKey,
                   model,
-                  commaSystems,
-                  refusedSystems,
-                  endsAfterTools,
                   send: (b) => send(b),
                   shaped,
                 })
@@ -3750,7 +5086,18 @@ function makePlugin(site: Site) {
                 body = recovered.body
               }
               if (ours.has(res)) return res
-              return await finish(res, native, names, renewed, prep.extra)
+              return await finalizeReply({
+                site,
+                res,
+                model,
+                auth: a,
+                native,
+                names,
+                renewed,
+                keptFor: prep.extra,
+                offered,
+                effortList,
+              })
             },
           }
         },
@@ -3765,50 +5112,39 @@ function makePlugin(site: Site) {
           }
           if (auth?.type !== 'oauth' || !(auth.access || auth.source))
             return { windows: [], error: 'not signed in', signIn: 'kept' }
+          const seen = withUnsaved(site, client, auth)
+          const known = refusedSignIn(site, seen)
+          if (known !== undefined) {
+            return { windows: [], error: refusedText(site, seen, known, undefined), signIn: 'expired' }
+          }
           try {
-            let a = await current(site, client, auth)
-            const SUMMARY = '/billing/meter/get-user-resource-summary'
-            let said = 'kept'
-            let sum: Record<string, unknown> | null = null
-            try {
-              sum = await meter(site, a, SUMMARY)
-            } catch (e) {
-              const t = thrown(e)
-              if (t?.status !== 401) throw e
-              const r = await reissued(site, client, getAuth, a, auth.access)
-              if (!r.a)
-                return {
-                  windows: [],
-                  error: refusedText(site, a, r.why, undefined),
-                  signIn: gone(a, r, t.invalidToken) ? 'expired' : 'kept',
-                }
-              a = r.a
-              try {
-                sum = await meter(site, a, SUMMARY)
-              } catch (e) {
-                const t = thrown(e)
-                if (t?.status !== 401) throw e
-                const why = 'it refused the token renewed for it too'
-                return {
-                  windows: [],
-                  error: refusedText(site, a, why, undefined),
-                  signIn: a.source !== 'desktop' && t.invalidToken ? 'expired' : 'kept',
-                }
-              }
-              said = 'renewed'
-            }
-            const out = usageOf(sum ?? {}, auth.plan, site)
+            const initial = await current(site, client, auth, getAuth)
+            const got = await usageSummary(site, client, getAuth, auth, initial)
+            if (got.kind === 'blocked') return got.usage
+            const out = usageOf(got.sum ?? {}, auth.plan, site)
             if (!out.windows.length) {
               let ent = null
               try {
-                ent = enterpriseUsageOf((await meter(site, a, '/billing/meter/get-enterprise-user-usage')) ?? {})
+                ent = enterpriseUsageOf((await meter(site, got.a, '/billing/meter/get-enterprise-user-usage')) ?? {})
               } catch {}
-              if (ent)
-                return { plan: auth.plan || 'Enterprise', windows: await spareFree(site, a, [ent]), signIn: said }
+              if (ent) {
+                return {
+                  plan: auth.plan || 'Enterprise',
+                  windows: await spareFree(site, got.a, [ent]),
+                  signIn: got.said,
+                }
+              }
             }
-            return await enrichUsage(out, site, a, sum ?? {}, said)
+            return await enrichUsage(out, site, got.a, got.sum ?? {}, got.said)
           } catch (e) {
             const t = thrown(e)
+            if (t?.signIn === 'expired' && auth.source !== 'desktop') {
+              return {
+                windows: [],
+                error: refusedText(site, auth, t.why ?? t.message ?? String(e), undefined),
+                signIn: 'expired',
+              }
+            }
             return { windows: [], error: t?.message ?? String(e), signIn: 'kept' }
           }
         },
@@ -3853,6 +5189,93 @@ const RESTRICTED_TEXT =
 const EXHAUSTED_HINT =
   'WorkBuddy requires an active credit package even for 0-rate free models; check your account package balance'
 const EXHAUSTED_TEXT = /credits exhausted|额度已用尽|["']code["']\s*:\s*["']?14018(?![\d.])/i
+
+const OFFLINE_CODE = 11166
+const OFFLINE_TEXT =
+  /model \[([^\]\s]{1,200})\] is offline since ([^\s()]{1,40})(?:\s*\(replacement:\s*([^\s()]{1,200})\))?/i
+
+interface OfflineSaid {
+  readonly id: string
+  readonly since: string
+  readonly replacement: string
+  readonly msg: string
+}
+
+function offlineSaid(text: string, model: string | undefined): OfflineSaid | null {
+  let v: unknown
+  try {
+    v = JSON.parse(text)
+  } catch {}
+  const root = isRecord(v) ? v : null
+  const at = root !== null && isRecord(root.error) ? root.error : root
+  const data = at !== null && isRecord(at.data) ? at.data : null
+  const rootData = root !== null && isRecord(root.data) ? root.data : null
+  const codes = [at?.internal_code, data?.code, at?.code, root?.code, rootData?.code]
+    .filter((c) => c != null)
+    .map(Number)
+  const candidates: unknown[] = [
+    at?.message,
+    at?.msg,
+    data?.msg,
+    root?.msg,
+    rootData?.msg,
+    typeof root?.error === 'string' ? root.error : undefined,
+  ]
+  const said = candidates.find((s): s is string => typeof s === 'string' && OFFLINE_TEXT.test(s))
+  const m = (said ?? text).match(OFFLINE_TEXT)
+  if (!m && !codes.includes(OFFLINE_CODE)) return null
+  const id = m?.[1] || model
+  if (!id) return null
+  return { id, since: m?.[2] ?? '', replacement: m?.[3] ?? '', msg: (said ?? m?.[0] ?? '').trim() }
+}
+
+function offlineAnswer(
+  site: Site,
+  res: Response,
+  text: string,
+  off: OfflineSaid,
+  list: readonly { readonly id?: string }[] | null,
+): Response {
+  const has = off.replacement && Array.isArray(list) ? list.some((m) => m?.id === off.replacement) : null
+  const instead = !off.replacement
+    ? ''
+    : has === true
+      ? ` ${site.name} names ${off.replacement} as its replacement, which this account has: pick it instead.`
+      : has === false
+        ? ` ${site.name} names ${off.replacement} as its replacement, which this account's models don't include.`
+        : ` ${site.name} names ${off.replacement} as its replacement.`
+  const message =
+    `${off.msg || `model [${off.id}] is offline`} — ${site.name} serves ${off.id} no more: the model is retired there and not available, though ${site.name}'s model list still names it, ` +
+    `so it is left out of ${site.name}'s models.${instead}`
+  const headers = new Headers(res.headers)
+  headers.set('content-type', 'application/json')
+  headers.delete('content-length')
+  headers.delete('content-encoding')
+  headers.set('X-Magpie-Sign-In', 'kept')
+  const status = [400, 404, 410, 422].includes(res.status) ? res.status : 400
+  let v: unknown
+  try {
+    v = JSON.parse(text)
+  } catch {}
+  const root = isRecord(v) ? v : null
+  const at =
+    root !== null && isRecord(root.error)
+      ? (root.error as unknown as ErrorEnvelope['error'] & { requestId?: string; request_id?: string })
+      : null
+  const envelope = root as ErrorEnvelope | null
+  const requestId = requestIdOf(envelope, at ?? null)
+  const error = {
+    message,
+    type: 'invalid_request_error',
+    code: 'model_not_found',
+    ...(requestId ? { request_id: requestId } : {}),
+  }
+  return new Response(JSON.stringify({ error, code: OFFLINE_CODE }), {
+    status,
+    statusText: status === res.status ? res.statusText : 'Bad Request',
+    headers,
+  })
+}
 
 function kept(res: Response, said: string = 'kept') {
   const headers = new Headers(res.headers)
@@ -3951,6 +5374,39 @@ async function explained(res: Response) {
 export const WorkBuddyAuthPlugin = makePlugin(SITES.workbuddy as Site)
 
 export const _internal = {
+  WBError,
+  configureState: configureWorkBuddyState,
+  resetState: () => configureWorkBuddyState(null),
+  learnedHas,
+  learnedAdd,
+  offlineHas,
+  keepOffline,
+  dropOffline,
+  offlineSaid,
+  offlineAnswer,
+  invalidAt,
+  keepInvalid,
+  dropInvalid,
+  refusedRefresh,
+  refusedSignIn,
+  refusedOnce,
+  signInGone,
+  refreshRefused,
+  unsentWhy,
+  stampOf,
+  digestOf,
+  normalizeParts,
+  normalizePart,
+  chatHeaders,
+  appOf,
+  cliOf,
+  undsml,
+  dsmlText,
+  offersTools,
+  checkinAgent,
+  checkinPaths: CHECKIN_PATHS,
+  resourcePaths: RESOURCE_PATHS,
+  SIGN_IN,
   unsavedSignIns,
   renewedTokens,
   saidOf,

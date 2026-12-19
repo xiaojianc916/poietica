@@ -67,7 +67,7 @@ export interface WorkBuddySession {
 export interface WorkBuddySignIn {
   readonly url: string
   readonly instructions: string
-  callback(): Promise<WorkBuddyCredentials>
+  callback(signal?: AbortSignal): Promise<WorkBuddyCredentials>
 }
 
 export interface WorkBuddySessionHooks {

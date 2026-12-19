@@ -12,7 +12,13 @@ export interface Site {
   readonly keys: string
   readonly models: readonly ModelSpec[]
   readonly messages?: boolean
-  readonly noImages?: RegExp
+  readonly noImages?: ReadonlySet<string>
+  readonly electron?: {
+    readonly name: string
+    readonly chrome: string
+    readonly version: string
+  }
+  readonly billingLanguage?: string
 }
 
 export type ModelSpec = readonly [string, string, number] | readonly [string, string, number, readonly string[]]
@@ -172,7 +178,7 @@ export interface SignIn {
   readonly url: string
   readonly instructions: string
   readonly method: string
-  callback(): Promise<Auth & { type: string; error?: string }>
+  callback(code?: string, options?: { readonly signal?: AbortSignal }): Promise<Auth & { type: string; error?: string }>
 }
 
 export interface UsageWindow {
@@ -346,6 +352,10 @@ export interface Thrown {
   readonly invalidToken?: boolean
   readonly unreadable?: boolean
   readonly name?: string
+  readonly signIn?: string
+  readonly known?: boolean
+  readonly heldAt?: number
+  readonly why?: string
 }
 
 export interface ErrorEnvelope {

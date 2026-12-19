@@ -168,8 +168,8 @@ export async function startBrowserSignIn(): Promise<WorkBuddySignIn> {
   return {
     url: started.url,
     instructions: '在浏览器里完成 WorkBuddy 登录；完成后会自动回到这里。',
-    async callback() {
-      const result = await started.callback()
+    async callback(signal?: AbortSignal) {
+      const result = await started.callback('', signal === undefined ? undefined : { signal })
       if (result.type === 'failed') {
         throw new WorkBuddyClientError('login_failed', text(result.error) || 'WorkBuddy 登录失败')
       }
