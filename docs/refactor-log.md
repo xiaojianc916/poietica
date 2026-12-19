@@ -10,6 +10,12 @@
 
 ## 偏差与裁决
 
+### nsh 项目结构对齐（2026-12-19）
+
+- **应用资源**：`apps/desktop/resources/icon.png` 移到 `apps/desktop/assets/icon.png`，`nsh.json` 增加 `"icon": "assets/icon.png"` 供 `nsh package` 嵌入应用图标；删除未被引用的旧 Electron 图标 `resources/icon.ico`。
+- **主题文件**：`apps/desktop/nsh.json` 内联的 `theme.cssVars` 提取到 `apps/desktop/theme.json`，`nsh.json` 以 `"theme": "theme.json"` 引用；`tailwind` 主题扩展保留在 `nsh.json`，`nsh build` 与 `nsh check` 通过。
+- **保留项**：应用根留在 `apps/desktop` 以适配 Bun 工作区（`apps/desktop/package.json` 承担功能包依赖）；界面为中文单语，不引入 `locales/`；界面测试按既有裁决未保留，不恢复 `App.test.tsx`；打包输出继续经 `-o apps/desktop/release` 供发布脚本使用。
+
 ### 输入框上方状态胶囊对齐 ZCode（2026-12-19）
 
 - **行与胶囊**：输入框上方状态行按 ZCode `ComposerStatusRow` / `StatusCapsule` 复刻：外层左右内边距 12、底部 16，行间距 8（窄屏 4），仅活动胶囊存在时换行；胶囊高 32、左右内边距 8/10、间距 6（窄屏 4）、`hairline()` 边框、12px 背景模糊、浅色 `composer-soft` 阴影，悬停与展开换 50% 输入面底与悬停边色，150ms 颜色过渡。窄屏按各胶囊实测宽度隐藏待办、Git 与目标之外的长标签，目标标签溢出时右侧淡出。

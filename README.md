@@ -45,7 +45,7 @@ L0  foundation
 
 ```
 apps/core              Core 入口、装配与构建脚本
-apps/desktop           nsh 客户端（App.tsx、src/app.tsx、Host 适配、Rust 扩展 ext/poietica-native）
+apps/desktop           nsh 客户端（App.tsx、theme.json、assets/、src/、Rust 扩展 ext/poietica-native）
 features/<id>          垂直功能切片：contract / core-api / core / ui 子入口
 packages/*             平台包（内核、引擎端口、契约工具、设计系统……）
 tooling/               tsconfig 预设、depcruise 规则、脚手架、发布脚本、自定义检查

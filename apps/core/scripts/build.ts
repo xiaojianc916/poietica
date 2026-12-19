@@ -6,7 +6,7 @@ import { CORE_ARTIFACTS, CORE_NATIVE_ARTIFACTS, CORE_OPTIONAL_NATIVE_ARTIFACTS }
  * 构建单个可执行文件 poietica-core.exe。编译方式与 omp 官方的 scripts/compile-binary.ts
  * 保持一致（omp 知识 #16）：同样的 target 与 autoload 开关、external、define 常量与插件
  * （都从 omp 包内导入，不自己重写）。产物输出到 apps/core/dist/（探针版为 dist-probe/），
- * 不直接写进 apps/desktop/resources：开发时 Host 直接从 dist 启动，打包时由 extraResources 复制。
+ * 不直接写进 apps/desktop：开发时 Host 直接从 dist 启动，打包时由发布脚本复制到应用目录的 core/。
  */
 
 const ROOT = path.resolve(import.meta.dir, '../../..')

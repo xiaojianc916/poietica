@@ -4,7 +4,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 令牌
 
-- 主题令牌只在 `apps/desktop/nsh.json` 的 `theme.cssVars` 定义，是唯一来源。颜色与长度通过 `nsh` 的 `token()` 或 Tailwind 令牌类（`bg-primary`、`text-muted-foreground`、`rounded-(--radius)`、`h-(--cp-control)` 等）读取。
+- 主题令牌只在 `apps/desktop/theme.json` 定义（由 `apps/desktop/nsh.json` 的 `theme` 指向），是唯一来源。颜色与长度通过 `nsh` 的 `token()` 或 Tailwind 令牌类（`bg-primary`、`text-muted-foreground`、`rounded-(--radius)`、`h-(--cp-control)` 等）读取。
 - 阴影令牌位于 `nsh.json` 的 `tailwind.shadow`，浅色与深色各一份（`sm` 与 `sm-dark`），使用 `shadow-* dark:shadow-*-dark` 类。
 - 主题差异只放在令牌层；界面组件不写硬编码颜色、调色板类或 `colorScheme()` 分支，按角色读取令牌。`colorScheme()` 只用于 WebView 主题参数与按外观切换的图片资源。
 - 1 个设备像素的细线使用 `hairline()`（`1 / pixelRatio()`）。nsh 按设备像素取整布局长度，直接写 `1` 在 1.5 DPR 下会画成 2 个物理像素，卡片边框与分隔线统一例外使用 `hairline()`。

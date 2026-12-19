@@ -33,7 +33,7 @@ bun run bench -- --compare artifacts/bench/baseline.json --max-regression 10
 
 `process` 套件每个样本使用独立临时用户目录与数据根，按 `buildCoreLaunch` 构造隔离环境与目录；宿主请求由基准脚本应答 `prefs.get` / `secrets.lease` 等只读或空应答。启动测量覆盖进程 `spawn` 到 `core.ready` 通知；线程列表场景在计时外先通过真实 RPC 写入 500 个线程。
 
-`nsh` 套件通过 `nsh test --trace` 驱动临时入口壳（位于 `apps/desktop/__poietica_bench_*`，每次运行前后自动清理），以便使用 `apps/desktop/nsh.json` 的主题令牌与 nsh-icon 依赖。用例以 `reducedMotion: true` 与手动时钟运行，读取 `app.workCounts()` 的确定性计数；`--trace` 输出解析每个入口的首帧 `eval / total` 与全量 `perf commit` 分布。工作计数在多次运行间要求一致，首帧耗时多次运行取最小值。
+`nsh` 套件通过 `nsh test --trace` 驱动临时入口壳（位于 `apps/desktop/__poietica_bench_*`，每次运行前后自动清理），以便使用 `apps/desktop/theme.json` 的主题令牌与 nsh-icon 依赖。用例以 `reducedMotion: true` 与手动时钟运行，读取 `app.workCounts()` 的确定性计数；`--trace` 输出解析每个入口的首帧 `eval / total` 与全量 `perf commit` 分布。工作计数在多次运行间要求一致，首帧耗时多次运行取最小值。
 
 ## 统计方法
 
