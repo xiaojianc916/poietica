@@ -653,6 +653,8 @@ function threadOf(data: AppData, session: ThreadSession) {
       onRetry={() => data.retryActiveThread()}
       toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, session.threadId))}
       slashCommands={() => data.threadSlashCommands()}
+      skills={() => data.paletteSkills()}
+      mcpServers={() => data.paletteMcp()}
       contextOpenRequest={() => data.contextOpenRequest()}
       controlsOpenRequest={() => data.controlsOpenRequest()}
       onSubmit={(text, skills) => data.submitActive(text, skills)}

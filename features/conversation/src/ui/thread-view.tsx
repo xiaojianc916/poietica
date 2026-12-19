@@ -14,6 +14,8 @@ import {
   type ComposerAttachment,
   type ComposerCommand,
   type ComposerPastedFile,
+  type PaletteMcpServer,
+  type PaletteSkill,
 } from '@poietica/feature-composer/ui'
 import type { JSX } from 'nsh'
 import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
@@ -134,6 +136,8 @@ export interface ThreadViewProps {
   readonly renameRequest?: () => number
   readonly focusRequest?: () => number
   readonly slashCommands?: () => readonly ComposerCommand[]
+  readonly skills?: () => readonly PaletteSkill[]
+  readonly mcpServers?: () => readonly PaletteMcpServer[]
   readonly contextOpenRequest?: () => number
   readonly controlsOpenRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
   readonly titling?: () => boolean
@@ -525,6 +529,8 @@ export function ThreadView(props: ThreadViewProps) {
                 controls={() => session()?.controls() ?? []}
                 controlsPending={() => session()?.controlsPending() ?? true}
                 usage={() => session()?.usage()}
+                skills={props.skills}
+                mcpServers={props.mcpServers}
                 slashCommands={props.slashCommands}
                 contextOpenRequest={props.contextOpenRequest}
                 controlsOpenRequest={props.controlsOpenRequest}

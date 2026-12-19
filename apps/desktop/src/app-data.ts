@@ -345,7 +345,7 @@ export class AppData {
     await Promise.allSettled([
       this.refreshThreads(),
       this.refreshProviders(),
-      this.refreshWorkspaces(),
+      this.refreshWorkspaces().then(() => this.refreshPaletteToolkit()),
       this.refreshModels(),
       this.refreshPreferences(),
       this.refreshDrafts(),
@@ -353,7 +353,6 @@ export class AppData {
       this.refreshMascot(),
       this.refreshKeymap(),
       this.refreshPostureIntent().then(() => this.refreshDraftControls()),
-      this.refreshPaletteToolkit(),
     ])
   }
 
@@ -388,10 +387,11 @@ export class AppData {
 
   async refreshPaletteToolkit(): Promise<void> {
     try {
+      const workspace = this.currentWorkspace()
       const [skills, servers, statuses] = await Promise.all([
         this.core.request<{ skills: readonly { name: string; description: string; enabled: boolean }[] }>(
           'skills.list',
-          {},
+          workspace === null ? {} : { workspaceId: workspace.id },
         ),
         this.core.request<{ servers: readonly { name: string }[] }>('mcp.list'),
         this.core.request<{
