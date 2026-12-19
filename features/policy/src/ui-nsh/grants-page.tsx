@@ -1,5 +1,14 @@
-import { Button, hairline, Icon, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system/nsh'
+import {
+  Button,
+  hairline,
+  Icon,
+  Pressable,
+  SettingsContent,
+  SettingsGroup,
+  SettingsPage,
+} from '@poietica/design-system/nsh'
 import { effect, signal, Text, token, View } from 'nsh'
+import { Toast } from 'nsh/base'
 
 export interface PolicyGrantView {
   readonly id: string
@@ -161,7 +170,9 @@ function EmptyState(props: { readonly text: string }) {
 
 function Banner(props: { readonly text: string; readonly tone: 'error' | 'success'; readonly onDismiss: () => void }) {
   return (
-    <View
+    <Toast
+      transitionStatus="present"
+      swipeDirection={null}
       style={{
         marginBottom: 8,
         flexDirection: 'row',
@@ -180,16 +191,15 @@ function Banner(props: { readonly text: string; readonly tone: 'error' | 'succes
         size={16}
       />
       <Text style={{ flex: 1, fontSize: 12, lineHeight: 17.4, color: token('foreground') }}>{props.text}</Text>
-      <View
-        role="button"
+      <Pressable
         accessibilityLabel="关闭提示"
         onPress={props.onDismiss}
         hoverStyle={{ backgroundColor: token('control-hover') }}
         style={{ width: 20, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="X" color={token('muted-foreground')} size={14} />
-      </View>
-    </View>
+      </Pressable>
+    </Toast>
   )
 }
 

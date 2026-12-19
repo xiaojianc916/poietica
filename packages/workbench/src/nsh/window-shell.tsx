@@ -1,8 +1,9 @@
-import { Icon, IconButton } from '@poietica/design-system/nsh'
+import { Icon, IconButton, Pressable } from '@poietica/design-system/nsh'
 import {
   batch,
   effect,
   type JSX,
+  keymap,
   LayoutAnimation,
   type LayoutAnimationConfig,
   PanResponder,
@@ -322,8 +323,19 @@ function Splitter(props: {
   readonly onCollapse: () => void
 }) {
   const hovering = signal(false)
+  const focused = signal(false)
   let timer: number | undefined
   let startWidth = 0
+  let lastPress = 0
+  const press = (): void => {
+    const now = Date.now()
+    if (now - lastPress < 350) {
+      lastPress = 0
+      props.onCollapse()
+      return
+    }
+    lastPress = now
+  }
 
   const show = (): void => {
     if (timer !== undefined) clearTimeout(timer)
@@ -354,26 +366,34 @@ function Splitter(props: {
     onPanResponderTerminate: () => props.onActiveChange(false),
   })
 
-  const keyDown = (key: string, shift: boolean): void => {
-    const step = shift ? 64 : 16
-    if (key === 'ArrowLeft') props.onResize(clamp(props.value() - step))
-    else if (key === 'ArrowRight') props.onResize(clamp(props.value() + step))
-    else if (key === 'Home') props.onResize(clamp(props.min()))
-    else if (key === 'End') props.onResize(clamp(props.max()))
-  }
+  effect(() => {
+    if (!focused()) return
+    const step = (dx: number): void => {
+      props.onResize(clamp(props.value() + dx))
+    }
+    return keymap.bind(
+      {
+        left: () => step(-16),
+        'shift+left': () => step(-64),
+        right: () => step(16),
+        'shift+right': () => step(64),
+        home: () => props.onResize(clamp(props.min())),
+        end: () => props.onResize(clamp(props.max())),
+      },
+      { repeat: true },
+    )
+  })
 
   return (
-    <View
+    <Pressable
       testID={`splitter-${props.side}`}
-      role="button"
       accessibilityLabel={props.label}
       focusable
-      onKeyDown={(event) => keyDown(event.key, event.modifiers.shift)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
       onMouseEnter={show}
       onMouseLeave={hide}
-      onPress={(event) => {
-        if (event.clickCount === 2) props.onCollapse()
-      }}
+      onPress={press}
       {...pan.panHandlers}
       style={{
         position: 'absolute',
@@ -399,7 +419,7 @@ function Splitter(props: {
           transitionDelay: reduceMotion() ? 0 : hovering() ? SPLITTER_HOVER_DELAY : 0,
         }}
       />
-    </View>
+    </Pressable>
   )
 }
 

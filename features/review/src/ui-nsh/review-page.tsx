@@ -1,4 +1,4 @@
-import { Button, Page, Section, Segmented } from '@poietica/design-system/nsh'
+import { Button, Page, Pressable, Section, Segmented } from '@poietica/design-system/nsh'
 import { Text, token, View } from 'nsh'
 import { DiffView } from 'nsh/base'
 import type { ReviewSession } from './review-session'
@@ -41,9 +41,8 @@ export function ReviewPage(props: ReviewPageProps) {
         ) : (
           <Each of={files()} key={(file) => file.path}>
             {(file) => (
-              <View
+              <Pressable
                 testID={`review-file-${file().path}`}
-                role="button"
                 onPress={() => void session.select(file().path)}
                 hoverStyle={{ backgroundColor: token('accent') }}
                 style={{
@@ -73,7 +72,7 @@ export function ReviewPage(props: ReviewPageProps) {
                 >
                   <Text>{session.base() === 'index' ? '取消暂存' : '暂存'}</Text>
                 </Button>
-              </View>
+              </Pressable>
             )}
           </Each>
         )}

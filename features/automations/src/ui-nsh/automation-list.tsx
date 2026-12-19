@@ -1,4 +1,12 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, ConfirmDialog, Icon, Switch } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  ConfirmDialog,
+  Icon,
+  Pressable,
+  Switch,
+} from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 import {
   type AutomationRunView,
@@ -60,8 +68,7 @@ export function AutomationList(props: AutomationListProps) {
             <View style={{ flexDirection: 'row', gap: 4 }}>
               <Each of={STATUS_FILTERS} key="index">
                 {(tab) => (
-                  <View
-                    role="button"
+                  <Pressable
                     accessibilityLabel={tab()}
                     accessibilityState={{ selected: filter() === tab() }}
                     onPress={() => filter.set(tab())}
@@ -82,21 +89,20 @@ export function AutomationList(props: AutomationListProps) {
                     >
                       {tab()}
                     </Text>
-                  </View>
+                  </Pressable>
                 )}
               </Each>
             </View>
             <View style={{ flex: 1 }} />
-            <View
+            <Pressable
               testID="automation-refresh"
-              role="button"
               accessibilityLabel="刷新自动化目录"
               onPress={() => void props.session.refresh()}
               hoverStyle={{ backgroundColor: token('sidebar-accent') }}
               style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="RefreshCw" color={token('muted-foreground')} />
-            </View>
+            </Pressable>
             <CreateButton onPress={props.onCreateBlank} />
           </View>
 
@@ -144,9 +150,8 @@ export function AutomationList(props: AutomationListProps) {
 
 function CreateButton(props: { readonly onPress: () => void }) {
   return (
-    <View
+    <Pressable
       testID="automation-create-button"
-      role="button"
       accessibilityLabel="创建定时任务"
       hoverStyle={{ opacity: 0.9 }}
       onPress={props.onPress}
@@ -158,7 +163,7 @@ function CreateButton(props: { readonly onPress: () => void }) {
       }}
     >
       <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: token('background') }}>创建定时任务</Text>
-    </View>
+    </Pressable>
   )
 }
 
@@ -322,9 +327,8 @@ function TaskMenu(props: {
       offset={4}
       popupStyle={{ width: 176 }}
       trigger={
-        <View
+        <Pressable
           testID={`automation-menu-${props.automation.id}`}
-          role="button"
           accessibilityLabel={`${props.automation.title}的操作`}
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -338,7 +342,7 @@ function TaskMenu(props: {
           }}
         >
           <Icon name="Ellipsis" color={token('muted-foreground')} />
-        </View>
+        </Pressable>
       }
     >
       {props.active === null ? (
@@ -417,8 +421,8 @@ function ConfirmDelete(props: {
 }) {
   return (
     <ConfirmDialog
-      open={props.target !== null}
       testID="automation-delete-dialog"
+      open={props.target !== null}
       title="删除这条自动化？"
       description="删除任务定义及保留的运行索引。已有对话内容不会删除。"
       confirmLabel="删除"
@@ -447,9 +451,8 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
       >
         <Each of={AUTOMATION_TEMPLATES} key={(template) => template.id}>
           {(template) => (
-            <View
+            <Pressable
               testID={`automation-template-${template().id}`}
-              role="button"
               accessibilityLabel={`使用模板：${template().title}`}
               onPress={() => props.onPick(template())}
               hoverStyle={{ backgroundColor: token('popup-highlight') }}
@@ -484,7 +487,7 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
               <Text style={{ marginTop: 10, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
                 {describeSchedule(template().schedule)}
               </Text>
-            </View>
+            </Pressable>
           )}
         </Each>
       </View>

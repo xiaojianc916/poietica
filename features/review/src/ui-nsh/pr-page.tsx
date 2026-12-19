@@ -1,4 +1,13 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Button, Icon, Spinner, TextField } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  Button,
+  Icon,
+  Pressable,
+  Spinner,
+  TextField,
+} from '@poietica/design-system/nsh'
 import { Clipboard, effect, type JSX, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
@@ -317,8 +326,7 @@ function ReviewBody(props: CodeReviewPageProps) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 34, paddingHorizontal: 12 }}>
             <Each of={TABS} key="index">
               {(entry) => (
-                <View
-                  role="button"
+                <Pressable
                   accessibilityLabel={TAB_LABEL[entry()]}
                   accessibilityState={{ selected: tab() === entry() }}
                   onPress={() => tab.set(entry())}
@@ -352,7 +360,7 @@ function ReviewBody(props: CodeReviewPageProps) {
                       </Text>
                     </>
                   ) : null}
-                </View>
+                </Pressable>
               )}
             </Each>
           </View>
@@ -574,13 +582,12 @@ function SidebarHead(props: {
         <AppMenu
           align="end"
           trigger={
-            <View
-              role="button"
+            <Pressable
               accessibilityLabel="筛选"
               style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="Funnel" color={token('muted-foreground')} size={14} />
-            </View>
+            </Pressable>
           }
         >
           <Each of={FILTERS} key={(tab) => tab.value}>
@@ -594,13 +601,12 @@ function SidebarHead(props: {
         <AppMenu
           align="end"
           trigger={
-            <View
-              role="button"
+            <Pressable
               accessibilityLabel="更多代码审查操作"
               style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
-            </View>
+            </Pressable>
           }
         >
           <AppMenuItem disabled={props.busy()} onSelect={props.onRefresh}>
@@ -650,14 +656,13 @@ function SidebarHead(props: {
           />
         </View>
         {props.query() === '' ? null : (
-          <View
-            role="button"
+          <Pressable
             accessibilityLabel="清除搜索"
             onPress={() => props.onQuery('')}
             style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name="X" color={token('muted-foreground')} size={14} />
-          </View>
+          </Pressable>
         )}
       </View>
 
@@ -675,8 +680,7 @@ function FilterTabs(props: {
     <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
       <Each of={FILTERS} key={(tab) => tab.value}>
         {(tab) => (
-          <View
-            role="button"
+          <Pressable
             accessibilityLabel={`${tab().label}, ${String(props.counts()[tab().value])}`}
             accessibilityState={{ selected: props.filter() === tab().value }}
             onPress={() => props.onFilter(tab().value)}
@@ -703,7 +707,7 @@ function FilterTabs(props: {
             <Text style={{ fontSize: 11, lineHeight: 15, opacity: 0.7, color: token('muted-foreground') }}>
               {String(props.counts()[tab().value])}
             </Text>
-          </View>
+          </Pressable>
         )}
       </Each>
     </View>
@@ -718,9 +722,8 @@ function ReviewRow(props: {
   const view = () => stateViewOf(props.entry())
   const entry = (): ReviewEntry => props.entry()
   return (
-    <View
+    <Pressable
       testID={entry().kind === 'pull' ? `pr-row-${String(entry().number)}` : `issue-row-${String(entry().number)}`}
-      role="button"
       accessibilityLabel={`#${String(entry().number)} ${entry().title}`}
       accessibilityState={{ selected: props.selected() }}
       onPress={props.onPress}
@@ -760,7 +763,7 @@ function ReviewRow(props: {
           {`#${String(entry().number)}`}
         </Text>
       </View>
-    </View>
+    </Pressable>
   )
 }
 
@@ -873,9 +876,8 @@ function PullBody(props: {
                 onChange={props.onDraft}
               />
             </View>
-            <View
+            <Pressable
               testID="pr-comment-send"
-              role="button"
               accessibilityLabel="发送评论"
               onPress={props.draft.trim() === '' || props.busy ? undefined : props.onComment}
               style={{
@@ -889,7 +891,7 @@ function PullBody(props: {
               }}
             >
               <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
-            </View>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -1127,9 +1129,8 @@ function IssueBody(props: {
                 onChange={props.onDraft}
               />
             </View>
-            <View
+            <Pressable
               testID="pr-comment-send"
-              role="button"
               accessibilityLabel="发送评论"
               onPress={props.draft().trim() === '' || props.busy() ? undefined : props.onComment}
               style={{
@@ -1143,7 +1144,7 @@ function IssueBody(props: {
               }}
             >
               <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
-            </View>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -1274,8 +1275,7 @@ function MergeButton(props: {
     <AppMenu
       align="end"
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="合并 pull request"
           style={{
             height: 32,
@@ -1294,7 +1294,7 @@ function MergeButton(props: {
             {props.busy ? '合并中…' : '合并'}
           </Text>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
-        </View>
+        </Pressable>
       }
     >
       {blocked ? (
@@ -1327,15 +1327,14 @@ function IconButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <View
-      role="button"
+    <Pressable
       accessibilityLabel={props.label}
       onPress={props.disabled ? undefined : props.onPress}
       hoverStyle={props.disabled ? undefined : { backgroundColor: token('accent') }}
       style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
     >
       <Icon name={props.icon} color={props.disabled ? token('placeholder') : token('muted-foreground')} size={14} />
-    </View>
+    </Pressable>
   )
 }
 

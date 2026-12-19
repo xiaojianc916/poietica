@@ -1,27 +1,5 @@
 import { z } from 'zod'
 
-export const LogLevel = z.enum(['debug', 'info', 'warn', 'error'])
-
-export const AppInfo = z.object({
-  version: z.string(),
-  isPackaged: z.boolean(),
-  dataRoot: z.string(),
-  platform: z.literal('win32'),
-})
-
-export const FileFilter = z.object({
-  name: z.string(),
-  extensions: z.array(z.string().regex(/^[a-z0-9*]+$/i)),
-})
-
-export const UiLogEntry = z.object({
-  ts: z.number().int(),
-  level: LogLevel,
-  scope: z.string().max(64),
-  message: z.string().max(2_000),
-  data: z.record(z.string(), z.unknown()).optional(),
-})
-
 export const StorageEntryId = z.enum([
   'conversations',
   'database',
@@ -54,9 +32,7 @@ export const CoreDiagnostics = z.object({
   ]),
 })
 
-export type AppInfo = z.infer<typeof AppInfo>
 export type CoreDiagnostics = z.infer<typeof CoreDiagnostics>
-export type FileFilter = z.infer<typeof FileFilter>
 export const StorageUsage = z.object({
   entries: z.array(StorageEntry),
   measuredAt: z.number().int().nonnegative().nullable().optional(),
@@ -65,4 +41,3 @@ export const StorageUsage = z.object({
 export type StorageEntry = z.infer<typeof StorageEntry>
 export type StorageUsage = z.infer<typeof StorageUsage>
 export type StorageEntryId = z.infer<typeof StorageEntryId>
-export type UiLogEntry = z.infer<typeof UiLogEntry>

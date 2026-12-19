@@ -1,5 +1,5 @@
 {
-  "version": 94,
+  "version": 95,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -506,60 +506,6 @@
           "computerUse",
           "browserControl"
         ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "app.info",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "应用与数据根信息",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "string"
-          },
-          "isPackaged": {
-            "type": "boolean"
-          },
-          "dataRoot": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string",
-            "const": "win32"
-          }
-        },
-        "required": [
-          "version",
-          "isPackaged",
-          "dataRoot",
-          "platform"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "app.quit",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "走完整退出流程退出应用",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
         "additionalProperties": false
       }
     },
@@ -9237,179 +9183,6 @@
       }
     },
     {
-      "name": "diagnostics.setLogLevel",
-      "owner": "core",
-      "timeoutMs": 30000,
-      "description": "运行时调整 Core 的日志级别（不落盘）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "level": {
-            "type": "string",
-            "enum": [
-              "debug",
-              "info",
-              "warn",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "level"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "dialog.pickFiles",
-      "owner": "host",
-      "timeoutMs": 0,
-      "description": "选择一个或多个文件；取消返回空数组",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "filters": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "extensions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9*]+$"
-                  }
-                }
-              },
-              "required": [
-                "name",
-                "extensions"
-              ]
-            }
-          },
-          "multiple": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "multiple"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "paths": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "paths"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "dialog.pickFolder",
-      "owner": "host",
-      "timeoutMs": 0,
-      "description": "选择文件夹；取消返回 null",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          }
-        }
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "dialog.pickSavePath",
-      "owner": "host",
-      "timeoutMs": 0,
-      "description": "选择保存路径；取消返回 null",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "defaultName": {
-            "type": "string"
-          },
-          "filters": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "extensions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9*]+$"
-                  }
-                }
-              },
-              "required": [
-                "name",
-                "extensions"
-              ]
-            }
-          }
-        },
-        "required": [
-          "defaultName"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
       "name": "files.list",
       "owner": "core",
       "timeoutMs": 30000,
@@ -11780,70 +11553,6 @@
       }
     },
     {
-      "name": "log.write",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "把 UI 日志批量写进主日志",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "entries": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "ts": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "level": {
-                  "type": "string",
-                  "enum": [
-                    "debug",
-                    "info",
-                    "warn",
-                    "error"
-                  ]
-                },
-                "scope": {
-                  "type": "string",
-                  "maxLength": 64
-                },
-                "message": {
-                  "type": "string",
-                  "maxLength": 2000
-                },
-                "data": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                }
-              },
-              "required": [
-                "ts",
-                "level",
-                "scope",
-                "message"
-              ]
-            }
-          }
-        },
-        "required": [
-          "entries"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
       "name": "mcp.catalog",
       "owner": "core",
       "timeoutMs": 30000,
@@ -12975,37 +12684,6 @@
           "api",
           "baseUrl",
           "models"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "notify.show",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "发系统通知（主窗口聚焦时不弹）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "body": {
-            "type": "string"
-          },
-          "threadId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "body"
         ]
       },
       "result": {
@@ -15249,80 +14927,6 @@
           ],
           "additionalProperties": false
         }
-      }
-    },
-    {
-      "name": "shell.openExternal",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "用系统默认程序打开链接（只放行 http/https/mailto）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "shell.openPath",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "用系统默认程序打开路径",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "path"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "shell.showInFolder",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "在资源管理器中定位路径",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "path"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
       }
     },
     {
@@ -28968,98 +28572,6 @@
       }
     },
     {
-      "name": "window.close",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "关闭主窗口（会触发关闭拦截）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "window.isMaximized",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "主窗口当前是否最大化",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "maximized": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "maximized"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "window.minimize",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "最小化主窗口",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "window.openDevtools",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "打开开发者工具（独立窗口）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "window.toggleMaximize",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "最大化 / 还原主窗口",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
       "name": "workbuddy.cancelLogin",
       "owner": "core",
       "timeoutMs": 30000,
@@ -33462,27 +32974,6 @@
         "required": [
           "loginId",
           "event"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "notify.clicked",
-      "owner": "host",
-      "description": "系统通知被点击",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "threadId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "threadId"
         ],
         "additionalProperties": false
       }
@@ -40933,35 +40424,6 @@
       }
     },
     {
-      "name": "window.closeRequested",
-      "owner": "host",
-      "description": "用户点了关闭：UI 确认完再调用 app.quit",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "window.maximizedChanged",
-      "owner": "host",
-      "description": "主窗口最大化状态变化",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "maximized": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "maximized"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
       "name": "workbuddy.changed",
       "owner": "core",
       "description": "WorkBuddy 账号、积分或反代状态变化",
@@ -41348,16 +40810,8 @@
       "message": "模型服务商不存在"
     },
     {
-      "code": "platform.path_not_found",
-      "message": "路径不存在"
-    },
-    {
       "code": "platform.trash_failed",
       "message": "无法移到回收站"
-    },
-    {
-      "code": "platform.url_not_allowed",
-      "message": "只能打开 http、https 或 mailto 链接"
     },
     {
       "code": "policy.invalid_context",

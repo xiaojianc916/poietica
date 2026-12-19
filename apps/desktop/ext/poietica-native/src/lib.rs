@@ -1,5 +1,5 @@
 use nsh_core::element::pick_paths;
-use nsh_core::file_dialog::{FileFilter, OpenDialog, SaveDialog};
+use nsh_core::file_dialog::{FileFilter, OpenDialog};
 use nsh_core::prelude::*;
 
 mod capture;
@@ -18,40 +18,19 @@ fn native(registry: &mut Registry) {
         .module::<system::NativeShell>();
 }
 
+/// 选择目录与 zip 路径的系统对话框；官方 Picker 只返回文件内容，不暴露路径。
 #[module]
 pub struct NativeDialog;
 
 #[module]
 impl NativeDialog {
-    pub async fn pick_markdown_path(
-        title: String,
-        default_name: String,
-    ) -> Result<Option<String>, String> {
-        let dialog = SaveDialog::new()
-            .file_name(default_name)
-            .filter(FileFilter::new("Markdown", ["md"]))
-            .title(title);
-        let path = pick_save_path(dialog).await?;
-        Ok(path.map(|path| path.to_string_lossy().into_owned()))
-    }
-
+    /// 选择单个目录，取消时返回空。
     pub async fn pick_folder(title: String) -> Result<Option<String>, String> {
         let paths = pick_paths(OpenDialog::folders().title(title)).await?;
         Ok(first_path(paths))
     }
 
-    pub async fn pick_html_path(
-        title: String,
-        default_name: String,
-    ) -> Result<Option<String>, String> {
-        let dialog = SaveDialog::new()
-            .file_name(default_name)
-            .filter(FileFilter::new("HTML", ["html"]))
-            .title(title);
-        let path = pick_save_path(dialog).await?;
-        Ok(path.map(|path| path.to_string_lossy().into_owned()))
-    }
-
+    /// 选择单个 zip 文件，取消时返回空。
     pub async fn pick_zip(title: String) -> Result<Option<String>, String> {
         let dialog = OpenDialog::files()
             .title(title)

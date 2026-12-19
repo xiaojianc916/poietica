@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable } from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 import type { BrowserRuntime } from './browser-runtime'
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomPercent } from './zoom'
@@ -35,9 +35,8 @@ function ZoomStep(props: {
   readonly onPress: () => void
 }) {
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('menu-hover') }}
@@ -51,7 +50,7 @@ function ZoomStep(props: {
       }}
     >
       <Icon name={props.icon} color={token('foreground')} size={16} />
-    </View>
+    </Pressable>
   )
 }
 
@@ -118,9 +117,8 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
       offset={4}
       popupStyle={{ width: 256, minWidth: 256, maxWidth: 256, boxSizing: 'border-box' }}
       trigger={
-        <View
+        <Pressable
           testID="browser-menu-trigger"
-          role="button"
           accessibilityLabel="更多操作"
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('launcher'), opacity: 1 }}
@@ -136,7 +134,7 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
           }}
         >
           <Icon name="MoreHorizontal" color={token('foreground')} size={16} />
-        </View>
+        </Pressable>
       }
     >
       <Each of={COMMAND_ROWS} key={(row) => row.id}>

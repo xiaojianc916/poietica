@@ -1,44 +1,39 @@
 use nsh_core::prelude::*;
 
+/// Windows DPAPI 凭据加解密。
 #[module]
 pub struct NativeCrypto;
 
 #[module]
 impl NativeCrypto {
+    /// 当前平台是否支持系统凭据加密。
     pub fn available() -> bool {
         inner::available()
     }
 
+    /// 用当前用户上下文加密明文，返回 base64 密文。
     pub fn encrypt(plain: String) -> Result<String, String> {
         inner::encrypt(plain)
     }
 
+    /// 解密 base64 密文并还原 UTF-8 明文。
     pub fn decrypt(cipher: String) -> Result<String, String> {
         inner::decrypt(cipher)
     }
 }
 
+/// 外壳扩展：任意路径文本写入与应用安装目录查询。
 #[module]
 pub struct NativeShell;
 
 #[module]
 impl NativeShell {
-    pub fn trash(path: String) -> Result<(), String> {
-        inner::trash(path)
-    }
-
+    /// 写入 UTF-8 文本；不经过 8 MiB 限制，用于用户选择路径的界面导出。
     pub fn write_text(path: String, contents: String) -> Result<(), String> {
         inner::write_text(path, contents)
     }
 
-    pub fn show_in_folder(path: String) -> Result<(), String> {
-        inner::show_in_folder(path)
-    }
-
-    pub fn open_folder(path: String) -> Result<(), String> {
-        inner::open_folder(path)
-    }
-
+    /// 当前可执行文件所在目录，用于定位随包 Core。
     pub fn app_dir() -> Option<String> {
         std::env::current_exe()
             .ok()?
@@ -50,18 +45,12 @@ impl NativeShell {
 #[cfg(windows)]
 pub(crate) mod inner {
     use std::ffi::c_void;
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::Path;
     use std::ptr::{null, null_mut};
     use std::slice;
 
     use windows_sys::Win32::Foundation::{GetLastError, LocalFree};
     use windows_sys::Win32::Security::Cryptography::{
         CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB, CryptProtectData, CryptUnprotectData,
-    };
-    use windows_sys::Win32::UI::Shell::{
-        FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
-        SHFILEOPSTRUCTW, SHFileOperationW,
     };
 
     pub fn available() -> bool {
@@ -130,54 +119,8 @@ pub(crate) mod inner {
         String::from_utf8(take(out)).map_err(|_| "decrypted secret is not UTF-8".to_string())
     }
 
-    pub fn trash(path: String) -> Result<(), String> {
-        if !Path::new(&path).exists() {
-            return Err(format!("path does not exist: {path}"));
-        }
-        let mut wide: Vec<u16> = Path::new(&path).as_os_str().encode_wide().collect();
-        wide.push(0);
-        wide.push(0);
-        let flags = u16::try_from(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI)
-            .map_err(|_| "invalid SHFILEOPSTRUCTW flags".to_string())?;
-        let mut op = SHFILEOPSTRUCTW {
-            hwnd: null_mut(),
-            wFunc: FO_DELETE,
-            pFrom: wide.as_ptr(),
-            pTo: null(),
-            fFlags: flags,
-            ..Default::default()
-        };
-        let code = unsafe { SHFileOperationW(&mut op) };
-        if code != 0 {
-            return Err(format!("SHFileOperationW failed with code {code}"));
-        }
-        if op.fAnyOperationsAborted != 0 {
-            return Err("trash operation was aborted".to_string());
-        }
-        Ok(())
-    }
-
     pub fn write_text(path: String, contents: String) -> Result<(), String> {
         std::fs::write(&path, contents.as_bytes()).map_err(|error| format!("write {path} failed: {error}"))
-    }
-
-    pub fn show_in_folder(path: String) -> Result<(), String> {
-        std::process::Command::new("explorer.exe")
-            .arg(format!("/select,{path}"))
-            .spawn()
-            .map(|_| ())
-            .map_err(|error| format!("could not open Explorer: {error}"))
-    }
-
-    pub fn open_folder(path: String) -> Result<(), String> {
-        if !Path::new(&path).is_dir() {
-            return Err(format!("not a directory: {path}"));
-        }
-        std::process::Command::new("explorer.exe")
-            .arg(&path)
-            .spawn()
-            .map(|_| ())
-            .map_err(|error| format!("could not open Explorer: {error}"))
     }
 
     const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -258,19 +201,7 @@ mod inner {
         Err("system encryption is unavailable on this platform".to_string())
     }
 
-    pub fn trash(_path: String) -> Result<(), String> {
-        Err("moving to the recycle bin is unavailable on this platform".to_string())
-    }
-
     pub fn write_text(_path: String, _contents: String) -> Result<(), String> {
         Err("writing files is unavailable on this platform".to_string())
-    }
-
-    pub fn show_in_folder(_path: String) -> Result<(), String> {
-        Err("opening the file manager is unavailable on this platform".to_string())
-    }
-
-    pub fn open_folder(_path: String) -> Result<(), String> {
-        Err("opening the file manager is unavailable on this platform".to_string())
     }
 }

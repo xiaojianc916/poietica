@@ -77,7 +77,7 @@ function nodeBackend(opened: string[]): StorageBackend {
     async removeTrees(paths: readonly string[]): Promise<void> {
       for (const target of paths) await rm(target, { recursive: true, force: true })
     },
-    openFolder(target: string): void {
+    async openFolder(target: string): Promise<void> {
       opened.push(target)
     },
   }

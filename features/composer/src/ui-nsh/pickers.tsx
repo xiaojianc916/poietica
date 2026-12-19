@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, TextField } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, TextField } from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 
 export interface WorkspaceOption {
@@ -38,8 +38,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
       offset={4}
       popupStyle={{ minWidth: 216 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="切换项目"
           hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
@@ -64,7 +63,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
           >
             {active()?.name ?? '选择项目'}
           </Text>
-        </View>
+        </Pressable>
       }
     >
       <WorkspaceBody
@@ -207,9 +206,8 @@ export function BranchPicker(props: BranchPickerProps) {
       offset={4}
       popupStyle={{ minWidth: 216 }}
       trigger={
-        <View
+        <Pressable
           testID="composer-branch"
-          role="button"
           accessibilityLabel="切换分支"
           hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
@@ -225,7 +223,7 @@ export function BranchPicker(props: BranchPickerProps) {
           <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('cp-ink') }}>
             {label}
           </Text>
-        </View>
+        </Pressable>
       }
     >
       <BranchBody

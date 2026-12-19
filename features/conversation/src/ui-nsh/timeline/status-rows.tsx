@@ -1,4 +1,4 @@
-import { Button, hairline, Icon } from '@poietica/design-system/nsh'
+import { Button, hairline, Icon, Pressable } from '@poietica/design-system/nsh'
 import { Clipboard, effect, type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
@@ -65,10 +65,9 @@ function StatusRowFrame(props: {
   const ink = () => (props.hovered && props.expandable ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
-      <View
+      <Pressable
         testID={props.testID}
-        role={props.expandable ? 'button' : undefined}
-        focusable={props.expandable}
+        disabled={!props.expandable}
         accessibilityLabel={props.label}
         accessibilityState={{ expanded: props.expandable && props.open }}
         onPress={() => {
@@ -130,7 +129,7 @@ function StatusRowFrame(props: {
             <Icon name="ChevronDown" color={ink()} />
           </View>
         ) : null}
-      </View>
+      </Pressable>
       {props.children}
     </View>
   )

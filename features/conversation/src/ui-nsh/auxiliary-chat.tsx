@@ -1,4 +1,4 @@
-import { Icon, TextField } from '@poietica/design-system/nsh'
+import { Icon, Pressable, TextField } from '@poietica/design-system/nsh'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui-nsh'
 import { Clipboard, effect, reduceMotion, Scroll, type ScrollRef, type Signal, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
@@ -282,9 +282,8 @@ function AuxiliaryComposer(props: {
           backgroundColor: token('cp-surface'),
         }}
       >
-        <View
+        <Pressable
           testID="auxiliary-topics"
-          role="button"
           accessibilityLabel="话题"
           accessibilityState={{ expanded: props.paletteOpen() }}
           onPress={() => props.paletteOpen.update((held) => !held)}
@@ -300,7 +299,7 @@ function AuxiliaryComposer(props: {
           }}
         >
           <Icon name="Plus" color={props.paletteOpen() ? token('cp-ink') : token('cp-ink-muted')} />
-        </View>
+        </Pressable>
 
         <TextField
           variant="bare"
@@ -349,9 +348,8 @@ function AuxiliaryComposer(props: {
 
 function StopButton(props: { readonly onPress: () => void }) {
   return (
-    <View
+    <Pressable
       testID="auxiliary-stop"
-      role="button"
       accessibilityLabel="停止回答"
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('cp-accent-hover') }}
@@ -371,16 +369,15 @@ function StopButton(props: { readonly onPress: () => void }) {
       }}
     >
       <Icon name="Square" color={token('cp-accent-foreground')} />
-    </View>
+    </Pressable>
   )
 }
 
 function SendButton(props: { readonly active: () => boolean; readonly onPress: () => void }) {
   const active = (): boolean => props.active()
   return (
-    <View
+    <Pressable
       testID="auxiliary-send"
-      role="button"
       accessibilityLabel="发送"
       accessibilityState={{ disabled: !active() }}
       onPress={props.onPress}
@@ -403,7 +400,7 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
       }}
     >
       <Icon name="ArrowUp" color={token('cp-accent-foreground')} />
-    </View>
+    </Pressable>
   )
 }
 
@@ -428,9 +425,8 @@ function SideIntro(props: {
           <View>
             <Each of={recent()} key={(topic) => topic.id}>
               {(item) => (
-                <View
+                <Pressable
                   testID={`auxiliary-recent-${item().id}`}
-                  role="button"
                   accessibilityLabel={titleOfTopic(item())}
                   onPress={() => props.onOpen(item().id)}
                   hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -467,7 +463,7 @@ function SideIntro(props: {
                       {sideTopicMeta(item()) ?? ''}
                     </Text>
                   )}
-                </View>
+                </Pressable>
               )}
             </Each>
           </View>
@@ -486,9 +482,8 @@ function SideTopic(props: {
 }) {
   return (
     <View style={{ paddingVertical: token('cp-stack'), paddingHorizontal: token('cp-gutter'), gap: token('cp-stack') }}>
-      <View
+      <Pressable
         testID="auxiliary-back"
-        role="button"
         accessibilityLabel="全部话题"
         onPress={props.onBack}
         hoverStyle={{ opacity: 0.75 }}
@@ -510,7 +505,7 @@ function SideTopic(props: {
         >
           全部话题
         </Text>
-      </View>
+      </Pressable>
       <View style={{ gap: token('cp-stack') }}>
         <Each of={props.topic().turns} key={(turn, index) => `${props.topic().id}:${String(index)}:${turn.question}`}>
           {(turn, index) => (
@@ -679,9 +674,8 @@ function TurnActions(props: {
 
 function RetryButton(props: { readonly busy: () => boolean; readonly onPress: () => void }) {
   return (
-    <View
+    <Pressable
       testID="auxiliary-retry"
-      role="button"
       accessibilityLabel="重问一次"
       accessibilityState={{ disabled: props.busy() }}
       onPress={() => {
@@ -709,7 +703,7 @@ function RetryButton(props: { readonly busy: () => boolean; readonly onPress: ()
       >
         重问一次
       </Text>
-    </View>
+    </Pressable>
   )
 }
 
@@ -720,9 +714,8 @@ function IconButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -735,7 +728,7 @@ function IconButton(props: {
       }}
     >
       <Icon name={props.icon} color={token('cp-ink-subtle')} />
-    </View>
+    </Pressable>
   )
 }
 
@@ -756,9 +749,8 @@ function CopyButton(props: { readonly text: () => string }) {
       .catch(() => undefined)
   }
   return (
-    <View
+    <Pressable
       testID="auxiliary-copy"
-      role="button"
       accessibilityLabel={copied() ? '已复制' : '复制回答'}
       onPress={copy}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -771,7 +763,7 @@ function CopyButton(props: { readonly text: () => string }) {
       }}
     >
       <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? token('cp-ink') : token('cp-ink-subtle')} />
-    </View>
+    </Pressable>
   )
 }
 
@@ -812,9 +804,8 @@ function Notice(props: {
       >
         {props.text()}
       </Text>
-      <View
+      <Pressable
         testID="auxiliary-notice-close"
-        role="button"
         accessibilityLabel="关闭提示"
         onPress={props.onClose}
         hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -827,7 +818,7 @@ function Notice(props: {
         }}
       >
         <Icon name="X" color={token('cp-ink-subtle')} />
-      </View>
+      </Pressable>
     </View>
   )
 }

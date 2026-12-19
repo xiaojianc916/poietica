@@ -1,3 +1,4 @@
+import { Pressable } from '@poietica/design-system/nsh'
 import {
   Animated,
   type AnimatedValue,
@@ -267,9 +268,8 @@ function MinimapTick(props: {
     return palette.rest
   }
   return (
-    <View
+    <Pressable
       testID={`minimap-tick-${props.mark().turnId}`}
-      role="button"
       accessibilityLabel={labelOf(props.mark(), props.index(), props.count())}
       accessibilityState={{ current: props.active() ? 'location' : undefined, busy: props.busy() }}
       onPress={props.onSelect}
@@ -281,7 +281,7 @@ function MinimapTick(props: {
         props.onAim(props.index() * RAIL_PITCH_PX + event.position.y)
         props.onShow()
       }}
-      onFocus={() => props.onShow()}
+      onFocusIn={() => props.onShow()}
       focusVisibleStyle={{
         outlineWidth: 2,
         outlineColor: colors().aimed,
@@ -312,7 +312,7 @@ function MinimapTick(props: {
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
-    </View>
+    </Pressable>
   )
 }
 

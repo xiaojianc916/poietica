@@ -1,4 +1,4 @@
-import { Page, Section } from '@poietica/design-system/nsh'
+import { Page, Pressable, Section } from '@poietica/design-system/nsh'
 import { Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { FileEntryView, FilesSession } from './files-session'
@@ -20,9 +20,8 @@ export function FilesPage(props: FilesPageProps) {
       )}
 
       <Section title={session.path() === '' ? '工作区根目录' : session.path()}>
-        <View
+        <Pressable
           testID="files-up"
-          role="button"
           accessibilityLabel="上一级"
           onPress={() => void session.up()}
           hoverStyle={{ backgroundColor: token('accent') }}
@@ -38,7 +37,7 @@ export function FilesPage(props: FilesPageProps) {
         >
           <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>..</Text>
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>上一级</Text>
-        </View>
+        </Pressable>
         <Each of={session.entries()} key={(entry) => entry.path}>
           {(entry) => <EntryRow entry={entry()} onPress={() => void session.openEntry(entry())} />}
         </Each>
@@ -97,9 +96,8 @@ export function FilesPage(props: FilesPageProps) {
 
 function EntryRow(props: { entry: FileEntryView; onPress: () => void }) {
   return (
-    <View
+    <Pressable
       testID={`file-${props.entry.path}`}
-      role="button"
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('accent') }}
       style={{
@@ -123,7 +121,7 @@ function EntryRow(props: { entry: FileEntryView; onPress: () => void }) {
       >
         {props.entry.kind === 'directory' ? `${props.entry.name}/` : props.entry.name}
       </Text>
-    </View>
+    </Pressable>
   )
 }
 

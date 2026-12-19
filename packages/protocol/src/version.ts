@@ -1,1 +1,1 @@
-export const PROTOCOL_VERSION = 94
+export const PROTOCOL_VERSION = 95

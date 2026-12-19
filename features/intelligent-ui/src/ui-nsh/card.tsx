@@ -1,4 +1,4 @@
-import { AppDialog, Icon, Switch as SettingSwitch, Slider, TextField } from '@poietica/design-system/nsh'
+import { AppDialog, Icon, Pressable, Switch as SettingSwitch, Slider, TextField } from '@poietica/design-system/nsh'
 import {
   colorScheme,
   effect,
@@ -109,9 +109,8 @@ function ShellIconButton(props: {
   readonly testID?: string
 }): JSX.Element {
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       focusable
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.pressed === true }}
@@ -127,7 +126,7 @@ function ShellIconButton(props: {
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
       <Icon name={props.icon} color={props.pressed === true ? token('cp-ink') : token('cp-timeline-quiet-text')} />
-    </View>
+    </Pressable>
   )
 }
 
@@ -158,9 +157,9 @@ function FrameError(props: { readonly error: string; readonly onFix: () => void 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
       <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>界面出错：{props.error}</Text>
-      <View role="button" focusable onPress={props.onFix} style={{ paddingVertical: 2 }}>
+      <Pressable focusable onPress={props.onFix} style={{ paddingVertical: 2 }}>
         <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>让 agent 修复</Text>
-      </View>
+      </Pressable>
     </View>
   )
 }
@@ -192,24 +191,23 @@ function AskBar(props: {
         {lead()}：{props.ask.kind === 'open' ? said() : `「${said()}」`}
       </Text>
       {props.ask.kind === 'draft' ? null : (
-        <View role="button" focusable onPress={() => props.onAct(props.ask)}>
+        <Pressable focusable onPress={() => props.onAct(props.ask)}>
           <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>
             {props.ask.kind === 'open' ? '打开' : '发送'}
           </Text>
-        </View>
+        </Pressable>
       )}
       {props.ask.kind === 'open' ? null : (
-        <View
-          role="button"
+        <Pressable
           focusable
           onPress={() => props.onAct({ kind: 'draft', text: props.ask.kind === 'open' ? '' : props.ask.text })}
         >
           <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>放进输入框</Text>
-        </View>
+        </Pressable>
       )}
-      <View role="button" focusable onPress={props.onDone}>
+      <Pressable focusable onPress={props.onDone}>
         <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>忽略</Text>
-      </View>
+      </Pressable>
     </View>
   )
 }
@@ -283,8 +281,7 @@ function SelectOptionPill(props: {
   readonly onPress: () => void
 }) {
   return (
-    <View
-      role="button"
+    <Pressable
       focusable
       accessibilityLabel={props.label()}
       onPress={props.onPress}
@@ -308,7 +305,7 @@ function SelectOptionPill(props: {
       >
         {props.label()}
       </Text>
-    </View>
+    </Pressable>
   )
 }
 
@@ -385,8 +382,7 @@ function TweakGroupView(props: {
           />
         )}
       </Each>
-      <View
-        role="button"
+      <Pressable
         focusable={changed()}
         disabled={!changed()}
         accessibilityLabel="重置"
@@ -408,7 +404,7 @@ function TweakGroupView(props: {
         >
           重置
         </Text>
-      </View>
+      </Pressable>
     </View>
   )
 }
@@ -629,9 +625,9 @@ function ExpandedPlaceholder(props: {
       <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>
         界面「{props.titles()}」已展开
       </Text>
-      <View role="button" focusable onPress={props.onCollapse}>
+      <Pressable focusable onPress={props.onCollapse}>
         <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>收起</Text>
-      </View>
+      </Pressable>
     </View>
   )
 }

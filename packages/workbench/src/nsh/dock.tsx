@@ -1,6 +1,16 @@
-import { AppMenu, AppMenuItem, Button, Hint, Icon, IconButton, type IconName } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  Button,
+  Hint,
+  Icon,
+  IconButton,
+  type IconName,
+  Pressable,
+  Tab,
+  Tabs,
+} from '@poietica/design-system/nsh'
 import { type JSX, reduceMotion, signal, Text, token, View } from 'nsh'
-import { Tab, Tabs } from 'nsh/base'
 
 const STRIP_HEIGHT = 40
 const CARD_RADIUS = 16
@@ -171,9 +181,8 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
       align="end"
       popupStyle={{ minWidth: 160 }}
       trigger={
-        <View
+        <Pressable
           testID="dock-new-tab-trigger"
-          role="button"
           accessibilityLabel="新建标签页"
           tooltip={<Hint text="新建标签页" />}
           onMouseEnter={() => hovering.set(true)}
@@ -190,7 +199,7 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
           }}
         >
           <Icon name="Plus" color={lit() ? token('foreground') : token('muted-foreground')} />
-        </View>
+        </Pressable>
       }
     >
       <Each of={props.offers} key={(offer) => offer.id}>

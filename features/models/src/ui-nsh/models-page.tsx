@@ -5,6 +5,7 @@ import {
   hairline,
   Icon,
   type IconName,
+  Pressable,
   Segmented,
   SettingsContent,
   Switch,
@@ -107,8 +108,8 @@ export function ModelsPage(props: ModelsPageProps) {
       </View>
 
       <ConfirmDialog
-        open={removing() !== null}
         testID="provider-remove-dialog"
+        open={removing() !== null}
         title={removingCustom() ? '删除这个供应商？' : '移除这个供应商？'}
         description={
           removingCustom()
@@ -400,9 +401,8 @@ function ProviderItem(props: {
     return method() === null ? `${String(count)}\u00A0个模型` : `${method() ?? ''} · ${String(count)}\u00A0个模型`
   }
   const trigger = (
-    <View
+    <Pressable
       testID={`provider-${props.provider().id}`}
-      role="button"
       onPress={props.onToggle}
       hoverStyle={{ backgroundColor: hoverLift() }}
       style={{
@@ -450,7 +450,7 @@ function ProviderItem(props: {
           <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
       </View>
-    </View>
+    </Pressable>
   )
 
   return (
@@ -518,8 +518,7 @@ function AddProviderItem(props: {
   ]
   return (
     <View>
-      <View
-        role="button"
+      <Pressable
         onPress={props.onClose}
         hoverStyle={{ backgroundColor: hoverLift() }}
         style={{
@@ -537,7 +536,7 @@ function AddProviderItem(props: {
         <View style={{ rotate: 180, transitionProperty: 'all', transitionDuration: reduceMotion() ? 0 : 140 }}>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
-      </View>
+      </Pressable>
       <CollapsePanel open={() => true} testID="provider-add-panel">
         {() => (
           <View
@@ -633,8 +632,7 @@ function CatalogAddTab(props: {
       <If when={selected() !== null}>
         {() => (
           <View style={{ gap: 10 }}>
-            <View
-              role="button"
+            <Pressable
               accessibilityLabel="返回目录列表"
               onPress={() => selected.set(null)}
               hoverStyle={{ backgroundColor: token('sunken') }}
@@ -650,7 +648,7 @@ function CatalogAddTab(props: {
             >
               <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
               <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>返回目录列表</Text>
-            </View>
+            </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
               <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
                 {selected()?.name ?? ''}
@@ -735,8 +733,7 @@ function CatalogRow(props: {
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled()
   return (
-    <View
-      role="button"
+    <Pressable
       accessibilityLabel={props.provider().name}
       accessibilityState={{ disabled: props.disabled() }}
       onPress={() => {
@@ -785,7 +782,7 @@ function CatalogRow(props: {
       >
         {`${String(props.provider().models.length)}\u00A0个模型`}
       </Text>
-    </View>
+    </Pressable>
   )
 }
 
@@ -799,9 +796,8 @@ function ModelsIconButton(props: {
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled()
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled() }}
       onPress={() => {
@@ -823,7 +819,7 @@ function ModelsIconButton(props: {
       }}
     >
       <Icon name={props.name} color={active() ? token('foreground') : token('muted-foreground')} size={16} />
-    </View>
+    </Pressable>
   )
 }
 

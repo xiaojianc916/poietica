@@ -37,7 +37,7 @@ export interface StorageScanJob {
 export interface StorageBackend {
   measure(jobs: readonly StorageScanJob[], maxFiles: number): Promise<readonly number[]>
   removeTrees(paths: readonly string[]): Promise<void>
-  openFolder(path: string): void
+  openFolder(path: string): Promise<void>
 }
 
 export interface StorageBudget {
@@ -197,7 +197,7 @@ export class HostStorage {
   }
 
   async openDataFolder(): Promise<Record<string, never>> {
-    this.#backend.openFolder(this.#layout.root)
+    await this.#backend.openFolder(this.#layout.root)
     return {}
   }
 

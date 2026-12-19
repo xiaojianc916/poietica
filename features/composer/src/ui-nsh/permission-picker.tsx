@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 import type { SessionConfigControl } from './controls'
 
@@ -78,9 +78,8 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
         backgroundColor: token('menu'),
       }}
       trigger={
-        <View
+        <Pressable
           testID="composer-posture"
-          role="button"
           accessibilityLabel="批准方式"
           accessibilityState={{ expanded: open(), disabled: props.pending() }}
           hoverStyle={{ backgroundColor: token('cp-input-hover') }}
@@ -112,7 +111,7 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
               {current()?.pill ?? ''}
             </Text>
           )}
-        </View>
+        </Pressable>
       }
     >
       <Each of={available()} key={(posture) => posture.value}>

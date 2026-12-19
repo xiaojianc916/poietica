@@ -25,7 +25,6 @@ const SKIP_DIRS = new Set([
   'testing',
   'fixtures',
   'scripts',
-  'spikes',
 ])
 
 const PLATFORM_MODULES: readonly string[] = [

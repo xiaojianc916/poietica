@@ -264,8 +264,8 @@ export function StoragePage(props: { readonly session: StorageSession }) {
       </SettingsPage>
 
       <ConfirmDialog
-        open={pendingBrowserClear()}
         testID="storage-clear-browser"
+        open={pendingBrowserClear()}
         title="清除内置浏览器数据？"
         description="内置浏览器里所有站点的登录态与本地存储都会消失，且无法撤销。"
         confirmLabel="清除"

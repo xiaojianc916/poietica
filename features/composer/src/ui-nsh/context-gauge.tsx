@@ -1,3 +1,4 @@
+import { Pressable } from '@poietica/design-system/nsh'
 import { Canvas, effect, signal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
 import {
@@ -60,9 +61,8 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
         backgroundColor: token('popup-surface-solid'),
       }}
       trigger={
-        <View
+        <Pressable
           testID="context-gauge-trigger"
-          role="button"
           accessibilityLabel={`上下文已用 ${layout().label}`}
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -76,7 +76,7 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
           }}
         >
           <Ring fraction={layout().fraction} tint={ringColor(level())} />
-        </View>
+        </Pressable>
       }
     >
       <GaugePanel usage={props.usage()} />

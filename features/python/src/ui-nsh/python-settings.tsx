@@ -1,4 +1,13 @@
-import { Button, hairline, Icon, SettingsGroup, SettingsRow, Spinner } from '@poietica/design-system/nsh'
+import {
+  Button,
+  hairline,
+  Icon,
+  Pressable,
+  ProgressBar,
+  SettingsGroup,
+  SettingsRow,
+  Spinner,
+} from '@poietica/design-system/nsh'
 import { Animated, createAnimatedValue, Easing, effect, signal, Text, token, View } from 'nsh'
 
 export interface PythonStatusView {
@@ -133,15 +142,14 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
         >
           <Icon name="CircleCheck" color={token('success')} size={14} />
           <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>Python 安装成功</Text>
-          <View
-            role="button"
+          <Pressable
             accessibilityLabel="关闭提示"
             onPress={() => session.installed.set(false)}
             hoverStyle={{ backgroundColor: token('control-hover') }}
             style={{ width: 18, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name="X" color={token('muted-foreground')} size={12} />
-          </View>
+          </Pressable>
         </View>
       ) : null}
     </SettingsGroup>
@@ -158,28 +166,25 @@ function IndeterminateProgress(props: { readonly label: string }) {
     return () => animation.stop()
   })
   return (
-    <View
-      accessibilityLabel={props.label}
-      role="progressbar"
-      style={{
+    <ProgressBar
+      indeterminate
+      label={props.label}
+      style={{ marginHorizontal: 14, marginBottom: 11 }}
+      trackStyle={{
         height: 2,
-        marginHorizontal: 14,
-        marginBottom: 11,
+        width: '100%',
         borderRadius: 999,
         overflow: 'hidden',
         backgroundColor: token('card-divider'),
       }}
-    >
-      <View
-        style={{
-          width: '33%',
-          height: 2,
-          borderRadius: 999,
-          backgroundColor: token('primary'),
-          translate: travel,
-        }}
-      />
-    </View>
+      indicatorStyle={{
+        width: '33%',
+        height: 2,
+        borderRadius: 999,
+        backgroundColor: token('primary'),
+        translate: travel,
+      }}
+    />
   )
 }
 

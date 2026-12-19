@@ -42,7 +42,7 @@ for (const entry of new Bun.Glob('**/*.tsx').scanSync({ cwd: ROOT, onlyFiles: tr
   const rel = entry.replace(/\\/g, '/')
   if (rel.split('/').some((part: string) => SKIP_DIRS.has(part))) continue
   if (!UI_PREFIXES.some((prefix) => rel.startsWith(prefix))) continue
-  if (rel.includes('__tests__') || rel.includes('/spikes/') || rel.endsWith('.test.tsx')) continue
+  if (rel.includes('__tests__') || rel.endsWith('.test.tsx')) continue
   tsxFiles.push(rel)
 }
 

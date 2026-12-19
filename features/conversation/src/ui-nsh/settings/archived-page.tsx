@@ -3,6 +3,7 @@ import {
   ConfirmDialog,
   hairline,
   Icon,
+  Pressable,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
@@ -281,8 +282,8 @@ export function ArchivedPage(props: ArchivedPageProps) {
       </SettingsPage>
 
       <ConfirmDialog
-        open={pending() !== null}
         testID="archived-delete-dialog"
+        open={pending() !== null}
         title={confirmation().title}
         description={confirmationDescription()}
         confirmLabel={confirmation().confirmLabel}
@@ -382,8 +383,7 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled
   return (
-    <View
-      role="button"
+    <Pressable
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled }}
       onPress={props.disabled ? undefined : props.onPress}
@@ -402,7 +402,7 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
       }}
     >
       <Icon name="Trash2" color={active() ? token('destructive') : token('muted-foreground')} size={14} />
-    </View>
+    </Pressable>
   )
 }
 

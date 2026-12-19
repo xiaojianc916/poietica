@@ -1,10 +1,12 @@
 use nsh_core::prelude::*;
 
+/// 抓取当前应用主窗口客户区的指定矩形，返回 PNG data URL。
 #[module]
 pub struct NativeCapture;
 
 #[module]
 impl NativeCapture {
+    /// 以客户区左上角为原点的设备像素矩形，返回 `data:image/png;base64,...`。
     pub async fn capture_rect(x: i32, y: i32, width: u32, height: u32) -> Result<String, String> {
         blocking(move || inner::capture_rect(x, y, width, height))
             .await

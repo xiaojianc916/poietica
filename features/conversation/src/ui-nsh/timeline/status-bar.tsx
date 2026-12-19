@@ -6,6 +6,7 @@ import {
   FileTypeMark,
   hairline,
   Icon,
+  Pressable,
   TextField,
 } from '@poietica/design-system/nsh'
 import type { SessionGoalView } from '@poietica/feature-composer/ui-nsh'
@@ -237,9 +238,8 @@ function ChipButton(props: {
   const hovering = signal(false)
   const lit = (): boolean => hovering() || props.open()
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.accessibilityLabel()}
       accessibilityState={{ expanded: props.open() }}
       onMouseEnter={() => hovering.set(true)}
@@ -260,7 +260,7 @@ function ChipButton(props: {
       }}
     >
       {props.children()}
-    </View>
+    </Pressable>
   )
 }
 
@@ -507,10 +507,9 @@ function AgentCardRow(props: {
     props.onOpenSubagent({ agentId: current.agentId, title: current.title, type: current.type ?? '' })
   }
   return (
-    <View
+    <Pressable
       testID={`agent-row-${agent().key}`}
-      role={openable() ? 'button' : undefined}
-      focusable={openable()}
+      disabled={!openable()}
       accessibilityLabel={openable() ? `打开子代理 ${agent().title}` : undefined}
       onPress={open}
       hoverStyle={openable() ? { backgroundColor: token('menu-hover') } : undefined}
@@ -568,7 +567,7 @@ function AgentCardRow(props: {
           {cardMetaOf(agent(), props.now?.())}
         </Text>
       </View>
-    </View>
+    </Pressable>
   )
 }
 
@@ -620,9 +619,8 @@ function BackgroundTaskCardRow(props: {
         </Text>
       </View>
       {props.onStop === undefined ? null : (
-        <View
+        <Pressable
           testID={`background-task-stop-${props.task().taskId}`}
-          role="button"
           accessibilityLabel={`停止「${props.task().description}」`}
           onPress={props.onStop}
           hoverStyle={{ backgroundColor: token('menu-hover') }}
@@ -636,7 +634,7 @@ function BackgroundTaskCardRow(props: {
           }}
         >
           <Icon name="Square" size={14} color={token('cp-ink-subtle')} />
-        </View>
+        </Pressable>
       )}
     </View>
   )
@@ -772,9 +770,8 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             }}
           >
             <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink-subtle') }}>最近一次文件修改</Text>
-            <View
+            <Pressable
               testID="git-card-open-review"
-              role="button"
               accessibilityLabel="查看全部变更"
               onPress={openReview}
               onMouseEnter={() => reviewHover.set(true)}
@@ -795,7 +792,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
                 size={14}
                 color={reviewHover() ? token('cp-ink-subtle') : token('cp-timeline-body-ink')}
               />
-            </View>
+            </Pressable>
           </View>
           <Scroll style={{ maxHeight: 264 }}>
             <View style={{ gap: 1, paddingTop: 10, paddingBottom: 14, paddingHorizontal: 8 }}>
@@ -867,9 +864,8 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           </View>
         </View>
 
-        <View
+        <Pressable
           testID="git-card-commit-push"
-          role="button"
           accessibilityLabel="提交并推送"
           onPress={() => props.onCommitView()}
           hoverStyle={{ backgroundColor: token('menu-hover') }}
@@ -886,7 +882,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
         >
           <Icon name="Upload" size={16} color={token('cp-ink-subtle')} />
           <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>提交并推送</Text>
-        </View>
+        </Pressable>
       </View>
     </View>
   )
@@ -902,9 +898,8 @@ function GitFileRow(props: {
   const directory = (): string => (cut() === -1 ? '' : path().slice(0, cut()))
   const name = (): string => (cut() === -1 ? path() : path().slice(cut() + 1))
   return (
-    <View
-      role={props.openable ? 'button' : undefined}
-      focusable={props.openable}
+    <Pressable
+      disabled={!props.openable}
       accessibilityLabel={props.openable ? `打开 ${path()} 的改动` : undefined}
       onPress={props.onOpen}
       hoverStyle={props.openable ? { backgroundColor: token('menu-hover') } : undefined}
@@ -952,7 +947,7 @@ function GitFileRow(props: {
         <Text style={addedStyle(13)}>+{props.file().added}</Text>
         <Text style={removedStyle(13)}>-{props.file().removed}</Text>
       </View>
-    </View>
+    </Pressable>
   )
 }
 
@@ -1013,9 +1008,8 @@ function GitBranchRow(props: {
       offset={4}
       popupStyle={{ width: 240 }}
       trigger={
-        <View
+        <Pressable
           testID="git-card-branch"
-          role="button"
           accessibilityLabel="切换分支"
           hoverStyle={interactive ? { backgroundColor: token('menu-hover') } : undefined}
           style={{
@@ -1035,7 +1029,7 @@ function GitBranchRow(props: {
             {label()}
           </Text>
           {interactive ? <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} /> : null}
-        </View>
+        </Pressable>
       }
     >
       <GitBranchMenuBody
@@ -1237,9 +1231,8 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             caretColor: token('cp-ink'),
           }}
         />
-        <View
+        <Pressable
           testID="git-commit-suggest"
-          role="button"
           accessibilityLabel="自动生成提交信息"
           onPress={() => draft.set(`更新 ${files().length} 个文件`)}
           hoverStyle={{ backgroundColor: token('menu-hover') }}
@@ -1255,12 +1248,11 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
           }}
         >
           <Icon name="Sparkles" size={16} color={token('cp-ink-subtle')} />
-        </View>
+        </Pressable>
       </View>
 
-      <View
+      <Pressable
         testID="git-commit-stage-all"
-        role="button"
         accessibilityLabel="包含未暂存的更改"
         accessibilityState={{ checked: stageAll() }}
         onPress={() => stageAll.set(!stageAll())}
@@ -1301,7 +1293,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
         >
           {files().length} 个文件
         </Text>
-      </View>
+      </Pressable>
 
       <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: token('menu-border') }} />
 
@@ -1340,9 +1332,8 @@ function CommitActionRow(props: {
   readonly onPress: () => void
 }) {
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled }}
       onPress={() => {
@@ -1366,6 +1357,6 @@ function CommitActionRow(props: {
       {props.kbd === undefined ? null : (
         <Text style={{ fontSize: 11, lineHeight: 14, color: token('cp-ink-subtle') }}>{props.kbd}</Text>
       )}
-    </View>
+    </Pressable>
   )
 }

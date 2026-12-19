@@ -3,18 +3,23 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// 一次存储占用扫描的路径集合与跳过路径。
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 #[prop(exact)]
 pub struct StorageScanRequest {
+    /// 需要统计大小的根路径。
     pub paths: Vec<String>,
+    /// 统计时排除的路径。
     pub skip: Vec<String>,
 }
 
+/// 宿主存储统计与清理的本地实现。
 #[module]
 pub struct NativeStorage;
 
 #[module]
 impl NativeStorage {
+    /// 按请求顺序统计占用字节数，硬链接按首次出现计一次。
     pub async fn measure(
         requests: Vec<StorageScanRequest>,
         max_files: u32,
@@ -24,14 +29,11 @@ impl NativeStorage {
             .map_err(|error| format!("storage measure task failed: {error}"))?
     }
 
+    /// 递归删除给定路径；遇到被占用的文件时重试并跳过。
     pub async fn remove_trees(paths: Vec<String>) -> Result<(), String> {
         blocking(move || inner::remove_trees(paths))
             .await
             .map_err(|error| format!("storage remove task failed: {error}"))?
-    }
-
-    pub fn webview_profile_dir() -> Option<String> {
-        nsh_core::cache_dir().map(|dir| dir.join("WebView2").to_string_lossy().into_owned())
     }
 }
 

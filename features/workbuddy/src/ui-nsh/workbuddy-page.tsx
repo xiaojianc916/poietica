@@ -4,6 +4,8 @@ import {
   Hint,
   hairline,
   Icon,
+  Pressable,
+  ProgressBar,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
@@ -298,8 +300,8 @@ export function WorkBuddyPage(props: { readonly session: WorkBuddySession }) {
       )}
 
       <ConfirmDialog
-        open={removing() !== null}
         testID="workbuddy-remove-dialog"
+        open={removing() !== null}
         title={`移除 ${removing()?.label ?? ''}？`}
         description={`移除后，这个账号的令牌和积分缓存会从本机删除。${
           removing()?.preferred === true ? '它是当前首选账号，移除后会自动换下一个。' : ''
@@ -362,9 +364,8 @@ function AccountsGroup(props: {
           )}
         </Each>
       )}
-      <View
+      <Pressable
         testID="workbuddy-add"
-        role="button"
         accessibilityLabel="添加 WorkBuddy 账号"
         onPress={props.busy() === null ? props.onAdd : undefined}
         hoverStyle={{ backgroundColor: token('control-hover') }}
@@ -381,7 +382,7 @@ function AccountsGroup(props: {
       >
         <Icon name="Plus" color={token('muted-foreground')} size={14} />
         <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>添加 WorkBuddy 账号</Text>
-      </View>
+      </Pressable>
     </SettingsGroup>
   )
 }
@@ -502,19 +503,12 @@ function Credits(props: { readonly account: WorkBuddyAccountView }) {
         {primary.refused ? <Badge text="已用尽" tone="warning" /> : null}
       </View>
       {percent === null ? null : (
-        <View
-          accessibilityLabel={`${primary.name} 剩余 ${String(Math.round(percent))}%`}
-          role="progressbar"
-          style={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: token('card-divider') }}
-        >
-          <View
-            style={{
-              width: `${String(percent)}%` as unknown as number,
-              height: 4,
-              backgroundColor: token('primary'),
-            }}
-          />
-        </View>
+        <ProgressBar
+          value={percent}
+          label={`${primary.name} 剩余 ${String(Math.round(percent))}%`}
+          trackStyle={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: token('card-divider') }}
+          indicatorStyle={{ height: 4, backgroundColor: token('primary') }}
+        />
       )}
     </View>
   )
@@ -715,9 +709,8 @@ function IconAction(props: {
     return props.tone === 'danger' ? token('destructive-soft') : token('accent')
   }
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       focusable
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: disabled(), selected: active() }}
@@ -744,7 +737,7 @@ function IconAction(props: {
       ) : (
         <Icon name={props.icon} color={ink()} size={14} />
       )}
-    </View>
+    </Pressable>
   )
 }
 

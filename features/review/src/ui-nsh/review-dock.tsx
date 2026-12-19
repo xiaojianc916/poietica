@@ -12,6 +12,7 @@ import {
   Icon,
   IconButton,
   type IconName,
+  Pressable,
   pathTreeItems,
   pathTreeRows,
   scrollbarTheme,
@@ -20,6 +21,7 @@ import {
 import {
   Clipboard,
   effect,
+  keymap,
   LayoutAnimation,
   type LayoutAnimationConfig,
   List,
@@ -417,8 +419,7 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
       onOpenChange={(event) => open.set(event.open)}
       popupStyle={{ width: 160, minWidth: 160 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="比较基准"
           hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
@@ -446,7 +447,7 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
           <View style={{ opacity: 0.4 }}>
             <Icon name="ChevronDown" color={token('foreground')} />
           </View>
-        </View>
+        </Pressable>
       }
     >
       <Each of={BASES} key={(entry) => entry.label}>
@@ -503,8 +504,7 @@ function MoreMenu(props: {
       onOpenChange={(event) => open.set(event.open)}
       popupStyle={{ width: 224, minWidth: 224 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="更多操作"
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
@@ -520,7 +520,7 @@ function MoreMenu(props: {
           }}
         >
           <Icon name="MoreHorizontal" color={token('foreground')} />
-        </View>
+        </Pressable>
       }
     >
       <AppMenuItem onSelect={props.onRefresh}>
@@ -607,8 +607,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
       onOpenChange={(event) => menuOpen.set(event.open)}
       popupStyle={{ width: 320, minWidth: 320, padding: 8, borderRadius: 16 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="提交或推送"
           disabled={busy()}
           hoverStyle={{ backgroundColor: token('dock-hover') }}
@@ -633,7 +632,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
             {busy() ? '正在提交…' : '提交或推送'}
           </Text>
-        </View>
+        </Pressable>
       }
     >
       <View style={{ paddingHorizontal: 0, paddingVertical: 0 }}>
@@ -1008,8 +1007,19 @@ function TreeSplitter(props: {
   readonly onCollapse: () => void
 }) {
   const hovering = signal(false)
+  const focused = signal(false)
   let timer: number | undefined
   let startWidth = 0
+  let lastPress = 0
+  const press = (): void => {
+    const now = Date.now()
+    if (now - lastPress < 350) {
+      lastPress = 0
+      props.onCollapse()
+      return
+    }
+    lastPress = now
+  }
 
   const show = (): void => {
     if (timer !== undefined) clearTimeout(timer)
@@ -1037,26 +1047,32 @@ function TreeSplitter(props: {
     onPanResponderTerminate: () => props.onActiveChange(false),
   })
 
-  const keyDown = (key: string, shift: boolean): void => {
-    const step = shift ? 64 : 16
-    if (key === 'ArrowLeft') props.onResize(clamp(props.value() + step), true)
-    else if (key === 'ArrowRight') props.onResize(clamp(props.value() - step), true)
-    else if (key === 'Home') props.onResize(TREE_MIN, true)
-    else if (key === 'End') props.onResize(TREE_MAX, true)
-  }
+  effect(() => {
+    if (!focused()) return
+    const resize = (dx: number): void => props.onResize(clamp(props.value() + dx), true)
+    return keymap.bind(
+      {
+        left: () => resize(16),
+        'shift+left': () => resize(64),
+        right: () => resize(-16),
+        'shift+right': () => resize(-64),
+        home: () => props.onResize(TREE_MIN, true),
+        end: () => props.onResize(TREE_MAX, true),
+      },
+      { repeat: true },
+    )
+  })
 
   return (
-    <View
+    <Pressable
       testID="review-tree-splitter"
-      role="button"
       accessibilityLabel="调整变更文件树宽度"
       focusable
-      onKeyDown={(event) => keyDown(event.key, event.modifiers.shift)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
       onMouseEnter={show}
       onMouseLeave={hide}
-      onPress={(event) => {
-        if (event.clickCount === 2) props.onCollapse()
-      }}
+      onPress={press}
       {...pan.panHandlers}
       style={{
         position: 'absolute',
@@ -1083,7 +1099,7 @@ function TreeSplitter(props: {
           pointerEvents: 'none',
         }}
       />
-    </View>
+    </Pressable>
   )
 }
 

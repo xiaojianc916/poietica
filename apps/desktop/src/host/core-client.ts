@@ -1,8 +1,8 @@
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
+import { moveToTrash } from 'nsh/desktop'
 import path from 'path'
-import { NativeShell, NativeStorage } from 'poietica-native'
 import type { Logger } from './log'
 import { spawnCore } from './platform'
 import { dpapiCipher } from './secret-cipher'
@@ -395,7 +395,7 @@ export class CoreClient {
       }
       case 'shell.trashItem': {
         const target = String(value?.path ?? '')
-        NativeShell.trash(target)
+        await moveToTrash(target)
         return {}
       }
       case 'prefs.get':
@@ -472,8 +472,8 @@ function fallbackDataRoot(): string {
 }
 
 function webviewDirOf(): string | null {
-  const profile = NativeStorage.webviewProfileDir()
-  if (profile !== null) return profile
+  const cacheDir = process.cacheDir
+  if (cacheDir !== null) return path.join(cacheDir, 'WebView2')
   const localAppData = process.env.LOCALAPPDATA
   const appId = appInfo().id
   if (localAppData !== undefined && localAppData !== '' && appId !== null && appId !== '') {

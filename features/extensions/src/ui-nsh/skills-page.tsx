@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   hairline,
   Icon,
+  Pressable,
   SettingsContent,
   SettingsPage,
   SettingsSelect,
@@ -259,8 +260,7 @@ export function SkillsPage(props: SkillsPageProps) {
             testID="skills-install"
             align="end"
             trigger={
-              <View
-                role="button"
+              <Pressable
                 accessibilityLabel="安装技能"
                 hoverStyle={{ backgroundColor: token('divider') }}
                 style={{
@@ -275,7 +275,7 @@ export function SkillsPage(props: SkillsPageProps) {
               >
                 <Icon name="Plus" color={token('foreground')} size={13} />
                 <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>安装</Text>
-              </View>
+              </Pressable>
             }
           >
             <AppMenuItem onSelect={() => startInstall('directory')} testID="skills-install-directory">
@@ -324,8 +324,8 @@ export function SkillsPage(props: SkillsPageProps) {
       </SettingsPage>
 
       <ConfirmDialog
-        open={trashing() !== null}
         testID="skill-remove-dialog"
+        open={trashing() !== null}
         title={trashing() === null ? '' : `移除 ${trashing()?.name ?? ''}？`}
         description={
           trashing() === null ? '' : `会把 ${trashing()?.name ?? ''} 的整个目录移到系统回收站，可以从系统回收站恢复。`
@@ -412,8 +412,7 @@ function SkillRow(props: {
         />
       ) : null}
 
-      <View
-        role="button"
+      <Pressable
         accessibilityLabel={props.skill.name}
         onPress={props.onOpen}
         focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
@@ -455,13 +454,12 @@ function SkillRow(props: {
             {props.skill.description === '' ? props.skill.path : props.skill.description}
           </Text>
         </View>
-      </View>
+      </Pressable>
 
       <AppMenu
         align="end"
         trigger={
-          <View
-            role="button"
+          <Pressable
             accessibilityLabel={`${props.skill.name} 的更多操作`}
             onMouseEnter={() => moreHovered.set(true)}
             onMouseLeave={() => moreHovered.set(false)}
@@ -481,7 +479,7 @@ function SkillRow(props: {
               color={moreHovered() ? token('foreground') : token('muted-foreground')}
               size={15}
             />
-          </View>
+          </Pressable>
         }
       >
         <AppMenuItem closeOnSelect={false} onSelect={copyPath}>

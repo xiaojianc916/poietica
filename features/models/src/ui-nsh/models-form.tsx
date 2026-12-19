@@ -1,4 +1,4 @@
-import { Button, hairline, Icon, SettingsSelect, TextField } from '@poietica/design-system/nsh'
+import { Button, hairline, Icon, Pressable, SettingsSelect, TextField } from '@poietica/design-system/nsh'
 import type { JSX } from 'nsh'
 import { reduceMotion, signal, Text, token, View } from 'nsh'
 import { SecretInput } from './models-auth'
@@ -321,8 +321,7 @@ export function RemoveButton(props: {
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled()
   return (
-    <View
-      role="button"
+    <Pressable
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled() }}
       onPress={() => {
@@ -343,6 +342,6 @@ export function RemoveButton(props: {
       }}
     >
       <Icon name="Trash2" color={active() ? token('foreground') : token('muted-foreground')} size={16} />
-    </View>
+    </Pressable>
   )
 }

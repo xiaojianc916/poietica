@@ -1,33 +1,43 @@
 use nsh_core::prelude::*;
 
+/// 一次 PTY 轮询的结果。
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 pub struct PtyPoll {
+    /// 自上次轮询以来新增的 UTF-8 输出。
     pub output: String,
+    /// 子进程是否已退出。
     pub exited: bool,
+    /// 子进程退出码，尚未退出时为空。
     pub exit_code: Option<i32>,
 }
 
+/// 本地伪终端会话管理（Windows ConPTY）。
 #[module]
 pub struct LocalPty;
 
 #[module]
 impl LocalPty {
+    /// 启动本地 shell，返回用于后续操作的会话 id。
     pub fn open(cwd: Option<String>, cols: u32, rows: u32) -> Result<String, String> {
         inner::open(cwd, cols, rows)
     }
 
+    /// 向会话写入用户输入。
     pub fn write(id: String, data: String) -> Result<(), String> {
         inner::write(id, data)
     }
 
+    /// 调整会话的终端列数与行数。
     pub fn resize(id: String, cols: u32, rows: u32) -> Result<(), String> {
         inner::resize(id, cols, rows)
     }
 
+    /// 读取新增输出与退出状态。
     pub fn poll(id: String) -> Result<PtyPoll, String> {
         inner::poll(id)
     }
 
+    /// 关闭会话并释放伪终端。
     pub fn close(id: String) -> Result<(), String> {
         inner::close(id)
     }

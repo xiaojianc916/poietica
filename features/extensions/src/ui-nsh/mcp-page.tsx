@@ -2,9 +2,11 @@ import {
   AppMenu,
   AppMenuItem,
   Button,
+  Checkbox,
   ConfirmDialog,
   hairline,
   Icon,
+  Pressable,
   Segmented,
   SettingsContent,
   SettingsPage,
@@ -177,8 +179,8 @@ export function McpPage(props: { readonly session: McpSession }) {
       </SettingsPage>
 
       <ConfirmDialog
-        open={removing() !== null}
         testID="mcp-remove-dialog"
+        open={removing() !== null}
         title={`删除 ${removing() ?? ''}？`}
         description="仅删除这台服务器的用户配置，不删除程序文件。已有会话的调用可能失效；此操作不能从界面撤销。"
         confirmLabel="删除配置"
@@ -222,24 +224,22 @@ function McpToolbar(props: {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>已安装</Text>
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="导入 JSON"
           onPress={props.onImport}
           hoverStyle={{ backgroundColor: token('control-hover') }}
           style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="Download" color={token('muted-foreground')} size={14} />
-        </View>
-        <View
-          role="button"
+        </Pressable>
+        <Pressable
           accessibilityLabel="刷新"
           onPress={props.onRefresh}
           hoverStyle={{ backgroundColor: token('control-hover') }}
           style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="RotateCw" color={token('muted-foreground')} size={14} />
-        </View>
+        </Pressable>
         <Button variant="soft" size="sm" testID="mcp-new" onPress={props.onNew}>
           <Icon name="Plus" color={token('foreground')} size={14} />
           <Text>新建</Text>
@@ -423,8 +423,7 @@ function ScopePill() {
   return (
     <AppMenu
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="作用域"
           style={{
             height: 26,
@@ -439,7 +438,7 @@ function ScopePill() {
           <Icon name="Monitor" color={token('muted-foreground')} size={13} />
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>用户</Text>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
-        </View>
+        </Pressable>
       }
     >
       <AppMenuItem checked onSelect={() => undefined}>
@@ -469,9 +468,9 @@ function CreatePanel(props: {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View role="button" accessibilityLabel="返回 MCP 服务器列表" onPress={props.onClose}>
+            <Pressable accessibilityLabel="返回 MCP 服务器列表" onPress={props.onClose}>
               <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>MCP 服务器</Text>
-            </View>
+            </Pressable>
             <Icon name="ChevronRight" color={token('muted-foreground')} size={12} />
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>新建 MCP 服务器</Text>
           </View>
@@ -596,8 +595,7 @@ function McpForm(props: {
           />
         </Field>
       )}
-      <View
-        role="button"
+      <Pressable
         accessibilityLabel="环境变量（可选）"
         onPress={() => envOpen.set(!envOpen())}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
@@ -606,7 +604,7 @@ function McpForm(props: {
           <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
         </View>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>环境变量（可选）</Text>
-      </View>
+      </Pressable>
       {envOpen() ? (
         <TextField
           testID="mcp-form-env"
@@ -746,30 +744,25 @@ function CheckRow(props: {
   readonly onChange: (checked: boolean) => void
 }) {
   return (
-    <View
-      role="checkbox"
+    <Checkbox
+      checked={props.checked}
+      onChange={(event) => props.onChange(event.checked)}
       accessibilityLabel={props.label}
-      accessibilityState={{ checked: props.checked }}
-      onPress={() => props.onChange(!props.checked)}
-      hoverStyle={{ backgroundColor: token('control-hover') }}
-      style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, borderRadius: 6 }}
+      class="flex-row items-center gap-2 px-1.5 hover:bg-control-hover"
+      style={{ height: 26, borderRadius: 6 }}
+      indicatorClass="items-center justify-center"
+      indicatorStyle={{
+        width: 14,
+        height: 14,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: props.checked ? token('primary') : token('input-border'),
+        backgroundColor: props.checked ? token('primary') : 'transparent',
+      }}
+      indicator={props.checked ? <Icon name="Check" color={token('primary-foreground')} size={10} /> : undefined}
     >
-      <View
-        style={{
-          width: 14,
-          height: 14,
-          borderRadius: 4,
-          borderWidth: 1,
-          borderColor: props.checked ? token('primary') : token('input-border'),
-          backgroundColor: props.checked ? token('primary') : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {props.checked ? <Icon name="Check" color={token('primary-foreground')} size={10} /> : null}
-      </View>
       <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
-    </View>
+    </Checkbox>
   )
 }
 

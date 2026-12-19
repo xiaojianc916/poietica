@@ -6,6 +6,7 @@ import {
   Icon,
   IconButton,
   type IconName,
+  Pressable,
   StateDot,
   TextField,
 } from '@poietica/design-system/nsh'
@@ -640,8 +641,7 @@ function ViewOptionsButton(props: {
       popupStyle={{ minWidth: 200 }}
       onOpenChange={(event) => open.set(event.open)}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="视图选项"
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -656,7 +656,7 @@ function ViewOptionsButton(props: {
           }}
         >
           <Icon name="Menu" color={open() ? token('foreground') : token('cp-ink-muted')} />
-        </View>
+        </Pressable>
       }
     >
       <MenuLabel text="分组方式" />
@@ -776,8 +776,7 @@ function WorkspaceHeader(props: {
           offset={6}
           popupStyle={{ minWidth: 184 }}
           trigger={
-            <View
-              role="button"
+            <Pressable
               testID={`workspace-more-${props.workspace().id}`}
               accessibilityLabel={`项目操作：${props.workspace().name}`}
               hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -792,7 +791,7 @@ function WorkspaceHeader(props: {
               }}
             >
               <Icon name="MoreHorizontal" color={token('cp-ink-muted')} size={14} />
-            </View>
+            </Pressable>
           }
         >
           <AppMenuItem testID={`workspace-remove-${props.workspace().id}`} onSelect={() => props.onRemove?.()}>

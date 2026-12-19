@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system/nsh'
+import { Icon, Pressable } from '@poietica/design-system/nsh'
 import {
   Animated,
   createAnimatedValue,
@@ -450,9 +450,8 @@ function ToolbarButton(props: {
     return hovered() ? token('lightbox-ink-active') : token('lightbox-ink')
   }
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       focusable={!props.disabled}
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled }}
@@ -471,6 +470,6 @@ function ToolbarButton(props: {
       class="drop-shadow-lightbox"
     >
       <Icon name={props.icon} color={ink()} size={ICON_SIZE} />
-    </View>
+    </Pressable>
   )
 }

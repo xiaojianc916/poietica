@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 import type { PostureView } from './automation-view'
 
@@ -57,9 +57,8 @@ export function PosturePicker(props: PosturePickerProps) {
       offset={6}
       popupStyle={{ width: 336 }}
       trigger={
-        <View
+        <Pressable
           testID="automation-posture-trigger"
-          role="button"
           accessibilityLabel="批准方式"
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('cp-input-hover') }}
@@ -89,7 +88,7 @@ export function PosturePicker(props: PosturePickerProps) {
           >
             {current()?.pill ?? ''}
           </Text>
-        </View>
+        </Pressable>
       }
     >
       <Each of={AUTOMATION_POSTURES} key={(option) => option.value}>

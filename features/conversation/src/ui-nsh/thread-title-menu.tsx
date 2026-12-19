@@ -1,5 +1,5 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, TextField } from '@poietica/design-system/nsh'
-import { effect, signal, Text, token, View } from 'nsh'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, TextField } from '@poietica/design-system/nsh'
+import { effect, signal, Text, token, View, type ViewStyle } from 'nsh'
 import { ShimmerText } from './timeline/shimmer-text'
 
 export interface ThreadTitleMenuProps {
@@ -101,9 +101,8 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
           popupStyle={{ minWidth: 184 }}
           onOpenChange={(event) => menuOpen.set(event.open)}
           trigger={
-            <View
+            <Pressable
               testID="thread-title-menu-trigger"
-              role="button"
               accessibilityLabel="对话操作"
               accessibilityState={{ expanded: menuOpen() }}
               hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -118,7 +117,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
               }}
             >
               <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
-            </View>
+            </Pressable>
           }
         >
           <If when={props.onSetPinned !== undefined}>
@@ -199,25 +198,34 @@ function TitleLabel(props: {
     )
   }
 
+  const labelStyle = (): ViewStyle => ({
+    height: token('cp-control-sm'),
+    flexShrink: 1,
+    minWidth: 0,
+    paddingHorizontal: 6,
+    justifyContent: 'center',
+    borderRadius: 8,
+    overflow: 'hidden',
+  })
   return (
-    <View
-      testID="thread-title-label"
-      role={titling() ? undefined : 'button'}
-      accessibilityLabel={titling() ? undefined : '重命名对话'}
-      onPress={titling() ? undefined : props.onRename}
-      hoverStyle={titling() ? undefined : { backgroundColor: token('cp-hover') }}
-      style={{
-        height: token('cp-control-sm'),
-        flexShrink: 1,
-        minWidth: 0,
-        paddingHorizontal: 6,
-        justifyContent: 'center',
-        borderRadius: 8,
-        overflow: 'hidden',
-      }}
+    <If
+      when={titling()}
+      else={
+        <Pressable
+          testID="thread-title-label"
+          accessibilityLabel="重命名对话"
+          onPress={props.onRename}
+          hoverStyle={{ backgroundColor: token('cp-hover') }}
+          style={labelStyle()}
+        >
+          <TitleText title={props.title} titling={titling} />
+        </Pressable>
+      }
     >
-      <TitleText title={props.title} titling={titling} />
-    </View>
+      <View testID="thread-title-label" style={labelStyle()}>
+        <TitleText title={props.title} titling={titling} />
+      </View>
+    </If>
   )
 }
 

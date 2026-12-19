@@ -1,4 +1,4 @@
-import { hairline, Icon } from '@poietica/design-system/nsh'
+import { hairline, Icon, Pressable } from '@poietica/design-system/nsh'
 import { type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { documentPath, pathCrumbs, type SkillDocumentView } from './skill-document'
@@ -128,9 +128,8 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
         {(option) => {
           const active = () => props.mode() === option().value
           return (
-            <View
+            <Pressable
               testID={`skill-document-mode-${option().value}`}
-              role="button"
               accessibilityLabel={option().label}
               accessibilityState={{ pressed: active() }}
               onPress={() => props.mode.set(option().value)}
@@ -152,7 +151,7 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
               >
                 {option().label}
               </Text>
-            </View>
+            </Pressable>
           )
         }}
       </Each>

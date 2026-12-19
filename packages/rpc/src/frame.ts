@@ -43,21 +43,6 @@ export function encodeMessage(message: RpcMessage): string {
   return body === undefined ? envelope : `${envelope}${PAYLOAD_SEPARATOR}${body}`
 }
 
-export function relayParts(message: RpcMessage): readonly [envelope: object, payloadJson: string] | null {
-  const { head, payload } = split(message)
-  return payload instanceof RawJson ? [head, payload.text] : null
-}
-
-export function joinRelayParts(envelope: unknown, payloadJson: string): RpcMessage | DecodeFailure {
-  let payload: unknown
-  try {
-    payload = JSON.parse(payloadJson)
-  } catch {
-    return BAD
-  }
-  return assembleMessage(envelope, payload, true)
-}
-
 export function encodeFrame(message: RpcMessage): string {
   return `${FRAME_PREFIX}${encodeMessage(message)}\n`
 }

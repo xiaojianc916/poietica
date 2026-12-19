@@ -1,4 +1,4 @@
-import { AppDialog, Button, ConfirmDialog, Icon, TextField } from '@poietica/design-system/nsh'
+import { AppDialog, Button, ConfirmDialog, Icon, Pressable, Tab, Tabs, TextField } from '@poietica/design-system/nsh'
 import {
   Composer,
   type ComposerAttachment,
@@ -387,9 +387,8 @@ export function ThreadView(props: ThreadViewProps) {
         </List>
 
         <If when={!atLatest()}>
-          <View
+          <Pressable
             testID="thread-to-latest"
-            role="button"
             accessibilityLabel="回到最新"
             onPress={() => listRef()?.scrollToEnd({ animated: true })}
             style={{
@@ -415,7 +414,7 @@ export function ThreadView(props: ThreadViewProps) {
             >
               <Icon name="ArrowDown" color={token('cp-ink')} />
             </View>
-          </View>
+          </Pressable>
         </If>
 
         <ConversationMinimap
@@ -596,8 +595,8 @@ function RewindDialog(props: {
       }
     >
       <ConfirmDialog
-        open
         testID="turn-rewind-dialog"
+        open
         title="撤销本轮文件改动"
         description={description()}
         confirmLabel="撤销"
@@ -939,15 +938,14 @@ function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView
             <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: token('cp-ink-muted') }}>
               {item().text}
             </Text>
-            <View
-              role="button"
+            <Pressable
               accessibilityLabel="撤回"
               onPress={() => void props.session.withdraw(item().id)}
               hoverStyle={{ backgroundColor: token('cp-hover') }}
               style={{ width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="X" color={token('cp-ink-muted')} size={14} />
-            </View>
+            </Pressable>
           </View>
         )}
       </Each>
@@ -957,8 +955,7 @@ function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView
 
 function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {
   return (
-    <View
-      role="button"
+    <Pressable
       accessibilityLabel={props.label}
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('cp-input-hover') }}
@@ -981,7 +978,7 @@ function ActionPill(props: { label: string; lead?: boolean; onPress: () => void 
       >
         {props.label}
       </Text>
-    </View>
+    </Pressable>
   )
 }
 
@@ -1052,9 +1049,8 @@ function StandardToolCard(props: ToolCardProps) {
 
   return (
     <>
-      <View
+      <Pressable
         testID={`tool-${props.row.key}`}
-        role="button"
         focusable
         accessibilityLabel={toolLine(props.row.name, props.row.input)}
         accessibilityState={{ expanded: open() }}
@@ -1086,7 +1082,7 @@ function StandardToolCard(props: ToolCardProps) {
         >
           <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
         </View>
-      </View>
+      </Pressable>
 
       {open() ? (
         <ToolDrawer
@@ -1178,18 +1174,56 @@ function TabsDrawer(props: {
   const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12 }}>
-        <TabButton
-          label="输入"
+      <Tabs accessibilityLabel="工具调用详情" class="flex-row items-center gap-1.5 px-3 py-1.5">
+        <Tab
           selected={active() === 'request'}
+          accessibilityLabel="输入"
           onPress={() => props.onChooseTab(props.row.key, 'request')}
-        />
-        <TabButton
-          label="输出"
+          hoverStyle={{ backgroundColor: token('cp-timeline-output-surface') }}
+          style={{
+            height: token('cp-control-sm'),
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 10,
+            borderRadius: token('cp-radius-item'),
+            backgroundColor: active() === 'request' ? token('cp-timeline-tabs-active') : 'transparent',
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              lineHeight: 13,
+              color: active() === 'request' ? token('cp-ink') : token('cp-ink-subtle'),
+            }}
+          >
+            输入
+          </Text>
+        </Tab>
+        <Tab
           selected={active() === 'response'}
+          accessibilityLabel="输出"
           onPress={() => props.onChooseTab(props.row.key, 'response')}
-        />
-      </View>
+          hoverStyle={{ backgroundColor: token('cp-timeline-output-surface') }}
+          style={{
+            height: token('cp-control-sm'),
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 10,
+            borderRadius: token('cp-radius-item'),
+            backgroundColor: active() === 'response' ? token('cp-timeline-tabs-active') : 'transparent',
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              lineHeight: 13,
+              color: active() === 'response' ? token('cp-ink') : token('cp-ink-subtle'),
+            }}
+          >
+            输出
+          </Text>
+        </Tab>
+      </Tabs>
       <ToolPanel
         row={props.row}
         part={active()}
@@ -1198,36 +1232,6 @@ function TabsDrawer(props: {
         onOpenImage={props.onOpenImage}
       />
     </>
-  )
-}
-
-function TabButton(props: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <View
-      role="tab"
-      accessibilityLabel={props.label}
-      accessibilityState={{ selected: props.selected }}
-      onPress={props.onPress}
-      hoverStyle={{ backgroundColor: token('cp-timeline-output-surface') }}
-      style={{
-        height: token('cp-control-sm'),
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 10,
-        borderRadius: token('cp-radius-item'),
-        backgroundColor: props.selected ? token('cp-timeline-tabs-active') : 'transparent',
-      }}
-    >
-      <Text
-        style={{
-          fontSize: 13,
-          lineHeight: 13,
-          color: props.selected ? token('cp-ink') : token('cp-ink-subtle'),
-        }}
-      >
-        {props.label}
-      </Text>
-    </View>
   )
 }
 
@@ -1259,9 +1263,8 @@ function ToolPanel(props: {
           <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
             <Each of={props.images} key="index">
               {(image, index) => (
-                <View
+                <Pressable
                   testID={`tool-image-${props.row.key}-${index()}`}
-                  role="button"
                   focusable
                   accessibilityLabel="查看截图"
                   onPress={() => props.onOpenImage(slides(), index())}
@@ -1276,7 +1279,7 @@ function ToolPanel(props: {
                       borderRadius: token('cp-radius-item'),
                     }}
                   />
-                </View>
+                </Pressable>
               )}
             </Each>
           </View>
@@ -1441,16 +1444,15 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
           {props.code.language ?? 'text'}
         </Text>
         <View style={{ flex: 1 }} />
-        <View
+        <Pressable
           testID="code-block-copy"
-          role="button"
           accessibilityLabel={copied() ? '已复制' : '复制代码'}
           onPress={copy}
           hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-timeline-quiet-text')} size={14} />
-        </View>
+        </Pressable>
       </View>
       <Scroll style={{ maxHeight: CODE_BLOCK_MAX }}>
         <View style={{ padding: 12 }}>
@@ -1655,9 +1657,8 @@ function ProcessGroupRow(
       </If>
 
       <If when={group().tools.length > 0}>
-        <View
+        <Pressable
           testID={`group-${testKey()}`}
-          role="button"
           accessibilityLabel={summary()}
           accessibilityState={{ expanded: state().open }}
           onPress={() => props.onToggleTool(group().key)}
@@ -1725,7 +1726,7 @@ function ProcessGroupRow(
           >
             <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
           </View>
-        </View>
+        </Pressable>
       </If>
 
       <If when={group().tools.length > 0 && state().open}>
@@ -1907,15 +1908,14 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                 {image.previewData === undefined ? (
                   <Icon name="Image" color={token('cp-ink-muted')} size={12} />
                 ) : (
-                  <View
+                  <Pressable
                     testID={`said-image-${props.row.key.split(':').join('-')}-${image.name}`}
-                    role="button"
                     accessibilityLabel={`预览 ${image.name}`}
                     onPress={() => openUserImage(image)}
                     style={{ width: 18, height: 18 }}
                   >
                     <Image src={image.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
-                  </View>
+                  </Pressable>
                 )}
                 <Text
                   style={{
@@ -2012,9 +2012,8 @@ function SealView(props: {
         borderBottomColor: token('cp-turn-seal-rule'),
       }}
     >
-      <View
+      <Pressable
         testID={`seal-label-${id()}`}
-        role="button"
         focusable
         accessibilityLabel={sealLabel(props.row)}
         accessibilityState={{ expanded: open() }}
@@ -2047,7 +2046,7 @@ function SealView(props: {
         >
           <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
         </View>
-      </View>
+      </Pressable>
     </View>
   )
 }

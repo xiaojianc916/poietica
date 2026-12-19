@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, hairline, Icon, TextField } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, hairline, Icon, Pressable, TextField } from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 import { type CalendarEntry, DatePicker, TimeField } from 'nsh/base'
 import {
@@ -84,9 +84,8 @@ function ChipMenu(props: {
       offset={4}
       popupStyle={{ width: props.width, maxHeight: 260 }}
       trigger={
-        <View
+        <Pressable
           testID={props.testID}
-          role="button"
           accessibilityLabel={props.label}
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -105,7 +104,7 @@ function ChipMenu(props: {
             {current()}
           </Text>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-        </View>
+        </Pressable>
       }
     >
       <Each of={props.options} key={(option) => option.value}>
@@ -181,8 +180,7 @@ function WeekdayPicker(props: {
       offset={4}
       popupStyle={{ width: 144 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="星期"
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -202,7 +200,7 @@ function WeekdayPicker(props: {
             {label()}
           </Text>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-        </View>
+        </Pressable>
       }
     >
       <Each of={WEEKDAY_ORDER} key={(day) => day}>
@@ -245,9 +243,8 @@ function ScheduleMenu(props: {
       popupStyle={{ width: 192 }}
       trigger={
         props.empty ? (
-          <View
+          <Pressable
             testID="automation-schedule-add"
-            role="button"
             accessibilityLabel="添加计划"
             accessibilityState={{ expanded: open() }}
             hoverStyle={{ backgroundColor: token('popup-highlight') }}
@@ -266,11 +263,10 @@ function ScheduleMenu(props: {
           >
             <Icon name="Plus" color={token('muted-foreground')} />
             <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>添加计划</Text>
-          </View>
+          </Pressable>
         ) : (
-          <View
+          <Pressable
             testID="automation-schedule-kind-trigger"
-            role="button"
             accessibilityLabel="计划频率"
             accessibilityState={{ expanded: open() }}
             hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -289,7 +285,7 @@ function ScheduleMenu(props: {
               {LABELS[props.selected() ?? 'daily']}
             </Text>
             <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-          </View>
+          </Pressable>
         )
       }
     >
@@ -337,16 +333,15 @@ function RowShell(props: {
       <ScheduleMenu empty={false} selected={props.selected} onPick={props.onPick} />
       {props.children as never}
       <View style={{ flex: 1 }} />
-      <View
+      <Pressable
         testID="automation-schedule-clear"
-        role="button"
         accessibilityLabel="移除计划"
         hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         onPress={props.onClear}
         style={{ padding: 6, borderRadius: 8 }}
       >
         <Icon name="X" color={token('muted-foreground')} size={16} />
-      </View>
+      </Pressable>
     </View>
   )
 }

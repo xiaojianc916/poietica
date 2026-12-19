@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system/nsh'
+import { Icon, Pressable } from '@poietica/design-system/nsh'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui-nsh'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
@@ -128,9 +128,8 @@ function GoalChip(props: GoalStatusBarProps) {
         overflow: 'hidden',
       }}
       trigger={
-        <View
+        <Pressable
           testID="goal-chip"
-          role="button"
           accessibilityLabel={`目标：${props.goal()?.objective ?? ''}，${secondary()}`}
           accessibilityState={{ expanded: open() }}
           onMouseEnter={() => hovering.set(true)}
@@ -194,7 +193,7 @@ function GoalChip(props: GoalStatusBarProps) {
           >
             {secondary()}
           </Text>
-        </View>
+        </Pressable>
       }
     >
       <GoalCard
@@ -290,9 +289,8 @@ function GoalActionButton(props: {
   const ink = (): string =>
     hovering() && !props.disabled ? token('cp-goal-bar-primary') : token('cp-goal-bar-secondary')
   return (
-    <View
+    <Pressable
       testID={`goal-action-${props.kind}`}
-      role="button"
       focusable={!props.disabled}
       accessibilityLabel={label()}
       accessibilityState={{ disabled: props.disabled }}
@@ -316,6 +314,6 @@ function GoalActionButton(props: {
     >
       <Icon name={props.kind === 'pause' ? 'Pause' : 'Play'} size={14} color={ink()} />
       <Text style={{ fontSize: 14, lineHeight: 14, color: ink() }}>{label()}</Text>
-    </View>
+    </Pressable>
   )
 }

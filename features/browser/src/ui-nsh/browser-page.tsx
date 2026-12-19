@@ -1,4 +1,4 @@
-import { hairline, Icon, TextField } from '@poietica/design-system/nsh'
+import { hairline, Icon, Pressable, TextField } from '@poietica/design-system/nsh'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
 import {
   colorScheme,
@@ -374,9 +374,8 @@ function ToolbarButton(props: {
   const iconColor = () =>
     props.accent === true && !disabled() && (pressed() || hovered()) ? token('primary') : token('foreground')
   return (
-    <View
+    <Pressable
       testID={props.testID}
-      role="button"
       focusable={!disabled()}
       accessibilityLabel={props.label}
       accessibilityState={{
@@ -405,6 +404,6 @@ function ToolbarButton(props: {
       }}
     >
       <Icon name={props.icon} color={iconColor()} size={16} />
-    </View>
+    </Pressable>
   )
 }

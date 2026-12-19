@@ -1,4 +1,5 @@
-import { NativeShell, NativeStorage } from 'poietica-native'
+import { openPath } from 'nsh/desktop'
+import { NativeStorage } from 'poietica-native'
 import type { StorageBackend } from './storage'
 
 export const nativeStorageBackend: StorageBackend = {
@@ -8,7 +9,5 @@ export const nativeStorageBackend: StorageBackend = {
       maxFiles,
     ),
   removeTrees: (paths) => NativeStorage.removeTrees([...paths]),
-  openFolder: (path) => {
-    NativeShell.openFolder(path)
-  },
+  openFolder: (path) => openPath(path),
 }

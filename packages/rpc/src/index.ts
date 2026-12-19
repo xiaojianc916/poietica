@@ -7,11 +7,9 @@ export {
   FRAME_PREFIX,
   FrameDecoder,
   isDecodeFailure,
-  joinRelayParts,
   jsonValue,
   PAYLOAD_SEPARATOR,
   RawJson,
-  relayParts,
 } from './frame'
 export {
   CANCEL_METHOD,
@@ -40,10 +38,3 @@ export { Router } from './router'
 export type { Transport } from './transport'
 export { isRpcMessage, TransportCore } from './transport-core'
 export { type CallOptions, createTypedClient, type RpcChannel, type TypedRpcClient } from './typed-client'
-export {
-  BRIDGE_GLOBAL,
-  IPC_CHANNEL,
-  type PreloadBridge,
-  type WindowBridge,
-  windowBridgeFromPreload,
-} from './window-bridge'

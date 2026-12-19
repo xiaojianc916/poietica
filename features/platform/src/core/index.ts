@@ -23,9 +23,5 @@ export default defineCoreModule({
       },
       dataMode: ctx.runtime.dataMode,
     }))
-    ctx.rpc.handle('diagnostics.setLogLevel', ({ level }) => {
-      ctx.runtime.setLogLevel(level)
-      return {}
-    })
   },
 })

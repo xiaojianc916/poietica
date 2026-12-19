@@ -75,7 +75,7 @@ import {
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui-nsh/commands'
 import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
-import { Window } from 'nsh/desktop'
+import { pickSavePath, revealPath, Window } from 'nsh/desktop'
 import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'
 import { commandNoticeOf } from './host/command-output'
 import { CoreClient, type CoreStatus } from './host/core-client'
@@ -1660,7 +1660,11 @@ export class AppData {
   }
 
   async intelligentUiExport(input: StandaloneInput): Promise<string | null> {
-    const targetPath = await NativeDialog.pickHtmlPath('导出界面', exportFileNameOf(input.title))
+    const targetPath = await pickSavePath({
+      title: '导出界面',
+      fileName: exportFileNameOf(input.title),
+      filters: [{ name: 'HTML', extensions: ['html'] }],
+    })
     if (targetPath === null) return null
     NativeShell.writeText(targetPath, standaloneHtml(input))
     return targetPath
@@ -1694,12 +1698,10 @@ export class AppData {
   }
 
   intelligentUiShowInFolder(path: string): void {
-    try {
-      NativeShell.showInFolder(path)
-    } catch (error) {
+    void revealPath(path).catch((error: unknown) => {
       logger.warn('intelligent-ui show in folder failed', { error: stringify(error) })
       this.notify('打开文件夹失败', 'error')
-    }
+    })
   }
 
   async shareThread(threadId: string): Promise<void> {
@@ -1724,7 +1726,11 @@ export class AppData {
     if (thread === undefined) return
     let targetPath: string | null
     try {
-      targetPath = await NativeDialog.pickMarkdownPath('导出会话', markdownFileName(thread.title))
+      targetPath = await pickSavePath({
+        title: '导出会话',
+        fileName: markdownFileName(thread.title),
+        filters: [{ name: 'Markdown', extensions: ['md'] }],
+      })
     } catch (error) {
       logger.warn('export thread: save dialog failed', { threadId, error: stringify(error) })
       this.notify(`打开保存对话框失败：${stringify(error)}`, 'error')

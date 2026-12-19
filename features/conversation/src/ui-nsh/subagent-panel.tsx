@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, hairline, Icon, TextField } from '@poietica/design-system/nsh'
+import { AgentFace, agentColor, hairline, Icon, Pressable, TextField } from '@poietica/design-system/nsh'
 import { effect, signal, Text, token, View } from 'nsh'
 import { ThreadView } from './thread-view'
 import { faceStatusOf } from './timeline/delegate'
@@ -207,9 +207,8 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 caretColor: token('cp-ink'),
               }}
             />
-            <View
+            <Pressable
               testID={`subagent-steer-submit-${props.agentId}`}
-              role="button"
               accessibilityLabel="发送引导"
               onPress={() => steer()}
               hoverStyle={{ backgroundColor: token('cp-accent-hover') }}
@@ -225,7 +224,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
               }}
             >
               <Icon name="ArrowUp" color={token('cp-accent-foreground')} size={14} />
-            </View>
+            </Pressable>
           </View>
         </View>
       ) : null}
@@ -274,13 +273,12 @@ function ConfirmStopButton(props: {
   const frame = (): string => (armed() ? token('cp-diff-removed-text') : token('control-frame-strong'))
 
   return (
-    <View
+    <Pressable
       testID={`subagent-stop-${props.agentId}`}
-      role="button"
       accessibilityLabel={armed() ? '再点一次确认停止这个子代理' : '停止这个子代理'}
       accessibilityState={{ disabled: props.disabled }}
       onPress={press}
-      onBlur={disarm}
+      onFocusOut={disarm}
       hoverStyle={{
         backgroundColor: armed()
           ? `color-mix(in oklab, ${token('cp-diff-removed-text')} 12%, transparent)`
@@ -302,6 +300,6 @@ function ConfirmStopButton(props: {
     >
       <Icon name="Square" color={accent()} size={14} />
       <Text style={{ fontSize: 12, lineHeight: 16, color: accent() }}>{label()}</Text>
-    </View>
+    </Pressable>
   )
 }

@@ -334,8 +334,8 @@ export function PoieticaApp() {
         )}
       </If>
       <ConfirmDialog
-        open={data.pendingShareThreadId() !== null}
         testID="share-thread-dialog"
+        open={data.pendingShareThreadId() !== null}
         title="分享这条对话？"
         description="会把这条对话加密上传，生成一条链接并复制到剪贴板。拿到链接的人都能打开它。"
         confirmLabel="生成并复制链接"
@@ -347,8 +347,8 @@ export function PoieticaApp() {
         }}
       />
       <ConfirmDialog
-        open={pendingRestart()}
         testID="restart-update-dialog"
+        open={pendingRestart()}
         title="重启并安装"
         description="有对话正在运行，重启将中断它们。"
         confirmLabel="重启并安装"
@@ -360,8 +360,8 @@ export function PoieticaApp() {
         }}
       />
       <ConfirmDialog
-        open={pendingDelete() !== null}
         testID="delete-thread-dialog"
+        open={pendingDelete() !== null}
         title="删除这条对话？"
         description={`「${data.threads().find((thread) => thread.id === pendingDelete())?.title ?? ''}」删除后不能恢复。`}
         confirmLabel="删除"
@@ -374,8 +374,8 @@ export function PoieticaApp() {
         }}
       />
       <ConfirmDialog
-        open={pendingWorkspaceDelete() !== null}
         testID="delete-workspace-dialog"
+        open={pendingWorkspaceDelete() !== null}
         title="删除项目？"
         description={`「${pendingWorkspaceDelete()?.name ?? ''}」会从侧栏移除，其中的对话会一起删除。磁盘上的文件夹不会被删除。`}
         confirmLabel="删除项目"

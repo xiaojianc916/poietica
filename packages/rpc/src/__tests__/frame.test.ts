@@ -8,10 +8,8 @@ import {
   FRAME_PREFIX,
   FrameDecoder,
   isDecodeFailure,
-  joinRelayParts,
   jsonValue,
   RawJson,
-  relayParts,
 } from '../frame'
 import type { RpcMessage } from '../messages'
 import { RpcPeer } from '../peer'
@@ -201,32 +199,6 @@ describe('拆信封的线上形态（P6）', () => {
     })
     expect(decodeMessage('[1]')).toMatchObject({ failure: 'not-jsonrpc' })
     expect(isDecodeFailure(decodeMessage('{"jsonrpc":"2.0","method":"m","failure":"bad"}'))).toBe(false)
-  })
-
-  test('relayParts：载荷是 RawJson 时拆成「信封对象 + 载荷 JSON 文本」，joinRelayParts 还原；否则返回 null', () => {
-    expect(relayParts(samples[0]!)).toBeNull()
-    const raw = new RawJson('{"s":"中文\\u2028"}')
-    const parts = relayParts({ jsonrpc: '2.0', id: 42, result: raw })!
-    expect(parts).toEqual([{ jsonrpc: '2.0', id: 42 }, '{"s":"中文\\u2028"}'])
-    expect(joinRelayParts(parts[0], parts[1])).toEqual({
-      jsonrpc: '2.0',
-      id: 42,
-      result: { s: '中文\u2028' },
-    })
-    const note = relayParts({
-      jsonrpc: '2.0',
-      method: 'a.b',
-      params: new RawJson('[1]'),
-    })!
-    expect(joinRelayParts(note[0], note[1])).toEqual({
-      jsonrpc: '2.0',
-      method: 'a.b',
-      params: [1],
-    })
-    expect(joinRelayParts(note[0], '{oops')).toMatchObject({ failure: 'bad' })
-    expect(joinRelayParts({ a: 1 }, '{}')).toMatchObject({
-      failure: 'not-jsonrpc',
-    })
   })
 
   test('encodeLine（Host → Core）是一整条 JSON；误带 RawJson 载荷时序列化的是值（toJSON 兜底）', () => {

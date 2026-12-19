@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, Icon } from '@poietica/design-system/nsh'
+import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system/nsh'
 import { effect, reduceMotion, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
@@ -66,9 +66,8 @@ function ModelMenu(
         backgroundColor: token('menu'),
       }}
       trigger={
-        <View
+        <Pressable
           testID="composer-model"
-          role="button"
           accessibilityLabel="模型与思考档位"
           accessibilityState={{ expanded: open(), disabled: props.pending() }}
           hoverStyle={{ backgroundColor: token('cp-input-hover') }}
@@ -106,7 +105,7 @@ function ModelMenu(
               {band()}
             </Text>
           )}
-        </View>
+        </Pressable>
       }
     >
       <ModelBody
@@ -157,11 +156,11 @@ function BandPane(props: {
 }) {
   return (
     <View style={{ width: '100%', paddingTop: 4, paddingHorizontal: 4, paddingBottom: 8, gap: 12 }}>
-      <View
+      <Pressable
         testID="composer-model-head"
-        role={props.hasModel ? 'button' : undefined}
+        disabled={!props.hasModel}
         accessibilityLabel={props.hasModel ? '切换模型' : undefined}
-        onPress={props.hasModel ? props.onOpenModel : undefined}
+        onPress={props.onOpenModel}
         hoverStyle={props.hasModel ? { backgroundColor: token('menu-hover') } : undefined}
         style={{
           alignSelf: 'center',
@@ -181,7 +180,7 @@ function BandPane(props: {
         {props.name === undefined ? null : (
           <Text style={{ fontSize: 12, lineHeight: 15, color: token('cp-model-name-ink') }}>{props.name}</Text>
         )}
-      </View>
+      </Pressable>
 
       <Rail level={props.level} onSelect={props.onSelect} />
     </View>

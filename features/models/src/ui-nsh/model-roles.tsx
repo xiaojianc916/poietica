@@ -2,6 +2,7 @@ import {
   CollapsePanel,
   hairline,
   Icon,
+  Pressable,
   SettingsGroup,
   SettingsRow,
   SettingsSelect,
@@ -110,9 +111,8 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                 }}
               />
             )}
-            <View
+            <Pressable
               testID="model-roles-toggle"
-              role="button"
               focusable
               accessibilityLabel="按用途指定"
               accessibilityState={{ expanded: open() }}
@@ -152,7 +152,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                   <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
                 </View>
               </View>
-            </View>
+            </Pressable>
 
             <CollapsePanel open={open} testID="model-roles-panel">
               {() => (

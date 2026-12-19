@@ -1,4 +1,12 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, BrandMark, Icon, Spinner } from '@poietica/design-system/nsh'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  BrandMark,
+  Icon,
+  Pressable,
+  Spinner,
+} from '@poietica/design-system/nsh'
 import { signal, Text, token, View } from 'nsh'
 
 export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'disabled' | 'error'
@@ -44,9 +52,8 @@ export function HelpMenu(props: HelpMenuProps) {
       offset={4}
       popupStyle={{ width: 160, minWidth: 160, maxWidth: 160, boxSizing: 'border-box' }}
       trigger={
-        <View
+        <Pressable
           testID="help-menu-trigger"
-          role="button"
           accessibilityLabel="帮助"
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -61,7 +68,7 @@ export function HelpMenu(props: HelpMenuProps) {
           }}
         >
           <Icon name="CircleQuestionMark" color={open() ? token('foreground') : token('cp-ink-muted')} />
-        </View>
+        </Pressable>
       }
     >
       <AppMenuItem

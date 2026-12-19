@@ -10,6 +10,18 @@
 
 ## 偏差与裁决
 
+### 官方能力与契约收敛（2026-12-19）
+
+按 nsh 0.10 文档与 `longbridge/nsh` 的 API 收敛剩余第二实现与旧宿主契约：
+
+- **平台契约**：删除 `platformContract` 中未被引用的旧 Electron Host 方法（`app.*`、`window.*`、`dialog.*`、`shell.openExternal` / `openPath` / `showInFolder`、`notify.show`、`log.write`、`diagnostics.setLogLevel` 及 3 个通知），只保留实际使用的 `shell.trashItem`、`storage.usage` / `clear` / `openDataFolder` 与 `diagnostics.core`；`PROTOCOL_VERSION` 由 94 升到 95 并刷新契约快照。未使用的 `AppInfo`、`FileFilter`、`LogLevel`、`UiLogEntry` 与 `url_not_allowed` / `path_not_found` 同步删除。
+- **原生能力收敛**：保存对话框、回收站、资源管理器定位、打开数据目录与 WebView2 profile 目录改用官方 API：`pickSavePath` / `moveToTrash` / `revealPath` / `openPath`（`nsh/desktop`）与 `process.cacheDir`。`poietica-native` 保留官方无对应接口的 `NativeDialog.pickFolder` / `pickZip`（官方 `Picker` 只返回文件内容与相对路径，不暴露打开对话框的绝对路径）、`NativeShell.writeText` / `appDir`（界面导出可写用户任意路径且不受 8 MiB 限制、打包后定位随包 Core）、`NativeCapture`、`NativeCrypto`、`NativeStorage.measure` / `removeTrees` 与 `LocalPty`。Rust 扩展升级 `nsh-core` 0.9.0 → 0.10.1，并为全部导出补文档注释以消除 `nsh check` 警告。
+- **组件收敛**：Python 安装进度条与反向代理额度条改用 `nsh/base` 的 `Progress`（经 `packages/design-system` 的 `ProgressBar` 包装）；MCP 复选行改用 `Checkbox` 包装；工具调用抽屉的输入/输出标签改用 `Tabs` / `Tab`（由 design-system 透出）。删除 `apps/desktop/src/spikes/` 下 58 个未被引用的迁移验证夹具及检查中的跳过项。
+- **视觉保持裁决**：改用官方 `AlertDialog`、`Command`、`ResizablePanelGroup`、`Toast` 后恢复了原实现：`ConfirmDialog` 回到官方 `Dialog` 包装的原有卡片尺寸、间距、按钮与 `busy` 状态，斜杠面板回到原有分组 / 行高 / 内边距，窗口侧栏 / 右坞与审查文件树回到原有 `Splitter` / `TreeSplitter` 的 1.5px 渐变手柄、悬停延迟、220ms / 110ms 时序、双击收起与宽度计算，`Banner` 回到原顶部居中横幅与原有文字操作行内排版。官方组件接入只保留不改变视觉的 `Progress`、`Checkbox`、`Tabs` 与 `Pressable`（包装无默认外观的 `nsh/base` `Button`）。
+- **交互控件收敛**：`packages/design-system` 新增 `Pressable`（包装 `nsh/base` 的 `Button`，保留原有外观与状态样式）；`<View role="button">` 改为 `Pressable`，9 处条件交互行改用 `Pressable` + `disabled`。4 处行内文本操作（`Banner` 操作项、模型登录 / 展开入口）保留原 `Text role="button"` 以保持行内文字基线与下划线动效。
+- **旧页面桥清理**：删除 `packages/rpc/src/window-bridge.ts`（Electron preload 页面桥）及其测试，以及只被它使用的 `relayParts` / `joinRelayParts` 导出与测试；RPC 只保留 stdio / 测试传输。
+- **偏差**：目录与 zip 的路径选择保留原生 `NativeDialog`；界面 HTML 导出保留原生 `NativeShell.writeText`；DockArea 的完整可拖拽拆分模型与应用固定三栏壳层不匹配，工作台坞仍用官方 `Tabs` / `Tab` / `Pressable` / `List` 组合；`AlertDialog`、`Command`、`ResizablePanel` 的官方控件因布局、尺寸、颜色、间距或动效差异未替换，保持原版视觉实现。
+
 ### 右坞「文件」「审查」「终端」官方组件收敛（2026-12-18）
 
 按 nsh「构建界面」文档收敛右坞三格与坞标签条，删除自绘树、手写标签条、手写复选框和单份补丁缓存等第二套实现：
@@ -61,7 +73,7 @@
 
 ### 产品与运行时裁决
 
-- **数据根复用 `%APPDATA%\Poietica`**（2026-12-17）：`apps/desktop/nsh.json` 的 `dataDir` 设为 `${homeDir}/AppData/Roaming/Poietica`；`CoreClient` 默认数据根取 `process.dataDir`，Host 状态 `host.json`、凭据库 `secrets/vault.json`、`storage-usage.json` 与 Core 的 `DataLayout` 共用该根，复用旧 Electron 的 `core/poietica.db`、`omp/`、附件与日志目录；WebView2 profile 走 `NativeStorage.webviewProfileDir()`（按 app id）。
+- **数据根复用 `%APPDATA%\Poietica`**（2026-12-17）：`apps/desktop/nsh.json` 的 `dataDir` 设为 `${homeDir}/AppData/Roaming/Poietica`；`CoreClient` 默认数据根取 `process.dataDir`，Host 状态 `host.json`、凭据库 `secrets/vault.json`、`storage-usage.json` 与 Core 的 `DataLayout` 共用该根，复用旧 Electron 的 `core/poietica.db`、`omp/`、附件与日志目录；WebView2 profile 走 `process.cacheDir` 下的 `WebView2` 子目录。
 - **构建界面官方方式对齐**（2026-12-17）：按 nsh 官方「构建界面」文档收敛为单一实现：主题令牌只在 `apps/desktop/nsh.json` 定义，删除 CSS 令牌源、`tooling/nsh/tokens.ts`、`tokens.generated.ts` 与 `color`/`points`/`css`/`raw`/`shadow` 辅助层，统一使用 `token()` 与令牌类；阴影令牌迁到 `tailwind.shadow`（浅/深两份，`shadow-* dark:shadow-*-dark`）；`Switch`、`Segmented`、`CollapsePanel`、`ScrollArea`、`Spinner`、`SettingsSelect` 改为包装 `nsh/base` 的 `Switch`、`Tabs`、`Collapsible`、`Scroll` 内置滚动条、`animate-spin`、`Select`；侧栏会话列表改用 `List`；侧栏/右坞展开收起改用 `LayoutAnimation`；思考句的波浪淡入改用 `AnimatedValue` 驱动透明度，去掉 33ms 定时器；手写 `role="button"` 的侧栏行、输入卡按钮与设置导航改由 `Button`/`IconButton` 承载；文字字符 `›` 改为 `Icon`；`style-boundaries` 改为检查 TSX 原始颜色字面量、CSS 变量引用与调色板类。界面为中文单语，未引入 `locales/` 与 `t()`；`agent-ring` 的 Canvas 锥形渐变 `startAngle` 在 nsh 0.9 只接受数字，仍由定时器推进 signal 重绘；像素级复刻的几何值继续用 `style` + `token()`/`hairline()` 表达。
 - **构建界面官方组件收敛（第二轮）**（2026-12-17）：删除自写的第二套控件实现，全部改用 nsh 官方组件：窗口标题栏改用 `nsh/base` 的 `TitleBar`，保留系统窗口按钮并删除自绘 `WindowButton` 与 `frame: none`；用量页趋势图与 26 周热力图改用 `nsh/base/plot` 的 `Plot`、`Line`、`Grid`、`PlotAxis`、`Cell`，删除 Canvas 手绘曲线、坐标轴与命中计算；流式正文删除自写 Markdown 渲染器 `streaming-prose.tsx` 与临时淡入分段，统一由 `TextView` 的 `streaming` 选项更新；一次性任务日历与时刻改用 `DatePicker` / `Calendar` / `TimeField`，删除手写日历网格与时刻列；功能层不再直接使用 `nsh/base` 的 `Input` 与 `Slider`，统一经 `TextField`（新增 `bare` 变体与键盘属性透传）与新增的 `Slider` 封装。剩余 `nsh/base` 直接导入仅限复合文档元素 `TextView` / `DiffView` / `Terminal` 与浮层原语 `Popover`。
 - **网络官方方式对齐**（2026-12-17）：审查页的 GitHub GraphQL/REST 请求从 Core 迁到 nsh 客户端，删除 Core 的 GitHub HTTP 客户端与 11 个 `github.*` RPC，契约只保留 `github.access` 返回凭据令牌与工作区远端仓库；客户端在 `features/review/src/ui-nsh/github-client.ts` 用全局 `fetch` 发请求，`github-model.ts` 承载查询与映射，页面用 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理列表、详情、评论与合并，缓存按工作区与编号分键（`staleTime` 15 秒，聚焦与恢复联网自动重取，mutation 成功后失效详情与列表）。`apps/desktop/nsh.json` 的 `capabilities.network` 用 `http` 精确授权 `api.github.com` 的 `/repos/`（GET/POST/PUT）与 `/graphql`（POST），保留 `avatars.githubusercontent.com` 远程头像。超时用 `AbortSignal.timeout(30s)` 与调用方 signal 合并，取消透传调用方 AbortError；错误分类覆盖 HTTP 非 2xx、403 限流、401 刷新凭据一次、断网 TypeError、超时 TimeoutError、能力拒绝 `ERR_ACCESS_DENIED`、GraphQL 节点缺失与合并被拒。WorkBuddy 反代（`Bun.serve` 服务端与上游账号池、令牌续期）、Python 安装包下载（约 30MB，超过 nsh `fs.writeFile` 8MiB 上限且安装与探测耦合 Core 工具目录）与 omp 引擎、MCP 流量留在 Core/Runtime，均为 nsh 运行时之外的 Bun 后端或引擎进程，nsh 网络文档不适用于这些进程；保持单一实现，不迁移到客户端，也不在客户端保留第二套相同逻辑。

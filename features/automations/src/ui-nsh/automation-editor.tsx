@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmDialog,
   Icon,
+  Pressable,
   Segmented,
   Switch,
   TextField,
@@ -292,8 +293,8 @@ export function AutomationEditor(props: AutomationEditorProps) {
       </Scroll>
 
       <ConfirmDialog
-        open={confirmingDelete()}
         testID="automation-delete-dialog"
+        open={confirmingDelete()}
         title="删除这条自动化？"
         description="删除任务定义与保留的运行索引；已有对话内容仍然保留。活动运行必须先结束。"
         confirmLabel="删除"
@@ -310,8 +311,8 @@ export function AutomationEditor(props: AutomationEditorProps) {
       />
 
       <ConfirmDialog
-        open={confirmingBack()}
         testID="automation-discard-dialog"
+        open={confirmingBack()}
         title="放弃未保存的草稿？"
         description="尚未保存的字段不会写入任务。"
         confirmLabel="放弃草稿"
@@ -509,9 +510,8 @@ function Breadcrumb(props: { readonly title: string; readonly saving: boolean; r
       testID="automation-breadcrumb"
       style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 8 }}
     >
-      <View
+      <Pressable
         testID="automation-breadcrumb-back"
-        role="button"
         accessibilityLabel="返回自动化"
         disabled={props.saving}
         hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -521,7 +521,7 @@ function Breadcrumb(props: { readonly title: string; readonly saving: boolean; r
         style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
       >
         <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>自动化</Text>
-      </View>
+      </Pressable>
       <Icon name="ChevronRight" color={token('cp-ink-subtle')} size={14} />
       <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: token('foreground') }}>
         {props.title}
@@ -613,8 +613,7 @@ function EditActions(props: {
         offset={4}
         popupStyle={{ width: 176 }}
         trigger={
-          <View
-            role="button"
+          <Pressable
             accessibilityLabel="更多操作"
             accessibilityState={{ expanded: open() }}
             hoverStyle={{ backgroundColor: token('divider') }}
@@ -628,7 +627,7 @@ function EditActions(props: {
             }}
           >
             <Icon name="Ellipsis" color={token('foreground')} />
-          </View>
+          </Pressable>
         }
       >
         {props.hasSchedule ? (
@@ -679,9 +678,9 @@ function OptionRow(props: {
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
         <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.help}</Text>
         {props.link === undefined ? null : (
-          <View role="button" accessibilityLabel={props.link.label} onPress={props.link.onPress}>
+          <Pressable accessibilityLabel={props.link.label} onPress={props.link.onPress}>
             <Text style={{ fontSize: 12, lineHeight: 20, color: token('foreground') }}>{props.link.label}</Text>
-          </View>
+          </Pressable>
         )}
       </View>
     </View>

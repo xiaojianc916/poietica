@@ -1,4 +1,4 @@
-import { AppDialog, Button, hairline, Icon, Segmented, TextField } from '@poietica/design-system/nsh'
+import { AppDialog, Button, hairline, Icon, Pressable, Segmented, TextField } from '@poietica/design-system/nsh'
 import { Clipboard, effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
@@ -455,8 +455,7 @@ export function SecretInput(props: {
         onSubmit={() => props.onSubmit?.()}
         style={{ paddingRight: 36 }}
       />
-      <View
-        role="button"
+      <Pressable
         accessibilityLabel={revealed() ? '隐藏 API Key' : '显示 API Key'}
         accessibilityState={{ disabled: props.disabled === true }}
         onPress={props.disabled === true ? undefined : toggle}
@@ -474,7 +473,7 @@ export function SecretInput(props: {
         }}
       >
         <Icon name={revealed() ? 'EyeOff' : 'Eye'} color={token('muted-foreground')} size={16} />
-      </View>
+      </Pressable>
     </View>
   )
 }

@@ -1,3 +1,4 @@
+import { Pressable } from '@poietica/design-system/nsh'
 import { Text, token, View } from 'nsh'
 import {
   type AutomationRunView,
@@ -108,8 +109,7 @@ function RunRow(props: {
       {props.run.threadId === null ? (
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>没有关联对话</Text>
       ) : (
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="打开对话"
           onPress={() => {
             const threadId = props.run.threadId
@@ -117,22 +117,21 @@ function RunRow(props: {
           }}
         >
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>打开对话</Text>
-        </View>
+        </Pressable>
       )}
       <View style={{ flex: 1 }} />
       <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
         {describeMoment(props.run.startedAt)}
       </Text>
       {isTerminal(props.run.outcome) ? null : (
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="停止"
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           onPress={() => props.onCancel(props.run.id)}
           style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 }}
         >
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>停止</Text>
-        </View>
+        </Pressable>
       )}
       {props.run.summary ? (
         <Text style={{ width: '100%', fontSize: 12, lineHeight: 16, color: token('foreground') }}>
