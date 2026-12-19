@@ -10,7 +10,19 @@ import {
   StateDot,
   TextField,
 } from '@poietica/design-system/nsh'
-import { computed, List, Overlay, signal, Text, token, View } from 'nsh'
+import {
+  computed,
+  effect,
+  type LayoutAnimationAnimation,
+  List,
+  Overlay,
+  reduceMotion,
+  signal,
+  Text,
+  token,
+  View,
+  type ViewRef,
+} from 'nsh'
 import { HelpMenu, type UpdatePhase } from './help-menu'
 
 interface NavRow {
@@ -37,6 +49,14 @@ const THREAD_LEAD = ROW_LEAD + ROW_ICON + ROW_GAP
 const HEADER_BUTTON = 28
 const HEADER_BUTTON_GAP = ROW_GAP / 2
 const ROW_ACTION = 20
+const SEARCH_TITLE_MAX = 160
+const SEARCH_ACTIONS_MAX = HEADER_BUTTON * 2 + HEADER_BUTTON_GAP
+const SEARCH_LAYOUT: LayoutAnimationAnimation = {
+  type: 'bezier',
+  duration: 180,
+  bezier: [0.2, 0, 0, 1],
+}
+const EASE_STANDARD = 'cubic-bezier(0.2, 0, 0, 1)'
 
 export interface SidebarThread {
   readonly id: string
@@ -234,91 +254,17 @@ export function Sidebar(props: SidebarProps) {
         </Each>
       </View>
 
-      <View
-        testID="threads-header"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: HEADER_BUTTON_GAP,
-          paddingHorizontal: ROW_INSET,
-          flexShrink: 0,
-        }}
-      >
-        <If when={!searching()}>
-          <View
-            style={{
-              height: ROW_HEIGHT,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: ROW_GAP,
-              paddingLeft: ROW_LEAD,
-              paddingRight: ROW_TRAIL,
-            }}
-          >
-            <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('cp-ink') }}>项目</Text>
-          </View>
-        </If>
-
-        <If when={searching()}>
-          <View
-            style={{
-              flex: 1,
-              minWidth: 0,
-              height: HEADER_BUTTON,
-              flexDirection: 'row',
-              alignItems: 'center',
-              borderRadius: token('radius-sm'),
-              paddingHorizontal: 1,
-              backgroundColor: token('input-surface'),
-            }}
-          >
-            <HeaderButton icon="Search" label="搜索会话" active onPress={() => searching.set(false)} />
-            <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-              <TextField
-                testID="threads-search"
-                value={query()}
-                autoFocus
-                placeholder="搜索会话名称"
-                onChange={(value) => query.set(value)}
-                onSubmit={() => searching.set(false)}
-                style={{
-                  minHeight: HEADER_BUTTON - 8,
-                  paddingVertical: 0,
-                  paddingHorizontal: 0,
-                  borderWidth: 0,
-                  backgroundColor: 'transparent',
-                  fontSize: 13,
-                }}
-              />
-            </View>
-            <IconButton
-              label="清除搜索"
-              size="xs"
-              class="size-6 rounded-md p-0"
-              style={{ marginRight: 2 }}
-              onPress={() => {
-                query.set('')
-                searching.set(false)
-              }}
-              hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-            >
-              <Icon name="X" color={token('cp-ink-muted')} />
-            </IconButton>
-          </View>
-        </If>
-
-        <If when={!searching()}>
-          <View style={{ flex: 1 }} />
-          <HeaderButton icon="Search" label="搜索" active={false} onPress={() => searching.set(true)} />
-          <ViewOptionsButton
-            groupBy={() => groupBy()}
-            archivedFilter={() => archivedFilter()}
-            onGroupByChange={(value) => groupBy.set(value)}
-            onArchivedFilterChange={(value) => archivedFilter.set(value)}
-          />
-          <HeaderButton icon="Plus" label="添加工作区" active={false} onPress={() => props.onAddWorkspace?.()} />
-        </If>
-      </View>
+      <SidebarHeader
+        searching={searching}
+        query={query}
+        onSearchingChange={(open) => searching.set(open)}
+        onQueryChange={(value) => query.set(value)}
+        groupBy={groupBy}
+        archivedFilter={archivedFilter}
+        onGroupByChange={(value) => groupBy.set(value)}
+        onArchivedFilterChange={(value) => archivedFilter.set(value)}
+        onAddWorkspace={props.onAddWorkspace}
+      />
 
       <List
         each={rows()}
@@ -602,24 +548,258 @@ function NavItem(props: {
   )
 }
 
+interface SidebarHeaderProps {
+  readonly searching: () => boolean
+  readonly query: () => string
+  readonly onSearchingChange: (open: boolean) => void
+  readonly onQueryChange: (value: string) => void
+  readonly groupBy: () => GroupBy
+  readonly archivedFilter: () => ArchivedFilter
+  readonly onGroupByChange: (value: GroupBy) => void
+  readonly onArchivedFilterChange: (value: ArchivedFilter) => void
+  readonly onAddWorkspace?: () => void
+}
+
+function SidebarHeader(props: SidebarHeaderProps) {
+  let searchInput: { focus(): void } | null = null
+  let headerRef: ViewRef | null = null
+  let wasSearching = false
+  const setSearchOpen = (next: boolean): void => {
+    if (next === props.searching()) return
+    if (!reduceMotion()) headerRef?.animateLayout(SEARCH_LAYOUT)
+    props.onSearchingChange(next)
+    if (!next) props.onQueryChange('')
+  }
+  effect(() => {
+    const open = props.searching()
+    if (open && !wasSearching) searchInput?.focus()
+    wasSearching = open
+  })
+  return (
+    <View
+      testID="threads-header"
+      ref={(ref) => {
+        headerRef = ref
+      }}
+      style={{
+        height: ROW_HEIGHT,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SECTION_GAP,
+        paddingHorizontal: ROW_INSET,
+        flexShrink: 0,
+      }}
+    >
+      <HeaderTitle searching={props.searching} />
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: HEADER_BUTTON_GAP,
+        }}
+      >
+        <SearchBar
+          searching={props.searching}
+          query={props.query}
+          onQueryChange={props.onQueryChange}
+          onToggle={() => setSearchOpen(!props.searching())}
+          onClose={() => setSearchOpen(false)}
+          inputRef={(ref) => {
+            searchInput = ref
+          }}
+        />
+        <HeaderActions
+          searching={props.searching}
+          groupBy={props.groupBy}
+          archivedFilter={props.archivedFilter}
+          onGroupByChange={props.onGroupByChange}
+          onArchivedFilterChange={props.onArchivedFilterChange}
+          onAddWorkspace={props.onAddWorkspace}
+        />
+      </View>
+    </View>
+  )
+}
+
+function HeaderTitle(props: { readonly searching: () => boolean }) {
+  return (
+    <View
+      style={{
+        height: ROW_HEIGHT,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: ROW_GAP,
+        paddingLeft: props.searching() ? 0 : ROW_LEAD,
+        paddingRight: props.searching() ? 0 : ROW_TRAIL,
+        maxWidth: props.searching() ? 0 : SEARCH_TITLE_MAX,
+        minWidth: 0,
+        flexShrink: 1,
+        overflow: 'hidden',
+        opacity: props.searching() ? 0 : 1,
+        pointerEvents: props.searching() ? 'none' : 'auto',
+        transitionProperty: 'opacity',
+        transitionDuration: reduceMotion() ? 0 : 120,
+        transitionTimingFunction: EASE_STANDARD,
+      }}
+    >
+      <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('cp-ink') }}>项目</Text>
+    </View>
+  )
+}
+
+function SearchBar(props: {
+  readonly searching: () => boolean
+  readonly query: () => string
+  readonly onQueryChange: (value: string) => void
+  readonly onToggle: () => void
+  readonly onClose: () => void
+  readonly inputRef: (ref: { focus(): void }) => void
+}) {
+  return (
+    <View
+      style={{
+        height: HEADER_BUTTON,
+        minWidth: 0,
+        flexGrow: props.searching() ? 1 : 0,
+        flexShrink: 1,
+        maxWidth: props.searching() ? '100%' : HEADER_BUTTON,
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: token('radius-sm'),
+        paddingHorizontal: props.searching() ? 1 : 0,
+        backgroundColor: props.searching() ? token('input-surface') : 'transparent',
+        overflow: 'hidden',
+        transitionProperty: 'background-color',
+        transitionDuration: reduceMotion() ? 0 : 180,
+        transitionTimingFunction: EASE_STANDARD,
+      }}
+    >
+      <HeaderButton
+        icon="Search"
+        label="搜索会话"
+        active={false}
+        expanded={props.searching()}
+        hoverable={!props.searching()}
+        onPress={props.onToggle}
+      />
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          justifyContent: 'center',
+          opacity: props.searching() ? 1 : 0,
+          pointerEvents: props.searching() ? 'auto' : 'none',
+          transitionProperty: 'opacity',
+          transitionDuration: reduceMotion() ? 0 : 120,
+          transitionTimingFunction: EASE_STANDARD,
+        }}
+      >
+        <TextField
+          variant="bare"
+          testID="threads-search"
+          inputRef={props.inputRef}
+          value={props.query()}
+          placeholder="搜索会话名称"
+          onChange={props.onQueryChange}
+          onSubmit={props.onClose}
+          onKeyPress={(event) => {
+            if (event.key === 'Escape') props.onClose()
+          }}
+          style={{
+            minHeight: HEADER_BUTTON - 8,
+            paddingVertical: 0,
+            paddingHorizontal: 0,
+            borderWidth: 0,
+            backgroundColor: 'transparent',
+            fontSize: 13,
+          }}
+        />
+      </View>
+      <If when={props.searching()}>
+        <IconButton
+          label="清除搜索"
+          size="xs"
+          class="size-6 rounded-md p-0"
+          style={{ marginRight: 2 }}
+          onPress={props.onClose}
+          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
+        >
+          <Icon name="X" color={token('cp-ink-muted')} />
+        </IconButton>
+      </If>
+    </View>
+  )
+}
+
+function HeaderActions(props: {
+  readonly searching: () => boolean
+  readonly groupBy: () => GroupBy
+  readonly archivedFilter: () => ArchivedFilter
+  readonly onGroupByChange: (value: GroupBy) => void
+  readonly onArchivedFilterChange: (value: ArchivedFilter) => void
+  readonly onAddWorkspace?: () => void
+}) {
+  return (
+    <View
+      style={{
+        maxWidth: props.searching() ? 0 : SEARCH_ACTIONS_MAX,
+        flexShrink: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        overflow: 'hidden',
+        opacity: props.searching() ? 0 : 1,
+        pointerEvents: props.searching() ? 'none' : 'auto',
+        transitionProperty: 'opacity',
+        transitionDuration: reduceMotion() ? 0 : 120,
+        transitionTimingFunction: EASE_STANDARD,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: HEADER_BUTTON_GAP,
+          transform: [{ translateX: props.searching() ? 4 : 0 }],
+          transitionProperty: 'transform',
+          transitionDuration: reduceMotion() ? 0 : 180,
+          transitionTimingFunction: EASE_STANDARD,
+        }}
+      >
+        <ViewOptionsButton
+          groupBy={props.groupBy}
+          archivedFilter={props.archivedFilter}
+          onGroupByChange={props.onGroupByChange}
+          onArchivedFilterChange={props.onArchivedFilterChange}
+        />
+        <HeaderButton icon="Plus" label="添加工作区" active={false} onPress={() => props.onAddWorkspace?.()} />
+      </View>
+    </View>
+  )
+}
+
 function HeaderButton(props: {
   readonly icon: IconName
   readonly label: string
   readonly active: boolean
+  readonly expanded?: boolean
+  readonly hoverable?: boolean
   readonly onPress: () => void
 }) {
   const hovering = signal(false)
-  const lit = (): boolean => hovering() || props.active
+  const lit = (): boolean => (props.hoverable !== false && hovering()) || props.active
   return (
     <IconButton
       label={props.label}
-      expanded={props.active}
+      expanded={props.expanded ?? props.active}
       size="xs"
       class="size-7 shrink-0 rounded-md p-0"
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
-      hoverStyle={{ backgroundColor: token('sidebar-accent') }}
+      hoverStyle={props.hoverable === false ? undefined : { backgroundColor: token('sidebar-accent') }}
       style={{ backgroundColor: props.active ? token('sidebar-accent') : 'transparent' }}
     >
       <Icon name={props.icon} color={lit() ? token('foreground') : token('cp-ink-muted')} />
