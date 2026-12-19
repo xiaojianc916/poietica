@@ -83,11 +83,7 @@ export function ComposerPalette(props: ComposerPaletteProps) {
       testID="composer-palette"
       role="listbox"
       style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 8,
-        zIndex: 40,
+        width: '100%',
         borderRadius: 12,
         borderWidth: 1,
         borderColor: token('cp-menu-edge'),

@@ -1,6 +1,19 @@
 import { Icon, Pressable, TextField } from '@poietica/design-system/nsh'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui-nsh'
-import { Clipboard, effect, reduceMotion, Scroll, type ScrollRef, type Signal, signal, Text, token, View } from 'nsh'
+import {
+  Clipboard,
+  effect,
+  Overlay,
+  reduceMotion,
+  Scroll,
+  type ScrollRef,
+  type Signal,
+  signal,
+  Text,
+  token,
+  View,
+  type ViewRef,
+} from 'nsh'
 import { TextView } from 'nsh/base'
 import {
   EMPTY_SIDE_THREAD,
@@ -253,22 +266,41 @@ function AuxiliaryComposer(props: {
   readonly onPick: (row: PaletteRow) => void
 }) {
   const { thread, topic, running } = props.view
+  const composerWidth = signal(0)
+  let composerAnchor: ViewRef | null = null
+  const closePalette = (): void => {
+    props.paletteOpen.set(false)
+  }
   return (
     <View style={{ flexShrink: 0, paddingHorizontal: token('cp-inset'), paddingBottom: token('cp-inset') }}>
-      <View style={{ position: 'relative', zIndex: 40 }}>
-        <If when={props.paletteOpen()}>
-          {() => (
-            <ComposerPalette
-              open
-              groups={topicGroups(thread())}
-              onPick={props.onPick}
-              onClose={() => props.paletteOpen.set(false)}
-            />
-          )}
-        </If>
-      </View>
+      <View
+        ref={(ref) => {
+          composerAnchor = ref
+        }}
+        style={{ width: 1, height: 1, pointerEvents: 'none' }}
+      />
+      <If when={props.paletteOpen()}>
+        {() => (
+          <>
+            <Overlay class="inset-0" onCancel={closePalette}>
+              <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={closePalette} />
+            </Overlay>
+            <Overlay
+              anchor={composerAnchor}
+              placement="top"
+              align="start"
+              offset={8}
+              onCancel={closePalette}
+              style={{ width: composerWidth() }}
+            >
+              <ComposerPalette open groups={topicGroups(thread())} onPick={props.onPick} onClose={closePalette} />
+            </Overlay>
+          </>
+        )}
+      </If>
       <View
         testID="auxiliary-composer"
+        onLayout={(event) => composerWidth.set(event.bounds.size.width)}
         class="shadow-sm dark:shadow-sm-dark"
         style={{
           height: token('cp-control-sm') + token('cp-pad-mid') * 2,

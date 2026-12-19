@@ -1,5 +1,5 @@
 import { Button, Icon, IconButton } from '@poietica/design-system/nsh'
-import { effect, Image, type JSX, Overlay, reduceMotion, signal, Text, token, View } from 'nsh'
+import { effect, Image, type JSX, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
   createRichEditor,
   defineExtension,
@@ -92,6 +92,8 @@ export function Composer(props: ComposerProps) {
   const slashMuted = signal(false)
   const dragOver = signal(false)
   const previewImage = signal<string | null>(null)
+  const composerWidth = signal(0)
+  let composerAnchor: ViewRef | null = null
   const editorRef = signal<RichEditorRef | null>(null)
   const controls = (): readonly SessionConfigControl[] => props.controls?.() ?? NO_CONTROLS
   const pending = (): boolean => props.controlsPending?.() === true
@@ -344,28 +346,49 @@ export function Composer(props: ComposerProps) {
     editor.focus()
   }
 
+  const closePalette = (): void => {
+    if (slashOpen()) slashMuted.set(true)
+    else paletteOpen.set(false)
+    syncCapture()
+  }
+
   return (
     <View style={{ width: '100%' }}>
-      <View style={{ position: 'relative', zIndex: 40 }}>
-        <If when={paletteVisible()}>
-          {() => (
-            <ComposerPalette
-              open
-              groups={shownGroups}
-              highlightedId={() => activeRow()?.id}
-              onPick={(row) => pickRow(row, 'enter')}
-              onClose={() => {
-                if (slashOpen()) slashMuted.set(true)
-                else paletteOpen.set(false)
-                syncCapture()
-              }}
-            />
-          )}
-        </If>
-      </View>
+      <View
+        ref={(ref) => {
+          composerAnchor = ref
+        }}
+        style={{ width: 1, height: 1, pointerEvents: 'none' }}
+      />
+      <If when={paletteVisible()}>
+        {() => (
+          <>
+            <Overlay class="inset-0" onCancel={closePalette}>
+              <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={closePalette} />
+            </Overlay>
+            <Overlay
+              anchor={composerAnchor}
+              placement="top"
+              align="start"
+              offset={8}
+              onCancel={closePalette}
+              style={{ width: composerWidth() }}
+            >
+              <ComposerPalette
+                open
+                groups={shownGroups}
+                highlightedId={() => activeRow()?.id}
+                onPick={(row) => pickRow(row, 'enter')}
+                onClose={closePalette}
+              />
+            </Overlay>
+          </>
+        )}
+      </If>
 
       <View
         testID="composer"
+        onLayout={(event) => composerWidth.set(event.bounds.size.width)}
         onFileDragEnter={() => dragOver.set(true)}
         onFileDragLeave={() => dragOver.set(false)}
         onFileDrop={(event) => {
