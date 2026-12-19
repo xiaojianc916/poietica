@@ -1,5 +1,16 @@
 import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system'
-import { effect, reduceMotion, Scroll, type Signal, signal, Text, token, View } from 'nsh'
+import {
+  effect,
+  LayoutAnimation,
+  type LayoutAnimationConfig,
+  reduceMotion,
+  Scroll,
+  type Signal,
+  signal,
+  Text,
+  token,
+  View,
+} from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
 const PANEL = 224
@@ -7,6 +18,17 @@ const PANEL_PAD = 12
 const RAIL = 24
 const THUMB = 28
 const DOT = 4
+const PANE_MOVE_MS = 200
+const PANE_CREATE_MS = 151
+const PANE_CREATE_DELAY_MS = 49
+const PANE_DELETE_MS = 84
+const PANE_EASE: [number, number, number, number] = [0.2, 0, 0, 1]
+const PANE_LAYOUT: LayoutAnimationConfig = {
+  duration: PANE_MOVE_MS,
+  create: { type: 'linear', property: 'opacity', duration: PANE_CREATE_MS, delay: PANE_CREATE_DELAY_MS },
+  update: { type: 'bezier', duration: PANE_MOVE_MS, bezier: PANE_EASE },
+  delete: { type: 'linear', property: 'opacity', duration: PANE_DELETE_MS },
+}
 
 export interface ModelPickerProps {
   readonly controls: () => readonly SessionConfigControl[]
@@ -128,6 +150,12 @@ function ModelBody(props: {
   readonly name: () => string | undefined
   readonly onSelect: (controlId: string, value: string) => void
 }) {
+  function switchPane(next: Pane): void {
+    if (props.pane() === next) return
+    if (!reduceMotion()) LayoutAnimation.configureNext(PANE_LAYOUT)
+    props.pane.set(next)
+  }
+
   return (
     <>
       {props.pane() === 'model' && props.model() !== undefined ? (
@@ -138,7 +166,7 @@ function ModelBody(props: {
           band={props.band() ?? (props.level() as SessionConfigControl).current}
           name={props.name()}
           hasModel={props.model() !== undefined}
-          onOpenModel={() => props.pane.set('model')}
+          onOpenModel={() => switchPane('model')}
           onSelect={props.onSelect}
         />
       )}
