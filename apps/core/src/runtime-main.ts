@@ -75,7 +75,7 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
     logger,
     info: { runtimeVersion: CORE_VERSION, engineVersion: engine.info.version },
     onShutdown: () => {
-      process.stdin.pause()
+      process.stdin.resume()
     },
   })
   const stop = async (): Promise<void> => {

@@ -16,7 +16,7 @@ import {
   type ComposerPastedFile,
 } from '@poietica/feature-composer/ui'
 import type { JSX } from 'nsh'
-import { effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
+import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
@@ -147,8 +147,8 @@ export interface ThreadViewProps {
 
 export function ThreadView(props: ThreadViewProps) {
   const session = () => props.session
-  const rows = () => props.session?.rows() ?? []
-  const subagents = () => props.session?.subagents() ?? []
+  const rows = computed(() => props.session?.rows() ?? [])
+  const subagents = computed(() => props.session?.subagents() ?? [])
   const embedded = () => props.embedded === true
   const clearance = () => (embedded() ? 0 : DOCK_CLEARANCE)
   const running = () => props.session?.running() === true
@@ -196,13 +196,13 @@ export function ThreadView(props: ThreadViewProps) {
       scrollTimer = undefined
     }
   })
-  const turnInfos = () => session()?.turnInfos() ?? []
-  const replyPlans = () => replyPlansOf(rows(), turnInfos(), running())
-  const latestReply = () => latestReplyTurn(replyPlans(), turnInfos())
+  const turnInfos = computed(() => session()?.turnInfos() ?? [])
+  const replyPlans = computed(() => replyPlansOf(rows(), turnInfos(), running()))
+  const latestReply = computed(() => latestReplyTurn(replyPlans(), turnInfos()))
   const changesFor = (turn: number): TurnChangesView | undefined =>
     props.turnChanges?.().find((view) => view.turn === turn)
-  const timelineRows = () => groupRows(visibleRows(rows(), sealOpen()))
-  const replyAnchors = () => lastRowKeysOf(timelineRows())
+  const timelineRows = computed(() => groupRows(visibleRows(rows(), sealOpen())))
+  const replyAnchors = computed(() => lastRowKeysOf(timelineRows()))
   const toggleChanges = (turn: number) => {
     changesOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? false) }))
   }
@@ -243,7 +243,7 @@ export function ThreadView(props: ThreadViewProps) {
     endsInError(rows())
   const activeTurnId = signal<string | null>(null)
   const minimapPointer = signal<{ readonly x: number; readonly y: number } | null>(null)
-  const outlineMarks = (): readonly TurnMarkView[] => session()?.outline() ?? []
+  const outlineMarks = computed(() => session()?.outline() ?? [])
   const fallbackActiveId = (): string | undefined => {
     const infos = turnInfos()
     let latest: { readonly turn: number; readonly turnId: string } | undefined
@@ -252,11 +252,11 @@ export function ThreadView(props: ThreadViewProps) {
     }
     return latest?.turnId
   }
-  const minimapActiveId = (): string | undefined => {
+  const minimapActiveId = computed(() => {
     const current = activeTurnId()
     if (current !== null && outlineMarks().some((mark) => mark.turnId === current)) return current
     return fallbackActiveId()
-  }
+  })
   const trackVisibleRows = (info: {
     readonly viewableItems: readonly {
       readonly item: TimelineRow

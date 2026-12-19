@@ -2,6 +2,7 @@ import { Pressable } from '@poietica/design-system'
 import {
   Animated,
   type AnimatedValue,
+  computed,
   createAnimatedValue,
   Easing,
   effect,
@@ -77,7 +78,7 @@ export interface ConversationMinimapProps {
 
 export function ConversationMinimap(props: ConversationMinimapProps) {
   const marks = () => props.marks()
-  const visible = () => marks().length >= 2
+  const visible = computed(() => marks().length >= 2)
   return (
     <If when={visible()}>
       <MinimapRail {...props} />
@@ -87,11 +88,11 @@ export function ConversationMinimap(props: ConversationMinimapProps) {
 
 function MinimapRail(props: ConversationMinimapProps) {
   const marks = () => props.marks()
-  const activeIndex = () => {
+  const activeIndex = computed(() => {
     const list = marks()
     const at = list.findIndex((mark) => mark.turnId === props.activeId())
     return at === -1 ? 0 : at
-  }
+  })
   const outerHeight = signal(0)
   const scrollY = signal(0)
   const aimed = signal<number | null>(null)

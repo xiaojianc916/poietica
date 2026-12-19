@@ -30,8 +30,7 @@ function isAnswerRow(row: Row): boolean {
   return row.kind === 'user' || row.kind === 'seal' || row.kind === 'compaction' || row.kind === 'thinking'
 }
 
-export function replyTextOfTurn(rows: readonly Row[], turn: number): string | null {
-  const held = rows.filter((row) => row.turn === turn && !isAnswerRow(row))
+function replyTextOfHeld(held: readonly Row[]): string | null {
   let end = held.length - 1
   while (end >= 0) {
     const row = held[end]
@@ -54,15 +53,32 @@ export function replyTextOfTurn(rows: readonly Row[], turn: number): string | nu
   return said.length === 0 ? null : said.join('\n\n')
 }
 
+export function replyTextOfTurn(rows: readonly Row[], turn: number): string | null {
+  return replyTextOfHeld(rows.filter((row) => row.turn === turn && !isAnswerRow(row)))
+}
+
+function heldRowsByTurn(rows: readonly Row[]): Map<number, Row[]> {
+  const held = new Map<number, Row[]>()
+  for (const row of rows) {
+    if (isAnswerRow(row)) continue
+    const list = held.get(row.turn)
+    if (list === undefined) held.set(row.turn, [row])
+    else list.push(row)
+  }
+  return held
+}
+
 export function replyPlansOf(
   rows: readonly Row[],
   infos: readonly TurnInfo[],
   busy: boolean,
 ): ReadonlyMap<number, ReplyPlan> {
   const plans = new Map<number, ReplyPlan>()
+  const heldByTurn = heldRowsByTurn(rows)
   for (const info of infos) {
     if (!isTurnSettled(info.state)) continue
-    const text = replyTextOfTurn(rows, info.turn)
+    const held = heldByTurn.get(info.turn)
+    const text = held === undefined ? null : replyTextOfHeld(held)
     if (text === null) continue
     const reason = busy ? FORK_UNAVAILABLE : null
     plans.set(info.turn, {

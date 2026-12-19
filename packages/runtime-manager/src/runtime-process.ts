@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import { AppError, type Logger, SystemErrorCode, withTimeout } from '@poietica/foundation'
 import { killTree, looksLikeCrashOutput } from '@poietica/process-kit'
-import { type InboundContext, jsonValue, RpcPeer } from '@poietica/rpc'
+import { type InboundContext, jsonValue, RpcPeer, type Transport } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { ARP_VERSION, arpMethods } from '@poietica/runtime-protocol'
 import { isSandboxedChild, type SandboxedChild, type SandboxOptions, spawnSandboxed } from '@poietica/sandbox-win'
@@ -29,10 +29,29 @@ export interface RuntimeProcessOptions {
 
 export type RuntimeProcessState = 'idle' | 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped'
 
+const GRACEFUL_EXIT_MS = 1_500
+const FORCE_EXIT_MS = 500
+
+function waitForExit(child: ChildProcess, ms: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      child.off('exit', onExit)
+      resolve(false)
+    }, ms)
+    const onExit = (): void => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    child.once('exit', onExit)
+  })
+}
+
 export class RuntimeProcess {
   private child: ChildProcess | undefined
   private sandboxedChild: SandboxedChild | undefined
   private peer: RpcPeer | undefined
+  private transport: Transport | undefined
   private state: RuntimeProcessState = 'idle'
   private lastError: string | null = null
   private attempts = 0
@@ -136,6 +155,7 @@ export class RuntimeProcess {
     const transport = createChildProcessTransport(child, {
       onStray: (text) => output('stdout', text),
     })
+    this.transport = transport
     const notificationCounts = new Map<string, number>()
     const peer = new RpcPeer({
       name: 'runtime-manager',
@@ -157,6 +177,7 @@ export class RuntimeProcess {
     child.once('exit', (code, signal) => {
       this.peer?.dispose()
       this.peer = undefined
+      if (this.transport === transport) this.transport = undefined
       this.child = undefined
       this.sandboxedChild = undefined
       if (this.stopping || this.state === 'stopped') return
@@ -218,6 +239,7 @@ export class RuntimeProcess {
       this.restartTimer = undefined
     }
     const peer = this.peer
+    const transport = this.transport
     const child = this.child
     const sandboxed = this.sandboxedChild
     const pid = child?.pid
@@ -225,9 +247,19 @@ export class RuntimeProcess {
       await peer.request(arpMethods.shutdown, {}, { timeoutMs: 2_000 }).catch(() => undefined)
       peer.dispose()
     }
-    sandboxed?.terminateSandbox()
-    if (child?.pid !== undefined) await killTree(child.pid).catch(() => undefined)
+    if (transport !== undefined) transport.close('stopped')
+    let exited = child === undefined || child.exitCode !== null || child.signalCode !== null
+    if (!exited && child !== undefined) exited = await waitForExit(child, GRACEFUL_EXIT_MS)
+    if (!exited && child !== undefined) {
+      sandboxed?.terminateSandbox()
+      exited = await waitForExit(child, FORCE_EXIT_MS)
+      if (!exited && child.pid !== undefined) {
+        await killTree(child.pid).catch(() => undefined)
+        await waitForExit(child, FORCE_EXIT_MS)
+      }
+    }
     this.peer = undefined
+    this.transport = undefined
     this.child = undefined
     this.sandboxedChild = undefined
     this.setState('stopped')

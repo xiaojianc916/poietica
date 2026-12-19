@@ -146,6 +146,18 @@ export class ThreadSession {
   #resubscribing: Promise<void> | null = null
   #lastCommand = ''
   #goalArmed = false
+  #outlineCache: {
+    readonly transcript: TranscriptState
+    readonly cold: readonly OutlineEntryJSON[]
+    readonly marks: readonly TurnMarkView[]
+  } | null = null
+  #turnInfosCache: { readonly transcript: TranscriptState; readonly infos: readonly TurnInfo[] } | null = null
+  #taskViewCache: {
+    readonly transcript: TranscriptState
+    readonly subagents: readonly SubagentView[]
+    readonly backgroundTasks: readonly BackgroundTaskView[]
+  } | null = null
+  #todoCache: { readonly transcript: TranscriptState; readonly items: readonly TodoItemJSON[] } | null = null
   readonly #core: CoreLink
   readonly #log: TimelineLogger
   readonly #previewReader: AttachmentPreviewReader | undefined
@@ -170,20 +182,46 @@ export class ThreadSession {
 
   readonly agentId: string
 
-  subagents = (): readonly SubagentView[] => subagentsOf(this.#transcript().tasks)
+  subagents = (): readonly SubagentView[] => this.#taskViews().subagents
 
-  backgroundTasks = (): readonly BackgroundTaskView[] => backgroundTasksOf(this.#transcript().tasks)
+  backgroundTasks = (): readonly BackgroundTaskView[] => this.#taskViews().backgroundTasks
 
-  todoItems = (): readonly TodoItemJSON[] => latestTodoItemsOf(this.#transcript().todos)
+  todoItems = (): readonly TodoItemJSON[] => {
+    const transcript = this.#transcript()
+    const cached = this.#todoCache
+    if (cached !== null && cached.transcript === transcript) return cached.items
+    const items = latestTodoItemsOf(transcript.todos)
+    this.#todoCache = { transcript, items }
+    return items
+  }
+
+  #taskViews(): {
+    readonly subagents: readonly SubagentView[]
+    readonly backgroundTasks: readonly BackgroundTaskView[]
+  } {
+    const transcript = this.#transcript()
+    const cached = this.#taskViewCache
+    if (cached !== null && cached.transcript === transcript) return cached
+    const next = {
+      transcript,
+      subagents: subagentsOf(transcript.tasks),
+      backgroundTasks: backgroundTasksOf(transcript.tasks),
+    }
+    this.#taskViewCache = next
+    return next
+  }
 
   turnInfos = (): readonly TurnInfo[] => {
     const transcript = this.#transcript()
+    const cached = this.#turnInfosCache
+    if (cached !== null && cached.transcript === transcript) return cached.infos
     const out: TurnInfo[] = []
     for (const [turnId, turn] of transcript.turns) {
       const state = transcript.turnStates.get(turnId) ?? 'completed'
       const usage = transcript.turnUsage.get(turnId)
       out.push({ turn, turnId, state, ...(usage === undefined ? {} : { usage }) })
     }
+    this.#turnInfosCache = { transcript, infos: out }
     return out
   }
 
@@ -192,7 +230,15 @@ export class ThreadSession {
     return row !== undefined && row.kind === 'user' ? row.text : ''
   }
 
-  outline = (): readonly TurnMarkView[] => outlineMarksOf(this.#transcript(), this.#coldOutline())
+  outline = (): readonly TurnMarkView[] => {
+    const transcript = this.#transcript()
+    const cold = this.#coldOutline()
+    const cached = this.#outlineCache
+    if (cached !== null && cached.transcript === transcript && cached.cold === cold) return cached.marks
+    const marks = outlineMarksOf(transcript, cold)
+    this.#outlineCache = { transcript, cold, marks }
+    return marks
+  }
 
   async readEarlier(): Promise<void> {
     if (this.#closed || this.#earlier === null || this.#readingEarlier) return

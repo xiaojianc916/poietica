@@ -38,6 +38,7 @@ export interface OmpEngineOptions {
   readonly plugins: AgentEngine['plugins']
   readonly disposeRuntime: () => Promise<void>
   readonly warm?: () => void
+  readonly beforeOpenSession?: () => void
 }
 
 export class OmpEngine implements AgentEngine {
@@ -131,6 +132,7 @@ export class OmpEngine implements AgentEngine {
   async openSession(spec: OpenSessionSpec): Promise<EngineSession> {
     if (!this.frozen) throw new AppError(EngineErrorCode.toolsFrozen, '工具注册尚未冻结')
     if (this.disposed) throw new AppError(SystemErrorCode.cancelled, '引擎已关闭')
+    this.o.beforeOpenSession?.()
     const session = await this.o.createSession(spec, this.tools)
     if (this.disposed) {
       await session.dispose().catch(() => undefined)

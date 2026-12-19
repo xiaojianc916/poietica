@@ -69,6 +69,9 @@ const PRODUCT_DEFAULTS: readonly (readonly [string, unknown])[] = [
   ['retry.maxRetries', 5],
 ]
 
+const WARM_DELAY_MS = 200
+const MODEL_REFRESH_IDLE_MS = 2_000
+
 /**
  * omp 知识 #16：Core 的编译参数必须与 omp 官方一致（apps/core/scripts/build.ts）。
  * 创建顺序就是正确性：ensureThemeSync（omp 知识 #3）→ Settings.init 后 initializeWithSettings
@@ -103,7 +106,16 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   const authStorage = await omp.discoverAuthStorage()
   const registry = new omp.ModelRegistry(authStorage)
   await registry.hydrateCredentialScopedModelCaches()
-  registry.refreshInBackground()
+  let modelRefreshTimer: ReturnType<typeof setTimeout> | undefined
+  const scheduleModelRefresh = (): void => {
+    if (modelRefreshTimer !== undefined) clearTimeout(modelRefreshTimer)
+    modelRefreshTimer = setTimeout(() => {
+      modelRefreshTimer = undefined
+      registry.refreshInBackground()
+    }, MODEL_REFRESH_IDLE_MS)
+    ;(modelRefreshTimer as { unref?: () => void }).unref?.()
+  }
+  scheduleModelRefresh()
 
   /* MCP 服务器归工作区（omp 知识 #22）：端口的状态从这里的共享 manager 汇总，配置写入后让旧连接退役 */
   let refreshMcpStatus = (): void => undefined
@@ -127,6 +139,22 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   })
   refreshMcpStatus = ports.mcpRefreshStatus
   let factory: SessionFactory | null = null
+  let warmTimer: ReturnType<typeof setTimeout> | undefined
+  const cancelWarm = (): void => {
+    if (warmTimer === undefined) return
+    clearTimeout(warmTimer)
+    warmTimer = undefined
+  }
+  const scheduleWarm = (): void => {
+    if (warmTimer !== undefined) return
+    warmTimer = setTimeout(() => {
+      warmTimer = undefined
+      factory
+        ?.warm(tmpdir())
+        .catch((error: unknown) => o.logger.debug('session warm-up failed', { error: String(error) }))
+    }, WARM_DELAY_MS)
+    ;(warmTimer as { unref?: () => void }).unref?.()
+  }
   const engine = new OmpEngine({
     info: { name: 'omp', version: o.engineVersion },
     logger: o.logger,
@@ -153,16 +181,17 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
     skills: ports.skills,
     mcp: ports.mcp,
     plugins: ports.plugins,
-    ...(seams === null || seams.warmSession === true
-      ? {
-          warm: () => {
-            factory
-              ?.warm(tmpdir())
-              .catch((error: unknown) => o.logger.debug('session warm-up failed', { error: String(error) }))
-          },
-        }
-      : {}),
+    ...(seams === null || seams.warmSession === true ? { warm: scheduleWarm } : {}),
+    beforeOpenSession: () => {
+      cancelWarm()
+      scheduleModelRefresh()
+    },
     disposeRuntime: async () => {
+      cancelWarm()
+      if (modelRefreshTimer !== undefined) {
+        clearTimeout(modelRefreshTimer)
+        modelRefreshTimer = undefined
+      }
       await mcp.dispose()
       await root.flush()
     },

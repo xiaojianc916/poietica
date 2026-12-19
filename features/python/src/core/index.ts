@@ -1,4 +1,5 @@
 import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { defineCoreModule } from '@poietica/core-kernel'
 import { AppError } from '@poietica/foundation'
@@ -42,10 +43,11 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
       let generation = 0
       let detecting: Promise<PythonStatus> | null = null
       let lastRefreshAt = 0
+      let closed = false
 
       const setStatus = (next: PythonStatus): void => {
         status = next
-        ctx.rpc.emit('python.statusChanged', status)
+        if (!closed) ctx.rpc.emit('python.statusChanged', status)
       }
 
       const installer = createInstaller(
@@ -86,7 +88,7 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
       )
 
       const detectionDeps: DetectionDeps = {
-        run: overrides.detection?.run ?? runBytes,
+        run: overrides.detection?.run ?? ((cmd, args, timeoutMs) => runBytes(cmd, args, timeoutMs, tmpdir())),
         exists: overrides.detection?.exists ?? fileExists,
         readdir: overrides.detection?.readdir ?? readdirNames,
         which: overrides.detection?.which ?? (async (name) => Bun.which(name)),
@@ -122,8 +124,9 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
 
       const detectAndApply = async (preferDetected: boolean, gen: number): Promise<PythonStatus> => {
         const current = await readInterpreter()
+        if (closed || gen !== generation) return status
         const candidates = await detectPython({ ...detectionDeps, current })
-        if (gen !== generation) return status
+        if (closed || gen !== generation) return status
 
         const chosen = chooseCandidate({ candidates, current, preferDetected })
         if (chosen === null) return statusOf('absent')
@@ -141,9 +144,9 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
         const task = (async (): Promise<PythonStatus> => {
           try {
             const next = await detectAndApply(false, gen)
-            if (gen === generation && !isBusy(status)) setStatus(next)
+            if (!closed && gen === generation && !isBusy(status)) setStatus(next)
           } catch (e) {
-            ctx.logger.warn('探测本机 Python 失败', { error: String(e) })
+            if (!closed) ctx.logger.warn('探测本机 Python 失败', { error: String(e) })
           }
           return status
         })()
@@ -184,6 +187,7 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
 
       const installNow = async (): Promise<PythonStatus> => {
         if (isBusy(status)) return status
+        if (detecting !== null) await detecting
         if (status.state === 'ready') return status
 
         generation += 1
@@ -209,14 +213,19 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
 
       ctx.lifecycle.onReady(async () => {
         await removeLegacyInstall()
-        await refresh({ force: true })
+        ctx.rpc.emit('python.statusChanged', status)
+        void refresh({ force: true }).catch((e: unknown) => {
+          ctx.logger.warn('探测本机 Python 失败', { error: String(e) })
+        })
       })
 
       ctx.rpc.handle('python.status', () => refresh())
       ctx.rpc.handle('python.install', () => installNow())
 
       ctx.lifecycle.onShutdown(() => {
+        closed = true
         installer.abort()
+        abortPythonChildren()
       })
     },
   })
@@ -251,23 +260,40 @@ export async function removeLegacyInstallFiles(args: {
   }
 }
 
-async function runBytes(cmd: string, args: readonly string[], timeoutMs: number): Promise<CommandBytes> {
+const activeChildren = new Set<{ kill(): void }>()
+
+function abortPythonChildren(): void {
+  for (const child of activeChildren) {
+    try {
+      child.kill()
+    } catch {}
+  }
+  activeChildren.clear()
+}
+
+async function runBytes(cmd: string, args: readonly string[], timeoutMs: number, cwd?: string): Promise<CommandBytes> {
+  let proc: { kill(): void } | undefined
   try {
-    const proc = Bun.spawn([cmd, ...args], {
+    const spawned = Bun.spawn([cmd, ...args], {
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
       timeout: timeoutMs,
       env: process.env,
+      ...(cwd === undefined ? {} : { cwd }),
     })
+    proc = spawned
+    activeChildren.add(spawned)
     const [stdout, stderr] = await Promise.all([
-      Bun.readableStreamToArrayBuffer(proc.stdout),
-      Bun.readableStreamToArrayBuffer(proc.stderr),
+      Bun.readableStreamToArrayBuffer(spawned.stdout),
+      Bun.readableStreamToArrayBuffer(spawned.stderr),
     ])
-    const code = await proc.exited
+    const code = await spawned.exited
     return { stdout: new Uint8Array(stdout), stderr: new Uint8Array(stderr), code }
   } catch (e) {
     return { stdout: new Uint8Array(), stderr: new TextEncoder().encode(String(e)), code: -1 }
+  } finally {
+    if (proc !== undefined) activeChildren.delete(proc)
   }
 }
 
