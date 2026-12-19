@@ -10,6 +10,13 @@
 
 ## 偏差与裁决
 
+### 右坞「文件」面板对齐 ZCode（2026-12-19）
+
+- **单格文件管理**：右坞「文件」合并为树与预览同格分栏，复刻 ZCode `FileManagerPane`：顶栏 40 高含 40 宽 Folders 开关、12 高分隔线、面包屑（根与父级 `cp-ink-subtle`、分隔 `placeholder`、当前文件 `FileTypeMark` 14 + `foreground`）与打开分段按钮；目录栏默认 192 宽（160 最小、面板 60% 上限、8 宽拖拽热区、双击或开关 220ms 收起），预览栏默认无文件时显示“从目录中选择一个文件”。移除 `files.viewer` 坞格与按文件坞标签；`openFilePreview` / `openTurnDiff` 改为打开 `files` 坞格，活动文件变化时自动展开并定位目录。
+- **目录树复刻**：`FileTree` 新增 `workspace` 外观：搜索框置顶（28 高、6 圆角、`dock-rule` 边框、聚焦换 `input-focused` 与 `input-border-hover`、28/28 内边距、清除键 20 格）；工作区行在搜索下（14/20 500 字重 `placeholder` 文本，省略号菜单含定位当前文件、全部折叠、在文件管理器中显示、复制工作区路径，刷新键 24 格 14 图标并在刷新时旋转）；行 28 高、整行宽、8 圆角、`hairline()` 透明边、12 步进缩进（目录与文件同级对齐）、常显 1 设备像素引导线、14/20 常规字重、忽略项 `placeholder` 淡显、选中换 `input-border-hover` 描边、悬停 `dock-hover` 整行底色并带 150ms 颜色过渡与手型光标。
+- **预览复刻**：文件正文改为只读 `Editor`（12/20、行号、语法着色、默认自动换行，沿用 Poietica 既有默认；ZCode 默认关闭换行），回合补丁保留统一 `DiffView`；打开分段按钮以 `input-surface` / `input-border` 为框，主按钮“打开”调用 `openPath` 打开外部应用，下拉菜单保留自动换行、重新读取与复制路径；`openWorkspaceFile` / `openWorkspaceFolder` 由 `app-data` 提供，复制路径走 `Clipboard`。
+- **偏差**：Poietica 未维护逐文件 Git 状态，工作区行省略 ZCode 的“仅显示变更文件”按钮与状态字符/圆点；打开分段菜单以现有查看动作替代 ZCode 的“打开方式/另存/在文件管理器中显示”列表；`Tree` 保持官方单击选中、双击/Return 触发动作语义，树中选中文件时同步打开预览。
+
 ### nsh 项目结构对齐（2026-12-19）
 
 - **应用资源**：`apps/desktop/resources/icon.png` 移到 `apps/desktop/assets/icon.png`，`nsh.json` 增加 `"icon": "assets/icon.png"` 供 `nsh package` 嵌入应用图标；删除未被引用的旧 Electron 图标 `resources/icon.ico`。

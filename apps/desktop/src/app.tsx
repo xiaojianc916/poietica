@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, Banner, ConfirmDialog, FileTypeMark, Icon, Spinner } from '@poietica/design-system'
+import { AgentFace, agentColor, Banner, ConfirmDialog, Icon, Spinner } from '@poietica/design-system'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui'
 import { AutomationsPage } from '@poietica/feature-automations/ui'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui/tool-card'
@@ -15,9 +15,10 @@ import { ArchivedPage } from '@poietica/feature-conversation/ui/archived'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui/auxiliary'
 import { SkillDocumentPane, SkillsPage } from '@poietica/feature-extensions/ui'
 import { McpPage } from '@poietica/feature-extensions/ui/mcp'
-import { FilesDockPanel, FilesDockPlaceholder } from '@poietica/feature-files/ui/dock'
+import { FilesDockPlaceholder } from '@poietica/feature-files/ui/dock'
+import { FilesPanel } from '@poietica/feature-files/ui/panel'
 import type { FilesSession } from '@poietica/feature-files/ui/session'
-import { FilesViewerPanel, PanelPlaceholder } from '@poietica/feature-files/ui/viewer'
+import { PanelPlaceholder } from '@poietica/feature-files/ui/viewer'
 import {
   type CardBanner,
   IntelligentUiCard,
@@ -715,28 +716,11 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
   }))
 }
 
-function fileDockTabs(files: FilesSession | null): DockTabItem[] {
-  if (files === null) return []
-  return files.tabs().map((tab) => ({
-    id: tab.id,
-    title: baseName(tab.path),
-    hint: tab.path,
-    icon: 'FileText',
-    iconNode: () => <FileTypeMark name={tab.path} />,
-  }))
-}
-
 function terminalDockTabs(terminals: TerminalRuntime): DockTabItem[] {
   return terminals.tabs().map((tab) => ({ id: tab.id, title: tab.title, icon: 'SquareTerminal' }))
 }
 
-function baseName(path: string): string {
-  const tail = path.slice(path.lastIndexOf('/') + 1)
-  return tail === '' ? path : tail
-}
-
 function offerDockTabs(
-  data: AppData,
   terminals: TerminalRuntime,
   browsers: BrowserRuntime,
   offer: (typeof DOCK_OFFERS)[number],
@@ -746,8 +730,7 @@ function offerDockTabs(
     return hasPane || browsers.tabs().length > 0 ? browserDockTabs(browsers) : []
   }
   if (offer.id === 'files') {
-    const fileTabs = fileDockTabs(data.files())
-    return hasPane ? [{ id: offer.id, title: offer.title, icon: offer.icon }, ...fileTabs] : fileTabs
+    return hasPane ? [{ id: offer.id, title: offer.title, icon: offer.icon }] : []
   }
   if (offer.id === 'terminal') {
     const terminalTabs = terminalDockTabs(terminals)
@@ -758,7 +741,7 @@ function offerDockTabs(
 
 function allDockTabs(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): DockTabItem[] {
   const held = data.dockPanes()
-  const views = DOCK_OFFERS.flatMap((offer) => offerDockTabs(data, terminals, browsers, offer, held.includes(offer.id)))
+  const views = DOCK_OFFERS.flatMap((offer) => offerDockTabs(terminals, browsers, offer, held.includes(offer.id)))
   for (const tab of data.subagentTabsOf(data.activeThreadId())) {
     views.push({
       id: `subagent:${tab.agentId}`,
@@ -790,15 +773,6 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
       data.closeSubagentTab(id.slice('subagent:'.length))
       return
     }
-    if (
-      data
-        .files()
-        ?.tabs()
-        .some((tab) => tab.id === id)
-    ) {
-      data.closeFileTab(id)
-      return
-    }
     if (terminals.tabs().some((tab) => tab.id === id)) {
       terminals.close(id)
       if (terminals.tabs().length === 0) data.closeDockPane('terminal')
@@ -809,7 +783,6 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
   const activeId = (): string | null => {
     const panel = data.dockPanel()
     if (panel === 'browser') return browsers.activeId() ?? panel
-    if (panel === 'files.viewer') return data.files()?.activeTabId() ?? null
     if (panel === 'terminal') return terminals.activeId() ?? null
     return panel
   }
@@ -840,13 +813,6 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
           browsers.select(id)
           data.openDockPanel('browser')
         } else if (id.startsWith('subagent:')) data.openDockPanel(id as DockPaneId)
-        else if (
-          data
-            .files()
-            ?.tabs()
-            .some((tab) => tab.id === id)
-        )
-          data.selectFileTab(id)
         else if (terminals.tabs().some((tab) => tab.id === id)) {
           terminals.select(id)
           data.openDockPanel('terminal')
@@ -888,32 +854,7 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
       </View>
     )
   }
-  if (panel === 'files') {
-    return (
-      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        {files === null ? (
-          <FilesDockPlaceholder />
-        ) : (
-          <FilesDockPanel
-            session={files}
-            workspaceName={workspaceName}
-            onOpenFile={(path) => data.openFilePreview(path)}
-          />
-        )}
-      </View>
-    )
-  }
-  if (panel === 'files.viewer') {
-    return (
-      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        {files === null ? (
-          <PanelPlaceholder title="还没有打开文件" description="在「文件」里点一个文件，或者点对话里提到的文件名。" />
-        ) : (
-          <FilesViewerPanel session={files} />
-        )}
-      </View>
-    )
-  }
+  if (panel === 'files') return dockContent(filesPanelOf(data, files, workspaceName))
   if (panel === 'browser') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
@@ -959,6 +900,27 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
     )
   }
   return null
+}
+
+function dockContent(node: JSX.Element): JSX.Element {
+  return (
+    <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
+      {node}
+    </View>
+  )
+}
+
+function filesPanelOf(data: AppData, files: FilesSession | null, workspaceName: string | null): JSX.Element {
+  if (files === null) return <FilesDockPlaceholder />
+  return (
+    <FilesPanel
+      session={files}
+      workspaceName={workspaceName}
+      workspacePath={data.currentWorkspace()?.path ?? null}
+      onOpenWorkspace={data.openWorkspaceFolder}
+      onOpenExternalFile={data.openWorkspaceFile}
+    />
+  )
 }
 
 function modelsOf(data: AppData) {
@@ -1126,7 +1088,15 @@ function reviewOf(data: AppData) {
 function filesOf(data: AppData) {
   const files = data.files()
   if (files === null) return <FilesDockPlaceholder />
-  return <FilesDockPanel session={files} workspaceName={data.currentWorkspace()?.name ?? null} />
+  return (
+    <FilesPanel
+      session={files}
+      workspaceName={data.currentWorkspace()?.name ?? null}
+      workspacePath={data.currentWorkspace()?.path ?? null}
+      onOpenWorkspace={data.openWorkspaceFolder}
+      onOpenExternalFile={data.openWorkspaceFile}
+    />
+  )
 }
 
 function usageOf(data: AppData) {

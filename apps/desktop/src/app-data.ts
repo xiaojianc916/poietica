@@ -75,14 +75,15 @@ import {
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui/commands'
 import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
-import { pickSavePath, revealPath, Window } from 'nsh/desktop'
+import { openPath, pickSavePath, revealPath, Window } from 'nsh/desktop'
+import path from 'path'
 import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'
 import { commandNoticeOf } from './host/command-output'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
 export type SubagentPaneId = `subagent:${string}`
-export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | 'files.viewer' | SubagentPaneId
+export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | SubagentPaneId
 
 export interface SubagentTab {
   readonly agentId: string
@@ -632,8 +633,8 @@ export class AppData {
       const files = this.files()
       if (files === null) return
       files.openTurnDiff({ turn, path, before: patch.before, after: patch.after, binary: patch.binary })
-      this.dockPanel.set('files.viewer')
-      this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
+      this.dockPanel.set('files')
+      this.dockPanes.update((held) => (held.includes('files') ? held : [...held, 'files']))
       this.dockOpen.set(true)
       this.#rememberDock(threadId)
     } catch (error) {
@@ -1115,7 +1116,7 @@ export class AppData {
     this.dockPanel.set(panel)
     this.dockPanes.update((held) => (held.includes(panel) ? held : [...held, panel]))
     this.dockOpen.set(true)
-    if (panel === 'files' || panel === 'files.viewer') this.#ensureFiles()
+    if (panel === 'files') this.#ensureFiles()
     if (panel === 'review') this.#ensureReview()
     this.#rememberDock()
   }
@@ -1124,26 +1125,26 @@ export class AppData {
     if (this.activeThreadId() === null) return
     this.#ensureFiles()
     void this.files()?.openFile(path)
-    this.dockPanel.set('files.viewer')
-    this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
+    this.dockPanel.set('files')
+    this.dockPanes.update((held) => (held.includes('files') ? held : [...held, 'files']))
     this.dockOpen.set(true)
     this.#rememberDock()
   }
 
-  selectFileTab = (id: string): void => {
-    if (this.activeThreadId() === null) return
-    this.files()?.selectTab(id)
-    this.dockPanel.set('files.viewer')
-    this.dockPanes.update((held) => (held.includes('files.viewer') ? held : [...held, 'files.viewer']))
-    this.dockOpen.set(true)
-    this.#rememberDock()
+  openWorkspaceFile = (relativePath: string): void => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    void openPath(path.resolve(workspace.path, relativePath)).catch((error: unknown) => {
+      logger.warn('open workspace file failed', { error: stringify(error), path: relativePath })
+    })
   }
 
-  closeFileTab = (id: string): void => {
-    const files = this.files()
-    if (files === null) return
-    const remaining = files.closeTab(id)
-    if (remaining === 0 && this.dockPanel() === 'files.viewer') this.closeDockPane('files.viewer')
+  openWorkspaceFolder = (): void => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    void openPath(workspace.path).catch((error: unknown) => {
+      logger.warn('open workspace folder failed', { error: stringify(error) })
+    })
   }
 
   closeDockPane = (panel: DockPaneId): void => {

@@ -298,6 +298,7 @@
     },
     {
       "includes": [
+        "apps/desktop/src/app-data.ts",
         "apps/desktop/src/host/core-client.ts",
         "apps/desktop/src/host/platform.ts",
         "apps/desktop/src/host/storage.ts",
