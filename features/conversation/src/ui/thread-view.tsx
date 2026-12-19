@@ -154,7 +154,12 @@ export function ThreadView(props: ThreadViewProps) {
   const rows = computed(() => props.session?.rows() ?? [])
   const subagents = computed(() => props.session?.subagents() ?? [])
   const embedded = () => props.embedded === true
-  const clearance = () => (embedded() ? 0 : DOCK_CLEARANCE)
+  const dockHeight = signal(0)
+  const clearance = (): number => {
+    if (embedded()) return 0
+    const measured = dockHeight()
+    return measured > 0 ? measured : DOCK_CLEARANCE
+  }
   const running = () => props.session?.running() === true
   const error = () => props.error
   const hasProduced = (): boolean => {
@@ -468,6 +473,7 @@ export function ThreadView(props: ThreadViewProps) {
         <If when={!embedded()}>
           <View
             testID="thread-dock"
+            onLayout={(event) => dockHeight.set(event.bounds.size.height)}
             style={{
               position: 'absolute',
               left: 0,
