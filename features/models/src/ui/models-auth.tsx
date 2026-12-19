@@ -1,5 +1,14 @@
-import { AppDialog, Button, hairline, Icon, Pressable, Segmented, TextField } from '@poietica/design-system'
-import { Clipboard, effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
+import {
+  AppDialog,
+  Button,
+  copyFeedback,
+  hairline,
+  Icon,
+  Pressable,
+  Segmented,
+  TextField,
+} from '@poietica/design-system'
+import { effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
 
@@ -97,6 +106,7 @@ export class ModelsLoginController {
 
   dispose(): void {
     this.#closed = true
+    this.#early.clear()
     this.#unsubscribe()
   }
 
@@ -104,6 +114,7 @@ export class ModelsLoginController {
     if (this.#closed) return
     this.#onDone = onDone
     this.#claimed = null
+    this.#early.clear()
     this.flow.set({
       loginId: null,
       entry,
@@ -152,6 +163,7 @@ export class ModelsLoginController {
     if (live?.loginId != null && live.outcome === null) {
       void this.#session.cancelLogin(live.loginId).catch(() => undefined)
     }
+    this.#early.clear()
     this.flow.set(null)
   }
 
@@ -693,28 +705,8 @@ function Waiting(props: { readonly text: string }) {
   )
 }
 
-function useCopied(): { readonly copied: () => boolean; readonly copy: (text: string) => void } {
-  const copied = signal(false)
-  let timer: number | undefined
-  effect(() => () => {
-    if (timer !== undefined) clearTimeout(timer)
-  })
-  return {
-    copied,
-    copy: (text: string) => {
-      void Clipboard.writeText(text)
-        .then(() => {
-          copied.set(true)
-          if (timer !== undefined) clearTimeout(timer)
-          timer = setTimeout(() => copied.set(false), 1500) as unknown as number
-        })
-        .catch(() => undefined)
-    },
-  }
-}
-
 function AuthLinks(props: { readonly url: () => string }) {
-  const { copied, copy } = useCopied()
+  const { copied, copy } = copyFeedback(1500)
   return (
     <View style={{ flexDirection: 'row', gap: 6 }}>
       <Button
@@ -738,7 +730,7 @@ function AuthLinks(props: { readonly url: () => string }) {
 }
 
 function DeviceCode(props: { readonly code: () => string }) {
-  const { copied, copy } = useCopied()
+  const { copied, copy } = copyFeedback(1500)
   return (
     <View
       style={{

@@ -1,7 +1,6 @@
-import { Icon, Pressable, TextField } from '@poietica/design-system'
+import { copyFeedback, Icon, Pressable, TextField } from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import {
-  Clipboard,
   effect,
   Overlay,
   reduceMotion,
@@ -765,26 +764,12 @@ function IconButton(props: {
 }
 
 function CopyButton(props: { readonly text: () => string }) {
-  const copied = signal(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  effect(() => () => {
-    if (timer !== undefined) clearTimeout(timer)
-  })
-  const copy = (): void => {
-    void Clipboard.writeText(props.text())
-      .then((result) => {
-        if (result === 'failed') return
-        copied.set(true)
-        if (timer !== undefined) clearTimeout(timer)
-        timer = setTimeout(() => copied.set(false), 2000)
-      })
-      .catch(() => undefined)
-  }
+  const { copied, copy } = copyFeedback(2000)
   return (
     <Pressable
       testID="auxiliary-copy"
       accessibilityLabel={copied() ? '已复制' : '复制回答'}
-      onPress={copy}
+      onPress={() => copy(props.text())}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
       style={{
         width: token('cp-control-xs'),
@@ -856,7 +841,7 @@ function Notice(props: {
 }
 
 function answerStyles() {
-  const mono = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
+  const mono = token('font-mono')
   return {
     root: {
       fontSize: token('cp-font-label'),

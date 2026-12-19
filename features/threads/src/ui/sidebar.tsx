@@ -1,7 +1,9 @@
 import {
+  AppContextMenu,
   AppDialog,
   AppMenu,
   AppMenuItem,
+  AppMenuSeparator,
   Button,
   Icon,
   IconButton,
@@ -15,7 +17,6 @@ import {
   effect,
   type LayoutAnimationAnimation,
   List,
-  Overlay,
   reduceMotion,
   signal,
   Text,
@@ -110,14 +111,6 @@ export interface SidebarProps {
   readonly automationCount?: () => number
 }
 
-interface ThreadMenu {
-  readonly threadId: string
-  readonly title: string
-  readonly pinned: boolean
-  readonly x: number
-  readonly y: number
-}
-
 type GroupBy = 'workspace' | 'flat'
 type ArchivedFilter = 'hide' | 'show' | 'only'
 
@@ -153,7 +146,6 @@ interface RenameTarget {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const menu = signal<ThreadMenu | null>(null)
   const rename = signal<RenameTarget | null>(null)
   const renameText = signal('')
   const searching = signal(false)
@@ -287,36 +279,14 @@ export function Sidebar(props: SidebarProps) {
             onRemoveWorkspace={props.onRemoveWorkspace}
             onSetPinned={props.onSetPinned}
             onArchive={props.onArchive}
-            onMenu={(entry) => menu.set(entry)}
+            onDelete={props.onDelete}
+            onRenameRequest={(threadId, title) => {
+              renameText.set(title)
+              rename.set({ threadId, title })
+            }}
           />
         )}
       </List>
-
-      <If when={menu()}>
-        {(current) => (
-          <ThreadContextMenu
-            menu={current()}
-            onClose={() => menu.set(null)}
-            onRename={() => {
-              renameText.set(current().title)
-              rename.set({ threadId: current().threadId, title: current().title })
-              menu.set(null)
-            }}
-            onSetPinned={(pinned) => {
-              props.onSetPinned?.(current().threadId, pinned)
-              menu.set(null)
-            }}
-            onArchive={() => {
-              props.onArchive?.(current().threadId)
-              menu.set(null)
-            }}
-            onDelete={() => {
-              props.onDelete?.(current().threadId)
-              menu.set(null)
-            }}
-          />
-        )}
-      </If>
 
       <View
         style={{
@@ -405,7 +375,8 @@ function SidebarCell(props: {
   readonly onRemoveWorkspace?: (workspaceId: string) => void
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
-  readonly onMenu: (entry: ThreadMenu) => void
+  readonly onDelete?: (threadId: string) => void
+  readonly onRenameRequest?: (threadId: string, title: string) => void
 }) {
   const isWorkspace = computed(() => props.row().kind === 'workspace')
   const workspace = computed(() => {
@@ -431,7 +402,8 @@ function SidebarCell(props: {
           onOpenThread={props.onOpenThread}
           onSetPinned={props.onSetPinned}
           onArchive={props.onArchive}
-          onMenu={props.onMenu}
+          onDelete={props.onDelete}
+          onRenameRequest={props.onRenameRequest}
         />
       }
     >
@@ -461,33 +433,72 @@ function ThreadRow(props: {
   readonly onOpenThread: (threadId: string) => void
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
-  readonly onMenu: (entry: ThreadMenu) => void
+  readonly onDelete?: (threadId: string) => void
+  readonly onRenameRequest?: (threadId: string, title: string) => void
 }) {
   const thread = computed(() => {
     const current = props.row()
     return current.kind === 'thread' ? current.thread : null
   })
+  const opened = signal<SidebarThread | null>(null)
+  const current = (fallback: SidebarThread): SidebarThread => opened() ?? fallback
   return (
     <If when={thread()}>
       {(held) => (
-        <ThreadItem
-          thread={held}
-          active={() => props.activeId() === held().id}
-          hovering={() => props.hovered() === props.row().key}
-          onHover={(on) => props.onHover(on ? props.row().key : null)}
-          onPress={() => props.onOpenThread(held().id)}
-          onPin={(pinned) => props.onSetPinned?.(held().id, pinned)}
-          onArchive={() => props.onArchive?.(held().id)}
-          onMenu={(x, y) =>
-            props.onMenu({
-              threadId: held().id,
-              title: held().title,
-              pinned: held().pinned === true,
-              x,
-              y,
-            })
+        <AppContextMenu
+          popupStyle={{ width: 184, minWidth: 184 }}
+          onOpenChange={(event) => opened.set(event.open ? held() : null)}
+          trigger={
+            <ThreadItem
+              thread={held}
+              active={() => props.activeId() === held().id}
+              hovering={() => props.hovered() === props.row().key}
+              onHover={(on) => props.onHover(on ? props.row().key : null)}
+              onPress={() => props.onOpenThread(held().id)}
+              onPin={(pinned) => props.onSetPinned?.(held().id, pinned)}
+              onArchive={() => props.onArchive?.(held().id)}
+            />
           }
-        />
+        >
+          <ThreadMenuAction
+            label="重命名"
+            testID="thread-menu-rename"
+            onSelect={() => {
+              const target = current(held())
+              opened.set(null)
+              props.onRenameRequest?.(target.id, target.title)
+            }}
+          />
+          <ThreadMenuAction
+            label={current(held()).pinned === true ? '取消置顶' : '置顶'}
+            testID="thread-menu-pin"
+            onSelect={() => {
+              const target = current(held())
+              opened.set(null)
+              props.onSetPinned?.(target.id, target.pinned !== true)
+            }}
+          />
+          <ThreadMenuAction
+            label="归档"
+            testID="thread-menu-archive"
+            onSelect={() => {
+              const target = current(held())
+              opened.set(null)
+              props.onArchive?.(target.id)
+            }}
+          />
+          <AppMenuSeparator style={{ marginTop: 4, marginBottom: 4 }} />
+          <ThreadMenuAction
+            label="删除"
+            testID="thread-menu-delete"
+            destructive
+            onSelect={() => {
+              const target = current(held())
+              opened.set(null)
+              props.onDelete?.(target.id)
+            }}
+          />
+        </AppContextMenu>
       )}
     </If>
   )
@@ -992,7 +1003,6 @@ function ThreadItem(props: {
   readonly onPress: () => void
   readonly onPin: (pinned: boolean) => void
   readonly onArchive: () => void
-  readonly onMenu: (x: number, y: number) => void
 }) {
   const pending = (): PendingKind | null => pendingOf(props.thread().pendingInteraction)
   return (
@@ -1001,7 +1011,6 @@ function ThreadItem(props: {
       testID={`thread-${props.thread().id}`}
       class="relative w-full justify-start rounded-lg px-0 py-0 font-normal"
       onPress={props.onPress}
-      onContextMenu={(event) => props.onMenu(event.pagePosition.x, event.pagePosition.y)}
       onMouseEnter={() => props.onHover(true)}
       onMouseLeave={() => props.onHover(false)}
       hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -1133,58 +1142,19 @@ function RowAction(props: { readonly icon: IconName; readonly label: string; rea
   )
 }
 
-function ThreadContextMenu(props: {
-  readonly menu: ThreadMenu
-  readonly onClose: () => void
-  readonly onRename: () => void
-  readonly onSetPinned: (pinned: boolean) => void
-  readonly onArchive: () => void
-  readonly onDelete: () => void
-}) {
-  return (
-    <Overlay
-      anchor={{ x: props.menu.x, y: props.menu.y }}
-      placement="bottom"
-      align="start"
-      offset={2}
-      onPressOutside={() => props.onClose()}
-      onCancel={() => props.onClose()}
-      style={{
-        width: 184,
-        padding: 4,
-        borderWidth: 1,
-        borderColor: token('menu-border'),
-        borderRadius: 8,
-        backgroundColor: token('menu'),
-      }}
-    >
-      <MenuRow label="重命名" testID="thread-menu-rename" onPress={() => props.onRename()} />
-      <MenuRow
-        label={props.menu.pinned ? '取消置顶' : '置顶'}
-        testID="thread-menu-pin"
-        onPress={() => props.onSetPinned(!props.menu.pinned)}
-      />
-      <MenuRow label="归档" testID="thread-menu-archive" onPress={() => props.onArchive()} />
-      <View style={{ height: 0.5, marginVertical: 4, backgroundColor: token('menu-border') }} />
-      <MenuRow label="删除" testID="thread-menu-delete" destructive onPress={() => props.onDelete()} />
-    </Overlay>
-  )
-}
-
-function MenuRow(props: {
+function ThreadMenuAction(props: {
   readonly label: string
   readonly testID: string
   readonly destructive?: boolean
-  readonly onPress: () => void
+  readonly onSelect: () => void
 }) {
   return (
-    <View
+    <AppMenuItem
       testID={props.testID}
-      role="menuitem"
-      accessibilityLabel={props.label}
-      onPress={props.onPress}
-      hoverStyle={{ backgroundColor: props.destructive === true ? token('destructive-soft') : token('menu-hover') }}
-      style={{ minHeight: 28, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 6 }}
+      destructive={props.destructive}
+      spacing={false}
+      style={{ borderRadius: 6 }}
+      onSelect={props.onSelect}
     >
       <Text
         style={{
@@ -1195,6 +1165,6 @@ function MenuRow(props: {
       >
         {props.label}
       </Text>
-    </View>
+    </AppMenuItem>
   )
 }

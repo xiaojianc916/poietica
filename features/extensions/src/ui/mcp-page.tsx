@@ -304,7 +304,7 @@ function ServerCard(props: {
   readonly onToggle: (enabled: boolean) => void
   readonly onRemove: () => void
 }) {
-  const description = `个人 · ${props.server.enabled ? '已启用 · 连接状态由会话确认' : '已停用'}`
+  const description = (): string => `个人 · ${props.server.enabled ? '已启用 · 连接状态由会话确认' : '已停用'}`
   return (
     <View
       testID={`mcp-card-${props.server.name}`}
@@ -360,7 +360,7 @@ function ServerCard(props: {
           {props.server.name}
         </Text>
         <Text style={{ fontSize: 11, lineHeight: 15.4, numberOfLines: 1, color: token('muted-foreground') }}>
-          {description}
+          {description()}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

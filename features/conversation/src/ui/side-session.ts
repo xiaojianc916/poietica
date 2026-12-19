@@ -125,7 +125,6 @@ export class SideSession {
   readonly #core: SideCore
   readonly #inflight = new Map<string, Promise<void>>()
   readonly #dropped = new Set<string>()
-  readonly #subscribed = new Map<string, Set<string>>()
   readonly #unsubscribes: (() => void)[] = []
   #closed = false
 
@@ -138,6 +137,7 @@ export class SideSession {
     this.#closed = true
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#inflight.clear()
+    this.#dropped.clear()
   }
 
   of(threadId: string): SideThreadView {
@@ -187,14 +187,6 @@ export class SideSession {
     this.threads.set({ ...this.threads(), [threadId]: next })
   }
 
-  #subscribe(threadId: string, topicId: string): void {
-    const topics = this.#subscribed.get(threadId) ?? new Set<string>()
-    if (topics.has(topicId)) return
-    topics.add(topicId)
-    this.#subscribed.set(threadId, topics)
-    void this.#core.request('side.subscribe', { threadId, topicId }).catch(() => undefined)
-  }
-
   load(threadId: string): Promise<void> {
     if (this.#closed) return Promise.resolve()
     const running = this.#inflight.get(threadId)
@@ -212,7 +204,6 @@ export class SideSession {
       if (this.#closed || this.#dropped.has(threadId)) return
       const topics = mergeTopics(this.of(threadId).topics, result.topics ?? [])
       this.#patch(threadId, (thread) => ({ ...thread, loaded: true, topics }))
-      for (const topic of topics) this.#subscribe(threadId, topic.id)
     } catch (error) {
       this.#patch(threadId, (thread) => ({ ...thread, loaded: true, error: messageOf(error) }))
     }
@@ -302,7 +293,6 @@ export class SideSession {
   forget(threadId: string): void {
     this.#dropped.add(threadId)
     this.#inflight.delete(threadId)
-    this.#subscribed.delete(threadId)
     const held = this.threads()
     if (held[threadId] === undefined) return
     const rest = { ...held }

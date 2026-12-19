@@ -1,4 +1,14 @@
-import { AppDialog, Button, ConfirmDialog, Icon, Pressable, Tab, Tabs, TextField } from '@poietica/design-system'
+import {
+  AppDialog,
+  Button,
+  ConfirmDialog,
+  copyFeedback,
+  Icon,
+  Pressable,
+  Tab,
+  Tabs,
+  TextField,
+} from '@poietica/design-system'
 import {
   Composer,
   type ComposerAttachment,
@@ -6,7 +16,7 @@ import {
   type ComposerPastedFile,
 } from '@poietica/feature-composer/ui'
 import type { JSX } from 'nsh'
-import { Clipboard, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
@@ -30,7 +40,7 @@ import type {
   UserRow,
 } from './timeline/model'
 import type { TurnMarkView } from './timeline/outline'
-import { MONO, toolProseStyles } from './timeline/prose-styles'
+import { toolProseStyles } from './timeline/prose-styles'
 import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
 import { endsInError, latestReplyTurn, type ReplyPlan, replyPlansOf } from './timeline/reply-plan'
 import { RollingThought } from './timeline/rolling-thought'
@@ -177,7 +187,14 @@ export function ThreadView(props: ThreadViewProps) {
     readonly applying: boolean
   } | null>(null)
   const alive = signal(true)
-  effect(() => () => alive.set(false))
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined
+  effect(() => () => {
+    alive.set(false)
+    if (scrollTimer !== undefined) {
+      clearTimeout(scrollTimer)
+      scrollTimer = undefined
+    }
+  })
   const turnInfos = () => session()?.turnInfos() ?? []
   const replyPlans = () => replyPlansOf(rows(), turnInfos(), running())
   const latestReply = () => latestReplyTurn(replyPlans(), turnInfos())
@@ -270,7 +287,9 @@ export function ThreadView(props: ThreadViewProps) {
     if (current === null) return
     void current.revealTurn(mark).then(() => {
       if (!alive()) return
-      setTimeout(() => {
+      if (scrollTimer !== undefined) clearTimeout(scrollTimer)
+      scrollTimer = setTimeout(() => {
+        scrollTimer = undefined
         if (!alive()) return
         scrollToTurn(mark.ordinal)
         activeTurnId.set(mark.turnId)
@@ -1316,7 +1335,7 @@ function DiffFilePanel(props: {
         <Icon name="FileText" color={token('cp-ink-subtle')} />
         <Text
           style={{
-            fontFamily: MONO,
+            fontFamily: token('font-mono'),
             fontSize: 12,
             lineHeight: 18,
             color: token('cp-timeline-quiet-text'),
@@ -1405,16 +1424,7 @@ function baseName(path: string): string {
 const CODE_BLOCK_MAX = 512
 
 function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
-  const copied = signal(false)
-  const copy = () => {
-    void Clipboard.writeText(props.code.code)
-      .then((result) => {
-        if (result === 'failed') return
-        copied.set(true)
-        setTimeout(() => copied.set(false), 1500)
-      })
-      .catch(() => copied.set(false))
-  }
+  const { copied, copy } = copyFeedback(1500)
 
   return (
     <View
@@ -1447,7 +1457,7 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
         <Pressable
           testID="code-block-copy"
           accessibilityLabel={copied() ? '已复制' : '复制代码'}
-          onPress={copy}
+          onPress={() => copy(props.code.code)}
           hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
@@ -1479,7 +1489,7 @@ function CodeBlock(props: { readonly code: TextViewCodeBlock }) {
 
 function codeOnlyStyles() {
   return {
-    root: { fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
+    root: { fontFamily: token('font-mono'), fontSize: 13, lineHeight: 19.5 },
     codeBlock: {
       marginTop: 0,
       marginBottom: 0,
@@ -1489,7 +1499,7 @@ function codeOnlyStyles() {
       backgroundColor: 'transparent',
     },
     codeBlockScroll: { padding: 0, margin: 0, backgroundColor: 'transparent' },
-    codeBlockCode: { padding: 0, margin: 0, fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
+    codeBlockCode: { padding: 0, margin: 0, fontFamily: token('font-mono'), fontSize: 13, lineHeight: 19.5 },
   }
 }
 
@@ -2129,7 +2139,7 @@ function proseStyles() {
       color: token('cp-timeline-quiet-text'),
     },
     code: {
-      fontFamily: 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace',
+      fontFamily: token('font-mono'),
       fontSize: '0.857em' as const,
       backgroundColor: token('cp-timeline-inline-code-surface'),
       borderRadius: 4,
@@ -2144,7 +2154,7 @@ function proseStyles() {
       backgroundColor: token('cp-timeline-output-surface'),
     },
     codeBlockCode: {
-      fontFamily: 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace',
+      fontFamily: token('font-mono'),
       fontSize: 12,
       lineHeight: 19,
     },

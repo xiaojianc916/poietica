@@ -56,6 +56,7 @@ export class CoreClient {
   readonly #vault: SecretVault
   readonly #storage: HostStorage
   #saveTimer: ReturnType<typeof setTimeout> | undefined
+  #saveChain: Promise<void> = Promise.resolve()
   #budgetTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
@@ -122,7 +123,10 @@ export class CoreClient {
     const set = this.#listeners.get(method) ?? new Set()
     set.add(listener)
     this.#listeners.set(method, set)
-    return () => set.delete(listener)
+    return () => {
+      set.delete(listener)
+      if (set.size === 0 && this.#listeners.get(method) === set) this.#listeners.delete(method)
+    }
   }
 
   request<T>(method: string, params: unknown = {}): Promise<T> {
@@ -158,24 +162,41 @@ export class CoreClient {
     reject: (reason: unknown) => void,
   ): Promise<void> {
     for (const slice of stdinSlices(line)) {
-      let attempts = 0
-      for (;;) {
-        try {
-          child.write(slice)
-          break
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          if (attempts >= 200 || !/queue/i.test(message)) {
-            this.#pending.delete(id)
-            reject(error)
-            return
-          }
-          attempts += 1
-          await new Promise<void>((resolve) => setTimeout(resolve, 10))
-        }
-      }
+      if (!(await this.#writeSlice(child, slice, id, reject))) return
       await new Promise<void>((resolve) => setTimeout(resolve, 0))
     }
+  }
+
+  async #writeSlice(
+    child: ReturnType<typeof process.spawn>,
+    slice: string,
+    id: number,
+    reject: (reason: unknown) => void,
+  ): Promise<boolean> {
+    let attempts = 0
+    for (;;) {
+      try {
+        child.write(slice)
+        return true
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (attempts >= 200 || !/queue/i.test(message)) {
+          this.#failLargeWrite(id, reject, error)
+          return false
+        }
+        attempts += 1
+        await new Promise<void>((resolve) => setTimeout(resolve, 10))
+      }
+    }
+  }
+
+  #failLargeWrite(id: number, reject: (reason: unknown) => void, error: unknown): void {
+    const pending = this.#pending.get(id)
+    if (pending !== undefined) {
+      clearTimeout(pending.timer)
+      this.#pending.delete(id)
+    }
+    reject(error)
   }
 
   #localRequest(method: string, params: unknown): unknown {
@@ -273,19 +294,23 @@ export class CoreClient {
     this.#saveTimer = setTimeout(() => void this.#saveHostState(), 300)
   }
 
-  async #saveHostState(): Promise<void> {
-    const payload = {
-      prefs: this.#prefs,
-      uiState: Object.fromEntries(this.#uiState),
-      keymap: this.#keymap,
+  #saveHostState(): Promise<void> {
+    const run = async (): Promise<void> => {
+      const payload = {
+        prefs: this.#prefs,
+        uiState: Object.fromEntries(this.#uiState),
+        keymap: this.#keymap,
+      }
+      try {
+        const temp = `${this.#hostFile}.tmp`
+        await writeFile(temp, JSON.stringify(payload, null, 2))
+        await rename(temp, this.#hostFile)
+      } catch (error) {
+        this.#log.warn('host state save failed', { error: String(error) })
+      }
     }
-    try {
-      const temp = `${this.#hostFile}.tmp`
-      await writeFile(temp, JSON.stringify(payload, null, 2))
-      await rename(temp, this.#hostFile)
-    } catch (error) {
-      this.#log.warn('host state save failed', { error: String(error) })
-    }
+    this.#saveChain = this.#saveChain.then(run, run)
+    return this.#saveChain
   }
 
   #emitLocal(method: string, params: unknown): void {

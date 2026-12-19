@@ -18,6 +18,7 @@ export interface AppDialogProps {
   style?: StyleProp<ViewStyle>
   testID?: string
   closeOnBackdropPress?: boolean
+  backdropStyle?: StyleProp<ViewStyle>
 }
 
 export function AppDialog(props: AppDialogProps) {
@@ -30,7 +31,7 @@ export function AppDialog(props: AppDialogProps) {
       closeOnBackdropPress={props.closeOnBackdropPress}
       testID={props.testID}
       class={cn('shadow-md dark:shadow-md-dark', props.class)}
-      backdropStyle={{ backgroundColor: token('overlay-backdrop') }}
+      backdropStyle={[{ backgroundColor: token('overlay-backdrop') }, props.backdropStyle]}
       style={[
         {
           margin: 'auto',

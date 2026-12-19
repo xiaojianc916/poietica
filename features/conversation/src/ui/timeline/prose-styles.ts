@@ -1,14 +1,12 @@
 import { token } from 'nsh'
 
-export const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
-
 export function toolProseStyles() {
   return {
     root: { fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-body-ink') },
     paragraph: { marginTop: 0 },
     heading: { marginTop: 0, fontWeight: '600' as const },
     code: {
-      fontFamily: MONO,
+      fontFamily: token('font-mono'),
       fontSize: '0.857em' as const,
       backgroundColor: token('cp-hover'),
       borderRadius: 4,
@@ -23,6 +21,6 @@ export function toolProseStyles() {
       backgroundColor: 'transparent',
     },
     codeBlockScroll: { padding: 0, margin: 0, backgroundColor: 'transparent' },
-    codeBlockCode: { padding: 0, margin: 0, fontFamily: MONO, fontSize: 13, lineHeight: 19.5 },
+    codeBlockCode: { padding: 0, margin: 0, fontFamily: token('font-mono'), fontSize: 13, lineHeight: 19.5 },
   }
 }

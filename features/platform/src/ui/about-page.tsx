@@ -1,5 +1,6 @@
 import {
   Button,
+  copyFeedback,
   hairline,
   SettingsContent,
   SettingsGroup,
@@ -7,7 +8,7 @@ import {
   SettingsRow,
   ToggleRow,
 } from '@poietica/design-system'
-import { appInfo, Clipboard, effect, signal, Text, token, View } from 'nsh'
+import { appInfo, effect, signal, Text, token, View } from 'nsh'
 
 export interface AboutCore {
   request<T>(method: string, params?: unknown): Promise<T>
@@ -51,7 +52,7 @@ const CORE_STATE_TEXT: Readonly<Record<string, string>> = {
 export function AboutPage(props: AboutPageProps) {
   const info = appInfo()
   const diagnostics = signal<CoreDiagnosticsView | null>(null)
-  const copied = signal(false)
+  const { copied, copy } = copyFeedback(1500)
 
   effect(() => {
     void props.core
@@ -61,16 +62,7 @@ export function AboutPage(props: AboutPageProps) {
   })
 
   const copyDiagnostics = (): void => {
-    const text = JSON.stringify(
-      { app: { version: info.version, dataRoot: props.dataRoot }, core: diagnostics() },
-      null,
-      2,
-    )
-    void Clipboard.writeText(text)
-      .then(() => {
-        copied.set(true)
-      })
-      .catch(() => undefined)
+    copy(JSON.stringify({ app: { version: info.version, dataRoot: props.dataRoot }, core: diagnostics() }, null, 2))
   }
 
   return (

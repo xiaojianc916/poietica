@@ -8,7 +8,7 @@ import {
   Spinner,
   TextField,
 } from '@poietica/design-system'
-import { Clipboard, effect, type JSX, signal, Text, token, View } from 'nsh'
+import { Clipboard, effect, type JSX, List, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
 import { PrAvatar } from './avatar'
@@ -466,8 +466,8 @@ function PrSidebar(props: {
         onRefresh={props.onRefresh}
       />
       <View style={{ flex: 1, minHeight: 0 }}>
-        <View style={{ paddingHorizontal: 12, paddingTop: 4, gap: 6 }}>
-          {props.rows().length === 0 ? (
+        {props.rows().length === 0 ? (
+          <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
             <View style={{ alignItems: 'center', paddingVertical: 48, gap: 4 }}>
               <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
                 {props.query().trim() === '' ? '没有 pull request' : '没有匹配项'}
@@ -476,18 +476,25 @@ function PrSidebar(props: {
                 {props.query().trim() === '' ? '这个仓库的 pull request 会显示在这里。' : '没有符合该搜索的内容。'}
               </Text>
             </View>
-          ) : (
-            <Each of={props.rows()} key={(entry) => entryKey(entry)}>
-              {(entry) => (
-                <ReviewRow
-                  entry={entry}
-                  selected={() => props.selected() === entryKey(entry())}
-                  onPress={() => props.onPick(entry())}
-                />
-              )}
-            </Each>
-          )}
-        </View>
+          </View>
+        ) : (
+          <List
+            testID="pr-list"
+            each={props.rows()}
+            keyExtractor={(entry) => entryKey(entry)}
+            estimatedItemSize={64}
+            style={{ flex: 1, minHeight: 0 }}
+            contentStyle={{ paddingHorizontal: 12, paddingTop: 4, paddingBottom: 24, gap: 6 }}
+          >
+            {(entry) => (
+              <ReviewRow
+                entry={entry}
+                selected={() => props.selected() === entryKey(entry())}
+                onPress={() => props.onPick(entry())}
+              />
+            )}
+          </List>
+        )}
       </View>
     </View>
   )
@@ -526,7 +533,7 @@ function PrInfoColumn(props: {
         </Button>
         <MergeButton pull={props.pull()} busy={props.busy()} onMerge={props.onMerge} />
       </View>
-      <View style={{ flex: 1, minHeight: 0 }}>
+      <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, gap: 28 }}>
           <InfoSection label="合并状态">
             {props.pull() === null ? (
@@ -549,7 +556,7 @@ function PrInfoColumn(props: {
             <Checks checks={() => props.pull()?.checks ?? []} />
           </InfoSection>
         </View>
-      </View>
+      </Scroll>
     </View>
   )
 }
@@ -652,6 +659,9 @@ function SidebarHead(props: {
             value={props.query()}
             placeholder="搜索或粘贴 PR 链接"
             onChange={props.onQuery}
+            onKeyPress={(event) => {
+              if (event.key === 'Escape' && props.query() !== '') props.onQuery('')
+            }}
             style={{ minHeight: 24, paddingVertical: 0, borderWidth: 0, backgroundColor: 'transparent' }}
           />
         </View>
@@ -777,10 +787,10 @@ function PullBody(props: {
   readonly onDraft: (value: string) => void
   readonly onComment: () => void
 }) {
-  const presentation = stateOf(props.pull)
+  const presentation = () => stateOf(props.pull)
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
-      <View style={{ flex: 1, minHeight: 0 }}>
+      <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{
             width: '100%',
@@ -803,9 +813,9 @@ function PullBody(props: {
                 backgroundColor: token('accent'),
               }}
             >
-              <Icon name={presentation.icon} color={presentation.tone} size={14} />
-              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: presentation.tone }}>
-                {presentation.label}
+              <Icon name={presentation().icon} color={presentation().tone} size={14} />
+              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: presentation().tone }}>
+                {presentation().label}
               </Text>
             </View>
             <Text style={{ fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
@@ -850,7 +860,7 @@ function PullBody(props: {
           {props.tab === 'changes' ? <ChangesTab pull={props.pull} /> : null}
           {props.tab === 'timeline' ? <TimelineTab comments={props.comments} /> : null}
         </View>
-      </View>
+      </Scroll>
 
       <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingBottom: 12 }}>
         <View style={{ width: '100%', maxWidth: 832, alignSelf: 'center' }}>
@@ -1017,7 +1027,7 @@ function IssueBody(props: {
   const commentCount = (): number => props.comments()?.length ?? props.issue().comments
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
-      <View style={{ flex: 1, minHeight: 0 }}>
+      <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{
             width: '100%',
@@ -1103,7 +1113,7 @@ function IssueBody(props: {
             </View>
           </View>
         </View>
-      </View>
+      </Scroll>
 
       <View style={{ flexShrink: 0, paddingHorizontal: 12, paddingBottom: 12 }}>
         <View style={{ width: '100%', maxWidth: 832, alignSelf: 'center' }}>
@@ -1270,7 +1280,7 @@ function MergeButton(props: {
   readonly busy: boolean
   readonly onMerge: (method: 'merge' | 'squash' | 'rebase') => void
 }) {
-  const blocked = props.pull !== null && props.pull.mergeStatus !== 'clean'
+  const blocked = (): boolean => props.pull !== null && props.pull.mergeStatus !== 'clean'
   return (
     <AppMenu
       align="end"
@@ -1297,7 +1307,7 @@ function MergeButton(props: {
         </Pressable>
       }
     >
-      {blocked ? (
+      {blocked() ? (
         <>
           <AppMenuItem disabled>
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
@@ -1307,13 +1317,13 @@ function MergeButton(props: {
           <AppMenuSeparator />
         </>
       ) : null}
-      <AppMenuItem disabled={blocked} onSelect={() => props.onMerge('merge')}>
+      <AppMenuItem disabled={blocked()} onSelect={() => props.onMerge('merge')}>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>创建合并提交</Text>
       </AppMenuItem>
-      <AppMenuItem disabled={blocked} onSelect={() => props.onMerge('squash')}>
+      <AppMenuItem disabled={blocked()} onSelect={() => props.onMerge('squash')}>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>压缩并合并</Text>
       </AppMenuItem>
-      <AppMenuItem disabled={blocked} onSelect={() => props.onMerge('rebase')}>
+      <AppMenuItem disabled={blocked()} onSelect={() => props.onMerge('rebase')}>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>变基并合并</Text>
       </AppMenuItem>
     </AppMenu>

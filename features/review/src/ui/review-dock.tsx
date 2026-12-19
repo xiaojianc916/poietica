@@ -12,6 +12,7 @@ import {
   Icon,
   IconButton,
   type IconName,
+  Pressable,
   pathTreeItems,
   pathTreeRows,
   scrollbarTheme,
@@ -417,8 +418,7 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
       onOpenChange={(event) => open.set(event.open)}
       popupStyle={{ width: 160, minWidth: 160 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="比较基准"
           hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
@@ -446,7 +446,7 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
           <View style={{ opacity: 0.4 }}>
             <Icon name="ChevronDown" color={token('foreground')} />
           </View>
-        </View>
+        </Pressable>
       }
     >
       <Each of={BASES} key={(entry) => entry.label}>
@@ -503,8 +503,7 @@ function MoreMenu(props: {
       onOpenChange={(event) => open.set(event.open)}
       popupStyle={{ width: 224, minWidth: 224 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="更多操作"
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
@@ -520,7 +519,7 @@ function MoreMenu(props: {
           }}
         >
           <Icon name="MoreHorizontal" color={token('foreground')} />
-        </View>
+        </Pressable>
       }
     >
       <AppMenuItem onSelect={props.onRefresh}>
@@ -607,8 +606,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
       onOpenChange={(event) => menuOpen.set(event.open)}
       popupStyle={{ width: 320, minWidth: 320, padding: 8, borderRadius: 16 }}
       trigger={
-        <View
-          role="button"
+        <Pressable
           accessibilityLabel="提交或推送"
           disabled={busy()}
           hoverStyle={{ backgroundColor: token('dock-hover') }}
@@ -633,7 +631,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
             {busy() ? '正在提交…' : '提交或推送'}
           </Text>
-        </View>
+        </Pressable>
       }
     >
       <View style={{ paddingHorizontal: 0, paddingVertical: 0 }}>
@@ -1010,6 +1008,13 @@ function TreeSplitter(props: {
   const hovering = signal(false)
   let timer: number | undefined
   let startWidth = 0
+
+  effect(() => () => {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+  })
 
   const show = (): void => {
     if (timer !== undefined) clearTimeout(timer)

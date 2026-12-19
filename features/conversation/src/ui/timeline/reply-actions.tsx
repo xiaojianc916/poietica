@@ -1,6 +1,6 @@
-import { Button, Icon, IconButton } from '@poietica/design-system'
+import { Button, copyFeedback, Icon, IconButton } from '@poietica/design-system'
 import type { JSX } from 'nsh'
-import { Clipboard, effect, reduceMotion, signal, Text, token, View } from 'nsh'
+import { reduceMotion, signal, Text, token, View } from 'nsh'
 import { type ReplyPlan, usageLabel } from './reply-plan'
 
 const FORK = '从这一运行分叉'
@@ -99,29 +99,15 @@ function ReplyActionsRow(props: {
 }
 
 function CopyReplyButton(props: { readonly text: string; readonly turn: number }) {
-  const copied = signal(false)
+  const { copied, copy } = copyFeedback(COPY_MS)
   const hovering = signal(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  effect(() => () => {
-    if (timer !== undefined) clearTimeout(timer)
-  })
-  const copy = (): void => {
-    void Clipboard.writeText(props.text)
-      .then((result) => {
-        if (result === 'failed') return
-        copied.set(true)
-        if (timer !== undefined) clearTimeout(timer)
-        timer = setTimeout(() => copied.set(false), COPY_MS)
-      })
-      .catch(() => undefined)
-  }
   const ink = (): string => (hovering() || copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
   return (
     <IconButton
       testID={`reply-copy-${props.turn}`}
       label={copied() ? '已复制' : '复制回复'}
       class="size-7 rounded-md p-0"
-      onPress={copy}
+      onPress={() => copy(props.text)}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
       hoverStyle={{ backgroundColor: token('cp-hover') }}

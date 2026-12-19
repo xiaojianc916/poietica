@@ -20,6 +20,14 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
   const menuOpen = signal(false)
   const renaming = signal(false)
   const draft = signal('')
+  let renameTimer: ReturnType<typeof setTimeout> | undefined
+
+  effect(() => () => {
+    if (renameTimer !== undefined) {
+      clearTimeout(renameTimer)
+      renameTimer = undefined
+    }
+  })
 
   const beginRename = (): void => {
     if (props.onRename === undefined) return
@@ -134,7 +142,11 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
               icon="Pencil"
               label="重命名"
               onSelect={() => {
-                setTimeout(beginRename, 0)
+                if (renameTimer !== undefined) clearTimeout(renameTimer)
+                renameTimer = setTimeout(() => {
+                  renameTimer = undefined
+                  beginRename()
+                }, 0)
               }}
             />
           </If>

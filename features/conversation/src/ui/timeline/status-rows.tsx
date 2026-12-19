@@ -1,5 +1,5 @@
-import { Button, hairline, Icon, Pressable } from '@poietica/design-system'
-import { Clipboard, effect, type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
+import { Button, copyFeedback, hairline, Icon, Pressable } from '@poietica/design-system'
+import { type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
@@ -19,27 +19,6 @@ function formatTokens(value: number): string {
   if (value < 1_000) return String(value)
   if (value < 1_000_000) return `${scaled(value / 1_000)}K`
   return `${scaled(value / 1_000_000)}M`
-}
-
-function useCopied(): { readonly copied: () => boolean; readonly copy: (text: string) => void } {
-  const copied = signal(false)
-  let timer: number | undefined
-  effect(() => () => {
-    if (timer !== undefined) clearTimeout(timer)
-  })
-  return {
-    copied,
-    copy: (text: string) => {
-      void Clipboard.writeText(text)
-        .then((result) => {
-          if (result === 'failed') return
-          copied.set(true)
-          if (timer !== undefined) clearTimeout(timer)
-          timer = setTimeout(() => copied.set(false), COPY_MS) as unknown as number
-        })
-        .catch(() => undefined)
-    },
-  }
 }
 
 export interface CollapsibleStatusProps<R> {
@@ -227,7 +206,7 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
   const expandable = () => notes() !== null || caption() !== null
   const summary = () => (props.row.superseded === true ? undefined : props.row.summary)
   const noun = () => (props.row.handoff ? '交接文档' : '摘要')
-  const { copied, copy } = useCopied()
+  const { copied, copy } = copyFeedback(COPY_MS)
   const key = () => props.row.key.split(':').join('-')
   return (
     <StatusRowFrame
@@ -329,7 +308,7 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
     runs()
       .map((run) => `${requestsOf(run)}：${run.text}`)
       .join('\n\n')
-  const { copied, copy } = useCopied()
+  const { copied, copy } = copyFeedback(COPY_MS)
   const key = () => props.row.key.split(':').join('-')
   return (
     <StatusRowFrame
@@ -382,7 +361,7 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
 
 export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
   const hovering = signal(false)
-  const { copied, copy } = useCopied()
+  const { copied, copy } = copyFeedback(COPY_MS)
   const warning = () => props.row.level === 'warning'
   const verb = () => (warning() ? '提示' : '报错')
   const markColor = () => {

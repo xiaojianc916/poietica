@@ -1173,8 +1173,8 @@ function homeOf(data: AppData, pointer: () => { readonly x: number; readonly y: 
       controlsPending={() => data.draftControlsPending()}
       slashCommands={() => data.homeSlashCommands()}
       controlsOpenRequest={() => data.controlsOpenRequest()}
-      branch={() => data.branch()}
-      branches={() => data.branches()}
+      branch={() => data.gitFacts()?.status.branch ?? null}
+      branches={() => data.gitFacts()?.branches ?? []}
       skills={() => data.paletteSkills()}
       mcpServers={() => data.paletteMcp()}
       focusRequest={() => data.composerFocus()}

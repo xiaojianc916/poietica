@@ -174,21 +174,30 @@ function DefaultRow(props: {
   readonly nameOf: (role: string) => string
   readonly session: ModelRolesSession
 }) {
-  const role = props.role
-  if (role === null) return null
-  if (role.candidates.length === 0 && role.selector === null) {
-    return <SettingsRow label="默认模型" description="还没有可用的模型，先在「模型」页添加服务商" />
+  const role = (): ModelRoleView | null => props.role
+  const usable = (): boolean => {
+    const current = role()
+    return current !== null && (current.candidates.length > 0 || current.selector !== null)
   }
   return (
-    <SettingsRow label="默认模型" description="新对话使用的模型">
-      <SettingsSelect
-        testID="model-role-default"
-        value={role.selector ?? ''}
-        options={optionsOf(role, props.nameOf)}
-        accessibilityLabel="默认模型"
-        onChange={(value) => void props.session.setRole(role.role, value)}
-      />
-    </SettingsRow>
+    <If when={role() !== null}>
+      {() => (
+        <If
+          when={usable()}
+          else={<SettingsRow label="默认模型" description="还没有可用的模型，先在「模型」页添加服务商" />}
+        >
+          <SettingsRow label="默认模型" description="新对话使用的模型">
+            <SettingsSelect
+              testID="model-role-default"
+              value={role()?.selector ?? ''}
+              options={optionsOf(role() as ModelRoleView, props.nameOf)}
+              accessibilityLabel="默认模型"
+              onChange={(value) => void props.session.setRole((role() as ModelRoleView).role, value)}
+            />
+          </SettingsRow>
+        </If>
+      )}
+    </If>
   )
 }
 

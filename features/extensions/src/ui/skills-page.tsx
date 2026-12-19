@@ -4,6 +4,7 @@ import {
   AppMenuSeparator,
   Button,
   ConfirmDialog,
+  copyFeedback,
   hairline,
   Icon,
   Pressable,
@@ -13,7 +14,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system'
-import { Clipboard, effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh'
+import { effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh'
 import { type SkillDocumentView, skillDocumentOf } from './skill-document'
 
 export type { SkillDocumentFacts, SkillDocumentView } from './skill-document'
@@ -356,23 +357,7 @@ function SkillRow(props: {
   const hovered = signal(false)
   const focusedWithin = signal(false)
   const moreHovered = signal(false)
-  const copied = signal(false)
-  let copiedTimer: ReturnType<typeof setTimeout> | undefined
-
-  effect(() => () => {
-    if (copiedTimer !== undefined) clearTimeout(copiedTimer)
-  })
-
-  const copyPath = () => {
-    void Clipboard.writeText(props.skill.path).then(
-      () => {
-        copied.set(true)
-        if (copiedTimer !== undefined) clearTimeout(copiedTimer)
-        copiedTimer = setTimeout(() => copied.set(false), 2000)
-      },
-      () => undefined,
-    )
-  }
+  const { copied, copy: copyPath } = copyFeedback(2000)
 
   const revealMore = (): boolean => hovered() || focusedWithin()
 
@@ -482,7 +467,7 @@ function SkillRow(props: {
           </Pressable>
         }
       >
-        <AppMenuItem closeOnSelect={false} onSelect={copyPath}>
+        <AppMenuItem closeOnSelect={false} onSelect={() => copyPath(props.skill.path)}>
           <Icon name={copied() ? 'Check' : 'Copy'} color={token('muted-foreground')} size={14} />
           <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>
             {copied() ? '已复制' : '复制路径'}

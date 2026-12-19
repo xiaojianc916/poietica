@@ -737,7 +737,7 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
                     paddingHorizontal: 12,
                     fontSize: 12,
                     lineHeight: 16,
-                    fontFamily: 'Consolas, "SFMono-Regular", Menlo, monospace',
+                    fontFamily: token('font-mono'),
                     borderRadius: 999,
                     backgroundColor: accentSoft(),
                     color: token('foreground'),

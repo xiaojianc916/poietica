@@ -222,8 +222,6 @@ export class AppData {
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
   readonly postureIntent = signal<string | null>(null)
-  readonly branch = signal<string | null>(null)
-  readonly branches = signal<readonly string[]>([])
   readonly gitFacts = signal<StatusGitData | null>(null)
   readonly gitBusy = signal(false)
   readonly turnChanges = signal<readonly TurnChangesView[]>([])
@@ -242,8 +240,8 @@ export class AppData {
   #startedAt = Date.now()
   #threadsLoaded = false
   #startupLogged = false
-  #branchSeq = 0
   #gitSeq = 0
+  #threadsSeq = 0
   #turnChangesSeq = 0
   #watchedWorkspaceId: string | null = null
   #draftControlsSeq = 0
@@ -282,11 +280,14 @@ export class AppData {
           void this.refreshGitFacts()
         }
       }),
-      this.core.on('threads.updated', () => void this.refreshThreads()),
+      this.core.on('threads.updated', (params) => this.#applyThreadUpdate(params as ThreadRow)),
       this.core.on('threads.removed', (params) => {
         const removed = params as { threadId?: string }
-        if (removed.threadId !== undefined) this.side.forget(removed.threadId)
-        if (removed.threadId !== undefined && removed.threadId === this.activeThreadId()) this.closeThread()
+        if (removed.threadId !== undefined) {
+          this.side.forget(removed.threadId)
+          this.#forgetThreadUi(removed.threadId)
+          if (removed.threadId === this.activeThreadId()) void this.closeThread()
+        }
         void this.refreshThreads()
       }),
       this.core.on('workspaces.changed', () => void this.refreshWorkspaces()),
@@ -414,32 +415,6 @@ export class AppData {
     }
   }
 
-  async refreshBranch(): Promise<void> {
-    const seq = ++this.#branchSeq
-    const workspace = this.currentWorkspace()
-    if (workspace === null) {
-      this.branch.set(null)
-      this.branches.set([])
-      return
-    }
-    try {
-      const [status, listing] = await Promise.all([
-        this.core.request<{ isRepo: boolean; branch: string | null }>('git.status', { workspaceId: workspace.id }),
-        this.core.request<{ current: string | null; branches: readonly { name: string }[] }>('git.branches', {
-          workspaceId: workspace.id,
-        }),
-      ])
-      if (seq !== this.#branchSeq || this.currentWorkspace()?.id !== workspace.id) return
-      this.branch.set(status.isRepo ? status.branch : null)
-      this.branches.set(status.isRepo ? listing.branches.map((branch) => branch.name) : [])
-    } catch (error) {
-      if (seq !== this.#branchSeq) return
-      this.branch.set(null)
-      this.branches.set([])
-      logger.warn('git status read failed', { error: stringify(error) })
-    }
-  }
-
   async refreshGitFacts(): Promise<void> {
     const seq = ++this.#gitSeq
     const workspace = this.currentWorkspace()
@@ -522,12 +497,10 @@ export class AppData {
   }
 
   switchGitBranch = async (branch: string): Promise<boolean> => {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return false
+    if (this.currentWorkspace() === null) return false
     this.gitBusy.set(true)
     try {
-      await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
-      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      await this.#requestSwitchBranch(branch)
       return true
     } catch (error) {
       this.notify(`切换分支失败：${stringify(error)}`, 'error')
@@ -538,12 +511,10 @@ export class AppData {
   }
 
   createGitBranch = async (branch: string): Promise<boolean> => {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return false
+    if (this.currentWorkspace() === null) return false
     this.gitBusy.set(true)
     try {
-      await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
-      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      await this.#requestCreateBranch(branch)
       return true
     } catch (error) {
       this.notify(`新建分支失败：${stringify(error)}`, 'error')
@@ -553,6 +524,20 @@ export class AppData {
     }
   }
 
+  async #requestSwitchBranch(branch: string): Promise<void> {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
+    await this.refreshGitFacts()
+  }
+
+  async #requestCreateBranch(branch: string): Promise<void> {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return
+    await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
+    await this.refreshGitFacts()
+  }
+
   commitGit = async (message: string, stageAll: boolean, push: boolean): Promise<void> => {
     const workspace = this.currentWorkspace()
     if (workspace === null) return
@@ -560,7 +545,7 @@ export class AppData {
     try {
       await this.core.request('git.commit', { workspaceId: workspace.id, message, stageAll })
       if (push) await this.core.request('git.push', { workspaceId: workspace.id })
-      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      await this.refreshGitFacts()
     } catch (error) {
       this.notify(`提交失败：${stringify(error)}`, 'error')
     } finally {
@@ -574,7 +559,7 @@ export class AppData {
     this.gitBusy.set(true)
     try {
       await this.core.request('git.push', { workspaceId: workspace.id })
-      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      await this.refreshGitFacts()
     } catch (error) {
       this.notify(`推送失败：${stringify(error)}`, 'error')
     } finally {
@@ -657,22 +642,16 @@ export class AppData {
   }
 
   async switchBranch(branch: string): Promise<void> {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return
     try {
-      await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
-      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      await this.#requestSwitchBranch(branch)
     } catch (error) {
       this.error.set(`切换分支失败：${stringify(error)}`)
     }
   }
 
   async createBranch(branch: string): Promise<void> {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return
     try {
-      await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
-      await Promise.all([this.refreshBranch(), this.refreshGitFacts()])
+      await this.#requestCreateBranch(branch)
     } catch (error) {
       this.error.set(`新建分支失败：${stringify(error)}`)
     }
@@ -718,9 +697,32 @@ export class AppData {
     }
   }
 
+  #applyThreadUpdate(thread: ThreadRow): void {
+    const held = this.threads()
+    const at = held.findIndex((row) => row.id === thread.id)
+    if (at === -1) {
+      this.threads.set([thread, ...held])
+      return
+    }
+    const previous = held[at]
+    if (previous === undefined) return
+    const finished =
+      thread.id !== this.activeThreadId() &&
+      (previous.state === 'running' || previous.state === 'awaiting') &&
+      thread.state === 'idle'
+    const next = held.slice()
+    next[at] = thread
+    this.threads.set(next)
+    if (finished) this.doneUnread.update((set) => new Set([...set, thread.id]))
+    const titling = this.titlingThreadId()
+    if (titling === thread.id && thread.title !== this.#titlingBaseTitle) this.endTitling()
+  }
+
   async refreshThreads(): Promise<void> {
+    const seq = ++this.#threadsSeq
     try {
       const result = await this.core.request<{ threads: ThreadRow[] }>('threads.list', { includeArchived: true })
+      if (seq !== this.#threadsSeq) return
       const before = new Map(this.threads().map((thread) => [thread.id, thread.state]))
       const finished = result.threads
         .filter((thread) => {
@@ -736,7 +738,15 @@ export class AppData {
       for (const id of [...this.#dockByThread.keys()]) {
         if (!alive.has(id)) this.#dockByThread.delete(id)
       }
-      if (finished.length > 0) this.doneUnread.update((held) => new Set([...held, ...finished]))
+      const subagents = this.subagentTabs()
+      const keptSubagents = new Map([...subagents].filter(([id]) => alive.has(id)))
+      if (keptSubagents.size !== subagents.size) this.subagentTabs.set(keptSubagents)
+      this.doneUnread.update((held) => {
+        const next = new Set([...held].filter((id) => alive.has(id)))
+        for (const id of finished) next.add(id)
+        if (next.size === held.size && [...next].every((id) => held.has(id))) return held
+        return next
+      })
       const titling = this.titlingThreadId()
       if (titling !== null) {
         const titled = result.threads.find((thread) => thread.id === titling)
@@ -745,7 +755,7 @@ export class AppData {
       this.error.set(null)
       this.#logStartupReady()
     } catch (error) {
-      this.error.set(`threads: ${stringify(error)}`)
+      if (seq === this.#threadsSeq) this.error.set(`threads: ${stringify(error)}`)
     }
   }
 
@@ -764,7 +774,6 @@ export class AppData {
     try {
       const result = await this.core.request<{ workspaces: WorkspaceRow[] }>('workspaces.list')
       this.workspaces.set(result.workspaces)
-      void this.refreshBranch()
       this.#reconcileGit()
       void this.refreshCommandCatalog()
     } catch (error) {
@@ -1191,14 +1200,18 @@ export class AppData {
     return this.workspaces()[0] ?? null
   }
 
-  selectWorkspace = (workspaceId: string): void => {
+  #applyWorkspace(workspaceId: string): void {
     this.activeWorkspaceId.set(workspaceId)
     this.review()?.setWorkspace(workspaceId)
     this.files()?.setWorkspace(workspaceId)
-    void this.refreshBranch()
-    this.#reconcileGit()
     void this.refreshPaletteToolkit()
     void this.refreshCommandCatalog()
+  }
+
+  selectWorkspace = (workspaceId: string): void => {
+    if (this.activeWorkspaceId() === workspaceId) return
+    this.#applyWorkspace(workspaceId)
+    this.#reconcileGit()
   }
 
   openAddWorkspace = (): void => this.addWorkspaceOpen.set(true)
@@ -1257,7 +1270,7 @@ export class AppData {
       select: (workspaceId) => this.selectWorkspace(workspaceId),
       clearSelection: () => {
         this.activeWorkspaceId.set(null)
-        void this.refreshBranch()
+        this.#reconcileGit()
         void this.refreshPaletteToolkit()
         void this.refreshCommandCatalog()
       },
@@ -1946,6 +1959,44 @@ export class AppData {
     }
   }
 
+  #forgetThreadUi(threadId: string): void {
+    const prefix = `${threadId}#`
+    for (const [key, session] of this.#subagentSessions) {
+      if (!key.startsWith(prefix)) continue
+      session.dispose()
+      this.#subagentSessions.delete(key)
+    }
+    const tabs = this.subagentTabs()
+    if (tabs.has(threadId)) {
+      const next = new Map(tabs)
+      next.delete(threadId)
+      this.subagentTabs.set(next)
+    }
+    const drafts = this.#drafts()
+    if (drafts.has(threadId)) {
+      const next = new Map(drafts)
+      next.delete(threadId)
+      this.#drafts.set(next)
+      void this.core
+        .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
+        .catch((error: unknown) => logger.warn('draft delete failed', { error: stringify(error) }))
+    }
+    const attachments = this.draftAttachments()
+    if (attachments.has(threadId)) {
+      const next = new Map(attachments)
+      next.delete(threadId)
+      this.draftAttachments.set(next)
+      this.#persistAttachments(next)
+      this.#scheduleDraftRefs()
+    }
+    const unread = this.doneUnread()
+    if (unread.has(threadId)) {
+      const next = new Set(unread)
+      next.delete(threadId)
+      this.doneUnread.set(next)
+    }
+  }
+
   #syncSubagentPanes(threadId: string | null): void {
     const tabs = this.subagentTabsOf(threadId)
     const paneIds = tabs.map((tab): SubagentPaneId => `subagent:${tab.agentId}`)
@@ -1976,7 +2027,9 @@ export class AppData {
     this.#restoreDock(threadId)
     this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
-    if (thread !== undefined) this.activeWorkspaceId.set(thread.workspaceId)
+    if (thread !== undefined && this.activeWorkspaceId() !== thread.workspaceId) {
+      this.#applyWorkspace(thread.workspaceId)
+    }
     const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf)
     this.session.set(session)
     this.turnChanges.set([])

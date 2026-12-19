@@ -14,7 +14,6 @@ const MODES: readonly { readonly value: ViewMode; readonly label: string }[] = [
   { value: 'source', label: 'Source' },
 ]
 
-const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 const FACT_LABEL_WIDTH = 62
 
 export function SkillDocumentPane(props: SkillDocumentPaneProps) {
@@ -173,7 +172,7 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
         <Text style={factValueStyle()}>{facts()?.description ?? '没有提供说明。'}</Text>
       </FactRow>
       <FactRow label="调用">
-        <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 17.25, color: token('foreground') }}>
+        <Text style={{ fontFamily: token('font-mono'), fontSize: 11, lineHeight: 17.25, color: token('foreground') }}>
           {`/skill:${facts()?.name ?? ''}`}
         </Text>
       </FactRow>
@@ -182,7 +181,7 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
       </FactRow>
       {facts()?.type === undefined ? null : (
         <FactRow label="类型">
-          <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 17.25, color: token('foreground') }}>
+          <Text style={{ fontFamily: token('font-mono'), fontSize: 11, lineHeight: 17.25, color: token('foreground') }}>
             {facts()?.type ?? ''}
           </Text>
         </FactRow>
@@ -304,7 +303,7 @@ function SourceView(props: { readonly markdown: () => string }) {
         <Text
           testID="skill-document-gutter"
           style={{
-            fontFamily: MONO,
+            fontFamily: token('font-mono'),
             fontSize: 11.5,
             lineHeight: 18.975,
             textAlign: 'right',
@@ -319,7 +318,7 @@ function SourceView(props: { readonly markdown: () => string }) {
         <Text
           testID="skill-document-source"
           style={{
-            fontFamily: MONO,
+            fontFamily: token('font-mono'),
             fontSize: 11.5,
             lineHeight: 18.975,
             color: token('foreground'),

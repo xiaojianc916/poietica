@@ -136,7 +136,15 @@ function GrantRow(props: { grant: PolicyGrantView; divided: boolean; busy: boole
         />
       ) : null}
       <View style={{ flexShrink: 1, gap: 2 }}>
-        <Text style={{ fontFamily: MONO, fontSize: 12, lineHeight: 16, numberOfLines: 1, color: token('foreground') }}>
+        <Text
+          style={{
+            fontFamily: token('font-mono'),
+            fontSize: 12,
+            lineHeight: 16,
+            numberOfLines: 1,
+            color: token('foreground'),
+          }}
+        >
           {props.grant.toolName}
         </Text>
         <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
@@ -202,8 +210,6 @@ function Banner(props: { readonly text: string; readonly tone: 'error' | 'succes
     </Toast>
   )
 }
-
-const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 
 function expiryOf(at: number): string {
   const date = new Date(at)

@@ -47,6 +47,15 @@ export interface TreeDirView {
   readonly truncated: boolean
 }
 
+interface TreeCache {
+  readonly dirs: ReadonlyMap<string, TreeDirView>
+  readonly query: string
+  readonly search: TreeSearchState
+  readonly items: TreeItem[]
+  readonly folders: ReadonlySet<string>
+  readonly dimmed: ReadonlySet<string>
+}
+
 const SEARCH_DEBOUNCE_MS = 150
 
 export class FilesSession {
@@ -77,6 +86,7 @@ export class FilesSession {
   #searchTimer: ReturnType<typeof setTimeout> | undefined
   #searchSerial = 0
   #tabSerial = 0
+  #treeCache: TreeCache | null = null
 
   constructor(core: FilesCore, workspaceId: string) {
     this.#core = core
@@ -88,7 +98,7 @@ export class FilesSession {
   async start(): Promise<void> {
     await Promise.resolve()
     if (this.#closed) return
-    await Promise.all([this.loadDir(''), this.open('')])
+    await this.open('')
   }
 
   async loadDir(path: string, force = false): Promise<void> {
@@ -116,7 +126,7 @@ export class FilesSession {
       if (this.#staleDir(path, seq) || epoch !== this.#epoch) return
       this.#applyDirFailure(path, error)
     } finally {
-      this.#loading.delete(path)
+      if (this.#dirSeq.get(path) === seq) this.#loading.delete(path)
     }
   }
 
@@ -169,41 +179,29 @@ export class FilesSession {
     return this.expanded()
   }
 
-  treeItems(): TreeItem[] {
-    if (this.query().trim() !== '') {
-      const state = this.search()
-      return state.phase === 'ready' ? pathTreeItems(state.hits) : []
-    }
+  #treeView(): TreeCache {
     const dirs = this.dirs()
-    const build = (path: string): TreeItem[] => {
-      const state = dirs.get(path)
-      if (state === undefined || state.phase !== 'ready') return []
-      return state.entries.map((entry) =>
-        entry.kind === 'directory'
-          ? { id: entry.path, label: entry.name, children: build(entry.path), expandable: true }
-          : { id: entry.path, label: entry.name },
-      )
-    }
-    return build('')
+    const query = this.query()
+    const search = this.search()
+    const held = this.#treeCache
+    if (held !== null && held.dirs === dirs && held.query === query && held.search === search) return held
+    const dimmed = collectDimmed(dirs)
+    const tree = query.trim() !== '' ? queryTree(search) : dirTree(dirs)
+    const next = { dirs, query, search, items: tree.items, folders: tree.folders, dimmed }
+    this.#treeCache = next
+    return next
+  }
+
+  treeItems(): TreeItem[] {
+    return this.#treeView().items
   }
 
   isDimmed(id: string): boolean {
-    for (const dir of this.dirs().values()) {
-      const entry = dir.entries.find((held) => held.path === id)
-      if (entry !== undefined) return entry.ignored
-    }
-    return false
+    return this.#treeView().dimmed.has(id)
   }
 
   isTreeFolder(id: string): boolean {
-    const stack = [...this.treeItems()]
-    while (stack.length > 0) {
-      const item = stack.pop()
-      if (item === undefined) continue
-      if (item.id === id) return item.children !== undefined || item.expandable === true
-      for (const child of item.children ?? []) stack.push(child)
-    }
-    return false
+    return this.#treeView().folders.has(id)
   }
 
   rootPhase(): TreeDirView['phase'] | 'idle' {
@@ -273,6 +271,7 @@ export class FilesSession {
     this.#closed = true
     clearTimeout(this.#searchTimer)
     this.#searchSerial += 1
+    this.#treeCache = null
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
@@ -294,8 +293,10 @@ export class FilesSession {
     if (affected(current)) void this.refreshCurrent()
     const stale =
       paths === null || paths === undefined
-        ? [...this.dirs().keys()]
-        : [...new Set(paths.flatMap((path) => [parentDirectory(path), path]))].filter((dir) => this.dirs().has(dir))
+        ? [...this.dirs().keys()].filter((dir) => dir !== current)
+        : [...new Set(paths.flatMap((path) => [parentDirectory(path), path]))].filter(
+            (dir) => dir !== current && this.dirs().has(dir),
+          )
     for (const dir of stale) void this.loadDir(dir, true)
     if (this.query().trim() !== '') this.#scheduleSearch()
   }
@@ -312,6 +313,9 @@ export class FilesSession {
       if (this.#closed || epoch !== this.#epoch || path !== this.path()) return
       this.entries.set(result.entries)
       this.truncated.set(result.truncated)
+      if (this.dirs().has(path)) {
+        this.#setDir(path, { phase: 'ready', entries: result.entries, truncated: result.truncated })
+      }
       this.error.set(null)
     } catch (error) {
       if (!this.#closed && epoch === this.#epoch) this.error.set(messageOf(error))
@@ -342,7 +346,8 @@ export class FilesSession {
     this.revealTarget.set(null)
     this.tabs.set([])
     this.activeTabId.set(null)
-    void Promise.all([this.loadDir(''), this.open('')])
+    this.#treeCache = null
+    void this.open('')
   }
 
   activeTab(): FileTabView | null {
@@ -443,10 +448,11 @@ export class FilesSession {
       this.path.set(result.path)
       this.entries.set(result.entries)
       this.truncated.set(result.truncated)
+      this.#setDir(path, { phase: 'ready', entries: result.entries, truncated: result.truncated })
       this.error.set(null)
     } catch (error) {
       if (this.#closed || epoch !== this.#epoch) return
-      this.error.set(messageOf(error))
+      this.#applyDirFailure(path, error)
     }
   }
 
@@ -542,6 +548,46 @@ export class FilesSession {
       this.search.set({ phase: 'failed' })
     }
   }
+}
+
+function collectDimmed(dirs: ReadonlyMap<string, TreeDirView>): ReadonlySet<string> {
+  const dimmed = new Set<string>()
+  for (const dir of dirs.values()) {
+    for (const entry of dir.entries) {
+      if (entry.ignored) dimmed.add(entry.path)
+    }
+  }
+  return dimmed
+}
+
+function queryTree(search: TreeSearchState): { readonly items: TreeItem[]; readonly folders: ReadonlySet<string> } {
+  const items = search.phase === 'ready' ? pathTreeItems(search.hits) : []
+  const folders = new Set<string>()
+  const stack = [...items]
+  while (stack.length > 0) {
+    const item = stack.pop()
+    if (item === undefined) continue
+    if (item.children !== undefined || item.expandable === true) folders.add(item.id)
+    for (const child of item.children ?? []) stack.push(child)
+  }
+  return { items, folders }
+}
+
+function dirTree(dirs: ReadonlyMap<string, TreeDirView>): {
+  readonly items: TreeItem[]
+  readonly folders: ReadonlySet<string>
+} {
+  const folders = new Set<string>()
+  const build = (path: string): TreeItem[] => {
+    const state = dirs.get(path)
+    if (state === undefined || state.phase !== 'ready') return []
+    return state.entries.map((entry) => {
+      if (entry.kind !== 'directory') return { id: entry.path, label: entry.name }
+      folders.add(entry.path)
+      return { id: entry.path, label: entry.name, children: build(entry.path), expandable: true }
+    })
+  }
+  return { items: build(''), folders }
 }
 
 function ancestorsOf(path: string): string[] {

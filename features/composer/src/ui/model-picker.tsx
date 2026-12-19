@@ -191,25 +191,26 @@ function Rail(props: {
   readonly level: SessionConfigControl
   readonly onSelect: (controlId: string, value: string) => void
 }) {
-  const count = props.level.choices.length
-  const at = Math.max(
-    0,
-    props.level.choices.findIndex((choice) => choice.value === props.level.current),
-  )
+  const count = (): number => props.level.choices.length
+  const at = (): number =>
+    Math.max(
+      0,
+      props.level.choices.findIndex((choice) => choice.value === props.level.current),
+    )
   const pick = (position: number) => {
     const next = props.level.choices[position]
     if (next === undefined || next.value === props.level.current) return
     props.onSelect(props.level.id, next.value)
   }
   const selectAt = (x: number) => {
-    pick(levelAt(x, count))
+    pick(levelAt(x, count()))
   }
 
   return (
     <View
       testID="composer-model-rail"
       accessibilityLabel={props.level.label}
-      accessibilityValue={{ min: 0, max: count - 1, now: at }}
+      accessibilityValue={{ min: 0, max: count() - 1, now: at() }}
       onMouseMove={(event) => {
         if (event.pressedButton === 'left') selectAt(event.position.x)
       }}
@@ -229,7 +230,7 @@ function Rail(props: {
           top: 0,
           bottom: 0,
           /* 填充延到滑块右缘，避免窄盒圆角被压小后在滑块左侧露出蓝边。 */
-          width: stopOffset(at, count) + THUMB / 2,
+          width: stopOffset(at(), count()) + THUMB / 2,
           borderRadius: 999,
           backgroundColor: token('cp-model-rail-fill'),
           transitionProperty: 'all',
@@ -244,14 +245,14 @@ function Rail(props: {
             style={{
               position: 'absolute',
               top: '50%',
-              left: stopOffset(index(), count),
+              left: stopOffset(index(), count()),
               width: DOT,
               height: DOT,
               marginLeft: -DOT / 2,
               marginTop: -DOT / 2,
               borderRadius: 999,
               pointerEvents: 'none',
-              backgroundColor: index() <= at ? token('model-rail-dot-on') : token('model-rail-dot-off'),
+              backgroundColor: index() <= at() ? token('model-rail-dot-on') : token('model-rail-dot-off'),
             }}
           />
         )}
@@ -262,7 +263,7 @@ function Rail(props: {
         style={{
           position: 'absolute',
           top: '50%',
-          left: stopOffset(at, count),
+          left: stopOffset(at(), count()),
           width: THUMB,
           height: THUMB,
           marginLeft: -THUMB / 2,

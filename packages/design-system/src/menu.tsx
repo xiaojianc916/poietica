@@ -1,6 +1,6 @@
 import type { JSX, StyleProp, ViewStyle } from 'nsh'
 import { token } from 'nsh'
-import { Menu as BaseMenu, MenuItem, MenuSeparator } from 'nsh/base'
+import { ContextMenu as BaseContextMenu, Menu as BaseMenu, MenuItem, MenuSeparator } from 'nsh/base'
 import { cn } from './cn'
 
 export interface AppMenuProps {
@@ -97,5 +97,44 @@ export function AppMenuSeparator(props: { style?: StyleProp<ViewStyle> }) {
     <MenuSeparator
       style={[{ height: 0.5, backgroundColor: token('menu-border'), marginTop: 4, marginBottom: 6 }, props.style]}
     />
+  )
+}
+
+export interface AppContextMenuProps {
+  trigger: JSX.Element
+  children?: JSX.Element
+  open?: boolean | null
+  onOpenChange?: (event: { open: boolean; reason: string }) => void
+  offset?: number
+  closeOnPressOutside?: boolean
+  popupClass?: string
+  popupStyle?: StyleProp<ViewStyle>
+  testID?: string
+}
+
+export function AppContextMenu(props: AppContextMenuProps) {
+  return (
+    <BaseContextMenu
+      trigger={props.trigger}
+      open={props.open}
+      onOpenChange={(event) => props.onOpenChange?.(event)}
+      offset={props.offset ?? 2}
+      closeOnPressOutside={props.closeOnPressOutside}
+      testID={props.testID}
+      popupClass={cn('shadow-md dark:shadow-md-dark', props.popupClass)}
+      popupStyle={[
+        {
+          padding: 4,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: token('menu-border'),
+          backgroundColor: token('menu'),
+          minWidth: 168,
+        },
+        props.popupStyle,
+      ]}
+    >
+      {props.children}
+    </BaseContextMenu>
   )
 }

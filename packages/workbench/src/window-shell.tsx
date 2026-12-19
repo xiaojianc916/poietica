@@ -325,6 +325,13 @@ function Splitter(props: {
   let timer: number | undefined
   let startWidth = 0
 
+  effect(() => () => {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+  })
+
   const show = (): void => {
     if (timer !== undefined) clearTimeout(timer)
     timer = setTimeout(() => hovering.set(true), SPLITTER_HOVER_DELAY)

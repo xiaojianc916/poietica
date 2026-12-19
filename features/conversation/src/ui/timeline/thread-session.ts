@@ -141,6 +141,9 @@ export class ThreadSession {
   #closed = false
   #client = 0
   #commandSeq = 0
+  #subscribeSeq = 0
+  #eventQueue: Promise<void> = Promise.resolve()
+  #resubscribing: Promise<void> | null = null
   #lastCommand = ''
   #goalArmed = false
   readonly #core: CoreLink
@@ -415,6 +418,9 @@ export class ThreadSession {
     this.#closed = true
     this.#earlier = null
     this.revealing.set(null)
+    this.#sentAttachments.clear()
+    this.#turnAttachments.clear()
+    this.#eventQueue = Promise.resolve()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     if (this.#epoch > 0) {
       void this.#core
@@ -495,11 +501,16 @@ export class ThreadSession {
   #listen(): void {
     const core = this.#core
     this.#unsubscribes.push(
-      core.on('timeline.events', (params) => void this.#onEvents(params as EventBatch)),
+      core.on('timeline.events', (params) => {
+        const batch = params as EventBatch
+        if (batch.threadId !== this.threadId || batch.agentId !== this.agentId) return
+        this.#enqueue(() => this.#onEvents(batch))
+      }),
       core.on('timeline.reset', (params) => {
-        const reset = params as { threadId?: string }
+        const reset = params as { threadId?: string; agentId?: string }
         if (reset.threadId !== undefined && reset.threadId !== this.threadId) return
-        void this.#resubscribe()
+        if (reset.agentId !== undefined && reset.agentId !== this.agentId) return
+        this.#enqueue(() => this.#resubscribe())
       }),
       core.on('submissions.changed', (params) => {
         const changed = params as SubmissionChanged
@@ -546,22 +557,45 @@ export class ThreadSession {
     )
   }
 
-  async #resubscribe(): Promise<void> {
-    if (this.#closed || !this.#started) return
-    this.#epoch = 0
-    await this.#subscribe()
-    if (this.agentId === 'main') {
+  #enqueue(work: () => Promise<void>): void {
+    this.#eventQueue = this.#eventQueue
+      .then(() => (this.#closed ? undefined : work()))
+      .catch((error: unknown) => {
+        this.#log.warn('timeline event handling failed', { threadId: this.threadId, error: messageOf(error) })
+      })
+  }
+
+  #resubscribe(): Promise<void> {
+    if (this.#closed || !this.#started) return Promise.resolve()
+    if (this.#resubscribing !== null) return this.#resubscribing
+    let tracked: Promise<void>
+    const run = (async (): Promise<void> => {
+      this.#epoch = 0
+      await this.#subscribe()
+      if (this.#closed || this.agentId !== 'main') return
       void this.#refreshControls()
       void this.#refreshCommands()
-    }
+    })()
+    tracked = run.finally(() => {
+      if (this.#resubscribing === tracked) this.#resubscribing = null
+    })
+    this.#resubscribing = tracked
+    return tracked
   }
 
   async #subscribe(): Promise<void> {
+    const seq = ++this.#subscribeSeq
     const snapshot = await this.#core.request<Snapshot>('timeline.subscribe', {
       threadId: this.threadId,
       agentId: this.agentId,
     })
-    if (this.#closed) return
+    if (this.#closed) {
+      void this.#core
+        .request('timeline.unsubscribe', { threadId: this.threadId, agentId: this.agentId })
+        .catch(() => undefined)
+      return
+    }
+    if (seq !== this.#subscribeSeq) return
     this.#epoch = snapshot.epoch
     this.#seq = snapshot.seq
     const state = stateFromPage(snapshot.page)
@@ -579,7 +613,7 @@ export class ThreadSession {
   }
 
   async #onEvents(batch: EventBatch): Promise<void> {
-    if (this.#closed || batch.threadId !== this.threadId) return
+    if (this.#closed || batch.threadId !== this.threadId || batch.agentId !== this.agentId) return
     if (batch.epoch !== this.#epoch) {
       await this.#resubscribe()
       return
@@ -686,37 +720,41 @@ export class ThreadSession {
   }
 
   async #fetchTurnAttachments(ids: readonly string[]): Promise<SubmittedAttachment[]> {
-    const attachments: SubmittedAttachment[] = []
-    for (const attachmentId of ids) {
-      try {
-        const metadata = await this.#core.request<SubmittedAttachment & { readonly sha256?: string }>(
-          'attachments.get',
-          { attachmentId },
-        )
-        const previewData = await this.#previewReader?.(metadata)
-        attachments.push(previewData === undefined ? metadata : { ...metadata, previewData })
-      } catch (error) {
-        this.#log.warn('attachment metadata load failed', {
-          threadId: this.threadId,
-          attachmentId,
-          error: messageOf(error),
-        })
-      }
-    }
-    return attachments
+    const loaded = await Promise.all(
+      ids.map(async (attachmentId): Promise<SubmittedAttachment | undefined> => {
+        try {
+          const metadata = await this.#core.request<SubmittedAttachment & { readonly sha256?: string }>(
+            'attachments.get',
+            { attachmentId },
+          )
+          const previewData = await this.#previewReader?.(metadata)
+          return previewData === undefined ? metadata : { ...metadata, previewData }
+        } catch (error) {
+          this.#log.warn('attachment metadata load failed', {
+            threadId: this.threadId,
+            attachmentId,
+            error: messageOf(error),
+          })
+          return undefined
+        }
+      }),
+    )
+    return loaded.filter((attachment): attachment is SubmittedAttachment => attachment !== undefined)
   }
 
   async #loadPageAttachments(page: PageJSON): Promise<void> {
     const wanted = this.#pendingAttachmentTurns(page)
+    if (wanted.length === 0) return
     let changed = false
-    for (const turn of wanted) {
-      const attachments = await this.#fetchTurnAttachments(turn.ids)
-      if (this.#closed) return
-      if (attachments.length === 0) continue
-      this.#turnAttachments.set(turn.turnId, attachments)
-      changed = true
-    }
-    if (changed) this.#recompute()
+    await Promise.all(
+      wanted.map(async (turn) => {
+        const attachments = await this.#fetchTurnAttachments(turn.ids)
+        if (this.#closed || attachments.length === 0) return
+        this.#turnAttachments.set(turn.turnId, attachments)
+        changed = true
+      }),
+    )
+    if (changed && !this.#closed) this.#recompute()
   }
 
   #recompute(): void {

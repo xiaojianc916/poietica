@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, TextField } from '@poietica/design-system'
-import { signal, Text, token, View } from 'nsh'
+import { Scroll, signal, Text, token, View } from 'nsh'
 
 export interface WorkspaceOption {
   readonly id: string
@@ -189,7 +189,7 @@ export function BranchPicker(props: BranchPickerProps) {
     return props.branches.filter((name) => name.toLowerCase().includes(needle))
   }
   const creatable = () => draft().length > 0 && !props.branches.includes(draft())
-  const label =
+  const label = (): string =>
     props.branch ?? (props.detachedAt === null || props.detachedAt === undefined ? '' : `分离于 ${props.detachedAt}`)
 
   return (
@@ -221,7 +221,7 @@ export function BranchPicker(props: BranchPickerProps) {
         >
           <Icon name="GitBranch" color={token('cp-ink-muted')} />
           <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('cp-ink') }}>
-            {label}
+            {label()}
           </Text>
         </Pressable>
       }
@@ -294,7 +294,7 @@ function BranchBody(props: {
         />
       </View>
 
-      <View style={{ maxHeight: 168, overflow: 'hidden' }}>
+      <Scroll style={{ maxHeight: 168 }}>
         <Each of={props.matches()} key={(name) => name}>
           {(name) => (
             <AppMenuItem
@@ -328,7 +328,7 @@ function BranchBody(props: {
             没有匹配的分支。
           </Text>
         ) : null}
-      </View>
+      </Scroll>
 
       <AppMenuSeparator />
       <AppMenuItem

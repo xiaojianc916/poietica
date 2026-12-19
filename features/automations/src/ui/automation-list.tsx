@@ -203,7 +203,7 @@ function TaskCard(props: {
     (props.automation.schedule.cron !== null ||
       props.automation.schedule.at !== null ||
       (props.automation.schedule.rule ?? null) !== null)
-  const dispatchNote = dispatchNoteOf(props.automation)
+  const dispatchNote = (): string | null => dispatchNoteOf(props.automation)
   return (
     <View
       testID={`automation-${props.automation.id}`}
@@ -257,8 +257,10 @@ function TaskCard(props: {
           {props.automation.issue}
         </Text>
       )}
-      {dispatchNote === null ? null : (
-        <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: token('destructive') }}>{dispatchNote}</Text>
+      {dispatchNote() === null ? null : (
+        <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16, color: token('destructive') }}>
+          {dispatchNote() ?? ''}
+        </Text>
       )}
 
       <View style={{ flex: 1, minHeight: 0 }} />

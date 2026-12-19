@@ -10,7 +10,6 @@ import {
   type TurnChangesView,
 } from './turn-changes-model'
 
-const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 const PROSE_SIZE = 14
 const AUX_SIZE = 13
 const CAPTION_SIZE = 11
@@ -87,10 +86,24 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
             {fileCountLabel(view().fileCount)}
           </Text>
           <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontFamily: MONO, fontSize: PROSE_SIZE, lineHeight: 17.5, color: statColor('added') }}>
+            <Text
+              style={{
+                fontFamily: token('font-mono'),
+                fontSize: PROSE_SIZE,
+                lineHeight: 17.5,
+                color: statColor('added'),
+              }}
+            >
               {addedLabel(view().added)}
             </Text>
-            <Text style={{ fontFamily: MONO, fontSize: PROSE_SIZE, lineHeight: 17.5, color: statColor('removed') }}>
+            <Text
+              style={{
+                fontFamily: token('font-mono'),
+                fontSize: PROSE_SIZE,
+                lineHeight: 17.5,
+                color: statColor('removed'),
+              }}
+            >
               {removedLabel(view().removed)}
             </Text>
           </View>
@@ -220,12 +233,26 @@ function TurnChangesFileRow(props: {
       </View>
       <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {file().added > 0 ? (
-          <Text style={{ fontFamily: MONO, fontSize: AUX_SIZE, lineHeight: 17, color: token('cp-diff-added-text') }}>
+          <Text
+            style={{
+              fontFamily: token('font-mono'),
+              fontSize: AUX_SIZE,
+              lineHeight: 17,
+              color: token('cp-diff-added-text'),
+            }}
+          >
             {addedLabel(file().added)}
           </Text>
         ) : null}
         {file().removed > 0 ? (
-          <Text style={{ fontFamily: MONO, fontSize: AUX_SIZE, lineHeight: 17, color: token('cp-diff-removed-text') }}>
+          <Text
+            style={{
+              fontFamily: token('font-mono'),
+              fontSize: AUX_SIZE,
+              lineHeight: 17,
+              color: token('cp-diff-removed-text'),
+            }}
+          >
             {removedLabel(file().removed)}
           </Text>
         ) : null}

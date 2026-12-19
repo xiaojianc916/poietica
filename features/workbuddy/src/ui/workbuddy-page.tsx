@@ -1,6 +1,8 @@
 import {
+  AppDialog,
   Button,
   ConfirmDialog,
+  copyFeedback,
   Hint,
   hairline,
   Icon,
@@ -13,7 +15,7 @@ import {
   Spinner,
   ToggleRow,
 } from '@poietica/design-system'
-import { Clipboard, effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
+import { effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 
 export interface WorkBuddyAccountView {
   readonly id: string
@@ -395,8 +397,8 @@ function AccountCard(props: {
   readonly onCheckin: () => void
   readonly onRemove: () => void
 }) {
-  const checkinBusy = props.busy === `checkin:${props.account.id}`
-  const checkinText = checkinTextOf(props.account)
+  const checkinBusy = (): boolean => props.busy === `checkin:${props.account.id}`
+  const checkinText = (): string | null => checkinTextOf(props.account)
   return (
     <View
       testID={`workbuddy-account-${props.account.id}`}
@@ -422,10 +424,10 @@ function AccountCard(props: {
           <IconAction label="重新登录" icon="LogIn" disabled={props.busy !== null} onPress={props.onRelogin} />
           {props.account.kind === 'browser' ? (
             <IconAction
-              label={checkinBusy ? '签到中…' : props.account.checkedInToday ? '今日已签到' : '签到'}
+              label={checkinBusy() ? '签到中…' : props.account.checkedInToday ? '今日已签到' : '签到'}
               icon="CalendarCheck"
-              spinning={checkinBusy}
-              disabled={checkinBusy || props.busy !== null || props.account.checkedInToday}
+              spinning={checkinBusy()}
+              disabled={checkinBusy() || props.busy !== null || props.account.checkedInToday}
               onPress={props.onCheckin}
             />
           ) : null}
@@ -440,8 +442,8 @@ function AccountCard(props: {
       </View>
 
       <Credits account={props.account} />
-      {checkinText === null ? null : (
-        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>{checkinText}</Text>
+      {checkinText() === null ? null : (
+        <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>{checkinText() ?? ''}</Text>
       )}
       {props.account.statusMessage !== null && props.account.status !== 'expired' ? (
         <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('destructive') }}>
@@ -458,7 +460,7 @@ function AccountCard(props: {
 }
 
 function AccountIdentity(props: { readonly account: WorkBuddyAccountView }) {
-  const rest = restLabel(props.account)
+  const rest = (): string | null => restLabel(props.account)
   return (
     <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
       <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: token('foreground') }}>
@@ -473,42 +475,56 @@ function AccountIdentity(props: { readonly account: WorkBuddyAccountView }) {
       />
       {props.account.status === 'expired' ? <Badge text="需要重新登录" tone="warning" /> : null}
       {props.account.status === 'error' ? <Badge text="读取失败" tone="danger" /> : null}
-      {rest === null ? null : <Badge text={rest} tone="warning" />}
+      {rest() === null ? null : <Badge text={rest() ?? ''} tone="warning" />}
     </View>
   )
 }
 
 function Credits(props: { readonly account: WorkBuddyAccountView }) {
-  const usage = props.account.usage
-  if (usage === null) {
-    return <Muted text="积分尚未读取，点右上角刷新。" />
+  const usage = () => props.account.usage
+  const emptyText = (): string | null => {
+    const current = usage()
+    if (current === null) return '积分尚未读取，点右上角刷新。'
+    if (current.windows.length > 0) return null
+    return props.account.kind === 'api_key'
+      ? 'API Key 账号不提供积分读数。'
+      : (current.error ?? '上游没有返回积分窗口。')
   }
-  if (usage.windows.length === 0) {
-    const empty =
-      props.account.kind === 'api_key' ? 'API Key 账号不提供积分读数。' : (usage.error ?? '上游没有返回积分窗口。')
-    return <Muted text={empty} />
+  const primary = (): WorkBuddyUsageWindowView | undefined => {
+    const current = usage()
+    if (current === null) return undefined
+    return current.windows.find((window) => !window.aside) ?? current.windows[0]
   }
-  const primary = usage.windows.find((window) => !window.aside) ?? usage.windows[0]
-  if (primary === undefined) return null
-  const percent = windowPercent(primary)
+  const percent = (): number | null => {
+    const current = primary()
+    return current === undefined ? null : windowPercent(current)
+  }
   return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>{usageLine(primary)}</Text>
-        {primary.runsOut === null ? null : (
-          <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
-            {`${formatCredit(primary.runsOut)} 积分即将到期`}
-          </Text>
-        )}
-        {primary.refused ? <Badge text="已用尽" tone="warning" /> : null}
-      </View>
-      {percent === null ? null : (
-        <ProgressBar
-          value={percent}
-          label={`${primary.name} 剩余 ${String(Math.round(percent))}%`}
-          trackStyle={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: token('card-divider') }}
-          indicatorStyle={{ height: 4, backgroundColor: token('primary') }}
-        />
+    <View>
+      {emptyText() !== null ? (
+        <Muted text={emptyText() ?? ''} />
+      ) : (
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
+              {usageLine(primary() as WorkBuddyUsageWindowView)}
+            </Text>
+            {primary()?.runsOut == null ? null : (
+              <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
+                {`${formatCredit(primary()?.runsOut ?? 0)} 积分即将到期`}
+              </Text>
+            )}
+            {primary()?.refused === true ? <Badge text="已用尽" tone="warning" /> : null}
+          </View>
+          {percent() === null ? null : (
+            <ProgressBar
+              value={percent() ?? 0}
+              label={`${primary()?.name ?? ''} 剩余 ${String(Math.round(percent() ?? 0))}%`}
+              trackStyle={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: token('card-divider') }}
+              indicatorStyle={{ height: 4, backgroundColor: token('primary') }}
+            />
+          )}
+        </View>
       )}
     </View>
   )
@@ -523,7 +539,7 @@ function ProxyGroup(props: {
   readonly onRepair: () => void
   readonly onAutoCheckin: (enabled: boolean) => void
 }) {
-  const conflict = props.proxy.providerState === 'conflict'
+  const conflict = (): boolean => props.proxy.providerState === 'conflict'
   return (
     <SettingsGroup title="反代">
       <ToggleRow
@@ -535,7 +551,7 @@ function ProxyGroup(props: {
       <SettingsRow label="本地端点" description="omp 用这条地址访问本地反代。" divided>
         <Text
           style={{
-            fontFamily: MONO,
+            fontFamily: token('font-mono'),
             fontSize: 12,
             lineHeight: 16,
             numberOfLines: 1,
@@ -548,11 +564,11 @@ function ProxyGroup(props: {
       <SettingsRow
         label="模型服务商"
         description={
-          conflict
+          conflict()
             ? '注册后会在「模型」里出现 WorkBuddy 服务商。'
             : (props.proxy.providerMessage ?? '注册后会在「模型」里出现 WorkBuddy 服务商。')
         }
-        warning={conflict ? (props.proxy.providerMessage ?? undefined) : undefined}
+        warning={conflict() ? (props.proxy.providerMessage ?? undefined) : undefined}
         divided
       >
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
@@ -576,36 +592,30 @@ function ProxyGroup(props: {
 }
 
 function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCancel: () => void }) {
-  const copied = signal(false)
-  let reset: ReturnType<typeof setTimeout> | undefined
-  effect(() => () => {
-    if (reset !== undefined) clearTimeout(reset)
-  })
+  const { copied, copy } = copyFeedback(2200)
   return (
-    <View
+    <AppDialog
+      open
       testID="workbuddy-login"
+      title="WorkBuddy 登录"
+      showCloseButton={false}
+      closeOnBackdropPress={false}
+      onOpenChange={(event) => {
+        if (!event.open) props.onCancel()
+      }}
+      backdropStyle={{ backgroundColor: token('scrim-strong') }}
       style={{
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: token('scrim-strong'),
+        width: 520,
+        maxWidth: 520,
+        gap: 12,
+        padding: 18,
+        borderRadius: 14,
+        borderWidth: hairline(),
+        borderColor: token('settings-frame'),
+        backgroundColor: token('popover'),
       }}
     >
-      <View
-        style={{
-          width: 520,
-          gap: 12,
-          padding: 18,
-          borderRadius: 14,
-          borderWidth: hairline(),
-          borderColor: token('settings-frame'),
-          backgroundColor: token('popover'),
-        }}
-      >
+      <View style={{ gap: 12 }}>
         <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
           WorkBuddy 登录
         </Text>
@@ -622,7 +632,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
             borderColor: token('input-border'),
           }}
         >
-          <Text style={{ fontFamily: MONO, fontSize: 11, lineHeight: 15, color: token('foreground') }}>
+          <Text style={{ fontFamily: token('font-mono'), fontSize: 11, lineHeight: 15, color: token('foreground') }}>
             {props.login.url}
           </Text>
         </View>
@@ -645,19 +655,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
             <Icon name="ExternalLink" color={token('foreground')} size={13} />
             <Text>在浏览器中打开</Text>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() => {
-              void Clipboard.writeText(props.login.url)
-                .then(() => {
-                  copied.set(true)
-                  if (reset !== undefined) clearTimeout(reset)
-                  reset = setTimeout(() => copied.set(false), 2200)
-                })
-                .catch(() => undefined)
-            }}
-          >
+          <Button variant="outline" size="sm" onPress={() => copy(props.login.url)}>
             <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={13} />
             <Text>{copied() ? '已复制' : '复制链接'}</Text>
           </Button>
@@ -666,7 +664,7 @@ function LoginDialog(props: { readonly login: WorkBuddyLoginView; readonly onCan
           </Button>
         </View>
       </View>
-    </View>
+    </AppDialog>
   )
 }
 
@@ -828,8 +826,6 @@ function dayLabel(at: number): string {
   const day = String(date.getDate()).padStart(2, '0')
   return `${month}/${day}`
 }
-
-const MONO = 'Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace'
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

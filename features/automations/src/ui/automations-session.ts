@@ -24,7 +24,9 @@ export class AutomationsSession {
   readonly pending = signal<readonly string[]>([])
   readonly #core: AutomationsCore
   readonly #commands = new Map<string, Promise<boolean>>()
+  readonly #runSerials = new Map<string, number>()
   #unsubscribes: (() => void)[] = []
+  #refreshSeq = 0
   #timer: ReturnType<typeof setInterval> | undefined
   #closed = false
   #started = false
@@ -55,6 +57,7 @@ export class AutomationsSession {
         unsubscribe()
       } catch {}
     }
+    this.#runSerials.clear()
   }
 
   automation(id: string): AutomationView | null {
@@ -66,16 +69,28 @@ export class AutomationsSession {
   }
 
   async refresh(): Promise<boolean> {
+    const seq = ++this.#refreshSeq
     try {
       const result = await this.#core.request<{ automations: readonly AutomationView[] }>('automations.list')
-      if (this.#closed) return false
+      if (this.#closed || seq !== this.#refreshSeq) return false
       this.items.set(result.automations)
       this.loaded.set(true)
       this.error.set(null)
-      await Promise.all(result.automations.map((automation) => this.#loadRuns(automation.id)))
+      const alive = new Set(result.automations.map((automation) => automation.id))
+      const heldRuns = this.runs()
+      const removedIds = Object.keys(heldRuns).filter((id) => !alive.has(id))
+      if (removedIds.length > 0) {
+        const nextRuns = { ...heldRuns }
+        for (const id of removedIds) {
+          delete nextRuns[id]
+          this.#runSerials.delete(id)
+        }
+        this.runs.set(nextRuns)
+      }
+      await Promise.all(result.automations.map((automation) => this.#refreshRuns(automation)))
       return true
     } catch (error) {
-      if (this.#closed) return false
+      if (this.#closed || seq !== this.#refreshSeq) return false
       this.loaded.set(true)
       this.error.set(messageOf(error))
       return false
@@ -157,18 +172,41 @@ export class AutomationsSession {
     }
   }
 
+  async #refreshRuns(automation: AutomationView): Promise<void> {
+    const held = this.runs()[automation.id]
+    const fresh = automation.lastRun
+    if (held === undefined) {
+      if (fresh !== null) await this.#loadRuns(automation.id)
+      return
+    }
+    const latest = held[0]
+    if (
+      fresh === null
+        ? latest !== undefined
+        : latest === undefined ||
+          latest.id !== fresh.id ||
+          latest.outcome !== fresh.outcome ||
+          latest.settledAt !== fresh.settledAt
+    ) {
+      await this.#loadRuns(automation.id)
+    }
+  }
+
   async #loadRuns(id: string): Promise<void> {
+    const serial = (this.#runSerials.get(id) ?? 0) + 1
+    this.#runSerials.set(id, serial)
     try {
       const result = await this.#core.request<{ runs: readonly AutomationRunView[] }>('automations.runs', {
         automationId: id,
         limit: RUNS_LIMIT,
       })
-      if (this.#closed) return
+      if (this.#closed || this.#runSerials.get(id) !== serial) return
       this.runs.set({ ...this.runs(), [id]: result.runs })
     } catch {}
   }
 
   #applyRun(run: AutomationRunView): void {
+    this.#runSerials.set(run.automationId, (this.#runSerials.get(run.automationId) ?? 0) + 1)
     const known = this.runs()[run.automationId] ?? []
     const next = known.some((row) => row.id === run.id)
       ? known.map((row) => (row.id === run.id ? run : row))
