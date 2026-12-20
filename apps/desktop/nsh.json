@@ -1,8 +1,8 @@
 {
   "name": "Poietica",
   "id": "com.poietica.Poietica",
-  "version": "0.6.1",
-  "build": 1,
+  "version": "0.7.0",
+  "build": 2,
   "icon": "assets/icon.png",
   "dataDir": "${homeDir}/AppData/Roaming/Poietica",
   "dependencies": {

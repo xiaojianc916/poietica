@@ -29,7 +29,7 @@
     },
     "apps/core": {
       "name": "@poietica/app-core",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "dependencies": {
         "@oh-my-pi/pi-coding-agent": "catalog:",
         "@poietica/core-kernel": "workspace:*",
@@ -75,7 +75,7 @@
     },
     "apps/desktop": {
       "name": "@poietica/desktop",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "devDependencies": {
         "@poietica/design-system": "workspace:*",
         "@poietica/feature-agent-settings": "workspace:*",
