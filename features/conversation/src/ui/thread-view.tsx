@@ -15,6 +15,7 @@ import {
   Composer,
   type ComposerAttachment,
   type ComposerCommand,
+  type ComposerDelivery,
   type ComposerPastedFile,
   type PaletteMcpServer,
   type PaletteSkill,
@@ -24,6 +25,7 @@ import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, toke
 import { DiffView, TextView } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
+import { QueueBar } from './queue-bar'
 import { ThreadTitleMenu } from './thread-title-menu'
 import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
@@ -52,7 +54,7 @@ import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
 import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
-import type { QueueItemView, ThreadSession } from './timeline/thread-session'
+import type { ThreadSession, WithdrawnMessage } from './timeline/thread-session'
 import { TOOL_GLYPH_ICON_NAMES, type ToolGlyph, type ToolGlyphIconName, toolGlyphOfRow } from './timeline/tool-glyph'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
@@ -146,7 +148,8 @@ export interface ThreadViewProps {
   readonly contextOpenRequest?: () => number
   readonly controlsOpenRequest?: () => { readonly seq: number; readonly pane: 'level' | 'model' } | null
   readonly titling?: () => boolean
-  readonly onSubmit?: (text: string, skills?: readonly string[]) => void
+  readonly onSubmit?: (text: string, skills: readonly string[], deliverAs: ComposerDelivery) => void
+  readonly onRestoreWithdrawn?: (restored: WithdrawnMessage) => void
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
   readonly onRemoveAttachment?: (attachmentId: string) => void
@@ -522,7 +525,7 @@ export function ThreadView(props: ThreadViewProps) {
                 onCancelBackgroundTask={props.onCancelBackgroundTask}
                 onCancelSubagent={props.onCancelSubagent}
               />
-              <ExtraBars session={session()} />
+              <ExtraBars session={session()} onOpenImages={openImages} onRestoreWithdrawn={props.onRestoreWithdrawn} />
               {error() === null ? null : (
                 <Text
                   testID="thread-error"
@@ -549,9 +552,9 @@ export function ThreadView(props: ThreadViewProps) {
                 controlsOpenRequest={props.controlsOpenRequest}
                 onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
                 onDraftChange={(text) => props.onDraftChange?.(text)}
-                onSubmit={(text, skills) => {
-                  if (props.onSubmit !== undefined) props.onSubmit(text, skills)
-                  else void session()?.send(text, 'turn', [], undefined, skills ?? [])
+                onSubmit={(text, skills, deliverAs) => {
+                  if (props.onSubmit !== undefined) props.onSubmit(text, skills, deliverAs)
+                  else void session()?.send(text, deliverAs, [], undefined, skills)
                 }}
                 onStop={() => void session()?.cancel()}
                 focusRequest={props.focusRequest}
@@ -649,14 +652,20 @@ function RewindDialog(props: {
   )
 }
 
-function ExtraBars(props: { session: ThreadSession | null }) {
+function ExtraBars(props: {
+  readonly session: ThreadSession | null
+  readonly onOpenImages: OpenLightbox
+  readonly onRestoreWithdrawn?: (restored: WithdrawnMessage) => void
+}) {
   const approval = () => props.session?.approval() ?? null
   const queue = () => props.session?.queue() ?? []
   if (props.session === null) return null
   return (
     <>
       {approval() === null ? null : <ApprovalBar session={props.session} interaction={approval() as InteractionJSON} />}
-      {queue().length === 0 ? null : <QueueBar session={props.session} items={queue()} />}
+      {queue().length === 0 ? null : (
+        <QueueBar session={props.session} onOpenImages={props.onOpenImages} onRestore={props.onRestoreWithdrawn} />
+      )}
     </>
   )
 }
@@ -951,47 +960,6 @@ function questionOptionsOf(value: unknown): readonly QuestionOptionJSON[] {
     if (id !== undefined && label !== undefined) options.push({ id, label })
   }
   return options
-}
-
-function QueueBar(props: { session: ThreadSession; items: readonly QueueItemView[] }) {
-  return (
-    <View
-      testID="queue-bar"
-      style={{
-        width: '100%',
-        maxWidth: GRID - 32,
-        alignSelf: 'center',
-        marginBottom: -3,
-        paddingTop: 4,
-        paddingBottom: 4,
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
-        backgroundColor: token('cp-dock-glass'),
-        gap: 2,
-      }}
-    >
-      <Each of={props.items} key={(item) => item.id}>
-        {(item) => (
-          <View
-            style={{ height: 36, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 5 }}
-          >
-            <Icon name="Clock" color={token('cp-ink-muted')} />
-            <Text style={{ flex: 1, fontSize: 13, lineHeight: 20, numberOfLines: 1, color: token('cp-ink-muted') }}>
-              {item().text}
-            </Text>
-            <Pressable
-              accessibilityLabel="撤回"
-              onPress={() => void props.session.withdraw(item().id)}
-              hoverStyle={{ backgroundColor: token('cp-hover') }}
-              style={{ width: 28, height: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Icon name="X" color={token('cp-ink-muted')} size={14} />
-            </Pressable>
-          </View>
-        )}
-      </Each>
-    </View>
-  )
 }
 
 function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {

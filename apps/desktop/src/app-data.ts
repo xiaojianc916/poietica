@@ -17,6 +17,7 @@ import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/u
 import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui/pick'
 import {
   type ComposerCommand,
+  type ComposerDelivery,
   type ComposerPastedFile,
   type ControlsPayload,
   findCommand,
@@ -46,6 +47,7 @@ import {
   ThreadSession,
   type TurnChangesView,
   type TurnRewindPreview,
+  type WithdrawnMessage,
 } from '@poietica/feature-conversation/ui'
 import { ArchivedSession } from '@poietica/feature-conversation/ui/archived'
 import { SkillsSession } from '@poietica/feature-extensions/ui'
@@ -1359,11 +1361,11 @@ export class AppData {
     void this.startThread(text, skills)
   }
 
-  submitActive = (text: string, skills: readonly string[] = []): void => {
+  submitActive = (text: string, skills: readonly string[] = [], deliverAs: ComposerDelivery = 'turn'): void => {
     const threadId = this.activeThreadId()
     if (threadId === null) return
     if (this.#routeSlash(text, 'thread', skills)) return
-    void this.sendToActiveThread(text, skills)
+    void this.sendToActiveThread(text, skills, deliverAs)
   }
 
   #commandContext(place: CommandPlace): CommandContext {
@@ -2301,7 +2303,11 @@ export class AppData {
     if (id !== null) await this.addAttachments(id)
   }
 
-  async sendToActiveThread(text: string, skills: readonly string[] = []): Promise<void> {
+  async sendToActiveThread(
+    text: string,
+    skills: readonly string[] = [],
+    deliverAs: ComposerDelivery = 'turn',
+  ): Promise<void> {
     const id = this.activeThreadId()
     const session = this.session()
     if (id === null || session === null) return
@@ -2309,7 +2315,7 @@ export class AppData {
     try {
       await session.send(
         text,
-        'turn',
+        deliverAs,
         attachments.map((attachment) => attachment.id),
         attachmentPreviewsOf(attachments),
         skills,
@@ -2319,6 +2325,33 @@ export class AppData {
     } catch (error) {
       this.error.set(`提交失败：${stringify(error)}`)
     }
+  }
+
+  restoreWithdrawn = (restored: WithdrawnMessage): void => {
+    const id = this.activeThreadId()
+    if (id === null) return
+    this.setDraft(restored.text)
+    const existing = this.attachmentsFor(id)
+    const known = new Set(existing.map((attachment) => attachment.id))
+    const incoming: DraftAttachmentView[] = restored.attachments.flatMap((attachment) => {
+      if (known.has(attachment.id)) return []
+      known.add(attachment.id)
+      return [
+        {
+          id: attachment.id,
+          name: attachment.name,
+          mime: attachment.mime,
+          size: attachment.size,
+          kind: attachment.kind,
+          previewUrl: attachment.previewUrl,
+          ...(attachment.sha256 === undefined ? {} : { sha256: attachment.sha256 }),
+          ...(attachment.previewData === undefined ? {} : { previewData: attachment.previewData }),
+        },
+      ]
+    })
+    if (incoming.length > 0) this.#setAttachments(id, [...existing, ...incoming])
+    this.draftRevision.update((value) => value + 1)
+    this.focusComposer()
   }
 
   focusComposer = (): void => {

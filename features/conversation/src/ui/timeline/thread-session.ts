@@ -40,7 +40,10 @@ import {
   type UserRow,
 } from './model'
 import { outlineMarksOf, type TurnMarkView } from './outline'
+import { type QueueAttachmentView, type QueueItemView, type WithdrawnMessage, withdrawnOf } from './queue-model'
 import type { TurnInfo } from './reply-plan'
+
+export type { QueueAttachmentView, QueueItemView, WithdrawnMessage } from './queue-model'
 
 type SubmittedAttachment = SubmissionJSON['attachments'][number] & { readonly previewData?: string }
 export type AttachmentPreviewReader = (
@@ -84,14 +87,7 @@ interface SubmissionChanged {
   readonly submission: SubmissionJSON
 }
 
-export interface QueueItemView {
-  readonly id: string
-  readonly text: string
-  readonly deliverAs: 'steer' | 'followUp'
-  readonly createdAt: number
-}
-
-interface QueueView {
+interface QueueSnapshot {
   readonly items: readonly QueueItemView[]
 }
 
@@ -142,6 +138,7 @@ export class ThreadSession {
   #client = 0
   #commandSeq = 0
   #subscribeSeq = 0
+  #queueSeq = 0
   #eventQueue: Promise<void> = Promise.resolve()
   #resubscribing: Promise<void> | null = null
   #lastCommand = ''
@@ -164,6 +161,7 @@ export class ThreadSession {
   readonly #unsubscribes: (() => void)[] = []
   readonly #sentAttachments = new Map<string, readonly SubmittedAttachment[]>()
   readonly #turnAttachments = new Map<string, readonly SubmittedAttachment[]>()
+  readonly #queueAttachmentCache = new Map<string, QueueAttachmentView>()
 
   constructor(
     core: CoreLink,
@@ -530,15 +528,115 @@ export class ThreadSession {
     })
   }
 
-  async withdraw(itemId: string): Promise<void> {
-    const result = await this.#core.request<QueueView>('queue.withdraw', { threadId: this.threadId, itemId })
-    this.queue.set(result.items)
+  async withdraw(itemId: string): Promise<WithdrawnMessage | null> {
+    let item = this.queue().find((candidate) => candidate.id === itemId)
+    if (item === undefined) {
+      await this.#refreshQueue()
+      item = this.queue().find((candidate) => candidate.id === itemId)
+      if (item === undefined) return null
+    }
+    const withdrawn = withdrawnOf(item)
+    const attachments = this.#hydrateAttachments(withdrawn.attachments)
+    try {
+      const result = await this.#core.request<QueueSnapshot>('queue.withdraw', { threadId: this.threadId, itemId })
+      if (!this.#closed) this.#applyQueue(result)
+      return { text: withdrawn.text, attachments: await attachments }
+    } catch (error) {
+      if (!this.#closed) {
+        this.#log.warn('queue withdraw failed', { threadId: this.threadId, itemId, error: messageOf(error) })
+        void this.#refreshQueue()
+      }
+      return null
+    }
+  }
+
+  async move(itemId: string, deliverAs: 'steer' | 'followUp'): Promise<void> {
+    try {
+      const result = await this.#core.request<QueueSnapshot>('queue.move', {
+        threadId: this.threadId,
+        itemId,
+        deliverAs,
+      })
+      if (!this.#closed) this.#applyQueue(result)
+    } catch (error) {
+      if (!this.#closed) {
+        this.#log.warn('queue move failed', { threadId: this.threadId, itemId, error: messageOf(error) })
+        void this.#refreshQueue()
+      }
+    }
+  }
+
+  #applyQueue(snapshot: QueueSnapshot): void {
+    const seq = ++this.#queueSeq
+    const items = snapshot.items.map((item) => this.#queueItemOf(item))
+    this.queue.set(items)
+    void this.#hydrateQueue(seq, items)
+  }
+
+  #queueItemOf(item: QueueItemView): QueueItemView {
+    return {
+      id: item.id,
+      text: item.text,
+      deliverAs: item.deliverAs,
+      createdAt: item.createdAt,
+      attachments: item.attachments.map((attachment) => {
+        const cached = this.#queueAttachmentCache.get(attachment.id)
+        return cached !== undefined && cached.previewData !== undefined ? cached : attachment
+      }),
+    }
+  }
+
+  async #hydrateQueue(seq: number, items: readonly QueueItemView[]): Promise<void> {
+    const needsHydration = items.some((item) =>
+      item.attachments.some((attachment) => attachment.kind === 'image' && attachment.previewData === undefined),
+    )
+    if (!needsHydration) return
+    const hydrated = await Promise.all(
+      items.map(async (item) => ({ ...item, attachments: await this.#hydrateAttachments(item.attachments) })),
+    )
+    if (this.#closed || seq !== this.#queueSeq) return
+    const changed = hydrated.some((item, index) =>
+      item.attachments.some((attachment, at) => attachment !== items[index]?.attachments[at]),
+    )
+    if (changed) this.queue.set(hydrated)
+  }
+
+  async #hydrateAttachments(attachments: readonly QueueAttachmentView[]): Promise<readonly QueueAttachmentView[]> {
+    return await Promise.all(
+      attachments.map(async (attachment) => {
+        if (attachment.kind !== 'image' || attachment.previewData !== undefined) return attachment
+        const cached = this.#queueAttachmentCache.get(attachment.id)
+        if (cached?.previewData !== undefined) return cached
+        try {
+          const metadata = await this.#core.request<SubmittedAttachment & { readonly sha256?: string }>(
+            'attachments.get',
+            { attachmentId: attachment.id },
+          )
+          const previewData = await this.#previewReader?.(metadata)
+          const hydrated: QueueAttachmentView = {
+            ...attachment,
+            ...(metadata.sha256 === undefined ? {} : { sha256: metadata.sha256 }),
+            ...(previewData === undefined ? {} : { previewData }),
+          }
+          this.#queueAttachmentCache.set(attachment.id, hydrated)
+          return hydrated
+        } catch (error) {
+          this.#log.warn('queue attachment load failed', {
+            threadId: this.threadId,
+            attachmentId: attachment.id,
+            error: messageOf(error),
+          })
+          return attachment
+        }
+      }),
+    )
   }
 
   async #refreshQueue(): Promise<void> {
     try {
-      const result = await this.#core.request<QueueView>('queue.get', { threadId: this.threadId })
-      this.queue.set(result.items)
+      const result = await this.#core.request<QueueSnapshot>('queue.get', { threadId: this.threadId })
+      if (this.#closed) return
+      this.#applyQueue(result)
     } catch (error) {
       this.#log.warn('queue read failed', { threadId: this.threadId, error: messageOf(error) })
     }
@@ -570,9 +668,9 @@ export class ThreadSession {
         this.#recompute()
       }),
       core.on('queue.changed', (params) => {
-        const changed = params as { threadId?: string; queue?: QueueView }
+        const changed = params as { threadId?: string; queue?: QueueSnapshot }
         if (changed.threadId !== this.threadId || changed.queue === undefined) return
-        this.queue.set(changed.queue.items)
+        this.#applyQueue(changed.queue)
       }),
       core.on('turns.state', (params) => {
         const state = params as { threadId?: string; state?: string; startedAt?: number | null }

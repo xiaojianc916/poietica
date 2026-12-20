@@ -46,6 +46,8 @@ export interface ComposerImagePreview {
   readonly alt?: string
 }
 
+export type ComposerDelivery = 'turn' | 'steer' | 'followUp'
+
 export interface ComposerProps {
   readonly workspaceName: string | null
   readonly placeholder?: string
@@ -72,7 +74,7 @@ export interface ComposerProps {
   readonly onAddWorkspace?: () => void
   readonly onSelectBranch?: (branch: string) => void
   readonly onCreateBranch?: (branch: string) => void
-  readonly onSubmit?: (text: string, skills?: readonly string[]) => void
+  readonly onSubmit?: (text: string, skills: readonly string[], deliverAs: ComposerDelivery) => void
   readonly onStop?: () => void
   readonly onDraftChange?: (text: string) => void
   readonly attachments?: () => readonly ComposerAttachment[]
@@ -131,22 +133,25 @@ export function Composer(props: ComposerProps) {
     return draft
   }
 
-  const submit = () => {
+  const submit = (queued = false) => {
     const disabled = props.disabled === true || props.workspaceName === null
-    if (disabled || props.running === true) return
+    if (disabled) return
     const draft = readComposerDraft(editor)
     const text = draft.text.trim()
     if (text === '' && attachments().length === 0) return
+    const deliverAs: ComposerDelivery = props.running === true || queued ? 'followUp' : 'turn'
     editor.setContent('', 'text')
     lastSyncedRevision = editor.revision
     hasText.set(false)
     draftText.set('')
     refreshSlashState()
     props.onDraftChange?.('')
-    props.onSubmit?.(text, draft.skills)
+    props.onSubmit?.(text, draft.skills, deliverAs)
   }
 
-  const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter'], () => handleEnter())
+  const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter', 'Mod-Enter'], (key) =>
+    handleEnter(isQueuedKey(key)),
+  )
   plugin.capturing = true
   navPlugin = new RichEditorPlugin('composer-nav').captureKeys(['ArrowUp', 'ArrowDown', 'Tab', 'Escape'], (key) =>
     handleNavKey(key),
@@ -262,10 +267,12 @@ export function Composer(props: ComposerProps) {
     keyboardHighlight.set(false)
   })
 
-  const active = () =>
-    (hasText() || attachments().length > 0) && props.workspaceName !== null && props.disabled !== true
+  const drafted = () => hasText() || attachments().length > 0
+  const blocked = () => props.workspaceName === null || props.disabled === true
+  const canCancel = () => props.running === true && !drafted()
+  const submitDisabled = () => blocked() || (!drafted() && props.running !== true)
   const press = () => {
-    if (props.running === true) props.onStop?.()
+    if (canCancel()) props.onStop?.()
     else submit()
   }
 
@@ -339,7 +346,11 @@ export function Composer(props: ComposerProps) {
     syncCapture()
   }
 
-  function handleEnter(): void {
+  function isQueuedKey(key: string): boolean {
+    return /(?:mod|ctrl|meta)/i.test(key)
+  }
+
+  function handleEnter(queued = false): void {
     if (paletteVisible()) {
       const row = activeRow()
       if (row !== undefined) {
@@ -347,7 +358,7 @@ export function Composer(props: ComposerProps) {
         return
       }
     }
-    submit()
+    submit(queued)
   }
 
   function moveHighlight(key: 'ArrowUp' | 'ArrowDown'): void {
@@ -589,8 +600,9 @@ export function Composer(props: ComposerProps) {
 
           {props.submitHidden === true ? null : (
             <SubmitButton
-              active={active() || props.running === true}
-              running={props.running === true}
+              active={!blocked() && (drafted() || props.running === true)}
+              stop={canCancel()}
+              disabled={submitDisabled()}
               onPress={press}
             />
           )}
@@ -749,14 +761,23 @@ function ComposerImageTile(props: {
   )
 }
 
-function SubmitButton(props: { readonly active: boolean; readonly running: boolean; readonly onPress: () => void }) {
+function SubmitButton(props: {
+  readonly active: boolean
+  readonly stop: boolean
+  readonly disabled: boolean
+  readonly onPress: () => void
+}) {
   return (
     <Button
       variant="ghost"
       testID="composer-submit"
-      accessibilityLabel={props.running ? '停止' : '发送'}
+      accessibilityLabel={props.stop ? '停止生成' : '发送'}
+      accessibilityState={{ disabled: props.disabled }}
       class="rounded-full p-0 font-normal"
-      onPress={props.onPress}
+      onPress={() => {
+        if (props.disabled) return
+        props.onPress()
+      }}
       hoverStyle={props.active ? { backgroundColor: token('cp-accent-hover') } : undefined}
       activeStyle={props.active ? { transform: [{ scale: 0.96 }] } : undefined}
       style={{
@@ -773,7 +794,7 @@ function SubmitButton(props: { readonly active: boolean; readonly running: boole
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name={props.running ? 'Square' : 'ArrowUp'} color={token('cp-accent-foreground')} />
+      <Icon name={props.stop ? 'Square' : 'ArrowUp'} color={token('cp-accent-foreground')} />
     </Button>
   )
 }

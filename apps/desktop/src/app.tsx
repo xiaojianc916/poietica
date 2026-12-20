@@ -744,7 +744,8 @@ function threadOf(data: AppData, session: ThreadSession) {
       mcpServers={() => data.paletteMcp()}
       contextOpenRequest={() => data.contextOpenRequest()}
       controlsOpenRequest={() => data.controlsOpenRequest()}
-      onSubmit={(text, skills) => data.submitActive(text, skills)}
+      onSubmit={(text, skills, deliverAs) => data.submitActive(text, skills, deliverAs)}
+      onRestoreWithdrawn={data.restoreWithdrawn}
       attachments={() => data.activeAttachments()}
       onAddAttachments={() => void data.addActiveAttachments()}
       onRemoveAttachment={(attachmentId) => {

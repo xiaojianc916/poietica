@@ -1,6 +1,7 @@
 export {
   Composer,
   type ComposerAttachment,
+  type ComposerDelivery,
   type ComposerImagePreview,
   type ComposerPastedFile,
   type ComposerProps,

@@ -91,6 +91,8 @@
       "cp-queue-row": "36px",
       "cp-queue-row-radius": "0.75rem",
       "cp-queue-thumb": "24px",
+      "cp-queue-thumb-ink": "#ffffff",
+      "cp-queue-thumb-veil": "rgb(0 0 0 / 60%)",
       "cp-queue-tuck": "3px",
       "cp-radius": "calc(32px / 2 + 2px)",
       "cp-radius-item": "8px",

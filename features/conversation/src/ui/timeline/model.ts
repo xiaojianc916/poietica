@@ -244,6 +244,7 @@ export interface SubmissionJSON {
   readonly text: string
   readonly origin: 'user' | 'automation'
   readonly status: 'pending' | 'started' | 'queued' | 'failed'
+  readonly deliverAs: 'turn' | 'steer' | 'followUp'
   readonly turnId: string | null
   readonly error: { readonly code: string; readonly message: string } | null
   readonly rev: number
@@ -568,7 +569,8 @@ export function interactionRowsOf(
 
 export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
   if (submission.origin === 'automation') return undefined
-  if (submission.status === 'queued') return undefined
+  const visible = submission.deliverAs === 'turn' ? submission.status !== 'queued' : submission.status === 'failed'
+  if (!visible) return undefined
   return {
     kind: 'user',
     key: `submission:${submission.clientTurnId}`,

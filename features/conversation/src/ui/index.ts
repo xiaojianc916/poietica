@@ -46,7 +46,7 @@ export {
   type StatusGitFile,
   type StatusGitStatus,
 } from './timeline/status-bar'
-export { ThreadSession } from './timeline/thread-session'
+export { ThreadSession, type WithdrawnMessage } from './timeline/thread-session'
 export { facetsOf, type ToolFacets, type ToolShape } from './timeline/tool-view'
 export {
   addedLabel,
