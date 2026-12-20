@@ -137,6 +137,7 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
     mcpManagers: () => mcp.managers(),
     onMcpConfigChanged: () => mcp.retireAll(),
     mediaRef,
+    watchAgentFiles: seams === null,
   })
   refreshMcpStatus = ports.mcpRefreshStatus
   let factory: SessionFactory | null = null
@@ -193,6 +194,7 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
         clearTimeout(modelRefreshTimer)
         modelRefreshTimer = undefined
       }
+      ports.dispose()
       await mcp.dispose()
       await root.flush()
     },

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { getOAuthProviders, getProviderDefinition } from '@oh-my-pi/pi-ai'
 import { resolveModelRoleValue } from '@oh-my-pi/pi-coding-agent/config/model-resolver'
 import {
@@ -13,6 +14,7 @@ import type { AgentEngine } from '@poietica/runtime-protocol'
 import type { OmpMcpManager, OmpModelRegistry } from '../omp-context'
 import type { MediaRef } from '../projector/media'
 import { readSetting, type SettingsScope } from '../settings-access'
+import { watchAgentFiles } from './agent-file-watch'
 import { OmpMcpPort } from './mcp'
 import { registryPortOf } from './model-helpers'
 import { type ModelsPortDeps, OmpModelsPort, type OmpOAuth, type OmpRoles } from './models'
@@ -36,6 +38,9 @@ export interface OmpPortsOptions {
   readonly mcpManagers: () => Iterable<OmpMcpManager>
   readonly onMcpConfigChanged?: () => void
   readonly mediaRef: MediaRef
+  /** 监视外部进程对 models.yml / config.yml 的改写（生产组合根开启） */
+  readonly watchAgentFiles?: boolean
+  readonly watchIntervalMs?: number
 }
 
 export async function ompPorts(o: OmpPortsOptions): Promise<{
@@ -46,6 +51,7 @@ export async function ompPorts(o: OmpPortsOptions): Promise<{
   mcp: AgentEngine['mcp']
   plugins: AgentEngine['plugins']
   mcpRefreshStatus: () => void
+  dispose: () => void
 }> {
   const dirs = await import('@oh-my-pi/pi-utils/dirs')
   const sessionDir = dirs.getSessionsDir(o.layout.ompAgentDir)
@@ -80,6 +86,26 @@ export async function ompPorts(o: OmpPortsOptions): Promise<{
     now: () => systemClock.now(),
     logger: o.logger,
   })
+  const models = new OmpModelsPort({
+    registry: registryPortOf(o.registry),
+    credentials: (o.authStorage as { credentials: never }).credentials,
+    runtimeKeys: runtimeKeysOf(o.authStorage as OmpAuthStorageWithKeys),
+    oauth: ompOAuthOf(o.authStorage as OmpAuthStorageWithOAuth, getOAuthProviders, getProviderDefinition),
+    roles: ompRolesOf(o.root, o.registry),
+    root: o.root,
+    customProviders,
+    logger: o.logger,
+    reload,
+  })
+  const watcher =
+    o.watchAgentFiles === true
+      ? watchAgentFiles({
+          modelsFile: modelsFilePath(o.layout.ompAgentDir),
+          configFile: path.join(o.layout.ompAgentDir, 'config.yml'),
+          intervalMs: o.watchIntervalMs ?? 700,
+          onChange: (change) => models.reloadExternal(change),
+        })
+      : null
   return {
     sessionFiles: new OmpSessionFilesPort({
       sessionDir,
@@ -88,22 +114,13 @@ export async function ompPorts(o: OmpPortsOptions): Promise<{
       logger: o.logger,
       ompAgentDir: o.layout.ompAgentDir,
     }),
-    models: new OmpModelsPort({
-      registry: registryPortOf(o.registry),
-      credentials: (o.authStorage as { credentials: never }).credentials,
-      runtimeKeys: runtimeKeysOf(o.authStorage as OmpAuthStorageWithKeys),
-      oauth: ompOAuthOf(o.authStorage as OmpAuthStorageWithOAuth, getOAuthProviders, getProviderDefinition),
-      roles: ompRolesOf(o.root, o.registry),
-      root: o.root,
-      customProviders,
-      logger: o.logger,
-      reload,
-    }),
+    models,
     settings: new OmpSettingsPort({ root: o.root, logger: o.logger, registry: registryPortOf(o.registry) }),
     skills: new OmpSkillsPort({ root: o.root, ompAgentDir: o.layout.ompAgentDir, logger: o.logger }),
     mcp,
     mcpRefreshStatus: () => mcp.refreshStatus(),
     plugins: new OmpPluginsPort({ cwd: o.layout.coreCwd, logger: o.logger }),
+    dispose: () => watcher?.dispose(),
   }
 }
 

@@ -396,6 +396,17 @@ export class OmpModelsPort implements ModelsPort {
     }
   }
 
+  async reloadExternal(change: { readonly models: boolean; readonly config: boolean }): Promise<void> {
+    try {
+      if (change.config) await settingsInstanceOf(this.d.root).reloadFromDisk()
+      if (change.models) await this.d.reload()
+      this.#change.fire()
+      this.#defaults.fire()
+    } catch (error) {
+      this.d.logger.warn('external agent config reload failed', { event: 'models.external_reload_failed', error })
+    }
+  }
+
   async #refreshCredentials(): Promise<void> {
     await this.d.registry.hydrateCredentialScopedModelCaches()
     this.d.registry.refreshInBackground()

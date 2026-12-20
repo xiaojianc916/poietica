@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings'
+import { AgentStorage } from '@oh-my-pi/pi-coding-agent/session/agent-storage'
 import { noopLogger } from '@poietica/foundation'
 import { dataLayout } from '@poietica/runtime-layout'
 import type { OmpModelRegistry } from '../../omp-context'
@@ -96,5 +97,67 @@ describe('ompPorts 的 reload 回调', () => {
     const { models, calls } = await portsOf()
     await models.setApiKey('anthropic', 'sk-test')
     expect(calls).toContain('refresh:offline')
+  })
+})
+
+async function waitFor(ready: () => boolean, timeoutMs = 2000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!ready()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting for external reload')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
+describe('ompPorts 的外部文件监视', () => {
+  test('magpie 等外部写入 config.yml 与 models.yml 后重读并通知订阅者', async () => {
+    const layout = tempLayout()
+    const agentDir = layout.ompAgentDir
+    mkdirSync(agentDir, { recursive: true })
+    const modelsFile = path.join(agentDir, 'models.yml')
+    const configFile = path.join(agentDir, 'config.yml')
+    writeFileSync(modelsFile, 'providers: {}\n')
+    writeFileSync(configFile, 'modelRoles:\n  default: own/model\n')
+    const root = await Settings.loadIsolated({ agentDir, cwd: layout.root })
+    const { registry, calls } = registryOf()
+    const ports = await ompPorts({
+      layout,
+      logger: noopLogger,
+      root,
+      registry,
+      authStorage: {
+        keys: { setRuntime: () => undefined, removeRuntime: () => undefined },
+        credentials: {
+          list: () => [],
+          has: () => false,
+          set: async () => undefined,
+          remove: async () => undefined,
+        },
+      },
+      mcpManagers: () => [],
+      mediaRef: hashMediaRef,
+      watchAgentFiles: true,
+      watchIntervalMs: 15,
+    })
+    const events: string[] = []
+    ports.models.onDidChange(() => {
+      events.push('change')
+    })
+    ports.models.onDidChangeDefaults(() => {
+      events.push('defaults')
+    })
+    try {
+      expect(root.getModelRole('default')).toBe('own/model')
+
+      writeFileSync(configFile, 'modelRoles:\n  default: magpie/demo/pro\n')
+      await waitFor(() => root.getModelRole('default') === 'magpie/demo/pro')
+      await waitFor(() => events.includes('defaults'))
+
+      writeFileSync(modelsFile, 'providers:\n  magpie:\n    baseUrl: http://127.0.0.1:3425/v1\n')
+      await waitFor(() => calls.includes('refresh:offline'))
+      await waitFor(() => events.includes('change'))
+    } finally {
+      ports.dispose()
+      AgentStorage.close()
+    }
   })
 })
