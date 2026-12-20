@@ -46,6 +46,7 @@ import { WorkspaceDialog } from '@poietica/feature-workspaces/ui'
 import { Dock, type DockTabItem, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench'
 import {
   appInfo,
+  ErrorBoundary,
   effect,
   fpsEnabled,
   type JSX,
@@ -59,7 +60,7 @@ import {
   View,
 } from 'nsh'
 import { Scrollbar } from 'nsh/base'
-import { Window } from 'nsh/desktop'
+import { Menu, type MenuItem, Window } from 'nsh/desktop'
 import { NativeDialog } from 'poietica-native'
 import { AppData, type DockPaneId, HOME_ATTACHMENT_KEY } from './app-data'
 import { logger } from './host/log'
@@ -123,22 +124,24 @@ export function PoieticaApp() {
 
   effect(() => {
     const bindings = keyBindingsOf(KEYMAP_COMMANDS, data.keymap())
-    const unbinds: (() => void)[] = []
+    const bound = new Map<string, () => void>()
+    const handlers: Record<string, () => void> = {}
     for (const binding of bindings) {
       const action = keymapAction(data, binding.commandId, askDelete, terminals, browsers)
       if (action === undefined) continue
-      try {
-        unbinds.push(keymap.bind(binding.keystroke, action))
-      } catch (error) {
-        logger.warn('keymap bind failed', {
-          command: binding.commandId,
-          keystroke: binding.keystroke,
-          error: String(error),
-        })
-      }
+      bound.set(binding.commandId, action)
+      handlers[binding.keystroke] = action
     }
+    let unbind = (): void => undefined
+    try {
+      unbind = keymap.bind(handlers)
+    } catch (error) {
+      logger.warn('keymap bind failed', { commands: [...bound.keys()], error: String(error) })
+    }
+    Menu.setApplicationMenu(applicationMenuOf(KEYMAP_COMMANDS, bindings, bound))
     return () => {
-      for (const unbind of unbinds) unbind()
+      unbind()
+      Menu.setApplicationMenu(null)
     }
   })
 
@@ -222,82 +225,88 @@ export function PoieticaApp() {
       defaultPosition="center"
       restoreBounds={true}
     >
-      <WindowShell
-        sidebar={
-          data.surface() === 'settings' ? (
-            <SettingsNavigation
-              pages={SETTINGS_PAGES}
-              groups={SETTINGS_GROUPS}
-              activeId={data.settingsPage()}
-              onSelect={(pageId) => data.openSettingsPage(pageId)}
-              onBack={() => data.navigate('home')}
-            />
-          ) : (
-            <Sidebar
-              workspaces={data.workspaces()}
-              threads={data.threads().map((thread) => ({
-                id: thread.id,
-                title: thread.title,
-                workspaceId: thread.workspaceId,
-                archived: thread.archived,
-                pinned: thread.pinned,
-                updatedAt: thread.updatedAt,
-                state: thread.state,
-                pendingInteraction: thread.pendingInteraction,
-                origin: thread.origin,
-                doneUnread: data.doneUnread().has(thread.id),
-                elapsed: relativeTime(thread.updatedAt),
-              }))}
-              activeThreadId={data.activeThreadId()}
-              activeWorkspaceId={data.currentWorkspace()?.id ?? null}
-              surface={data.surface()}
-              automationCount={() => data.automationEnabledCount()}
-              onOpenThread={(threadId) => void data.openThread(threadId)}
-              onNewThread={() => void data.closeThread()}
-              onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
-              onAddWorkspace={() => data.openAddWorkspace()}
-              onCreateThreadIn={(workspaceId) => data.newThreadIn(workspaceId)}
-              onRemoveWorkspace={(workspaceId) => {
-                const workspace = data.workspaces().find((row) => row.id === workspaceId)
-                if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
-              }}
-              onRename={(threadId, title) => void data.renameThread(threadId, title)}
-              onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
-              onArchive={(threadId) => void data.archiveThread(threadId)}
-              onDelete={askDelete}
-              docsUrl={DOCS_URL}
-              repositoryUrl={REPOSITORY_URL}
-              updatePhase={() => updates.phase()}
-              onCheckUpdate={() => {
-                if (updates.phase() === 'ready') {
-                  if ((data.session()?.running() ?? false) === false) void updates.install()
-                  else pendingRestart.set(true)
-                  return
-                }
-                void updates.check(true)
-              }}
-              onOpenDevtools={() => {
-                if (!appInfo().development) return
-                setFpsEnabled(!fpsEnabled())
-              }}
-              onOpenUrl={(url) => void openUrl(url)}
-              onNavigate={(surface) => data.navigate(surface)}
-            />
-          )
-        }
-        main={mainOf(data, browsers, pointer)}
-        dock={dockFor(data, terminals, browsers)}
-        onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
-        onPointerLeave={() => pointer.set(null)}
-        dockOpen={dockOpenFor(data)}
-        dockFullscreen={dockFullscreenFor(data)}
-        dockToggle={data.surface() !== 'settings' && data.activeThreadId() !== null}
-        onCloseDock={() => {
-          if (data.surface() === 'settings') data.closeSkillsDock()
-          else data.closeDock()
-        }}
-        onToggleDock={() => data.toggleDock()}
-      />
+      <ErrorBoundary fallback={(error) => <CrashScreen error={error} />}>
+        <WindowShell
+          sidebar={
+            data.surface() === 'settings' ? (
+              <SettingsNavigation
+                pages={SETTINGS_PAGES}
+                groups={SETTINGS_GROUPS}
+                activeId={data.settingsPage()}
+                onSelect={(pageId) => data.openSettingsPage(pageId)}
+                onBack={() => data.navigate('home')}
+              />
+            ) : (
+              <Sidebar
+                workspaces={data.workspaces()}
+                threads={data.threads().map((thread) => ({
+                  id: thread.id,
+                  title: thread.title,
+                  workspaceId: thread.workspaceId,
+                  archived: thread.archived,
+                  pinned: thread.pinned,
+                  updatedAt: thread.updatedAt,
+                  state: thread.state,
+                  pendingInteraction: thread.pendingInteraction,
+                  origin: thread.origin,
+                  doneUnread: data.doneUnread().has(thread.id),
+                  elapsed: relativeTime(thread.updatedAt),
+                }))}
+                activeThreadId={data.activeThreadId()}
+                activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+                surface={data.surface()}
+                automationCount={() => data.automationEnabledCount()}
+                onOpenThread={(threadId) => void data.openThread(threadId)}
+                onNewThread={() => void data.closeThread()}
+                onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
+                onAddWorkspace={() => data.openAddWorkspace()}
+                onCreateThreadIn={(workspaceId) => data.newThreadIn(workspaceId)}
+                onRemoveWorkspace={(workspaceId) => {
+                  const workspace = data.workspaces().find((row) => row.id === workspaceId)
+                  if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
+                }}
+                onRename={(threadId, title) => void data.renameThread(threadId, title)}
+                onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
+                onArchive={(threadId) => void data.archiveThread(threadId)}
+                onDelete={askDelete}
+                docsUrl={DOCS_URL}
+                repositoryUrl={REPOSITORY_URL}
+                updatePhase={() => updates.phase()}
+                onCheckUpdate={() => {
+                  if (updates.phase() === 'ready') {
+                    if ((data.session()?.running() ?? false) === false) void updates.install()
+                    else pendingRestart.set(true)
+                    return
+                  }
+                  void updates.check(true)
+                }}
+                onOpenDevtools={() => {
+                  if (!appInfo().development) return
+                  setFpsEnabled(!fpsEnabled())
+                }}
+                onOpenUrl={(url) => void openUrl(url)}
+                onNavigate={(surface) => data.navigate(surface)}
+              />
+            )
+          }
+          main={
+            <ErrorBoundary fallback={(error) => <SectionCrash error={error} label="主视图" />}>
+              {mainOf(data, browsers, pointer)}
+            </ErrorBoundary>
+          }
+          dock={guardedDock(dockFor(data, terminals, browsers))}
+          onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
+          onPointerLeave={() => pointer.set(null)}
+          dockOpen={dockOpenFor(data)}
+          dockFullscreen={dockFullscreenFor(data)}
+          dockToggle={data.surface() !== 'settings' && data.activeThreadId() !== null}
+          onCloseDock={() => {
+            if (data.surface() === 'settings') data.closeSkillsDock()
+            else data.closeDock()
+          }}
+          onToggleDock={() => data.toggleDock()}
+        />
+      </ErrorBoundary>
       <WorkspaceDialog
         open={data.addWorkspaceOpen()}
         onClose={() => data.closeAddWorkspace()}
@@ -446,6 +455,11 @@ function keymapAction(
       return () => void data.installSkillFrom('zip')
     case 'files.openPanel':
       return () => openDockShortcut(data, 'files')
+    case 'files.addAttachment':
+      return () => {
+        if (data.activeThreadId() === null) void data.addHomeAttachments()
+        else void data.addActiveAttachments()
+      }
     case 'terminal.toggle':
       return () => {
         if (data.activeThreadId() === null) return
@@ -513,6 +527,64 @@ function keymapAction(
 function openDockShortcut(data: AppData, panel: DockPaneId): void {
   if (data.activeThreadId() === null) return
   data.openDockPanel(panel)
+}
+
+const MENU_GROUPS: readonly { readonly id: string; readonly title: string }[] = [
+  { id: '对话', title: '对话' },
+  { id: '工作区', title: '文件' },
+  { id: 'Git', title: 'Git' },
+  { id: '文件', title: '面板' },
+  { id: '终端', title: '终端' },
+  { id: '浏览器', title: '浏览器' },
+  { id: '设置', title: '设置' },
+  { id: '技能', title: '技能' },
+  { id: '应用', title: '应用' },
+]
+
+function applicationMenuOf(
+  commands: readonly { readonly id: string; readonly title: string; readonly category: string }[],
+  bindings: readonly { readonly commandId: string; readonly keystroke: string }[],
+  actions: ReadonlyMap<string, () => void>,
+): MenuItem[] {
+  const shortcutOf = (commandId: string): string | undefined =>
+    bindings.find((binding) => binding.commandId === commandId)?.keystroke
+  const itemOf = (commandId: string): MenuItem | undefined => {
+    const command = commands.find((one) => one.id === commandId)
+    const action = actions.get(commandId)
+    if (command === undefined || action === undefined) return undefined
+    const shortcut = shortcutOf(commandId)
+    return { label: command.title, ...(shortcut === undefined ? {} : { shortcut }), onSelect: action }
+  }
+  const groups = MENU_GROUPS.flatMap((group) => {
+    const items = commands
+      .filter((command) => command.category === group.id)
+      .flatMap((command) => {
+        const item = itemOf(command.id)
+        return item === undefined ? [] : [item]
+      })
+    return items.length === 0 ? [] : [{ label: group.title, submenu: items }]
+  })
+  const edit: MenuItem = {
+    label: '编辑',
+    submenu: [
+      { role: 'undo', label: '撤销' },
+      { role: 'redo', label: '重做' },
+      { type: 'separator' },
+      { role: 'cut', label: '剪切' },
+      { role: 'copy', label: '复制' },
+      { role: 'paste', label: '粘贴' },
+      { role: 'selectAll', label: '全选' },
+    ],
+  }
+  const window: MenuItem = {
+    label: '窗口',
+    submenu: [
+      { role: 'minimize', label: '最小化' },
+      { role: 'zoom', label: '缩放' },
+      { role: 'close', label: '关闭' },
+    ],
+  }
+  return [...groups, edit, window]
 }
 
 function openBrowserTab(browsers: BrowserRuntime): void {
@@ -1176,6 +1248,51 @@ function centered(text: string) {
       <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>{text}</Text>
     </View>
   )
+}
+
+function CrashScreen(props: { readonly error: unknown }) {
+  const detail = props.error instanceof Error ? props.error.message : String(props.error)
+  return (
+    <View
+      testID="crash-screen"
+      role="alert"
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 24,
+        backgroundColor: token('background'),
+      }}
+    >
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
+        界面遇到错误，已停止渲染。
+      </Text>
+      <Text style={{ maxWidth: 560, fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{detail}</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+        重新启动应用可恢复；日志在数据目录的 logs 下。
+      </Text>
+    </View>
+  )
+}
+
+function SectionCrash(props: { readonly error: unknown; readonly label: string }) {
+  const detail = props.error instanceof Error ? props.error.message : String(props.error)
+  return (
+    <View
+      testID="section-crash"
+      role="alert"
+      style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 24 }}
+    >
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('foreground') }}>{props.label}渲染失败</Text>
+      <Text style={{ maxWidth: 520, fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{detail}</Text>
+    </View>
+  )
+}
+
+function guardedDock(node: JSX.Element | undefined): JSX.Element | undefined {
+  if (node === undefined) return undefined
+  return <ErrorBoundary fallback={(error) => <SectionCrash error={error} label="右坞" />}>{node}</ErrorBoundary>
 }
 
 function relativeTime(at: number, now: number = Date.now()): string {

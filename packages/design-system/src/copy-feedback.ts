@@ -1,11 +1,11 @@
-import { Clipboard, effect, signal } from 'nsh'
+import { announce, Clipboard, effect, signal } from 'nsh'
 
 export interface CopyFeedback {
   readonly copied: () => boolean
   readonly copy: (text: string) => void
 }
 
-export function copyFeedback(durationMs = 1500): CopyFeedback {
+export function copyFeedback(durationMs = 1500, announcement = '已复制'): CopyFeedback {
   const copied = signal(false)
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -21,6 +21,7 @@ export function copyFeedback(durationMs = 1500): CopyFeedback {
       .then((result) => {
         if (result === 'failed') return
         copied.set(true)
+        announce(announcement)
         if (timer !== undefined) clearTimeout(timer)
         timer = setTimeout(() => {
           timer = undefined

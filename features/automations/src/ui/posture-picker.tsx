@@ -95,6 +95,7 @@ export function PosturePicker(props: PosturePickerProps) {
         {(option) => (
           <AppMenuItem
             testID={`automation-posture-${option().value}`}
+            role="menuitemradio"
             checked={option().value === props.posture}
             onSelect={() => {
               open.set(false)

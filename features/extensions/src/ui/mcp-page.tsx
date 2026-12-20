@@ -441,7 +441,7 @@ function ScopePill() {
         </Pressable>
       }
     >
-      <AppMenuItem checked onSelect={() => undefined}>
+      <AppMenuItem role="menuitemradio" checked onSelect={() => undefined}>
         <Icon name="Monitor" color={token('muted-foreground')} size={14} />
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>用户</Text>
       </AppMenuItem>

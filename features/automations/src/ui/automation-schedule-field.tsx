@@ -111,6 +111,7 @@ function ChipMenu(props: {
         {(option) => (
           <AppMenuItem
             testID={props.testID === undefined ? undefined : `${props.testID}-${option().value}`}
+            role="menuitemradio"
             checked={option().value === props.value()}
             onSelect={() => {
               open.set(false)
@@ -208,6 +209,7 @@ function WeekdayPicker(props: {
           const active = () => props.weekdays().includes(day())
           return (
             <AppMenuItem
+              role="menuitemcheckbox"
               checked={active()}
               onSelect={() => {
                 const held = props.weekdays()

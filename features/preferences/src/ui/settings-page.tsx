@@ -7,7 +7,7 @@ import {
   SettingsSelect,
   ToggleRow,
 } from '@poietica/design-system'
-import { type JSX, Text } from 'nsh'
+import { type JSX, keymap, Text } from 'nsh'
 import type { Preferences, PreferencesPatch } from '../contract/entities'
 
 export interface GeneralSettingsPagesProps {
@@ -66,7 +66,7 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
         <SettingsGroup title="对话">
           <ToggleRow
             label="用修饰键发送"
-            description="开启后 Enter 换行，Ctrl / ⌘ + Enter 发送；关闭时相反"
+            description={`开启后 Enter 换行，${keymap.label('mod+enter')} 发送；关闭时相反`}
             checked={general().sendWithModifier}
             onChange={(sendWithModifier) => props.onUpdate({ general: { sendWithModifier } })}
           />

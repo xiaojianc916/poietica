@@ -851,20 +851,40 @@ function ViewOptionsButton(props: {
       }
     >
       <MenuLabel text="分组方式" />
-      <AppMenuItem checked={props.groupBy() === 'workspace'} onSelect={() => props.onGroupByChange('workspace')}>
+      <AppMenuItem
+        role="menuitemradio"
+        checked={props.groupBy() === 'workspace'}
+        onSelect={() => props.onGroupByChange('workspace')}
+      >
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>按工作区</Text>
       </AppMenuItem>
-      <AppMenuItem checked={props.groupBy() === 'flat'} onSelect={() => props.onGroupByChange('flat')}>
+      <AppMenuItem
+        role="menuitemradio"
+        checked={props.groupBy() === 'flat'}
+        onSelect={() => props.onGroupByChange('flat')}
+      >
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>单列表</Text>
       </AppMenuItem>
       <MenuLabel text="筛选会话" />
-      <AppMenuItem checked={props.archivedFilter() === 'hide'} onSelect={() => props.onArchivedFilterChange('hide')}>
+      <AppMenuItem
+        role="menuitemradio"
+        checked={props.archivedFilter() === 'hide'}
+        onSelect={() => props.onArchivedFilterChange('hide')}
+      >
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>隐藏已归档</Text>
       </AppMenuItem>
-      <AppMenuItem checked={props.archivedFilter() === 'show'} onSelect={() => props.onArchivedFilterChange('show')}>
+      <AppMenuItem
+        role="menuitemradio"
+        checked={props.archivedFilter() === 'show'}
+        onSelect={() => props.onArchivedFilterChange('show')}
+      >
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>全部对话（显示已归档）</Text>
       </AppMenuItem>
-      <AppMenuItem checked={props.archivedFilter() === 'only'} onSelect={() => props.onArchivedFilterChange('only')}>
+      <AppMenuItem
+        role="menuitemradio"
+        checked={props.archivedFilter() === 'only'}
+        onSelect={() => props.onArchivedFilterChange('only')}
+      >
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>仅显示已归档</Text>
       </AppMenuItem>
     </AppMenu>

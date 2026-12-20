@@ -21,6 +21,7 @@ import {
 import {
   Clipboard,
   effect,
+  keymap,
   LayoutAnimation,
   type LayoutAnimationConfig,
   List,
@@ -32,7 +33,7 @@ import {
   token,
   View,
 } from 'nsh'
-import { DiffView } from 'nsh/base'
+import { DiffView, Toolbar } from 'nsh/base'
 import type { ReviewFileView, ReviewPatchView, ReviewSession } from './review-session'
 
 const TOOLBAR_HEIGHT = 32
@@ -193,7 +194,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                 <BaseMenu session={session} />
                 <Tally added={adds()} removed={removes()} />
                 <View style={{ flex: 1 }} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <Toolbar accessibilityLabel="审查工具" style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                   <MoreMenu
                     session={session}
                     wrap={wrap}
@@ -219,7 +220,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                     onPress={toggleTree}
                   />
                   <CommitMenu session={session} commitRequest={props.commitRequest} />
-                </View>
+                </Toolbar>
               </View>
 
               {session.error() === null ? null : (
@@ -706,7 +707,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
               color: token('foreground'),
             }}
           >
-            Ctrl+↵
+            {keymap.label('mod+enter')}
           </Text>
         </View>
       </AppMenuItem>

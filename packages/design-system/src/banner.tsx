@@ -81,6 +81,7 @@ export function Banner(props: BannerProps) {
       <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignItems: 'center', pointerEvents: 'none' }}>
         <View
           role="alert"
+          accessibilityLiveRegion="polite"
           testID="banner"
           class="shadow-lg dark:shadow-lg-dark"
           style={{

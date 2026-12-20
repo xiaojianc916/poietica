@@ -118,6 +118,8 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
         {(posture) => (
           <AppMenuItem
             testID={`posture-option-${posture().value}`}
+            role="menuitemradio"
+            checked={posture().value === props.control().current}
             onSelect={() => {
               if (props.pending()) return
               if (posture().value !== props.control().current) props.onSelect(props.control().id, posture().value)

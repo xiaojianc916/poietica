@@ -75,8 +75,8 @@ import {
   isolateCurrentWorkspace,
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui/commands'
-import { Clipboard, Picker, setColorScheme, signal } from 'nsh'
-import { openPath, pickSavePath, revealPath, Window } from 'nsh/desktop'
+import { announce, Clipboard, Picker, setColorScheme, signal } from 'nsh'
+import { openPath, pickSavePath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
 import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'
 import { commandNoticeOf } from './host/command-output'
@@ -1637,6 +1637,7 @@ export class AppData {
       ...(extra?.actions === undefined ? {} : { actions: extra.actions }),
       ...(holdMs === undefined ? {} : { holdMs }),
     })
+    announce(text)
   }
 
   openSettingsPage = (pageId: string): void => {
@@ -1686,8 +1687,8 @@ export class AppData {
   }
 
   async intelligentUiCopyImage(rect: CaptureRect): Promise<void> {
-    const state = Window.get('main')?.state()
-    if (state === null || state === undefined) {
+    const state = windowState()
+    if (state === null) {
       throw new Error('界面不在窗口的可见区域里')
     }
     const area = captureAreaOf(rect, state.scaleFactor, state.contentBounds.size)

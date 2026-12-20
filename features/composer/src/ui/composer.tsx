@@ -1,5 +1,5 @@
 import { Button, Icon, IconButton, Pressable, Spinner } from '@poietica/design-system'
-import { effect, Image, type JSX, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
+import { effect, Image, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
   createRichEditor,
   defineExtension,
@@ -291,7 +291,7 @@ export function Composer(props: ComposerProps) {
       {
         id: 'compose',
         heading: '添加',
-        rows: [{ id: 'compose:file', icon: 'Paperclip', label: '添加文件', hint: 'Ctrl+U' }],
+        rows: [{ id: 'compose:file', icon: 'Paperclip', label: '添加文件', hint: keymap.label('mod+u') }],
       },
     ]
     const modes = modeGroup(controls())

@@ -12,7 +12,8 @@ import {
   WebView,
   type WebViewRef,
 } from 'nsh'
-import { Window } from 'nsh/desktop'
+import { Toggle, Toolbar } from 'nsh/base'
+import { windowState } from 'nsh/desktop'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
 import {
   type FrameMessage,
@@ -127,6 +128,28 @@ function ShellIconButton(props: {
     >
       <Icon name={props.icon} color={props.pressed === true ? token('cp-ink') : token('cp-timeline-quiet-text')} />
     </Pressable>
+  )
+}
+
+function ShellToggle(props: {
+  readonly label: string
+  readonly icon: Parameters<typeof Icon>[0]['name']
+  readonly pressed: boolean
+  readonly onChange: () => void
+  readonly testID?: string
+}): JSX.Element {
+  return (
+    <Toggle
+      testID={props.testID}
+      pressed={props.pressed}
+      accessibilityLabel={props.label}
+      onChange={() => props.onChange()}
+      class="h-7 w-7 items-center justify-center rounded-sm"
+      style={{ backgroundColor: props.pressed ? token('cp-hover') : 'transparent' }}
+      hoverStyle={{ backgroundColor: token('cp-hover') }}
+    >
+      <Icon name={props.icon} color={props.pressed ? token('cp-ink') : token('cp-timeline-quiet-text')} />
+    </Toggle>
   )
 }
 
@@ -529,25 +552,22 @@ function FrameTools(props: {
 }) {
   const lit = (): boolean => props.placement === 'header' || props.hovered() || props.tweaking()
   return (
-    <View
+    <Toolbar
       testID="intelligent-ui-tools"
-      role="toolbar"
       accessibilityLabel="界面工具"
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: props.placement === 'header' ? 4 : 2,
         opacity: lit() ? 1 : 0,
         pointerEvents: props.capturing() ? 'none' : lit() ? 'auto' : 'none',
       }}
     >
       <If when={props.groupCount() > 0}>
-        <ShellIconButton
+        <ShellToggle
           testID="intelligent-ui-tweak"
           label="调整"
           icon="SlidersHorizontal"
           pressed={props.tweaking()}
-          onPress={props.onToggleTweak}
+          onChange={props.onToggleTweak}
         />
       </If>
       <ShellIconButton testID="intelligent-ui-copy" label="复制为图片" icon="Image" onPress={props.onCopy} />
@@ -560,7 +580,7 @@ function FrameTools(props: {
           onPress={() => props.onExpand?.()}
         />
       </If>
-    </View>
+    </Toolbar>
   )
 }
 
@@ -679,7 +699,7 @@ async function measuredCaptureRect(ref: ViewRef): Promise<CaptureRect | null> {
 }
 
 function captureClipped(rect: CaptureRect): boolean {
-  const content = Window.get('main')?.state()?.contentBounds.size
+  const content = windowState()?.contentBounds.size
   return (
     content !== undefined &&
     (rect.x < 0 || rect.y < 0 || rect.x + rect.width > content.width || rect.y + rect.height > content.height)

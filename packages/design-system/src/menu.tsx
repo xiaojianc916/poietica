@@ -11,6 +11,8 @@ export interface AppMenuProps {
   placement?: 'top' | 'bottom' | 'left' | 'right'
   align?: 'start' | 'center' | 'end'
   offset?: number
+  margin?: number
+  closeOnPressOutside?: boolean
   popupStyle?: StyleProp<ViewStyle>
   popupClass?: string
   testID?: string
@@ -25,6 +27,8 @@ export function AppMenu(props: AppMenuProps) {
       placement={props.placement ?? 'bottom'}
       align={props.align ?? 'start'}
       offset={props.offset ?? 4}
+      margin={props.margin}
+      closeOnPressOutside={props.closeOnPressOutside}
       popupClass={cn('shadow-md dark:shadow-md-dark', props.popupClass)}
       testID={props.testID}
       popupStyle={[
@@ -53,6 +57,7 @@ export interface AppMenuItemProps {
   checkedStyle?: StyleProp<ViewStyle>
   closeOnSelect?: boolean
   accessibilityDescription?: string
+  role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio'
   style?: StyleProp<ViewStyle>
   spacing?: boolean
   testID?: string
@@ -68,6 +73,7 @@ export function AppMenuItem(props: AppMenuItemProps) {
       checkedStyle={props.checkedStyle}
       closeOnSelect={props.closeOnSelect}
       accessibilityDescription={props.accessibilityDescription}
+      role={props.role}
       testID={props.testID}
       class="text-sm"
       style={[
@@ -106,6 +112,8 @@ export interface AppContextMenuProps {
   open?: boolean | null
   onOpenChange?: (event: { open: boolean; reason: string }) => void
   offset?: number
+  margin?: number
+  disabled?: boolean
   closeOnPressOutside?: boolean
   popupClass?: string
   popupStyle?: StyleProp<ViewStyle>
@@ -119,6 +127,8 @@ export function AppContextMenu(props: AppContextMenuProps) {
       open={props.open}
       onOpenChange={(event) => props.onOpenChange?.(event)}
       offset={props.offset ?? 2}
+      margin={props.margin}
+      disabled={props.disabled}
       closeOnPressOutside={props.closeOnPressOutside}
       testID={props.testID}
       popupClass={cn('shadow-md dark:shadow-md-dark', props.popupClass)}

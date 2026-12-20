@@ -9,10 +9,12 @@ import {
   keymap,
   Overlay,
   reduceMotion,
+  setAccessibilityFocus,
   signal,
   Text,
   token,
   View,
+  type ViewRef,
 } from 'nsh'
 import { titleBar } from 'nsh/desktop'
 import {
@@ -323,6 +325,12 @@ function LightboxBody(props: ImageLightboxProps) {
     return () => animation.stop()
   })
 
+  const root = signal<ViewRef | null>(null)
+  effect(() => {
+    const node = root()
+    if (node !== null) setAccessibilityFocus(node)
+  })
+
   effect(() => {
     const image = current()
     const next = slideSnapshotOf(image, index(), loadedSize)
@@ -475,6 +483,7 @@ function LightboxBody(props: ImageLightboxProps) {
   return (
     <Overlay class="inset-0" onCancel={requestClose} onPressOutside={requestClose}>
       <View
+        ref={(node) => root.set(node ?? null)}
         testID="image-lightbox"
         accessibilityLabel="图片预览"
         accessibilityValue={{

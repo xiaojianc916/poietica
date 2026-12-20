@@ -1,5 +1,6 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, ConfirmDialog, Icon, Pressable, Switch } from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
+import { Toggle, ToggleGroup } from 'nsh/base'
 import {
   type AutomationRunView,
   type AutomationView,
@@ -57,13 +58,13 @@ export function AutomationList(props: AutomationListProps) {
       ) : (
         <>
           <View style={{ marginTop: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ flexDirection: 'row', gap: 4 }}>
+            <ToggleGroup axis="horizontal" style={{ flexDirection: 'row', gap: 4 }}>
               <Each of={STATUS_FILTERS} key="index">
                 {(tab) => (
-                  <Pressable
+                  <Toggle
                     accessibilityLabel={tab()}
-                    accessibilityState={{ selected: filter() === tab() }}
-                    onPress={() => filter.set(tab())}
+                    pressed={filter() === tab()}
+                    onChange={() => filter.set(tab())}
                     hoverStyle={{ backgroundColor: token('sidebar-accent') }}
                     style={{
                       paddingHorizontal: 10,
@@ -81,10 +82,10 @@ export function AutomationList(props: AutomationListProps) {
                     >
                       {tab()}
                     </Text>
-                  </Pressable>
+                  </Toggle>
                 )}
               </Each>
-            </View>
+            </ToggleGroup>
             <View style={{ flex: 1 }} />
             <Pressable
               testID="automation-refresh"

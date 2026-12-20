@@ -10,7 +10,7 @@ import {
   TextField,
 } from '@poietica/design-system'
 import type { SessionGoalView } from '@poietica/feature-composer/ui'
-import { effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, type JSX, keymap, Scroll, signal, Text, token, View } from 'nsh'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'
@@ -1370,41 +1370,14 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
   )
 }
 
-function scrollMaskStyle(offsetY: number, viewportHeight: number, contentHeight: number): string | undefined {
-  if (contentHeight <= viewportHeight + 1) return undefined
-  const hasTop = offsetY > 1
-  const hasBottom = offsetY + viewportHeight < contentHeight - 1
-  if (hasTop && hasBottom)
-    return 'linear-gradient(to bottom, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)'
-  if (hasTop) return 'linear-gradient(to bottom, transparent 0, black 24px, black 100%)'
-  if (hasBottom) return 'linear-gradient(to bottom, black 0, black calc(100% - 24px), transparent 100%)'
-  return undefined
-}
-
 function GitFileList(props: {
   readonly files: () => readonly StatusGitFile[]
   readonly openable: boolean
   readonly onOpen: (path: string) => void
 }) {
-  const offsetY = signal(0)
-  const viewportHeight = signal(0)
-  const contentHeight = signal(0)
-  const mask = (): string | undefined => scrollMaskStyle(offsetY(), viewportHeight(), contentHeight())
   return (
-    <Scroll
-      onLayout={(event) => viewportHeight.set(event.bounds.size.height)}
-      onScroll={(event) => {
-        offsetY.set(event.offset.y)
-        viewportHeight.set(event.size.height)
-        contentHeight.set(event.contentSize.height)
-      }}
-      style={{
-        maxHeight: 256,
-        marginHorizontal: -8,
-        ...(mask() === undefined ? {} : { maskImage: mask() }),
-      }}
-    >
-      <View onLayout={(event) => contentHeight.set(event.bounds.size.height)} style={{ gap: 1, paddingHorizontal: 8 }}>
+    <Scroll fadingEdgeLength={24} style={{ maxHeight: 256, marginHorizontal: -8 }}>
+      <View style={{ gap: 1, paddingHorizontal: 8 }}>
         <Each of={props.files()} key={(file) => file.path}>
           {(file) => <GitFileRow file={file} openable={props.openable} onOpen={() => props.onOpen(file().path)} />}
         </Each>
@@ -1829,7 +1802,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
         testID="git-commit-submit"
         icon="GitCommitHorizontal"
         label="提交"
-        kbd="Ctrl+↵"
+        kbd={keymap.label('mod+enter')}
         disabled={!canCommit()}
         onPress={() => run('commit')}
       />

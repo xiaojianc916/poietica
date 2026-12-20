@@ -132,7 +132,12 @@ function WorkspaceBody(props: {
 
       <Each of={props.matches()} key={(choice) => choice.id}>
         {(choice) => (
-          <AppMenuItem testID={`workspace-option-${choice().id}`} onSelect={() => props.onChoose(choice().id)}>
+          <AppMenuItem
+            testID={`workspace-option-${choice().id}`}
+            role="menuitemradio"
+            checked={choice().id === props.currentId}
+            onSelect={() => props.onChoose(choice().id)}
+          >
             <Icon name="FolderClosed" color={token('cp-ink-muted')} />
             <Text
               style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
@@ -299,6 +304,8 @@ function BranchBody(props: {
           {(name) => (
             <AppMenuItem
               testID={`branch-option-${name()}`}
+              role="menuitemradio"
+              checked={name() === props.branch}
               disabled={props.busy}
               onSelect={() => props.onSwitch(name())}
             >

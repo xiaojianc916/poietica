@@ -39,6 +39,18 @@
 - **账号与持久状态**：插件学到的状态（salt、提示词经验、离线模型、失效登录标记）经 `configureWorkBuddyState` 存进 `workbuddy_settings.client_state`，Core 重启后会话 id、目录过滤与失效登录保持一致；登录按 `uid` + `enterpriseId` 归并账号（昵称变化不新增账号，企业不同分开）；`expired` 账号不参与反代路由，也不在定时任务与刷新积分时再次请求上游。
 - **未移植项**：magpie 宿主的跨进程续期锁、ledger 增量读取与 `/v2/report` 上报没有对应宿主能力，不移植；模型级休息、账号并发上限与会话亲和仍按 2026-12-17 裁决不实现。
 
+### 官方能力与契约收敛（2026-12-20）
+
+按 nsh 0.10 模块文档补齐官方能力的接入，界面几何与配色沿用原令牌：
+
+- **容错**：窗口根与主视图、右坞各加一层官方 `ErrorBoundary`（`apps/desktop/src/app.tsx`），局部渲染失败只显示该区域的失败说明，侧栏与坞保持可用。
+- **应用菜单**：`Menu.setApplicationMenu` 由 `KEYMAP_COMMANDS` 的 category 生成「对话 / 文件 / Git / 面板 / 终端 / 浏览器 / 设置 / 技能 / 应用」子菜单，另加「编辑」与「窗口」角色项；菜单项与 `keymap` 绑定共用同一 action，`effect` 内重建、清理时置 `null`。Windows 隐藏标题栏不绘制菜单栏，视觉不变。
+- **快捷键**：`review.commit` 由 `null` 改为 `Ctrl+Enter`、新增 `files.addAttachment`（`Ctrl+U`），两处原先只显示却无绑定的 `Ctrl+↵` / `Ctrl+U` 因此生效；界面标签统一由 `keymap.label()` 生成（提交行、提交菜单、斜杠面板、设置页说明、快捷键页），绑定改为官方批量形式 `keymap.bind(handlers)`。
+- **工具栏与选择组**：智能界面工具条改官方 `Toolbar` + `Toggle`（「调整」为 toggle，其余仍为 `Pressable`）；自动化状态筛选改官方 `ToggleGroup` + `Toggle`；审查坞与文件面板头部按钮行改官方 `Toolbar`。三处均保留原间距、圆角、选中底色。
+- **菜单语义**：`AppMenu` / `AppContextMenu` 补齐 `margin`、`closeOnPressOutside`、`disabled` 透传，`AppMenuItem` 新增 `role` 透传；项目选择、分支选择、权限模式、自动化权限、会话分组与筛选、排程选择改用 `menuitemradio`，星期多选改用 `menuitemcheckbox`。
+- **无障碍**：复制反馈成功后调官方 `announce`；`notify()` 追加 `announce(text)`；`Banner` 加 `accessibilityLiveRegion="polite"`；灯箱挂载后调 `setAccessibilityFocus`。
+- **窗口与滚动**：`Window.get('main')?.state()` 改为官方 `windowState()`（`app-data.ts`、`intelligent-ui/card.tsx`）；Git 文件列表的手写 `maskImage` 渐隐改为 `Scroll fadingEdgeLength={24}`。
+
 ### 官方能力与契约收敛（2026-12-19）
 
 按 nsh 0.10 文档与 `longbridge/nsh` 的 API 收敛剩余第二实现与旧宿主契约：

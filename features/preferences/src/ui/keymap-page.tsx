@@ -1,5 +1,6 @@
 import { Button, SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/design-system'
-import { type KeyEvent, signal, Text, View } from 'nsh'
+import { type KeyEvent, keymap, signal, Text, View } from 'nsh'
+import { nshKeystroke } from './keymap-commands'
 import type { KeymapCommand } from './keymap-model'
 
 export type { KeymapCommand } from './keymap-model'
@@ -56,7 +57,7 @@ export function KeymapPage(props: KeymapPageProps) {
                     accessibilityLabel={`${command().title} 的按键`}
                     onPress={() => recording.set(recording() === command().id ? null : command().id)}
                   >
-                    <Text>{recording() === command().id ? '按下按键…' : (keyOf(command()) ?? '未绑定')}</Text>
+                    <Text>{recording() === command().id ? '按下按键…' : keyLabel(keyOf(command()))}</Text>
                   </Button>
                 </SettingsRow>
               )}
@@ -69,6 +70,12 @@ export function KeymapPage(props: KeymapPageProps) {
 }
 
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'])
+
+function keyLabel(label: string | null): string {
+  if (label === null) return '未绑定'
+  const keystroke = nshKeystroke(label)
+  return keystroke === null ? label : keymap.label(keystroke)
+}
 
 function normalize(event: KeyEvent): string | null {
   if (MODIFIER_KEYS.has(event.key)) return null

@@ -19,6 +19,7 @@ import {
   token,
   View,
 } from 'nsh'
+import { Toolbar } from 'nsh/base'
 import { DockIconAction, dockRule, FilesDockPanel } from './files-dock'
 import type { FilesSession } from './files-session'
 import { FilesPreviewBody } from './files-viewer'
@@ -135,15 +136,7 @@ export function FilesPanel(props: FilesPanelProps) {
             <PathBreadcrumb path={activePath} workspaceName={props.workspaceName} workspacePath={props.workspacePath} />
           </If>
         </View>
-        <View
-          style={{
-            flexShrink: 0,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            paddingRight: 6,
-          }}
-        >
+        <Toolbar accessibilityLabel="文件操作" style={{ flexShrink: 0, gap: 8, paddingRight: 6 }}>
           <If
             when={diff() === null}
             else={
@@ -183,7 +176,7 @@ export function FilesPanel(props: FilesPanelProps) {
               />
             </If>
           </If>
-        </View>
+        </Toolbar>
       </View>
 
       <View
