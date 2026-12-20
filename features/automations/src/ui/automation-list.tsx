@@ -58,7 +58,7 @@ export function AutomationList(props: AutomationListProps) {
       ) : (
         <>
           <View style={{ marginTop: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <ToggleGroup axis="horizontal" style={{ flexDirection: 'row', gap: 4 }}>
+            <ToggleGroup axis="horizontal" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Each of={STATUS_FILTERS} key="index">
                 {(tab) => (
                   <Toggle
@@ -67,6 +67,8 @@ export function AutomationList(props: AutomationListProps) {
                     onChange={() => filter.set(tab())}
                     hoverStyle={{ backgroundColor: token('sidebar-accent') }}
                     style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
                       paddingHorizontal: 10,
                       paddingVertical: 4,
                       borderRadius: 8,

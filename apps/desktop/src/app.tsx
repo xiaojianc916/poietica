@@ -289,12 +289,8 @@ export function PoieticaApp() {
               />
             )
           }
-          main={
-            <ErrorBoundary fallback={(error) => <SectionCrash error={error} label="主视图" />}>
-              {mainOf(data, browsers, pointer)}
-            </ErrorBoundary>
-          }
-          dock={guardedDock(dockFor(data, terminals, browsers))}
+          main={mainOf(data, browsers, pointer)}
+          dock={dockFor(data, terminals, browsers)}
           onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
           onPointerLeave={() => pointer.set(null)}
           dockOpen={dockOpenFor(data)}
@@ -1274,25 +1270,6 @@ function CrashScreen(props: { readonly error: unknown }) {
       </Text>
     </View>
   )
-}
-
-function SectionCrash(props: { readonly error: unknown; readonly label: string }) {
-  const detail = props.error instanceof Error ? props.error.message : String(props.error)
-  return (
-    <View
-      testID="section-crash"
-      role="alert"
-      style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 24 }}
-    >
-      <Text style={{ fontSize: 13, lineHeight: 20, color: token('foreground') }}>{props.label}渲染失败</Text>
-      <Text style={{ maxWidth: 520, fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{detail}</Text>
-    </View>
-  )
-}
-
-function guardedDock(node: JSX.Element | undefined): JSX.Element | undefined {
-  if (node === undefined) return undefined
-  return <ErrorBoundary fallback={(error) => <SectionCrash error={error} label="右坞" />}>{node}</ErrorBoundary>
 }
 
 function relativeTime(at: number, now: number = Date.now()): string {

@@ -136,7 +136,10 @@ export function FilesPanel(props: FilesPanelProps) {
             <PathBreadcrumb path={activePath} workspaceName={props.workspaceName} workspacePath={props.workspacePath} />
           </If>
         </View>
-        <Toolbar accessibilityLabel="文件操作" style={{ flexShrink: 0, gap: 8, paddingRight: 6 }}>
+        <Toolbar
+          accessibilityLabel="文件操作"
+          style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 6 }}
+        >
           <If
             when={diff() === null}
             else={

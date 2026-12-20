@@ -144,8 +144,14 @@ function ShellToggle(props: {
       pressed={props.pressed}
       accessibilityLabel={props.label}
       onChange={() => props.onChange()}
-      class="h-7 w-7 items-center justify-center rounded-sm"
-      style={{ backgroundColor: props.pressed ? token('cp-hover') : 'transparent' }}
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: token('radius-sm'),
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: props.pressed ? token('cp-hover') : 'transparent',
+      }}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
       <Icon name={props.icon} color={props.pressed ? token('cp-ink') : token('cp-timeline-quiet-text')} />
@@ -556,6 +562,8 @@ function FrameTools(props: {
       testID="intelligent-ui-tools"
       accessibilityLabel="界面工具"
       style={{
+        flexDirection: 'row',
+        alignItems: 'center',
         gap: props.placement === 'header' ? 4 : 2,
         opacity: lit() ? 1 : 0,
         pointerEvents: props.capturing() ? 'none' : lit() ? 'auto' : 'none',
