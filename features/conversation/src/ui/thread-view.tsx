@@ -54,6 +54,7 @@ import {
   readingPlanOf,
   rememberReading,
 } from './timeline/reading-position'
+import { persistReadings, readingsHydrated, startReadingStorage } from './timeline/reading-storage'
 import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
 import { endsInError, latestReplyTurn, type ReplyPlan, replyPlansOf } from './timeline/reply-plan'
 import { RollingThought } from './timeline/rolling-thought'
@@ -72,6 +73,8 @@ const GRID = 768
 const GUTTER = 24
 const LATEST_SLACK = 48
 const FOLLOW_BOTTOM = { autoscrollToBottomThreshold: LATEST_SLACK, animated: true }
+const FOLLOW_BOTTOM_STILL = { autoscrollToBottomThreshold: LATEST_SLACK, animated: false }
+const FOLLOW_SETTLE_MS = 250
 const PROSE_GAP = 11.55
 const GLYPH_GAP = 4
 const DOCK_CLEARANCE = 160
@@ -165,6 +168,7 @@ export interface ThreadViewProps {
 }
 
 export function ThreadView(props: ThreadViewProps) {
+  startReadingStorage()
   const session = () => props.session
   const rows = computed(() => props.session?.rows() ?? [])
   const subagents = computed(() => props.session?.subagents() ?? [])
@@ -188,6 +192,8 @@ export function ThreadView(props: ThreadViewProps) {
   const lightbox = signal<LightboxRequest | null>(null)
   const listRef = signal<ListRef | null>(null)
   const atLatest = signal(true)
+  const restoring = signal(true)
+  const followAnimated = signal(false)
   const openImages: OpenLightbox = (images, index) => {
     if (images.length === 0) return
     lightbox.set({ images, index: Math.max(0, Math.min(index, images.length - 1)) })
@@ -213,11 +219,16 @@ export function ThreadView(props: ThreadViewProps) {
   } | null>(null)
   const alive = signal(true)
   let scrollTimer: ReturnType<typeof setTimeout> | undefined
+  let followTimer: ReturnType<typeof setTimeout> | undefined
   effect(() => () => {
     alive.set(false)
     if (scrollTimer !== undefined) {
       clearTimeout(scrollTimer)
       scrollTimer = undefined
+    }
+    if (followTimer !== undefined) {
+      clearTimeout(followTimer)
+      followTimer = undefined
     }
   })
   const turnInfos = computed(() => session()?.turnInfos() ?? [])
@@ -229,7 +240,8 @@ export function ThreadView(props: ThreadViewProps) {
   const replyAnchors = computed(() => lastRowKeysOf(timelineRows()))
   const listReady = (): boolean => {
     const current = session()
-    return current === null || current.status() !== 'loading'
+    if (current !== null && current.status() === 'loading') return false
+    return readingsHydrated() && !restoring()
   }
   let readingSnapshotKey: string | null = null
   let readingSnapshot: RememberedReading | null = null
@@ -248,7 +260,38 @@ export function ThreadView(props: ThreadViewProps) {
   const readingPlan = () => readingPlanOf(restoreReading(), timelineRows())
   const openAtEnd = (): boolean => readingPlan().atEnd
   const openIndex = (): number => readingPlan().index
-  let restoredKey: string | null = null
+  let restoreToken = 0
+  let preparingKey: string | null = null
+  const restoreStale = (token: number): boolean => !alive() || token !== restoreToken
+  const anchorLoaded = (anchor: string): boolean => timelineRows().some((row) => row.key === anchor)
+  const restoreAnchor = async (current: ThreadSession, token: number, anchor: string): Promise<void> => {
+    try {
+      for (let page = 0; page < 64; page += 1) {
+        if (restoreStale(token) || anchorLoaded(anchor)) return
+        const before = timelineRows().length
+        await current.readEarlier()
+        if (restoreStale(token) || timelineRows().length === before) return
+      }
+    } finally {
+      if (!restoreStale(token)) restoring.set(false)
+    }
+  }
+  effect(() => {
+    const current = session()
+    if (current === null || current.status() === 'loading' || !readingsHydrated()) return
+    const key = readingKeyOf(current.threadId, current.agentId)
+    if (preparingKey === key) return
+    preparingKey = key
+    const token = ++restoreToken
+    const saved = restoreReading()
+    const anchor = saved !== null && !saved.atEnd && saved.position !== null ? saved.anchor : null
+    if (anchor === null || anchorLoaded(anchor)) {
+      restoring.set(false)
+      return
+    }
+    restoring.set(true)
+    void restoreAnchor(current, token, anchor)
+  })
   let placedKey: string | null = null
   let readingSeq = 0
   effect(() => {
@@ -257,13 +300,19 @@ export function ThreadView(props: ThreadViewProps) {
     const list = listRef()
     if (list === null) return
     const key = readingKeyOf(current.threadId, current.agentId)
-    if (restoredKey === key) return
-    const plan = readingPlan()
-    if (!plan.atEnd && timelineRows().length === 0) return
-    restoredKey = key
-    atLatest.set(plan.atEnd)
-    if (!plan.atEnd) list.scrollToIndex({ index: plan.index, viewOffset: -plan.offset, animated: false })
+    if (placedKey === key) return
     placedKey = key
+    followAnimated.set(false)
+    const plan = readingPlan()
+    atLatest.set(plan.atEnd)
+    if (!plan.atEnd && timelineRows().length > 0) {
+      list.scrollToIndex({ index: plan.index, viewOffset: -plan.offset, animated: false })
+    }
+    if (followTimer !== undefined) clearTimeout(followTimer)
+    followTimer = setTimeout(() => {
+      followTimer = undefined
+      if (alive()) followAnimated.set(true)
+    }, FOLLOW_SETTLE_MS)
   })
   const toggleChanges = (turn: number) => {
     changesOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? false) }))
@@ -403,7 +452,7 @@ export function ThreadView(props: ThreadViewProps) {
             keyExtractor={(row) => row.key}
             initialScrollAtEnd={openAtEnd()}
             initialScrollIndex={openIndex()}
-            maintainVisibleContentPosition={FOLLOW_BOTTOM}
+            maintainVisibleContentPosition={followAnimated() ? FOLLOW_BOTTOM : FOLLOW_BOTTOM_STILL}
             scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
             ref={(node) => listRef.set(node)}
             onLoadMoreAtStart={() => {
@@ -414,6 +463,7 @@ export function ThreadView(props: ThreadViewProps) {
             onScrollDragStart={() => allowEarlier()}
             loadMoreAtStartThreshold={1}
             onScroll={(event) => {
+              if (!alive() || event.size.height <= 0 || event.contentSize.height <= 0) return
               if (!Number.isNaN(lastScrollOffset) && event.offset.y < lastScrollOffset - 0.5) allowEarlier()
               lastScrollOffset = event.offset.y
               const distance = event.contentSize.height - event.size.height - event.offset.y
@@ -426,6 +476,7 @@ export function ThreadView(props: ThreadViewProps) {
               const seq = ++readingSeq
               if (latest) {
                 rememberReading(key, { atEnd: true, position: null, anchor: null })
+                persistReadings()
                 return
               }
               const list = listRef()
@@ -440,6 +491,7 @@ export function ThreadView(props: ThreadViewProps) {
                     position,
                     anchor: rowSnapshot[position.index]?.key ?? null,
                   })
+                  persistReadings()
                 })
                 .catch(() => undefined)
             }}

@@ -29,6 +29,16 @@ export function rememberReading(key: string, reading: RememberedReading): void {
   readings.set(key, reading)
 }
 
+export function allReadings(): readonly (readonly [string, RememberedReading])[] {
+  return [...readings.entries()]
+}
+
+export function mergeReadings(entries: readonly (readonly [string, RememberedReading])[]): void {
+  for (const [key, reading] of entries) {
+    if (!readings.has(key)) readings.set(key, reading)
+  }
+}
+
 export function readingPlanOf(
   reading: RememberedReading | null,
   rows: readonly { readonly key: string }[],
