@@ -123,15 +123,25 @@ export function UsagePage(props: UsagePageProps) {
         </SettingsGroup>
 
         <SettingsGroup title="每日 Token 趋势图">
-          <View style={{ padding: 14, gap: 12 }}>
-            {series().length === 0 ? (
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
+          {series().length === 0 ? (
+            <View
+              style={{
+                minHeight: 96,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 16,
+                paddingHorizontal: 14,
+              }}
+            >
+              <Text style={{ fontSize: 12, lineHeight: 18, textAlign: 'center', color: token('muted-foreground') }}>
                 这一段还没有按模型的账。
               </Text>
-            ) : (
+            </View>
+          ) : (
+            <View style={{ padding: 14, gap: 12 }}>
               <ModelTrend series={series} />
-            )}
-          </View>
+            </View>
+          )}
         </SettingsGroup>
       </SettingsPage>
     </SettingsContent>

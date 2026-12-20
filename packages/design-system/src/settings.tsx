@@ -8,12 +8,17 @@ import { hairline } from './theme'
 export interface SettingsContentProps {
   readonly title: string
   readonly testID?: string
+  readonly overlay?: JSX.Element | undefined
   readonly children: JSX.Element
 }
 
 export function SettingsContent(props: SettingsContentProps) {
   return (
-    <View testID={props.testID} style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
+    <View
+      testID={props.testID}
+      style={{ position: 'relative', flex: 1, minHeight: 0, backgroundColor: token('background') }}
+    >
+      {props.overlay}
       <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{

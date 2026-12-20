@@ -1,7 +1,6 @@
-import { hairline, Icon, Pressable } from '@poietica/design-system'
+import { hairline, Icon, MarkdownProse, Pressable } from '@poietica/design-system'
 import { type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
-import { TextView } from 'nsh/base'
-import { documentPath, pathCrumbs, type SkillDocumentView } from './skill-document'
+import { documentPath, type SkillDocumentView } from './skill-document'
 
 export interface SkillDocumentPaneProps {
   readonly document: () => SkillDocumentView | undefined
@@ -19,8 +18,7 @@ const FACT_LABEL_WIDTH = 62
 export function SkillDocumentPane(props: SkillDocumentPaneProps) {
   const mode = signal<ViewMode>('preview')
   const document = (): SkillDocumentView | undefined => props.document()
-  const crumbs = () => pathCrumbs(documentPath(document()?.path ?? ''))
-  const lastIndex = () => Math.max(0, crumbs().length - 1)
+  const path = () => documentPath(document()?.path ?? '')
 
   return (
     <View
@@ -53,46 +51,19 @@ export function SkillDocumentPane(props: SkillDocumentPaneProps) {
               borderBottomColor: token('card-divider'),
             }}
           >
-            <View
-              accessibilityLabel="文件位置"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                overflow: 'hidden',
-              }}
-            >
-              <Each of={crumbs()} key={(crumb) => crumb.key}>
-                {(crumb, index) => (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      flexShrink: index() === lastIndex() ? 0 : 1,
-                      minWidth: index() === lastIndex() ? undefined : 0,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        lineHeight: 16.5,
-                        numberOfLines: 1,
-                        color: index() === lastIndex() ? token('foreground') : token('muted-foreground'),
-                      }}
-                    >
-                      {crumb().label}
-                    </Text>
-                    {index() === lastIndex() ? null : (
-                      <View style={{ opacity: 0.55 }}>
-                        <Icon name="ChevronRight" color={token('muted-foreground')} size={12} />
-                      </View>
-                    )}
-                  </View>
-                )}
-              </Each>
+            <View accessibilityLabel="文件位置" style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                style={{
+                  width: '100%',
+                  fontSize: 11,
+                  lineHeight: 16.5,
+                  numberOfLines: 1,
+                  textOverflow: 'ellipsis-middle',
+                  color: token('muted-foreground'),
+                }}
+              >
+                {path()}
+              </Text>
             </View>
             <ModeSwitch mode={mode} />
           </View>
@@ -214,7 +185,7 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
 
       {(facts()?.body ?? '') === '' ? null : (
         <View style={{ marginTop: 14 }}>
-          <TextView testID="skill-document-prose" markdown={facts()?.body ?? ''} selectable styles={proseStyles()} />
+          <MarkdownProse testID="skill-document-prose" markdown={facts()?.body ?? ''} selectable />
         </View>
       )}
     </View>
@@ -250,24 +221,6 @@ function FactRow(props: { readonly label: string; readonly children: JSX.Element
 
 function factValueStyle() {
   return { fontSize: 11.5, lineHeight: 17.25, color: token('foreground') }
-}
-
-function proseStyles() {
-  const base = 14
-  const headingLine = base * 1.25
-  return {
-    root: { fontSize: base, lineHeight: base * 1.65, color: token('foreground') },
-    paragraph: { marginTop: base * 0.7, marginBottom: 0 },
-    heading: { marginTop: base * 0.7 * 1.4, marginBottom: 0, fontWeight: '600' as const, lineHeight: headingLine },
-    heading1: { fontSize: base * 1.231, lineHeight: base * 1.231 * 1.25 },
-    heading2: { fontSize: base * 1.077, lineHeight: base * 1.077 * 1.25 },
-    heading3: { fontSize: base, lineHeight: headingLine },
-    heading4: { fontSize: base, lineHeight: headingLine },
-    heading5: { fontSize: base, lineHeight: headingLine },
-    heading6: { fontSize: base, lineHeight: headingLine },
-    code: { backgroundColor: 'transparent' },
-    codeBlock: { backgroundColor: token('sunken') },
-  }
 }
 
 function SourceView(props: { readonly markdown: () => string }) {

@@ -134,49 +134,53 @@ export function McpPage(props: { readonly session: McpSession }) {
   const shown = () => servers().filter((server) => needle() === '' || server.name.toLowerCase().includes(needle()))
 
   return (
-    <SettingsContent testID="settings-mcp" title="MCP">
-      <SettingsPage>
-        {creating() === null ? null : (
-          <CreatePanel
-            tab={creating() ?? 'form'}
-            busy={session.busy()}
-            failure={session.failure()}
-            onTab={(tab) => creating.set(tab)}
-            onClose={() => creating.set(null)}
-            onSubmit={async (entries) => {
-              for (const entry of entries) await session.upsert(entry)
-              creating.set(null)
-            }}
+    <SettingsContent
+      testID="settings-mcp"
+      title="MCP"
+      overlay={creating() === null ? undefined : <CreateBack onBack={() => creating.set(null)} />}
+    >
+      {creating() === null ? (
+        <SettingsPage>
+          <McpToolbar
+            count={servers().length}
+            query={query()}
+            onQuery={(value) => query.set(value)}
+            onImport={() => creating.set('json')}
+            onRefresh={() => void session.load()}
+            onNew={() => creating.set('form')}
           />
-        )}
 
-        <McpToolbar
-          count={servers().length}
-          query={query()}
-          onQuery={(value) => query.set(value)}
-          onImport={() => creating.set('json')}
-          onRefresh={() => void session.load()}
-          onNew={() => creating.set('form')}
+          {session.failure() === null ? null : (
+            <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
+              {session.failure()}
+            </Text>
+          )}
+
+          <McpInstalled
+            loaded={() => session.servers() !== null}
+            shown={shown}
+            filtered={() => needle() !== ''}
+            statuses={() => session.statuses()}
+            busy={() => session.busy()}
+            onNew={() => creating.set('form')}
+            onImport={() => creating.set('json')}
+            onToggle={(server, enabled) => void session.setEnabled(server, enabled)}
+            onRemove={(name) => removing.set(name)}
+          />
+        </SettingsPage>
+      ) : (
+        <CreatePanel
+          tab={creating() ?? 'form'}
+          busy={session.busy()}
+          failure={session.failure()}
+          onTab={(tab) => creating.set(tab)}
+          onClose={() => creating.set(null)}
+          onSubmit={async (entries) => {
+            for (const entry of entries) await session.upsert(entry)
+            creating.set(null)
+          }}
         />
-
-        {session.failure() === null ? null : (
-          <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
-            {session.failure()}
-          </Text>
-        )}
-
-        <McpInstalled
-          loaded={() => session.servers() !== null}
-          shown={shown}
-          filtered={() => needle() !== ''}
-          statuses={() => session.statuses()}
-          busy={() => session.busy()}
-          onNew={() => creating.set('form')}
-          onImport={() => creating.set('json')}
-          onToggle={(server, enabled) => void session.setEnabled(server, enabled)}
-          onRemove={(name) => removing.set(name)}
-        />
-      </SettingsPage>
+      )}
 
       <ConfirmDialog
         testID="mcp-remove-dialog"
@@ -455,6 +459,30 @@ function ScopePill() {
   )
 }
 
+function CreateBack(props: { readonly onBack: () => void }) {
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 1,
+        alignItems: 'center',
+        paddingTop: 12,
+        paddingHorizontal: 32,
+      }}
+    >
+      <View style={{ width: '100%', maxWidth: 720, flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <Button variant="soft" size="sm" testID="mcp-create-back" style={{ gap: 6 }} onPress={props.onBack}>
+          <Icon name="ArrowLeft" color={token('foreground')} size={14} />
+          <Text>返回</Text>
+        </Button>
+      </View>
+    </View>
+  )
+}
+
 function CreatePanel(props: {
   readonly tab: CreateTab
   readonly busy: boolean
@@ -465,15 +493,8 @@ function CreatePanel(props: {
 }) {
   return (
     <View testID="mcp-create" style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 36 }}>
         <View style={{ flex: 1, gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Pressable accessibilityLabel="返回 MCP 服务器列表" onPress={props.onClose}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>MCP 服务器</Text>
-            </Pressable>
-            <Icon name="ChevronRight" color={token('muted-foreground')} size={12} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>新建 MCP 服务器</Text>
-          </View>
           <Text style={{ fontSize: 19, lineHeight: 23.75, fontWeight: '640', color: token('foreground') }}>
             新建 MCP 服务器
           </Text>
