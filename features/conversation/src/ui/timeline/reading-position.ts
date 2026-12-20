@@ -1,0 +1,41 @@
+export interface ListReadingPosition {
+  readonly index: number
+  readonly offset: number
+}
+
+export interface RememberedReading {
+  readonly atEnd: boolean
+  readonly position: ListReadingPosition | null
+  readonly anchor: string | null
+}
+
+export interface ReadingPlan {
+  readonly atEnd: boolean
+  readonly index: number
+  readonly offset: number
+}
+
+const readings = new Map<string, RememberedReading>()
+
+export function readingKeyOf(threadId: string, agentId: string): string {
+  return `${threadId}\u0000${agentId}`
+}
+
+export function readingOf(key: string): RememberedReading | null {
+  return readings.get(key) ?? null
+}
+
+export function rememberReading(key: string, reading: RememberedReading): void {
+  readings.set(key, reading)
+}
+
+export function readingPlanOf(
+  reading: RememberedReading | null,
+  rows: readonly { readonly key: string }[],
+): ReadingPlan {
+  if (reading === null || reading.atEnd || reading.position === null) return { atEnd: true, index: 0, offset: 0 }
+  const anchored = reading.anchor === null ? -1 : rows.findIndex((row) => row.key === reading.anchor)
+  if (anchored >= 0) return { atEnd: false, index: anchored, offset: reading.position.offset }
+  if (rows.length === 0 || reading.position.index >= rows.length) return { atEnd: false, index: 0, offset: 0 }
+  return { atEnd: false, index: Math.max(0, reading.position.index), offset: reading.position.offset }
+}

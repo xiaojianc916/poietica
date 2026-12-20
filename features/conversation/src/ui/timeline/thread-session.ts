@@ -754,9 +754,9 @@ export class ThreadSession {
     this.#pickApproval()
     void this.#loadPageAttachments(snapshot.page)
     if (this.agentId === 'main') void this.#refreshQueue()
+    this.#recompute()
     this.status.set('ready')
     this.error.set(null)
-    this.#recompute()
   }
 
   async #onEvents(batch: EventBatch): Promise<void> {

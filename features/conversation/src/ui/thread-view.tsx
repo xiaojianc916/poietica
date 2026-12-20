@@ -47,6 +47,13 @@ import type {
 } from './timeline/model'
 import type { TurnMarkView } from './timeline/outline'
 import { toolProseStyles } from './timeline/prose-styles'
+import {
+  type RememberedReading,
+  readingKeyOf,
+  readingOf,
+  readingPlanOf,
+  rememberReading,
+} from './timeline/reading-position'
 import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
 import { endsInError, latestReplyTurn, type ReplyPlan, replyPlansOf } from './timeline/reply-plan'
 import { RollingThought } from './timeline/rolling-thought'
@@ -220,6 +227,44 @@ export function ThreadView(props: ThreadViewProps) {
     props.turnChanges?.().find((view) => view.turn === turn)
   const timelineRows = computed(() => groupRows(visibleRows(rows(), sealOpen())))
   const replyAnchors = computed(() => lastRowKeysOf(timelineRows()))
+  const listReady = (): boolean => {
+    const current = session()
+    return current === null || current.status() !== 'loading'
+  }
+  let readingSnapshotKey: string | null = null
+  let readingSnapshot: RememberedReading | null = null
+  let readingSnapshotTaken = false
+  const restoreReading = (): RememberedReading | null => {
+    const current = session()
+    if (current === null) return null
+    const key = readingKeyOf(current.threadId, current.agentId)
+    if (!readingSnapshotTaken || readingSnapshotKey !== key) {
+      readingSnapshotKey = key
+      readingSnapshot = readingOf(key)
+      readingSnapshotTaken = true
+    }
+    return readingSnapshot
+  }
+  const readingPlan = () => readingPlanOf(restoreReading(), timelineRows())
+  const openAtEnd = (): boolean => readingPlan().atEnd
+  const openIndex = (): number => readingPlan().index
+  let restoredKey: string | null = null
+  let placedKey: string | null = null
+  let readingSeq = 0
+  effect(() => {
+    const current = session()
+    if (current === null || !listReady()) return
+    const list = listRef()
+    if (list === null) return
+    const key = readingKeyOf(current.threadId, current.agentId)
+    if (restoredKey === key) return
+    const plan = readingPlan()
+    if (!plan.atEnd && timelineRows().length === 0) return
+    restoredKey = key
+    atLatest.set(plan.atEnd)
+    if (!plan.atEnd) list.scrollToIndex({ index: plan.index, viewOffset: -plan.offset, animated: false })
+    placedKey = key
+  })
   const toggleChanges = (turn: number) => {
     changesOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? false) }))
   }
@@ -351,79 +396,106 @@ export function ThreadView(props: ThreadViewProps) {
         onMouseMove={(event) => minimapPointer.set({ x: event.position.x, y: event.position.y })}
         onMouseLeave={() => minimapPointer.set(null)}
       >
-        <List
-          testID="thread-list"
-          each={timelineRows()}
-          keyExtractor={(row) => row.key}
-          initialScrollAtEnd
-          maintainVisibleContentPosition={FOLLOW_BOTTOM}
-          scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
-          ref={(node) => listRef.set(node)}
-          onLoadMoreAtStart={() => {
-            const current = session()
-            if (current === null || current.threadId !== allowedEarlierThread) return
-            void current.readEarlier()
-          }}
-          onScrollDragStart={() => allowEarlier()}
-          loadMoreAtStartThreshold={1}
-          onScroll={(event) => {
-            if (!Number.isNaN(lastScrollOffset) && event.offset.y < lastScrollOffset - 0.5) allowEarlier()
-            lastScrollOffset = event.offset.y
-            const distance = event.contentSize.height - event.size.height - event.offset.y
-            atLatest.set(distance <= LATEST_SLACK)
-          }}
-          onViewableItemsChange={trackVisibleRows}
-          header={() => <View style={{ height: GUTTER }} />}
-          footer={() => (
-            <View style={{ flexDirection: 'column' }}>
-              <If when={running()}>
-                <View style={{ paddingHorizontal: GUTTER }}>
-                  <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
-                    <RunningStatus startedAt={session()?.startedAt() ?? null} divided={hasProduced()} />
+        <If when={listReady()}>
+          <List
+            testID="thread-list"
+            each={timelineRows()}
+            keyExtractor={(row) => row.key}
+            initialScrollAtEnd={openAtEnd()}
+            initialScrollIndex={openIndex()}
+            maintainVisibleContentPosition={FOLLOW_BOTTOM}
+            scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
+            ref={(node) => listRef.set(node)}
+            onLoadMoreAtStart={() => {
+              const current = session()
+              if (current === null || current.threadId !== allowedEarlierThread) return
+              void current.readEarlier()
+            }}
+            onScrollDragStart={() => allowEarlier()}
+            loadMoreAtStartThreshold={1}
+            onScroll={(event) => {
+              if (!Number.isNaN(lastScrollOffset) && event.offset.y < lastScrollOffset - 0.5) allowEarlier()
+              lastScrollOffset = event.offset.y
+              const distance = event.contentSize.height - event.size.height - event.offset.y
+              const latest = distance <= LATEST_SLACK
+              atLatest.set(latest)
+              const current = session()
+              if (current === null) return
+              const key = readingKeyOf(current.threadId, current.agentId)
+              if (placedKey !== key) return
+              const seq = ++readingSeq
+              if (latest) {
+                rememberReading(key, { atEnd: true, position: null, anchor: null })
+                return
+              }
+              const list = listRef()
+              if (list === null) return
+              const rowSnapshot = timelineRows()
+              void list
+                .measureScrollPosition()
+                .then((position) => {
+                  if (seq !== readingSeq || position === null) return
+                  rememberReading(key, {
+                    atEnd: false,
+                    position,
+                    anchor: rowSnapshot[position.index]?.key ?? null,
+                  })
+                })
+                .catch(() => undefined)
+            }}
+            onViewableItemsChange={trackVisibleRows}
+            header={() => <View style={{ height: GUTTER }} />}
+            footer={() => (
+              <View style={{ flexDirection: 'column' }}>
+                <If when={running()}>
+                  <View style={{ paddingHorizontal: GUTTER }}>
+                    <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
+                      <RunningStatus startedAt={session()?.startedAt() ?? null} divided={hasProduced()} />
+                    </View>
                   </View>
-                </View>
-              </If>
-              <If when={retryVisible()}>
-                <View style={{ paddingHorizontal: GUTTER }}>
-                  <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
-                    <RetryTurn onRetry={() => props.onRetry?.()} />
+                </If>
+                <If when={retryVisible()}>
+                  <View style={{ paddingHorizontal: GUTTER }}>
+                    <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
+                      <RetryTurn onRetry={() => props.onRetry?.()} />
+                    </View>
                   </View>
-                </View>
-              </If>
-              <View style={{ height: clearance() }} />
-            </View>
-          )}
-          style={{ flex: 1, minHeight: 0 }}
-        >
-          {(row) => (
-            <TranscriptRow
-              row={row()}
-              toolState={toolState}
-              hoveredTool={hoveredTool}
-              sealOpen={sealOpen}
-              subagents={subagents}
-              onOpenImage={openImages}
-              onToggleSeal={toggleSeal}
-              onToggleTool={toggleTool}
-              onChooseToolTab={chooseToolTab}
-              onHoverTool={(key) => hoveredTool.set(key)}
-              toolRenderer={props.toolRenderer}
-              onOpenSubagent={props.onOpenSubagent}
-              live={running}
-              replyPlans={replyPlans}
-              latestReply={latestReply}
-              replyAnchors={replyAnchors}
-              changesFor={changesFor}
-              changesOpen={changesOpen}
-              rewinding={rewinding}
-              onToggleChanges={toggleChanges}
-              onRewindTurn={requestRewind}
-              onOpenTurnDiff={props.onOpenTurnDiff}
-              onFork={props.onFork}
-              onRewrite={props.onRewrite}
-            />
-          )}
-        </List>
+                </If>
+                <View style={{ height: clearance() }} />
+              </View>
+            )}
+            style={{ flex: 1, minHeight: 0 }}
+          >
+            {(row) => (
+              <TranscriptRow
+                row={row()}
+                toolState={toolState}
+                hoveredTool={hoveredTool}
+                sealOpen={sealOpen}
+                subagents={subagents}
+                onOpenImage={openImages}
+                onToggleSeal={toggleSeal}
+                onToggleTool={toggleTool}
+                onChooseToolTab={chooseToolTab}
+                onHoverTool={(key) => hoveredTool.set(key)}
+                toolRenderer={props.toolRenderer}
+                onOpenSubagent={props.onOpenSubagent}
+                live={running}
+                replyPlans={replyPlans}
+                latestReply={latestReply}
+                replyAnchors={replyAnchors}
+                changesFor={changesFor}
+                changesOpen={changesOpen}
+                rewinding={rewinding}
+                onToggleChanges={toggleChanges}
+                onRewindTurn={requestRewind}
+                onOpenTurnDiff={props.onOpenTurnDiff}
+                onFork={props.onFork}
+                onRewrite={props.onRewrite}
+              />
+            )}
+          </List>
+        </If>
 
         <If when={!atLatest()}>
           <Pressable
