@@ -21,6 +21,20 @@ const DEFAULT_PREFS = {
   updates: { autoCheck: true },
 }
 
+const PREF_SECTIONS = ['general', 'appearance', 'modelPicker', 'updates'] as const
+
+type PrefSection = Record<string, unknown>
+
+interface Prefs extends Record<string, unknown> {
+  theme: string
+  language: string
+  logLevel: string
+  general: PrefSection
+  appearance: PrefSection
+  modelPicker: PrefSection
+  updates: PrefSection
+}
+
 export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped'
 
 interface CoreFrame {
@@ -44,7 +58,7 @@ export class CoreClient {
   readonly #dataRoot: string
   readonly #pending = new Map<number, Pending>()
   readonly #listeners = new Map<string, Set<(params: unknown) => void>>()
-  readonly #prefs = {
+  #prefs: Prefs = {
     ...DEFAULT_PREFS,
     general: { ...DEFAULT_PREFS.general },
     appearance: { ...DEFAULT_PREFS.appearance },
@@ -223,13 +237,13 @@ export class CoreClient {
         if (commandId !== '') this.#keymap[commandId] = typeof key === 'string' ? key : null
         this.#scheduleSave()
         this.#emitLocal('keymap.changed', { overrides: this.#keymap })
-        return { overrides: this.#keymap }
+        return { overrides: { ...this.#keymap } }
       }
       case 'keymap.reset': {
         for (const key of Object.keys(this.#keymap)) delete this.#keymap[key]
         this.#scheduleSave()
         this.#emitLocal('keymap.changed', { overrides: this.#keymap })
-        return { overrides: this.#keymap }
+        return { overrides: { ...this.#keymap } }
       }
       case 'storage.usage':
         return this.#storage.report({ refresh: fieldOf(params, 'refresh') === true })
@@ -246,12 +260,7 @@ export class CoreClient {
   }
 
   #updatePrefs(params: unknown): unknown {
-    const patch = recordOf(params, 'patch') ?? {}
-    Object.assign(this.#prefs, patch)
-    for (const key of ['general', 'appearance', 'modelPicker', 'updates'] as const) {
-      const next = patch[key]
-      if (next !== null && typeof next === 'object') Object.assign(this.#prefs[key], next)
-    }
+    this.#mergePrefs(recordOf(params, 'patch') ?? {})
     this.#emitLocal('prefs.changed', this.#prefs)
     this.#scheduleSave()
     return this.#prefs
@@ -259,12 +268,23 @@ export class CoreClient {
 
   #setTheme(params: unknown): unknown {
     const mode = fieldOf(params, 'mode')
-    if (mode === 'light' || mode === 'dark' || mode === 'system') this.#prefs.theme = mode
+    if (mode === 'light' || mode === 'dark' || mode === 'system') this.#mergePrefs({ theme: mode })
     this.#emitLocal('prefs.changed', this.#prefs)
     const resolved = mode === 'dark' ? 'dark' : 'light'
     this.#emitLocal('theme.changed', { resolved })
     this.#scheduleSave()
     return { resolved }
+  }
+
+  #mergePrefs(patch: Record<string, unknown>): void {
+    const next = { ...this.#prefs, ...patch }
+    for (const key of PREF_SECTIONS) {
+      const section = patch[key]
+      if (section !== null && typeof section === 'object') {
+        next[key] = { ...this.#prefs[key], ...(section as Record<string, unknown>) }
+      }
+    }
+    this.#prefs = next
   }
 
   async #loadHostState(): Promise<void> {
@@ -427,8 +447,7 @@ export class CoreClient {
       case 'prefs.get':
         return this.#prefs
       case 'prefs.update': {
-        const patch = (value?.patch ?? {}) as Record<string, unknown>
-        Object.assign(this.#prefs, patch)
+        this.#mergePrefs((value?.patch ?? {}) as Record<string, unknown>)
         return this.#prefs
       }
       case 'uiState.get':
