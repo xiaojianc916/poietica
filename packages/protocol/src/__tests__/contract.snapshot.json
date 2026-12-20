@@ -1,5 +1,5 @@
 {
-  "version": 95,
+  "version": 96,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -30763,6 +30763,10 @@
         "type": "object",
         "properties": {
           "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
             "type": "string",
             "minLength": 1
           }

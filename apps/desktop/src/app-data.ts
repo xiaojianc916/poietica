@@ -1220,15 +1220,18 @@ export class AppData {
 
   closeAddWorkspace = (): void => this.addWorkspaceOpen.set(false)
 
-  async addWorkspace(path: string): Promise<void> {
+  async addWorkspace(path: string, name?: string): Promise<void> {
     try {
-      const workspace = await this.core.request<WorkspaceRow>('workspaces.add', { path })
+      const workspace = await this.core.request<WorkspaceRow>(
+        'workspaces.add',
+        name === undefined || name === '' ? { path } : { path, name },
+      )
       this.addWorkspaceOpen.set(false)
       await this.refreshWorkspaces()
       this.selectWorkspace(workspace.id)
       this.error.set(null)
     } catch (error) {
-      this.error.set(`添加项目失败：${stringify(error)}`)
+      this.error.set(`创建项目失败：${stringify(error)}`)
     }
   }
 
@@ -2356,6 +2359,15 @@ export class AppData {
       if (path !== null) await this.addWorkspace(path)
     } catch (error) {
       this.error.set(`选择文件夹失败：${stringify(error)}`)
+    }
+  }
+
+  async pickWorkspaceFolder(): Promise<string | null> {
+    try {
+      return await NativeDialog.pickFolder('选择工作文件夹')
+    } catch (error) {
+      this.error.set(`选择文件夹失败：${stringify(error)}`)
+      return null
     }
   }
 

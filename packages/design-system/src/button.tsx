@@ -17,7 +17,7 @@ const VARIANT: Record<ButtonVariant, string> = {
     'border border-divider bg-background hover:bg-accent hover:text-accent-foreground shadow-sm dark:shadow-sm-dark',
   secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 shadow-sm dark:shadow-sm-dark',
   soft: 'bg-divider text-foreground hover:bg-divider/70',
-  ghost: 'hover:bg-accent hover:text-accent-foreground',
+  ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground',
 }
 
 const SIZE: Record<ButtonSize, string> = {

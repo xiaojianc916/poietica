@@ -6,7 +6,7 @@ type Ctx = CoreModuleContext<typeof workspacesContract>
 
 export function registerHandlers(ctx: Ctx, service: WorkspacesApi): void {
   ctx.rpc.handle('workspaces.list', () => ({ workspaces: [...service.list()] }))
-  ctx.rpc.handle('workspaces.add', ({ path }) => service.add(path))
+  ctx.rpc.handle('workspaces.add', ({ path, name }) => service.add(path, name))
   ctx.rpc.handle('workspaces.createIsolated', ({ sourceWorkspaceId, branch }) =>
     service.createIsolated({
       sourceWorkspaceId,

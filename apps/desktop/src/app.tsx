@@ -325,7 +325,8 @@ export function PoieticaApp() {
       <WorkspaceDialog
         open={data.addWorkspaceOpen()}
         onClose={() => data.closeAddWorkspace()}
-        onAdd={(path) => void data.addWorkspace(path)}
+        onAdd={(path, name) => void data.addWorkspace(path, name)}
+        onBrowse={() => data.pickWorkspaceFolder()}
       />
       <UpdateBanner updates={updates} />
       <If when={data.notice()}>

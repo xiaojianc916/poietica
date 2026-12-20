@@ -42,7 +42,7 @@ export interface WorkspacesServiceDeps {
 }
 
 export interface WorkspacesApi extends WorkspacesService {
-  add(p: string): Workspace
+  add(p: string, name?: string): Workspace
   rename(id: string, name: string): Workspace
   remove(id: string): Promise<void>
   touch(id: string): void
@@ -113,7 +113,7 @@ export function createWorkspacesService(d: WorkspacesServiceDeps): WorkspacesApi
       }
       return toEntity(row)
     },
-    add(p) {
+    add(p, name) {
       if (!exists(p)) {
         throw new AppError(workspacesErrors.not_a_directory, '所选路径不是文件夹')
       }
@@ -129,7 +129,7 @@ export function createWorkspacesService(d: WorkspacesServiceDeps): WorkspacesApi
         id: createId(),
         path: resolved,
         pathKey: key,
-        name: nameOfPath(resolved),
+        name: name === undefined || name.trim() === '' ? nameOfPath(resolved) : name.trim(),
         createdAt: now,
         lastOpenedAt: now,
         mode: 'local',

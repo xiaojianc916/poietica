@@ -22,7 +22,7 @@ export const workspacesContract = defineContract({
     defineMethod({
       name: 'workspaces.add',
       owner: 'core',
-      params: z.object({ path: z.string().min(1) }),
+      params: z.object({ path: z.string().min(1), name: z.string().min(1).optional() }),
       result: Workspace,
       description: '添加一个文件夹工作区；已存在则返回已有记录并更新最近打开时间',
     }),
