@@ -1,13 +1,4 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  Button,
-  Icon,
-  Pressable,
-  Spinner,
-  TextField,
-} from '@poietica/design-system'
+import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, Spinner, TextField } from '@poietica/design-system'
 import { Clipboard, effect, type JSX, List, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
@@ -528,9 +519,7 @@ function PrInfoColumn(props: {
           disabled={props.pull() === null}
           onPress={props.onOpenExternal}
         />
-        <Button variant="outline" size="sm" disabled={props.pull() === null} onPress={props.onSendToAgent}>
-          <Text>发送给 agent</Text>
-        </Button>
+        <IconButton label="发送给 agent" icon="Send" disabled={props.pull() === null} onPress={props.onSendToAgent} />
         <MergeButton pull={props.pull()} busy={props.busy()} onMerge={props.onMerge} />
       </View>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
@@ -1281,29 +1270,21 @@ function MergeButton(props: {
   readonly onMerge: (method: 'merge' | 'squash' | 'rebase') => void
 }) {
   const blocked = (): boolean => props.pull !== null && props.pull.mergeStatus !== 'clean'
+  const inert = (): boolean => props.pull === null || props.busy
   return (
     <AppMenu
       align="end"
       trigger={
         <Pressable
           accessibilityLabel="合并 pull request"
-          style={{
-            height: 32,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            paddingHorizontal: 10,
-            borderRadius: 8,
-            borderWidth: 1,
-            borderColor: token('border'),
-            opacity: props.pull === null || props.busy ? 0.5 : 1,
-          }}
+          hoverStyle={inert() ? undefined : { backgroundColor: token('accent') }}
+          style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="GitMerge" color={token('muted-foreground')} size={14} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-            {props.busy ? '合并中…' : '合并'}
-          </Text>
-          <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
+          {props.busy ? (
+            <Spinner size={14} />
+          ) : (
+            <Icon name="GitMerge" color={inert() ? token('placeholder') : token('muted-foreground')} size={14} />
+          )}
         </Pressable>
       }
     >
