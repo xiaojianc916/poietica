@@ -55,8 +55,8 @@
       "hosts": ["*"]
     },
     "fs": {
-      "read": ["${dataDir}", "${homeDir}"],
-      "write": ["${dataDir}"]
+      "read": ["${dataDir}", "${homeDir}/AppData/Roaming/Poietica", "${homeDir}"],
+      "write": ["${dataDir}", "${homeDir}/AppData/Roaming/Poietica"]
     },
     "process": {
       "execute": ["cmd.exe", "D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica-core.exe"],

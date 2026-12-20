@@ -11,7 +11,7 @@ import {
 import { dataLayout } from '../data-layout'
 
 const HOME = 'C:\\Users\\a'
-const DATA_ROOT = 'C:\\Users\\a\\AppData\\Roaming\\Poietica Dev'
+const DATA_ROOT = 'C:\\Users\\a\\AppData\\Roaming\\Poietica'
 
 const INPUT = {
   coreExe: 'C:\\Program Files\\Poietica\\resources\\core\\poietica-core.exe',
@@ -60,8 +60,8 @@ describe('buildCoreLaunch', () => {
 
   test('RL-5 PI_CONFIG_DIR 是相对 home 的路径', () => {
     const launch = buildCoreLaunch(INPUT)
-    expect(launch.env.PI_CONFIG_DIR).toBe('AppData\\Roaming\\Poietica Dev\\omp')
-    expect(isolatedConfigDir(HOME, `${DATA_ROOT}\\omp`)).toBe('AppData\\Roaming\\Poietica Dev\\omp')
+    expect(launch.env.PI_CONFIG_DIR).toBe('AppData\\Roaming\\Poietica\\omp')
+    expect(isolatedConfigDir(HOME, `${DATA_ROOT}\\omp`)).toBe('AppData\\Roaming\\Poietica\\omp')
   })
 
   test('RL-5 隔离变量与启动参数', () => {
@@ -78,7 +78,7 @@ describe('buildCoreLaunch', () => {
 
   test('RL-5 隔离变量一处定义：Host 写的就是 Core 再强制的那一份，键名清单与之一致', () => {
     const home = path.resolve('/home-for-test')
-    const dataRoot = path.join(home, 'Poietica Dev')
+    const dataRoot = path.join(home, 'Poietica')
     const isolation = ompIsolationEnv(home, dataLayout(dataRoot))
     expect(Object.keys(isolation).sort()).toEqual([...OMP_ISOLATION_ENV_KEYS].sort())
     const launch = buildCoreLaunch({ ...INPUT, homeDir: home, dataRoot })

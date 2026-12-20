@@ -17,10 +17,13 @@ export function coreExePath(): string {
   return path.join(appDir, 'core', 'poietica-core.exe')
 }
 
+// 显式 cwd：nsh 的 process.spawn 不给 cwd 时会用它自己的应用数据目录（开发版是 %APPDATA%\<app id>）
+// 并创建该目录，那是唯一还会落在数据根之外的写入点。
 export function spawnCore(dataRoot: string): ReturnType<typeof process.spawn> {
+  const cwd = path.join(dataRoot, 'core', 'cwd')
   return process.spawn(
     'cmd.exe',
     ['/d', '/c', 'call', coreExePath(), 'serve', '--data-root', dataRoot, '--log-level', 'info'],
-    { stdin: 'pipe', lines: true },
+    { stdin: 'pipe', lines: true, cwd },
   )
 }

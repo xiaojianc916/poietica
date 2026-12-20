@@ -67,15 +67,16 @@ export function dataLayout(root: string): DataLayout {
 }
 
 export interface ResolveDataRootInput {
-  readonly isPackaged: boolean
   readonly appDataDir: string
   readonly override: string | null
 }
 
+// nsh 的 dataDir 只在打包版生效，开发版的 process.dataDir 固定是应用 id 目录；
+// 数据根由应用自己解析，发布版与开发版共用 %APPDATA%\Poietica。
 export function resolveDataRoot(input: ResolveDataRootInput): string {
-  if (!input.isPackaged && input.override !== null && input.override.length > 0) {
+  if (input.override !== null && input.override.length > 0) {
     if (!path.isAbsolute(input.override)) throw new Error(`--poietica-data-root 必须是绝对路径：${input.override}`)
     return path.resolve(input.override)
   }
-  return path.join(input.appDataDir, input.isPackaged ? 'Poietica' : 'Poietica Dev')
+  return path.join(input.appDataDir, 'Poietica')
 }

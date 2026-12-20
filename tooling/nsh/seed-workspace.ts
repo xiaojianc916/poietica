@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 const CORE_EXE = path.resolve(import.meta.dir, '../../apps/core/dist/poietica-core.exe')
-const DATA_ROOT = path.join(process.env.APPDATA ?? '', 'com.poietica.Poietica', 'core-data')
+const DATA_ROOT = path.join(process.env.APPDATA ?? '', 'Poietica')
 const WORKSPACE = path.resolve(Bun.argv[2] ?? path.join(import.meta.dir, '../..'))
 
 interface Frame {

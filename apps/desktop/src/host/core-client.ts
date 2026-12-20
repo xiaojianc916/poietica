@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
 import { moveToTrash } from 'nsh/desktop'
 import path from 'path'
+import { dataRootOfEnv } from './data-root'
 import type { Logger } from './log'
 import { spawnCore } from './platform'
 import { dpapiCipher } from './secret-cipher'
@@ -69,7 +70,7 @@ export class CoreClient {
     this.status = signal<CoreStatus>('starting')
     this.version = signal('')
     this.attempt = signal(0)
-    this.#dataRoot = options.dataRoot ?? process.dataDir ?? fallbackDataRoot()
+    this.#dataRoot = options.dataRoot ?? dataRootOfEnv()
     const root = this.#dataRoot
     this.#hostFile = path.join(root, 'host.json')
     this.#log = options.log
@@ -97,7 +98,7 @@ export class CoreClient {
 
   async start(): Promise<void> {
     this.#closed = false
-    await mkdir(this.#dataRoot, { recursive: true })
+    await mkdir(path.join(this.#dataRoot, 'core', 'cwd'), { recursive: true })
     await this.#loadHostState()
     this.#spawn()
     this.#scheduleBudgets()
@@ -489,12 +490,6 @@ function storageClearKindOf(value: unknown): StorageClearKind {
 }
 
 const BUDGET_DELAY_MS = 60_000
-
-function fallbackDataRoot(): string {
-  const appData = process.env.APPDATA
-  if (appData !== undefined && appData !== '') return path.join(appData, 'Poietica')
-  throw new Error('process.dataDir 和 APPDATA 都不可用，无法确定数据根')
-}
 
 function webviewDirOf(): string | null {
   const cacheDir = process.cacheDir

@@ -60,10 +60,12 @@ import {
   View,
 } from 'nsh'
 import { Scrollbar } from 'nsh/base'
-import { Menu, type MenuItem, Window } from 'nsh/desktop'
+import { Menu, type MenuItem, Window, type WindowRef } from 'nsh/desktop'
 import { NativeDialog } from 'poietica-native'
 import { AppData, type DockPaneId, HOME_ATTACHMENT_KEY } from './app-data'
 import { logger } from './host/log'
+import { savedWindow } from './host/saved-window'
+import { createWindowStateWriter, windowStateFileOf } from './host/window-state'
 import { UpdateBanner } from './update-banner'
 import { UpdateController } from './update-controller'
 
@@ -99,6 +101,13 @@ export function PoieticaApp() {
   const updates = new UpdateController()
   const terminals = new TerminalRuntime(spawnLocalShell, () => data.currentWorkspace()?.path ?? null)
   const browsers = new BrowserRuntime()
+  const windowStateFile = windowStateFileOf(data.dataRoot)
+  const windowStateWriter = createWindowStateWriter(windowStateFile)
+  const windowStateOffs: (() => void)[] = []
+  const savePlacement = (node: WindowRef): void => {
+    const state = node.state()
+    if (state !== null) windowStateWriter.save(state.placement)
+  }
   const pendingDelete = signal<string | null>(null)
   const pointer = signal<{ readonly x: number; readonly y: number } | null>(null)
   const pendingWorkspaceDelete = signal<{ readonly id: string; readonly name: string } | null>(null)
@@ -111,6 +120,8 @@ export function PoieticaApp() {
   effect(() => {
     void data.start()
     return () => {
+      for (const off of windowStateOffs.splice(0)) off()
+      windowStateWriter.dispose()
       updates.dispose()
       terminals.dispose()
       data.dispose()
@@ -220,10 +231,18 @@ export function PoieticaApp() {
     <Window
       id="main"
       title="Poietica"
-      defaultSize={{ width: 1280, height: 800 }}
+      defaultSize={savedWindow?.bounds.size ?? { width: 1280, height: 800 }}
       minSize={{ width: 960, height: 600 }}
-      defaultPosition="center"
-      restoreBounds={true}
+      defaultPosition={savedWindow?.bounds.origin ?? 'center'}
+      defaultMode={savedWindow?.mode ?? 'normal'}
+      ref={(node) => {
+        for (const off of [
+          node.on('boundsChange', () => savePlacement(node)),
+          node.on('modeChange', () => savePlacement(node)),
+        ]) {
+          windowStateOffs.push(off)
+        }
+      }}
     >
       <ErrorBoundary fallback={(error) => <CrashScreen error={error} />}>
         <WindowShell

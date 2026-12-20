@@ -51,27 +51,27 @@ describe('dataLayout', () => {
 })
 
 describe('resolveDataRoot', () => {
-  test('RL-3 安装版忽略 override', () => {
-    expect(
-      resolveDataRoot({ isPackaged: true, appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: 'C:\\tmp\\smoke' }),
-    ).toBe('C:\\Users\\a\\AppData\\Roaming\\Poietica')
+  test('RL-3 有 override 时用 override', () => {
+    expect(resolveDataRoot({ appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: 'C:\\tmp\\smoke' })).toBe(
+      'C:\\tmp\\smoke',
+    )
   })
 
-  test('RL-3 开发版用 override', () => {
-    expect(
-      resolveDataRoot({ isPackaged: false, appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: 'C:\\tmp\\smoke' }),
-    ).toBe('C:\\tmp\\smoke')
-  })
-
-  test('RL-3 开发版无 override → Poietica Dev', () => {
-    expect(resolveDataRoot({ isPackaged: false, appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: null })).toBe(
-      'C:\\Users\\a\\AppData\\Roaming\\Poietica Dev',
+  test('RL-3 无 override → %APPDATA%\\Poietica', () => {
+    expect(resolveDataRoot({ appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: null })).toBe(
+      'C:\\Users\\a\\AppData\\Roaming\\Poietica',
     )
   })
 
   test('RL-3 空字符串 override 视为 null', () => {
-    expect(resolveDataRoot({ isPackaged: false, appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: '' })).toBe(
-      'C:\\Users\\a\\AppData\\Roaming\\Poietica Dev',
+    expect(resolveDataRoot({ appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: '' })).toBe(
+      'C:\\Users\\a\\AppData\\Roaming\\Poietica',
+    )
+  })
+
+  test('RL-3 相对路径 override 抛错', () => {
+    expect(() => resolveDataRoot({ appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: 'tmp' })).toThrow(
+      '--poietica-data-root 必须是绝对路径：tmp',
     )
   })
 })
