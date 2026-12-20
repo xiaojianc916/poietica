@@ -1,5 +1,6 @@
 import {
   AppDialog,
+  BrandMark,
   Button,
   ConfirmDialog,
   Icon,
@@ -52,6 +53,7 @@ import { ShimmerText } from './timeline/shimmer-text'
 import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
 import type { QueueItemView, ThreadSession } from './timeline/thread-session'
+import { TOOL_GLYPH_ICON_NAMES, type ToolGlyph, type ToolGlyphIconName, toolGlyphOfRow } from './timeline/tool-glyph'
 import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
 import { TurnChangesBar } from './timeline/turn-changes'
@@ -1098,7 +1100,7 @@ function StandardToolCard(props: ToolCardProps) {
         onMouseLeave={() => props.onHoverTool(null)}
         style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
-        <Icon name={toolIcon(props.row.name)} color={ink()} />
+        <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
         <ShimmerText
           active={props.row.state === 'running'}
           base={props.row.state === 'running' ? token('cp-timeline-quiet-text') : ink()}
@@ -1580,7 +1582,7 @@ function ProcessGroupRow(
   const liveThought = () => group().liveThought
   const liveTool = () => group().liveTool
   const thinking = () => liveThought() !== null
-  const glyph = () => toolIcon(group().tools[0]?.name ?? '')
+  const glyph = () => toolGlyphOfRow(group().tools[0])
   const additions = () => group().tools.reduce((sum, tool) => sum + diffCount(tool, 'add'), 0)
   const deletions = () => group().tools.reduce((sum, tool) => sum + diffCount(tool, 'del'), 0)
   const testKey = () => group().key.split(':').join('-')
@@ -1622,7 +1624,7 @@ function ProcessGroupRow(
           }}
         >
           <If when={!thinking()}>
-            <Icon name={glyph()} color={token('cp-timeline-quiet-text')} />
+            <ToolGlyphIcon glyph={glyph()} color={token('cp-timeline-quiet-text')} />
           </If>
           <If when={thinking()}>
             <RollingThought frameKey={liveThought()?.key ?? ''} text={liveThought()?.text ?? ''} />
@@ -2041,14 +2043,11 @@ function isProcessRow(row: Row): boolean {
   )
 }
 
-function toolIcon(name: string): Parameters<typeof Icon>[0]['name'] {
-  if (name === 'bash' || name === 'eval' || name === 'python' || name === 'js' || name === 'notebook')
-    return 'SquareTerminal'
-  if (name === 'read' || name === 'write' || name === 'edit' || name === 'apply_patch') return 'FileText'
-  if (name === 'grep' || name === 'search' || name === 'web_search' || name === 'ast_grep') return 'Search'
-  if (name === 'glob' || name === 'find') return 'FolderTree'
-  if (name === 'fetch' || name === 'browser') return 'Globe'
-  if (name === 'todo' || name === 'task') return 'ListChecks'
-  if (name === 'think') return 'Brain'
-  return 'SlidersHorizontal'
+function ToolGlyphIcon(props: { readonly glyph: ToolGlyph; readonly color: string }) {
+  const iconName = (): ToolGlyphIconName => (props.glyph === 'github' ? 'Unplug' : TOOL_GLYPH_ICON_NAMES[props.glyph])
+  return (
+    <If when={props.glyph === 'github'} else={<Icon name={iconName()} color={props.color} />}>
+      <BrandMark name="github" color={props.color} />
+    </If>
+  )
 }
