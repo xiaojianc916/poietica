@@ -251,7 +251,7 @@ export class SessionFactory {
 
   /**
    * 解析模型（omp 知识 #7）：选择器是**整串** provider/id，不能按最后一个斜杠切分
-   * （id 自己可能带斜杠，例如 workbuddy-ai/deepseek-v4.1-flash）。解析不出就不传，交给 SDK 兜底。
+   * （id 自己可能带斜杠）。解析不出就不传，交给 SDK 兜底。
    */
   private resolveModelFor(ref: OpenSessionSpec['model']): { provider: string; id: string } | null {
     if (this.o.testSeams?.model !== undefined) return null

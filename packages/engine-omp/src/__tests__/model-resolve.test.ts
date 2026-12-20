@@ -10,7 +10,7 @@ interface FakeModel {
 
 const MODELS: readonly FakeModel[] = [
   { provider: 'deepseek', id: 'deepseek-flash', api: 'openai-completions', identity: { class: 'deepseek' } },
-  { provider: 'workbuddy-ai', id: 'deepseek-v4.1-flash', api: 'openai-completions', identity: { class: 'deepseek' } },
+  { provider: 'nested', id: 'deepseek-v4.1-flash', api: 'openai-completions', identity: { class: 'deepseek' } },
 ]
 
 function registryOf(models: readonly FakeModel[], configured: readonly string[]) {
@@ -30,7 +30,7 @@ describe('resolveSessionModel', () => {
   })
 
   test('没配过凭据的 provider 交回 null（交给 SDK 兜底，不替用户换一条）', () => {
-    expect(resolveSessionModel(registryOf(MODELS, ['deepseek']), 'workbuddy-ai/deepseek-v4.1-flash')).toBeNull()
+    expect(resolveSessionModel(registryOf(MODELS, ['deepseek']), 'nested/deepseek-v4.1-flash')).toBeNull()
   })
 
   test('目录里没有、选择器坏、选择器缺席都交回 null', () => {

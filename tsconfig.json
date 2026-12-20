@@ -167,12 +167,6 @@
       "path": "features/usage/src/core"
     },
     {
-      "path": "features/workbuddy/src/contract"
-    },
-    {
-      "path": "features/workbuddy/src/core"
-    },
-    {
       "path": "features/workspaces/src/contract"
     },
     {
@@ -261,9 +255,6 @@
     },
     {
       "path": "packages/workbench"
-    },
-    {
-      "path": "packages/workbuddy-client"
     },
     {
       "path": "scripts"

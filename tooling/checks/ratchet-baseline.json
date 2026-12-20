@@ -31,8 +31,7 @@
     "packages/engine-omp/src/ports/login-text.ts": 14,
     "packages/engine-omp/src/ports/settings-catalog.ts": 13,
     "packages/engine-omp/src/projector/retry.ts": 2,
-    "packages/engine-omp/src/session/command-output.ts": 50,
-    "packages/workbuddy-client/src/plugin/workbuddy.ts": 8
+    "packages/engine-omp/src/session/command-output.ts": 50
   },
   "tool-payload-parsing": {
     "features/browser/src/ui/picker-message.ts": 1,

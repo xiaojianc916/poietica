@@ -28,7 +28,6 @@
     "@poietica/feature-threads": "workspace:*",
     "@poietica/feature-timeline": "workspace:*",
     "@poietica/feature-usage": "workspace:*",
-    "@poietica/feature-workbuddy": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/logging": "workspace:*",

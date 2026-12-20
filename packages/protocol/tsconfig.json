@@ -63,9 +63,6 @@
       "path": "../../features/usage/src/contract"
     },
     {
-      "path": "../../features/workbuddy/src/contract"
-    },
-    {
       "path": "../../features/workspaces/src/contract"
     },
     {

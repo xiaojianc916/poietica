@@ -13,7 +13,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 - 客户端 → Core：stdio JSON-RPC 2.0。Core → 客户端帧以 `\x1e` 开头，后接 JSON 信封、`\x1f` 与 JSON 载荷；客户端 → Core 为纯 JSON 行。超过 256 KiB 的请求由 `CoreClient` 按 256 KiB 切片写入，适配 nsh stdin 队列 1 MiB 上限（`apps/desktop/src/host/stdin-slices.ts`）。
 - Core → Runtime：ARP（`packages/runtime-protocol/src/arp.ts`，当前版本 3），stdio JSON-RPC 2.0。`packages/runtime-manager` 负责拉起、握手、沙箱、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
 - 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreClient` 本地处理（`apps/desktop/src/host/core-client.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
-- 客户端 HTTP 请求走 nsh 全局 `fetch`，主机由 `apps/desktop/nsh.json` 的 `capabilities.network` 声明（审查页授权 `api.github.com` 的 `/repos/` 与 `/graphql`，头像授权 `avatars.githubusercontent.com`）。Core 只通过 `github.access` 返回凭据令牌与工作区远端仓库，网络请求与 GraphQL/REST 映射由客户端 `features/review/src/ui/` 完成；WorkBuddy 反代、Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
+- 客户端 HTTP 请求走 nsh 全局 `fetch`，主机由 `apps/desktop/nsh.json` 的 `capabilities.network` 声明（审查页授权 `api.github.com` 的 `/repos/` 与 `/graphql`，头像授权 `avatars.githubusercontent.com`）。Core 只通过 `github.access` 返回凭据令牌与工作区远端仓库，网络请求与 GraphQL/REST 映射由客户端 `features/review/src/ui/` 完成；Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
 - Core 退出或崩溃后由客户端按退避重启；Core 就绪时发送 `core.ready`（带 Core 版本与协议版本），客户端在每次就绪后重新拉取数据与订阅。
 
 ## 2. Core 内核与模块
@@ -30,7 +30,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 L5  protocol · workbench · apps/core · apps/desktop
 L4  features/*（垂直功能包）
 L3  core-kernel · design-system · engine-omp · engine-testkit · runtime-manager
-L2  runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win · workbuddy-client
+L2  runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win
 L1  contract-kit · rpc · agent-model · omp-types · runtime-protocol · stream-kit · diff · product-model · platform-kit
 L0  foundation
 ```

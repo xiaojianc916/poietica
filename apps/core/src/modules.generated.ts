@@ -23,7 +23,6 @@ import settings from '@poietica/feature-settings/core'
 import threads from '@poietica/feature-threads/core'
 import timeline from '@poietica/feature-timeline/core'
 import usage from '@poietica/feature-usage/core'
-import workbuddy from '@poietica/feature-workbuddy/core'
 import workspaces from '@poietica/feature-workspaces/core'
 
 export interface FeatureDescriptor extends CoreModuleDescriptor {
@@ -206,14 +205,6 @@ export const featureDescriptors: Readonly<Record<string, FeatureDescriptor>> = {
     processes: ['core', 'ui'],
     hasContract: true,
     module: usage,
-  },
-  workbuddy: {
-    id: 'workbuddy',
-    kind: 'integration',
-    tier: 4,
-    processes: ['core', 'ui'],
-    hasContract: true,
-    module: workbuddy,
   },
   workspaces: {
     id: 'workspaces',

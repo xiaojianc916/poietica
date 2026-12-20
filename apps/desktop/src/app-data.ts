@@ -68,7 +68,6 @@ import { PythonSession } from '@poietica/feature-python/ui'
 import { PrSession } from '@poietica/feature-review/ui/pr'
 import { ReviewSession } from '@poietica/feature-review/ui/session'
 import { UsageSession } from '@poietica/feature-usage/ui/session'
-import { WorkBuddySession } from '@poietica/feature-workbuddy/ui'
 import {
   deliverCurrentWorkspace,
   discardCurrentWorkspace,
@@ -220,7 +219,6 @@ export class AppData {
   readonly modelsPage = signal<ModelsSession | null>(null)
   readonly skills = signal<SkillsSession | null>(null)
   readonly mcp = signal<McpSession | null>(null)
-  readonly workbuddy = signal<WorkBuddySession | null>(null)
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
   readonly postureIntent = signal<string | null>(null)
@@ -307,12 +305,6 @@ export class AppData {
         if (theme !== undefined) setColorScheme(theme)
       }),
       this.core.on('agentSettings.changed', () => void this.agentSettings()?.loadCatalog()),
-      this.core.on('workbuddy.changed', () => void this.workbuddy()?.load()),
-      this.core.on('workbuddy.loginEvent', (params) => {
-        this.workbuddy()?.applyLoginEvent(
-          params as { loginId: string; state: 'waiting' | 'done' | 'failed'; message: string | null },
-        )
-      }),
     )
     await this.core.start()
   }
@@ -337,7 +329,6 @@ export class AppData {
     this.modelsPage()?.dispose()
     this.skills()?.dispose()
     this.mcp()?.dispose()
-    this.workbuddy()?.dispose()
     this.core.dispose()
   }
 
@@ -1005,14 +996,6 @@ export class AppData {
     return session
   }
 
-  ensureWorkBuddy(): WorkBuddySession {
-    const held = this.workbuddy()
-    if (held !== null) return held
-    const session = new WorkBuddySession(this.core)
-    this.workbuddy.set(session)
-    return session
-  }
-
   ensureMcp(): McpSession {
     const held = this.mcp()
     if (held !== null) return held
@@ -1651,7 +1634,6 @@ export class AppData {
     if (pageId === 'conversation.archived') this.ensureArchived()
     if (pageId === 'extensions.skills') this.ensureSkills()
     if (pageId === 'extensions.mcp') this.ensureMcp()
-    if (pageId === 'workbuddy.accounts') this.ensureWorkBuddy()
     if (pageId === 'policy.grants') this.ensurePolicyGrants()
     if (pageId === 'platform.storage') this.ensureStorage()
   }

@@ -21,7 +21,6 @@ import { secretsContract } from '@poietica/feature-secrets/contract'
 import { settingsContract } from '@poietica/feature-settings/contract'
 import { terminalContract } from '@poietica/feature-terminal/contract'
 import { usageContract } from '@poietica/feature-usage/contract'
-import { workbuddyContract } from '@poietica/feature-workbuddy/contract'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
 
 export const featureContracts: readonly Contract[] = [
@@ -45,6 +44,5 @@ export const featureContracts: readonly Contract[] = [
   settingsContract,
   terminalContract,
   usageContract,
-  workbuddyContract,
   workspacesContract,
 ] as const satisfies readonly Contract[]

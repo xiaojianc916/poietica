@@ -31,7 +31,6 @@
     "@poietica/feature-terminal": "workspace:*",
     "@poietica/feature-threads": "workspace:*",
     "@poietica/feature-usage": "workspace:*",
-    "@poietica/feature-workbuddy": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
     "@poietica/workbench": "workspace:*",

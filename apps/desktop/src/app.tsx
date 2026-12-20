@@ -41,7 +41,6 @@ import { spawnLocalShell, TerminalDockPanel } from '@poietica/feature-terminal/u
 import { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
 import { Sidebar } from '@poietica/feature-threads/ui'
 import { UsagePage } from '@poietica/feature-usage/ui'
-import { WorkBuddyPage } from '@poietica/feature-workbuddy/ui'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui'
 import { Dock, type DockTabItem, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench'
 import {
@@ -82,7 +81,6 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'preferences.general', title: '通用', icon: 'Settings', group: 'app', order: 100 },
   { id: 'preferences.appearance', title: '外观', icon: 'Sun', group: 'app', order: 110 },
   { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
-  { id: 'workbuddy.accounts', title: '反向代理', icon: 'Component', group: 'agent', order: 310 },
   { id: 'agent-settings.memory', title: '记忆', icon: 'Brain', group: 'agent', order: 400 },
   { id: 'agent-settings.persona', title: '个性化', icon: 'Wand', group: 'agent', order: 410 },
   { id: 'extensions.skills', title: '技能', icon: 'PackageOpen', group: 'agent', order: 500 },
@@ -1032,7 +1030,6 @@ function settingsOf(data: AppData) {
   if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
   if (page === 'extensions.skills') return skillsOf(data)
   if (page === 'extensions.mcp') return <McpPage session={data.ensureMcp()} />
-  if (page === 'workbuddy.accounts') return <WorkBuddyPage session={data.ensureWorkBuddy()} />
   if (page === 'conversation.archived') return archivedOf(data)
   if (page === 'policy.grants') return grantsOf(data)
   if (page === 'platform.storage') return storageOf(data)

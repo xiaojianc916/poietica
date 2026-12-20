@@ -36,7 +36,7 @@
 L5  protocol · workbench · apps/core · apps/desktop
 L4  features/*（垂直功能包）
 L3  core-kernel · design-system · engine-omp · engine-testkit · runtime-manager
-L2  runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win · workbuddy-client
+L2  runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win
 L1  contract-kit · rpc · agent-model · omp-types · runtime-protocol · stream-kit · diff · product-model · platform-kit
 L0  foundation
 ```
