@@ -5,6 +5,7 @@ import {
   copyFeedback,
   Icon,
   Pressable,
+  scrollbarTheme,
   Tab,
   Tabs,
   TextField,
@@ -348,6 +349,7 @@ export function ThreadView(props: ThreadViewProps) {
           each={timelineRows()}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
+          scrollbar={scrollbarTheme(false)}
           ref={(node) => listRef.set(node)}
           onLoadMoreAtStart={() => {
             const current = session()
