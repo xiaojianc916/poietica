@@ -349,7 +349,7 @@ export function ThreadView(props: ThreadViewProps) {
           each={timelineRows()}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
-          scrollbar={scrollbarTheme(false)}
+          scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
           ref={(node) => listRef.set(node)}
           onLoadMoreAtStart={() => {
             const current = session()
