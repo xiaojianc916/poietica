@@ -107,6 +107,9 @@ function controllerSessionOf(session: RpcGoalSession, prompt: RpcGoalSession['pr
     getGoalModeState: () => session.getGoalModeState(),
     setGoalModeState: (state) => session.setGoalModeState(state),
     getPlanModeState: () => session.getPlanModeState(),
+    get restrictToolNames() {
+      return session.restrictToolNames
+    },
     getEnabledToolNames: () => session.getEnabledToolNames(),
     setActiveToolsByName: async (names) => await session.setActiveToolsByName(names),
     sendGoalModeContext: async (options) => await session.sendGoalModeContext(options),
@@ -115,6 +118,9 @@ function controllerSessionOf(session: RpcGoalSession, prompt: RpcGoalSession['pr
     waitForIdle: async () => await session.waitForIdle(),
     get isStreaming() {
       return session.isStreaming
+    },
+    get isRunActive() {
+      return session.isRunActive
     },
     get isDisposed() {
       return session.isDisposed

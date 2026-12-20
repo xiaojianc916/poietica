@@ -75,15 +75,15 @@ const MODEL_REFRESH_IDLE_MS = 2_000
 
 /**
  * omp 知识 #16：Core 的编译参数必须与 omp 官方一致（apps/core/scripts/build.ts）。
- * 创建顺序就是正确性：ensureThemeSync（omp 知识 #3）→ Settings.init 后 initializeWithSettings
+ * 创建顺序就是正确性：ensureTheme（omp 知识 #3）→ Settings.init 后 initializeWithSettings
  * → 禁用外来 provider（omp 知识 #10）→ 产品默认只在从未配置过时写一次（omp 知识 #11）→
  * browser.relayUrl 只写运行时覆盖层 → 模型注册表先补本地目录、联网发现放后台（不要 await
  * refresh：缓存过期时它会当场等网络）→ MCP 工作区（omp 知识 #22）→ 工具表、SessionFactory、6 个端口。
  */
 export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineTestSeams | null): Promise<OmpEngine> {
   // omp 知识 #3
-  const theme = await import('@oh-my-pi/pi-tui')
-  theme.ensureThemeSync()
+  const theme = await import('@oh-my-pi/pi-coding-agent')
+  theme.ensureTheme()
   const reclaimed = await reclaimBrowserRunCaches(o.layout.ompRoot, o.logger)
   if (reclaimed.dirs > 0) {
     o.logger.info('browser run caches reclaimed', { event: 'engine.browser.caches_reclaimed', ...reclaimed })

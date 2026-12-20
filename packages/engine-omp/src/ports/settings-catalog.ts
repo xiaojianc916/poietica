@@ -753,7 +753,7 @@ export const SETTING_DESCRIPTIONS: Readonly<Record<string, string>> = {
 
   'providers.maxInFlightRequests':
     '每个供应商 id（例如 "openai" 或 "anthropic"）的最大并发 LLM 请求数，在共用同一配置根的所有本地 OMP 进程间共享。未列出的供应商不限并发。',
-  'secrets.enabled': '把已配置的密钥混淆，并对凭据形态的 token 做脱敏，然后再发给 AI 供应商',
+  'secrets.enabled': '自动：混淆粘贴与 @s: 引用的密钥；开启：同时扫描环境变量、secrets.yml 与内置凭据模式；关闭：禁用',
   'providers.ollama-cloud.maxConcurrency': '每个进程内 Ollama Cloud 子代理运行的最大并发数；0 关闭这项供应商专属限制',
   'providers.webSearchTimeoutSeconds': '各供应商搜索传输的硬性超时秒数，超时后 web_search 改用下一个回退（上限 300）',
   'providers.antigravityEndpoint': 'google-antigravity 供应商的端点路由策略（chat、search、image、discovery）',
@@ -1049,6 +1049,11 @@ const OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> 
   'title.generator': {
     fork: '分叉（对话自己的模型）',
     tiny: '微型模型角色',
+  },
+  'secrets.enabled': {
+    auto: '自动',
+    on: '开启',
+    off: '关闭',
   },
 }
 

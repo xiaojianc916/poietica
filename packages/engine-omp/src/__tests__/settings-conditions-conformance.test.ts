@@ -17,6 +17,9 @@ const HANDLED: Readonly<Record<string, true>> = {
   usageAwareFallbackEnabled: true,
   planModeEnabled: true,
   planAutosaveEnabled: true,
+  usageLinesShown: true,
+  requestUsageShown: true,
+  spotlightEnabled: true,
 }
 
 const IGNORED: Readonly<Record<string, true>> = {
@@ -29,6 +32,9 @@ const IGNORED: Readonly<Record<string, true>> = {
   restrictedFoldersNotProject: true,
   perCallModelAllowNotProject: true,
   unpausedProvidersNotProject: true,
+  lspProjectConfigNotProject: true,
+  lspLocalBinariesNotProject: true,
+  lspWorkspaceDiagnosticsNotProject: true,
 }
 
 function keysOf(source: string, declaration: string): Set<string> {

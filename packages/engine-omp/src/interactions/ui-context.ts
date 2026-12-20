@@ -4,31 +4,26 @@ import {
   type ExtensionApprovalPrompt,
   type ExtensionAskDialogQuestion,
   type ExtensionAskDialogResult,
+  type ExtensionCustomFactory,
   type ExtensionCustomOptions,
   type ExtensionFormDialogResult,
+  type ExtensionTheme,
   type ExtensionUIContext,
   type ExtensionUIDialogOptions,
   type ExtensionUISelectItem,
-  type ExtensionUiComponent,
-  type ExtensionUiComponentFactory,
+  type ExtensionUiFactory,
   type ExtensionWidgetContent,
   type ExtensionWidgetOptions,
   getExtensionUISelectOptionLabel,
   type TerminalInputHandler,
 } from '@oh-my-pi/pi-coding-agent/extensibility/extensions/types'
-import type { EditorTheme, TUI } from '@oh-my-pi/pi-tui'
-import type { KeybindingsManager } from '@oh-my-pi/pi-tui/app-keybindings'
-import { parseHtmlForm } from '@oh-my-pi/pi-tui/html-form/parse'
-import type { CustomEditor } from '@oh-my-pi/pi-tui/prompt/custom-editor'
+import { parseHtmlForm } from '@oh-my-pi/pi-coding-agent/tools/html-form/parse'
 import {
   setTheme as applyTheme,
-  theme as currentTheme,
-  ensureThemeSync,
   getAvailableThemesWithPaths,
   getThemeByName,
-  setThemeInstance,
-  type Theme,
-} from '@oh-my-pi/pi-tui/theme'
+} from '@oh-my-pi/pi-coding-agent/ui/theme/service'
+import { bold, currentTheme, inverse, strikethrough, type Theme, underline } from '@oh-my-pi/pi-tui/theme/index'
 import type { InteractionAnswer } from '@poietica/runtime-protocol'
 import {
   type ApprovalPrompt,
@@ -174,21 +169,13 @@ class OmpUiContext implements ExtensionUIContext {
 
   setWidget(_key: string, _content: ExtensionWidgetContent, _options?: ExtensionWidgetOptions): void {}
 
-  setFooter(_factory: ExtensionUiComponentFactory | undefined): void {}
+  setFooter(_factory: ExtensionUiFactory | undefined): void {}
 
-  setHeader(_factory: ExtensionUiComponentFactory | undefined): void {}
+  setHeader(_factory: ExtensionUiFactory | undefined): void {}
 
   setTitle(_title: string): void {}
 
-  async custom<T>(
-    _factory: (
-      tui: TUI,
-      theme: Theme,
-      keybindings: KeybindingsManager,
-      done: (result: T) => void,
-    ) => ExtensionUiComponent | Promise<ExtensionUiComponent>,
-    _options?: ExtensionCustomOptions,
-  ): Promise<T> {
+  async custom<T>(_factory: ExtensionCustomFactory<T>, _options?: ExtensionCustomOptions): Promise<T> {
     return undefined as T
   }
 
@@ -202,32 +189,21 @@ class OmpUiContext implements ExtensionUIContext {
 
   addAutocompleteProvider(_factory: AutocompleteProviderFactory): void {}
 
-  setEditorComponent(
-    _factory: ((tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => CustomEditor) | undefined,
-  ): void {}
-
-  getEditorComponent(): ((tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) => CustomEditor) | undefined {
-    return undefined
-  }
-
-  get theme(): Theme {
-    ensureThemeSync()
-    return currentTheme
+  get theme(): ExtensionTheme {
+    return extensionThemeOf(currentTheme())
   }
 
   async getAllThemes(): Promise<{ name: string; path: string | undefined }[]> {
     return await getAvailableThemesWithPaths()
   }
 
-  async getTheme(name: string): Promise<Theme | undefined> {
-    return await getThemeByName(name)
+  async getTheme(name: string): Promise<ExtensionTheme | undefined> {
+    const theme = await getThemeByName(name)
+    return theme === undefined ? undefined : extensionThemeOf(theme)
   }
 
   async setTheme(theme: string | Theme): Promise<{ success: boolean; error?: string }> {
-    if (typeof theme !== 'string') {
-      setThemeInstance(theme)
-      return { success: true }
-    }
+    if (typeof theme !== 'string') return { success: false, error: 'Direct theme object not supported' }
     return await applyTheme(theme)
   }
 
@@ -255,4 +231,25 @@ function askOptions(dialogOptions?: ExtensionUIDialogOptions): AskOptions {
     ...(dialogOptions?.timeout === undefined ? {} : { timeoutMs: dialogOptions.timeout }),
     ...(dialogOptions?.signal === undefined ? {} : { signal: dialogOptions.signal }),
   }
+}
+
+const THEME_HELPERS: ReadonlyMap<PropertyKey, (text: string) => string> = new Map([
+  ['bold', bold],
+  ['underline', underline],
+  ['strikethrough', strikethrough],
+  ['inverse', inverse],
+])
+
+function extensionThemeOf(theme: Theme): ExtensionTheme {
+  const italic = (text: string): string => theme.style('em', text)
+  return new Proxy(theme, {
+    get(target, prop) {
+      if (prop === 'italic') return italic
+      const helper = THEME_HELPERS.get(prop)
+      if (helper !== undefined) return helper
+      const value = Reflect.get(target, prop, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+    has: (target, prop) => prop === 'italic' || THEME_HELPERS.has(prop) || Reflect.has(target, prop),
+  }) as ExtensionTheme
 }

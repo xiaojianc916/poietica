@@ -20,6 +20,8 @@ export interface TabSnapshot {
   windowId: number
   pinned: boolean
   groupId: number
+  openerTabId?: number
+  status?: string
 }
 
 export type RelayRpc =
@@ -36,9 +38,19 @@ export type RelayRpc =
   | { op: 'createTab'; url: string; active?: boolean }
   | { op: 'removeTab'; tabId: number }
   | { op: 'activateTab'; tabId: number }
+  | {
+      op: 'navigateTab'
+      tabId: number
+      action: 'goto' | 'back' | 'forward' | 'reload'
+      url?: string
+      timeoutMs: number
+    }
   | { op: 'group'; tabIds: number[]; title: string; color: string }
   | { op: 'ungroup'; tabIds: number[] }
-  | { op: 'findDownload'; guid: string }
+  | { op: 'allowDownloads'; url: string }
+  | { op: 'nameDownloads'; active: boolean }
+  | { op: 'nameDownload'; downloadId: number; filename?: string }
+  | { op: 'download'; tabId: number; url: string }
   | { op: 'overlay'; tabId: number; action: 'mount' | 'unmount' | 'hide' | 'show' }
 
 export type RelayInbound =
@@ -48,7 +60,8 @@ export type RelayInbound =
   | { t: 'callResult'; id: number; ok: boolean; result?: unknown; error?: string }
 
 export type RelayOverlayInput =
-  | { readonly kind: 'move' | 'release' | 'wheel'; readonly x: number; readonly y: number }
+  | { readonly kind: 'move'; readonly x: number; readonly y: number; readonly buttons?: number }
+  | { readonly kind: 'release' | 'wheel'; readonly x: number; readonly y: number }
   | {
       readonly kind: 'press'
       readonly x: number

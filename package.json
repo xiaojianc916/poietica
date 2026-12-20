@@ -23,10 +23,10 @@
     "catalog": {
       "@biomejs/biome": "2.6.9",
       "@happy-dom/global-registrator": "21.0.4",
-      "@oh-my-pi/pi-ai": "19.1.1",
-      "@oh-my-pi/pi-coding-agent": "19.1.1",
-      "@oh-my-pi/pi-tui": "19.1.1",
-      "@oh-my-pi/pi-utils": "19.1.1",
+      "@oh-my-pi/pi-ai": "19.8.6",
+      "@oh-my-pi/pi-coding-agent": "19.8.6",
+      "@oh-my-pi/pi-tui": "19.8.6",
+      "@oh-my-pi/pi-utils": "19.8.6",
       "@types/bun": "1.5.0",
       "@types/node": "26.6.11",
       "chart.js": "4.6.2",
@@ -109,9 +109,9 @@
     "@swc/core": "catalog:"
   },
   "overrides": {
-    "@oh-my-pi/pi-ai": "19.1.1",
-    "@oh-my-pi/pi-coding-agent": "19.1.1",
-    "@oh-my-pi/pi-tui": "19.1.1",
-    "@oh-my-pi/pi-utils": "19.1.1"
+    "@oh-my-pi/pi-ai": "19.8.6",
+    "@oh-my-pi/pi-coding-agent": "19.8.6",
+    "@oh-my-pi/pi-tui": "19.8.6",
+    "@oh-my-pi/pi-utils": "19.8.6"
   }
 }

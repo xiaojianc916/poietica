@@ -12,7 +12,7 @@ import { EngineErrorCode } from '@poietica/runtime-protocol'
 import { toEngineError } from '../errors'
 import { type OmpMessage, turnOpenings } from '../projector/history'
 import { sideTopicsOf } from '../session/side-questions'
-import { readSetting } from '../settings-access'
+import { readSetting, secretsModeOf } from '../settings-access'
 import type { SessionHistoryReader } from './session-history'
 
 export interface SessionFilesPortDeps {
@@ -160,11 +160,16 @@ export class OmpSessionFilesPort implements SessionFilesPort {
         const settings = await Settings.loadReadOnly({ cwd: manager.getCwd() })
         const { shareSession } = await import('@oh-my-pi/pi-coding-agent/export/share')
         const redact = readSetting(settings, 'share.redactSecrets') === true
+        const mode = secretsModeOf(settings)
         const obfuscator =
-          redact && readSetting(settings, 'secrets.enabled') === true
+          redact && mode !== 'off'
             ? await (
                 await import('@oh-my-pi/pi-coding-agent/secrets')
-              ).buildSecretObfuscator(manager.getCwd(), this.d.ompAgentDir)
+              ).buildSecretObfuscator({
+                cwd: manager.getCwd(),
+                agentDir: this.d.ompAgentDir,
+                includeScanner: mode === 'on',
+              })
             : undefined
         const result = await shareSession(manager, {
           serverUrl: String(readSetting(settings, 'share.serverUrl')),

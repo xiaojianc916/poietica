@@ -92,6 +92,7 @@ export async function listCommandCatalog(
     skills: [],
     setSlashCommands: () => undefined,
     sessionManager: { getCwd: () => cwd ?? '' },
+    isSpotlightCompactionAvailable: () => false,
   }
   const bundled = new Set<string>()
   const commands = await buildAvailableSlashCommands(bare, (dir) =>

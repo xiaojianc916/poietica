@@ -9,6 +9,13 @@ const PREDICATES: Readonly<Record<string, (value: SettingLookup) => boolean>> = 
   usageAwareFallbackEnabled: (at) => at('retry.usageAwareFallback') === true,
   planModeEnabled: (at) => Boolean(at('plan.enabled')),
   planAutosaveEnabled: (at) => Boolean(at('plan.enabled')) && Boolean(at('plan.autosave')),
+  usageLinesShown: (at) => at('display.usage.enabled') === true,
+  requestUsageShown: (at) => {
+    if (at('display.usage.enabled') !== true) return false
+    const items = at('display.usage.items')
+    return Array.isArray(items) && items.some((item) => typeof item === 'string' && item.startsWith('request.'))
+  },
+  spotlightEnabled: (at) => at('spotlight.experiment.enabled') === true,
 }
 
 export function isVisible(condition: string | null, at: SettingLookup): boolean {

@@ -13,7 +13,7 @@ import type { DataLayout } from '@poietica/runtime-layout'
 import type { AgentEngine } from '@poietica/runtime-protocol'
 import type { OmpMcpManager, OmpModelRegistry } from '../omp-context'
 import type { MediaRef } from '../projector/media'
-import { readSetting, type SettingsScope } from '../settings-access'
+import { type SettingsScope, secretsModeOf } from '../settings-access'
 import { watchAgentFiles } from './agent-file-watch'
 import { OmpMcpPort } from './mcp'
 import { registryPortOf } from './model-helpers'
@@ -79,9 +79,9 @@ export async function ompPorts(o: OmpPortsOptions): Promise<{
   const history = new SessionHistoryReader({
     mediaRef: o.mediaRef,
     obfuscatorFor: async (cwd) => {
-      if (readSetting(o.root, 'secrets.enabled') !== true) return undefined
+      if (secretsModeOf(o.root) === 'off') return undefined
       const secrets = await import('@oh-my-pi/pi-coding-agent/secrets')
-      return await secrets.buildSecretObfuscator(cwd, dirs.getAgentDir())
+      return await secrets.buildSecretObfuscator({ cwd, agentDir: dirs.getAgentDir(), includeScanner: true })
     },
     now: () => systemClock.now(),
     logger: o.logger,

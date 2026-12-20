@@ -1,31 +1,34 @@
+import type { TaskToolDetails } from '@oh-my-pi/pi-coding-agent/task/task-details'
 import type { AskParams } from '@oh-my-pi/pi-coding-agent/tools/ask'
 import type { BashToolInput } from '@oh-my-pi/pi-coding-agent/tools/bash'
+import type { AskToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/ask'
+import type { AstEditToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/ast-edit'
+import type { AstGrepToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/ast-grep'
+import type { BashToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/bash'
+import type { DebugToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/debug'
+import type { EditToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/edit'
+import type { EvalStatusEvent, EvalToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/eval'
+import type { ReadUrlToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/fetch'
+import type { FindToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/find'
+import type { GhToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/github'
+import type { GlToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/gitlab'
+import type { GlobToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/glob'
+import type { GoalToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/goal'
+import type { GrepToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/grep'
+import type { LspToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/lsp'
+import type { MCPToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/mcp'
+import type { ReadToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/read'
+import type { TodoItem, TodoPhase, TodoToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/todo'
+import type { VibeToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/vibe'
+import type { WriteToolDetails } from '@oh-my-pi/pi-coding-agent/tools/details/write'
+import type { GitlabInput } from '@oh-my-pi/pi-coding-agent/tools/gl-types'
 import type { GlobToolInput } from '@oh-my-pi/pi-coding-agent/tools/glob'
 import type { GrepToolInput } from '@oh-my-pi/pi-coding-agent/tools/grep'
 import type { FindToolInput } from '@oh-my-pi/pi-coding-agent/tools/jfind'
+import type { OutputMeta } from '@oh-my-pi/pi-coding-agent/tools/output-meta-format'
 import type { ReadToolInput } from '@oh-my-pi/pi-coding-agent/tools/read'
+import type { VideoReadToolDetails } from '@oh-my-pi/pi-coding-agent/tools/video-read'
 import type { WriteToolInput } from '@oh-my-pi/pi-coding-agent/tools/write'
-import type { AskToolDetails } from '@oh-my-pi/pi-tui/tools/ask'
-import type { AstEditToolDetails } from '@oh-my-pi/pi-tui/tools/ast-edit'
-import type { AstGrepToolDetails } from '@oh-my-pi/pi-tui/tools/ast-grep'
-import type { BashToolDetails } from '@oh-my-pi/pi-tui/tools/bash'
-import type { DebugToolDetails } from '@oh-my-pi/pi-tui/tools/debug'
-import type { EditToolDetails } from '@oh-my-pi/pi-tui/tools/edit'
-import type { EvalStatusEvent, EvalToolDetails } from '@oh-my-pi/pi-tui/tools/eval'
-import type { ReadUrlToolDetails } from '@oh-my-pi/pi-tui/tools/fetch'
-import type { FindToolDetails } from '@oh-my-pi/pi-tui/tools/find'
-import type { GhToolDetails } from '@oh-my-pi/pi-tui/tools/github'
-import type { GlobToolDetails } from '@oh-my-pi/pi-tui/tools/glob'
-import type { GoalToolDetails } from '@oh-my-pi/pi-tui/tools/goal'
-import type { GrepToolDetails } from '@oh-my-pi/pi-tui/tools/grep'
-import type { LspToolDetails } from '@oh-my-pi/pi-tui/tools/lsp'
-import type { MCPToolDetails } from '@oh-my-pi/pi-tui/tools/mcp'
-import type { OutputMeta } from '@oh-my-pi/pi-tui/tools/output-meta'
-import type { ReadToolDetails } from '@oh-my-pi/pi-tui/tools/read'
-import type { TaskToolDetails } from '@oh-my-pi/pi-tui/tools/task'
-import type { TodoItem, TodoPhase, TodoToolDetails } from '@oh-my-pi/pi-tui/tools/todo'
-import type { VibeToolDetails } from '@oh-my-pi/pi-tui/tools/vibe'
-import type { WriteToolDetails } from '@oh-my-pi/pi-tui/tools/write'
 
 export interface OmpToolContentBlock {
   readonly type: string
@@ -185,6 +188,20 @@ export interface OmpDebugToolInput {
   readonly expression?: string
 }
 
+export interface OmpVideoReadToolInput {
+  readonly action?: string
+  readonly video_id?: string
+  readonly start_seconds?: number
+  readonly end_seconds?: number
+  readonly modalities?: readonly string[]
+  readonly frames?: {
+    readonly fps?: number
+    readonly crop?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }
+    readonly size?: { readonly width?: number; readonly height?: number }
+  }
+  readonly compression?: number | null
+}
+
 export interface OmpSecurityScanToolInput {
   readonly action?: string
   readonly target_kind?: string
@@ -286,6 +303,7 @@ export interface OmpToolInputs {
   readonly find: FindToolInput
   readonly generate_image: OmpImageGenToolInput
   readonly github: OmpGithubToolInput
+  readonly gitlab: GitlabInput
   readonly glob: GlobToolInput
   readonly goal: OmpGoalToolInput
   readonly grep: GrepToolInput
@@ -322,6 +340,7 @@ export interface OmpToolInputs {
   readonly vibe_send: OmpVibeSendToolInput
   readonly vibe_spawn: OmpVibeSpawnToolInput
   readonly vibe_wait: OmpVibeWaitToolInput
+  readonly video_read: OmpVideoReadToolInput
   readonly wait: OmpNoToolInput
   readonly web_search: OmpWebSearchToolInput
   readonly write: WriteToolInput
@@ -345,6 +364,7 @@ export interface OmpToolDetailFields {
   readonly find: FindToolDetails
   readonly generate_image: OmpOpaqueToolDetails
   readonly github: GhToolDetails
+  readonly gitlab: GlToolDetails
   readonly glob: GlobToolDetails
   readonly goal: GoalToolDetails
   readonly grep: GrepToolDetails
@@ -381,6 +401,7 @@ export interface OmpToolDetailFields {
   readonly vibe_send: VibeToolDetails
   readonly vibe_spawn: VibeToolDetails
   readonly vibe_wait: VibeToolDetails
+  readonly video_read: VideoReadToolDetails
   readonly wait: OmpOpaqueToolDetails
   readonly web_search: OmpWebSearchToolDetails
   readonly write: WriteToolDetails

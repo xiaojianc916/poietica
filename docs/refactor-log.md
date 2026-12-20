@@ -132,6 +132,7 @@
 - **定时任务的提交来源**（2026-11-19）：`SubmissionView.origin` / `conversation_submissions.origin` 区分 `user` 与 `automation`；automation 提交不画用户气泡、不进取回文字、不参与首句自动起名；界面用居中系统条显示任务指令原文；线程名取任务名；提交错误码文案收在 `product-model` 的 `submissionErrorText`。
 - **存储账目**（2026-12-03）：存储页「Agent 数据」不计 `native-home`（omp 原生模块归入内置工具，是随版本变化的常数）；浏览器缓存回收覆盖 `run/daemons/.../omp.browser.*.profile` 与 `browser-profiles/<浏览器名>-<hash>` 两类 profile；Journal 压缩只改写载荷不删行；`models.db` 的三代策略保持不变。
 - **Runtime worker 分派**（2026-11-17）：`runtime-entry` 必须先调用 `dispatchChildMode` 再进入 runtime 主模式，否则 omp 的 eval worker 子进程会落进 runtime 模式并以 `badArguments` 退出，`computer` 工具不可用。
-- **omp 升级记录**：18.16.0 → 19.1.0 与 19.1.0 → 19.1.1 的变更报告归档在 `docs/omp-upgrades/`；升级按 ADR-013 执行。
+- **omp 升级记录**：18.16.0 → 19.1.0、19.1.0 → 19.1.1 与 19.1.1 → 19.8.6 的变更报告归档在 `docs/omp-upgrades/`；升级按 ADR-013 执行。
+- **omp 19.8.6 适配**：pi-tui 重写后主题单例换成 `currentTheme` 信号与 coding-agent 主题服务（`ensureTheme` / `initTheme`），扩展 UI 上下文改实现 `ExtensionTheme`（自建 `bold`/`italic` 等门面）、`ExtensionUiFactory`、`ExtensionCustomFactory`，删去 `setEditorComponent`/`getEditorComponent`；`secrets.enabled` 由布尔改为 `auto` / `on` / `off` 枚举，设置目录在枚举缺 `ui.options` 时从 `values` 派生选项；`deobfuscateSessionContext` 被上游移除，会话历史改在 `engine-omp` 内对助手内容与分支/压缩摘要反混淆；插件 installer 独立函数移除（归 `PluginManager`）；discovery 外来 provider 移除 `cline`、`cursor`、`gemini`、`github`、`vscode`、`windsurf`；Windows 原生模块只剩单个 `pi_natives.win32-x64.node`（无 baseline/modern 两份），Core 构建、发布复制、`verify-dist` 清单与测试同步更名；`omp-upgrade-pull` 修正为读写 `workspaces.catalog`。
 - **数据迁移**：按 ADR-004 执行；备份在迁移成功后删除，失败保留最近一份。
 - **日志**：级别语义、记录 schema 与脱敏边界见 `packages/logging/README.md`；Core 与 Runtime 各自写 `logs/` 下的 JSONL（本地日历日、保留 7 天、生产不落 debug），客户端日志经 nsh 平台输出；日志不承载会话事实。

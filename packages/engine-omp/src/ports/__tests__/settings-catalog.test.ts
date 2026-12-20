@@ -15,7 +15,7 @@ describe('settings-catalog', () => {
   test('开放的键按类型与无关名单过滤', () => {
     expect(isProductSetting('compaction.enabled', 'boolean')).toBe(true)
     expect(isProductSetting('read.defaultLimit', 'number')).toBe(true)
-    expect(isProductSetting('secrets.enabled', 'boolean')).toBe(true)
+    expect(isProductSetting('secrets.enabled', 'enum')).toBe(true)
     expect(isProductSetting('enabledModels', 'array')).toBe(false)
     expect(isProductSetting('tui.tight', 'boolean')).toBe(false)
     expect(isProductSetting('theme.dark', 'string')).toBe(false)

@@ -14,6 +14,13 @@ export function readSetting(scope: SettingsScope, path: string): unknown {
   return settingAt(path).get(scope)
 }
 
+export type SecretsMode = 'auto' | 'on' | 'off'
+
+export function secretsModeOf(scope: SettingsScope): SecretsMode {
+  const value = readSetting(scope, 'secrets.enabled')
+  return value === 'on' || value === 'off' ? value : 'auto'
+}
+
 export function writeGlobalSetting(scope: SettingsScope, path: string, value: unknown): void {
   settingAt(path).set(scope, value as never)
 }
@@ -73,6 +80,7 @@ export function settingUiOf(path: string): SettingUiMetadata {
       warning?: string
       condition?: string
     }
+    enumValues?: readonly string[]
   }
   const ui = setting.ui
   return {
@@ -80,7 +88,7 @@ export function settingUiOf(path: string): SettingUiMetadata {
     description: ui?.description,
     group: ui?.group,
     tab: ui?.tab ?? '',
-    options: optionsRawOf(ui?.options),
+    options: optionsRawOf(ui?.options) ?? optionsRawOf(setting.enumValues),
     warning: ui?.warning,
     condition: ui?.condition,
   }

@@ -24,7 +24,8 @@ function providerIds(): Set<string> {
   for (const file of readdirSync(discoveryDir)) {
     if (!file.endsWith('.ts')) continue
     const source = readFileSync(path.join(discoveryDir, file), 'utf8')
-    for (const match of source.matchAll(/const PROVIDER_ID = ["']([^"']+)["']/g)) ids.add(match[1] as string)
+    for (const match of source.matchAll(/const (?:[A-Z_]*_)?PROVIDER_ID = ["']([^"']+)["']/g))
+      ids.add(match[1] as string)
   }
   return ids
 }

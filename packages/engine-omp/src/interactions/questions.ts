@@ -1,4 +1,4 @@
-import { fieldQuestions as fieldQuestionsOf, type HtmlFormData } from '@oh-my-pi/pi-tui/html-form/data'
+import { fieldQuestions as fieldQuestionsOf, type HtmlFormData } from '@oh-my-pi/pi-coding-agent/tools/html-form/data'
 import type { ExtensionAskDialogResult, ExtensionAskDialogResultItem } from '@poietica/omp-types'
 import type { Interaction } from '@poietica/runtime-protocol'
 import type { InteractionDraft } from './broker'

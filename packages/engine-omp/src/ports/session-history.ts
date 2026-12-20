@@ -2,7 +2,6 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { SessionManager } from '@oh-my-pi/pi-coding-agent'
 import { readRpcSubagentTranscript } from '@oh-my-pi/pi-coding-agent/modes/rpc/rpc-subagents'
-import { deobfuscateSessionContext } from '@oh-my-pi/pi-coding-agent/secrets/message-transform'
 import type { SecretObfuscator } from '@oh-my-pi/pi-coding-agent/secrets/obfuscator'
 import {
   createInterruptedToolResults,
@@ -100,7 +99,8 @@ export class SessionHistoryReader {
     try {
       const branch = manager.getBranch()
       const context = manager.buildSessionContext({ transcript: true, collapseCompactedHistory: false })
-      const shown = deobfuscateSessionContext(context, await this.d.obfuscatorFor(manager.getCwd())).messages
+      const obfuscator = await this.d.obfuscatorFor(manager.getCwd())
+      const shown = deobfuscateSessionMessages(context.messages as unknown as readonly OmpMessage[], obfuscator)
       const abort = createInterruptedTurnAbortMessage(branch)
       const messages = (abort === undefined
         ? shown
@@ -143,4 +143,84 @@ async function statOf(sessionFile: string): Promise<{ size: number; mtimeMs: num
     }
     throw error
   }
+}
+
+function deobfuscateSessionMessages(
+  messages: readonly OmpMessage[],
+  obfuscator: SecretObfuscator | undefined,
+): readonly OmpMessage[] {
+  if (obfuscator === undefined || !obfuscator.hasSecrets()) return messages
+  return messages.map((message) => deobfuscateMessage(message, obfuscator))
+}
+
+function deobfuscateMessage(message: OmpMessage, obfuscator: SecretObfuscator): OmpMessage {
+  if (message.role === 'assistant') {
+    const content = deobfuscateAssistantContent(message.content, obfuscator)
+    return content === message.content ? message : { ...message, content }
+  }
+  if (message.role === 'branchSummary' && typeof message.summary === 'string') {
+    const summary = obfuscator.deobfuscate(message.summary)
+    return summary === message.summary ? message : { ...message, summary }
+  }
+  if (message.role === 'compactionSummary') return deobfuscateCompactionSummary(message, obfuscator)
+  return message
+}
+
+function deobfuscateCompactionSummary(message: OmpMessage, obfuscator: SecretObfuscator): OmpMessage {
+  const summary = deobfuscateText(message.summary, obfuscator)
+  const shortSummary = deobfuscateText(message.shortSummary, obfuscator)
+  if (summary === message.summary && shortSummary === message.shortSummary) return message
+  return {
+    ...message,
+    ...(summary === undefined ? {} : { summary }),
+    ...(shortSummary === undefined ? {} : { shortSummary }),
+  }
+}
+
+function deobfuscateText(value: string | undefined, obfuscator: SecretObfuscator): string | undefined {
+  return typeof value === 'string' ? obfuscator.deobfuscate(value) : value
+}
+
+function deobfuscateAssistantContent(content: unknown, obfuscator: SecretObfuscator): unknown {
+  if (typeof content === 'string') return obfuscator.deobfuscate(content)
+  if (!Array.isArray(content)) return content
+  let changed = false
+  const result = (content as readonly unknown[]).map((value) => {
+    const next = deobfuscateContentBlock(value, obfuscator)
+    if (next !== value) changed = true
+    return next
+  })
+  return changed ? result : content
+}
+
+function deobfuscateContentBlock(value: unknown, obfuscator: SecretObfuscator): unknown {
+  if (typeof value !== 'object' || value === null) return value
+  const block = value as Record<string, unknown>
+  if (block.type === 'text' && typeof block.text === 'string') return deobfuscateTextBlock(block, value, obfuscator)
+  if (block.type === 'toolCall') return deobfuscateToolCallBlock(block, value, obfuscator)
+  return value
+}
+
+function deobfuscateTextBlock(block: Record<string, unknown>, value: unknown, obfuscator: SecretObfuscator): unknown {
+  const text = obfuscator.deobfuscate(block.text as string)
+  return text === block.text ? value : { ...block, text }
+}
+
+function deobfuscateToolCallBlock(
+  block: Record<string, unknown>,
+  value: unknown,
+  obfuscator: SecretObfuscator,
+): unknown {
+  const args =
+    typeof block.arguments === 'object' && block.arguments !== null
+      ? obfuscator.deobfuscateObject(block.arguments as Record<string, unknown>)
+      : block.arguments
+  const intent = deobfuscateOptional(block.intent, obfuscator)
+  const rawBlock = deobfuscateOptional(block.rawBlock, obfuscator)
+  if (args === block.arguments && intent === block.intent && rawBlock === block.rawBlock) return value
+  return { ...block, arguments: args, intent, rawBlock }
+}
+
+function deobfuscateOptional(value: unknown, obfuscator: SecretObfuscator): unknown {
+  return typeof value === 'string' ? obfuscator.deobfuscate(value) : value
 }

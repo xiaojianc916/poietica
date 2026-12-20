@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isUserInvokedSkillPrompt, SKILL_PROMPT_MESSAGE_TYPE } from '@oh-my-pi/pi-coding-agent/session/messages'
-import { tagImageAttachmentSource } from '@oh-my-pi/pi-tui/prompt/image-source'
+import { tagImageAttachmentSource } from '@oh-my-pi/pi-coding-agent/utils/image-source'
 import { AppError, mapLimited, SystemErrorCode } from '@poietica/foundation'
 import type { SubmitInput, TurnContextBlock } from '@poietica/runtime-protocol'
 

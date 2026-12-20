@@ -7,7 +7,7 @@ import type { TranscriptSessionContextOptions } from '@oh-my-pi/pi-coding-agent/
 import {
   TASK_SUBAGENT_LIFECYCLE_CHANNEL,
   TASK_SUBAGENT_PROGRESS_CHANNEL,
-} from '@oh-my-pi/pi-tui/overlays/session-observer-registry'
+} from '@oh-my-pi/pi-coding-agent/task/session-observer-registry'
 import { AppError, type Logger, SystemErrorCode, systemClock } from '@poietica/foundation'
 import {
   type ContextUsage,
