@@ -9,12 +9,13 @@
 
 import process from 'node:process'
 
-import { type UpdaterManifest, WINDOWS_PLATFORM } from './manifest'
+import { installerName, type UpdaterManifest, WINDOWS_PLATFORM } from './manifest'
 import { REPO_BASE } from './version'
 
 const ATTEMPTS = 18
 const RETRY_MS = 5_000
 const APP_ID = 'com.poietica.Poietica'
+const APP_NAME = 'Poietica'
 
 /**
  * 本仓的 bun preset 不带 DOM lib，全局 `Response` 成员是残缺的（没有 ok / status / text）；
@@ -101,8 +102,10 @@ async function verify(endpoint: string, tag: string): Promise<Manifest> {
       }
       const url = manifest.platforms?.[WINDOWS_PLATFORM]?.url ?? ''
       const packageUrl = manifest.package?.url ?? ''
+      const installerUrl = `${REPO_BASE}/releases/download/${tag}/${installerName(APP_NAME, tag.replace(/^v/, ''))}`
       await requireAsset(url)
       await requireAsset(packageUrl)
+      await requireAsset(installerUrl)
       await requireAsset(`${endpoint.replace(/latest\.json$/, '')}latest.json.sig`)
       return manifest
     } catch (error) {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { archiveName, downloadUrl, manifestFault, packageFileName, type UpdaterManifest } from '../manifest'
+import {
+  archiveName,
+  downloadUrl,
+  installerName,
+  manifestFault,
+  packageFileName,
+  type UpdaterManifest,
+} from '../manifest'
 
 const APP_ID = 'com.poietica.Poietica'
 const ARCHIVE = archiveName('Poietica', '0.6.1')
@@ -80,9 +87,10 @@ describe('manifestFault', () => {
   })
 })
 
-describe('archiveName / packageFileName / downloadUrl', () => {
-  it('Windows 更新归档名、OTA 包名与 tag 下载地址', () => {
+describe('archiveName / installerName / packageFileName / downloadUrl', () => {
+  it('Windows 更新归档名、安装器名、OTA 包名与 tag 下载地址', () => {
     expect(ARCHIVE).toBe('Poietica-0.6.1-windows-x86_64.zip')
+    expect(installerName('Poietica', '0.6.1')).toBe('Poietica-0.6.1-windows-x86_64-setup.exe')
     expect(PKG).toBe('com.poietica.Poietica-7.nshpkg')
     expect(downloadUrl(REPO, 'v0.6.1', ARCHIVE)).toBe(
       'https://github.com/xiaojianc916/poietica/releases/download/v0.6.1/Poietica-0.6.1-windows-x86_64.zip',

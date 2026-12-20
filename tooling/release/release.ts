@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util'
 import {
   archiveName,
   ENTRY_DIR,
+  installerName,
   manifestFault,
   packageFileName,
   RELEASE_KEYS,
@@ -404,6 +405,42 @@ function zipPackage(packagedDir: string, archivePath: string): void {
   run(TAR_EXE, '-a', '-c', '-f', path.resolve(archivePath), '-C', path.resolve(BUNDLE_DIR), path.basename(packagedDir))
 }
 
+function findIscc(): string | null {
+  const pathDirs = (process.env.PATH ?? '').split(path.delimiter).filter((dir) => dir !== '')
+  const bases = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(
+    (base): base is string => base !== undefined && base !== '',
+  )
+  const candidates = [
+    ...pathDirs.flatMap((dir) => ['ISCC.exe', 'iscc.exe', 'iscc'].map((file) => path.join(dir, file))),
+    ...bases.flatMap((base) => [
+      path.join(base, 'Inno Setup 6', 'ISCC.exe'),
+      path.join(base, 'Programs', 'Inno Setup 6', 'ISCC.exe'),
+    ]),
+  ]
+  return candidates.find((candidate) => existsSync(candidate)) ?? null
+}
+
+/* nsh package 在复制 Core 之前先编了一次安装器，那份没有 core/；Core 落位后按同一脚本重编。 */
+function buildWindowsInstaller(name: string): string {
+  const script = path.join(BUNDLE_DIR, `${name}.iss`)
+  if (!existsSync(script)) {
+    throw new Abort(`nsh package 没有生成 Inno Setup 脚本：${script}`)
+  }
+  const iscc = findIscc()
+  if (iscc === null) {
+    throw new Abort(
+      '找不到 Inno Setup 6 的 ISCC.exe，无法生成 Windows 安装器。请先安装：winget install JRSoftware.InnoSetup',
+    )
+  }
+  run(iscc, '/Q', `/O${path.resolve(BUNDLE_DIR)}`, path.resolve(script))
+  const setup = path.join(BUNDLE_DIR, `${name}-setup.exe`)
+  if (!existsSync(setup)) {
+    throw new Abort(`Inno Setup 没有生成安装器：${setup}`)
+  }
+  console.log(`    已生成 Windows 安装器 ${setup}`)
+  return setup
+}
+
 async function reportAssets(archive: string, packageFile: string): Promise<UpdaterManifest> {
   const manifest = JSON.parse(await readFile(path.join(STAGE_DIR, 'latest.json'), 'utf8')) as UpdaterManifest
   const files = (await readdir(STAGE_DIR, { withFileTypes: true }))
@@ -457,6 +494,7 @@ async function buildAndStage(target: string, tag: string, current: string): Prom
   await copyCoreIntoPackage(packagedDir)
   const archive = archiveName(config.name, target)
   zipPackage(packagedDir, path.join(BUNDLE_DIR, archive))
+  const installer = buildWindowsInstaller(config.name)
   /* 十几分钟没人会一直盯着终端。跑完敲一下铃，把人叫回来做后面的确认。 */
   process.stdout.write('\u0007')
 
@@ -464,6 +502,7 @@ async function buildAndStage(target: string, tag: string, current: string): Prom
   await mkdir(STAGE_DIR, { recursive: true })
   const stagedArchive = path.join(STAGE_DIR, archive)
   await copyFile(path.join(BUNDLE_DIR, archive), stagedArchive)
+  await copyFile(installer, path.join(STAGE_DIR, installerName(config.name, target)))
   const packagePath = path.join(STAGE_DIR, packageFileName(config.id, config.build))
   run(
     BUN,

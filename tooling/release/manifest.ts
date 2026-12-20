@@ -45,6 +45,10 @@ export function archiveName(appName: string, version: string): string {
   return `${appName}-${version}-${WINDOWS_PLATFORM}.zip`
 }
 
+export function installerName(appName: string, version: string): string {
+  return `${appName}-${version}-${WINDOWS_PLATFORM}-setup.exe`
+}
+
 export function packageFileName(appId: string, build: number): string {
   return `${appId}-${build}.nshpkg`
 }
