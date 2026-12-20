@@ -469,14 +469,30 @@ function CreateBack(props: { readonly onBack: () => void }) {
         right: 0,
         zIndex: 1,
         alignItems: 'center',
-        paddingTop: 12,
-        paddingHorizontal: 32,
+        paddingTop: 24,
       }}
     >
-      <View style={{ width: '100%', maxWidth: 720, flexDirection: 'row', justifyContent: 'flex-end' }}>
-        <Button variant="soft" size="sm" testID="mcp-create-back" style={{ gap: 6 }} onPress={props.onBack}>
-          <Icon name="ArrowLeft" color={token('foreground')} size={14} />
-          <Text>返回</Text>
+      <View
+        style={{
+          width: '100%',
+          maxWidth: 720,
+          paddingHorizontal: 32,
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          testID="mcp-create-back"
+          accessibilityLabel="返回 MCP 服务器列表"
+          class="gap-1.5 px-2 py-0 font-normal"
+          hoverStyle={{ backgroundColor: token('control-hover') }}
+          style={{ height: 30, gap: 6, paddingHorizontal: 8, borderRadius: 6 }}
+          onPress={props.onBack}
+        >
+          <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
+          <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>返回</Text>
         </Button>
       </View>
     </View>
@@ -493,7 +509,7 @@ function CreatePanel(props: {
 }) {
   return (
     <View testID="mcp-create" style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 36 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ fontSize: 19, lineHeight: 23.75, fontWeight: '640', color: token('foreground') }}>
             新建 MCP 服务器
