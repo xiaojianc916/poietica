@@ -1,7 +1,8 @@
 import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system'
 import {
   effect,
-  type LayoutAnimationAnimation,
+  LayoutAnimation,
+  type LayoutAnimationConfig,
   reduceMotion,
   Scroll,
   type Signal,
@@ -9,7 +10,6 @@ import {
   Text,
   token,
   View,
-  type ViewRef,
 } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
@@ -19,8 +19,17 @@ const RAIL = 24
 const THUMB = 28
 const DOT = 4
 const PANE_MOVE_MS = 200
+const PANE_CREATE_MS = 151
+const PANE_CREATE_DELAY_MS = 49
+const PANE_DELETE_MS = 84
 const PANE_EASE: [number, number, number, number] = [0.2, 0, 0, 1]
-const PANE_LAYOUT: LayoutAnimationAnimation = { type: 'bezier', duration: PANE_MOVE_MS, bezier: PANE_EASE }
+/* 弹层高度与页一起补间，面板本体和内容才是同一个动作。 */
+const PANE_LAYOUT: LayoutAnimationConfig = {
+  duration: PANE_MOVE_MS,
+  create: { type: 'linear', property: 'opacity', duration: PANE_CREATE_MS, delay: PANE_CREATE_DELAY_MS },
+  update: { type: 'bezier', duration: PANE_MOVE_MS, bezier: PANE_EASE },
+  delete: { type: 'linear', property: 'opacity', duration: PANE_DELETE_MS },
+}
 
 export interface ModelPickerProps {
   readonly controls: () => readonly SessionConfigControl[]
@@ -142,8 +151,6 @@ function ModelBody(props: {
   readonly name: () => string | undefined
   readonly onSelect: (controlId: string, value: string) => void
 }) {
-  /* 局部动画只跟内容根的帧变化；弹层随内容高度重定位不被插值，避免全局 configureNext 引起的抖动。 */
-  let body: ViewRef | undefined
   const switching = signal(false)
   let switchTimer: ReturnType<typeof setTimeout> | undefined
   effect(() => {
@@ -153,7 +160,7 @@ function ModelBody(props: {
   })
   function switchPane(next: Pane): void {
     if (props.pane() === next) return
-    if (!reduceMotion()) body?.animateLayout(PANE_LAYOUT)
+    if (!reduceMotion()) LayoutAnimation.configureNext(PANE_LAYOUT)
     if (switchTimer !== undefined) clearTimeout(switchTimer)
     switching.set(true)
     switchTimer = setTimeout(() => {
@@ -164,7 +171,7 @@ function ModelBody(props: {
   }
 
   return (
-    <View ref={(ref) => (body = ref ?? undefined)} style={{ width: '100%' }}>
+    <View style={{ width: '100%' }}>
       {props.pane() === 'model' && props.model() !== undefined ? (
         <ModelPane model={props.model() as SessionConfigControl} switching={switching} onSelect={props.onSelect} />
       ) : props.level() === undefined ? null : (
