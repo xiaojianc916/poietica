@@ -4,6 +4,14 @@ import { copyFeedback } from './copy-feedback'
 import { Icon } from './icon'
 import { Pressable } from './pressable'
 
+const PROSE_SIZE = 14
+const PROSE_LINE_HEIGHT = 23.1
+const PROSE_FLOW = 9.8
+const PROSE_FLOW_HEADING = 13.72
+const PROSE_LINE_TIGHT = 1.25
+const PROSE_TABLE_SIZE = 13
+const CODE_BLOCK_MAX = 512
+
 export interface MarkdownProseProps {
   readonly markdown: string
   readonly testID?: string
@@ -21,55 +29,178 @@ export function MarkdownProse(props: MarkdownProseProps) {
       options={{ streaming: props.streaming === true }}
       renderCodeBlock={(code) => <MarkdownCodeBlock code={code} />}
       onImagePress={props.onImagePress}
-      styles={markdownProseStyles()}
+      styles={markdownProseStyles(props.onImagePress !== undefined)}
     />
   )
 }
 
-export function markdownProseStyles() {
+export function markdownProseStyles(imagePreview = false) {
   return {
-    root: { fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') },
-    paragraph: { marginTop: 9.8 },
-    heading: { marginTop: 13.7, fontWeight: '600' as const },
-    heading1: { fontSize: '1.231em' as const, lineHeight: 21.5 },
-    heading2: { fontSize: '1.077em' as const, lineHeight: 18.8 },
-    heading3: { fontSize: '1em' as const, lineHeight: 17.5 },
-    strong: { fontWeight: '600' as const, color: token('cp-timeline-body-ink') },
-    link: { color: token('cp-timeline-link-ink'), textDecorationLine: 'underline' as const },
-    list: { marginTop: 9.8 },
-    listItem: { marginTop: 0 },
-    listMarker: { marginTop: 9.8, color: token('cp-timeline-quiet-text') },
+    root: {
+      fontSize: PROSE_SIZE,
+      lineHeight: PROSE_LINE_HEIGHT,
+      letterSpacing: 0,
+      color: token('cp-timeline-body-ink'),
+      gap: PROSE_FLOW,
+    },
+    paragraph: { marginTop: 0, marginBottom: 0 },
+    heading: {
+      marginTop: PROSE_FLOW_HEADING - PROSE_FLOW,
+      marginBottom: 0,
+      fontWeight: '600' as const,
+      lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
+      letterSpacing: 0,
+    },
+    heading1: {
+      fontSize: '1.231em' as const,
+      lineHeight: PROSE_SIZE * 1.231 * PROSE_LINE_TIGHT,
+    },
+    heading2: {
+      fontSize: '1.077em' as const,
+      lineHeight: PROSE_SIZE * 1.077 * PROSE_LINE_TIGHT,
+    },
+    heading3: {
+      fontSize: '1em' as const,
+      lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
+    },
+    heading4: {
+      fontSize: '1em' as const,
+      lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
+      color: token('cp-timeline-quiet-text'),
+    },
+    heading5: {
+      fontSize: '1em' as const,
+      lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
+      color: token('cp-timeline-quiet-text'),
+    },
+    heading6: {
+      fontSize: '1em' as const,
+      lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
+      color: token('cp-timeline-quiet-text'),
+    },
+    strong: { fontWeight: '600' as const },
+    link: {
+      color: token('cp-timeline-link-ink'),
+      fontWeight: 500,
+      textDecorationLine: 'underline' as const,
+      textDecorationStyle: 'dashed' as const,
+      textDecorationColor: token('cp-timeline-link-ink'),
+      textDecorationThickness: 'from-font' as const,
+      textUnderlineOffset: PROSE_SIZE * 0.15,
+    },
+    list: {
+      marginTop: 0,
+      marginBottom: 0,
+      gap: PROSE_SIZE * 0.25,
+    },
+    listItem: {},
+    listMarker: { color: token('cp-timeline-quiet-text') },
     blockquote: {
-      paddingLeft: 12.3,
+      marginTop: 0,
+      marginBottom: 0,
+      paddingTop: 0,
+      paddingBottom: 0,
+      paddingLeft: PROSE_SIZE * 0.875,
+      paddingRight: 0,
       borderLeftWidth: 2,
       borderLeftColor: token('cp-hairline'),
       color: token('cp-timeline-quiet-text'),
+      fontStyle: 'normal' as const,
+      gap: PROSE_FLOW,
+    },
+    rule: {
+      marginTop: PROSE_FLOW_HEADING - PROSE_FLOW,
+      marginBottom: 0,
+      height: 1,
+      borderWidth: 0,
+      backgroundColor: token('cp-hairline'),
     },
     code: {
       fontFamily: token('font-mono'),
-      fontSize: '0.857em' as const,
+      fontSize: '0.875em' as const,
       backgroundColor: token('cp-timeline-inline-code-surface'),
-      borderRadius: 4,
+      borderRadius: 5,
       paddingHorizontal: 4,
+      paddingVertical: 1,
     },
     codeBlock: {
-      marginTop: 9.8,
+      marginTop: 0,
+      marginBottom: 0,
       borderWidth: 1,
-      borderColor: token('cp-edge'),
+      borderColor: token('code-block-edge'),
       borderRadius: token('radius-xl'),
-      padding: 12,
-      backgroundColor: token('cp-timeline-output-surface'),
+      padding: 0,
+      backgroundColor: token('code-block-surface'),
     },
     codeBlockCode: {
       fontFamily: token('font-mono'),
-      fontSize: 12,
-      lineHeight: 19,
+      fontSize: PROSE_TABLE_SIZE,
+      lineHeight: PROSE_TABLE_SIZE * 1.5,
     },
-    image: { borderRadius: token('radius-md') },
+    table: {
+      marginTop: 0,
+      marginBottom: 0,
+      borderWidth: 0,
+      borderRadius: token('radius-md'),
+      backgroundColor: 'transparent',
+      fontSize: PROSE_TABLE_SIZE,
+      lineHeight: PROSE_TABLE_SIZE * 1.65,
+    },
+    tableScroll: {
+      borderWidth: 0,
+      borderRadius: token('radius-md'),
+      backgroundColor: 'transparent',
+    },
+    tableGrid: {
+      borderWidth: 0,
+      backgroundColor: 'transparent',
+    },
+    tableHead: {
+      borderTopWidth: 0,
+      backgroundColor: 'transparent',
+    },
+    tableRow: {
+      borderTopWidth: 1,
+      borderTopColor: token('cp-hairline'),
+      borderLeftWidth: 0,
+      borderRightWidth: 0,
+      borderBottomWidth: 0,
+      backgroundColor: 'transparent',
+    },
+    tableCell: {
+      paddingTop: 8,
+      paddingBottom: 8,
+      paddingLeft: 12,
+      paddingRight: 12,
+      borderWidth: 0,
+      fontSize: PROSE_TABLE_SIZE,
+      textAlign: 'start' as const,
+    },
+    tableHeaderCell: {
+      paddingTop: (36 - PROSE_TABLE_SIZE * 1.65) / 2,
+      paddingBottom: (36 - PROSE_TABLE_SIZE * 1.65) / 2,
+      paddingLeft: 12,
+      paddingRight: 12,
+      borderWidth: 0,
+      fontSize: PROSE_TABLE_SIZE,
+      fontWeight: '600' as const,
+      textAlign: 'start' as const,
+    },
+    image: {
+      borderRadius: token('radius-md'),
+      ...(imagePreview
+        ? {
+            maxWidth: '50%' as const,
+            maxHeight: 360,
+            outlineWidth: 1,
+            outlineColor: token('cp-hairline'),
+            outlineOffset: -1,
+            backgroundColor: token('cp-timeline-output-surface'),
+          }
+        : {}),
+    },
   }
 }
-
-const CODE_BLOCK_MAX = 512
 
 function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
   const { copied, copy } = copyFeedback(1500)
@@ -78,10 +209,10 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
     <View
       testID="code-block"
       style={{
-        marginTop: 9.8,
         borderWidth: 1,
-        borderColor: token('region-divider-color'),
+        borderColor: token('code-block-edge'),
         borderRadius: token('radius-xl'),
+        backgroundColor: token('code-block-surface'),
         overflow: 'hidden',
       }}
     >
@@ -99,14 +230,13 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
         }}
       >
         <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-timeline-quiet-text') }}>
-          {props.code.language ?? 'text'}
+          {props.code.language ?? ''}
         </Text>
         <View style={{ flex: 1 }} />
         <Pressable
           testID="code-block-copy"
           accessibilityLabel={copied() ? '已复制' : '复制代码'}
           onPress={() => copy(props.code.code)}
-          hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-timeline-quiet-text')} size={14} />
@@ -137,7 +267,7 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
 
 function codeOnlyStyles() {
   return {
-    root: { fontFamily: token('font-mono'), fontSize: 13, lineHeight: 19.5 },
+    root: { fontFamily: token('font-mono'), fontSize: PROSE_TABLE_SIZE, lineHeight: PROSE_TABLE_SIZE * 1.5 },
     codeBlock: {
       marginTop: 0,
       marginBottom: 0,
@@ -147,6 +277,12 @@ function codeOnlyStyles() {
       backgroundColor: 'transparent',
     },
     codeBlockScroll: { padding: 0, margin: 0, backgroundColor: 'transparent' },
-    codeBlockCode: { padding: 0, margin: 0, fontFamily: token('font-mono'), fontSize: 13, lineHeight: 19.5 },
+    codeBlockCode: {
+      padding: 0,
+      margin: 0,
+      fontFamily: token('font-mono'),
+      fontSize: PROSE_TABLE_SIZE,
+      lineHeight: PROSE_TABLE_SIZE * 1.5,
+    },
   }
 }

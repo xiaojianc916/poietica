@@ -1921,15 +1921,13 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
   }
   return (
     <View style={{ paddingVertical: PROSE_GAP }}>
-      <View style={{ marginTop: -9.8 }}>
-        <MarkdownProse
-          testID={props.row.streaming ? 'streaming-prose' : `reply-${props.row.key}`}
-          markdown={props.row.text}
-          selectable
-          streaming={props.row.streaming}
-          onImagePress={(event) => openMarkdownImage(event.image.src)}
-        />
-      </View>
+      <MarkdownProse
+        testID={props.row.streaming ? 'streaming-prose' : `reply-${props.row.key}`}
+        markdown={props.row.text}
+        selectable
+        streaming={props.row.streaming}
+        onImagePress={(event) => openMarkdownImage(event.image.src)}
+      />
     </View>
   )
 }
