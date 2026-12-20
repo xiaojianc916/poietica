@@ -1,8 +1,7 @@
 import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system'
 import {
   effect,
-  LayoutAnimation,
-  type LayoutAnimationConfig,
+  type LayoutAnimationAnimation,
   reduceMotion,
   Scroll,
   type Signal,
@@ -10,6 +9,7 @@ import {
   Text,
   token,
   View,
+  type ViewRef,
 } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 
@@ -19,16 +19,8 @@ const RAIL = 24
 const THUMB = 28
 const DOT = 4
 const PANE_MOVE_MS = 200
-const PANE_CREATE_MS = 151
-const PANE_CREATE_DELAY_MS = 49
-const PANE_DELETE_MS = 84
 const PANE_EASE: [number, number, number, number] = [0.2, 0, 0, 1]
-const PANE_LAYOUT: LayoutAnimationConfig = {
-  duration: PANE_MOVE_MS,
-  create: { type: 'linear', property: 'opacity', duration: PANE_CREATE_MS, delay: PANE_CREATE_DELAY_MS },
-  update: { type: 'bezier', duration: PANE_MOVE_MS, bezier: PANE_EASE },
-  delete: { type: 'linear', property: 'opacity', duration: PANE_DELETE_MS },
-}
+const PANE_LAYOUT: LayoutAnimationAnimation = { type: 'bezier', duration: PANE_MOVE_MS, bezier: PANE_EASE }
 
 export interface ModelPickerProps {
   readonly controls: () => readonly SessionConfigControl[]
@@ -150,27 +142,43 @@ function ModelBody(props: {
   readonly name: () => string | undefined
   readonly onSelect: (controlId: string, value: string) => void
 }) {
+  /* 局部动画只跟内容根的帧变化；弹层随内容高度重定位不被插值，避免全局 configureNext 引起的抖动。 */
+  let body: ViewRef | undefined
+  const switching = signal(false)
+  let switchTimer: ReturnType<typeof setTimeout> | undefined
+  effect(() => {
+    return () => {
+      if (switchTimer !== undefined) clearTimeout(switchTimer)
+    }
+  })
   function switchPane(next: Pane): void {
     if (props.pane() === next) return
-    if (!reduceMotion()) LayoutAnimation.configureNext(PANE_LAYOUT)
+    if (!reduceMotion()) body?.animateLayout(PANE_LAYOUT)
+    if (switchTimer !== undefined) clearTimeout(switchTimer)
+    switching.set(true)
+    switchTimer = setTimeout(() => {
+      switchTimer = undefined
+      switching.set(false)
+    }, PANE_MOVE_MS)
     props.pane.set(next)
   }
 
   return (
-    <>
+    <View ref={(ref) => (body = ref ?? undefined)} style={{ width: '100%' }}>
       {props.pane() === 'model' && props.model() !== undefined ? (
-        <ModelPane model={props.model() as SessionConfigControl} onSelect={props.onSelect} />
+        <ModelPane model={props.model() as SessionConfigControl} switching={switching} onSelect={props.onSelect} />
       ) : props.level() === undefined ? null : (
         <BandPane
           level={props.level() as SessionConfigControl}
           band={props.band() ?? (props.level() as SessionConfigControl).current}
           name={props.name()}
           hasModel={props.model() !== undefined}
+          switching={switching}
           onOpenModel={() => switchPane('model')}
           onSelect={props.onSelect}
         />
       )}
-    </>
+    </View>
   )
 }
 
@@ -179,6 +187,7 @@ function BandPane(props: {
   readonly band: string
   readonly name: string | undefined
   readonly hasModel: boolean
+  readonly switching: () => boolean
   readonly onOpenModel: () => void
   readonly onSelect: (controlId: string, value: string) => void
 }) {
@@ -189,7 +198,7 @@ function BandPane(props: {
         disabled={!props.hasModel}
         accessibilityLabel={props.hasModel ? '切换模型' : undefined}
         onPress={props.onOpenModel}
-        hoverStyle={props.hasModel ? { backgroundColor: token('menu-hover') } : undefined}
+        hoverStyle={props.hasModel && !props.switching() ? { backgroundColor: token('menu-hover') } : undefined}
         style={{
           alignSelf: 'center',
           alignItems: 'center',
@@ -325,15 +334,18 @@ function stopOffset(position: number, count: number): number {
 
 function ModelPane(props: {
   readonly model: SessionConfigControl
+  readonly switching: () => boolean
   readonly onSelect: (controlId: string, value: string) => void
 }) {
   return (
     <View style={{ width: '100%', paddingVertical: 6 }}>
-      <Scroll testID="composer-model-list" style={{ maxHeight: 290 }}>
+      {/* 面板切换期间禁滚禁悬停：高度动画进行中 Scroll 边界与 hover 态在重算，会与动画叠加成抖动。 */}
+      <Scroll testID="composer-model-list" scrollable={!props.switching()} style={{ maxHeight: 290 }}>
         <Each of={props.model.choices} key={(choice) => choice.value}>
           {(choice) => (
             <AppMenuItem
               testID={`model-option-${choice().value}`}
+              hoverStyle={props.switching() ? {} : undefined}
               onSelect={() => {
                 if (choice().value !== props.model.current) props.onSelect(props.model.id, choice().value)
               }}

@@ -59,6 +59,7 @@ export interface AppMenuItemProps {
   accessibilityDescription?: string
   role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio'
   style?: StyleProp<ViewStyle>
+  hoverStyle?: StyleProp<ViewStyle>
   spacing?: boolean
   testID?: string
 }
@@ -89,9 +90,13 @@ export function AppMenuItem(props: AppMenuItemProps) {
         },
         props.style,
       ]}
-      hoverStyle={{
-        backgroundColor: props.destructive ? token('destructive-soft') : token('menu-hover'),
-      }}
+      hoverStyle={
+        props.hoverStyle !== undefined
+          ? props.hoverStyle
+          : {
+              backgroundColor: props.destructive ? token('destructive-soft') : token('menu-hover'),
+            }
+      }
     >
       {props.children}
     </MenuItem>
