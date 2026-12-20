@@ -20,18 +20,25 @@ export interface MarkdownProseProps {
   readonly onImagePress?: TextViewProps['onImagePress']
 }
 
+const STREAMING_OPTIONS = { streaming: true }
+const STATIC_OPTIONS = { streaming: false }
+
 export function MarkdownProse(props: MarkdownProseProps) {
   return (
     <TextView
       testID={props.testID}
       markdown={props.markdown}
       selectable={props.selectable === true}
-      options={{ streaming: props.streaming === true }}
-      renderCodeBlock={(code) => <MarkdownCodeBlock code={code} />}
+      options={props.streaming === true ? STREAMING_OPTIONS : STATIC_OPTIONS}
+      renderCodeBlock={renderMarkdownCodeBlock}
       onImagePress={props.onImagePress}
       styles={markdownProseStyles(props.onImagePress !== undefined)}
     />
   )
+}
+
+function renderMarkdownCodeBlock(code: TextViewCodeBlock) {
+  return <MarkdownCodeBlock code={code} />
 }
 
 export function markdownProseStyles(imagePreview = false) {

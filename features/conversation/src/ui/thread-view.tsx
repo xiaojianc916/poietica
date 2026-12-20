@@ -59,6 +59,8 @@ import { describeRewind, type TurnChangesView, type TurnRewindPreview } from './
 
 const GRID = 768
 const GUTTER = 24
+const LATEST_SLACK = 48
+const FOLLOW_BOTTOM = { autoscrollToBottomThreshold: LATEST_SLACK, animated: true }
 const PROSE_GAP = 11.55
 const GLYPH_GAP = 4
 const DOCK_CLEARANCE = 160
@@ -349,6 +351,7 @@ export function ThreadView(props: ThreadViewProps) {
           each={timelineRows()}
           keyExtractor={(row) => row.key}
           initialScrollAtEnd
+          maintainVisibleContentPosition={FOLLOW_BOTTOM}
           scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
           ref={(node) => listRef.set(node)}
           onLoadMoreAtStart={() => {
@@ -362,7 +365,7 @@ export function ThreadView(props: ThreadViewProps) {
             if (!Number.isNaN(lastScrollOffset) && event.offset.y < lastScrollOffset - 0.5) allowEarlier()
             lastScrollOffset = event.offset.y
             const distance = event.contentSize.height - event.size.height - event.offset.y
-            atLatest.set(distance <= 8)
+            atLatest.set(distance <= LATEST_SLACK)
           }}
           onViewableItemsChange={trackVisibleRows}
           header={() => <View style={{ height: GUTTER }} />}
