@@ -394,6 +394,10 @@ export function ThreadView(props: ThreadViewProps) {
     const index = timelineRows().findIndex((row) => rowTurnOf(row) === ordinal)
     if (index >= 0) listRef()?.scrollToIndex({ index, animated: true, viewPosition: 0 })
   }
+  const returnToLatest = (): void => {
+    atLatest.set(true)
+    listRef()?.scrollToEnd({ animated: false })
+  }
   const selectMinimapMark = (mark: TurnMarkView): void => {
     const current = session()
     if (current === null) return
@@ -679,6 +683,7 @@ export function ThreadView(props: ThreadViewProps) {
                 onSubmit={(text, skills, deliverAs) => {
                   if (props.onSubmit !== undefined) props.onSubmit(text, skills, deliverAs)
                   else void session()?.send(text, deliverAs, [], undefined, skills)
+                  returnToLatest()
                 }}
                 onStop={() => void session()?.cancel()}
                 focusRequest={props.focusRequest}
