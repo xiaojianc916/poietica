@@ -4,15 +4,17 @@ import {
   colorScheme,
   effect,
   reduceMotion,
+  type Signal,
   signal,
   Text,
   token,
   View,
+  type ViewRef,
   type ViewStyle,
   WebView,
   type WebViewRef,
 } from 'nsh'
-import { AGENT_RING_WIDTH, AgentRing } from './agent-ring'
+import { AgentGlow, type AgentGlowPoint, type AgentGlowRect } from './agent-glow'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
 import { BrowserOverflowMenu } from './overflow-menu'
 import type { PickedElementView } from './picker-message'
@@ -20,6 +22,7 @@ import { zoomScript } from './zoom'
 
 export interface BrowserPageProps {
   readonly runtime: BrowserRuntime
+  readonly pointer?: () => AgentGlowPoint | null
   readonly onPickElement?: (picked: PickedElementView) => void
   readonly onReport?: (message: string, cause?: unknown) => void
 }
@@ -32,21 +35,69 @@ function dockRule(): string {
   return token('dock-rule')
 }
 
-function viewportStyle(runtime: BrowserRuntime): ViewStyle {
+function viewportStyle(): ViewStyle {
   return {
     flex: 1,
     minHeight: 0,
     position: 'relative',
-    padding: runtime.driven() ? AGENT_RING_WIDTH : 0,
+  }
+}
+
+interface BrowserGlowState {
+  readonly visible: Signal<boolean>
+  readonly lit: () => boolean
+  readonly card: () => AgentGlowRect | null
+  readonly pointer: () => AgentGlowPoint | null
+  readonly measure: () => void
+  readonly setCardRef: (node: ViewRef | undefined) => void
+}
+
+function createBrowserGlow(
+  runtime: BrowserRuntime,
+  pointer: (() => AgentGlowPoint | null) | undefined,
+): BrowserGlowState {
+  const visible = signal(false)
+  const cardRect = signal<AgentGlowRect | null>(null)
+  let cardRef: ViewRef | undefined
+  const measure = (): void => {
+    const node = cardRef
+    if (node === undefined) return
+    void node
+      .measure()
+      .then((measured) => {
+        if (measured === null) return
+        cardRect.set({
+          x: measured.pagePosition.x,
+          y: measured.pagePosition.y,
+          width: measured.bounds.size.width,
+          height: measured.bounds.size.height,
+        })
+      })
+      .catch(() => undefined)
+  }
+  return {
+    visible,
+    lit: () => runtime.driven(),
+    card: () => cardRect(),
+    pointer: () => pointer?.() ?? null,
+    measure,
+    setCardRef: (node) => {
+      cardRef = node
+    },
   }
 }
 
 export function BrowserPage(props: BrowserPageProps) {
   const runtime = props.runtime
   const webview = signal<WebViewRef | null>(null)
+  const glow = createBrowserGlow(runtime, props.pointer)
   let addressRef: { focus(): void } | null = null
   let blurTimer: ReturnType<typeof setTimeout> | undefined
   const active = (): BrowserTab | null => runtime.active()
+  effect(() => {
+    glow.visible()
+    queueMicrotask(glow.measure)
+  })
   const canDrive = (): boolean => {
     const tab = active()
     return tab !== null && tab.url !== ''
@@ -294,11 +345,7 @@ export function BrowserPage(props: BrowserPageProps) {
         <BrowserOverflowMenu runtime={runtime} />
       </View>
 
-      <View testID="browser-viewport" style={viewportStyle(runtime)}>
-        <If when={runtime.driven()}>
-          <AgentRing />
-        </If>
-
+      <View testID="browser-viewport" ref={glow.setCardRef} onLayout={glow.measure} style={viewportStyle()}>
         {active()?.error == null ? null : (
           <View style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
             <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>{active()?.error ?? ''}</Text>
@@ -352,6 +399,8 @@ export function BrowserPage(props: BrowserPageProps) {
             onError={(event) => fail(event.message)}
           />
         )}
+
+        <AgentGlow lit={glow.lit} visible={glow.visible} card={glow.card} pointer={glow.pointer} />
       </View>
     </View>
   )

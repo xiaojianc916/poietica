@@ -501,6 +501,8 @@ async function buildAndStage(target: string, tag: string, current: string): Prom
   }
   const packagedDir = path.join(BUNDLE_DIR, config.name)
   assertPackageLayout(packagedDir, config.name)
+  /* 随包放一份新版 dxil.dll，避免系统 PATH 里的旧校验器让 wgpu/DXC 着色器管线创建失败。 */
+  await copyFile('tooling/nsh/dxil.dll', path.join(packagedDir, 'dxil.dll'))
   await copyCoreIntoPackage(packagedDir)
   const archive = archiveName(config.name, target)
   zipPackage(packagedDir, path.join(BUNDLE_DIR, archive))

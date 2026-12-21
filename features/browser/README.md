@@ -6,7 +6,7 @@
 
 - **面板与标签**：`ui/browser-page.tsx` 用 nsh `WebView` 渲染当前标签，浏览器标签并入 workbench 右坞标签条；`browser-runtime.ts` 持有标签、地址草稿、导航状态、最近关闭环（最多 10 项）、每标签缩放档位、拾取命令与 `driven` 状态。地址栏编辑期间的草稿不被页面导航回报覆盖。
 - **元素拾取**：`picker-runtime.ts` 注入页面脚本采集元素信息，经 nsh WebView 字符串消息回传；`browser-runtime` 用一次性 token 校验标签与请求，`pick-delivery.ts` 将报告作为 Markdown 附件写入输入框并按需发送。
-- **relay**：Core 通过 `browser.relayEndpoint` 返回引擎的 relay 端口，口令由引擎按数据根写入 `relayTokenFile`；omp 的 browser 工具经 relay / 扩展 / CDP 驱动外部 Chromium。面板内 WebView 与外部 Chromium 是不同实例，`BrowserRuntime.setDriven` 已预留流光环状态，生产驱动源待接（见 `docs/refactor-log.md`）。
+- **relay**：Core 通过 `browser.relayEndpoint` 返回引擎的 relay 端口，口令由引擎按数据根写入 `relayTokenFile`；omp 的 browser 工具经 relay / 扩展 / CDP 驱动外部 Chromium。面板内 WebView 与外部 Chromium 是不同实例，`BrowserRuntime.setDriven` 为驱动光效提供状态，生产驱动源待接（见 `docs/refactor-log.md`）。
 - **更多操作**：`overflow-menu.tsx` 提供缩放与最近关闭标签重开等动作。
 
 ## 子入口
@@ -16,7 +16,7 @@
 | `contract`       | `browser.*` 方法、通知、`BrowserState` / `PickedElement`、错误码 |
 | `core`           | 只实现 `browser.relayEndpoint`，从引擎取 relay 端口或 `null`     |
 | `picker-runtime` | 页面内元素拾取脚本                                               |
-| `ui`             | 浏览器面板、工具栏、地址栏、更多菜单与 agent 流光环              |
+| `ui`             | 浏览器面板、工具栏、地址栏、更多菜单与 agent 驱动光效            |
 | `ui/runtime`     | `BrowserRuntime` 与标签状态、缩放、拾取命令                      |
 | `ui/pick`        | 拾取结果的草稿交付                                               |
 

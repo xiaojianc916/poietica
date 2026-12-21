@@ -310,7 +310,7 @@ export function PoieticaApp() {
             )
           }
           main={mainOf(data, browsers, pointer)}
-          dock={dockFor(data, terminals, browsers)}
+          dock={dockFor(data, terminals, browsers, pointer)}
           onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
           onPointerLeave={() => pointer.set(null)}
           dockOpen={dockOpenFor(data)}
@@ -616,10 +616,15 @@ function browserVisible(data: AppData): boolean {
   return data.dockOpen() && data.dockPanel() === 'browser'
 }
 
-function browserOf(data: AppData, browsers: BrowserRuntime) {
+function browserOf(
+  data: AppData,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+) {
   return (
     <BrowserPage
       runtime={browsers}
+      pointer={pointer}
       onPickElement={(picked) => void data.deliverPickedElement(picked)}
       onReport={(message, cause) => {
         logger.warn(message, cause === undefined ? {} : { error: String(cause) })
@@ -642,7 +647,7 @@ function mainOf(
   if (surface === 'review') return reviewOf(data)
   if (surface === 'files') return filesOf(data)
   if (surface === 'usage') return usageOf(data)
-  if (surface === 'browser') return browserOf(data, browsers)
+  if (surface === 'browser') return browserOf(data, browsers, pointer)
   if (surface === 'automations') return automationsOf(data)
   return homeOf(data, pointer)
 }
@@ -852,7 +857,12 @@ function allDockTabs(data: AppData, terminals: TerminalRuntime, browsers: Browse
   return views
 }
 
-function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
+function dockOf(
+  data: AppData,
+  terminals: TerminalRuntime,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+) {
   const tabs = (): DockTabItem[] => allDockTabs(data, terminals, browsers)
   const closePane = (id: string): void => {
     if (browsers.tabs().some((tab) => tab.id === id)) {
@@ -911,12 +921,17 @@ function dockOf(data: AppData, terminals: TerminalRuntime, browsers: BrowserRunt
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
     >
-      {() => dockBody(data, terminals, browsers)}
+      {() => dockBody(data, terminals, browsers, pointer)}
     </Dock>
   )
 }
 
-function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime) {
+function dockBody(
+  data: AppData,
+  terminals: TerminalRuntime,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+) {
   const panel = data.dockPanel()
   const files = data.files()
   const review = data.review()
@@ -949,7 +964,7 @@ function dockBody(data: AppData, terminals: TerminalRuntime, browsers: BrowserRu
   if (panel === 'browser') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        {browserOf(data, browsers)}
+        {browserOf(data, browsers, pointer)}
       </View>
     )
   }
@@ -1086,14 +1101,19 @@ function skillsOf(data: AppData) {
   )
 }
 
-function dockFor(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): JSX.Element | undefined {
+function dockFor(
+  data: AppData,
+  terminals: TerminalRuntime,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+): JSX.Element | undefined {
   if (data.surface() === 'settings') {
     if (data.settingsPage() !== 'extensions.skills') return undefined
     const document = data.skills()?.document()
     if (document === null || document === undefined) return undefined
     return <SkillDocumentPane document={() => data.skills()?.document() ?? undefined} />
   }
-  return data.activeThreadId() === null ? undefined : dockOf(data, terminals, browsers)
+  return data.activeThreadId() === null ? undefined : dockOf(data, terminals, browsers, pointer)
 }
 
 function dockOpenFor(data: AppData): boolean {
