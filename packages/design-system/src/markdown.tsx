@@ -126,7 +126,8 @@ export function markdownProseStyles(imagePreview = false) {
       fontFamily: token('font-mono'),
       fontSize: '0.875em' as const,
       backgroundColor: token('cp-timeline-inline-code-surface'),
-      borderRadius: 5,
+      borderRadius: token('radius-sm'),
+      borderCurve: 'continuous' as const,
       paddingHorizontal: 4,
       paddingVertical: 1,
     },
@@ -136,6 +137,7 @@ export function markdownProseStyles(imagePreview = false) {
       borderWidth: 1,
       borderColor: token('code-block-edge'),
       borderRadius: token('radius-xl'),
+      borderCurve: 'continuous' as const,
       padding: 0,
       backgroundColor: token('code-block-surface'),
     },
@@ -149,6 +151,7 @@ export function markdownProseStyles(imagePreview = false) {
       marginBottom: 0,
       borderWidth: 0,
       borderRadius: token('radius-md'),
+      borderCurve: 'continuous' as const,
       backgroundColor: 'transparent',
       fontSize: PROSE_TABLE_SIZE,
       lineHeight: PROSE_TABLE_SIZE * 1.65,
@@ -156,6 +159,7 @@ export function markdownProseStyles(imagePreview = false) {
     tableScroll: {
       borderWidth: 0,
       borderRadius: token('radius-md'),
+      borderCurve: 'continuous' as const,
       backgroundColor: 'transparent',
     },
     tableGrid: {
@@ -195,6 +199,7 @@ export function markdownProseStyles(imagePreview = false) {
     },
     image: {
       borderRadius: token('radius-md'),
+      borderCurve: 'continuous' as const,
       ...(imagePreview
         ? {
             maxWidth: '50%' as const,
@@ -219,6 +224,7 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
         borderWidth: 1,
         borderColor: token('code-block-edge'),
         borderRadius: token('radius-xl'),
+        borderCurve: 'continuous' as const,
         backgroundColor: token('code-block-surface'),
         overflow: 'hidden',
       }}
@@ -244,7 +250,14 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
           testID="code-block-copy"
           accessibilityLabel={copied() ? '已复制' : '复制代码'}
           onPress={() => copy(props.code.code)}
-          style={{ width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-timeline-quiet-text')} size={14} />
         </Pressable>

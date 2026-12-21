@@ -31,13 +31,13 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
       accessibilityLabel={props.accessibilityLabel}
       class={
         raised
-          ? 'flex-row self-start rounded-full bg-segmented-track-raised p-[3px]'
-          : 'flex-row self-start rounded-full bg-segmented-track p-[3px]'
+          ? 'flex-row self-start rounded-full bg-segmented-track-raised p-[3px] corner-round'
+          : 'flex-row self-start rounded-full bg-segmented-track p-[3px] corner-round'
       }
       indicatorClass={
         raised
-          ? 'inset-y-[3px] rounded-full bg-segmented-thumb-raised shadow-sm dark:shadow-sm-dark'
-          : 'inset-y-[3px] rounded-full bg-segmented-thumb shadow-sm dark:shadow-sm-dark'
+          ? 'inset-y-[3px] rounded-full bg-segmented-thumb-raised shadow-sm dark:shadow-sm-dark corner-round'
+          : 'inset-y-[3px] rounded-full bg-segmented-thumb shadow-sm dark:shadow-sm-dark corner-round'
       }
     >
       <Each of={props.options} key={(option) => option.value}>
@@ -47,7 +47,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
             accessibilityLabel={option().label}
             selected={current() === option().value}
             onPress={() => choose(option().value)}
-            class="group rounded-full px-3 py-[5px]"
+            class="group rounded-full px-3 py-[5px] corner-round"
           >
             <Text class="text-xs text-muted-foreground group-selected:text-foreground">{option().label}</Text>
           </Tab>

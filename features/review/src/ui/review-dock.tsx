@@ -313,7 +313,8 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                           paddingRight: 8,
                           borderWidth: hairline(),
                           borderColor: dockRule(),
-                          borderRadius: 999,
+                          borderRadius: token('radius-full'),
+                          borderCurve: 'circular',
                         }}
                       >
                         <Icon name="Search" color={token('placeholder')} />
@@ -429,7 +430,8 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
             alignItems: 'center',
             gap: 4,
             paddingHorizontal: 8,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             ...(open() ? { backgroundColor: token('dock-hover') } : {}),
           }}
         >
@@ -514,7 +516,8 @@ function MoreMenu(props: {
             height: ICON_BUTTON,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             opacity: hovering() || open() ? 1 : 0.6,
             ...(open() ? { backgroundColor: token('dock-hover') } : {}),
           }}
@@ -605,7 +608,13 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
       align="end"
       open={menuOpen()}
       onOpenChange={(event) => menuOpen.set(event.open)}
-      popupStyle={{ width: 320, minWidth: 320, padding: 8, borderRadius: 16 }}
+      popupStyle={{
+        width: 320,
+        minWidth: 320,
+        padding: 8,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
+      }}
       trigger={
         <Pressable
           accessibilityLabel="提交或推送"
@@ -619,7 +628,8 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
             gap: 4,
             marginLeft: 4,
             paddingHorizontal: 8,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             borderWidth: hairline(),
             borderColor: `color-mix(in srgb, ${token('foreground')} 15%, transparent)`,
             opacity: busy() ? 0.5 : 1,
@@ -665,7 +675,8 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
           flexShrink: 0,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           borderWidth: hairline(),
           borderColor: token('divider'),
         }}
@@ -684,7 +695,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
       <AppMenuItem
         testID="review-commit-run"
         disabled={!canCommit()}
-        style={{ borderRadius: 12, paddingHorizontal: 12 }}
+        style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => run(false)}
       >
         <Icon name="GitCommitHorizontal" color={token('muted-foreground')} />
@@ -692,7 +703,8 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
         <View
           style={{
             flexShrink: 0,
-            borderRadius: 6,
+            borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
             backgroundColor: `color-mix(in srgb, ${token('foreground')} 8%, transparent)`,
             paddingHorizontal: 6,
             paddingVertical: 2,
@@ -714,7 +726,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
       <AppMenuItem
         testID="review-commit-push"
         disabled={!canCommit()}
-        style={{ borderRadius: 12, paddingHorizontal: 12 }}
+        style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => run(true)}
       >
         <Icon name="ArrowUp" color={token('muted-foreground')} />
@@ -725,7 +737,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
       <AppMenuItem
         testID="review-push"
         disabled={busy()}
-        style={{ borderRadius: 12, paddingHorizontal: 12 }}
+        style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => void props.session.push()}
       >
         <Icon name="Upload" color={token('muted-foreground')} />
@@ -752,7 +764,7 @@ function IconAction(props: {
       size="icon"
       tooltip={<Hint text={props.label} />}
       accessibilityState={{ pressed: props.active === true }}
-      class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 aria-pressed:bg-dock-hover aria-pressed:opacity-100"
+      class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 aria-pressed:bg-dock-hover aria-pressed:opacity-100 corner-squircle"
       hoverStyle={{ backgroundColor: token('dock-hover') }}
       onPress={props.onPress}
     >
@@ -827,7 +839,8 @@ function ReviewCard(props: {
             alignItems: 'center',
             gap: 2,
             paddingHorizontal: 8,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
           }}
         >
           <Button
@@ -987,11 +1000,25 @@ function ChangeMark(props: { readonly status: string }) {
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 4,
+        borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         ...(bare() ? {} : { boxShadow: `0 0 0 1.3333px ${ink()}` }),
       }}
     >
-      <If when={bare()} else={<View style={{ width: 3, height: 3, borderRadius: 999, backgroundColor: ink() }} />}>
+      <If
+        when={bare()}
+        else={
+          <View
+            style={{
+              width: 3,
+              height: 3,
+              borderRadius: token('radius-full'),
+              borderCurve: 'circular',
+              backgroundColor: ink(),
+            }}
+          />
+        }
+      >
         <Text style={{ fontSize: 13, lineHeight: 13, fontWeight: '700', color: ink() }}>{letter()}</Text>
       </If>
     </View>

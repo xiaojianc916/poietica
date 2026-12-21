@@ -22,7 +22,15 @@ export function StateDot(props: { readonly state: StateDotState; readonly testID
           : token('muted-foreground')
   return (
     <View testID={props.testID} style={{ width: edge, height: edge, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: edge * 0.6, height: edge * 0.6, borderRadius: 999, backgroundColor: ink }} />
+      <View
+        style={{
+          width: edge * 0.6,
+          height: edge * 0.6,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
+          backgroundColor: ink,
+        }}
+      />
     </View>
   )
 }

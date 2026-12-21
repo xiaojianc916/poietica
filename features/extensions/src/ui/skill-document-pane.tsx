@@ -90,7 +90,8 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
         flexDirection: 'row',
         gap: 2,
         padding: 2,
-        borderRadius: 7,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('sunken'),
       }}
     >
@@ -108,7 +109,8 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
               style={{
                 paddingVertical: 2,
                 paddingHorizontal: 8,
-                borderRadius: 5,
+                borderRadius: token('radius-sm'),
+                borderCurve: 'continuous',
                 backgroundColor: active() ? token('background') : 'transparent',
               }}
             >
@@ -172,7 +174,8 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
             marginTop: 12,
             paddingVertical: 9,
             paddingHorizontal: 10,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: `color-mix(in oklab, ${token('destructive')} 8%, transparent)`,
           }}
         >

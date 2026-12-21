@@ -96,7 +96,8 @@ function ChipMenu(props: {
             gap: 2,
             paddingLeft: 10,
             paddingRight: 6,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
           }}
         >
@@ -152,9 +153,9 @@ function ScheduleTimeField(props: {
       onChange={(event) => {
         if (event.value !== props.time()) props.onChange(event.value)
       }}
-      class="h-7 flex-row items-center rounded-full px-2"
+      class="h-7 flex-row items-center rounded-full px-2 corner-round"
       style={{ backgroundColor: accentSoft() }}
-      segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent"
+      segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent corner-squircle"
       separatorClass="text-xs text-muted-foreground"
     />
   )
@@ -193,7 +194,8 @@ function WeekdayPicker(props: {
             gap: 2,
             paddingLeft: 10,
             paddingRight: 6,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
           }}
         >
@@ -259,7 +261,8 @@ function ScheduleMenu(props: {
               paddingHorizontal: 16,
               borderWidth: 1,
               borderColor: token('divider'),
-              borderRadius: 12,
+              borderRadius: token('radius-lg'),
+              borderCurve: 'continuous',
               backgroundColor: token('popover'),
             }}
           >
@@ -279,7 +282,8 @@ function ScheduleMenu(props: {
               gap: 4,
               paddingLeft: 12,
               paddingRight: 8,
-              borderRadius: 999,
+              borderRadius: token('radius-full'),
+              borderCurve: 'circular',
               backgroundColor: open() ? token('sidebar-accent') : accentSoft(),
             }}
           >
@@ -325,7 +329,8 @@ function RowShell(props: {
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: token('divider'),
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('popover'),
         paddingVertical: 4,
         paddingLeft: 7,
@@ -340,7 +345,7 @@ function RowShell(props: {
         accessibilityLabel="移除计划"
         hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         onPress={props.onClear}
-        style={{ padding: 6, borderRadius: 8 }}
+        style={{ padding: 6, borderRadius: token('radius-md'), borderCurve: 'continuous' }}
       >
         <Icon name="X" color={token('muted-foreground')} size={16} />
       </Pressable>
@@ -431,7 +436,8 @@ function IntervalRow(props: {
           fontSize: 12,
           lineHeight: 16,
           fontVariant: ['tabular-nums'],
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: accentSoft(),
           color: token('foreground'),
         }}
@@ -607,17 +613,18 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
         padding: 10,
         borderWidth: hairline(),
         borderColor: token('divider'),
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('popover'),
       }}
       headerClass="flex-row items-center justify-between"
       bodyClass="gap-1"
       rowClass="flex-row justify-between"
-      itemClass="h-7 min-w-7 items-center justify-center rounded-md text-xs tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring selected:bg-primary selected:text-primary-foreground data-today:bg-sidebar-accent"
+      itemClass="h-7 min-w-7 items-center justify-center rounded-md text-xs tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring selected:bg-primary selected:text-primary-foreground data-today:bg-sidebar-accent corner-squircle"
       timeClass="mt-2 gap-8 border-t border-divider pt-2"
       timeLabel={<Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>时刻</Text>}
-      timeFieldClass="h-7 flex-row items-center rounded-md px-2"
-      segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent"
+      timeFieldClass="h-7 flex-row items-center rounded-md px-2 corner-squircle"
+      segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent corner-squircle"
       separatorClass="text-xs text-muted-foreground"
       renderItem={renderOnceItem}
       trigger={
@@ -631,7 +638,8 @@ function OnceInput(props: { readonly at: () => number; readonly onChange: (at: n
             gap: 4,
             paddingLeft: 10,
             paddingRight: 8,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: accentSoft(),
           }}
         >
@@ -740,7 +748,8 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
                     fontSize: 12,
                     lineHeight: 16,
                     fontFamily: token('font-mono'),
-                    borderRadius: 999,
+                    borderRadius: token('radius-full'),
+                    borderCurve: 'circular',
                     backgroundColor: accentSoft(),
                     color: token('foreground'),
                   }}

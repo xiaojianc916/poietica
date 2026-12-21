@@ -515,7 +515,7 @@ function NavItem(props: {
     <Button
       variant="ghost"
       testID={`nav-${props.row.id}`}
-      class="w-full justify-start rounded-lg px-0 py-0 font-normal"
+      class="w-full justify-start rounded-lg px-0 py-0 font-normal corner-squircle"
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('sidebar-accent') }}
       style={{
@@ -524,6 +524,7 @@ function NavItem(props: {
         paddingLeft: ROW_LEAD,
         paddingRight: ROW_TRAIL,
         borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: props.active ? token('sidebar-accent') : 'transparent',
       }}
     >
@@ -680,6 +681,7 @@ function SearchBar(props: {
         flexDirection: 'row',
         alignItems: 'center',
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         paddingHorizontal: props.searching() ? 1 : 0,
         backgroundColor: props.searching() ? token('input-surface') : 'transparent',
         overflow: 'hidden',
@@ -733,7 +735,7 @@ function SearchBar(props: {
         <IconButton
           label="清除搜索"
           size="xs"
-          class="size-6 rounded-md p-0"
+          class="size-6 rounded-md p-0 corner-squircle"
           style={{ marginRight: 2 }}
           onPress={props.onClose}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -806,7 +808,7 @@ function HeaderButton(props: {
       label={props.label}
       expanded={props.expanded ?? props.active}
       size="xs"
-      class="size-7 shrink-0 rounded-md p-0"
+      class="size-7 shrink-0 rounded-md p-0 corner-squircle"
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
@@ -843,6 +845,7 @@ function ViewOptionsButton(props: {
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >
@@ -929,13 +932,14 @@ function WorkspaceHeader(props: {
         paddingRight: ROW_TRAIL,
         gap: 0,
         borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <Button
         variant="ghost"
         accessibilityLabel={label()}
         expanded={props.open()}
-        class="min-w-0 flex-1 justify-start rounded-lg px-0 py-0 font-normal"
+        class="min-w-0 flex-1 justify-start rounded-lg px-0 py-0 font-normal corner-squircle"
         onPress={() => {
           props.onToggle()
           props.onPress()
@@ -968,7 +972,7 @@ function WorkspaceHeader(props: {
         testID={`workspace-create-${props.workspace().id}`}
         label={`在${label()}中新建对话`}
         size="xs"
-        class="size-5 rounded-md p-0"
+        class="size-5 rounded-md p-0 corner-squircle"
         onPress={props.onCreate}
         hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={{
@@ -997,6 +1001,7 @@ function WorkspaceHeader(props: {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
                 opacity: props.hovering() ? 1 : 0,
                 pointerEvents: props.hovering() ? 'auto' : 'none',
               }}
@@ -1029,7 +1034,7 @@ function ThreadItem(props: {
     <Button
       variant="ghost"
       testID={`thread-${props.thread().id}`}
-      class="relative w-full justify-start rounded-lg px-0 py-0 font-normal"
+      class="relative w-full justify-start rounded-lg px-0 py-0 font-normal corner-squircle"
       onPress={props.onPress}
       onMouseEnter={() => props.onHover(true)}
       onMouseLeave={() => props.onHover(false)}
@@ -1040,6 +1045,7 @@ function ThreadItem(props: {
         paddingLeft: THREAD_LEAD,
         paddingRight: ROW_TRAIL,
         borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: props.active() ? token('sidebar-accent') : 'transparent',
       }}
     >
@@ -1153,7 +1159,7 @@ function RowAction(props: { readonly icon: IconName; readonly label: string; rea
     <IconButton
       label={props.label}
       size="xs"
-      class="size-5 rounded-md p-0"
+      class="size-5 rounded-md p-0 corner-squircle"
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
@@ -1173,7 +1179,7 @@ function ThreadMenuAction(props: {
       testID={props.testID}
       destructive={props.destructive}
       spacing={false}
-      style={{ borderRadius: 6 }}
+      style={{ borderRadius: token('radius-md'), borderCurve: 'continuous' }}
       onSelect={props.onSelect}
     >
       <Text

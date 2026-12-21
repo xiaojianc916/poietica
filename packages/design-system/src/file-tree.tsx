@@ -148,7 +148,8 @@ function RowContent(
           gap: 6,
           paddingLeft: paddingStart(entry.depth, entry.folder, 'workspace'),
           paddingRight: 8,
-          borderRadius: 8,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           borderWidth: hairline(),
         }}
       >
@@ -228,7 +229,8 @@ function RowContent(
         gap: 6,
         paddingLeft: paddingStart(entry.depth, entry.folder, 'default'),
         paddingRight: 8,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         ...(props.activeId === entry.id ? { backgroundColor: token('cp-hover') } : {}),
       }}
     >
@@ -308,8 +310,8 @@ export function FileTree(props: FileTreeProps) {
   const appearance = props.appearance ?? 'default'
   const itemClass =
     appearance === 'workspace'
-      ? 'group w-full h-7 flex-col items-stretch rounded-lg select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cp-accent'
-      : 'group w-full h-7 flex-row items-center rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cp-accent'
+      ? 'group w-full h-7 flex-col items-stretch rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cp-accent corner-squircle'
+      : 'group w-full h-7 flex-row items-center rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cp-accent corner-squircle'
   return (
     <Tree
       testID={props.testID}

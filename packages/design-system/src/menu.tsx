@@ -34,7 +34,8 @@ export function AppMenu(props: AppMenuProps) {
       popupStyle={[
         {
           padding: 4,
-          borderRadius: 8,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           borderWidth: 1,
           borderColor: token('menu-border'),
           backgroundColor: token('menu'),
@@ -82,7 +83,8 @@ export function AppMenuItem(props: AppMenuItemProps) {
           minHeight: 28,
           paddingHorizontal: 8,
           paddingVertical: 4,
-          borderRadius: 4,
+          borderRadius: token('radius-sm'),
+          borderCurve: 'continuous',
           flexDirection: 'row',
           alignItems: 'center',
           gap: 8,
@@ -140,7 +142,8 @@ export function AppContextMenu(props: AppContextMenuProps) {
       popupStyle={[
         {
           padding: 4,
-          borderRadius: 8,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           borderWidth: 1,
           borderColor: token('menu-border'),
           backgroundColor: token('menu'),

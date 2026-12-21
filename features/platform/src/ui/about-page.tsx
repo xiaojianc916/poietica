@@ -77,7 +77,8 @@ export function AboutPage(props: AboutPageProps) {
             paddingHorizontal: 14,
             borderWidth: hairline(),
             borderColor: token('settings-frame'),
-            borderRadius: 10,
+            borderRadius: token('radius-lg'),
+            borderCurve: 'continuous',
             backgroundColor: token('card'),
           }}
         >
@@ -104,7 +105,8 @@ export function AboutPage(props: AboutPageProps) {
                   paddingHorizontal: 14,
                   borderWidth: hairline(),
                   borderColor: token('settings-frame'),
-                  borderRadius: 10,
+                  borderRadius: token('radius-lg'),
+                  borderCurve: 'continuous',
                   backgroundColor: token('card'),
                 }}
               >
@@ -128,7 +130,8 @@ export function AboutPage(props: AboutPageProps) {
             paddingHorizontal: 14,
             borderWidth: hairline(),
             borderColor: token('settings-frame'),
-            borderRadius: 10,
+            borderRadius: token('radius-lg'),
+            borderCurve: 'continuous',
             backgroundColor: token('card'),
             gap: 8,
           }}

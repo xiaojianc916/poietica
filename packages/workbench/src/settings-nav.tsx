@@ -39,7 +39,7 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
         variant="ghost"
         testID="settings-back"
         accessibilityLabel="返回"
-        class="mx-2 justify-start gap-2 rounded-lg px-2 py-0 font-normal"
+        class="mx-2 justify-start gap-2 rounded-lg px-2 py-0 font-normal corner-squircle"
         onPress={() => props.onBack()}
         hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         style={{
@@ -47,6 +47,7 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
           gap: 8,
           paddingHorizontal: 8,
           borderRadius: token('row-radius'),
+          borderCurve: 'continuous',
         }}
       >
         <Icon name="ArrowLeft" color={token('muted-foreground')} />
@@ -64,7 +65,7 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
                       variant="ghost"
                       testID={`settings-page-${page().id}`}
                       accessibilityLabel={page().title}
-                      class="w-full justify-start gap-2 rounded-lg px-2 py-0 font-normal"
+                      class="w-full justify-start gap-2 rounded-lg px-2 py-0 font-normal corner-squircle"
                       onPress={() => props.onSelect(page().id)}
                       hoverStyle={{ backgroundColor: token('sidebar-accent') }}
                       style={{
@@ -72,6 +73,7 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
                         gap: 8,
                         paddingHorizontal: 8,
                         borderRadius: token('row-radius'),
+                        borderCurve: 'continuous',
                         backgroundColor: page().id === props.activeId ? token('sidebar-accent') : 'transparent',
                       }}
                     >

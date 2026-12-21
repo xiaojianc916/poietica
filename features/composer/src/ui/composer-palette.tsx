@@ -84,7 +84,8 @@ export function ComposerPalette(props: ComposerPaletteProps) {
       role="listbox"
       style={{
         width: '100%',
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         borderWidth: 1,
         borderColor: token('cp-menu-edge'),
         backgroundColor: token('popover'),
@@ -158,7 +159,8 @@ function PaletteRowItem(props: { readonly row: () => PaletteRow; readonly props:
         alignItems: 'center',
         gap: 8,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: props.props.highlightedId?.() === row().id ? token('menu-hover') : 'transparent',
       }}
     >

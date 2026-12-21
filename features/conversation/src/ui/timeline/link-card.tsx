@@ -37,7 +37,7 @@ export function LinkCard(props: LinkCardProps) {
         testID={`link-row-${props.row.key}`}
         accessibilityLabel={text().line}
         expanded={props.open()}
-        class="max-w-[608px] min-h-6 self-start justify-start gap-1.5 rounded-md px-0 py-0 font-normal"
+        class="max-w-[608px] min-h-6 self-start justify-start gap-1.5 rounded-md px-0 py-0 font-normal corner-squircle"
         onPress={props.onToggle}
         onMouseEnter={() => props.onHover(true)}
         onMouseLeave={() => props.onHover(false)}
@@ -87,7 +87,8 @@ export function LinkCard(props: LinkCardProps) {
             marginTop: 6,
             marginLeft: 22,
             maxWidth: 586,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             paddingVertical: 10,
             paddingHorizontal: 12,
             backgroundColor: token('cp-timeline-drawer-surface'),

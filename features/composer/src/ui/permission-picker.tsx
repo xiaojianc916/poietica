@@ -72,7 +72,8 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
       popupStyle={{
         width: 336,
         padding: 4,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         borderWidth: 1,
         borderColor: token('menu-border'),
         backgroundColor: token('menu'),
@@ -91,7 +92,8 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
             gap: token('cp-pill-gap'),
             paddingLeft: token('cp-pill-lead'),
             paddingRight: token('cp-pill-trail'),
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: open() ? token('cp-input-hover') : 'transparent',
           }}
         >

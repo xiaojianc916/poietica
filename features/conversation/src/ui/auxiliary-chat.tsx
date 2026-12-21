@@ -309,7 +309,8 @@ function AuxiliaryComposer(props: {
           paddingHorizontal: token('cp-inset'),
           borderWidth: 1,
           borderColor: token('cp-edge'),
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: token('cp-surface'),
         }}
       >
@@ -323,7 +324,8 @@ function AuxiliaryComposer(props: {
             width: token('cp-control-sm'),
             height: token('cp-control-sm'),
             flexShrink: 0,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: props.paletteOpen() ? token('cp-input-hover') : 'transparent',
@@ -389,7 +391,8 @@ function StopButton(props: { readonly onPress: () => void }) {
         width: token('cp-control-sm'),
         height: token('cp-control-sm'),
         flexShrink: 0,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: token('cp-accent'),
@@ -418,7 +421,8 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
         width: token('cp-control-sm'),
         height: token('cp-control-sm'),
         flexShrink: 0,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active() ? token('cp-accent') : token('cp-accent-idle'),
@@ -468,6 +472,7 @@ function SideIntro(props: {
                     gap: token('cp-control-gap'),
                     paddingHorizontal: token('cp-pad-mid'),
                     borderRadius: token('cp-radius-item'),
+                    borderCurve: 'continuous',
                   }}
                 >
                   <Text
@@ -590,6 +595,7 @@ function TurnQuestion(props: { readonly question: () => string }) {
         paddingVertical: token('cp-pad-mid'),
         paddingHorizontal: token('cp-pad-x'),
         borderRadius: token('cp-radius'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-timeline-user-surface'),
         color: token('cp-timeline-body-ink'),
         fontSize: token('cp-font-label'),
@@ -721,6 +727,7 @@ function RetryButton(props: { readonly busy: () => boolean; readonly onPress: ()
         gap: token('cp-pill-gap'),
         paddingHorizontal: token('cp-pad-mid'),
         borderRadius: token('cp-radius-item'),
+        borderCurve: 'continuous',
         opacity: props.busy() ? 0.5 : 1,
       }}
     >
@@ -756,6 +763,7 @@ function IconButton(props: {
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: token('cp-radius-item'),
+        borderCurve: 'continuous',
       }}
     >
       <Icon name={props.icon} color={token('cp-ink-subtle')} />
@@ -777,6 +785,7 @@ function CopyButton(props: { readonly text: () => string }) {
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: token('cp-radius-item'),
+        borderCurve: 'continuous',
       }}
     >
       <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? token('cp-ink') : token('cp-ink-subtle')} />
@@ -807,6 +816,7 @@ function Notice(props: {
         borderWidth: 1,
         borderColor: token('cp-edge'),
         borderRadius: token('cp-notice-radius'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-surface'),
       }}
     >
@@ -832,6 +842,7 @@ function Notice(props: {
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: token('cp-radius-item'),
+          borderCurve: 'continuous',
         }}
       >
         <Icon name="X" color={token('cp-ink-subtle')} />
@@ -854,7 +865,8 @@ function answerStyles() {
       fontFamily: mono,
       fontSize: '0.857em' as const,
       backgroundColor: token('cp-hover'),
-      borderRadius: 4,
+      borderRadius: token('radius-sm'),
+      borderCurve: 'continuous' as const,
       paddingHorizontal: 4,
     },
     codeBlock: {

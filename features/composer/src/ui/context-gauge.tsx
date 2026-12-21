@@ -57,7 +57,8 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
       popupStyle={{
         width: 264,
         padding: 12,
-        borderRadius: 16,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
         backgroundColor: token('popup-surface-solid'),
       }}
       trigger={
@@ -71,7 +72,8 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
             height: 24,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: open() ? token('cp-hover') : 'transparent',
           }}
         >
@@ -131,7 +133,8 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
           height: 4,
           marginTop: 10,
           marginBottom: 12,
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: token('gauge-bar-track'),
           overflow: 'hidden',
         }}
@@ -142,7 +145,8 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
               style={{
                 width: `${segment().width}%`,
                 height: 4,
-                borderRadius: 1,
+                borderRadius: token('radius-full'),
+                borderCurve: 'circular',
                 backgroundColor: tintOf(segment().tint),
               }}
             />
@@ -187,7 +191,16 @@ function GaugeRow(props: { readonly label: string; readonly tint: string; readon
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 8, height: 8, marginRight: 6, borderRadius: 2, backgroundColor: tintOf(props.tint) }} />
+        <View
+          style={{
+            width: 8,
+            height: 8,
+            marginRight: 6,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
+            backgroundColor: tintOf(props.tint),
+          }}
+        />
         <Text style={{ fontSize: 12, lineHeight: 20, color: token('gauge-label') }}>{props.label}</Text>
       </View>
       <Text style={{ fontSize: 12, lineHeight: 20, color: token('popup-ink') }}>{props.value}</Text>

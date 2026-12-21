@@ -158,7 +158,7 @@ export function WindowShell(props: WindowShellProps) {
         <IconButton
           testID="sidebar-toggle"
           label={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
-          class="size-6 rounded-md p-0"
+          class="size-6 rounded-md p-0 corner-squircle"
           style={{ marginLeft: TOGGLE_LEAD, marginRight: TOGGLE_GAP }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           activeStyle={{ backgroundColor: token('control-hover') }}
@@ -206,7 +206,8 @@ export function WindowShell(props: WindowShellProps) {
               flex: 1,
               marginRight: CARD_GAP,
               marginBottom: CARD_GAP,
-              borderRadius: CARD_RADIUS,
+              borderRadius: token('radius-xl'),
+              borderCurve: 'continuous',
               overflow: 'hidden',
               backgroundColor: token('background'),
             }}
@@ -246,7 +247,8 @@ export function WindowShell(props: WindowShellProps) {
                   flexShrink: 0,
                   marginRight: CARD_GAP,
                   marginBottom: CARD_GAP,
-                  borderRadius: CARD_RADIUS,
+                  borderRadius: token('radius-xl'),
+                  borderCurve: 'continuous',
                   overflow: 'hidden',
                   backgroundColor: token('background'),
                 }}
@@ -398,7 +400,8 @@ function Splitter(props: {
         style={{
           width: SPLITTER_GRIP,
           height: '88%',
-          borderRadius: SPLITTER_GRIP,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundImage: `linear-gradient(to bottom, transparent, ${gripColor()}, transparent)`,
           opacity: hovering() || props.active() ? 1 : 0,
           transitionProperty: 'opacity',
@@ -422,7 +425,7 @@ function DockToggle(props: { readonly open: boolean; readonly onToggle: () => vo
       testID="thread-dock-toggle"
       label={props.open ? '收起辅助面板' : '打开辅助面板'}
       expanded={props.open}
-      class="size-6 rounded-md p-0"
+      class="size-6 rounded-md p-0 corner-squircle"
       style={{ opacity: lit() ? 1 : 0.6 }}
       onPress={props.onToggle}
       onMouseEnter={() => hovering.set(true)}

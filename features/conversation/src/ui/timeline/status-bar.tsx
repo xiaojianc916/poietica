@@ -304,7 +304,8 @@ function TodoLine(props: { readonly todo: () => TodoItemJSON }) {
         paddingTop: 6,
         paddingBottom: 6,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
       }}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
@@ -690,7 +691,8 @@ function ActivityFallbackIcon(props: { readonly chip: () => ActivityChip }) {
             bottom: -2,
             width: 10,
             height: 10,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             borderWidth: 1,
             borderColor: token('input-surface'),
             backgroundColor: token('success'),
@@ -804,6 +806,7 @@ function activityRowStyle(): {
   gap: number
   padding: number
   borderRadius: number
+  borderCurve: 'continuous'
 } {
   return {
     position: 'relative',
@@ -812,7 +815,8 @@ function activityRowStyle(): {
     alignItems: 'flex-start',
     gap: 8,
     padding: 8,
-    borderRadius: 8,
+    borderRadius: token('radius-md'),
+    borderCurve: 'continuous',
   }
 }
 
@@ -967,6 +971,7 @@ function StopActivityButton(props: {
         gap: 4,
         paddingHorizontal: 6,
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         opacity: props.disabled === true ? 0.5 : 1,
       }}
     >
@@ -1024,7 +1029,8 @@ function RunningAgentRow(props: {
             top: 0,
             right: 0,
             bottom: 0,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
           }}
         />
       ) : null}
@@ -1283,6 +1289,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
                 paddingLeft: 8,
                 paddingRight: 4,
                 borderRadius: token('radius-sm'),
+                borderCurve: 'continuous',
               }}
             >
               <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-timeline-body-ink') }}>查看全部变更</Text>
@@ -1360,6 +1367,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             gap: 8,
             paddingHorizontal: 8,
             borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
           }}
         >
           <Icon name="Upload" size={16} color={token('cp-ink-subtle')} />
@@ -1408,6 +1416,7 @@ function GitFileRow(props: {
         gap: 8,
         paddingHorizontal: 8,
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
       }}
     >
       <FileTypeMark name={path()} size={16} />
@@ -1516,6 +1525,7 @@ function GitBranchRow(props: {
             gap: 8,
             paddingHorizontal: 8,
             borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
           }}
         >
           <Icon name="GitBranch" size={16} color={token('cp-ink-subtle')} />
@@ -1745,7 +1755,8 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             height: 24,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
           }}
         >
           <Icon name="Sparkles" size={16} color={token('cp-ink-subtle')} />
@@ -1774,7 +1785,8 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             justifyContent: 'center',
             borderWidth: hairline(),
             borderColor: stageAll() ? token('cp-ink') : `color-mix(in srgb, ${token('cp-ink')} 30%, transparent)`,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: stageAll() ? token('cp-ink') : 'transparent',
           }}
         >
@@ -1850,7 +1862,8 @@ function CommitActionRow(props: {
         paddingTop: 4,
         paddingBottom: 4,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         opacity: props.disabled ? 0.5 : 1,
       }}
     >

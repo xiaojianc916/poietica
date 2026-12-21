@@ -335,7 +335,8 @@ function RulerSegment(props: { readonly segment: () => Segment; readonly index: 
         flexShrink: 1,
         minWidth: 3,
         height: 6,
-        borderRadius: 3,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         backgroundColor: seriesColor(props.segment().series),
         transformOrigin: 'left center',
         transform: [{ scaleX: progress }],
@@ -356,7 +357,8 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
         paddingVertical: 6,
         paddingHorizontal: 10,
         marginHorizontal: -10,
-        borderRadius: 7,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
       }}
       hoverStyle={{ backgroundColor: token('control-hover') }}
     >
@@ -364,7 +366,8 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
         style={{
           width: 3,
           height: 14,
-          borderRadius: 1.5,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: seriesColor(props.segment().series),
         }}
       />

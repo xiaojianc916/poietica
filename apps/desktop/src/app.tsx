@@ -160,11 +160,21 @@ export function PoieticaApp() {
       motion: { idle: 1200, enter: 120, exit: 120 },
       vertical: {
         style: { width: 5, backgroundColor: 'transparent' },
-        thumbStyle: { width: 5, borderRadius: 999, backgroundColor: token('scrollbar-thumb') },
+        thumbStyle: {
+          width: 5,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
+          backgroundColor: token('scrollbar-thumb'),
+        },
       },
       horizontal: {
         style: { height: 5, backgroundColor: 'transparent' },
-        thumbStyle: { height: 5, borderRadius: 999, backgroundColor: token('scrollbar-thumb') },
+        thumbStyle: {
+          height: 5,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
+          backgroundColor: token('scrollbar-thumb'),
+        },
       },
     })
     return () => Scrollbar.setTheme(null)

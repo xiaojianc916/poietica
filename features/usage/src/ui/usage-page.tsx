@@ -45,12 +45,12 @@ const SERIES_STROKES = [
   'stroke-chart-6 stroke-2',
 ] as const
 const SERIES_HOVER_DOTS = [
-  'size-2.5 rounded-full border-2 border-background bg-chart-1',
-  'size-2.5 rounded-full border-2 border-background bg-chart-2',
-  'size-2.5 rounded-full border-2 border-background bg-chart-3',
-  'size-2.5 rounded-full border-2 border-background bg-chart-4',
-  'size-2.5 rounded-full border-2 border-background bg-chart-5',
-  'size-2.5 rounded-full border-2 border-background bg-chart-6',
+  'size-2.5 rounded-full border-2 border-background bg-chart-1 corner-round',
+  'size-2.5 rounded-full border-2 border-background bg-chart-2 corner-round',
+  'size-2.5 rounded-full border-2 border-background bg-chart-3 corner-round',
+  'size-2.5 rounded-full border-2 border-background bg-chart-4 corner-round',
+  'size-2.5 rounded-full border-2 border-background bg-chart-5 corner-round',
+  'size-2.5 rounded-full border-2 border-background bg-chart-6 corner-round',
 ] as const
 
 function seriesInk(index: number): string {
@@ -180,7 +180,8 @@ function SettingsError(props: { readonly text: string }) {
         paddingHorizontal: 12,
         borderWidth: hairline(),
         borderColor: token('destructive'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '550', color: token('destructive') }}>{props.text}</Text>
@@ -303,6 +304,7 @@ function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
             <View
               style={{
                 borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
                 paddingHorizontal: 12,
                 paddingVertical: 6,
                 backgroundColor: token('tooltip-surface'),
@@ -319,8 +321,8 @@ function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
           x="week"
           y="weekday"
           color="level"
-          cornerRadii={2}
-          hoverCellClass="rounded-sm outline-2 outline-offset-1 outline-foreground"
+          cornerRadii={4}
+          hoverCellClass="rounded-sm outline-2 outline-offset-1 outline-foreground corner-squircle"
         />
       </Plot>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 3 }}>
@@ -346,7 +348,12 @@ function heatCellStyle(level: number, size: number | undefined) {
           : level === 3
             ? heatMix(78, base)
             : token('info')
-  const style = { aspectRatio: 1, borderRadius: 2, backgroundColor: background }
+  const style = {
+    aspectRatio: 1,
+    borderRadius: token('radius-sm'),
+    borderCurve: 'continuous' as const,
+    backgroundColor: background,
+  }
   return size === undefined ? style : { ...style, width: size, height: size }
 }
 
@@ -401,7 +408,8 @@ function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; re
           gap: 4,
           paddingVertical: 6,
           paddingHorizontal: 10,
-          borderRadius: 6,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           backgroundColor: token('tooltip-surface'),
         }}
       >
@@ -412,7 +420,8 @@ function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; re
                 style={{
                   width: 8,
                   height: 8,
-                  borderRadius: 2,
+                  borderRadius: token('radius-full'),
+                  borderCurve: 'circular',
                   backgroundColor: seriesInk(row().ink),
                 }}
               />
@@ -452,7 +461,8 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
                 style={{
                   width: 10,
                   height: 10,
-                  borderRadius: 3,
+                  borderRadius: token('radius-sm'),
+                  borderCurve: 'continuous',
                   backgroundColor: seriesInk(index()),
                 }}
               />

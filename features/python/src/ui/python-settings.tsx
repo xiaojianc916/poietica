@@ -135,7 +135,8 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
             gap: 8,
             paddingVertical: 8,
             paddingHorizontal: 10,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             borderWidth: hairline(),
             borderColor: token('success'),
           }}
@@ -146,7 +147,14 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
             accessibilityLabel="关闭提示"
             onPress={() => session.installed.set(false)}
             hoverStyle={{ backgroundColor: token('control-hover') }}
-            style={{ width: 18, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: token('radius-sm'),
+              borderCurve: 'continuous',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <Icon name="X" color={token('muted-foreground')} size={12} />
           </Pressable>
@@ -173,14 +181,16 @@ function IndeterminateProgress(props: { readonly label: string }) {
       trackStyle={{
         height: 2,
         width: '100%',
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         overflow: 'hidden',
         backgroundColor: token('card-divider'),
       }}
       indicatorStyle={{
         width: '33%',
         height: 2,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         backgroundColor: token('primary'),
         translate: travel,
       }}

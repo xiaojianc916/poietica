@@ -28,7 +28,6 @@ const NARROW_ROW_GAP = 4
 const WIDE_ROW_GAP = 8
 const POPOVER_WIDTH = 320
 const POPOVER_PADDING = 8
-const POPOVER_RADIUS = 12
 const POPOVER_MARGIN = 12
 const POPOVER_OFFSET = 4
 const POPOVER_VIEWPORT_GUTTER = 24
@@ -229,6 +228,7 @@ function capsuleTriggerStyle(options: TriggerStyleOptions): {
   borderWidth: number
   borderColor: string
   borderRadius: number
+  borderCurve: 'circular'
   backgroundColor: string
   backdropFilter: string
   transitionProperty: string
@@ -250,7 +250,8 @@ function capsuleTriggerStyle(options: TriggerStyleOptions): {
     paddingRight: CAPSULE_PAD_RIGHT,
     borderWidth: hairline(),
     borderColor: token('input-border'),
-    borderRadius: 999,
+    borderRadius: token('radius-full'),
+    borderCurve: 'circular',
     backgroundColor: options.open ? hoverBackground() : token('input-surface'),
     backdropFilter: CAPSULE_BACKDROP,
     transitionProperty: 'background-color, border-color',
@@ -266,6 +267,7 @@ function popupStyleOf(): {
   borderWidth: number
   borderColor: string
   borderRadius: number
+  borderCurve: 'continuous'
   backgroundColor: string
   overflow: 'hidden'
 } {
@@ -275,7 +277,8 @@ function popupStyleOf(): {
     padding: POPOVER_PADDING,
     borderWidth: hairline(),
     borderColor: token('menu-border'),
-    borderRadius: POPOVER_RADIUS,
+    borderRadius: token('radius-xl'),
+    borderCurve: 'continuous',
     backgroundColor: token('menu'),
     overflow: 'hidden',
   }

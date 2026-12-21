@@ -109,7 +109,8 @@ export function FilesPanel(props: FilesPanelProps) {
               height: 28,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: 8,
+              borderRadius: token('radius-md'),
+              borderCurve: 'continuous',
             }}
             onPress={toggleTree}
           >
@@ -325,7 +326,8 @@ function OpenActions(props: {
         flexShrink: 0,
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         borderWidth: hairline(),
         borderColor: token('input-border'),
         backgroundColor: token('input-surface'),
@@ -491,7 +493,8 @@ function TreeSplitter(props: {
         style={{
           width: 2,
           height: '100%',
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: token('cp-accent'),
           opacity: props.active() || hovering() ? 1 : 0,
           transitionProperty: 'opacity',

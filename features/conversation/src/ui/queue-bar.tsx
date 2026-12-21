@@ -26,6 +26,7 @@ function actionStyle(): {
   height: number
   flexShrink: number
   borderRadius: number
+  borderCurve: 'circular'
   alignItems: 'center'
   justifyContent: 'center'
 } {
@@ -33,7 +34,8 @@ function actionStyle(): {
     width: token('cp-queue-action'),
     height: token('cp-queue-action'),
     flexShrink: 0,
-    borderRadius: 999,
+    borderRadius: token('radius-full'),
+    borderCurve: 'circular',
     alignItems: 'center',
     justifyContent: 'center',
   }
@@ -103,6 +105,7 @@ export function QueueBar(props: QueueBarProps) {
               overflow: 'hidden',
               borderTopLeftRadius: token('cp-queue-radius'),
               borderTopRightRadius: token('cp-queue-radius'),
+              borderCurve: 'continuous',
               backgroundColor: token('cp-dock-glass'),
               backdropFilter: 'blur(40px) saturate(150%)',
             }}
@@ -184,6 +187,7 @@ export function QueueBar(props: QueueBarProps) {
                         paddingLeft: 12,
                         paddingRight: 5,
                         borderRadius: token('cp-queue-row-radius'),
+                        borderCurve: 'continuous',
                       }}
                     >
                       <View
@@ -317,7 +321,8 @@ function QueueThumbnail(props: {
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: token('cp-queue-edge'),
-        borderRadius: 6,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-queue-hover'),
       }}
     >
@@ -339,7 +344,8 @@ function QueueThumbnail(props: {
             bottom: 1,
             right: 1,
             paddingHorizontal: 3,
-            borderRadius: 4,
+            borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
             backgroundColor: token('cp-queue-thumb-veil'),
           }}
         >
@@ -370,7 +376,8 @@ function QueueFileFlag(props: { readonly files: () => readonly string[] }): JSX.
         paddingHorizontal: 6,
         borderWidth: 1,
         borderColor: token('cp-queue-edge'),
-        borderRadius: 6,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-queue-hover'),
       }}
     >

@@ -80,7 +80,7 @@ export function ReviewPage(props: ReviewPageProps) {
 
       {session.patch() === null ? null : (
         <Section title={session.selected() ?? '补丁'}>
-          <View style={{ overflow: 'hidden', borderRadius: 10 }}>
+          <View style={{ overflow: 'hidden', borderRadius: token('radius-lg'), borderCurve: 'continuous' }}>
             <DiffView
               testID="review-patch"
               patch={session.patch() ?? ''}

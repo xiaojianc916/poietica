@@ -328,7 +328,8 @@ function ReviewBody(props: CodeReviewPageProps) {
                     alignItems: 'center',
                     gap: 6,
                     paddingHorizontal: 10,
-                    borderRadius: 6,
+                    borderRadius: token('radius-md'),
+                    borderCurve: 'continuous',
                     backgroundColor: tab() === entry() ? token('accent') : 'transparent',
                   }}
                 >
@@ -420,7 +421,8 @@ function ReviewBody(props: CodeReviewPageProps) {
             bottom: 12,
             paddingVertical: 10,
             paddingHorizontal: 12,
-            borderRadius: 10,
+            borderRadius: token('radius-lg'),
+            borderCurve: 'continuous',
             borderWidth: 1,
             borderColor: token('destructive'),
             backgroundColor: token('popover'),
@@ -580,7 +582,14 @@ function SidebarHead(props: {
           trigger={
             <Pressable
               accessibilityLabel="筛选"
-              style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <Icon name="Funnel" color={token('muted-foreground')} size={14} />
             </Pressable>
@@ -599,7 +608,14 @@ function SidebarHead(props: {
           trigger={
             <Pressable
               accessibilityLabel="更多代码审查操作"
-              style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
             </Pressable>
@@ -635,7 +651,8 @@ function SidebarHead(props: {
           gap: 6,
           paddingLeft: 10,
           paddingRight: 4,
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           borderWidth: 1,
           borderColor: token('border'),
           backgroundColor: token('surface'),
@@ -658,7 +675,14 @@ function SidebarHead(props: {
           <Pressable
             accessibilityLabel="清除搜索"
             onPress={() => props.onQuery('')}
-            style={{ width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: token('radius-md'),
+              borderCurve: 'continuous',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <Icon name="X" color={token('muted-foreground')} size={14} />
           </Pressable>
@@ -690,7 +714,8 @@ function FilterTabs(props: {
               alignItems: 'center',
               gap: 4,
               paddingHorizontal: 6,
-              borderRadius: 6,
+              borderRadius: token('radius-md'),
+              borderCurve: 'continuous',
               backgroundColor: props.filter() === tab().value ? token('accent') : 'transparent',
             }}
           >
@@ -733,7 +758,8 @@ function ReviewRow(props: {
         paddingVertical: 8,
         paddingLeft: 12,
         paddingRight: 4,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: props.selected() ? token('accent') : 'transparent',
       }}
     >
@@ -798,7 +824,8 @@ function PullBody(props: {
                 alignItems: 'center',
                 gap: 6,
                 paddingHorizontal: 10,
-                borderRadius: 999,
+                borderRadius: token('radius-full'),
+                borderCurve: 'circular',
                 backgroundColor: token('accent'),
               }}
             >
@@ -859,7 +886,8 @@ function PullBody(props: {
               alignItems: 'flex-end',
               gap: 8,
               padding: 8,
-              borderRadius: 12,
+              borderRadius: token('radius-lg'),
+              borderCurve: 'continuous',
               borderWidth: 1,
               borderColor: token('border'),
               backgroundColor: token('surface'),
@@ -882,7 +910,8 @@ function PullBody(props: {
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 8,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: token('primary'),
@@ -973,7 +1002,8 @@ function CommentCard(props: { readonly comment: () => GithubCommentView }) {
         flexDirection: 'row',
         gap: 10,
         padding: 12,
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('surface'),
       }}
     >
@@ -1035,7 +1065,8 @@ function IssueBody(props: {
                 alignItems: 'center',
                 gap: 6,
                 paddingHorizontal: 10,
-                borderRadius: 999,
+                borderRadius: token('radius-full'),
+                borderCurve: 'circular',
                 backgroundColor: token('accent'),
               }}
             >
@@ -1112,7 +1143,8 @@ function IssueBody(props: {
               alignItems: 'flex-end',
               gap: 8,
               padding: 8,
-              borderRadius: 12,
+              borderRadius: token('radius-lg'),
+              borderCurve: 'continuous',
               borderWidth: 1,
               borderColor: token('border'),
               backgroundColor: token('surface'),
@@ -1135,7 +1167,8 @@ function IssueBody(props: {
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 8,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: token('primary'),
@@ -1278,7 +1311,14 @@ function MergeButton(props: {
         <Pressable
           accessibilityLabel="合并 pull request"
           hoverStyle={inert() ? undefined : { backgroundColor: token('accent') }}
-          style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           {props.busy ? (
             <Spinner size={14} />
@@ -1322,7 +1362,14 @@ function IconButton(props: {
       accessibilityLabel={props.label}
       onPress={props.disabled ? undefined : props.onPress}
       hoverStyle={props.disabled ? undefined : { backgroundColor: token('accent') }}
-      style={{ width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
       <Icon name={props.icon} color={props.disabled ? token('placeholder') : token('muted-foreground')} size={14} />
     </Pressable>

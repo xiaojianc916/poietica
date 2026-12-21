@@ -77,7 +77,7 @@ function Launcher(props: { readonly offers: readonly DockOffer[]; readonly onOpe
               testID={`dock-offer-${offer().id}`}
               variant="ghost"
               accessibilityLabel={offer().title}
-              class="h-10 justify-start gap-3 rounded-lg px-3 py-0 text-left transition-none"
+              class="h-10 justify-start gap-3 rounded-lg px-3 py-0 text-left transition-none corner-squircle"
               style={{ backgroundColor: token('launcher') }}
               hoverStyle={{ backgroundColor: token('launcher-hover') }}
               onPress={() => props.onOpen(offer().id)}
@@ -154,7 +154,7 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
           size="icon"
           expanded={props.fullscreen === true}
           tooltip={<Hint text={props.fullscreen === true ? '退出全屏显示' : '全屏显示'} />}
-          class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:bg-launcher hover:opacity-100 aria-expanded:opacity-100"
+          class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:bg-launcher hover:opacity-100 aria-expanded:opacity-100 corner-squircle"
           style={
             props.fullscreen === true
               ? { backgroundColor: `color-mix(in srgb, ${token('foreground')} 10%, transparent)` }
@@ -194,7 +194,8 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             opacity: lit() ? 1 : 0.6,
           }}
         >
@@ -236,7 +237,7 @@ function DockTab(props: {
         accessibilityDescription="Delete 关闭"
         tooltip={props.tab.hint === undefined ? undefined : <Hint text={props.tab.hint} />}
         onPress={props.onSelect}
-        class="group min-w-24 max-w-44 shrink-0 flex-row items-center gap-0.5 rounded-sm px-1.5 py-1 text-xs transition-none selected:bg-dock-tab-active hover:bg-dock-tab-active"
+        class="group min-w-24 max-w-44 shrink-0 flex-row items-center gap-0.5 rounded-sm px-1.5 py-1 text-xs transition-none selected:bg-dock-tab-active hover:bg-dock-tab-active corner-squircle"
       >
         <View
           style={{

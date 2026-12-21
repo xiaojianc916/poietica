@@ -91,7 +91,8 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
             alignItems: 'center',
             borderWidth: hairline(),
             borderColor: dockRule(),
-            borderRadius: 6,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: 'transparent',
           }}
           focusWithinStyle={{
@@ -147,7 +148,8 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
                 height: 20,
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderRadius: 4,
+                borderRadius: token('radius-sm'),
+                borderCurve: 'continuous',
               }}
               onPress={() => session.clearQuery()}
             >
@@ -267,7 +269,8 @@ function TreeMenu(props: {
             height: ICON_BUTTON,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 6,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             opacity: hovering() || open() ? 1 : 0.6,
           }}
         >
@@ -369,7 +372,7 @@ export function DockIconAction(props: {
       size="icon"
       tooltip={<Hint text={props.label} />}
       accessibilityState={{ pressed: props.active === true }}
-      class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 disabled:opacity-30 aria-pressed:bg-dock-hover aria-pressed:opacity-100"
+      class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 disabled:opacity-30 aria-pressed:bg-dock-hover aria-pressed:opacity-100 corner-squircle"
       style={props.spacing === true ? { marginLeft: 2 } : undefined}
       hoverStyle={{ backgroundColor: token('dock-hover') }}
       onPress={props.onPress}

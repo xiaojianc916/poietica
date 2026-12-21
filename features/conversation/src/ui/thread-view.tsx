@@ -571,7 +571,8 @@ export function ThreadView(props: ThreadViewProps) {
               style={{
                 width: token('cp-control'),
                 height: token('cp-control'),
-                borderRadius: 999,
+                borderRadius: token('radius-full'),
+                borderCurve: 'circular',
                 borderWidth: 1,
                 borderColor: token('cp-to-latest-edge'),
                 backgroundColor: token('cp-surface'),
@@ -832,8 +833,9 @@ function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJS
         paddingBottom: 4,
         paddingLeft: 12,
         paddingRight: 5,
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
+        borderTopLeftRadius: token('radius-xl'),
+        borderTopRightRadius: token('radius-xl'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-dock-glass'),
       }}
     >
@@ -894,8 +896,9 @@ function InteractionShell(props: { testID: string; children: JSX.Element }) {
         gap: 6,
         paddingVertical: 8,
         paddingHorizontal: 12,
-        borderTopLeftRadius: 16,
-        borderTopRightRadius: 16,
+        borderTopLeftRadius: token('radius-xl'),
+        borderTopRightRadius: token('radius-xl'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-dock-glass'),
       }}
     >
@@ -1102,7 +1105,8 @@ function ActionPill(props: { label: string; lead?: boolean; onPress: () => void 
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 10,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         backgroundColor: props.lead === true ? token('sidebar-accent') : token('cp-hover'),
       }}
     >
@@ -1253,6 +1257,7 @@ function ToolDrawer(props: {
         marginLeft: TOOL_INDENT,
         maxWidth: TOOL_BODY_MAX,
         borderRadius: token('cp-radius-item'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-timeline-drawer-surface'),
         overflow: 'hidden',
       }}
@@ -1324,6 +1329,7 @@ function TabsDrawer(props: {
             justifyContent: 'center',
             paddingHorizontal: 10,
             borderRadius: token('cp-radius-item'),
+            borderCurve: 'continuous',
             backgroundColor: active() === 'request' ? token('cp-timeline-tabs-active') : 'transparent',
           }}
         >
@@ -1348,6 +1354,7 @@ function TabsDrawer(props: {
             justifyContent: 'center',
             paddingHorizontal: 10,
             borderRadius: token('cp-radius-item'),
+            borderCurve: 'continuous',
             backgroundColor: active() === 'response' ? token('cp-timeline-tabs-active') : 'transparent',
           }}
         >
@@ -1415,6 +1422,7 @@ function ToolPanel(props: {
                       maxWidth: '100%',
                       maxHeight: TOOL_OUTPUT_MAX,
                       borderRadius: token('cp-radius-item'),
+                      borderCurve: 'continuous',
                     }}
                   />
                 </Pressable>
@@ -1919,6 +1927,7 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
           paddingVertical: 10,
           paddingHorizontal: 14,
           borderRadius: token('radius-xl'),
+          borderCurve: 'continuous',
           backgroundColor: token('cp-timeline-user-surface'),
           borderWidth: props.row.undelivered === true ? 1 : 0,
           borderColor: token('cp-edge'),
@@ -1948,7 +1957,8 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                   alignItems: 'center',
                   gap: 4,
                   paddingHorizontal: 6,
-                  borderRadius: 6,
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
                   backgroundColor: token('cp-hover'),
                 }}
               >
@@ -1961,7 +1971,10 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                     onPress={() => openUserImage(image)}
                     style={{ width: 18, height: 18 }}
                   >
-                    <Image src={image.previewData} style={{ width: 18, height: 18, borderRadius: 4 }} />
+                    <Image
+                      src={image.previewData}
+                      style={{ width: 18, height: 18, borderRadius: token('radius-sm'), borderCurve: 'continuous' }}
+                    />
                   </Pressable>
                 )}
                 <Text
@@ -1986,7 +1999,8 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
                   alignItems: 'center',
                   gap: 4,
                   paddingHorizontal: 6,
-                  borderRadius: 6,
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
                   backgroundColor: token('cp-hover'),
                 }}
               >

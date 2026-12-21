@@ -78,7 +78,8 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
                 borderWidth: 1,
                 borderStyle: 'dashed',
                 borderColor: token('input-border'),
-                borderRadius: token('radius-lg'),
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
               }}
             >
               <View
@@ -87,7 +88,8 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
                   height: 36,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderRadius: 18,
+                  borderRadius: token('radius-full'),
+                  borderCurve: 'circular',
                   backgroundColor: token('cp-hover'),
                 }}
               >
@@ -132,7 +134,8 @@ function FolderRow(props: {
         paddingRight: 4,
         borderWidth: 1,
         borderColor: token('input-border'),
-        borderRadius: token('radius-lg'),
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('input-surface'),
       }}
     >

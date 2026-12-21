@@ -42,6 +42,7 @@ export function AppDialog(props: AppDialogProps) {
           borderWidth: 1,
           borderColor: token('border'),
           borderRadius: token('radius-2xl'),
+          borderCurve: 'continuous',
           backgroundColor: token('popover'),
         },
         props.style,
@@ -75,7 +76,7 @@ export function AppDialog(props: AppDialogProps) {
               <IconButton
                 label="关闭"
                 size="xs"
-                class="size-6 rounded-lg p-0 hover:bg-control-hover"
+                class="size-6 p-0 hover:bg-control-hover"
                 onPress={() => props.onOpenChange?.({ open: false, reason: 'close' })}
               >
                 <Icon name="X" color={token('muted-foreground')} size={16} />

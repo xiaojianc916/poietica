@@ -44,14 +44,16 @@ export function Switch(props: SwitchProps) {
       trackStyle={{
         width: dims.width,
         height: dims.height,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         padding: dims.pad,
         backgroundColor: checked() ? token('switch-checked') : token('input'),
       }}
       thumbStyle={{
         width: dims.thumb,
         height: dims.thumb,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         backgroundColor: token('switch-thumb'),
         translate: checked() ? dims.travel : 0,
         transitionProperty: 'transform',

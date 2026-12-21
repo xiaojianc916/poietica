@@ -270,7 +270,8 @@ export function SkillsPage(props: SkillsPageProps) {
                   alignItems: 'center',
                   gap: 4,
                   paddingHorizontal: 10,
-                  borderRadius: 8,
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
                   backgroundColor: token('divider'),
                 }}
               >
@@ -300,7 +301,8 @@ export function SkillsPage(props: SkillsPageProps) {
               paddingVertical: 6,
               borderWidth: hairline(),
               borderColor: token('settings-frame'),
-              borderRadius: 12,
+              borderRadius: token('radius-lg'),
+              borderCurve: 'continuous',
               backgroundColor: token('card'),
               overflow: 'hidden',
             }}
@@ -379,7 +381,8 @@ function SkillRow(props: {
         gap: 10,
         paddingVertical: 7,
         paddingHorizontal: 10,
-        borderRadius: 9,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: props.focused() ? token('accent') : 'transparent',
       }}
     >
@@ -401,14 +404,23 @@ function SkillRow(props: {
         accessibilityLabel={props.skill.name}
         onPress={props.onOpen}
         focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
-        style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 8 }}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
+        }}
       >
         <View
           style={{
             width: 30,
             height: 30,
             flexShrink: 0,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: token('divider'),
@@ -453,7 +465,8 @@ function SkillRow(props: {
               width: 22,
               height: 22,
               flexShrink: 0,
-              borderRadius: 6,
+              borderRadius: token('radius-md'),
+              borderCurve: 'continuous',
               alignItems: 'center',
               justifyContent: 'center',
               opacity: revealMore() ? 1 : 0,
@@ -506,7 +519,8 @@ function CardMessage(props: { readonly text: string }) {
         paddingHorizontal: 14,
         borderWidth: hairline(),
         borderColor: token('settings-frame'),
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
       }}
     >
@@ -529,7 +543,8 @@ function ErrorBar(props: { readonly text: string; readonly onRetry: () => void }
         paddingHorizontal: 12,
         borderWidth: hairline(),
         borderColor: token('destructive'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <Icon name="CircleAlert" color={token('destructive')} size={14} />

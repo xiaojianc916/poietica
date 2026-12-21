@@ -13,11 +13,11 @@ export interface ScrollAreaProps {
 const BAR_LOOK = {
   vertical: {
     class: 'absolute inset-y-0 right-0 w-[5px] bg-transparent',
-    thumbClass: 'w-[5px] rounded-full bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover',
+    thumbClass: 'w-[5px] rounded-full bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover corner-round',
   },
   horizontal: {
     class: 'absolute inset-x-0 bottom-0 h-[5px] bg-transparent',
-    thumbClass: 'h-[5px] rounded-full bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover',
+    thumbClass: 'h-[5px] rounded-full bg-scrollbar-thumb hover:bg-scrollbar-thumb-hover corner-round',
   },
 } as const
 

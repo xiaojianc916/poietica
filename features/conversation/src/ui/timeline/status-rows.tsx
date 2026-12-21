@@ -123,6 +123,7 @@ function StatusDrawer(props: { readonly testID: string; readonly children: JSX.E
         marginLeft: TOOL_INDENT,
         maxWidth: TOOL_BODY_MAX,
         borderRadius: token('cp-radius-item'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-timeline-drawer-surface'),
         overflow: 'hidden',
       }}
@@ -148,7 +149,7 @@ function CopyButton(props: {
       variant="ghost"
       testID={props.testID}
       accessibilityLabel={props.copied() ? props.copiedLabel : props.label}
-      class="h-6 shrink-0 justify-start gap-1 rounded-md px-1.5 py-0 font-normal"
+      class="h-6 shrink-0 justify-start gap-1 rounded-md px-1.5 py-0 font-normal corner-squircle"
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
@@ -158,6 +159,7 @@ function CopyButton(props: {
         gap: 4,
         paddingHorizontal: 6,
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         backgroundColor: hovering() || props.copied() ? token('cp-hover') : 'transparent',
         transitionProperty: 'all',
         transitionDuration: reduceMotion() ? 0 : 100,
@@ -394,7 +396,7 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
         variant="ghost"
         testID={`notice-copy-${props.row.key.split(':').join('-')}`}
         accessibilityLabel={copied() ? `${verb()}信息已复制` : `复制完整${verb()}信息`}
-        class="max-w-[480px] min-w-0 shrink justify-start gap-1.5 whitespace-normal rounded-md px-0 py-0 font-normal"
+        class="max-w-[480px] min-w-0 shrink justify-start gap-1.5 whitespace-normal rounded-md px-0 py-0 font-normal corner-squircle"
         onPress={() => copy(props.row.text)}
         onMouseEnter={() => hovering.set(true)}
         onMouseLeave={() => hovering.set(false)}

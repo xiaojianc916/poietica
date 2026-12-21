@@ -188,7 +188,8 @@ function Banner(props: { readonly text: string; readonly tone: 'error' | 'succes
         gap: 12,
         paddingVertical: 10,
         paddingHorizontal: 12,
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         borderWidth: hairline(),
         borderColor: props.tone === 'error' ? token('destructive') : token('success'),
       }}
@@ -203,7 +204,14 @@ function Banner(props: { readonly text: string; readonly tone: 'error' | 'succes
         accessibilityLabel="关闭提示"
         onPress={props.onDismiss}
         hoverStyle={{ backgroundColor: token('control-hover') }}
-        style={{ width: 20, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: token('radius-sm'),
+          borderCurve: 'continuous',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
         <Icon name="X" color={token('muted-foreground')} size={14} />
       </Pressable>

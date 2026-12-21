@@ -46,7 +46,8 @@ function ZoomStep(props: {
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 6,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
       }}
     >
       <Icon name={props.icon} color={token('foreground')} size={16} />
@@ -128,7 +129,8 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: 'transparent',
             opacity: 0.6,
           }}

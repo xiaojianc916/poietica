@@ -56,6 +56,7 @@ export function HelpMenu(props: HelpMenuProps) {
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >

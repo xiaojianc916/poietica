@@ -366,7 +366,8 @@ function ErrorBar(props: { readonly message: string }) {
         paddingHorizontal: 12,
         borderWidth: hairline(),
         borderColor: token('destructive'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <Text style={{ fontSize: 13, lineHeight: 17.5, fontWeight: '550', color: token('destructive') }}>

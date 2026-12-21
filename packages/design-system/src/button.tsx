@@ -7,7 +7,7 @@ export type ButtonVariant = 'default' | 'destructive' | 'dangerSoft' | 'outline'
 export type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon'
 
 const BASE =
-  'flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
+  'flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 corner-squircle'
 
 const VARIANT: Record<ButtonVariant, string> = {
   default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm dark:shadow-sm-dark',
@@ -22,9 +22,9 @@ const VARIANT: Record<ButtonVariant, string> = {
 
 const SIZE: Record<ButtonSize, string> = {
   default: 'h-9 px-4',
-  xs: 'h-[26px] rounded-lg px-2.5 text-xs',
-  sm: 'h-8 rounded-md px-3 text-xs',
-  lg: 'h-10 rounded-md px-8',
+  xs: 'h-[26px] rounded-md px-2.5 text-xs corner-squircle',
+  sm: 'h-8 rounded-md px-3 text-xs corner-squircle',
+  lg: 'h-10 rounded-md px-8 corner-squircle',
   icon: 'h-9 w-9',
 }
 
@@ -60,7 +60,7 @@ export function IconButton(props: IconButtonProps) {
       variant={own.variant ?? 'ghost'}
       size={own.size ?? 'icon'}
       accessibilityLabel={own.label}
-      class={cn('rounded-md focus-visible:ring-2', own.class)}
+      class={cn('rounded-md focus-visible:ring-2 corner-squircle', own.class)}
     >
       {own.children}
     </Button>

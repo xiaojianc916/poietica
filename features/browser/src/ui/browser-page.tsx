@@ -320,6 +320,7 @@ export function BrowserPage(props: BrowserPageProps) {
             borderWidth: 1,
             borderColor: token('divider'),
             borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: 'transparent',
             color: token('foreground'),
             fontSize: 12,
@@ -447,7 +448,8 @@ function ToolbarButton(props: {
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: background(),
         opacity: opacity(),
       }}

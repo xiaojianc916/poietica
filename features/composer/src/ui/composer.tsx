@@ -497,6 +497,7 @@ export function Composer(props: ComposerProps) {
           borderWidth: 1,
           borderColor: dragOver() ? token('cp-accent') : token('cp-edge'),
           borderRadius: token('cp-radius'),
+          borderCurve: 'continuous',
           backgroundColor: token('cp-input-surface'),
           overflow: 'hidden',
         }}
@@ -627,6 +628,7 @@ export function Composer(props: ComposerProps) {
             backgroundColor: token('cp-shelf'),
             borderBottomLeftRadius: token('cp-radius'),
             borderBottomRightRadius: token('cp-radius'),
+            borderCurve: 'continuous',
           }}
         >
           <ContextBar
@@ -662,6 +664,7 @@ function tileFaceStyle() {
     borderWidth: 1,
     borderColor: token('cp-tile-edge'),
     borderRadius: token('cp-tile-corner'),
+    borderCurve: 'continuous' as const,
     backgroundColor: token('cp-tile-face'),
   }
 }
@@ -736,7 +739,7 @@ function ComposerImageTile(props: {
       <IconButton
         testID={`composer-attachment-remove-${image().id}`}
         label={`移除 ${image().name}`}
-        class="rounded-full p-0"
+        class="rounded-full p-0 corner-round"
         onPress={props.onRemove}
         hoverStyle={{ backgroundColor: token('cp-tile-badge-hover') }}
         style={{
@@ -745,7 +748,8 @@ function ComposerImageTile(props: {
           right: token('cp-tile-inset'),
           width: 20,
           height: 20,
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           padding: 0,
           backgroundColor: token('cp-tile-badge-face'),
           opacity: shown() ? 1 : 0,
@@ -773,7 +777,7 @@ function SubmitButton(props: {
       testID="composer-submit"
       accessibilityLabel={props.stop ? '停止生成' : '发送'}
       accessibilityState={{ disabled: props.disabled }}
-      class="rounded-full p-0 font-normal"
+      class="rounded-full p-0 font-normal corner-round"
       onPress={() => {
         if (props.disabled) return
         props.onPress()
@@ -784,7 +788,8 @@ function SubmitButton(props: {
         width: token('cp-control'),
         height: token('cp-control'),
         flexShrink: 0,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         backgroundColor: props.active ? token('cp-accent') : token('cp-accent-idle'),
         boxShadow: props.active
           ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
@@ -811,7 +816,7 @@ function ToolButton(props: {
       testID={props.testID}
       label={props.label}
       expanded={props.active}
-      class="rounded-full p-0"
+      class="rounded-full p-0 corner-round"
       style={{
         width: token('cp-pill'),
         height: token('cp-pill'),
@@ -857,7 +862,7 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
       variant="ghost"
       testID={`composer-mode-chip-${props.control.id}`}
       accessibilityLabel={`退出${props.control.label}`}
-      class="justify-start rounded-full px-0 py-0 font-normal"
+      class="justify-start rounded-full px-0 py-0 font-normal corner-round"
       onPress={props.onRemove}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
@@ -868,7 +873,8 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
         gap: token('cp-pill-gap'),
         paddingLeft: token('cp-pill-lead'),
         paddingRight: token('cp-pill-trail'),
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
       }}
     >
       <View
@@ -889,7 +895,8 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
               height: token('cp-icon'),
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: 999,
+              borderRadius: token('radius-full'),
+              borderCurve: 'circular',
               backgroundColor: token('cp-ink-subtle'),
             }}
           >

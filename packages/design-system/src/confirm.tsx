@@ -49,7 +49,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <Button
             variant="secondary"
-            class="rounded-lg shadow-none dark:shadow-none"
+            class="shadow-none dark:shadow-none"
             testID="confirm-cancel"
             disabled={props.busy === true}
             onPress={() => props.onClose()}
@@ -59,7 +59,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           <Button
             variant={props.destructive === true ? 'destructive' : 'default'}
             class={cn(
-              'rounded-lg shadow-none dark:shadow-none',
+              'shadow-none dark:shadow-none',
               props.destructive === true &&
                 'dark:bg-destructive-soft dark:text-destructive dark:hover:bg-destructive-soft-hover',
             )}

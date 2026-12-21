@@ -40,7 +40,8 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
         overflow: 'hidden',
         borderWidth: hairline(),
         borderColor: token('card-frame'),
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
       }}
     >
@@ -61,7 +62,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
           testID={`turn-changes-toggle-${view().turn}`}
           expanded={props.expanded()}
           accessibilityLabel={`${fileCountLabel(view().fileCount)}，${addedLabel(view().added)} ${removedLabel(view().removed)}`}
-          class="min-w-0 flex-1 justify-start gap-2 rounded-md px-1 py-0 font-normal"
+          class="min-w-0 flex-1 justify-start gap-2 rounded-md px-1 py-0 font-normal corner-squircle"
           onPress={props.onToggle}
           style={{
             height: 40,
@@ -143,7 +144,7 @@ function RewindButton(props: {
         props.view().reverted ? '这一轮的改动已撤销' : `撤销这一轮的 ${String(props.view().fileCount)} 个文件改动`
       }
       disabled={disabled()}
-      class="h-7 shrink-0 justify-start gap-1.5 rounded-lg px-2 py-0 font-normal"
+      class="h-7 shrink-0 justify-start gap-1.5 rounded-lg px-2 py-0 font-normal corner-squircle"
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
@@ -152,7 +153,8 @@ function RewindButton(props: {
         height: 28,
         gap: 6,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: hovering() && !disabled() ? token('cp-hover') : 'transparent',
       }}
     >
@@ -197,7 +199,8 @@ function TurnChangesFileRow(props: {
         paddingTop: 6,
         paddingBottom: 6,
         paddingHorizontal: 8,
-        borderRadius: openable() ? 6 : 0,
+        borderRadius: openable() ? token('radius-md') : 0,
+        borderCurve: 'continuous',
       }}
     >
       <View style={{ alignSelf: 'center', flexShrink: 0 }}>

@@ -49,7 +49,8 @@ export function AutomationList(props: AutomationListProps) {
             paddingVertical: 64,
             borderWidth: 1,
             borderColor: token('divider'),
-            borderRadius: 16,
+            borderRadius: token('radius-xl'),
+            borderCurve: 'continuous',
           }}
         >
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>还没有定时任务</Text>
@@ -71,7 +72,8 @@ export function AutomationList(props: AutomationListProps) {
                       alignItems: 'center',
                       paddingHorizontal: 10,
                       paddingVertical: 4,
-                      borderRadius: 8,
+                      borderRadius: token('radius-md'),
+                      borderCurve: 'continuous',
                       backgroundColor: filter() === tab() ? token('sidebar-accent') : 'transparent',
                     }}
                   >
@@ -94,7 +96,14 @@ export function AutomationList(props: AutomationListProps) {
               accessibilityLabel="刷新自动化目录"
               onPress={() => void props.session.refresh()}
               hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-              style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <Icon name="RefreshCw" color={token('muted-foreground')} />
             </Pressable>
@@ -153,7 +162,8 @@ function CreateButton(props: { readonly onPress: () => void }) {
       style={{
         paddingHorizontal: 16,
         paddingVertical: 8,
-        borderRadius: 10,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('foreground'),
       }}
     >
@@ -176,7 +186,8 @@ function KeepAwakeRow() {
         paddingVertical: 14,
         borderWidth: 1,
         borderColor: token('divider'),
-        borderRadius: 16,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
       }}
     >
       <Icon name="Info" color={token('muted-foreground')} />
@@ -214,7 +225,8 @@ function TaskCard(props: {
         flexDirection: 'column',
         borderWidth: 1,
         borderColor: token('divider'),
-        borderRadius: 12,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
         paddingHorizontal: 16,
         paddingVertical: 14,
@@ -289,7 +301,8 @@ function TaskCard(props: {
             flexShrink: 0,
             paddingHorizontal: 8,
             paddingVertical: 2,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: token('sidebar-accent'),
           }}
         >
@@ -333,7 +346,8 @@ function TaskMenu(props: {
             width: 24,
             height: 24,
             flexShrink: 0,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -457,7 +471,8 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
                 flexDirection: 'column',
                 borderWidth: 1,
                 borderColor: token('divider'),
-                borderRadius: 12,
+                borderRadius: token('radius-lg'),
+                borderCurve: 'continuous',
                 backgroundColor: token('card'),
                 paddingHorizontal: 16,
                 paddingVertical: 14,

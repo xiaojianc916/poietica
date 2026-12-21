@@ -248,6 +248,7 @@ function GoalActionButton(props: {
         gap: 4,
         paddingHorizontal: 8,
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         opacity: props.disabled ? 0.5 : 1,
       }}
     >

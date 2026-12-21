@@ -120,6 +120,7 @@ function ShellIconButton(props: {
         width: 28,
         height: 28,
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: props.pressed === true ? token('cp-hover') : 'transparent',
@@ -148,6 +149,7 @@ function ShellToggle(props: {
         width: 28,
         height: 28,
         borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: props.pressed ? token('cp-hover') : 'transparent',
@@ -213,6 +215,7 @@ function AskBar(props: {
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-timeline-output-surface'),
       }}
     >
@@ -283,6 +286,7 @@ function ColorTweak(props: {
           borderWidth: 1,
           borderColor: token('cp-edge'),
           borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           paddingHorizontal: 8,
           fontSize: 12,
           color: token('cp-ink'),
@@ -295,6 +299,7 @@ function ColorTweak(props: {
           width: 24,
           height: 18,
           borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           borderWidth: 1,
           borderColor: token('cp-edge'),
           backgroundColor: String(props.value()),
@@ -317,7 +322,8 @@ function SelectOptionPill(props: {
       style={{
         minHeight: 24,
         paddingHorizontal: 8,
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: props.selected() ? token('cp-accent') : token('cp-edge'),
@@ -455,6 +461,7 @@ function TweakPanel(props: {
         borderWidth: 1,
         borderColor: token('cp-edge'),
         borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('cp-timeline-output-surface'),
       }}
     >
@@ -647,6 +654,7 @@ function ExpandedPlaceholder(props: {
         borderStyle: 'dashed',
         borderColor: token('cp-edge'),
         borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         padding: 12,
       }}
     >

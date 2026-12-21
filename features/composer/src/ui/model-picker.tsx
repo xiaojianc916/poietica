@@ -83,7 +83,8 @@ function ModelMenu(
       popupStyle={{
         width: PANEL,
         padding: 4,
-        borderRadius: 16,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
         borderWidth: 1,
         borderColor: token('cp-model-panel-edge'),
         backgroundColor: token('menu'),
@@ -102,7 +103,8 @@ function ModelMenu(
             alignItems: 'center',
             gap: token('cp-model-pill-gap'),
             paddingHorizontal: token('cp-model-pill-pad'),
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: open() ? token('cp-input-hover') : 'transparent',
           }}
         >
@@ -212,7 +214,8 @@ function BandPane(props: {
           gap: 0,
           paddingVertical: 4,
           paddingHorizontal: 6,
-          borderRadius: 10,
+          borderRadius: token('radius-lg'),
+          borderCurve: 'continuous',
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -263,7 +266,8 @@ function Rail(props: {
         width: RAIL_WIDTH,
         height: RAIL,
         alignSelf: 'center',
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
         backgroundColor: token('cp-model-rail-face'),
       }}
     >
@@ -275,7 +279,8 @@ function Rail(props: {
           bottom: 0,
           /* 填充延到滑块右缘，避免窄盒圆角被压小后在滑块左侧露出蓝边。 */
           width: stopOffset(at(), count()) + THUMB / 2,
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: token('cp-model-rail-fill'),
           transitionProperty: 'all',
           transitionDuration: reduceMotion() ? 0 : 140,
@@ -294,7 +299,8 @@ function Rail(props: {
               height: DOT,
               marginLeft: -DOT / 2,
               marginTop: -DOT / 2,
-              borderRadius: 999,
+              borderRadius: token('radius-full'),
+              borderCurve: 'circular',
               pointerEvents: 'none',
               backgroundColor: index() <= at() ? token('model-rail-dot-on') : token('model-rail-dot-off'),
             }}
@@ -312,7 +318,8 @@ function Rail(props: {
           height: THUMB,
           marginLeft: -THUMB / 2,
           marginTop: -THUMB / 2,
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           borderWidth: 1,
           borderColor: token('cp-model-thumb-edge'),
           backgroundColor: token('cp-model-thumb-face'),

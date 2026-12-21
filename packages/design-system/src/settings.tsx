@@ -85,7 +85,8 @@ export function SettingsGroup(props: {
           style={{
             borderWidth: hairline(),
             borderColor: token('settings-frame'),
-            borderRadius: 10,
+            borderRadius: token('radius-lg'),
+            borderCurve: 'continuous',
             backgroundColor: token('card'),
             overflow: 'hidden',
           }}
@@ -199,11 +200,12 @@ export function SettingsSelect(props: {
         padding: 4,
         borderWidth: 1,
         borderColor: token('menu-border'),
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('menu'),
       }}
       listStyle={{ maxHeight: 256 }}
-      itemClass="min-h-7 flex-row items-center gap-2 rounded px-2 py-1 text-foreground hover:bg-menu-hover focus:bg-menu-hover"
+      itemClass="min-h-7 flex-row items-center gap-2 rounded px-2 py-1 text-foreground hover:bg-menu-hover focus:bg-menu-hover corner-squircle"
       itemStyle={{ fontSize: 13, lineHeight: 18 }}
       trigger={
         <Button
@@ -217,6 +219,7 @@ export function SettingsSelect(props: {
               borderWidth: 1,
               borderColor: token('input-border'),
               borderRadius: token('radius-md'),
+              borderCurve: 'continuous',
               backgroundColor: token('input-surface'),
             },
             props.style,

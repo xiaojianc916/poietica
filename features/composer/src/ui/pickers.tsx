@@ -47,7 +47,8 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
             alignItems: 'center',
             gap: token('cp-control-gap'),
             paddingHorizontal: token('cp-inset'),
-            borderRadius: token('cp-radius'),
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
           }}
         >
           <Icon name="FolderClosed" color={token('cp-ink-muted')} />
@@ -221,7 +222,8 @@ export function BranchPicker(props: BranchPickerProps) {
             alignItems: 'center',
             gap: token('cp-control-gap'),
             paddingHorizontal: token('cp-inset'),
-            borderRadius: token('cp-radius'),
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
           }}
         >
           <Icon name="GitBranch" color={token('cp-ink-muted')} />

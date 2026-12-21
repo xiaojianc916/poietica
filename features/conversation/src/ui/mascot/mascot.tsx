@@ -116,7 +116,8 @@ export function Mascot(props: MascotProps) {
         outlineColor: token('primary'),
         outlineOffset: 4,
         outlineStyle: 'solid',
-        borderRadius: 72,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
       }}
       style={{ width: SIZE, height: SIZE, cursor: 'pointer' }}
     >

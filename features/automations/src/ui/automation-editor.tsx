@@ -394,7 +394,8 @@ function SettingsForm(props: {
             lineHeight: 20,
             borderWidth: 1,
             borderColor: token('divider'),
-            borderRadius: 12,
+            borderRadius: token('radius-lg'),
+            borderCurve: 'continuous',
             backgroundColor: token('popover'),
           }}
         />
@@ -518,7 +519,12 @@ function Breadcrumb(props: { readonly title: string; readonly saving: boolean; r
         onPress={() => {
           if (!props.saving) props.onBack()
         }}
-        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
+        style={{
+          paddingHorizontal: 8,
+          paddingVertical: 4,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
+        }}
       >
         <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>自动化</Text>
       </Pressable>
@@ -539,7 +545,8 @@ function StatusBadge(props: { readonly enabled: boolean }) {
         gap: 8,
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 10,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         backgroundColor: token('sidebar-accent'),
       }}
     >
@@ -547,7 +554,8 @@ function StatusBadge(props: { readonly enabled: boolean }) {
         style={{
           width: 6,
           height: 6,
-          borderRadius: 999,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
           backgroundColor: props.enabled ? token('success') : token('muted-foreground'),
         }}
       />
@@ -620,7 +628,8 @@ function EditActions(props: {
             style={{
               width: 32,
               height: 32,
-              borderRadius: 8,
+              borderRadius: token('radius-md'),
+              borderCurve: 'continuous',
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: token('divider'),
@@ -704,7 +713,8 @@ function RunOptionsField(props: {
         style={{
           borderWidth: 1,
           borderColor: token('divider'),
-          borderRadius: 12,
+          borderRadius: token('radius-lg'),
+          borderCurve: 'continuous',
           backgroundColor: token('popover'),
           overflow: 'hidden',
         }}

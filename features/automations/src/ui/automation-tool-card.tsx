@@ -202,7 +202,8 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
               flexDirection: 'row',
               alignItems: 'center',
               gap: 4,
-              borderRadius: token('cp-radius-item') - 2,
+              borderRadius: token('radius-sm'),
+              borderCurve: 'continuous',
               paddingHorizontal: 6,
               backgroundColor: 'transparent',
               transitionProperty: 'all',
@@ -266,7 +267,8 @@ function StatusChip(props: { readonly model: () => ToolCardModel; readonly ink: 
         <View
           style={{
             flexShrink: 0,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             paddingHorizontal: 8,
             backgroundColor: tint(props.ink(), 8),
           }}
@@ -278,7 +280,8 @@ function StatusChip(props: { readonly model: () => ToolCardModel; readonly ink: 
         <View
           style={{
             flexShrink: 0,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             paddingHorizontal: 8,
             backgroundColor: tint(token('destructive'), 10),
           }}
@@ -310,6 +313,7 @@ function bodySurface(extra?: ViewStyle): ViewStyle {
     marginLeft: TOOL_INDENT,
     maxWidth: TOOL_BODY_MAX,
     borderRadius: token('cp-radius-item'),
+    borderCurve: 'continuous',
     backgroundColor: token('cp-timeline-drawer-surface'),
     overflow: 'hidden',
     ...extra,
@@ -400,7 +404,8 @@ function AutomationCardBody(props: {
               width: 6,
               height: 6,
               flexShrink: 0,
-              borderRadius: 3,
+              borderRadius: token('radius-full'),
+              borderCurve: 'circular',
               backgroundColor: dotColor(currentExists() ? automation().state.tone : 'quiet'),
             }}
           />
@@ -587,7 +592,8 @@ function CardAction(props: {
         alignItems: 'center',
         gap: 4,
         minHeight: 26,
-        borderRadius: token('cp-radius-item') - 2,
+        borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         paddingHorizontal: 8,
         backgroundColor: 'transparent',
         transitionProperty: 'background-color',
@@ -668,13 +674,21 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
         gap: 10,
         width: '100%',
         minHeight: 32,
-        borderRadius: token('cp-radius-item') - 2,
+        borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         paddingHorizontal: 10,
         backgroundColor: 'transparent',
       }}
     >
       <View
-        style={{ width: 6, height: 6, flexShrink: 0, borderRadius: 3, backgroundColor: dotColor(props.row().tone) }}
+        style={{
+          width: 6,
+          height: 6,
+          flexShrink: 0,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
+          backgroundColor: dotColor(props.row().tone),
+        }}
       />
       <Text
         style={{
@@ -758,7 +772,8 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
         gap: 10,
         width: '100%',
         minHeight: 32,
-        borderRadius: token('cp-radius-item') - 2,
+        borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         paddingHorizontal: 10,
         backgroundColor: 'transparent',
       }}
@@ -784,7 +799,8 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
         <View
           style={{
             flexShrink: 0,
-            borderRadius: 4,
+            borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
             paddingHorizontal: 5,
             backgroundColor: tint(token('cp-timeline-quiet-text'), 7),
           }}

@@ -180,7 +180,8 @@ export function SubagentPanel(props: SubagentPanelProps) {
               paddingRight: token('cp-inset'),
               borderWidth: hairline(),
               borderColor: token('cp-edge'),
-              borderRadius: 999,
+              borderRadius: token('radius-full'),
+              borderCurve: 'circular',
               backgroundColor: token('cp-surface'),
             }}
           >
@@ -216,7 +217,8 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 width: token('cp-control-sm'),
                 height: token('cp-control-sm'),
                 flexShrink: 0,
-                borderRadius: 999,
+                borderRadius: token('radius-full'),
+                borderCurve: 'circular',
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor:
@@ -294,7 +296,8 @@ function ConfirmStopButton(props: {
         paddingHorizontal: 8,
         borderWidth: hairline(),
         borderColor: frame(),
-        borderRadius: 6,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         opacity: props.disabled ? 0.5 : 1,
       }}
     >

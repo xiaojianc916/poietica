@@ -106,7 +106,7 @@ function CopyReplyButton(props: { readonly text: string; readonly turn: number }
     <IconButton
       testID={`reply-copy-${props.turn}`}
       label={copied() ? '已复制' : '复制回复'}
-      class="size-7 rounded-md p-0"
+      class="size-7 rounded-md p-0 corner-squircle"
       onPress={() => copy(props.text)}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
@@ -137,7 +137,7 @@ function TurnActionButton(props: {
       testID={props.testID}
       disabled={disabled()}
       accessibilityLabel={label()}
-      class="size-7 rounded-md p-0 font-normal"
+      class="size-7 rounded-md p-0 font-normal corner-squircle"
       onPress={() => {
         if (props.turn !== null) props.onPress?.(props.turn)
       }}
@@ -163,7 +163,8 @@ function actionButtonStyle(lit: boolean) {
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     padding: 0,
-    borderRadius: 6,
+    borderRadius: token('radius-md'),
+    borderCurve: 'continuous' as const,
     backgroundColor: lit ? token('cp-hover') : 'transparent',
   }
 }
@@ -175,7 +176,7 @@ export function RetryTurn(props: { readonly onRetry: () => void }) {
         testID="retry-turn-action"
         accessibilityLabel="重试这一轮"
         variant="ghost"
-        class="justify-start gap-1.5 rounded-lg px-2.5 py-1 font-normal"
+        class="justify-start gap-1.5 rounded-lg px-2.5 py-1 font-normal corner-squircle"
         onPress={props.onRetry}
         hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={{
@@ -184,7 +185,8 @@ export function RetryTurn(props: { readonly onRetry: () => void }) {
           paddingHorizontal: 10,
           borderWidth: 1,
           borderColor: token('cp-hairline'),
-          borderRadius: 8,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
         }}
       >
         <Icon name="RotateCcw" size={14} color={token('cp-ink-muted')} />

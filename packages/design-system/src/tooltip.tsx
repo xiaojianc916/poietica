@@ -10,6 +10,7 @@ export function Hint(props: { text: string; delay?: number }) {
       offset={4}
       style={{
         borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         paddingHorizontal: 12,
         paddingVertical: 6,
         backgroundColor: token('tooltip-surface'),

@@ -34,7 +34,8 @@ export function AutomationRunHistory(props: AutomationRunHistoryProps) {
             style={{
               borderWidth: 1,
               borderColor: token('divider'),
-              borderRadius: 12,
+              borderRadius: token('radius-lg'),
+              borderCurve: 'continuous',
               backgroundColor: token('background'),
               overflow: 'hidden',
             }}
@@ -87,7 +88,8 @@ function RunRow(props: {
           style={{
             paddingHorizontal: 6,
             paddingVertical: 2,
-            borderRadius: 4,
+            borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
             backgroundColor: token('sidebar-accent'),
           }}
         >
@@ -99,7 +101,8 @@ function RunRow(props: {
           style={{
             paddingHorizontal: 6,
             paddingVertical: 2,
-            borderRadius: 4,
+            borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
             backgroundColor: `color-mix(in srgb, ${token('warning')} 10%, transparent)`,
           }}
         >
@@ -128,7 +131,12 @@ function RunRow(props: {
           accessibilityLabel="停止"
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           onPress={() => props.onCancel(props.run.id)}
-          style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 }}
+          style={{
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: token('radius-sm'),
+            borderCurve: 'continuous',
+          }}
         >
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>停止</Text>
         </Pressable>
@@ -160,7 +168,8 @@ export function AutomationRunEmpty() {
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: token('divider'),
-        borderRadius: 16,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
         paddingHorizontal: 24,
         paddingVertical: 112,
       }}

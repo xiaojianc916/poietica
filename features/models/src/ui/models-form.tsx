@@ -183,7 +183,8 @@ function ModelListEditor(props: {
           overflow: 'hidden',
           borderWidth: hairline(),
           borderColor: token('settings-divider'),
-          borderRadius: 10,
+          borderRadius: token('radius-lg'),
+          borderCurve: 'continuous',
           backgroundColor: token('inset-surface'),
         }}
       >
@@ -334,7 +335,8 @@ export function RemoveButton(props: {
       style={{
         width: 28,
         height: 28,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active() ? token('settings-divider') : 'transparent',

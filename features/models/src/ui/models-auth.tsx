@@ -478,7 +478,8 @@ export function SecretInput(props: {
           bottom: 2,
           right: 2,
           width: 30,
-          borderRadius: 7,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           alignItems: 'center',
           justifyContent: 'center',
           opacity: props.disabled === true ? 0.45 : 1,
@@ -605,7 +606,8 @@ function LoginOutcome(props: { readonly flow: () => LoginFlow | null }) {
                   maxHeight: 120,
                   paddingVertical: 8,
                   paddingHorizontal: 10,
-                  borderRadius: 8,
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
                   backgroundColor: token('muted'),
                 }}
               >
@@ -743,7 +745,8 @@ function DeviceCode(props: { readonly code: () => string }) {
         paddingRight: 12,
         borderWidth: hairline(),
         borderColor: token('divider'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <Text

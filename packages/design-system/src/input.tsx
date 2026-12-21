@@ -47,6 +47,7 @@ const outlinedStyle = (): InputStyle => ({
   borderWidth: 1,
   borderColor: token('settings-input-border'),
   borderRadius: token('radius-md'),
+  borderCurve: 'continuous',
   backgroundColor: token('settings-input-surface'),
   color: token('foreground'),
   fontSize: 12,
@@ -69,6 +70,7 @@ export function TextField(props: TextFieldProps) {
           borderWidth: 1,
           borderColor: token('settings-input-border'),
           borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           backgroundColor: token('settings-input-surface'),
         }}
         focusWithinStyle={{ borderColor: token('settings-input-focus') }}

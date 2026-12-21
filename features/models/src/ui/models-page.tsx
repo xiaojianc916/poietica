@@ -643,7 +643,8 @@ function CatalogAddTab(props: {
                 gap: 4,
                 paddingVertical: 4,
                 paddingHorizontal: 6,
-                borderRadius: 6,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
               }}
             >
               <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
@@ -687,7 +688,7 @@ function CatalogAddTab(props: {
               value={query()}
               placeholder="搜索供应商"
               accessibilityLabel="搜索供应商"
-              style={{ borderRadius: 10 }}
+              style={{ borderRadius: token('radius-md'), borderCurve: 'continuous' }}
               onChange={(value) => query.set(value)}
             />
             <View
@@ -696,7 +697,8 @@ function CatalogAddTab(props: {
                 maxHeight: 280,
                 borderWidth: hairline(),
                 borderColor: token('settings-divider'),
-                borderRadius: 10,
+                borderRadius: token('radius-lg'),
+                borderCurve: 'continuous',
                 backgroundColor: token('card'),
                 overflow: 'hidden',
               }}
@@ -811,7 +813,8 @@ function ModelsIconButton(props: {
         flexShrink: 0,
         width: 28,
         height: 28,
-        borderRadius: 8,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active() ? token('settings-divider') : 'transparent',
@@ -848,7 +851,8 @@ function Pill(props: { readonly text: string }) {
         paddingHorizontal: 7,
         borderWidth: hairline(),
         borderColor: token('settings-divider'),
-        borderRadius: 999,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
       }}
     >
       <Text style={{ fontSize: 10, lineHeight: 14, fontWeight: '500', color: token('muted-foreground') }}>
@@ -866,7 +870,8 @@ function Notice(props: { readonly text: string }) {
         paddingHorizontal: 12,
         borderWidth: hairline(),
         borderColor: token('settings-frame'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
       }}
     >
@@ -887,7 +892,8 @@ function NoticeBar(props: { readonly text: string; readonly retryLabel: string; 
         paddingHorizontal: 12,
         borderWidth: hairline(),
         borderColor: token('settings-frame'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
       }}
     >
@@ -923,7 +929,8 @@ function cardStyle() {
     overflow: 'hidden' as const,
     borderWidth: hairline(),
     borderColor: token('settings-frame'),
-    borderRadius: 10,
+    borderRadius: token('radius-lg'),
+    borderCurve: 'continuous' as const,
     backgroundColor: token('card'),
   }
 }

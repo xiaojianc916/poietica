@@ -91,7 +91,8 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
                   height: token('cp-control'),
                   paddingHorizontal: 6,
                   borderWidth: 0,
-                  borderRadius: 8,
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
                   backgroundColor: token('cp-hover'),
                   color: token('cp-ink'),
                   fontSize: 14,
@@ -129,7 +130,8 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
                 flexShrink: 0,
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderRadius: 8,
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
                 backgroundColor: menuOpen() ? token('cp-hover') : 'transparent',
               }}
             >
@@ -225,7 +227,8 @@ function TitleLabel(props: {
     minWidth: 0,
     paddingHorizontal: 6,
     justifyContent: 'center',
-    borderRadius: 8,
+    borderRadius: token('radius-md'),
+    borderCurve: 'continuous',
     overflow: 'hidden',
   })
   return (

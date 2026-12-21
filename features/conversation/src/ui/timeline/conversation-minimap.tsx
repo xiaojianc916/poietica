@@ -288,7 +288,8 @@ function MinimapTick(props: {
         outlineColor: colors().aimed,
         outlineOffset: 2,
         outlineStyle: 'solid',
-        borderRadius: 3,
+        borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
       }}
       style={{
         width: railWidth(),
@@ -351,7 +352,8 @@ function PreviewCard(props: {
           paddingHorizontal: 8,
           borderWidth: 1,
           borderColor: colors().cardEdge,
-          borderRadius: 8,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
           backgroundColor: colors().cardFace,
           translate: '0 -50%',
           opacity: props.visible() && view() !== undefined ? 1 : 0,

@@ -91,7 +91,8 @@ export function toolProseStyles() {
       fontFamily: token('font-mono'),
       fontSize: '0.875em' as const,
       backgroundColor: token('cp-hover'),
-      borderRadius: 5,
+      borderRadius: token('radius-sm'),
+      borderCurve: 'continuous' as const,
       paddingHorizontal: 4,
       paddingVertical: 1,
     },
@@ -115,6 +116,7 @@ export function toolProseStyles() {
       marginBottom: 0,
       borderWidth: 0,
       borderRadius: token('radius-md'),
+      borderCurve: 'continuous' as const,
       backgroundColor: 'transparent',
       fontSize: PROSE_SIZE,
       lineHeight: PROSE_LINE_HEIGHT,
@@ -122,6 +124,7 @@ export function toolProseStyles() {
     tableScroll: {
       borderWidth: 0,
       borderRadius: token('radius-md'),
+      borderCurve: 'continuous' as const,
       backgroundColor: 'transparent',
     },
     tableGrid: {
@@ -159,6 +162,6 @@ export function toolProseStyles() {
       fontWeight: '600' as const,
       textAlign: 'start' as const,
     },
-    image: { borderRadius: token('radius-md') },
+    image: { borderRadius: token('radius-md'), borderCurve: 'continuous' as const },
   }
 }

@@ -67,6 +67,7 @@ export function Section(props: SectionProps) {
           borderWidth: 1,
           borderColor: token('border'),
           borderRadius: token('radius-lg'),
+          borderCurve: 'continuous',
           backgroundColor: token('card'),
           overflow: 'hidden',
         }}

@@ -70,7 +70,8 @@ export function PosturePicker(props: PosturePickerProps) {
             gap: 6,
             paddingLeft: 6,
             paddingRight: 10,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             backgroundColor: open() ? token('cp-input-hover') : 'transparent',
           }}
         >

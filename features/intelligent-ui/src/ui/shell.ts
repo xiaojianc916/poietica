@@ -95,6 +95,7 @@ const CLASS_CSS = `
 :where(button.iu-danger){color:var(--color-danger);border-color:color-mix(in srgb,var(--color-danger) 45%,transparent)}
 :where([data-tooltip]){position:relative}
 :where([data-tooltip]):hover::after,:where([data-tooltip]):focus-visible::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;z-index:10;pointer-events:none;padding:4px 8px;border-radius:var(--radius-sm);background:var(--color-text);color:var(--color-surface-raised);font-size:.75rem;line-height:1.4;box-shadow:var(--shadow-sm)}
+@supports (corner-shape:superellipse(1.25)){:where(*){corner-shape:superellipse(1.25)}:where(.iu-badge){corner-shape:round}}
 `
 
 export const BASE_CSS = ELEMENT_CSS + CLASS_CSS

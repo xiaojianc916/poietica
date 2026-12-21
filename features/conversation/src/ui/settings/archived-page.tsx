@@ -394,7 +394,8 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
       style={{
         width: 26,
         height: 26,
-        borderRadius: 10,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active() ? `color-mix(in srgb, ${token('destructive')} 10%, transparent)` : 'transparent',
@@ -418,7 +419,8 @@ function ArchivedMessage(props: { readonly text: string; readonly error?: boolea
         paddingHorizontal: 14,
         borderWidth: hairline(),
         borderColor: token('settings-frame'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
       }}
     >

@@ -67,6 +67,7 @@ function PromptChipView(props: RichNodeViewProps) {
         paddingLeft: 4,
         paddingRight: 4,
         borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
         transitionProperty: 'background-color',
         transitionDuration: reduceMotion() ? 0 : MOTION_MS,
         transitionTimingFunction: MOTION_EASE,

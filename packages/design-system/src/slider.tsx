@@ -28,9 +28,25 @@ export function Slider(props: SliderProps): JSX.Element {
       accessibilityLabel={props.accessibilityLabel}
       style={[{ height: 24 }, props.style]}
       trackStyle={{ height: 24, justifyContent: 'center' }}
-      indicatorStyle={{ height: 4, borderRadius: 2, backgroundColor: token('muted') }}
-      rangeStyle={{ height: 4, borderRadius: 2, backgroundColor: token('primary') }}
-      thumbStyle={{ width: 14, height: 14, borderRadius: 7, backgroundColor: token('primary') }}
+      indicatorStyle={{
+        height: 4,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
+        backgroundColor: token('muted'),
+      }}
+      rangeStyle={{
+        height: 4,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
+        backgroundColor: token('primary'),
+      }}
+      thumbStyle={{
+        width: 14,
+        height: 14,
+        borderRadius: token('radius-full'),
+        borderCurve: 'circular',
+        backgroundColor: token('primary'),
+      }}
       onChange={(event) => {
         if (typeof event.value === 'number') props.onChange?.(event.value)
       }}

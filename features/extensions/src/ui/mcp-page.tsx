@@ -232,7 +232,14 @@ function McpToolbar(props: {
           accessibilityLabel="导入 JSON"
           onPress={props.onImport}
           hoverStyle={{ backgroundColor: token('control-hover') }}
-          style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <Icon name="Download" color={token('muted-foreground')} size={14} />
         </Pressable>
@@ -240,7 +247,14 @@ function McpToolbar(props: {
           accessibilityLabel="刷新"
           onPress={props.onRefresh}
           hoverStyle={{ backgroundColor: token('control-hover') }}
-          style={{ width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <Icon name="RotateCw" color={token('muted-foreground')} size={14} />
         </Pressable>
@@ -320,7 +334,8 @@ function ServerCard(props: {
         paddingHorizontal: 12,
         borderWidth: hairline(),
         borderColor: token('settings-frame'),
-        borderRadius: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
         backgroundColor: token('card'),
       }}
     >
@@ -329,7 +344,8 @@ function ServerCard(props: {
           style={{
             width: 30,
             height: 30,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: token('divider'),
@@ -344,7 +360,8 @@ function ServerCard(props: {
             bottom: -1,
             width: 8,
             height: 8,
-            borderRadius: 999,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
             borderWidth: 1,
             borderColor: token('card'),
             backgroundColor: props.live ? token('success') : token('placeholder'),
@@ -402,7 +419,8 @@ function EmptyState(props: {
         paddingHorizontal: 24,
         borderWidth: hairline(),
         borderColor: token('settings-frame'),
-        borderRadius: 16,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
       }}
     >
       <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>{props.title}</Text>
@@ -435,7 +453,8 @@ function ScopePill() {
             alignItems: 'center',
             gap: 6,
             paddingHorizontal: 8,
-            borderRadius: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
             backgroundColor: token('divider'),
           }}
         >
@@ -488,7 +507,13 @@ function CreateBack(props: { readonly onBack: () => void }) {
           accessibilityLabel="返回 MCP 服务器列表"
           class="gap-1.5 px-2 py-0 font-normal"
           hoverStyle={{ backgroundColor: token('control-hover') }}
-          style={{ height: 30, gap: 6, paddingHorizontal: 8, borderRadius: 6 }}
+          style={{
+            height: 30,
+            gap: 6,
+            paddingHorizontal: 8,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+          }}
           onPress={props.onBack}
         >
           <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
@@ -786,12 +811,13 @@ function CheckRow(props: {
       onChange={(event) => props.onChange(event.checked)}
       accessibilityLabel={props.label}
       class="flex-row items-center gap-2 px-1.5 hover:bg-control-hover"
-      style={{ height: 26, borderRadius: 6 }}
+      style={{ height: 26, borderRadius: token('radius-md'), borderCurve: 'continuous' }}
       indicatorClass="items-center justify-center"
       indicatorStyle={{
         width: 14,
         height: 14,
-        borderRadius: 4,
+        borderRadius: token('radius-sm'),
+        borderCurve: 'continuous',
         borderWidth: 1,
         borderColor: props.checked ? token('primary') : token('input-border'),
         backgroundColor: props.checked ? token('primary') : 'transparent',
