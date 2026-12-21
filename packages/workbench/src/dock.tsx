@@ -237,7 +237,7 @@ function DockTab(props: {
         accessibilityDescription="Delete 关闭"
         tooltip={props.tab.hint === undefined ? undefined : <Hint text={props.tab.hint} />}
         onPress={props.onSelect}
-        class="group min-w-24 max-w-44 shrink-0 flex-row items-center gap-0.5 rounded-sm px-1.5 py-1 text-xs transition-none selected:bg-dock-tab-active hover:bg-dock-tab-active corner-squircle"
+        class="group min-w-24 max-w-44 shrink-0 flex-row items-center gap-0.5 rounded-md px-1.5 py-1 text-xs transition-none selected:bg-dock-tab-active hover:bg-dock-tab-active corner-squircle"
       >
         <View
           style={{

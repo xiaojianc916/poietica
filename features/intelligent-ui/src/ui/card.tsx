@@ -119,7 +119,7 @@ function ShellIconButton(props: {
       style={{
         width: 28,
         height: 28,
-        borderRadius: token('radius-sm'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
@@ -148,7 +148,7 @@ function ShellToggle(props: {
       style={{
         width: 28,
         height: 28,
-        borderRadius: token('radius-sm'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',

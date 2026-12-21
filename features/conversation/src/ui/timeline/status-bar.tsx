@@ -970,7 +970,7 @@ function StopActivityButton(props: {
         justifyContent: 'center',
         gap: 4,
         paddingHorizontal: 6,
-        borderRadius: token('radius-sm'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
         opacity: props.disabled === true ? 0.5 : 1,
       }}
@@ -1288,7 +1288,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
                 gap: 4,
                 paddingLeft: 8,
                 paddingRight: 4,
-                borderRadius: token('radius-sm'),
+                borderRadius: token('radius-md'),
                 borderCurve: 'continuous',
               }}
             >
@@ -1366,7 +1366,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             alignItems: 'center',
             gap: 8,
             paddingHorizontal: 8,
-            borderRadius: token('radius-sm'),
+            borderRadius: token('radius-md'),
             borderCurve: 'continuous',
           }}
         >
@@ -1415,7 +1415,7 @@ function GitFileRow(props: {
         alignItems: 'center',
         gap: 8,
         paddingHorizontal: 8,
-        borderRadius: token('radius-sm'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
       }}
     >
@@ -1524,7 +1524,7 @@ function GitBranchRow(props: {
             alignItems: 'center',
             gap: 8,
             paddingHorizontal: 8,
-            borderRadius: token('radius-sm'),
+            borderRadius: token('radius-md'),
             borderCurve: 'continuous',
           }}
         >

@@ -134,7 +134,7 @@ function RunRow(props: {
           style={{
             paddingHorizontal: 8,
             paddingVertical: 4,
-            borderRadius: token('radius-sm'),
+            borderRadius: token('radius-md'),
             borderCurve: 'continuous',
           }}
         >

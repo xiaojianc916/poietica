@@ -680,7 +680,7 @@ function SearchBar(props: {
         maxWidth: props.searching() ? '100%' : HEADER_BUTTON,
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: token('radius-sm'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
         paddingHorizontal: props.searching() ? 1 : 0,
         backgroundColor: props.searching() ? token('input-surface') : 'transparent',

@@ -158,7 +158,7 @@ function CopyButton(props: {
         height: 24,
         gap: 4,
         paddingHorizontal: 6,
-        borderRadius: token('radius-sm'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
         backgroundColor: hovering() || props.copied() ? token('cp-hover') : 'transparent',
         transitionProperty: 'all',

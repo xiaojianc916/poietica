@@ -360,6 +360,7 @@ function ModelPane(props: {
             <AppMenuItem
               testID={`model-option-${choice().value}`}
               hoverStyle={props.switching() ? {} : undefined}
+              style={{ borderRadius: token('radius-lg') }}
               onSelect={() => {
                 if (choice().value !== props.model.current) props.onSelect(props.model.id, choice().value)
               }}
