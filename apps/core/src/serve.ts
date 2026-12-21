@@ -205,22 +205,25 @@ async function createRealEngine(
   if (process.env.POIETICA_RUNTIME_ARP !== '0') {
     const { ArpEngine } = await import('@poietica/runtime-manager')
     const sandbox = await resolveSandbox(logger)
-    const bun = path.basename(process.execPath).toLowerCase().startsWith('bun')
-    const runtimeExe = path.join(path.dirname(process.execPath), ['poietica-runtime', 'exe'].join('.'))
-    const standalone = !bun && existsSync(runtimeExe)
-    logger.info('connecting runtime worker', { event: 'core.engine.connecting', standalone, sandbox: sandbox.level })
+    const runtimeEntry = runtimeEntryPath()
+    logger.info('connecting runtime worker', {
+      event: 'core.engine.connecting',
+      runtimeEntry,
+      sandbox: sandbox.level,
+    })
     return ArpEngine.connect({
       launch: {
-        command: standalone ? runtimeExe : process.execPath,
-        args: standalone
-          ? ['--data-root', layout.root, '--log-level', logLevel]
-          : bun
-            ? [process.argv[1]!, 'runtime', '--data-root', layout.root, '--log-level', logLevel]
-            : ['runtime', '--data-root', layout.root, '--log-level', logLevel],
+        command: process.execPath,
+        args: [runtimeEntry, '--data-root', layout.root, '--log-level', logLevel],
       },
       logger: logger.child({ module: 'runtime' }),
       sandbox,
     })
   }
-  throw new Error('POIETICA_RUNTIME_ARP=0 已移除：Core 必须连接独立的 runtime 可执行文件')
+  throw new Error('POIETICA_RUNTIME_ARP=0 已移除：Core 必须连接独立的 runtime 进程')
+}
+
+function runtimeEntryPath(): string {
+  const bundled = path.join(import.meta.dir, 'runtime.js')
+  return existsSync(bundled) ? bundled : path.join(import.meta.dir, 'runtime-entry.ts')
 }

@@ -41,8 +41,7 @@ const MAIN_BRANCH = 'main'
 const BUNDLE_DIR = 'apps/desktop/release'
 const CORE_DIST_DIR = 'apps/core/dist'
 const STAGE_DIR = 'dist-release'
-const CORE_FILES = ['poietica-core.exe', 'poietica-runtime.exe', 'pi_natives.win32-x64.node'] as const
-const OPTIONAL_CORE_FILES = [] as const
+const CORE_REQUIRED_FILES = ['bun.exe', 'core.js', 'runtime.js', 'pi_natives.win32-x64.node'] as const
 /* 本脚本由 bun 跑起来，process.execPath 就是那个 bun —— 不指望 PATH 上恰好还有一个。 */
 const BUN = process.execPath
 /* Windows 自带的 bsdtar 支持按扩展名（-a）打 zip，不必额外装打包工具。 */
@@ -383,21 +382,32 @@ function assertPackageLayout(packagedDir: string, name: string): void {
   }
 }
 
+async function coreDeliveryFiles(): Promise<string[]> {
+  const manifestPath = path.join(CORE_DIST_DIR, 'core-manifest.json')
+  if (!existsSync(manifestPath)) {
+    throw new Abort(`Core manifest 不存在：${manifestPath}（先跑 bun run core:build 与 core:verify-dist）`)
+  }
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { sha256?: Record<string, unknown> }
+  const names = Object.keys(manifest.sha256 ?? {})
+  const missing = CORE_REQUIRED_FILES.filter((name) => !names.includes(name))
+  if (missing.length > 0) {
+    throw new Abort(`Core manifest 缺少必需产物：${missing.join(', ')}（先跑 bun run core:build 与 core:verify-dist）`)
+  }
+  return names.sort()
+}
+
 async function copyCoreIntoPackage(packagedDir: string): Promise<void> {
   const target = path.join(packagedDir, 'core')
   await mkdir(target, { recursive: true })
-  for (const name of CORE_FILES) {
+  const files = await coreDeliveryFiles()
+  for (const name of files) {
     const source = path.join(CORE_DIST_DIR, name)
     if (!existsSync(source)) {
       throw new Abort(`Core 构建产物缺少必需文件：${source}（先跑 bun run core:build 与 core:verify-dist）`)
     }
     await copyFile(source, path.join(target, name))
   }
-  for (const name of OPTIONAL_CORE_FILES) {
-    const source = path.join(CORE_DIST_DIR, name)
-    if (existsSync(source)) await copyFile(source, path.join(target, name))
-  }
-  console.log(`    已随包复制 Core 文件 ${CORE_FILES.length} 个到 ${target}`)
+  console.log(`    已随包复制 Core 文件 ${files.length} 个到 ${target}`)
 }
 
 function zipPackage(packagedDir: string, archivePath: string): void {

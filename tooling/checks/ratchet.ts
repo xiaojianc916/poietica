@@ -18,6 +18,7 @@ const SKIP_DIRS = new Set([
   'node_modules',
   '.tsbuild',
   'dist',
+  'dist-probe',
   'out',
   'release',
   'coverage',

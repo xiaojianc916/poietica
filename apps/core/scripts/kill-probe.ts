@@ -11,14 +11,12 @@ const env = { ...process.env }
 delete env.POIETICA_RUNTIME_ARP
 const root = mkdtempSync(path.join(os.tmpdir(), 'poietica-kill-'))
 const workspacePath = mkdtempSync(path.join(os.tmpdir(), 'poietica-kill-ws-'))
-const child = spawn(
-  path.resolve('apps/core/dist/poietica-core.exe'),
-  ['serve', '--data-root', root, '--log-level', 'error'],
-  {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env,
-  },
-)
+const bunExe = path.resolve('apps/core/dist/bun.exe')
+const coreJs = path.resolve('apps/core/dist/core.js')
+const child = spawn(bunExe, [coreJs, 'serve', '--data-root', root, '--log-level', 'error'], {
+  stdio: ['pipe', 'pipe', 'pipe'],
+  env,
+})
 let stderr = ''
 child.stderr.on('data', (chunk) => {
   stderr += String(chunk)
@@ -57,7 +55,8 @@ try {
   await peer.request('threads.open', { threadId: thread.id })
   const worker = (await listProcesses()).find(
     (process) =>
-      (process.parentPid === child.pid && process.commandLine.includes('poietica-runtime.exe')) ||
+      (process.parentPid === child.pid &&
+        (process.commandLine.includes('runtime.js') || process.commandLine.includes('runtime-entry'))) ||
       process.commandLine.includes(' runtime '),
   )
   if (worker === undefined) throw new Error('找不到 runtime 子进程')

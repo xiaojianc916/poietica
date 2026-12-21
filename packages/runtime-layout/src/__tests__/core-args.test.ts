@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { CoreArgsError, parseCoreArgs } from '../core-args'
 
-const EXE = 'C:\\Program Files\\Poietica\\resources\\core\\poietica-core.exe'
-const ENTRY = 'C:\\Poietica\\apps\\core\\src\\main.ts'
+const EXE = 'C:\\Program Files\\Poietica\\resources\\core\\bun.exe'
+const ENTRY = 'C:\\Program Files\\Poietica\\resources\\core\\core.js'
 const COMPLETE = [EXE, ENTRY, 'serve', '--data-root', 'C:\\data', '--log-level', 'info']
 const PROBE = { probeBuild: true }
 const RELEASE = { probeBuild: false }

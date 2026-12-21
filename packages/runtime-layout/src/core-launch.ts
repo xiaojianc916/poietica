@@ -40,7 +40,8 @@ export const CORE_EXIT_CODES = {
 export const CORE_SHUTDOWN_BUDGET_MS = 8_000
 
 export interface CoreLaunchInput {
-  readonly coreExe: string
+  readonly bunExe: string
+  readonly coreEntry: string
   readonly dataRoot: string
   readonly homeDir: string
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error'
@@ -65,7 +66,7 @@ export function isolatedConfigDir(homeDir: string, ompRoot: string): string {
 
 /**
  * omp 的隔离变量与期望值（04 页 §3.3 / 12 页 §4.5）。**唯一产地**：Host 拉起 Core 时写进子进程环境（buildCoreLaunch），
- * Core 启动后再强制一遍（engine-omp 的 prepareIsolation，防有人绕过 Host 手工启动 exe）。以前两边各写一份字面量，
+ * Core 启动后再强制一遍（engine-omp 的 prepareIsolation，防有人绕过 Host 手工启动入口）。以前两边各写一份字面量，
  * 改一边忘一边就是隔离失效。natives 加载器只认 XDG_DATA_HOME（omp 知识 #5）。
  */
 export function ompIsolationEnv(
@@ -102,8 +103,16 @@ export function buildCoreLaunch(input: CoreLaunchInput): CoreLaunch {
   }
   Object.assign(env, ompIsolationEnv(input.homeDir, layout))
   return {
-    command: input.coreExe,
-    args: ['serve', '--data-root', layout.root, '--log-level', input.logLevel, ...(input.strict ? ['--strict'] : [])],
+    command: input.bunExe,
+    args: [
+      input.coreEntry,
+      'serve',
+      '--data-root',
+      layout.root,
+      '--log-level',
+      input.logLevel,
+      ...(input.strict ? ['--strict'] : []),
+    ],
     env,
     cwd: layout.coreCwd,
     mustExistDirs: [

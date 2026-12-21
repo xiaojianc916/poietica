@@ -10,6 +10,13 @@
 
 ## 偏差与裁决
 
+### 共享 Bun 运行时：Core 与 Runtime 改为 JS 入口（2026-12-21）
+
+- **产物**：`apps/core/dist/` 由 `bun.exe`、`core.js`、`runtime.js`、`pi_natives.win32-x64.node` 与构建期文件资产组成；`core.js` / `runtime.js` 由 `Bun.build` 打包，不再各自编译为独立可执行文件，省去两份内嵌 Bun 运行时。
+- **启动**：Host 以 `bun.exe core.js serve` 拉起 Core，Core 通过 `runtime-manager` 以 `bun.exe runtime.js` 拉起 Runtime；`buildCoreLaunch` 的输入改为 `bunExe` 与 `coreEntry`。
+- **不变项**：三个进程拓扑、Core/Runtime 间的 ARP 与 Job Object 沙箱、omp 隔离环境与数据根均保持不变；`PI_COMPILED` 不再在 `Bun.build` 的 define 中声明，omp 子进程与维护模式按非编译入口方式通过同一 `bun.exe` 重新进入 JS 入口。
+- **打包**：build 将所有产物（含内容哈希命名的 `.zst` 资产）写入 `core-manifest.json`；发布脚本按 manifest 的 `sha256` 键复制整个 `core/` 目录。
+
 ### 右坞「文件」面板对齐 ZCode（2026-12-19）
 
 - **单格文件管理**：右坞「文件」合并为树与预览同格分栏，复刻 ZCode `FileManagerPane`：顶栏 40 高含 40 宽 Folders 开关、12 高分隔线、面包屑（根与父级 `cp-ink-subtle`、分隔 `placeholder`、当前文件 `FileTypeMark` 14 + `foreground`）与打开分段按钮；目录栏默认 192 宽（160 最小、面板 60% 上限、8 宽拖拽热区、双击或开关 220ms 收起），预览栏默认无文件时显示“从目录中选择一个文件”。移除 `files.viewer` 坞格与按文件坞标签；`openFilePreview` / `openTurnDiff` 改为打开 `files` 坞格，活动文件变化时自动展开并定位目录。

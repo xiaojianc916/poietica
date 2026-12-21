@@ -105,6 +105,9 @@
       "path": "../../packages/runtime-manager"
     },
     {
+      "path": "../../packages/runtime-protocol"
+    },
+    {
       "path": "../../packages/sandbox-win"
     },
     {

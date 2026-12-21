@@ -187,7 +187,7 @@ module.exports = {
     },
   ],
   options: {
-    doNotFollow: { path: '(^|/)(node_modules|\\.nsh|\\.tsbuild|dist|out|release|coverage)/' },
+    doNotFollow: { path: '(^|/)(node_modules|\\.nsh|\\.tsbuild|dist|dist-probe|out|release|coverage)/' },
     exclude: { path: '(^|/)(\\.nsh|\\.tsbuild|out|release|coverage)/' },
     parser: 'swc',
     tsPreCompilationDeps: true,

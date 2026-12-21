@@ -6,11 +6,7 @@ import { MAINTENANCE_MODE } from '../bootstrap/maintenance'
 const GC_TIMEOUT_MS = 120_000
 const STDERR_TAIL = 2_000
 
-export function coreSelfCommand(
-  compiled: boolean = process.env.PI_COMPILED === 'true',
-  entry: string | null = workerHostEntry(),
-): string[] {
-  if (compiled) return [process.execPath]
+export function coreSelfCommand(entry: string | null = workerHostEntry()): string[] {
   if (entry === null) throw new AppError(SystemErrorCode.internal, '不在 Core 的入口里运行，拉不起维护子进程')
   return [process.execPath, entry]
 }

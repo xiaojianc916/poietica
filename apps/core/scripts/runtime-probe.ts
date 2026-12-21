@@ -4,11 +4,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { jsonValue, RpcPeer } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
+import { dataLayout, ompIsolationEnv } from '@poietica/runtime-layout'
+import { ARP_VERSION } from '@poietica/runtime-protocol'
 
-const exe = path.resolve('apps/core/dist/poietica-runtime.exe')
+const bunExe = path.resolve('apps/core/dist/bun.exe')
+const runtimeJs = path.resolve('apps/core/dist/runtime.js')
 const root = mkdtempSync(path.join(os.tmpdir(), 'poietica-runtime-'))
 const cwd = mkdtempSync(path.join(os.tmpdir(), 'poietica-runtime-cwd-'))
-const child = spawn(exe, ['--data-root', root], { stdio: ['pipe', 'pipe', 'pipe'], env: process.env })
+const env = { ...process.env, ...ompIsolationEnv(os.homedir(), dataLayout(root)) }
+const child = spawn(bunExe, [runtimeJs, '--data-root', root], {
+  stdio: ['pipe', 'pipe', 'pipe'],
+  env,
+})
 let stderr = ''
 child.stderr.on('data', (chunk) => {
   stderr += String(chunk)
@@ -31,11 +38,13 @@ const peer = new RpcPeer({
 })
 
 try {
-  const hello = jsonValue(await peer.request('runtime.hello', { protocolVersion: 1, coreVersion: 'probe' })) as {
+  const hello = jsonValue(
+    await peer.request('runtime.hello', { protocolVersion: ARP_VERSION, coreVersion: 'probe' }),
+  ) as {
     protocolVersion: number
     engineVersion: string
   }
-  if (hello.protocolVersion !== 1) throw new Error(`协议版本不一致：${hello.protocolVersion}`)
+  if (hello.protocolVersion !== ARP_VERSION) throw new Error(`协议版本不一致：${hello.protocolVersion}`)
   await peer.request('engine.call', { path: ['freezeTools'], args: [] })
   const opened = jsonValue(
     await peer.request('session.open', {

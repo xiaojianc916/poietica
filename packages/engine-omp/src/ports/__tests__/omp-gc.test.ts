@@ -69,9 +69,8 @@ describe('会话媒体回收（omp gc 的 blobs 段，子进程）', () => {
     expect(() => parseGcOutput('{"agentDir":"/x"}')).toThrow()
   })
 
-  test('G-5 coreSelfCommand：编译版是 exe 本身；开发版是 bun + Core 入口；不在 Core 入口里就拒绝（不退回别的 omp）', () => {
-    expect(coreSelfCommand(true, null)).toEqual([process.execPath])
-    expect(coreSelfCommand(false, '/app/main.ts')).toEqual([process.execPath, '/app/main.ts'])
-    expect(() => coreSelfCommand(false, null)).toThrow()
+  test('G-5 coreSelfCommand：bun + Core 入口；不在 Core 入口里就拒绝（不退回别的 omp）', () => {
+    expect(coreSelfCommand('/app/runtime.js')).toEqual([process.execPath, '/app/runtime.js'])
+    expect(() => coreSelfCommand(null)).toThrow()
   })
 })

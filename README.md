@@ -20,7 +20,7 @@
 
 ## 架构速览
 
-三个进程：**客户端**（`apps/desktop`，nsh 原生应用，TSX + Rust 扩展 `poietica-native`）、**Core**（`apps/core`，Bun 编译为 `poietica-core.exe`，持有产品事实与 SQLite）、**Runtime**（`poietica-runtime.exe`，承载 omp 引擎）。客户端与 Core 走 stdio JSON-RPC 2.0；Core 与 Runtime 走 ARP（stdio JSON-RPC 2.0）。`packages/core-kernel` 装配 Core 模块，`apps/*` 只做组装。
+三个进程：**客户端**（`apps/desktop`，nsh 原生应用，TSX + Rust 扩展 `poietica-native`）、**Core**（`apps/core`，`bun.exe core.js`，持有产品事实与 SQLite）、**Runtime**（`bun.exe runtime.js`，承载 omp 引擎）；两个进程共享随包的一份 Bun 运行时。客户端与 Core 走 stdio JSON-RPC 2.0；Core 与 Runtime 走 ARP（stdio JSON-RPC 2.0）。`packages/core-kernel` 装配 Core 模块，`apps/*` 只做组装。
 
 五条结构性约束：
 
