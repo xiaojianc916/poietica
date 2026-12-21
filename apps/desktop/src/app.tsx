@@ -295,7 +295,10 @@ export function PoieticaApp() {
                     else pendingRestart.set(true)
                     return
                   }
-                  void updates.check(true)
+                  void updates.check(true).then(() => {
+                    const state = updates.state()
+                    if (state.phase === 'error') data.notify(state.error ?? '检查更新失败', 'error')
+                  })
                 }}
                 onOpenDevtools={() => {
                   if (!appInfo().development) return
@@ -343,6 +346,7 @@ export function PoieticaApp() {
             }}
             actions={() =>
               (notice().actions ?? []).map((action) => ({
+                ...(action.prefix === undefined ? {} : { prefix: action.prefix }),
                 label: action.label,
                 onClick: () => {
                   if (data.notice()?.id === notice().id) data.notice.set(null)

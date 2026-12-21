@@ -111,6 +111,7 @@ export interface ThreadRow {
 export type AppNoticeTone = 'success' | 'error' | 'warning' | 'info'
 
 export interface AppNoticeAction {
+  readonly prefix?: string
   readonly label: string
   readonly run: () => void
 }
@@ -1847,8 +1848,30 @@ export class AppData {
       await this.core.request('threads.setArchived', { threadId, archived: true })
       if (this.activeThreadId() === threadId) await this.closeThread()
       await this.refreshThreads()
+      await this.archived()?.load()
+      this.notify('会话已归档，可', 'success', {
+        holdMs: 3000,
+        actions: [
+          { label: '撤销', run: () => void this.#unarchiveThread(threadId) },
+          {
+            label: '筛选已归档会话',
+            prefix: '或',
+            run: () => this.openSettingsPage('conversation.archived'),
+          },
+        ],
+      })
     } catch (error) {
       this.error.set(`归档失败：${stringify(error)}`)
+    }
+  }
+
+  async #unarchiveThread(threadId: string): Promise<void> {
+    try {
+      await this.core.request('threads.setArchived', { threadId, archived: false })
+      await this.refreshThreads()
+      await this.archived()?.load()
+    } catch (error) {
+      logger.warn('conversation action failed', { action: 'unarchive', threadId, error: stringify(error) })
     }
   }
 
