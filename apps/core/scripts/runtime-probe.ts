@@ -7,12 +7,11 @@ import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { dataLayout, ompIsolationEnv } from '@poietica/runtime-layout'
 import { ARP_VERSION } from '@poietica/runtime-protocol'
 
-const bunExe = path.resolve('apps/core/dist/bun.exe')
-const runtimeJs = path.resolve('apps/core/dist/runtime.js')
+const exe = path.resolve('apps/core/dist/poietica.exe')
 const root = mkdtempSync(path.join(os.tmpdir(), 'poietica-runtime-'))
 const cwd = mkdtempSync(path.join(os.tmpdir(), 'poietica-runtime-cwd-'))
 const env = { ...process.env, ...ompIsolationEnv(os.homedir(), dataLayout(root)) }
-const child = spawn(bunExe, [runtimeJs, '--data-root', root], {
+const child = spawn(exe, ['runtime', '--data-root', root], {
   stdio: ['pipe', 'pipe', 'pipe'],
   env,
 })

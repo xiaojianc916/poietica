@@ -13,11 +13,9 @@ import { dataLayout } from '../data-layout'
 const HOME = 'C:\\Users\\a'
 const DATA_ROOT = 'C:\\Users\\a\\AppData\\Roaming\\Poietica'
 
-const BUN = 'C:\\Program Files\\Poietica\\resources\\core\\bun.exe'
-const ENTRY = 'C:\\Program Files\\Poietica\\resources\\core\\core.js'
+const EXE = 'C:\\Program Files\\Poietica\\resources\\core\\poietica.exe'
 const INPUT = {
-  bunExe: BUN,
-  coreEntry: ENTRY,
+  coreExe: EXE,
   dataRoot: DATA_ROOT,
   homeDir: HOME,
   logLevel: 'info' as const,
@@ -69,8 +67,8 @@ describe('buildCoreLaunch', () => {
 
   test('RL-5 隔离变量与启动参数', () => {
     const launch = buildCoreLaunch(INPUT)
-    expect(launch.command).toBe(BUN)
-    expect(launch.args).toEqual([ENTRY, 'serve', '--data-root', DATA_ROOT, '--log-level', 'info', '--strict'])
+    expect(launch.command).toBe(EXE)
+    expect(launch.args).toEqual(['serve', '--data-root', DATA_ROOT, '--log-level', 'info', '--strict'])
     expect(launch.cwd).toBe(`${DATA_ROOT}\\core\\cwd`)
     expect(launch.env.PI_CODING_AGENT_DIR).toBe(`${DATA_ROOT}\\omp\\agent`)
     expect(launch.env.XDG_DATA_HOME).toBe(`${DATA_ROOT}\\native-home`)
@@ -101,7 +99,6 @@ describe('buildCoreLaunch', () => {
 
   test('RL-5 非 strict 时不带 --strict', () => {
     expect(buildCoreLaunch({ ...INPUT, strict: false }).args).toEqual([
-      ENTRY,
       'serve',
       '--data-root',
       DATA_ROOT,

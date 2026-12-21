@@ -59,7 +59,7 @@
       "write": ["${dataDir}", "${homeDir}/AppData/Roaming/Poietica"]
     },
     "process": {
-      "execute": ["cmd.exe", "D:\\xiaojianc\\poietica\\apps\\core\\dist\\bun.exe"],
+      "execute": ["cmd.exe", "D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica.exe"],
       "env": ["APPDATA", "LOCALAPPDATA", "USERPROFILE", "TEMP", "TMP"]
     }
   },

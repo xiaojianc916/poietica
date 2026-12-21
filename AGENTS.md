@@ -19,7 +19,7 @@
 
 ## 项目结构
 
-- Windows 本地 AI agent 桌面应用。`apps/desktop` 为 nsh 原生客户端（TSX，原生能力在 `ext/poietica-native`），`apps/core` 的 Core 与 Runtime 两个入口（`core.js` / `runtime.js`）共享随包的一份 `bun.exe`，两者通过 stdio JSON-RPC 通信。
+- Windows 本地 AI agent 桌面应用。`apps/desktop` 为 nsh 原生客户端（TSX，原生能力在 `ext/poietica-native`），`apps/core` 由 Bun AOT 编译为单个可执行文件 `poietica.exe`（`serve` 模式为 Core，`runtime` 模式为 Runtime），两者通过 stdio JSON-RPC 通信。
 - Core 由 `core-kernel` 装配模块；功能以垂直切片放在 `features/<id>/src/`，子入口包括 `contract`、`core-api`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，`*.generated.ts` 由 `bun run assembly:core` / `assembly:contracts` 生成，不手改。
 - 引擎为 omp（`@oh-my-pi/*`），只经 `@poietica/runtime-protocol` 接入，唯一实现为 `packages/engine-omp`；omp 随包发布，数据位于 `%APPDATA%\Poietica\omp\`，与系统全局 omp 隔离。
 

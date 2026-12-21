@@ -41,7 +41,7 @@ const MAIN_BRANCH = 'main'
 const BUNDLE_DIR = 'apps/desktop/release'
 const CORE_DIST_DIR = 'apps/core/dist'
 const STAGE_DIR = 'dist-release'
-const CORE_REQUIRED_FILES = ['bun.exe', 'core.js', 'runtime.js', 'pi_natives.win32-x64.node'] as const
+const CORE_REQUIRED_FILES = ['poietica.exe', 'pi_natives.win32-x64.node'] as const
 /* 本脚本由 bun 跑起来，process.execPath 就是那个 bun —— 不指望 PATH 上恰好还有一个。 */
 const BUN = process.execPath
 /* Windows 自带的 bsdtar 支持按扩展名（-a）打 zip，不必额外装打包工具。 */

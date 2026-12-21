@@ -4,8 +4,8 @@ import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-// 与 apps/core/scripts/artifacts.ts 的必需清单保持一致：bun.exe + Core / Runtime 入口 + natives。
-const REQUIRED = ['bun.exe', 'core.js', 'runtime.js', 'pi_natives.win32-x64.node']
+// 与 apps/core/scripts/artifacts.ts 的必需清单保持一致：AOT 可执行文件 + natives。
+const REQUIRED = ['poietica.exe', 'pi_natives.win32-x64.node']
 const scripts = path.resolve(import.meta.dir, '../../../apps/core/scripts')
 
 async function verify(
@@ -58,12 +58,13 @@ async function verify(
 }
 
 describe('Core 发布产物的完整性契约', () => {
-  test('只有 core.js、自洽的 manifest：仍必须拒绝缺少 bun.exe、runtime.js 与 natives 的产物', async () => {
-    const result = await verify(['core.js'])
-    expect(result.code).toBe(1)
-    expect(result.output).toContain('bun.exe')
-    expect(result.output).toContain('runtime.js')
-    expect(result.output).toContain('pi_natives.win32-x64.node')
+  test('只有部分产物、自洽的 manifest：仍必须拒绝缺少的产物', async () => {
+    const noExe = await verify(['pi_natives.win32-x64.node'])
+    expect(noExe.code).toBe(1)
+    expect(noExe.output).toContain('poietica.exe')
+    const noNative = await verify(['poietica.exe'])
+    expect(noNative.code).toBe(1)
+    expect(noNative.output).toContain('pi_natives.win32-x64.node')
   })
 
   test('全部必需文件在场且哈希一致：通过完整性校验（不等于运行冒烟）', async () => {

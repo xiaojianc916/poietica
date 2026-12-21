@@ -1,7 +1,6 @@
 import path from 'node:path'
 
-const CORE_BUN = path.resolve(import.meta.dir, '../../apps/core/dist/bun.exe')
-const CORE_JS = path.resolve(import.meta.dir, '../../apps/core/dist/core.js')
+const CORE_EXE = path.resolve(import.meta.dir, '../../apps/core/dist/poietica.exe')
 const DATA_ROOT = path.join(process.env.APPDATA ?? '', 'Poietica')
 const WORKSPACE = path.resolve(Bun.argv[2] ?? path.join(import.meta.dir, '../..'))
 
@@ -12,7 +11,7 @@ interface Frame {
 }
 
 const child = Bun.spawn(
-  ['cmd.exe', '/d', '/c', 'call', CORE_BUN, CORE_JS, 'serve', '--data-root', DATA_ROOT, '--log-level', 'info'],
+  ['cmd.exe', '/d', '/c', 'call', CORE_EXE, 'serve', '--data-root', DATA_ROOT, '--log-level', 'info'],
   { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' },
 )
 

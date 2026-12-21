@@ -40,8 +40,7 @@ export const CORE_EXIT_CODES = {
 export const CORE_SHUTDOWN_BUDGET_MS = 8_000
 
 export interface CoreLaunchInput {
-  readonly bunExe: string
-  readonly coreEntry: string
+  readonly coreExe: string
   readonly dataRoot: string
   readonly homeDir: string
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error'
@@ -103,16 +102,8 @@ export function buildCoreLaunch(input: CoreLaunchInput): CoreLaunch {
   }
   Object.assign(env, ompIsolationEnv(input.homeDir, layout))
   return {
-    command: input.bunExe,
-    args: [
-      input.coreEntry,
-      'serve',
-      '--data-root',
-      layout.root,
-      '--log-level',
-      input.logLevel,
-      ...(input.strict ? ['--strict'] : []),
-    ],
+    command: input.coreExe,
+    args: ['serve', '--data-root', layout.root, '--log-level', input.logLevel, ...(input.strict ? ['--strict'] : [])],
     env,
     cwd: layout.coreCwd,
     mustExistDirs: [

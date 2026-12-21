@@ -10,12 +10,12 @@
 
 ## 偏差与裁决
 
-### 共享 Bun 运行时：Core 与 Runtime 改为 JS 入口（2026-12-21）
+### AOT 编译为单一可执行文件（2026-12-21）
 
-- **产物**：`apps/core/dist/` 由 `bun.exe`、`core.js`、`runtime.js`、`pi_natives.win32-x64.node` 与构建期文件资产组成；`core.js` / `runtime.js` 由 `Bun.build` 打包，不再各自编译为独立可执行文件，省去两份内嵌 Bun 运行时。
-- **启动**：Host 以 `bun.exe core.js serve` 拉起 Core，Core 通过 `runtime-manager` 以 `bun.exe runtime.js` 拉起 Runtime；`buildCoreLaunch` 的输入改为 `bunExe` 与 `coreEntry`。
-- **不变项**：三个进程拓扑、Core/Runtime 间的 ARP 与 Job Object 沙箱、omp 隔离环境与数据根均保持不变；`PI_COMPILED` 不再在 `Bun.build` 的 define 中声明，omp 子进程与维护模式按非编译入口方式通过同一 `bun.exe` 重新进入 JS 入口。
-- **打包**：build 将所有产物（含内容哈希命名的 `.zst` 资产）写入 `core-manifest.json`；发布脚本按 manifest 的 `sha256` 键复制整个 `core/` 目录。
+- **产物**：`apps/core/dist/` 只含 Bun AOT 可执行文件 `poietica.exe` 与 `pi_natives.win32-x64.node`；原先的共享 `bun.exe` + `core.js` / `runtime.js` JS 入口构建被替换。`apps/core/src/launcher.ts` 按参数分派 `serve`（Core）、`runtime`（Runtime）与 omp 子进程 / 维护模式。
+- **构建**：Bun 的 AOT 编译会对 TS 源码做类型检查，随包 omp 源码存在既有诊断（如重复 `devtools-protocol` 类型、未使用 `@ts-expect-error`），直接 AOT 编译 TS 入口失败；改为先用 `Bun.build` 打包成 JS（含 json-parse 文件资产与 legacy-pi 虚拟模块），再对 JS 包执行 `compile.aot`，开启 `aotAllowCodeFromDisk` 并把 `.zst` 等资产通过 `assets` 嵌入可执行文件。`PI_COMPILED=true` define 恢复，omp 的编译版自举路径返回自身可执行文件。
+- **启动**：Host 以 `poietica.exe serve` 拉起 Core，Core 通过 `runtime-manager` 以同一 `poietica.exe runtime` 拉起 Runtime；`buildCoreLaunch` 的输入恢复为 `coreExe`。三个进程、ARP 与 Job Object 沙箱保持不变。
+- **对比**：Core 目录产物 360.6 MiB → 365.2 MiB（+4.5 MiB）；冷启动到 `core.ready` 中位 1307 ms → 316 ms，Runtime 到 `runtime.hello` 中位 1092 ms → 166 ms。
 
 ### 右坞「文件」面板对齐 ZCode（2026-12-19）
 

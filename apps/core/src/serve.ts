@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createCoreKernel } from '@poietica/core-kernel'
 import type { PolicyPreset } from '@poietica/feature-policy/contract'
@@ -205,25 +204,18 @@ async function createRealEngine(
   if (process.env.POIETICA_RUNTIME_ARP !== '0') {
     const { ArpEngine } = await import('@poietica/runtime-manager')
     const sandbox = await resolveSandbox(logger)
-    const runtimeEntry = runtimeEntryPath()
     logger.info('connecting runtime worker', {
       event: 'core.engine.connecting',
-      runtimeEntry,
       sandbox: sandbox.level,
     })
     return ArpEngine.connect({
       launch: {
         command: process.execPath,
-        args: [runtimeEntry, '--data-root', layout.root, '--log-level', logLevel],
+        args: ['runtime', '--data-root', layout.root, '--log-level', logLevel],
       },
       logger: logger.child({ module: 'runtime' }),
       sandbox,
     })
   }
   throw new Error('POIETICA_RUNTIME_ARP=0 已移除：Core 必须连接独立的 runtime 进程')
-}
-
-function runtimeEntryPath(): string {
-  const bundled = path.join(import.meta.dir, 'runtime.js')
-  return existsSync(bundled) ? bundled : path.join(import.meta.dir, 'runtime-entry.ts')
 }

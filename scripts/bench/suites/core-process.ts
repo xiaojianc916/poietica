@@ -10,9 +10,7 @@ import { ARP_VERSION } from '@poietica/runtime-protocol'
 import type { BenchConfig, Scenario } from '../harness'
 
 const ROOT = path.resolve(import.meta.dir, '../../..')
-const CORE_BUN = path.join(ROOT, 'apps/core/dist/bun.exe')
-const CORE_JS = path.join(ROOT, 'apps/core/dist/core.js')
-const RUNTIME_JS = path.join(ROOT, 'apps/core/dist/runtime.js')
+const CORE_EXE = path.join(ROOT, 'apps/core/dist/poietica.exe')
 
 const DEFAULT_PREFS = {
   theme: 'system',
@@ -56,8 +54,7 @@ function prepareFixture(): ProcessFixture {
   const dataRoot = path.join(home, 'AppData', 'Roaming', 'Poietica')
   const layout = dataLayout(dataRoot)
   const launch = buildCoreLaunch({
-    bunExe: CORE_BUN,
-    coreEntry: CORE_JS,
+    coreExe: CORE_EXE,
     dataRoot,
     homeDir: home,
     logLevel: 'error',
@@ -188,8 +185,7 @@ async function stopCoreProcess(
 }
 
 function startCore(fixture: ProcessFixture): CoreProcess {
-  requireExecutable(CORE_BUN, 'Core Bun 运行时')
-  requireExecutable(CORE_JS, 'Core 入口')
+  requireExecutable(CORE_EXE, 'Core 可执行文件')
   const { child, transport, stderr } = spawnTransport(
     fixture.launch.command,
     fixture.launch.args,
@@ -240,10 +236,10 @@ function startCore(fixture: ProcessFixture): CoreProcess {
 }
 
 function startRuntime(fixture: ProcessFixture): RuntimeProcess {
-  requireExecutable(RUNTIME_JS, 'Runtime 入口')
+  requireExecutable(CORE_EXE, 'Core 可执行文件')
   const { child, transport, stderr } = spawnTransport(
-    CORE_BUN,
-    [RUNTIME_JS, '--data-root', fixture.layout.root, '--log-level', 'error'],
+    CORE_EXE,
+    ['runtime', '--data-root', fixture.layout.root, '--log-level', 'error'],
     fixture.layout.root,
     fixture.launch.env,
   )
@@ -452,7 +448,7 @@ export function coreProcessScenarios(config: BenchConfig): Scenario[] {
       suite: 'process',
       id: 'runtime-startup-hello',
       title: 'Runtime 启动到 hello 应答',
-      workload: '独立 runtime.js，空数据根',
+      workload: '独立 poietica.exe runtime 模式，空数据根',
       unit: '次启动',
       iterations: 1,
       warmup: 0,

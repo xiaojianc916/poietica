@@ -11,9 +11,8 @@ const env = { ...process.env }
 delete env.POIETICA_RUNTIME_ARP
 const root = mkdtempSync(path.join(os.tmpdir(), 'poietica-kill-'))
 const workspacePath = mkdtempSync(path.join(os.tmpdir(), 'poietica-kill-ws-'))
-const bunExe = path.resolve('apps/core/dist/bun.exe')
-const coreJs = path.resolve('apps/core/dist/core.js')
-const child = spawn(bunExe, [coreJs, 'serve', '--data-root', root, '--log-level', 'error'], {
+const exe = path.resolve('apps/core/dist/poietica.exe')
+const child = spawn(exe, ['serve', '--data-root', root, '--log-level', 'error'], {
   stdio: ['pipe', 'pipe', 'pipe'],
   env,
 })
@@ -54,10 +53,7 @@ try {
   const thread = jsonValue(await peer.request('threads.create', { workspaceId: workspace.id })) as { id: string }
   await peer.request('threads.open', { threadId: thread.id })
   const worker = (await listProcesses()).find(
-    (process) =>
-      (process.parentPid === child.pid &&
-        (process.commandLine.includes('runtime.js') || process.commandLine.includes('runtime-entry'))) ||
-      process.commandLine.includes(' runtime '),
+    (process) => process.parentPid === child.pid && process.commandLine.includes(' runtime '),
   )
   if (worker === undefined) throw new Error('找不到 runtime 子进程')
   await killTree(worker.pid)

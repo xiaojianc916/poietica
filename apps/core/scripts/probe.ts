@@ -10,8 +10,7 @@ import { buildCoreLaunch, type DataLayout, dataLayout } from '@poietica/runtime-
 
 const ROOT = path.resolve(import.meta.dir, '../../..')
 const DIST = path.join(ROOT, 'apps/core/dist-probe')
-const BUN_EXE = path.join(DIST, 'bun.exe')
-const CORE_JS = path.join(DIST, 'core.js')
+const EXE = path.join(DIST, 'poietica.exe')
 
 async function main(): Promise<void> {
   console.log('[probe] 1/5 构建探针版…')
@@ -20,7 +19,7 @@ async function main(): Promise<void> {
     stdio: ['ignore', 'inherit', 'inherit'],
   })
   if (build.exitCode !== 0) fail(`探针版构建失败（退出码 ${String(build.exitCode)}）`)
-  if (!(await Bun.file(CORE_JS).exists())) fail('构建没有产出 core.js')
+  if (!(await Bun.file(EXE).exists())) fail('构建没有产出 poietica.exe')
 
   const fakeHome = path.join(ROOT, '.probe-home')
   rmSync(fakeHome, { recursive: true, force: true })
@@ -44,7 +43,7 @@ async function main(): Promise<void> {
     console.log('[probe] 2/5 启动（假用户目录）…')
     const launch = envForCore(fakeHome, layout)
     const args = ['serve', '--data-root', dataRoot, '--log-level', 'debug', '--strict', '--probe-mock-model']
-    child = nodeSpawn(BUN_EXE, [CORE_JS, ...args], {
+    child = nodeSpawn(EXE, args, {
       cwd: layout.coreCwd,
       env: { ...launch, POIETICA_PROBE_BUILD: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -117,8 +116,7 @@ async function main(): Promise<void> {
 
 function envForCore(fakeHome: string, layout: DataLayout): Record<string, string> {
   const launch = buildCoreLaunch({
-    bunExe: BUN_EXE,
-    coreEntry: CORE_JS,
+    coreExe: EXE,
     dataRoot: layout.root,
     homeDir: fakeHome,
     logLevel: 'debug',

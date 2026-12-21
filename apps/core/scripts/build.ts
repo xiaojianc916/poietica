@@ -3,9 +3,10 @@ import path from 'node:path'
 import { CORE_ARTIFACTS, CORE_NATIVE_ARTIFACTS, CORE_OPTIONAL_NATIVE_ARTIFACTS } from './artifacts'
 
 /**
- * 打包 Core 与 Runtime 两个 JS 入口，并随包复制一份 bun.exe 作为共享运行时。
- * 打包方式与 omp 官方的 scripts/compile-binary.ts 保持一致（omp 知识 #16）：同样的 external、
- * define 常量与插件（都从 omp 包内导入，不自己重写），并写出插件生成的 .zst 文件资产。
+ * 将 Core 与 Runtime 两个模式打包成单个 AOT 可执行文件 poietica.exe。
+ * 打包插件与 define 来自 omp 包内（omp 知识 #16），与 omp 官方一致。
+ * AOT 编译会对 TS 入口做全量类型检查，随包的 omp 源码在类型检查下有既有诊断（devtools-protocol
+ * 版本重复等）会让构建失败；先由 Bun.build 打成 JS 包，再对 JS 包做 BUN AOT 编译。
  * 产物输出到 apps/core/dist/（探针版为 dist-probe/），不直接写进 apps/desktop：
  * 开发时 Host 直接从 dist 启动，打包时由发布脚本复制到应用目录的 core/。
  */
@@ -14,6 +15,7 @@ const ROOT = path.resolve(import.meta.dir, '../../..')
 const CORE_DIR = path.join(ROOT, 'apps/core')
 const probe = process.argv.includes('--probe')
 const outDir = path.join(CORE_DIR, probe ? 'dist-probe' : 'dist')
+const stageDir = path.join(outDir, '.aot-stage')
 const pkg = JSON.parse(readFileSync(path.join(CORE_DIR, 'package.json'), 'utf8')) as { version: string }
 const ompRoot = path.resolve(
   Bun.resolveSync('@oh-my-pi/pi-coding-agent', path.join(ROOT, 'packages/engine-omp/src')),
@@ -21,8 +23,7 @@ const ompRoot = path.resolve(
   '..',
 )
 const ompPkg = JSON.parse(readFileSync(path.join(ompRoot, 'package.json'), 'utf8')) as { version: string }
-
-const bunExe = path.join(outDir, 'bun.exe')
+const exe = path.join(outDir, 'poietica.exe')
 
 function createLegacyPiEmptyRegistryPlugin(): unknown {
   return {
@@ -68,39 +69,61 @@ async function docsPayload(mod: { buildDocsIndexPayload: () => Promise<{ payload
   }
 }
 
+function fail(message: string, logs: readonly unknown[] = []): never {
+  console.error(message)
+  for (const log of logs) console.error(String(log))
+  process.exit(1)
+}
+
 rmSync(outDir, { recursive: true, force: true })
-mkdirSync(outDir, { recursive: true })
+mkdirSync(stageDir, { recursive: true })
 
 const { plugins, docs } = await ompBuildPlugins()
 
-async function bundle(entrypoint: string, entryName: string, defineProbe: boolean): Promise<void> {
-  const result = await Bun.build({
-    entrypoints: [entrypoint],
-    root: ROOT,
-    outdir: outDir,
-    naming: { entry: entryName, chunk: 'chunks/[name]-[hash].[ext]', asset: '[name]-[hash].[ext]' },
-    target: 'bun',
-    format: 'esm',
-    minify: { identifiers: false, keepNames: true },
-    external: ['fastembed', 'onnxruntime-node'],
-    define: {
-      'process.env.POIETICA_BUILD_VERSION': JSON.stringify(pkg.version),
-      'process.env.PI_DOCS_EMBED': JSON.stringify(docs),
-      'process.env.POIETICA_PROBE_BUILD': JSON.stringify(defineProbe ? '1' : '0'),
-      'process.env.POIETICA_OMP_VERSION': JSON.stringify(ompPkg.version),
-    },
-    plugins: plugins as never,
-    throw: false,
-  })
-  if (!result.success) {
-    for (const log of result.logs) console.error(String(log))
-    process.exit(1)
-  }
-}
+const staged = await Bun.build({
+  entrypoints: [path.join(CORE_DIR, 'src/launcher.ts')],
+  root: ROOT,
+  outdir: stageDir,
+  naming: { entry: 'bundle.js', chunk: 'chunks/[name]-[hash].[ext]', asset: '[name]-[hash].[ext]' },
+  target: 'bun',
+  format: 'esm',
+  minify: { identifiers: false, keepNames: true },
+  external: ['fastembed', 'onnxruntime-node'],
+  define: {
+    'process.env.PI_COMPILED': JSON.stringify('true'),
+    'process.env.POIETICA_BUILD_VERSION': JSON.stringify(pkg.version),
+    'process.env.PI_DOCS_EMBED': JSON.stringify(docs),
+    'process.env.POIETICA_PROBE_BUILD': JSON.stringify(probe ? '1' : '0'),
+    'process.env.POIETICA_OMP_VERSION': JSON.stringify(ompPkg.version),
+  },
+  plugins: plugins as never,
+  throw: false,
+})
+if (!staged.success) fail('[build] JS 打包失败', staged.logs)
 
-copyFileSync(process.execPath, bunExe)
-await bundle(path.join(CORE_DIR, 'src/main.ts'), 'core.js', probe)
-await bundle(path.join(CORE_DIR, 'src/runtime-entry.ts'), 'runtime.js', probe)
+const assets = readdirSync(stageDir)
+  .filter((name) => name !== 'bundle.js')
+  .map((name) => path.join(stageDir, name))
+
+const compiled = await Bun.build({
+  entrypoints: [path.join(stageDir, 'bundle.js')],
+  root: ROOT,
+  compile: {
+    target: 'bun-windows-x64-baseline',
+    outfile: exe,
+    aot: true,
+    aotAllowCodeFromDisk: true,
+    autoloadDotenv: false,
+    autoloadBunfig: false,
+    autoloadTsconfig: false,
+    autoloadPackageJson: false,
+    assets,
+  },
+  throw: false,
+})
+if (!compiled.success) fail('[build] AOT 编译失败', compiled.logs)
+
+rmSync(stageDir, { recursive: true, force: true })
 
 const nativesCandidate = path.join(ROOT, 'node_modules/.bun')
 const nativesVersion = (() => {
