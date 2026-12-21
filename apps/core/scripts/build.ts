@@ -113,6 +113,8 @@ const compiled = await Bun.build({
     outfile: exe,
     aot: true,
     aotAllowCodeFromDisk: true,
+    // 不内嵌函数源码：fn.toString() 返回 [native code]，可执行文件约小 33 MiB
+    functionSource: false,
     autoloadDotenv: false,
     autoloadBunfig: false,
     autoloadTsconfig: false,

@@ -17,6 +17,13 @@
 - **启动**：Host 以 `poietica.exe serve` 拉起 Core，Core 通过 `runtime-manager` 以同一 `poietica.exe runtime` 拉起 Runtime；`buildCoreLaunch` 的输入恢复为 `coreExe`。三个进程、ARP 与 Job Object 沙箱保持不变。
 - **对比**：Core 目录产物 360.6 MiB → 365.2 MiB（+4.5 MiB）；冷启动到 `core.ready` 中位 1307 ms → 316 ms，Runtime 到 `runtime.hello` 中位 1092 ms → 166 ms。
 
+### AOT 关闭函数源码嵌入（2026-12-21）
+
+- **改动**：`apps/core/scripts/build.ts` 的 AOT 编译加 `functionSource: false`，`fn.toString()` 返回 `[native code]`；模块解析、`aotAllowCodeFromDisk` 与产物清单不变。
+- **体积**：`poietica.exe` 208,015,360 → 173,707,264 字节（198.4 → 165.7 MiB，-32.7 MiB / -15.8%）；安装目录 447 → 414 MiB（-7.3%）。
+- **未采用**：第一阶段 JS minify 对 AOT 机器码无正收益（空白/语法压缩 165.8 MiB，标识符压缩 171.4 MiB）；`trim: true` 仅省约 0.1 MiB 且会移除动态插件不可见的 Bun/Node API；`aotAllowCodeFromDisk: false` 仅省约 0.13 MiB 且会禁止插件与运行时动态加载；`obfuscate` 只省约 2.4 MiB 但丢失函数名与源码位置；`pi_natives.win32-x64.node` 166.8 MiB 的裁剪需 fork 上游原生 crate 并同步修改 omp 能力，未在本次采用。
+- **验证**：`core:build`、`core:verify-dist`、`core:probe`、`core:runtime-probe`、`core:kill-probe` 通过。
+
 ### 右坞「文件」面板对齐 ZCode（2026-12-19）
 
 - **单格文件管理**：右坞「文件」合并为树与预览同格分栏，复刻 ZCode `FileManagerPane`：顶栏 40 高含 40 宽 Folders 开关、12 高分隔线、面包屑（根与父级 `cp-ink-subtle`、分隔 `placeholder`、当前文件 `FileTypeMark` 14 + `foreground`）与打开分段按钮；目录栏默认 192 宽（160 最小、面板 60% 上限、8 宽拖拽热区、双击或开关 220ms 收起），预览栏默认无文件时显示“从目录中选择一个文件”。移除 `files.viewer` 坞格与按文件坞标签；`openFilePreview` / `openTurnDiff` 改为打开 `files` 坞格，活动文件变化时自动展开并定位目录。
