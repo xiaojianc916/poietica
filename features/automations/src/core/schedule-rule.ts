@@ -22,6 +22,44 @@ const SEARCH_WEEKS = 5_220
 const SEARCH_MONTHS = 1_200
 const SEARCH_YEARS = 400
 
+// AOT 下全局 Date 因 vm.createContext(globalThis) 逃逸成为未知值，用整数历法运算替代循环内的 Date 查找。
+const MS_PER_DAY = 86_400_000
+
+function normalizeYear(year: number): number {
+  return year >= 0 && year <= 99 ? year + 1900 : year
+}
+
+function daysFromCivil(year: number, month: number, day: number): number {
+  const y = month <= 2 ? year - 1 : year
+  const era = Math.floor(y / 400)
+  const yoe = y - era * 400
+  const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+}
+
+function civilFromDays(days: number): { year: number; month: number; day: number } {
+  const z = days + 719468
+  const era = Math.floor(z / 146097)
+  const doe = z - era * 146097
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365)
+  const year = yoe + era * 400
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100))
+  const mp = Math.floor((5 * doy + 2) / 153)
+  const day = doy - Math.floor((153 * mp + 2) / 5) + 1
+  const month = mp + (mp < 10 ? 3 : -9)
+  return { year: year + (month <= 2 ? 1 : 0), month, day }
+}
+
+function utcMs(year: number, month: number, day: number, hour: number, minute: number): number {
+  return daysFromCivil(normalizeYear(year), month, day) * MS_PER_DAY + hour * 3_600_000 + minute * 60_000
+}
+
+function weekdayOf(year: number, month: number, day: number): number {
+  const dow = (((daysFromCivil(normalizeYear(year), month, day) + 4) % 7) + 7) % 7
+  return dow === 0 ? 7 : dow
+}
+
 function wallOf(at: number, timeZone: string): WallTime {
   const parts = new Intl.DateTimeFormat('en-US', { ...FIELDS, timeZone }).formatToParts(at)
   const num = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)?.value ?? 0)
@@ -30,35 +68,35 @@ function wallOf(at: number, timeZone: string): WallTime {
 
 function offsetOf(epoch: number, timeZone: string): number {
   const wall = wallOf(epoch, timeZone)
-  return Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute) - epoch
+  return utcMs(wall.year, wall.month, wall.day, wall.hour, wall.minute) - epoch
 }
 
 function epochOfWall(wall: WallTime, timeZone: string): number {
-  const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute)
+  const asUtc = utcMs(wall.year, wall.month, wall.day, wall.hour, wall.minute)
   const first = asUtc - offsetOf(asUtc, timeZone)
   const second = asUtc - offsetOf(first, timeZone)
   return second === first ? first : second
 }
 
-const utcDate = (year: number, month: number, day: number): Date => new Date(Date.UTC(year, month - 1, day))
-
 function addDays(wall: WallTime, days: number): WallTime {
-  const date = utcDate(wall.year, wall.month, wall.day + days)
-  return { ...wall, year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() }
+  const date = civilFromDays(daysFromCivil(normalizeYear(wall.year), wall.month, wall.day) + days)
+  return { ...wall, year: date.year, month: date.month, day: date.day }
 }
 
 function monthFirst(year: number, month: number, offset: number): { year: number; month: number } {
-  const date = new Date(Date.UTC(year, month - 1 + offset, 1))
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 }
+  const total = year * 12 + (month - 1) + offset
+  const targetYear = Math.floor(total / 12)
+  return { year: targetYear, month: total - targetYear * 12 + 1 }
 }
 
 function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const y = normalizeYear(year)
+  if (month === 2) return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28
+  return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31
 }
 
 function isoWeekday(wall: WallTime): number {
-  const dow = utcDate(wall.year, wall.month, wall.day).getUTCDay()
-  return dow === 0 ? 7 : dow
+  return weekdayOf(wall.year, wall.month, wall.day)
 }
 
 function mondayOf(wall: WallTime): WallTime {
@@ -66,8 +104,7 @@ function mondayOf(wall: WallTime): WallTime {
 }
 
 function firstWeekdayOfMonth(year: number, month: number, weekday: number): number {
-  const first = utcDate(year, month, 1)
-  const firstIso = first.getUTCDay() === 0 ? 7 : first.getUTCDay()
+  const firstIso = weekdayOf(year, month, 1)
   return 1 + ((weekday - firstIso + 7) % 7)
 }
 

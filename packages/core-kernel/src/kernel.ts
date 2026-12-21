@@ -270,14 +270,14 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   }
 
   const noteSlowReadyHook = (moduleId: string, started: number): void => {
-    const durationMs = Date.now() - started
+    const durationMs = opts.clock.now() - started
     if (durationMs >= 500) log.info('onReady hook slow', { event: 'core.on_ready.slow', module: moduleId, durationMs })
   }
 
   async function runReadyHooks(): Promise<void> {
     for (const h of readyHooks) {
       if (aborted()) return
-      const started = Date.now()
+      const started = opts.clock.now()
       try {
         await h.fn()
       } catch (e) {
