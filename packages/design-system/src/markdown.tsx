@@ -1,5 +1,5 @@
-import { Scroll, Text, token, View } from 'nsh'
-import { TextView, type TextViewCodeBlock, type TextViewProps } from 'nsh/base'
+import { effect, Image, Scroll, signal, Text, token, View } from 'nsh'
+import { TextView, type TextViewCodeBlock, type TextViewImage, type TextViewProps } from 'nsh/base'
 import { copyFeedback } from './copy-feedback'
 import { Icon } from './icon'
 import { Pressable } from './pressable'
@@ -11,6 +11,8 @@ const PROSE_FLOW_HEADING = 13.72
 const PROSE_LINE_TIGHT = 1.25
 const PROSE_TABLE_SIZE = 13
 const CODE_BLOCK_MAX = 512
+const PREVIEW_MAX_WIDTH_RATIO = 0.5
+const PREVIEW_MAX_HEIGHT = 360
 
 export interface MarkdownProseProps {
   readonly markdown: string
@@ -31,8 +33,9 @@ export function MarkdownProse(props: MarkdownProseProps) {
       selectable={props.selectable === true}
       options={props.streaming === true ? STREAMING_OPTIONS : STATIC_OPTIONS}
       renderCodeBlock={renderMarkdownCodeBlock}
+      renderImage={props.onImagePress === undefined ? undefined : renderMarkdownPreviewImage}
       onImagePress={props.onImagePress}
-      styles={markdownProseStyles(props.onImagePress !== undefined)}
+      styles={markdownProseStyles()}
     />
   )
 }
@@ -41,7 +44,72 @@ function renderMarkdownCodeBlock(code: TextViewCodeBlock) {
   return <MarkdownCodeBlock code={code} />
 }
 
-export function markdownProseStyles(imagePreview = false) {
+function renderMarkdownPreviewImage(image: TextViewImage) {
+  return <MarkdownPreviewImage image={image} />
+}
+
+function MarkdownPreviewImage(props: { readonly image: TextViewImage }) {
+  const available = signal(0)
+  const natural = signal<{ readonly width: number; readonly height: number } | null>(null)
+  const failed = signal(false)
+
+  effect(() => {
+    const src = props.image.src
+    let active = true
+    failed.set(false)
+    void Image.getSize(src).then(
+      (size) => {
+        if (!active) return
+        natural.set({ width: size.width, height: size.height })
+      },
+      () => {
+        if (active) failed.set(true)
+      },
+    )
+    return () => {
+      active = false
+    }
+  })
+
+  const imageSize = (): { readonly width: number; readonly height: number } | null => {
+    const size = natural()
+    const width = available()
+    if (size === null || size.width <= 0 || size.height <= 0 || width <= 0) return null
+    const scale = Math.min(1, (width * PREVIEW_MAX_WIDTH_RATIO) / size.width, PREVIEW_MAX_HEIGHT / size.height)
+    return { width: Math.round(size.width * scale), height: Math.round(size.height * scale) }
+  }
+
+  return (
+    <View
+      style={{ width: '100%', alignItems: 'flex-start' }}
+      onLayout={(event) => available.set(event.bounds.size.width)}
+    >
+      {failed() ? (
+        <Text style={{ fontSize: PROSE_SIZE, lineHeight: PROSE_LINE_HEIGHT, color: token('cp-timeline-quiet-text') }}>
+          {props.image.alt ?? ''}
+        </Text>
+      ) : imageSize() === null ? null : (
+        <Image
+          src={props.image.src}
+          accessibilityLabel={props.image.alt ?? '图片'}
+          onError={() => failed.set(true)}
+          style={{
+            width: imageSize()?.width ?? 0,
+            height: imageSize()?.height ?? 0,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+            outlineWidth: 1,
+            outlineColor: token('cp-hairline'),
+            outlineOffset: -1,
+            backgroundColor: token('cp-timeline-output-surface'),
+          }}
+        />
+      )}
+    </View>
+  )
+}
+
+export function markdownProseStyles() {
   return {
     root: {
       fontSize: PROSE_SIZE,
@@ -200,16 +268,6 @@ export function markdownProseStyles(imagePreview = false) {
     image: {
       borderRadius: token('radius-md'),
       borderCurve: 'continuous' as const,
-      ...(imagePreview
-        ? {
-            maxWidth: '50%' as const,
-            maxHeight: 360,
-            outlineWidth: 1,
-            outlineColor: token('cp-hairline'),
-            outlineOffset: -1,
-            backgroundColor: token('cp-timeline-output-surface'),
-          }
-        : {}),
     },
   }
 }
