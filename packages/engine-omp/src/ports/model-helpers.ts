@@ -70,3 +70,53 @@ export function nextEnabledPatterns(
   const base = patterns.length === 0 ? available.filter((item) => item !== alias) : patterns
   return base.filter((item) => item !== alias)
 }
+
+const THINKING_SUFFIX_PATTERN = /:(?:minimal|low|medium|high|xhigh|max|off|auto)$/
+
+export function splitThinkingSuffixes(id: string): { readonly base: string; readonly levels: readonly string[] } {
+  const levels: string[] = []
+  let base = id
+  for (;;) {
+    const match = THINKING_SUFFIX_PATTERN.exec(base)
+    if (match === null) break
+    levels.unshift(match[0].slice(1))
+    base = base.slice(0, match.index)
+  }
+  return { base, levels }
+}
+
+export function canonicalModelRef<T extends { readonly provider: string; readonly id: string; readonly name?: string }>(
+  ref: { readonly provider: string; readonly id: string },
+  models: readonly T[],
+): { readonly provider: string; readonly id: string } {
+  const { base, levels } = splitThinkingSuffixes(ref.id)
+  if (levels.length === 0) return ref
+  const baseModel = models.find((model) => model.provider === ref.provider && model.id === base)
+  if (baseModel === undefined) return ref
+  const literal = models.find((model) => model.provider === ref.provider && model.id === ref.id)
+  if (levels.length > 1 || literal === undefined || literal.name === undefined || literal.name === ref.id) {
+    return { provider: ref.provider, id: base }
+  }
+  return ref
+}
+
+export function canonicalModels<T extends { readonly provider: string; readonly id: string; readonly name?: string }>(
+  models: readonly T[],
+): T[] {
+  const canonical = new Map<string, T>()
+  for (const model of models) {
+    const ref = canonicalModelRef(model, models)
+    const key = `${ref.provider}/${ref.id}`
+    if (ref.id === model.id && !canonical.has(key)) canonical.set(key, model)
+  }
+  const seen = new Set<string>()
+  const result: T[] = []
+  for (const model of models) {
+    const ref = canonicalModelRef(model, models)
+    const key = `${ref.provider}/${ref.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(canonical.get(key) ?? (ref.id === model.id ? model : ({ ...model, id: ref.id } as T)))
+  }
+  return result
+}

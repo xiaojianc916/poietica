@@ -12,6 +12,7 @@ import {
   View,
 } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
+import { modelChoiceGroups, modelDisplayLabel } from './model-groups'
 
 const PANEL = 224
 const PANEL_PAD = 12
@@ -181,6 +182,7 @@ function ModelBody(props: {
           level={props.level() as SessionConfigControl}
           band={props.band() ?? (props.level() as SessionConfigControl).current}
           name={props.name()}
+          modelValue={props.model()?.current}
           hasModel={props.model() !== undefined}
           switching={switching}
           onOpenModel={() => switchPane('model')}
@@ -195,11 +197,13 @@ function BandPane(props: {
   readonly level: SessionConfigControl
   readonly band: string
   readonly name: string | undefined
+  readonly modelValue: string | undefined
   readonly hasModel: boolean
   readonly switching: () => boolean
   readonly onOpenModel: () => void
   readonly onSelect: (controlId: string, value: string) => void
 }) {
+  const subtitle = () => (props.name === undefined ? undefined : modelDisplayLabel(props.modelValue ?? '', props.name))
   return (
     <View style={{ width: '100%', paddingTop: 4, paddingHorizontal: 4, paddingBottom: 8, gap: 12 }}>
       <Pressable
@@ -224,8 +228,8 @@ function BandPane(props: {
           </Text>
           {props.hasModel ? <Icon name="ChevronRight" color={token('cp-model-quiet-ink')} size={14} /> : null}
         </View>
-        {props.name === undefined ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 15, color: token('cp-model-name-ink') }}>{props.name}</Text>
+        {subtitle() === undefined ? null : (
+          <Text style={{ fontSize: 12, lineHeight: 15, color: token('cp-model-name-ink') }}>{subtitle()}</Text>
         )}
       </Pressable>
 
@@ -351,28 +355,51 @@ function ModelPane(props: {
   readonly switching: () => boolean
   readonly onSelect: (controlId: string, value: string) => void
 }) {
+  const groups = () => modelChoiceGroups(props.model.choices)
   return (
     <View style={{ width: '100%', paddingVertical: 6 }}>
       {/* 面板切换期间禁滚禁悬停：高度动画进行中 Scroll 边界与 hover 态在重算，会与动画叠加成抖动。 */}
       <Scroll testID="composer-model-list" scrollable={!props.switching()} style={{ maxHeight: 290 }}>
-        <Each of={props.model.choices} key={(choice) => choice.value}>
-          {(choice) => (
-            <AppMenuItem
-              testID={`model-option-${choice().value}`}
-              hoverStyle={props.switching() ? {} : undefined}
-              style={{ borderRadius: token('radius-lg') }}
-              onSelect={() => {
-                if (choice().value !== props.model.current) props.onSelect(props.model.id, choice().value)
-              }}
-            >
-              <Text
-                style={{ flexShrink: 1, fontSize: 14, lineHeight: 19, numberOfLines: 1, color: token('foreground') }}
-              >
-                {choice().label}
-              </Text>
-              <View style={{ flex: 1 }} />
-              {choice().value === props.model.current ? <Icon name="Check" color={token('foreground')} /> : null}
-            </AppMenuItem>
+        <Each of={groups()} key={(group) => group.key}>
+          {(group) => (
+            <View>
+              <If when={groups().length > 1}>
+                <View
+                  testID={`composer-model-group-${group().key}`}
+                  style={{ paddingHorizontal: 8, paddingTop: 4, paddingBottom: 2 }}
+                >
+                  <Text style={{ fontSize: 11, lineHeight: 15, fontWeight: '600', color: token('muted-foreground') }}>
+                    {group().label}
+                  </Text>
+                </View>
+              </If>
+              <Each of={group().choices} key={(choice) => choice.value}>
+                {(choice) => (
+                  <AppMenuItem
+                    testID={`model-option-${choice().value}`}
+                    hoverStyle={props.switching() ? {} : undefined}
+                    style={{ borderRadius: token('radius-lg') }}
+                    onSelect={() => {
+                      if (choice().value !== props.model.current) props.onSelect(props.model.id, choice().value)
+                    }}
+                  >
+                    <Text
+                      style={{
+                        flexShrink: 1,
+                        fontSize: 14,
+                        lineHeight: 19,
+                        numberOfLines: 1,
+                        color: token('foreground'),
+                      }}
+                    >
+                      {choice().label}
+                    </Text>
+                    <View style={{ flex: 1 }} />
+                    {choice().value === props.model.current ? <Icon name="Check" color={token('foreground')} /> : null}
+                  </AppMenuItem>
+                )}
+              </Each>
+            </View>
           )}
         </Each>
       </Scroll>

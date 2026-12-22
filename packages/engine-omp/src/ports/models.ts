@@ -20,11 +20,14 @@ import { THINKING_ORDER } from './draft-controls'
 import { loginAuthText, loginProgressText, loginPromptText } from './login-text'
 import {
   aliasOf,
+  canonicalModelRef,
+  canonicalModels,
   ENABLED_MODELS_PATH,
   enabledMatcher,
   nextEnabledPatterns,
   type OmpModelLike,
   type RegistryPort,
+  splitThinkingSuffixes,
   stringArrayOf,
 } from './model-helpers'
 import type { CustomProvidersFile } from './models-file'
@@ -33,6 +36,7 @@ import { flushOf, modelRoleOf, setModelRoleOf, settingsInstanceOf } from './sett
 
 const DEFAULT_ROLE_KEY = 'default'
 const DEFAULT_THINKING_PATH = 'defaultThinkingLevel'
+const MAGPIE_PROVIDER = 'magpie'
 
 export interface ModelsPortDeps {
   readonly registry: RegistryPort
@@ -135,7 +139,7 @@ export class OmpModelsPort implements ModelsPort {
   async models(): Promise<z.infer<typeof ModelInfo>[]> {
     try {
       const matcher = enabledMatcher(stringArrayOf(readSetting(this.d.root, ENABLED_MODELS_PATH)))
-      return this.d.registry.all().map((model) => ({
+      return canonicalModels(this.d.registry.all()).map((model) => ({
         provider: model.provider,
         id: model.id,
         name: model.name ?? model.id,
@@ -305,9 +309,20 @@ export class OmpModelsPort implements ModelsPort {
       if (typeof thinking === 'string' && !THINKING_ORDER.includes(thinking)) {
         throw new AppError(SystemErrorCode.invalidParams, `omp 不认这个思考档位：${thinking}`)
       }
+      const all = this.d.registry.all()
+      const canonical = canonicalModelRef(ref, all)
+      if (canonical.provider === MAGPIE_PROVIDER) {
+        const read = thinking === undefined ? this.#readDefault().explicit : thinking
+        setModelRoleOf(this.d.root, DEFAULT_ROLE_KEY, aliasOf(canonical))
+        if (read === null) unsetGlobalSetting(this.d.root, DEFAULT_THINKING_PATH)
+        else if (read !== undefined && read !== 'inherit') writeGlobalSetting(this.d.root, DEFAULT_THINKING_PATH, read)
+        await this.#flush()
+        this.#defaults.fire()
+        return
+      }
       const kept = thinking === undefined ? this.#readDefault().explicit : (thinking ?? undefined)
       const suffix = kept === undefined || kept === 'inherit' ? '' : `:${kept}`
-      setModelRoleOf(this.d.root, DEFAULT_ROLE_KEY, `${aliasOf(ref)}${suffix}`)
+      setModelRoleOf(this.d.root, DEFAULT_ROLE_KEY, `${aliasOf(canonical)}${suffix}`)
       await this.#flush()
       this.#defaults.fire()
     } catch (error) {
@@ -326,9 +341,10 @@ export class OmpModelsPort implements ModelsPort {
           description: info.description,
           section: info.section,
           selector: selector === undefined || selector === '' ? null : selector,
-          candidates: this.d.roles
-            .candidates(role)
-            .map((model) => ({ selector: aliasOf(model), label: model.name ?? model.id })),
+          candidates: canonicalModels(this.d.roles.candidates(role)).map((model) => ({
+            selector: aliasOf(model),
+            label: model.name ?? model.id,
+          })),
           fallback: roleFallbackOf(
             role,
             (other) => (modelRoleOf(this.d.root, other) ?? '') !== '',
@@ -420,16 +436,21 @@ export class OmpModelsPort implements ModelsPort {
     if (selector === undefined || selector === '') return { model: null, explicit: undefined }
     const settings = settingsInstanceOf(this.d.root)
     const all = this.d.registry.all()
-    const explicit = extractExplicitThinkingSelector(selector, settings, {
-      isLiteralModelId: (provider, id) =>
-        all.some((model) => model.id === id && (provider === undefined || model.provider === provider)),
-    })
-    const resolved = resolveModelRoleValue(selector, all as never, { settings })
+    const magpie = magpieSelectorOf(selector, all)
+    const lookup = magpie === null ? selector : magpie.selector
+    const explicit =
+      magpie === null
+        ? extractExplicitThinkingSelector(lookup, settings, {
+            isLiteralModelId: (provider, id) =>
+              all.some((model) => model.id === id && (provider === undefined || model.provider === provider)),
+          })
+        : magpie.level
+    const resolved = resolveModelRoleValue(lookup, all as never, { settings })
     return {
       model:
         resolved.model === undefined
-          ? literalRefOf(selector, explicit)
-          : { provider: resolved.model.provider, id: resolved.model.id },
+          ? literalRefOf(lookup, explicit)
+          : canonicalModelRef({ provider: resolved.model.provider, id: resolved.model.id }, all),
       explicit,
     }
   }
@@ -442,6 +463,18 @@ export class OmpModelsPort implements ModelsPort {
     this.#change.dispose()
     this.#defaults.dispose()
   }
+}
+
+function magpieSelectorOf(
+  selector: string,
+  models: readonly OmpModelLike[],
+): { readonly selector: string; readonly level: string | undefined } | null {
+  const slash = selector.indexOf('/')
+  if (slash <= 0 || selector.slice(0, slash) !== MAGPIE_PROVIDER) return null
+  const { base, levels } = splitThinkingSuffixes(selector.slice(slash + 1))
+  if (levels.length === 0) return null
+  if (!models.some((model) => model.provider === MAGPIE_PROVIDER && model.id === base)) return null
+  return { selector: `${MAGPIE_PROVIDER}/${base}`, level: levels[levels.length - 1] }
 }
 
 function splitAlias(alias: string): ModelRef {

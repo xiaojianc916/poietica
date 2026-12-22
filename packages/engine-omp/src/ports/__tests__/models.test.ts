@@ -34,6 +34,24 @@ const MODELS: readonly OmpModel[] = [
   { provider: 'openai', id: 'gpt-5', name: 'GPT-5', reasoning: true, contextWindow: 400000, input: ['text'] },
 ]
 
+const MAGPIE_MODELS: readonly OmpModel[] = [
+  {
+    provider: 'magpie',
+    id: 'workbuddy/deepseek-v4.1-flash:max:max:max',
+    name: 'workbuddy/deepseek-v4.1-flash:max:max:max',
+    input: ['text'],
+  },
+  {
+    provider: 'magpie',
+    id: 'workbuddy/deepseek-v4.1-flash',
+    name: 'DeepSeek V4.1 Flash · WorkBuddy',
+    reasoning: true,
+    contextWindow: 1000000,
+    input: ['text', 'image'],
+    thinking: { efforts: ['low', 'high', 'max'] },
+  },
+]
+
 interface Harness {
   readonly port: OmpModelsPort
   readonly settings: Settings
@@ -76,7 +94,7 @@ class Ledger {
   }
 }
 
-function makePort(): Harness {
+function makePort(models: readonly OmpModel[] = MODELS): Harness {
   const dir = tempDir()
   const settings = Settings.isolated()
   const credentials = new Ledger()
@@ -100,9 +118,9 @@ function makePort(): Harness {
   }
   const port = new OmpModelsPort({
     registry: {
-      all: () => MODELS,
-      available: () => MODELS,
-      find: (provider, id) => MODELS.find((model) => model.provider === provider && model.id === id),
+      all: () => models,
+      available: () => models,
+      find: (provider, id) => models.find((model) => model.provider === provider && model.id === id),
       hasConfiguredAuth: (model) => authorized.has(model.provider),
       hydrateCredentialScopedModelCaches: () => Promise.resolve(),
       refreshInBackground: () => undefined,
@@ -149,7 +167,7 @@ function makePort(): Harness {
         return { type: 'oauth', email: `${code}@example.com` }
       },
     },
-    roles: ompRolesOf(settings, { getAvailable: () => MODELS }),
+    roles: ompRolesOf(settings, { getAvailable: () => models }),
     credentials: {
       has: (provider) => credentials.has(provider),
       list: (provider) => credentials.list(provider),
@@ -516,3 +534,31 @@ function readRole(settings: Settings): unknown {
   const value = settings.getGlobalSettings().modelRoles
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>).default : undefined
 }
+
+describe('magpie 模型适配', () => {
+  test('模型列表与默认选择清理 omp 思考后缀，写入默认模型时不把档位拼进 magpie 选择器', async () => {
+    const harness = makePort(MAGPIE_MODELS)
+    expect(await harness.port.models()).toEqual([
+      {
+        provider: 'magpie',
+        id: 'workbuddy/deepseek-v4.1-flash',
+        name: 'DeepSeek V4.1 Flash · WorkBuddy',
+        enabled: true,
+        contextWindow: 1000000,
+        reasoning: true,
+        vision: true,
+      },
+    ])
+    setSetting(harness.settings, 'modelRoles', { default: 'magpie/workbuddy/deepseek-v4.1-flash:max:max:max' })
+    expect(await harness.port.defaultSelection()).toEqual({
+      model: { provider: 'magpie', id: 'workbuddy/deepseek-v4.1-flash' },
+      thinking: 'max',
+    })
+    await harness.port.setDefaultModel({ provider: 'magpie', id: 'workbuddy/deepseek-v4.1-flash:max:max:max' }, 'max')
+    expect(readRole(harness.settings)).toBe('magpie/workbuddy/deepseek-v4.1-flash')
+    expect(harness.settings.getGlobalSettings().defaultThinkingLevel).toBe('max')
+    await harness.port.setDefaultModel({ provider: 'magpie', id: 'workbuddy/deepseek-v4.1-flash' })
+    expect(readRole(harness.settings)).toBe('magpie/workbuddy/deepseek-v4.1-flash')
+    expect(harness.settings.getGlobalSettings().defaultThinkingLevel).toBe('max')
+  })
+})

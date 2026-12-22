@@ -27,6 +27,7 @@ import { lastTurnOrdinal, type OmpMessage, projectHistoryPage } from '../project
 import { LiveProjector } from '../projector/live'
 import type { MediaRef } from '../projector/media'
 import { retryEndOf, retryStartOf } from '../projector/retry'
+import { canonicalModelRef, canonicalModels } from '../ports/model-helpers'
 import { SubagentLedger } from '../projector/subagents'
 import { TodoMirror } from '../projector/todos'
 import type { SettingsScope } from '../settings-access'
@@ -317,7 +318,9 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
       grantTool: (tool) => grantToolForSession(input.settings, tool),
       liveModel: () => {
         const current = session.model
-        return current === undefined ? null : { provider: current.provider, id: current.id }
+        if (current === undefined || current === null) return null
+        const canonical = canonicalModelRef(current, canonicalModels(session.getAvailableModels?.() ?? []))
+        return { provider: current.provider, id: canonical.id }
       },
       liveThinking: () => session.thinkingLevel ?? null,
       lastAssistant: () => session.getLastAssistantMessage(),
@@ -327,7 +330,7 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
       thinkingFallback: (model) => (model === null ? [] : (input.modelCatalog(model)?.efforts ?? [])),
       defaultThinking: (model) => (model === null ? null : (input.modelCatalog(model)?.defaultLevel ?? null)),
       setModelOnSession: async (model) => {
-        const target = (session.getAvailableModels?.() ?? []).find(
+        const target = canonicalModels(session.getAvailableModels?.() ?? []).find(
           (entry) => entry.provider === model.provider && entry.id === model.id,
         )
         if (target === undefined) {
@@ -572,7 +575,7 @@ function modelsOf(session: OmpAgentSessionLike): readonly {
   readonly images: boolean
 }[] {
   try {
-    return (session.getAvailableModels?.() ?? []).map((model) => ({
+    return canonicalModels(session.getAvailableModels?.() ?? []).map((model) => ({
       ref: { provider: model.provider, id: model.id },
       label: model.name ?? model.id,
       reasoning: model.reasoning === true,
