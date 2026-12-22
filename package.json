@@ -68,7 +68,6 @@
     "python:pin": "bun run features/python/scripts/pin-python.ts",
     "check:omp-doc": "bun run tooling/checks/omp-sdk-doc.ts",
     "check:omp-doc:write": "bun run tooling/checks/omp-sdk-doc.ts --write",
-    "doctor": "npx react-doctor@latest",
     "check:ratchet": "bun run tooling/checks/ratchet.ts",
     "core:runtime-probe": "bun run apps/core/scripts/runtime-probe.ts",
     "core:kill-probe": "bun run apps/core/scripts/kill-probe.ts",
