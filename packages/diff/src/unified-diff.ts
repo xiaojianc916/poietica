@@ -54,7 +54,6 @@ export function basename(path: string): string {
 
 const KEPT = 3
 const HEADER = 'diff --git '
-const SECTION = /^(?=diff --git )/m
 const NO_ROWS: readonly DiffRow[] = []
 const NO_PIECES: readonly DiffPiece[] = []
 
@@ -299,8 +298,13 @@ export function computeFile(path: string, oldText: string, newText: string): Dif
 }
 
 export function wholeFile(path: string, text: string): DiffFile {
-  const lines = text.split(/\r?\n/u)
-  if (lines.length > 1 && lines.at(-1) === '') {
+  const lines = text.split('\n')
+  const last = lines.length - 1
+  for (let index = 0; index < last; index += 1) {
+    const line = lines[index]
+    if (line !== undefined && line.endsWith('\r')) lines[index] = line.slice(0, -1)
+  }
+  if (lines.length > 1 && lines[last] === '') {
     lines.pop()
   }
 
@@ -315,11 +319,7 @@ export function wholeFile(path: string, text: string): DiffFile {
 export function parseUnifiedPatch(patch: string, emphasis: boolean): readonly DiffFile[] {
   const files: DiffFile[] = []
 
-  for (const section of patch.split(SECTION)) {
-    if (!section.startsWith(HEADER)) {
-      continue
-    }
-
+  for (const section of sectionsOf(patch)) {
     const [parsed] = parsePatch(section)
     const binary = section.includes('\nBinary files ')
 
@@ -327,6 +327,27 @@ export function parseUnifiedPatch(patch: string, emphasis: boolean): readonly Di
   }
 
   return files
+}
+
+function isLineBreak(code: number): boolean {
+  return code === 10 || code === 13 || code === 0x2028 || code === 0x2029
+}
+
+function sectionsOf(patch: string): readonly string[] {
+  const sections: string[] = []
+  let start = -1
+  let at = 0
+  while (at <= patch.length) {
+    const found = patch.indexOf(HEADER, at)
+    if (found === -1) break
+    if (found === 0 || isLineBreak(patch.charCodeAt(found - 1))) {
+      if (start !== -1) sections.push(patch.slice(start, found))
+      start = found
+    }
+    at = found + 1
+  }
+  if (start !== -1) sections.push(patch.slice(start))
+  return sections
 }
 
 export function diffStatOf(files: readonly DiffFile[]): DiffStat | null {
@@ -498,30 +519,25 @@ function pair(rows: DiffRow[], before: number, after: number): void {
 
   const left: DiffPiece[] = []
   const right: DiffPiece[] = []
+  let leftAt = 0
+  let rightAt = 0
 
   for (const part of diffWordsWithSpace(removed.text, added.text)) {
+    const text = part.value
+    if (text === '') continue
     if (part.added !== true) {
-      push(left, part.value, part.removed === true)
+      left.push({ at: leftAt, color: null, emphasis: part.removed === true, text })
+      leftAt += text.length
     }
 
     if (part.removed !== true) {
-      push(right, part.value, part.added === true)
+      right.push({ at: rightAt, color: null, emphasis: part.added === true, text })
+      rightAt += text.length
     }
   }
 
   rows[before] = { ...removed, pieces: left }
   rows[after] = { ...added, pieces: right }
-}
-
-function push(pieces: DiffPiece[], text: string, emphasis: boolean): void {
-  if (text === '') {
-    return
-  }
-
-  const last = pieces.at(-1)
-  const at = last === undefined ? 0 : last.at + last.text.length
-
-  pieces.push({ at, color: null, emphasis, text })
 }
 
 function wholePieces(text: string): readonly DiffPiece[] {

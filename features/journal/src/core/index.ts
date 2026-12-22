@@ -60,7 +60,6 @@ interface StoredFrameRef extends JournalBlobRef {
   readonly state?: string
 }
 
-const COLUMNS = 'thread_id, agent_id, seq, payload'
 const DEFAULT_MAX_EVENTS = 1_000
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 const DEFAULT_BLOB_THRESHOLD = 64 * 1024
@@ -154,7 +153,7 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const read = db.prepare<EventRow>(
-    `SELECT ${COLUMNS} FROM journal_events WHERE thread_id = ? AND agent_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?`,
+    'SELECT payload FROM journal_events WHERE thread_id = ? AND agent_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?',
   )
   const clearEvents = db.prepare('DELETE FROM journal_events WHERE thread_id = ?')
   const clearSegments = db.prepare('DELETE FROM journal_segments WHERE thread_id = ?')
@@ -362,6 +361,9 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
 
   const appendAndStamp = (threadId: string, agentId: string, events: readonly AgentEvent[]): readonly AgentEvent[] => {
     if (!events.some((event) => event.durability === 'committed')) {
+      return events.map((event) => ({ ...event, threadId, agentId }))
+    }
+    if (!events.some((event) => event.durability === 'committed' && !skipSnapshot(threadId, agentId, event))) {
       return events.map((event) => ({ ...event, threadId, agentId }))
     }
     return db.transaction(() => {
@@ -596,9 +598,11 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     const pairs = db
       .prepare<{ thread_id: string; agent_id: string }>('SELECT DISTINCT thread_id, agent_id FROM journal_events')
       .all()
-    for (const pair of pairs) {
+    for (let index = 0; index < pairs.length; index += 1) {
+      const pair = pairs[index]
+      if (pair === undefined) continue
       compactPair(pair.thread_id, pair.agent_id, tally)
-      await pauseLoop()
+      if (index < pairs.length - 1) await pauseLoop()
     }
   }
 
