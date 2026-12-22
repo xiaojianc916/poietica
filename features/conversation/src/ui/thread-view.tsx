@@ -31,6 +31,7 @@ import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
 import { DelegateRows } from './timeline/delegate-rows'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
+import { type InlineImageRefs, imageRefsOf, rewriteInlineImageRefs } from './timeline/image-refs'
 import { LinkCard } from './timeline/link-card'
 import type {
   AssistantRow,
@@ -171,6 +172,7 @@ export function ThreadView(props: ThreadViewProps) {
   startReadingStorage()
   const session = () => props.session
   const rows = computed(() => props.session?.rows() ?? [])
+  const inlineImageRefs = computed(() => imageRefsOf(rows()))
   const subagents = computed(() => props.session?.subagents() ?? [])
   const embedded = () => props.embedded === true
   const dockHeight = signal(0)
@@ -530,6 +532,7 @@ export function ThreadView(props: ThreadViewProps) {
                 sealOpen={sealOpen}
                 subagents={subagents}
                 onOpenImage={openImages}
+                inlineImageRefs={inlineImageRefs}
                 onToggleSeal={toggleSeal}
                 onToggleTool={toggleTool}
                 onChooseToolTab={chooseToolTab}
@@ -1554,6 +1557,7 @@ interface ToolContentProps {
   readonly sealOpen: () => Readonly<Record<number, boolean>>
   readonly subagents: () => readonly SubagentView[]
   readonly onOpenImage: OpenLightbox
+  readonly inlineImageRefs?: () => InlineImageRefs
   readonly onToggleSeal: (turn: number) => void
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
@@ -1646,6 +1650,7 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
           sealOpen={props.sealOpen}
           subagents={props.subagents}
           onOpenImage={props.onOpenImage}
+          inlineImageRefs={props.inlineImageRefs}
           onToggleSeal={props.onToggleSeal}
           onToggleTool={props.onToggleTool}
           onChooseToolTab={props.onChooseToolTab}
@@ -1828,7 +1833,11 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
         <UserMessageRow row={props.row as UserRow} onOpenImage={props.onOpenImage} />
       </If>
       <If when={props.row.kind === 'assistant'}>
-        <AssistantMessageRow row={props.row as AssistantRow} onOpenImage={props.onOpenImage} />
+        <AssistantMessageRow
+          row={props.row as AssistantRow}
+          onOpenImage={props.onOpenImage}
+          inlineImageRefs={props.inlineImageRefs}
+        />
       </If>
       <If when={props.row.kind === 'notice'}>
         <ErrorNoticeView row={props.row as NoticeRow} />
@@ -2025,9 +2034,17 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
   )
 }
 
-function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpenImage: OpenLightbox }) {
+function AssistantMessageRow(props: {
+  readonly row: AssistantRow
+  readonly onOpenImage: OpenLightbox
+  readonly inlineImageRefs?: () => InlineImageRefs
+}) {
+  const markdown = (): string => {
+    const refs = props.inlineImageRefs?.()
+    return refs === undefined ? props.row.text : rewriteInlineImageRefs(props.row.text, refs)
+  }
   const openMarkdownImage = (src: string): void => {
-    const images = imagesOfDocument(TextView.parse(props.row.text))
+    const images = imagesOfDocument(TextView.parse(markdown()))
     if (images.length === 0) {
       props.onOpenImage([{ src, alt: '' }], 0)
       return
@@ -2039,7 +2056,7 @@ function AssistantMessageRow(props: { readonly row: AssistantRow; readonly onOpe
     <View style={{ paddingVertical: PROSE_GAP }}>
       <MarkdownProse
         testID={props.row.streaming ? 'streaming-prose' : `reply-${props.row.key}`}
-        markdown={props.row.text}
+        markdown={markdown()}
         selectable
         streaming={props.row.streaming}
         onImagePress={(event) => openMarkdownImage(event.image.src)}

@@ -41,7 +41,7 @@ export function registerImageTool(d: {
       `Supply the path of a file in one of the following supported formats: ${SHOWABLE_LIST} — for example, a chart you have just rendered, a screenshot,`,
       'or an image already stored on disk.',
       'The file is copied into the application; consequently, subsequent modifications to it do not alter what has already been displayed.',
-      'The result is a single Markdown image line, which must be inserted verbatim into the reply at the position where the image is to appear.',
+      'The result is a single Markdown image line, which must be inserted verbatim into the reply at the position where the image is to appear; never replace it with a $$IMG<n>$$ inline-reference token.',
     ].join(' '),
     parameters: showImageParams,
     approval: 'read',
