@@ -4,10 +4,20 @@ import type { RpcMessage } from './messages'
 export const FRAME_PREFIX = '\x1e'
 export const PAYLOAD_SEPARATOR = '\x1f'
 
+const utf8Decoder = new TextDecoder()
+
 export class RawJson {
   private parsed: { readonly value: unknown } | undefined
+  private textCache: string | undefined
 
-  constructor(readonly text: string) {}
+  constructor(private readonly source: string | Uint8Array) {}
+
+  get text(): string {
+    if (this.textCache === undefined) {
+      this.textCache = typeof this.source === 'string' ? this.source : utf8Decoder.decode(this.source)
+    }
+    return this.textCache
+  }
 
   value(): unknown {
     this.parsed ??= { value: JSON.parse(this.text) }

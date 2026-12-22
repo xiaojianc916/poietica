@@ -105,6 +105,7 @@ interface CachedFile {
 
 const fileCache = new Map<string, CachedFile>()
 let cachedChars = 0
+let lastCached: CachedFile | undefined
 
 function hashOf(text: string): number {
   let hash = 2166136261
@@ -258,11 +259,20 @@ function computeFileUncached(path: string, oldText: string, newText: string): Di
 }
 
 export function computeFile(path: string, oldText: string, newText: string): DiffFile {
+  if (
+    lastCached !== undefined &&
+    lastCached.path === path &&
+    lastCached.oldText === oldText &&
+    lastCached.newText === newText
+  ) {
+    return lastCached.file
+  }
   const key = cacheKeyOf(path, oldText, newText)
   const cached = fileCache.get(key)
   if (cached !== undefined && cached.path === path && cached.oldText === oldText && cached.newText === newText) {
     fileCache.delete(key)
     fileCache.set(key, cached)
+    lastCached = cached
     return cached.file
   }
   const file = computeFileUncached(path, oldText, newText)
@@ -271,7 +281,8 @@ export function computeFile(path: string, oldText: string, newText: string): Dif
     fileCache.delete(key)
   }
   const weight = path.length + oldText.length + newText.length
-  fileCache.set(key, { path, oldText, newText, file, weight })
+  const entry: CachedFile = { path, oldText, newText, file, weight }
+  fileCache.set(key, entry)
   cachedChars += weight
   while (fileCache.size > COMPUTE_CACHE_ENTRIES || cachedChars > COMPUTE_CACHE_CHARS) {
     const oldest = fileCache.entries().next()
@@ -279,6 +290,7 @@ export function computeFile(path: string, oldText: string, newText: string): Dif
     fileCache.delete(oldest.value[0])
     cachedChars -= oldest.value[1].weight
   }
+  lastCached = fileCache.has(key) ? entry : undefined
   return file
 }
 

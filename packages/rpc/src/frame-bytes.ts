@@ -100,7 +100,8 @@ export class FrameByteDecoder {
       return
     }
     const end = bytes.length > 0 && bytes[bytes.length - 1] === CR ? bytes.length - 1 : bytes.length
-    const message = assembleMessage(envelope, new RawJson(text(bytes, sepAt + 1, end)), true)
+    const payload = bytes.subarray(sepAt + 1, end)
+    const message = assembleMessage(envelope, new RawJson(payload), true)
     if (isDecodeFailure(message)) this.onStray(`[not jsonrpc] ${frameSample ?? ''}`)
     else this.onMessage(message)
   }
@@ -123,7 +124,7 @@ export class FrameByteDecoder {
       this.onStray(`[bad frame] ${sample(line, start + 1, end)}`)
       return
     }
-    const message = assembleMessage(head, hasPayload ? new RawJson(text(line, sep + 1, end)) : undefined, hasPayload)
+    const message = assembleMessage(head, hasPayload ? new RawJson(line.subarray(sep + 1, end)) : undefined, hasPayload)
     if (isDecodeFailure(message)) {
       this.onStray(`[not jsonrpc] ${sample(line, start + 1, end)}`)
       return

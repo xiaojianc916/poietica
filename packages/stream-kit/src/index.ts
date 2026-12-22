@@ -95,11 +95,11 @@ export class StreamChannel<T> implements Disposable {
     if (sinceSeq < this.seq && (first === undefined || first.seq > sinceSeq + 1)) {
       return { batches: [], latestSeq: this.seq, complete: false }
     }
-    return {
-      batches: this.ring.filter((entry) => entry.seq > sinceSeq).map(({ seq, items }) => ({ seq, items })),
-      latestSeq: this.seq,
-      complete: true,
+    const batches: StreamBatch<T>[] = []
+    for (const entry of this.ring) {
+      if (entry.seq > sinceSeq) batches.push({ seq: entry.seq, items: entry.items })
     }
+    return { batches, latestSeq: this.seq, complete: true }
   }
 
   reset(): void {

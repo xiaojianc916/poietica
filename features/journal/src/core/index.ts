@@ -278,13 +278,18 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     return { ...parsed, frame: lost }
   }
 
-  const spillIfHeavy = (event: FrameEvent, frame: ToolFrame): string | null => {
-    if (store === null) return null
+  const serializeFrameEvent = (
+    event: FrameEvent,
+    frame: ToolFrame,
+  ): { readonly payload: string; readonly bytes: number; readonly spilled: boolean } => {
     const inline = JSON.stringify(event)
-    if (Buffer.byteLength(inline) <= blobThreshold) return null
+    const inlineBytes = Buffer.byteLength(inline)
+    if (store === null || inlineBytes <= blobThreshold) {
+      return { payload: inline, bytes: inlineBytes, spilled: false }
+    }
     const frameJson = JSON.stringify(frame)
     const put = store.put(frameJson)
-    if (put === null) return null
+    if (put === null) return { payload: inline, bytes: inlineBytes, spilled: false }
     const ref: StoredFrameRef = {
       $journalBlob: put.hash,
       $journalBytes: put.bytes,
@@ -295,7 +300,8 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
       name: frame.name,
       state: frame.state,
     }
-    return JSON.stringify({ ...event, frame: ref })
+    const payload = JSON.stringify({ ...event, frame: ref })
+    return { payload, bytes: Buffer.byteLength(payload), spilled: true }
   }
 
   const openCursor = (threadId: string, agentId: string): AppendCursor => {
@@ -380,8 +386,8 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     segmentId: number,
   ): number {
     const frame = toolFrameOf(event)
-    const payload =
-      (isFrameEvent(event) && frame !== undefined ? spillIfHeavy(event, frame) : null) ?? JSON.stringify(event)
+    const encoded = isFrameEvent(event) && frame !== undefined ? serializeFrameEvent(event, frame) : undefined
+    const payload = encoded === undefined ? JSON.stringify(event) : encoded.payload
     insert.run(
       threadId,
       agentId,
@@ -394,7 +400,7 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
       segmentId,
       event.itemId ?? null,
     )
-    const bytes = Buffer.byteLength(payload)
+    const bytes = encoded === undefined ? Buffer.byteLength(payload) : encoded.bytes
     growSegment.run(event.seq, bytes, threadId, agentId, segmentId)
     return bytes
   }
@@ -532,8 +538,8 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
       const payload = JSON.stringify({ ...event, frame: compacted })
       return payload === row.payload ? undefined : { payload, kind: 'trim' }
     }
-    const spilled = spillIfHeavy(event, source)
-    return spilled === null ? undefined : { payload: spilled, kind: 'spill' }
+    const encoded = serializeFrameEvent(event, source)
+    return encoded.spilled ? { payload: encoded.payload, kind: 'spill' } : undefined
   }
 
   const compactRow = (
