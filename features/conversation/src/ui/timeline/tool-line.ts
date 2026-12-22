@@ -50,6 +50,10 @@ function subjectOf(input: unknown): string | undefined {
   return undefined
 }
 
+export function toolSubject(input: unknown): string | undefined {
+  return subjectOf(input)
+}
+
 export function toolLine(name: string, input: unknown): string {
   const verb = VERBS[name]
   const subject = subjectOf(input)

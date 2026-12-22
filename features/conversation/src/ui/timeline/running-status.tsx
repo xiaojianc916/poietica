@@ -1,31 +1,42 @@
-import { effect, Image, pixelRatio, signal, token, View } from 'nsh'
+import { AgentLoader } from '@poietica/design-system'
+import { computed, effect, linkedSignal, signal, Text, token, View } from 'nsh'
+import type { InteractionJSON, Row } from './model'
+import { runningLoaderStatus } from './running-status-model'
 import { ShimmerText } from './shimmer-text'
-import { WHALE_TAIL } from './whale-tail.generated'
-
-const MIN_RUN_MS = 1_000
-
-const TAIL = ' ···'
 
 export interface RunningStatusProps {
-  readonly startedAt: number | null
   readonly divided: boolean
+  readonly rows: readonly Row[]
+  readonly approval: InteractionJSON | null
 }
 
 export function RunningStatus(props: RunningStatusProps) {
+  const status = computed(() => runningLoaderStatus(props.rows, props.approval))
+  const stepKey = computed(() => status().key)
+  const stepStart = linkedSignal(() => {
+    stepKey()
+    return Date.now()
+  })
   const tick = signal(0)
   effect(() => {
-    if (props.startedAt === null) return
     const timer = setInterval(() => tick.update((value) => value + 1), 1000)
     return () => clearInterval(timer)
   })
 
-  const elapsed = (): number | null => {
+  const elapsedSeconds = (): number => {
     void tick()
-    return props.startedAt === null ? null : Math.max(MIN_RUN_MS, Date.now() - props.startedAt)
+    return Math.max(0, Math.floor((Date.now() - stepStart()) / 1000))
   }
+  const label = (): string => `${status().label} · ${formatSeconds(elapsedSeconds())}`
+  const shimmering = (): boolean => status().state === 'thinking' || status().state === 'working'
 
   return (
-    <View testID="running-status" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+    <View
+      testID="running-status"
+      role="status"
+      accessibilityLiveRegion="polite"
+      style={{ flexDirection: 'column', alignItems: 'flex-start' }}
+    >
       <If when={props.divided}>
         <View
           style={{
@@ -39,15 +50,44 @@ export function RunningStatus(props: RunningStatusProps) {
       </If>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: pointsGap() }}>
-        <WhaleTail />
-        <ShimmerText
-          active
-          base={token('cp-deep-diving')}
-          sweep={token('cp-deep-diving-shimmer')}
-          testID="running-status-text"
-          text={durationLabel(elapsed())}
-          textStyle={{ fontSize: 12, lineHeight: 15, fontVariant: ['tabular-nums'] }}
-        />
+        <View style={{ marginTop: 1 }}>
+          <AgentLoader
+            state={status().state}
+            size={21}
+            ink={token('cp-agent-loader-ink')}
+            surface={token('cp-ground')}
+            testID="running-status-loader"
+          />
+        </View>
+        <If
+          when={shimmering()}
+          else={
+            <Text
+              testID="running-status-text"
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: 14,
+                lineHeight: 23.1,
+                fontVariant: ['tabular-nums'],
+                numberOfLines: 1,
+                color: status().state === 'error' ? token('cp-timeline-danger-text') : token('cp-timeline-quiet-text'),
+              }}
+            >
+              {label()}
+            </Text>
+          }
+        >
+          <ShimmerText
+            active
+            base={token('cp-timeline-quiet-text')}
+            sweep={token('cp-ink')}
+            shrink
+            testID="running-status-text"
+            text={label()}
+            textStyle={{ fontSize: 14, lineHeight: 23.1, fontVariant: ['tabular-nums'], numberOfLines: 1 }}
+          />
+        </If>
       </View>
     </View>
   )
@@ -57,34 +97,12 @@ function pointsGap(): number {
   return 6
 }
 
-function WhaleTail() {
-  return (
-    <Image
-      src={sourceOf()}
-      accessibilityLabel=""
-      style={{ width: 14, height: 14, tintColor: token('cp-deep-diving') }}
-    />
-  )
-}
-
-function sourceOf(): string {
-  void pixelRatio()
-  return WHALE_TAIL
-}
-
-function durationLabel(elapsed: number | null): string {
-  if (elapsed === null) return '深度求索中'
-  return `深度求索中，用时 ${formatDuration(elapsed)}${TAIL}`
-}
-
-function formatDuration(ms: number): string {
-  const total = Math.max(1, Math.floor(ms / 1000))
+function formatSeconds(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor(total / 60) % 60
-  const seconds = total % 60
-  const parts: string[] = []
-  if (hours > 0) parts.push(`${String(hours)}小时`)
-  if (total >= 60) parts.push(`${String(minutes)}分`)
-  parts.push(`${String(seconds)}秒`)
-  return parts.join('')
+  const rest = total % 60
+  if (hours > 0) return `${String(hours)}h ${String(minutes)}m`
+  if (minutes > 0) return `${String(minutes)}m ${String(rest)}s`
+  return `${String(rest)}s`
 }

@@ -1,6 +1,7 @@
 export type { TabProps, TabsProps } from 'nsh/base'
 export { Tab, Tabs } from 'nsh/base'
 export * from './agent-face'
+export * from './agent-loader'
 export * from './banner'
 export * from './brand-mark'
 export * from './button'
