@@ -11,7 +11,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system'
-import { effect, signal, Text, token, View } from 'nsh'
+import { effect, linkedSignal, signal, Text, token, View } from 'nsh'
 import type {
   AgentSettingsSession,
   CapabilitiesView,
@@ -210,11 +210,7 @@ function NumberControl(props: {
   readonly saving: boolean
   readonly onChange: (value: unknown) => void
 }) {
-  const draft = signal(textOf(props.entry.value))
-
-  effect(() => {
-    draft.set(textOf(props.entry.value))
-  })
+  const draft = linkedSignal(() => textOf(props.entry.value))
 
   const commit = () => {
     const parsed = Number(draft())

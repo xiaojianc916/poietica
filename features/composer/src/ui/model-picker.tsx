@@ -3,12 +3,14 @@ import {
   effect,
   LayoutAnimation,
   type LayoutAnimationConfig,
+  linkedSignal,
   reduceMotion,
   Scroll,
   type Signal,
   signal,
   Text,
   token,
+  untracked,
   View,
 } from 'nsh'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
@@ -54,19 +56,13 @@ function ModelMenu(
     readonly model: () => SessionConfigControl | undefined
   },
 ) {
-  const open = signal(false)
-  const pane = signal<Pane>('level')
+  const open = linkedSignal(() => {
+    const request = props.openRequest?.() ?? null
+    return request !== null && !untracked(() => props.pending())
+  })
+  const pane = linkedSignal<Pane>(() => props.openRequest?.()?.pane ?? 'level')
   const band = () => (props.level() === undefined ? undefined : chosen(props.level() as SessionConfigControl))
   const name = () => (props.model() === undefined ? undefined : chosen(props.model() as SessionConfigControl))
-  let handledOpen = 0
-  effect(() => {
-    const request = props.openRequest?.() ?? null
-    if (request === null || request.seq === handledOpen) return
-    handledOpen = request.seq
-    if (props.pending()) return
-    pane.set(request.pane)
-    open.set(true)
-  })
 
   return (
     <AppMenu

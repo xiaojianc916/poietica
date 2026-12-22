@@ -254,7 +254,13 @@ export function Composer(props: ComposerProps) {
 
   effect(() => {
     attachments()
-    syncNewFileChips()
+    let disposed = false
+    void Promise.resolve().then(() => {
+      if (!disposed) syncNewFileChips()
+    })
+    return () => {
+      disposed = true
+    }
   })
 
   let lastPaletteVisible = false

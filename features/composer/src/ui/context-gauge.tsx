@@ -1,5 +1,5 @@
 import { Pressable } from '@poietica/design-system'
-import { Canvas, effect, signal, Text, token, View } from 'nsh'
+import { Canvas, linkedSignal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
 import {
   type ContextBreakdownView,
@@ -34,16 +34,9 @@ export function ContextGauge(props: ContextGaugeProps) {
 }
 
 function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly openRequest?: () => number }) {
-  const open = signal(false)
+  const open = linkedSignal(() => (props.openRequest?.() ?? 0) !== 0)
   const layout = () => gaugeLayout(props.usage())
   const level = () => levelOf(layout().fraction)
-  let handledOpen = 0
-  effect(() => {
-    const request = props.openRequest?.() ?? 0
-    if (request === handledOpen) return
-    handledOpen = request
-    open.set(true)
-  })
 
   return (
     <Popover
