@@ -128,7 +128,7 @@ export async function loadImages(
   images: readonly { readonly path: string; readonly mime: string }[],
   o: LoadImagesOptions = {},
 ): Promise<LoadedImage[]> {
-  const statSize = o.statSize ?? ((p: string) => statSync(p).size)
+  const statSize = o.statSize ?? ((p: string) => Number(statSync(p).size))
   const read = o.readFile ?? ((p: string) => readFile(p))
   for (const image of images) {
     if (statSize(image.path) > MAX_IMAGE_BYTES) {
@@ -189,7 +189,7 @@ function readImagesSync(
   images: readonly { readonly path: string; readonly mime: string }[],
   o: PreparePromptOptions,
 ): LoadedImage[] {
-  const statSize = o.statSize ?? ((p: string) => statSync(p).size)
+  const statSize = o.statSize ?? ((p: string) => Number(statSync(p).size))
   const read = o.readFile ?? ((p: string) => readFileSync(p))
   return images.map((image) => {
     const size = statSize(image.path)

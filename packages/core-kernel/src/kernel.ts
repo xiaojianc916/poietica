@@ -453,7 +453,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   }
 
   function openStorage(sorted: readonly CoreModule[]): Database {
-    const modules = sorted.map((m) => ({ moduleId: m.id, migrations: m.migrations ?? [] }))
+    const modules: ModuleMigrations[] = []
+    for (const module of sorted) modules.push({ moduleId: module.id, migrations: module.migrations ?? [] })
     const file = opts.databaseFile
     const fresh = file === ':memory:' || !existsSync(file)
     const opened = openDatabase(file)

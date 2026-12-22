@@ -21,7 +21,7 @@ const BUCKET_CHARS = 2
 
 function removeOrphan(file: string, logger: Logger): number | null {
   try {
-    const size = statSync(file).size
+    const size = Number(statSync(file).size)
     rmSync(file, { force: true })
     return size
   } catch (error) {

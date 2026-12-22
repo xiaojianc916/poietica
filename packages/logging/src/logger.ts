@@ -47,15 +47,26 @@ export interface CreateLoggerOptions {
   readonly clock?: Pick<Clock, 'now'>
 }
 
+function mergedBindings(
+  bindings: readonly Readonly<Record<string, unknown>>[],
+  data: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {}
+  for (const layer of bindings) {
+    for (const [key, value] of Object.entries(layer)) merged[key] = value
+  }
+  if (data !== undefined) for (const [k, v] of Object.entries(data)) if (!RESERVED.has(k)) merged[k] = v
+  return merged
+}
+
 function recordOf(
   level: LogLevel,
   msg: string,
-  bindings: Readonly<Record<string, unknown>>,
+  bindings: readonly Readonly<Record<string, unknown>>[],
   data: Record<string, unknown> | undefined,
   ts: number,
 ): LogRecord {
-  const merged: Record<string, unknown> = { ...bindings }
-  if (data !== undefined) for (const [k, v] of Object.entries(data)) if (!RESERVED.has(k)) merged[k] = v
+  const merged = mergedBindings(bindings, data)
   const record: Record<string, unknown> = { ts, level }
   for (const key of CONTEXT_FIELDS) {
     const value = merged[key]
@@ -81,7 +92,7 @@ export function createLogger(o: CreateLoggerOptions): Logger {
   const levelOf = typeof o.level === 'function' ? o.level : (): LogLevel => o.level as LogLevel
   const now = o.clock?.now ?? (() => Date.now())
   const enabled = (level: LogLevel): boolean => ORDER[level] >= ORDER[levelOf()]
-  const make = (bindings: Readonly<Record<string, unknown>>): Logger => {
+  const make = (bindings: readonly Readonly<Record<string, unknown>>[]): Logger => {
     const emit = (level: LogLevel, msg: string, data: Record<string, unknown> | undefined): void => {
       if (!enabled(level)) return
       writeAll(recordOf(level, msg, bindings, data, now()), o.sinks)
@@ -92,8 +103,8 @@ export function createLogger(o: CreateLoggerOptions): Logger {
       warn: (msg, data) => emit('warn', msg, data),
       error: (msg, data) => emit('error', msg, data),
       enabled,
-      child: (more) => make({ ...bindings, ...more }),
+      child: (more) => make([...bindings, more]),
     }
   }
-  return make({ ...(o.base ?? {}) })
+  return make(o.base === undefined ? [] : [o.base])
 }

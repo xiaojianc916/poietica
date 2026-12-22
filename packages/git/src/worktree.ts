@@ -50,10 +50,12 @@ export interface WorktreeEntry {
 
 export async function listWorktrees(repoPath: string): Promise<readonly WorktreeEntry[]> {
   const result = await createGit({ cwd: repoPath }).run(['worktree', 'list', '--porcelain'])
-  return result.stdout
-    .split(/\r?\n\r?\n/)
-    .map((block) => parseWorktree(block))
-    .filter((entry): entry is WorktreeEntry => entry !== null)
+  const entries: WorktreeEntry[] = []
+  for (const block of result.stdout.split(/\r?\n\r?\n/)) {
+    const entry = parseWorktree(block)
+    if (entry !== null) entries.push(entry)
+  }
+  return entries
 }
 
 export async function worktreeDiff(input: { readonly path: string; readonly base: string }): Promise<string> {

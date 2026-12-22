@@ -1,4 +1,4 @@
-import type { AgentEvent, TranscriptInteraction, TranscriptPage } from '@poietica/agent-model'
+import type { AgentEvent, TranscriptInteraction, TranscriptItem, TranscriptPage } from '@poietica/agent-model'
 import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type ThreadState, turnId } from '@poietica/agent-model'
 import { AppError, createId, Emitter, type Logger, SystemErrorCode } from '@poietica/foundation'
 import {
@@ -967,12 +967,23 @@ function mergeLivePage(page: TranscriptPage, live: ThreadState, beforeTurnId: st
   if (openTurn === undefined) return page
   const before = beforeTurnId === null ? Number.POSITIVE_INFINITY : Number(beforeTurnId.slice(1))
   if (openTurn.ordinal >= before) return page
-  const items = page.items.some((item) => item.kind === 'turn' && item.turnId === openTurn.turnId)
-    ? page.items.map((item) => (item.kind === 'turn' && item.turnId === openTurn.turnId ? openTurn : item))
-    : [...page.items, openTurn].toSorted((a, b) => {
-        if (a.kind !== 'turn' || b.kind !== 'turn') return 0
-        return a.ordinal - b.ordinal
-      })
+  const items: TranscriptItem[] = []
+  let replaced = false
+  for (const item of page.items) {
+    if (item.kind === 'turn' && item.turnId === openTurn.turnId) {
+      items.push(openTurn)
+      replaced = true
+      continue
+    }
+    items.push(item)
+  }
+  if (!replaced) {
+    items.push(openTurn)
+    items.sort((a, b) => {
+      if (a.kind !== 'turn' || b.kind !== 'turn') return 0
+      return a.ordinal - b.ordinal
+    })
+  }
   return {
     ...page,
     items,

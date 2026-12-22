@@ -146,7 +146,9 @@ function replyPreviewOf(steps: readonly OmpMessage[]): string {
       length += block.text.length
     }
   }
-  return clip(said.join('\n\n'), OUTLINE_REPLY_CHARS)
+  let reply = said.length === 0 ? '' : (said[0] ?? '')
+  for (let index = 1; index < said.length; index += 1) reply = `${reply}\n\n${said[index] ?? ''}`
+  return clip(reply, OUTLINE_REPLY_CHARS)
 }
 
 function outlineOf(turns: readonly ScreenTurn[]): TurnOutlineEntry[] {

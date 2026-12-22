@@ -6,8 +6,25 @@ import type { TranscriptItem } from './model/item'
 import type { TranscriptTask } from './model/task'
 import type { TranscriptTurn } from './model/turn'
 import type { AgentState } from './ops/apply'
-import { appendAtOffset, applyOperation, EMPTY_AGENT_STATE, getTurn } from './ops/apply'
-import type { StepHeader, TranscriptOperation, TurnHeader } from './ops/operation'
+import {
+  type ApplyResult,
+  appendAtOffset,
+  applyAttachmentUpsert,
+  applyFrameUpsert,
+  applyInteractionUpsert,
+  applyItemsRemove,
+  applyItemUpsert,
+  applyMetaMerge,
+  applyOperation,
+  applyPromptUpsert,
+  applyStepUpsert,
+  applyTaskUpsert,
+  applyTodoUpsert,
+  applyTurnUpsert,
+  EMPTY_AGENT_STATE,
+  getTurn,
+} from './ops/apply'
+import type { StepHeader, TurnHeader } from './ops/operation'
 
 export interface FrameOverlay {
   readonly text?: string
@@ -135,12 +152,12 @@ function applyRunCommitted(state: ThreadState, event: RunCommitted): ThreadState
     case 'run.input_withdrawn':
     case 'run.input_consumed':
     case 'run.input_dropped':
-      return withPatch(state, { op: 'prompt.upsert', prompt: event.prompt })
+      return withResult(state, applyPromptUpsert(state.committed, event.prompt))
     case 'step.started':
     case 'step.retrying':
       return startStep(state, event.turnId, event.step)
     case 'step.completed':
-      return withPatch(state, { op: 'step.upsert', turnId: event.turnId, step: event.step })
+      return withResult(state, applyStepUpsert(state.committed, event.turnId, event.step))
     default:
       return state
   }
@@ -153,21 +170,21 @@ function applyTimelineCommitted(state: ThreadState, event: CommittedAgentEvent):
     case 'item.failed':
       return upsertFrame(state, event)
     case 'item.removed':
-      return withPatch(state, { op: 'items.remove', ids: event.ids })
+      return withResult(state, applyItemsRemove(state.committed, event.ids))
     case 'context.compacted':
     case 'marker.raised':
-      return withPatch(state, { op: 'marker.upsert', item: event.item, beforeTurn: event.beforeTurn })
+      return withResult(state, applyItemUpsert(state.committed, event.item, event.item.markerId, event.beforeTurn))
     case 'task.linked':
-      return withPatch(state, { op: 'taskref.upsert', item: event.item, beforeTurn: event.beforeTurn })
+      return withResult(state, applyItemUpsert(state.committed, event.item, event.item.refId, event.beforeTurn))
     default:
       return state
   }
 }
 
 function applyAgentCommitted(state: ThreadState, event: CommittedAgentEvent): ThreadState {
-  if (event.type === 'agent.updated') return withPatch(state, { op: 'meta.merge', meta: event.meta })
+  if (event.type === 'agent.updated') return withResult(state, applyMetaMerge(state.committed, event.meta))
   if (event.type === 'notice.raised') {
-    return withPatch(state, { op: 'frame.upsert', turnId: event.turnId, stepId: event.stepId, frame: event.frame })
+    return withResult(state, applyFrameUpsert(state.committed, event.turnId, event.stepId, event.frame))
   }
   return state
 }
@@ -177,17 +194,17 @@ function applySideCommitted(state: ThreadState, event: CommittedAgentEvent): Thr
     case 'interaction.requested':
       return requestInteraction(state, event.interaction)
     case 'interaction.resolved':
-      return withPatch(state, { op: 'interaction.upsert', interaction: event.interaction })
+      return withResult(state, applyInteractionUpsert(state.committed, event.interaction))
     case 'task.started':
       return startTask(state, event.task)
     case 'task.finished':
-      return withPatch(state, { op: 'task.upsert', task: event.task })
+      return withResult(state, applyTaskUpsert(state.committed, event.task))
     case 'attachment.added':
-      return withPatch(state, { op: 'attachment.upsert', attachment: event.attachment })
+      return withResult(state, applyAttachmentUpsert(state.committed, event.attachment))
     case 'todo.updated':
-      return withPatch(state, { op: 'todo.upsert', todo: event.todo })
+      return withResult(state, applyTodoUpsert(state.committed, event.todo))
     case 'prompt.updated':
-      return withPatch(state, { op: 'prompt.upsert', prompt: event.prompt })
+      return withResult(state, applyPromptUpsert(state.committed, event.prompt))
     default:
       return state
   }
@@ -204,7 +221,7 @@ function completeRun(state: ThreadState, event: Extract<CommittedAgentEvent, { t
     ...(event.durationMs === undefined ? {} : { durationMs: event.durationMs }),
     ...(event.error === undefined ? {} : { error: event.error }),
   }
-  return withPatch(state, { op: 'turn.upsert', turn: header })
+  return withResult(state, applyTurnUpsert(state.committed, header))
 }
 
 function upsertFrame(
@@ -214,47 +231,44 @@ function upsertFrame(
   const frameId = event.frame.frameId
   if (event.type === 'item.started' && state.completedItems.has(frameId)) return state
   const overlay = withoutFrame(state.overlay, frameId)
-  const next = overlay === state.overlay ? state : { ...state, overlay }
-  const changed = withPatch(next, {
-    op: 'frame.upsert',
-    turnId: event.turnId,
-    stepId: event.stepId,
-    frame: event.frame,
-  })
+  const next =
+    overlay === state.overlay ? state : { committed: state.committed, overlay, completedItems: state.completedItems }
+  const changed = withResult(next, applyFrameUpsert(next.committed, event.turnId, event.stepId, event.frame))
   if (event.type === 'item.started' || changed.completedItems.has(frameId)) return changed
   const completedItems = new Set(changed.completedItems)
   completedItems.add(frameId)
-  return { ...changed, completedItems }
+  return { committed: changed.committed, overlay: changed.overlay, completedItems }
 }
 
 function startRun(state: ThreadState, run: TurnHeader): ThreadState {
   const existing = getTurn(state.committed, run.turnId)
   if (existing !== undefined && existing.state !== 'running' && existing.state !== 'queued') return state
-  return withPatch(state, { op: 'turn.upsert', turn: run })
+  return withResult(state, applyTurnUpsert(state.committed, run))
 }
 
 function startStep(state: ThreadState, turnIdValue: string, step: StepHeader): ThreadState {
   const turn = getTurn(state.committed, turnIdValue)
   const existing = turn?.steps.find((entry) => entry.stepId === step.stepId)
   if (existing !== undefined && existing.state !== 'running') return state
-  return withPatch(state, { op: 'step.upsert', turnId: turnIdValue, step })
+  return withResult(state, applyStepUpsert(state.committed, turnIdValue, step))
 }
 
 function requestInteraction(state: ThreadState, interaction: TranscriptInteraction): ThreadState {
   const existing = state.committed.interactions.get(interaction.interactionId)
   if (existing !== undefined && existing.state !== 'pending') return state
-  return withPatch(state, { op: 'interaction.upsert', interaction })
+  return withResult(state, applyInteractionUpsert(state.committed, interaction))
 }
 
 function startTask(state: ThreadState, task: TranscriptTask): ThreadState {
   const existing = state.committed.tasks.get(task.taskId)
   if (existing !== undefined && existing.state !== 'running') return state
-  return withPatch(state, { op: 'task.upsert', task })
+  return withResult(state, applyTaskUpsert(state.committed, task))
 }
 
-function withPatch(state: ThreadState, patch: TranscriptOperation): ThreadState {
-  const result = applyOperation(state.committed, patch)
-  return result.changed ? { ...state, committed: result.state } : state
+function withResult(state: ThreadState, result: ApplyResult): ThreadState {
+  return result.changed
+    ? { committed: result.state, overlay: state.overlay, completedItems: state.completedItems }
+    : state
 }
 
 function applyEphemeral(state: ThreadState, event: EphemeralAgentEvent): ThreadState {
@@ -302,7 +316,11 @@ function withFrameOverlay(
   if (sameFrameOverlay(current, nextOverlay)) return state
   const frames = new Map(state.overlay.frames)
   frames.set(frameId, nextOverlay)
-  return { ...state, overlay: { ...state.overlay, frames } }
+  return {
+    committed: state.committed,
+    overlay: { frames, tasks: state.overlay.tasks },
+    completedItems: state.completedItems,
+  }
 }
 
 function withTaskOverlay(state: ThreadState, taskId: string, update: (current: string) => string): ThreadState {
@@ -311,14 +329,18 @@ function withTaskOverlay(state: ThreadState, taskId: string, update: (current: s
   if (nextText === current) return state
   const tasks = new Map(state.overlay.tasks)
   tasks.set(taskId, nextText)
-  return { ...state, overlay: { ...state.overlay, tasks } }
+  return {
+    committed: state.committed,
+    overlay: { frames: state.overlay.frames, tasks },
+    completedItems: state.completedItems,
+  }
 }
 
 function withoutFrame(overlay: ThreadOverlay, frameId: string): ThreadOverlay {
   if (!overlay.frames.has(frameId)) return overlay
   const frames = new Map(overlay.frames)
   frames.delete(frameId)
-  return { ...overlay, frames }
+  return { frames, tasks: overlay.tasks }
 }
 
 function sameFrameOverlay(a: FrameOverlay, b: FrameOverlay): boolean {
@@ -339,10 +361,16 @@ export function materialize(state: ThreadState): AgentState {
   const nextTasks = tasksWithOutput(committed.tasks, tasks)
   if (items === committed.items && nextTasks === committed.tasks) return committed
   return {
-    ...committed,
     items,
-    tasks: nextTasks,
     turnIndex: committed.turnIndex,
+    tasks: nextTasks,
+    interactions: committed.interactions,
+    attachments: committed.attachments,
+    todos: committed.todos,
+    prompts: committed.prompts,
+    meta: committed.meta,
+    pendingInteractions: committed.pendingInteractions,
+    hasMoreOlder: committed.hasMoreOlder,
   }
 }
 

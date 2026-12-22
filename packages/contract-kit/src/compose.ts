@@ -50,7 +50,7 @@ export function composeContracts(...contracts: readonly Contract[]): AppContract
       errorMessages[code] = msg
     }
   }
-  return Object.freeze({ contracts: all, methods, notifications, errorMessages: Object.freeze(errorMessages) })
+  return Object.freeze({ contracts: all, methods, notifications, errorMessages })
 }
 
 export function contractSnapshot(app: AppContract, version: number): string {

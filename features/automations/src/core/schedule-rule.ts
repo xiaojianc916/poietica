@@ -25,6 +25,17 @@ const SEARCH_YEARS = 400
 // AOT 下全局 Date 因 vm.createContext(globalThis) 逃逸成为未知值，用整数历法运算替代循环内的 Date 查找。
 const MS_PER_DAY = 86_400_000
 
+const FORMATTERS = new Map<string, Intl.DateTimeFormat>()
+const DateTimeFormat = Intl.DateTimeFormat
+
+function formatterOf(timeZone: string): Intl.DateTimeFormat {
+  const cached = FORMATTERS.get(timeZone)
+  if (cached !== undefined) return cached
+  const formatter = new DateTimeFormat('en-US', { ...FIELDS, timeZone })
+  FORMATTERS.set(timeZone, formatter)
+  return formatter
+}
+
 function normalizeYear(year: number): number {
   return year >= 0 && year <= 99 ? year + 1900 : year
 }
@@ -60,10 +71,37 @@ function weekdayOf(year: number, month: number, day: number): number {
   return dow === 0 ? 7 : dow
 }
 
+function wallAt(year: number, month: number, day: number, hour: number, minute: number): WallTime {
+  return { year, month, day, hour, minute }
+}
+
 function wallOf(at: number, timeZone: string): WallTime {
-  const parts = new Intl.DateTimeFormat('en-US', { ...FIELDS, timeZone }).formatToParts(at)
-  const num = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)?.value ?? 0)
-  return { year: num('year'), month: num('month'), day: num('day'), hour: num('hour'), minute: num('minute') }
+  const parts = formatterOf(timeZone).formatToParts(at)
+  let year = 0
+  let month = 0
+  let day = 0
+  let hour = 0
+  let minute = 0
+  for (const part of parts) {
+    switch (part.type) {
+      case 'year':
+        year = Number(part.value)
+        break
+      case 'month':
+        month = Number(part.value)
+        break
+      case 'day':
+        day = Number(part.value)
+        break
+      case 'hour':
+        hour = Number(part.value)
+        break
+      case 'minute':
+        minute = Number(part.value)
+        break
+    }
+  }
+  return wallAt(year, month, day, hour, minute)
 }
 
 function offsetOf(epoch: number, timeZone: string): number {
@@ -80,7 +118,7 @@ function epochOfWall(wall: WallTime, timeZone: string): number {
 
 function addDays(wall: WallTime, days: number): WallTime {
   const date = civilFromDays(daysFromCivil(normalizeYear(wall.year), wall.month, wall.day) + days)
-  return { ...wall, year: date.year, month: date.month, day: date.day }
+  return wallAt(date.year, date.month, date.day, wall.hour, wall.minute)
 }
 
 function monthFirst(year: number, month: number, offset: number): { year: number; month: number } {
@@ -109,7 +147,7 @@ function firstWeekdayOfMonth(year: number, month: number, weekday: number): numb
 }
 
 function atTime(wall: WallTime, hour: number, minute: number): WallTime {
-  return { ...wall, hour, minute }
+  return wallAt(wall.year, wall.month, wall.day, hour, minute)
 }
 
 function nextMinute(rule: ScheduleRule, from: number): number {
@@ -136,33 +174,62 @@ function nextDaily(rule: ScheduleRule, anchor: WallTime, timeZone: string, from:
 
 function nextWeekly(rule: ScheduleRule, anchor: WallTime, timeZone: string, from: number): number | null {
   const start = mondayOf(anchor)
-  const weekdays = [...(rule.weekdays?.length ? rule.weekdays : [1])].sort((left, right) => left - right)
+  const weekdays = rule.weekdays?.length ? [...rule.weekdays].sort((left, right) => left - right) : [1]
   for (let week = 0; week < SEARCH_WEEKS; week += rule.interval) {
-    const candidate = weekdays
-      .map((weekday) => addDays(start, week * 7 + (weekday - 1)))
-      .map((date) => epochOfWall(atTime(date, rule.hour, rule.minute), timeZone))
-      .find((at) => at > from)
-    if (candidate !== undefined) return candidate
+    for (let index = 0; index < weekdays.length; index += 1) {
+      const weekday = weekdays[index] as number
+      const date = addDays(start, week * 7 + (weekday - 1))
+      const candidate = epochOfWall(atTime(date, rule.hour, rule.minute), timeZone)
+      if (candidate > from) return candidate
+    }
   }
   return null
 }
 
-function monthDaysOf(rule: ScheduleRule, year: number, month: number): number[] {
-  if (rule.monthlyMode === 'weekday') return [firstWeekdayOfMonth(year, month, rule.weekdays?.[0] ?? 1)]
-  return (rule.monthDays?.length ? [...rule.monthDays].sort((left, right) => left - right) : [1]).filter(
-    (day) => day <= daysInMonth(year, month),
-  )
+function sortedMonthDays(rule: ScheduleRule): number[] {
+  return rule.monthDays?.length ? [...rule.monthDays].sort((left, right) => left - right) : [1]
+}
+
+function nextMonthlyWeekday(
+  rule: ScheduleRule,
+  anchor: WallTime,
+  timeZone: string,
+  from: number,
+  targetWeekday: number,
+): number | null {
+  for (let offset = 0; offset <= SEARCH_MONTHS; offset += rule.interval) {
+    const { year, month } = monthFirst(anchor.year, anchor.month, offset)
+    const day = firstWeekdayOfMonth(year, month, targetWeekday)
+    const candidate = epochOfWall(wallAt(year, month, day, rule.hour, rule.minute), timeZone)
+    if (candidate > from) return candidate
+  }
+  return null
+}
+
+function nextMonthlyDate(
+  rule: ScheduleRule,
+  anchor: WallTime,
+  timeZone: string,
+  from: number,
+  monthDays: readonly number[],
+): number | null {
+  for (let offset = 0; offset <= SEARCH_MONTHS; offset += rule.interval) {
+    const { year, month } = monthFirst(anchor.year, anchor.month, offset)
+    const lastDay = daysInMonth(year, month)
+    for (const day of monthDays) {
+      if (day > lastDay) continue
+      const candidate = epochOfWall(wallAt(year, month, day, rule.hour, rule.minute), timeZone)
+      if (candidate > from) return candidate
+    }
+  }
+  return null
 }
 
 function nextMonthly(rule: ScheduleRule, anchor: WallTime, timeZone: string, from: number): number | null {
-  for (let offset = 0; offset <= SEARCH_MONTHS; offset += rule.interval) {
-    const { year, month } = monthFirst(anchor.year, anchor.month, offset)
-    const candidate = monthDaysOf(rule, year, month)
-      .map((day) => epochOfWall(atTime({ ...anchor, year, month, day }, rule.hour, rule.minute), timeZone))
-      .find((at) => at > from)
-    if (candidate !== undefined) return candidate
+  if (rule.monthlyMode === 'weekday') {
+    return nextMonthlyWeekday(rule, anchor, timeZone, from, rule.weekdays?.[0] ?? 1)
   }
-  return null
+  return nextMonthlyDate(rule, anchor, timeZone, from, sortedMonthDays(rule))
 }
 
 function nextYearly(rule: ScheduleRule, anchor: WallTime, timeZone: string, from: number): number | null {
@@ -171,10 +238,7 @@ function nextYearly(rule: ScheduleRule, anchor: WallTime, timeZone: string, from
   for (let offset = 0; offset < SEARCH_YEARS; offset += rule.interval) {
     const year = anchor.year + offset
     if (targetDay > daysInMonth(year, targetMonth)) continue
-    const candidate = epochOfWall(
-      atTime({ ...anchor, year, month: targetMonth, day: targetDay }, rule.hour, rule.minute),
-      timeZone,
-    )
+    const candidate = epochOfWall(wallAt(year, targetMonth, targetDay, rule.hour, rule.minute), timeZone)
     if (candidate > from) return candidate
   }
   return null
@@ -261,7 +325,7 @@ function numericList(token: string | undefined, min: number, max: number): numbe
   for (const piece of token.split(',')) {
     const parsed = pieceValues(piece, min, max)
     if (parsed === undefined) return undefined
-    values.push(...parsed)
+    for (let index = 0; index < parsed.length; index += 1) values.push(parsed[index] as number)
   }
   return values.length > 0 ? values : undefined
 }
@@ -289,19 +353,23 @@ export function parseCompatFields(cronExpr: string, anchorAt: number, timeZone: 
   }
 }
 
-const COMPAT_CRON: Readonly<Record<ScheduleRule['unit'], (rule: ScheduleRule) => string>> = {
-  minute: (rule) => (rule.interval <= 59 ? `*/${rule.interval} * * * *` : '0 * * * *'),
-  hourly: (rule) => (rule.interval <= 23 ? `0 */${rule.interval} * * *` : '0 0 * * *'),
-  daily: (rule) =>
-    rule.interval <= 31 ? `${rule.minute} ${rule.hour} */${rule.interval} * *` : `${rule.minute} ${rule.hour} * * *`,
-  weekly: (rule) =>
-    `${rule.minute} ${rule.hour} * * ${(rule.weekdays?.length ? rule.weekdays : [1])
-      .map((day) => (day === 7 ? 0 : day))
-      .join(',')}`,
-  monthly: (rule) => `${rule.minute} ${rule.hour} ${(rule.monthDays?.length ? rule.monthDays : [1]).join(',')} * *`,
-  yearly: (rule) => `${rule.minute} ${rule.hour} ${rule.monthDays?.[0] ?? 1} ${rule.months?.[0] ?? 1} *`,
-}
-
 export function compatCronOf(rule: ScheduleRule): string {
-  return COMPAT_CRON[rule.unit](rule)
+  switch (rule.unit) {
+    case 'minute':
+      return rule.interval <= 59 ? `*/${rule.interval} * * * *` : '0 * * * *'
+    case 'hourly':
+      return rule.interval <= 23 ? `0 */${rule.interval} * * *` : '0 0 * * *'
+    case 'daily':
+      return rule.interval <= 31
+        ? `${rule.minute} ${rule.hour} */${rule.interval} * *`
+        : `${rule.minute} ${rule.hour} * * *`
+    case 'weekly':
+      return `${rule.minute} ${rule.hour} * * ${(rule.weekdays?.length ? rule.weekdays : [1])
+        .map((day) => (day === 7 ? 0 : day))
+        .join(',')}`
+    case 'monthly':
+      return `${rule.minute} ${rule.hour} ${(rule.monthDays?.length ? rule.monthDays : [1]).join(',')} * *`
+    case 'yearly':
+      return `${rule.minute} ${rule.hour} ${rule.monthDays?.[0] ?? 1} ${rule.months?.[0] ?? 1} *`
+  }
 }

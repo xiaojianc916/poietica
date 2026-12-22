@@ -1,6 +1,6 @@
 import type { TranscriptAttachment } from '../model/attachment'
 import type { TranscriptFrame } from '../model/frame'
-import type { AttachmentId, InteractionId, PromptId, TaskId, TodoId, TurnId } from '../model/ids'
+import type { AttachmentId, InteractionId, PromptId, StepId, TaskId, TodoId, TurnId } from '../model/ids'
 import { turnOrdinal } from '../model/ids'
 import type { TranscriptInteraction } from '../model/interaction'
 import { itemId, type TranscriptItem } from '../model/item'
@@ -52,7 +52,7 @@ export function applyOperation(state: AgentState, op: TranscriptOperation): Appl
     case 'step.upsert':
       return applyStepUpsert(state, op.turnId, op.step)
     case 'frame.upsert':
-      return applyFrameUpsert(state, op)
+      return applyFrameUpsert(state, op.turnId, op.stepId, op.frame)
     case 'append':
       return applyAppend(state, op)
     case 'marker.upsert':
@@ -171,7 +171,7 @@ function sealTurn(state: AgentState, turnId: TurnId, turn: TranscriptTurn): Agen
   return { ...state, ...replaceTurn(state, turnId, turn) }
 }
 
-function applyTurnUpsert(state: AgentState, header: TurnHeader): ApplyResult {
+export function applyTurnUpsert(state: AgentState, header: TurnHeader): ApplyResult {
   const existing = getTurn(state, header.turnId)
 
   if (existing !== undefined && turnEquals(existing, header)) {
@@ -214,7 +214,7 @@ function originEquals(a: TurnOrigin, b: TurnOrigin): boolean {
   return a.kind === b.kind
 }
 
-function applyStepUpsert(state: AgentState, turnId: TurnId, header: StepHeader): ApplyResult {
+export function applyStepUpsert(state: AgentState, turnId: TurnId, header: StepHeader): ApplyResult {
   const turn = getTurn(state, turnId) ?? skeletonTurn(turnId)
   const stepIndex = turn.steps.findIndex((step) => step.stepId === header.stepId)
   let steps: readonly TranscriptStep[]
@@ -251,25 +251,30 @@ function stepEquals(step: TranscriptStep, header: StepHeader): boolean {
   )
 }
 
-function applyFrameUpsert(state: AgentState, op: Extract<TranscriptOperation, { op: 'frame.upsert' }>): ApplyResult {
-  const turn = getTurn(state, op.turnId) ?? skeletonTurn(op.turnId)
-  const step = turn.steps.find((entry) => entry.stepId === op.stepId) ?? skeletonStep(op.stepId, op.turnId)
-  const existing = step.frames.findIndex((frame) => frame.frameId === op.frame.frameId)
+export function applyFrameUpsert(
+  state: AgentState,
+  turnId: TurnId,
+  stepId: StepId,
+  frame: TranscriptFrame,
+): ApplyResult {
+  const turn = getTurn(state, turnId) ?? skeletonTurn(turnId)
+  const step = turn.steps.find((entry) => entry.stepId === stepId) ?? skeletonStep(stepId, turnId)
+  const existing = step.frames.findIndex((entry) => entry.frameId === frame.frameId)
   let frames: readonly TranscriptFrame[]
   if (existing >= 0) {
     const current = step.frames[existing]
-    if (current !== undefined && frameEquals(current, op.frame)) {
+    if (current !== undefined && frameEquals(current, frame)) {
       return { state, changed: false }
     }
-    frames = step.frames.map((frame) => (frame.frameId === op.frame.frameId ? op.frame : frame))
+    frames = step.frames.map((entry) => (entry.frameId === frame.frameId ? frame : entry))
   } else {
-    frames = [...step.frames, op.frame]
+    frames = [...step.frames, frame]
   }
   const nextStep: TranscriptStep = { ...step, frames: [...frames] }
-  const steps = turn.steps.some((entry) => entry.stepId === op.stepId)
-    ? turn.steps.map((entry) => (entry.stepId === op.stepId ? nextStep : entry))
+  const steps = turn.steps.some((entry) => entry.stepId === stepId)
+    ? turn.steps.map((entry) => (entry.stepId === stepId ? nextStep : entry))
     : [...turn.steps, nextStep].toSorted((a, b) => a.ordinal - b.ordinal)
-  return { state: sealTurn(state, op.turnId, { ...turn, steps }), changed: true }
+  return { state: sealTurn(state, turnId, { ...turn, steps }), changed: true }
 }
 
 function frameEquals(a: TranscriptFrame, b: TranscriptFrame): boolean {
@@ -359,7 +364,7 @@ export function appendAtOffset(
   return { text: local.slice(0, offset) + chunk, changed: true }
 }
 
-function applyItemUpsert(state: AgentState, item: TranscriptItem, id: string, beforeTurn?: number): ApplyResult {
+export function applyItemUpsert(state: AgentState, item: TranscriptItem, id: string, beforeTurn?: number): ApplyResult {
   const at = state.items.findIndex((entry) => itemId(entry) === id)
   if (at >= 0) {
     if (state.items[at] === item) return { state, changed: false }
@@ -383,7 +388,7 @@ function applyItemUpsert(state: AgentState, item: TranscriptItem, id: string, be
   return { state: { ...state, items: [...state.items, item] }, changed: true }
 }
 
-function applyItemsRemove(state: AgentState, ids: readonly string[]): ApplyResult {
+export function applyItemsRemove(state: AgentState, ids: readonly string[]): ApplyResult {
   const drop = new Set(ids)
   const removedTurns = state.items.filter(
     (entry): entry is TranscriptTurn => entry.kind === 'turn' && drop.has(entry.turnId),
@@ -446,7 +451,7 @@ function deadInteractionIds(
   return dead
 }
 
-function applyTaskUpsert(state: AgentState, task: TranscriptTask): ApplyResult {
+export function applyTaskUpsert(state: AgentState, task: TranscriptTask): ApplyResult {
   const current = state.tasks.get(task.taskId)
   if (current && taskEquals(current, task)) return { state, changed: false }
   const tasks = new Map(state.tasks)
@@ -454,7 +459,7 @@ function applyTaskUpsert(state: AgentState, task: TranscriptTask): ApplyResult {
   return { state: { ...state, tasks }, changed: true }
 }
 
-function applyInteractionUpsert(state: AgentState, interaction: TranscriptInteraction): ApplyResult {
+export function applyInteractionUpsert(state: AgentState, interaction: TranscriptInteraction): ApplyResult {
   const current = state.interactions.get(interaction.interactionId)
   if (current && interactionEquals(current, interaction)) return { state, changed: false }
   const interactions = new Map(state.interactions)
@@ -484,7 +489,7 @@ function interactionEquals(a: TranscriptInteraction, b: TranscriptInteraction): 
   )
 }
 
-function applyAttachmentUpsert(state: AgentState, attachment: TranscriptAttachment): ApplyResult {
+export function applyAttachmentUpsert(state: AgentState, attachment: TranscriptAttachment): ApplyResult {
   const current = state.attachments.get(attachment.attachmentId)
   if (current && attachmentEquals(current, attachment)) return { state, changed: false }
   const attachments = new Map(state.attachments)
@@ -502,7 +507,7 @@ function attachmentEquals(a: TranscriptAttachment, b: TranscriptAttachment): boo
   )
 }
 
-function applyTodoUpsert(state: AgentState, todo: TranscriptTodo): ApplyResult {
+export function applyTodoUpsert(state: AgentState, todo: TranscriptTodo): ApplyResult {
   const current = state.todos.get(todo.todoId)
   if (current && todoEquals(current, todo)) return { state, changed: false }
   const todos = new Map(state.todos)
@@ -514,7 +519,7 @@ function todoEquals(a: TranscriptTodo, b: TranscriptTodo): boolean {
   return a.items === b.items && a.updatedAt === b.updatedAt
 }
 
-function applyPromptUpsert(state: AgentState, prompt: TranscriptPrompt): ApplyResult {
+export function applyPromptUpsert(state: AgentState, prompt: TranscriptPrompt): ApplyResult {
   const current = state.prompts.get(prompt.promptId)
   if (current && promptEquals(current, prompt)) return { state, changed: false }
   const prompts = new Map(state.prompts)
@@ -573,7 +578,7 @@ function phaseEquals(a: AgentPhaseMeta | undefined, b: AgentPhaseMeta | undefine
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-function applyMetaMerge(state: AgentState, meta: TranscriptMetaMerge): ApplyResult {
+export function applyMetaMerge(state: AgentState, meta: TranscriptMetaMerge): ApplyResult {
   const next: TranscriptMeta = {
     goal: meta.goal === null ? undefined : (meta.goal ?? state.meta.goal),
     activity: meta.activity ?? state.meta.activity,
