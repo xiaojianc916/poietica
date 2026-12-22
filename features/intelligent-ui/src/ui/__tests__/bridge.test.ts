@@ -116,7 +116,7 @@ describe('智能界面的纯逻辑', () => {
     expect(externalUrlOf('mailto:a@b.c')).toBe('mailto:a@b.c')
     expect(externalUrlOf('javascript:alert(1)')).toBeNull()
     expect(externalUrlOf('file:///C:/Windows')).toBeNull()
-    expect(externalUrlOf('poietica-asset://attachment/x')).toBeNull()
+    expect(externalUrlOf('poietica-asset://other/x')).toBeNull()
     expect(externalUrlOf('/relative')).toBeNull()
   })
 

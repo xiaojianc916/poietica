@@ -26,7 +26,6 @@ import { conversationErrors } from './errors'
 
 export * from '@poietica/product-model'
 export { conversationErrors } from './errors'
-export * from './media'
 
 const empty = z.object({})
 

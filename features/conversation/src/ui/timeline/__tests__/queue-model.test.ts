@@ -8,7 +8,7 @@ const image: QueueAttachmentView = {
   mime: 'image/png',
   size: 10,
   kind: 'image',
-  previewUrl: 'poietica-asset://attachment/sha?mime=image%2Fpng',
+  previewUrl: 'file:///attachments/aa/sha',
   previewData: 'blob:shot',
 }
 

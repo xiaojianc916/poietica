@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { AppError } from '@poietica/foundation'
 import { openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
@@ -34,7 +35,7 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     const files = fs.readdirSync(path.join(dir, a[0]!.sha256.slice(0, 2)))
     expect(files).toEqual([a[0]!.sha256])
     expect(a[0]!.kind).toBe('image')
-    expect(a[0]!.previewUrl).toBe(`poietica-asset://attachment/${a[0]!.sha256}?mime=image%2Fpng`)
+    expect(a[0]!.previewUrl).toBe(pathToFileURL(contentPath(dir, a[0]!.sha256)).href)
     db.close()
     await root.dispose()
   })

@@ -38,7 +38,6 @@ export function registerImageTool(d: {
     label: '展示图片',
     description: [
       'Show an image file to the user in this chat. This is the only supported means of displaying an image in the conversation.',
-      'Markdown images that reference file://, data:, or http(s) URLs are blocked by the application.',
       `Supply the path of a file in one of the following supported formats: ${SHOWABLE_LIST} — for example, a chart you have just rendered, a screenshot,`,
       'or an image already stored on disk.',
       'The file is copied into the application; consequently, subsequent modifications to it do not alter what has already been displayed.',

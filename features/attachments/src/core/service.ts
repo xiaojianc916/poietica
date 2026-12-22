@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { AppError, type Clock, createId, type Logger, mapLimited } from '@poietica/foundation'
 import type { Attachment } from '../contract'
 import { MAX_ATTACHMENT_BYTES } from '../contract/entities'
@@ -78,11 +79,15 @@ export function contentPath(dir: string, sha256: string): string {
   return path.join(dir, sha256.slice(0, 2), sha256)
 }
 
-export function previewUrlOf(sha256: string, mime: string, kind: 'image' | 'file'): string | null {
-  return kind === 'image' ? `poietica-asset://attachment/${sha256}?mime=${encodeURIComponent(mime)}` : null
+export function previewUrlOf(dir: string, sha256: string, kind: 'image' | 'file'): string | null {
+  if (kind !== 'image') return null
+  return pathToFileURL(contentPath(dir, sha256)).href.replace(
+    /[()]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
 }
 
-export function attachmentOf(row: ItemRow): Attachment {
+export function attachmentOf(dir: string, row: ItemRow): Attachment {
   return {
     id: row.id,
     sha256: row.sha256,
@@ -91,7 +96,7 @@ export function attachmentOf(row: ItemRow): Attachment {
     size: row.size ?? 0,
     kind: row.kind,
     createdAt: row.createdAt,
-    previewUrl: previewUrlOf(row.sha256, row.mime, row.kind),
+    previewUrl: previewUrlOf(dir, row.sha256, row.kind),
   }
 }
 
@@ -136,7 +141,7 @@ export function createAttachmentsService(d: AttachmentsServiceDeps): Attachments
     const kind = kindOf(mime)
     const row: ItemRow = { id: createId(), sha256, name, mime, kind, createdAt: now, size }
     d.repo.insertItem(row)
-    return attachmentOf(row)
+    return attachmentOf(d.dir, row)
   }
 
   const importOne = async (p: string): Promise<Attachment> => {
@@ -174,7 +179,7 @@ export function createAttachmentsService(d: AttachmentsServiceDeps): Attachments
     get(id) {
       const row = sha(id)
       const file = d.repo.getFile(row.sha256)
-      return attachmentOf({ ...row, size: file?.size ?? 0 })
+      return attachmentOf(d.dir, { ...row, size: file?.size ?? 0 })
     },
     resolve(ids) {
       return ids.map((id) => {
@@ -198,7 +203,7 @@ export function createAttachmentsService(d: AttachmentsServiceDeps): Attachments
           mime: row.mime,
           kind: row.kind,
           size: file?.size ?? 0,
-          previewUrl: previewUrlOf(row.sha256, row.mime, row.kind),
+          previewUrl: previewUrlOf(d.dir, row.sha256, row.kind),
         }
       })
     },

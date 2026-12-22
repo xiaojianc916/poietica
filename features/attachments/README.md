@@ -7,7 +7,7 @@
 - **入库**：`importPaths` 读文件，`importData` 收字节；上限 50 MB，扩展名定 MIME，按 `sha256` 去重。导入只建条目，不自动挂引用。
 - **存储**：内容放在 `attachmentsDir/<sha256 前两位>/<sha256>`；`attachments_files` 记内容，`attachments_items` 记每次导入，`attachments_refs` 按 `ownerKey` 记持有关系。
 - **回收**：Core 就绪 60 秒后首次清理，此后每 6 小时一次；删除创建超过 24 小时且无人引用的条目，再删除无条目指向的文件。入库与清理串行。
-- **预览**：图片 `previewUrl` 按 `poietica-asset://attachment/<sha256>?mime=...` 生成；nsh 客户端不注册资源协议，缩略图与灯箱由 `CoreClient.readAttachmentBytes` 读附件目录生成 data URL。
+- **预览**：图片 `previewUrl` 是附件文件的 `file:` URL，由 nsh 原生加载；草稿缩略图与灯箱由 `CoreClient.readAttachmentBytes` 读附件目录生成 blob URL。
 - **引用协作**：Core 调用方用 `retain` / `releaseOwner` / `copyOwner`；客户端经 `attachments.setOwnerRefs` 整体替换 `ui:` 前缀的草稿引用。
 
 ## 子入口

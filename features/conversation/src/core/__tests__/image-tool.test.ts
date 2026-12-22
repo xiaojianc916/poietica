@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { AttachmentsService, DescribedAttachment } from '@poietica/feature-attachments/core-api'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
 import { AppError } from '@poietica/foundation'
@@ -13,7 +14,7 @@ import { registerImageTool } from '../image-tool'
 import { harness } from './helpers'
 
 const SHA = 'a'.repeat(64)
-const URL_OF = (mime: string) => `poietica-asset://attachment/${SHA}?mime=${encodeURIComponent(mime)}`
+const PREVIEW_URL = `file:///C:/Users/poietica/attachments/aa/${SHA}`
 
 interface Rig {
   readonly tool: EngineToolSpec
@@ -36,7 +37,7 @@ function rig(importPaths?: AttachmentsService['importPaths']): Rig {
           mime: 'image/png',
           kind: 'image',
           size: 3,
-          previewUrl: URL_OF('image/png'),
+          previewUrl: PREVIEW_URL,
         }))
       }),
     resolve: () => [],
@@ -71,19 +72,19 @@ describe('show_image（审查 R-13）', () => {
     expect(tool.label).toBe('展示图片')
   })
 
-  test('I2 相对路径按工作目录解析；导入后挂到这条对话名下；交回一行附件协议的 markdown', async () => {
+  test('I2 相对路径按工作目录解析；导入后挂到这条对话名下；交回一行 file URL 的 markdown', async () => {
     const { tool, imported, retained } = rig()
     const result = await tool.execute({ path: 'out/chart.png' }, ctx)
     expect(imported).toEqual([[path.resolve(CWD, 'out/chart.png')]])
     expect(retained).toEqual([{ ids: ['att-1'], owner: 'conversation:thread:thread-1' }])
-    expect(result.text).toBe(`![chart.png](${URL_OF('image/png')})`)
+    expect(result.text).toBe(`![chart.png](${PREVIEW_URL})`)
     expect(result.isError).toBeUndefined()
   })
 
   test('I3 caption 作替代文字：方括号与换行清掉，不会把这一行拆坏', async () => {
     const { tool } = rig()
     const result = await tool.execute({ path: '/tmp/a.png', caption: ' 正弦[曲线]\n第二行 ' }, ctx)
-    expect(result.text).toBe(`![正弦 曲线 第二行](${URL_OF('image/png')})`)
+    expect(result.text).toBe(`![正弦 曲线 第二行](${PREVIEW_URL})`)
   })
 
   test('I4 显示不了的类型（.tiff、无扩展名）：抛 invalid_params，既不导入也不挂引用', async () => {
@@ -127,7 +128,7 @@ describe('show_image（审查 R-13）', () => {
 })
 
 describe('show_image 经真内核（审查 R-13）', () => {
-  test('M1 agent 调 show_image：文件进附件库、挂到这条对话名下，交回的地址就是附件协议的那一行', async () => {
+  test('M1 agent 调 show_image：文件进附件库、挂到这条对话名下，交回的地址就是附件文件的 file URL', async () => {
     const dir = await tempDir('show-image-')
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
     writeFileSync(path.join(dir.path, 'shot.png'), png)
@@ -151,9 +152,10 @@ describe('show_image 经真内核（审查 R-13）', () => {
     }
     const call = engine.toolCalls.find((c) => c.name === 'show_image')
     const sha = createHash('sha256').update(png).digest('hex')
+    const stored = path.join(dataLayout(h.dataRoot).attachmentsDir, sha.slice(0, 2), sha)
     expect(call?.sessionKey).toBe(thread.id)
-    expect(call?.result).toBe(`![shot.png](poietica-asset://attachment/${sha}?mime=image%2Fpng)`)
-    expect(existsSync(path.join(dataLayout(h.dataRoot).attachmentsDir, sha.slice(0, 2), sha))).toBe(true)
+    expect(call?.result).toBe(`![shot.png](${pathToFileURL(stored).href})`)
+    expect(existsSync(stored)).toBe(true)
     await h.dispose()
     await dir.dispose()
   })
