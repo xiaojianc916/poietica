@@ -90,7 +90,7 @@ export function AboutPage(props: AboutPageProps) {
               {`Version ${info.version ?? '…'}`}
             </Text>
             <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
-              {`使用 nsh 与 Bun 构建（${info.development ? '开发版' : '打包版'}）。`}
+              {`使用 nsh 与 Bun 构建（${info.development ? '开发版' : '正式版'}）`}
             </Text>
           </View>
         </View>
