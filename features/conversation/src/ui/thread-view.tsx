@@ -75,6 +75,8 @@ const GUTTER = 24
 const LATEST_SLACK = 48
 const FOLLOW_BOTTOM = { autoscrollToBottomThreshold: LATEST_SLACK, animated: true }
 const FOLLOW_BOTTOM_STILL = { autoscrollToBottomThreshold: LATEST_SLACK, animated: false }
+// 展开或收起行内区块会改变内容高度；不加阈值时列表不会把它当新内容跟随到底部
+const FOLLOW_NONE: { autoscrollToBottomThreshold?: number; animated?: boolean } = {}
 const FOLLOW_SETTLE_MS = 250
 const PROSE_GAP = 11.55
 const GLYPH_GAP = 4
@@ -196,19 +198,29 @@ export function ThreadView(props: ThreadViewProps) {
   const atLatest = signal(true)
   const restoring = signal(true)
   const followAnimated = signal(false)
+  const followPaused = signal(false)
+  const pauseFollow = () => {
+    if (atLatest()) followPaused.set(true)
+  }
   const openImages: OpenLightbox = (images, index) => {
     if (images.length === 0) return
     lightbox.set({ images, index: Math.max(0, Math.min(index, images.length - 1)) })
   }
   const toggleSeal = (turn: number) => {
-    sealOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? CLOSED_SEAL) }))
+    const open = !(sealOpen()[turn] ?? CLOSED_SEAL)
+    if (open) pauseFollow()
+    else followPaused.set(false)
+    sealOpen.update((all) => ({ ...all, [turn]: open }))
   }
   const stateOf = (key: string): ToolUIState => toolState()[key] ?? CLOSED_TOOL
   const toggleTool = (key: string) => {
     const current = stateOf(key)
+    if (current.open) followPaused.set(false)
+    else pauseFollow()
     toolState.update((all) => ({ ...all, [key]: { open: !current.open, tab: current.tab } }))
   }
   const chooseToolTab = (key: string, tab: 'request' | 'response') => {
+    pauseFollow()
     const current = stateOf(key)
     toolState.update((all) => ({ ...all, [key]: { open: current.open, tab } }))
   }
@@ -304,6 +316,7 @@ export function ThreadView(props: ThreadViewProps) {
     const key = readingKeyOf(current.threadId, current.agentId)
     if (placedKey === key) return
     placedKey = key
+    followPaused.set(false)
     followAnimated.set(false)
     const plan = readingPlan()
     atLatest.set(plan.atEnd)
@@ -317,7 +330,10 @@ export function ThreadView(props: ThreadViewProps) {
     }, FOLLOW_SETTLE_MS)
   })
   const toggleChanges = (turn: number) => {
-    changesOpen.update((all) => ({ ...all, [turn]: !(all[turn] ?? false) }))
+    const open = !(changesOpen()[turn] ?? false)
+    if (open) pauseFollow()
+    else followPaused.set(false)
+    changesOpen.update((all) => ({ ...all, [turn]: open }))
   }
   const requestRewind = (turn: number) => {
     if (props.onPreviewRewind === undefined || rewinding() !== null || pendingRewind() !== null) return
@@ -392,11 +408,35 @@ export function ThreadView(props: ThreadViewProps) {
     const current = session()
     allowedEarlierThread = current?.threadId ?? null
   }
+  const recordScrollReading = (key: string, latest: boolean): void => {
+    const seq = ++readingSeq
+    if (latest) {
+      rememberReading(key, { atEnd: true, position: null, anchor: null })
+      persistReadings()
+      return
+    }
+    const list = listRef()
+    if (list === null) return
+    const rowSnapshot = timelineRows()
+    void list
+      .measureScrollPosition()
+      .then((position) => {
+        if (seq !== readingSeq || position === null) return
+        rememberReading(key, {
+          atEnd: false,
+          position,
+          anchor: rowSnapshot[position.index]?.key ?? null,
+        })
+        persistReadings()
+      })
+      .catch(() => undefined)
+  }
   const scrollToTurn = (ordinal: number): void => {
     const index = timelineRows().findIndex((row) => rowTurnOf(row) === ordinal)
     if (index >= 0) listRef()?.scrollToIndex({ index, animated: true, viewPosition: 0 })
   }
   const returnToLatest = (): void => {
+    followPaused.set(false)
     atLatest.set(true)
     listRef()?.scrollToEnd({ animated: false })
   }
@@ -458,7 +498,9 @@ export function ThreadView(props: ThreadViewProps) {
             keyExtractor={(row) => row.key}
             initialScrollAtEnd={openAtEnd()}
             initialScrollIndex={openIndex()}
-            maintainVisibleContentPosition={followAnimated() ? FOLLOW_BOTTOM : FOLLOW_BOTTOM_STILL}
+            maintainVisibleContentPosition={
+              followPaused() ? FOLLOW_NONE : followAnimated() ? FOLLOW_BOTTOM : FOLLOW_BOTTOM_STILL
+            }
             scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
             ref={(node) => listRef.set(node)}
             onLoadMoreAtStart={() => {
@@ -475,31 +517,12 @@ export function ThreadView(props: ThreadViewProps) {
               const distance = event.contentSize.height - event.size.height - event.offset.y
               const latest = distance <= LATEST_SLACK
               atLatest.set(latest)
+              if (latest && followPaused()) followPaused.set(false)
               const current = session()
               if (current === null) return
               const key = readingKeyOf(current.threadId, current.agentId)
               if (placedKey !== key) return
-              const seq = ++readingSeq
-              if (latest) {
-                rememberReading(key, { atEnd: true, position: null, anchor: null })
-                persistReadings()
-                return
-              }
-              const list = listRef()
-              if (list === null) return
-              const rowSnapshot = timelineRows()
-              void list
-                .measureScrollPosition()
-                .then((position) => {
-                  if (seq !== readingSeq || position === null) return
-                  rememberReading(key, {
-                    atEnd: false,
-                    position,
-                    anchor: rowSnapshot[position.index]?.key ?? null,
-                  })
-                  persistReadings()
-                })
-                .catch(() => undefined)
+              recordScrollReading(key, latest)
             }}
             onViewableItemsChange={trackVisibleRows}
             header={() => <View style={{ height: GUTTER }} />}
@@ -560,7 +583,10 @@ export function ThreadView(props: ThreadViewProps) {
           <Pressable
             testID="thread-to-latest"
             accessibilityLabel="回到最新"
-            onPress={() => listRef()?.scrollToEnd({ animated: true })}
+            onPress={() => {
+              followPaused.set(false)
+              listRef()?.scrollToEnd({ animated: true })
+            }}
             style={{
               position: 'absolute',
               left: 0,
