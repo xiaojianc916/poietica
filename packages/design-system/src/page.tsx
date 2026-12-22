@@ -77,35 +77,3 @@ export function Section(props: SectionProps) {
     </View>
   )
 }
-
-export interface SettingRowProps {
-  readonly title: string
-  readonly description?: string
-  readonly last?: boolean
-  readonly children?: JSX.Element
-}
-
-export function SettingRow(props: SettingRowProps) {
-  return (
-    <View
-      style={{
-        minHeight: 48,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingVertical: 8,
-        paddingHorizontal: 14,
-        borderBottomWidth: props.last === true ? 0 : 1,
-        borderBottomColor: token('cp-hairline'),
-      }}
-    >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>{props.title}</Text>
-        {props.description === undefined ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{props.description}</Text>
-        )}
-      </View>
-      {props.children}
-    </View>
-  )
-}

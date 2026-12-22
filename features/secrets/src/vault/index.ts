@@ -59,10 +59,6 @@ function parseVault(text: string): VaultFile {
   return { version: 1, entries }
 }
 
-function isEncrypted(text: string): boolean {
-  return /^[A-Za-z0-9+/]+={0,2}$/.test(text) && text.length % 4 === 0
-}
-
 export interface SecretVault {
   lease(namespace: string): Promise<Record<string, string>>
   put(namespace: string, key: string, value: string): Promise<void>
@@ -158,8 +154,4 @@ export function createSecretVault(o: SecretVaultOptions): SecretVault {
       })
     },
   }
-}
-
-export function looksEncrypted(text: string): boolean {
-  return isEncrypted(text)
 }

@@ -71,10 +71,6 @@ export function canUseTools(live: boolean, ready: boolean, rendered: boolean): b
   return live && ready && rendered
 }
 
-export function tweakingAfterGroups(tweaking: boolean, groupCount: number): boolean {
-  return groupCount === 0 ? false : tweaking
-}
-
 export function performAsk(actions: FrameActions, ask: FrameAsk): void {
   if (ask.kind === 'open') actions.open(ask.url)
   else if (ask.kind === 'draft') actions.draft(ask.text)

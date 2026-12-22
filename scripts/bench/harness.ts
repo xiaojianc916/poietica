@@ -39,11 +39,6 @@ export interface ScenarioResult {
   readonly samplesMs: readonly number[]
 }
 
-export function sampleCount(config: BenchConfig, base: number): number {
-  if (config.runs !== undefined) return Math.max(1, config.runs)
-  return config.quick ? Math.max(1, Math.min(2, base)) : base
-}
-
 function percentile(sorted: readonly number[], fraction: number): number {
   const position = Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))
   return sorted[position] ?? 0

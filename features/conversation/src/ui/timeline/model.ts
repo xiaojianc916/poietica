@@ -551,22 +551,6 @@ function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outc
   }
 }
 
-export function interactionRowsOf(
-  interactions: readonly InteractionJSON[],
-  turnOf: (toolCallId?: string) => number,
-): InteractionRow[] {
-  return interactions
-    .filter((interaction) => interaction.state === 'pending')
-    .map((interaction) => ({
-      kind: 'interaction' as const,
-      key: interaction.interactionId,
-      turn: turnOf(interaction.toolCallId),
-      interactionKinds: interaction.interactionKind,
-      state: interaction.state,
-      request: interaction.request,
-    }))
-}
-
 export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
   if (submission.origin === 'automation') return undefined
   const visible = submission.deliverAs === 'turn' ? submission.status !== 'queued' : submission.status === 'failed'

@@ -198,12 +198,6 @@ export const PROVIDER_TYPES = [
   { value: 'vertexai', label: 'Vertex AI' },
 ] as const
 
-const COUNT_FORMAT = new Intl.NumberFormat('zh-CN')
-
-export function formatCount(value: number): string {
-  return COUNT_FORMAT.format(value)
-}
-
 export function reconcileProviderOrder(
   providers: readonly ModelProvider[],
   preferred: readonly string[],

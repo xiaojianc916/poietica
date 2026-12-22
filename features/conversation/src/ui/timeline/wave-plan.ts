@@ -60,9 +60,6 @@ function graphemeEdges(text: string, base: number): number[] {
   return edges
 }
 
-export const waveSettledAt = (segment: WaveSegment, options: WaveOptions = WAVE): number =>
-  segment.start + options.fadeMs + options.settleMarginMs
-
 export function planWave(
   text: string,
   known: number,

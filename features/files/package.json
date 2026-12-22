@@ -6,7 +6,7 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui": "./src/ui/files-page.tsx",
+    "./ui": "./src/ui/files-panel.tsx",
     "./ui/session": "./src/ui/files-session.ts",
     "./ui/dock": "./src/ui/files-dock.tsx",
     "./ui/panel": "./src/ui/files-panel.tsx",

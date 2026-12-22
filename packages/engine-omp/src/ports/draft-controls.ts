@@ -87,7 +87,3 @@ export function draftControlsOf(input: {
     context: null,
   }
 }
-
-export function draftAliasOf(model: ModelRef | null): string | null {
-  return model === null ? null : aliasOf(model)
-}

@@ -5,20 +5,12 @@ import { intelligentUiErrors } from './errors'
 export { intelligentUiErrors } from './errors'
 export { exportFileNameOf } from './file-name'
 
-export const INTELLIGENT_UI_ASSET_HOST = 'intelligent-ui'
-
-export const INTELLIGENT_UI_SHELL_FILE = 'shell.html'
-
-export const INTELLIGENT_UI_SHELL_URL = `poietica-asset://${INTELLIGENT_UI_ASSET_HOST}/${INTELLIGENT_UI_SHELL_FILE}`
-
 export const INTELLIGENT_UI_LIBRARY_ORIGINS: readonly string[] = [
   'https://cdn.jsdelivr.net',
   'https://unpkg.com',
   'https://cdnjs.cloudflare.com',
   'https://esm.sh',
 ]
-
-export const INTELLIGENT_UI_VENDOR_SEGMENT = 'vendor'
 
 export interface IntelligentUiLibrary {
   readonly name: string
@@ -52,10 +44,6 @@ export const INTELLIGENT_UI_LIBRARIES: readonly IntelligentUiLibrary[] = [
 export function intelligentUiLibraryUrls(library: IntelligentUiLibrary): readonly string[] {
   const path = `${library.name}@${library.version}/${library.file}`
   return [`https://cdn.jsdelivr.net/npm/${path}`, `https://unpkg.com/${path}`]
-}
-
-export function intelligentUiVendorUrl(library: IntelligentUiLibrary): string {
-  return `poietica-asset://${INTELLIGENT_UI_ASSET_HOST}/${INTELLIGENT_UI_VENDOR_SEGMENT}/${library.asset}`
 }
 
 export const INTELLIGENT_UI_HTML_MAX = 262_144

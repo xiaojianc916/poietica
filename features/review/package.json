@@ -6,7 +6,7 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./ui": "./src/ui/review-page.tsx",
+    "./ui": "./src/ui/review-dock.tsx",
     "./ui/session": "./src/ui/review-session.ts",
     "./ui/dock": "./src/ui/review-dock.tsx",
     "./ui/pr": "./src/ui/pr-page.tsx"

@@ -33,8 +33,6 @@ export const WHEEL_ZOOM_CLAMP = 2
 export const KEYBOARD_PAN_DISTANCE = 50
 export const SLIDE_PADDING_RATIO = 0.08
 
-const INITIAL_ZOOM: LightboxZoomState = { zoom: 1, offsets: { x: 0, y: 0 } }
-
 function roundZoom(value: number): number {
   return Math.round(value * 100000) / 100000
 }
@@ -263,10 +261,6 @@ export function clampSlideIndex(index: number, total: number): number {
 
 export function slideIndexAfter(index: number, total: number, delta: number): number {
   return clampSlideIndex(clampSlideIndex(index, total) + delta, total)
-}
-
-export function initialZoom(): LightboxZoomState {
-  return INITIAL_ZOOM
 }
 
 export function clampZoomValue(zoom: number, maxZoom: number): number {

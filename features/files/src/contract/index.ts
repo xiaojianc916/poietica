@@ -7,8 +7,6 @@ export * from './entities'
 export { filesErrors } from './errors'
 export { imageMimeOf, workspaceFileUrl } from './media'
 
-export const WORKSPACE_FILE_ASSET_HOST = 'workspace-file'
-
 const workspaceId = z.string().min(1)
 const anyPath = z.string().max(4096)
 

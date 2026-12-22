@@ -34,6 +34,4 @@ export const PickedElement = z.object({
 })
 export type PickedElement = z.infer<typeof PickedElement>
 
-export const BLANK_PAGE = 'about:blank'
-export const PICKER_WORLD = 999
 export const PICKER_CALLBACK_HOST = 'pick.poietica.invalid'

@@ -521,14 +521,6 @@ export function localInputOf(at: number): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 }
 
-export function atOfLocalInput(value: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/.exec(value.trim())
-  if (match === null) return null
-  const [, year, month, day, hour, minute] = match
-  const at = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), 0, 0).getTime()
-  return Number.isFinite(at) ? at : null
-}
-
 export function defaultOnceAt(now = Date.now()): number {
   const d = new Date(now)
   d.setDate(d.getDate() + 1)

@@ -10,7 +10,6 @@ export function familyOf(platform: string): OsFamily {
 }
 
 export const osFamily: OsFamily = familyOf(process.platform)
-export const windowsPlatform = 'win32' as const
 export const isWindows = osFamily === 'windows'
 
 export function windowsExecutable(base: string): string {
@@ -60,23 +59,4 @@ export async function resolveShell(
     return { file: comspec, args: [], title: stripExecutable(path.basename(comspec)).toLowerCase() }
   }
   return { file: windowsCommands.cmd(env), args: [], title: 'cmd' }
-}
-
-export function sdkOsLabel(platform: string = process.platform): string {
-  switch (platform) {
-    case 'darwin':
-      return 'MacOS'
-    case 'win32':
-      return 'Windows'
-    case 'linux':
-      return 'Linux'
-    case 'freebsd':
-      return 'FreeBSD'
-    case 'openbsd':
-      return 'OpenBSD'
-    case 'android':
-      return 'Android'
-    default:
-      return platform ? `Other:${platform}` : 'Unknown'
-  }
 }

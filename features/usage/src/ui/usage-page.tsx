@@ -520,7 +520,3 @@ function spendOf(series: readonly ModelSeries[], index: number): readonly SpendR
     .map((line, at) => ({ ink: at % SERIES_INK_KEYS.length, label: line.label, tokens: line.days[index]?.count ?? 0 }))
     .filter((row) => row.tokens > 0)
 }
-
-export function trendSpendOf(series: readonly ModelSeries[], index: number) {
-  return spendOf(series, index)
-}

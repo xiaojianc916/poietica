@@ -10,5 +10,3 @@ export const TerminalInfo = z.object({
   exitCode: z.number().int().nullable(),
 })
 export type TerminalInfo = z.infer<typeof TerminalInfo>
-export const MAX_TERMINALS = 10
-export const REPLAY_BYTES = 256 * 1024

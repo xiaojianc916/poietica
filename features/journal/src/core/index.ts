@@ -119,15 +119,6 @@ const parseFrameEvent = (payload: string): FrameEvent | undefined => {
   }
 }
 
-const carrierRankOf = (payload: string): number | null => {
-  const event = parseFrameEvent(payload)
-  if (event === undefined) return null
-  const frame = toolFrameOf(event)
-  if (frame === undefined || frame.state !== 'running') return null
-  if (frame.inputPending === true) return 0
-  return frame.input === undefined ? 1 : 2
-}
-
 export interface CreateJournalOptions {
   readonly maxEvents?: number
   readonly maxBytes?: number
@@ -224,9 +215,18 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     `UPDATE journal_events SET item_id = json_extract(payload, '$.itemId')
      WHERE item_id IS NULL AND type IN ('item.started', 'item.completed', 'item.failed')`,
   )
-  const startedRows = db.prepare<{ seq: number; item_id: string | null; payload: string }>(
-    `SELECT seq, item_id, payload FROM journal_events
+  const carrierRows = db.prepare<{ seq: number; item_id: string; rank: number }>(
+    `SELECT seq, item_id,
+       CASE
+         WHEN json_type(payload, '$.frame.inputPending') = 'true' THEN 0
+         WHEN json_type(payload, '$.frame.input') IS NULL THEN 1
+         ELSE 2
+       END AS rank
+     FROM journal_events
      WHERE thread_id = ? AND agent_id = ? AND type = 'item.started' AND item_id IS NOT NULL
+       AND json_valid(payload)
+       AND json_extract(payload, '$.frame.kind') = 'tool'
+       AND json_extract(payload, '$.frame.state') = 'running'
      ORDER BY seq ASC`,
   )
   const compactRows = db.prepare<HeavyRow>(
@@ -355,16 +355,18 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
   }
 
   const appendAndStamp = (threadId: string, agentId: string, events: readonly AgentEvent[]): readonly AgentEvent[] => {
-    const committed = events.filter((event) => event.durability === 'committed')
-    if (committed.length === 0) return events.map((event) => ({ ...event, threadId, agentId }))
+    if (!events.some((event) => event.durability === 'committed')) {
+      return events.map((event) => ({ ...event, threadId, agentId }))
+    }
     return db.transaction(() => {
-      const cursor = openCursor(threadId, agentId)
+      let cursor: AppendCursor | undefined
       const stamped: AgentEvent[] = []
       for (const event of events) {
         if (event.durability !== 'committed' || skipSnapshot(threadId, agentId, event)) {
           stamped.push({ ...event, threadId, agentId })
           continue
         }
+        cursor ??= openCursor(threadId, agentId)
         stamped.push(stampCommitted(threadId, agentId, cursor, event))
       }
       return stamped
@@ -500,12 +502,9 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
 
   const carrierOf = (threadId: string, agentId: string): Map<string, number> => {
     const carriers = new Map<string, { seq: number; rank: number }>()
-    for (const row of startedRows.all(threadId, agentId)) {
-      if (row.item_id === null) continue
-      const rank = carrierRankOf(row.payload)
-      if (rank === null) continue
+    for (const row of carrierRows.all(threadId, agentId)) {
       const held = carriers.get(row.item_id)
-      if (held === undefined || rank >= held.rank) carriers.set(row.item_id, { seq: row.seq, rank })
+      if (held === undefined || row.rank >= held.rank) carriers.set(row.item_id, { seq: row.seq, rank: row.rank })
     }
     return new Map([...carriers].map(([itemId, carried]) => [itemId, carried.seq]))
   }
