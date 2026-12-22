@@ -300,10 +300,14 @@ export function ThreadView(props: ThreadViewProps) {
     const saved = restoreReading()
     const anchor = saved !== null && !saved.atEnd && saved.position !== null ? saved.anchor : null
     if (anchor === null || anchorLoaded(anchor)) {
-      restoring.set(false)
+      void Promise.resolve().then(() => {
+        if (!restoreStale(token)) restoring.set(false)
+      })
       return
     }
-    restoring.set(true)
+    void Promise.resolve().then(() => {
+      if (!restoreStale(token)) restoring.set(true)
+    })
     void restoreAnchor(current, token, anchor)
   })
   let placedKey: string | null = null
@@ -316,18 +320,22 @@ export function ThreadView(props: ThreadViewProps) {
     const key = readingKeyOf(current.threadId, current.agentId)
     if (placedKey === key) return
     placedKey = key
-    followPaused.set(false)
-    followAnimated.set(false)
-    const plan = readingPlan()
-    atLatest.set(plan.atEnd)
-    if (!plan.atEnd && timelineRows().length > 0) {
-      list.scrollToIndex({ index: plan.index, viewOffset: -plan.offset, animated: false })
-    }
-    if (followTimer !== undefined) clearTimeout(followTimer)
-    followTimer = setTimeout(() => {
-      followTimer = undefined
-      if (alive()) followAnimated.set(true)
-    }, FOLLOW_SETTLE_MS)
+    const token = ++readingSeq
+    void Promise.resolve().then(() => {
+      if (!alive() || token !== readingSeq || placedKey !== key) return
+      followPaused.set(false)
+      followAnimated.set(false)
+      const plan = readingPlan()
+      atLatest.set(plan.atEnd)
+      if (!plan.atEnd && timelineRows().length > 0) {
+        list.scrollToIndex({ index: plan.index, viewOffset: -plan.offset, animated: false })
+      }
+      if (followTimer !== undefined) clearTimeout(followTimer)
+      followTimer = setTimeout(() => {
+        followTimer = undefined
+        if (alive()) followAnimated.set(true)
+      }, FOLLOW_SETTLE_MS)
+    })
   })
   const toggleChanges = (turn: number) => {
     const open = !(changesOpen()[turn] ?? false)

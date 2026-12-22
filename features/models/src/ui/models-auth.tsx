@@ -8,7 +8,7 @@ import {
   Segmented,
   TextField,
 } from '@poietica/design-system'
-import { effect, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
+import { computed, linkedSignal, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
 
@@ -776,15 +776,10 @@ function DeviceCode(props: { readonly code: () => string }) {
 }
 
 function PromptForm(props: { readonly prompt: () => PromptEvent; readonly onSubmit: (value: string) => void }) {
-  const value = signal('')
-  const promptId = () => props.prompt().promptId
-  let lastId = promptId()
-  effect(() => {
-    const id = promptId()
-    if (id !== lastId) {
-      lastId = id
-      value.set('')
-    }
+  const promptId = computed(() => props.prompt().promptId)
+  const value = linkedSignal<string>(() => {
+    promptId()
+    return ''
   })
   const blocked = () => value().trim() === '' && !props.prompt().allowEmpty
   const submit = () => {

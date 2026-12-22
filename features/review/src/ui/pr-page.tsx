@@ -1,5 +1,5 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, Spinner, TextField } from '@poietica/design-system'
-import { Clipboard, effect, type JSX, List, Scroll, signal, Text, token, View } from 'nsh'
+import { Clipboard, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
 import { PrAvatar } from './avatar'
@@ -146,11 +146,23 @@ function ReviewBody(props: CodeReviewPageProps) {
   const session = props.session
   const filter = signal<PrFilter>('all')
   const query = signal('')
-  const selected = signal<string | null>(null)
-  const tab = signal<PrTab>('summary')
-  const draft = signal('')
+  const selected = linkedSignal<string | null>(() => {
+    session.workspaceId()
+    return null
+  })
+  const tab = linkedSignal<PrTab>(() => {
+    session.workspaceId()
+    return 'summary'
+  })
+  const draft = linkedSignal<string>(() => {
+    session.workspaceId()
+    return ''
+  })
   const width = signal<number | null>(null)
-  const target = signal<ReviewTarget | null>(null)
+  const target = linkedSignal<ReviewTarget | null>(() => {
+    session.workspaceId()
+    return null
+  })
   const failure = signal<string | null>(null)
 
   const workspaceId = () => session.workspaceId()
@@ -220,14 +232,6 @@ function ReviewBody(props: CodeReviewPageProps) {
     },
     onError: (error) => failure.set(messageOf(error)),
   }))
-
-  effect(() => {
-    session.workspaceId()
-    selected.set(null)
-    target.set(null)
-    tab.set('summary')
-    draft.set('')
-  })
 
   const busy = () => commentMutation.isPending() || mergeMutation.isPending()
   const listData = () => listQuery()

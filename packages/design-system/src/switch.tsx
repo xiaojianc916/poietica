@@ -1,4 +1,4 @@
-import { effect, reduceMotion, signal, token } from 'nsh'
+import { linkedSignal, reduceMotion, token } from 'nsh'
 import { Switch as BaseSwitch } from 'nsh/base'
 
 export type SwitchSize = 'sm' | 'md'
@@ -28,11 +28,7 @@ export interface SwitchProps {
 
 export function Switch(props: SwitchProps) {
   const dims = DIMS[props.size ?? 'md']
-  const checked = signal(props.value ?? props.defaultValue ?? false)
-
-  effect(() => {
-    if (props.value !== undefined && props.value !== checked()) checked.set(props.value)
-  })
+  const checked = linkedSignal<boolean>(() => props.value ?? props.defaultValue ?? false)
 
   return (
     <BaseSwitch

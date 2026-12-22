@@ -341,7 +341,14 @@ export function StatusCapsule(props: StatusCapsuleProps) {
     })
 
   effect(() => {
-    props.shared.reportWidth(props.id, fullWidth())
+    const full = fullWidth()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) props.shared.reportWidth(props.id, full)
+    })
+    return () => {
+      active = false
+    }
   })
   effect(() => () => {
     props.shared.clearWidth(props.id)

@@ -111,7 +111,7 @@ export function BrowserPage(props: BrowserPageProps) {
   effect(() => {
     if (!initialized && runtime.tabs().length === 0) {
       initialized = true
-      runtime.newTab()
+      void Promise.resolve().then(() => runtime.newTab())
     }
   })
 
@@ -198,8 +198,10 @@ export function BrowserPage(props: BrowserPageProps) {
     const view = webview()
     if (view === null) {
       if (command.mode === 'start') {
-        runtime.cancelPick()
-        props.onReport?.('拾取没能开始', '浏览器页面还没准备好')
+        void Promise.resolve().then(() => {
+          runtime.cancelPick()
+          props.onReport?.('拾取没能开始', '浏览器页面还没准备好')
+        })
       }
       return
     }

@@ -1,4 +1,4 @@
-import { effect, Image, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, Image, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView, type TextViewCodeBlock, type TextViewImage, type TextViewProps } from 'nsh/base'
 import { copyFeedback } from './copy-feedback'
 import { Icon } from './icon'
@@ -51,12 +51,14 @@ function renderMarkdownPreviewImage(image: TextViewImage) {
 function MarkdownPreviewImage(props: { readonly image: TextViewImage }) {
   const available = signal(0)
   const natural = signal<{ readonly width: number; readonly height: number } | null>(null)
-  const failed = signal(false)
+  const failed = linkedSignal<boolean>(() => {
+    void props.image.src
+    return false
+  })
 
   effect(() => {
     const src = props.image.src
     let active = true
-    failed.set(false)
     void Image.getSize(src).then(
       (size) => {
         if (!active) return

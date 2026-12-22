@@ -43,7 +43,13 @@ export function ModelsPage(props: ModelsPageProps) {
   const login = new ModelsLoginController(session)
 
   effect(() => {
-    session.start()
+    let disposed = false
+    void Promise.resolve().then(() => {
+      if (!disposed) session.start()
+    })
+    return () => {
+      disposed = true
+    }
   })
   effect(() => () => {
     login.dispose()

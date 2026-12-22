@@ -121,12 +121,19 @@ export function WindowShell(props: WindowShellProps) {
     if (open === shownDock && fullscreen === shownFullscreen) return
     shownDock = open
     shownFullscreen = fullscreen
-    animateLayout(() =>
-      batch(() => {
-        dockOpen.set(open)
-        dockProgress.set(open ? 1 : 0)
-      }),
-    )
+    let active = true
+    void Promise.resolve().then(() => {
+      if (!active) return
+      animateLayout(() =>
+        batch(() => {
+          dockOpen.set(open)
+          dockProgress.set(open ? 1 : 0)
+        }),
+      )
+    })
+    return () => {
+      active = false
+    }
   })
 
   let shownSidebar = props.sidebarOpen ?? true
@@ -134,12 +141,19 @@ export function WindowShell(props: WindowShellProps) {
     const open = props.sidebarOpen ?? true
     if (open === shownSidebar) return
     shownSidebar = open
-    animateLayout(() =>
-      batch(() => {
-        sidebarOpen.set(open)
-        sidebarProgress.set(open ? 1 : 0)
-      }),
-    )
+    let active = true
+    void Promise.resolve().then(() => {
+      if (!active) return
+      animateLayout(() =>
+        batch(() => {
+          sidebarOpen.set(open)
+          sidebarProgress.set(open ? 1 : 0)
+        }),
+      )
+    })
+    return () => {
+      active = false
+    }
   })
 
   return (

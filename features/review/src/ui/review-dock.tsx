@@ -26,6 +26,7 @@ import {
   type LayoutAnimationConfig,
   List,
   type ListRef,
+  linkedSignal,
   PanResponder,
   reduceMotion,
   signal,
@@ -568,7 +569,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
   const draft = signal('')
   const busy = signal(false)
   const stageAll = signal(true)
-  const menuOpen = signal(false)
+  const menuOpen = linkedSignal(() => (props.commitRequest?.() ?? 0) !== 0)
 
   const stagedPaths = (): Set<string> => new Set((props.session.status()?.staged ?? []).map((entry) => entry.path))
   const canCommit = (): boolean =>
@@ -584,14 +585,6 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
     }
     return { added, removed }
   }
-
-  let handledRequest = 0
-  effect(() => {
-    const request = props.commitRequest?.() ?? 0
-    if (request === handledRequest) return
-    handledRequest = request
-    menuOpen.set(true)
-  })
 
   const run = (push: boolean): void => {
     if (!canCommit()) return

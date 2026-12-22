@@ -222,7 +222,7 @@ export function PoieticaApp() {
     const output = session?.commandOutput() ?? null
     if (output === null || output.seq === lastOutputSeq) return
     lastOutputSeq = output.seq
-    data.announceCommandOutput(output)
+    void Promise.resolve().then(() => data.announceCommandOutput(output))
   })
 
   effect(() => {

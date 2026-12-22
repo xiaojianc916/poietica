@@ -222,7 +222,13 @@ export function Composer(props: ComposerProps) {
     const commands = props.slashCommands?.() ?? []
     if (commands === handledSlashCommands) return
     handledSlashCommands = commands
-    refreshSlashState()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) refreshSlashState()
+    })
+    return () => {
+      active = false
+    }
   })
 
   let handledDraftRevision = props.draftRevision?.() ?? 0
@@ -230,7 +236,13 @@ export function Composer(props: ComposerProps) {
     const revision = props.draftRevision?.() ?? 0
     if (revision === handledDraftRevision) return
     handledDraftRevision = revision
-    resetEditorContent(props.draft ?? '')
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) resetEditorContent(props.draft ?? '')
+    })
+    return () => {
+      active = false
+    }
   })
 
   let handledFocus = 0
@@ -249,7 +261,13 @@ export function Composer(props: ComposerProps) {
     const first = mountedThread === undefined
     mountedThread = thread
     if (first) return
-    resetEditorContent(props.draft ?? '')
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) resetEditorContent(props.draft ?? '')
+    })
+    return () => {
+      active = false
+    }
   })
 
   effect(() => {
@@ -269,8 +287,15 @@ export function Composer(props: ComposerProps) {
     if (visible === lastPaletteVisible) return
     lastPaletteVisible = visible
     if (!visible) return
-    slashHighlighted.set(0)
-    keyboardHighlight.set(false)
+    let active = true
+    void Promise.resolve().then(() => {
+      if (!active) return
+      slashHighlighted.set(0)
+      keyboardHighlight.set(false)
+    })
+    return () => {
+      active = false
+    }
   })
 
   const drafted = () => hasText() || attachments().length > 0

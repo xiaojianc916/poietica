@@ -66,12 +66,19 @@ export function AutomationsPage(props: AutomationsPageProps) {
     const request = props.request?.() ?? null
     if (request === null || request.id === handledRequest) return
     handledRequest = request.id
-    if (typeof request.automationId === 'string' && request.automationId !== '') {
-      openEditor(request.automationId, null)
-    } else {
-      openEditor('new', request.draft)
+    let active = true
+    void Promise.resolve().then(() => {
+      if (!active) return
+      if (typeof request.automationId === 'string' && request.automationId !== '') {
+        openEditor(request.automationId, null)
+      } else {
+        openEditor('new', request.draft)
+      }
+      props.onRequestConsumed?.(request.id)
+    })
+    return () => {
+      active = false
     }
-    props.onRequestConsumed?.(request.id)
   })
 
   return (

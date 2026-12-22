@@ -112,7 +112,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
   const pendingBrowserClear = signal(false)
 
   effect(() => {
-    void session.load(false)
+    void Promise.resolve().then(() => session.load(false))
   })
 
   const usage = (): StorageUsageView | null => session.usage()

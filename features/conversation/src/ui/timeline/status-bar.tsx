@@ -10,7 +10,7 @@ import {
   TextField,
 } from '@poietica/design-system'
 import type { SessionGoalView } from '@poietica/feature-composer/ui'
-import { effect, type JSX, keymap, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, type JSX, keymap, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'
@@ -599,11 +599,13 @@ function ActivityStatusChip(props: {
   readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
   readonly onCancelSubagent?: StatusBarProps['onCancelSubagent']
 }) {
-  const now = signal(Date.now())
+  const now = linkedSignal(() => {
+    props.chip()
+    return Date.now()
+  })
   effect(() => {
     const chip = props.chip()
     if (chip.runningAgents.length + chip.runningTasks.length === 0) return undefined
-    now.set(Date.now())
     const timer = setInterval(() => now.set(Date.now()), 1000)
     return () => clearInterval(timer)
   })

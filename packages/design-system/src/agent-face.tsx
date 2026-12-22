@@ -1,4 +1,4 @@
-import { Canvas, type CanvasRenderingContext2D, effect, Path2D, reduceMotion, signal, token, View } from 'nsh'
+import { Canvas, type CanvasRenderingContext2D, effect, linkedSignal, Path2D, reduceMotion, token, View } from 'nsh'
 
 const AGENT_FACE_COLORS = [
   '#54B9A6',
@@ -148,15 +148,23 @@ export function AgentFace(props: AgentFaceProps) {
   const size = () => props.size ?? 20
   const bodyColor = () => props.color ?? agentColor(props.name)
   const base = (): EyeExpression => baseExpression(props.status, props.idle === true)
-  const expression = signal<EyeExpression>(base())
-  const offsetX = signal(0)
-  const offsetY = signal(0)
+  const expression = linkedSignal<EyeExpression>(() => {
+    void reduceMotion()
+    return base()
+  })
+  const offsetX = linkedSignal<number>(() => {
+    void reduceMotion()
+    void base()
+    return 0
+  })
+  const offsetY = linkedSignal<number>(() => {
+    void reduceMotion()
+    void base()
+    return props.status === 'failed' ? 0.3 : 0
+  })
 
   effect(() => {
-    const next = base()
-    expression.set(next)
-    offsetX.set(0)
-    offsetY.set(props.status === 'failed' ? 0.3 : 0)
+    void props.idle
     if (reduceMotion()) return undefined
     if (props.status === 'running') {
       let alt = false

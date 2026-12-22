@@ -1,7 +1,9 @@
 import { copyFeedback, Icon, Pressable, TextField } from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import {
+  computed,
   effect,
+  linkedSignal,
   Overlay,
   reduceMotion,
   Scroll,
@@ -48,10 +50,6 @@ interface ThreadAccessors {
 
 export function AuxiliaryChatPanel(props: AuxiliaryChatPanelProps) {
   const side = props.side
-  const draft = signal('')
-  const paletteOpen = signal(false)
-  const scroller = signal<ScrollRef | null>(null)
-  const stick = signal(true)
   const session = (): ThreadSession | null => props.session
   const threadId = (): string | null => session()?.threadId ?? null
   const thread = (): SideThreadView => {
@@ -61,10 +59,25 @@ export function AuxiliaryChatPanel(props: AuxiliaryChatPanelProps) {
   const topic = (): SideTopicView | undefined => selectedTopicOf(thread())
   const running = (): boolean => runningTopicOf(thread()) !== undefined
   const busy = (): boolean => thread().asking || running()
+  const threadKey = computed(() => threadId())
+  const draft = linkedSignal<string>(() => {
+    threadKey()
+    return ''
+  })
+  const paletteOpen = linkedSignal<boolean>(() => {
+    threadKey()
+    return false
+  })
+  const scroller = signal<ScrollRef | null>(null)
+  const topicKey = computed(() => topic()?.id)
+  const stick = linkedSignal<boolean>(() => {
+    topicKey()
+    return true
+  })
   const canSend = (): boolean => draft().trim() !== '' && !busy()
   const view: ThreadAccessors = { threadId, thread, topic, running, busy }
 
-  trackThread(side, threadId, draft, paletteOpen)
+  trackThread(side, threadId)
   trackScroll(topic, stick, scroller)
 
   const openTopic = (topicId: string | null): void => {
@@ -129,19 +142,12 @@ export function AuxiliaryChatPanel(props: AuxiliaryChatPanelProps) {
   )
 }
 
-function trackThread(
-  side: SideSession,
-  threadId: () => string | null,
-  draft: Signal<string>,
-  paletteOpen: Signal<boolean>,
-): void {
+function trackThread(side: SideSession, threadId: () => string | null): void {
   let loadedThread: string | null | undefined
   effect(() => {
     const id = threadId()
     if (id === loadedThread) return
     loadedThread = id
-    draft.set('')
-    paletteOpen.set(false)
     if (id !== null) void side.load(id)
   })
 }
@@ -157,7 +163,6 @@ function trackScroll(
     const id = topic()?.id
     if (id === lastTopicId) return
     lastTopicId = id
-    stick.set(true)
     scroller()?.scrollToEnd({ animated: false })
   })
   effect(() => {

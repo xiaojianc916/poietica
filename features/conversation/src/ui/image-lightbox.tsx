@@ -184,20 +184,6 @@ function slideChangeOf(previous: SlideSnapshot, next: SlideSnapshot, viewport: L
   }
 }
 
-function watchLoading(
-  image: LightboxImage | null,
-  loaded: boolean,
-  failed: boolean,
-  show: { set: (value: boolean) => void },
-): (() => void) | undefined {
-  show.set(false)
-  if (image === null || loaded || failed) return undefined
-  const timer = setTimeout(() => {
-    show.set(true)
-  }, SPINNER_DELAY_MS)
-  return () => clearTimeout(timer)
-}
-
 function clampedZoomState(
   image: LightboxSize,
   viewport: LightboxSize,
@@ -338,7 +324,13 @@ function LightboxBody(props: ImageLightboxProps) {
     if (next.key === previous.key) return
     const change = slideChangeOf(previous, next, viewport())
     snapshot = next
-    applySlideChange(change, image)
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) applySlideChange(change, image)
+    })
+    return () => {
+      active = false
+    }
   })
 
   function applySlideChange(change: SlideChange, image: LightboxImage | null): void {
@@ -378,11 +370,41 @@ function LightboxBody(props: ImageLightboxProps) {
     })
   }
 
-  effect(() => watchLoading(current(), loaded(), failed(), showLoading))
+  effect(() => {
+    const image = current()
+    const loading = image !== null && !loaded() && !failed()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) showLoading.set(false)
+    })
+    if (!loading) {
+      return () => {
+        active = false
+      }
+    }
+    const timer = setTimeout(() => {
+      if (active) showLoading.set(true)
+    }, SPINNER_DELAY_MS)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  })
 
   effect(() => {
-    const next = clampedZoomState(fitted(), viewport(), state(), maxZoom())
-    if (next !== null) setState(next)
+    void fitted()
+    void viewport()
+    void state()
+    void maxZoom()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (!active) return
+      const next = clampedZoomState(fitted(), viewport(), state(), maxZoom())
+      if (next !== null) setState(next)
+    })
+    return () => {
+      active = false
+    }
   })
 
   const requestClose = (): void => {

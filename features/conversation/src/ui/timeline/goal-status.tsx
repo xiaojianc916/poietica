@@ -1,6 +1,6 @@
 import { Icon, Pressable } from '@poietica/design-system'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui'
-import { effect, signal, Text, token, View } from 'nsh'
+import { effect, linkedSignal, signal, Text, token, View } from 'nsh'
 import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
@@ -49,12 +49,14 @@ interface GoalCapsuleProps {
 function GoalCapsule(props: GoalCapsuleProps) {
   const pending = signal(false)
   const error = signal<string | null>(null)
-  const now = signal(Date.now())
+  const now = linkedSignal(() => {
+    props.goal()
+    return Date.now()
+  })
   let errorTimer: ReturnType<typeof setTimeout> | undefined
 
   effect(() => {
     const goal = props.goal()
-    now.set(Date.now())
     if (goal.status !== 'active') return undefined
     const timer = setInterval(() => now.set(Date.now()), 1000)
     return () => clearInterval(timer)

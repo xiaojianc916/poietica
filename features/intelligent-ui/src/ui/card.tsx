@@ -817,7 +817,14 @@ function HtmlFrame(props: HtmlFrameProps) {
 
   effect(() => {
     const count = groups().length
-    if (count === 0) tweaking.set(false)
+    if (count !== 0) return
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) tweaking.set(false)
+    })
+    return () => {
+      active = false
+    }
   })
 
   const exportCurrent = async (): Promise<void> => {
@@ -873,11 +880,15 @@ function HtmlFrame(props: HtmlFrameProps) {
   effect(() => {
     if (props.mode !== 'expanded' || props.onTools === undefined) return
     const onTools = props.onTools
-    if (!liveReady()) {
-      onTools(null)
-      return () => onTools(null)
+    let active = true
+    const clear = (): void => {
+      void Promise.resolve().then(() => onTools(null))
     }
-    onTools(
+    if (!liveReady()) {
+      clear()
+      return clear
+    }
+    const tools = (
       <FrameTools
         placement="header"
         hovered={() => true}
@@ -887,9 +898,15 @@ function HtmlFrame(props: HtmlFrameProps) {
         onToggleTweak={() => tweaking.set(!tweaking())}
         onCopy={() => void copyImage()}
         onExport={() => void exportCurrent()}
-      />,
+      />
     )
-    return () => onTools(null)
+    void Promise.resolve().then(() => {
+      if (active) onTools(tools)
+    })
+    return () => {
+      active = false
+      clear()
+    }
   })
 
   return (

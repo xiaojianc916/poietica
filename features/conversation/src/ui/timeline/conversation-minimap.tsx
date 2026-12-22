@@ -323,12 +323,7 @@ function PreviewCard(props: {
   readonly top: AnimatedValue
   readonly visible: () => boolean
 }) {
-  const retained = signal<TurnMarkView | undefined>(undefined)
-  effect(() => {
-    const current = props.mark()
-    if (current !== undefined) retained.set(current)
-  })
-  const view = (): TurnMarkView | undefined => props.mark() ?? retained()
+  const view = computed<TurnMarkView | undefined>((previous) => props.mark() ?? previous)
   const colors = () => railColors()
   const reduced = (): boolean => reduceMotion()
   return (

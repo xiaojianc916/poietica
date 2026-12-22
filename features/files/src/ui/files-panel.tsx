@@ -69,7 +69,7 @@ export function FilesPanel(props: FilesPanelProps) {
   effect(() => {
     const path = activeTab()?.path ?? ''
     if (path === '' || session.query().trim() !== '') return
-    void session.reveal(path)
+    void Promise.resolve().then(() => session.reveal(path))
   })
 
   const toggleTree = (): void => {

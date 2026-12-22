@@ -48,7 +48,13 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
     const request = props.renameRequest?.() ?? 0
     if (request === handledRename) return
     handledRename = request
-    beginRename()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) beginRename()
+    })
+    return () => {
+      active = false
+    }
   })
 
   return (

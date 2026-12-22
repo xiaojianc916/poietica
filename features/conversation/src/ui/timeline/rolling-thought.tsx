@@ -66,6 +66,7 @@ export function RollingThought(props: RollingThoughtProps) {
     fading.set(fadeSegments)
   }
 
+  let rollSeq = 0
   effect(() => {
     const key = lineKey()
     const next = lineText()
@@ -76,11 +77,16 @@ export function RollingThought(props: RollingThoughtProps) {
     const oldText = currentText
     activeKey = key
     currentText = next
+    const seq = ++rollSeq
     if (reduceMotion()) {
-      previous.set(null)
+      void Promise.resolve().then(() => {
+        if (seq === rollSeq) previous.set(null)
+      })
       return
     }
-    previous.set(oldText)
+    void Promise.resolve().then(() => {
+      if (seq === rollSeq) previous.set(oldText)
+    })
     enterY.set(ROLL_DISTANCE)
     enterOpacity.set(0)
     exitY.set(0)
@@ -145,7 +151,16 @@ export function RollingThought(props: RollingThoughtProps) {
   }
 
   effect(() => {
-    ingestWave(lineKey(), placeholder() ? '' : lineText())
+    const key = lineKey()
+    const text = placeholder() ? '' : lineText()
+    void reduceMotion()
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) ingestWave(key, text)
+    })
+    return () => {
+      active = false
+    }
   })
 
   effect(() => () => {
