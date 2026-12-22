@@ -833,7 +833,7 @@ function ReviewCard(props: {
         <View
           hoverStyle={{ backgroundColor: token('head-hover') }}
           style={{
-            marginHorizontal: 6,
+            marginHorizontal: 4,
             height: CARD_HEAD_HEIGHT,
             flexDirection: 'row',
             alignItems: 'center',

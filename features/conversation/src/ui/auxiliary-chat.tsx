@@ -726,7 +726,7 @@ function RetryButton(props: { readonly busy: () => boolean; readonly onPress: ()
         justifyContent: 'center',
         gap: token('cp-pill-gap'),
         paddingHorizontal: token('cp-pad-mid'),
-        borderRadius: token('cp-radius-item'),
+        borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
         opacity: props.busy() ? 0.5 : 1,
       }}
@@ -762,7 +762,7 @@ function IconButton(props: {
         height: token('cp-control-xs'),
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: token('cp-radius-item'),
+        borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
       }}
     >
@@ -784,7 +784,7 @@ function CopyButton(props: { readonly text: () => string }) {
         height: token('cp-control-xs'),
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: token('cp-radius-item'),
+        borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
       }}
     >
@@ -841,7 +841,7 @@ function Notice(props: {
           height: token('cp-control-xs'),
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: token('cp-radius-item'),
+          borderRadius: token('radius-sm'),
           borderCurve: 'continuous',
         }}
       >

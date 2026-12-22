@@ -478,7 +478,7 @@ export function SecretInput(props: {
           bottom: 2,
           right: 2,
           width: 30,
-          borderRadius: token('radius-md'),
+          borderRadius: token('radius-sm'),
           borderCurve: 'continuous',
           alignItems: 'center',
           justifyContent: 'center',

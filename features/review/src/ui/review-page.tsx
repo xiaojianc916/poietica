@@ -53,6 +53,8 @@ export function ReviewPage(props: ReviewPageProps) {
                   paddingHorizontal: 14,
                   borderBottomWidth: 1,
                   borderBottomColor: token('cp-hairline'),
+                  borderRadius: token('radius-lg'),
+                  borderCurve: 'continuous',
                   backgroundColor: session.selected() === file().path ? token('accent') : 'transparent',
                 }}
               >

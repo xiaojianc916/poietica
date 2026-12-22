@@ -357,7 +357,7 @@ function LedgerRow(props: { readonly segment: () => Segment }) {
         paddingVertical: 6,
         paddingHorizontal: 10,
         marginHorizontal: -10,
-        borderRadius: token('radius-md'),
+        borderRadius: token('radius-lg'),
         borderCurve: 'continuous',
       }}
       hoverStyle={{ backgroundColor: token('control-hover') }}

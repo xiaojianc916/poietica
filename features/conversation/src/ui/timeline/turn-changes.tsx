@@ -55,6 +55,8 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
           justifyContent: 'space-between',
           gap: 12,
           paddingHorizontal: 8,
+          borderRadius: token('radius-lg'),
+          borderCurve: 'continuous',
         }}
       >
         <Button
@@ -63,6 +65,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
           expanded={props.expanded()}
           accessibilityLabel={`${fileCountLabel(view().fileCount)}，${addedLabel(view().added)} ${removedLabel(view().removed)}`}
           class="min-w-0 flex-1 justify-start gap-2 rounded-md px-1 py-0 font-normal corner-squircle"
+          hoverStyle={{ backgroundColor: 'transparent' }}
           onPress={props.onToggle}
           style={{
             height: 40,
@@ -199,7 +202,7 @@ function TurnChangesFileRow(props: {
         paddingTop: 6,
         paddingBottom: 6,
         paddingHorizontal: 8,
-        borderRadius: openable() ? token('radius-md') : 0,
+        borderRadius: openable() ? token('radius-lg') : 0,
         borderCurve: 'continuous',
       }}
     >

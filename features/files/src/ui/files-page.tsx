@@ -33,6 +33,8 @@ export function FilesPage(props: FilesPageProps) {
             paddingHorizontal: 14,
             borderBottomWidth: 1,
             borderBottomColor: token('cp-hairline'),
+            borderRadius: token('radius-lg'),
+            borderCurve: 'continuous',
           }}
         >
           <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>..</Text>
@@ -108,6 +110,8 @@ function EntryRow(props: { entry: FileEntryView; onPress: () => void }) {
         paddingHorizontal: 14,
         borderBottomWidth: 1,
         borderBottomColor: token('cp-hairline'),
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <Text

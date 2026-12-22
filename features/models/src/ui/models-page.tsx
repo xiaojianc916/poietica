@@ -412,6 +412,8 @@ function ProviderItem(props: {
         gap: 12,
         paddingVertical: 11,
         paddingHorizontal: 14,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
       }}
     >
       <View style={{ minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -528,6 +530,8 @@ function AddProviderItem(props: {
           gap: 12,
           paddingVertical: 11,
           paddingHorizontal: 14,
+          borderRadius: token('radius-lg'),
+          borderCurve: 'continuous',
         }}
       >
         <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>

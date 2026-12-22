@@ -125,6 +125,8 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                 gap: 16,
                 paddingVertical: 11,
                 paddingHorizontal: 14,
+                borderRadius: token('radius-lg'),
+                borderCurve: 'continuous',
               }}
             >
               <View style={{ flexShrink: 1, gap: 2 }}>

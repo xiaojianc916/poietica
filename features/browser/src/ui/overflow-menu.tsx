@@ -46,7 +46,7 @@ function ZoomStep(props: {
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: token('radius-md'),
+        borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
       }}
     >

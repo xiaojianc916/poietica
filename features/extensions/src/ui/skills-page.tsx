@@ -375,7 +375,7 @@ function SkillRow(props: {
       style={{
         position: 'relative',
         minHeight: 58,
-        marginHorizontal: 6,
+        marginHorizontal: 4,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
