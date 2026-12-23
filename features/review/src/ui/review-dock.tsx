@@ -34,7 +34,7 @@ import {
   token,
   View,
 } from 'nsh'
-import { DiffView, Toolbar } from 'nsh/base'
+import { type DiffLineRange, type DiffStats, DiffView, type DiffViewRef, Toolbar } from 'nsh/base'
 import type { ReviewFileView, ReviewPatchView, ReviewSession } from './review-session'
 
 const TOOLBAR_HEIGHT = 32
@@ -62,6 +62,7 @@ export interface ReviewDockPanelProps {
   readonly session: ReviewSession
   readonly workspaceName: string | null
   readonly commitRequest?: () => number
+  readonly onSendToComposer: (text: string) => void
 }
 
 interface BaseEntry {
@@ -277,6 +278,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                             split={split()}
                             ignoreWhitespace={ignoreWhitespace()}
                             onToggle={() => toggleFile(file().path)}
+                            onSendToComposer={props.onSendToComposer}
                           />
                         )}
                       </List>
@@ -827,7 +829,13 @@ function ReviewCard(props: {
   readonly split: boolean
   readonly ignoreWhitespace: boolean
   readonly onToggle: () => void
+  readonly onSendToComposer: (text: string) => void
 }) {
+  const stats = signal<DiffStats>({ added: 0, deleted: 0, hunks: 0 })
+  const activeHunk = signal(0)
+  const selection = signal<DiffLineRange | null>(null)
+  let diffRef: DiffViewRef | null = null
+  let hunkSeq = 0
   const path = (): string => props.file.path
   const fileName = (): string => {
     const value = path()
@@ -838,6 +846,46 @@ function ReviewCard(props: {
     const value = path()
     const cut = value.lastIndexOf('/')
     return cut === -1 ? '' : value.slice(0, cut + 1)
+  }
+  const hunkPosition = (): string => {
+    const count = stats().hunks
+    if (count === 0) return ''
+    return `${Math.min(activeHunk(), count - 1) + 1}/${count}`
+  }
+  const syncActiveHunk = (): void => {
+    const ref = diffRef
+    if (ref === null) return
+    const seq = ++hunkSeq
+    void ref.currentHunk().then((index) => {
+      if (seq === hunkSeq && index !== null) activeHunk.set(index)
+    })
+  }
+  const stepHunk = (direction: 'previous' | 'next'): void => {
+    const ref = diffRef
+    if (ref === null) return
+    const seq = ++hunkSeq
+    const moved = direction === 'next' ? ref.nextHunk() : ref.previousHunk()
+    void moved.then((index) => {
+      if (seq === hunkSeq && index !== null) activeHunk.set(index)
+    })
+  }
+  const quoteSelection = async (): Promise<void> => {
+    const ref = diffRef
+    const range = selection()
+    if (ref === null || range === null) return
+    const [from, to, text] = await Promise.all([
+      ref.lineInfo(range.side, range.start),
+      ref.lineInfo(range.side, range.end),
+      ref.selectedText(),
+    ])
+    if (text.trim() === '' || selection() !== range) return
+    const start = from?.number ?? range.start + 1
+    const end = to?.number ?? range.end + 1
+    const lines = start === end ? `第 ${start} 行` : `第 ${start}–${end} 行`
+    const side = range.side === 'old' ? '（修改前）' : ''
+    props.onSendToComposer(`\`${path()}\`${side} ${lines}：\n\`\`\`\n${text}\n\`\`\``)
+    ref.setSelectedLines(null)
+    selection.set(null)
   }
   return (
     <View style={{ flexDirection: 'column' }}>
@@ -903,6 +951,42 @@ function ReviewCard(props: {
             </If>
             <Tally added={props.file.additions} removed={props.file.deletions} />
           </Button>
+          <If when={props.open && props.patch?.phase === 'ready' && stats().hunks > 0}>
+            <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center' }}>
+              <Text
+                style={{
+                  paddingHorizontal: 2,
+                  fontVariant: 'tabular-nums',
+                  fontSize: 11,
+                  lineHeight: 16,
+                  opacity: 0.6,
+                  color: token('foreground'),
+                }}
+              >
+                {hunkPosition()}
+              </Text>
+              <IconAction
+                testID={`review-prev-hunk-${path()}`}
+                icon="ChevronUp"
+                label="上一处更改"
+                onPress={() => stepHunk('previous')}
+              />
+              <IconAction
+                testID={`review-next-hunk-${path()}`}
+                icon="ChevronDown"
+                label="下一处更改"
+                onPress={() => stepHunk('next')}
+              />
+            </View>
+          </If>
+          <If when={props.open && props.patch?.phase === 'ready' && selection() !== null}>
+            <IconAction
+              testID={`review-quote-${path()}`}
+              icon="MessageSquareText"
+              label="引用选中行到对话"
+              onPress={() => void quoteSelection()}
+            />
+          </If>
         </View>
       </View>
       <If when={props.open}>
@@ -913,6 +997,15 @@ function ReviewCard(props: {
           wordDiff={props.wordDiff}
           split={props.split}
           ignoreWhitespace={props.ignoreWhitespace}
+          onDiffRef={(ref) => {
+            diffRef = ref
+          }}
+          onStatsChange={(next) => {
+            stats.set(next)
+            activeHunk.set(0)
+          }}
+          onSelectionChange={(range) => selection.set(range)}
+          onScroll={syncActiveHunk}
         />
       </If>
     </View>
@@ -926,6 +1019,10 @@ function CardBody(props: {
   readonly wordDiff: boolean
   readonly split: boolean
   readonly ignoreWhitespace: boolean
+  readonly onDiffRef: (ref: DiffViewRef) => void
+  readonly onStatsChange: (stats: DiffStats) => void
+  readonly onSelectionChange: (range: DiffLineRange | null) => void
+  readonly onScroll: () => void
 }) {
   const binary = (): boolean => props.file.binary
   const patchText = (): string => {
@@ -947,6 +1044,10 @@ function CardBody(props: {
           wordDiff={props.wordDiff}
           split={props.split}
           ignoreWhitespace={props.ignoreWhitespace}
+          onDiffRef={props.onDiffRef}
+          onStatsChange={props.onStatsChange}
+          onSelectionChange={props.onSelectionChange}
+          onScroll={props.onScroll}
         />
       }
     >
@@ -964,6 +1065,10 @@ function PatchBody(props: {
   readonly wordDiff: boolean
   readonly split: boolean
   readonly ignoreWhitespace: boolean
+  readonly onDiffRef: (ref: DiffViewRef) => void
+  readonly onStatsChange: (stats: DiffStats) => void
+  readonly onSelectionChange: (range: DiffLineRange | null) => void
+  readonly onScroll: () => void
 }) {
   const message = (): string => {
     if (props.failed()) return '读不到这个文件的差异。'
@@ -973,6 +1078,7 @@ function PatchBody(props: {
   return (
     <If when={props.patchText() !== ''} else={<EmptyBand>{message()}</EmptyBand>}>
       <DiffView
+        ref={props.onDiffRef}
         testID={`review-diff-${props.path}`}
         patch={props.patchText()}
         language={props.path}
@@ -983,7 +1089,10 @@ function PatchBody(props: {
         contentInset={{ top: 6, bottom: 6 }}
         softWrap={props.wrap}
         inline={props.wordDiff ? 'word' : 'none'}
-        style={{ height: diffHeight(patchRows(props.patchText(), props.split)) }}
+        style={{ minHeight: 40, maxHeight: DIFF_MAX }}
+        onStatsChange={(event) => props.onStatsChange(event.stats)}
+        onLineSelectionChange={(event) => props.onSelectionChange(event.range)}
+        onScroll={props.onScroll}
       />
     </If>
   )
@@ -1197,40 +1306,4 @@ function NotRepository() {
 
 function dockRule(): string {
   return token('dock-rule')
-}
-
-function patchRows(patch: string, split: boolean): number {
-  let rows = 0
-  let added = 0
-  let removed = 0
-  const flush = (): void => {
-    rows += split ? Math.max(added, removed) : added + removed
-    added = 0
-    removed = 0
-  }
-  for (const line of patch.split('\n')) {
-    if (line.startsWith('@@')) {
-      flush()
-      rows += 1
-      continue
-    }
-    if (line.startsWith('+') && !line.startsWith('+++')) {
-      added += 1
-      continue
-    }
-    if (line.startsWith('-') && !line.startsWith('---')) {
-      removed += 1
-      continue
-    }
-    if (line.startsWith(' ')) {
-      flush()
-      rows += 1
-    }
-  }
-  flush()
-  return rows
-}
-
-function diffHeight(rows: number): number {
-  return Math.min(DIFF_MAX, Math.max(40, rows * DIFF_ROW + 12))
 }

@@ -240,6 +240,12 @@ function dockBody(
             session={review}
             workspaceName={workspaceName}
             commitRequest={() => data.reviewCommitRequest()}
+            onSendToComposer={(text) => {
+              const threadId = data.activeThreadId()
+              if (threadId === null) return
+              data.insertDraft(threadId, text)
+              data.focusComposer()
+            }}
           />
         )}
       </View>
