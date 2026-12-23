@@ -8,7 +8,7 @@ import {
   INTELLIGENT_UI_TWEAKS_STATE_MAX,
   INTELLIGENT_UI_VIEW_STATE_MAX,
   intelligentUiLibraryUrls,
-} from '../contract'
+} from './index'
 
 const LIBRARIES = INTELLIGENT_UI_LIBRARY_ORIGINS.join(' ')
 

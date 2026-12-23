@@ -1,4 +1,8 @@
-import { INTELLIGENT_UI_TWEAK_CONTROLS_MAX, INTELLIGENT_UI_TWEAK_OPTIONS_MAX } from '../contract'
+import {
+  INTELLIGENT_UI_HEIGHT_MAX,
+  INTELLIGENT_UI_TWEAK_CONTROLS_MAX,
+  INTELLIGENT_UI_TWEAK_OPTIONS_MAX,
+} from '../contract'
 
 export const TOKEN_SOURCES: Readonly<Record<string, string>> = {
   '--color-text': '--cp-timeline-body-ink',
@@ -17,6 +21,13 @@ export const TOKEN_SOURCES: Readonly<Record<string, string>> = {
   '--color-success': '--ui-success',
   '--color-warning': '--ui-warning',
   '--color-danger': '--ui-destructive',
+  '--color-info': '--ui-info',
+  '--color-chart-1': '--ui-chart-1',
+  '--color-chart-2': '--ui-chart-2',
+  '--color-chart-3': '--ui-chart-3',
+  '--color-chart-4': '--ui-chart-4',
+  '--color-chart-5': '--ui-chart-5',
+  '--color-chart-6': '--ui-chart-6',
   '--font-sans': '--ui-font-sans',
   '--font-mono': '--ui-font-mono',
   '--text-base': '--ui-prose-size',
@@ -73,7 +84,14 @@ export function viewTitleOf(args: unknown): string {
   return text(argsBag(args).title) ?? DEFAULT_TITLE
 }
 
-export const VIEW_HEIGHT_MAX = 10_000
+export function outputHtmlOf(output: unknown): string | null {
+  const outer = argsBag(output)
+  const details = argsBag(outer.details)
+  const html = details.html
+  return typeof html === 'string' && html.trim() !== '' ? html : null
+}
+
+export const VIEW_HEIGHT_MAX = INTELLIGENT_UI_HEIGHT_MAX
 
 export type TweakValue = number | string | boolean
 

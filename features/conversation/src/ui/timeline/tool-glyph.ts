@@ -50,6 +50,7 @@ const GLYPHS: Readonly<Record<string, ToolGlyph>> = {
   ida: 'code',
   intelligent_ui: 'wand',
   intelligent_ui_guide: 'wand',
+  intelligent_ui_preview: 'wand',
   js: 'execute',
   learn: 'learning',
   lsp: 'code',

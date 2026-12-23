@@ -1,5 +1,5 @@
 {
-  "version": 98,
+  "version": 99,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -10992,7 +10992,7 @@
           },
           "html": {
             "type": "string",
-            "maxLength": 262144
+            "maxLength": 512000
           },
           "bare": {
             "type": "boolean"
@@ -11165,6 +11165,41 @@
         },
         "required": [
           "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "intelligentUi.look",
+      "owner": "host",
+      "timeoutMs": 30000,
+      "description": "预检渲染前取当前主题与设计令牌 CSS（Core 调 Host）",
+      "callers": [
+        "core"
+      ],
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "css": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        },
+        "required": [
+          "css",
+          "theme"
         ],
         "additionalProperties": false
       }

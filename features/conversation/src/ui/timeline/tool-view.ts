@@ -35,6 +35,7 @@ const RESULT_TOOLS: ReadonlySet<string> = new Set([
   'generate_image',
   'glob',
   'grep',
+  'intelligent_ui_preview',
   'learn',
   'lsp',
   'manage_skill',

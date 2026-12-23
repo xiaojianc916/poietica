@@ -1,4 +1,4 @@
-import { INTELLIGENT_UI_LIBRARIES, type IntelligentUiLibrary } from '../contract'
+import { INTELLIGENT_UI_LIBRARIES, type IntelligentUiLibrary } from './index'
 
 const SRC_ATTR = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
 const SCRIPT_OPEN = /^<script(?=[\s/>])/i

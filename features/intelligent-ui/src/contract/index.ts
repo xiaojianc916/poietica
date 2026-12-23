@@ -46,9 +46,22 @@ export function intelligentUiLibraryUrls(library: IntelligentUiLibrary): readonl
   return [`https://cdn.jsdelivr.net/npm/${path}`, `https://unpkg.com/${path}`]
 }
 
-export const INTELLIGENT_UI_HTML_MAX = 262_144
+export const INTELLIGENT_UI_TOOL = 'intelligent_ui'
+export const INTELLIGENT_UI_GUIDE_TOOL = 'intelligent_ui_guide'
+export const INTELLIGENT_UI_PREVIEW_TOOL = 'intelligent_ui_preview'
+
+export const INTELLIGENT_UI_HTML_MAX = 512_000
+export const INTELLIGENT_UI_PAGE_MAX = 25 * 1024 * 1024
+export const INTELLIGENT_UI_IMAGE_MAX = 10 * 1024 * 1024
 
 export const INTELLIGENT_UI_WIDE_WIDTH = 1100
+export const INTELLIGENT_UI_PREVIEW_WIDTH = 728
+export const INTELLIGENT_UI_PREVIEW_MIN_WIDTH = 240
+export const INTELLIGENT_UI_PREVIEW_MAX_WIDTH = 1600
+export const INTELLIGENT_UI_PREVIEW_MIN_HEIGHT = 80
+export const INTELLIGENT_UI_PREVIEW_MAX_CAPTURE_HEIGHT = 4000
+export const INTELLIGENT_UI_PREVIEW_TIMEOUT_MS = 15_000
+export const INTELLIGENT_UI_HEIGHT_MAX = 20_000
 
 export const INTELLIGENT_UI_MODEL_STATE_MAX = 4096
 export const INTELLIGENT_UI_VIEW_STATE_MAX = 12_288
@@ -75,6 +88,13 @@ export const INTELLIGENT_UI_TOKEN_NAMES: readonly string[] = [
   '--color-success',
   '--color-warning',
   '--color-danger',
+  '--color-info',
+  '--color-chart-1',
+  '--color-chart-2',
+  '--color-chart-3',
+  '--color-chart-4',
+  '--color-chart-5',
+  '--color-chart-6',
   '--font-sans',
   '--font-mono',
   '--text-base',
@@ -148,6 +168,14 @@ export const intelligentUiContract = defineContract({
       params: CallRef.extend({ title: z.string().min(1).max(80), ...IntelligentUiState.shape }),
       result: z.object({}),
       description: '写入一次界面调用的状态；model 或 tweaks 变了的那份等下一句话交给模型',
+    }),
+    defineMethod({
+      name: 'intelligentUi.look',
+      owner: 'host',
+      callers: ['core'],
+      params: z.object({}),
+      result: z.object({ css: z.string(), theme: z.enum(['light', 'dark']) }),
+      description: '预检渲染前取当前主题与设计令牌 CSS（Core 调 Host）',
     }),
     defineMethod({
       name: 'intelligentUi.copyImage',

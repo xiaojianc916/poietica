@@ -228,7 +228,12 @@ export class ArpEngine implements AgentEngine {
   private async executeTool(
     input: ReturnType<typeof arpToolExecuteParams.parse>,
     tools: ReadonlyMap<string, EngineToolSpec>,
-  ): Promise<{ text: string; details?: unknown; isError?: boolean }> {
+  ): Promise<{
+    text: string
+    details?: unknown
+    images?: readonly { readonly data: string; readonly mimeType: string }[]
+    isError?: boolean
+  }> {
     const spec = tools.get(input.name)
     if (spec === undefined) throw new AppError(SystemErrorCode.notFound, `未知产品工具：${input.name}`)
     const result = await spec.execute(input.params as never, {
@@ -239,6 +244,7 @@ export class ArpEngine implements AgentEngine {
     return {
       text: result.text,
       ...(result.details === undefined ? {} : { details: result.details }),
+      ...(result.images === undefined ? {} : { images: result.images }),
       ...(result.isError === undefined ? {} : { isError: result.isError }),
     }
   }

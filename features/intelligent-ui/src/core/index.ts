@@ -18,7 +18,10 @@ export default defineCoreModule({
   dependsOn: ['conversation', 'runs'],
   migrations,
   setup(ctx) {
-    registerIntelligentUiTools({ tools: ctx.agentTools })
+    registerIntelligentUiTools({
+      tools: ctx.agentTools,
+      look: () => ctx.host.call(intelligentUiContract, 'intelligentUi.look', {}),
+    })
     const repo = createStatesRepo(ctx.db)
     const conversation = ctx.services.get(ConversationServiceToken)
 

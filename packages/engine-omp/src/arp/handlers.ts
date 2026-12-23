@@ -97,7 +97,12 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
           ...(input.streamInput === undefined ? {} : { streamInput: input.streamInput }),
           execute: async (toolParams, ctx) => {
             const result = parse(
-              z.object({ text: z.string(), details: z.unknown().optional(), isError: z.boolean().optional() }),
+              z.object({
+                text: z.string(),
+                details: z.unknown().optional(),
+                images: z.array(z.object({ data: z.string(), mimeType: z.string() })).optional(),
+                isError: z.boolean().optional(),
+              }),
               jsonValue(
                 await d.callCore(arpMethods.toolExecute, {
                   name: input.name,
@@ -110,6 +115,7 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
             return {
               text: result.text,
               ...(result.details === undefined ? {} : { details: result.details }),
+              ...(result.images === undefined ? {} : { images: result.images }),
               ...(result.isError === undefined ? {} : { isError: result.isError }),
             }
           },

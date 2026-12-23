@@ -4,6 +4,7 @@ import {
   coerceTweak,
   externalUrlOf,
   failureOf,
+  outputHtmlOf,
   parseFrameMessage,
   TOKEN_SOURCES,
   tokenCss,
@@ -207,5 +208,15 @@ describe('智能界面的纯逻辑', () => {
     expect(coerceTweak(control, Number.POSITIVE_INFINITY)).toBeUndefined()
     expect(coerceTweak({ type: 'color', key: 'c', label: 'c', value: '#000000' }, '#ABCDEF')).toBe('#abcdef')
     expect(coerceTweak({ type: 'toggle', key: 't', label: 't', value: false }, 1)).toBeUndefined()
+  })
+
+  test('B10 解析后的 HTML 从工具结果 details 取回；没有就交回 null', () => {
+    expect(outputHtmlOf({ content: [{ type: 'text', text: 'ok' }], details: { html: '<p>解析后</p>' } })).toBe(
+      '<p>解析后</p>',
+    )
+    expect(outputHtmlOf({ details: { html: '   ' } })).toBeNull()
+    expect(outputHtmlOf({ content: [{ type: 'text', text: 'ok' }] })).toBeNull()
+    expect(outputHtmlOf('ok')).toBeNull()
+    expect(outputHtmlOf(null)).toBeNull()
   })
 })

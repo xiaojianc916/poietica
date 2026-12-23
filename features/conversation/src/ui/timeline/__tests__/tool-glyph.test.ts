@@ -23,7 +23,7 @@ const BY_GLYPH: Readonly<Record<ToolGlyph, readonly string[]>> = {
   skill: ['manage_skill'],
   speech: ['tts'],
   todo: ['todo'],
-  wand: ['intelligent_ui', 'intelligent_ui_guide'],
+  wand: ['intelligent_ui', 'intelligent_ui_guide', 'intelligent_ui_preview'],
   write: ['apply_patch', 'ast_edit', 'edit', 'write'],
   yield: ['yield'],
 }

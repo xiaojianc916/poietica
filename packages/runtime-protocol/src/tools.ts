@@ -5,9 +5,14 @@ export interface EngineToolContext {
   readonly signal: AbortSignal
   readonly sessionKey: string
 }
+export interface EngineToolImage {
+  readonly data: string
+  readonly mimeType: string
+}
 export interface EngineToolResult {
   readonly text: string
   readonly details?: unknown
+  readonly images?: readonly EngineToolImage[]
   readonly isError?: boolean
 }
 

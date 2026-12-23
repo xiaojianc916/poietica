@@ -38,7 +38,11 @@ async function executeTool(
   params: unknown,
   signal: AbortSignal | undefined,
   o: ToolBridgeOptions,
-): Promise<{ content: { type: 'text'; text: string }[]; details?: unknown; isError?: boolean }> {
+): Promise<{
+  content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]
+  details?: unknown
+  isError?: boolean
+}> {
   const parsed =
     spec.parametersJsonSchema === undefined
       ? spec.parameters.safeParse(params)
@@ -53,7 +57,14 @@ async function executeTool(
       sessionKey: o.sessionKey,
     })
     return {
-      content: [{ type: 'text', text: result.text }],
+      content: [
+        { type: 'text', text: result.text },
+        ...(result.images ?? []).map((image) => ({
+          type: 'image' as const,
+          data: image.data,
+          mimeType: image.mimeType,
+        })),
+      ],
       ...(result.details === undefined ? {} : { details: result.details }),
       ...(result.isError === undefined ? {} : { isError: result.isError }),
     }

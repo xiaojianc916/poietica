@@ -85,7 +85,7 @@ export type {
   SubmitInput,
   TurnContextBlock,
 } from './session'
-export type { EngineToolContext, EngineToolResult, EngineToolSpec } from './tools'
+export type { EngineToolContext, EngineToolImage, EngineToolResult, EngineToolSpec } from './tools'
 export {
   Capabilities,
   CommandOutputTone,

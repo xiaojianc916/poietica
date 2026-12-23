@@ -28,13 +28,16 @@ import { registerIntelligentUiTools } from '../tool'
 
 function specs(): readonly EngineToolSpec[] {
   const out: EngineToolSpec[] = []
-  registerIntelligentUiTools({ tools: { register: (spec) => out.push(spec) } })
+  registerIntelligentUiTools({
+    tools: { register: (spec) => out.push(spec) },
+    look: async () => ({ css: ':root{--color-accent:#5e9fe8}', theme: 'dark' }),
+  })
   return out
 }
 
-function tool(): EngineToolSpec {
-  const found = specs().find((spec) => spec.name === 'intelligent_ui')
-  if (found === undefined) throw new Error('intelligent_ui 没有注册')
+function tool(name = 'intelligent_ui'): EngineToolSpec {
+  const found = specs().find((spec) => spec.name === name)
+  if (found === undefined) throw new Error(`${name} 没有注册`)
   return found
 }
 
@@ -48,19 +51,23 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
 }
 
 describe('intelligent_ui 工具', () => {
-  test('W1 注册两件：intelligent_ui 与 intelligent_ui_guide，都是只读审批；描述短，细节都在指南里', () => {
+  test('W1 注册三件：intelligent_ui 与指南、预检，都是只读审批；描述短，细节都在指南里', () => {
     const all = specs()
-    expect(all.map((spec) => spec.name)).toEqual(['intelligent_ui_guide', 'intelligent_ui'])
+    expect(all.map((spec) => spec.name)).toEqual(['intelligent_ui_guide', 'intelligent_ui_preview', 'intelligent_ui'])
     const spec = tool()
     expect(spec.approval).toBe('read')
     expect(spec.label).toBe('智能界面')
     expect(spec.description).toContain('intelligent_ui_guide')
-    expect(spec.description.length).toBeLessThan(1000)
+    expect(spec.description).toContain('intelligent_ui_preview')
+    expect(spec.description.length).toBeLessThan(1200)
     expect(spec.description).not.toContain('--color-text')
+    expect(tool('intelligent_ui_preview').approval).toBe('read')
     expect(INTELLIGENT_UI_GUIDE).toContain('https://cdn.jsdelivr.net')
     expect(INTELLIGENT_UI_GUIDE).toContain('poietica.send')
     expect(INTELLIGENT_UI_GUIDE).toContain('poietica.setState')
     expect(INTELLIGENT_UI_GUIDE).toContain('--color-text')
+    expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_preview')
+    expect(INTELLIGENT_UI_GUIDE).toContain('--color-chart-1')
   })
 
   test('W1b 指南工具：不要参数，交回整份指南', async () => {
@@ -78,19 +85,25 @@ describe('intelligent_ui 工具', () => {
 
   test('W2 交回「已显示」；wide 记在 details 里', async () => {
     const result = await tool().execute({ title: '输入框三种样式', html: '<button>A</button>' }, ctx)
-    expect(result.text).toBe('View "输入框三种样式" is now shown to the user.')
+    expect(result.text).toBe(
+      'View "输入框三种样式" is now shown to the user. Do not repeat or describe the view in your reply.',
+    )
     expect(result.details).toEqual({ source: 'html' })
     expect(result.isError).toBeUndefined()
     const wide = await tool().execute({ title: '整屏样机', wide: true, html: '<main>app</main>' }, ctx)
     expect(wide.details).toEqual({ source: 'html', wide: true })
   })
 
-  test('W3 html 必填：缺了在参数校验就不过；空白在执行时拒绝', async () => {
+  test('W3 html 与 path 必须二选一；空白 html 在执行时拒绝；未知参数被剥离', async () => {
     const spec = tool()
     expect(spec.parameters.safeParse({ title: 't' }).success).toBe(false)
     expect(spec.parameters.safeParse({ title: 't', url: 'http://localhost:5173/' }).success).toBe(false)
+    expect(spec.parameters.safeParse({ title: 't', html: '<p>x</p>', path: 'a.html' }).success).toBe(false)
+    expect(spec.parameters.safeParse({ title: 't', path: 'a.html' }).success).toBe(true)
     const blank = await errorOf(spec.execute({ title: 't', html: '   ' }, ctx))
     expect(blank?.code).toBe('kernel.invalid_params')
+    const neither = await errorOf(spec.execute({ title: 't' }, ctx))
+    expect(neither?.code).toBe('kernel.invalid_params')
   })
 
   test('W4 html 超过上限：拒绝，并提示拆分', async () => {
@@ -101,12 +114,19 @@ describe('intelligent_ui 工具', () => {
     expect(fits.isError).toBeUndefined()
   })
 
-  test('W5 参数边写边推（streamInput）；短开关排在 html 前面，预览一开始就知道怎么排版', () => {
+  test('W5 参数边写边推（streamInput）；短开关排在 html/path 前面，预览一开始就知道怎么排版', () => {
     const spec = tool()
     expect(spec.streamInput).toBe(true)
     expect(specs().find((other) => other.name === 'intelligent_ui_guide')?.streamInput).toBeUndefined()
+    expect(specs().find((other) => other.name === 'intelligent_ui_preview')?.streamInput).toBeUndefined()
     const shape = (spec.parameters as unknown as { readonly shape: Record<string, unknown> }).shape
-    expect(Object.keys(shape)).toEqual(['title', 'wide', 'bare', 'html'])
+    expect(Object.keys(shape)).toEqual(['title', 'wide', 'bare', 'html', 'path'])
+    const previewShape = (
+      tool('intelligent_ui_preview').parameters as unknown as {
+        readonly shape: Record<string, unknown>
+      }
+    ).shape
+    expect(Object.keys(previewShape)).toEqual(['bare', 'wide', 'width', 'html', 'path'])
   })
 
   test('W6 url 来源已删除：看真实网页交给内置浏览器', () => {
@@ -191,7 +211,9 @@ describe('intelligent_ui 经真内核', () => {
     await turn('T1', '给我两个方案')
     const call = engine.toolCalls.find((c) => c.name === 'intelligent_ui')
     expect(call?.sessionKey).toBe(thread.id)
-    expect(call?.result).toBe('View "方案对比" is now shown to the user.')
+    expect(call?.result).toBe(
+      'View "方案对比" is now shown to the user. Do not repeat or describe the view in your reply.',
+    )
     expect(engine.prompts[0]?.context).toEqual([])
 
     expect(await ui.call('intelligentUi.getState', { threadId: thread.id, callId: 'call-1' })).toEqual({ state: null })
@@ -312,6 +334,67 @@ describe('intelligent_ui 经真内核', () => {
       }),
     )
     expect(tweaksTooLong?.code).toBe('kernel.invalid_params')
+    await h.dispose()
+    await dir.dispose()
+  })
+
+  test('M3 预检经真内核：Core 调 Host 取主题，返回测量高度与截图文字', async () => {
+    const dir = await tempDir('intelligent-ui-')
+    const clock = fakeClock()
+    let lookCalls = 0
+    const engine = createFakeEngine({
+      clock,
+      script: (_input, turn) =>
+        turn === 0
+          ? [
+              {
+                kind: 'tool',
+                name: 'intelligent_ui_preview',
+                args: { html: '<div class="iu-card" style="height: 96px">hi</div>' },
+                result: '',
+              },
+            ]
+          : [{ kind: 'text', text: '好的' }],
+    })
+    const h = await createCoreHarness({
+      modules: [
+        journal,
+        attachments,
+        workspaces,
+        checkpointsTestModule,
+        runs,
+        threads,
+        timeline,
+        conversation,
+        intelligentUi,
+      ],
+      engine,
+      clock,
+      hostHandlers: {
+        'intelligentUi.look': () => {
+          lookCalls += 1
+          return { css: ':root{--color-background:#181818;--color-text:#ffffff}', theme: 'dark' }
+        },
+      },
+      outboxDispatch: true,
+    })
+    const ws = await h.client(workspacesContract).call('workspaces.add', { path: dir.path })
+    const api = h.client(conversationContract)
+    const thread = await api.call('threads.create', { workspaceId: ws.id })
+    const before = idles(h, thread.id)
+    await api.call('turns.submit', {
+      threadId: thread.id,
+      clientTurnId: 'P1',
+      text: '画个图并先检查',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    await until(h, () => idles(h, thread.id) > before, '预检轮次跑完')
+    const call = engine.toolCalls.find((entry) => entry.name === 'intelligent_ui_preview')
+    expect(lookCalls).toBe(1)
+    expect(call?.result).toContain('Preview rendered at 728×')
+    expect(call?.result).toContain('Console: clean.')
     await h.dispose()
     await dir.dispose()
   })

@@ -19,6 +19,13 @@ type ColorKey = keyof Pick<
   | 'success'
   | 'warning'
   | 'destructive'
+  | 'info'
+  | 'chart-1'
+  | 'chart-2'
+  | 'chart-3'
+  | 'chart-4'
+  | 'chart-5'
+  | 'chart-6'
   | 'font-sans'
   | 'font-mono'
   | 'prose-size'
@@ -45,6 +52,13 @@ const COLORS: Readonly<Record<string, ColorKey>> = {
   '--color-success': 'success',
   '--color-warning': 'warning',
   '--color-danger': 'destructive',
+  '--color-info': 'info',
+  '--color-chart-1': 'chart-1',
+  '--color-chart-2': 'chart-2',
+  '--color-chart-3': 'chart-3',
+  '--color-chart-4': 'chart-4',
+  '--color-chart-5': 'chart-5',
+  '--color-chart-6': 'chart-6',
   '--font-sans': 'font-sans',
   '--font-mono': 'font-mono',
   '--text-base': 'prose-size',

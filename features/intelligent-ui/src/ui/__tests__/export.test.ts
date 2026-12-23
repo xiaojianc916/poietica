@@ -2,9 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { exportFileNameOf, INTELLIGENT_UI_LIBRARIES, intelligentUiLibraryUrls } from '../../contract'
+import { INTELLIGENT_UI_CSP } from '../../contract/shell'
+import { VENDOR_TEXT, vendorText } from '../../contract/vendor.generated'
 import { STANDALONE_CSP, type StandaloneInput, standaloneHtml } from '../export'
-import { INTELLIGENT_UI_CSP } from '../shell'
-import { VENDOR_TEXT, vendorText } from '../vendor.generated'
 
 const d3 = INTELLIGENT_UI_LIBRARIES.find((library) => library.name === 'd3')
 if (d3 === undefined) throw new Error('清单里没有 d3')

@@ -15,9 +15,13 @@ import {
 import { Toggle, Toolbar } from 'nsh/base'
 import { windowState } from 'nsh/desktop'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
+import { shellHtml } from '../contract/shell'
+import { vendorText } from '../contract/vendor.generated'
+import { librariesUsedBy } from '../contract/vendor-utils'
 import {
   type FrameMessage,
   failureOf,
+  outputHtmlOf,
   parseFrameMessage,
   type TweakControl,
   type TweakGroup,
@@ -38,10 +42,7 @@ import {
   openFrameSession,
   performAsk,
 } from './session'
-import { shellHtml } from './shell'
 import { themeNow, tokensCss } from './token-css'
-import { vendorText } from './vendor.generated'
-import { librariesUsedBy } from './vendor-utils'
 
 export interface IntelligentUiRowView {
   readonly key: string
@@ -475,9 +476,13 @@ function TweakPanel(props: {
   )
 }
 
-function viewOfRow(row: IntelligentUiRowView): ViewArgs {
-  const live = row.state === 'done'
-  return live ? (viewArgsOf(row.input) ?? viewDraftOf(row.input)) : viewDraftOf(row.input)
+function viewOfRow(row: IntelligentUiRowView): ViewArgs | null {
+  if (row.state === 'done') {
+    const resolved = outputHtmlOf(row.output)
+    if (resolved !== null) return { ...viewDraftOf(row.input), html: resolved }
+    return viewArgsOf(row.input)
+  }
+  return viewDraftOf(row.input)
 }
 
 function frameScale(wide: boolean, width: number): number {
@@ -724,7 +729,7 @@ function captureClipped(rect: CaptureRect): boolean {
 
 function HtmlFrame(props: HtmlFrameProps) {
   const initialRow = props.row()
-  const initialView = viewDraftOf(initialRow.input)
+  const initialView = viewOfRow(initialRow) ?? viewDraftOf(initialRow.input)
   const callId = initialRow.toolCallId
   const stateKey = props.stateKey
   const token = crypto.randomUUID()
@@ -747,7 +752,7 @@ function HtmlFrame(props: HtmlFrameProps) {
   const streamingOf = () => props.row().inputPending === true
   const inputOf = () => props.row().input
   const titleOf = () => viewTitleOf(inputOf())
-  const viewOf = (): ViewArgs => viewOfRow(props.row())
+  const viewOf = (): ViewArgs => viewOfRow(props.row()) ?? viewDraftOf(props.row().input)
   const liveReady = () => canUseTools(liveOf(), ready(), rendered())
   const scale = () => frameScale(viewOf().wide, stageWidth())
   const frameHeight = () => height() ?? 1
@@ -803,7 +808,7 @@ function HtmlFrame(props: HtmlFrameProps) {
   effect(() => {
     const row = props.row()
     const live = row.state === 'done'
-    const next = live ? viewArgsOf(row.input) : viewDraftOf(row.input)
+    const next = viewOfRow(row)
     if (next === null || opened === null) return
     if (live) opened.finish({ html: next.html, bare: next.bare, wide: next.wide })
     else opened.preview(next.html)
@@ -1037,10 +1042,10 @@ export function IntelligentUiCard(props: IntelligentUiCardProps) {
         />
       </If>
       <If when={props.row().state !== 'error'}>
-        <If when={props.row().state === 'done' && viewArgsOf(props.row().input) === null}>
+        <If when={props.row().state === 'done' && viewOfRow(props.row()) === null}>
           <ViewFailure message="界面没有内容" title={viewTitleOf(props.row().input)} />
         </If>
-        <If when={props.row().state !== 'done' || viewArgsOf(props.row().input) !== null}>
+        <If when={props.row().state !== 'done' || viewOfRow(props.row()) !== null}>
           <HtmlCard row={props.row} threadId={props.threadId} deps={props.deps} />
         </If>
       </If>

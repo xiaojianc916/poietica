@@ -42,6 +42,7 @@ export function registerImageTool(d: {
       'or an image already stored on disk.',
       'The file is copied into the application; consequently, subsequent modifications to it do not alter what has already been displayed.',
       'The result is a single Markdown image line, which must be inserted verbatim into the reply at the position where the image is to appear; never replace it with a $$IMG<n>$$ inline-reference token.',
+      'Use show_image for a single existing image file; for charts, diagrams, mockups or interactive views, use intelligent_ui_preview and intelligent_ui instead.',
     ].join(' '),
     parameters: showImageParams,
     approval: 'read',

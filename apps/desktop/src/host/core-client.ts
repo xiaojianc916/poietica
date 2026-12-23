@@ -1,3 +1,4 @@
+import { themeNow, tokensCss } from '@poietica/feature-intelligent-ui/ui'
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
@@ -455,6 +456,8 @@ export class CoreClient {
       case 'uiState.set':
         this.#uiState.set(String(value?.key ?? ''), value?.value)
         return {}
+      case 'intelligentUi.look':
+        return { css: tokensCss(), theme: themeNow() }
       default:
         throw new Error(`unhandled host call: ${method}`)
     }

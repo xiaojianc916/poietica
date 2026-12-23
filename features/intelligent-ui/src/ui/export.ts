@@ -1,10 +1,10 @@
 import { type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
-import { inlineShellScript, STANDALONE_CSP } from './shell'
+import { inlineShellScript, STANDALONE_CSP } from '../contract/shell'
 
 export { STANDALONE_CSP }
 
-import { vendorText } from './vendor.generated'
-import { librariesUsedBy } from './vendor-utils'
+import { vendorText } from '../contract/vendor.generated'
+import { librariesUsedBy } from '../contract/vendor-utils'
 
 export interface StandaloneInput {
   readonly title: string
