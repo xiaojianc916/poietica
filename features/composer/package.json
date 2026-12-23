@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./ui": "./src/ui/index.ts"
+    "./ui": "./src/ui/index.ts",
+    "./ui/controls": "./src/ui/controls.ts",
+    "./ui/slash": "./src/ui/slash-model.ts"
   },
   "dependencies": {
     "@poietica/design-system": "workspace:*"

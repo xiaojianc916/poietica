@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 
 export type SideTurnStatus = 'running' | 'complete' | 'cancelled' | 'error' | 'interrupted'
@@ -108,10 +109,6 @@ function mergeTopics(held: readonly SideTopicView[], incoming: readonly SideTopi
   return [...byId.values()].sort(byNewest)
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 interface SideDeltaParams {
   readonly threadId: string
   readonly topicId: string
@@ -205,7 +202,7 @@ export class SideSession {
       const topics = mergeTopics(this.of(threadId).topics, result.topics ?? [])
       this.#patch(threadId, (thread) => ({ ...thread, loaded: true, topics }))
     } catch (error) {
-      this.#patch(threadId, (thread) => ({ ...thread, loaded: true, error: messageOf(error) }))
+      this.#patch(threadId, (thread) => ({ ...thread, loaded: true, error: errorMessageOf(error) }))
     }
   }
 
@@ -230,7 +227,7 @@ export class SideSession {
       this.#patch(threadId, (held) => ({ ...held, asking: false, selected: result.topic.id }))
       return true
     } catch (error) {
-      this.#patch(threadId, (held) => ({ ...held, asking: false, error: messageOf(error) }))
+      this.#patch(threadId, (held) => ({ ...held, asking: false, error: errorMessageOf(error) }))
       return false
     }
   }
@@ -244,7 +241,7 @@ export class SideSession {
       })
       if (!result.cancelled && running !== undefined) await this.load(threadId)
     } catch (error) {
-      this.#patch(threadId, (held) => ({ ...held, error: messageOf(error) }))
+      this.#patch(threadId, (held) => ({ ...held, error: errorMessageOf(error) }))
     }
   }
 

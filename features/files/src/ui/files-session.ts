@@ -1,4 +1,5 @@
 import { pathTreeItems, pathTreeRows } from '@poietica/design-system'
+import { errorMessageOf } from '@poietica/foundation'
 import { signal, untracked } from 'nsh'
 import type { TreeItem } from 'nsh/base'
 
@@ -150,7 +151,7 @@ export class FilesSession {
       this.dirs.set(next)
       this.expanded.update((ids) => ids.filter((id) => id !== path))
     }
-    this.error.set(messageOf(error))
+    this.error.set(errorMessageOf(error))
   }
 
   setTreeExpanded(ids: string[]): void {
@@ -319,7 +320,7 @@ export class FilesSession {
       }
       this.error.set(null)
     } catch (error) {
-      if (!this.#closed && epoch === this.#epoch) this.error.set(messageOf(error))
+      if (!this.#closed && epoch === this.#epoch) this.error.set(errorMessageOf(error))
     }
   }
 
@@ -509,7 +510,7 @@ export class FilesSession {
       this.error.set(null)
     } catch (error) {
       if (this.#closed || epoch !== this.#epoch) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
     }
   }
 
@@ -546,7 +547,7 @@ export class FilesSession {
       this.search.set({ phase: 'ready', hits: result.hits.map((hit) => hit.path), truncated: result.truncated })
     } catch (error) {
       if (this.#closed || epoch !== this.#epoch || serial !== this.#searchSerial) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
       this.search.set({ phase: 'failed' })
     }
   }
@@ -600,8 +601,4 @@ function ancestorsOf(path: string): string[] {
 function parentDirectory(path: string): string {
   const cut = path.lastIndexOf('/')
   return cut < 0 ? '' : path.slice(0, cut)
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

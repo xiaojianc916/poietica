@@ -14,6 +14,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system'
+import { errorMessageOf } from '@poietica/foundation'
 import { effect, type JSX, signal, Text, token, View } from 'nsh'
 import { type McpEntry, type McpField, mcpEntryFromForm, parseMcpImport, serverNameError } from './mcp-config'
 
@@ -73,7 +74,7 @@ export class McpSession {
       this.statuses.set(statuses.servers)
       this.failure.set(null)
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     }
   }
 
@@ -98,7 +99,7 @@ export class McpSession {
       await this.#core.request('mcp.upsert', { ...server, enabled })
       await this.load()
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     } finally {
       if (!this.#closed) this.busy.set(false)
     }
@@ -110,7 +111,7 @@ export class McpSession {
       await this.#core.request('mcp.remove', { name })
       await this.load()
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     } finally {
       if (!this.#closed) this.busy.set(false)
     }
@@ -841,8 +842,4 @@ function Field(props: { readonly label: string; readonly error?: string | undefi
       )}
     </View>
   )
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

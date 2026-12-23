@@ -16,6 +16,7 @@
     "@poietica/runtime-protocol": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",
+    "@poietica/foundation": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

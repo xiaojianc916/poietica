@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 
 export interface ReviewCore {
@@ -124,7 +125,7 @@ export class ReviewSession {
       this.error.set(null)
     } catch (error) {
       if (this.#closed || seq !== this.#refreshSeq) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
       this.phase.set('unreadable')
     }
   }
@@ -164,7 +165,7 @@ export class ReviewSession {
     } catch (error) {
       if (this.#closed || base !== this.base() || workspaceId !== this.#workspaceId) return
       this.#setPatch(path, { phase: 'failed' })
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
       if (this.selected() === path) this.patch.set(null)
     }
   }
@@ -184,7 +185,7 @@ export class ReviewSession {
       this.patch.set(null)
     } catch (error) {
       if (this.#closed) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
     }
   }
 
@@ -198,7 +199,7 @@ export class ReviewSession {
       this.error.set(null)
     } catch (error) {
       if (this.#closed) return
-      this.error.set(`提交失败：${messageOf(error)}`)
+      this.error.set(`提交失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -209,7 +210,7 @@ export class ReviewSession {
       this.error.set(null)
     } catch (error) {
       if (this.#closed) return
-      this.error.set(`推送失败：${messageOf(error)}`)
+      this.error.set(`推送失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -241,8 +242,4 @@ PATCH
     })
     return result.patch
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

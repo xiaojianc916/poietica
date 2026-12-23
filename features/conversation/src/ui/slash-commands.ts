@@ -1,75 +1,18 @@
-export type CommandGroupId =
-  'conversation' | 'mode' | 'model' | 'workflow' | 'settings' | 'custom' | 'extension' | 'mcp'
+import { PLAN_CONTROL_ID, PLAN_ENABLED, type SessionConfigControl } from '@poietica/feature-composer/ui/controls'
+import {
+  COMMAND_GROUPS,
+  type CommandChoice,
+  type CommandGroupId,
+  type CommandInput,
+  type ComposerCommand,
+  commandArgsOf,
+  commandNameOf,
+  findCommand,
+} from '@poietica/feature-composer/ui/slash'
 
-export interface CommandChoice {
-  readonly value: string
-  readonly label: string
-  readonly detail?: string | undefined
-}
+export type CommandControl = SessionConfigControl
 
-export type CommandInput =
-  | { readonly kind: 'none' }
-  | {
-      readonly kind: 'choice'
-      readonly choices: readonly CommandChoice[]
-      readonly current?: string | undefined
-    }
-  | { readonly kind: 'text'; readonly required: boolean; readonly placeholder: string }
-
-export interface ComposerCommand {
-  readonly name: string
-  readonly aliases: readonly string[]
-  readonly description: string
-  readonly group: CommandGroupId
-  readonly input: CommandInput
-}
-
-export interface CommandControl {
-  readonly id: string
-  readonly label: string
-  readonly purpose: string
-  readonly current: string
-  readonly choices: readonly { readonly value: string; readonly label: string; readonly detail?: string | undefined }[]
-}
-
-const CONTROL_GROUP_ORDER: readonly CommandGroupId[] = [
-  'conversation',
-  'mode',
-  'model',
-  'workflow',
-  'settings',
-  'custom',
-  'extension',
-  'mcp',
-]
-
-const PLAN_CONTROL_ID = 'plan'
-const PLAN_ENABLED = 'on'
-
-function findCommand<T extends { readonly name: string; readonly aliases: readonly string[] }>(
-  list: readonly T[],
-  name: string,
-): T | null {
-  return list.find((command) => command.name === name || command.aliases.includes(name)) ?? null
-}
-
-function commandNameOf(text: string): string | null {
-  const line = text.trimStart()
-  if (!line.startsWith('/')) return null
-  const body = line.slice(1)
-  const end = body.search(/[\s:]/)
-  const name = end === -1 ? body : body.slice(0, end)
-  return name === '' ? null : name
-}
-
-function commandArgsOf(text: string): string {
-  const line = text.trimStart()
-  if (!line.startsWith('/')) return ''
-  return line
-    .slice(1)
-    .replace(/^[^\s:]+:?/, '')
-    .trim()
-}
+const CONTROL_GROUP_ORDER: readonly CommandGroupId[] = COMMAND_GROUPS.map((group) => group.id)
 
 export type CommandPlace = 'draft' | 'idle' | 'busy'
 export type CommandStatus = 'idle' | 'error' | 'interrupted'

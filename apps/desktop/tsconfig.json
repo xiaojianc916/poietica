@@ -6,6 +6,9 @@
       "path": "../../features/preferences/src/contract"
     },
     {
+      "path": "../../packages/foundation"
+    },
+    {
       "path": "../../packages/runtime-layout"
     }
   ],

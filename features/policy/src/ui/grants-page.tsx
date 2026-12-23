@@ -7,6 +7,7 @@ import {
   SettingsGroup,
   SettingsPage,
 } from '@poietica/design-system'
+import { errorMessageOf } from '@poietica/foundation'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Toast } from 'nsh/base'
 
@@ -44,7 +45,7 @@ export class PolicyGrantsSession {
       if (this.#closed) return
       this.grants.set(result.grants)
     } catch (error) {
-      if (!this.#closed) this.failure.set(`授权记录读取失败：${messageOf(error)}`)
+      if (!this.#closed) this.failure.set(`授权记录读取失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -59,7 +60,7 @@ export class PolicyGrantsSession {
       else this.revoked.set(`已撤销 ${grant.toolName} 的放行；下次执行会重新询问。`)
       await this.load()
     } catch (error) {
-      if (!this.#closed) this.failure.set(`撤销失败：${messageOf(error)}`)
+      if (!this.#closed) this.failure.set(`撤销失败：${errorMessageOf(error)}`)
     } finally {
       if (!this.#closed) this.busy.set(null)
     }
@@ -226,8 +227,4 @@ function expiryOf(at: number): string {
   const hour = String(date.getHours()).padStart(2, '0')
   const minute = String(date.getMinutes()).padStart(2, '0')
   return `${String(date.getFullYear())}-${month}-${day} ${hour}:${minute}`
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

@@ -1,16 +1,5 @@
 import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui/session'
-import {
-  bytesToBase64,
-  collectDraftAttachmentIds,
-  type DraftAttachmentView,
-  dropMissingDraftAttachments,
-  fileUriToPath,
-  hydrateDraftAttachmentPreviews,
-  MAX_DRAFT_ATTACHMENT_BYTES,
-  parseDraftAttachments,
-  previewSrcOfBytes,
-  serializeDraftAttachments,
-} from '@poietica/feature-attachments/ui'
+import type { DraftAttachmentView } from '@poietica/feature-attachments/ui'
 import type { AutomationOpenRequest } from '@poietica/feature-automations/ui'
 import { AutomationsSession } from '@poietica/feature-automations/ui/session'
 import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui/view'
@@ -76,16 +65,20 @@ import {
   isolateCurrentWorkspace,
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui/commands'
-import { announce, Clipboard, Picker, setColorScheme, signal } from 'nsh'
+import { errorMessageOf } from '@poietica/foundation'
+import { announce, Clipboard, type Signal, setColorScheme, signal } from 'nsh'
 import { openPath, pickSavePath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
 import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'
+import { type DockPaneId, DockState, type SubagentPaneId } from './dock-state'
+import { DraftStore, HOME_ATTACHMENT_KEY } from './draft-store'
+import { GitFacts } from './git-facts'
 import { commandNoticeOf } from './host/command-output'
 import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
-export type SubagentPaneId = `subagent:${string}`
-export type DockPaneId = 'auxiliary' | 'files' | 'review' | 'terminal' | 'browser' | SubagentPaneId
+export type { DockPaneId, SubagentPaneId } from './dock-state'
+export { HOME_ATTACHMENT_KEY } from './draft-store'
 
 export interface SubagentTab {
   readonly agentId: string
@@ -148,14 +141,6 @@ export interface WorkspaceRow {
   readonly mode?: 'local' | 'isolated'
 }
 
-export const HOME_ATTACHMENT_KEY = '@home'
-
-interface ThreadDock {
-  readonly open: boolean
-  readonly panes: readonly DockPaneId[]
-  readonly panel: DockPaneId
-}
-
 export interface ModelRow {
   readonly provider: string
   readonly id: string
@@ -187,13 +172,12 @@ export class AppData {
   readonly activeWorkspaceId = signal<string | null>(null)
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
-  readonly dockOpen = signal(false)
+  readonly dockOpen: Signal<boolean>
   readonly skillsDockOpen = signal(false)
-  readonly dockPanes = signal<readonly DockPaneId[]>([])
-  readonly dockPanel = signal<DockPaneId>('files')
-  readonly #dockByThread = new Map<string, ThreadDock>()
+  readonly dockPanes: Signal<readonly DockPaneId[]>
+  readonly dockPanel: Signal<DockPaneId>
   readonly subagentTabs = signal<ReadonlyMap<string, readonly SubagentTab[]>>(new Map())
-  readonly dockFullscreen = signal(false)
+  readonly dockFullscreen: Signal<boolean>
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
@@ -225,28 +209,26 @@ export class AppData {
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
   readonly postureIntent = signal<string | null>(null)
-  readonly gitFacts = signal<StatusGitData | null>(null)
-  readonly gitBusy = signal(false)
+  readonly gitFacts: Signal<StatusGitData | null>
+  readonly gitBusy: Signal<boolean>
   readonly turnChanges = signal<readonly TurnChangesView[]>([])
   readonly paletteSkills = signal<readonly PaletteSkill[]>([])
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
-  readonly homeDraft = signal('')
-  readonly draftRevision = signal(0)
-  readonly #drafts = signal<ReadonlyMap<string, string>>(new Map())
-  readonly draftAttachments = signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>(new Map())
+  readonly homeDraft: Signal<string>
+  readonly draftRevision: Signal<number>
+  readonly draftAttachments: Signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>
   readonly #subagentSessions = new Map<string, ThreadSession>()
-  #draftRefChain: Promise<void> = Promise.resolve()
-  #draftRefsQueued = false
+  readonly #dock: DockState
+  readonly #draftStore: DraftStore
+  readonly #git: GitFacts
   readonly #unsubscribes: (() => void)[] = []
   #noticeSeq = 0
   #automationRequestSeq = 0
   #startedAt = Date.now()
   #threadsLoaded = false
   #startupLogged = false
-  #gitSeq = 0
   #threadsSeq = 0
   #turnChangesSeq = 0
-  #watchedWorkspaceId: string | null = null
   #draftControlsSeq = 0
   #commandCatalogSeq = 0
   #controlsOpenSeq = 0
@@ -258,6 +240,27 @@ export class AppData {
     this.status = this.core.status
     this.version = this.core.version
     this.side = new SideSession(this.core)
+    this.#git = new GitFacts({
+      request: (method, params) => this.core.request(method, params),
+      currentWorkspace: () => this.currentWorkspace(),
+      notify: (text, tone) => this.notify(text, tone),
+    })
+    this.gitFacts = this.#git.facts
+    this.gitBusy = this.#git.busy
+    this.#dock = new DockState()
+    this.dockOpen = this.#dock.open
+    this.dockPanes = this.#dock.panes
+    this.dockPanel = this.#dock.panel
+    this.dockFullscreen = this.#dock.fullscreen
+    this.#draftStore = new DraftStore({
+      request: (method, params) => this.core.request(method, params),
+      readAttachmentBytes: (sha256) => this.core.readAttachmentBytes(sha256),
+      activeThreadId: () => this.activeThreadId(),
+      notify: (text, tone) => this.notify(text, tone),
+    })
+    this.homeDraft = this.#draftStore.homeDraft
+    this.draftRevision = this.#draftStore.revision
+    this.draftAttachments = this.#draftStore.draftAttachments
   }
 
   get dataRoot(): string {
@@ -267,7 +270,7 @@ export class AppData {
   async start(): Promise<void> {
     this.#unsubscribes.push(
       this.core.on('core.ready', () => {
-        this.#watchedWorkspaceId = null
+        this.#git.resetWatch()
         void this.refresh()
         if (this.activeThreadId() !== null) void this.refreshTurnChanges()
       }),
@@ -359,7 +362,7 @@ export class AppData {
       })
       if (typeof result.value === 'string' && result.value !== '') this.postureIntent.set(result.value)
     } catch (error) {
-      logger.warn('permission posture restore failed', { error: stringify(error) })
+      logger.warn('permission posture restore failed', { error: errorMessageOf(error) })
     }
   }
 
@@ -377,7 +380,7 @@ export class AppData {
     } catch (error) {
       if (seq !== this.#draftControlsSeq) return
       this.draftControlsPending.set(false)
-      logger.warn('draft controls read failed', { error: stringify(error) })
+      logger.warn('draft controls read failed', { error: errorMessageOf(error) })
     }
   }
 
@@ -407,160 +410,24 @@ export class AppData {
         })),
       )
     } catch (error) {
-      logger.warn('palette toolkit read failed', { error: stringify(error) })
+      logger.warn('palette toolkit read failed', { error: errorMessageOf(error) })
     }
   }
 
   async refreshGitFacts(): Promise<void> {
-    const seq = ++this.#gitSeq
-    const workspace = this.currentWorkspace()
-    if (workspace === null) {
-      this.gitFacts.set(null)
-      return
-    }
-    try {
-      const status = await this.core.request<{
-        isRepo: boolean
-        branch: string | null
-        detachedAt: string | null
-        upstream: string | null
-        upstreamStat: { added: number; removed: number } | null
-        staged: readonly unknown[]
-        unstaged: readonly unknown[]
-      }>('git.status', { workspaceId: workspace.id })
-      if (seq !== this.#gitSeq || this.currentWorkspace()?.id !== workspace.id) return
-      if (!status.isRepo) {
-        this.gitFacts.set(null)
-        return
-      }
-      const [review, listing] = await Promise.all([
-        this.core.request<{ files: readonly { path: string; additions: number; deletions: number }[] }>('git.review', {
-          workspaceId: workspace.id,
-          base: 'HEAD',
-        }),
-        this.core.request<{ current: string | null; branches: readonly { name: string }[] }>('git.branches', {
-          workspaceId: workspace.id,
-        }),
-      ])
-      if (seq !== this.#gitSeq || this.currentWorkspace()?.id !== workspace.id) return
-      const files = review.files.map((file) => ({
-        path: file.path,
-        added: file.additions,
-        removed: file.deletions,
-      }))
-      const added = files.reduce((sum, file) => sum + file.added, 0)
-      const removed = files.reduce((sum, file) => sum + file.removed, 0)
-      this.gitFacts.set({
-        status: {
-          branch: status.branch,
-          detachedAt: status.detachedAt,
-          upstream: status.upstream,
-          upstreamStat: status.upstreamStat,
-          added,
-          removed,
-          dirtyFileCount: files.length,
-          stagedCount: status.staged.length,
-        },
-        files,
-        branches: listing.branches.map((branch) => branch.name),
-      })
-    } catch (error) {
-      if (seq !== this.#gitSeq) return
-      logger.warn('git facts read failed', { error: stringify(error) })
-    }
+    await this.#git.refresh()
   }
 
-  #watchGit(workspaceId: string | null): void {
-    if (this.#watchedWorkspaceId === workspaceId) return
-    const previous = this.#watchedWorkspaceId
-    this.#watchedWorkspaceId = workspaceId
-    if (previous !== null) {
-      void this.core.request('git.unwatch', { workspaceId: previous }).catch((error: unknown) => {
-        logger.warn('git unwatch failed', { error: stringify(error) })
-      })
-    }
-    if (workspaceId !== null) {
-      void this.core.request('git.watch', { workspaceId }).catch((error: unknown) => {
-        logger.warn('git watch failed', { error: stringify(error) })
-      })
-    }
-  }
+  switchGitBranch = async (branch: string): Promise<boolean> => this.#git.switchBranch(branch)
 
-  #reconcileGit(): void {
-    const workspace = this.currentWorkspace()
-    this.#watchGit(workspace?.id ?? null)
-    void this.refreshGitFacts()
-  }
-
-  switchGitBranch = async (branch: string): Promise<boolean> => {
-    if (this.currentWorkspace() === null) return false
-    this.gitBusy.set(true)
-    try {
-      await this.#requestSwitchBranch(branch)
-      return true
-    } catch (error) {
-      this.notify(`切换分支失败：${stringify(error)}`, 'error')
-      return false
-    } finally {
-      this.gitBusy.set(false)
-    }
-  }
-
-  createGitBranch = async (branch: string): Promise<boolean> => {
-    if (this.currentWorkspace() === null) return false
-    this.gitBusy.set(true)
-    try {
-      await this.#requestCreateBranch(branch)
-      return true
-    } catch (error) {
-      this.notify(`新建分支失败：${stringify(error)}`, 'error')
-      return false
-    } finally {
-      this.gitBusy.set(false)
-    }
-  }
-
-  async #requestSwitchBranch(branch: string): Promise<void> {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return
-    await this.core.request('git.switchBranch', { workspaceId: workspace.id, branch })
-    await this.refreshGitFacts()
-  }
-
-  async #requestCreateBranch(branch: string): Promise<void> {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return
-    await this.core.request('git.createBranch', { workspaceId: workspace.id, branch })
-    await this.refreshGitFacts()
-  }
+  createGitBranch = async (branch: string): Promise<boolean> => this.#git.createBranch(branch)
 
   commitGit = async (message: string, stageAll: boolean, push: boolean): Promise<void> => {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return
-    this.gitBusy.set(true)
-    try {
-      await this.core.request('git.commit', { workspaceId: workspace.id, message, stageAll })
-      if (push) await this.core.request('git.push', { workspaceId: workspace.id })
-      await this.refreshGitFacts()
-    } catch (error) {
-      this.notify(`提交失败：${stringify(error)}`, 'error')
-    } finally {
-      this.gitBusy.set(false)
-    }
+    await this.#git.commit(message, stageAll, push)
   }
 
   pushGit = async (): Promise<void> => {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) return
-    this.gitBusy.set(true)
-    try {
-      await this.core.request('git.push', { workspaceId: workspace.id })
-      await this.refreshGitFacts()
-    } catch (error) {
-      this.notify(`推送失败：${stringify(error)}`, 'error')
-    } finally {
-      this.gitBusy.set(false)
-    }
+    await this.#git.push()
   }
 
   openReviewFile = (path: string): void => {
@@ -588,7 +455,7 @@ export class AppData {
       this.turnChanges.set(result.turns)
     } catch (error) {
       if (seq !== this.#turnChangesSeq) return
-      logger.warn('turn changes read failed', { threadId: target, error: stringify(error) })
+      logger.warn('turn changes read failed', { threadId: target, error: errorMessageOf(error) })
     }
   }
 
@@ -598,7 +465,7 @@ export class AppData {
     try {
       return await this.core.request<TurnRewindPreview>('review.previewTurnRewind', { threadId, turn })
     } catch (error) {
-      this.notify(`撤销检查失败：${stringify(error)}`, 'error')
+      this.notify(`撤销检查失败：${errorMessageOf(error)}`, 'error')
       return null
     }
   }
@@ -610,7 +477,7 @@ export class AppData {
       await this.core.request('review.applyTurnRewind', { threadId, turn })
       await this.refreshTurnChanges(threadId)
     } catch (error) {
-      this.notify(`撤销失败：${stringify(error)}`, 'error')
+      this.notify(`撤销失败：${errorMessageOf(error)}`, 'error')
     }
   }
 
@@ -628,28 +495,25 @@ export class AppData {
       const files = this.files()
       if (files === null) return
       files.openTurnDiff({ turn, path, before: patch.before, after: patch.after, binary: patch.binary })
-      this.dockPanel.set('files')
-      this.dockPanes.update((held) => (held.includes('files') ? held : [...held, 'files']))
-      this.dockOpen.set(true)
-      this.#rememberDock(threadId)
+      this.#dock.show(threadId, 'files')
     } catch (error) {
-      this.notify(`打开改动失败：${stringify(error)}`, 'error')
+      this.notify(`打开改动失败：${errorMessageOf(error)}`, 'error')
     }
   }
 
   async switchBranch(branch: string): Promise<void> {
     try {
-      await this.#requestSwitchBranch(branch)
+      await this.#git.requestSwitchBranch(branch)
     } catch (error) {
-      this.error.set(`切换分支失败：${stringify(error)}`)
+      this.error.set(`切换分支失败：${errorMessageOf(error)}`)
     }
   }
 
   async createBranch(branch: string): Promise<void> {
     try {
-      await this.#requestCreateBranch(branch)
+      await this.#git.requestCreateBranch(branch)
     } catch (error) {
-      this.error.set(`新建分支失败：${stringify(error)}`)
+      this.error.set(`新建分支失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -680,7 +544,7 @@ export class AppData {
           this.postureIntent.set(value)
           void this.core
             .request('uiState.set', { key: 'conversation.permissionPosture', value })
-            .catch((error: unknown) => logger.warn('permission posture save failed', { error: stringify(error) }))
+            .catch((error: unknown) => logger.warn('permission posture save failed', { error: errorMessageOf(error) }))
           void this.refreshDraftControls()
         }
         return
@@ -689,7 +553,7 @@ export class AppData {
         held.map((control) => (control.id === controlId ? { ...control, current: value } : control)),
       )
     } catch (error) {
-      this.error.set(`控件更新失败：${stringify(error)}`)
+      this.error.set(`控件更新失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -731,9 +595,7 @@ export class AppData {
       this.threads.set(result.threads)
       this.#threadsLoaded = true
       const alive = new Set(result.threads.map((thread) => thread.id))
-      for (const id of [...this.#dockByThread.keys()]) {
-        if (!alive.has(id)) this.#dockByThread.delete(id)
-      }
+      this.#dock.prune(alive)
       const subagents = this.subagentTabs()
       const keptSubagents = new Map([...subagents].filter(([id]) => alive.has(id)))
       if (keptSubagents.size !== subagents.size) this.subagentTabs.set(keptSubagents)
@@ -751,7 +613,7 @@ export class AppData {
       this.error.set(null)
       this.#logStartupReady()
     } catch (error) {
-      if (seq === this.#threadsSeq) this.error.set(`threads: ${stringify(error)}`)
+      if (seq === this.#threadsSeq) this.error.set(`threads: ${errorMessageOf(error)}`)
     }
   }
 
@@ -762,7 +624,7 @@ export class AppData {
       this.providersLoaded.set(true)
       this.#logStartupReady()
     } catch (error) {
-      this.error.set(`providers: ${stringify(error)}`)
+      this.error.set(`providers: ${errorMessageOf(error)}`)
     }
   }
 
@@ -770,10 +632,10 @@ export class AppData {
     try {
       const result = await this.core.request<{ workspaces: WorkspaceRow[] }>('workspaces.list')
       this.workspaces.set(result.workspaces)
-      this.#reconcileGit()
+      this.#git.reconcile()
       void this.refreshCommandCatalog()
     } catch (error) {
-      this.error.set(`workspaces: ${stringify(error)}`)
+      this.error.set(`workspaces: ${errorMessageOf(error)}`)
     }
   }
 
@@ -782,13 +644,13 @@ export class AppData {
       const result = await this.core.request<{ models: ModelRow[] }>('models.catalog')
       this.models.set(result.models)
     } catch (error) {
-      this.error.set(`models: ${stringify(error)}`)
+      this.error.set(`models: ${errorMessageOf(error)}`)
     }
     try {
       const defaults = await this.core.request<{ model: { provider: string; id: string } | null }>('models.defaults')
       this.defaultModel.set(defaults.model)
     } catch (error) {
-      this.error.set(`models: ${stringify(error)}`)
+      this.error.set(`models: ${errorMessageOf(error)}`)
     }
   }
 
@@ -797,7 +659,7 @@ export class AppData {
       await this.core.request('models.setDefaults', { model: { provider, id } })
       await this.refreshModels()
     } catch (error) {
-      this.error.set(`默认模型保存失败：${stringify(error)}`)
+      this.error.set(`默认模型保存失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -806,7 +668,7 @@ export class AppData {
       const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.get')
       this.keymap.set(result.overrides)
     } catch (error) {
-      logger.warn('keymap restore failed', { error: stringify(error) })
+      logger.warn('keymap restore failed', { error: errorMessageOf(error) })
     }
   }
 
@@ -818,7 +680,7 @@ export class AppData {
       })
       this.keymap.set(result.overrides)
     } catch (error) {
-      this.error.set(`按键保存失败：${stringify(error)}`)
+      this.error.set(`按键保存失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -827,7 +689,7 @@ export class AppData {
       const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.reset')
       this.keymap.set(result.overrides)
     } catch (error) {
-      this.error.set(`按键重置失败：${stringify(error)}`)
+      this.error.set(`按键重置失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -838,7 +700,7 @@ export class AppData {
       const follow = await this.core.request<{ value: unknown }>('uiState.get', { key: 'mascot.followPointer' })
       if (typeof follow.value === 'boolean') this.mascotFollowPointer.set(follow.value)
     } catch (error) {
-      logger.warn('mascot prefs restore failed', { error: stringify(error) })
+      logger.warn('mascot prefs restore failed', { error: errorMessageOf(error) })
     }
   }
 
@@ -847,46 +709,22 @@ export class AppData {
     else this.mascotFollowPointer.set(value)
     void this.core
       .request('uiState.set', { key, value })
-      .catch((error: unknown) => logger.warn('mascot pref save failed', { error: stringify(error) }))
+      .catch((error: unknown) => logger.warn('mascot pref save failed', { error: errorMessageOf(error) }))
   }
 
   async refreshDrafts(): Promise<void> {
-    try {
-      const result = await this.core.request<{ value: unknown }>('uiState.get', { key: 'conversation.drafts' })
-      const value = result.value
-      if (value === null || typeof value !== 'object') return
-      const drafts = new Map<string, string>()
-      for (const [threadId, text] of Object.entries(value)) {
-        if (typeof text === 'string' && text !== '') drafts.set(threadId, text)
-      }
-      this.#drafts.set(drafts)
-    } catch (error) {
-      logger.warn('draft restore failed', { error: stringify(error) })
-    }
+    await this.#draftStore.refreshDrafts()
   }
 
   async refreshDraftAttachments(): Promise<void> {
-    try {
-      const result = await this.core.request<{ value: unknown }>('uiState.get', {
-        key: 'conversation.draftAttachments',
-      })
-      this.draftAttachments.set(parseDraftAttachments(result.value))
-      this.#scheduleDraftRefs()
-      const restored = this.draftAttachments()
-      const hydrated = await hydrateDraftAttachmentPreviews(restored, (attachment) =>
-        this.#attachmentPreviewOf(attachment),
-      )
-      if (this.draftAttachments() === restored && hydrated !== restored) this.draftAttachments.set(hydrated)
-    } catch (error) {
-      logger.warn('draft attachments restore failed', { error: stringify(error) })
-    }
+    await this.#draftStore.refreshDraftAttachments()
   }
 
   async refreshPreferences(): Promise<void> {
     try {
       this.applyPreferences(await this.core.request<Preferences>('prefs.get'))
     } catch (error) {
-      this.error.set(`preferences: ${stringify(error)}`)
+      this.error.set(`preferences: ${errorMessageOf(error)}`)
     }
   }
 
@@ -899,7 +737,7 @@ export class AppData {
     try {
       this.applyPreferences(await this.core.request<Preferences>('prefs.update', { patch }))
     } catch (error) {
-      this.error.set(`偏好保存失败：${stringify(error)}`)
+      this.error.set(`偏好保存失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -909,7 +747,7 @@ export class AppData {
       await Promise.allSettled([this.refreshProviders(), this.refreshModels()])
       this.error.set(null)
     } catch (error) {
-      this.error.set(`保存失败：${stringify(error)}`)
+      this.error.set(`保存失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -918,7 +756,7 @@ export class AppData {
       await this.core.request('models.clearApiKey', { provider })
       await Promise.allSettled([this.refreshProviders(), this.refreshModels()])
     } catch (error) {
-      this.error.set(`清除失败：${stringify(error)}`)
+      this.error.set(`清除失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -927,7 +765,7 @@ export class AppData {
       await this.core.request('models.logout', { provider })
       await this.refreshProviders()
     } catch (error) {
-      this.error.set(`退出失败：${stringify(error)}`)
+      this.error.set(`退出失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -943,15 +781,15 @@ export class AppData {
       await this.core.request('models.setEnabled', { model: { provider, id: model }, enabled })
       await this.refreshModels()
     } catch (error) {
-      this.error.set(`模型开关失败：${stringify(error)}`)
+      this.error.set(`模型开关失败：${errorMessageOf(error)}`)
     }
   }
 
   navigate(surface: Surface): void {
     this.surface.set(surface)
     if (surface !== 'home' && this.activeThreadId() !== null) {
-      this.#rememberDock()
-      this.#restoreDock(null)
+      this.#dock.remember(this.activeThreadId())
+      this.#dock.restore(null)
       this.#disposeSubagentSessions()
       this.#disposeSession()
       this.activeThreadId.set(null)
@@ -1055,37 +893,13 @@ export class AppData {
     return session
   }
 
-  #rememberDock(threadId: string | null = this.activeThreadId()): void {
-    if (threadId === null) return
-    this.#dockByThread.set(threadId, {
-      open: this.dockOpen(),
-      panes: this.dockPanes(),
-      panel: this.dockPanel(),
-    })
-  }
-
-  #restoreDock(threadId: string | null): void {
-    const held = threadId === null ? undefined : this.#dockByThread.get(threadId)
-    this.dockOpen.set(held?.open ?? false)
-    this.dockPanes.set(held?.panes ?? [])
-    this.dockPanel.set(held?.panel ?? 'files')
-    this.dockFullscreen.set(false)
-  }
-
   toggleDock = (): void => {
-    if (this.activeThreadId() === null) return
-    const next = !this.dockOpen()
-    this.dockOpen.set(next)
-    if (next) {
-      if (this.dockPanes().length > 0) this.openDockPanel(this.dockPanel())
-    } else this.dockFullscreen.set(false)
-    this.#rememberDock()
+    const reopened = this.#dock.toggle(this.activeThreadId())
+    if (reopened !== null) this.openDockPanel(reopened)
   }
 
   closeDock = (): void => {
-    this.dockOpen.set(false)
-    this.dockFullscreen.set(false)
-    this.#rememberDock()
+    this.#dock.close(this.activeThreadId())
   }
 
   closeSkillsDock = (): void => {
@@ -1093,36 +907,30 @@ export class AppData {
   }
 
   toggleDockFullscreen = (): void => {
-    if (!this.dockOpen()) return
-    this.dockFullscreen.update((full) => !full)
-    this.#rememberDock()
+    this.#dock.toggleFullscreen(this.activeThreadId())
   }
 
   openDockPanel = (panel: DockPaneId): void => {
-    if (this.activeThreadId() === null) return
-    this.dockPanel.set(panel)
-    this.dockPanes.update((held) => (held.includes(panel) ? held : [...held, panel]))
-    this.dockOpen.set(true)
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    this.#dock.show(threadId, panel)
     if (panel === 'files') this.#ensureFiles()
     if (panel === 'review') this.#ensureReview()
-    this.#rememberDock()
   }
 
   openFilePreview = (path: string): void => {
-    if (this.activeThreadId() === null) return
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
     this.#ensureFiles()
     void this.files()?.openFile(path)
-    this.dockPanel.set('files')
-    this.dockPanes.update((held) => (held.includes('files') ? held : [...held, 'files']))
-    this.dockOpen.set(true)
-    this.#rememberDock()
+    this.#dock.show(threadId, 'files')
   }
 
   openWorkspaceFile = (relativePath: string): void => {
     const workspace = this.currentWorkspace()
     if (workspace === null) return
     void openPath(path.resolve(workspace.path, relativePath)).catch((error: unknown) => {
-      logger.warn('open workspace file failed', { error: stringify(error), path: relativePath })
+      logger.warn('open workspace file failed', { error: errorMessageOf(error), path: relativePath })
     })
   }
 
@@ -1130,20 +938,12 @@ export class AppData {
     const workspace = this.currentWorkspace()
     if (workspace === null) return
     void openPath(workspace.path).catch((error: unknown) => {
-      logger.warn('open workspace folder failed', { error: stringify(error) })
+      logger.warn('open workspace folder failed', { error: errorMessageOf(error) })
     })
   }
 
   closeDockPane = (panel: DockPaneId): void => {
-    const held = this.dockPanes().filter((id) => id !== panel)
-    this.dockPanes.set(held)
-    if (held.length === 0) {
-      this.dockFullscreen.set(false)
-      this.#rememberDock()
-      return
-    }
-    if (this.dockPanel() === panel) this.dockPanel.set(held[held.length - 1] ?? 'files')
-    this.#rememberDock()
+    this.#dock.closePane(this.activeThreadId(), panel)
   }
 
   #ensureFiles(): void {
@@ -1199,7 +999,7 @@ export class AppData {
   selectWorkspace = (workspaceId: string): void => {
     if (this.activeWorkspaceId() === workspaceId) return
     this.#applyWorkspace(workspaceId)
-    this.#reconcileGit()
+    this.#git.reconcile()
   }
 
   openAddWorkspace = (): void => this.addWorkspaceOpen.set(true)
@@ -1217,7 +1017,7 @@ export class AppData {
       this.selectWorkspace(workspace.id)
       this.error.set(null)
     } catch (error) {
-      this.error.set(`创建项目失败：${stringify(error)}`)
+      this.error.set(`创建项目失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1237,7 +1037,7 @@ export class AppData {
       await Promise.all([this.refreshWorkspaces(), this.refreshThreads()])
       this.error.set(null)
     } catch (error) {
-      this.error.set(`删除项目失败：${stringify(error)}`)
+      this.error.set(`删除项目失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1261,7 +1061,7 @@ export class AppData {
       select: (workspaceId) => this.selectWorkspace(workspaceId),
       clearSelection: () => {
         this.activeWorkspaceId.set(null)
-        this.#reconcileGit()
+        this.#git.reconcile()
         void this.refreshPaletteToolkit()
         void this.refreshCommandCatalog()
       },
@@ -1290,10 +1090,10 @@ export class AppData {
         attachmentPreviewsOf(attachments),
         skills,
       )
-      this.#setAttachments(HOME_ATTACHMENT_KEY, [])
+      this.#draftStore.setAttachments(HOME_ATTACHMENT_KEY, [])
       this.homeDraft.set('')
     } catch (error) {
-      this.error.set(`提交失败：${stringify(error)}`)
+      this.error.set(`提交失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1328,7 +1128,7 @@ export class AppData {
       if (planOn) await session.selectControl(PLAN_CONTROL_ID, PLAN_ENABLED)
       return session
     } catch (error) {
-      this.error.set(`提交失败：${stringify(error)}`)
+      this.error.set(`提交失败：${errorMessageOf(error)}`)
       return null
     }
   }
@@ -1346,7 +1146,7 @@ export class AppData {
     } catch (error) {
       if (seq !== this.#commandCatalogSeq) return
       this.commandCatalog.set([])
-      logger.warn('command catalog read failed', { error: stringify(error) })
+      logger.warn('command catalog read failed', { error: errorMessageOf(error) })
     }
   }
 
@@ -1584,7 +1384,7 @@ export class AppData {
       openRename: () => this.requestRenameThread(),
       copyOutput: (text) => {
         void Clipboard.writeText(text).catch((error: unknown) =>
-          logger.warn('command output copy failed', { error: stringify(error) }),
+          logger.warn('command output copy failed', { error: errorMessageOf(error) }),
         )
       },
     })
@@ -1599,7 +1399,7 @@ export class AppData {
       await this.core.request('threads.rename', { threadId, title })
       await this.refreshThreads()
     } catch (error) {
-      this.error.set(`重命名失败：${stringify(error)}`)
+      this.error.set(`重命名失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1608,7 +1408,7 @@ export class AppData {
       await this.core.request('threads.setPinned', { threadId, pinned })
       await this.refreshThreads()
     } catch (error) {
-      this.error.set(`置顶失败：${stringify(error)}`)
+      this.error.set(`置顶失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1649,7 +1449,7 @@ export class AppData {
       })
       return result.state ?? null
     } catch (error) {
-      logger.warn('intelligent-ui state read failed', { threadId, callId, error: stringify(error) })
+      logger.warn('intelligent-ui state read failed', { threadId, callId, error: errorMessageOf(error) })
       return null
     }
   }
@@ -1687,7 +1487,7 @@ export class AppData {
     try {
       dataUrl = await NativeCapture.captureRect(area.rect.x, area.rect.y, area.rect.width, area.rect.height)
     } catch (error) {
-      logger.warn('intelligent ui capture failed', { error: stringify(error) })
+      logger.warn('intelligent ui capture failed', { error: errorMessageOf(error) })
       throw new Error('界面不在窗口的可见区域里')
     }
     if (!dataUrl.startsWith('data:image/png;base64,')) {
@@ -1696,14 +1496,14 @@ export class AppData {
     try {
       await Clipboard.writeImage(dataUrl)
     } catch (cause) {
-      logger.warn('intelligent ui clipboard write failed', { error: stringify(cause) })
+      logger.warn('intelligent ui clipboard write failed', { error: errorMessageOf(cause) })
       throw new Error('没能把图片写进剪贴板')
     }
   }
 
   intelligentUiShowInFolder(path: string): void {
     void revealPath(path).catch((error: unknown) => {
-      logger.warn('intelligent-ui show in folder failed', { error: stringify(error) })
+      logger.warn('intelligent-ui show in folder failed', { error: errorMessageOf(error) })
       this.notify('打开文件夹失败', 'error')
     })
   }
@@ -1720,8 +1520,8 @@ export class AppData {
       await Clipboard.writeText(result.url)
       this.notify(result.truncated ? '会话链接已复制（内容较大，分享时已裁掉部分内容）' : '会话链接已复制', 'success')
     } catch (error) {
-      logger.warn('thread share failed', { threadId, error: stringify(error) })
-      this.notify(`分享会话失败：${stringify(error)}`, 'error')
+      logger.warn('thread share failed', { threadId, error: errorMessageOf(error) })
+      this.notify(`分享会话失败：${errorMessageOf(error)}`, 'error')
     }
   }
 
@@ -1736,8 +1536,8 @@ export class AppData {
         filters: [{ name: 'Markdown', extensions: ['md'] }],
       })
     } catch (error) {
-      logger.warn('export thread: save dialog failed', { threadId, error: stringify(error) })
-      this.notify(`打开保存对话框失败：${stringify(error)}`, 'error')
+      logger.warn('export thread: save dialog failed', { threadId, error: errorMessageOf(error) })
+      this.notify(`打开保存对话框失败：${errorMessageOf(error)}`, 'error')
       return
     }
     if (targetPath === null) return
@@ -1745,8 +1545,8 @@ export class AppData {
       await this.core.request('threads.export', { threadId, format: 'markdown', targetPath })
       this.notify('已导出', 'success')
     } catch (error) {
-      logger.warn('export thread failed', { threadId, error: stringify(error) })
-      this.notify(`导出会话失败：${stringify(error)}`, 'error')
+      logger.warn('export thread failed', { threadId, error: errorMessageOf(error) })
+      this.notify(`导出会话失败：${errorMessageOf(error)}`, 'error')
     }
   }
 
@@ -1761,7 +1561,7 @@ export class AppData {
       await Clipboard.writeText(sessionId)
       this.notify('Session ID 已复制', 'success')
     } catch (error) {
-      logger.warn('session id copy failed', { threadId, error: stringify(error) })
+      logger.warn('session id copy failed', { threadId, error: errorMessageOf(error) })
       this.notify('复制失败，请重试', 'error')
     }
   }
@@ -1830,13 +1630,13 @@ export class AppData {
         page = older.page
       }
     } catch (error) {
-      logger.warn('automation prefill: first user prompt failed', { threadId, error: stringify(error) })
+      logger.warn('automation prefill: first user prompt failed', { threadId, error: errorMessageOf(error) })
     } finally {
       if (subscribed) {
         try {
           await this.core.request('timeline.unsubscribe', args)
         } catch (error) {
-          logger.warn('automation prefill: timeline unsubscribe failed', { threadId, error: stringify(error) })
+          logger.warn('automation prefill: timeline unsubscribe failed', { threadId, error: errorMessageOf(error) })
         }
       }
     }
@@ -1861,7 +1661,7 @@ export class AppData {
         ],
       })
     } catch (error) {
-      this.error.set(`归档失败：${stringify(error)}`)
+      this.error.set(`归档失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1871,7 +1671,7 @@ export class AppData {
       await this.refreshThreads()
       await this.archived()?.load()
     } catch (error) {
-      logger.warn('conversation action failed', { action: 'unarchive', threadId, error: stringify(error) })
+      logger.warn('conversation action failed', { action: 'unarchive', threadId, error: errorMessageOf(error) })
     }
   }
 
@@ -1881,7 +1681,7 @@ export class AppData {
       if (this.activeThreadId() === threadId) await this.closeThread()
       await this.refreshThreads()
     } catch (error) {
-      this.error.set(`删除失败：${stringify(error)}`)
+      this.error.set(`删除失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1895,7 +1695,7 @@ export class AppData {
     const key = `${threadId}#${agentId}`
     const held = this.#subagentSessions.get(key)
     if (held !== undefined) return held
-    const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf, agentId)
+    const session = new ThreadSession(this.core, threadId, logger, this.#draftStore.attachmentPreviewOf, agentId)
     this.#subagentSessions.set(key, session)
     void session.start()
     return session
@@ -1916,10 +1716,7 @@ export class AppData {
     this.subagentTabs.update((held) => new Map(held).set(threadId, next))
     this.#ensureSubagentSession(threadId, subagent.agentId)
     const pane: SubagentPaneId = `subagent:${subagent.agentId}`
-    this.dockPanel.set(pane)
-    this.dockPanes.update((held) => (held.includes(pane) ? held : [...held, pane]))
-    this.dockOpen.set(true)
-    this.#rememberDock(threadId)
+    this.#dock.show(threadId, pane)
   }
 
   closeSubagentTab = (agentId: string): void => {
@@ -1967,7 +1764,7 @@ export class AppData {
       })
       return result.cancelled
     } catch (error) {
-      this.notify(`停止后台任务失败：${stringify(error)}`, 'error')
+      this.notify(`停止后台任务失败：${errorMessageOf(error)}`, 'error')
       return false
     }
   }
@@ -1985,23 +1782,7 @@ export class AppData {
       next.delete(threadId)
       this.subagentTabs.set(next)
     }
-    const drafts = this.#drafts()
-    if (drafts.has(threadId)) {
-      const next = new Map(drafts)
-      next.delete(threadId)
-      this.#drafts.set(next)
-      void this.core
-        .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
-        .catch((error: unknown) => logger.warn('draft delete failed', { error: stringify(error) }))
-    }
-    const attachments = this.draftAttachments()
-    if (attachments.has(threadId)) {
-      const next = new Map(attachments)
-      next.delete(threadId)
-      this.draftAttachments.set(next)
-      this.#persistAttachments(next)
-      this.#scheduleDraftRefs()
-    }
+    this.#draftStore.forget(threadId)
     const unread = this.doneUnread()
     if (unread.has(threadId)) {
       const next = new Set(unread)
@@ -2014,48 +1795,48 @@ export class AppData {
     const tabs = this.subagentTabsOf(threadId)
     const paneIds = tabs.map((tab): SubagentPaneId => `subagent:${tab.agentId}`)
     const wanted = new Set<string>(paneIds)
-    this.dockPanes.update((held) => [
+    this.#dock.panes.update((held) => [
       ...held.filter((id): id is Exclude<DockPaneId, SubagentPaneId> => !id.startsWith('subagent:')),
       ...paneIds,
     ])
-    if (this.dockPanel().startsWith('subagent:') && !wanted.has(this.dockPanel())) {
-      const rest = this.dockPanes().filter((id) => !id.startsWith('subagent:'))
-      this.dockPanel.set(rest[rest.length - 1] ?? 'files')
+    if (this.#dock.panel().startsWith('subagent:') && !wanted.has(this.#dock.panel())) {
+      const rest = this.#dock.panes().filter((id) => !id.startsWith('subagent:'))
+      this.#dock.panel.set(rest[rest.length - 1] ?? 'files')
     }
     if (threadId !== null) {
-      this.#rememberDock(threadId)
+      this.#dock.remember(threadId)
       for (const tab of tabs) this.#ensureSubagentSession(threadId, tab.agentId)
     }
   }
 
   async openThread(threadId: string): Promise<void> {
     if (this.activeThreadId() === threadId) return
-    this.#rememberDock()
+    this.#dock.remember(this.activeThreadId())
     this.doneUnread.update((held) => {
       if (!held.has(threadId)) return held
       return new Set([...held].filter((id) => id !== threadId))
     })
     this.#disposeSubagentSessions()
     this.#disposeSession()
-    this.#restoreDock(threadId)
+    this.#dock.restore(threadId)
     this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread !== undefined && this.activeWorkspaceId() !== thread.workspaceId) {
       this.#applyWorkspace(thread.workspaceId)
     }
-    const session = new ThreadSession(this.core, threadId, logger, this.#attachmentPreviewOf)
+    const session = new ThreadSession(this.core, threadId, logger, this.#draftStore.attachmentPreviewOf)
     this.session.set(session)
     this.turnChanges.set([])
     void this.refreshTurnChanges(threadId)
     this.#syncSubagentPanes(threadId)
-    this.#rememberDock(threadId)
-    this.#reconcileGit()
+    this.#dock.remember(threadId)
+    this.#git.reconcile()
     await session.start()
   }
 
   async closeThread(): Promise<void> {
-    this.#rememberDock()
-    this.#restoreDock(null)
+    this.#dock.remember(this.activeThreadId())
+    this.#dock.restore(null)
     this.#disposeSubagentSessions()
     this.#disposeSession()
     this.#turnChangesSeq += 1
@@ -2066,46 +1847,18 @@ export class AppData {
     this.surface.set('home')
   }
 
-  draft = (): string => {
-    const id = this.activeThreadId()
-    return id === null ? '' : (this.#drafts().get(id) ?? '')
-  }
+  draft = (): string => this.#draftStore.draft()
 
   setDraft = (text: string): void => {
-    const id = this.activeThreadId()
-    if (id === null) return
-    const current = this.#drafts()
-    if ((current.get(id) ?? '') === text) return
-    const next = new Map(current)
-    if (text === '') next.delete(id)
-    else next.set(id, text)
-    this.#drafts.set(next)
-    void this.core
-      .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
-      .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
+    this.#draftStore.setDraft(text)
   }
 
   setHomeDraft = (text: string): void => {
-    this.homeDraft.set(text)
+    this.#draftStore.setHomeDraft(text)
   }
 
   insertDraft = (threadId: string, text: string): void => {
-    const incoming = text.trim()
-    if (incoming === '') return
-    const current = threadId === this.activeThreadId() ? this.draft() : (this.#drafts().get(threadId) ?? '')
-    const next = current.trim().length === 0 ? incoming : `${current}\n\n${incoming}`
-    if (threadId === this.activeThreadId()) this.setDraft(next)
-    else {
-      const drafts = this.#drafts()
-      if ((drafts.get(threadId) ?? '') === next) return
-      const updated = new Map(drafts).set(threadId, next)
-      this.#drafts.set(updated)
-      void this.core
-        .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(updated) })
-        .catch((error: unknown) => logger.warn('draft save failed', { error: stringify(error) }))
-      return
-    }
-    this.draftRevision.update((value) => value + 1)
+    this.#draftStore.insertDraft(threadId, text)
   }
 
   async deliverPickedElement(picked: PickedElementView): Promise<void> {
@@ -2117,7 +1870,7 @@ export class AppData {
     }
     await deliverPickedElement(picked, {
       addReport: async (name, mime, bytes) => {
-        await this.#importAttachments(key, [{ name, mime, bytes }])
+        await this.#draftStore.importEntries(key, [{ name, mime, bytes }])
       },
       currentDraft: () => (threadId === null ? this.homeDraft() : this.draft()),
       setDraft: (text) => {
@@ -2137,193 +1890,64 @@ export class AppData {
         await this.sendToActiveThread(text)
       },
       reportError: (message, cause) => {
-        logger.warn(message, cause === undefined ? {} : { error: stringify(cause) })
+        logger.warn(message, cause === undefined ? {} : { error: errorMessageOf(cause) })
         this.notify(message, 'error')
       },
     })
   }
 
-  attachmentsFor = (key: string): readonly DraftAttachmentView[] => this.draftAttachments().get(key) ?? []
+  attachmentsFor = (key: string): readonly DraftAttachmentView[] => this.#draftStore.attachmentsFor(key)
 
-  homeAttachments = (): readonly DraftAttachmentView[] => this.attachmentsFor(HOME_ATTACHMENT_KEY)
+  homeAttachments = (): readonly DraftAttachmentView[] => this.#draftStore.homeAttachments()
 
-  activeAttachments = (): readonly DraftAttachmentView[] => {
-    const id = this.activeThreadId()
-    return id === null ? [] : this.attachmentsFor(id)
+  activeAttachments = (): readonly DraftAttachmentView[] => this.#draftStore.activeAttachments()
+
+  addAttachments = async (key: string): Promise<void> => {
+    await this.#draftStore.addAttachments(key)
   }
 
-  #setAttachments = (key: string, attachments: readonly DraftAttachmentView[]): void => {
-    const current = this.draftAttachments()
-    if ((current.get(key)?.length ?? 0) === 0 && attachments.length === 0) return
-    const next = new Map(current)
-    if (attachments.length === 0) next.delete(key)
-    else next.set(key, attachments)
-    this.draftAttachments.set(next)
-    this.#persistAttachments(next)
-    this.#scheduleDraftRefs()
-  }
-
-  #persistAttachments = (drafts: ReadonlyMap<string, readonly DraftAttachmentView[]>): void => {
-    void this.core
-      .request('uiState.set', { key: 'conversation.draftAttachments', value: serializeDraftAttachments(drafts) })
-      .catch((error: unknown) => logger.warn('draft attachments save failed', { error: stringify(error) }))
-  }
-
-  #attachmentPreviewOf = async (attachment: {
-    readonly kind: 'image' | 'file'
-    readonly mime: string
-    readonly sha256?: string
-  }): Promise<string | undefined> => {
-    const sha = attachment.sha256
-    if (attachment.kind !== 'image' || sha === undefined || sha.length < 2) return undefined
-    try {
-      const bytes = await this.core.readAttachmentBytes(sha)
-      return previewSrcOfBytes(bytes, attachment.mime)
-    } catch (error) {
-      logger.warn('attachment preview read failed', { sha256: sha, error: stringify(error) })
-      return undefined
-    }
-  }
-
-  #scheduleDraftRefs = (): void => {
-    if (this.#draftRefsQueued) return
-    this.#draftRefsQueued = true
-    this.#draftRefChain = this.#draftRefChain.then(async () => {
-      this.#draftRefsQueued = false
-      const current = this.draftAttachments()
-      const ids = collectDraftAttachmentIds(current)
-      try {
-        const result = await this.core.request<{ readonly missing: readonly string[] }>('attachments.setOwnerRefs', {
-          ownerKey: 'ui:conversation.drafts',
-          attachmentIds: ids,
-        })
-        if (result.missing.length === 0) return
-        const rows = [...current].map(([key, attachments]) => ({ key, attachments }))
-        const pruned = dropMissingDraftAttachments(rows, result.missing)
-        const removed = ids.length - collectDraftAttachmentIds(pruned).length
-        if (removed === 0) return
-        this.draftAttachments.set(pruned)
-        this.#persistAttachments(pruned)
-        this.notify(`草稿中有 ${String(removed)} 个附件已不存在，已移除`)
-        this.#scheduleDraftRefs()
-      } catch (error) {
-        logger.warn('draft attachment refs sync failed', { error: stringify(error) })
-      }
-    })
-  }
-
-  async #importAttachments(
-    key: string,
-    entries: readonly { readonly name: string; readonly mime: string; readonly bytes: Uint8Array }[],
-  ): Promise<void> {
-    const added: DraftAttachmentView[] = []
-    for (const entry of entries) {
-      try {
-        const base64 = bytesToBase64(entry.bytes)
-        const attachment = await this.core.request<DraftAttachmentView>('attachments.importData', {
-          name: entry.name,
-          mime: entry.mime === '' ? 'application/octet-stream' : entry.mime,
-          base64,
-        })
-        const previewData = attachment.kind === 'image' ? previewSrcOfBytes(entry.bytes, attachment.mime) : undefined
-        added.push(previewData === undefined ? attachment : { ...attachment, previewData })
-      } catch (error) {
-        this.notify(`添加附件失败：${stringify(error)}`, 'error')
-      }
-    }
-    if (added.length > 0) this.#setAttachments(key, [...this.attachmentsFor(key), ...added])
-  }
-
-  async addAttachments(key: string): Promise<void> {
-    let picked: Awaited<ReturnType<typeof Picker.pickFiles>>
-    try {
-      picked = await Picker.pickFiles({ multiple: true, maxSize: MAX_DRAFT_ATTACHMENT_BYTES })
-    } catch (error) {
-      this.notify(`选择附件失败：${stringify(error)}`, 'error')
-      return
-    }
-    const entries: { readonly name: string; readonly mime: string; readonly bytes: Uint8Array }[] = []
-    for (const pickedFile of picked) {
-      if (pickedFile.status !== 'read' || pickedFile.file === null) {
-        this.notify(`${pickedFile.name} 超过 50 MB，未添加`, 'error')
-        continue
-      }
-      entries.push({
-        name: pickedFile.name,
-        mime: pickedFile.type,
-        bytes: new Uint8Array(await pickedFile.file.arrayBuffer()),
-      })
-    }
-    await this.#importAttachments(key, entries)
-  }
-
-  async addPastedAttachments(
+  addPastedAttachments = async (
     key: string,
     files: readonly ComposerPastedFile[],
     tooLarge: readonly string[],
-  ): Promise<void> {
-    for (const name of tooLarge) this.notify(`${name} 超过 50 MB，未添加`, 'error')
-    await this.#importAttachments(
-      key,
-      files.map((file) => ({ name: file.name, mime: file.mime, bytes: file.data })),
-    )
+  ): Promise<void> => {
+    await this.#draftStore.addPastedAttachments(key, files, tooLarge)
   }
 
   addHomePastedAttachments = async (
     files: readonly ComposerPastedFile[],
     tooLarge: readonly string[],
   ): Promise<void> => {
-    await this.addPastedAttachments(HOME_ATTACHMENT_KEY, files, tooLarge)
+    await this.#draftStore.addHomePastedAttachments(files, tooLarge)
   }
 
   addActivePastedAttachments = async (
     files: readonly ComposerPastedFile[],
     tooLarge: readonly string[],
   ): Promise<void> => {
-    const id = this.activeThreadId()
-    if (id !== null) await this.addPastedAttachments(id, files, tooLarge)
+    await this.#draftStore.addActivePastedAttachments(files, tooLarge)
   }
 
-  async addDroppedAttachments(key: string, uris: readonly string[]): Promise<void> {
-    const paths = uris.map(fileUriToPath).filter((path): path is string => path !== null)
-    if (paths.length === 0) return
-    try {
-      const result = await this.core.request<{ readonly attachments: readonly DraftAttachmentView[] }>(
-        'attachments.importPaths',
-        { paths },
-      )
-      if (result.attachments.length > 0) {
-        const hydrated = await hydrateDraftAttachmentPreviews(new Map([[key, result.attachments]]), (attachment) =>
-          this.#attachmentPreviewOf(attachment),
-        )
-        this.#setAttachments(key, [...this.attachmentsFor(key), ...(hydrated.get(key) ?? result.attachments)])
-      }
-    } catch (error) {
-      this.notify(`添加文件失败：${stringify(error)}`, 'error')
-    }
+  addDroppedAttachments = async (key: string, uris: readonly string[]): Promise<void> => {
+    await this.#draftStore.addDroppedAttachments(key, uris)
   }
 
   addHomeDroppedAttachments = async (uris: readonly string[]): Promise<void> => {
-    await this.addDroppedAttachments(HOME_ATTACHMENT_KEY, uris)
+    await this.#draftStore.addHomeDroppedAttachments(uris)
   }
 
   addActiveDroppedAttachments = async (uris: readonly string[]): Promise<void> => {
-    const id = this.activeThreadId()
-    if (id !== null) await this.addDroppedAttachments(id, uris)
+    await this.#draftStore.addActiveDroppedAttachments(uris)
   }
 
   removeAttachment = (key: string, attachmentId: string): void => {
-    this.#setAttachments(
-      key,
-      this.attachmentsFor(key).filter((attachment) => attachment.id !== attachmentId),
-    )
+    this.#draftStore.removeAttachment(key, attachmentId)
   }
 
-  addHomeAttachments = async (): Promise<void> => this.addAttachments(HOME_ATTACHMENT_KEY)
+  addHomeAttachments = async (): Promise<void> => this.#draftStore.addHomeAttachments()
 
   addActiveAttachments = async (): Promise<void> => {
-    const id = this.activeThreadId()
-    if (id !== null) await this.addAttachments(id)
+    await this.#draftStore.addActiveAttachments()
   }
 
   async sendToActiveThread(
@@ -2343,10 +1967,10 @@ export class AppData {
         attachmentPreviewsOf(attachments),
         skills,
       )
-      this.#setAttachments(id, [])
+      this.#draftStore.setAttachments(id, [])
       this.error.set(null)
     } catch (error) {
-      this.error.set(`提交失败：${stringify(error)}`)
+      this.error.set(`提交失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -2372,7 +1996,7 @@ export class AppData {
         },
       ]
     })
-    if (incoming.length > 0) this.#setAttachments(id, [...existing, ...incoming])
+    if (incoming.length > 0) this.#draftStore.setAttachments(id, [...existing, ...incoming])
     this.draftRevision.update((value) => value + 1)
     this.focusComposer()
   }
@@ -2396,7 +2020,7 @@ export class AppData {
       const path = await NativeDialog.pickFolder('选择工作文件夹')
       if (path !== null) await this.addWorkspace(path)
     } catch (error) {
-      this.error.set(`选择文件夹失败：${stringify(error)}`)
+      this.error.set(`选择文件夹失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -2404,7 +2028,7 @@ export class AppData {
     try {
       return await NativeDialog.pickFolder('选择工作文件夹')
     } catch (error) {
-      this.error.set(`选择文件夹失败：${stringify(error)}`)
+      this.error.set(`选择文件夹失败：${errorMessageOf(error)}`)
       return null
     }
   }
@@ -2417,7 +2041,7 @@ export class AppData {
           ? await NativeDialog.pickFolder('选择技能文件夹')
           : await NativeDialog.pickZip('选择技能包')
     } catch (error) {
-      this.notify(`选择技能${kind === 'directory' ? '文件夹' : '包'}失败：${stringify(error)}`, 'error')
+      this.notify(`选择技能${kind === 'directory' ? '文件夹' : '包'}失败：${errorMessageOf(error)}`, 'error')
       return
     }
     if (path === null) return
@@ -2444,7 +2068,7 @@ export class AppData {
       await this.openThread(forked.id)
       this.error.set(null)
     } catch (error) {
-      this.error.set(`分支对话失败：${stringify(error)}`)
+      this.error.set(`分支对话失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -2459,13 +2083,13 @@ export class AppData {
       })
       await this.refreshThreads()
       if (text !== '') {
-        this.#drafts.update((held) => new Map(held).set(forked.id, text))
+        this.#draftStore.seedDraft(forked.id, text)
         this.turnChanges.set([])
       }
       await this.openThread(forked.id)
       this.error.set(null)
     } catch (error) {
-      this.error.set(`重写对话失败：${stringify(error)}`)
+      this.error.set(`重写对话失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -2473,7 +2097,7 @@ export class AppData {
     const session = this.session()
     if (session === null) return
     void session.runRetry().catch((error: unknown) => {
-      this.notify(`重试失败：${stringify(error)}`, 'error')
+      this.notify(`重试失败：${errorMessageOf(error)}`, 'error')
     })
   }
 
@@ -2531,10 +2155,6 @@ function markdownFileName(title: string): string {
       .trim()
       .slice(0, 80) || '对话'
   return `${base}.md`
-}
-
-function stringify(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 function attachmentPreviewsOf(attachments: readonly DraftAttachmentView[]): ReadonlyMap<string, string> {

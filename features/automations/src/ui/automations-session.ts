@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 import type { AutomationDraftView, AutomationRunView, AutomationView, ScheduleView } from './automation-view'
 
@@ -92,7 +93,7 @@ export class AutomationsSession {
     } catch (error) {
       if (this.#closed || seq !== this.#refreshSeq) return false
       this.loaded.set(true)
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
       return false
     }
   }
@@ -168,7 +169,7 @@ export class AutomationsSession {
       )
       this.watchError.set(null)
     } catch (error) {
-      this.watchError.set(`自动化更新订阅失败，正在通过读取核对：${messageOf(error)}`)
+      this.watchError.set(`自动化更新订阅失败，正在通过读取核对：${errorMessageOf(error)}`)
     }
   }
 
@@ -223,7 +224,7 @@ export class AutomationsSession {
       .then(
         () => true,
         (error: unknown) => {
-          if (!this.#closed) this.error.set(`${operation}：${messageOf(error)}`)
+          if (!this.#closed) this.error.set(`${operation}：${errorMessageOf(error)}`)
           return false
         },
       )
@@ -235,8 +236,4 @@ export class AutomationsSession {
     this.pending.set([...this.#commands.keys()])
     return receipt
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

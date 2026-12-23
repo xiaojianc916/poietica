@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 
 export interface SettingOptionView {
@@ -63,7 +64,7 @@ export class AgentSettingsSession {
       this.error.set(null)
     } catch (error) {
       if (this.#closed) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
     }
   }
 
@@ -73,7 +74,7 @@ export class AgentSettingsSession {
       await this.#core.request('agentSettings.set', { path, value })
       await this.loadCatalog()
     } catch (error) {
-      if (!this.#closed) this.error.set(messageOf(error))
+      if (!this.#closed) this.error.set(errorMessageOf(error))
     } finally {
       if (!this.#closed) this.saving.set(null)
     }
@@ -94,8 +95,4 @@ export class AgentSettingsSession {
       this.capabilities.set(result)
     } catch {}
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

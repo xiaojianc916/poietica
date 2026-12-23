@@ -1,0 +1,437 @@
+import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui'
+import { AutomationsPage } from '@poietica/feature-automations/ui'
+import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui/tool-card'
+import { BrowserPage } from '@poietica/feature-browser/ui'
+import type { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
+import { Home, type ThreadSession, ThreadView, type ToolCardRenderer } from '@poietica/feature-conversation/ui'
+import { ArchivedPage } from '@poietica/feature-conversation/ui/archived'
+import { SkillsPage } from '@poietica/feature-extensions/ui'
+import { McpPage } from '@poietica/feature-extensions/ui/mcp'
+import { FilesDockPlaceholder } from '@poietica/feature-files/ui/dock'
+import { FilesPanel } from '@poietica/feature-files/ui/panel'
+import {
+  type CardBanner,
+  IntelligentUiCard,
+  type IntelligentUiState,
+  type StandaloneInput,
+} from '@poietica/feature-intelligent-ui/ui'
+import { ModelsPage } from '@poietica/feature-models/ui'
+import { ModelRolesGroup } from '@poietica/feature-models/ui/roles'
+import { AboutPage } from '@poietica/feature-platform/ui/about'
+import { StoragePage } from '@poietica/feature-platform/ui/storage'
+import { PolicyGrantsPage } from '@poietica/feature-policy/ui'
+import type { Preferences } from '@poietica/feature-preferences/contract'
+import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui'
+import { KeymapPage } from '@poietica/feature-preferences/ui/keymap'
+import { KEYMAP_COMMANDS } from '@poietica/feature-preferences/ui/keymap-commands'
+import { PythonKernelGroup } from '@poietica/feature-python/ui'
+import { CodeReviewPage } from '@poietica/feature-review/ui/pr'
+import { UsagePage } from '@poietica/feature-usage/ui'
+import { errorMessageOf } from '@poietica/foundation'
+import { openUrl, Text, token, View } from 'nsh'
+import { NativeDialog } from 'poietica-native'
+import { type AppData, HOME_ATTACHMENT_KEY } from '../app-data'
+import { logger } from '../host/log'
+
+export function browserOf(
+  data: AppData,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+) {
+  return (
+    <BrowserPage
+      runtime={browsers}
+      pointer={pointer}
+      onPickElement={(picked) => void data.deliverPickedElement(picked)}
+      onReport={(message, cause) => {
+        logger.warn(message, cause === undefined ? {} : { error: String(cause) })
+        data.notify(message, 'error')
+      }}
+    />
+  )
+}
+
+export function mainOf(
+  data: AppData,
+  browsers: BrowserRuntime,
+  pointer: () => { readonly x: number; readonly y: number } | null,
+) {
+  const session = data.activeThreadId() === null ? null : data.session()
+  if (session !== null) return threadOf(data, session)
+  const surface = data.surface()
+  if (surface === 'models') return modelsOf(data)
+  if (surface === 'settings') return settingsOf(data)
+  if (surface === 'review') return reviewOf(data)
+  if (surface === 'files') return filesOf(data)
+  if (surface === 'usage') return usageOf(data)
+  if (surface === 'browser') return browserOf(data, browsers, pointer)
+  if (surface === 'automations') return automationsOf(data)
+  return homeOf(data, pointer)
+}
+
+function automationToolRenderer(data: AppData): ToolCardRenderer {
+  return {
+    handles: (name) => AUTOMATION_TOOL_NAME.test(name),
+    render: (args) => (
+      <AutomationToolCard
+        row={args.row}
+        open={args.open}
+        hovered={args.hovered}
+        hoveredLink={args.hoveredLink}
+        onToggle={args.onToggle}
+        onHover={args.onHover}
+        onHoverLink={args.onHoverLink}
+        exists={(id) => data.automationExists(id)}
+        onOpenAutomation={(id) => data.openAutomation(id)}
+        onRunNow={(id) => data.runAutomation(id)}
+        onOpenThread={(threadId) => void data.openThread(threadId)}
+      />
+    ),
+  }
+}
+
+function intelligentUiRenderer(data: AppData, threadId: string): ToolCardRenderer {
+  return {
+    handles: (name) => name === 'intelligent_ui',
+    render: (args) => (
+      <IntelligentUiCard
+        row={() => args.row()}
+        threadId={threadId}
+        deps={{
+          send: (_target: string, text: string) => void data.sendToActiveThread(text),
+          draft: (_target: string, text: string) => data.setDraft(text),
+          openExternal: (url: string) => void openUrl(url),
+          loadState: (target: string, callId: string) => data.intelligentUiLoadState(target, callId),
+          saveState: (target: string, callId: string, title: string, state: IntelligentUiState) =>
+            data.intelligentUiSaveState(target, callId, title, state),
+          exportHtml: (input: StandaloneInput) => data.intelligentUiExport(input),
+          copyImage: (rect) => data.intelligentUiCopyImage(rect),
+          showInFolder: (path: string) => data.intelligentUiShowInFolder(path),
+          banner: (banner: CardBanner) =>
+            data.notify(
+              banner.detail === undefined ? banner.title : `${banner.title} · ${banner.detail}`,
+              banner.severity === 'success' ? 'success' : undefined,
+            ),
+          bannerError: (cause: unknown, title: string) => data.notify(`${title}：${errorMessageOf(cause)}`, 'error'),
+        }}
+      />
+    ),
+  }
+}
+
+function combineToolRenderers(primary: ToolCardRenderer, secondary: ToolCardRenderer): ToolCardRenderer {
+  return {
+    handles: (name) => primary.handles(name) || secondary.handles(name),
+    render: (args) => (primary.handles(args.row().name) ? primary.render(args) : secondary.render(args)),
+  }
+}
+
+function threadOf(data: AppData, session: ThreadSession) {
+  const thread = data.activeThread()
+  return (
+    <ThreadView
+      session={session}
+      title={thread?.title ?? '新对话'}
+      workspaceName={data.currentWorkspace()?.name ?? null}
+      workspacePath={data.currentWorkspace()?.path ?? null}
+      error={data.error()}
+      draft={data.draft()}
+      draftRevision={() => data.draftRevision()}
+      pinned={thread?.pinned === true}
+      sessionId={thread?.sessionId ?? null}
+      renameRequest={() => data.renameRequest()}
+      titling={() => data.titlingThreadId() === data.activeThreadId()}
+      focusRequest={() => data.composerFocus()}
+      onOpenSubagent={(subagent) => data.openSubagent(subagent)}
+      git={() => {
+        const facts = data.gitFacts()
+        return facts === null ? null : { ...facts, busy: data.gitBusy() }
+      }}
+      onOpenReview={() => data.openReviewPane()}
+      onOpenReviewFile={(path) => data.openReviewFile(path)}
+      onOpenFile={(path) => data.openFilePreview(path)}
+      onOpenExternal={(url) => void openUrl(url)}
+      onSwitchBranch={data.switchGitBranch}
+      onCreateBranch={data.createGitBranch}
+      onRefreshGit={() => void data.refreshGitFacts()}
+      onCommitGit={data.commitGit}
+      onPushGit={data.pushGit}
+      onCancelBackgroundTask={data.cancelBackgroundTask}
+      onCancelSubagent={(agentId) => data.cancelSubagent(agentId)}
+      turnChanges={() => data.turnChanges()}
+      onOpenTurnDiff={(turn, path) => void data.openTurnDiff(turn, path)}
+      onPreviewRewind={data.previewTurnRewind}
+      onApplyRewind={data.applyTurnRewind}
+      onFork={(keepTurns) => void data.forkThreadAt(keepTurns)}
+      onRewrite={(turn) => void data.rewriteThread(turn)}
+      onRetry={() => data.retryActiveThread()}
+      toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, session.threadId))}
+      slashCommands={() => data.threadSlashCommands()}
+      skills={() => data.paletteSkills()}
+      mcpServers={() => data.paletteMcp()}
+      contextOpenRequest={() => data.contextOpenRequest()}
+      controlsOpenRequest={() => data.controlsOpenRequest()}
+      onSubmit={(text, skills, deliverAs) => data.submitActive(text, skills, deliverAs)}
+      onRestoreWithdrawn={data.restoreWithdrawn}
+      attachments={() => data.activeAttachments()}
+      onAddAttachments={() => void data.addActiveAttachments()}
+      onRemoveAttachment={(attachmentId) => {
+        const threadId = data.activeThreadId()
+        if (threadId !== null) data.removeAttachment(threadId, attachmentId)
+      }}
+      onPasteAttachments={(files, tooLarge) => void data.addActivePastedAttachments(files, tooLarge)}
+      onDropFiles={(uris) => void data.addActiveDroppedAttachments(uris)}
+      onRename={(title) => {
+        if (thread !== null) void data.renameThread(thread.id, title)
+      }}
+      onSetPinned={(pinned) => {
+        if (thread !== null) void data.setThreadPinned(thread.id, pinned)
+      }}
+      onShare={() => {
+        if (thread !== null) void data.shareThread(thread.id)
+      }}
+      onExport={() => {
+        if (thread !== null) void data.exportThread(thread.id)
+      }}
+      onCopySessionId={() => {
+        if (thread !== null) void data.copySessionId(thread.id)
+      }}
+      onCreateAutomation={() => {
+        if (thread !== null) void data.createAutomationFromThread(thread.id)
+      }}
+      onDraftChange={(text) => data.setDraft(text)}
+    />
+  )
+}
+
+function modelsOf(data: AppData) {
+  return (
+    <ModelsPage
+      session={data.ensureModels()}
+      hiddenModels={() => data.preferences()?.modelPicker.hiddenModels ?? []}
+      providerOrder={() => data.preferences()?.modelPicker.providerOrder ?? []}
+      onVisibilityChange={(alias, visible) => void data.setModelVisibility(alias, visible)}
+    />
+  )
+}
+
+function settingsOf(data: AppData) {
+  const prefs = data.preferences()
+  if (prefs === null) return centered('正在读取设置…')
+  const page = data.settingsPage()
+  if (page === 'models.catalog') return modelsOf(data)
+  if (page === 'usage.overview') return usageOf(data)
+  if (page === 'preferences.keymap') return keymapOf(data)
+  if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
+  if (page === 'extensions.skills') return skillsOf(data)
+  if (page === 'extensions.mcp') return <McpPage session={data.ensureMcp()} />
+  if (page === 'conversation.archived') return archivedOf(data)
+  if (page === 'policy.grants') return grantsOf(data)
+  if (page === 'platform.storage') return storageOf(data)
+  if (page === 'platform.about') return aboutOf(data)
+  if (page === 'preferences.appearance') return appearanceOf(data, prefs)
+  return (
+    <GeneralSettingsPage
+      preferences={prefs}
+      models={data.models()}
+      defaultModel={data.defaultModel()}
+      onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
+      onUpdate={(patch) => void data.updatePreferences(patch)}
+      sections={[
+        { id: 'models.roles', node: <ModelRolesGroup session={data.ensureModelRoles()} /> },
+        { id: 'python.runtime', node: <PythonKernelGroup session={data.ensurePython()} /> },
+      ]}
+    />
+  )
+}
+
+function keymapOf(data: AppData) {
+  return (
+    <KeymapPage
+      commands={KEYMAP_COMMANDS}
+      overrides={data.keymap()}
+      onSet={(commandId, key) => void data.setKeymap(commandId, key)}
+      onReset={() => void data.resetKeymap()}
+    />
+  )
+}
+
+function agentSettingsOf(data: AppData, page: string) {
+  const session = data.agentSettings()
+  if (session === null) return centered('正在读取 agent 设置…')
+  if (page === 'agent-settings.capabilities') return <CapabilitiesPage session={session} />
+  return <AgentSettingsPage session={session} section={page === 'agent-settings.memory' ? 'memory' : 'persona'} />
+}
+
+function skillsOf(data: AppData) {
+  const session = data.ensureSkills()
+  return (
+    <SkillsPage
+      session={session}
+      pickDirectory={() => NativeDialog.pickFolder('选择技能文件夹')}
+      pickZip={() => NativeDialog.pickZip('选择技能包')}
+      documentVisible={() => data.skillsDockOpen()}
+      onDocumentVisibleChange={(open) => data.skillsDockOpen.set(open)}
+    />
+  )
+}
+
+function archivedOf(data: AppData) {
+  const session = data.archived()
+  if (session === null) return centered('正在读取已归档聊天…')
+  const names = new Map(data.workspaces().map((workspace) => [workspace.id, workspace.name]))
+  return <ArchivedPage session={session} workspaceNames={names} />
+}
+
+function grantsOf(data: AppData) {
+  const session = data.policyGrants()
+  return session === null ? centered('正在读取授权记录…') : <PolicyGrantsPage session={session} />
+}
+
+function storageOf(data: AppData) {
+  const session = data.storage()
+  return session === null ? centered('正在读取存储占用…') : <StoragePage session={session} />
+}
+
+function aboutOf(data: AppData) {
+  return (
+    <AboutPage
+      core={data.core}
+      coreState={data.status()}
+      coreAttempt={data.core.attempt()}
+      dataRoot={data.dataRoot}
+      updates={{
+        autoCheck: () => data.preferences()?.updates.autoCheck ?? true,
+        onAutoCheckChange: (autoCheck) => void data.updatePreferences({ updates: { autoCheck } }),
+      }}
+    />
+  )
+}
+
+function appearanceOf(data: AppData, prefs: Preferences) {
+  return (
+    <AppearanceSettingsPage
+      preferences={prefs}
+      autoTour={data.mascotAutoTour()}
+      followPointer={data.mascotFollowPointer()}
+      onUiState={(key, value) => data.setMascotUiState(key, value)}
+      onUpdate={(patch) => void data.updatePreferences(patch)}
+    />
+  )
+}
+
+function reviewOf(data: AppData) {
+  const workspace = data.currentWorkspace()
+  if (workspace === null) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
+          还没有工作区
+        </Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+          先添加一个工作区，这里会展示它远端仓库上的 pull request。
+        </Text>
+      </View>
+    )
+  }
+  return (
+    <CodeReviewPage
+      session={data.ensurePr(workspace.id)}
+      onSendToAgent={(text) => data.setDraft(text)}
+      onOpenExternal={(url) => void openUrl(url)}
+    />
+  )
+}
+
+function filesOf(data: AppData) {
+  const files = data.files()
+  if (files === null) return <FilesDockPlaceholder />
+  return (
+    <FilesPanel
+      session={files}
+      workspaceName={data.currentWorkspace()?.name ?? null}
+      workspacePath={data.currentWorkspace()?.path ?? null}
+      onOpenWorkspace={data.openWorkspaceFolder}
+      onOpenExternalFile={data.openWorkspaceFile}
+    />
+  )
+}
+
+function usageOf(data: AppData) {
+  const usage = data.usage()
+  return usage === null ? (
+    centered('正在读取用量…')
+  ) : (
+    <UsagePage
+      session={usage}
+      threadTimes={() => data.threads().map((thread) => thread.updatedAt)}
+      modelNames={() => new Map(data.models().map((model) => [`${model.provider}/${model.id}`, model.name]))}
+    />
+  )
+}
+
+function automationsOf(data: AppData) {
+  const automations = data.automations()
+  return automations === null ? (
+    centered('正在读取自动化…')
+  ) : (
+    <AutomationsPage
+      session={automations}
+      workspaces={data.workspaces().map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+      activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      onOpenThread={(threadId) => void data.openThread(threadId)}
+      onAddWorkspace={() => data.openAddWorkspace()}
+      request={() => data.automationRequest()}
+      onRequestConsumed={(id) => {
+        if (data.automationRequest()?.id === id) data.automationRequest.set(null)
+      }}
+    />
+  )
+}
+
+function homeOf(data: AppData, pointer: () => { readonly x: number; readonly y: number } | null) {
+  return (
+    <Home
+      autoTour={() => data.mascotAutoTour()}
+      followPointer={() => data.mascotFollowPointer()}
+      pointer={pointer}
+      providerConfigured={data.providers().map((provider) => provider.configured)}
+      providersReady={data.providersLoaded()}
+      workspaceName={data.currentWorkspace()?.name ?? null}
+      workspaces={data.workspaces()}
+      activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      controls={() => data.draftControls()}
+      controlsPending={() => data.draftControlsPending()}
+      slashCommands={() => data.homeSlashCommands()}
+      controlsOpenRequest={() => data.controlsOpenRequest()}
+      branch={() => data.gitFacts()?.status.branch ?? null}
+      branches={() => data.gitFacts()?.branches ?? []}
+      skills={() => data.paletteSkills()}
+      mcpServers={() => data.paletteMcp()}
+      focusRequest={() => data.composerFocus()}
+      attachments={() => data.homeAttachments()}
+      onAddAttachments={() => void data.addHomeAttachments()}
+      onRemoveAttachment={(attachmentId) => data.removeAttachment(HOME_ATTACHMENT_KEY, attachmentId)}
+      onPasteAttachments={(files, tooLarge) => void data.addHomePastedAttachments(files, tooLarge)}
+      onDropFiles={(uris) => void data.addHomeDroppedAttachments(uris)}
+      onSelectControl={(controlId, value) => void data.selectDraftControl(controlId, value)}
+      onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
+      onAddWorkspace={() => data.openAddWorkspace()}
+      onSelectBranch={(branch) => void data.switchBranch(branch)}
+      onCreateBranch={(branch) => void data.createBranch(branch)}
+      onOpenSettings={() => data.navigate('settings')}
+      onSend={(text, skills) => data.submitHome(text, skills)}
+      draft={data.homeDraft()}
+      draftRevision={() => data.draftRevision()}
+      onDraftChange={(text) => data.setHomeDraft(text)}
+    />
+  )
+}
+
+function centered(text: string) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>{text}</Text>
+    </View>
+  )
+}

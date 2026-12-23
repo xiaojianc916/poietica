@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 import {
   catalogDataOf,
@@ -75,7 +76,7 @@ export class ModelsSession {
       await this.#reload(generation)
       if (generation === this.#generation && !this.#closed) this.error.set(null)
     } catch (error) {
-      if (generation === this.#generation && !this.#closed) this.error.set(messageOf(error))
+      if (generation === this.#generation && !this.#closed) this.error.set(errorMessageOf(error))
     } finally {
       if (generation === this.#generation && !this.#closed) this.loading.set(false)
     }
@@ -178,7 +179,7 @@ export class ModelsSession {
       await this.#reload(generation)
       if (generation === this.#generation && !this.#closed) this.error.set(null)
     } catch (error) {
-      if (generation === this.#generation && !this.#closed) this.error.set(messageOf(error))
+      if (generation === this.#generation && !this.#closed) this.error.set(errorMessageOf(error))
       throw error
     } finally {
       if (!this.#closed) this.mutating.set(false)
@@ -193,8 +194,4 @@ export class ModelsSession {
     if (this.#closed || generation !== this.#generation) return
     this.snapshot.set(catalogDataOf(providers.providers, models.models))
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

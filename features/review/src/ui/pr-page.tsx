@@ -1,4 +1,5 @@
 import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, Spinner, TextField } from '@poietica/design-system'
+import { errorMessageOf } from '@poietica/foundation'
 import { Clipboard, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
@@ -215,7 +216,7 @@ function ReviewBody(props: CodeReviewPageProps) {
       failure.set(null)
       await reviewQueryClient.invalidateQueries({ queryKey: ['github', 'detail', vars.workspaceId] })
     },
-    onError: (error) => failure.set(messageOf(error)),
+    onError: (error) => failure.set(errorMessageOf(error)),
   }))
 
   const mergeMutation = useMutation<void, Error, MergeVariables>(() => ({
@@ -230,7 +231,7 @@ function ReviewBody(props: CodeReviewPageProps) {
         reviewQueryClient.invalidateQueries({ queryKey: ['github', 'list', vars.workspaceId] }),
       ])
     },
-    onError: (error) => failure.set(messageOf(error)),
+    onError: (error) => failure.set(errorMessageOf(error)),
   }))
 
   const busy = () => commentMutation.isPending() || mergeMutation.isPending()
@@ -1535,10 +1536,6 @@ function copyText(text: string): void {
   void Clipboard.writeText(text).catch(() => undefined)
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 function messageOfNullable(error: unknown): string | null {
-  return error === null || error === undefined ? null : messageOf(error)
+  return error === null || error === undefined ? null : errorMessageOf(error)
 }

@@ -1,13 +1,8 @@
+import type { SideDelta } from '@poietica/feature-timeline/core-api'
 import type { Clock, Disposable } from '@poietica/foundation'
 import { randomEpochBase, StreamChannel } from '@poietica/stream-kit'
 
-export interface SideDelta {
-  readonly threadId: string
-  readonly topicId: string
-  readonly turn: number
-  readonly offset: number
-  readonly delta: string
-}
+export type { SideDelta } from '@poietica/feature-timeline/core-api'
 
 export interface SideDeltaNotice extends SideDelta {
   readonly epoch: number

@@ -17,6 +17,7 @@ import {
   sessionConfigControlsOf,
   sessionControlRows,
 } from '@poietica/feature-composer/ui'
+import { errorMessageOf } from '@poietica/foundation'
 import { effect, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { AutomationRunHistory } from './automation-run-history'
 import { AutomationScheduleField } from './automation-schedule-field'
@@ -153,7 +154,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
         (error: unknown) => {
           if (scheduleKey(schedule()) !== key) return
           preview.set(null)
-          previewError.set(messageOf(error))
+          previewError.set(errorMessageOf(error))
         },
       )
     }, 300)
@@ -329,10 +330,6 @@ export function AutomationEditor(props: AutomationEditorProps) {
 
 function scheduleKey(schedule: ScheduleView): string {
   return `${schedule.cron ?? ''}|${String(schedule.at ?? '')}|${schedule.rule == null ? '' : JSON.stringify(schedule.rule)}`
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 function SettingsForm(props: {

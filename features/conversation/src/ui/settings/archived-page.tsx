@@ -11,6 +11,7 @@ import {
   SettingsSelect,
   TextField,
 } from '@poietica/design-system'
+import { errorMessageOf } from '@poietica/foundation'
 import { effect, signal, Text, token, View } from 'nsh'
 
 export interface ArchivedThreadView {
@@ -53,7 +54,7 @@ export class ArchivedSession {
     } catch (error) {
       if (this.#closed) return
       this.items.set([])
-      this.failure.set(messageOf(error))
+      this.failure.set(errorMessageOf(error))
     }
   }
 
@@ -77,7 +78,7 @@ export class ArchivedSession {
       await this.load()
       return true
     } catch (error) {
-      if (!this.#closed) this.deleteFailure.set(`删除失败：${messageOf(error)}`)
+      if (!this.#closed) this.deleteFailure.set(`删除失败：${errorMessageOf(error)}`)
       return false
     } finally {
       if (!this.#closed) this.busyThreadId.set(null)
@@ -101,7 +102,7 @@ export class ArchivedSession {
     }
     if (this.#closed) return false
     this.deletingAll.set(false)
-    if (failed > 0) this.deleteFailure.set(`有 ${String(failed)} 条没能删除：${messageOf(firstFailure)}`)
+    if (failed > 0) this.deleteFailure.set(`有 ${String(failed)} 条没能删除：${errorMessageOf(firstFailure)}`)
     await this.load()
     return failed === 0
   }
@@ -445,8 +446,4 @@ function stampOf(at: number): string {
   const hour = String(date.getHours()).padStart(2, '0')
   const minute = String(date.getMinutes()).padStart(2, '0')
   return `${String(date.getFullYear())}/${month}/${day} ${hour}:${minute}`
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

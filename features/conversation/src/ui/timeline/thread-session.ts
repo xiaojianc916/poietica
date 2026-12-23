@@ -13,6 +13,7 @@ import {
   sessionGoalOf,
   sessionUsageOf,
 } from '@poietica/feature-composer/ui'
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 import type { CommandOutputTone, CommandOutputView, CommandStatus, SlashCommandWire } from '../slash-commands'
 import {
@@ -251,7 +252,7 @@ export class ThreadSession {
       this.#mergeOlderPage(page)
     } catch (error) {
       if (this.#closed) return
-      this.#log.warn('timeline earlier page failed', { threadId: this.threadId, error: messageOf(error) })
+      this.#log.warn('timeline earlier page failed', { threadId: this.threadId, error: errorMessageOf(error) })
     } finally {
       this.#readingEarlier = false
     }
@@ -280,7 +281,11 @@ export class ThreadSession {
       }
     } catch (error) {
       if (this.#closed) return
-      this.#log.warn('reveal turn failed', { threadId: this.threadId, turnId: mark.turnId, error: messageOf(error) })
+      this.#log.warn('reveal turn failed', {
+        threadId: this.threadId,
+        turnId: mark.turnId,
+        error: errorMessageOf(error),
+      })
     } finally {
       this.#readingEarlier = false
       if (this.revealing() === mark.admissionId) this.revealing.set(null)
@@ -308,7 +313,7 @@ export class ThreadSession {
       this.retryAvailable.set(result.commands.some((command) => command.name === 'retry'))
     } catch (error) {
       if (this.#closed) return
-      this.#log.warn('commands list failed', { threadId: this.threadId, error: messageOf(error) })
+      this.#log.warn('commands list failed', { threadId: this.threadId, error: errorMessageOf(error) })
     }
   }
 
@@ -322,7 +327,7 @@ export class ThreadSession {
       await this.#core.request<Record<string, never>>('commands.run', { threadId: this.threadId, text })
     } catch (error) {
       if (this.#closed) return
-      this.#sayCommand(messageOf(error), 'error')
+      this.#sayCommand(errorMessageOf(error), 'error')
     }
   }
 
@@ -348,8 +353,8 @@ export class ThreadSession {
       await this.#subscribe()
     } catch (error) {
       this.status.set('error')
-      this.error.set(messageOf(error))
-      this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: messageOf(error) })
+      this.error.set(errorMessageOf(error))
+      this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: errorMessageOf(error) })
     }
     if (this.agentId === 'main') {
       void this.#refreshControls()
@@ -365,7 +370,7 @@ export class ThreadSession {
       this.#applyControls(controls)
     } catch (error) {
       if (this.#closed) return
-      this.#log.warn('controls read failed', { threadId: this.threadId, error: messageOf(error) })
+      this.#log.warn('controls read failed', { threadId: this.threadId, error: errorMessageOf(error) })
       this.controlsPending.set(false)
     }
   }
@@ -423,8 +428,8 @@ export class ThreadSession {
         }
       }
     } catch (error) {
-      this.error.set(`控件更新失败：${messageOf(error)}`)
-      this.#log.warn('control update failed', { threadId: this.threadId, controlId, error: messageOf(error) })
+      this.error.set(`控件更新失败：${errorMessageOf(error)}`)
+      this.#log.warn('control update failed', { threadId: this.threadId, controlId, error: errorMessageOf(error) })
     }
   }
 
@@ -450,7 +455,7 @@ export class ThreadSession {
       this.#applyControls(controls)
       return null
     } catch (error) {
-      return messageOf(error)
+      return errorMessageOf(error)
     }
   }
 
@@ -543,7 +548,7 @@ export class ThreadSession {
       return { text: withdrawn.text, attachments: await attachments }
     } catch (error) {
       if (!this.#closed) {
-        this.#log.warn('queue withdraw failed', { threadId: this.threadId, itemId, error: messageOf(error) })
+        this.#log.warn('queue withdraw failed', { threadId: this.threadId, itemId, error: errorMessageOf(error) })
         void this.#refreshQueue()
       }
       return null
@@ -560,7 +565,7 @@ export class ThreadSession {
       if (!this.#closed) this.#applyQueue(result)
     } catch (error) {
       if (!this.#closed) {
-        this.#log.warn('queue move failed', { threadId: this.threadId, itemId, error: messageOf(error) })
+        this.#log.warn('queue move failed', { threadId: this.threadId, itemId, error: errorMessageOf(error) })
         void this.#refreshQueue()
       }
     }
@@ -624,7 +629,7 @@ export class ThreadSession {
           this.#log.warn('queue attachment load failed', {
             threadId: this.threadId,
             attachmentId: attachment.id,
-            error: messageOf(error),
+            error: errorMessageOf(error),
           })
           return attachment
         }
@@ -638,7 +643,7 @@ export class ThreadSession {
       if (this.#closed) return
       this.#applyQueue(result)
     } catch (error) {
-      this.#log.warn('queue read failed', { threadId: this.threadId, error: messageOf(error) })
+      this.#log.warn('queue read failed', { threadId: this.threadId, error: errorMessageOf(error) })
     }
   }
 
@@ -708,7 +713,7 @@ export class ThreadSession {
     this.#eventQueue = this.#eventQueue
       .then(() => (this.#closed ? undefined : work()))
       .catch((error: unknown) => {
-        this.#log.warn('timeline event handling failed', { threadId: this.threadId, error: messageOf(error) })
+        this.#log.warn('timeline event handling failed', { threadId: this.threadId, error: errorMessageOf(error) })
       })
   }
 
@@ -785,7 +790,7 @@ export class ThreadSession {
       for (const batch of result.batches) this.#applyBatch(batch.seq, batch.events)
       if (!result.complete || result.latestSeq !== this.#seq) await this.#resubscribe()
     } catch (error) {
-      this.#log.warn('timeline catch-up failed', { threadId: this.threadId, error: messageOf(error) })
+      this.#log.warn('timeline catch-up failed', { threadId: this.threadId, error: errorMessageOf(error) })
       await this.#resubscribe()
     }
   }
@@ -880,7 +885,7 @@ export class ThreadSession {
           this.#log.warn('attachment metadata load failed', {
             threadId: this.threadId,
             attachmentId,
-            error: messageOf(error),
+            error: errorMessageOf(error),
           })
           return undefined
         }
@@ -917,10 +922,6 @@ export class ThreadSession {
       .filter((row): row is NonNullable<ReturnType<typeof submissionRow>> => row !== undefined)
     this.rows.set([...base, ...pending])
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 function earliestTurnId(state: TranscriptState): string | null {

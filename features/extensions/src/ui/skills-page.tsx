@@ -14,6 +14,7 @@ import {
   Switch,
   TextField,
 } from '@poietica/design-system'
+import { errorMessageOf } from '@poietica/foundation'
 import { effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh'
 import { type SkillDocumentView, skillDocumentOf } from './skill-document'
 
@@ -70,7 +71,7 @@ export class SkillsSession {
   }
 
   report(error: unknown): void {
-    if (!this.#closed) this.failure.set(messageOf(error))
+    if (!this.#closed) this.failure.set(errorMessageOf(error))
   }
 
   showDocument(document: SkillDocumentView): void {
@@ -85,7 +86,7 @@ export class SkillsSession {
         this.failure.set(null)
       }
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     }
   }
 
@@ -95,7 +96,7 @@ export class SkillsSession {
       await this.#core.request('skills.setEnabled', { skillId: id, enabled })
       await this.load()
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     } finally {
       if (!this.#closed) this.busy.set(false)
     }
@@ -107,7 +108,7 @@ export class SkillsSession {
       await this.#core.request('skills.install', { source: { kind, path } })
       await this.load()
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     } finally {
       if (!this.#closed) this.busy.set(false)
     }
@@ -119,7 +120,7 @@ export class SkillsSession {
       await this.#core.request('skills.remove', { skillId: id })
       await this.load()
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
     } finally {
       if (!this.#closed) this.busy.set(false)
     }
@@ -132,7 +133,7 @@ export class SkillsSession {
       const found = this.skills()?.find((skill) => skill.id === id)
       return skillDocumentOf({ name: found?.name ?? id, path: found?.path ?? id }, result.markdown)
     } catch (error) {
-      if (!this.#closed) this.failure.set(messageOf(error))
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
       return null
     }
   }
@@ -585,8 +586,4 @@ function sourceOptions(rows: readonly SkillInfoView[]) {
 function sourceOf(skill: SkillInfoView): Exclude<SourceFilter, 'all'> {
   if (skill.source === 'builtin' || skill.source === 'project') return skill.source
   return 'managed'
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

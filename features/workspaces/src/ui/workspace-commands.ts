@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 export interface WorkspaceEntry {
   readonly id: string
   readonly name: string
@@ -25,10 +26,6 @@ export function canDeliverCurrent(host: WorkspaceCommandHost): boolean {
   return host.current()?.mode === 'isolated'
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export async function isolateCurrentWorkspace(host: WorkspaceCommandHost): Promise<WorkspaceEntry | null> {
   const workspace = host.current()
   if (workspace === null || workspace.mode === 'isolated') return null
@@ -38,7 +35,7 @@ export async function isolateCurrentWorkspace(host: WorkspaceCommandHost): Promi
     host.select(created.id)
     return created
   } catch (error) {
-    host.report(`创建隔离副本失败：${messageOf(error)}`)
+    host.report(`创建隔离副本失败：${errorMessageOf(error)}`)
     return null
   }
 }
@@ -54,7 +51,7 @@ export async function deliverCurrentWorkspace(host: WorkspaceCommandHost): Promi
     }
     return true
   } catch (error) {
-    host.report(`交付失败：${messageOf(error)}`)
+    host.report(`交付失败：${errorMessageOf(error)}`)
     return false
   }
 }
@@ -68,7 +65,7 @@ export async function discardCurrentWorkspace(host: WorkspaceCommandHost): Promi
     await host.refresh()
     return true
   } catch (error) {
-    host.report(`丢弃隔离副本失败：${messageOf(error)}`)
+    host.report(`丢弃隔离副本失败：${errorMessageOf(error)}`)
     return false
   }
 }

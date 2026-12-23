@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 import { rangeOfSpan } from './usage-activity'
 
@@ -69,7 +70,7 @@ export class UsageSession {
       if (this.error() !== null) this.error.set(null)
     } catch (error) {
       if (this.#closed || generation !== this.#ledgerGeneration) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
     }
   }
 
@@ -87,11 +88,7 @@ export class UsageSession {
       if (this.error() !== null) this.error.set(null)
     } catch (error) {
       if (this.#closed || generation !== this.#windowGeneration) return
-      this.error.set(messageOf(error))
+      this.error.set(errorMessageOf(error))
     }
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
