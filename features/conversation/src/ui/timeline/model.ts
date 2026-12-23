@@ -82,6 +82,8 @@ export interface TurnJSON {
   readonly triggerPromptId?: string
   readonly clientTurnId?: string
   readonly attachmentIds?: readonly string[]
+  readonly startedAt?: string
+  readonly endedAt?: string
   readonly durationMs?: number
   readonly usage?: TranscriptUsageJSON
   readonly steps: readonly {
@@ -352,6 +354,8 @@ export interface SealRow {
   readonly turn: number
   readonly turnId: string
   readonly outcome: 'completed' | 'aborted' | 'error'
+  readonly startedAt?: string
+  readonly endedAt?: string
   readonly durationMs?: number
   readonly hasProcess: boolean
 }
@@ -547,6 +551,8 @@ function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outc
     turnId: turn.turnId,
     outcome,
     hasProcess,
+    ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
+    ...(turn.endedAt === undefined ? {} : { endedAt: turn.endedAt }),
     ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),
   }
 }

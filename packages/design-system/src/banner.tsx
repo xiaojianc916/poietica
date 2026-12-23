@@ -68,17 +68,17 @@ export function Banner(props: BannerProps) {
   return (
     <View
       style={{
-        position: 'fixed',
+        position: 'absolute',
         top: TOP,
         right: 0,
         left: 0,
         paddingHorizontal: EDGE_GAP,
         alignItems: 'center',
-        pointerEvents: 'none',
+        pointerEvents: 'box-none',
         zIndex: token('z-banner'),
       }}
     >
-      <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignItems: 'center', pointerEvents: 'none' }}>
+      <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignItems: 'center', pointerEvents: 'box-none' }}>
         <View
           role="alert"
           accessibilityLiveRegion="polite"
@@ -97,7 +97,7 @@ export function Banner(props: BannerProps) {
             backgroundColor: token('banner-fill'),
             opacity: phase,
             transform: [{ translateY: rise }],
-            pointerEvents: 'none',
+            pointerEvents: 'box-none',
           }}
         >
           <If when={props.tone?.() !== undefined || props.icon?.() !== undefined}>

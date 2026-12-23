@@ -33,6 +33,7 @@ export interface TimelineEvent {
   readonly ids?: readonly string[]
   readonly runId?: string
   readonly outcome?: string
+  readonly endedAt?: string
   readonly durationMs?: number
   readonly usage?: TranscriptUsageJSON
   readonly error?: string
@@ -41,6 +42,7 @@ export interface TimelineEvent {
 export interface TranscriptState {
   readonly rows: readonly Row[]
   readonly turns: ReadonlyMap<string, number>
+  readonly turnStarts: ReadonlyMap<string, string>
   readonly turnOfFrame: ReadonlyMap<string, string>
   readonly turnStates: ReadonlyMap<string, TurnState>
   readonly turnUsage: ReadonlyMap<string, TranscriptUsageJSON>
@@ -53,6 +55,7 @@ export function emptyState(): TranscriptState {
   return {
     rows: [],
     turns: new Map(),
+    turnStarts: new Map(),
     turnOfFrame: new Map(),
     turnStates: new Map(),
     turnUsage: new Map(),
@@ -64,6 +67,7 @@ export function emptyState(): TranscriptState {
 
 interface TurnCollections {
   readonly turns: Map<string, number>
+  readonly turnStarts: Map<string, string>
   readonly turnOfFrame: Map<string, string>
   readonly turnStates: Map<string, TurnState>
   readonly turnUsage: Map<string, TranscriptUsageJSON>
@@ -72,6 +76,7 @@ interface TurnCollections {
 
 function collectTurns(items: PageJSON['items']): TurnCollections {
   const turns = new Map<string, number>()
+  const turnStarts = new Map<string, string>()
   const turnOfFrame = new Map<string, string>()
   const turnStates = new Map<string, TurnState>()
   const turnUsage = new Map<string, TranscriptUsageJSON>()
@@ -79,6 +84,7 @@ function collectTurns(items: PageJSON['items']): TurnCollections {
   for (const item of items) {
     if (item.kind !== 'turn') continue
     turns.set(item.turnId, item.ordinal)
+    if (item.startedAt !== undefined) turnStarts.set(item.turnId, item.startedAt)
     turnStates.set(item.turnId, item.state)
     if (item.usage !== undefined) turnUsage.set(item.turnId, item.usage)
     const kind = item.origin.kind
@@ -92,7 +98,7 @@ function collectTurns(items: PageJSON['items']): TurnCollections {
       for (const frame of step.frames) turnOfFrame.set(frame.frameId, item.turnId)
     }
   }
-  return { turns, turnOfFrame, turnStates, turnUsage, turnOutline }
+  return { turns, turnStarts, turnOfFrame, turnStates, turnUsage, turnOutline }
 }
 
 export function stateFromPage(page: PageJSON): TranscriptState {
@@ -104,6 +110,7 @@ export function stateFromPage(page: PageJSON): TranscriptState {
   return {
     rows: rowsFromPage(page),
     turns: collected.turns,
+    turnStarts: collected.turnStarts,
     turnOfFrame: collected.turnOfFrame,
     turnStates: collected.turnStates,
     turnUsage: collected.turnUsage,
@@ -118,6 +125,7 @@ export function mergeOlderState(current: TranscriptState, older: TranscriptState
   return {
     rows: [...older.rows.filter((row) => !known.has(row.key)), ...current.rows],
     turns: new Map([...older.turns, ...current.turns]),
+    turnStarts: new Map([...older.turnStarts, ...current.turnStarts]),
     turnOfFrame: new Map([...older.turnOfFrame, ...current.turnOfFrame]),
     turnStates: new Map([...older.turnStates, ...current.turnStates]),
     turnUsage: new Map([...older.turnUsage, ...current.turnUsage]),
@@ -287,7 +295,10 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   })
   const existing = settled.findIndex((row) => row.key === key)
   const oldSeal = existing === -1 ? undefined : settled[existing]
-  const durationMs = event.durationMs ?? (oldSeal?.kind === 'seal' ? oldSeal.durationMs : undefined)
+  const elapsedSeal = oldSeal?.kind === 'seal' ? oldSeal : undefined
+  const durationMs = event.durationMs ?? elapsedSeal?.durationMs
+  const startedAt = state.turnStarts.get(turnId) ?? elapsedSeal?.startedAt
+  const endedAt = event.endedAt ?? elapsedSeal?.endedAt
   const seal: SealRow = {
     kind: 'seal',
     key,
@@ -295,6 +306,8 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
     turnId,
     outcome,
     hasProcess,
+    ...(startedAt === undefined ? {} : { startedAt }),
+    ...(endedAt === undefined ? {} : { endedAt }),
     ...(durationMs === undefined ? {} : { durationMs }),
   }
   if (existing !== -1) {
@@ -345,6 +358,8 @@ function runStartedEvent(state: TranscriptState, event: TimelineEvent): Transcri
   const run = event.run
   if (run === undefined || run.kind !== 'turn') return state
   const turns = new Map(state.turns).set(run.turnId, run.ordinal)
+  const turnStarts =
+    run.startedAt === undefined ? state.turnStarts : new Map(state.turnStarts).set(run.turnId, run.startedAt)
   const turnStates = new Map(state.turnStates).set(run.turnId, run.state)
   const turnUsage = run.usage === undefined ? state.turnUsage : new Map(state.turnUsage).set(run.turnId, run.usage)
   const kind = run.origin.kind
@@ -359,6 +374,7 @@ function runStartedEvent(state: TranscriptState, event: TimelineEvent): Transcri
     ...state,
     rows: row === undefined ? state.rows : upsert(state.rows, row),
     turns,
+    turnStarts,
     turnStates,
     turnUsage,
     turnOutline,

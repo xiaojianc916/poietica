@@ -2212,8 +2212,9 @@ function SealView(props: {
 function sealLabel(row: SealRow): string {
   if (row.outcome === 'aborted') return '已停止'
   if (row.outcome === 'error') return '处理失败'
-  if (row.durationMs === undefined) return '已完成'
-  const total = Math.max(1, Math.floor(row.durationMs / 1000))
+  const durationMs = row.durationMs ?? elapsedMs(row.startedAt, row.endedAt)
+  if (durationMs === undefined) return '已完成'
+  const total = Math.max(1, Math.floor(durationMs / 1000))
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor(total / 60) % 60
   const seconds = total % 60
@@ -2222,6 +2223,14 @@ function sealLabel(row: SealRow): string {
   if (total >= 60) parts.push(`${minutes}分`)
   parts.push(`${seconds}秒`)
   return `已完成，用时 ${parts.join('')}`
+}
+
+function elapsedMs(start: string | undefined, end: string | undefined): number | undefined {
+  if (start === undefined || end === undefined) return undefined
+  const from = Date.parse(start)
+  const to = Date.parse(end)
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined
+  return Math.max(0, to - from)
 }
 
 function visibleRows(rows: readonly Row[], open: Readonly<Record<number, boolean>>): readonly Row[] {
