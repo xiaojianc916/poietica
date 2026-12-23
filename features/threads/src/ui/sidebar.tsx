@@ -10,6 +10,7 @@ import {
   type IconName,
   Pressable,
   StateDot,
+  scrollbarTheme,
   TextField,
 } from '@poietica/design-system'
 import {
@@ -18,6 +19,7 @@ import {
   type LayoutAnimationAnimation,
   List,
   reduceMotion,
+  type ScrollEvent,
   signal,
   Text,
   token,
@@ -39,6 +41,9 @@ const NAV_ROWS: readonly NavRow[] = [
 ]
 
 const ROW_INSET = 8
+const SCROLLBAR_HIT = 16
+const SCROLLBAR_INSET = 3
+const MIN_THUMB = 32
 const ROW_TRAIL = 8
 const ROW_GAP = 8
 const ROW_ICON = 16
@@ -223,6 +228,59 @@ export function Sidebar(props: SidebarProps) {
     collapsed.set(held)
   }
 
+  const listBox = signal<{ readonly width: number; readonly height: number }>({ width: 0, height: 0 })
+  const scrollState = signal<{ readonly offset: number; readonly view: number; readonly content: number } | null>(null)
+  const barPointer = signal<{ readonly x: number; readonly y: number; readonly pressed: boolean } | null>(null)
+  const bubbleVisible = signal(false)
+  const bubbleLabel = signal('')
+  const bubbleY = signal(0)
+  const groupLabelAt = (contentY: number): string => {
+    const list = rows()
+    if (list.length === 0) return ''
+    const index = Math.max(0, Math.min(list.length - 1, Math.floor(contentY / (ROW_HEIGHT + SECTION_GAP))))
+    for (let at = index; at >= 0; at -= 1) {
+      const row = list[at]
+      if (row !== undefined && row.kind === 'workspace') return row.workspace.name
+    }
+    return ''
+  }
+  const syncBubble = (): void => {
+    const pointer = barPointer()
+    const box = listBox()
+    const metrics = scrollState()
+    if (pointer === null || metrics === null || box.height <= 0 || box.width <= 0) {
+      bubbleVisible.set(false)
+      return
+    }
+    const range = metrics.content - metrics.view
+    const inLane =
+      pointer.pressed && pointer.x >= box.width - SCROLLBAR_HIT && pointer.y >= 0 && pointer.y <= box.height
+    if (!inLane || range <= 1 || groupBy() !== 'workspace') {
+      bubbleVisible.set(false)
+      return
+    }
+    const rail = Math.max(1, box.height - SCROLLBAR_INSET * 2)
+    const thumb = Math.min(rail, Math.max(MIN_THUMB, (rail * metrics.view) / Math.max(1, metrics.content)))
+    const ratio = Math.max(0, Math.min(1, metrics.offset / range))
+    const centre = SCROLLBAR_INSET + (rail - thumb) * ratio + thumb / 2
+    const label = groupLabelAt(((centre - SCROLLBAR_INSET) / rail) * metrics.content)
+    if (label === '') {
+      bubbleVisible.set(false)
+      return
+    }
+    bubbleLabel.set(label)
+    bubbleY.set(Math.max(20, Math.min(box.height - 20, centre)))
+    bubbleVisible.set(true)
+  }
+  const trackScroll = (event: ScrollEvent): void => {
+    scrollState.set({ offset: event.offset.y, view: event.size.height, content: event.contentSize.height })
+    syncBubble()
+  }
+  const trackBarPointer = (x: number, y: number, pressed: boolean): void => {
+    barPointer.set({ x, y, pressed })
+    syncBubble()
+  }
+
   return (
     <View testID="sidebar-content" style={{ flex: 1, minHeight: 0 }}>
       <View style={{ paddingHorizontal: ROW_INSET, paddingTop: 8, paddingBottom: 4, gap: 1, flexShrink: 0 }}>
@@ -258,35 +316,57 @@ export function Sidebar(props: SidebarProps) {
         onAddWorkspace={props.onAddWorkspace}
       />
 
-      <List
-        each={rows()}
-        keyExtractor={(row) => row.key}
-        estimatedItemSize={ROW_HEIGHT}
-        scrollbar={false}
-        contentStyle={{ paddingHorizontal: ROW_INSET, paddingBottom: 8, gap: SECTION_GAP }}
-        style={{ flex: 1, minHeight: 0 }}
+      <View
+        testID="sidebar-list-area"
+        style={{ flex: 1, minHeight: 0, position: 'relative' }}
+        onLayout={(event) => {
+          listBox.set({ width: event.bounds.size.width, height: event.bounds.size.height })
+          syncBubble()
+        }}
+        onMouseMove={(event) => {
+          trackBarPointer(event.position.x, event.position.y, event.pressedButton === 'left')
+        }}
+        onMouseLeave={() => {
+          barPointer.set(null)
+          bubbleVisible.set(false)
+        }}
+        onMouseUp={() => {
+          barPointer.update((current) => (current === null ? null : { ...current, pressed: false }))
+          bubbleVisible.set(false)
+        }}
       >
-        {(row) => (
-          <SidebarCell
-            row={row}
-            activeId={activeId}
-            hovered={() => hovered()}
-            onHover={(key) => hovered.set(key)}
-            onToggleGroup={toggleGroup}
-            onOpenThread={(id) => props.onOpenThread(id)}
-            onSelectWorkspace={props.onSelectWorkspace}
-            onCreateThreadIn={props.onCreateThreadIn}
-            onRemoveWorkspace={props.onRemoveWorkspace}
-            onSetPinned={props.onSetPinned}
-            onArchive={props.onArchive}
-            onDelete={props.onDelete}
-            onRenameRequest={(threadId, title) => {
-              renameText.set(title)
-              rename.set({ threadId, title })
-            }}
-          />
-        )}
-      </List>
+        <List
+          each={rows()}
+          keyExtractor={(row) => row.key}
+          estimatedItemSize={ROW_HEIGHT}
+          scrollbar={scrollbarTheme(false)}
+          onScroll={trackScroll}
+          contentStyle={{ paddingHorizontal: ROW_INSET, paddingBottom: 8, gap: SECTION_GAP }}
+          style={{ flex: 1, minHeight: 0 }}
+        >
+          {(row) => (
+            <SidebarCell
+              row={row}
+              activeId={activeId}
+              hovered={() => hovered()}
+              onHover={(key) => hovered.set(key)}
+              onToggleGroup={toggleGroup}
+              onOpenThread={(id) => props.onOpenThread(id)}
+              onSelectWorkspace={props.onSelectWorkspace}
+              onCreateThreadIn={props.onCreateThreadIn}
+              onRemoveWorkspace={props.onRemoveWorkspace}
+              onSetPinned={props.onSetPinned}
+              onArchive={props.onArchive}
+              onDelete={props.onDelete}
+              onRenameRequest={(threadId, title) => {
+                renameText.set(title)
+                rename.set({ threadId, title })
+              }}
+            />
+          )}
+        </List>
+        <SidebarScrollBubble visible={bubbleVisible} label={bubbleLabel} y={bubbleY} />
+      </View>
 
       <View
         style={{
@@ -359,6 +439,55 @@ export function Sidebar(props: SidebarProps) {
           </AppDialog>
         )}
       </If>
+    </View>
+  )
+}
+
+function SidebarScrollBubble(props: {
+  readonly visible: () => boolean
+  readonly label: () => string
+  readonly y: () => number
+}) {
+  return (
+    <View
+      testID="sidebar-scroll-bubble"
+      accessibilityElementsHidden
+      style={{
+        position: 'absolute',
+        right: SCROLLBAR_INSET + 4 + 5,
+        top: 0,
+        transform: [{ translateY: props.y() }],
+        opacity: props.visible() ? 1 : 0,
+        pointerEvents: 'none',
+        zIndex: 4,
+        transitionProperty: 'opacity',
+        transitionDuration: reduceMotion() ? 0 : 140,
+        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      }}
+    >
+      <View
+        style={{
+          translate: '0 -50%',
+          paddingVertical: 9,
+          paddingHorizontal: 14,
+          maxWidth: 168,
+          borderRadius: token('radius-full'),
+          borderCurve: 'circular',
+          backgroundColor: token('tooltip-surface'),
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 15,
+            lineHeight: 20,
+            fontWeight: '600',
+            numberOfLines: 1,
+            color: token('tooltip-ink'),
+          }}
+        >
+          {props.label()}
+        </Text>
+      </View>
     </View>
   )
 }

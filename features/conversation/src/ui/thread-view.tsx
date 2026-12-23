@@ -519,7 +519,7 @@ export function ThreadView(props: ThreadViewProps) {
             maintainVisibleContentPosition={
               followPaused() ? FOLLOW_NONE : followAnimated() ? FOLLOW_BOTTOM : FOLLOW_BOTTOM_STILL
             }
-            scrollbar={{ ...scrollbarTheme(false, 'scrolling'), motion: { idle: 1200, enter: 120, exit: 120 } }}
+            scrollbar={scrollbarTheme(false)}
             ref={(node) => listRef.set(node)}
             onLoadMoreAtStart={() => {
               const current = session()

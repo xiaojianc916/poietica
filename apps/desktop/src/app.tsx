@@ -1,4 +1,4 @@
-import { Banner, ConfirmDialog } from '@poietica/design-system'
+import { appScrollbarTheme, Banner, ConfirmDialog } from '@poietica/design-system'
 import { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import type { ThreadSession } from '@poietica/feature-conversation/ui'
 import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-preferences/ui/keymap-commands'
@@ -120,28 +120,7 @@ export function PoieticaApp() {
   })
 
   effect(() => {
-    Scrollbar.setTheme({
-      mode: 'hover',
-      motion: { idle: 1200, enter: 120, exit: 120 },
-      vertical: {
-        style: { width: 5, backgroundColor: 'transparent' },
-        thumbStyle: {
-          width: 5,
-          borderRadius: token('radius-full'),
-          borderCurve: 'circular',
-          backgroundColor: token('scrollbar-thumb'),
-        },
-      },
-      horizontal: {
-        style: { height: 5, backgroundColor: 'transparent' },
-        thumbStyle: {
-          height: 5,
-          borderRadius: token('radius-full'),
-          borderCurve: 'circular',
-          backgroundColor: token('scrollbar-thumb'),
-        },
-      },
-    })
+    Scrollbar.setTheme(appScrollbarTheme())
     return () => Scrollbar.setTheme(null)
   })
 
