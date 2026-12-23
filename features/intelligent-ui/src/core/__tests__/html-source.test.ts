@@ -154,6 +154,19 @@ describe('HTML 源解析', () => {
     expect(details.consoleMessages).toContainEqual({ level: 'warning', text: 'slow' })
     expect(details.consoleMessages.some((entry) => entry.level === 'error' && entry.text.includes('boom'))).toBe(true)
     expect(preview.text).toContain('Preview rendered at 480×')
+    const second = await tool('intelligent_ui_preview').execute(
+      { html: '<div class="iu-card" style="height: 90px">second</div>', width: 320 },
+      ctx(dir.path),
+    )
+    const secondDetails = second.details as {
+      readonly width: number
+      readonly contentHeight: number
+      readonly consoleMessages: readonly { readonly level: string; readonly text: string }[]
+    }
+    expect(second.isError).toBeUndefined()
+    expect(secondDetails.width).toBe(320)
+    expect(secondDetails.contentHeight).toBeGreaterThanOrEqual(90)
+    expect(secondDetails.consoleMessages).toEqual([])
     await dir.dispose()
   })
 })

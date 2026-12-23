@@ -130,15 +130,15 @@ function head(m){return '<meta charset="utf-8"><meta name="viewport" content="wi
 function libraries(m){var map={},given=m.libraries&&typeof m.libraries==='object'?m.libraries:{};
 VENDOR.forEach(function(l){var to=typeof given[l.asset]==='string'?given[l.asset]:null;if(to)l.urls.forEach(function(u){map[u]=to})});return map}
 function tagEnd(html,at){var q='',c;for(var i=at;i<html.length;i++){c=html.charAt(i);if(q){if(c===q)q=''}else if(c==='"'||c==="'")q=c;else if(c==='>')return i}return -1}
-function scriptClose(html,from){var low=html.toLowerCase(),at=low.indexOf('</script',from);while(at>=0){var after=low.charAt(at+8);if(after===''||/\\s|\\//.test(after))return at;at=low.indexOf('</script',at+8)}return -1}
-function vendor(html,m){var map=libraries(m),text=String(html||''),out='',last=0,pos=0;
+function scriptClose(low,from){var at=low.indexOf('</script',from);while(at>=0){var after=low.charAt(at+8);if(after===''||/\\s|\\//.test(after))return at;at=low.indexOf('</script',at+8)}return -1}
+function vendor(html,m){var map=libraries(m),text=String(html||''),out='',last=0,pos=0,low=null;
 while(pos<text.length){var open=text.indexOf('<',pos);if(open<0)break;
 if(text.slice(open,open+4)==='<!--'){var commentEnd=text.indexOf('-->',open+4);if(commentEnd<0)break;pos=commentEnd+3;continue}
 if(!/^<script(?=[\\s\\/>])/i.test(text.slice(open,open+8))){pos=open+1;continue}
 var end=tagEnd(text,open);if(end<0)break;var tag=text.slice(open,end+1),hit=false;
 var next=tag.replace(/(\\ssrc\\s*=\\s*)(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))/i,function(all,pre,d,q,u){var url=d!==undefined?d:q!==undefined?q:u;if(!own(map,url))return all;hit=true;return pre+'"'+map[url]+'"'});
 if(hit){out+=text.slice(last,open)+next.replace(/\\s(integrity|crossorigin|type)(\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+))?/gi,'');last=end+1}
-var close=scriptClose(text,end+1);if(close<0)break;pos=close+9}
+if(low===null)low=text.toLowerCase();var close=scriptClose(low,end+1);if(close<0)break;pos=close+9}
 return out+text.slice(last)}
 function compose(m){var html=vendor(String(m.html||''),m),h=head(m),theme=themeOf(m.theme);
 if(/^\\s*(<!--[\\s\\S]*?-->\\s*)*<(!doctype|html|head)\\b/i.test(html)){
@@ -281,4 +281,8 @@ export function inlineShellScript(token: string): string {
 
 export function shellHtml(token: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STANDALONE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body><script>${inlineShellScript(token)}</script></body></html>`
+}
+
+export function shellPageHtml(): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STANDALONE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body></body></html>`
 }

@@ -2,60 +2,68 @@ import { INTELLIGENT_UI_LIBRARIES, type IntelligentUiLibrary } from './index'
 
 const SRC_ATTR = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
 const SCRIPT_OPEN = /^<script(?=[\s/>])/i
+const SCRIPT_CLOSE = '</script'
 
 function tagEndOf(text: string, start: number): number {
-  const rest = text.slice(start)
-  let quote = ''
-  for (const [i, char] of Array.from(rest).entries()) {
-    if (quote !== '') {
-      if (char === quote) quote = ''
-    } else if (char === '"' || char === "'") {
+  let quote = 0
+  for (let i = start; i < text.length; i++) {
+    const char = text.charCodeAt(i)
+    if (quote !== 0) {
+      if (char === quote) quote = 0
+    } else if (char === 34 || char === 39) {
       quote = char
-    } else if (char === '>') {
-      return start + i
+    } else if (char === 62) {
+      return i
     }
   }
   return -1
 }
 
-function closeOf(text: string, from: number): number {
-  const index = text.slice(from).toLowerCase().indexOf('</script')
-  if (index < 0) return -1
-  const at = from + index
-  const end = tagEndOf(text, at)
-  return end < 0 ? -1 : end
+function srcOfTag(tag: string): string | null {
+  const attr = SRC_ATTR.exec(tag)
+  const value = (attr?.[1] ?? attr?.[2] ?? attr?.[3])?.trim()
+  return value === undefined || value === '' ? null : value
 }
 
-function scriptAt(text: string, from: number): { end: number; src: string | null } | null {
-  if (!SCRIPT_OPEN.test(text.slice(from, from + 8))) return null
-  const end = tagEndOf(text, from)
-  if (end < 0) return null
-  const attr = SRC_ATTR.exec(text.slice(from, end + 1))
-  const value = (attr?.[1] ?? attr?.[2] ?? attr?.[3])?.trim()
-  return { end, src: value === undefined || value === '' ? null : value }
+function nextAfterScript(lower: string, html: string, from: number): number {
+  const at = lower.indexOf(SCRIPT_CLOSE, from)
+  if (at < 0) return -1
+  const end = tagEndOf(html, at)
+  return end < 0 ? -1 : end + 1
+}
+
+function nextScriptOpen(html: string, from: number): number {
+  let pos = from
+  while (pos < html.length) {
+    const open = html.indexOf('<', pos)
+    if (open < 0) return -1
+    if (html.startsWith('<!--', open)) {
+      const end = html.indexOf('-->', open + 4)
+      if (end < 0) return -1
+      pos = end + 3
+      continue
+    }
+    if (SCRIPT_OPEN.test(html.slice(open, open + 8))) return open
+    pos = open + 1
+  }
+  return -1
 }
 
 export function scriptSourcesOf(html: string): readonly string[] {
   const sources = new Set<string>()
+  let lower: string | null = null
   let pos = 0
   while (pos < html.length) {
-    const open = html.indexOf('<', pos)
+    const open = nextScriptOpen(html, pos)
     if (open < 0) break
-    if (html.startsWith('<!--', open)) {
-      const end = html.indexOf('-->', open + 4)
-      if (end < 0) break
-      pos = end + 3
-      continue
-    }
-    const script = scriptAt(html, open)
-    if (script === null) {
-      pos = open + 1
-      continue
-    }
-    if (script.src !== null) sources.add(script.src)
-    const close = closeOf(html, script.end + 1)
-    if (close < 0) break
-    pos = close + 1
+    const end = tagEndOf(html, open)
+    if (end < 0) break
+    const src = srcOfTag(html.slice(open, end + 1))
+    if (src !== null) sources.add(src)
+    lower ??= html.toLowerCase()
+    const next = nextAfterScript(lower, html, end + 1)
+    if (next < 0) break
+    pos = next
   }
   return [...sources]
 }

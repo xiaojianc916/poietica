@@ -136,30 +136,50 @@ async function readImage(raw: string, baseDir: string): Promise<{ mime: string; 
 export async function inlineLocalImages(html: string, baseDir: string): Promise<{ html: string; changed: boolean }> {
   const refs = localImageRefs(html)
   if (refs.length === 0) return { html, changed: false }
+  const uniqueRaws: string[] = []
+  const seenRaws = new Set<string>()
+  for (const ref of refs) {
+    if (seenRaws.has(ref.raw)) continue
+    seenRaws.add(ref.raw)
+    uniqueRaws.push(ref.raw)
+  }
+  const settled = await Promise.all(
+    uniqueRaws.map(async (raw) => {
+      try {
+        return { raw, ok: true as const, image: await readImage(raw, baseDir) }
+      } catch (error) {
+        return { raw, ok: false as const, error }
+      }
+    }),
+  )
   const dataUris = new Map<string, string>()
   const missing: string[] = []
-  for (const ref of refs) {
-    if (dataUris.has(ref.raw)) continue
-    const image = await readImage(ref.raw, baseDir)
-    if (image === null) {
-      missing.push(ref.raw)
+  for (const entry of settled) {
+    if (!entry.ok) throw entry.error
+    if (entry.image === null) {
+      missing.push(entry.raw)
       continue
     }
-    dataUris.set(ref.raw, `data:${image.mime};base64,${image.bytes.toString('base64')}`)
+    dataUris.set(entry.raw, `data:${entry.image.mime};base64,${entry.image.bytes.toString('base64')}`)
   }
-  const uniqueMissing = [...new Set(missing)]
-  if (uniqueMissing.length > 0) {
+  if (missing.length > 0) {
     throw new AppError(
       SystemErrorCode.invalidParams,
-      `这些本地图片读不到或不是图片：${uniqueMissing.join(', ')}。检查路径，或改用 data: URL 内联。`,
+      `这些本地图片读不到或不是图片：${missing.join(', ')}。检查路径，或改用 data: URL 内联。`,
     )
   }
   let bytes = Buffer.byteLength(html)
+  const uriBytes = new Map<string, number>()
   const parts: string[] = []
   let cursor = 0
   for (const ref of refs) {
     const uri = dataUris.get(ref.raw) ?? ''
-    bytes += Buffer.byteLength(uri) - Buffer.byteLength(html.slice(ref.start, ref.end))
+    let uriLength = uriBytes.get(uri)
+    if (uriLength === undefined) {
+      uriLength = Buffer.byteLength(uri)
+      uriBytes.set(uri, uriLength)
+    }
+    bytes += uriLength - Buffer.byteLength(html.slice(ref.start, ref.end))
     parts.push(html.slice(cursor, ref.start), uri)
     cursor = ref.end
   }
@@ -183,7 +203,7 @@ function rejectViewportHeight(html: string): void {
 }
 
 async function resolveHtmlSource(html: string, cwd: string): Promise<ViewSource> {
-  if (html.trim() === '') {
+  if (/^\s*$/.test(html)) {
     throw new AppError(SystemErrorCode.invalidParams, 'intelligent_ui 的 html 不能为空')
   }
   if (html.length > INTELLIGENT_UI_HTML_MAX) {
@@ -225,7 +245,7 @@ async function readHtmlFile(given: string, filePath: string): Promise<string> {
     )
   }
   const raw = await readFile(filePath, 'utf8')
-  if (raw.trim() === '') throw new AppError(SystemErrorCode.invalidParams, `HTML 文件是空的：${given}`)
+  if (/^\s*$/.test(raw)) throw new AppError(SystemErrorCode.invalidParams, `HTML 文件是空的：${given}`)
   return raw
 }
 

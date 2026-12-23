@@ -9,6 +9,7 @@ const SCRIPT_STYLE =
   /<!--[\s\S]*?(?:-->|$)|<style(?=[\s/>])[^>]*(?:>|$)([\s\S]*?)(?:<\/style\s*>|$)|\sstyle\s*=\s*(?:"([^"]*)(?:"|$)|'([^']*)(?:'|$)|([^\s>]+))/gi
 const VIEWPORT_HEIGHT_LENGTH = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?[sld]?v(?:h|b|max)(?![\w-])`
 const VIEWPORT_HEIGHT_UNIT = new RegExp(String.raw`(?<![\w.+/\\-])${VIEWPORT_HEIGHT_LENGTH}`, 'i')
+const VIEWPORT_HEIGHT_HINT = /v(?:h|b|max)/i
 const CSS_VIEWPORT_HEIGHT_UNIT = new RegExp(
   String.raw`\\[\s\S][\w-]*|url\((?!\s*["'])[^)]*\)?|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n\f])*"?|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n\f])*'?|((?<![\w.+\\-])${VIEWPORT_HEIGHT_LENGTH})`,
   'gi',
@@ -52,6 +53,7 @@ function findInScript(script: string): string | undefined {
 }
 
 export function viewportHeightUnitIn(html: string): string | null {
+  if (!VIEWPORT_HEIGHT_HINT.test(html)) return null
   for (const [, scriptTag, script, sheet, tag] of html.matchAll(HTML_CSS_SOURCE)) {
     const found =
       script !== undefined
@@ -71,6 +73,7 @@ export interface LocalImageRef {
 }
 
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i
+const LOCAL_IMAGE_HINT = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)/i
 const PLAIN_TEXT_ATTR = /^(?:title|alt|placeholder|aria-label|aria-description)$/i
 const RAW_TEXT_ELEMENT = /^(?:script|style|textarea|title|xmp|iframe|noembed|noframes|noscript)$/i
 const VISIBLE_TEXT_ELEMENT = /^(?:textarea|title|xmp|iframe|noembed|noframes|noscript)$/i
@@ -220,6 +223,7 @@ function collectRawText(html: string, tagName: string, bodyStart: number, out: L
 }
 
 export function localImageRefs(html: string): readonly LocalImageRef[] {
+  if (!LOCAL_IMAGE_HINT.test(html)) return []
   const refs: LocalImageRef[] = []
   let pos = 0
   while (pos < html.length) {

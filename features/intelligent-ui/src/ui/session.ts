@@ -64,6 +64,7 @@ export interface FrameSession {
 
 export const SEND_INTERVAL_MS = 1000
 export const STATE_SAVE_DELAY_MS = 300
+export const PREVIEW_INTERVAL_MS = 80
 
 const EMPTY_STATE: IntelligentUiState = { model: null, view: null, tweaks: null }
 
@@ -103,6 +104,9 @@ export function openFrameSession(o: {
   let current: IntelligentUiState = EMPTY_STATE
   let unsaved: IntelligentUiState | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
+  let pendingPreview: string | null = null
+  let previewTimer: ReturnType<typeof setTimeout> | null = null
+  let lastPreviewAt = Number.NEGATIVE_INFINITY
   const groups = new Map<number, TweakGroup>()
 
   const loadOnce = (): Promise<IntelligentUiState | null> => {
@@ -118,6 +122,39 @@ export function openFrameSession(o: {
     const state = unsaved
     unsaved = null
     void o.actions.saveState(state).catch(() => undefined)
+  }
+
+  const cancelPreview = (): void => {
+    pendingPreview = null
+    if (previewTimer !== null) {
+      clearTimeout(previewTimer)
+      previewTimer = null
+    }
+  }
+
+  const flushPreview = (): void => {
+    previewTimer = null
+    if (pendingPreview === null || disposed || live) {
+      pendingPreview = null
+      return
+    }
+    const html = pendingPreview
+    pendingPreview = null
+    lastPreviewAt = now()
+    o.view.post({ type: 'preview', html })
+  }
+
+  const postPreview = (html: string): void => {
+    const at = now()
+    if (previewTimer === null && at - lastPreviewAt >= PREVIEW_INTERVAL_MS) {
+      lastPreviewAt = at
+      o.view.post({ type: 'preview', html })
+      return
+    }
+    pendingPreview = html
+    if (previewTimer === null) {
+      previewTimer = setTimeout(flushPreview, Math.max(0, PREVIEW_INTERVAL_MS - (at - lastPreviewAt)))
+    }
   }
 
   const showTweaks = (): void => o.view.tweaks([...groups.values()])
@@ -221,6 +258,7 @@ export function openFrameSession(o: {
       return
     }
     current = state ?? EMPTY_STATE
+    cancelPreview()
     renderPosted = true
     o.view.post(renderMessage(state))
     rendered = true
@@ -260,10 +298,11 @@ export function openFrameSession(o: {
     preview(html) {
       if (live || disposed || html === content.html) return
       content = { ...content, html }
-      if (started) o.view.post({ type: 'preview', html })
+      if (started) postPreview(html)
     },
     finish(next) {
       if (disposed || rendered) return
+      cancelPreview()
       if (live) {
         if (started && !rendering) goLive()
         return
@@ -299,6 +338,7 @@ export function openFrameSession(o: {
     dispose() {
       if (disposed) return
       disposed = true
+      cancelPreview()
       save()
       unsaved = null
       const hadGroups = groups.size > 0

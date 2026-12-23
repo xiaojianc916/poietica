@@ -10,7 +10,7 @@ import {
   INTELLIGENT_UI_WIDE_WIDTH,
   intelligentUiLibraryUrls,
 } from '../contract'
-import { shellHtml } from '../contract/shell'
+import { shellJs, shellPageHtml } from '../contract/shell'
 import { vendorText } from '../contract/vendor.generated'
 import { librariesUsedBy } from '../contract/vendor-utils'
 
@@ -46,6 +46,19 @@ const MAX_CONSOLE_MESSAGES = 20
 const MAX_CONSOLE_TEXT = 500
 const INITIAL_VIEWPORT_HEIGHT = 800
 const SETTLE_LIMIT_MS = 8_000
+const SETTLE_DELAY_MS = 100
+const PREVIEW_IDLE_CLOSE_MS = 30_000
+const PREVIEW_PAGE_URL = `data:text/html;base64,${Buffer.from(shellPageHtml()).toString('base64')}`
+
+interface PreviewBrowser {
+  readonly view: Bun.WebView
+  width: number
+  height: number
+}
+
+let previewBrowser: PreviewBrowser | null = null
+let previewConsole: PreviewConsoleMessage[] | null = null
+let idleTimer: ReturnType<typeof setTimeout> | null = null
 
 function clipText(text: string): string {
   return text.length <= MAX_CONSOLE_TEXT ? text : `${text.slice(0, MAX_CONSOLE_TEXT)}…`
@@ -120,12 +133,12 @@ const SETTLE_SCRIPT = `(async () => {
   const started = Date.now();
   while (Date.now() - started < ${String(SETTLE_LIMIT_MS)}) {
     if (window.poietica && document.readyState === 'complete' && document.body) break;
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   }
   if (document.fonts && document.fonts.ready) {
     try { await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 1000))]); } catch {}
   }
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 180))));
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, ${String(SETTLE_DELAY_MS)}))));
   return true;
 })()`
 
@@ -156,12 +169,71 @@ export function previewSummary(result: Omit<ViewPreview, 'pngBase64'>): string {
   return lines.join('\n')
 }
 
+function createPreviewBrowser(width: number): PreviewBrowser {
+  const view = new Bun.WebView({
+    width,
+    height: INITIAL_VIEWPORT_HEIGHT,
+    console: (type, ...args) => {
+      const messages = previewConsole
+      if (messages === null || messages.length >= MAX_CONSOLE_MESSAGES) return
+      const text = consoleText(args)
+      if (text === '') return
+      messages.push({ level: previewLevel(type), text })
+    },
+  })
+  return { view, width, height: INITIAL_VIEWPORT_HEIGHT }
+}
+
+function clearIdleClose(): void {
+  if (idleTimer === null) return
+  clearTimeout(idleTimer)
+  idleTimer = null
+}
+
+function closePreviewBrowser(): void {
+  clearIdleClose()
+  const current = previewBrowser
+  previewBrowser = null
+  if (current === null) return
+  try {
+    current.view.close()
+  } catch {
+    // 视图可能已在超时分支关闭
+  }
+}
+
+function scheduleIdleClose(): void {
+  clearIdleClose()
+  const timer = setTimeout(() => {
+    idleTimer = null
+    closePreviewBrowser()
+  }, PREVIEW_IDLE_CLOSE_MS) as ReturnType<typeof setTimeout> & { unref?: () => void }
+  timer.unref?.()
+  idleTimer = timer
+}
+
+async function browserFor(width: number): Promise<PreviewBrowser> {
+  const current = previewBrowser
+  if (current === null) {
+    const created = createPreviewBrowser(width)
+    previewBrowser = created
+    return created
+  }
+  if (current.width !== width || current.height !== INITIAL_VIEWPORT_HEIGHT) {
+    await current.view.resize(width, INITIAL_VIEWPORT_HEIGHT)
+    current.width = width
+    current.height = INITIAL_VIEWPORT_HEIGHT
+  }
+  return current
+}
+
 async function render(
-  view: Bun.WebView,
   input: ViewPreviewInput,
   width: number,
   consoleMessages: PreviewConsoleMessage[],
 ): Promise<ViewPreview> {
+  const browser = await browserFor(width)
+  const { view } = browser
   const token = crypto.randomUUID()
   const message = {
     type: 'poietica:render',
@@ -173,8 +245,9 @@ async function render(
     state: { model: null, view: null, tweaks: null },
     vendors: previewVendors(input.html),
   }
-  const shell = `data:text/html;base64,${Buffer.from(shellHtml(token)).toString('base64')}`
-  await view.navigate(shell)
+  previewConsole = consoleMessages
+  await view.navigate(PREVIEW_PAGE_URL)
+  await view.evaluate(`(0, eval)(${JSON.stringify(shellJs(token))})`)
   await view.evaluate(previewScript(message))
   await view.evaluate(SETTLE_SCRIPT)
   const info = await view.evaluate<{
@@ -196,9 +269,7 @@ async function render(
     }
   }
   await view.resize(width, capturedHeight)
-  await view.evaluate(
-    '(async () => { await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); return true })()',
-  )
+  browser.height = capturedHeight
   const pngBase64 = await view.screenshot({ format: 'png', encoding: 'base64' })
   return {
     width,
@@ -212,16 +283,6 @@ async function render(
 async function renderViewPreviewOnce(input: ViewPreviewInput): Promise<ViewPreview> {
   const width = previewWidthOf(input.wide, input.width)
   const consoleMessages: PreviewConsoleMessage[] = []
-  const view = new Bun.WebView({
-    width,
-    height: INITIAL_VIEWPORT_HEIGHT,
-    console: (type, ...args) => {
-      if (consoleMessages.length >= MAX_CONSOLE_MESSAGES) return
-      const text = consoleText(args)
-      if (text === '') return
-      consoleMessages.push({ level: previewLevel(type), text })
-    },
-  })
   let expired = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -230,9 +291,13 @@ async function renderViewPreviewOnce(input: ViewPreviewInput): Promise<ViewPrevi
       reject(new AppError(SystemErrorCode.internal, 'preview timeout'))
     }, INTELLIGENT_UI_PREVIEW_TIMEOUT_MS)
   })
+  clearIdleClose()
   try {
-    return await Promise.race([render(view, input, width, consoleMessages), timeout])
+    const result = await Promise.race([render(input, width, consoleMessages), timeout])
+    scheduleIdleClose()
+    return result
   } catch (error) {
+    closePreviewBrowser()
     if (expired) {
       throw new AppError(
         SystemErrorCode.internal,
@@ -249,12 +314,7 @@ async function renderViewPreviewOnce(input: ViewPreviewInput): Promise<ViewPrevi
     throw new AppError(SystemErrorCode.internal, `预检渲染失败：${message}`)
   } finally {
     if (timer !== undefined) clearTimeout(timer)
-    try {
-      view.close()
-    } catch {
-      // 视图可能已在超时分支关闭
-    }
-    Bun.WebView.closeAll()
+    previewConsole = null
   }
 }
 

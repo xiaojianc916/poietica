@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import type { IntelligentUiState } from '../../contract'
 import type { FrameMessage, TweakGroup } from '../bridge'
-import { type FrameAsk, type HostMessage, openFrameSession, SEND_INTERVAL_MS, STATE_SAVE_DELAY_MS } from '../session'
+import {
+  type FrameAsk,
+  type HostMessage,
+  openFrameSession,
+  PREVIEW_INTERVAL_MS,
+  SEND_INTERVAL_MS,
+  STATE_SAVE_DELAY_MS,
+} from '../session'
 
 const tick = () => Bun.sleep(5)
 
@@ -87,6 +94,24 @@ describe('智能界面会话（nsh WebView 通道）', () => {
     })
     expect(live).not.toHaveProperty('preview')
     expect(r.rendered()).toBe(1)
+  })
+
+  test('预览更新合并：首帧立即发，密集增量按间隔补发最新，定稿取消待发预览', async () => {
+    const r = rig(false)
+    r.session.start()
+    r.session.preview('<p>a</p>')
+    r.session.preview('<p>b</p>')
+    expect(r.posted.filter((message) => message.type === 'preview')).toEqual([{ type: 'preview', html: '<p>a</p>' }])
+    await Bun.sleep(PREVIEW_INTERVAL_MS + 40)
+    expect(r.posted.filter((message) => message.type === 'preview').at(-1)).toEqual({
+      type: 'preview',
+      html: '<p>b</p>',
+    })
+    r.session.preview('<p>c</p>')
+    r.session.finish({ html: '<p>final</p>', bare: false, wide: false })
+    await Bun.sleep(PREVIEW_INTERVAL_MS + 40)
+    expect(r.posted.some((message) => message.type === 'preview' && message.html === '<p>c</p>')).toBe(false)
+    expect(r.posted.at(-1)).toMatchObject({ type: 'poietica:render', html: '<p>final</p>' })
   })
 
   test('高度任何阶段都上报；定稿前只认高度、其余消息忽略', async () => {
