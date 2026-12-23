@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### nsh 0.11 升级（2026-12-23）
+
+- **版本**：本机 nsh CLI 0.10.1 → 0.11.0；`apps/desktop/nsh.json` 的 `"nsh"` 0.10 → 0.11；`apps/desktop/ext/poietica-native` 的 `nsh-core` 0.10.1 → 0.11.0（传递更新 `nsh-macros` 0.11.0、`taffy` 0.17.0）。
+- **文件对话框**：0.11 移除了 `pickSavePath`、Rust 的 `pick_paths` / `OpenDialog`，统一为 `FileDialog`。`app-data.ts` 与 `pages.tsx` 的保存、目录与 zip 选择改走 `nsh/desktop` 的 `FileDialog.saveFile` / `openFolder` / `openFile`；`poietica-native` 删除 `NativeDialog` 模块及其 Rust 依赖，目录与 zip 的路径选择不再保留第二实现。
+- **输入框纠错**：0.11 在 Windows 上默认开启 `autoCorrect`，设计系统 `TextField` 的两处 `Input` 显式设 `autoCorrect={false}`，保持此前设置项、路径与模型 ID 等输入不被系统纠错替换的行为。
+- **不适用项**：项目未使用 `NavPage` / `NavStack`、`DataTable`、`DiffView`、共享元素与自定义 GPU 视图；`Select` 弹层按 0.11 默认行为随最宽项自适应；`nsh-icon` 已作为 nshm 依赖安装，不受 macOS 开发宿主内置移除影响；仓库未引用 `NSH_APP_DIR`。
+- **验证**：`nsh check apps/desktop`、`nsh build apps/desktop` 通过；`bun run all` 1624 pass / 1 skip。`apps/desktop` 没有 nsh 测试文件，`bun run nsh:test` 报 `no test files`。
+
 ### AOT 编译为单一可执行文件（2026-12-21）
 
 - **产物**：`apps/core/dist/` 只含 Bun AOT 可执行文件 `poietica.exe` 与 `pi_natives.win32-x64.node`；原先的共享 `bun.exe` + `core.js` / `runtime.js` JS 入口构建被替换。`apps/core/src/launcher.ts` 按参数分派 `serve`（Core）、`runtime`（Runtime）与 omp 子进程 / 维护模式。

@@ -84,6 +84,7 @@ export function TextField(props: TextFieldProps) {
           disabled={props.disabled}
           maxLength={props.maxLength}
           autoFocus={props.autoFocus}
+          autoCorrect={false}
           selectTextOnFocus={props.selectTextOnFocus}
           submitBehavior={props.submitBehavior}
           testID={props.testID}
@@ -127,6 +128,7 @@ export function TextField(props: TextFieldProps) {
       masked={props.masked}
       maxLength={props.maxLength}
       autoFocus={props.autoFocus}
+      autoCorrect={false}
       selectTextOnFocus={props.selectTextOnFocus}
       submitBehavior={props.submitBehavior}
       testID={props.testID}

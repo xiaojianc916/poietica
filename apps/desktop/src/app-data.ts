@@ -67,9 +67,9 @@ import {
 } from '@poietica/feature-workspaces/ui/commands'
 import { errorMessageOf } from '@poietica/foundation'
 import { announce, Clipboard, type Signal, setColorScheme, signal } from 'nsh'
-import { openPath, pickSavePath, revealPath, windowState } from 'nsh/desktop'
+import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
-import { NativeCapture, NativeDialog, NativeShell } from 'poietica-native'
+import { NativeCapture, NativeShell } from 'poietica-native'
 import { type DockPaneId, DockState, type SubagentPaneId } from './dock-state'
 import { DraftStore, HOME_ATTACHMENT_KEY } from './draft-store'
 import { GitFacts } from './git-facts'
@@ -1464,7 +1464,7 @@ export class AppData {
   }
 
   async intelligentUiExport(input: StandaloneInput): Promise<string | null> {
-    const targetPath = await pickSavePath({
+    const targetPath = await FileDialog.saveFile({
       title: '导出界面',
       fileName: exportFileNameOf(input.title),
       filters: [{ name: 'HTML', extensions: ['html'] }],
@@ -1530,7 +1530,7 @@ export class AppData {
     if (thread === undefined) return
     let targetPath: string | null
     try {
-      targetPath = await pickSavePath({
+      targetPath = await FileDialog.saveFile({
         title: '导出会话',
         fileName: markdownFileName(thread.title),
         filters: [{ name: 'Markdown', extensions: ['md'] }],
@@ -2017,7 +2017,7 @@ export class AppData {
 
   async openWorkspaceFromDialog(): Promise<void> {
     try {
-      const path = await NativeDialog.pickFolder('选择工作文件夹')
+      const path = await FileDialog.openFolder({ title: '选择工作文件夹' })
       if (path !== null) await this.addWorkspace(path)
     } catch (error) {
       this.error.set(`选择文件夹失败：${errorMessageOf(error)}`)
@@ -2026,7 +2026,7 @@ export class AppData {
 
   async pickWorkspaceFolder(): Promise<string | null> {
     try {
-      return await NativeDialog.pickFolder('选择工作文件夹')
+      return await FileDialog.openFolder({ title: '选择工作文件夹' })
     } catch (error) {
       this.error.set(`选择文件夹失败：${errorMessageOf(error)}`)
       return null
@@ -2038,8 +2038,11 @@ export class AppData {
     try {
       path =
         kind === 'directory'
-          ? await NativeDialog.pickFolder('选择技能文件夹')
-          : await NativeDialog.pickZip('选择技能包')
+          ? await FileDialog.openFolder({ title: '选择技能文件夹' })
+          : await FileDialog.openFile({
+              title: '选择技能包',
+              filters: [{ name: 'Zip archive', extensions: ['zip'] }],
+            })
     } catch (error) {
       this.notify(`选择技能${kind === 'directory' ? '文件夹' : '包'}失败：${errorMessageOf(error)}`, 'error')
       return

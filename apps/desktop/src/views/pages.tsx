@@ -29,7 +29,7 @@ import { CodeReviewPage } from '@poietica/feature-review/ui/pr'
 import { UsagePage } from '@poietica/feature-usage/ui'
 import { errorMessageOf } from '@poietica/foundation'
 import { openUrl, Text, token, View } from 'nsh'
-import { NativeDialog } from 'poietica-native'
+import { FileDialog } from 'nsh/desktop'
 import { type AppData, HOME_ATTACHMENT_KEY } from '../app-data'
 import { logger } from '../host/log'
 
@@ -268,8 +268,13 @@ function skillsOf(data: AppData) {
   return (
     <SkillsPage
       session={session}
-      pickDirectory={() => NativeDialog.pickFolder('选择技能文件夹')}
-      pickZip={() => NativeDialog.pickZip('选择技能包')}
+      pickDirectory={() => FileDialog.openFolder({ title: '选择技能文件夹' })}
+      pickZip={() =>
+        FileDialog.openFile({
+          title: '选择技能包',
+          filters: [{ name: 'Zip archive', extensions: ['zip'] }],
+        })
+      }
       documentVisible={() => data.skillsDockOpen()}
       onDocumentVisibleChange={(open) => data.skillsDockOpen.set(open)}
     />
