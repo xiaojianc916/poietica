@@ -87,7 +87,7 @@ describe('createFilesService', () => {
     expect(listing.entries).toHaveLength(LIST_LIMIT)
   })
 
-  test('read：正文 / 图片（只给元数据）/ 二进制 / 目录', async () => {
+  test('read：正文 / 图片（带 data URL 预览）/ 二进制 / 目录', async () => {
     await writeFile(path.join(root, 'logo.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0]))
     await writeFile(path.join(root, 'blob.bin'), new Uint8Array([1, 2, 0, 3]))
     const service = createFilesService({ git: fakeGit().git })
@@ -99,7 +99,12 @@ describe('createFilesService', () => {
       encoding: 'utf-8',
       truncated: false,
     })
-    expect(await service.read(root, 'logo.png')).toMatchObject({ kind: 'image', mime: 'image/png', size: 6 })
+    expect(await service.read(root, 'logo.png')).toMatchObject({
+      kind: 'image',
+      mime: 'image/png',
+      size: 6,
+      dataUrl: `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0]).toString('base64')}`,
+    })
     expect(await service.read(root, 'blob.bin')).toMatchObject({ kind: 'binary', size: 4 })
     expect(await service.read(root, 'src').catch((cause: { code: string }) => cause.code)).toBe('files.is_directory')
   })

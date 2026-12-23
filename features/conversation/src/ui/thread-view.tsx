@@ -27,12 +27,15 @@ import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QueueBar } from './queue-bar'
 import { ThreadTitleMenu } from './thread-title-menu'
+import { AnsiOutput } from './timeline/ansi-output'
+import { hasAnsi } from './timeline/ansi-text'
 import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
 import { DelegateRows } from './timeline/delegate-rows'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
 import { type InlineImageRefs, imageRefsOf, rewriteInlineImageRefs } from './timeline/image-refs'
 import { LinkCard } from './timeline/link-card'
+import { linkTargetOf } from './timeline/link-target'
 import type {
   AssistantRow,
   CompactionRow,
@@ -66,7 +69,7 @@ import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/sta
 import type { ThreadSession, WithdrawnMessage } from './timeline/thread-session'
 import { TOOL_GLYPH_ICON_NAMES, type ToolGlyph, type ToolGlyphIconName, toolGlyphOfRow } from './timeline/tool-glyph'
 import { toolLine } from './timeline/tool-line'
-import { facetsOf, type ToolFacets, type ToolImage } from './timeline/tool-view'
+import { facetsOf, type ToolFacets, type ToolImage, toolDiffStatOf } from './timeline/tool-view'
 import { TurnChangesBar } from './timeline/turn-changes'
 import { describeRewind, type TurnChangesView, type TurnRewindPreview } from './timeline/turn-changes-model'
 
@@ -123,6 +126,8 @@ export interface ThreadViewProps {
   }) => void
   readonly git?: () => StatusGitData | null
   readonly workspacePath?: string | null
+  readonly onOpenFile?: (path: string) => void
+  readonly onOpenExternal?: (url: string) => void
   readonly onOpenReview?: () => void
   readonly onOpenReviewFile?: (path: string) => void
   readonly onSwitchBranch?: (branch: string) => Promise<boolean>
@@ -205,6 +210,11 @@ export function ThreadView(props: ThreadViewProps) {
   const openImages: OpenLightbox = (images, index) => {
     if (images.length === 0) return
     lightbox.set({ images, index: Math.max(0, Math.min(index, images.length - 1)) })
+  }
+  const openLink = (url: string): void => {
+    const target = linkTargetOf(url, props.workspacePath ?? null)
+    if (target.kind === 'external') props.onOpenExternal?.(target.url)
+    else if (target.kind === 'file') props.onOpenFile?.(target.path)
   }
   const toggleSeal = (turn: number) => {
     const open = !(sealOpen()[turn] ?? CLOSED_SEAL)
@@ -563,6 +573,7 @@ export function ThreadView(props: ThreadViewProps) {
                 sealOpen={sealOpen}
                 subagents={subagents}
                 onOpenImage={openImages}
+                onOpenLink={openLink}
                 inlineImageRefs={inlineImageRefs}
                 onToggleSeal={toggleSeal}
                 onToggleTool={toggleTool}
@@ -1177,6 +1188,7 @@ interface ToolCardProps {
   readonly hoveredTool: () => string | null
   readonly subagents: () => readonly SubagentView[]
   readonly onOpenImage: OpenLightbox
+  readonly onOpenLink?: (url: string) => void
   readonly onToggleTool: (key: string) => void
   readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
@@ -1226,6 +1238,12 @@ function StandardToolCard(props: ToolCardProps) {
         ? token('cp-ink')
         : token('cp-timeline-quiet-text')
 
+  const stat = () => toolDiffStatOf(props.row)
+  const added = (): number => stat()?.added ?? 0
+  const deleted = (): number => stat()?.removed ?? 0
+  const statColor = (kind: 'added' | 'removed'): string =>
+    token(kind === 'added' ? 'cp-diff-added-text' : 'cp-diff-removed-text')
+
   return (
     <>
       <Pressable
@@ -1248,6 +1266,12 @@ function StandardToolCard(props: ToolCardProps) {
           text={toolLine(props.row.name, props.row.input)}
           textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
         />
+        <If when={added() > 0}>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: statColor('added') }}>+{added()}</Text>
+        </If>
+        <If when={deleted() > 0}>
+          <Text style={{ fontSize: 13, lineHeight: 17, color: statColor('removed') }}>−{deleted()}</Text>
+        </If>
         <View
           testID={`tool-chevron-${props.row.key}`}
           style={{
@@ -1269,6 +1293,7 @@ function StandardToolCard(props: ToolCardProps) {
           facets={facets()}
           state={state()}
           onOpenImage={props.onOpenImage}
+          onOpenLink={props.onOpenLink}
           onChooseTab={props.onChooseToolTab}
         />
       ) : null}
@@ -1281,6 +1306,7 @@ function ToolDrawer(props: {
   readonly facets: ToolFacets
   readonly state: ToolUIState
   readonly onOpenImage: OpenLightbox
+  readonly onOpenLink?: (url: string) => void
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
@@ -1311,6 +1337,7 @@ function ToolDrawer(props: {
           state={props.state}
           row={props.row}
           onOpenImage={props.onOpenImage}
+          onOpenLink={props.onOpenLink}
           onChooseTab={props.onChooseTab}
         />
       ) : props.facets.shape === 'flow' ? (
@@ -1320,6 +1347,7 @@ function ToolDrawer(props: {
             part="request"
             text={props.facets.request ?? emptyNote()}
             onOpenImage={props.onOpenImage}
+            onOpenLink={props.onOpenLink}
           />
           <ToolPanel
             row={props.row}
@@ -1327,6 +1355,7 @@ function ToolDrawer(props: {
             text={response()}
             images={props.facets.images}
             onOpenImage={props.onOpenImage}
+            onOpenLink={props.onOpenLink}
             seam
           />
         </>
@@ -1337,6 +1366,7 @@ function ToolDrawer(props: {
           text={response()}
           images={props.facets.images}
           onOpenImage={props.onOpenImage}
+          onOpenLink={props.onOpenLink}
         />
       )}
     </View>
@@ -1348,6 +1378,7 @@ function TabsDrawer(props: {
   readonly facets: ToolFacets
   readonly state: ToolUIState
   readonly onOpenImage: OpenLightbox
+  readonly onOpenLink?: (url: string) => void
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const active = () => (props.facets.response === null ? 'request' : props.state.tab)
@@ -1412,6 +1443,7 @@ function TabsDrawer(props: {
         text={active() === 'request' ? (props.facets.request ?? '') : (props.facets.response ?? emptyNote())}
         images={active() === 'response' ? props.facets.images : undefined}
         onOpenImage={props.onOpenImage}
+        onOpenLink={props.onOpenLink}
       />
     </>
   )
@@ -1423,6 +1455,7 @@ function ToolPanel(props: {
   readonly text: string
   readonly images?: readonly ToolImage[]
   readonly onOpenImage: OpenLightbox
+  readonly onOpenLink?: (url: string) => void
   readonly seam?: boolean
 }) {
   const slides = (): readonly LightboxImage[] =>
@@ -1433,14 +1466,22 @@ function ToolPanel(props: {
   const panel = (
     <Scroll testID={`tool-scroll-${props.row.key}-${props.part}`} style={{ maxHeight: TOOL_OUTPUT_MAX }}>
       <View style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
-        <TextView
-          testID={`tool-panel-${props.row.key}-${props.part}`}
-          markdown={props.text}
-          selectable
-          codeBlockLanguageLabel={false}
-          codeBlockScrollbar={false}
-          styles={toolProseStyles()}
-        />
+        <If
+          when={hasAnsi(props.text)}
+          else={
+            <TextView
+              testID={`tool-panel-${props.row.key}-${props.part}`}
+              markdown={props.text}
+              selectable
+              codeBlockLanguageLabel={false}
+              codeBlockScrollbar={false}
+              onLinkPress={(event) => props.onOpenLink?.(event.url)}
+              styles={toolProseStyles()}
+            />
+          }
+        >
+          <AnsiOutput testID={`tool-ansi-${props.row.key}-${props.part}`} text={props.text} />
+        </If>
         {props.images === undefined || props.images.length === 0 ? null : (
           <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
             <Each of={props.images} key="index">
@@ -1591,6 +1632,7 @@ interface ToolContentProps {
   readonly sealOpen: () => Readonly<Record<number, boolean>>
   readonly subagents: () => readonly SubagentView[]
   readonly onOpenImage: OpenLightbox
+  readonly onOpenLink?: (url: string) => void
   readonly inlineImageRefs?: () => InlineImageRefs
   readonly onToggleSeal: (turn: number) => void
   readonly onToggleTool: (key: string) => void
@@ -1684,6 +1726,7 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
           sealOpen={props.sealOpen}
           subagents={props.subagents}
           onOpenImage={props.onOpenImage}
+          onOpenLink={props.onOpenLink}
           inlineImageRefs={props.inlineImageRefs}
           onToggleSeal={props.onToggleSeal}
           onToggleTool={props.onToggleTool}
@@ -1701,6 +1744,7 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
         hoveredTool={props.hoveredTool}
         subagents={props.subagents}
         onOpenImage={props.onOpenImage}
+        onOpenLink={props.onOpenLink}
         onToggleTool={props.onToggleTool}
         onChooseToolTab={props.onChooseToolTab}
         onHoverTool={props.onHoverTool}
@@ -1727,8 +1771,19 @@ function ProcessGroupRow(
   const liveTool = () => group().liveTool
   const thinking = () => liveThought() !== null
   const glyph = () => toolGlyphOfRow(group().tools[0])
-  const additions = () => group().tools.reduce((sum, tool) => sum + diffCount(tool, 'add'), 0)
-  const deletions = () => group().tools.reduce((sum, tool) => sum + diffCount(tool, 'del'), 0)
+  const stat = () =>
+    group().tools.reduce(
+      (total, tool) => {
+        const next = toolDiffStatOf(tool)
+        if (next === null) return total
+        total.added += next.added
+        total.removed += next.removed
+        return total
+      },
+      { added: 0, removed: 0 },
+    )
+  const additions = () => stat().added
+  const deletions = () => stat().removed
   const testKey = () => group().key.split(':').join('-')
   const rowWidth = () => (thinking() ? GRID : TOOL_MAX)
   const labelColor = () =>
@@ -1835,6 +1890,7 @@ function ProcessGroupRow(
                   hoveredTool={props.hoveredTool}
                   subagents={props.subagents}
                   onOpenImage={props.onOpenImage}
+                  onOpenLink={props.onOpenLink}
                   onToggleTool={props.onToggleTool}
                   onChooseToolTab={props.onChooseToolTab}
                   onHoverTool={props.onHoverTool}
@@ -1850,16 +1906,6 @@ function ProcessGroupRow(
   )
 }
 
-function diffCount(tool: ToolRow, which: 'add' | 'del'): number {
-  const facets = facetsOf(tool)
-  let total = 0
-  for (const diff of facets.diffs) {
-    const lines = diff.newText.split('\n').length
-    total += which === 'add' ? Math.max(0, lines - 1) : 0
-  }
-  return total
-}
-
 function RowBody(props: ToolContentProps & { readonly row: Row }) {
   return (
     <>
@@ -1870,6 +1916,7 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
         <AssistantMessageRow
           row={props.row as AssistantRow}
           onOpenImage={props.onOpenImage}
+          onOpenLink={props.onOpenLink}
           inlineImageRefs={props.inlineImageRefs}
         />
       </If>
@@ -1911,6 +1958,7 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
           hoveredTool={props.hoveredTool}
           subagents={props.subagents}
           onOpenImage={props.onOpenImage}
+          onOpenLink={props.onOpenLink}
           onToggleTool={props.onToggleTool}
           onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
@@ -2071,6 +2119,7 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
 function AssistantMessageRow(props: {
   readonly row: AssistantRow
   readonly onOpenImage: OpenLightbox
+  readonly onOpenLink?: (url: string) => void
   readonly inlineImageRefs?: () => InlineImageRefs
 }) {
   const markdown = (): string => {
@@ -2094,6 +2143,7 @@ function AssistantMessageRow(props: {
         selectable
         streaming={props.row.streaming}
         onImagePress={(event) => openMarkdownImage(event.image.src)}
+        onLinkPress={(event) => props.onOpenLink?.(event.url)}
       />
     </View>
   )

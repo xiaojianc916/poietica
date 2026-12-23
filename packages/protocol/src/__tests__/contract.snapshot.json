@@ -1,5 +1,5 @@
 {
-  "version": 97,
+  "version": 98,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -9395,6 +9395,12 @@
               },
               "mime": {
                 "type": "string"
+              },
+              "dataUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -9402,7 +9408,8 @@
               "path",
               "size",
               "mtimeMs",
-              "mime"
+              "mime",
+              "dataUrl"
             ],
             "additionalProperties": false
           },

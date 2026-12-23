@@ -20,6 +20,7 @@ export interface MarkdownProseProps {
   readonly selectable?: boolean
   readonly streaming?: boolean
   readonly onImagePress?: TextViewProps['onImagePress']
+  readonly onLinkPress?: TextViewProps['onLinkPress']
 }
 
 const STREAMING_OPTIONS = { streaming: true }
@@ -35,6 +36,7 @@ export function MarkdownProse(props: MarkdownProseProps) {
       renderCodeBlock={renderMarkdownCodeBlock}
       renderImage={props.onImagePress === undefined ? undefined : renderMarkdownPreviewImage}
       onImagePress={props.onImagePress}
+      onLinkPress={props.onLinkPress}
       styles={markdownProseStyles()}
     />
   )

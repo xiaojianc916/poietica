@@ -66,6 +66,7 @@ export class FilesSession {
   readonly turnDiff = signal<TurnDiffView | null>(null)
   readonly binary = signal(false)
   readonly image = signal(false)
+  readonly imageData = signal<string | null>(null)
   readonly fileSize = signal(0)
   readonly error = signal<string | null>(null)
   readonly dirs = signal<ReadonlyMap<string, TreeDirView>>(new Map())
@@ -490,7 +491,7 @@ export class FilesSession {
     try {
       const result = await this.#core.request<
         | { kind: 'text'; path: string; text: string; truncated: boolean; size: number }
-        | { kind: 'image'; path: string; size: number }
+        | { kind: 'image'; path: string; size: number; mime: string; dataUrl: string | null }
         | { kind: 'binary'; path: string; size: number }
       >('files.read', { workspaceId: this.#workspaceId, path })
       if (this.#closed || epoch !== this.#epoch) return
@@ -498,6 +499,7 @@ export class FilesSession {
       if (active === null || active.path !== path || active.diff !== null) return
       this.binary.set(result.kind === 'binary')
       this.image.set(result.kind === 'image')
+      this.imageData.set(result.kind === 'image' ? result.dataUrl : null)
       this.fileSize.set(result.size)
       this.file.set(
         result.kind === 'text'

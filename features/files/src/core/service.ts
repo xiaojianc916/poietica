@@ -10,6 +10,7 @@ import { fsFailure, resolveReal } from './paths'
 
 export const LIST_LIMIT = 2000
 export const TEXT_LIMIT = 1024 * 1024
+export const IMAGE_PREVIEW_LIMIT = 12 * 1024 * 1024
 const WALK_LIMIT = 20_000
 const SEARCH_LIMIT = 200
 const LISTING_TTL_MS = 10_000
@@ -192,7 +193,17 @@ export function createFilesService(d: { readonly git: FilesGit; readonly now?: (
       if (info.isDirectory()) throw new AppError(filesErrors.is_directory, `是目录：${input}`, { path: input })
       const stamp = { path: at.relative, size: info.size, mtimeMs: info.mtimeMs }
       const mime = imageMimeOf(at.relative)
-      if (mime !== null) return { kind: 'image', ...stamp, mime }
+      if (mime !== null) {
+        const dataUrl =
+          info.size > IMAGE_PREVIEW_LIMIT
+            ? null
+            : await readHead(at.real, info.size)
+                .then((bytes) => `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`)
+                .catch((cause: unknown) => {
+                  throw fsFailure(cause, input)
+                })
+        return { kind: 'image', ...stamp, mime, dataUrl }
+      }
       const truncated = info.size > TEXT_LIMIT
       const head = await readHead(at.real, Math.min(info.size, TEXT_LIMIT)).catch((cause: unknown) => {
         throw fsFailure(cause, input)

@@ -743,6 +743,8 @@ function threadOf(data: AppData, session: ThreadSession) {
       }}
       onOpenReview={() => data.openReviewPane()}
       onOpenReviewFile={(path) => data.openReviewFile(path)}
+      onOpenFile={(path) => data.openFilePreview(path)}
+      onOpenExternal={(url) => void openUrl(url)}
       onSwitchBranch={data.switchGitBranch}
       onCreateBranch={data.createGitBranch}
       onRefreshGit={() => void data.refreshGitFacts()}

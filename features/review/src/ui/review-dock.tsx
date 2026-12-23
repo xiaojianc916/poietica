@@ -102,6 +102,8 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
   const listRef = signal<ListRef | null>(null)
   const wrap = signal(false)
   const wordDiff = signal(true)
+  const split = signal(false)
+  const ignoreWhitespace = signal(false)
 
   const all = () => session.files()
   const needle = (): string => query().trim().toLowerCase()
@@ -200,6 +202,8 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                     session={session}
                     wrap={wrap}
                     wordDiff={wordDiff}
+                    split={split}
+                    ignoreWhitespace={ignoreWhitespace}
                     onRefresh={() => {
                       void session.refresh()
                     }}
@@ -270,6 +274,8 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                             patch={session.patches().get(file().path)}
                             wrap={wrap()}
                             wordDiff={wordDiff()}
+                            split={split()}
+                            ignoreWhitespace={ignoreWhitespace()}
                             onToggle={() => toggleFile(file().path)}
                           />
                         )}
@@ -484,6 +490,8 @@ function MoreMenu(props: {
   readonly session: ReviewSession
   readonly wrap: { (): boolean; set: (value: boolean) => void }
   readonly wordDiff: { (): boolean; set: (value: boolean) => void }
+  readonly split: { (): boolean; set: (value: boolean) => void }
+  readonly ignoreWhitespace: { (): boolean; set: (value: boolean) => void }
   readonly onRefresh: () => void
 }) {
   const open = signal(false)
@@ -552,9 +560,25 @@ function MoreMenu(props: {
           {props.wordDiff() ? '禁用文字差异' : '启用文字差异'}
         </Text>
       </AppMenuItem>
-      <AppMenuItem disabled accessibilityDescription="尚未接入 git diff -w">
+      <AppMenuItem
+        onSelect={() => {
+          props.split.set(!props.split())
+        }}
+      >
+        <Icon name="Split" color={token('muted-foreground')} />
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
+          {props.split() ? '切换到统一视图' : '切换到并排视图'}
+        </Text>
+      </AppMenuItem>
+      <AppMenuItem
+        onSelect={() => {
+          props.ignoreWhitespace.set(!props.ignoreWhitespace())
+        }}
+      >
         <Icon name="Pilcrow" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>隐藏空白字符</Text>
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
+          {props.ignoreWhitespace() ? '显示空白字符差异' : '隐藏空白字符'}
+        </Text>
       </AppMenuItem>
       <AppMenuSeparator />
       <AppMenuItem disabled={!copyable()} onSelect={copyCommand}>
@@ -800,6 +824,8 @@ function ReviewCard(props: {
   readonly patch: ReviewPatchView | undefined
   readonly wrap: boolean
   readonly wordDiff: boolean
+  readonly split: boolean
+  readonly ignoreWhitespace: boolean
   readonly onToggle: () => void
 }) {
   const path = (): string => props.file.path
@@ -880,7 +906,14 @@ function ReviewCard(props: {
         </View>
       </View>
       <If when={props.open}>
-        <CardBody file={props.file} patch={props.patch} wrap={props.wrap} wordDiff={props.wordDiff} />
+        <CardBody
+          file={props.file}
+          patch={props.patch}
+          wrap={props.wrap}
+          wordDiff={props.wordDiff}
+          split={props.split}
+          ignoreWhitespace={props.ignoreWhitespace}
+        />
       </If>
     </View>
   )
@@ -891,6 +924,8 @@ function CardBody(props: {
   readonly patch: ReviewPatchView | undefined
   readonly wrap: boolean
   readonly wordDiff: boolean
+  readonly split: boolean
+  readonly ignoreWhitespace: boolean
 }) {
   const binary = (): boolean => props.file.binary
   const patchText = (): string => {
@@ -910,6 +945,8 @@ function CardBody(props: {
           ready={ready}
           wrap={props.wrap}
           wordDiff={props.wordDiff}
+          split={props.split}
+          ignoreWhitespace={props.ignoreWhitespace}
         />
       }
     >
@@ -925,6 +962,8 @@ function PatchBody(props: {
   readonly ready: () => boolean
   readonly wrap: boolean
   readonly wordDiff: boolean
+  readonly split: boolean
+  readonly ignoreWhitespace: boolean
 }) {
   const message = (): string => {
     if (props.failed()) return '读不到这个文件的差异。'
@@ -937,13 +976,14 @@ function PatchBody(props: {
         testID={`review-diff-${props.path}`}
         patch={props.patchText()}
         language={props.path}
-        layout="unified"
+        layout={props.split ? 'split' : 'unified'}
+        ignoreWhitespace={props.ignoreWhitespace}
         fontSize={12}
         lineHeight={DIFF_ROW}
         contentInset={{ top: 6, bottom: 6 }}
         softWrap={props.wrap}
         inline={props.wordDiff ? 'word' : 'none'}
-        style={{ height: diffHeight(patchRows(props.patchText())) }}
+        style={{ height: diffHeight(patchRows(props.patchText(), props.split)) }}
       />
     </If>
   )
@@ -1159,15 +1199,35 @@ function dockRule(): string {
   return token('dock-rule')
 }
 
-function patchRows(patch: string): number {
+function patchRows(patch: string, split: boolean): number {
   let rows = 0
+  let added = 0
+  let removed = 0
+  const flush = (): void => {
+    rows += split ? Math.max(added, removed) : added + removed
+    added = 0
+    removed = 0
+  }
   for (const line of patch.split('\n')) {
-    if (line.startsWith('@@')) rows += 1
-    else if (line.startsWith('+') || line.startsWith('-') || line.startsWith(' ')) {
-      if (line.startsWith('+++') || line.startsWith('---')) continue
+    if (line.startsWith('@@')) {
+      flush()
+      rows += 1
+      continue
+    }
+    if (line.startsWith('+') && !line.startsWith('+++')) {
+      added += 1
+      continue
+    }
+    if (line.startsWith('-') && !line.startsWith('---')) {
+      removed += 1
+      continue
+    }
+    if (line.startsWith(' ')) {
+      flush()
       rows += 1
     }
   }
+  flush()
   return rows
 }
 

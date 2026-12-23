@@ -35,7 +35,7 @@ export const FileContent = z.discriminatedUnion('kind', [
     encoding: TextEncoding,
     truncated: z.boolean(),
   }),
-  z.object({ kind: z.literal('image'), ...Stamp, mime: z.string() }),
+  z.object({ kind: z.literal('image'), ...Stamp, mime: z.string(), dataUrl: z.string().nullable() }),
   z.object({ kind: z.literal('binary'), ...Stamp }),
 ])
 export type FileContent = z.infer<typeof FileContent>

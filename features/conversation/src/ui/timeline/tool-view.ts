@@ -1,3 +1,5 @@
+import { computeFile, diffStatOf, parseUnifiedPatch } from '@poietica/diff'
+import { hasAnsi } from './ansi-text'
 import type { ToolRow } from './model'
 
 export interface ToolDiffFile {
@@ -195,13 +197,17 @@ function outputTextOf(row: ToolRow, language: string): { text: string | null; im
   if (error !== undefined) return { text: fenced(error, 'text'), images: [] }
   const output = row.output
   if (typeof output === 'string') {
-    return { text: output === '' ? null : fenced(output, looksJson(output) ? 'json' : language), images: [] }
+    return { text: output === '' ? null : textPiece(output, language), images: [] }
   }
   const record = objectOf(output)
   if (record === undefined) return { text: null, images: [] }
   const blocks = record.content
   if (!Array.isArray(blocks)) return { text: bagOf(record), images: [] }
   return contentOutputOf(blocks, language)
+}
+
+function textPiece(text: string, language: string): string {
+  return hasAnsi(text) ? text : fenced(text, looksJson(text) ? 'json' : language)
 }
 
 interface BlockOutput {
@@ -225,7 +231,7 @@ function blockOutputOf(block: unknown, language: string): BlockOutput {
   if (entry === undefined) return {}
   if (entry.type === 'text') {
     const text = given(entry.text)
-    return text === undefined ? {} : { text: fenced(text, looksJson(text) ? 'json' : language) }
+    return text === undefined ? {} : { text: textPiece(text, language) }
   }
   if (entry.type !== 'image') return {}
   const image = imageOf(entry)
@@ -295,6 +301,13 @@ export function facetsOf(row: ToolRow): ToolFacets {
 
 function isKnownTool(name: string): boolean {
   return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name)
+}
+
+export function toolDiffStatOf(row: ToolRow): { readonly added: number; readonly removed: number } | null {
+  const facets = facetsOf(row)
+  const files = facets.diffs.map((file) => computeFile(file.path, file.oldText, file.newText))
+  if (facets.patch !== null) files.push(...parseUnifiedPatch(facets.patch, false))
+  return diffStatOf(files)
 }
 
 const FLOW_TOOLS: ReadonlySet<string> = new Set([

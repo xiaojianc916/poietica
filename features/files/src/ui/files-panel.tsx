@@ -23,6 +23,7 @@ import { Toolbar } from 'nsh/base'
 import { DockIconAction, dockRule, FilesDockPanel } from './files-dock'
 import type { FilesSession } from './files-session'
 import { FilesPreviewBody } from './files-viewer'
+import { previewKindOf } from './preview-format'
 
 const HEADER_HEIGHT = 40
 const TREE_DEFAULT = 192
@@ -50,10 +51,12 @@ export function FilesPanel(props: FilesPanelProps) {
   const canvasWidth = signal(0)
   const dragging = signal(false)
   const wrap = signal(true)
+  const rich = signal(true)
 
   const activeTab = () => session.activeTab()
   const activePath = (): string => activeTab()?.path ?? ''
   const diff = () => session.turnDiff()
+  const richAvailable = (): boolean => diff() === null && previewKindOf(activePath()) !== 'text'
   const maxTreeWidth = (): number => {
     const width = canvasWidth()
     if (width <= 0) return 360
@@ -168,16 +171,41 @@ export function FilesPanel(props: FilesPanelProps) {
               </View>
             }
           >
-            <If when={activePath() !== ''}>
-              <OpenActions
-                path={activePath}
-                wrap={wrap}
-                onToggleWrap={() => wrap.set(!wrap())}
-                onReload={() => {
-                  if (activePath() !== '') void session.openFile(activePath())
-                }}
-                onOpen={props.onOpenExternalFile}
-              />
+            <If
+              when={richAvailable()}
+              else={
+                <If when={activePath() !== ''}>
+                  <OpenActions
+                    path={activePath}
+                    wrap={wrap}
+                    onToggleWrap={() => wrap.set(!wrap())}
+                    onReload={() => {
+                      if (activePath() !== '') void session.openFile(activePath())
+                    }}
+                    onOpen={props.onOpenExternalFile}
+                  />
+                </If>
+              }
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <DockIconAction
+                  testID="files-preview-mode"
+                  icon={rich() ? 'Code' : 'Eye'}
+                  label={rich() ? '查看源码' : '渲染预览'}
+                  size={14}
+                  active={rich()}
+                  onPress={() => rich.set(!rich())}
+                />
+                <OpenActions
+                  path={activePath}
+                  wrap={wrap}
+                  onToggleWrap={() => wrap.set(!wrap())}
+                  onReload={() => {
+                    if (activePath() !== '') void session.openFile(activePath())
+                  }}
+                  onOpen={props.onOpenExternalFile}
+                />
+              </View>
             </If>
           </If>
         </Toolbar>
@@ -215,7 +243,7 @@ export function FilesPanel(props: FilesPanelProps) {
           />
         </If>
         <View testID="files-preview-column" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-          <FilesPreviewBody session={session} wrap={wrap} />
+          <FilesPreviewBody session={session} wrap={wrap} rich={rich} />
         </View>
       </View>
     </View>
