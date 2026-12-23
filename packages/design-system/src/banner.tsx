@@ -1,15 +1,15 @@
-import { Animated, createAnimatedValue, Easing, effect, reduceMotion, Text, token, View } from 'nsh'
+import { effect, reduceMotion, type Signal, signal, Text, token, View } from 'nsh'
 import { Icon } from './icon'
 
 const HOLD_MS = 3000
-const FADE_MS = 1000
 const ENTER_MS = 160
+const FADE_MS = 1000
 const ENTER_RISE = 6
 const TOP = 40
 const MAX_WIDTH = 640
 const EDGE_GAP = 24
-const ENTER_EASE = Easing.bezier(0, 0, 0.58, 1)
-const FADE_EASE = Easing.bezier(0.25, 0.1, 0.25, 1)
+
+type BannerStage = 'enter' | 'shown' | 'leaving'
 
 export interface BannerAction {
   readonly prefix?: string
@@ -27,41 +27,66 @@ export interface BannerProps {
   readonly onDone: () => void
 }
 
-export function Banner(props: BannerProps) {
-  const initialReduced = reduceMotion()
-  const phase = createAnimatedValue(initialReduced ? 1 : 0)
-  const rise = createAnimatedValue(initialReduced ? 0 : -ENTER_RISE)
-
-  effect(() => {
-    if (reduceMotion()) {
-      phase.set(1)
-      rise.set(0)
-      return
+function scheduleBanner(stage: Signal<BannerStage>, props: BannerProps, reduced: boolean): () => void {
+  const hold = props.holdMs?.()
+  const frame = reduced
+    ? undefined
+    : requestAnimationFrame(() => {
+        stage.set('shown')
+      })
+  if (hold === null) {
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
     }
-    const animation = Animated.parallel([
-      Animated.timing(phase, { toValue: 1, duration: ENTER_MS, easing: ENTER_EASE }),
-      Animated.timing(rise, { toValue: 0, duration: ENTER_MS, easing: ENTER_EASE }),
-    ])
-    void animation.start()
-    return () => animation.stop()
-  })
+  }
+  const delay = hold ?? HOLD_MS
+  const leave = setTimeout(() => {
+    stage.set('leaving')
+  }, delay)
+  const done = setTimeout(() => {
+    props.onDone()
+  }, delay + FADE_MS)
+  return () => {
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    clearTimeout(leave)
+    clearTimeout(done)
+  }
+}
 
-  effect(() => {
-    const hold = props.holdMs?.()
-    if (hold === null) return
-    const animation = Animated.sequence([
-      Animated.delay(hold ?? HOLD_MS),
-      Animated.timing(phase, {
-        toValue: 0,
-        duration: FADE_MS,
-        easing: FADE_EASE,
-      }),
-    ])
-    void animation.start().then((result) => {
-      if (result.finished) props.onDone()
-    })
-    return () => animation.stop()
-  })
+function BannerGlyph(props: { readonly tone?: BannerProps['tone']; readonly icon?: BannerProps['icon'] }) {
+  return (
+    <If when={props.tone?.() !== undefined || props.icon?.() !== undefined}>
+      <View
+        accessibilityElementsHidden
+        style={{
+          width: 16,
+          height: 16,
+          flexShrink: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {props.tone?.() === 'success' ? (
+          <Icon name="CheckCircle" size={16} color={token('success')} />
+        ) : props.tone?.() === 'error' ? (
+          <Icon name="TriangleAlert" size={16} color={token('destructive')} />
+        ) : props.icon?.() === 'LoaderCircle' ? (
+          <View class="animate-spin" style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="LoaderCircle" size={16} color={token('warning')} />
+          </View>
+        ) : (
+          <Icon name={props.icon?.() ?? 'TriangleAlert'} size={16} color={token('warning')} />
+        )}
+      </View>
+    </If>
+  )
+}
+
+export function Banner(props: BannerProps) {
+  const reduced = reduceMotion()
+  const stage = signal<BannerStage>(reduced ? 'shown' : 'enter')
+
+  effect(() => scheduleBanner(stage, props, reduced))
 
   const progress = (): number | undefined => props.progress?.()
 
@@ -95,38 +120,15 @@ export function Banner(props: BannerProps) {
             borderRadius: token('radius-lg'),
             borderCurve: 'continuous',
             backgroundColor: token('banner-fill'),
-            opacity: phase,
-            transform: [{ translateY: rise }],
+            opacity: stage() === 'shown' ? 1 : 0,
+            transform: [{ translateY: stage() === 'enter' ? -ENTER_RISE : 0 }],
+            transitionProperty: 'opacity, transform',
+            transitionDuration: `${stage() === 'leaving' ? FADE_MS : ENTER_MS}ms`,
+            transitionTimingFunction: stage() === 'leaving' ? 'ease' : 'ease-out',
             pointerEvents: 'box-none',
           }}
         >
-          <If when={props.tone?.() !== undefined || props.icon?.() !== undefined}>
-            <View
-              accessibilityElementsHidden
-              style={{
-                width: 16,
-                height: 16,
-                flexShrink: 0,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {props.tone?.() === 'success' ? (
-                <Icon name="CheckCircle" size={16} color={token('success')} />
-              ) : props.tone?.() === 'error' ? (
-                <Icon name="TriangleAlert" size={16} color={token('destructive')} />
-              ) : props.icon?.() === 'LoaderCircle' ? (
-                <View
-                  class="animate-spin"
-                  style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Icon name="LoaderCircle" size={16} color={token('warning')} />
-                </View>
-              ) : (
-                <Icon name={props.icon?.() ?? 'TriangleAlert'} size={16} color={token('warning')} />
-              )}
-            </View>
-          </If>
+          <BannerGlyph tone={props.tone} icon={props.icon} />
 
           <Text style={{ flexShrink: 1, minWidth: 0, fontSize: 14, lineHeight: 22, color: token('banner-label') }}>
             {props.text()}
