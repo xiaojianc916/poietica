@@ -81,8 +81,8 @@ export class TurnService {
     await session.cancel()
   }
 
-  submissionsOf(threadId: string, stamped: ReadonlySet<string>): SubmissionView[] {
-    return this.p.submissions.viewOfThread(threadId, stamped)
+  submissionsOf(threadId: string): SubmissionView[] {
+    return this.p.submissions.viewOfThread(threadId)
   }
 
   private readonly backfilling = new Set<string>()

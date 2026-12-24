@@ -8,14 +8,6 @@ type Ctx = CoreModuleContext<typeof conversationContract>
 
 import { wireCatchUp, wirePage, wireSnapshot } from './wire'
 
-function turnIdsOf(page: import('@poietica/agent-model').TranscriptPage): ReadonlySet<string> {
-  const ids = new Set<string>()
-  for (const item of page.items) {
-    if (item.kind === 'turn') ids.add(item.turnId)
-  }
-  return ids
-}
-
 export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: TimelineService): void {
   const { threads, turns, submissions } = core
 
@@ -68,7 +60,7 @@ export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: Timeline
       return wireSnapshot(page, pos.epoch, pos.seq, [])
     }
     const page = submissions.stampPage(threadId, await turns.page(threadId, agentId, null))
-    return wireSnapshot(page, pos.epoch, pos.seq, turns.submissionsOf(threadId, turnIdsOf(page)))
+    return wireSnapshot(page, pos.epoch, pos.seq, turns.submissionsOf(threadId))
   })
   ctx.rpc.handle('timeline.unsubscribe', () => ({}))
   ctx.rpc.handle('timeline.page', async ({ threadId, agentId, beforeTurnId, throughTurnId }) => {

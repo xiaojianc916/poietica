@@ -429,8 +429,7 @@ export function ThreadView(props: ThreadViewProps) {
   const recordScrollReading = (key: string, latest: boolean): void => {
     const seq = ++readingSeq
     if (latest) {
-      rememberReading(key, { atEnd: true, position: null, anchor: null })
-      persistReadings()
+      if (rememberReading(key, { atEnd: true, position: null, anchor: null })) persistReadings()
       return
     }
     const list = listRef()
@@ -440,12 +439,12 @@ export function ThreadView(props: ThreadViewProps) {
       .measureScrollPosition()
       .then((position) => {
         if (seq !== readingSeq || position === null) return
-        rememberReading(key, {
+        const changed = rememberReading(key, {
           atEnd: false,
           position,
           anchor: rowSnapshot[position.index]?.key ?? null,
         })
-        persistReadings()
+        if (changed) persistReadings()
       })
       .catch(() => undefined)
   }

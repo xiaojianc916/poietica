@@ -128,8 +128,9 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     const exclude = shadowRel.length > 0 && !outsideWorkspace ? [`:(exclude)${shadowRel.replaceAll('\\', '/')}/**`] : []
     await shadow(workspaceRoot, ['add', '-A', '--', '.', ...exclude])
     await shadow(workspaceRoot, ['commit', '--allow-empty', '--no-verify', '-m', JSON.stringify(meta)])
-    const id = (await shadow(workspaceRoot, ['rev-parse', 'HEAD'])).stdout.trim()
-    const createdAt = (await shadow(workspaceRoot, ['show', '-s', '--format=%cI', 'HEAD'])).stdout.trim()
+    const head = (await shadow(workspaceRoot, ['log', '-1', '--format=%H%x00%cI'])).stdout.trim().split('\u0000')
+    const id = head[0] ?? ''
+    const createdAt = head[1] ?? ''
     return {
       id,
       workspaceRoot,

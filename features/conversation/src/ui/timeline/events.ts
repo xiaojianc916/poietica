@@ -154,12 +154,12 @@ function turnOf(state: TranscriptState, turnId: string | undefined): number {
 }
 
 function userRowOf(run: TurnJSON): Row | undefined {
-  if (run.prompt === undefined || run.prompt === '') return undefined
+  if ((run.prompt === undefined || run.prompt === '') && (run.attachmentIds?.length ?? 0) === 0) return undefined
   return {
     kind: 'user',
     key: `turn:${run.turnId}`,
     turn: run.ordinal,
-    text: run.prompt,
+    text: run.prompt ?? '',
     ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
     skills: [],
     files: [],

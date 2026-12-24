@@ -36,6 +36,7 @@ export class EventRouter implements EventRouterContract {
         const events = this.d.journal.appendAndStamp(threadId, event.agentId, event.events)
         const attributed = event.agentId === MAIN_AGENT_ID ? this.attributeClientTurn(threadId, events) : events
         this.d.hub.push(threadId, event.agentId, attributed)
+        this.trackOpenTurns(threadId, event.agentId, attributed)
         for (const one of attributed) {
           if (one.type === 'step.completed') {
             this.d.onStepCompleted?.({ threadId, stepId: one.step.stepId })
@@ -121,6 +122,15 @@ export class EventRouter implements EventRouterContract {
     }
   }
 
+  private trackOpenTurns(threadId: string, agentId: string, events: readonly AgentEvent[]): void {
+    if (agentId !== MAIN_AGENT_ID) return
+    const rt = this.runtimeOf(threadId)
+    for (const event of events) {
+      if (event.type === 'run.started') rt.seenTurns.add(event.run.turnId)
+      else if (event.type === 'run.completed') rt.seenTurns.delete(event.runId)
+    }
+  }
+
   private attributeClientTurn(threadId: string, events: readonly AgentEvent[]): readonly AgentEvent[] {
     return events.map((event) => {
       if (event.type !== 'run.started' && event.type !== 'run.queued') return event
@@ -163,6 +173,7 @@ export class EventRouter implements EventRouterContract {
     if (error?.code === 'runtime.worker_exited' && previous === 'running') {
       const turnId = [...rt.seenTurns].at(-1)
       if (turnId !== undefined) {
+        rt.seenTurns.clear()
         const events = this.d.journal.appendAndStamp(threadId, 'main', [
           {
             type: 'run.completed',

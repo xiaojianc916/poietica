@@ -1076,7 +1076,10 @@ export class AppData {
 
   async startThread(prompt: string, skills: readonly string[] = []): Promise<void> {
     const session = await this.#openDraftThread()
-    if (session === null) return
+    if (session === null) {
+      this.#restoreFailedHomeSend(prompt)
+      return
+    }
     const goalOn = this.draftControls().some(
       (control) => control.id === GOAL_CONTROL_ID && control.current === GOAL_ENABLED,
     )
@@ -1094,7 +1097,27 @@ export class AppData {
       this.homeDraft.set('')
     } catch (error) {
       this.error.set(`提交失败：${errorMessageOf(error)}`)
+      this.#restoreFailedHomeSend(prompt)
     }
+  }
+
+  #restoreFailedHomeSend(text: string): void {
+    const threadId = this.activeThreadId()
+    if (threadId === null) {
+      this.#restoreHomeDraft(text)
+      return
+    }
+    this.#draftStore.restoreDraft(threadId, text)
+    const home = this.attachmentsFor(HOME_ATTACHMENT_KEY)
+    if (home.length === 0) return
+    this.#draftStore.setAttachments(threadId, [...this.attachmentsFor(threadId), ...home])
+    this.#draftStore.setAttachments(HOME_ATTACHMENT_KEY, [])
+  }
+
+  #restoreHomeDraft(text: string): void {
+    if (text.trim() === '' || this.homeDraft().trim() !== '') return
+    this.homeDraft.set(text)
+    this.draftRevision.update((value) => value + 1)
   }
 
   async #openDraftThread(): Promise<ThreadSession | null> {
@@ -1253,7 +1276,10 @@ export class AppData {
 
   async #runCommandFromHome(text: string): Promise<void> {
     const session = await this.#openDraftThread()
-    if (session === null) return
+    if (session === null) {
+      this.#restoreFailedHomeSend(text)
+      return
+    }
     await session.runCommand(text.trim())
     this.homeDraft.set('')
   }
@@ -1971,6 +1997,7 @@ export class AppData {
       this.error.set(null)
     } catch (error) {
       this.error.set(`提交失败：${errorMessageOf(error)}`)
+      this.#draftStore.restoreDraft(id, text)
     }
   }
 

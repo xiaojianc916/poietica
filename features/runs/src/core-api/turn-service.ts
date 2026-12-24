@@ -82,7 +82,7 @@ export interface TurnService {
     origin?: SubmissionOrigin | undefined
   }): Promise<{ submission: SubmissionView }>
   cancel(threadId: string): Promise<void>
-  submissionsOf(threadId: string, stamped: ReadonlySet<string>): SubmissionView[]
+  submissionsOf(threadId: string): SubmissionView[]
   page(
     threadId: string,
     agentId: string,

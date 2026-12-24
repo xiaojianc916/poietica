@@ -87,7 +87,7 @@ export interface SubmissionService {
   retry(clientTurnId: string): SubmissionView
   discard(clientTurnId: string): { threadId: string; clientTurnId: string }
   settleQueued(threadId: string, clientTurnId: string, outcome: QueueOutcome): void
-  viewOfThread(threadId: string, stamped: ReadonlySet<string>): SubmissionView[]
+  viewOfThread(threadId: string): SubmissionView[]
   stampPage(threadId: string, page: TranscriptPage): TranscriptPage
   queueViewOf(threadId: string, snapshot: QueueSnapshot): QueueView
   clientTurnIdOf(threadId: string, turnId: string): string | null

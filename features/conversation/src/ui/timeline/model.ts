@@ -500,18 +500,8 @@ export function rowsFromPage(page: PageJSON): Row[] {
 
 function rowsOfTurn(turn: TurnJSON): Row[] {
   const rows: Row[] = []
-  if (turn.prompt !== undefined && turn.prompt !== '') {
-    rows.push({
-      kind: 'user',
-      key: `turn:${turn.turnId}`,
-      turn: turn.ordinal,
-      text: turn.prompt,
-      ...(turn.clientTurnId === undefined ? {} : { clientTurnId: turn.clientTurnId }),
-      skills: [],
-      files: [],
-      images: [],
-    })
-  }
+  const user = userRowOf(turn)
+  if (user !== undefined) rows.push(user)
   const frames = turn.steps.flatMap((step) => step.frames)
   const outcome = outcomeOf(turn.state)
   if (outcome !== undefined) {
@@ -532,6 +522,20 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
     })
   }
   return rows
+}
+
+function userRowOf(turn: TurnJSON): Row | undefined {
+  if ((turn.prompt === undefined || turn.prompt === '') && (turn.attachmentIds?.length ?? 0) === 0) return undefined
+  return {
+    kind: 'user',
+    key: `turn:${turn.turnId}`,
+    turn: turn.ordinal,
+    text: turn.prompt ?? '',
+    ...(turn.clientTurnId === undefined ? {} : { clientTurnId: turn.clientTurnId }),
+    skills: [],
+    files: [],
+    images: [],
+  }
 }
 
 function outcomeOf(state: TurnJSON['state']): SealRow['outcome'] | undefined {

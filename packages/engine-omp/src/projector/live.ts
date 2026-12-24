@@ -149,7 +149,7 @@ export class LiveProjector {
   private lastStream: Streaming | null = null
   private readonly openFrames = new Map<
     string,
-    { readonly step: string; readonly kind: 'text' | 'thinking'; text: string }
+    { readonly step: string; readonly kind: 'text' | 'thinking'; text: string; sealed: boolean }
   >()
   private readonly tools = new Map<string, string>()
   private readonly toolSteps = new Map<string, StepId>()
@@ -429,6 +429,8 @@ export class LiveProjector {
     const id = assistantFrameId(turn, Math.max(0, this.message), block)
     const last = this.lastStream
     if (last !== null && last.id === id && last.kind === kind) {
+      const held = this.openFrames.get(id)
+      if (held !== undefined) held.sealed = false
       const resumed: Streaming = { ...last, since: 0 }
       return [
         appendOp(turn, resumed.step, id, resumed.kind, resumed.emitted, delta, this.now()),
@@ -438,7 +440,7 @@ export class LiveProjector {
     const opened = this.placeStream()
     const step = stepId(turn, this.step)
     const created: Streaming = { id, kind, block, step, emitted: 0, since: 0 }
-    this.openFrames.set(id, { step, kind, text: '' })
+    this.openFrames.set(id, { step, kind, text: '', sealed: false })
     return [
       ...opened,
       streamStartOp(turn, step, kind, id, this.now()),
@@ -708,6 +710,7 @@ export class LiveProjector {
     this.streaming = null
     const frame = this.openFrames.get(open.id)
     if (frame === undefined) return []
+    frame.sealed = true
     return [
       itemCompleted(
         turnId(this.turn),
@@ -723,6 +726,7 @@ export class LiveProjector {
   private completeOpenFrames(turn: string, at: string): AgentEvent[] {
     const events: AgentEvent[] = []
     for (const [frameId, open] of this.openFrames) {
+      if (open.sealed) continue
       events.push(
         itemCompleted(
           turn,

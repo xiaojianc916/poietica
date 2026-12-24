@@ -31,6 +31,7 @@ interface Lane {
 
 export const LEASE_WAIT_TIMEOUT_MS = 15 * 60 * 1000
 export const LEASE_WAIT_POLL_MS = 5_000
+export const TURN_WAIT_POLL_MS = 5_000
 
 interface QueuedContext {
   readonly threadId: string
@@ -50,6 +51,7 @@ export class SubmissionService implements SubmissionServiceContract {
   private readonly leaseIds = new Map<string, string>()
   private readonly leaseWorkspaces = new Map<string, string>()
   private readonly leaseWaiters = new Map<string, Set<() => void>>()
+  private readonly turnWaiters = new Map<string, Set<() => void>>()
 
   constructor(private readonly d: SubmissionServiceBaseDeps) {}
 
@@ -138,13 +140,10 @@ export class SubmissionService implements SubmissionServiceContract {
     this.p.emitRemoved({ threadId, clientTurnId })
   }
 
-  viewOfThread(threadId: string, stamped: ReadonlySet<string>): SubmissionView[] {
+  viewOfThread(threadId: string): SubmissionView[] {
     return this.d.repo
       .listByThread(threadId)
-      .filter(
-        (row) =>
-          row.status === 'pending' || row.status === 'failed' || !(row.turnId !== null && stamped.has(row.turnId)),
-      )
+      .filter((row) => row.status === 'pending' || row.status === 'failed')
       .map(submissionOf)
   }
 
@@ -192,6 +191,7 @@ export class SubmissionService implements SubmissionServiceContract {
     const id = this.pendingTurn.get(threadId)
     if (id === undefined) return null
     this.pendingTurn.delete(threadId)
+    this.wakeTurnWaiters(threadId)
     const row = this.d.repo.get(id)
     if (row !== null && row.status === 'pending') {
       const next = this.d.repo.update(id, { status: 'started' })
@@ -212,6 +212,7 @@ export class SubmissionService implements SubmissionServiceContract {
     const id = this.pendingTurn.get(threadId)
     if (id === undefined) return
     this.pendingTurn.delete(threadId)
+    this.wakeTurnWaiters(threadId)
     const row = this.d.repo.get(id)
     if (row === null || row.status !== 'pending') return
     this.markFailed(row, error)
@@ -231,6 +232,7 @@ export class SubmissionService implements SubmissionServiceContract {
     const id = this.pendingTurn.get(threadId)
     if (id === undefined || this.handed.has(id)) return
     this.pendingTurn.delete(threadId)
+    this.wakeTurnWaiters(threadId)
     const row = this.d.repo.get(id)
     if (row === null || row.status !== 'pending') return
     this.markFailed(row, submissionFailure(SubmissionErrorCode.submitCancelled))
@@ -258,6 +260,7 @@ export class SubmissionService implements SubmissionServiceContract {
     const pending = this.pendingTurn.get(threadId)
     if (pending !== undefined) this.handed.delete(pending)
     this.pendingTurn.delete(threadId)
+    this.wakeTurnWaiters(threadId)
     this.turnIds.delete(threadId)
     for (const [clientTurnId, entry] of this.queuedContexts) {
       if (entry.threadId === threadId) this.dropQueuedContext(clientTurnId, false)
@@ -313,7 +316,7 @@ export class SubmissionService implements SubmissionServiceContract {
   }
 
   private async openSession(row: SubmissionRow): Promise<EngineSession | null> {
-    if (!this.stillWanted(row)) return null
+    if (!this.rowPending(row)) return null
     return await this.p.acquireSession(row.threadId)
   }
 
@@ -323,10 +326,14 @@ export class SubmissionService implements SubmissionServiceContract {
 
     const session = await this.openSession(row)
     if (session === null) return
-    const current = this.d.repo.get(row.clientTurnId)
-    if (current === null || current.status !== 'pending') return
+    if (!this.rowPending(row)) return
 
-    const deliveredAs = session.state() === 'idle' ? 'turn' : row.requestedAs === 'turn' ? 'followUp' : row.requestedAs
+    let deliveredAs = this.deliveryKind(session, row)
+    while (deliveredAs === 'turn' && this.pendingTurnConflict(row)) {
+      await this.waitForPendingTurn(row.threadId)
+      if (!this.rowPending(row)) return
+      deliveredAs = this.deliveryKind(session, row)
+    }
     if (deliveredAs === 'turn') this.pendingTurn.set(row.threadId, row.clientTurnId)
 
     const context = this.contextFor(row, deliveredAs)
@@ -383,7 +390,7 @@ export class SubmissionService implements SubmissionServiceContract {
     const thread = this.p.requireThread(row.threadId)
     const deadline = this.d.clock.now() + LEASE_WAIT_TIMEOUT_MS
     for (;;) {
-      if (!this.stillWanted(row)) return false
+      if (!this.rowPending(row)) return false
       const result = port.acquire({
         workspaceId: thread.workspaceId,
         threadId: row.threadId,
@@ -405,11 +412,40 @@ export class SubmissionService implements SubmissionServiceContract {
     }
   }
 
-  private stillWanted(row: SubmissionRow): boolean {
+  private rowPending(row: SubmissionRow): boolean {
     const current = this.d.repo.get(row.clientTurnId)
-    if (current === null || current.status !== 'pending') return false
+    return current !== null && current.status === 'pending'
+  }
+
+  private deliveryKind(session: EngineSession, row: SubmissionRow): 'turn' | 'steer' | 'followUp' {
+    return session.state() === 'idle' ? 'turn' : row.requestedAs === 'turn' ? 'followUp' : row.requestedAs
+  }
+
+  private pendingTurnConflict(row: SubmissionRow): boolean {
     const pending = this.pendingTurn.get(row.threadId)
-    return pending === undefined || pending === row.clientTurnId
+    return pending !== undefined && pending !== row.clientTurnId
+  }
+
+  private waitForPendingTurn(threadId: string): Promise<void> {
+    return new Promise((resolve) => {
+      const waiters = this.turnWaiters.get(threadId) ?? new Set<() => void>()
+      let timer: Disposable | undefined
+      const wake = (): void => {
+        timer?.dispose()
+        waiters.delete(wake)
+        if (waiters.size === 0 && this.turnWaiters.get(threadId) === waiters) this.turnWaiters.delete(threadId)
+        resolve()
+      }
+      waiters.add(wake)
+      this.turnWaiters.set(threadId, waiters)
+      timer = this.d.clock.setTimeout(wake, TURN_WAIT_POLL_MS)
+    })
+  }
+
+  private wakeTurnWaiters(threadId: string): void {
+    const waiters = this.turnWaiters.get(threadId)
+    if (waiters === undefined) return
+    for (const wake of [...waiters]) wake()
   }
 
   private waitForLease(workspaceId: string): Promise<void> {
@@ -502,7 +538,10 @@ export class SubmissionService implements SubmissionServiceContract {
   }
 
   private fail(clientTurnId: string, threadId: string, cause: unknown): void {
-    if (this.pendingTurn.get(threadId) === clientTurnId) this.pendingTurn.delete(threadId)
+    if (this.pendingTurn.get(threadId) === clientTurnId) {
+      this.pendingTurn.delete(threadId)
+      this.wakeTurnWaiters(threadId)
+    }
     if (this.leaseHolders.get(threadId) === clientTurnId) this.releaseWriteLease(threadId)
     const row = this.d.repo.get(clientTurnId)
     if (row === null) return

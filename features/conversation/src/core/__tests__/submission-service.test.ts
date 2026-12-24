@@ -833,4 +833,49 @@ describe('R1 排队上下文在失败路径收口', () => {
     expect(ctx.failures[0]).toMatchObject({ clientTurnId: 'c1', code: 'workspaces.write_busy' })
     expect(ctx.submits.map((entry) => entry.text)).toEqual(['另一条对话正在写'])
   })
+
+  test('首句已交给引擎但还没开轮时再提交一句：第二句按 followUp 交出去，不卡在 pending', async () => {
+    const submits: SubmitInput[] = []
+    const session = fakeSession(submits)
+    const ctx = serviceOf({ session: () => session })
+
+    ctx.service.submit({
+      threadId: 't1',
+      clientTurnId: 'c1',
+      text: '第一句',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    await waitFor(() => submits.length === 1 && !laneActive(ctx.service, 't1'))
+    expect(ctx.repo.get('c1')?.status).toBe('pending')
+
+    ctx.service.submit({
+      threadId: 't1',
+      clientTurnId: 'c2',
+      text: '补一句',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    await waitFor(() => submits.length === 2 && !laneActive(ctx.service, 't1'))
+
+    expect(submits.map((input) => [input.ref, input.deliverAs])).toEqual([
+      ['c1', 'turn'],
+      ['c2', 'followUp'],
+    ])
+    expect(ctx.repo.get('c2')?.status).toBe('queued')
+  })
+})
+
+describe('会话快照的待显示提交', () => {
+  test('已开轮与排队的提交不进入快照，只留待发送与失败的行', () => {
+    const { service, repo } = serviceOf()
+    repo.insert({ ...rowOf('c1', 't1'), status: 'started' })
+    repo.insert({ ...rowOf('c2', null), status: 'pending' })
+    repo.insert({ ...rowOf('c3', null), status: 'failed', error: { code: 'x', message: 'x' } })
+    repo.insert({ ...rowOf('c4', null), status: 'queued', requestedAs: 'followUp' })
+
+    expect(service.viewOfThread('t1').map((row) => row.clientTurnId)).toEqual(['c2', 'c3'])
+  })
 })

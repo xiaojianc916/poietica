@@ -25,8 +25,20 @@ export function readingOf(key: string): RememberedReading | null {
   return readings.get(key) ?? null
 }
 
-export function rememberReading(key: string, reading: RememberedReading): void {
+function sameReading(left: RememberedReading, right: RememberedReading): boolean {
+  return (
+    left.atEnd === right.atEnd &&
+    left.anchor === right.anchor &&
+    left.position?.index === right.position?.index &&
+    left.position?.offset === right.position?.offset
+  )
+}
+
+export function rememberReading(key: string, reading: RememberedReading): boolean {
+  const previous = readings.get(key)
+  if (previous !== undefined && sameReading(previous, reading)) return false
   readings.set(key, reading)
+  return true
 }
 
 export function allReadings(): readonly (readonly [string, RememberedReading])[] {

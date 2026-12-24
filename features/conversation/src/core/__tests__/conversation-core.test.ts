@@ -975,6 +975,51 @@ describe('conversation core（不经内核的直连测试）', () => {
       await dir.dispose()
     })
 
+    test('运行时中途退出：把还开着的轮收成 interrupted 的 run.completed', async () => {
+      const appended: AgentEvent[] = []
+      const journal: JournalService = {
+        ...fakeJournal(),
+        appendAndStamp: (_threadId, _agentId, events) => {
+          appended.push(...events)
+          return events
+        },
+      }
+      const { core, dir, db } = await makeCore({ journal })
+      const row = core.threads.create({ workspaceId: 'ws1' })
+      const started = {
+        type: 'run.started',
+        durability: 'committed',
+        schema: 1,
+        at: '2026-01-01T00:00:00.000Z',
+        run: {
+          kind: 'turn',
+          turnId: 't1',
+          ordinal: 1,
+          state: 'running',
+          origin: { kind: 'user' },
+          prompt: '先跑一半',
+        },
+      } as AgentEvent
+
+      core.onEvent(row.id, { type: 'timeline', agentId: 'main', events: [started] })
+      core.onEvent(row.id, { type: 'state', state: 'running', error: null })
+      core.onEvent(row.id, {
+        type: 'state',
+        state: 'idle',
+        error: { code: 'runtime.worker_exited', message: '运行时已重启，正在恢复会话' },
+      })
+
+      expect(
+        appended.some(
+          (event) => event.type === 'run.completed' && event.runId === 't1' && event.outcome === 'interrupted',
+        ),
+      ).toBe(true)
+
+      await core.dispose()
+      db.close()
+      await dir.dispose()
+    })
+
     test('cancelUnhanded（取消还没交出去的提交）：发一次失败事件', async () => {
       const { core, submissionFailures, dir, db } = await makeCore({ runtime: stalledTurnEngine(createFakeEngine()) })
       const row = core.threads.create({ workspaceId: 'ws1' })

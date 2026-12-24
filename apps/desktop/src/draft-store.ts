@@ -96,6 +96,18 @@ export class DraftStore {
     this.homeDraft.set(text)
   }
 
+  restoreDraft = (threadId: string, text: string): void => {
+    if (text.trim() === '') return
+    const drafts = this.#drafts()
+    if ((drafts.get(threadId) ?? '').trim() !== '') return
+    const next = new Map(drafts).set(threadId, text)
+    this.#drafts.set(next)
+    void this.#host
+      .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
+      .catch((error: unknown) => logger.warn('draft restore failed', { error: errorMessageOf(error) }))
+    if (this.#host.activeThreadId() === threadId) this.revision.update((value) => value + 1)
+  }
+
   insertDraft = (threadId: string, text: string): void => {
     const incoming = text.trim()
     if (incoming === '') return

@@ -23,6 +23,48 @@ describe('LiveProjector', () => {
     expect(snapshot(state).texts).toEqual(['答'])
   })
 
+  test('封流收过的帧在轮尾不再重复收尾', () => {
+    const p = projector()
+    p.userTurn({ text: 'q' })
+    p.assistantMessageStart()
+    const events = [
+      ...p.textDelta('先看文件', 0),
+      ...p.toolInput({ toolCallId: 'c1', toolName: 'read', args: { path: 'a.ts' }, final: true }),
+      ...p.toolStart({ toolCallId: 'c1', toolName: 'read', args: { path: 'a.ts' } }),
+      ...p.toolEnd({ toolCallId: 'c1', toolName: 'read', result: 'ok' }),
+      ...p.turnEnd('completed', null),
+    ]
+    const completed = events.filter(
+      (event): event is Extract<AgentEvent, { type: 'item.completed' }> =>
+        event.type === 'item.completed' && event.frame.kind === 'text',
+    )
+    expect(
+      completed.map((event) => (event.frame.kind === 'text' ? [event.frame.frameId, event.frame.text] : [])),
+    ).toEqual([['t1.a0.c0', '先看文件']])
+  })
+
+  test('插话后接着流同一帧：轮尾按合并后的正文收一次', () => {
+    const p = projector()
+    p.userTurn({ text: 'q' })
+    p.assistantMessageStart()
+    const events = [
+      ...p.textDelta('前半', 0),
+      ...p.steeredFrame('插一句'),
+      ...p.textDelta('后半', 0),
+      ...p.turnEnd('completed', null),
+    ]
+    const completed = events.filter(
+      (event): event is Extract<AgentEvent, { type: 'item.completed' }> =>
+        event.type === 'item.completed' && event.frame.kind === 'text' && event.frame.role === 'assistant',
+    )
+    expect(
+      completed.map((event) => (event.frame.kind === 'text' ? [event.frame.frameId, event.frame.text] : [])),
+    ).toEqual([
+      ['t1.a0.c0', '前半'],
+      ['t1.a0.c0', '前半后半'],
+    ])
+  })
+
   test('工具帧：start → update → end 覆盖同一帧，入参与意图保留', () => {
     const p = projector()
     p.userTurn({ text: 'q' })
