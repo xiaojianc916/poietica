@@ -1,17 +1,39 @@
 import { Banner } from '@poietica/design-system'
-import { signal } from 'nsh'
 import type { UpdateController } from './update-controller'
-import { updateBannerNotice } from './update-notice'
+import { UPDATE_ACTION_LABELS, type UpdateBannerAction, updateBannerNotice } from './update-model'
 
-const LABELS = { download: '下载', later: '稍后', install: '重启并安装', open: '打开下载页' } as const
+export interface UpdateBannerProps {
+  readonly updates: UpdateController
+  readonly onInstall: () => void
+}
 
-export function UpdateBanner(props: { readonly updates: UpdateController }) {
-  const dismissed = signal<string | null>(null)
+function runAction(
+  updates: UpdateController,
+  onInstall: () => void,
+  action: UpdateBannerAction,
+  version: string,
+): void {
+  if (action === 'later') {
+    updates.dismiss(version)
+    return
+  }
+  if (action === 'download') {
+    void updates.download()
+    return
+  }
+  if (action === 'open') {
+    void updates.openDownload()
+    return
+  }
+  onInstall()
+}
+
+export function UpdateBanner(props: UpdateBannerProps) {
   const entries = () => {
-    const notice = updateBannerNotice(props.updates.state(), dismissed())
+    const state = props.updates.state()
+    const notice = updateBannerNotice(state)
     if (notice === null) return []
-    const phase = props.updates.state().phase
-    return [{ key: `${notice.version}:${phase}:${notice.tone ?? 'none'}`, notice }]
+    return [{ key: `${notice.version}:${state.phase}:${notice.tone ?? 'none'}`, notice }]
   }
 
   return (
@@ -31,28 +53,13 @@ export function UpdateBanner(props: { readonly updates: UpdateController }) {
           }}
           actions={() =>
             entry().notice.actions.map((action) => ({
-              label: LABELS[action],
-              onClick: () => {
-                if (action === 'later') {
-                  dismissed.set(entry().notice.version)
-                  return
-                }
-                if (action === 'download') {
-                  void props.updates.download()
-                  return
-                }
-                if (action === 'open') {
-                  void props.updates.openDownload()
-                  return
-                }
-                void props.updates.install()
-              },
+              label: UPDATE_ACTION_LABELS[action],
+              onClick: () => runAction(props.updates, props.onInstall, action, entry().notice.version),
             }))
           }
           onDone={() => {
             const notice = entry().notice
             if (notice.tone === 'success' && notice.version === '') props.updates.clearLatest()
-            else dismissed.set(notice.version)
           }}
         />
       )}

@@ -61,7 +61,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 
 export function PoieticaApp() {
   const data = new AppData()
-  const updates = new UpdateController()
+  const updates = new UpdateController({ error: (message) => data.notify(message, 'error') })
   const terminals = new TerminalRuntime(spawnLocalShell, () => data.currentWorkspace()?.path ?? null)
   const browsers = new BrowserRuntime()
   const windowStateFile = windowStateFileOf(data.dataRoot)
@@ -79,6 +79,20 @@ export function PoieticaApp() {
     else void data.deleteThread(threadId)
   }
   const pendingRestart = signal(false)
+  const requestInstall = (): void => {
+    if (updates.phase() !== 'ready') return
+    if ((data.session()?.running() ?? false) === false) void updates.install()
+    else pendingRestart.set(true)
+  }
+  const checkUpdate = (): void => {
+    const phase = updates.phase()
+    if (phase === 'ready') {
+      requestInstall()
+      return
+    }
+    if (phase === 'checking' || phase === 'downloading') return
+    void updates.check(true)
+  }
 
   effect(() => {
     void data.start()
@@ -243,17 +257,7 @@ export function PoieticaApp() {
                 docsUrl={DOCS_URL}
                 repositoryUrl={REPOSITORY_URL}
                 updatePhase={() => updates.phase()}
-                onCheckUpdate={() => {
-                  if (updates.phase() === 'ready') {
-                    if ((data.session()?.running() ?? false) === false) void updates.install()
-                    else pendingRestart.set(true)
-                    return
-                  }
-                  void updates.check(true).then(() => {
-                    const state = updates.state()
-                    if (state.phase === 'error') data.notify(state.error ?? '检查更新失败', 'error')
-                  })
-                }}
+                onCheckUpdate={checkUpdate}
                 onOpenDevtools={() => {
                   if (!appInfo().development) return
                   setFpsEnabled(!fpsEnabled())
@@ -283,7 +287,7 @@ export function PoieticaApp() {
         onAdd={(path, name) => void data.addWorkspace(path, name)}
         onBrowse={() => data.pickWorkspaceFolder()}
       />
-      <UpdateBanner updates={updates} />
+      <UpdateBanner updates={updates} onInstall={requestInstall} />
       <If when={data.notice()}>
         {(notice) => (
           <Banner

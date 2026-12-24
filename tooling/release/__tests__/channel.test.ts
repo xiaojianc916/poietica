@@ -4,10 +4,10 @@ import { channelFault } from '../verify-channel'
 
 const TAG = 'v0.6.1'
 const URL_061 = 'https://github.com/xiaojianc916/poietica/releases/download/v0.6.1/Poietica-0.6.1-windows-x86_64.zip'
-const PKG_061 = 'https://github.com/xiaojianc916/poietica/releases/download/v0.6.1/com.poietica.Poietica-7.nshpkg'
+const PKG_061 = 'https://github.com/xiaojianc916/poietica/releases/download/v0.6.1/Poietica-7.nshpkg'
 
 const manifest: Manifest = {
-  id: 'com.poietica.Poietica',
+  id: 'Poietica',
   version: '0.6.1',
   platforms: {
     'windows-x86_64': { url: URL_061, sha256: 'a'.repeat(64), size: 123 },
@@ -33,7 +33,7 @@ describe('channelFault', () => {
   })
 
   it('应用 id 不一致时拒绝', () => {
-    expect(channelFault({ ...manifest, id: 'com.example.other' }, TAG)).toContain('com.poietica.Poietica')
+    expect(channelFault({ ...manifest, id: 'com.example.other' }, TAG)).toContain('Poietica')
   })
 
   it('缺少平台条目、地址或校验和时拒绝', () => {

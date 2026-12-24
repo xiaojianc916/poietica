@@ -71,8 +71,8 @@ export interface ResolveDataRootInput {
   readonly override: string | null
 }
 
-// nsh 的 dataDir 只在打包版生效，开发版的 process.dataDir 固定是应用 id 目录；
-// 数据根由应用自己解析，发布版与开发版共用 %APPDATA%\Poietica。
+// nsh 的数据目录默认在 %APPDATA%\<app id>，应用 id 为 Poietica，与业务数据根
+// %APPDATA%\Poietica 相同；数据根由应用自己解析，发布版与开发版共用。
 export function resolveDataRoot(input: ResolveDataRootInput): string {
   if (input.override !== null && input.override.length > 0) {
     if (!path.isAbsolute(input.override)) throw new Error(`--poietica-data-root 必须是绝对路径：${input.override}`)

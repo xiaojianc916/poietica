@@ -1,7 +1,7 @@
 /*
- * 窗口位置持久化：restoreBounds 把位置写进 nsh 自己的键值存储，开发宿主不读 dataDir，
- * 那份存储会落在应用 id 目录、脱离统一数据根。这里改用官方的 WindowRef.state().placement
- * 与 Window 的 defaultSize / defaultPosition / defaultMode，位置存在数据根的 window-state.json。
+ * 窗口位置持久化：restoreBounds 把位置写进 nsh 自己的键值存储，窗口位置改用官方的
+ * WindowRef.state().placement 与 Window 的 defaultSize / defaultPosition / defaultMode，
+ * 存在数据根的 window-state.json。
  */
 
 import { mkdir, readFile, writeFile } from 'fs/promises'

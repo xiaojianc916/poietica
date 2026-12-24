@@ -1,10 +1,9 @@
 {
   "name": "Poietica",
-  "id": "com.poietica.Poietica",
+  "id": "Poietica",
   "version": "0.7.3",
   "build": 5,
   "icon": "assets/icon.png",
-  "dataDir": "${homeDir}/AppData/Roaming/Poietica",
   "dependencies": {
     "poietica-native": {
       "path": "ext/poietica-native"
@@ -55,8 +54,8 @@
       "hosts": ["*"]
     },
     "fs": {
-      "read": ["${dataDir}", "${homeDir}/AppData/Roaming/Poietica", "${homeDir}"],
-      "write": ["${dataDir}", "${homeDir}/AppData/Roaming/Poietica"]
+      "read": ["${dataDir}", "${homeDir}"],
+      "write": ["${dataDir}"]
     },
     "process": {
       "execute": ["cmd.exe", "D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica.exe"],

@@ -14,7 +14,7 @@ import { REPO_BASE } from './version'
 
 const ATTEMPTS = 18
 const RETRY_MS = 5_000
-const APP_ID = 'com.poietica.Poietica'
+const APP_ID = 'Poietica'
 const APP_NAME = 'Poietica'
 
 /**

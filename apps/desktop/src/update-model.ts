@@ -1,6 +1,39 @@
-import type { UpdateState } from './update-controller'
+export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'disabled' | 'error'
+
+export type UpdateKind = 'package' | 'app'
+
+export interface UpdateState {
+  readonly phase: UpdatePhase
+  readonly kind: UpdateKind | null
+  readonly version: string | null
+  readonly progress: number | null
+  readonly error: string | null
+  readonly latest: boolean
+  readonly url: string | null
+  readonly canInstall: boolean
+  readonly dismissedVersion: string | null
+}
+
+export const UPDATE_INITIAL_STATE: UpdateState = {
+  phase: 'idle',
+  kind: null,
+  version: null,
+  progress: null,
+  error: null,
+  latest: false,
+  url: null,
+  canInstall: true,
+  dismissedVersion: null,
+}
 
 export type UpdateBannerAction = 'download' | 'later' | 'install' | 'open'
+
+export const UPDATE_ACTION_LABELS: Readonly<Record<UpdateBannerAction, string>> = {
+  download: '下载',
+  later: '稍后',
+  install: '重启并安装',
+  open: '打开下载页',
+}
 
 export interface UpdateBannerNotice {
   readonly version: string
@@ -12,18 +45,19 @@ export interface UpdateBannerNotice {
   readonly persistent?: boolean
 }
 
-export function updateBannerNotice(state: UpdateState, dismissed: string | null): UpdateBannerNotice | null {
+export function updateBannerNotice(state: UpdateState): UpdateBannerNotice | null {
   if (state.latest) return { version: '', text: '已是最新版本', actions: [], tone: 'success' }
   if (state.version === null) return null
   const version = state.version
 
   switch (state.phase) {
     case 'available':
-      if (dismissed === version) return null
+      if (state.dismissedVersion === version) return null
       return {
         version,
         text: `发现新版本 v${version}`,
         actions: state.kind === 'app' && !state.canInstall ? ['open', 'later'] : ['download', 'later'],
+        persistent: true,
       }
     case 'downloading': {
       const percent = state.progress === null ? null : Math.round(state.progress * 100)
