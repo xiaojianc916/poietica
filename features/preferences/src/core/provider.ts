@@ -91,6 +91,7 @@ export function createPreferencesProvider(host: HostCaller): SettingsProvider {
       return FIELDS.map((field): SettingView => {
         const value = readPath(current, field.path)
         const defaultValue = readPath(defaults, field.path)
+        const isDefault = JSON.stringify(value) === JSON.stringify(defaultValue)
         return {
           definition: {
             key: `prefs.${field.path}`,
@@ -104,8 +105,8 @@ export function createPreferencesProvider(host: HostCaller): SettingsProvider {
             restart: false,
           },
           value,
-          source: JSON.stringify(value) === JSON.stringify(defaultValue) ? 'default' : 'global',
-          configured: JSON.stringify(value) !== JSON.stringify(defaultValue),
+          source: isDefault ? 'default' : 'global',
+          configured: !isDefault,
         }
       })
     },

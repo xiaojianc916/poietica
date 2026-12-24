@@ -92,9 +92,6 @@ export function createSettingsService(o: CreateSettingsServiceOptions): Settings
       }
       setLocal(input)
     },
-    describe(context) {
-      return [...definitions.values()].sort((a, b) => a.key.localeCompare(b.key)).map((d) => resolve(d, context))
-    },
     async describeAll(context) {
       const local = [...definitions.values()].sort((a, b) => a.key.localeCompare(b.key)).map((d) => resolve(d, context))
       const external = await Promise.all([...providers.values()].map((provider) => provider.describe(context)))

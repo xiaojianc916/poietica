@@ -1,4 +1,5 @@
 import { themeNow, tokensCss } from '@poietica/feature-intelligent-ui/ui'
+import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/feature-preferences/contract'
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
@@ -11,30 +12,6 @@ import { dpapiCipher } from './secret-cipher'
 import { stdinSlices } from './stdin-slices'
 import { HostStorage, type StorageClearKind } from './storage'
 import { nativeStorageBackend } from './storage-native'
-
-const DEFAULT_PREFS = {
-  theme: 'system',
-  language: 'zh-CN',
-  logLevel: 'info',
-  general: { sendWithModifier: false, confirmBeforeDelete: true, notifyOnCompletion: true },
-  appearance: { density: 'comfortable', reduceMotion: false, messageTimestamps: false },
-  modelPicker: { hiddenModels: [], providerOrder: [] },
-  updates: { autoCheck: true },
-}
-
-const PREF_SECTIONS = ['general', 'appearance', 'modelPicker', 'updates'] as const
-
-type PrefSection = Record<string, unknown>
-
-interface Prefs extends Record<string, unknown> {
-  theme: string
-  language: string
-  logLevel: string
-  general: PrefSection
-  appearance: PrefSection
-  modelPicker: PrefSection
-  updates: PrefSection
-}
 
 export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped'
 
@@ -59,13 +36,7 @@ export class CoreClient {
   readonly #dataRoot: string
   readonly #pending = new Map<number, Pending>()
   readonly #listeners = new Map<string, Set<(params: unknown) => void>>()
-  #prefs: Prefs = {
-    ...DEFAULT_PREFS,
-    general: { ...DEFAULT_PREFS.general },
-    appearance: { ...DEFAULT_PREFS.appearance },
-    modelPicker: { hiddenModels: [], providerOrder: [] },
-    updates: { ...DEFAULT_PREFS.updates },
-  }
+  #prefs: Preferences = Preferences.parse({})
   readonly #uiState = new Map<string, unknown>()
   readonly #keymap: Record<string, string | null> = {}
   readonly #hostFile: string
@@ -73,6 +44,7 @@ export class CoreClient {
   readonly #storage: HostStorage
   #saveTimer: ReturnType<typeof setTimeout> | undefined
   #saveChain: Promise<void> = Promise.resolve()
+  #savedPayload = ''
   #budgetTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
@@ -220,14 +192,15 @@ export class CoreClient {
       case 'prefs.get':
         return this.#prefs
       case 'prefs.update':
-        return this.#updatePrefs(params)
-      case 'theme.set':
-        return this.#setTheme(params)
+        return this.#updatePrefs((recordOf(params, 'patch') ?? {}) as PreferencesPatch)
       case 'uiState.get':
         return { value: this.#uiState.get(String(fieldOf(params, 'key') ?? '')) ?? null }
       case 'uiState.set': {
-        this.#uiState.set(String(fieldOf(params, 'key') ?? ''), fieldOf(params, 'value'))
-        this.#scheduleSave()
+        const key = String(fieldOf(params, 'key') ?? '')
+        if (UiStateKey.safeParse(key).success) {
+          this.#uiState.set(key, fieldOf(params, 'value'))
+          this.#scheduleSave()
+        }
         return {}
       }
       case 'keymap.get':
@@ -260,54 +233,51 @@ export class CoreClient {
     }
   }
 
-  #updatePrefs(params: unknown): unknown {
-    this.#mergePrefs(recordOf(params, 'patch') ?? {})
+  #updatePrefs(patch: PreferencesPatch): Preferences {
+    const parsed = Preferences.safeParse(mergePreferences(this.#prefs, patch))
+    if (!parsed.success) return this.#prefs
+    this.#prefs = parsed.data
     this.#emitLocal('prefs.changed', this.#prefs)
     this.#scheduleSave()
     return this.#prefs
-  }
-
-  #setTheme(params: unknown): unknown {
-    const mode = fieldOf(params, 'mode')
-    if (mode === 'light' || mode === 'dark' || mode === 'system') this.#mergePrefs({ theme: mode })
-    this.#emitLocal('prefs.changed', this.#prefs)
-    const resolved = mode === 'dark' ? 'dark' : 'light'
-    this.#emitLocal('theme.changed', { resolved })
-    this.#scheduleSave()
-    return { resolved }
-  }
-
-  #mergePrefs(patch: Record<string, unknown>): void {
-    const next = { ...this.#prefs, ...patch }
-    for (const key of PREF_SECTIONS) {
-      const section = patch[key]
-      if (section !== null && typeof section === 'object') {
-        next[key] = { ...this.#prefs[key], ...(section as Record<string, unknown>) }
-      }
-    }
-    this.#prefs = next
   }
 
   async #loadHostState(): Promise<void> {
     try {
       const text = await readFile(this.#hostFile, 'utf8')
       const parsed: unknown = JSON.parse(text)
-      if (parsed !== null && typeof parsed === 'object') this.#applyHostState(parsed)
+      if (parsed !== null && typeof parsed === 'object') {
+        this.#applyHostState(parsed)
+        this.#savedPayload = serializeHostState(this.#hostState())
+      }
     } catch {}
   }
 
   #applyHostState(parsed: object): void {
-    const prefs = Reflect.get(parsed, 'prefs')
-    if (prefs !== null && typeof prefs === 'object') this.#updatePrefs({ patch: prefs })
+    const prefs = Preferences.safeParse(Reflect.get(parsed, 'prefs'))
+    if (prefs.success) {
+      this.#prefs = prefs.data
+      this.#emitLocal('prefs.changed', this.#prefs)
+    }
     const uiState = Reflect.get(parsed, 'uiState')
     if (uiState !== null && typeof uiState === 'object') {
-      for (const [key, value] of Object.entries(uiState)) this.#uiState.set(key, value)
+      for (const [key, value] of Object.entries(uiState)) {
+        if (UiStateKey.safeParse(key).success) this.#uiState.set(key, value)
+      }
     }
     const keymap = Reflect.get(parsed, 'keymap')
     if (keymap !== null && typeof keymap === 'object') {
       for (const [key, value] of Object.entries(keymap)) {
         this.#keymap[key] = typeof value === 'string' ? value : null
       }
+    }
+  }
+
+  #hostState(): HostState {
+    return {
+      prefs: this.#prefs,
+      uiState: Object.fromEntries(this.#uiState),
+      keymap: this.#keymap,
     }
   }
 
@@ -318,15 +288,13 @@ export class CoreClient {
 
   #saveHostState(): Promise<void> {
     const run = async (): Promise<void> => {
-      const payload = {
-        prefs: this.#prefs,
-        uiState: Object.fromEntries(this.#uiState),
-        keymap: this.#keymap,
-      }
+      const text = serializeHostState(this.#hostState())
+      if (text === this.#savedPayload) return
       try {
         const temp = `${this.#hostFile}.tmp`
-        await writeFile(temp, JSON.stringify(payload, null, 2))
+        await writeFile(temp, text)
         await rename(temp, this.#hostFile)
+        this.#savedPayload = text
       } catch (error) {
         this.#log.warn('host state save failed', { error: String(error) })
       }
@@ -447,15 +415,8 @@ export class CoreClient {
       }
       case 'prefs.get':
         return this.#prefs
-      case 'prefs.update': {
-        this.#mergePrefs((value?.patch ?? {}) as Record<string, unknown>)
-        return this.#prefs
-      }
-      case 'uiState.get':
-        return { value: this.#uiState.get(String(value?.key ?? '')) ?? null }
-      case 'uiState.set':
-        this.#uiState.set(String(value?.key ?? ''), value?.value)
-        return {}
+      case 'prefs.update':
+        return this.#updatePrefs((value?.patch ?? {}) as PreferencesPatch)
       case 'intelligentUi.look':
         return { css: tokensCss(), theme: themeNow() }
       default:
@@ -509,6 +470,28 @@ function fieldOf(value: unknown, key: string): unknown {
 function storageClearKindOf(value: unknown): StorageClearKind {
   if (value === 'cache' || value === 'logs' || value === 'browser') return value
   throw new Error(`unknown storage target: ${String(value)}`)
+}
+
+interface HostState {
+  readonly prefs: Preferences
+  readonly uiState: Record<string, unknown>
+  readonly keymap: Record<string, string | null>
+}
+
+function serializeHostState(state: HostState): string {
+  return JSON.stringify(state, null, 2)
+}
+
+function mergePreferences(current: Preferences, patch: PreferencesPatch): Preferences {
+  return {
+    theme: patch.theme ?? current.theme,
+    language: patch.language ?? current.language,
+    logLevel: patch.logLevel ?? current.logLevel,
+    general: { ...current.general, ...(patch.general ?? {}) },
+    appearance: { ...current.appearance, ...(patch.appearance ?? {}) },
+    modelPicker: { ...current.modelPicker, ...(patch.modelPicker ?? {}) },
+    updates: { ...current.updates, ...(patch.updates ?? {}) },
+  }
 }
 
 const BUDGET_DELAY_MS = 60_000

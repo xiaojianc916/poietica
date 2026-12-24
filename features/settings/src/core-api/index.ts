@@ -21,7 +21,6 @@ export interface SettingsService {
   get(key: string, context?: SettingContext): SettingView
   set(input: SettingWrite): void
   write(input: SettingWrite): Promise<void>
-  describe(context?: SettingContext): readonly SettingView[]
   describeAll(context?: SettingContext): Promise<readonly SettingView[]>
 }
 

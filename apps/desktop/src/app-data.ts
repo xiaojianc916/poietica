@@ -306,10 +306,6 @@ export class AppData {
         const overrides = (params as { overrides?: Record<string, string | null> }).overrides
         if (overrides !== undefined) this.keymap.set(overrides)
       }),
-      this.core.on('theme.changed', (params) => {
-        const theme = (params as { resolved?: 'light' | 'dark' }).resolved
-        if (theme !== undefined) setColorScheme(theme)
-      }),
       this.core.on('agentSettings.changed', () => void this.agentSettings()?.loadCatalog()),
     )
     await this.core.start()

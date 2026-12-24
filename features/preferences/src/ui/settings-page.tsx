@@ -8,7 +8,7 @@ import {
   ToggleRow,
 } from '@poietica/design-system'
 import { type JSX, keymap, Text } from 'nsh'
-import type { Preferences, PreferencesPatch } from '../contract/entities'
+import { Preferences, type PreferencesPatch } from '../contract/entities'
 
 export interface GeneralSettingsPagesProps {
   readonly preferences: Preferences
@@ -39,13 +39,6 @@ const DENSITIES = [
   { value: 'comfortable', label: '宽松' },
   { value: 'compact', label: '紧凑' },
 ] as const
-
-const DEFAULT_PREFERENCES: PreferencesPatch = {
-  theme: 'system',
-  language: 'zh-CN',
-  general: { sendWithModifier: false, confirmBeforeDelete: true, notifyOnCompletion: true },
-  appearance: { density: 'comfortable', reduceMotion: false, messageTimestamps: false },
-}
 
 function modelOptions(props: GeneralSettingsPagesProps) {
   return props.models
@@ -108,7 +101,7 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
 
         <SettingsGroup title="重置">
           <SettingsRow label="恢复默认设置" description="把全部设置项还原为初始值">
-            <Button variant="soft" size="xs" onPress={() => props.onUpdate(DEFAULT_PREFERENCES)}>
+            <Button variant="soft" size="xs" onPress={() => props.onUpdate(Preferences.parse({}))}>
               <Text>恢复默认</Text>
             </Button>
           </SettingsRow>

@@ -11,7 +11,7 @@ const host = { owner: 'host' } as const
 
 export const preferencesContract = defineContract({
   id: 'preferences',
-  namespaces: ['prefs', 'uiState', 'theme', 'keymap'],
+  namespaces: ['prefs', 'uiState', 'keymap'],
   methods: [
     defineMethod({ name: 'prefs.get', ...host, params: empty, result: Preferences, description: '读取当前偏好' }),
     defineMethod({
@@ -33,14 +33,7 @@ export const preferencesContract = defineContract({
       ...host,
       params: z.object({ key: UiStateKey, value: z.unknown() }),
       result: empty,
-      description: '写入界面记忆（去抖 500ms 落盘）',
-    }),
-    defineMethod({
-      name: 'theme.set',
-      ...host,
-      params: z.object({ mode: z.enum(['system', 'light', 'dark']) }),
-      result: z.object({ resolved: z.enum(['light', 'dark']) }),
-      description: '切换主题（等价于 prefs.update({theme})）',
+      description: '写入界面记忆（去抖 300ms 落盘）',
     }),
     defineMethod({
       name: 'keymap.get',
@@ -66,12 +59,6 @@ export const preferencesContract = defineContract({
   ],
   notifications: [
     defineNotification({ name: 'prefs.changed', owner: 'host', params: Preferences, description: '偏好变化' }),
-    defineNotification({
-      name: 'theme.changed',
-      owner: 'host',
-      params: z.object({ resolved: z.enum(['light', 'dark']) }),
-      description: '实际生效的深浅色变化',
-    }),
     defineNotification({
       name: 'keymap.changed',
       owner: 'host',

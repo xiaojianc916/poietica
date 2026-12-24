@@ -1,5 +1,5 @@
 {
-  "version": 100,
+  "version": 101,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -16278,46 +16278,6 @@
       }
     },
     {
-      "name": "theme.set",
-      "owner": "host",
-      "timeoutMs": 30000,
-      "description": "切换主题（等价于 prefs.update({theme})）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "mode": {
-            "type": "string",
-            "enum": [
-              "system",
-              "light",
-              "dark"
-            ]
-          }
-        },
-        "required": [
-          "mode"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "resolved": {
-            "type": "string",
-            "enum": [
-              "light",
-              "dark"
-            ]
-          }
-        },
-        "required": [
-          "resolved"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
       "name": "threads.close",
       "owner": "core",
       "timeoutMs": 30000,
@@ -28359,12 +28319,9 @@
           "key": {
             "type": "string",
             "enum": [
-              "layout",
-              "navigation",
-              "sidebar.collapsedSections",
               "conversation.drafts",
+              "conversation.draftAttachments",
               "conversation.permissionPosture",
-              "review.lastBase",
               "mascot.autoTour",
               "mascot.followPointer"
             ]
@@ -28390,7 +28347,7 @@
       "name": "uiState.set",
       "owner": "host",
       "timeoutMs": 30000,
-      "description": "写入界面记忆（去抖 500ms 落盘）",
+      "description": "写入界面记忆（去抖 300ms 落盘）",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28398,12 +28355,9 @@
           "key": {
             "type": "string",
             "enum": [
-              "layout",
-              "navigation",
-              "sidebar.collapsedSections",
               "conversation.drafts",
+              "conversation.draftAttachments",
               "conversation.permissionPosture",
-              "review.lastBase",
               "mascot.autoTour",
               "mascot.followPointer"
             ]
@@ -31629,28 +31583,6 @@
           "offset",
           "epoch",
           "seq"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "theme.changed",
-      "owner": "host",
-      "description": "实际生效的深浅色变化",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "resolved": {
-            "type": "string",
-            "enum": [
-              "light",
-              "dark"
-            ]
-          }
-        },
-        "required": [
-          "resolved"
         ],
         "additionalProperties": false
       }
@@ -38609,14 +38541,6 @@
     {
       "code": "policy.invalid_context",
       "message": "策略上下文无效"
-    },
-    {
-      "code": "preferences.keymap_unknown_command",
-      "message": "未知的命令"
-    },
-    {
-      "code": "preferences.write_failed",
-      "message": "偏好写入失败"
     },
     {
       "code": "python.checksum_mismatch",
