@@ -1,31 +1,15 @@
+import { type StorageEntry, type StorageEntryId, StorageUsage } from '@poietica/feature-platform/contract'
+import { localLogDate, logDateOfName } from '@poietica/logging/log-date'
+import { type DataLayout, dataLayout } from '@poietica/runtime-layout/data-layout'
 import { CHROMIUM_CODE_CACHE_BYTES, CHROMIUM_HTTP_CACHE_BYTES } from '@poietica/runtime-layout/storage-budget'
 import { mkdir, readdir, readFile, rename, writeFile } from 'fs/promises'
 import path from 'path'
 import type { Logger } from './log'
 
-export type StorageEntryId =
-  | 'conversations'
-  | 'database'
-  | 'attachments'
-  | 'checkpoints'
-  | 'omp-other'
-  | 'tools'
-  | 'logs'
-  | 'kernel-cache'
-  | 'browser-data'
-  | 'kernel-state'
-
 export type StorageClearKind = 'cache' | 'logs' | 'browser'
 
-export interface StorageEntryView {
-  readonly id: StorageEntryId
-  readonly label: string
-  readonly bytes: number
-  readonly cleanable: 'none' | 'safe' | 'confirm'
-}
-
 export interface StorageUsageView {
-  readonly entries: readonly StorageEntryView[]
+  readonly entries: readonly StorageEntry[]
   readonly measuredAt: number | null
 }
 
@@ -65,34 +49,7 @@ export const STORAGE_LABELS: Readonly<Record<StorageEntryId, string>> = Object.f
   logs: '日志',
   'kernel-cache': '浏览器缓存',
   'browser-data': '浏览器数据',
-  'kernel-state': '浏览器数据',
 })
-
-export const STORAGE_CLEANABLE: Readonly<Record<StorageEntryId, 'none' | 'safe' | 'confirm'>> = Object.freeze({
-  conversations: 'none',
-  database: 'none',
-  attachments: 'none',
-  checkpoints: 'none',
-  'omp-other': 'none',
-  tools: 'none',
-  logs: 'safe',
-  'kernel-cache': 'safe',
-  'browser-data': 'confirm',
-  'kernel-state': 'none',
-})
-
-export const STORAGE_ORDER: readonly StorageEntryId[] = [
-  'conversations',
-  'database',
-  'attachments',
-  'checkpoints',
-  'omp-other',
-  'tools',
-  'logs',
-  'kernel-cache',
-  'browser-data',
-  'kernel-state',
-]
 
 const DEFAULT_MAX_FILES = 200_000
 const HTTP_OVERSHOOT = 1.25
@@ -113,55 +70,30 @@ const WEBVIEW_BROWSER_DATA_NAMES = [
   'Cookies-journal',
 ] as const
 
-interface StorageLayout {
-  readonly root: string
-  readonly coreDir: string
-  readonly attachmentsDir: string
-  readonly checkpointsDir: string
-  readonly ompRoot: string
-  readonly ompAgentDir: string
-  readonly ompBlobsDir: string
-  readonly nativeHomeDir: string
-  readonly toolsDir: string
-  readonly logsDir: string
-  readonly usageFile: string
-}
-
-function storageLayout(root: string): StorageLayout {
-  const resolved = path.resolve(root)
-  const ompRoot = path.join(resolved, 'omp')
-  const ompAgentDir = path.join(ompRoot, 'agent')
-  return {
-    root: resolved,
-    coreDir: path.join(resolved, 'core'),
-    attachmentsDir: path.join(resolved, 'attachments'),
-    checkpointsDir: path.join(resolved, 'checkpoints'),
-    ompRoot,
-    ompAgentDir,
-    ompBlobsDir: path.join(ompAgentDir, 'blobs'),
-    nativeHomeDir: path.join(resolved, 'native-home'),
-    toolsDir: path.join(resolved, 'tools'),
-    logsDir: path.join(resolved, 'logs'),
-    usageFile: path.join(resolved, 'storage-usage.json'),
-  }
+interface ScanGroup extends StorageScanJob {
+  readonly id: StorageEntryId
 }
 
 function ebWebViewDir(webviewDir: string): string {
   return path.join(webviewDir, WEBVIEW_ROOT)
 }
 
-function webviewCachePaths(webviewDir: string): string[] {
-  const profile = path.join(ebWebViewDir(webviewDir), webviewDefault)
-  return WEBVIEW_CACHE_NAMES.map((name) => path.join(profile, name))
+function webviewProfile(webviewDir: string): string {
+  return path.join(ebWebViewDir(webviewDir), webviewDefault)
+}
+
+function webviewCachePaths(webviewDir: string): readonly [string, string] {
+  const profile = webviewProfile(webviewDir)
+  return [path.join(profile, WEBVIEW_CACHE_NAMES[0]), path.join(profile, WEBVIEW_CACHE_NAMES[1])]
 }
 
 function webviewBrowserDataPaths(webviewDir: string): string[] {
-  const profile = path.join(ebWebViewDir(webviewDir), webviewDefault)
+  const profile = webviewProfile(webviewDir)
   return WEBVIEW_BROWSER_DATA_NAMES.map((name) => path.join(profile, name))
 }
 
 export class HostStorage {
-  readonly #layout: StorageLayout
+  readonly #layout: DataLayout
   readonly #webviewDir: string | null
   readonly #log: Logger
   readonly #backend: StorageBackend
@@ -172,7 +104,7 @@ export class HostStorage {
   #scanning: Promise<StorageUsageView> | null = null
 
   constructor(options: HostStorageOptions) {
-    this.#layout = storageLayout(options.dataRoot)
+    this.#layout = dataLayout(options.dataRoot)
     this.#webviewDir = options.webviewDir
     this.#log = options.log
     this.#backend = options.backend
@@ -184,13 +116,15 @@ export class HostStorage {
     }
   }
 
-  report(options?: { readonly refresh?: boolean }): Promise<StorageUsageView> {
+  async report(options?: { readonly refresh?: boolean }): Promise<StorageUsageView> {
     if (options?.refresh === true) return this.#fresh()
     this.#usageLoaded ??= this.#loadCached()
-    return this.#usageLoaded.then((cached) => (cached === null || cached.measuredAt === null ? this.#fresh() : cached))
+    const cached = await this.#usageLoaded
+    if (cached === null || cached.measuredAt === null) return this.#fresh()
+    return cached
   }
 
-  async clear(kind: StorageClearKind): Promise<{ freedBytes: number }> {
+  async clear(kind: StorageClearKind): Promise<Record<string, never>> {
     if (kind === 'cache') return this.#clearCache()
     if (kind === 'logs') return this.#clearLogs()
     return this.#clearBrowserData()
@@ -203,7 +137,7 @@ export class HostStorage {
 
   #fresh(): Promise<StorageUsageView> {
     const scanned = this.#refreshCache()
-    this.#usageLoaded = scanned
+    this.#usageLoaded = scanned.catch(() => null)
     return scanned
   }
 
@@ -216,40 +150,32 @@ export class HostStorage {
     return this.#scanning
   }
 
-  #measureRequests(): readonly { readonly paths: readonly string[]; readonly skip: readonly string[] }[] {
+  #scanGroups(): readonly ScanGroup[] {
     const layout = this.#layout
     const cachePaths = this.#webviewDir === null ? [] : webviewCachePaths(this.#webviewDir)
     const browserPaths = this.#webviewDir === null ? [] : [ebWebViewDir(this.#webviewDir)]
+    const sessionsDir = path.join(layout.ompAgentDir, 'sessions')
     return [
-      { paths: [path.join(layout.ompAgentDir, 'sessions'), layout.ompBlobsDir], skip: [] },
-      { paths: [layout.coreDir], skip: [] },
-      { paths: [layout.attachmentsDir], skip: [] },
-      { paths: [layout.checkpointsDir], skip: [] },
-      {
-        paths: [layout.ompRoot],
-        skip: [path.join(layout.ompAgentDir, 'sessions'), layout.ompBlobsDir],
-      },
-      { paths: [layout.toolsDir, layout.nativeHomeDir], skip: [] },
-      { paths: [layout.logsDir], skip: [] },
-      { paths: cachePaths, skip: [] },
-      { paths: browserPaths, skip: cachePaths },
-      { paths: [], skip: [] },
+      { id: 'conversations', paths: [sessionsDir, layout.ompBlobsDir], skip: [] },
+      { id: 'database', paths: [layout.coreDir], skip: [] },
+      { id: 'attachments', paths: [layout.attachmentsDir], skip: [] },
+      { id: 'checkpoints', paths: [layout.checkpointsDir], skip: [] },
+      { id: 'omp-other', paths: [layout.ompRoot], skip: [sessionsDir, layout.ompBlobsDir] },
+      { id: 'tools', paths: [layout.toolsDir, layout.nativeHomeDir], skip: [] },
+      { id: 'logs', paths: [layout.logsDir], skip: [] },
+      { id: 'kernel-cache', paths: cachePaths, skip: [] },
+      { id: 'browser-data', paths: browserPaths, skip: cachePaths },
     ]
   }
 
-  async #measure(request: StorageScanJob): Promise<number> {
-    const [bytes] = await this.#backend.measure([request], this.#maxFiles)
-    return bytes ?? 0
-  }
-
   async #scanAndCache(): Promise<StorageUsageView> {
-    const measured = await this.#backend.measure(this.#measureRequests(), this.#maxFiles)
+    const groups = this.#scanGroups()
+    const measured = await this.#backend.measure(groups, this.#maxFiles)
     const usage: StorageUsageView = {
-      entries: STORAGE_ORDER.map((id, index) => ({
-        id,
-        label: STORAGE_LABELS[id],
+      entries: groups.map((group, index) => ({
+        id: group.id,
+        label: STORAGE_LABELS[group.id],
         bytes: Math.max(0, Math.floor(measured[index] ?? 0)),
-        cleanable: STORAGE_CLEANABLE[id],
       })),
       measuredAt: this.#now(),
     }
@@ -260,7 +186,7 @@ export class HostStorage {
   async #loadCached(): Promise<StorageUsageView | null> {
     let text: string
     try {
-      text = await readFile(this.#layout.usageFile, 'utf8')
+      text = await readFile(this.#layout.storageUsageFile, 'utf8')
     } catch {
       return null
     }
@@ -271,20 +197,20 @@ export class HostStorage {
       this.#log.warn('storage usage cache is not JSON', { error: String(error) })
       return null
     }
-    const usage = parseUsage(parsed)
-    if (usage === null) {
+    const result = StorageUsage.safeParse(parsed)
+    if (!result.success) {
       this.#log.warn('storage usage cache has an invalid shape')
       return null
     }
-    return usage
+    return { entries: result.data.entries, measuredAt: result.data.measuredAt ?? null }
   }
 
   async #saveCached(usage: StorageUsageView): Promise<void> {
-    const temp = `${this.#layout.usageFile}.tmp`
+    const temp = `${this.#layout.storageUsageFile}.tmp`
     try {
       await mkdir(this.#layout.root, { recursive: true })
       await writeFile(temp, JSON.stringify(usage, null, 2))
-      await rename(temp, this.#layout.usageFile)
+      await rename(temp, this.#layout.storageUsageFile)
     } catch (error) {
       this.#log.warn('storage usage cache save failed', { error: String(error) })
     }
@@ -292,35 +218,33 @@ export class HostStorage {
 
   async enforceBudgets(): Promise<readonly string[]> {
     if (this.#webviewDir === null) return []
-    const profile = path.join(ebWebViewDir(this.#webviewDir), webviewDefault)
+    const [http, code] = webviewCachePaths(this.#webviewDir)
+    const [httpBytes = 0, codeBytes = 0] = await this.#backend.measure(
+      [
+        { paths: [http], skip: [] },
+        { paths: [code], skip: [] },
+      ],
+      this.#maxFiles,
+    )
     const trimmed: string[] = []
-    const http = path.join(profile, WEBVIEW_CACHE_NAMES[0])
-    if ((await this.#measure({ paths: [http], skip: [] })) > this.#budget.httpCacheBytes * HTTP_OVERSHOOT) {
+    if (httpBytes > this.#budget.httpCacheBytes * HTTP_OVERSHOOT) {
       await this.#backend.removeTrees([http])
       trimmed.push('webview:http')
     }
-    const code = path.join(profile, WEBVIEW_CACHE_NAMES[1])
-    if ((await this.#measure({ paths: [code], skip: [] })) > this.#budget.codeCacheBytes) {
+    if (codeBytes > this.#budget.codeCacheBytes) {
       await this.#backend.removeTrees([code])
       trimmed.push('webview:code')
     }
     return trimmed
   }
 
-  async #clearCache(): Promise<{ freedBytes: number }> {
-    if (this.#webviewDir === null) return { freedBytes: 0 }
-    const paths = webviewCachePaths(this.#webviewDir)
-    const request = { paths, skip: [] }
-    const before = await this.#measure(request)
-    await this.#backend.removeTrees(paths)
-    const after = await this.#measure(request)
-    return { freedBytes: Math.max(0, before - after) }
+  async #clearCache(): Promise<Record<string, never>> {
+    if (this.#webviewDir !== null) await this.#backend.removeTrees(webviewCachePaths(this.#webviewDir))
+    return {}
   }
 
-  async #clearLogs(): Promise<{ freedBytes: number }> {
+  async #clearLogs(): Promise<Record<string, never>> {
     const logsDir = this.#layout.logsDir
-    const request = { paths: [logsDir], skip: [] }
-    const before = await this.#measure(request)
     const today = localLogDate(new Date(this.#now()))
     let names: string[] = []
     try {
@@ -329,77 +253,19 @@ export class HostStorage {
       names = []
     }
     const doomed = names
-      .filter((name) => isDailyLogFile(name) && !name.endsWith(`-${today}.jsonl`))
+      .filter((name) => {
+        const date = logDateOfName(name)
+        return date !== undefined && date !== today
+      })
       .map((name) => path.join(logsDir, name))
     if (doomed.length > 0) await this.#backend.removeTrees(doomed)
-    const after = await this.#measure(request)
-    return { freedBytes: Math.max(0, before - after) }
+    return {}
   }
 
-  async #clearBrowserData(): Promise<{ freedBytes: number }> {
-    if (this.#webviewDir === null) return { freedBytes: 0 }
-    const cachePaths = webviewCachePaths(this.#webviewDir)
-    const request = { paths: [ebWebViewDir(this.#webviewDir)], skip: cachePaths }
-    const before = await this.#measure(request)
-    await this.#backend.removeTrees(webviewBrowserDataPaths(this.#webviewDir))
-    const after = await this.#measure(request)
-    return { freedBytes: Math.max(0, before - after) }
+  async #clearBrowserData(): Promise<Record<string, never>> {
+    if (this.#webviewDir !== null) {
+      await this.#backend.removeTrees(webviewBrowserDataPaths(this.#webviewDir))
+    }
+    return {}
   }
-}
-
-function parseUsage(value: unknown): StorageUsageView | null {
-  if (value === null || typeof value !== 'object') return null
-  const record = value as Record<string, unknown>
-  const measuredAt = parseMeasuredAt(record.measuredAt)
-  if (measuredAt === undefined) return null
-  const rawEntries = record.entries
-  if (!Array.isArray(rawEntries)) return null
-  const entries: StorageEntryView[] = []
-  for (const raw of rawEntries) {
-    const entry = parseEntry(raw)
-    if (entry === null) return null
-    entries.push(entry)
-  }
-  return { entries, measuredAt }
-}
-
-function parseMeasuredAt(value: unknown): number | null | undefined {
-  if (value === null || value === undefined) return null
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  return undefined
-}
-
-function parseEntry(raw: unknown): StorageEntryView | null {
-  if (raw === null || typeof raw !== 'object') return null
-  const entry = raw as Record<string, unknown>
-  const id = entry.id
-  if (typeof id !== 'string' || !isStorageEntryId(id)) return null
-  const label = entry.label
-  if (typeof label !== 'string') return null
-  const bytes = entry.bytes
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return null
-  const cleanable = entry.cleanable
-  if (cleanable !== 'none' && cleanable !== 'safe' && cleanable !== 'confirm') return null
-  return { id, label, bytes: Math.floor(bytes), cleanable }
-}
-
-function isStorageEntryId(value: string): value is StorageEntryId {
-  return (STORAGE_ORDER as readonly string[]).includes(value)
-}
-
-function localLogDate(date: Date): string {
-  const year = date.getFullYear().toString().padStart(4, '0')
-  const month = (date.getMonth() + 1).toString().padStart(2, '0')
-  const day = date.getDate().toString().padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-const DAILY_LOG = /-(\d{4})-(\d{2})-(\d{2})\.jsonl$/
-
-function isDailyLogFile(name: string): boolean {
-  const match = DAILY_LOG.exec(name)
-  if (match === null) return false
-  const [, year, month, day] = match
-  const parsed = new Date(Number(year), Number(month) - 1, Number(day))
-  return localLogDate(parsed) === `${String(year)}-${String(month)}-${String(day)}`
 }

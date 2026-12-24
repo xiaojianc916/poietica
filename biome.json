@@ -289,7 +289,8 @@
         "apps/desktop/src/host/platform.ts",
         "apps/desktop/src/host/storage.ts",
         "apps/desktop/src/host/window-state.ts",
-        "features/secrets/src/vault/index.ts"
+        "features/secrets/src/vault/index.ts",
+        "packages/runtime-layout/src/data-layout.ts"
       ],
       "linter": {
         "rules": {

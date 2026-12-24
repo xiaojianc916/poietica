@@ -125,7 +125,7 @@
 
 - 窗口标题栏与窗口控制改用 `nsh/base` 的 `TitleBar` 与系统窗口按钮（标题栏高 36，`titleBar.style: hidden`，不设 `frame: none`），Win11 最大化按钮的 snap 悬停面板随系统按钮恢复（E-01 关闭）；CJK 600/700 合成加粗，用户已接受（E-03）。
 - 未识别工具抽屉退成 JSON 展示；`DiffView` 高度按首尾公共行估算；行内文件引用保持代码字形（E-05 / E-06 / E-07）。
-- 存储页的内置浏览器（WebView2）缓存与站点数据按 profile 目录量删：nsh 未暴露 WebView2 会话级 `clearCache` / `clearStorageData`，运行中的 WebView2 可能占住部分文件，清理按实际释放字节回报；缓存预算强制已迁移（Host 启动 60 秒后检查 `Cache` 与 `Code Cache`，超出则清对应目录）。
+- 存储页的内置浏览器（WebView2）缓存与站点数据按 profile 目录量删：nsh 未暴露 WebView2 会话级 `clearCache` / `clearStorageData`，运行中的 WebView2 可能占住部分文件；清理后由存储页重新测量占用。缓存预算强制已迁移（Host 启动 60 秒后检查 `Cache` 与 `Code Cache`，超出则清对应目录）。
 - 旧轮回复操作支持悬停与键盘焦点显隐（`onFocusIn` / `onFocusOut`）；异常停止（aborted / error）默认收起过程，按用户验收要求偏离原版始终摊开的行为。
 - 附件预览边界（2026-12-15）：pending / started 气泡图片的 `previewData` 不落盘（重启后草稿缩略图靠 sha256 重建，发送中的 SubmissionJSON 不再携带 previewData）；本地预览读取上限 1.5 MB。
 - 复制为图片走 GDI `PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT)`；失败时依次回退 `PrintWindow(0)` 与桌面 DC `BitBlt`，回退路径在窗口被遮挡时会截到遮挡内容。产出 PNG 使用 stored deflate，体积大于常规压缩 PNG。
@@ -159,6 +159,7 @@
 - **定时任务对齐 ZCode 调度模型**（2026-11-22）：schema v2 / v3 增加原子认领与僵尸回收、`<automationId>:<scheduledFor>` 幂等运行键、失败退避、`max_runs` / `end_at`，`schedule_rule` 为唯一调度事实、cron 仅作兼容展示；调度器留在 Core；一次性任务错过即终态；`runNow` 直接派发；保留每任务 `catchUp` 选项；列表与编辑器显示 `lastError` / `retryAt`。
 - **定时任务的提交来源**（2026-11-19）：`SubmissionView.origin` / `conversation_submissions.origin` 区分 `user` 与 `automation`；automation 提交不画用户气泡、不进取回文字、不参与首句自动起名；界面用居中系统条显示任务指令原文；线程名取任务名；提交错误码文案收在 `product-model` 的 `submissionErrorText`。
 - **存储账目**（2026-12-03）：存储页「Agent 数据」不计 `native-home`（omp 原生模块归入内置工具，是随版本变化的常数）；浏览器缓存回收覆盖 `run/daemons/.../omp.browser.*.profile` 与 `browser-profiles/<浏览器名>-<hash>` 两类 profile；Journal 压缩只改写载荷不删行；`models.db` 的三代策略保持不变。
+- **存储占用契约与宿主实现**（2026-12-24）：删除恒为 0 的 `kernel-state` 槽位与无消费者的 `cleanable` 字段，`storage.clear` 只返回空对象、不再回传 `freedBytes`（取消清理前后两次子树扫描，由页面清理后重测一次）；Host 存储改用 `DataLayout` 与契约 schema，缓存预算合并为一次原生测量，NativeStorage 每个文件只打开一次句柄同时取大小与硬链接身份；`PROTOCOL_VERSION` 升到 100。
 - **Runtime worker 分派**（2026-11-17）：`runtime-entry` 必须先调用 `dispatchChildMode` 再进入 runtime 主模式，否则 omp 的 eval worker 子进程会落进 runtime 模式并以 `badArguments` 退出，`computer` 工具不可用。
 - **omp 升级记录**：18.16.0 → 19.1.0、19.1.0 → 19.1.1 与 19.1.1 → 19.8.6 的变更报告归档在 `docs/omp-upgrades/`；升级按 ADR-013 执行。
 - **omp 19.8.6 适配**：pi-tui 重写后主题单例换成 `currentTheme` 信号与 coding-agent 主题服务（`ensureTheme` / `initTheme`），扩展 UI 上下文改实现 `ExtensionTheme`（自建 `bold`/`italic` 等门面）、`ExtensionUiFactory`、`ExtensionCustomFactory`，删去 `setEditorComponent`/`getEditorComponent`；`secrets.enabled` 由布尔改为 `auto` / `on` / `off` 枚举，设置目录在枚举缺 `ui.options` 时从 `values` 派生选项；`deobfuscateSessionContext` 被上游移除，会话历史改在 `engine-omp` 内对助手内容与分支/压缩摘要反混淆；插件 installer 独立函数移除（归 `PluginManager`）；discovery 外来 provider 移除 `cline`、`cursor`、`gemini`、`github`、`vscode`、`windsurf`；Windows 原生模块只剩单个 `pi_natives.win32-x64.node`（无 baseline/modern 两份），Core 构建、发布复制、`verify-dist` 清单与测试同步更名；`omp-upgrade-pull` 修正为读写 `workspaces.catalog`。

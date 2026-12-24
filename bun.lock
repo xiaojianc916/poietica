@@ -100,6 +100,7 @@
         "@poietica/feature-usage": "workspace:*",
         "@poietica/feature-workspaces": "workspace:*",
         "@poietica/foundation": "workspace:*",
+        "@poietica/logging": "workspace:*",
         "@poietica/runtime-layout": "workspace:*",
         "@poietica/workbench": "workspace:*",
       },

@@ -138,7 +138,6 @@ const EXPECTED_TOTALS: Record<string, number> = {
   logs: 4 * K,
   'kernel-cache': 6 * K,
   'browser-data': 7 * K,
-  'kernel-state': 0,
 }
 
 describe('host storage', () => {
@@ -157,7 +156,6 @@ describe('host storage', () => {
         '内置工具',
         '日志',
         '浏览器缓存',
-        '浏览器数据',
         '浏览器数据',
       ])
       const cache = await readFile(path.join(tree.root, 'storage-usage.json'), 'utf8')
@@ -178,18 +176,15 @@ describe('host storage', () => {
     try {
       await tree.storage.report()
 
-      const logs = await tree.storage.clear('logs')
-      expect(logs.freedBytes).toBe(2 * K)
+      expect(await tree.storage.clear('logs')).toEqual({})
       const logNames = await readdir(path.join(tree.root, 'logs'))
       expect(logNames.sort()).toEqual([KEEP_FILE, TODAY_LOG].sort())
 
-      const cache = await tree.storage.clear('cache')
-      expect(cache.freedBytes).toBe(6 * K)
+      expect(await tree.storage.clear('cache')).toEqual({})
       await expect(stat(path.join(tree.webview, 'EBWebView/Default/Cache'))).rejects.toThrow()
       await expect(stat(path.join(tree.webview, 'EBWebView/Default/GPUCache'))).resolves.toBeTruthy()
 
-      const browser = await tree.storage.clear('browser')
-      expect(browser.freedBytes).toBe(5 * K)
+      expect(await tree.storage.clear('browser')).toEqual({})
       await expect(stat(path.join(tree.webview, 'EBWebView/Default/Network'))).rejects.toThrow()
       await expect(stat(path.join(tree.webview, 'EBWebView/Default/Local Storage'))).rejects.toThrow()
       await expect(stat(path.join(tree.webview, 'EBWebView/Default/other.bin'))).resolves.toBeTruthy()

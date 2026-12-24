@@ -11,6 +11,7 @@ import {
   Animated,
   Canvas,
   type CanvasRenderingContext2D,
+  computed,
   createAnimatedValue,
   Easing,
   effect,
@@ -20,31 +21,19 @@ import {
   token,
   View,
 } from 'nsh'
-
-export interface StorageEntryView {
-  readonly id: string
-  readonly label: string
-  readonly bytes: number
-  readonly cleanable: 'none' | 'safe' | 'confirm'
-}
-
-export interface StorageUsageView {
-  readonly entries: readonly StorageEntryView[]
-  readonly measuredAt?: number | null
-}
+import type { StorageEntryId, StorageUsage } from '../contract'
 
 export interface StorageCore {
   request<T>(method: string, params?: unknown): Promise<T>
 }
 
-const SERIES_BY_ID: Readonly<Record<string, number>> = {
+const SERIES_BY_ID: Readonly<Record<StorageEntryId, number>> = {
   conversations: 0,
   database: 1,
   'omp-other': 1,
   attachments: 2,
   checkpoints: 0,
   'browser-data': 3,
-  'kernel-state': 3,
   logs: 4,
   'kernel-cache': 5,
   tools: -1,
@@ -58,11 +47,12 @@ const SHARE_FLOOR = 0.1
 const DRAW_STEP_MS = 90
 
 export class StorageSession {
-  readonly usage = signal<StorageUsageView | null>(null)
+  readonly usage = signal<StorageUsage | null>(null)
   readonly busy = signal(false)
-  readonly failure = signal<{ readonly where: 'read' | 'clear'; readonly text: string } | null>(null)
+  readonly failure = signal<{ readonly where: 'read' | 'clear' | 'open'; readonly text: string } | null>(null)
   readonly #core: StorageCore
   #closed = false
+  #seq = 0
 
   constructor(core: StorageCore) {
     this.#core = core
@@ -73,37 +63,57 @@ export class StorageSession {
   }
 
   async load(refresh: boolean): Promise<void> {
+    const seq = ++this.#seq
     if (refresh) this.busy.set(true)
     this.failure.set(null)
     try {
-      const found = await this.#core.request<StorageUsageView>('storage.usage', { refresh })
-      if (!this.#closed) this.usage.set(found)
+      const found = await this.#core.request<StorageUsage>('storage.usage', { refresh })
+      if (this.#active(seq)) this.usage.set(found)
     } catch (error) {
-      if (!this.#closed) this.failure.set({ where: 'read', text: `读不到存储占用：${messageOf(error)}` })
+      this.#fail(seq, 'read', `读不到存储占用：${messageOf(error)}`)
     } finally {
-      if (!this.#closed) this.busy.set(false)
+      if (this.#active(seq)) this.busy.set(false)
     }
   }
 
   async clear(target: 'cache' | 'logs' | 'browser'): Promise<void> {
+    const seq = ++this.#seq
     this.busy.set(true)
     this.failure.set(null)
     try {
       await this.#core.request('storage.clear', { target })
-      await this.load(true)
+      await this.#reload(seq)
     } catch (error) {
-      if (!this.#closed) this.failure.set({ where: 'clear', text: `没有清干净：${messageOf(error)}` })
+      this.#fail(seq, 'clear', `没有清干净：${messageOf(error)}`)
     } finally {
-      if (!this.#closed) this.busy.set(false)
+      if (this.#active(seq)) this.busy.set(false)
     }
   }
 
   async openDataFolder(): Promise<void> {
+    this.failure.set(null)
     try {
       await this.#core.request('storage.openDataFolder', {})
     } catch (error) {
-      if (!this.#closed) this.failure.set({ where: 'clear', text: `打不开数据文件夹：${messageOf(error)}` })
+      if (!this.#closed) this.failure.set({ where: 'open', text: messageOf(error) })
     }
+  }
+
+  async #reload(seq: number): Promise<void> {
+    try {
+      const found = await this.#core.request<StorageUsage>('storage.usage', { refresh: true })
+      if (this.#active(seq)) this.usage.set(found)
+    } catch (error) {
+      this.#fail(seq, 'read', `读不到存储占用：${messageOf(error)}`)
+    }
+  }
+
+  #active(seq: number): boolean {
+    return !this.#closed && seq === this.#seq
+  }
+
+  #fail(seq: number, where: 'read' | 'clear', text: string): void {
+    if (this.#active(seq)) this.failure.set({ where, text })
   }
 }
 
@@ -115,12 +125,16 @@ export function StoragePage(props: { readonly session: StorageSession }) {
     void Promise.resolve().then(() => session.load(false))
   })
 
-  const usage = (): StorageUsageView | null => session.usage()
-  const segments = (): readonly Segment[] => segmentsOf(usage() ?? { entries: [] })
-  const total = (): number | null =>
-    usage() === null ? null : (usage() ?? { entries: [] }).entries.reduce((sum, entry) => sum + entry.bytes, 0)
-  const amount = (): { readonly value: string; readonly unit: string } =>
-    total() === null ? { value: '正在测量…', unit: '' } : splitUnit(formatBytes(total() ?? 0))
+  const usage = (): StorageUsage | null => session.usage()
+  const segments = computed(() => segmentsOf(usage()))
+  const amount = computed((): { readonly value: string; readonly unit: string } => {
+    const current = usage()
+    if (current === null) return { value: '正在测量…', unit: '' }
+    const bytes = current.entries.reduce((sum, entry) => sum + entry.bytes, 0)
+    return splitUnit(formatBytes(bytes))
+  })
+  const meta = computed(() => metaLabel(usage()))
+  const measuredAt = computed(() => usage()?.measuredAt ?? 0)
 
   return (
     <SettingsContent testID="settings-storage" title="存储">
@@ -177,7 +191,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                     color: token('placeholder'),
                   }}
                 >
-                  {metaLabel(usage())}
+                  {meta()}
                 </Text>
               </View>
               <Button
@@ -212,7 +226,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                 还没有占用的数据。
               </Text>
             ) : (
-              <StorageBar segments={segments} measuredAt={() => usage()?.measuredAt ?? 0} />
+              <StorageBar segments={segments} measuredAt={measuredAt} />
             )}
           </View>
         </SettingsGroup>
@@ -260,6 +274,9 @@ export function StoragePage(props: { readonly session: StorageSession }) {
               <Text>打开</Text>
             </Button>
           </SettingsRow>
+          {session.failure()?.where === 'open' ? (
+            <SettingsRow label="打不开数据文件夹" description={session.failure()?.text ?? ''} divided />
+          ) : null}
         </SettingsGroup>
       </SettingsPage>
 
@@ -422,26 +439,28 @@ function drawLeader(cx: CanvasRenderingContext2D, size: { readonly width: number
   }
 }
 
-function segmentsOf(usage: StorageUsageView): readonly Segment[] {
-  const merged: { id: string; label: string; bytes: number }[] = []
+function segmentsOf(usage: StorageUsage | null): readonly Segment[] {
+  if (usage === null) return []
+  const merged = new Map<string, { readonly series: number; readonly label: string; bytes: number }>()
   for (const entry of usage.entries) {
-    const seen = merged.find((item) => item.label === entry.label)
-    if (seen === undefined) merged.push({ id: entry.id, label: entry.label, bytes: entry.bytes })
-    else seen.bytes += entry.bytes
+    const seen = merged.get(entry.label)
+    if (seen === undefined) {
+      merged.set(entry.label, { series: SERIES_BY_ID[entry.id], label: entry.label, bytes: entry.bytes })
+    } else {
+      seen.bytes += entry.bytes
+    }
   }
-  const list = merged.filter((item) => item.bytes > 0)
-  const sum = list.reduce((acc, item) => acc + item.bytes, 0)
+  const list = [...merged.values()].filter((item) => item.bytes > 0)
   const total = usage.entries.reduce((acc, entry) => acc + entry.bytes, 0)
-  const sizes = list.map((item) => (sum > 0 ? (item.bytes / sum) * total : 0))
-  const widths = sizes.map((size) => (total > 0 ? Math.max(0.2, (size / total) * 100) : 0))
+  const widths = list.map((item) => (total > 0 ? Math.max(0.2, (item.bytes / total) * 100) : 0))
   const scale = widths.reduce((acc, width) => acc + width, 0)
 
   return list
     .map((item, index) => {
-      const percent = total > 0 ? ((sizes[index] ?? 0) / total) * 100 : 0
+      const percent = total > 0 ? (item.bytes / total) * 100 : 0
       return {
         label: item.label,
-        series: SERIES_BY_ID[item.id] ?? 0,
+        series: item.series,
         caption: item.bytes >= TINY ? formatBytes(item.bytes) : `${String(item.bytes)} 字节`,
         share: scale > 0 ? ((widths[index] ?? 0) / scale) * 100 : 0,
         shareCaption: percent >= SHARE_FLOOR ? `${percent.toFixed(1)}%` : '<0.1%',
@@ -469,7 +488,7 @@ function splitUnit(text: string): { value: string; unit: string } {
   return at === -1 ? { value: text, unit: '' } : { value: text.slice(0, at), unit: text.slice(at + 1) }
 }
 
-function metaLabel(usage: StorageUsageView | null): string {
+function metaLabel(usage: StorageUsage | null): string {
   if (usage === null) return '读一遍数据根，很快就回来'
   return `总占用 · 上次测量 ${measuredLabel(usage.measuredAt ?? null, Date.now())}`
 }

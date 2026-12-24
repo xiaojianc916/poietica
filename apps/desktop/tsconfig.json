@@ -3,10 +3,16 @@
   "include": ["App.tsx", "*.test.tsx", "src/**/*.ts", "src/**/*.tsx"],
   "references": [
     {
+      "path": "../../features/platform/src/contract"
+    },
+    {
       "path": "../../features/preferences/src/contract"
     },
     {
       "path": "../../packages/foundation"
+    },
+    {
+      "path": "../../packages/logging"
     },
     {
       "path": "../../packages/runtime-layout"

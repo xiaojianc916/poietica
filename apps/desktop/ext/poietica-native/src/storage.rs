@@ -71,28 +71,23 @@ mod inner {
         paths.iter().map(|path| path_key(Path::new(path))).collect()
     }
 
-    fn identity_of(file: &Path) -> Option<(u32, u64)> {
-        let handle = File::open(file).ok()?;
-        let mut info = unsafe { std::mem::zeroed::<BY_HANDLE_FILE_INFORMATION>() };
-        let ok = unsafe { GetFileInformationByHandle(handle.as_raw_handle() as _, &mut info) };
-        if ok == 0 || info.nNumberOfLinks <= 1 {
-            return None;
-        }
-        let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
-        Some((info.dwVolumeSerialNumber, index))
-    }
-
     fn file_bytes(scan: &mut Scan, file: &Path) -> u64 {
         scan.files += 1;
-        let Ok(info) = fs::metadata(file) else {
+        let Ok(handle) = File::open(file) else {
             return 0;
         };
-        if let Some(identity) = identity_of(file) {
-            if !scan.seen.insert(identity) {
+        let mut info = unsafe { std::mem::zeroed::<BY_HANDLE_FILE_INFORMATION>() };
+        let ok = unsafe { GetFileInformationByHandle(handle.as_raw_handle() as _, &mut info) };
+        if ok == 0 {
+            return 0;
+        }
+        if info.nNumberOfLinks > 1 {
+            let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+            if !scan.seen.insert((info.dwVolumeSerialNumber, index)) {
                 return 0;
             }
         }
-        info.len()
+        (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow)
     }
 
     fn size_of(scan: &mut Scan, dir: &Path, skip: &HashSet<String>, max_files: u64) -> u64 {

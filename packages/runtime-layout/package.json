@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./data-layout": "./src/data-layout.ts",
     "./storage-budget": "./src/storage-budget.ts"
   },
   "dependencies": {

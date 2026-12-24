@@ -10,14 +10,12 @@ export const StorageEntryId = z.enum([
   'logs',
   'kernel-cache',
   'browser-data',
-  'kernel-state',
 ])
 
 export const StorageEntry = z.object({
   id: StorageEntryId,
   label: z.string(),
   bytes: z.number().int().nonnegative(),
-  cleanable: z.enum(['none', 'safe', 'confirm']),
 })
 
 export const CoreDiagnostics = z.object({

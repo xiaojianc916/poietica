@@ -35,8 +35,8 @@ export const platformContract = defineContract({
       name: 'storage.clear',
       ...host,
       params: z.object({ target: z.enum(['cache', 'logs', 'browser']) }),
-      result: z.object({ freedBytes: z.number().int().nonnegative() }),
-      description: '清理缓存 / 日志 / 浏览器数据，返回释放的字节数',
+      result: empty,
+      description: '清理缓存 / 日志 / 浏览器数据',
     }),
     defineMethod({
       name: 'storage.openDataFolder',
