@@ -34,6 +34,8 @@ export class UsageSession {
   #closed = false
   #ledgerGeneration = 0
   #windowGeneration = 0
+  #ledgerError: string | null = null
+  #windowError: string | null = null
 
   constructor(core: UsageCore) {
     this.#core = core
@@ -59,6 +61,10 @@ export class UsageSession {
     await Promise.all([this.loadLedger(), this.loadWindow()])
   }
 
+  private syncError(): void {
+    this.error.set(this.#ledgerError ?? this.#windowError)
+  }
+
   private async loadLedger(): Promise<void> {
     const generation = ++this.#ledgerGeneration
     try {
@@ -67,10 +73,13 @@ export class UsageSession {
       })
       if (this.#closed || generation !== this.#ledgerGeneration) return
       this.ledger.set(new Map(result.days.map((day) => [day.day, day.tokens])))
-      if (this.error() !== null) this.error.set(null)
+      this.#ledgerError = null
+      this.syncError()
     } catch (error) {
       if (this.#closed || generation !== this.#ledgerGeneration) return
-      this.error.set(errorMessageOf(error))
+      this.ledger.set(undefined)
+      this.#ledgerError = errorMessageOf(error)
+      this.syncError()
     }
   }
 
@@ -85,10 +94,14 @@ export class UsageSession {
       if (this.#closed || generation !== this.#windowGeneration) return
       this.modelDays.set(models.rows)
       this.messages.set(messages.days.reduce((sum, day) => sum + day.count, 0))
-      if (this.error() !== null) this.error.set(null)
+      this.#windowError = null
+      this.syncError()
     } catch (error) {
       if (this.#closed || generation !== this.#windowGeneration) return
-      this.error.set(errorMessageOf(error))
+      this.modelDays.set(undefined)
+      this.messages.set(undefined)
+      this.#windowError = errorMessageOf(error)
+      this.syncError()
     }
   }
 }

@@ -1,5 +1,5 @@
 import { hairline, Segmented, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system'
-import { signal, Text, token, View } from 'nsh'
+import { computed, signal, Text, token, View } from 'nsh'
 import { Cell, Grid, Line, Plot, PlotAxis } from 'nsh/base/plot'
 import {
   type ActivityDay,
@@ -33,6 +33,8 @@ const HEATMAP_WEEKS = 26
 const HEAT_SWATCH = 10
 const PLOT_HEIGHT = 180
 const AXIS_LABELS = 14
+const HEAT_MIX_SHARES = [30, 55, 78] as const
+const EMPTY_LEDGER: ReadonlyMap<string, number> = new Map()
 const HEAT_WEEK_DOMAIN = Array.from({ length: HEATMAP_WEEKS }, (_, week) => String(week))
 const HEAT_WEEKDAY_DOMAIN = ['0', '1', '2', '3', '4', '5', '6']
 const SERIES_INK_KEYS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6'] as const
@@ -67,19 +69,19 @@ function seriesHoverDot(index: number): string {
 
 export function UsagePage(props: UsagePageProps) {
   const session = props.session
-  const span = () => session.days()
-  const windowDays = () => Number(span())
-  const ledger = () => session.ledger()
-  const modelDays = () => session.modelDays() ?? []
-  const series = () => labelModels(modelSeries(modelDays(), new Date(), windowDays()), props.modelNames())
-  const overview = () => summarize(props.threadTimes(), new Date(), windowDays())
-  const tokens = () => {
-    const held = ledger()
+  const windowDays = computed(() => Number(session.days()))
+  const selectedSpan = computed(() => (String(session.days()) === '30' ? '30' : '7'))
+  const series = computed(() =>
+    labelModels(modelSeries(session.modelDays() ?? [], new Date(), windowDays()), props.modelNames()),
+  )
+  const overview = computed(() => summarize(props.threadTimes(), new Date(), windowDays()))
+  const tokens = computed(() => {
+    const held = session.ledger()
     return held === undefined
       ? undefined
       : spread(held, new Date(), windowDays()).reduce((sum, day) => sum + day.count, 0)
-  }
-  const heatmap = () => spreadWeeks(ledger() ?? new Map(), new Date(), HEATMAP_WEEKS)
+  })
+  const heatmap = computed(() => spreadWeeks(session.ledger() ?? EMPTY_LEDGER, new Date(), HEATMAP_WEEKS))
 
   return (
     <SettingsContent testID="usage-page" title="用量">
@@ -92,7 +94,7 @@ export function UsagePage(props: UsagePageProps) {
             <Segmented
               testID="usage-window"
               accessibilityLabel="概览的时间范围"
-              value={String(span()) === '30' ? '30' : '7'}
+              value={selectedSpan()}
               options={SPANS}
               onChange={(value) => void session.setDays(Number(value))}
             />
@@ -262,12 +264,22 @@ function heatMix(percent: number, base: string): string {
   return `color-mix(in oklch, ${token('info')} ${String(percent)}%, ${base})`
 }
 
-function heatColorScale() {
+function heatColors(): readonly [string, string, string, string, string] {
   const base = token('heatmap-empty')
+  return [
+    base,
+    heatMix(HEAT_MIX_SHARES[0], base),
+    heatMix(HEAT_MIX_SHARES[1], base),
+    heatMix(HEAT_MIX_SHARES[2], base),
+    token('info'),
+  ]
+}
+
+function heatColorScale() {
   return {
     type: 'ordinal' as const,
     domain: HEAT_LEVELS.map(String),
-    range: [base, heatMix(30, base), heatMix(55, base), heatMix(78, base), token('info')],
+    range: [...heatColors()],
   }
 }
 
@@ -285,9 +297,10 @@ function tooltipOf(day: ActivityDay): string | undefined {
 
 function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
   const hovered = signal<number | null>(null)
-  const busiest = () => busiestOf(props.days())
-  const rows = () => heatRows(props.days(), busiest())
-  const hint = () => heatHintOf(props.days(), hovered())
+  const busiest = computed(() => busiestOf(props.days()))
+  const rows = computed(() => heatRows(props.days(), busiest()))
+  const hint = computed(() => heatHintOf(props.days(), hovered()))
+  const colorScale = computed(() => heatColorScale())
 
   return (
     <View testID="usage-heatmap" style={{ gap: 10 }}>
@@ -295,7 +308,7 @@ function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
         data={rows()}
         xScale={{ type: 'band', domain: HEAT_WEEK_DOMAIN, paddingInner: 0.12, paddingOuter: 0 }}
         yScale={{ type: 'band', domain: HEAT_WEEKDAY_DOMAIN, paddingInner: 0.12, paddingOuter: 0 }}
-        colorScale={heatColorScale()}
+        colorScale={colorScale()}
         accessibilityLabel={`Token 热力图，最近 ${String(HEATMAP_WEEKS)} 周每日用量`}
         accessibilityValue={{ text: hint() }}
         tooltipOffset={8}
@@ -337,22 +350,12 @@ function Heatmap(props: { readonly days: () => readonly ActivityDay[] }) {
 }
 
 function heatCellStyle(level: number, size: number | undefined) {
-  const base = token('heatmap-empty')
-  const background =
-    level === 0
-      ? base
-      : level === 1
-        ? heatMix(30, base)
-        : level === 2
-          ? heatMix(55, base)
-          : level === 3
-            ? heatMix(78, base)
-            : token('info')
+  const colors = heatColors()
   const style = {
     aspectRatio: 1,
     borderRadius: token('radius-sm'),
     borderCurve: 'continuous' as const,
-    backgroundColor: background,
+    backgroundColor: colors[level] ?? colors[0],
   }
   return size === undefined ? style : { ...style, width: size, height: size }
 }
@@ -376,10 +379,9 @@ function trendGrid(top: number): number[] {
 
 function labelledTicks(count: number): number[] {
   if (count <= AXIS_LABELS) return Array.from({ length: count }, (_, index) => index)
-  const every = count > 45 ? 7 : 5
   const kept: number[] = []
   for (let index = 0; index < count; index += 1) {
-    if (index === 0 || index === count - 1 || index % every === 0) kept.push(index)
+    if (index === 0 || index === count - 1 || index % 5 === 0) kept.push(index)
   }
   return kept
 }
@@ -397,10 +399,10 @@ function trendValueOf(days: readonly ActivityDay[], index: number | null): strin
 }
 
 function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; readonly index: () => number | null }) {
-  const spend = () => {
+  const spend = computed(() => {
     const index = props.index()
     return index === null ? [] : spendOf(props.series(), index)
-  }
+  })
   return (
     <If when={spend().length > 0}>
       <View
@@ -448,8 +450,12 @@ function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; re
 
 function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
   const hovered = signal<number | null>(null)
-  const days = () => props.series()[0]?.days ?? []
-  const busiest = () => busiestOf(props.series().flatMap((line) => line.days))
+  const days = computed(() => props.series()[0]?.days ?? [])
+  const busiest = computed(() => busiestOf(props.series().flatMap((line) => line.days)))
+  const domain = computed(() => trendDomain(busiest()))
+  const grid = computed(() => trendGrid(busiest()))
+  const ticks = computed(() => labelledTicks(days().length))
+  const value = computed(() => trendValueOf(days(), hovered()))
 
   return (
     <View testID="usage-trend" style={{ gap: 12 }}>
@@ -477,9 +483,9 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
         data={trendRowsOf(days())}
         y="count"
         xScale={{ type: 'point' }}
-        yScale={{ type: 'linear', domain: trendDomain(busiest()) }}
+        yScale={{ type: 'linear', domain: domain() }}
         accessibilityLabel="每日 Token 趋势图"
-        accessibilityValue={{ text: trendValueOf(days(), hovered()) }}
+        accessibilityValue={{ text: value() }}
         crossLineClass="w-px h-full bg-divider"
         tooltipOffset={10}
         tooltipContent={<TrendTooltip series={props.series} index={hovered} />}
@@ -487,7 +493,7 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
         class="mb-6"
         style={{ height: PLOT_HEIGHT }}
       >
-        <Grid y={trendGrid(busiest())} class="stroke-divider" style={{ strokeDasharray: '3 3' }} />
+        <Grid y={grid()} class="stroke-divider" style={{ strokeDasharray: '3 3' }} />
         <Each of={props.series()} key={(line) => line.model}>
           {(line, index) => (
             <Line
@@ -500,8 +506,8 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
           )}
         </Each>
         <PlotAxis
-          tickValues={labelledTicks(days().length)}
-          format={(value) => axisLabelOf(days()[value]?.date ?? '')}
+          tickValues={ticks()}
+          format={(index) => axisLabelOf(days()[index]?.date ?? '')}
           labelClass="pt-2 text-xs text-muted-foreground"
         />
       </Plot>

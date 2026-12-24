@@ -24,20 +24,13 @@ export default defineCoreModule({
       repo.insertMessage(userMessageSubmittedPayload.parse(payload))
     })
 
-    ctx.rpc.handle('usage.tokenDays', (p) => {
-      const days = repo
-        .tokenDays(p.from, p.to)
-        .map((d) => ({ day: d.day, tokens: d.input + d.output + d.cacheRead + d.cacheWrite }))
-      return { days }
-    })
+    ctx.rpc.handle('usage.tokenDays', (p) => ({ days: [...repo.tokenDays(p.from, p.to)] }))
     ctx.rpc.handle('usage.modelDays', (p) => {
       const rows = repo
         .modelDays(p.from, p.to)
-        .map((d) => ({ day: d.day, model: `${d.provider}/${d.model}`, tokens: d.input + d.output }))
+        .map((d) => ({ day: d.day, model: `${d.provider}/${d.model}`, tokens: d.tokens }))
       return { rows }
     })
-    ctx.rpc.handle('usage.messageCount', (p) => {
-      return { days: repo.messageCount(p.from, p.to) }
-    })
+    ctx.rpc.handle('usage.messageCount', (p) => ({ days: [...repo.messageCount(p.from, p.to)] }))
   },
 })

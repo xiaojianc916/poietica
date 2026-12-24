@@ -11,6 +11,48 @@ const dedupeMigration: Migration = {
         CREATE UNIQUE INDEX usage_messages_event ON usage_messages (event_id);`,
 }
 
+const canonicalModelMigration: Migration = {
+  version: 3,
+  name: 'usage-canonical-models',
+  sql: `CREATE TABLE usage_daily_canonical (
+  day         TEXT NOT NULL,
+  provider    TEXT NOT NULL,
+  model       TEXT NOT NULL,
+  input       INTEGER NOT NULL,
+  output      INTEGER NOT NULL,
+  cache_read  INTEGER NOT NULL,
+  cache_write INTEGER NOT NULL,
+  cost        REAL NOT NULL,
+  PRIMARY KEY (day, provider, model)
+) WITHOUT ROWID;
+WITH RECURSIVE usage_stripped (day, provider, model, input, output, cache_read, cache_write, cost, base) AS (
+  SELECT day, provider, model, input, output, cache_read, cache_write, cost, model FROM usage_daily
+  UNION ALL
+  SELECT day, provider, model, input, output, cache_read, cache_write, cost,
+         CASE
+           WHEN base GLOB '*:minimal' THEN substr(base, 1, length(base) - 8)
+           WHEN base GLOB '*:medium' THEN substr(base, 1, length(base) - 7)
+           WHEN base GLOB '*:xhigh' THEN substr(base, 1, length(base) - 6)
+           WHEN base GLOB '*:high' THEN substr(base, 1, length(base) - 5)
+           WHEN base GLOB '*:low' THEN substr(base, 1, length(base) - 4)
+           WHEN base GLOB '*:max' THEN substr(base, 1, length(base) - 4)
+           WHEN base GLOB '*:off' THEN substr(base, 1, length(base) - 4)
+           WHEN base GLOB '*:auto' THEN substr(base, 1, length(base) - 5)
+         END
+  FROM usage_stripped
+  WHERE base GLOB '*:minimal' OR base GLOB '*:medium' OR base GLOB '*:xhigh' OR base GLOB '*:high'
+     OR base GLOB '*:low' OR base GLOB '*:max' OR base GLOB '*:off' OR base GLOB '*:auto'
+)
+INSERT INTO usage_daily_canonical (day, provider, model, input, output, cache_read, cache_write, cost)
+SELECT day, provider, base, SUM(input), SUM(output), SUM(cache_read), SUM(cache_write), SUM(cost)
+FROM usage_stripped
+WHERE NOT (base GLOB '*:minimal' OR base GLOB '*:medium' OR base GLOB '*:xhigh' OR base GLOB '*:high'
+        OR base GLOB '*:low' OR base GLOB '*:max' OR base GLOB '*:off' OR base GLOB '*:auto')
+GROUP BY day, provider, base;
+DROP TABLE usage_daily;
+ALTER TABLE usage_daily_canonical RENAME TO usage_daily;`,
+}
+
 export const migrations: readonly Migration[] = [
   {
     version: 1,
@@ -48,4 +90,5 @@ CREATE TABLE usage_daily (
 ) WITHOUT ROWID;`,
   },
   dedupeMigration,
+  canonicalModelMigration,
 ]

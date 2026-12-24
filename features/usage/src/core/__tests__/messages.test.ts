@@ -85,8 +85,8 @@ describe('消息数量数的是准入账，不是采样条数', () => {
 })
 
 describe('当前 schema', () => {
-  test('迁移表是 init + event_id 去重，准入账在 init 里', () => {
-    expect(migrations.map((m) => m.version)).toEqual([1, 2])
+  test('迁移表是 init + event_id 去重 + 模型档位归并，准入账在 init 里', () => {
+    expect(migrations.map((m) => m.version)).toEqual([1, 2, 3])
     expect(migrations[0]?.sql).toContain('usage_messages')
   })
 

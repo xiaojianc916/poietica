@@ -37,8 +37,7 @@ describe('US-1（core 半边）：tokenDays / modelDays 的按天分组', () => 
 
     const days = repo.tokenDays('2026-10-01', '2026-10-03')
     expect(days.map((d) => d.day)).toEqual(['2026-10-01', '2026-10-02', '2026-10-03'])
-    expect(days[0]!.input).toBe(150)
-    expect(days[0]!.output).toBe(15)
+    expect(days[0]!.tokens).toBe(165)
 
     const models = repo.modelDays('2026-10-01', '2026-10-03')
     expect(models.map((m) => `${m.day} ${m.provider}/${m.model}`)).toEqual([
@@ -46,6 +45,55 @@ describe('US-1（core 半边）：tokenDays / modelDays 的按天分组', () => 
       '2026-10-02 openai/gpt',
       '2026-10-03 anthropic/opus',
     ])
+    expect(models[0]!.tokens).toBe(165)
+    db.close()
+  })
+
+  test('同模型的思考档位后缀合并为一行，并且把 cacheRead/cacheWrite 计入 token', () => {
+    const { db, repo } = makeRepo()
+    const write = (model: string, input: number, output: number, cacheRead: number, cacheWrite: number) =>
+      repo.insert({
+        threadId: 't1',
+        day: '2026-10-01',
+        at: input,
+        provider: 'magpie',
+        model,
+        input,
+        output,
+        cacheRead,
+        cacheWrite,
+        cost: 0,
+      })
+    write('workbuddy/deepseek-v4.1-flash:max', 10, 2, 100, 5)
+    write('workbuddy/deepseek-v4.1-flash', 20, 3, 50, 0)
+    write('workbuddy/deepseek-v4.1-flash:max:max', 1, 1, 1, 1)
+
+    expect(repo.modelDays('2026-10-01', '2026-10-01')).toEqual([
+      { day: '2026-10-01', provider: 'magpie', model: 'workbuddy/deepseek-v4.1-flash', tokens: 194 },
+    ])
+    expect(repo.tokenDays('2026-10-01', '2026-10-01')).toEqual([{ day: '2026-10-01', tokens: 194 }])
+    db.close()
+  })
+
+  test('迁移 v3 把旧库里带思考档位后缀的日汇总合并到基础模型，token 总数不变', () => {
+    const db = openDatabase(':memory:')
+    const mdb = db.forModule('usage')
+    for (const m of migrations.slice(0, 2)) mdb.exec(m.sql)
+    const ins = mdb.prepare(
+      `INSERT INTO usage_daily (day, provider, model, input, output, cache_read, cache_write, cost)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    ins.run('2026-12-21', 'magpie', 'workbuddy/deepseek-v4.1-flash', 10, 2, 100, 5, 0.01)
+    ins.run('2026-12-21', 'magpie', 'workbuddy/deepseek-v4.1-flash:max:max:max', 20, 3, 50, 1, 0.02)
+    ins.run('2026-12-21', 'anthropic', 'claude-opus-4-5:high', 5, 5, 5, 5, 0.5)
+    mdb.exec(migrations[2]!.sql)
+
+    const repo = createUsageRepo(mdb)
+    expect(repo.modelDays('2026-12-21', '2026-12-21')).toEqual([
+      { day: '2026-12-21', provider: 'anthropic', model: 'claude-opus-4-5', tokens: 20 },
+      { day: '2026-12-21', provider: 'magpie', model: 'workbuddy/deepseek-v4.1-flash', tokens: 191 },
+    ])
+    expect(repo.tokenDays('2026-12-21', '2026-12-21')).toEqual([{ day: '2026-12-21', tokens: 211 }])
     db.close()
   })
 })
@@ -86,7 +134,7 @@ describe('outbox 重放', () => {
     repo.insert(sample)
     repo.insertMessage({ eventId: 'm1', threadId: 't1', at: new Date(2026, 9, 1, 10).getTime() })
     repo.insertMessage({ eventId: 'm1', threadId: 't1', at: new Date(2026, 9, 1, 10).getTime() })
-    expect(repo.tokenDays('2026-10-01', '2026-10-01')[0]?.input).toBe(10)
+    expect(repo.tokenDays('2026-10-01', '2026-10-01')[0]?.tokens).toBe(12)
     expect(repo.messageCount('2026-10-01', '2026-10-01')[0]?.count).toBe(1)
     db.close()
   })

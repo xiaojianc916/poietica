@@ -799,7 +799,11 @@ export class AppData {
   }
 
   ensureUsage(): void {
-    if (this.usage() !== null) return
+    const held = this.usage()
+    if (held !== null) {
+      void held.refresh()
+      return
+    }
     const session = new UsageSession(this.core)
     this.usage.set(session)
     void session.start()

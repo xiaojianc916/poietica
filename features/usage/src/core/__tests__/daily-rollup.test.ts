@@ -31,14 +31,13 @@ function fromEvents(mdb: ReturnType<typeof fresh>['mdb'], from: string, to: stri
   return {
     days: mdb
       .prepare(
-        `SELECT day, SUM(input) AS input, SUM(output) AS output, SUM(cache_read) AS cacheRead,
-                SUM(cache_write) AS cacheWrite, SUM(cost) AS cost
+        `SELECT day, SUM(input + output + cache_read + cache_write) AS tokens
            FROM usage_events WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,
       )
       .all(from, to),
     models: mdb
       .prepare(
-        `SELECT day, provider, model, SUM(input) AS input, SUM(output) AS output, SUM(cost) AS cost
+        `SELECT day, provider, model, SUM(input + output + cache_read + cache_write) AS tokens
            FROM usage_events WHERE day BETWEEN ? AND ? GROUP BY day, provider, model ORDER BY day, provider, model`,
       )
       .all(from, to),
@@ -67,8 +66,8 @@ describe('usage_daily：落账时累加', () => {
       fromEvents(mdb, '2026-10-01', '2026-10-03').models as never,
     )
     expect(repo.modelDays('2026-10-01', '2026-10-01')).toEqual([
-      { day: '2026-10-01', provider: 'anthropic', model: 'opus', input: 30, output: 3, cost: 0 },
-      { day: '2026-10-01', provider: 'openai', model: 'gpt', input: 30, output: 3, cost: 0 },
+      { day: '2026-10-01', provider: 'anthropic', model: 'opus', tokens: 48 },
+      { day: '2026-10-01', provider: 'openai', model: 'gpt', tokens: 48 },
     ])
     expect(mdb.prepare<{ n: number }>('SELECT COUNT(*) AS n FROM usage_events').get()).toEqual({ n: SAMPLES.length })
     db.close()
@@ -90,9 +89,11 @@ describe('汇总表的查询计划', () => {
       (db.raw.query(`EXPLAIN QUERY PLAN ${sql}`).all('2026-10-01', '2026-10-03') as Array<{ detail: string }>).map(
         (r) => r.detail,
       )
-    const token = plan('SELECT day, SUM(input) FROM usage_daily WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day')
+    const token = plan(
+      'SELECT day, SUM(input + output + cache_read + cache_write) AS tokens FROM usage_daily WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day',
+    )
     const model = plan(
-      'SELECT day, provider, model, input FROM usage_daily WHERE day BETWEEN ? AND ? ORDER BY day, provider, model',
+      'SELECT day, provider, model, input + output + cache_read + cache_write AS tokens FROM usage_daily WHERE day BETWEEN ? AND ? ORDER BY day, provider, model',
     )
     for (const detail of [...token, ...model]) expect(detail).not.toContain('TEMP B-TREE')
     expect(token.join(' ')).toContain('PRIMARY KEY')

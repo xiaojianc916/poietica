@@ -3,11 +3,6 @@ export interface ActivityDay {
   readonly count: number
 }
 
-export interface UsageLedgerDay {
-  readonly day: string
-  readonly tokens: number
-}
-
 export interface UsageModelDay {
   readonly day: string
   readonly model: string
@@ -49,33 +44,43 @@ export function weekdayOf(key: string): number {
   return dateOf(key).getDay()
 }
 
-export function spread(amounts: ReadonlyMap<string, number>, now: Date, span: number): readonly ActivityDay[] {
-  const days: ActivityDay[] = []
-
-  for (let index = span - 1; index >= 0; index -= 1) {
-    const date = dayKeyOf(shiftDays(now, -index))
-
-    days.push({ date, count: amounts.get(date) ?? 0 })
+function dayKeysFrom(start: Date, count: number): string[] {
+  const keys: string[] = []
+  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+  for (let index = 0; index < count; index += 1) {
+    keys.push(dayKeyOf(cursor))
+    cursor.setDate(cursor.getDate() + 1)
   }
+  return keys
+}
 
-  return days
+export function spread(amounts: ReadonlyMap<string, number>, now: Date, span: number): readonly ActivityDay[] {
+  return dayKeysFrom(shiftDays(now, -(span - 1)), span).map((date) => ({ date, count: amounts.get(date) ?? 0 }))
 }
 
 export function modelSeries(rows: readonly UsageModelDay[], now: Date, span: number): readonly ModelSeries[] {
-  const byModel = new Map<string, Map<string, number>>()
+  const dates = dayKeysFrom(shiftDays(now, -(span - 1)), span)
+  const indexOf = new Map(dates.map((date, index) => [date, index]))
+  const byModel = new Map<string, { readonly counts: number[]; total: number }>()
 
   for (const row of rows) {
-    const ledger = byModel.get(row.model) ?? new Map<string, number>()
-    ledger.set(row.day, (ledger.get(row.day) ?? 0) + row.tokens)
-    byModel.set(row.model, ledger)
+    const index = indexOf.get(row.day)
+    if (index === undefined) continue
+    let entry = byModel.get(row.model)
+    if (entry === undefined) {
+      entry = { counts: new Array<number>(span).fill(0), total: 0 }
+      byModel.set(row.model, entry)
+    }
+    entry.counts[index] = (entry.counts[index] ?? 0) + row.tokens
+    entry.total += row.tokens
   }
 
   return [...byModel]
-    .map(([model, ledger]) => ({
+    .map(([model, entry]) => ({
       model,
       label: model,
-      days: spread(ledger, now, span),
-      total: [...ledger.values()].reduce((sum, tokens) => sum + tokens, 0),
+      days: dates.map((date, index) => ({ date, count: entry.counts[index] ?? 0 })),
+      total: entry.total,
     }))
     .sort((left, right) => right.total - left.total)
     .map(({ model, label, days }) => ({ model, label, days }))
@@ -91,15 +96,8 @@ export function labelModels(series: readonly ModelSeries[], names: ModelNames): 
 
 export function spreadWeeks(amounts: ReadonlyMap<string, number>, now: Date, weeks: number): readonly ActivityDay[] {
   const end = shiftDays(now, 6 - weekdayOf(dayKeyOf(now)))
-  const days: ActivityDay[] = []
-
-  for (let index = weeks * 7 - 1; index >= 0; index -= 1) {
-    const date = dayKeyOf(shiftDays(end, -index))
-
-    days.push({ date, count: amounts.get(date) ?? 0 })
-  }
-
-  return days
+  const count = weeks * 7
+  return dayKeysFrom(shiftDays(end, -(count - 1)), count).map((date) => ({ date, count: amounts.get(date) ?? 0 }))
 }
 
 export function busiestOf(days: readonly ActivityDay[]): number {
@@ -133,10 +131,11 @@ export function formatTokens(count: number): string {
 
 function countBy(times: readonly (string | number)[]): ReadonlyMap<string, number> {
   const counted = new Map<string, number>()
+  const cursor = new Date()
 
   for (const time of times) {
-    const key = dayKeyOf(new Date(time))
-
+    cursor.setTime(typeof time === 'number' ? time : Date.parse(time))
+    const key = dayKeyOf(cursor)
     counted.set(key, (counted.get(key) ?? 0) + 1)
   }
 

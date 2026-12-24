@@ -2,9 +2,20 @@ import { randomUUID } from 'node:crypto'
 import type { UsageSample } from '@poietica/runtime-protocol'
 import type { ModuleDatabase } from '@poietica/storage-sqlite'
 
+const THINKING_SUFFIX = /:(?:minimal|low|medium|high|xhigh|max|off|auto)$/
+
 export function localDay(at: number): string {
   const d = new Date(at)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function canonicalModelOf(model: string): string {
+  let base = model
+  for (;;) {
+    const next = base.replace(THINKING_SUFFIX, '')
+    if (next === base) return base
+    base = next
+  }
 }
 
 export function createUsageRepo(db: ModuleDatabase) {
@@ -21,6 +32,18 @@ export function createUsageRepo(db: ModuleDatabase) {
   const insMessage = db.prepare(
     'INSERT OR IGNORE INTO usage_messages (event_id, thread_id, day, at) VALUES (?, ?, ?, ?)',
   )
+  const tokenDaysStmt = db.prepare<{ day: string; tokens: number }>(
+    `SELECT day, SUM(input + output + cache_read + cache_write) AS tokens
+       FROM usage_daily WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,
+  )
+  const modelDaysStmt = db.prepare<{ day: string; provider: string; model: string; tokens: number }>(
+    `SELECT day, provider, model, input + output + cache_read + cache_write AS tokens
+       FROM usage_daily WHERE day BETWEEN ? AND ? ORDER BY day, provider, model`,
+  )
+  const messageCountStmt = db.prepare<{ day: string; count: number }>(
+    `SELECT day, COUNT(*) AS count FROM usage_messages WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,
+  )
+
   return {
     insert(r: { threadId: string; day: string; eventId?: string } & UsageSample): void {
       db.transaction(() => {
@@ -38,50 +61,24 @@ export function createUsageRepo(db: ModuleDatabase) {
           r.cost,
         )
         if (result.changes > 0) {
-          rollup.run(r.day, r.provider, r.model, r.input, r.output, r.cacheRead, r.cacheWrite, r.cost)
+          rollup.run(r.day, r.provider, canonicalModelOf(r.model), r.input, r.output, r.cacheRead, r.cacheWrite, r.cost)
         }
       })
     },
     insertMessage(r: { threadId: string; at: number; eventId?: string }): void {
       insMessage.run(r.eventId ?? randomUUID(), r.threadId, localDay(r.at), r.at)
     },
-    tokenDays(from: string, to: string) {
-      return db
-        .prepare(
-          `SELECT day, SUM(input) AS input, SUM(output) AS output, SUM(cache_read) AS cacheRead,
-                                SUM(cache_write) AS cacheWrite, SUM(cost) AS cost
-                         FROM usage_daily WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,
-        )
-        .all(from, to) as Array<{
-        day: string
-        input: number
-        output: number
-        cacheRead: number
-        cacheWrite: number
-        cost: number
-      }>
+    tokenDays(from: string, to: string): readonly { readonly day: string; readonly tokens: number }[] {
+      return tokenDaysStmt.all(from, to)
     },
-    modelDays(from: string, to: string) {
-      return db
-        .prepare(
-          `SELECT day, provider, model, input, output, cost
-                         FROM usage_daily WHERE day BETWEEN ? AND ? ORDER BY day, provider, model`,
-        )
-        .all(from, to) as Array<{
-        day: string
-        provider: string
-        model: string
-        input: number
-        output: number
-        cost: number
-      }>
+    modelDays(
+      from: string,
+      to: string,
+    ): readonly { readonly day: string; readonly provider: string; readonly model: string; readonly tokens: number }[] {
+      return modelDaysStmt.all(from, to)
     },
-    messageCount(from: string, to: string) {
-      return db
-        .prepare(
-          `SELECT day, COUNT(*) AS count FROM usage_messages WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,
-        )
-        .all(from, to) as Array<{ day: string; count: number }>
+    messageCount(from: string, to: string): readonly { readonly day: string; readonly count: number }[] {
+      return messageCountStmt.all(from, to)
     },
   }
 }
