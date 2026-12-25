@@ -852,7 +852,7 @@ function HtmlFrame(props: HtmlFrameProps) {
   return (
     <View
       testID={props.mode === 'inline' ? 'intelligent-ui' : 'intelligent-ui-expanded'}
-      style={{ position: 'relative', marginVertical: 4, minWidth: 0 }}
+      style={{ position: 'relative', marginVertical: props.mode === 'inline' ? 0 : 4, minWidth: 0 }}
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
     >
