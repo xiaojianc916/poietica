@@ -2253,7 +2253,9 @@ function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): numbe
 }
 
 function isProcessRow(row: Row): boolean {
-  if (row.kind === 'tool' && row.name === 'intelligent_ui' && row.state !== 'error') return false
+  if (row.kind === 'tool' && (row.name === 'intelligent_ui' || row.name === 'intelligent_ui_chart')) {
+    if (row.state !== 'error') return false
+  }
   return (
     row.kind !== 'assistant' &&
     row.kind !== 'user' &&

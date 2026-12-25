@@ -46,9 +46,35 @@ export function intelligentUiLibraryUrls(library: IntelligentUiLibrary): readonl
   return [`https://cdn.jsdelivr.net/npm/${path}`, `https://unpkg.com/${path}`]
 }
 
+export interface IntelligentUiRamp {
+  readonly name: string
+  /** 50 / 100 / 200 / 600 / 800 五档。 */
+  readonly stops: readonly [string, string, string, string, string]
+}
+
+/**
+ * 图示用的九条色阶：浅色主题取 50 填充、600 描边、800 标题、600 副标题，深色主题取 800 填充、200 描边、100 标题、200 副标题。
+ * 外壳按此生成 c-{name} 类，指南按同一份数据生成色表，两边不会走样。
+ */
+export const INTELLIGENT_UI_RAMPS: readonly IntelligentUiRamp[] = [
+  { name: 'gray', stops: ['#F1EFE8', '#D3D1C7', '#B4B2A9', '#5F5E5A', '#444441'] },
+  { name: 'blue', stops: ['#E6F1FB', '#B5D4F4', '#85B7EB', '#185FA5', '#0C447C'] },
+  { name: 'teal', stops: ['#E1F5EE', '#9FE1CB', '#5DCAA5', '#0F6E56', '#085041'] },
+  { name: 'green', stops: ['#EAF3DE', '#C0DD97', '#97C459', '#3B6D11', '#27500A'] },
+  { name: 'amber', stops: ['#FAEEDA', '#FAC775', '#EF9F27', '#854F0B', '#633806'] },
+  { name: 'coral', stops: ['#FAECE7', '#F5C4B3', '#F0997B', '#993C1D', '#712B13'] },
+  { name: 'red', stops: ['#FCEBEB', '#F7C1C1', '#F09595', '#A32D2D', '#791F1F'] },
+  { name: 'pink', stops: ['#FBEAF0', '#F4C0D1', '#ED93B1', '#993556', '#72243E'] },
+  { name: 'purple', stops: ['#EEEDFE', '#CECBF6', '#AFA9EC', '#534AB7', '#3C3489'] },
+]
+
 export const INTELLIGENT_UI_TOOL = 'intelligent_ui'
 export const INTELLIGENT_UI_GUIDE_TOOL = 'intelligent_ui_guide'
 export const INTELLIGENT_UI_PREVIEW_TOOL = 'intelligent_ui_preview'
+export const INTELLIGENT_UI_CHART_TOOL = 'intelligent_ui_chart'
+
+export const INTELLIGENT_UI_GUIDE_MODULES = ['diagram', 'chart', 'mockup', 'interactive', 'art'] as const
+export type IntelligentUiGuideModule = (typeof INTELLIGENT_UI_GUIDE_MODULES)[number]
 
 export const INTELLIGENT_UI_HTML_MAX = 512_000
 export const INTELLIGENT_UI_PAGE_MAX = 25 * 1024 * 1024
@@ -70,6 +96,9 @@ export const INTELLIGENT_UI_TWEAKS_STATE_MAX = 4096
 export const INTELLIGENT_UI_TWEAK_GROUPS_MAX = 8
 export const INTELLIGENT_UI_TWEAK_CONTROLS_MAX = 12
 export const INTELLIGENT_UI_TWEAK_OPTIONS_MAX = 12
+
+export const INTELLIGENT_UI_CHART_CATEGORIES_MAX = 60
+export const INTELLIGENT_UI_CHART_SERIES_MAX = 6
 
 export const INTELLIGENT_UI_TOKEN_NAMES: readonly string[] = [
   '--color-text',
@@ -104,6 +133,8 @@ export const INTELLIGENT_UI_TOKEN_NAMES: readonly string[] = [
   '--shadow-sm',
   '--shadow',
 ]
+
+export const INTELLIGENT_UI_RAMP_CLASS_NAMES: readonly string[] = INTELLIGENT_UI_RAMPS.map((ramp) => `c-${ramp.name}`)
 
 export const INTELLIGENT_UI_CLASS_NAMES: readonly string[] = [
   'iu-stack',

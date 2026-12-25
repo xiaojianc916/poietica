@@ -65,7 +65,9 @@ function flavorOf(row: Row): string | undefined {
   if (row.kind === 'thinking') return THOUGHT
   if (row.kind !== 'tool') return undefined
   if (row.name === 'delegate' || row.name === 'task') return undefined
-  if (row.name === 'intelligent_ui' && row.state !== 'error') return undefined
+  if ((row.name === 'intelligent_ui' || row.name === 'intelligent_ui_chart') && row.state !== 'error') {
+    return undefined
+  }
   return familyOfTool(row.name)
 }
 

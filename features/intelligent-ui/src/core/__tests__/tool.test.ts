@@ -18,11 +18,14 @@ import {
   INTELLIGENT_UI_CLASS_NAMES,
   INTELLIGENT_UI_HTML_MAX,
   INTELLIGENT_UI_LIBRARIES,
+  INTELLIGENT_UI_RAMP_CLASS_NAMES,
+  INTELLIGENT_UI_RAMPS,
   INTELLIGENT_UI_TOKEN_NAMES,
   intelligentUiContract,
   intelligentUiLibraryUrls,
 } from '../../contract'
-import { INTELLIGENT_UI_GUIDE } from '../guide'
+import { chartParams } from '../chart'
+import { guideText, INTELLIGENT_UI_GUIDE } from '../guide'
 import intelligentUi from '../index'
 import { registerIntelligentUiTools } from '../tool'
 
@@ -51,9 +54,14 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
 }
 
 describe('intelligent_ui 工具', () => {
-  test('W1 注册三件：intelligent_ui 与指南、预检，都是只读审批；描述短，细节都在指南里', () => {
+  test('W1 注册四件：指南、预检、图表、intelligent_ui，都是只读审批；描述短，细节都在指南里', () => {
     const all = specs()
-    expect(all.map((spec) => spec.name)).toEqual(['intelligent_ui_guide', 'intelligent_ui_preview', 'intelligent_ui'])
+    expect(all.map((spec) => spec.name)).toEqual([
+      'intelligent_ui_guide',
+      'intelligent_ui_preview',
+      'intelligent_ui_chart',
+      'intelligent_ui',
+    ])
     const spec = tool()
     expect(spec.approval).toBe('read')
     expect(spec.label).toBe('智能界面')
@@ -70,17 +78,30 @@ describe('intelligent_ui 工具', () => {
     expect(INTELLIGENT_UI_GUIDE).toContain('--color-chart-1')
   })
 
-  test('W1b 指南工具：不要参数，交回整份指南', async () => {
+  test('W1b 指南工具：不带模块交回核心指南，带模块才追加对应章节', async () => {
     const guide = specs().find((spec) => spec.name === 'intelligent_ui_guide')
     expect(guide?.approval).toBe('read')
     expect(guide?.parameters.safeParse({}).success).toBe(true)
-    const result = await guide?.execute({}, ctx)
-    expect(result?.text).toBe(INTELLIGENT_UI_GUIDE)
+    expect(guide?.parameters.safeParse({ modules: ['diagram', 'chart'] }).success).toBe(true)
+    expect(guide?.parameters.safeParse({ modules: ['poster'] }).success).toBe(false)
+    const core = await guide?.execute({}, ctx)
+    expect(core?.text).toBe(INTELLIGENT_UI_GUIDE)
+    expect(core?.text).not.toContain('# Diagram module')
+    const detailed = await guide?.execute({ modules: ['diagram', 'chart'] }, ctx)
+    expect(detailed?.text).toBe(guideText(['diagram', 'chart']))
+    expect(detailed?.text).toContain('# Diagram module')
+    expect(detailed?.text).toContain('# Chart module')
+    expect(detailed?.text).not.toContain('# Art module')
   })
 
-  test('W1c 指南把外壳给的东西讲全：每个预置类、每个 CSS 变量都出现', () => {
+  test('W1c 指南把外壳给的东西讲全：每个预置类、每个 CSS 变量、每条色阶都出现', () => {
     for (const name of INTELLIGENT_UI_CLASS_NAMES) expect(INTELLIGENT_UI_GUIDE).toContain(name)
     for (const token of INTELLIGENT_UI_TOKEN_NAMES) expect(INTELLIGENT_UI_GUIDE).toContain(token)
+    for (const ramp of INTELLIGENT_UI_RAMPS) {
+      expect(INTELLIGENT_UI_GUIDE).toContain(`c-${ramp.name}`)
+      for (const stop of ramp.stops) expect(INTELLIGENT_UI_GUIDE).toContain(stop)
+    }
+    expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_chart')
   })
 
   test('W2 交回「已显示」；wide 记在 details 里', async () => {
@@ -146,6 +167,37 @@ describe('intelligent_ui 工具', () => {
     }
     expect(INTELLIGENT_UI_GUIDE).toContain('poietica.tweak(')
     expect(INTELLIGENT_UI_GUIDE).toContain('wide: true')
+  })
+
+  test('W8 图表工具：一次调用就给出整段可渲染 HTML；数值个数对不上在参数边界拒绝', async () => {
+    const spec = tool('intelligent_ui_chart')
+    expect(spec.approval).toBe('read')
+    expect(spec.streamInput).toBe(true)
+    const input = {
+      title: '各区域营收',
+      kind: 'bar' as const,
+      labels: ['华东', '华南', '华北'],
+      series: [{ name: '本季', values: [12, 19, 8] }],
+      unit: '万元',
+    }
+    expect(chartParams.safeParse(input).success).toBe(true)
+    expect(chartParams.safeParse({ ...input, series: [{ name: '本季', values: [1, 2] }] }).success).toBe(false)
+    expect(chartParams.safeParse({ ...input, series: [] }).success).toBe(false)
+    const result = await spec.execute(input, ctx)
+    expect(result.text).toBe(
+      'Chart "各区域营收" is now shown to the user. Do not repeat its data or describe it in your reply.',
+    )
+    const html = String((result.details as Record<string, unknown>).html)
+    expect(html).toContain('id="iu-chart-canvas"')
+    expect(html).toContain('chart.umd.min.js')
+    expect(html).toContain('poietica:theme')
+    expect(html).toContain('华东')
+  })
+
+  test('W9 色阶类与外壳样式同名：每个 c-{name} 都是契约给出的名字', () => {
+    for (const name of INTELLIGENT_UI_RAMP_CLASS_NAMES) {
+      expect(INTELLIGENT_UI_GUIDE).toContain(name)
+    }
   })
 })
 

@@ -2,6 +2,7 @@ import {
   INTELLIGENT_UI_LIBRARIES,
   INTELLIGENT_UI_LIBRARY_ORIGINS,
   INTELLIGENT_UI_MODEL_STATE_MAX,
+  INTELLIGENT_UI_RAMPS,
   INTELLIGENT_UI_TWEAK_CONTROLS_MAX,
   INTELLIGENT_UI_TWEAK_GROUPS_MAX,
   INTELLIGENT_UI_TWEAK_OPTIONS_MAX,
@@ -58,7 +59,11 @@ const ELEMENT_CSS = `
 :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){font:inherit;color:var(--color-text);background:var(--color-surface-raised);border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);min-height:32px;padding:5px 10px}
 :where(textarea){min-height:72px;resize:vertical}
 :where(input,textarea)::placeholder{color:var(--color-text-subtle)}
-:where(input[type=checkbox],input[type=radio],input[type=range],progress,meter){accent-color:var(--color-accent)}
+:where(input[type=checkbox],input[type=radio],progress,meter){accent-color:var(--color-accent)}
+:where(input[type=checkbox],input[type=radio]){width:15px;height:15px;margin:0}
+:where(input[type=range]){-webkit-appearance:none;appearance:none;height:20px;padding:0;border:0;background:transparent}
+:where(input[type=range])::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--color-border-strong)}
+:where(input[type=range])::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-surface-raised)}
 :where(button,input,select,textarea,a,[tabindex]):focus-visible{outline:2px solid var(--color-focus);outline-offset:1px}
 :where(label){color:var(--color-text)}
 :where(fieldset){border:1px solid var(--color-border);border-radius:var(--radius);padding:12px 14px;margin:0}
@@ -98,7 +103,38 @@ const CLASS_CSS = `
 @supports (corner-shape:superellipse(1.25)){:where(*){corner-shape:superellipse(1.25)}:where(.iu-badge){corner-shape:round}}
 `
 
-export const BASE_CSS = ELEMENT_CSS + CLASS_CSS
+const RAMP_SELECTORS = INTELLIGENT_UI_RAMPS.map((ramp) => `.c-${ramp.name}`).join(',')
+
+function rampCss(): string {
+  const rules: string[] = []
+  for (const ramp of INTELLIGENT_UI_RAMPS) {
+    const [s50, s100, s200, s600, s800] = ramp.stops
+    rules.push(
+      `svg .c-${ramp.name}{--ramp-fill:${s50};--ramp-stroke:${s600};--ramp-title:${s800};--ramp-sub:${s600}}`,
+      `html[data-theme=dark] svg .c-${ramp.name}{--ramp-fill:${s800};--ramp-stroke:${s200};--ramp-title:${s100};--ramp-sub:${s200}}`,
+    )
+  }
+  return rules.join('\n')
+}
+
+const SVG_CSS = `
+:where(svg){overflow:visible}
+svg .t{font-size:14px;fill:var(--color-text)}
+svg .ts{font-size:12px;fill:var(--color-text-muted)}
+svg .th{font-size:14px;font-weight:500;fill:var(--color-text)}
+svg .arr,svg .edge{stroke:var(--color-text-muted);stroke-width:1.5;fill:none}
+svg .leader{stroke:var(--color-text-muted);stroke-width:.5;stroke-dasharray:3 3;fill:none}
+svg .label{font-size:12px;fill:var(--color-text-muted)}
+svg .box rect,svg rect.box{fill:var(--color-surface);stroke:var(--color-border)}
+svg .node:hover{opacity:.85;cursor:pointer}
+${rampCss()}
+svg :is(${RAMP_SELECTORS}):is(rect,circle,ellipse,polygon):not([fill]),svg :is(${RAMP_SELECTORS}) :is(rect,circle,ellipse,polygon):not([fill]){fill:var(--ramp-fill)}
+svg :is(${RAMP_SELECTORS}):is(rect,circle,ellipse,polygon):not([stroke]),svg :is(${RAMP_SELECTORS}) :is(rect,circle,ellipse,polygon):not([stroke]){stroke:var(--ramp-stroke)}
+svg :is(${RAMP_SELECTORS}) text:not(.ts){fill:var(--ramp-title)}
+svg :is(${RAMP_SELECTORS}) text.ts{fill:var(--ramp-sub)}
+`
+
+export const BASE_CSS = ELEMENT_CSS + CLASS_CSS + SVG_CSS
 
 const GESTURE_MS = 5000
 
@@ -178,7 +214,8 @@ function preview(port,m){var post=port.postMessage.bind(port),measure=meter(post
 document.open();document.write('<!doctype html><html data-theme="'+theme+'" style="color-scheme:'+theme+'"><head>'+head(m)+'</head><body inert></body></html>');document.close();
 addEventListener('message',hostMessage);
 var ro=new ResizeObserver(measure);
-function show(html){if(document.body)document.body.replaceChildren(inert(html));measure()}
+var shown=null;
+function show(html){if(html===shown)return;shown=html;if(document.body)document.body.replaceChildren(inert(html));measure()}
 show(m.html);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);
 port.onmessage=function(e){var d=e.data;if(!d)return;
 if(d.type==='preview'){show(d.html);return}
@@ -212,7 +249,13 @@ function grant(e){if(e.isTrusted){credit=true;creditAt=now()}}
 /* Esc 出不了 iframe：派发完了界面也没 preventDefault（它自己的弹层没拦），才转告卡片（展开的对话框靠它关闭） */
 addEventListener('keydown',function(e){if(e.key!=='Escape'||!e.isTrusted||e.isComposing)return;defer(function(){if(!e.defaultPrevented)post({type:'escape'})},0)});
 function gesture(){var g=credit&&now()-creditAt<GESTURE_MS&&active();if(g)credit=false;return g}
-function act(type,key,value){var msg={type:type,gesture:gesture()};msg[key]=String(value);post(msg)}
+var secrets=[];
+addEventListener('input',function(e){var f=e.target;if(f&&f.type==='password'&&secrets.indexOf(f)<0)secrets.push(f)},true);
+/* 密码框里的值不离开页面：send/draft 把它替换成圆点 */
+function masked(text){var out=String(text);if(secrets.length===0)return out;
+var all=secrets.concat([].slice.call(document.querySelectorAll('input[type=password]')));
+all.forEach(function(f){var v=String(f.value||'');if(v!=='')out=out.split(v).join('\u2022\u2022\u2022\u2022\u2022\u2022')});return out}
+function act(type,key,value){var msg={type:type,gesture:gesture()};msg[key]=type==='send'||type==='draft'?masked(value):String(value);post(msg)}
 function copy(v){return v==null?null:parse(stringify(v))}
 function text(v,max,name){if(v==null)return null;var t=stringify(v);if(typeof t!=='string')throw new TypeError('poietica.setState: '+name+' must be JSON-serializable');
 if(t.length>max)throw new RangeError('poietica.setState: '+name+' is too large ('+t.length+' > '+max+' characters of JSON)');return t}

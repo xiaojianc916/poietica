@@ -92,7 +92,7 @@ function automationToolRenderer(data: AppData): ToolCardRenderer {
 
 function intelligentUiRenderer(data: AppData, threadId: string): ToolCardRenderer {
   return {
-    handles: (name) => name === 'intelligent_ui',
+    handles: (name) => name === 'intelligent_ui' || name === 'intelligent_ui_chart',
     render: (args) => (
       <IntelligentUiCard
         row={() => args.row()}

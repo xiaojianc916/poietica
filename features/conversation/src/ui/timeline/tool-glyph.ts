@@ -49,6 +49,7 @@ const GLYPHS: Readonly<Record<string, ToolGlyph>> = {
   hub: 'delegate',
   ida: 'code',
   intelligent_ui: 'wand',
+  intelligent_ui_chart: 'wand',
   intelligent_ui_guide: 'wand',
   intelligent_ui_preview: 'wand',
   js: 'execute',
