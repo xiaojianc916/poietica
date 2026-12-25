@@ -26,7 +26,6 @@ export interface FrameLook {
 export type HostMessage =
   | {
       readonly type: 'poietica:render'
-      readonly preview?: true
       readonly html: string
       readonly css: string
       readonly theme: 'dark' | 'light'
@@ -35,7 +34,6 @@ export type HostMessage =
       readonly state?: IntelligentUiState
       readonly vendors?: Readonly<Record<string, string>>
     }
-  | { readonly type: 'preview'; readonly html: string }
   | ({ readonly type: 'theme' } & FrameLook)
   | { readonly type: 'tweak.values'; readonly id: number; readonly values: Readonly<Record<string, unknown>> }
 
@@ -53,7 +51,6 @@ export interface FrameView {
 
 export interface FrameSession {
   start(): void
-  preview(html: string): void
   finish(content: FrameContent): void
   retheme(): void
   onFrame(message: FrameMessage): void
@@ -64,13 +61,8 @@ export interface FrameSession {
 
 export const SEND_INTERVAL_MS = 1000
 export const STATE_SAVE_DELAY_MS = 300
-export const PREVIEW_INTERVAL_MS = 80
 
 const EMPTY_STATE: IntelligentUiState = { model: null, view: null, tweaks: null }
-
-export function canUseTools(live: boolean, ready: boolean, rendered: boolean): boolean {
-  return live && ready && rendered
-}
 
 export function performAsk(actions: FrameActions, ask: FrameAsk): void {
   if (ask.kind === 'open') actions.open(ask.url)
@@ -86,14 +78,12 @@ function askOf(message: Extract<FrameMessage, { type: 'send' | 'draft' | 'open' 
 
 export function openFrameSession(o: {
   readonly content: FrameContent
-  readonly live: boolean
   readonly actions: FrameActions
   readonly view: FrameView
   readonly now?: () => number
 }): FrameSession {
   const now = o.now ?? Date.now
   let content = o.content
-  let live = o.live
   let initial: Promise<IntelligentUiState | null> | null = null
   let started = false
   let rendered = false
@@ -104,16 +94,13 @@ export function openFrameSession(o: {
   let current: IntelligentUiState = EMPTY_STATE
   let unsaved: IntelligentUiState | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
-  let pendingPreview: string | null = null
-  let previewTimer: ReturnType<typeof setTimeout> | null = null
-  let lastPreviewAt = Number.NEGATIVE_INFINITY
   const groups = new Map<number, TweakGroup>()
 
   const loadOnce = (): Promise<IntelligentUiState | null> => {
     initial ??= o.actions.loadState().catch(() => null)
     return initial
   }
-  if (live) void loadOnce()
+  void loadOnce()
 
   const save = (): void => {
     if (timer !== null) clearTimeout(timer)
@@ -122,39 +109,6 @@ export function openFrameSession(o: {
     const state = unsaved
     unsaved = null
     void o.actions.saveState(state).catch(() => undefined)
-  }
-
-  const cancelPreview = (): void => {
-    pendingPreview = null
-    if (previewTimer !== null) {
-      clearTimeout(previewTimer)
-      previewTimer = null
-    }
-  }
-
-  const flushPreview = (): void => {
-    previewTimer = null
-    if (pendingPreview === null || disposed || live) {
-      pendingPreview = null
-      return
-    }
-    const html = pendingPreview
-    pendingPreview = null
-    lastPreviewAt = now()
-    o.view.post({ type: 'preview', html })
-  }
-
-  const postPreview = (html: string): void => {
-    const at = now()
-    if (previewTimer === null && at - lastPreviewAt >= PREVIEW_INTERVAL_MS) {
-      lastPreviewAt = at
-      o.view.post({ type: 'preview', html })
-      return
-    }
-    pendingPreview = html
-    if (previewTimer === null) {
-      previewTimer = setTimeout(flushPreview, Math.max(0, PREVIEW_INTERVAL_MS - (at - lastPreviewAt)))
-    }
   }
 
   const showTweaks = (): void => o.view.tweaks([...groups.values()])
@@ -258,7 +212,6 @@ export function openFrameSession(o: {
       return
     }
     current = state ?? EMPTY_STATE
-    cancelPreview()
     renderPosted = true
     o.view.post(renderMessage(state))
     rendered = true
@@ -276,40 +229,16 @@ export function openFrameSession(o: {
     start() {
       if (disposed) return
       if (started) {
-        if (live && !rendered && !rendering) goLive()
+        if (!rendered && !rendering) goLive()
         return
       }
       started = true
-      if (live) {
-        goLive()
-        return
-      }
-      const { css, theme } = o.view.look()
-      o.view.post({
-        type: 'poietica:render',
-        preview: true,
-        html: content.html,
-        css,
-        theme,
-        bare: content.bare,
-        wide: content.wide,
-      })
-    },
-    preview(html) {
-      if (live || disposed || html === content.html) return
-      content = { ...content, html }
-      if (started) postPreview(html)
+      goLive()
     },
     finish(next) {
-      if (disposed || rendered) return
-      cancelPreview()
-      if (live) {
-        if (started && !rendering) goLive()
-        return
-      }
-      live = true
+      if (disposed) return
       content = next
-      void loadOnce()
+      if (rendered || rendering) return
       if (started) goLive()
     },
     retheme() {
@@ -338,7 +267,6 @@ export function openFrameSession(o: {
     dispose() {
       if (disposed) return
       disposed = true
-      cancelPreview()
       save()
       unsaved = null
       const hadGroups = groups.size > 0

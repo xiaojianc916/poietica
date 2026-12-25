@@ -34,9 +34,6 @@ const FRAME_CSS = ':where(html,body){overflow:hidden;background:var(--color-back
 const STANDALONE_CSS = ':where(html){background:Canvas}:where(body){margin:0 auto;padding:24px;max-width:880px}'
 const STANDALONE_WIDE_CSS = ':where(html){background:Canvas}:where(body){margin:0;padding:24px}'
 
-const PREVIEW_DROP =
-  'script,iframe,frame,frameset,object,embed,portal,base,meta,noscript,template,link:not([rel~=stylesheet])'
-
 const ELEMENT_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 :where(html){font-family:var(--font-sans);font-size:var(--text-base);line-height:1.6;color:var(--color-text);background:transparent;-webkit-font-smoothing:antialiased;text-size-adjust:100%}
@@ -152,7 +149,7 @@ const LIMITS = {
 export function shellJs(token: string): string {
   return `(function(){'use strict';
 var TOKEN=${JSON.stringify(token)};
-var FRAME=${JSON.stringify(FRAME_CSS)},ALONE=${JSON.stringify(STANDALONE_CSS)},ALONE_WIDE=${JSON.stringify(STANDALONE_WIDE_CSS)},BASE=${JSON.stringify(BASE_CSS)},DROP=${JSON.stringify(PREVIEW_DROP)};
+var FRAME=${JSON.stringify(FRAME_CSS)},ALONE=${JSON.stringify(STANDALONE_CSS)},ALONE_WIDE=${JSON.stringify(STANDALONE_WIDE_CSS)},BASE=${JSON.stringify(BASE_CSS)};
 var MODEL_MAX=${INTELLIGENT_UI_MODEL_STATE_MAX},VIEW_MAX=${INTELLIGENT_UI_VIEW_STATE_MAX},TWEAKS_MAX=${INTELLIGENT_UI_TWEAKS_STATE_MAX},GESTURE_MS=${GESTURE_MS},VENDOR=${JSON.stringify(VENDOR)},LIMIT=${JSON.stringify(LIMITS)};
 var now=Date.now.bind(Date),stringify=JSON.stringify.bind(JSON),parse=JSON.parse.bind(JSON),define=Object.defineProperty,freeze=Object.freeze,keys=Object.keys,isArray=Array.isArray,own=Function.prototype.call.bind(Object.prototype.hasOwnProperty),defer=setTimeout.bind(window);
 var ua=navigator.userActivation,uaGet=ua?Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ua),'isActive'):null;
@@ -190,37 +187,6 @@ function meter(post){var last=-1,lastW=-1,lastVh=-1;return function(){var r=docu
 if(h===last)return;var w=innerWidth,vh=innerHeight;
 if(last>=0&&w===lastW&&vh!==lastVh&&h-last===vh-lastVh)return;
 last=h;lastW=w;lastVh=vh;post({type:'height',height:h})}}
-var URL_ATTRS={href:1,src:1,action:1,formaction:1,poster:1,'xlink:href':1};
-function trimUrl(v){return String(v==null?'':v).replace(/^[\\u0000-\\u0020]+|[\\u0000-\\u0020]+$/g,'')}
-/* 统一小写再比对：javascript: / JaVaScRiPt: 一样拒；协议内的空白与实体由浏览器解析，这里只收明确的安全前缀 */
-function safeUrl(v){var t=trimUrl(v).toLowerCase();return t.charAt(0)==='#'||/^(?:https?:|mailto:|data:image\\/(?:png|jpeg|gif|webp)(?:[;,]|$))/.test(t)}
-function cssUrl(v){var t=trimUrl(v).toLowerCase();if((t.charAt(0)==='"'||t.charAt(0)==="'")&&t.charAt(t.length-1)===t.charAt(0))t=trimUrl(t.slice(1,-1));return /^data:image\\/(?:png|jpeg|gif|webp)(?:[;,]|$)/.test(t)}
-function withoutImports(css){var text=String(css==null?'':css),low=text.toLowerCase(),out='',pos=0,next=low.indexOf('@import',pos);
-while(next>=0){out+=text.slice(pos,next);var end=text.indexOf(';',next+7);if(end<0){pos=text.length;break}pos=end+1;next=low.indexOf('@import',pos)}
-return out+text.slice(pos)}
-function cleanCss(css){var text=withoutImports(css),low=text.toLowerCase(),out='',pos=0,next=low.indexOf('url(',pos);
-while(next>=0){out+=text.slice(pos,next);var close=text.indexOf(')',next+4);if(close<0)return out+text.slice(next);
-var raw=text.slice(next+4,close);if(cssUrl(raw))out+=text.slice(next,close+1);pos=close+1;next=low.indexOf('url(',pos)}
-return out+text.slice(pos)}
-function inert(html){var t=document.createElement('template');t.innerHTML=String(html||'');var c=t.content;
-Array.prototype.forEach.call(c.querySelectorAll(DROP),function(n){n.remove()});
-Array.prototype.forEach.call(c.querySelectorAll('style'),function(n){n.textContent=cleanCss(n.textContent)});
-Array.prototype.forEach.call(c.querySelectorAll('*'),function(n){for(var i=n.attributes.length-1;i>=0;i--){var a=n.attributes[i],name=a.name.toLowerCase();
-if(name.slice(0,2)==='on'||name==='autofocus'||name==='autoplay'||name==='srcdoc'){n.removeAttribute(a.name);continue}
-if(own(URL_ATTRS,name)&&!safeUrl(a.value)){n.removeAttribute(a.name);continue}
-if(name==='style'){var css=cleanCss(a.value);if(css==='')n.removeAttribute(a.name);else n.setAttribute(a.name,css)}}});
-return c}
-function preview(port,m){var post=port.postMessage.bind(port),measure=meter(post),theme=themeOf(m.theme);
-document.open();document.write('<!doctype html><html data-theme="'+theme+'" style="color-scheme:'+theme+'"><head>'+head(m)+'</head><body inert></body></html>');document.close();
-addEventListener('message',hostMessage);
-var ro=new ResizeObserver(measure);
-var shown=null;
-function show(html){if(html===shown)return;shown=html;if(document.body)document.body.replaceChildren(inert(html));measure()}
-show(m.html);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);
-port.onmessage=function(e){var d=e.data;if(!d)return;
-if(d.type==='preview'){show(d.html);return}
-if(d.type==='theme'){paint(themeOf(d.theme),d.css);return}
-if(d.type==='render'){ro.disconnect();port.onmessage=null;live(port,d)}}}
 function control(c,taken){if(!c||typeof c!=='object')throw new TypeError('poietica.tweak: each control must be an object');
 var key=String(c.key==null?'':c.key),label=String(c.label==null?key:c.label).slice(0,60),type=c.type,v;
 if(!/^[A-Za-z0-9_.-]{1,40}$/.test(key))throw new TypeError('poietica.tweak: control key must be 1-40 letters, digits, _ . or -');
@@ -306,7 +272,7 @@ var rawPost=nshHost?nshHost.postMessage.bind(nshHost):null;
 function sendHost(msg){try{var body=stringify({token:TOKEN,message:msg});if(rawPost)rawPost(body);else window.postMessage(body,'*')}catch(e){}}
 var activePort=null;
 function rawDeliver(m){if(!m||typeof m!=='object')return;
-if(activePort===null){if(m.type!=='poietica:render')return;var p={postMessage:sendHost};activePort=p;if(m.preview)preview(p,m);else live(p,m);return}
+if(activePort===null){if(m.type!=='poietica:render')return;var p={postMessage:sendHost};activePort=p;live(p,m);return}
 if(typeof activePort.onmessage==='function')activePort.onmessage({data:m})}
 function hostMessage(e){var d=e.data;if(typeof d==='string'){try{d=parse(d)}catch(x){return}}
 if(!d||typeof d!=='object'||d.__poieticaHost!==true)return;rawDeliver(d.message)}

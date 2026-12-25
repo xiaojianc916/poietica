@@ -68,9 +68,9 @@ screenshot or console shows, re-check, then call ${INTELLIGENT_UI_TOOL}. Do not 
   URIs or local images.
 - Let content set the height. Viewport-relative height units (vh, svh, dvh, lvh, vb, svb, dvb, lvb, vmax, svmax, dvmax,
   lvmax) are rejected, and height:100% on html/body makes the view grow forever.
-- The user watches the view appear while you write it: until the call completes they see a static preview of the
-  markup written so far (scripts do not run yet). Put <style> first, then the markup, and <script> last, so the preview
-  already looks right. A later call does not update an earlier view; it shows a new one.
+- The view appears once, when the call completes, as a block of your reply. While you write it the user only sees a
+  quiet placeholder, so nothing depends on the markup order; keep <style> first and <script> last anyway.
+  A later call does not update an earlier view; it shows a new one.
 
 ## Libraries
 These are bundled with the app and load instantly, even offline. Use exactly these URLs with a classic script tag

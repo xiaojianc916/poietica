@@ -1,8 +1,17 @@
-import { AppDialog, Icon, Pressable, Switch as SettingSwitch, Slider, TextField } from '@poietica/design-system'
+import {
+  AppDialog,
+  Icon,
+  Pressable,
+  Switch as SettingSwitch,
+  Slider,
+  Spinner,
+  TextField,
+} from '@poietica/design-system'
 import {
   colorScheme,
   effect,
   type JSX,
+  reduceMotion,
   Scroll,
   signal,
   Text,
@@ -34,14 +43,7 @@ import {
 import type { CaptureRect } from './capture'
 import type { StandaloneInput } from './export'
 import { createRecentCache, HEIGHT_CACHE_LIMIT } from './height-cache'
-import {
-  canUseTools,
-  type FrameActions,
-  type FrameAsk,
-  type FrameSession,
-  openFrameSession,
-  performAsk,
-} from './session'
+import { type FrameActions, type FrameAsk, type FrameSession, openFrameSession, performAsk } from './session'
 import { themeNow, tokensCss } from './token-css'
 
 export interface IntelligentUiRowView {
@@ -52,7 +54,6 @@ export interface IntelligentUiRowView {
   readonly input?: unknown
   readonly output?: unknown
   readonly error?: string
-  readonly inputPending?: boolean
 }
 
 export interface CardBanner {
@@ -88,10 +89,6 @@ const states = createRecentCache<IntelligentUiState>(HEIGHT_CACHE_LIMIT)
 
 function previewText(text: string): string {
   return text.length > ASK_PREVIEW_MAX ? `${text.slice(0, ASK_PREVIEW_MAX)}…` : text
-}
-
-function sizeOf(html: string): string {
-  return `${(html.length / 1024).toFixed(1)} KB`
 }
 
 function vendorTextsFor(html: string): Readonly<Record<string, string>> {
@@ -162,16 +159,43 @@ function ShellToggle(props: {
   )
 }
 
-function PendingLine(props: {
-  readonly title: () => string
-  readonly html: () => string
-  readonly streaming: () => boolean
-}) {
-  const empty = () => props.html().trim() === ''
+function ViewLoading() {
   return (
-    <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-timeline-quiet-text') }}>
-      {props.streaming() ? '正在生成' : '正在准备'}界面「{props.title()}」{empty() ? '' : ` · ${sizeOf(props.html())}`}
-    </Text>
+    <View
+      testID="intelligent-ui-loading"
+      style={{
+        overflow: 'hidden',
+        minHeight: 52,
+        borderWidth: 1,
+        borderColor: token('cp-edge'),
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
+        backgroundColor: token('cp-timeline-output-surface'),
+      }}
+    >
+      <View
+        style={{
+          height: 2,
+          backgroundColor: token('cp-accent'),
+          opacity: 0.5,
+          animationName: reduceMotion() ? 'none' : 'pulse',
+          animationDuration: '2s',
+          animationIterationCount: 'infinite',
+        }}
+      />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          paddingHorizontal: 12,
+          paddingVertical: 12,
+        }}
+      >
+        <Spinner size={12} />
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-timeline-quiet-text') }}>正在准备内容</Text>
+      </View>
+    </View>
   )
 }
 
@@ -545,6 +569,8 @@ function FrameViewport(props: {
           width: props.wide() ? INTELLIGENT_UI_WIDE_WIDTH : '100%',
           height: props.height(),
           opacity: props.ready() ? 1 : 0,
+          transitionProperty: 'opacity',
+          transitionDuration: reduceMotion() ? 0 : 300,
           ...(props.wide() && props.scale() < 1
             ? { transform: `scale(${props.scale()})`, transformOrigin: 'top left' }
             : {}),
@@ -601,43 +627,6 @@ function FrameTools(props: {
         />
       </If>
     </Toolbar>
-  )
-}
-
-function InlineFrameBar(props: {
-  readonly live: () => boolean
-  readonly title: () => string
-  readonly html: () => string
-  readonly streaming: () => boolean
-  readonly toolsVisible: () => boolean
-  readonly hovered: () => boolean
-  readonly tweaking: () => boolean
-  readonly capturing: () => boolean
-  readonly groupCount: () => number
-  readonly onToggleTweak: () => void
-  readonly onCopy: () => void
-  readonly onExport: () => void
-  readonly onExpand?: () => void
-}) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28, marginTop: 4 }}>
-      <If when={!props.live()}>
-        <PendingLine title={props.title} html={props.html} streaming={props.streaming} />
-      </If>
-      <View style={{ flex: 1 }} />
-      <If when={props.toolsVisible()}>
-        <FrameTools
-          hovered={props.hovered}
-          tweaking={props.tweaking}
-          groupCount={props.groupCount}
-          capturing={props.capturing}
-          onToggleTweak={props.onToggleTweak}
-          onCopy={props.onCopy}
-          onExport={props.onExport}
-          {...(props.onExpand === undefined ? {} : { onExpand: props.onExpand })}
-        />
-      </If>
-    </View>
   )
 }
 
@@ -732,8 +721,8 @@ function HtmlFrame(props: HtmlFrameProps) {
   const initialView = viewOfRow(initialRow) ?? viewDraftOf(initialRow.input)
   const callId = initialRow.toolCallId
   const stateKey = props.stateKey
-  const token = crypto.randomUUID()
-  const shell = shellHtml(token)
+  const shellToken = crypto.randomUUID()
+  const shell = shellHtml(shellToken)
 
   const height = signal<number | null>(heights.get(stateKey) ?? null)
   const ready = signal(false)
@@ -748,12 +737,10 @@ function HtmlFrame(props: HtmlFrameProps) {
   const webview = signal<WebViewRef | null>(null)
   const viewportRef = signal<ViewRef | null>(null)
 
-  const liveOf = () => props.row().state === 'done'
-  const streamingOf = () => props.row().inputPending === true
   const inputOf = () => props.row().input
   const titleOf = () => viewTitleOf(inputOf())
   const viewOf = (): ViewArgs => viewOfRow(props.row()) ?? viewDraftOf(props.row().input)
-  const liveReady = () => canUseTools(liveOf(), ready(), rendered())
+  const liveReady = () => ready() && rendered()
   const scale = () => frameScale(viewOf().wide, stageWidth())
   const frameHeight = () => height() ?? 1
 
@@ -774,7 +761,6 @@ function HtmlFrame(props: HtmlFrameProps) {
   effect(() => {
     const instance = openFrameSession({
       content: { html: initialView.html, bare: initialView.bare, wide: initialView.wide },
-      live: initialRow.state === 'done',
       actions,
       view: {
         post: (message) => {
@@ -806,12 +792,9 @@ function HtmlFrame(props: HtmlFrameProps) {
   })
 
   effect(() => {
-    const row = props.row()
-    const live = row.state === 'done'
-    const next = viewOfRow(row)
+    const next = viewOfRow(props.row())
     if (next === null || opened === null) return
-    if (live) opened.finish({ html: next.html, bare: next.bare, wide: next.wide })
-    else opened.preview(next.html)
+    opened.finish({ html: next.html, bare: next.bare, wide: next.wide })
   })
 
   effect(() => {
@@ -936,26 +919,40 @@ function HtmlFrame(props: HtmlFrameProps) {
         }}
         onError={(message) => error.set(`WebView: ${message}`)}
         onMessage={(raw) => {
-          const message = parseShellMessage(raw, token)
+          const message = parseShellMessage(raw, shellToken)
           if (message !== null) opened?.onFrame(message)
         }}
       />
       <If when={props.mode === 'inline'}>
-        <InlineFrameBar
-          live={liveOf}
-          title={titleOf}
-          html={() => viewOf().html}
-          streaming={streamingOf}
-          toolsVisible={liveReady}
-          hovered={hovered}
-          tweaking={tweaking}
-          capturing={capturing}
-          groupCount={() => groups().length}
-          onToggleTweak={() => tweaking.set(!tweaking())}
-          onCopy={() => void copyImage()}
-          onExport={() => void exportCurrent()}
-          {...(props.onExpand === undefined ? {} : { onExpand: props.onExpand })}
-        />
+        <View
+          style={{
+            position: 'absolute',
+            top: 2,
+            right: 2,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 2,
+            borderRadius: token('radius-md'),
+            borderCurve: 'continuous',
+            backgroundColor: token('cp-timeline-output-surface'),
+            opacity: hovered() || tweaking() ? 1 : 0,
+            transitionProperty: 'opacity',
+            transitionDuration: reduceMotion() ? 0 : 140,
+            pointerEvents: capturing() ? 'none' : hovered() || tweaking() ? 'auto' : 'none',
+          }}
+        >
+          <FrameTools
+            placement="header"
+            hovered={hovered}
+            tweaking={tweaking}
+            groupCount={() => groups().length}
+            capturing={capturing}
+            onToggleTweak={() => tweaking.set(!tweaking())}
+            onCopy={() => void copyImage()}
+            onExport={() => void exportCurrent()}
+            {...(props.onExpand === undefined ? {} : { onExpand: props.onExpand })}
+          />
+        </View>
       </If>
       <If when={liveReady() && tweaking() && groups().length > 0}>
         <TweakPanel groups={groups} onChange={(id, values) => opened?.setTweak(id, values)} />
@@ -1033,19 +1030,23 @@ function HtmlCard(props: IntelligentUiCardProps) {
 }
 
 export function IntelligentUiCard(props: IntelligentUiCardProps) {
+  const stateOf = () => props.row().state
   return (
     <>
-      <If when={props.row().state === 'error'}>
+      <If when={stateOf() === 'error'}>
         <ViewFailure
           message={failureOf(props.row().error ?? props.row().output)}
           title={viewTitleOf(props.row().input)}
         />
       </If>
-      <If when={props.row().state !== 'error'}>
-        <If when={props.row().state === 'done' && viewOfRow(props.row()) === null}>
+      <If when={stateOf() === 'running'}>
+        <ViewLoading />
+      </If>
+      <If when={stateOf() === 'done'}>
+        <If when={viewOfRow(props.row()) === null}>
           <ViewFailure message="界面没有内容" title={viewTitleOf(props.row().input)} />
         </If>
-        <If when={props.row().state !== 'done' || viewOfRow(props.row()) !== null}>
+        <If when={viewOfRow(props.row()) !== null}>
           <HtmlCard row={props.row} threadId={props.threadId} deps={props.deps} />
         </If>
       </If>
