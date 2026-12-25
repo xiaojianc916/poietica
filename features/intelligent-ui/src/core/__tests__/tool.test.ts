@@ -135,11 +135,9 @@ describe('intelligent_ui 工具', () => {
     expect(fits.isError).toBeUndefined()
   })
 
-  test('W5 参数边写边推（streamInput）；短开关排在 html/path 前面，预览一开始就知道怎么排版', () => {
+  test('W5 四个工具都不边写边推：界面只在定稿后出现在回答里；短开关排在 html/path 前面', () => {
     const spec = tool()
-    expect(spec.streamInput).toBe(true)
-    expect(specs().find((other) => other.name === 'intelligent_ui_guide')?.streamInput).toBeUndefined()
-    expect(specs().find((other) => other.name === 'intelligent_ui_preview')?.streamInput).toBeUndefined()
+    for (const other of specs()) expect(other.streamInput).toBeUndefined()
     const shape = (spec.parameters as unknown as { readonly shape: Record<string, unknown> }).shape
     expect(Object.keys(shape)).toEqual(['title', 'wide', 'bare', 'html', 'path'])
     const previewShape = (
@@ -172,7 +170,6 @@ describe('intelligent_ui 工具', () => {
   test('W8 图表工具：一次调用就给出整段可渲染 HTML；数值个数对不上在参数边界拒绝', async () => {
     const spec = tool('intelligent_ui_chart')
     expect(spec.approval).toBe('read')
-    expect(spec.streamInput).toBe(true)
     const input = {
       title: '各区域营收',
       kind: 'bar' as const,

@@ -1,12 +1,4 @@
-import {
-  AppDialog,
-  Icon,
-  Pressable,
-  Switch as SettingSwitch,
-  Slider,
-  Spinner,
-  TextField,
-} from '@poietica/design-system'
+import { AppDialog, Icon, Pressable, Switch as SettingSwitch, Slider, TextField } from '@poietica/design-system'
 import {
   colorScheme,
   effect,
@@ -156,46 +148,6 @@ function ShellToggle(props: {
     >
       <Icon name={props.icon} color={props.pressed ? token('cp-ink') : token('cp-timeline-quiet-text')} />
     </Toggle>
-  )
-}
-
-function ViewLoading() {
-  return (
-    <View
-      testID="intelligent-ui-loading"
-      style={{
-        overflow: 'hidden',
-        minHeight: 52,
-        borderWidth: 1,
-        borderColor: token('cp-edge'),
-        borderRadius: token('radius-lg'),
-        borderCurve: 'continuous',
-        backgroundColor: token('cp-timeline-output-surface'),
-      }}
-    >
-      <View
-        style={{
-          height: 2,
-          backgroundColor: token('cp-accent'),
-          opacity: 0.5,
-          animationName: reduceMotion() ? 'none' : 'pulse',
-          animationDuration: '2s',
-          animationIterationCount: 'infinite',
-        }}
-      />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 12,
-          paddingVertical: 12,
-        }}
-      >
-        <Spinner size={12} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-timeline-quiet-text') }}>正在准备内容</Text>
-      </View>
-    </View>
   )
 }
 
@@ -1038,9 +990,6 @@ export function IntelligentUiCard(props: IntelligentUiCardProps) {
           message={failureOf(props.row().error ?? props.row().output)}
           title={viewTitleOf(props.row().input)}
         />
-      </If>
-      <If when={stateOf() === 'running'}>
-        <ViewLoading />
       </If>
       <If when={stateOf() === 'done'}>
         <If when={viewOfRow(props.row()) === null}>

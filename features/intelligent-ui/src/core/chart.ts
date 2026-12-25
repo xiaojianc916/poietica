@@ -6,7 +6,7 @@ import {
   intelligentUiLibraryUrls,
 } from '../contract'
 
-const CHART_JS = INTELLIGENT_UI_LIBRARIES.find((library) => library.global === 'Chart')
+const CHART_JS = INTELLIGENT_UI_LIBRARIES.find((library) => library.name === 'chart.js')
 
 const CHART_JS_URL = CHART_JS === undefined ? '' : (intelligentUiLibraryUrls(CHART_JS)[0] ?? '')
 

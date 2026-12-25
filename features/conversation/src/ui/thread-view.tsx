@@ -1198,30 +1198,34 @@ interface ToolCardProps {
 function ToolCard(props: ToolCardProps) {
   const custom = () => props.toolRenderer?.handles(props.row.name) === true
   const delegate = () => isDelegateCall(props.row)
+  const prose = () => props.row.name === 'intelligent_ui' || props.row.name === 'intelligent_ui_chart'
+  const pending = () => prose() && props.row.state === 'running'
   return (
-    <View style={{ paddingVertical: props.inGroup === true ? 0 : GLYPH_GAP }}>
-      <If
-        when={delegate()}
-        else={
-          <If when={custom()} else={<StandardToolCard {...props} />}>
-            {() =>
-              props.toolRenderer!.render({
-                row: () => props.row,
-                open: () => (props.toolState()[props.row.key] ?? CLOSED_TOOL).open,
-                hovered: () => props.hoveredTool() === props.row.key,
-                hoveredLink: () => props.hoveredTool() === `${props.row.key}:link`,
-                onToggle: () => props.onToggleTool(props.row.key),
-                onHover: (hovering) => props.onHoverTool(hovering ? props.row.key : null),
-                onHoverLink: (hovering) => props.onHoverTool(hovering ? `${props.row.key}:link` : null),
-                onOpenImage: (src: string) => props.onOpenImage([{ src, alt: '' }], 0),
-              })
-            }
-          </If>
-        }
-      >
-        <DelegateRows row={props.row} subagents={props.subagents} onOpenSubagent={props.onOpenSubagent} />
-      </If>
-    </View>
+    <If when={!pending()}>
+      <View style={{ paddingVertical: props.inGroup === true ? 0 : prose() ? PROSE_GAP : GLYPH_GAP }}>
+        <If
+          when={delegate()}
+          else={
+            <If when={custom()} else={<StandardToolCard {...props} />}>
+              {() =>
+                props.toolRenderer!.render({
+                  row: () => props.row,
+                  open: () => (props.toolState()[props.row.key] ?? CLOSED_TOOL).open,
+                  hovered: () => props.hoveredTool() === props.row.key,
+                  hoveredLink: () => props.hoveredTool() === `${props.row.key}:link`,
+                  onToggle: () => props.onToggleTool(props.row.key),
+                  onHover: (hovering) => props.onHoverTool(hovering ? props.row.key : null),
+                  onHoverLink: (hovering) => props.onHoverTool(hovering ? `${props.row.key}:link` : null),
+                  onOpenImage: (src: string) => props.onOpenImage([{ src, alt: '' }], 0),
+                })
+              }
+            </If>
+          }
+        >
+          <DelegateRows row={props.row} subagents={props.subagents} onOpenSubagent={props.onOpenSubagent} />
+        </If>
+      </View>
+    </If>
   )
 }
 

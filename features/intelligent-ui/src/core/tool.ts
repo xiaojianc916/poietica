@@ -173,7 +173,6 @@ export function registerIntelligentUiTools(d: {
     description: CHART_DESCRIPTION,
     parameters: chartParams,
     approval: 'read',
-    streamInput: true,
     async execute(params: ChartParams) {
       return {
         text: `Chart "${params.title}" is now shown to the user. Do not repeat its data or describe it in your reply.`,
@@ -187,7 +186,6 @@ export function registerIntelligentUiTools(d: {
     description: DESCRIPTION,
     parameters: intelligentUiParams,
     approval: 'read',
-    streamInput: true,
     async execute(params: IntelligentUiParams, ctx) {
       const source = await resolveViewSource(params, ctx.cwd)
       return {
