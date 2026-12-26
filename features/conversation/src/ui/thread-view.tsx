@@ -7,6 +7,7 @@ import {
   MarkdownProse,
   Pressable,
   scrollbarTheme,
+  selectableAreaMenu,
   Tab,
   Tabs,
   TextField,
@@ -1987,6 +1988,7 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
 }
 
 function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: OpenLightbox }) {
+  const menu = selectableAreaMenu()
   const openUserImage = (target: UserRow['images'][number]): void => {
     const slides: LightboxImage[] = []
     let slideIndex = 0
@@ -2033,7 +2035,11 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
         }}
       >
         {props.row.text === '' ? null : (
-          <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>{props.row.text}</Text>
+          <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
+            <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>
+              {props.row.text}
+            </Text>
+          </View>
         )}
         {props.row.images.length === 0 && props.row.files.length === 0 ? null : (
           <View

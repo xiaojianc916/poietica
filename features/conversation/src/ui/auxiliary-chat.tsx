@@ -1,4 +1,11 @@
-import { copyFeedback, Icon, Pressable, TextField, textSelectionMenu } from '@poietica/design-system'
+import {
+  copyFeedback,
+  Icon,
+  Pressable,
+  selectableAreaMenu,
+  TextField,
+  textSelectionMenu,
+} from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import {
   computed,
@@ -592,23 +599,26 @@ function SideTurn(props: {
 }
 
 function TurnQuestion(props: { readonly question: () => string }) {
+  const menu = selectableAreaMenu()
   return (
-    <Text
-      style={{
-        alignSelf: 'flex-end',
-        maxWidth: '90%',
-        paddingVertical: token('cp-pad-mid'),
-        paddingHorizontal: token('cp-pad-x'),
-        borderRadius: token('cp-radius'),
-        borderCurve: 'continuous',
-        backgroundColor: token('cp-timeline-user-surface'),
-        color: token('cp-timeline-body-ink'),
-        fontSize: token('cp-font-label'),
-        lineHeight: token('cp-font-label') * 1.5,
-      }}
-    >
-      {props.question()}
-    </Text>
+    <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
+      <Text
+        style={{
+          alignSelf: 'flex-end',
+          maxWidth: '90%',
+          paddingVertical: token('cp-pad-mid'),
+          paddingHorizontal: token('cp-pad-x'),
+          borderRadius: token('cp-radius'),
+          borderCurve: 'continuous',
+          backgroundColor: token('cp-timeline-user-surface'),
+          color: token('cp-timeline-body-ink'),
+          fontSize: token('cp-font-label'),
+          lineHeight: token('cp-font-label') * 1.5,
+        }}
+      >
+        {props.question()}
+      </Text>
+    </View>
   )
 }
 

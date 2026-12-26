@@ -1,4 +1,15 @@
-import { Clipboard, type ContextMenuEvent, type JSX, keymap, Overlay, signal, Text, token, View } from 'nsh'
+import {
+  Clipboard,
+  type ContextMenuEvent,
+  type JSX,
+  keymap,
+  Overlay,
+  signal,
+  Text,
+  token,
+  View,
+  type ViewRef,
+} from 'nsh'
 import { Button, type TextViewRef } from 'nsh/base'
 
 export interface ContextMenuEntry {
@@ -134,24 +145,59 @@ export function openTextSelectionMenu(event: ContextMenuEvent, view: TextViewRef
     .selectedText()
     .then((text) => {
       if (seq !== sequence) return
-      const items: ContextMenuEntry[] = []
-      if (text !== '') {
-        items.push({
-          id: 'copy',
-          label: '复制',
-          shortcut: keymap.label('mod+c'),
-          onSelect: () => {
-            void Clipboard.writeText(text)
-          },
-        })
-      }
-      items.push({
-        id: 'select-all',
-        label: '全选',
-        shortcut: keymap.label('mod+a'),
-        onSelect: () => view.node.selectAll(),
-      })
-      openContextMenu(x, y, items)
+      openContextMenu(
+        x,
+        y,
+        selectionMenuItems(text, () => view.node.selectAll()),
+      )
     })
     .catch(() => undefined)
+}
+
+export interface SelectableAreaMenuBinding {
+  readonly ref: (node: ViewRef | null) => void
+  readonly onSelectionChange: (event: { readonly text: string }) => void
+  readonly onContextMenu: (event: ContextMenuEvent) => void
+}
+
+export function selectableAreaMenu(): SelectableAreaMenuBinding {
+  let view: ViewRef | null = null
+  let selected = ''
+  return {
+    ref: (node) => {
+      view = node
+    },
+    onSelectionChange: (event) => {
+      selected = event.text
+    },
+    onContextMenu: (event) => {
+      const { x, y } = event.pagePosition
+      openContextMenu(
+        x,
+        y,
+        selectionMenuItems(selected, () => view?.selectAll()),
+      )
+    },
+  }
+}
+
+function selectionMenuItems(text: string, selectAll: () => void): ContextMenuEntry[] {
+  const items: ContextMenuEntry[] = []
+  if (text !== '') {
+    items.push({
+      id: 'copy',
+      label: '复制',
+      shortcut: keymap.label('mod+c'),
+      onSelect: () => {
+        void Clipboard.writeText(text)
+      },
+    })
+  }
+  items.push({
+    id: 'select-all',
+    label: '全选',
+    shortcut: keymap.label('mod+a'),
+    onSelect: selectAll,
+  })
+  return items
 }
