@@ -186,7 +186,7 @@ function PaletteDetail(props: { readonly text: string }) {
   return (
     <Text
       style={{
-        flex: 1,
+        flexShrink: 1,
         minWidth: 0,
         fontSize: 12,
         lineHeight: 18,

@@ -454,7 +454,7 @@ function BrowserTabPane(props: BrowserTabPaneProps) {
       style={{
         flex: 1,
         minHeight: 0,
-        display: props.active ? 'flex' : 'none',
+        display: props.active && props.tab().url !== '' ? 'flex' : 'none',
       }}
     >
       <If when={props.tab().url !== ''}>

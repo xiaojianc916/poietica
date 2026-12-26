@@ -8,6 +8,7 @@ import {
   RichEditorPlugin,
   type RichEditorRef,
 } from 'nsh/base'
+import { ComposerContextMenu } from './composer-context-menu'
 import {
   ComposerPalette,
   mcpGroup,
@@ -557,30 +558,36 @@ export function Composer(props: ComposerProps) {
           </View>
         )}
 
-        <RichEditor
-          testID="composer-editor"
+        <ComposerContextMenu
           editor={editor}
-          pasteMaxSize={50 * 1024 * 1024}
-          onPasteFiles={(event) => {
-            const files = event.paste.files.map((file) => ({ name: file.name, mime: file.mime, data: file.data }))
-            props.onPasteAttachments?.(
-              files,
-              event.paste.tooLarge.map((file) => file.name),
-            )
-          }}
-          ref={(ref) => editorRef.set(ref ?? null)}
-          placeholder={props.placeholder ?? '问我任何问题，输入 / 使用命令'}
-          style={{ minHeight: 65, maxHeight: 208 }}
-          styles={{
-            root: { fontSize: token('cp-font-editor'), color: token('cp-ink') },
-            content: {
-              paddingTop: token('cp-pad-top'),
-              paddingHorizontal: token('cp-pad-x'),
-              paddingBottom: 0,
-              lineHeight: token('cp-font-editor') * 1.625,
-            },
-            placeholder: { color: token('cp-placeholder'), fontSize: token('cp-font'), lineHeight: 24 },
-          }}
+          onDone={() => editorRef()?.focus()}
+          trigger={
+            <RichEditor
+              testID="composer-editor"
+              editor={editor}
+              pasteMaxSize={50 * 1024 * 1024}
+              onPasteFiles={(event) => {
+                const files = event.paste.files.map((file) => ({ name: file.name, mime: file.mime, data: file.data }))
+                props.onPasteAttachments?.(
+                  files,
+                  event.paste.tooLarge.map((file) => file.name),
+                )
+              }}
+              ref={(ref) => editorRef.set(ref ?? null)}
+              placeholder={props.placeholder ?? '问我任何问题，输入 / 使用命令'}
+              style={{ minHeight: 65, maxHeight: 208 }}
+              styles={{
+                root: { fontSize: token('cp-font-editor'), color: token('cp-ink') },
+                content: {
+                  paddingTop: token('cp-pad-top'),
+                  paddingHorizontal: token('cp-pad-x'),
+                  paddingBottom: 0,
+                  lineHeight: token('cp-font-editor') * 1.625,
+                },
+                placeholder: { color: token('cp-placeholder'), fontSize: token('cp-font'), lineHeight: 24 },
+              }}
+            />
+          }
         />
 
         <View

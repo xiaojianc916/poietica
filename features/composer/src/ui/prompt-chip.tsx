@@ -39,8 +39,8 @@ function chipKindOfProps(props: RichNodeViewProps): PromptChipKind {
   return CHIP_KIND_SKILL
 }
 
-function chipIconOf(kind: PromptChipKind): 'Layers' | 'FileText' | 'Zap' {
-  if (kind === CHIP_KIND_MCP) return 'Layers'
+function chipIconOf(kind: PromptChipKind): 'Plug' | 'FileText' | 'Zap' {
+  if (kind === CHIP_KIND_MCP) return 'Plug'
   if (kind === CHIP_KIND_FILE) return 'FileText'
   return 'Zap'
 }
