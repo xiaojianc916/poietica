@@ -15,20 +15,16 @@ import {
 } from 'nsh'
 import { Toggle, Toolbar } from 'nsh/base'
 import { windowState } from 'nsh/desktop'
-import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState, intelligentUiLibraryUrls } from '../contract'
+import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState } from '../contract'
 import { shellHtml } from '../contract/shell'
-import { vendorText } from '../contract/vendor.generated'
-import { librariesUsedBy } from '../contract/vendor-utils'
 import {
   type FrameMessage,
   failureOf,
-  outputHtmlOf,
   parseFrameMessage,
   type TweakControl,
   type TweakGroup,
   type TweakValue,
   type ViewArgs,
-  viewArgsOf,
   viewDraftOf,
   viewTitleOf,
 } from './bridge'
@@ -37,16 +33,9 @@ import type { StandaloneInput } from './export'
 import { createRecentCache, HEIGHT_CACHE_LIMIT } from './height-cache'
 import { type FrameActions, type FrameAsk, type FrameSession, openFrameSession, performAsk } from './session'
 import { themeNow, tokensCss } from './token-css'
+import { type IntelligentUiRowView, vendorTextsFor, viewOfRow } from './view-cache'
 
-export interface IntelligentUiRowView {
-  readonly key: string
-  readonly toolCallId: string
-  readonly name: string
-  readonly state: 'running' | 'done' | 'error'
-  readonly input?: unknown
-  readonly output?: unknown
-  readonly error?: string
-}
+export type { IntelligentUiRowView } from './view-cache'
 
 export interface CardBanner {
   readonly severity: 'success' | 'info'
@@ -81,15 +70,6 @@ const states = createRecentCache<IntelligentUiState>(HEIGHT_CACHE_LIMIT)
 
 function previewText(text: string): string {
   return text.length > ASK_PREVIEW_MAX ? `${text.slice(0, ASK_PREVIEW_MAX)}…` : text
-}
-
-function vendorTextsFor(html: string): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {}
-  for (const library of librariesUsedBy(html, intelligentUiLibraryUrls)) {
-    const text = vendorText(library.asset)
-    if (text !== null) out[library.asset] = text
-  }
-  return out
 }
 
 function ShellIconButton(props: {
@@ -450,15 +430,6 @@ function TweakPanel(props: {
       </Text>
     </View>
   )
-}
-
-function viewOfRow(row: IntelligentUiRowView): ViewArgs | null {
-  if (row.state === 'done') {
-    const resolved = outputHtmlOf(row.output)
-    if (resolved !== null) return { ...viewDraftOf(row.input), html: resolved }
-    return viewArgsOf(row.input)
-  }
-  return viewDraftOf(row.input)
 }
 
 function frameScale(wide: boolean, width: number): number {
@@ -932,8 +903,10 @@ function HtmlCard(props: IntelligentUiCardProps) {
   const expanded = signal(false)
   const placeholderHeight = signal<number | null>(null)
   const headerTools = signal<JSX.Element | null>(null)
-  const callId = props.row().toolCallId
-  const stateKey = `${props.threadId}\u0000${callId}`
+  // 内存里的高度 / 状态槽位按行 key（frameId）分，不按 toolCallId：DeepSeek 按响应给每次调用
+  // 编号（call_0、call_1…），下一轮的同名调用会撞上上一轮留下的高度与状态，卡片先按别人的高度
+  // 排一次再跳回来。持久化仍用 toolCallId，那是接口约定的键。
+  const stateKey = `${props.threadId}\u0000${props.row().key}`
   const titles = () => viewTitleOf(props.row().input)
 
   const inner = () => (
