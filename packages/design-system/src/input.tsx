@@ -4,7 +4,7 @@ import { Input, type InputProps } from 'nsh/base'
 
 export interface TextFieldProps {
   variant?: 'outlined' | 'bare'
-  inputRef?: (ref: { focus(): void }) => void
+  inputRef?: (ref: { focus(): void; blur(): void }) => void
   value?: string
   defaultValue?: string
   placeholder?: string

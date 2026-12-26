@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### 右坞浏览器按标签常驻 WebView（2026-12-26）
+
+- **根因**：`browser-page.tsx` 把 `<WebView>` 放在读取 `active()` 的三元表达式里，`onLoadStart` / `onNavigationStateChange` 更新 `tabs` 即重建整个 `webview` 宿主元素，页面每次导航都会销毁重建加载，表现为一直空白与加载中。
+- **改法**：参考 Alma 每个标签持有独立页面并跨切换保留的做法，`BrowserPage` 用 `Each` 按标签 id 渲染 `BrowserTabPane`，每个标签常驻自己的 `<WebView>`（`If` 在 `url !== ''` 成立时创建一次），切换标签只切 `display`；右坞 `DockContent` 固定渲染浏览器层并按 `dockPanel` 显隐，切到文件/终端等面板或收起右坞不卸载页面。地址栏提交经 `BrowserRuntime.go` 递增标签 `navSeq`，只有目标变化才更新 `src`，同地址重提交与页面内导航走 `ref.load` / onNavigation 事件，不触发重载；后退/前进/刷新/停止、缩放、元素拾取与消息回传都按标签 ref 与 tabId 隔离。
+- **地址栏**：`address.ts` 按 Alma 的地址栏规则补全协议：本机、单标签主机、`.local` / `.localhost`、IP 与非 443 端口补 `http`，其余补 `https`；提交后失焦让键盘交还页面，聚焦时取消在途的失焦回填计时器。
+- **快捷键**：`browser.toggle` 在右坞已显示浏览器面板时改为收起右坞，与终端切换一致。
+- **验证**：`bun test features/browser/src/ui/__tests__/address.test.ts` 覆盖 URL 补全；`nsh check apps/desktop` 通过；开发版实测 bilibili 首页加载成功，空白标签输入 `www.bing.com` 后进入必应且地址归一为 `https://www.bing.com/`，切标签、切面板与收起/展开右坞后页面状态保留，关闭标签后剩余标签页面保持可用。
+
 ### nsh 0.11 升级（2026-12-23）
 
 - **版本**：本机 nsh CLI 0.10.1 → 0.11.0；`apps/desktop/nsh.json` 的 `"nsh"` 0.10 → 0.11；`apps/desktop/ext/poietica-native` 的 `nsh-core` 0.10.1 → 0.11.0（传递更新 `nsh-macros` 0.11.0、`taffy` 0.17.0）。

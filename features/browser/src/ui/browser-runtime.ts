@@ -1,5 +1,7 @@
 import { signal, type WebViewNavigation } from 'nsh'
+import { normalizeUrl } from './address'
 import { decodePickerMessage, type PickedElementView } from './picker-message'
+import { clampZoom } from './zoom'
 
 export interface BrowserTab {
   readonly id: string
@@ -12,6 +14,7 @@ export interface BrowserTab {
   readonly canGoForward: boolean
   readonly editing: boolean
   readonly zoom: number
+  readonly navSeq: number
 }
 
 export interface ClosedBrowserTab {
@@ -27,12 +30,6 @@ export interface BrowserPickCommand {
 }
 
 const RECENTLY_CLOSED_MAX = 10
-
-function normalizeUrl(raw: string): string {
-  const text = raw.trim()
-  if (text === '') return ''
-  return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(text) ? text : `https://${text}`
-}
 
 function titleFor(url: string, title: string): string {
   if (title.trim() !== '') return title.trim()
@@ -77,6 +74,7 @@ export class BrowserRuntime {
       canGoForward: false,
       editing: false,
       zoom: 0,
+      navSeq: 0,
     }
     this.tabs.update((held) => [...held, tab])
     this.activeId.set(id)
@@ -109,13 +107,7 @@ export class BrowserRuntime {
     if (item === undefined) return null
     this.recentlyClosed.set(this.recentlyClosed().filter((_, at) => at !== index))
     const id = this.newTab()
-    this.#patch(id, {
-      address: item.url,
-      url: item.url,
-      title: titleFor(item.url, item.title),
-      loading: true,
-      error: null,
-    })
+    this.go(id, item.url)
     return id
   }
 
@@ -137,13 +129,23 @@ export class BrowserRuntime {
   }
 
   go(id: string, raw: string): void {
+    const tab = this.tabs().find((candidate) => candidate.id === id)
     const url = normalizeUrl(raw)
-    if (url === '') return
+    if (tab === undefined || url === '') return
     if (this.pickingTabId() === id) this.cancelPick()
-    this.#patch(id, { address: url, url, title: titleFor(url, ''), loading: true, error: null, editing: false })
+    this.#patch(id, {
+      address: url,
+      url,
+      title: titleFor(url, ''),
+      loading: true,
+      error: null,
+      editing: false,
+      navSeq: tab.navSeq + 1,
+    })
   }
 
   reload(id: string): void {
+    if (!this.tabs().some((tab) => tab.id === id)) return
     if (this.pickingTabId() === id) this.cancelPick()
     this.#patch(id, { loading: true, error: null })
   }
@@ -154,9 +156,11 @@ export class BrowserRuntime {
 
   onLoadStart(id: string, nav: WebViewNavigation): void {
     const tab = this.tabs().find((candidate) => candidate.id === id)
+    if (tab === undefined) return
     this.#patch(id, {
       loading: true,
-      ...(nav.url !== '' && tab?.editing !== true ? { url: nav.url, address: nav.url } : {}),
+      error: null,
+      ...(nav.url !== '' && tab.editing !== true ? { url: nav.url, address: nav.url } : {}),
       canGoBack: nav.canGoBack,
       canGoForward: nav.canGoForward,
     })
@@ -164,12 +168,13 @@ export class BrowserRuntime {
 
   onNavigation(id: string, nav: WebViewNavigation): void {
     const tab = this.tabs().find((candidate) => candidate.id === id)
+    if (tab === undefined) return
     this.#patch(id, {
       ...(nav.url === '' ? {} : { url: nav.url }),
-      ...(nav.url === '' || tab?.editing === true ? {} : { address: nav.url }),
-      title: titleFor(nav.url === '' ? (tab?.url ?? '') : nav.url, nav.title),
+      ...(nav.url === '' || tab.editing === true ? {} : { address: nav.url }),
+      title: titleFor(nav.url === '' ? tab.url : nav.url, nav.title),
       loading: nav.loading,
-      error: null,
+      ...(nav.loading ? { error: null } : {}),
       canGoBack: nav.canGoBack,
       canGoForward: nav.canGoForward,
     })
@@ -180,10 +185,10 @@ export class BrowserRuntime {
   }
 
   setZoom(id: string, level: number): void {
-    if (!this.tabs().some((tab) => tab.id === id)) return
-    const next = Math.max(-3, Math.min(5, Math.round(Number.isFinite(level) ? level : 0)))
     const tab = this.tabs().find((candidate) => candidate.id === id)
-    if (tab === undefined || tab.zoom === next) return
+    if (tab === undefined) return
+    const next = clampZoom(level)
+    if (tab.zoom === next) return
     this.#patch(id, { zoom: next })
   }
 

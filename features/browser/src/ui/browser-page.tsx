@@ -89,9 +89,9 @@ function createBrowserGlow(
 
 export function BrowserPage(props: BrowserPageProps) {
   const runtime = props.runtime
-  const webview = signal<WebViewRef | null>(null)
+  const views = signal<ReadonlyMap<string, WebViewRef>>(new Map())
   const glow = createBrowserGlow(runtime, props.pointer)
-  let addressRef: { focus(): void } | null = null
+  let addressRef: { focus(): void; blur(): void } | null = null
   let blurTimer: ReturnType<typeof setTimeout> | undefined
   const active = (): BrowserTab | null => runtime.active()
   effect(() => {
@@ -106,6 +106,21 @@ export function BrowserPage(props: BrowserPageProps) {
     const tab = active()
     return tab !== null && runtime.isPicking(tab.id)
   }
+  const activeError = (): string | null => active()?.error ?? null
+  const emptyActive = (): boolean => {
+    const tab = active()
+    return tab === null || tab.url === ''
+  }
+  const bindView = (id: string, view: WebViewRef | null): void => {
+    views.update((held) => {
+      if (view === null ? !held.has(id) : held.get(id) === view) return held
+      const next = new Map(held)
+      if (view === null) next.delete(id)
+      else next.set(id, view)
+      return next
+    })
+  }
+  const viewOf = (id: string | null): WebViewRef | null => (id === null ? null : (views().get(id) ?? null))
 
   let initialized = false
   effect(() => {
@@ -115,11 +130,19 @@ export function BrowserPage(props: BrowserPageProps) {
     }
   })
 
+  const clearBlurTimer = (): void => {
+    if (blurTimer !== undefined) {
+      clearTimeout(blurTimer)
+      blurTimer = undefined
+    }
+  }
+
   let handledFocus = 0
   effect(() => {
     const request = runtime.focusRequest()
     if (request === handledFocus) return
     handledFocus = request
+    clearBlurTimer()
     addressRef?.focus()
   })
 
@@ -133,6 +156,7 @@ export function BrowserPage(props: BrowserPageProps) {
       return
     }
     runtime.go(tab.id, raw)
+    addressRef?.blur()
   }
 
   const editAddress = (value: string): void => {
@@ -147,11 +171,17 @@ export function BrowserPage(props: BrowserPageProps) {
     runtime.setAddress(id, value)
   }
 
+  const focusAddress = (): void => {
+    clearBlurTimer()
+    const tab = active()
+    if (tab !== null) runtime.setEditing(tab.id, true)
+  }
+
   const blurAddress = (): void => {
     const tab = active()
     if (tab === null) return
     const id = tab.id
-    if (blurTimer !== undefined) clearTimeout(blurTimer)
+    clearBlurTimer()
     blurTimer = setTimeout(() => {
       blurTimer = undefined
       if (runtime.activeId() !== id) return
@@ -162,68 +192,24 @@ export function BrowserPage(props: BrowserPageProps) {
     }, 180)
   }
 
-  const navigate = (event: Parameters<BrowserRuntime['onNavigation']>[1]): void => {
-    const id = runtime.activeId()
-    if (id !== null) runtime.onNavigation(id, event)
-  }
-
-  const fail = (message: string): void => {
-    const id = runtime.activeId()
-    if (id === null) return
-    runtime.onError(id, message)
-    if (runtime.isPicking(id)) runtime.cancelPick()
-  }
-
-  let appliedZoom = ''
-  const applyZoom = (view: WebViewRef, level: number): void => {
-    void view.evaluate(zoomScript(level)).catch((error: unknown) => {
-      props.onReport?.('缩放没能应用', error)
-    })
-  }
-  effect(() => {
-    const id = runtime.activeId()
-    const level = runtime.zoomOfActive()
-    const key = `${id ?? ''}:${String(level)}`
-    if (key === appliedZoom) return
-    appliedZoom = key
-    const view = webview()
-    if (view !== null) applyZoom(view, level)
-  })
-
-  let handledPick = runtime.pickCommand()?.seq ?? 0
-  effect(() => {
-    const command = runtime.pickCommand()
-    if (command === null || command.seq === handledPick) return
-    handledPick = command.seq
-    const view = webview()
-    if (view === null) {
-      if (command.mode === 'start') {
-        void Promise.resolve().then(() => {
-          runtime.cancelPick()
-          props.onReport?.('拾取没能开始', '浏览器页面还没准备好')
-        })
-      }
+  const reloadActive = (): void => {
+    const tab = active()
+    if (tab === null) return
+    const view = viewOf(tab.id)
+    if (tab.loading) {
+      runtime.stop(tab.id)
+      view?.stopLoading()
       return
     }
-    if (command.mode === 'cancel') {
-      void view.evaluate('window.__poieticaElementPicker?.cancel()').catch(() => undefined)
-      return
-    }
-    const args = {
-      token: command.token,
-      theme: colorScheme() === 'dark' ? 'dark' : 'light',
-      postMessage: true,
-    }
-    const script = `(${pickerRuntime.toString()})(${JSON.stringify(args)});`
-    view.injectJavaScript(script)
-  })
+    runtime.reload(tab.id)
+    if (view === null) return
+    if (tab.error === null) view.reload()
+    else if (tab.url !== '') view.load({ src: tab.url })
+  }
 
   effect(() => () => {
     runtime.cancelPick()
-    if (blurTimer !== undefined) {
-      clearTimeout(blurTimer)
-      blurTimer = undefined
-    }
+    clearBlurTimer()
   })
 
   const loading = (): boolean => active()?.loading === true
@@ -266,7 +252,8 @@ export function BrowserPage(props: BrowserPageProps) {
           label="后退"
           disabled={!canDrive() || active()?.canGoBack !== true}
           onPress={() => {
-            webview()?.goBack()
+            const tab = active()
+            if (tab !== null) viewOf(tab.id)?.goBack()
           }}
         />
         <ToolbarButton
@@ -275,7 +262,8 @@ export function BrowserPage(props: BrowserPageProps) {
           label="前进"
           disabled={!canDrive() || active()?.canGoForward !== true}
           onPress={() => {
-            webview()?.goForward()
+            const tab = active()
+            if (tab !== null) viewOf(tab.id)?.goForward()
           }}
         />
         <ToolbarButton
@@ -283,17 +271,7 @@ export function BrowserPage(props: BrowserPageProps) {
           icon={loading() ? 'Square' : 'RotateCw'}
           label={loading() ? '停止' : '刷新'}
           disabled={!canDrive()}
-          onPress={() => {
-            const tab = active()
-            if (tab === null) return
-            if (loading()) {
-              webview()?.stopLoading()
-              runtime.stop(tab.id)
-            } else {
-              runtime.reload(tab.id)
-              webview()?.reload()
-            }
-          }}
+          onPress={reloadActive}
         />
         <TextField
           variant="bare"
@@ -307,10 +285,7 @@ export function BrowserPage(props: BrowserPageProps) {
           selectTextOnFocus
           onChange={editAddress}
           onSubmit={commitAddress}
-          onFocus={() => {
-            const tab = active()
-            if (tab !== null) runtime.setEditing(tab.id, true)
-          }}
+          onFocus={focusAddress}
           onBlur={blurAddress}
           style={{
             flex: 1,
@@ -349,62 +324,161 @@ export function BrowserPage(props: BrowserPageProps) {
       </View>
 
       <View testID="browser-viewport" ref={glow.setCardRef} onLayout={glow.measure} style={viewportStyle()}>
-        {active()?.error == null ? null : (
+        <If when={activeError() !== null}>
           <View style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
-            <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>{active()?.error ?? ''}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>{activeError() ?? ''}</Text>
           </View>
-        )}
+        </If>
 
-        {active() === null || active()?.url === '' ? (
-          <View
-            testID="browser-empty"
-            style={{
-              flex: 1,
-              minHeight: 0,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              paddingHorizontal: 24,
-            }}
-          >
-            <View style={{ opacity: 0.3 }}>
-              <Icon name="Globe" color={token('foreground')} size={24} />
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <Each of={runtime.tabs()} key={(tab) => tab.id}>
+            {(tab) => (
+              <BrowserTabPane
+                runtime={runtime}
+                tab={tab}
+                active={runtime.activeId() === tab().id}
+                onView={bindView}
+                onPickElement={props.onPickElement}
+                onReport={props.onReport}
+              />
+            )}
+          </Each>
+
+          <If when={emptyActive()}>
+            <View
+              testID="browser-empty"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingHorizontal: 24,
+              }}
+            >
+              <View style={{ opacity: 0.3 }}>
+                <Icon name="Globe" color={token('foreground')} size={24} />
+              </View>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
+                浏览器
+              </Text>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground'), opacity: 0.5 }}>
+                粘贴或输入 URL 以打开网页。
+              </Text>
             </View>
-            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>浏览器</Text>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground'), opacity: 0.5 }}>
-              粘贴或输入 URL 以打开网页。
-            </Text>
-          </View>
-        ) : (
-          <WebView
-            testID="browser-webview"
-            ref={(ref) => {
-              webview.set(ref)
-            }}
-            src={active()?.url ?? ''}
-            style={{ flex: 1, minHeight: 0 }}
-            onLoadStart={(event) => {
-              const id = runtime.activeId()
-              if (id !== null) runtime.onLoadStart(id, event)
-            }}
-            onLoad={(event) => {
-              navigate(event)
-              const view = webview()
-              if (view !== null) applyZoom(view, runtime.zoomOfActive())
-            }}
-            onNavigationStateChange={navigate}
-            onMessage={(event) => {
-              const id = runtime.activeId()
-              if (id === null) return
-              const picked = runtime.receivePickMessage(id, event.data)
-              if (picked !== null) props.onPickElement?.(picked)
-            }}
-            onError={(event) => fail(event.message)}
-          />
-        )}
+          </If>
 
-        <AgentGlow lit={glow.lit} visible={glow.visible} card={glow.card} pointer={glow.pointer} />
+          <AgentGlow lit={glow.lit} visible={glow.visible} card={glow.card} pointer={glow.pointer} />
+        </View>
       </View>
+    </View>
+  )
+}
+
+interface BrowserTabPaneProps {
+  readonly runtime: BrowserRuntime
+  readonly tab: () => BrowserTab
+  readonly active: boolean
+  readonly onView: (id: string, view: WebViewRef | null) => void
+  readonly onPickElement?: (picked: PickedElementView) => void
+  readonly onReport?: (message: string, cause?: unknown) => void
+}
+
+function BrowserTabPane(props: BrowserTabPaneProps) {
+  const runtime = props.runtime
+  const tabId = props.tab().id
+  const source = signal(props.tab().url)
+  const view = signal<WebViewRef | null>(null)
+  let seenNavSeq = props.tab().navSeq
+  let requestedUrl = props.tab().url
+  let appliedZoom = ''
+
+  effect(() => {
+    const tab = props.tab()
+    if (tab.navSeq === seenNavSeq) return
+    seenNavSeq = tab.navSeq
+    if (tab.url === '') return
+    if (tab.url !== requestedUrl) {
+      requestedUrl = tab.url
+      source.set(tab.url)
+      return
+    }
+    view()?.load({ src: tab.url })
+  })
+
+  effect(() => {
+    const tab = props.tab()
+    if (tab.loading) {
+      appliedZoom = ''
+      return
+    }
+    if (tab.url === '' || tab.error !== null) return
+    const ref = view()
+    if (ref === null) return
+    const key = `${tab.url}#${String(tab.zoom)}`
+    if (key === appliedZoom) return
+    appliedZoom = key
+    void ref.evaluate(zoomScript(tab.zoom)).catch(() => undefined)
+  })
+
+  effect(() => {
+    const command = runtime.pickCommand()
+    if (command === null || command.tabId !== tabId) return
+    const ref = view()
+    if (command.mode === 'cancel') {
+      if (ref !== null) void ref.evaluate('window.__poieticaElementPicker?.cancel()').catch(() => undefined)
+      return
+    }
+    if (ref === null) {
+      void Promise.resolve().then(() => {
+        runtime.cancelPick()
+        props.onReport?.('拾取没能开始', '浏览器页面还没准备好')
+      })
+      return
+    }
+    const args = {
+      token: command.token,
+      theme: colorScheme() === 'dark' ? 'dark' : 'light',
+      postMessage: true,
+    }
+    ref.injectJavaScript(`(${pickerRuntime.toString()})(${JSON.stringify(args)});`)
+  })
+
+  effect(() => () => {
+    props.onView(tabId, null)
+  })
+
+  return (
+    <View
+      testID={`browser-pane-${tabId}`}
+      style={{
+        flex: 1,
+        minHeight: 0,
+        display: props.active ? 'flex' : 'none',
+      }}
+    >
+      <If when={props.tab().url !== ''}>
+        <WebView
+          testID="browser-webview"
+          ref={(ref) => {
+            view.set(ref)
+            props.onView(tabId, ref)
+          }}
+          src={source()}
+          style={{ flex: 1, minHeight: 0 }}
+          onLoadStart={(event) => runtime.onLoadStart(tabId, event)}
+          onLoad={(event) => runtime.onNavigation(tabId, event)}
+          onNavigationStateChange={(event) => runtime.onNavigation(tabId, event)}
+          onMessage={(event) => {
+            const picked = runtime.receivePickMessage(tabId, event.data)
+            if (picked !== null) props.onPickElement?.(picked)
+          }}
+          onError={(event) => {
+            runtime.onError(tabId, event.message)
+            if (runtime.isPicking(tabId)) runtime.cancelPick()
+          }}
+        />
+      </If>
     </View>
   )
 }

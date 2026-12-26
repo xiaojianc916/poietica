@@ -161,21 +161,58 @@ function dockOf(
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
     >
-      {() => dockBody(data, terminals, browsers, pointer)}
+      {() => <DockContent data={data} terminals={terminals} browsers={browsers} pointer={pointer} />}
     </Dock>
   )
 }
 
-function dockBody(
+function DockContent(props: {
+  readonly data: AppData
+  readonly terminals: TerminalRuntime
+  readonly browsers: BrowserRuntime
+  readonly pointer: () => { readonly x: number; readonly y: number } | null
+}) {
+  return (
+    <View testID="dock-body" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <View
+        testID="dock-panel-content"
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: props.data.dockPanel() === 'browser' ? 'none' : 'flex',
+        }}
+      >
+        {dockPanelOf(props.data, props.terminals, props.pointer)}
+      </View>
+      <View
+        testID="dock-browser"
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          display: props.data.dockPanel() === 'browser' ? 'flex' : 'none',
+        }}
+      >
+        <If when={props.data.dockPanel() === 'browser' || props.browsers.tabs().length > 0}>
+          {() => browserOf(props.data, props.browsers, props.pointer)}
+        </If>
+      </View>
+    </View>
+  )
+}
+
+function dockPanelOf(
   data: AppData,
   terminals: TerminalRuntime,
-  browsers: BrowserRuntime,
   pointer: () => { readonly x: number; readonly y: number } | null,
 ) {
   const panel = data.dockPanel()
   const files = data.files()
   const review = data.review()
   const workspaceName = data.currentWorkspace()?.name ?? null
+  if (panel === 'browser') return null
   if (panel.startsWith('subagent:')) {
     const agentId = panel.slice('subagent:'.length)
     const threadId = data.activeThreadId()
@@ -201,13 +238,6 @@ function dockBody(
     )
   }
   if (panel === 'files') return dockContent(filesPanelOf(data, files, workspaceName))
-  if (panel === 'browser') {
-    return (
-      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        {browserOf(data, browsers, pointer)}
-      </View>
-    )
-  }
   if (panel === 'terminal') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>

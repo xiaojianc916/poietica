@@ -87,6 +87,10 @@ export function keymapAction(
     case 'browser.toggle':
       return () => {
         if (data.activeThreadId() === null) return
+        if (data.dockOpen() && data.dockPanel() === 'browser') {
+          data.closeDock()
+          return
+        }
         if (browsers.tabs().length === 0) openBrowserTab(browsers)
         data.openDockPanel('browser')
       }

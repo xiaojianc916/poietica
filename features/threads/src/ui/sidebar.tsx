@@ -702,7 +702,7 @@ interface SidebarHeaderProps {
 }
 
 function SidebarHeader(props: SidebarHeaderProps) {
-  let searchInput: { focus(): void } | null = null
+  let searchInput: { focus(): void; blur(): void } | null = null
   let headerRef: ViewRef | null = null
   let wasSearching = false
   const setSearchOpen = (next: boolean): void => {
@@ -797,7 +797,7 @@ function SearchBar(props: {
   readonly onQueryChange: (value: string) => void
   readonly onToggle: () => void
   readonly onClose: () => void
-  readonly inputRef: (ref: { focus(): void }) => void
+  readonly inputRef: (ref: { focus(): void; blur(): void }) => void
 }) {
   return (
     <View
