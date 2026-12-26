@@ -1,6 +1,7 @@
-import type { InputStyle, JSX, StyleProp } from 'nsh'
-import { token, View } from 'nsh'
+import type { ContextMenuEvent, InputRef, InputStyle, JSX, StyleProp } from 'nsh'
+import { Clipboard, effect, keymap, token, View } from 'nsh'
 import { Input, type InputProps } from 'nsh/base'
+import { type ContextMenuEntry, openContextMenu } from './context-menu'
 
 export interface TextFieldProps {
   variant?: 'outlined' | 'bare'
@@ -57,7 +58,108 @@ const outlinedStyle = (): InputStyle => ({
   selectionColor: token('selection-background'),
 })
 
+interface FieldMenuState {
+  readonly ref: InputRef
+  readonly text: string
+  readonly selectionStart: number
+  readonly selectionEnd: number
+  readonly editable: boolean
+  readonly masked: boolean
+}
+
+function fieldContextMenuItems(state: FieldMenuState): ContextMenuEntry[] {
+  const { ref, text, editable } = state
+  const selected =
+    state.masked || state.selectionEnd <= state.selectionStart
+      ? ''
+      : text.slice(state.selectionStart, state.selectionEnd)
+  const items: ContextMenuEntry[] = []
+  if (editable && selected !== '') {
+    items.push({
+      id: 'cut',
+      label: '剪切',
+      shortcut: keymap.label('mod+x'),
+      onSelect: () => {
+        void Clipboard.writeText(selected)
+        ref.insertText('')
+        ref.focus()
+      },
+    })
+  }
+  if (selected !== '') {
+    items.push({
+      id: 'copy',
+      label: '复制',
+      shortcut: keymap.label('mod+c'),
+      onSelect: () => {
+        void Clipboard.writeText(selected)
+        if (editable) ref.focus()
+      },
+    })
+  }
+  if (editable) {
+    items.push({
+      id: 'paste',
+      label: '粘贴',
+      shortcut: keymap.label('mod+v'),
+      onSelect: () => {
+        void Clipboard.readText()
+          .then((clip) => {
+            if (clip !== '') ref.insertText(clip)
+            ref.focus()
+          })
+          .catch(() => undefined)
+      },
+    })
+  }
+  if (editable && text !== '' && !(state.selectionStart === 0 && state.selectionEnd === text.length)) {
+    items.push({
+      id: 'select-all',
+      label: '全选',
+      shortcut: keymap.label('mod+a'),
+      onSelect: () => {
+        ref.setSelection(0, text.length)
+        ref.focus()
+      },
+    })
+  }
+  return items
+}
+
 export function TextField(props: TextFieldProps) {
+  let input: InputRef | null = null
+  let text = props.value ?? props.defaultValue ?? ''
+  let selectionStart = 0
+  let selectionEnd = 0
+  effect(() => {
+    const value = props.value
+    if (value !== undefined) text = value
+  })
+  const attach = (ref: InputRef | null): void => {
+    input = ref
+    if (ref !== null) props.inputRef?.(ref)
+  }
+  const handleChange = (value: string): void => {
+    text = value
+    props.onChange?.(value)
+  }
+  const handleSelectionChange = (event: { readonly start: number; readonly end: number }): void => {
+    selectionStart = event.start
+    selectionEnd = event.end
+  }
+  const handleContextMenu = (event: ContextMenuEvent): void => {
+    const ref = input
+    if (ref === null) return
+    const items = fieldContextMenuItems({
+      ref,
+      text,
+      selectionStart,
+      selectionEnd,
+      editable: props.disabled !== true,
+      masked: props.masked === true,
+    })
+    openContextMenu(event.pagePosition.x, event.pagePosition.y, items)
+  }
   if (props.leading !== undefined) {
     return (
       <View
@@ -77,7 +179,7 @@ export function TextField(props: TextFieldProps) {
       >
         {props.leading}
         <Input
-          ref={props.inputRef}
+          ref={attach}
           value={props.value}
           defaultValue={props.defaultValue}
           placeholder={props.placeholder}
@@ -89,7 +191,9 @@ export function TextField(props: TextFieldProps) {
           submitBehavior={props.submitBehavior}
           testID={props.testID}
           accessibilityLabel={props.accessibilityLabel}
-          onChange={(event) => props.onChange?.(event.value)}
+          onChange={(event) => handleChange(event.value)}
+          onSelectionChange={handleSelectionChange}
+          onContextMenu={handleContextMenu}
           onSubmit={() => props.onSubmit?.()}
           onFocus={props.onFocus}
           onBlur={props.onBlur}
@@ -119,7 +223,7 @@ export function TextField(props: TextFieldProps) {
   const bare = props.variant === 'bare'
   return (
     <Input
-      ref={props.inputRef}
+      ref={attach}
       value={props.value}
       defaultValue={props.defaultValue}
       placeholder={props.placeholder}
@@ -133,7 +237,9 @@ export function TextField(props: TextFieldProps) {
       submitBehavior={props.submitBehavior}
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
-      onChange={(event) => props.onChange?.(event.value)}
+      onChange={(event) => handleChange(event.value)}
+      onSelectionChange={handleSelectionChange}
+      onContextMenu={handleContextMenu}
       onSubmit={() => props.onSubmit?.()}
       onFocus={props.onFocus}
       onBlur={props.onBlur}

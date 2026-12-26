@@ -1,4 +1,4 @@
-import { copyFeedback, Icon, Pressable, TextField } from '@poietica/design-system'
+import { copyFeedback, Icon, Pressable, TextField, textSelectionMenu } from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import {
   computed,
@@ -619,12 +619,15 @@ function TurnAnswer(props: { readonly turn: () => SideTurnView; readonly answeri
 
 function TurnAnswerBody(props: { readonly answer: () => string; readonly answering: () => boolean }) {
   const empty = (): boolean => props.answer().trim() === ''
+  const menu = textSelectionMenu()
   return (
     <View>
       {empty() ? null : (
         <TextView
           markdown={props.answer()}
           selectable
+          ref={menu.ref}
+          onContextMenu={menu.onContextMenu}
           options={{ streaming: props.answering() }}
           styles={answerStyles()}
         />

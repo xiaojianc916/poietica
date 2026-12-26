@@ -1,4 +1,13 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, Spinner, TextField } from '@poietica/design-system'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  Icon,
+  Pressable,
+  Spinner,
+  TextField,
+  textSelectionMenu,
+} from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
 import { Clipboard, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
@@ -933,12 +942,19 @@ function PullBody(props: {
 }
 
 function SummaryTab(props: { readonly pull: GithubPullView; readonly comments: readonly GithubCommentView[] | null }) {
+  const menu = textSelectionMenu()
   return (
     <View style={{ marginTop: 16, gap: 12 }}>
       {props.pull.body.trim() === '' ? (
         <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>没有提供正文。</Text>
       ) : (
-        <TextView markdown={props.pull.body} selectable styles={proseStyles()} />
+        <TextView
+          markdown={props.pull.body}
+          selectable
+          ref={menu.ref}
+          onContextMenu={menu.onContextMenu}
+          styles={proseStyles()}
+        />
       )}
       <View style={{ marginTop: 16, gap: 8 }}>
         <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
@@ -1001,6 +1017,7 @@ function TimelineTab(props: { readonly comments: readonly GithubCommentView[] | 
 
 function CommentCard(props: { readonly comment: () => GithubCommentView }) {
   const word = () => (props.comment().reviewState === null ? '' : REVIEW_WORD[props.comment().reviewState ?? 'none'])
+  const menu = textSelectionMenu()
   return (
     <View
       style={{
@@ -1031,7 +1048,13 @@ function CommentCard(props: { readonly comment: () => GithubCommentView }) {
           )}
         </View>
         {props.comment().body.trim() === '' ? null : (
-          <TextView markdown={props.comment().body} selectable styles={proseStyles()} />
+          <TextView
+            markdown={props.comment().body}
+            selectable
+            ref={menu.ref}
+            onContextMenu={menu.onContextMenu}
+            styles={proseStyles()}
+          />
         )}
       </View>
     </View>
@@ -1049,6 +1072,7 @@ function IssueBody(props: {
 }) {
   const presentation = (): StateView => issueStateOf(props.issue())
   const commentCount = (): number => props.comments()?.length ?? props.issue().comments
+  const menu = textSelectionMenu()
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
@@ -1118,7 +1142,13 @@ function IssueBody(props: {
             {props.issue().body.trim() === '' ? (
               <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>没有提供正文。</Text>
             ) : (
-              <TextView markdown={props.issue().body} selectable styles={proseStyles()} />
+              <TextView
+                markdown={props.issue().body}
+                selectable
+                ref={menu.ref}
+                onContextMenu={menu.onContextMenu}
+                styles={proseStyles()}
+              />
             )}
             <View style={{ marginTop: 16, gap: 8 }}>
               <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>

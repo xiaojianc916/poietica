@@ -1,4 +1,4 @@
-import { Button, copyFeedback, hairline, Icon, Pressable } from '@poietica/design-system'
+import { Button, copyFeedback, hairline, Icon, Pressable, textSelectionMenu } from '@poietica/design-system'
 import { type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
@@ -210,6 +210,7 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
   const noun = () => (props.row.handoff ? '交接文档' : '摘要')
   const { copied, copy } = copyFeedback(COPY_MS)
   const key = () => props.row.key.split(':').join('-')
+  const menu = textSelectionMenu()
   return (
     <StatusRowFrame
       testID={`compaction-row-${key()}`}
@@ -260,6 +261,8 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
                 testID={`compaction-summary-${key()}`}
                 markdown={summary() ?? ''}
                 selectable
+                ref={menu.ref}
+                onContextMenu={menu.onContextMenu}
                 codeBlockLanguageLabel={false}
                 codeBlockScrollbar={false}
                 styles={toolProseStyles()}

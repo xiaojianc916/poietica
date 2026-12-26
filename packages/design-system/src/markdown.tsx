@@ -1,5 +1,6 @@
 import { effect, Image, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView, type TextViewCodeBlock, type TextViewImage, type TextViewProps } from 'nsh/base'
+import { textSelectionMenu } from './context-menu'
 import { copyFeedback } from './copy-feedback'
 import { Icon } from './icon'
 import { Pressable } from './pressable'
@@ -27,23 +28,30 @@ const STREAMING_OPTIONS = { streaming: true }
 const STATIC_OPTIONS = { streaming: false }
 
 export function MarkdownProse(props: MarkdownProseProps) {
+  const menu = textSelectionMenu()
   return (
     <TextView
       testID={props.testID}
       markdown={props.markdown}
       selectable={props.selectable === true}
       options={props.streaming === true ? STREAMING_OPTIONS : STATIC_OPTIONS}
-      renderCodeBlock={renderMarkdownCodeBlock}
+      renderCodeBlock={props.selectable === true ? renderOuterMenuCodeBlock : renderOwnMenuCodeBlock}
       renderImage={props.onImagePress === undefined ? undefined : renderMarkdownPreviewImage}
       onImagePress={props.onImagePress}
       onLinkPress={props.onLinkPress}
+      ref={menu.ref}
+      onContextMenu={props.selectable === true ? menu.onContextMenu : undefined}
       styles={markdownProseStyles()}
     />
   )
 }
 
-function renderMarkdownCodeBlock(code: TextViewCodeBlock) {
-  return <MarkdownCodeBlock code={code} />
+function renderOuterMenuCodeBlock(code: TextViewCodeBlock) {
+  return <MarkdownCodeBlock code={code} menu={false} />
+}
+
+function renderOwnMenuCodeBlock(code: TextViewCodeBlock) {
+  return <MarkdownCodeBlock code={code} menu />
 }
 
 function renderMarkdownPreviewImage(image: TextViewImage) {
@@ -276,8 +284,9 @@ export function markdownProseStyles() {
   }
 }
 
-function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
+function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly menu: boolean }) {
   const { copied, copy } = copyFeedback(1500)
+  const menu = textSelectionMenu()
 
   return (
     <View
@@ -337,6 +346,8 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock }) {
               ],
             }}
             selectable
+            ref={menu.ref}
+            onContextMenu={props.menu ? menu.onContextMenu : undefined}
             codeBlockLanguageLabel={false}
             codeBlockScrollbar={false}
             styles={codeOnlyStyles()}

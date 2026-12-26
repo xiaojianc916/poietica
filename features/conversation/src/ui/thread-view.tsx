@@ -10,6 +10,7 @@ import {
   Tab,
   Tabs,
   TextField,
+  textSelectionMenu,
 } from '@poietica/design-system'
 import {
   Composer,
@@ -1461,6 +1462,7 @@ function ToolPanel(props: {
   readonly onOpenLink?: (url: string) => void
   readonly seam?: boolean
 }) {
+  const menu = textSelectionMenu()
   const slides = (): readonly LightboxImage[] =>
     (props.images ?? []).map((image, at) => ({
       src: `data:${image.mimeType};base64,${image.data}`,
@@ -1476,6 +1478,8 @@ function ToolPanel(props: {
               testID={`tool-panel-${props.row.key}-${props.part}`}
               markdown={props.text}
               selectable
+              ref={menu.ref}
+              onContextMenu={menu.onContextMenu}
               codeBlockLanguageLabel={false}
               codeBlockScrollbar={false}
               onLinkPress={(event) => props.onOpenLink?.(event.url)}
