@@ -369,72 +369,64 @@ function trendRowsOf(days: readonly ActivityDay[]): TrendRow[] {
   return days.map((day) => ({ date: day.date, count: day.count }))
 }
 
-function trendDomain(top: number): [number, number] {
-  return top <= 0 ? [0, 1] : [0, (top * 15) / 14]
+function trendGrid(domain: readonly [number, number]): number[] {
+  return [0, 0.25, 0.5, 0.75, 1].map((share) => domain[0] + (domain[1] - domain[0]) * share)
 }
 
-function trendGrid(ceiling: number): number[] {
-  return [0, 0.25, 0.5, 0.75, 1].map((share) => share * ceiling)
+function curveAt(from: number, first: number, second: number, to: number, t: number): number {
+  const rest = 1 - t
+  return rest * rest * rest * from + 3 * rest * rest * t * first + 3 * rest * t * t * second + t * t * t * to
 }
 
-interface TrendCurveRow {
-  readonly count: number
+function curveRoots(from: number, first: number, second: number, to: number): number[] {
+  const start = first - from
+  const middle = second - first
+  const end = to - second
+  const quadratic = start - 2 * middle + end
+  const linear = 2 * (middle - start)
+  if (Math.abs(quadratic) < 1e-12) return Math.abs(linear) < 1e-12 ? [] : [-start / linear]
+  const discriminant = linear * linear - 4 * quadratic * start
+  if (discriminant < 0) return []
+  const root = Math.sqrt(discriminant)
+  return [(-linear + root) / (2 * quadratic), (-linear - root) / (2 * quadratic)]
 }
 
-const CURVE_STEPS = 16
-
-function curveEndSlope(first: number, second: number): number {
-  const slope = (3 * first - second) / 2
-  if (slope * first <= 0) return 0
-  return first * second <= 0 && Math.abs(slope) > 3 * Math.abs(first) ? 3 * first : slope
-}
-
-function curveSlopes(values: readonly number[]): number[] {
-  const last = values.length - 1
-  const delta = values.slice(1).map((value, index) => value - (values[index] ?? 0))
-  const slopes = values.map(() => 0)
-  for (let index = 1; index < last; index += 1) {
-    const before = delta[index - 1] ?? 0
-    const after = delta[index] ?? 0
-    slopes[index] = before * after > 0 ? (2 * before * after) / (before + after) : 0
+// nsh 的 natural 曲线是 Catmull-Rom 样条：相邻两点之间为三次贝塞尔，控制点由前后邻点给出，会在峰值后的 0 值处摆到 0 以下。
+function naturalExtentOf(values: readonly number[]): [number, number] {
+  if (values.length === 0) return [0, 0]
+  let low = Infinity
+  let high = -Infinity
+  const take = (value: number) => {
+    low = Math.min(low, value)
+    high = Math.max(high, value)
   }
-  if (last >= 1) {
-    const first = delta[0] ?? 0
-    const end = delta[last - 1] ?? 0
-    slopes[0] = curveEndSlope(first, delta[1] ?? first)
-    slopes[last] = curveEndSlope(end, delta[last - 2] ?? end)
-  }
-  return slopes
-}
-
-function curvePoint(from: number, to: number, fromSlope: number, toSlope: number, t: number): number {
-  const square = t * t
-  const cube = square * t
-  return (
-    (2 * cube - 3 * square + 1) * from +
-    (cube - 2 * square + t) * fromSlope +
-    (-2 * cube + 3 * square) * to +
-    (cube - square) * toSlope
-  )
-}
-
-// 单调三次插值采样成折线：nsh 的 natural 曲线会在峰值后的 0 值处过冲、跌破基线，这里保持平滑且不越出数据范围。
-function trendCurveOf(days: readonly ActivityDay[]): TrendCurveRow[] {
-  const values = days.map((day) => day.count)
-  const slopes = curveSlopes(values)
-  const rows: TrendCurveRow[] = []
   for (let index = 0; index + 1 < values.length; index += 1) {
+    const before = values[Math.max(index - 1, 0)] ?? 0
     const from = values[index] ?? 0
     const to = values[index + 1] ?? 0
-    const fromSlope = slopes[index] ?? 0
-    const toSlope = slopes[index + 1] ?? 0
-    for (let step = 0; step < CURVE_STEPS; step += 1) {
-      rows.push({ count: curvePoint(from, to, fromSlope, toSlope, step / CURVE_STEPS) })
+    const after = values[Math.min(index + 2, values.length - 1)] ?? 0
+    const first = from + (to - before) / 6
+    const second = to - (after - from) / 6
+    take(from)
+    take(to)
+    for (const t of curveRoots(from, first, second, to)) {
+      if (t > 0 && t < 1) take(curveAt(from, first, second, to, t))
     }
   }
-  const end = values.at(-1)
-  if (end !== undefined) rows.push({ count: end })
-  return rows
+  if (values.length === 1) take(values[0] ?? 0)
+  return [low, high]
+}
+
+function trendDomain(series: readonly ModelSeries[]): [number, number] {
+  let low = Infinity
+  let high = -Infinity
+  for (const line of series) {
+    const [lineLow, lineHigh] = naturalExtentOf(line.days.map((day) => day.count))
+    low = Math.min(low, lineLow)
+    high = Math.max(high, lineHigh)
+  }
+  if (!(high > 0)) return [0, 1]
+  return [Math.min(low, 0), (high * 15) / 14]
 }
 
 function labelledTicks(count: number): number[] {
@@ -511,9 +503,8 @@ function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; re
 function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
   const hovered = signal<number | null>(null)
   const days = computed(() => props.series()[0]?.days ?? [])
-  const busiest = computed(() => busiestOf(props.series().flatMap((line) => line.days)))
-  const domain = computed(() => trendDomain(busiest()))
-  const grid = computed(() => trendGrid(domain()[1]))
+  const domain = computed(() => trendDomain(props.series()))
+  const grid = computed(() => trendGrid(domain()))
   const ticks = computed(() => labelledTicks(days().length))
   const value = computed(() => trendValueOf(days(), hovered()))
 
@@ -558,9 +549,9 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
         <Each of={props.series()} key={(line) => line.model}>
           {(line, index) => (
             <Line
-              data={trendCurveOf(line().days)}
+              data={trendRowsOf(line().days)}
               y="count"
-              curve="linear"
+              curve="natural"
               class={seriesStroke(index())}
               hoverDotClass={seriesHoverDot(index())}
             />
