@@ -20,6 +20,7 @@ import {
   signal,
   Text,
   token,
+  untracked,
   View,
 } from 'nsh'
 import { Scrollbar } from 'nsh/base'
@@ -108,7 +109,7 @@ export function PoieticaApp() {
     const preferences = data.preferences()
     if (preferences !== null) {
       updates.scheduleAutoCheck(preferences.updates.autoCheck)
-      setColorScheme(preferences.theme)
+      untracked(() => setColorScheme(preferences.theme))
     }
   })
 

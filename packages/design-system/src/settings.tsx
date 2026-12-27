@@ -197,6 +197,7 @@ export function SettingsSelect(props: {
       popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{
         minWidth: 190,
+        maxWidth: 280,
         padding: 4,
         borderWidth: 1,
         borderColor: token('menu-border'),
