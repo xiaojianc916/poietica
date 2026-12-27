@@ -276,9 +276,6 @@ function settingsPageOf(data: AppData, prefs: Preferences) {
   return (
     <GeneralSettingsPage
       preferences={data.preferences() ?? prefs}
-      models={data.models()}
-      defaultModel={data.defaultModel()}
-      onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
       onUpdate={(patch) => void data.updatePreferences(patch)}
       sections={[
         { id: 'models.roles', node: <ModelRolesGroup session={data.ensureModelRoles()} /> },

@@ -161,7 +161,6 @@ export class AppData {
   readonly providersLoaded = signal(false)
   readonly workspaces = signal<readonly WorkspaceRow[]>([])
   readonly models = signal<readonly ModelRow[]>([])
-  readonly defaultModel = signal<{ readonly provider: string; readonly id: string } | null>(null)
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
   readonly #notice = signal<AppNotice | null>(null)
@@ -656,21 +655,6 @@ export class AppData {
       this.models.set(result.models)
     } catch (error) {
       this.error.set(`models: ${errorMessageOf(error)}`)
-    }
-    try {
-      const defaults = await this.core.request<{ model: { provider: string; id: string } | null }>('models.defaults')
-      this.defaultModel.set(defaults.model)
-    } catch (error) {
-      this.error.set(`models: ${errorMessageOf(error)}`)
-    }
-  }
-
-  async setDefaultModel(provider: string, id: string): Promise<void> {
-    try {
-      await this.core.request('models.setDefaults', { model: { provider, id } })
-      await this.refreshModels()
-    } catch (error) {
-      this.error.set(`默认模型保存失败：${errorMessageOf(error)}`)
     }
   }
 
