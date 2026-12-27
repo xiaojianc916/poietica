@@ -6,6 +6,7 @@ import {
   LayoutAnimation,
   type LayoutAnimationConfig,
   PanResponder,
+  pixelRatio,
   reduceMotion,
   signal,
   token,
@@ -32,10 +33,16 @@ const LAYOUT: LayoutAnimationConfig = {
 }
 
 const SPLITTER_HIT = 8
-const SPLITTER_GRIP = 1.5
 const SPLITTER_HOVER_DELAY = 50
 
 const fit = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
+
+/* 抓手与命中区都落在设备像素上：分数长度在 150%/200% 缩放下会铺开成 3 像素，并随侧栏宽度在 2 与 3 像素之间跳变。 */
+const snapToPixel = (points: number): number => Math.round(points * pixelRatio()) / pixelRatio()
+
+/* 发丝线宽 1pt，取整到设备像素且最粗 2 像素。 */
+const gripWidth = (): number => Math.min(2, Math.max(1, Math.round(pixelRatio()))) / pixelRatio()
+const gripLeft = (): number => snapToPixel((SPLITTER_HIT - gripWidth()) / 2)
 
 function animateLayout(update: () => void): void {
   if (!reduceMotion()) LayoutAnimation.configureNext(LAYOUT)
@@ -407,17 +414,18 @@ function Splitter(props: {
         position: 'absolute',
         top: 0,
         bottom: 0,
-        left: props.offset(),
+        left: snapToPixel(props.offset()),
         width: SPLITTER_HIT,
         zIndex: 40,
-        alignItems: 'center',
         justifyContent: 'center',
         cursor: 'col-resize',
       }}
     >
       <View
         style={{
-          width: SPLITTER_GRIP,
+          alignSelf: 'flex-start',
+          marginLeft: gripLeft(),
+          width: gripWidth(),
           height: '88%',
           borderRadius: token('radius-full'),
           borderCurve: 'circular',
