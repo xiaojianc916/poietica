@@ -89,11 +89,7 @@ function token(name, fallback){
   return value === '' ? fallback : value;
 }
 function tint(color, alpha){
-  var hex = String(color).trim();
-  if (/^#[0-9a-f]{3}$/i.test(hex)) hex = '#' + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2) + hex.charAt(3) + hex.charAt(3);
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return color;
-  var part = Math.round(alpha * 255).toString(16);
-  return hex + (part.length === 1 ? '0' + part : part);
+  return 'color-mix(in srgb, ' + String(color).trim() + ' ' + Math.round(alpha * 100) + '%, transparent)';
 }
 function format(value){
   if (typeof value !== 'number' || !isFinite(value)) return String(value);
