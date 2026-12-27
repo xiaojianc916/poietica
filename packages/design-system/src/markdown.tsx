@@ -308,9 +308,7 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
           alignItems: 'center',
           paddingLeft: 12,
           paddingRight: 8,
-          backgroundColor: token('code-header-surface'),
-          borderBottomWidth: 1,
-          borderBottomColor: token('code-header-rule'),
+          backgroundColor: token('code-block-surface'),
         }}
       >
         <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-ink-subtle') }}>{props.code.language ?? ''}</Text>

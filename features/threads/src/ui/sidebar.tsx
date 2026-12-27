@@ -8,11 +8,13 @@ import {
   Icon,
   IconButton,
   type IconName,
+  liveNow,
   Pressable,
   StateDot,
   scrollbarTheme,
   TextField,
 } from '@poietica/design-system'
+import { relativeTime } from '@poietica/foundation'
 import {
   computed,
   effect,
@@ -70,7 +72,6 @@ export interface SidebarThread {
   readonly workspaceId: string
   readonly archived: boolean
   readonly pinned?: boolean
-  readonly elapsed?: string | null
   readonly updatedAt?: number
   readonly state?: string
   readonly pendingInteraction?: string | null
@@ -1159,6 +1160,11 @@ function ThreadItem(props: {
   readonly onArchive: () => void
 }) {
   const pending = (): PendingKind | null => pendingOf(props.thread().pendingInteraction)
+  const now = liveNow()
+  const elapsed = computed(() => {
+    const at = props.thread().updatedAt
+    return at === undefined ? '' : relativeTime(at, now())
+  })
   return (
     <Button
       variant="ghost"
@@ -1220,7 +1226,7 @@ function ThreadItem(props: {
               </Text>
             )}
           </If>
-          <If when={pending() === null && (props.thread().elapsed ?? '') !== ''}>
+          <If when={pending() === null && elapsed() !== ''}>
             <Text
               style={{
                 position: 'absolute',
@@ -1232,7 +1238,7 @@ function ThreadItem(props: {
                 color: token('cp-ink-subtle'),
               }}
             >
-              {props.thread().elapsed ?? ''}
+              {elapsed()}
             </Text>
           </If>
         </If>

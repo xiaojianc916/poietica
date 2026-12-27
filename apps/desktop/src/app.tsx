@@ -241,7 +241,6 @@ export function PoieticaApp() {
                   pendingInteraction: thread.pendingInteraction,
                   origin: thread.origin,
                   doneUnread: data.doneUnread().has(thread.id),
-                  elapsed: relativeTime(thread.updatedAt),
                 }))}
                 activeThreadId={data.activeThreadId()}
                 activeWorkspaceId={data.currentWorkspace()?.id ?? null}
@@ -410,13 +409,3 @@ function CrashScreen(props: { readonly error: unknown }) {
   )
 }
 
-function relativeTime(at: number, now: number = Date.now()): string {
-  const seconds = Math.max(0, Math.floor((now - at) / 1000))
-  if (seconds < 45) return '刚刚'
-  if (seconds < 3600) return `${String(Math.floor(seconds / 60))}分钟`
-  if (seconds < 86_400) return `${String(Math.floor(seconds / 3600))}小时`
-  if (seconds < 604_800) return `${String(Math.floor(seconds / 86_400))}天`
-  if (seconds < 2_592_000) return `${String(Math.floor(seconds / 604_800))}周`
-  if (seconds < 31_536_000) return `${String(Math.floor(seconds / 2_592_000))}个月`
-  return `${String(Math.floor(seconds / 31_536_000))}年`
-}

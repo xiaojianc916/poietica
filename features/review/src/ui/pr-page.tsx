@@ -3,12 +3,13 @@ import {
   AppMenuItem,
   AppMenuSeparator,
   Icon,
+  liveNow,
   Pressable,
   Spinner,
   TextField,
   textSelectionMenu,
 } from '@poietica/design-system'
-import { errorMessageOf } from '@poietica/foundation'
+import { errorMessageOf, relativeTime } from '@poietica/foundation'
 import { Clipboard, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
@@ -759,6 +760,7 @@ function ReviewRow(props: {
 }) {
   const view = () => stateViewOf(props.entry())
   const entry = (): ReviewEntry => props.entry()
+  const now = liveNow()
   return (
     <Pressable
       testID={entry().kind === 'pull' ? `pr-row-${String(entry().number)}` : `issue-row-${String(entry().number)}`}
@@ -795,7 +797,7 @@ function ReviewRow(props: {
         </Text>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>·</Text>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-          {relativeTime(entry().createdAt)}
+          {relativeTime(Date.parse(entry().createdAt), now())}
         </Text>
         <View style={{ flex: 1 }} />
         <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.8, color: token('muted-foreground') }}>
@@ -817,6 +819,7 @@ function PullBody(props: {
   readonly onComment: () => void
 }) {
   const presentation = () => stateOf(props.pull)
+  const now = liveNow()
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
@@ -878,7 +881,7 @@ function PullBody(props: {
             </Text>
             <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>·</Text>
             <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
-              {relativeTimeAgo(props.pull.createdAt)}
+              {relativeTime(Date.parse(props.pull.createdAt), now())}
             </Text>
             <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>·</Text>
             <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, numberOfLines: 1, color: token('muted-foreground') }}>
@@ -1018,6 +1021,7 @@ function TimelineTab(props: { readonly comments: readonly GithubCommentView[] | 
 function CommentCard(props: { readonly comment: () => GithubCommentView }) {
   const word = () => (props.comment().reviewState === null ? '' : REVIEW_WORD[props.comment().reviewState ?? 'none'])
   const menu = textSelectionMenu()
+  const now = liveNow()
   return (
     <View
       style={{
@@ -1041,7 +1045,7 @@ function CommentCard(props: { readonly comment: () => GithubCommentView }) {
             {props.comment().author}
           </Text>
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-            {relativeTime(props.comment().createdAt)}
+            {relativeTime(Date.parse(props.comment().createdAt), now())}
           </Text>
           {word() === '' ? null : (
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{`· ${word()}`}</Text>
@@ -1073,6 +1077,7 @@ function IssueBody(props: {
   const presentation = (): StateView => issueStateOf(props.issue())
   const commentCount = (): number => props.comments()?.length ?? props.issue().comments
   const menu = textSelectionMenu()
+  const now = liveNow()
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
@@ -1134,7 +1139,7 @@ function IssueBody(props: {
             </Text>
             <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>·</Text>
             <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
-              {relativeTimeAgo(props.issue().createdAt)}
+              {relativeTime(Date.parse(props.issue().createdAt), now())}
             </Text>
           </View>
 
@@ -1255,6 +1260,7 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
 
 function CommentDigest(props: { readonly comments: () => readonly GithubCommentView[] | null }) {
   const shown = () => (props.comments() ?? []).slice(0, 3)
+  const now = liveNow()
   return (
     <If
       when={props.comments() !== null}
@@ -1274,7 +1280,7 @@ function CommentDigest(props: { readonly comments: () => readonly GithubCommentV
                       {comment().author}
                     </Text>
                     <Text style={{ fontSize: 13, lineHeight: 18.85, opacity: 0.7, color: token('muted-foreground') }}>
-                      {relativeTime(comment().createdAt)}
+                      {relativeTime(Date.parse(comment().createdAt), now())}
                     </Text>
                   </View>
                   {comment().body.trim() === '' ? null : (
@@ -1488,25 +1494,6 @@ function sortChecks(
 ) {
   const rank: Readonly<Record<string, number>> = { failure: 0, pending: 1, success: 2, neutral: 3, skipped: 4 }
   return [...checks].sort((left, right) => rank[left.state] - rank[right.state] || left.name.localeCompare(right.name))
-}
-
-function relativeTime(iso: string, now: number = Date.now()): string {
-  const then = Date.parse(iso)
-  if (Number.isNaN(then)) return ''
-  const seconds = Math.max(0, Math.floor((now - then) / 1000))
-  if (seconds < 45) return '刚刚'
-  if (seconds < 3600) return `${String(Math.floor(seconds / 60))}分钟`
-  if (seconds < 86_400) return `${String(Math.floor(seconds / 3600))}小时`
-  if (seconds < 604_800) return `${String(Math.floor(seconds / 86_400))}天`
-  if (seconds < 2_592_000) return `${String(Math.floor(seconds / 604_800))}周`
-  if (seconds < 31_536_000) return `${String(Math.floor(seconds / 2_592_000))}个月`
-  return `${String(Math.floor(seconds / 31_536_000))}年`
-}
-
-function relativeTimeAgo(iso: string): string {
-  const relative = relativeTime(iso)
-  if (relative === '') return ''
-  return relative === '刚刚' ? '刚刚' : `${relative}前`
 }
 
 function proseStyles() {

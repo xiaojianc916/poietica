@@ -14,6 +14,7 @@
   "nsh": "0.11",
   "singleInstance": true,
   "appearance": "system",
+  "locales": ["zh-CN"],
   "updater": {
     "github": "xiaojianc916/poietica",
     "publicKey": "m0q9GA/MLXKls+HfOx0O3LvQ84aegMoefTjNFtYJDk8=",

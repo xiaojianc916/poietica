@@ -162,9 +162,9 @@
       "popup-ink": "oklch(17.73% 0.0089 264.32)",
       "popup-icon": "oklch(33.27% 0.0038 264.51)",
       "popup-label": "oklch(61.56% 0.0115 261.78)",
-      "banner-fill": "oklch(19% 0.01 90)",
-      "banner-label": "oklch(100% 0 0)",
-      "banner-progress-track": "oklch(100% 0 0 / 18%)",
+      "banner-fill": "oklch(100% 0 0)",
+      "banner-label": "oklch(19% 0.01 90)",
+      "banner-progress-track": "oklch(19% 0.01 90 / 12%)",
 
       "segmented-track": "oklch(97.31% 0 0)",
       "segmented-track-raised": "oklch(97.31% 0 0)",

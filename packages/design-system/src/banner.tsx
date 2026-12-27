@@ -144,7 +144,7 @@ export function Banner(props: BannerProps) {
                       marginHorizontal: 3,
                       fontSize: 14,
                       lineHeight: 22,
-                      color: token('ui-palette-blue-400'),
+                      color: token('primary'),
                       cursor: 'pointer',
                       pointerEvents: 'auto',
                     }}
@@ -179,7 +179,7 @@ export function Banner(props: BannerProps) {
                   height: 3,
                   borderRadius: token('radius-full'),
                   borderCurve: 'circular',
-                  backgroundColor: token('ui-palette-blue-400'),
+                  backgroundColor: token('primary'),
                   transformOrigin: 'left center',
                   transform: [{ scaleX: (progress() ?? 0) / 100 }],
                   transitionProperty: 'transform',
