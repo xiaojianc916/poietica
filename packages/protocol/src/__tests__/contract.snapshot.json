@@ -1,5 +1,5 @@
 {
-  "version": 103,
+  "version": 104,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -20868,6 +20868,9 @@
                                             "prompt": {
                                               "type": "string"
                                             },
+                                            "header": {
+                                              "type": "string"
+                                            },
                                             "multiple": {
                                               "type": "boolean"
                                             },
@@ -21415,6 +21418,9 @@
                                               "minLength": 1
                                             },
                                             "prompt": {
+                                              "type": "string"
+                                            },
+                                            "header": {
                                               "type": "string"
                                             },
                                             "multiple": {
@@ -24756,6 +24762,9 @@
                               "prompt": {
                                 "type": "string"
                               },
+                              "header": {
+                                "type": "string"
+                              },
                               "multiple": {
                                 "type": "boolean"
                               },
@@ -26719,6 +26728,9 @@
                                     "minLength": 1
                                   },
                                   "prompt": {
+                                    "type": "string"
+                                  },
+                                  "header": {
                                     "type": "string"
                                   },
                                   "multiple": {
@@ -29982,6 +29994,9 @@
                           "type": "string"
                         },
                         "prompt": {
+                          "type": "string"
+                        },
+                        "header": {
                           "type": "string"
                         },
                         "multiple": {
@@ -34875,6 +34890,9 @@
                                       "prompt": {
                                         "type": "string"
                                       },
+                                      "header": {
+                                        "type": "string"
+                                      },
                                       "multiple": {
                                         "type": "boolean"
                                       },
@@ -35422,6 +35440,9 @@
                                         "minLength": 1
                                       },
                                       "prompt": {
+                                        "type": "string"
+                                      },
+                                      "header": {
                                         "type": "string"
                                       },
                                       "multiple": {

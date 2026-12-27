@@ -127,6 +127,7 @@ const interactionBase = {
 export const interactionQuestionSchema = z.object({
   id: z.string().min(1),
   prompt: z.string(),
+  header: z.string().optional(),
   multiple: z.boolean(),
   allowCustom: z.boolean(),
   options: z.array(z.object({ id: z.string().min(1), label: z.string(), description: z.string().optional() })),

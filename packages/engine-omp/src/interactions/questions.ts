@@ -8,6 +8,7 @@ export type EngineQuestionGroup = Extract<Interaction, { kind: 'question' }>['qu
 interface UpstreamQuestion {
   readonly id?: unknown
   readonly question?: unknown
+  readonly header?: unknown
   readonly options?: unknown
   readonly multi?: unknown
 }
@@ -26,10 +27,12 @@ export function askQuestionsOf(questions: readonly unknown[]): EngineQuestionGro
     if (typeof question.question !== 'string') continue
 
     const id = typeof question.id === 'string' && question.id !== '' ? question.id : `q${index}`
+    const header = typeof question.header === 'string' && question.header !== '' ? question.header : undefined
 
     asked.push({
       id,
       prompt: question.question,
+      ...(header === undefined ? {} : { header }),
       multiple: question.multi === true,
       allowCustom: true,
       options: optionsOf(question.options),

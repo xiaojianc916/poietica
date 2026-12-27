@@ -30,6 +30,7 @@ export interface InteractionQuestionOption {
 export interface InteractionQuestion {
   readonly id: string
   readonly prompt: string
+  readonly header?: string
   readonly multiple: boolean
   readonly allowCustom: boolean
   readonly options: readonly InteractionQuestionOption[]

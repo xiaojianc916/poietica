@@ -10,6 +10,15 @@
 
 ## 偏差与裁决
 
+### AI 提问界面复刻 ZCode ElicitationDialog（2026-12-27）
+
+- **界面结构**：`features/conversation/src/ui/question-dialog.tsx` 按 ZCode `ElicitationDialog` 实现底部提问卡片：`popover` 卡面、16 圆角、1px `divider` 边框与 `shadow-xs` 阴影，限高 `min(72% 视口, 672)`；标题行含 `header` 徽标与问题文本的内联基线排版、上一题/题号/下一题分页；选项列表按单选序号、多选复选框呈现，标签与说明内联换行；自定义回答行始终显示，随内容增高至 5 行后内部滚动；底部为键盘提示与「忽略」「继续/提交」。
+- **交互**：单选点击或回车/空格选中后推进到下一题，末题直接提交；多选空格切换勾选、回车推进/提交；分页前进时对已聚焦但未作答的单选选项自动补选；各题草稿跨分页保留；「忽略」发送 `dismiss`。卡片自身聚焦时由 `captureKeys` 接管方向键、Tab、回车、空格与 Esc；自定义回答聚焦时通过 `keymap.bind`（`when: 'always'`）处理上下键、回车、`mod+enter`/`ctrl+enter` 与 Esc，输入法组字期间解绑；Tab 从输入框可移到页脚按钮。提问等待期间状态胶囊、错误提示与输入框以 `display: none` 隐藏并保持挂载。
+- **协议**：omp `askDialog` 的题目 `header` 经 `packages/engine-omp/src/interactions/questions.ts`、`packages/runtime-protocol`、`packages/agent-model` 契约透传到时间线交互卡；`PROTOCOL_VERSION` 103 → 104 并刷新 `packages/protocol/src/__tests__/contract.snapshot.json`。
+- **令牌**：卡面 `popover`、边框 `divider`、正文 `foreground`、说明与提示 `muted-foreground`、弱化序号与页码 `cp-placeholder`、悬停/聚焦 `cp-hover`、选中 `dock-hover`、主操作 `primary`/`primary-foreground` 与 `cp-accent-hover`、复选框选中 `primary`/`primary-foreground`、阴影 `shadow-xs`/`dark:shadow-xs-dark`，圆角取 `radius-xl`/`radius-lg`/`radius-md`/`radius-sm`/`radius-full`。
+- **偏差**：Poietica 无自动结束倒计时、请求来源徽标与窄屏折叠，界面未包含对应控件；自定义回答行按 ZCode 行为始终显示，`allowCustom` 字段保留在协议中；主按钮沿用 Poietica 主色。
+- **验证**：临时 nsh 测试（`nsh test apps/desktop --target windows`，验证后删除）核对明暗主题截图、分页与鼠标/键盘流程、五行动态增高、长内容限高滚动、空题兜底；`bun run all`（1628 pass / 1 skip）、`nsh check apps/desktop`、`nsh build apps/desktop` 通过；`bun run nsh:test` 按既有裁决报告无界面测试文件。
+
 ### nsh 设计指南与编码指南对齐（2026-12-27）
 
 按 nsh Design Guides 与 Coding Guides 审视桌面界面与设计系统，保留既有视觉基准与令牌，处理无障碍、状态生命周期与边界问题：

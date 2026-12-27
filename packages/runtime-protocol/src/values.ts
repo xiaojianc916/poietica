@@ -107,6 +107,7 @@ export const Interaction = z.discriminatedUnion('kind', [
       z.object({
         id: z.string(),
         prompt: z.string(),
+        header: z.string().optional(),
         multiple: z.boolean(),
         allowCustom: z.boolean(),
         options: z.array(z.object({ id: z.string(), label: z.string(), description: z.string().nullable() })),

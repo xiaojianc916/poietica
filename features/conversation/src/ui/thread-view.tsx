@@ -28,6 +28,7 @@ import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, toke
 import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
+import { QuestionDialog } from './question-dialog'
 import { QueueBar } from './queue-bar'
 import { ThreadTitleMenu } from './thread-title-menu'
 import { AnsiOutput } from './timeline/ansi-output'
@@ -199,6 +200,7 @@ export function ThreadView(props: ThreadViewProps) {
   }
   const running = () => props.session?.running() === true
   const error = () => props.error
+  const questionPending = (): boolean => session()?.approval()?.interactionKind === 'question'
   const hasProduced = (): boolean => {
     const last = rows().at(-1)
     return last !== undefined && last.kind !== 'user'
@@ -692,66 +694,70 @@ export function ThreadView(props: ThreadViewProps) {
               }}
             />
             <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center', pointerEvents: 'auto' }}>
-              <ConversationStatusBar
-                session={session}
-                goal={() => session()?.goal()}
-                onPauseGoal={() => session()?.pauseGoal() ?? Promise.resolve(null)}
-                onResumeGoal={() => session()?.resumeGoal() ?? Promise.resolve(null)}
-                git={props.git}
-                workspaceName={() => props.workspaceName}
-                workspacePath={() => props.workspacePath ?? null}
-                onOpenReview={props.onOpenReview}
-                onOpenReviewFile={props.onOpenReviewFile}
-                onSwitchBranch={props.onSwitchBranch}
-                onCreateBranch={props.onCreateBranch}
-                onRefreshGit={props.onRefreshGit}
-                onCommitGit={props.onCommitGit}
-                onPushGit={props.onPushGit}
-                onOpenSubagent={props.onOpenSubagent}
-                onCancelBackgroundTask={props.onCancelBackgroundTask}
-                onCancelSubagent={props.onCancelSubagent}
-              />
+              <View style={{ width: '100%', display: questionPending() ? 'none' : 'flex' }}>
+                <ConversationStatusBar
+                  session={session}
+                  goal={() => session()?.goal()}
+                  onPauseGoal={() => session()?.pauseGoal() ?? Promise.resolve(null)}
+                  onResumeGoal={() => session()?.resumeGoal() ?? Promise.resolve(null)}
+                  git={props.git}
+                  workspaceName={() => props.workspaceName}
+                  workspacePath={() => props.workspacePath ?? null}
+                  onOpenReview={props.onOpenReview}
+                  onOpenReviewFile={props.onOpenReviewFile}
+                  onSwitchBranch={props.onSwitchBranch}
+                  onCreateBranch={props.onCreateBranch}
+                  onRefreshGit={props.onRefreshGit}
+                  onCommitGit={props.onCommitGit}
+                  onPushGit={props.onPushGit}
+                  onOpenSubagent={props.onOpenSubagent}
+                  onCancelBackgroundTask={props.onCancelBackgroundTask}
+                  onCancelSubagent={props.onCancelSubagent}
+                />
+              </View>
               <ExtraBars session={session()} onOpenImages={openImages} onRestoreWithdrawn={props.onRestoreWithdrawn} />
-              {error() === null ? null : (
-                <Text
-                  testID="thread-error"
-                  style={{ fontSize: 13, lineHeight: 19.5, color: token('destructive'), marginBottom: 8 }}
-                >
-                  {error()}
-                </Text>
-              )}
-              <Composer
-                workspaceName={props.workspaceName}
-                placeholder="继续这条对话"
-                running={running()}
-                showContext={false}
-                threadId={props.session?.threadId ?? null}
-                draft={props.draft ?? ''}
-                draftRevision={props.draftRevision}
-                controls={() => session()?.controls() ?? []}
-                controlsPending={() => session()?.controlsPending() ?? true}
-                usage={() => session()?.usage()}
-                skills={props.skills}
-                mcpServers={props.mcpServers}
-                slashCommands={props.slashCommands}
-                contextOpenRequest={props.contextOpenRequest}
-                controlsOpenRequest={props.controlsOpenRequest}
-                onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
-                onDraftChange={(text) => props.onDraftChange?.(text)}
-                onSubmit={(text, skills, deliverAs) => {
-                  if (props.onSubmit !== undefined) props.onSubmit(text, skills, deliverAs)
-                  else void session()?.send(text, deliverAs, [], undefined, skills)
-                  returnToLatest()
-                }}
-                onStop={() => void session()?.cancel()}
-                focusRequest={props.focusRequest}
-                attachments={props.attachments}
-                onAddAttachments={props.onAddAttachments}
-                onRemoveAttachment={props.onRemoveAttachment}
-                onOpenImage={openImages}
-                onPasteAttachments={props.onPasteAttachments}
-                onDropFiles={props.onDropFiles}
-              />
+              <View style={{ width: '100%', display: questionPending() ? 'none' : 'flex' }}>
+                {error() === null ? null : (
+                  <Text
+                    testID="thread-error"
+                    style={{ fontSize: 13, lineHeight: 19.5, color: token('destructive'), marginBottom: 8 }}
+                  >
+                    {error()}
+                  </Text>
+                )}
+                <Composer
+                  workspaceName={props.workspaceName}
+                  placeholder="继续这条对话"
+                  running={running()}
+                  showContext={false}
+                  threadId={props.session?.threadId ?? null}
+                  draft={props.draft ?? ''}
+                  draftRevision={props.draftRevision}
+                  controls={() => session()?.controls() ?? []}
+                  controlsPending={() => session()?.controlsPending() ?? true}
+                  usage={() => session()?.usage()}
+                  skills={props.skills}
+                  mcpServers={props.mcpServers}
+                  slashCommands={props.slashCommands}
+                  contextOpenRequest={props.contextOpenRequest}
+                  controlsOpenRequest={props.controlsOpenRequest}
+                  onSelectControl={(controlId, value) => void session()?.selectControl(controlId, value)}
+                  onDraftChange={(text) => props.onDraftChange?.(text)}
+                  onSubmit={(text, skills, deliverAs) => {
+                    if (props.onSubmit !== undefined) props.onSubmit(text, skills, deliverAs)
+                    else void session()?.send(text, deliverAs, [], undefined, skills)
+                    returnToLatest()
+                  }}
+                  onStop={() => void session()?.cancel()}
+                  focusRequest={props.focusRequest}
+                  attachments={props.attachments}
+                  onAddAttachments={props.onAddAttachments}
+                  onRemoveAttachment={props.onRemoveAttachment}
+                  onOpenImage={openImages}
+                  onPasteAttachments={props.onPasteAttachments}
+                  onDropFiles={props.onDropFiles}
+                />
+              </View>
             </View>
           </View>
         </If>
@@ -872,7 +878,7 @@ function ApprovalBar(props: { session: ThreadSession; interaction: InteractionJS
   if (kind === 'confirm') return <ConfirmBar session={props.session} request={props.interaction.request} />
   if (kind === 'select') return <SelectBar session={props.session} request={props.interaction.request} />
   if (kind === 'input') return <InputBar session={props.session} request={props.interaction.request} />
-  if (kind === 'question') return <QuestionBar session={props.session} request={props.interaction.request} />
+  if (kind === 'question') return <QuestionDialog session={props.session} request={props.interaction.request} />
 
   return (
     <View
@@ -1029,79 +1035,6 @@ function InputBar(props: { session: ThreadSession; request: unknown }) {
   )
 }
 
-interface QuestionOptionJSON {
-  readonly id: string
-  readonly label: string
-}
-
-interface QuestionJSON {
-  readonly id: string
-  readonly prompt: string
-  readonly multiple: boolean
-  readonly allowCustom: boolean
-  readonly options: readonly QuestionOptionJSON[]
-}
-
-function QuestionBar(props: { session: ThreadSession; request: unknown }) {
-  const questions = questionList(props.request)
-  const chosen = signal<Readonly<Record<string, readonly string[]>>>({})
-  const custom = signal<Readonly<Record<string, string>>>({})
-  const selectedOf = (questionId: string): readonly string[] => chosen()[questionId] ?? []
-  const toggle = (question: QuestionJSON, optionId: string) => {
-    const current = selectedOf(question.id)
-    const next = current.includes(optionId)
-      ? current.filter((id) => id !== optionId)
-      : question.multiple
-        ? [...current, optionId]
-        : [optionId]
-    chosen.update((all) => ({ ...all, [question.id]: next }))
-  }
-  const answer = (skip: boolean) => {
-    const answers: Record<string, { selected: readonly string[]; custom: string | null }> = {}
-    for (const question of questions) {
-      const selected = skip ? [] : selectedOf(question.id)
-      const text = skip ? '' : (custom()[question.id] ?? '')
-      answers[question.id] = { selected, custom: text === '' ? null : text }
-    }
-    void props.session.respond({ kind: 'question', answers })
-  }
-
-  return (
-    <InteractionShell testID="question-bar">
-      <Each of={questions} key={(question) => question.id}>
-        {(question) => (
-          <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 13, lineHeight: 20, color: token('foreground') }}>{question().prompt}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-              <Each of={question().options} key={(option) => option.id}>
-                {(option) => (
-                  <ActionPill
-                    label={option().label}
-                    lead={selectedOf(question().id).includes(option().id)}
-                    onPress={() => toggle(question(), option().id)}
-                  />
-                )}
-              </Each>
-            </View>
-            {question().allowCustom ? (
-              <TextField
-                testID={`question-custom-${question().id}`}
-                value={custom()[question().id] ?? ''}
-                placeholder="自己写一句"
-                onChange={(value) => custom.update((all) => ({ ...all, [question().id]: value }))}
-              />
-            ) : null}
-          </View>
-        )}
-      </Each>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 6 }}>
-        <ActionPill label="跳过" onPress={() => answer(true)} />
-        <ActionPill label="提交" lead onPress={() => answer(false)} />
-      </View>
-    </InteractionShell>
-  )
-}
-
 function booleanField(value: unknown, key: string): boolean | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const found = Reflect.get(value, key)
@@ -1113,42 +1046,6 @@ function stringList(value: unknown, key: string): readonly string[] {
   const found = Reflect.get(value, key)
   if (!Array.isArray(found)) return []
   return found.filter((item): item is string => typeof item === 'string')
-}
-
-function questionList(value: unknown): readonly QuestionJSON[] {
-  if (value === null || typeof value !== 'object') return []
-  const found = Reflect.get(value, 'questions')
-  if (!Array.isArray(found)) return []
-  return found.flatMap((entry) => {
-    const question = questionOf(entry)
-    return question === undefined ? [] : [question]
-  })
-}
-
-function questionOf(value: unknown): QuestionJSON | undefined {
-  const id = stringField(value, 'id')
-  const prompt = stringField(value, 'prompt')
-  if (id === undefined || prompt === undefined) return undefined
-  return {
-    id,
-    prompt,
-    multiple: booleanField(value, 'multiple') === true,
-    allowCustom: booleanField(value, 'allowCustom') === true,
-    options: questionOptionsOf(value),
-  }
-}
-
-function questionOptionsOf(value: unknown): readonly QuestionOptionJSON[] {
-  if (value === null || typeof value !== 'object') return []
-  const found = Reflect.get(value, 'options')
-  if (!Array.isArray(found)) return []
-  const options: QuestionOptionJSON[] = []
-  for (const entry of found) {
-    const id = stringField(entry, 'id')
-    const label = stringField(entry, 'label')
-    if (id !== undefined && label !== undefined) options.push({ id, label })
-  }
-  return options
 }
 
 function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {

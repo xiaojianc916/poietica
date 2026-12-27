@@ -114,6 +114,7 @@ function questionRequestOf(interaction: Extract<Interaction, { kind: 'question' 
     questions: interaction.questions.map((question) => ({
       id: question.id,
       prompt: question.prompt,
+      ...(question.header === undefined ? {} : { header: question.header }),
       multiple: question.multiple,
       allowCustom: question.allowCustom,
       options: question.options.map((option) => ({

@@ -27,6 +27,7 @@ export interface TextFieldProps {
   onBlur?: () => void
   onKeyPress?: InputProps['onKeyPress']
   onCompositionChange?: (event: { composing: boolean; text: string }) => void
+  onContentSizeChange?: InputProps['onContentSizeChange']
 }
 
 const bareStyle = (): InputStyle => ({
@@ -198,6 +199,7 @@ export function TextField(props: TextFieldProps) {
           onFocus={props.onFocus}
           onBlur={props.onBlur}
           onKeyPress={props.onKeyPress}
+          onContentSizeChange={props.onContentSizeChange}
           style={[
             {
               flex: 1,
@@ -245,6 +247,7 @@ export function TextField(props: TextFieldProps) {
       onBlur={props.onBlur}
       onKeyPress={props.onKeyPress}
       onCompositionChange={props.onCompositionChange}
+      onContentSizeChange={props.onContentSizeChange}
       style={[bare() ? bareStyle() : outlinedStyle(), props.style]}
       focusStyle={props.focusStyle ?? (bare() ? undefined : { borderColor: token('settings-input-focus') })}
       disabledStyle={{ opacity: 0.45 }}

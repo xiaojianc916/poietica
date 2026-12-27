@@ -37,6 +37,7 @@ describe('题组折叠', () => {
     expect(asked[0]).toMatchObject({
       id: 'q1',
       prompt: '走哪条路？',
+      header: '路线',
       multiple: false,
       allowCustom: true,
     })
@@ -45,6 +46,7 @@ describe('题组折叠', () => {
       { id: 'o1', label: '乙路', description: null },
     ])
     expect(asked[1]).toMatchObject({ id: 'q2', multiple: true })
+    expect(asked[1]?.header).toBeUndefined()
   })
 
   test('认不出的东西如实丢掉，不编一道空题', () => {
