@@ -13,6 +13,7 @@ import {
   TextField,
   textSelectionMenu,
 } from '@poietica/design-system'
+import { patchOf } from '@poietica/diff'
 import {
   Composer,
   type ComposerAttachment,
@@ -24,7 +25,7 @@ import {
 } from '@poietica/feature-composer/ui'
 import type { JSX } from 'nsh'
 import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
-import { DiffView, TextView } from 'nsh/base'
+import { DiffView, type DiffViewStyles, TextView } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QueueBar } from './queue-bar'
@@ -90,7 +91,13 @@ const TOOL_MAX = 608
 const TOOL_INDENT = 22
 const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
 const TOOL_OUTPUT_MAX = 224
-const TOOL_DIFF_MAX = 320
+// 抽屉里的 diff 只画改动及上下三行（patchOf 生成的补丁），高度随内容铺开、封顶 16 整行，长 diff 才滚动。
+const TOOL_DIFF_ROW = 20
+const TOOL_DIFF_INSET = 6
+const TOOL_DIFF_MAX = 16 * TOOL_DIFF_ROW
+// DiffView 的行号列默认铺 theme().background，抽屉表面是 cp-timeline-drawer-surface；
+// 让行号列透明，行号与代码行才落在同一个底色上。
+const DRAWER_DIFF_STYLES: DiffViewStyles = { gutter: { backgroundColor: 'transparent' } }
 
 interface ToolUIState {
   readonly open: boolean
@@ -1541,10 +1548,15 @@ function ToolPanel(props: {
 function DiffFilePanel(props: {
   readonly file: { readonly path: string; readonly oldText: string; readonly newText: string }
 }) {
-  const height = () => diffHeight(diffVisibleRows(props.file.oldText, props.file.newText))
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: token('cp-hairline') }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12 }}>
+    <View
+      style={{
+        borderTopWidth: 1,
+        borderTopColor: token('cp-hairline'),
+        paddingBottom: TOOL_DIFF_INSET,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 6, paddingHorizontal: 12 }}>
         <Icon name="FileText" color={token('cp-ink-subtle')} />
         <Text
           style={{
@@ -1560,73 +1572,34 @@ function DiffFilePanel(props: {
       </View>
       <DiffView
         testID={`tool-diff-${props.file.path}`}
-        oldValue={props.file.oldText}
-        newValue={props.file.newText}
+        patch={patchOf(props.file.path, props.file.oldText, props.file.newText)}
         language={props.file.path}
         layout="unified"
         fontSize={12}
-        lineHeight={20}
-        contentInset={{ top: 6, bottom: 6 }}
-        style={{ height: height() }}
+        lineHeight={TOOL_DIFF_ROW}
+        style={{ maxHeight: TOOL_DIFF_MAX }}
+        styles={DRAWER_DIFF_STYLES}
+        renderSeparator={() => <View />}
       />
     </View>
   )
 }
 
 function PatchPanel(props: { readonly patch: string }) {
-  const height = () => diffHeight(patchRows(props.patch))
   return (
-    <DiffView
-      testID="tool-patch"
-      patch={props.patch}
-      layout="unified"
-      fontSize={12}
-      lineHeight={20}
-      contentInset={{ top: 6, bottom: 6 }}
-      style={{ height: height() }}
-    />
+    <View style={{ paddingBottom: TOOL_DIFF_INSET }}>
+      <DiffView
+        testID="tool-patch"
+        patch={props.patch}
+        layout="unified"
+        fontSize={12}
+        lineHeight={TOOL_DIFF_ROW}
+        contentInset={{ top: TOOL_DIFF_INSET }}
+        style={{ maxHeight: TOOL_DIFF_MAX + TOOL_DIFF_INSET }}
+        styles={DRAWER_DIFF_STYLES}
+      />
+    </View>
   )
-}
-
-function diffHeight(rows: number): number {
-  return Math.min(TOOL_DIFF_MAX, Math.max(20, rows * 20 + 12))
-}
-
-function linesOf(text: string): string[] {
-  const lines = text.split(/\r?\n/u)
-  if (lines.length > 1 && lines.at(-1) === '') lines.pop()
-  return lines
-}
-
-function diffVisibleRows(oldText: string, newText: string): number {
-  const before = linesOf(oldText)
-  const after = linesOf(newText)
-  let first = 0
-  while (first < before.length && first < after.length && before[first] === after[first]) first += 1
-  let lastBefore = before.length - 1
-  let lastAfter = after.length - 1
-  while (lastBefore >= first && lastAfter >= first && before[lastBefore] === after[lastAfter]) {
-    lastBefore -= 1
-    lastAfter -= 1
-  }
-  if (lastBefore < first && lastAfter < first) return 0
-  const above = Math.min(3, first)
-  const below = Math.min(3, before.length - 1 - lastBefore, after.length - 1 - lastAfter)
-  const rows = above + (lastBefore - first + 1) + (lastAfter - first + 1) + below
-  const gaps = (first > 3 ? 1 : 0) + (before.length - 1 - lastBefore > 3 ? 1 : 0)
-  return rows + gaps
-}
-
-function patchRows(patch: string): number {
-  let rows = 0
-  for (const line of patch.split('\n')) {
-    if (line.startsWith('@@')) rows += 1
-    else if (line.startsWith('+') || line.startsWith('-') || line.startsWith(' ')) {
-      if (line.startsWith('+++') || line.startsWith('---')) continue
-      rows += 1
-    }
-  }
-  return rows
 }
 
 function baseName(path: string): string {

@@ -9,6 +9,7 @@ export {
   diffStatOf,
   type PieceColor,
   parseUnifiedPatch,
+  patchOf,
   toDisplayPath,
   wholeFile,
 } from './unified-diff'

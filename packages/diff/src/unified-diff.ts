@@ -1,4 +1,4 @@
-import { diffLines, diffWordsWithSpace, parsePatch } from 'diff'
+import { diffLines, diffWordsWithSpace, formatPatch, parsePatch, structuredPatch } from 'diff'
 
 export interface PieceColor {
   readonly light: string
@@ -295,6 +295,32 @@ export function computeFile(path: string, oldText: string, newText: string): Dif
   }
   lastCached = fileCache.has(key) ? entry : null
   return file
+}
+
+interface CachedPatch {
+  readonly path: string
+  readonly oldText: string
+  readonly newText: string
+  readonly text: string
+}
+
+const patchCache = new Map<string, CachedPatch>()
+const PATCH_CACHE_ENTRIES = 32
+
+/** 一处改动的统一 diff（上下文三行）：只含改动与上下各三行，行号按原文件。 */
+export function patchOf(path: string, oldText: string, newText: string): string {
+  const key = cacheKeyOf(path, oldText, newText)
+  const cached = patchCache.get(key)
+  if (cached !== undefined && cached.path === path && cached.oldText === oldText && cached.newText === newText) {
+    return cached.text
+  }
+  const text = formatPatch(structuredPatch(path, path, oldText, newText, '', '', { context: KEPT }))
+  if (patchCache.size >= PATCH_CACHE_ENTRIES) {
+    const oldest = patchCache.keys().next().value
+    if (oldest !== undefined) patchCache.delete(oldest)
+  }
+  patchCache.set(key, { path, oldText, newText, text })
+  return text
 }
 
 export function wholeFile(path: string, text: string): DiffFile {
