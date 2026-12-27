@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, Icon, Spinner } from '@poietica/design-system'
+import { AgentFace, agentColor, FileTypeMark, Icon, Spinner } from '@poietica/design-system'
 import type { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import { SubagentPanel } from '@poietica/feature-conversation/ui'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui/auxiliary'
@@ -56,9 +56,28 @@ function terminalDockTabs(terminals: TerminalRuntime): DockTabItem[] {
   return terminals.tabs().map((tab) => ({ id: tab.id, title: tab.title, icon: 'SquareTerminal' }))
 }
 
+function fileNameOf(path: string): string {
+  return path.split(/[\\/]/u).at(-1) ?? ''
+}
+
+function filesDockTabs(files: FilesSession | null, offer: (typeof DOCK_OFFERS)[number]): DockTabItem[] {
+  const path = files?.activeTab()?.path ?? ''
+  const title = fileNameOf(path)
+  if (title === '') return [{ id: offer.id, title: offer.title, icon: offer.icon }]
+  return [
+    {
+      id: offer.id,
+      title,
+      icon: offer.icon,
+      iconNode: () => <FileTypeMark name={path} size={16} />,
+    },
+  ]
+}
+
 function offerDockTabs(
   terminals: TerminalRuntime,
   browsers: BrowserRuntime,
+  files: FilesSession | null,
   offer: (typeof DOCK_OFFERS)[number],
   hasPane: boolean,
 ): DockTabItem[] {
@@ -66,7 +85,7 @@ function offerDockTabs(
     return hasPane || browsers.tabs().length > 0 ? browserDockTabs(browsers) : []
   }
   if (offer.id === 'files') {
-    return hasPane ? [{ id: offer.id, title: offer.title, icon: offer.icon }] : []
+    return hasPane ? filesDockTabs(files, offer) : []
   }
   if (offer.id === 'terminal') {
     const terminalTabs = terminalDockTabs(terminals)
@@ -77,7 +96,10 @@ function offerDockTabs(
 
 function allDockTabs(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): DockTabItem[] {
   const held = data.dockPanes()
-  const views = DOCK_OFFERS.flatMap((offer) => offerDockTabs(terminals, browsers, offer, held.includes(offer.id)))
+  const files = data.files()
+  const views = DOCK_OFFERS.flatMap((offer) =>
+    offerDockTabs(terminals, browsers, files, offer, held.includes(offer.id)),
+  )
   for (const tab of data.subagentTabsOf(data.activeThreadId())) {
     views.push({
       id: `subagent:${tab.agentId}`,
