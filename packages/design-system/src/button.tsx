@@ -22,7 +22,7 @@ const VARIANT: Record<ButtonVariant, string> = {
 
 const SIZE: Record<ButtonSize, string> = {
   default: 'h-9 px-4',
-  xs: 'h-[26px] rounded-md px-2.5 text-xs corner-squircle',
+  xs: 'h-6.5 rounded-md px-2.5 text-xs corner-squircle',
   sm: 'h-8 rounded-md px-3 text-xs corner-squircle',
   lg: 'h-10 rounded-md px-8 corner-squircle',
   icon: 'h-9 w-9',
@@ -37,11 +37,10 @@ export interface ButtonProps extends Omit<BaseButtonProps, 'class' | 'style'> {
 
 export function Button(props: ButtonProps) {
   const [own, rest] = split(props, ['variant', 'size', 'class', 'style'])
-  const variant = own.variant ?? 'default'
   return (
     <BaseButton
       {...rest}
-      class={cn(BASE, VARIANT[variant], SIZE[own.size ?? 'default'], own.class)}
+      class={cn(BASE, VARIANT[own.variant ?? 'default'], SIZE[own.size ?? 'default'], own.class)}
       style={own.style}
     />
   )

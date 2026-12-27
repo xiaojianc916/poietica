@@ -37,7 +37,7 @@ export function LinkCard(props: LinkCardProps) {
         testID={`link-row-${props.row.key}`}
         accessibilityLabel={text().line}
         expanded={props.open()}
-        class="max-w-[608px] min-h-6 self-start justify-start gap-1.5 rounded-md px-0 py-0 font-normal corner-squircle"
+        class="max-w-152 min-h-6 self-start justify-start gap-1.5 rounded-md px-0 py-0 font-normal corner-squircle"
         onPress={props.onToggle}
         onMouseEnter={() => props.onHover(true)}
         onMouseLeave={() => props.onHover(false)}

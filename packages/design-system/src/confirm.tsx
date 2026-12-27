@@ -23,6 +23,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     <AppDialog
       open={props.open}
       title={props.title}
+      description={props.description}
+      role="alertdialog"
       testID={props.testID}
       class="shadow-xl dark:shadow-xl-dark"
       style={{

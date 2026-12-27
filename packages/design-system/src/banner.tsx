@@ -71,7 +71,10 @@ function BannerGlyph(props: { readonly tone?: BannerProps['tone']; readonly icon
         ) : props.tone?.() === 'error' ? (
           <Icon name="TriangleAlert" size={16} color={token('destructive')} />
         ) : props.icon?.() === 'LoaderCircle' ? (
-          <View class="animate-spin" style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            class="animate-spin motion-reduce:animate-none"
+            style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}
+          >
             <Icon name="LoaderCircle" size={16} color={token('warning')} />
           </View>
         ) : (
@@ -83,10 +86,10 @@ function BannerGlyph(props: { readonly tone?: BannerProps['tone']; readonly icon
 }
 
 export function Banner(props: BannerProps) {
-  const reduced = reduceMotion()
-  const stage = signal<BannerStage>(reduced ? 'shown' : 'enter')
+  const reduced = (): boolean => reduceMotion()
+  const stage = signal<BannerStage>(reduceMotion() ? 'shown' : 'enter')
 
-  effect(() => scheduleBanner(stage, props, reduced))
+  effect(() => scheduleBanner(stage, props, reduced()))
 
   const progress = (): number | undefined => props.progress?.()
 
@@ -149,6 +152,7 @@ export function Banner(props: BannerProps) {
                       pointerEvents: 'auto',
                     }}
                     hoverStyle={{ opacity: 0.8 }}
+                    focusVisibleStyle={{ textDecorationLine: 'underline' }}
                   >
                     {action().label}
                   </Text>

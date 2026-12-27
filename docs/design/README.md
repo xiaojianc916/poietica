@@ -20,7 +20,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 | 树                            | `FileTree`（包装 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                         |
 | 外壳（`@poietica/workbench`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                                        |
 
-设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Checkbox` 包装 `Checkbox`，`Segmented` 包装 `Tabs`/`Tab`，`FileTree` 包装 `Tree`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 包装 `Dialog`，`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面不直接引入 `nsh/base` 的控件；文档与复合元素（`TextView`、`DiffView`、`Terminal`）和浮层原语（`Popover`）按需直接使用；坞标签条直接由 `Tabs`/`Tab` 承担标签语义与键盘导航。
+设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`Button` / `IconButton` / `Pressable` 包装 `Button`，`Toggle` 包装 `Toggle`，`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Checkbox` 包装 `Checkbox`，`Segmented` 包装 `Tabs`/`Tab`，`FileTree` 包装 `Tree`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 与 `ConfirmDialog` 包装 `Dialog`（确认弹窗使用 `alertdialog` 语义），`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面直接引入 `nsh/base` 的范围限于复合文档元素（`TextView`、`DiffView`、`Editor`、`Terminal`）与浮层原语（`Popover`）；`ToggleGroup`、`Toolbar`、`DatePicker`、`TimeField`、富文本编辑器 API（`RichEditor`、`StarterKit`、`createRichEditor`、`defineExtension`、`command`）与 `TreeItem`/`TreeRef` 类型由 `@poietica/design-system` 透出；坞标签条直接由 `Tabs`/`Tab` 承担标签语义与键盘导航。
 
 官方组件的使用边界：
 
@@ -38,8 +38,8 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
    4a. 标签条与文档内分组切换使用 `Tabs` + `Tab`（或包装它的 `Segmented`），不手写可切换的 `View` 行组。文件出现的位置使用 `FileTypeMark`，不使用通用 `FileText` 图标代替自身类型。
 5. 设置页骨架使用 `SettingsContent` / `SettingsPage` / `SettingsGroup` / `SettingsRow` / `ToggleRow`，不自行绘制行高、卡框与分隔线。
 6. 放在输入卡等 `overflow: hidden` 容器内的弹层使用 `Popover` / `Menu` / `Overlay` 等 nsh 浮层原语，不使用绝对定位放在容器内部。
-7. 命令与操作使用 `Button` / `IconButton` 承载焦点、键盘、禁用与无障碍，图标按钮必须有 `accessibilityLabel`；图标使用 `Icon` 组件，不使用文字字符或 emoji。
-8. 动效使用 nsh 原生工具：状态变化用 `transition-*` 类或状态样式，展开收起用 `Collapsible` 的 `reveal`，布局变化用 `LayoutAnimation`，循环或逐帧动效用 `Animated` / `createMotion`，加载旋转用 `animate-spin`，并遵守 `reduceMotion()` / `motion-reduce:`。
+7. 命令与操作使用 `Button` / `IconButton` / `Pressable` 承载焦点、键盘、禁用与无障碍，图标按钮必须有 `accessibilityLabel`；图标使用 `Icon` 组件，不使用文字字符或 emoji。设计系统原语提供 `focus-visible` 焦点环（`Button`、`IconButton`、`Pressable`、`Toggle`、`Tabs`、`Checkbox`、`Switch`、`Slider`），非控件的可聚焦视图（如分栏手柄）显式设置 `focusVisibleStyle`。
+8. 动效使用 nsh 原生工具：状态变化用 `transition-*` 类或状态样式，展开收起用 `Collapsible` 的 `reveal`，布局变化用 `LayoutAnimation`，循环或逐帧动效用 `Animated` / `createMotion`，加载旋转用 `animate-spin motion-reduce:animate-none`，并遵守 `reduceMotion()` / `motion-reduce:`。
 9. 界面文案、图标与几何以迁移前的原版实现及已确认截图为基准；视觉与文案改动需用户确认。中文日期与相对时间自行格式化，避免 `Intl.RelativeTimeFormat` / `toLocaleString` 跟随应用语言输出英文。
 10. 界面状态由 `AppData` 与功能 session 持有；组件不直接拼接 RPC 方法名。客户端界面测试放在 `apps/desktop/*.test.tsx`，由 `bun run nsh:test` 运行。
 

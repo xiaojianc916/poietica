@@ -398,6 +398,7 @@ function Splitter(props: {
       onPress={(event) => {
         if (event.clickCount === 2) props.onCollapse()
       }}
+      focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
       {...pan.panHandlers}
       style={{
         position: 'absolute',

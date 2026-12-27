@@ -1,13 +1,17 @@
-import { Button, Icon, IconButton, Pressable, Spinner } from '@poietica/design-system'
-import { effect, Image, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
+  Button,
   createRichEditor,
   defineExtension,
-  focus as focusCommand,
+  focusCommand,
+  Icon,
+  IconButton,
+  Pressable,
   RichEditor,
   RichEditorPlugin,
   type RichEditorRef,
-} from 'nsh/base'
+  Spinner,
+} from '@poietica/design-system'
+import { effect, Image, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import { openComposerContextMenu } from './composer-context-menu'
 import {
   ComposerPalette,

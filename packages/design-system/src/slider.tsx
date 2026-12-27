@@ -40,6 +40,7 @@ export function Slider(props: SliderProps): JSX.Element {
         borderCurve: 'circular',
         backgroundColor: token('primary'),
       }}
+      thumbClass="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       thumbStyle={{
         width: 14,
         height: 14,

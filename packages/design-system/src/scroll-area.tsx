@@ -19,12 +19,12 @@ const THUMB =
 
 const BAR_LOOK = {
   vertical: {
-    class: `${TRACK} inset-y-0 right-0 w-4 py-[3px] pr-[3px]`,
-    thumbClass: `${THUMB} w-[4px]`,
+    class: `${TRACK} inset-y-0 right-0 w-4 py-0.75 pr-0.75`,
+    thumbClass: `${THUMB} w-1`,
   },
   horizontal: {
-    class: `${TRACK} inset-x-0 bottom-0 h-4 px-[3px] pb-[3px]`,
-    thumbClass: `${THUMB} h-[4px]`,
+    class: `${TRACK} inset-x-0 bottom-0 h-4 px-0.75 pb-0.75`,
+    thumbClass: `${THUMB} h-1`,
   },
 } as const
 

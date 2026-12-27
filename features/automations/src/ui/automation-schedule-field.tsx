@@ -1,6 +1,15 @@
-import { AppMenu, AppMenuItem, hairline, Icon, Pressable, TextField } from '@poietica/design-system'
-import { signal, Text, token, View } from 'nsh'
-import { type CalendarEntry, DatePicker, TimeField } from 'nsh/base'
+import {
+  AppMenu,
+  AppMenuItem,
+  type CalendarEntry,
+  DatePicker,
+  hairline,
+  Icon,
+  Pressable,
+  TextField,
+  TimeField,
+} from '@poietica/design-system'
+import { type JSX, signal, Text, token, View } from 'nsh'
 import {
   DEFAULT_SCHEDULE,
   describeRule,
@@ -316,7 +325,7 @@ function RowShell(props: {
   readonly selected: () => FieldKind
   readonly onPick: (kind: FieldKind) => void
   readonly onClear: () => void
-  readonly children?: unknown
+  readonly children?: JSX.Element
 }) {
   return (
     <View
@@ -338,7 +347,7 @@ function RowShell(props: {
       }}
     >
       <ScheduleMenu empty={false} selected={props.selected} onPick={props.onPick} />
-      {props.children as never}
+      {props.children}
       <View style={{ flex: 1 }} />
       <Pressable
         testID="automation-schedule-clear"

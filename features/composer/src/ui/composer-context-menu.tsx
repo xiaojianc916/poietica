@@ -1,6 +1,5 @@
-import { type ContextMenuEntry, openContextMenu } from '@poietica/design-system'
+import { type ContextMenuEntry, command, openContextMenu, type RichEditorSession } from '@poietica/design-system'
 import { Clipboard, type ContextMenuEvent, keymap } from 'nsh'
-import { command, type RichEditorSession } from 'nsh/base'
 
 function selectedTextOf(editor: RichEditorSession): string {
   const selection = editor.selection

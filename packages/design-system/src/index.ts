@@ -1,5 +1,35 @@
-export type { TabProps, TabsProps } from 'nsh/base'
-export { Tab, Tabs } from 'nsh/base'
+export type {
+  CalendarEntry,
+  DatePickerProps,
+  RichEditorRef,
+  RichEditorSession,
+  RichExtension,
+  RichExtensionClass,
+  RichNodeJSON,
+  RichNodeViewProps,
+  TabProps,
+  TabsProps,
+  TimeFieldProps,
+  ToggleGroupProps,
+  ToolbarProps,
+  TreeItem,
+  TreeRef,
+} from 'nsh/base'
+export {
+  command,
+  createRichEditor,
+  DatePicker,
+  defineExtension,
+  focus as focusCommand,
+  RichEditor,
+  RichEditorPlugin,
+  StarterKit,
+  Tab,
+  Tabs,
+  TimeField,
+  ToggleGroup,
+  Toolbar,
+} from 'nsh/base'
 export * from './agent-face'
 export * from './agent-loader'
 export * from './banner'
@@ -30,4 +60,5 @@ export * from './spinner'
 export * from './state-dot'
 export * from './switch'
 export * from './theme'
+export * from './toggle'
 export * from './tooltip'

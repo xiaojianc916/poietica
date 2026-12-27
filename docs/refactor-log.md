@@ -10,6 +10,18 @@
 
 ## 偏差与裁决
 
+### nsh 设计指南与编码指南对齐（2026-12-27）
+
+按 nsh Design Guides 与 Coding Guides 审视桌面界面与设计系统，保留既有视觉基准与令牌，处理无障碍、状态生命周期与边界问题：
+
+- **焦点可见**：`Pressable` 增加默认 `focus-visible` 焦点环，覆盖功能界面 122 处自定义行、卡片与图标按钮；`Segmented` 的 `Tab`、`Switch`、`Slider` 拇指与 `Checkbox` 补焦点环；新增带焦点环的 `Toggle` 包装。`WindowShell`、文件面板、审查面板的分栏手柄与模型页、模型登录、横幅的行内 `role="button"` 文本操作补 `focusVisibleStyle`（内描边或下划线）。
+- **弹窗语义**：`AppDialog` 透传 `role` 与 `description`，`ConfirmDialog` 以 `alertdialog` 语义与描述暴露给辅具。
+- **类型与边界**：删除自动化编辑器与排程字段的 3 处 `as never`，子内容按 `JSX.Element` 声明；功能界面对 `nsh/base` 的直接依赖收敛为复合文档元素（`TextView`、`DiffView`、`Editor`、`Terminal`）与浮层原语（`Popover`），`ToggleGroup`、`Toolbar`、`DatePicker`、`TimeField`、富文本编辑器 API 与 `TreeItem`/`TreeRef` 类型改由 `@poietica/design-system` 透出。
+- **状态生命周期**：`ExtraBars` 的队列条由三元表达式改为 `<If when={hasQueue()}>`，队列增删不再重建 `QueueBar`，折叠状态与移动中状态保持。
+- **响应式读取与动效**：`Button`、`Segmented`、`Switch`、`TextField`、`Banner` 去掉组件体内的 props 快照，改在绑定中读取；横幅的减弱动态效果改为响应式读取；图片灯箱与横幅的 `animate-spin` 补 `motion-reduce:animate-none`。
+- **设计刻度**：界面 TSX 中剩余任意值类改为刻度等价类（`max-w-120`、`max-w-152`、`h-6.5`、`w-47.5`、`p-0.75`、`inset-y-0.75`、`py-1.25`、`w-1`、`h-1`），`nsh build` 无未知类警告。
+- **验证**：`nsh check apps/desktop`、`nsh build apps/desktop`、`bun run all`（typecheck、format:check、lint、test 1628 pass / 1 skip）通过；`nsh:test` 按既有裁决报告 `apps/desktop` 无界面测试文件。文件树工作区行的手型光标与既有像素级内联几何（`style` + `token()`/`hairline()`）沿用已记录的视觉基准。
+
 ### 检查点按 Alma 做法重构（2026-12-27）
 
 - **快照模型**：参照 Alma 的 `HerdrCheckpoints`，把检查点从「每次 `git commit` + 解析提交信息 JSON」改为影子对象库上的树快照（`git add -A` + `write-tree`），元数据写入 `checkpoints.jsonl`（保留 400 条 / 30 天，超限原子重写），不建提交、不依赖 `git log`；检查点 id 改为独立 UUID，日志记录 `tree`。工作区是 git 仓库根时通过 `objects/info/alternates` 借用用户仓库对象、继承其 `info/exclude`；不复制用户 index（Windows 上用户 `core.autocrlf` 归一化与影子仓字节一致性可能冲突），首次快照由影子仓自己建立 stat cache。

@@ -399,7 +399,7 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
         variant="ghost"
         testID={`notice-copy-${props.row.key.split(':').join('-')}`}
         accessibilityLabel={copied() ? `${verb()}信息已复制` : `复制完整${verb()}信息`}
-        class="max-w-[480px] min-w-0 shrink justify-start gap-1.5 whitespace-normal rounded-md px-0 py-0 font-normal corner-squircle"
+        class="max-w-120 min-w-0 shrink justify-start gap-1.5 whitespace-normal rounded-md px-0 py-0 font-normal corner-squircle"
         onPress={() => copy(props.row.text)}
         onMouseEnter={() => hovering.set(true)}
         onMouseLeave={() => hovering.set(false)}

@@ -18,7 +18,7 @@ import {
   sessionControlRows,
 } from '@poietica/feature-composer/ui'
 import { errorMessageOf } from '@poietica/foundation'
-import { effect, Scroll, type Signal, signal, Text, token, View } from 'nsh'
+import { effect, type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { AutomationRunHistory } from './automation-run-history'
 import { AutomationScheduleField } from './automation-schedule-field'
 import {
@@ -563,7 +563,7 @@ function StatusBadge(props: { readonly enabled: boolean }) {
   )
 }
 
-function Field(props: { readonly label: string; readonly aside?: string; readonly children: unknown }) {
+function Field(props: { readonly label: string; readonly aside?: string; readonly children?: JSX.Element }) {
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
@@ -576,7 +576,7 @@ function Field(props: { readonly label: string; readonly aside?: string; readonl
           </Text>
         )}
       </View>
-      <View style={{ marginTop: 8 }}>{props.children as never}</View>
+      <View style={{ marginTop: 8 }}>{props.children}</View>
     </View>
   )
 }
@@ -671,7 +671,7 @@ function EditActions(props: {
 function OptionRow(props: {
   readonly label: string
   readonly help: string
-  readonly children?: unknown
+  readonly children?: JSX.Element
   readonly link?: { readonly label: string; readonly onPress: () => void } | undefined
 }) {
   return (
@@ -679,7 +679,7 @@ function OptionRow(props: {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
         <View style={{ flex: 1 }} />
-        {props.children as never}
+        {props.children}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
         <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.help}</Text>

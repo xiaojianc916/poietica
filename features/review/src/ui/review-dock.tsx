@@ -17,6 +17,7 @@ import {
   pathTreeRows,
   scrollbarTheme,
   TextField,
+  Toolbar,
 } from '@poietica/design-system'
 import {
   Clipboard,
@@ -34,7 +35,7 @@ import {
   token,
   View,
 } from 'nsh'
-import { type DiffLineRange, type DiffStats, DiffView, type DiffViewRef, Toolbar } from 'nsh/base'
+import { type DiffLineRange, type DiffStats, DiffView, type DiffViewRef } from 'nsh/base'
 import type { ReviewFileView, ReviewPatchView, ReviewSession } from './review-session'
 
 const TOOLBAR_HEIGHT = 32
@@ -1232,6 +1233,7 @@ function TreeSplitter(props: {
       onPress={(event) => {
         if (event.clickCount === 2) props.onCollapse()
       }}
+      focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
       {...pan.panHandlers}
       style={{
         position: 'absolute',

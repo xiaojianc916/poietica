@@ -19,7 +19,10 @@ export function Checkbox(props: CheckboxProps) {
   return (
     <BaseCheckbox
       {...rest}
-      class={cn('flex-row items-center gap-2', own.class)}
+      class={cn(
+        'flex-row items-center gap-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        own.class,
+      )}
       style={own.style}
       indicatorClass={own.indicatorClass}
       indicator={own.indicator}

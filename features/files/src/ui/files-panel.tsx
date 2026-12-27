@@ -6,6 +6,7 @@ import {
   hairline,
   Icon,
   Pressable,
+  Toolbar,
 } from '@poietica/design-system'
 import {
   Clipboard,
@@ -19,7 +20,6 @@ import {
   token,
   View,
 } from 'nsh'
-import { Toolbar } from 'nsh/base'
 import { DockIconAction, dockRule, FilesDockPanel } from './files-dock'
 import type { FilesSession } from './files-session'
 import { FilesPreviewBody } from './files-viewer'
@@ -504,6 +504,7 @@ function TreeSplitter(props: {
       onPress={(event) => {
         if (event.clickCount === 2) props.onCollapse()
       }}
+      focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
       {...pan.panHandlers}
       style={{
         position: 'absolute',

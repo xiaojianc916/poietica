@@ -220,7 +220,7 @@ export function TextField(props: TextFieldProps) {
       </View>
     )
   }
-  const bare = props.variant === 'bare'
+  const bare = (): boolean => props.variant === 'bare'
   return (
     <Input
       ref={attach}
@@ -245,8 +245,8 @@ export function TextField(props: TextFieldProps) {
       onBlur={props.onBlur}
       onKeyPress={props.onKeyPress}
       onCompositionChange={props.onCompositionChange}
-      style={[bare ? bareStyle() : outlinedStyle(), props.style]}
-      focusStyle={props.focusStyle ?? (bare ? undefined : { borderColor: token('settings-input-focus') })}
+      style={[bare() ? bareStyle() : outlinedStyle(), props.style]}
+      focusStyle={props.focusStyle ?? (bare() ? undefined : { borderColor: token('settings-input-focus') })}
       disabledStyle={{ opacity: 0.45 }}
     />
   )

@@ -1,6 +1,15 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, ConfirmDialog, Icon, Pressable, Switch } from '@poietica/design-system'
+import {
+  AppMenu,
+  AppMenuItem,
+  AppMenuSeparator,
+  ConfirmDialog,
+  Icon,
+  Pressable,
+  Switch,
+  Toggle,
+  ToggleGroup,
+} from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
-import { Toggle, ToggleGroup } from 'nsh/base'
 import {
   type AutomationRunView,
   type AutomationView,

@@ -424,6 +424,7 @@ function ApiKeySection(props: {
               const held = props.loginEntry()
               if (held !== undefined) props.login.start(held, () => props.onAuthorized?.())
             }}
+            focusVisibleStyle={{ textDecorationLine: 'underline' }}
             style={{
               alignSelf: 'flex-start',
               fontSize: 12,
@@ -817,6 +818,7 @@ function ManualCode(props: { readonly prompt: () => PromptEvent; readonly onSubm
         <Text
           role="button"
           onPress={() => open.set(true)}
+          focusVisibleStyle={{ textDecorationLine: 'underline' }}
           style={{ alignSelf: 'flex-start', fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}
         >
           浏览器没有自动跳回？

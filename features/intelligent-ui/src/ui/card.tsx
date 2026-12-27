@@ -1,4 +1,13 @@
-import { AppDialog, Icon, Pressable, Switch as SettingSwitch, Slider, TextField } from '@poietica/design-system'
+import {
+  AppDialog,
+  Icon,
+  Pressable,
+  Switch as SettingSwitch,
+  Slider,
+  TextField,
+  Toggle,
+  Toolbar,
+} from '@poietica/design-system'
 import {
   colorScheme,
   effect,
@@ -13,7 +22,6 @@ import {
   WebView,
   type WebViewRef,
 } from 'nsh'
-import { Toggle, Toolbar } from 'nsh/base'
 import { windowState } from 'nsh/desktop'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState } from '../contract'
 import { shellHtml } from '../contract/shell'

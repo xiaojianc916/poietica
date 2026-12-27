@@ -614,7 +614,7 @@ function LightboxBody(props: ImageLightboxProps) {
               pointerEvents: 'none',
             }}
           >
-            <View class="animate-spin">
+            <View class="animate-spin motion-reduce:animate-none">
               <Icon name="LightboxLoading" color={token('lightbox-ink')} size={ICON_SIZE} />
             </View>
           </View>

@@ -27,7 +27,7 @@ export interface SwitchProps {
 }
 
 export function Switch(props: SwitchProps) {
-  const dims = DIMS[props.size ?? 'md']
+  const dims = (): SwitchDims => DIMS[props.size ?? 'md']
   const checked = linkedSignal<boolean>(() => props.value ?? props.defaultValue ?? false)
 
   return (
@@ -36,22 +36,23 @@ export function Switch(props: SwitchProps) {
       checked={checked()}
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
+      class="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       disabledStyle={{ opacity: 0.45 }}
       trackStyle={{
-        width: dims.width,
-        height: dims.height,
+        width: dims().width,
+        height: dims().height,
         borderRadius: token('radius-full'),
         borderCurve: 'circular',
-        padding: dims.pad,
+        padding: dims().pad,
         backgroundColor: checked() ? token('switch-checked') : token('input'),
       }}
       thumbStyle={{
-        width: dims.thumb,
-        height: dims.thumb,
+        width: dims().thumb,
+        height: dims().thumb,
         borderRadius: token('radius-full'),
         borderCurve: 'circular',
         backgroundColor: token('switch-thumb'),
-        translate: checked() ? dims.travel : 0,
+        translate: checked() ? dims().travel : 0,
         transitionProperty: 'transform',
         transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'ease-in-out',

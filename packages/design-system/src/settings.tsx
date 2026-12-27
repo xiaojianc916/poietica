@@ -211,7 +211,7 @@ export function SettingsSelect(props: {
       trigger={
         <Button
           variant="outline"
-          class="h-7 w-[190px] justify-between gap-1.5 px-2 py-0 font-normal shadow-none dark:shadow-none"
+          class="h-7 w-47.5 justify-between gap-1.5 px-2 py-0 font-normal shadow-none dark:shadow-none"
           style={[
             {
               height: 28,

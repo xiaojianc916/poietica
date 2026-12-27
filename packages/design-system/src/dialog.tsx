@@ -9,6 +9,8 @@ export interface AppDialogProps {
   open: boolean
   onOpenChange?: (event: { open: boolean; reason: string }) => void
   title?: string
+  description?: string
+  role?: 'dialog' | 'alertdialog'
   headerTitle?: string | (() => string)
   headerExtra?: () => JSX.Element | null
   children?: JSX.Element
@@ -27,6 +29,8 @@ export function AppDialog(props: AppDialogProps) {
       open={props.open}
       onOpenChange={(event) => props.onOpenChange?.(event)}
       accessibilityLabel={props.title}
+      accessibilityDescription={props.description}
+      role={props.role}
       animation="fade"
       closeOnBackdropPress={props.closeOnBackdropPress}
       testID={props.testID}

@@ -23,21 +23,20 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
     if (props.value === undefined) held.set(value)
     props.onChange?.(value)
   }
-  const raised = props.tone === 'raised'
 
   return (
     <Tabs
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
       class={
-        raised
-          ? 'flex-row self-start rounded-full bg-segmented-track-raised p-[3px] corner-round'
-          : 'flex-row self-start rounded-full bg-segmented-track p-[3px] corner-round'
+        props.tone === 'raised'
+          ? 'flex-row self-start rounded-full bg-segmented-track-raised p-0.75 corner-round'
+          : 'flex-row self-start rounded-full bg-segmented-track p-0.75 corner-round'
       }
       indicatorClass={
-        raised
-          ? 'inset-y-[3px] rounded-full bg-segmented-thumb-raised shadow-sm dark:shadow-sm-dark corner-round'
-          : 'inset-y-[3px] rounded-full bg-segmented-thumb shadow-sm dark:shadow-sm-dark corner-round'
+        props.tone === 'raised'
+          ? 'inset-y-0.75 rounded-full bg-segmented-thumb-raised shadow-sm dark:shadow-sm-dark corner-round'
+          : 'inset-y-0.75 rounded-full bg-segmented-thumb shadow-sm dark:shadow-sm-dark corner-round'
       }
     >
       <Each of={props.options} key={(option) => option.value}>
@@ -47,7 +46,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
             accessibilityLabel={option().label}
             selected={current() === option().value}
             onPress={() => choose(option().value)}
-            class="group rounded-full px-3 py-[5px] corner-round"
+            class="group rounded-full px-3 py-1.25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring corner-round"
           >
             <Text class="text-xs text-muted-foreground group-selected:text-foreground">{option().label}</Text>
           </Tab>

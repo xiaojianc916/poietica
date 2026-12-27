@@ -10,9 +10,10 @@ import {
   type IconName,
   Pressable,
   TextField,
+  type TreeItem,
+  type TreeRef,
 } from '@poietica/design-system'
 import { Clipboard, effect, linkedSignal, signal, Text, token, View } from 'nsh'
-import type { TreeItem, TreeRef } from 'nsh/base'
 import type { FilesSession } from './files-session'
 
 const TOP_GAP = 8

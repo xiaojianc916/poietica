@@ -844,14 +844,14 @@ function ExtraBars(props: {
   readonly onRestoreWithdrawn?: (restored: WithdrawnMessage) => void
 }) {
   const approval = () => props.session?.approval() ?? null
-  const queue = () => props.session?.queue() ?? []
+  const hasQueue = (): boolean => (props.session?.queue().length ?? 0) > 0
   if (props.session === null) return null
   return (
     <>
       {approval() === null ? null : <ApprovalBar session={props.session} interaction={approval() as InteractionJSON} />}
-      {queue().length === 0 ? null : (
+      <If when={hasQueue()}>
         <QueueBar session={props.session} onOpenImages={props.onOpenImages} onRestore={props.onRestoreWithdrawn} />
-      )}
+      </If>
     </>
   )
 }

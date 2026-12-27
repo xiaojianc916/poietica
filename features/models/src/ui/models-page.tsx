@@ -237,6 +237,7 @@ function ConfiguredModels(props: {
           accessibilityLabel={showAll() ? '收起模型列表' : '查看全部模型'}
           onPress={() => showAll.set(!showAll())}
           hoverStyle={{ textDecorationLine: 'underline' }}
+          focusVisibleStyle={{ textDecorationLine: 'underline' }}
           style={{
             alignSelf: 'flex-start',
             marginTop: -4,
