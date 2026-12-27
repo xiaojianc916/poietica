@@ -224,6 +224,7 @@ export class AppData {
   readonly #unsubscribes: (() => void)[] = []
   #noticeSeq = 0
   #automationRequestSeq = 0
+  #starting: Promise<void> | null = null
   #startedAt = Date.now()
   #threadsLoaded = false
   #startupLogged = false
@@ -267,7 +268,12 @@ export class AppData {
     return this.core.dataRoot
   }
 
-  async start(): Promise<void> {
+  start(): Promise<void> {
+    this.#starting ??= this.#start()
+    return this.#starting
+  }
+
+  async #start(): Promise<void> {
     this.#unsubscribes.push(
       this.core.on('core.ready', () => {
         this.#git.resetWatch()
@@ -2144,6 +2150,16 @@ export class AppData {
   #disposeSession(): void {
     this.session()?.dispose()
   }
+}
+
+const sharedAppInstance = signal<AppData | null>(null)
+
+export function sharedAppData(): AppData {
+  const held = sharedAppInstance()
+  if (held !== null) return held
+  const created = new AppData()
+  sharedAppInstance.set(created)
+  return created
 }
 
 interface TimelinePageLike {

@@ -15,6 +15,7 @@ import {
   keymap,
   Notifications,
   openUrl,
+  setColorScheme,
   setFpsEnabled,
   signal,
   Text,
@@ -23,7 +24,7 @@ import {
 } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Menu, Window, type WindowRef } from 'nsh/desktop'
-import { AppData } from './app-data'
+import { sharedAppData } from './app-data'
 import { logger } from './host/log'
 import { savedWindow } from './host/saved-window'
 import { createWindowStateWriter, windowStateFileOf } from './host/window-state'
@@ -60,7 +61,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 ]
 
 export function PoieticaApp() {
-  const data = new AppData()
+  const data = sharedAppData()
   const updates = new UpdateController({ error: (message) => data.notify(message, 'error') })
   const terminals = new TerminalRuntime(spawnLocalShell, () => data.currentWorkspace()?.path ?? null)
   const browsers = new BrowserRuntime()
@@ -101,13 +102,15 @@ export function PoieticaApp() {
       windowStateWriter.dispose()
       updates.dispose()
       terminals.dispose()
-      data.dispose()
     }
   })
 
   effect(() => {
     const preferences = data.preferences()
-    if (preferences !== null) updates.scheduleAutoCheck(preferences.updates.autoCheck)
+    if (preferences !== null) {
+      updates.scheduleAutoCheck(preferences.updates.autoCheck)
+      setColorScheme(preferences.theme)
+    }
   })
 
   effect(() => {

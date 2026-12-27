@@ -43,7 +43,6 @@ export class CoreClient {
   readonly #vault: SecretVault
   readonly #storage: HostStorage
   #saveTimer: ReturnType<typeof setTimeout> | undefined
-  #saveChain: Promise<void> = Promise.resolve()
   #savedPayload = ''
   #budgetTimer: ReturnType<typeof setTimeout> | undefined
   #child: ReturnType<typeof process.spawn> | undefined
@@ -196,11 +195,7 @@ export class CoreClient {
       case 'uiState.get':
         return { value: this.#uiState.get(String(fieldOf(params, 'key') ?? '')) ?? null }
       case 'uiState.set': {
-        const key = String(fieldOf(params, 'key') ?? '')
-        if (UiStateKey.safeParse(key).success) {
-          this.#uiState.set(key, fieldOf(params, 'value'))
-          this.#scheduleSave()
-        }
+        this.#setUiState(params)
         return {}
       }
       case 'keymap.get':
@@ -209,13 +204,13 @@ export class CoreClient {
         const commandId = String(fieldOf(params, 'commandId') ?? '')
         const key = fieldOf(params, 'key')
         if (commandId !== '') this.#keymap[commandId] = typeof key === 'string' ? key : null
-        this.#scheduleSave()
+        void this.#saveHostState()
         this.#emitLocal('keymap.changed', { overrides: this.#keymap })
         return { overrides: { ...this.#keymap } }
       }
       case 'keymap.reset': {
         for (const key of Object.keys(this.#keymap)) delete this.#keymap[key]
-        this.#scheduleSave()
+        void this.#saveHostState()
         this.#emitLocal('keymap.changed', { overrides: this.#keymap })
         return { overrides: { ...this.#keymap } }
       }
@@ -233,24 +228,54 @@ export class CoreClient {
     }
   }
 
+  #setUiState(params: unknown): void {
+    const key = String(fieldOf(params, 'key') ?? '')
+    if (!UiStateKey.safeParse(key).success) return
+    this.#uiState.set(key, fieldOf(params, 'value'))
+    if (key === 'conversation.drafts' || key === 'conversation.draftAttachments') {
+      this.#scheduleSave()
+      return
+    }
+    void this.#saveHostState()
+  }
+
   #updatePrefs(patch: PreferencesPatch): Preferences {
     const parsed = Preferences.safeParse(mergePreferences(this.#prefs, patch))
     if (!parsed.success) return this.#prefs
     this.#prefs = parsed.data
     this.#emitLocal('prefs.changed', this.#prefs)
-    this.#scheduleSave()
+    void this.#saveHostState()
     return this.#prefs
   }
 
   async #loadHostState(): Promise<void> {
-    try {
-      const text = await readFile(this.#hostFile, 'utf8')
-      const parsed: unknown = JSON.parse(text)
+    await hostStateQueue
+    for (let attempt = 1; ; attempt += 1) {
+      let text: string
+      try {
+        text = await readFile(this.#hostFile, 'utf8')
+      } catch (error) {
+        if (isMissingFileError(error)) return
+        if (attempt >= HOST_STATE_READ_ATTEMPTS) {
+          this.#log.warn('host state load failed', { error: String(error) })
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, HOST_STATE_RETRY_DELAY_MS))
+        continue
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(text)
+      } catch (error) {
+        this.#log.warn('host state parse failed', { error: String(error) })
+        return
+      }
       if (parsed !== null && typeof parsed === 'object') {
         this.#applyHostState(parsed)
         this.#savedPayload = serializeHostState(this.#hostState())
       }
-    } catch {}
+      return
+    }
   }
 
   #applyHostState(parsed: object): void {
@@ -299,8 +324,8 @@ export class CoreClient {
         this.#log.warn('host state save failed', { error: String(error) })
       }
     }
-    this.#saveChain = this.#saveChain.then(run, run)
-    return this.#saveChain
+    hostStateQueue = hostStateQueue.then(run, run)
+    return hostStateQueue
   }
 
   #emitLocal(method: string, params: unknown): void {
@@ -495,6 +520,16 @@ function mergePreferences(current: Preferences, patch: PreferencesPatch): Prefer
 }
 
 const BUDGET_DELAY_MS = 60_000
+const HOST_STATE_READ_ATTEMPTS = 3
+const HOST_STATE_RETRY_DELAY_MS = 25
+
+let hostStateQueue: Promise<void> = Promise.resolve()
+
+function isMissingFileError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code
+  if (code === 'ENOENT') return true
+  return /ENOENT|os error 2\b|找不到/i.test(String(error))
+}
 
 function webviewDirOf(): string | null {
   const cacheDir = process.cacheDir
