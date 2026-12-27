@@ -140,36 +140,6 @@ describe('audit.query', () => {
     await h.dispose()
   })
 
-  test('放行与撤销也算策略事实（§13.5 要留痕的三件事）', async () => {
-    const { h, write, client } = await harness()
-    write('t1', [
-      {
-        type: 'policy.granted',
-        schema: 1,
-        at: AT,
-        durability: 'committed',
-        toolName: 'bash',
-        grantId: 'g1',
-        sessionKey: 't1',
-        expiresAt: Date.parse(AT),
-      },
-      {
-        type: 'policy.revoked',
-        schema: 1,
-        at: AT,
-        durability: 'committed',
-        grantId: 'g1',
-        toolName: 'bash',
-        sessionKey: 't1',
-        removed: true,
-      },
-    ])
-
-    const policy = await client.call('audit.query', { kinds: ['policy'] })
-    expect(policy.entries.map((entry) => entry.type).sort()).toEqual(['policy.granted', 'policy.revoked'])
-    await h.dispose()
-  })
-
   test('没有匹配时是空数组，不报错', async () => {
     const { h, client } = await harness()
     expect((await client.call('audit.query', { tool: 'nope' })).entries).toEqual([])

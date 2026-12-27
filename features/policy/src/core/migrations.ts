@@ -14,4 +14,9 @@ export const migrations: readonly Migration[] = [
 );
 CREATE INDEX policy_grants_by_expiry ON policy_grants (expires_at);`,
   },
+  {
+    version: 2,
+    name: 'drop-grants',
+    sql: 'DROP TABLE IF EXISTS policy_grants;',
+  },
 ]

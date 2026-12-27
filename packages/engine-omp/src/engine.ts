@@ -3,7 +3,6 @@ import {
   type AgentEngine,
   type ArpPolicyCheckParams,
   type ArpPolicyDecision,
-  type ArpPolicyGrantParams,
   type BrowserRelayEndpoint,
   type CommandCatalogOptions,
   type Controls,
@@ -48,7 +47,6 @@ export class OmpEngine implements AgentEngine {
   private frozen = false
   private disposed = false
   private policyCheck: ((request: ArpPolicyCheckParams) => Promise<ArpPolicyDecision>) | undefined
-  private policyGrantHandler: ((grant: ArpPolicyGrantParams) => Promise<void>) | undefined
 
   constructor(private readonly o: OmpEngineOptions) {
     this.info = o.info
@@ -113,14 +111,6 @@ export class OmpEngine implements AgentEngine {
 
   get policy(): ((request: ArpPolicyCheckParams) => Promise<ArpPolicyDecision>) | undefined {
     return this.policyCheck
-  }
-
-  setPolicyGrant(grant: (input: ArpPolicyGrantParams) => Promise<void>): void {
-    this.policyGrantHandler = grant
-  }
-
-  get policyGrant(): ((input: ArpPolicyGrantParams) => Promise<void>) | undefined {
-    return this.policyGrantHandler
   }
 
   freezeTools(): void {

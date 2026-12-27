@@ -4,7 +4,7 @@ import { type JournalQueryOptions, JournalServiceToken } from '@poietica/feature
 import { type AuditEntry, type AuditFilter, type AuditKind, auditContract } from '../contract'
 
 const TYPES: Readonly<Record<AuditKind, readonly AgentEvent['type'][]>> = {
-  policy: ['policy.decided', 'policy.granted', 'policy.revoked'],
+  policy: ['policy.decided'],
   approval: ['interaction.requested', 'interaction.resolved'],
   checkpoint: ['checkpoint.created'],
   run: ['run.started', 'run.completed'],

@@ -59,7 +59,6 @@ export interface CreatePolicyGateOptions {
   readonly cwd?: string
   readonly check: (request: ArpPolicyCheckParams) => Promise<ArpPolicyDecision>
   readonly approvalOf: (tool: string) => 'read' | 'write' | 'exec' | undefined
-  readonly grant?: (toolName: string) => Promise<void> | void
 }
 
 const RESTRICTIVENESS: Record<ArpPolicyPreset, number> = {
@@ -186,10 +185,7 @@ export function createPolicyGate(o: CreatePolicyGateOptions): PolicyGate {
       category: decision.category,
     })
     if (!answer.approved) return { block: true, reason: `用户拒绝：${decision.reason}（${decision.rule}）` }
-    if (answer.session) {
-      granted.add(event.toolName)
-      await o.grant?.(event.toolName)
-    }
+    if (answer.session) granted.add(event.toolName)
     return
   }
 

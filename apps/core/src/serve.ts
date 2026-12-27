@@ -115,9 +115,6 @@ export async function serve(): Promise<void> {
         checkpoint: decision.classification.checkpoint,
       }
     })
-    engine.setPolicyGrant?.((grant) => {
-      policy.grant(grant)
-    })
   }
   await Bun.write(path.join(layout.coreDir, 'core.pid'), String(process.pid))
 }
@@ -133,7 +130,6 @@ interface PolicyToolContext {
 
 interface PolicyInstallable {
   setToolPolicy(policy: (tool: PolicyToolContext) => unknown): void
-  setPolicyGrant?(grant: (input: { sessionKey: string; toolName: string }) => Promise<void> | void): void
 }
 
 function classificationOfApproval(approval: 'read' | 'write' | 'exec') {

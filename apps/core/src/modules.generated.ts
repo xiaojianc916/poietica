@@ -138,7 +138,7 @@ export const featureDescriptors: Readonly<Record<string, FeatureDescriptor>> = {
     id: 'policy',
     kind: 'domain',
     tier: 2,
-    processes: ['core', 'ui'],
+    processes: ['core'],
     hasContract: true,
     module: policy,
   },

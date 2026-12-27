@@ -19,7 +19,6 @@ import { ModelsPage } from '@poietica/feature-models/ui'
 import { ModelRolesGroup } from '@poietica/feature-models/ui/roles'
 import { AboutPage } from '@poietica/feature-platform/ui/about'
 import { StoragePage } from '@poietica/feature-platform/ui/storage'
-import { PolicyGrantsPage } from '@poietica/feature-policy/ui'
 import type { Preferences } from '@poietica/feature-preferences/contract'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-preferences/ui'
 import { KeymapPage } from '@poietica/feature-preferences/ui/keymap'
@@ -226,7 +225,6 @@ function settingsOf(data: AppData) {
   if (page === 'extensions.skills') return skillsOf(data)
   if (page === 'extensions.mcp') return <McpPage session={data.ensureMcp()} />
   if (page === 'conversation.archived') return archivedOf(data)
-  if (page === 'policy.grants') return grantsOf(data)
   if (page === 'platform.storage') return storageOf(data)
   if (page === 'platform.about') return aboutOf(data)
   if (page === 'preferences.appearance') return appearanceOf(data, prefs)
@@ -286,11 +284,6 @@ function archivedOf(data: AppData) {
   if (session === null) return centered('正在读取已归档聊天…')
   const names = new Map(data.workspaces().map((workspace) => [workspace.id, workspace.name]))
   return <ArchivedPage session={session} workspaceNames={names} />
-}
-
-function grantsOf(data: AppData) {
-  const session = data.policyGrants()
-  return session === null ? centered('正在读取授权记录…') : <PolicyGrantsPage session={session} />
 }
 
 function storageOf(data: AppData) {

@@ -6,14 +6,12 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
-    "./core-api": "./src/core-api/index.ts",
-    "./ui": "./src/ui/grants-page.tsx"
+    "./core-api": "./src/core-api/index.ts"
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/design-system": "workspace:*",
     "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-settings": "workspace:*",
     "@poietica/foundation": "workspace:*",
@@ -21,8 +19,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/runtime-protocol-testkit": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:"
   },
   "poietica": {

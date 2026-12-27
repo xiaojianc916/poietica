@@ -55,7 +55,6 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'agent-settings.capabilities', title: '电脑控制', icon: 'Monitor', group: 'agent', order: 540 },
   { id: 'usage.overview', title: '用量', icon: 'Zap', group: 'agent', order: 700 },
   { id: 'conversation.archived', title: '已归档', icon: 'Archive', group: 'agent', order: 710 },
-  { id: 'policy.grants', title: '授权管理', icon: 'ShieldCheck', group: 'system', order: 650 },
   { id: 'platform.storage', title: '存储', icon: 'HardDrive', group: 'system', order: 900 },
   { id: 'platform.about', title: '关于', icon: 'Info', group: 'system', order: 1000 },
 ]

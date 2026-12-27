@@ -53,7 +53,6 @@ import {
 import { ModelRolesSession } from '@poietica/feature-models/ui/roles'
 import { ModelsSession } from '@poietica/feature-models/ui/session'
 import { StorageSession } from '@poietica/feature-platform/ui/storage'
-import { PolicyGrantsSession } from '@poietica/feature-policy/ui'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-preferences/contract'
 import { PythonSession } from '@poietica/feature-python/ui'
 import { PrSession } from '@poietica/feature-review/ui/pr'
@@ -199,7 +198,6 @@ export class AppData {
   readonly usage = signal<UsageSession | null>(null)
   readonly agentSettings = signal<AgentSettingsSession | null>(null)
   readonly archived = signal<ArchivedSession | null>(null)
-  readonly policyGrants = signal<PolicyGrantsSession | null>(null)
   readonly storage = signal<StorageSession | null>(null)
   readonly python = signal<PythonSession | null>(null)
   readonly modelRoles = signal<ModelRolesSession | null>(null)
@@ -330,7 +328,6 @@ export class AppData {
     this.usage()?.dispose()
     this.agentSettings()?.dispose()
     this.archived()?.dispose()
-    this.policyGrants()?.dispose()
     this.storage()?.dispose()
     this.python()?.dispose()
     this.modelRoles()?.dispose()
@@ -832,14 +829,6 @@ export class AppData {
     if (held !== null) return held
     const session = new ArchivedSession(this.core)
     this.archived.set(session)
-    return session
-  }
-
-  ensurePolicyGrants(): PolicyGrantsSession {
-    const held = this.policyGrants()
-    if (held !== null) return held
-    const session = new PolicyGrantsSession(this.core)
-    this.policyGrants.set(session)
     return session
   }
 
@@ -1469,7 +1458,6 @@ export class AppData {
     if (pageId === 'conversation.archived') this.ensureArchived()
     if (pageId === 'extensions.skills') this.ensureSkills()
     if (pageId === 'extensions.mcp') this.ensureMcp()
-    if (pageId === 'policy.grants') this.ensurePolicyGrants()
     if (pageId === 'platform.storage') this.ensureStorage()
   }
 

@@ -15,7 +15,6 @@ export const arpMethods = {
   engineCall: 'engine.call',
   engineSnapshot: 'engine.snapshot',
   policyCheck: 'policy.check',
-  policyGrant: 'policy.grant',
   engineRegisterTool: 'engine.registerTool',
   engineUnregisterTool: 'engine.unregisterTool',
   toolExecute: 'tool.execute',
@@ -152,12 +151,6 @@ export const arpPolicyDecision = z.object({
   checkpoint: z.boolean(),
 })
 export type ArpPolicyDecision = z.infer<typeof arpPolicyDecision>
-
-export const arpPolicyGrantParams = z.object({
-  sessionKey: z.string().min(1),
-  toolName: z.string().min(1),
-})
-export type ArpPolicyGrantParams = z.infer<typeof arpPolicyGrantParams>
 
 export const arpLoginParams = z.object({ providerId: z.string().min(1), loginId: z.string().min(1) })
 export type ArpLoginParams = z.infer<typeof arpLoginParams>

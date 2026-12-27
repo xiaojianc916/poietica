@@ -4,7 +4,6 @@ import { jsonValue } from '@poietica/rpc'
 import type {
   AgentEngine,
   ArpPolicyDecision,
-  ArpPolicyGrantParams,
   ArpPolicyPreset,
   CommandCatalogOptions,
   Controls,
@@ -26,7 +25,6 @@ import {
   arpLoginPromptParams,
   arpMethods,
   arpPolicyCheckParams,
-  arpPolicyGrantParams,
   arpPortEventMethod,
   arpPortEventParams,
   arpToolExecuteParams,
@@ -71,7 +69,6 @@ export class ArpEngine implements AgentEngine {
     snapshot: ReturnType<typeof arpEngineSnapshotResult.parse>,
     private readonly tools: Map<string, EngineToolSpec>,
     private readonly logger: Logger,
-    private grantPolicy?: (grant: ArpPolicyGrantParams) => Promise<void> | void,
   ) {
     this.info = info
     this.snapshot = snapshot
@@ -82,7 +79,6 @@ export class ArpEngine implements AgentEngine {
     logger: RuntimeProcessOptions['logger']
     readyTimeoutMs?: number
     sandbox?: SandboxOptions
-    grantPolicy?: (grant: ArpPolicyGrantParams) => Promise<void> | void
     onError?: (error: unknown) => void
   }): Promise<ArpEngine> {
     const tools = new Map<string, EngineToolSpec>()
@@ -101,8 +97,6 @@ export class ArpEngine implements AgentEngine {
         const params = jsonValue(rawParams)
         const login = await handleLoginRequest(method, params, () => engineRef?.logins)
         if (login.handled) return login.value
-        const grant = await handlePolicyGrantRequest(method, params, engineRef?.grantPolicy ?? o.grantPolicy)
-        if (grant.handled) return grant.value
         if (method === arpMethods.policyCheck) {
           const input = arpPolicyCheckParams.parse(params)
           const decide = engineRef?.toolPolicy
@@ -135,14 +129,7 @@ export class ArpEngine implements AgentEngine {
     const hello = runtime.hello
     if (hello === null) throw new AppError(SystemErrorCode.coreUnavailable, 'Runtime Worker 没有 hello')
     const snapshot = arpEngineSnapshotResult.parse(await runtime.request(arpMethods.engineSnapshot, {}))
-    const engine = new ArpEngine(
-      runtime,
-      { name: 'omp', version: hello.engineVersion },
-      snapshot,
-      tools,
-      o.logger,
-      o.grantPolicy,
-    )
+    const engine = new ArpEngine(runtime, { name: 'omp', version: hello.engineVersion }, snapshot, tools, o.logger)
     engineRef = engine
     engine.portSubscription = runtime.onNotification((method, params) => {
       if (method === arpPortEventMethod) {
@@ -253,10 +240,6 @@ export class ArpEngine implements AgentEngine {
     this.toolPolicy = policy
   }
 
-  setPolicyGrant(grant: (input: ArpPolicyGrantParams) => Promise<void> | void): void {
-    this.grantPolicy = grant
-  }
-
   async dispose(): Promise<void> {
     if (this.disposed) return
     this.disposed = true
@@ -360,18 +343,6 @@ export class ArpEngine implements AgentEngine {
 
 function cleanArgs(args: readonly unknown[]): unknown[] {
   return args.map((arg) => (typeof arg === 'function' || arg instanceof AbortSignal ? undefined : arg))
-}
-
-async function handlePolicyGrantRequest(
-  method: string,
-  params: unknown,
-  grant: ((input: ArpPolicyGrantParams) => Promise<void> | void) | undefined,
-): Promise<{ handled: boolean; value?: unknown }> {
-  if (method !== arpMethods.policyGrant) return { handled: false }
-  const input = arpPolicyGrantParams.parse(params)
-  if (grant === undefined) throw new AppError(SystemErrorCode.coreUnavailable, '策略放行服务尚未就绪')
-  await grant(input)
-  return { handled: true, value: { ok: true } }
 }
 
 async function handleLoginRequest(

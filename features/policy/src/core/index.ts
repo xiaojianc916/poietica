@@ -4,11 +4,8 @@ import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
 import { policyContract } from '../contract'
 import { type PolicyCheckInput, PolicyServiceToken } from '../core-api'
 import { createPolicyAudit } from './audit'
-import { createPolicyGrantsRepository } from './grants'
 import { migrations } from './migrations'
 import { evaluateClassification, evaluatePolicy } from './policy'
-
-const GRANT_TTL_MS = 24 * 60 * 60 * 1000
 
 export default defineCoreModule({
   id: 'policy',
@@ -31,7 +28,6 @@ export default defineCoreModule({
       ],
       restart: false,
     })
-    const grants = createPolicyGrantsRepository(ctx.db)
     const audit = createPolicyAudit({
       journal: ctx.services.get(JournalServiceToken),
       logger: ctx.logger,
@@ -39,14 +35,10 @@ export default defineCoreModule({
     })
 
     const check = (input: PolicyCheckInput) => {
-      const raw =
+      const decision =
         input.classification === undefined
           ? evaluatePolicy(input.preset, input.toolName, input.context)
           : evaluateClassification(input.preset, input.classification, input.context)
-      const decision =
-        raw.action === 'ask' && grants.isGranted(input.sessionKey, input.toolName, ctx.clock.now())
-          ? { ...raw, action: 'allow' as const, rule: 'policy.session_grant', reason: '本会话已放行该工具' }
-          : raw
       audit.decided({
         sessionKey: input.sessionKey,
         toolName: input.toolName,
@@ -66,28 +58,10 @@ export default defineCoreModule({
       return decision
     }
 
-    const service = {
-      check,
-      grant: (input: { sessionKey: string; toolName: string }) => {
-        const grant = grants.grant({ ...input, now: ctx.clock.now(), ttlMs: GRANT_TTL_MS })
-        audit.granted(grant)
-        return grant
-      },
-      grants: () => grants.list(ctx.clock.now()),
-      revoke: (id: string) => {
-        const held = grants.find(id)
-        const removed = grants.revoke(id)
-        audit.revoked({ grantId: id, grant: held, removed })
-        return removed
-      },
-      isGranted: (sessionKey: string, toolName: string) => grants.isGranted(sessionKey, toolName, ctx.clock.now()),
-    }
-    ctx.services.provide(PolicyServiceToken, service)
+    ctx.services.provide(PolicyServiceToken, { check })
 
     ctx.rpc.handle('policy.check', ({ sessionKey, preset, toolName, context }) =>
       check({ sessionKey, preset, toolName, ...(context === undefined ? {} : { context }) }),
     )
-    ctx.rpc.handle('policy.grants.list', () => ({ grants: [...service.grants()] }))
-    ctx.rpc.handle('policy.grants.revoke', ({ grantId }) => ({ revoked: service.revoke(grantId) }))
   },
 })

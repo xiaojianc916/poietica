@@ -34,7 +34,6 @@ export interface SessionFactoryOptions {
   readonly mcp?: { lease(cwd: string): Promise<McpLease> }
   readonly tools: ReadonlyMap<string, EngineToolSpec>
   readonly policyCheck?: () => ((request: ArpPolicyCheckParams) => Promise<ArpPolicyDecision>) | undefined
-  readonly policyGrant?: (sessionKey: string, toolName: string) => Promise<void> | void
   readonly policyExtensionPath?: string
   readonly testSeams?: { readonly model?: unknown; readonly getApiKey?: (model: unknown) => string } | null
   readonly disableAutoTitle?: boolean
@@ -138,7 +137,6 @@ export class SessionFactory {
       cwd: spec.cwd,
       check,
       approvalOf: (tool) => this.o.tools.get(tool)?.approval,
-      ...(this.o.policyGrant === undefined ? {} : { grant: (tool: string) => this.o.policyGrant?.(spec.key, tool) }),
     })
   }
 

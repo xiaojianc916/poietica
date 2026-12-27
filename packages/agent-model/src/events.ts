@@ -155,20 +155,6 @@ export type AgentEvent =
       readonly toolCallId?: string
     })
   | (CommittedBase & {
-      readonly type: 'policy.granted'
-      readonly toolName: string
-      readonly grantId: string
-      readonly sessionKey: string
-      readonly expiresAt: number
-    })
-  | (CommittedBase & {
-      readonly type: 'policy.revoked'
-      readonly grantId: string
-      readonly toolName?: string
-      readonly sessionKey?: string
-      readonly removed: boolean
-    })
-  | (CommittedBase & {
       readonly type: 'usage.recorded'
       readonly sample: {
         readonly model?: string
@@ -367,24 +353,6 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     risk: z.enum(['none', 'low', 'medium', 'high']).optional(),
     workspaceRoot: z.string().optional(),
     toolCallId: z.string().optional(),
-  }),
-  z.object({
-    ...envelope,
-    ...committed,
-    type: z.literal('policy.granted'),
-    toolName: z.string(),
-    grantId: z.string(),
-    sessionKey: z.string(),
-    expiresAt: z.number().int(),
-  }),
-  z.object({
-    ...envelope,
-    ...committed,
-    type: z.literal('policy.revoked'),
-    grantId: z.string(),
-    toolName: z.string().optional(),
-    sessionKey: z.string().optional(),
-    removed: z.boolean(),
   }),
   z.object({
     ...envelope,
