@@ -1,4 +1,4 @@
-import { Icon, IconButton } from '@poietica/design-system'
+import { Icon, IconButton, SIDEBAR_ROW } from '@poietica/design-system'
 import {
   batch,
   effect,
@@ -25,8 +25,6 @@ const DEFAULT_DOCK = 560
 export const CHROME_HEIGHT = 36
 const CARD_GAP = 8
 const CARD_RADIUS = 16
-const TOGGLE_LEAD = 8
-const TOGGLE_GAP = 4
 
 const LAYOUT: LayoutAnimationConfig = {
   duration: 220,
@@ -173,13 +171,18 @@ export function WindowShell(props: WindowShellProps) {
         <IconButton
           testID="sidebar-toggle"
           label={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
-          class="size-6 rounded-md p-0 corner-squircle"
-          style={{ marginLeft: TOGGLE_LEAD, marginRight: TOGGLE_GAP }}
+          class="rounded-lg p-0 corner-squircle"
+          style={{
+            width: SIDEBAR_ROW.height,
+            height: SIDEBAR_ROW.height,
+            marginLeft: SIDEBAR_ROW.inset,
+            flexShrink: 0,
+          }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           activeStyle={{ backgroundColor: token('control-hover') }}
           onPress={toggleSidebar}
         >
-          <Icon name="PanelLeft" color={token('muted-foreground')} />
+          <Icon name="PanelLeft" color={token('muted-foreground')} size={SIDEBAR_ROW.icon} />
         </IconButton>
       </TitleBar>
 

@@ -10,6 +10,7 @@ import {
   type IconName,
   liveNow,
   Pressable,
+  SIDEBAR_ROW,
   StateDot,
   scrollbarTheme,
   TextField,
@@ -42,15 +43,11 @@ const NAV_ROWS: readonly NavRow[] = [
   { id: 'automations', label: '自动化', icon: 'AlarmClock' },
 ]
 
-const ROW_INSET = 8
+const { inset: ROW_INSET, lead: ROW_LEAD, gap: ROW_GAP, icon: ROW_ICON, height: ROW_HEIGHT } = SIDEBAR_ROW
 const SCROLLBAR_HIT = 16
 const SCROLLBAR_INSET = 3
 const MIN_THUMB = 32
 const ROW_TRAIL = 8
-const ROW_GAP = 8
-const ROW_ICON = 16
-const ROW_HEIGHT = 32
-const ROW_LEAD = 8
 
 const SECTION_GAP = 2
 const THREAD_LEAD = ROW_LEAD + ROW_ICON + ROW_GAP
@@ -1235,6 +1232,7 @@ function ThreadItem(props: {
                 bottom: 0,
                 fontSize: 12,
                 lineHeight: ROW_ACTION,
+                fontVariant: ['tabular-nums'],
                 color: token('cp-ink-subtle'),
               }}
             >

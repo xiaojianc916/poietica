@@ -62,13 +62,13 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
           testID={`turn-changes-toggle-${view().turn}`}
           expanded={props.expanded()}
           accessibilityLabel={`${fileCountLabel(view().fileCount)}，${addedLabel(view().added)} ${removedLabel(view().removed)}`}
-          class="min-w-0 flex-1 justify-start gap-2 rounded-md px-1 py-0 font-normal corner-squircle"
+          class="min-w-0 flex-1 justify-start gap-1.5 rounded-md px-0 py-0 font-normal corner-squircle"
           hoverStyle={{ backgroundColor: 'transparent' }}
           onPress={props.onToggle}
           style={{
             height: 40,
-            gap: 8,
-            paddingHorizontal: 4,
+            gap: 6,
+            paddingHorizontal: 0,
           }}
         >
           <View style={{ rotate: props.expanded() ? 0 : -90 }}>
