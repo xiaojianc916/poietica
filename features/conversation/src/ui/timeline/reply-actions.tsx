@@ -57,7 +57,7 @@ function ReplyActionsRow(props: {
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <CopyReplyButton text={plan().text} turn={plan().turn} />
+      <CopyReplyButton textOf={plan().textOf} turn={plan().turn} />
       <TurnActionButton
         testID={`reply-fork-${plan().turn}`}
         name={FORK}
@@ -98,7 +98,7 @@ function ReplyActionsRow(props: {
   )
 }
 
-function CopyReplyButton(props: { readonly text: string; readonly turn: number }) {
+function CopyReplyButton(props: { readonly textOf: () => string; readonly turn: number }) {
   const { copied, copy } = copyFeedback(COPY_MS)
   const hovering = signal(false)
   const ink = (): string => (hovering() || copied() ? token('foreground') : token('cp-ink-subtle'))
@@ -107,7 +107,7 @@ function CopyReplyButton(props: { readonly text: string; readonly turn: number }
       testID={`reply-copy-${props.turn}`}
       label={copied() ? '已复制' : '复制回复'}
       class="size-7 rounded-md p-0 corner-squircle"
-      onPress={() => copy(props.text)}
+      onPress={() => copy(props.textOf())}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
       hoverStyle={{ backgroundColor: token('cp-hover') }}

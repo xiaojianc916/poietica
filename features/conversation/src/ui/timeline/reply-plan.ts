@@ -12,7 +12,7 @@ export interface TurnInfo {
 export interface ReplyPlan {
   readonly turn: number
   readonly turnId: string
-  readonly text: string
+  readonly textOf: () => string
   readonly keepTurns: number | null
   readonly forkUnavailableReason: string | null
   readonly usage?: TranscriptUsageJSON
@@ -57,34 +57,49 @@ export function replyTextOfTurn(rows: readonly Row[], turn: number): string | nu
   return replyTextOfHeld(rows.filter((row) => row.turn === turn && !isAnswerRow(row)))
 }
 
-function heldRowsByTurn(rows: readonly Row[]): Map<number, Row[]> {
-  const held = new Map<number, Row[]>()
+export function replyPresenceOf(rows: readonly Row[]): ReadonlyMap<number, boolean> {
+  const trailingAssistant = new Map<number, boolean>()
+  const runHasText = new Map<number, boolean>()
   for (const row of rows) {
-    if (isAnswerRow(row)) continue
-    const list = held.get(row.turn)
-    if (list === undefined) held.set(row.turn, [row])
-    else list.push(row)
+    if (isAnswerRow(row) || isAside(row)) continue
+    if (row.kind === 'assistant') {
+      trailingAssistant.set(row.turn, true)
+      if (row.text !== '') runHasText.set(row.turn, true)
+      continue
+    }
+    trailingAssistant.set(row.turn, false)
+    runHasText.set(row.turn, false)
   }
-  return held
+  const presence = new Map<number, boolean>()
+  for (const [turn, trailing] of trailingAssistant) {
+    presence.set(turn, trailing && runHasText.get(turn) === true)
+  }
+  return presence
+}
+
+export function sameReplyPresence(left: ReadonlyMap<number, boolean>, right: ReadonlyMap<number, boolean>): boolean {
+  if (left.size !== right.size) return false
+  for (const [turn, present] of left) {
+    if (right.get(turn) !== present) return false
+  }
+  return true
 }
 
 export function replyPlansOf(
-  rows: readonly Row[],
+  rowsOf: () => readonly Row[],
   infos: readonly TurnInfo[],
   busy: boolean,
+  presence: ReadonlyMap<number, boolean>,
 ): ReadonlyMap<number, ReplyPlan> {
   const plans = new Map<number, ReplyPlan>()
-  const heldByTurn = heldRowsByTurn(rows)
   for (const info of infos) {
     if (!isTurnSettled(info.state)) continue
-    const held = heldByTurn.get(info.turn)
-    const text = held === undefined ? null : replyTextOfHeld(held)
-    if (text === null) continue
+    if (presence.get(info.turn) !== true) continue
     const reason = busy ? FORK_UNAVAILABLE : null
     plans.set(info.turn, {
       turn: info.turn,
       turnId: info.turnId,
-      text,
+      textOf: () => replyTextOfTurn(rowsOf(), info.turn) ?? '',
       keepTurns: reason === null ? info.turn : null,
       forkUnavailableReason: reason,
       ...(info.usage === undefined ? {} : { usage: info.usage }),

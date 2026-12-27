@@ -64,7 +64,7 @@ import {
 } from './timeline/reading-position'
 import { persistReadings, readingsHydrated, startReadingStorage } from './timeline/reading-storage'
 import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
-import { endsInError, latestReplyTurn, type ReplyPlan, replyPlansOf } from './timeline/reply-plan'
+import { endsInError, latestReplyTurn, type ReplyPlan } from './timeline/reply-plan'
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
@@ -108,6 +108,8 @@ interface ToolUIState {
 const CLOSED_TOOL: ToolUIState = { open: false, tab: 'response' }
 
 const CLOSED_SEAL = false
+
+const EMPTY_REPLY_PLANS: ReadonlyMap<number, ReplyPlan> = new Map()
 
 export interface ToolCardRenderArgs {
   readonly row: () => ToolRow
@@ -267,11 +269,12 @@ export function ThreadView(props: ThreadViewProps) {
     }
   })
   const turnInfos = computed(() => session()?.turnInfos() ?? [])
-  const replyPlans = computed(() => replyPlansOf(rows(), turnInfos(), running()))
+  const replyPlans = computed((): ReadonlyMap<number, ReplyPlan> => session()?.replyPlans() ?? EMPTY_REPLY_PLANS)
   const latestReply = computed(() => latestReplyTurn(replyPlans(), turnInfos()))
   const changesFor = (turn: number): TurnChangesView | undefined =>
     props.turnChanges?.().find((view) => view.turn === turn)
-  const timelineRows = computed(() => groupRows(visibleRows(rows(), sealOpen())))
+  const groupCache = new Map<string, ProcessGroup>()
+  const timelineRows = computed(() => groupRows(visibleRows(rows(), sealOpen()), groupCache))
   const replyAnchors = computed(() => lastRowKeysOf(timelineRows()))
   const listReady = (): boolean => {
     const current = session()

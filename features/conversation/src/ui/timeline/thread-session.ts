@@ -42,7 +42,7 @@ import {
 } from './model'
 import { outlineMarksOf, type TurnMarkView } from './outline'
 import { type QueueAttachmentView, type QueueItemView, type WithdrawnMessage, withdrawnOf } from './queue-model'
-import type { TurnInfo } from './reply-plan'
+import { type ReplyPlan, replyPlansOf, replyPresenceOf, sameReplyPresence, type TurnInfo } from './reply-plan'
 
 export type { QueueAttachmentView, QueueItemView, WithdrawnMessage } from './queue-model'
 
@@ -61,6 +61,8 @@ export interface TimelineLogger {
 }
 
 type Status = 'loading' | 'ready' | 'error'
+
+const EMPTY_ROWS: readonly Row[] = []
 
 interface Snapshot {
   readonly page: PageJSON
@@ -145,16 +147,30 @@ export class ThreadSession {
   #lastCommand = ''
   #goalArmed = false
   #outlineCache: {
-    readonly transcript: TranscriptState
+    readonly turns: TranscriptState['turns']
+    readonly outline: TranscriptState['turnOutline']
+    readonly states: TranscriptState['turnStates']
     readonly cold: readonly OutlineEntryJSON[]
     readonly marks: readonly TurnMarkView[]
   } | null = null
-  #turnInfosCache: { readonly transcript: TranscriptState; readonly infos: readonly TurnInfo[] } | null = null
+  #turnInfosCache: {
+    readonly turns: TranscriptState['turns']
+    readonly states: TranscriptState['turnStates']
+    readonly usage: TranscriptState['turnUsage']
+    readonly infos: readonly TurnInfo[]
+  } | null = null
+  #plansCache: {
+    readonly infos: readonly TurnInfo[]
+    readonly busy: boolean
+    readonly presence: ReadonlyMap<number, boolean>
+    readonly plans: ReadonlyMap<number, ReplyPlan>
+  } | null = null
   #taskViewCache: {
     readonly transcript: TranscriptState
     readonly subagents: readonly SubagentView[]
     readonly backgroundTasks: readonly BackgroundTaskView[]
   } | null = null
+  #rowsCache: { readonly transcript: TranscriptState; readonly submissions: readonly SubmissionJSON[] } | null = null
   #todoCache: { readonly transcript: TranscriptState; readonly items: readonly TodoItemJSON[] } | null = null
   readonly #core: CoreLink
   readonly #log: TimelineLogger
@@ -213,14 +229,26 @@ export class ThreadSession {
   turnInfos = (): readonly TurnInfo[] => {
     const transcript = this.#transcript()
     const cached = this.#turnInfosCache
-    if (cached !== null && cached.transcript === transcript) return cached.infos
+    if (
+      cached !== null &&
+      cached.turns === transcript.turns &&
+      cached.states === transcript.turnStates &&
+      cached.usage === transcript.turnUsage
+    ) {
+      return cached.infos
+    }
     const out: TurnInfo[] = []
     for (const [turnId, turn] of transcript.turns) {
       const state = transcript.turnStates.get(turnId) ?? 'completed'
       const usage = transcript.turnUsage.get(turnId)
       out.push({ turn, turnId, state, ...(usage === undefined ? {} : { usage }) })
     }
-    this.#turnInfosCache = { transcript, infos: out }
+    this.#turnInfosCache = {
+      turns: transcript.turns,
+      states: transcript.turnStates,
+      usage: transcript.turnUsage,
+      infos: out,
+    }
     return out
   }
 
@@ -233,10 +261,42 @@ export class ThreadSession {
     const transcript = this.#transcript()
     const cold = this.#coldOutline()
     const cached = this.#outlineCache
-    if (cached !== null && cached.transcript === transcript && cached.cold === cold) return cached.marks
-    const marks = outlineMarksOf(transcript, cold)
-    this.#outlineCache = { transcript, cold, marks }
+    if (
+      cached !== null &&
+      cached.turns === transcript.turns &&
+      cached.outline === transcript.turnOutline &&
+      cached.states === transcript.turnStates &&
+      cached.cold === cold
+    ) {
+      return cached.marks
+    }
+    const marks = outlineMarksOf(transcript, cold, () => this.#transcript().rows)
+    this.#outlineCache = {
+      turns: transcript.turns,
+      outline: transcript.turnOutline,
+      states: transcript.turnStates,
+      cold,
+      marks,
+    }
     return marks
+  }
+
+  replyPlans = (): ReadonlyMap<number, ReplyPlan> => {
+    const infos = this.turnInfos()
+    const busy = this.running()
+    const presence = replyPresenceOf(this.#transcript().rows)
+    const cached = this.#plansCache
+    if (
+      cached !== null &&
+      cached.infos === infos &&
+      cached.busy === busy &&
+      sameReplyPresence(cached.presence, presence)
+    ) {
+      return cached.plans
+    }
+    const plans = replyPlansOf(() => this.#transcript().rows, infos, busy, presence)
+    this.#plansCache = { infos, busy, presence, plans }
+    return plans
   }
 
   async readEarlier(): Promise<void> {
@@ -910,17 +970,27 @@ export class ThreadSession {
   }
 
   #recompute(): void {
-    const base = this.#transcript().rows.map((row) => (row.kind === 'user' ? this.#withAttachments(row) : row))
-    const known = new Set(
-      base.filter((row) => row.kind === 'user').map((row) => (row as { clientTurnId?: string }).clientTurnId),
-    )
-    const pending = this.#submissions()
+    const transcript = this.#transcript()
+    const submissions = this.#submissions()
+    const cached = this.#rowsCache
+    if (cached !== null && cached.transcript === transcript && cached.submissions === submissions) return
+    const base = transcript.rows.map((row) => (row.kind === 'user' ? this.#withAttachments(row) : row))
+    const pending = submissions.length === 0 ? EMPTY_ROWS : this.#pendingRows(base, submissions)
+    this.rows.set(pending.length === 0 ? base : [...base, ...pending])
+    this.#rowsCache = { transcript, submissions }
+  }
+
+  #pendingRows(base: readonly Row[], submissions: readonly SubmissionJSON[]): readonly Row[] {
+    const known = new Set<string | undefined>()
+    for (const row of base) {
+      if (row.kind === 'user') known.add((row as { clientTurnId?: string }).clientTurnId)
+    }
+    return submissions
       .filter((submission) => submission.clientTurnId === undefined || !known.has(submission.clientTurnId))
       .slice()
       .sort((left, right) => left.createdAt - right.createdAt)
       .map(submissionRow)
       .filter((row): row is NonNullable<ReturnType<typeof submissionRow>> => row !== undefined)
-    this.rows.set([...base, ...pending])
   }
 }
 

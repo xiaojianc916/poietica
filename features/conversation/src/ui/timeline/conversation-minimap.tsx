@@ -383,7 +383,7 @@ function PreviewCard(props: {
               color: token('cp-ink-subtle'),
             }}
           >
-            {view()?.reply?.trim() || NO_REPLY}
+            {view()?.replyOf()?.trim() || NO_REPLY}
           </Text>
         </If>
       </View>
