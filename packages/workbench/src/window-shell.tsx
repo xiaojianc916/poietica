@@ -21,7 +21,8 @@ const MAIN_MIN = 360
 const DEFAULT_SIDEBAR = 280
 const DEFAULT_DOCK = 560
 
-const CHROME_HEIGHT = 36
+/** 应用自绘标题栏的高度；与 nsh.json 的 window.titleBar.height 一致，窗口属性也用它。 */
+export const CHROME_HEIGHT = 36
 const CARD_GAP = 8
 const CARD_RADIUS = 16
 const TOGGLE_LEAD = 8

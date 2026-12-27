@@ -6,7 +6,7 @@ import { spawnLocalShell } from '@poietica/feature-terminal/ui'
 import { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
 import { Sidebar } from '@poietica/feature-threads/ui'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui'
-import { SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench'
+import { CHROME_HEIGHT, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench'
 import {
   appInfo,
   ErrorBoundary,
@@ -197,6 +197,9 @@ export function PoieticaApp() {
     <Window
       id="main"
       title="Poietica"
+      // nsh.json 的 window 只是「本次运行第一个窗口」的启动默认值：热更新重渲染根组件时
+      // <Window> 会重新开窗，拿不到那份默认值，标题栏就退回系统样式。这里显式给上，重开也一致。
+      titleBar={{ style: 'hidden', height: CHROME_HEIGHT }}
       defaultSize={savedWindow?.bounds.size ?? { width: 1280, height: 800 }}
       minSize={{ width: 960, height: 600 }}
       defaultPosition={savedWindow?.bounds.origin ?? 'center'}
