@@ -92,6 +92,9 @@ const TOOL_MAX = 608
 const TOOL_INDENT = 22
 const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
 const TOOL_OUTPUT_MAX = 224
+// 用户消息超过 7 行就在气泡里自己滚：上限由 7 行正文反推（7 × 23.1 ≈ 161.7），再小会让 8 行的话被裁掉一截却看不到滚动条。
+const USER_SAID_LINES = 7
+const USER_SAID_MAX = 168
 // 抽屉里的 diff 只画改动及上下三行（patchOf 生成的补丁），高度随内容铺开、封顶 16 整行，长 diff 才滚动。
 const TOOL_DIFF_ROW = 20
 const TOOL_DIFF_INSET = 6
@@ -1908,14 +1911,22 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
       </View>
     )
   }
+  const scrolls = props.row.text.split('\n').length > USER_SAID_LINES
+  const said = (
+    <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
+      <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>{props.row.text}</Text>
+    </View>
+  )
   return (
     <View style={{ paddingVertical: PROSE_GAP, alignItems: 'flex-end' }}>
       <View
         testID={`said-${props.row.key.split(':').join('-')}`}
         style={{
           maxWidth: 512,
+          width: scrolls ? '100%' : undefined,
           paddingVertical: 10,
-          paddingHorizontal: 14,
+          paddingLeft: 14,
+          paddingRight: scrolls ? 4 : 14,
           borderRadius: token('radius-xl'),
           borderCurve: 'continuous',
           backgroundColor: token('cp-timeline-user-surface'),
@@ -1924,12 +1935,12 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
           borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
         }}
       >
-        {props.row.text === '' ? null : (
-          <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
-            <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>
-              {props.row.text}
-            </Text>
-          </View>
+        {props.row.text === '' ? null : scrolls ? (
+          <Scroll scrollbar={scrollbarTheme(false)} style={{ maxHeight: USER_SAID_MAX, paddingRight: 8 }}>
+            {said}
+          </Scroll>
+        ) : (
+          said
         )}
         {props.row.images.length === 0 && props.row.files.length === 0 ? null : (
           <View
