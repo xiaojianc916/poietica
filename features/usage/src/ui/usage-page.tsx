@@ -370,11 +370,11 @@ function trendRowsOf(days: readonly ActivityDay[]): TrendRow[] {
 }
 
 function trendDomain(top: number): [number, number] {
-  return top <= 0 ? [0, 1] : [-top / 13, (top * 14) / 13]
+  return top <= 0 ? [0, 1] : [0, (top * 15) / 14]
 }
 
-function trendGrid(top: number): number[] {
-  return [0, 0.25, 0.5, 0.75, 1].map((share) => share * top)
+function trendGrid(ceiling: number): number[] {
+  return [0, 0.25, 0.5, 0.75, 1].map((share) => share * ceiling)
 }
 
 function labelledTicks(count: number): number[] {
@@ -453,7 +453,7 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
   const days = computed(() => props.series()[0]?.days ?? [])
   const busiest = computed(() => busiestOf(props.series().flatMap((line) => line.days)))
   const domain = computed(() => trendDomain(busiest()))
-  const grid = computed(() => trendGrid(busiest()))
+  const grid = computed(() => trendGrid(domain()[1]))
   const ticks = computed(() => labelledTicks(days().length))
   const value = computed(() => trendValueOf(days(), hovered()))
 
@@ -487,6 +487,7 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
         accessibilityLabel="每日 Token 趋势图"
         accessibilityValue={{ text: value() }}
         crossLineClass="w-px h-full bg-divider"
+        tooltipPlacement="pointer"
         tooltipOffset={10}
         tooltipContent={<TrendTooltip series={props.series} index={hovered} />}
         onHoverChange={({ index }) => hovered.set(index)}
@@ -499,7 +500,7 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
             <Line
               data={trendRowsOf(line().days)}
               y="count"
-              curve="natural"
+              curve="linear"
               class={seriesStroke(index())}
               hoverDotClass={seriesHoverDot(index())}
             />
