@@ -680,11 +680,12 @@ export function ThreadView(props: ThreadViewProps) {
               pointerEvents: 'box-none',
             }}
           >
+            {/* 左右让出 GUTTER，避免底部遮罩盖住列表右侧滚动条 */}
             <View
               style={{
                 position: 'absolute',
-                left: 0,
-                right: 0,
+                left: GUTTER,
+                right: GUTTER,
                 bottom: 0,
                 height: GUTTER + token('radius-xl'),
                 backgroundColor: token('background'),
