@@ -31,6 +31,13 @@
 - **设计刻度**：界面 TSX 中剩余任意值类改为刻度等价类（`max-w-120`、`max-w-152`、`h-6.5`、`w-47.5`、`p-0.75`、`inset-y-0.75`、`py-1.25`、`w-1`、`h-1`），`nsh build` 无未知类警告。
 - **验证**：`nsh check apps/desktop`、`nsh build apps/desktop`、`bun run all`（typecheck、format:check、lint、test 1628 pass / 1 skip）通过；`nsh:test` 按既有裁决报告 `apps/desktop` 无界面测试文件。文件树工作区行的手型光标与既有像素级内联几何（`style` + `token()`/`hairline()`）沿用已记录的视觉基准。
 
+### 主区域路由与界面状态所有权（2026-12-27）
+
+- **根因**：`WindowShell` 的 `main` prop 是取值函数，`mainOf(data, …)` 在读取时同步构建整页并触达 `error`、`draft`、`threads` 等信号；这些读取成为外壳绑定的依赖，任一变化都会重新生成整棵页面元素，页面状态随之重置（headless 探针：父信号变化后子页面计数从 2 回到 0）。
+- **改法**：`views/pages.tsx` 新增 `MainView`，用 `Each` 以 `thread:<id>`、`surface:<name>`、`settings:<page>` 为 key 选择页面；行函数在独立 root 中只构建一次，页面内的动态值经 prop 取值函数读取。`app.tsx` 在组件体里创建一次 `<MainView>` 并作为静态 `main` 传入。页面所需的 session 由 `navigate` / `openSettingsPage` 在切换路由前创建，页面不再在渲染中调用 `ensure*`。
+- **状态所有权**：`notice`、`pendingShareThreadId`、`skillsDockOpen`、`automationRequest` 改为私有 signal，界面经 `dismissNotice`、`requestShare` / `cancelShare`、`setSkillsDockOpen`、`consumeAutomationRequest` 修改；`DockState`、`GitFacts`、`DraftStore` 的 signal 全部私有，只暴露读取函数；`AppData.navigate`、`openThread`、`closeThread`、`refreshThreads` 把同一不变量的多处写入放进 `batch`。颜色方案只在 `applyPreferences` 设置一次。
+- **验证**：`nsh check apps/desktop`、`nsh build apps/desktop`、`bun run typecheck`、`bun run lint`、`bun run format:check` 通过；`bun run test` 仅两个既有 5 秒超时的 git 检查点用例失败（`features/checkpoints`、`features/review`，与本次改动无关，单独重跑仍超时）。`bun run nsh:test` 仍报告 `apps/desktop` 无界面测试文件。
+
 ### 检查点按 Alma 做法重构（2026-12-27）
 
 - **快照模型**：参照 Alma 的 `HerdrCheckpoints`，把检查点从「每次 `git commit` + 解析提交信息 JSON」改为影子对象库上的树快照（`git add -A` + `write-tree`），元数据写入 `checkpoints.jsonl`（保留 400 条 / 30 天，超限原子重写），不建提交、不依赖 `git log`；检查点 id 改为独立 UUID，日志记录 `tree`。工作区是 git 仓库根时通过 `objects/info/alternates` 借用用户仓库对象、继承其 `info/exclude`；不复制用户 index（Windows 上用户 `core.autocrlf` 归一化与影子仓字节一致性可能冲突），首次快照由影子仓自己建立 stat cache。

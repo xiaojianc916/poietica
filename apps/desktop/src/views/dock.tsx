@@ -204,7 +204,7 @@ function DockContent(props: {
           display: props.data.dockPanel() === 'browser' ? 'none' : 'flex',
         }}
       >
-        {dockPanelOf(props.data, props.terminals, props.pointer)}
+        {dockPanelOf(props.data, props.terminals)}
       </View>
       <View
         testID="dock-browser"
@@ -225,11 +225,7 @@ function DockContent(props: {
   )
 }
 
-function dockPanelOf(
-  data: AppData,
-  terminals: TerminalRuntime,
-  pointer: () => { readonly x: number; readonly y: number } | null,
-) {
+function dockPanelOf(data: AppData, terminals: TerminalRuntime) {
   const panel = data.dockPanel()
   const files = data.files()
   const review = data.review()

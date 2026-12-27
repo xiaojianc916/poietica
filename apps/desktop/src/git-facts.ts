@@ -1,6 +1,6 @@
 import type { StatusGitData } from '@poietica/feature-conversation/ui'
 import { errorMessageOf } from '@poietica/foundation'
-import { type Signal, signal } from 'nsh'
+import { signal } from 'nsh'
 import { logger } from './host/log'
 
 export interface GitFactsHost {
@@ -10,8 +10,10 @@ export interface GitFactsHost {
 }
 
 export class GitFacts {
-  readonly facts: Signal<StatusGitData | null> = signal<StatusGitData | null>(null)
-  readonly busy: Signal<boolean> = signal(false)
+  readonly facts = (): StatusGitData | null => this.#facts()
+  readonly busy = (): boolean => this.#busy()
+  readonly #facts = signal<StatusGitData | null>(null)
+  readonly #busy = signal(false)
   readonly #host: GitFactsHost
   #watchedWorkspaceId: string | null = null
   #seq = 0
@@ -24,7 +26,7 @@ export class GitFacts {
     const seq = ++this.#seq
     const workspace = this.#host.currentWorkspace()
     if (workspace === null) {
-      this.facts.set(null)
+      this.#facts.set(null)
       return
     }
     try {
@@ -39,7 +41,7 @@ export class GitFacts {
       }>('git.status', { workspaceId: workspace.id })
       if (seq !== this.#seq || this.#host.currentWorkspace()?.id !== workspace.id) return
       if (!status.isRepo) {
-        this.facts.set(null)
+        this.#facts.set(null)
         return
       }
       const [review, listing] = await Promise.all([
@@ -59,7 +61,7 @@ export class GitFacts {
       }))
       const added = files.reduce((sum, file) => sum + file.added, 0)
       const removed = files.reduce((sum, file) => sum + file.removed, 0)
-      this.facts.set({
+      this.#facts.set({
         status: {
           branch: status.branch,
           detachedAt: status.detachedAt,
@@ -91,7 +93,7 @@ export class GitFacts {
 
   async switchBranch(branch: string): Promise<boolean> {
     if (this.#host.currentWorkspace() === null) return false
-    this.busy.set(true)
+    this.#busy.set(true)
     try {
       await this.requestSwitchBranch(branch)
       return true
@@ -99,13 +101,13 @@ export class GitFacts {
       this.#host.notify(`切换分支失败：${errorMessageOf(error)}`, 'error')
       return false
     } finally {
-      this.busy.set(false)
+      this.#busy.set(false)
     }
   }
 
   async createBranch(branch: string): Promise<boolean> {
     if (this.#host.currentWorkspace() === null) return false
-    this.busy.set(true)
+    this.#busy.set(true)
     try {
       await this.requestCreateBranch(branch)
       return true
@@ -113,7 +115,7 @@ export class GitFacts {
       this.#host.notify(`新建分支失败：${errorMessageOf(error)}`, 'error')
       return false
     } finally {
-      this.busy.set(false)
+      this.#busy.set(false)
     }
   }
 
@@ -134,7 +136,7 @@ export class GitFacts {
   async commit(message: string, stageAll: boolean, push: boolean): Promise<void> {
     const workspace = this.#host.currentWorkspace()
     if (workspace === null) return
-    this.busy.set(true)
+    this.#busy.set(true)
     try {
       await this.#host.request('git.commit', { workspaceId: workspace.id, message, stageAll })
       if (push) await this.#host.request('git.push', { workspaceId: workspace.id })
@@ -142,21 +144,21 @@ export class GitFacts {
     } catch (error) {
       this.#host.notify(`提交失败：${errorMessageOf(error)}`, 'error')
     } finally {
-      this.busy.set(false)
+      this.#busy.set(false)
     }
   }
 
   async push(): Promise<void> {
     const workspace = this.#host.currentWorkspace()
     if (workspace === null) return
-    this.busy.set(true)
+    this.#busy.set(true)
     try {
       await this.#host.request('git.push', { workspaceId: workspace.id })
       await this.refresh()
     } catch (error) {
       this.#host.notify(`推送失败：${errorMessageOf(error)}`, 'error')
     } finally {
-      this.busy.set(false)
+      this.#busy.set(false)
     }
   }
 

@@ -27,11 +27,12 @@ export interface DraftStoreHost {
 }
 
 export class DraftStore {
-  readonly homeDraft: Signal<string> = signal('')
-  readonly revision: Signal<number> = signal(0)
-  readonly draftAttachments: Signal<ReadonlyMap<string, readonly DraftAttachmentView[]>> = signal<
-    ReadonlyMap<string, readonly DraftAttachmentView[]>
-  >(new Map())
+  readonly homeDraft = (): string => this.#homeDraft()
+  readonly revision = (): number => this.#revision()
+  readonly draftAttachments = (): ReadonlyMap<string, readonly DraftAttachmentView[]> => this.#draftAttachments()
+  readonly #homeDraft = signal('')
+  readonly #revision = signal(0)
+  readonly #draftAttachments = signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>(new Map())
   readonly #drafts: Signal<ReadonlyMap<string, string>> = signal<ReadonlyMap<string, string>>(new Map())
   readonly #host: DraftStoreHost
   #refChain: Promise<void> = Promise.resolve()
@@ -61,13 +62,13 @@ export class DraftStore {
       const result = await this.#host.request<{ value: unknown }>('uiState.get', {
         key: 'conversation.draftAttachments',
       })
-      this.draftAttachments.set(parseDraftAttachments(result.value))
+      this.#draftAttachments.set(parseDraftAttachments(result.value))
       this.#scheduleRefs()
       const restored = this.draftAttachments()
       const hydrated = await hydrateDraftAttachmentPreviews(restored, (attachment) =>
         this.attachmentPreviewOf(attachment),
       )
-      if (this.draftAttachments() === restored && hydrated !== restored) this.draftAttachments.set(hydrated)
+      if (this.draftAttachments() === restored && hydrated !== restored) this.#draftAttachments.set(hydrated)
     } catch (error) {
       logger.warn('draft attachments restore failed', { error: errorMessageOf(error) })
     }
@@ -93,7 +94,11 @@ export class DraftStore {
   }
 
   setHomeDraft = (text: string): void => {
-    this.homeDraft.set(text)
+    this.#homeDraft.set(text)
+  }
+
+  bumpRevision = (): void => {
+    this.#revision.update((value) => value + 1)
   }
 
   restoreDraft = (threadId: string, text: string): void => {
@@ -105,7 +110,7 @@ export class DraftStore {
     void this.#host
       .request('uiState.set', { key: 'conversation.drafts', value: Object.fromEntries(next) })
       .catch((error: unknown) => logger.warn('draft restore failed', { error: errorMessageOf(error) }))
-    if (this.#host.activeThreadId() === threadId) this.revision.update((value) => value + 1)
+    if (this.#host.activeThreadId() === threadId) this.#revision.update((value) => value + 1)
   }
 
   insertDraft = (threadId: string, text: string): void => {
@@ -124,7 +129,7 @@ export class DraftStore {
         .catch((error: unknown) => logger.warn('draft save failed', { error: errorMessageOf(error) }))
       return
     }
-    this.revision.update((value) => value + 1)
+    this.#revision.update((value) => value + 1)
   }
 
   seedDraft(threadId: string, text: string): void {
@@ -145,7 +150,7 @@ export class DraftStore {
     if (attachments.has(threadId)) {
       const next = new Map(attachments)
       next.delete(threadId)
-      this.draftAttachments.set(next)
+      this.#draftAttachments.set(next)
       this.#persistAttachments(next)
       this.#scheduleRefs()
     }
@@ -166,7 +171,7 @@ export class DraftStore {
     const next = new Map(current)
     if (attachments.length === 0) next.delete(key)
     else next.set(key, attachments)
-    this.draftAttachments.set(next)
+    this.#draftAttachments.set(next)
     this.#persistAttachments(next)
     this.#scheduleRefs()
   }
@@ -210,7 +215,7 @@ export class DraftStore {
         const pruned = dropMissingDraftAttachments(rows, result.missing)
         const removed = ids.length - collectDraftAttachmentIds(pruned).length
         if (removed === 0) return
-        this.draftAttachments.set(pruned)
+        this.#draftAttachments.set(pruned)
         this.#persistAttachments(pruned)
         this.#host.notify(`草稿中有 ${String(removed)} 个附件已不存在，已移除`)
         this.#scheduleRefs()

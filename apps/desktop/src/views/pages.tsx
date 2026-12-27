@@ -3,7 +3,7 @@ import { AutomationsPage } from '@poietica/feature-automations/ui'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui/tool-card'
 import { BrowserPage } from '@poietica/feature-browser/ui'
 import type { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
-import { Home, type ThreadSession, ThreadView, type ToolCardRenderer } from '@poietica/feature-conversation/ui'
+import { Home, ThreadView, type ToolCardRenderer } from '@poietica/feature-conversation/ui'
 import { ArchivedPage } from '@poietica/feature-conversation/ui/archived'
 import { SkillsPage } from '@poietica/feature-extensions/ui'
 import { McpPage } from '@poietica/feature-extensions/ui/mcp'
@@ -27,9 +27,9 @@ import { PythonKernelGroup } from '@poietica/feature-python/ui'
 import { CodeReviewPage } from '@poietica/feature-review/ui/pr'
 import { UsagePage } from '@poietica/feature-usage/ui'
 import { errorMessageOf } from '@poietica/foundation'
-import { openUrl, Text, token, View } from 'nsh'
+import { type JSX, openUrl, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'
-import { type AppData, HOME_ATTACHMENT_KEY } from '../app-data'
+import { type AppData, HOME_ATTACHMENT_KEY, type Surface } from '../app-data'
 import { logger } from '../host/log'
 
 export function browserOf(
@@ -50,21 +50,53 @@ export function browserOf(
   )
 }
 
-export function mainOf(
+export interface MainViewProps {
+  readonly data: AppData
+  readonly browsers: BrowserRuntime
+  readonly pointer: () => { readonly x: number; readonly y: number } | null
+}
+
+type PageKind = Surface | 'thread'
+
+interface PageRoute {
+  readonly key: string
+  readonly kind: PageKind
+  readonly threadId: string | null
+}
+
+function routesOf(data: AppData): readonly PageRoute[] {
+  const threadId = data.activeThreadId()
+  if (threadId !== null) return [{ key: `thread:${threadId}`, kind: 'thread', threadId }]
+  const surface = data.surface()
+  if (surface === 'settings') {
+    return [{ key: `settings:${data.settingsPage()}`, kind: 'settings', threadId: null }]
+  }
+  return [{ key: `surface:${surface}`, kind: surface, threadId: null }]
+}
+
+/** 主区域按路由键显示一个页面：键变化时才重建，页面构建期间不建立跟踪依赖。 */
+export function MainView(props: MainViewProps) {
+  return (
+    <Each of={routesOf(props.data)} key={(route) => route.key}>
+      {(route) => pageOf(props.data, route(), props.browsers, props.pointer)}
+    </Each>
+  )
+}
+
+function pageOf(
   data: AppData,
+  route: PageRoute,
   browsers: BrowserRuntime,
   pointer: () => { readonly x: number; readonly y: number } | null,
-) {
-  const session = data.activeThreadId() === null ? null : data.session()
-  if (session !== null) return threadOf(data, session)
-  const surface = data.surface()
-  if (surface === 'models') return modelsOf(data)
-  if (surface === 'settings') return settingsOf(data)
-  if (surface === 'review') return reviewOf(data)
-  if (surface === 'files') return filesOf(data)
-  if (surface === 'usage') return usageOf(data)
-  if (surface === 'browser') return browserOf(data, browsers, pointer)
-  if (surface === 'automations') return automationsOf(data)
+): JSX.Element {
+  if (route.kind === 'thread') return threadOf(data, route.threadId ?? '')
+  if (route.kind === 'models') return modelsOf(data)
+  if (route.kind === 'settings') return settingsOf(data)
+  if (route.kind === 'review') return reviewOf(data)
+  if (route.kind === 'files') return filesOf(data)
+  if (route.kind === 'usage') return usageOf(data)
+  if (route.kind === 'browser') return browserOf(data, browsers, pointer)
+  if (route.kind === 'automations') return automationsOf(data)
   return homeOf(data, pointer)
 }
 
@@ -125,19 +157,18 @@ function combineToolRenderers(primary: ToolCardRenderer, secondary: ToolCardRend
   }
 }
 
-function threadOf(data: AppData, session: ThreadSession) {
-  const thread = data.activeThread()
+function threadOf(data: AppData, threadId: string) {
   return (
     <ThreadView
-      session={session}
-      title={thread?.title ?? '新对话'}
+      session={data.session()}
+      title={data.activeThread()?.title ?? '新对话'}
       workspaceName={data.currentWorkspace()?.name ?? null}
       workspacePath={data.currentWorkspace()?.path ?? null}
       error={data.error()}
       draft={data.draft()}
       draftRevision={() => data.draftRevision()}
-      pinned={thread?.pinned === true}
-      sessionId={thread?.sessionId ?? null}
+      pinned={data.activeThread()?.pinned === true}
+      sessionId={data.activeThread()?.sessionId ?? null}
       renameRequest={() => data.renameRequest()}
       titling={() => data.titlingThreadId() === data.activeThreadId()}
       focusRequest={() => data.composerFocus()}
@@ -164,7 +195,7 @@ function threadOf(data: AppData, session: ThreadSession) {
       onFork={(keepTurns) => void data.forkThreadAt(keepTurns)}
       onRewrite={(turn) => void data.rewriteThread(turn)}
       onRetry={() => data.retryActiveThread()}
-      toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, session.threadId))}
+      toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, threadId))}
       slashCommands={() => data.threadSlashCommands()}
       skills={() => data.paletteSkills()}
       mcpServers={() => data.paletteMcp()}
@@ -175,27 +206,33 @@ function threadOf(data: AppData, session: ThreadSession) {
       attachments={() => data.activeAttachments()}
       onAddAttachments={() => void data.addActiveAttachments()}
       onRemoveAttachment={(attachmentId) => {
-        const threadId = data.activeThreadId()
-        if (threadId !== null) data.removeAttachment(threadId, attachmentId)
+        const id = data.activeThreadId()
+        if (id !== null) data.removeAttachment(id, attachmentId)
       }}
       onPasteAttachments={(files, tooLarge) => void data.addActivePastedAttachments(files, tooLarge)}
       onDropFiles={(uris) => void data.addActiveDroppedAttachments(uris)}
       onRename={(title) => {
+        const thread = data.activeThread()
         if (thread !== null) void data.renameThread(thread.id, title)
       }}
       onSetPinned={(pinned) => {
+        const thread = data.activeThread()
         if (thread !== null) void data.setThreadPinned(thread.id, pinned)
       }}
       onShare={() => {
+        const thread = data.activeThread()
         if (thread !== null) void data.shareThread(thread.id)
       }}
       onExport={() => {
+        const thread = data.activeThread()
         if (thread !== null) void data.exportThread(thread.id)
       }}
       onCopySessionId={() => {
+        const thread = data.activeThread()
         if (thread !== null) void data.copySessionId(thread.id)
       }}
       onCreateAutomation={() => {
+        const thread = data.activeThread()
         if (thread !== null) void data.createAutomationFromThread(thread.id)
       }}
       onDraftChange={(text) => data.setDraft(text)}
@@ -204,9 +241,11 @@ function threadOf(data: AppData, session: ThreadSession) {
 }
 
 function modelsOf(data: AppData) {
+  const session = data.modelsPage()
+  if (session === null) return centered('正在读取模型…')
   return (
     <ModelsPage
-      session={data.ensureModels()}
+      session={session}
       hiddenModels={() => data.preferences()?.modelPicker.hiddenModels ?? []}
       providerOrder={() => data.preferences()?.modelPicker.providerOrder ?? []}
       onVisibilityChange={(alias, visible) => void data.setModelVisibility(alias, visible)}
@@ -215,22 +254,28 @@ function modelsOf(data: AppData) {
 }
 
 function settingsOf(data: AppData) {
-  const prefs = data.preferences()
-  if (prefs === null) return centered('正在读取设置…')
+  return (
+    <If when={data.preferences()} else={centered('正在读取设置…')}>
+      {(prefs) => settingsPageOf(data, prefs())}
+    </If>
+  )
+}
+
+function settingsPageOf(data: AppData, prefs: Preferences) {
   const page = data.settingsPage()
   if (page === 'models.catalog') return modelsOf(data)
   if (page === 'usage.overview') return usageOf(data)
   if (page === 'preferences.keymap') return keymapOf(data)
   if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
   if (page === 'extensions.skills') return skillsOf(data)
-  if (page === 'extensions.mcp') return <McpPage session={data.ensureMcp()} />
+  if (page === 'extensions.mcp') return mcpOf(data)
   if (page === 'conversation.archived') return archivedOf(data)
   if (page === 'platform.storage') return storageOf(data)
   if (page === 'platform.about') return aboutOf(data)
   if (page === 'preferences.appearance') return appearanceOf(data, prefs)
   return (
     <GeneralSettingsPage
-      preferences={prefs}
+      preferences={data.preferences() ?? prefs}
       models={data.models()}
       defaultModel={data.defaultModel()}
       onSetDefaultModel={(provider, model) => void data.setDefaultModel(provider, model)}
@@ -262,7 +307,8 @@ function agentSettingsOf(data: AppData, page: string) {
 }
 
 function skillsOf(data: AppData) {
-  const session = data.ensureSkills()
+  const session = data.skills()
+  if (session === null) return centered('正在读取技能…')
   return (
     <SkillsPage
       session={session}
@@ -274,16 +320,25 @@ function skillsOf(data: AppData) {
         })
       }
       documentVisible={() => data.skillsDockOpen()}
-      onDocumentVisibleChange={(open) => data.skillsDockOpen.set(open)}
+      onDocumentVisibleChange={(open) => data.setSkillsDockOpen(open)}
     />
   )
+}
+
+function mcpOf(data: AppData) {
+  const session = data.mcp()
+  return session === null ? centered('正在读取 MCP…') : <McpPage session={session} />
 }
 
 function archivedOf(data: AppData) {
   const session = data.archived()
   if (session === null) return centered('正在读取已归档聊天…')
-  const names = new Map(data.workspaces().map((workspace) => [workspace.id, workspace.name]))
-  return <ArchivedPage session={session} workspaceNames={names} />
+  return (
+    <ArchivedPage
+      session={session}
+      workspaceNames={new Map(data.workspaces().map((workspace) => [workspace.id, workspace.name]))}
+    />
+  )
 }
 
 function storageOf(data: AppData) {
@@ -309,7 +364,7 @@ function aboutOf(data: AppData) {
 function appearanceOf(data: AppData, prefs: Preferences) {
   return (
     <AppearanceSettingsPage
-      preferences={prefs}
+      preferences={data.preferences() ?? prefs}
       autoTour={data.mascotAutoTour()}
       followPointer={data.mascotFollowPointer()}
       onUiState={(key, value) => data.setMascotUiState(key, value)}
@@ -319,25 +374,27 @@ function appearanceOf(data: AppData, prefs: Preferences) {
 }
 
 function reviewOf(data: AppData) {
-  const workspace = data.currentWorkspace()
-  if (workspace === null) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}>
-        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
-          还没有工作区
-        </Text>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
-          先添加一个工作区，这里会展示它远端仓库上的 pull request。
-        </Text>
-      </View>
-    )
-  }
   return (
-    <CodeReviewPage
-      session={data.ensurePr(workspace.id)}
-      onSendToAgent={(text) => data.setDraft(text)}
-      onOpenExternal={(url) => void openUrl(url)}
-    />
+    <If when={data.currentWorkspace()} else={noWorkspaceView()}>
+      {(workspace) => (
+        <CodeReviewPage
+          session={data.ensurePr(workspace().id)}
+          onSendToAgent={(text) => data.setDraft(text)}
+          onOpenExternal={(url) => void openUrl(url)}
+        />
+      )}
+    </If>
+  )
+}
+
+function noWorkspaceView() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>还没有工作区</Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+        先添加一个工作区，这里会展示它远端仓库上的 pull request。
+      </Text>
+    </View>
   )
 }
 
@@ -380,9 +437,7 @@ function automationsOf(data: AppData) {
       onOpenThread={(threadId) => void data.openThread(threadId)}
       onAddWorkspace={() => data.openAddWorkspace()}
       request={() => data.automationRequest()}
-      onRequestConsumed={(id) => {
-        if (data.automationRequest()?.id === id) data.automationRequest.set(null)
-      }}
+      onRequestConsumed={(id) => data.consumeAutomationRequest(id)}
     />
   )
 }

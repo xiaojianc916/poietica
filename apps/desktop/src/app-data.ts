@@ -65,7 +65,7 @@ import {
   type WorkspaceCommandHost,
 } from '@poietica/feature-workspaces/ui/commands'
 import { errorMessageOf } from '@poietica/foundation'
-import { announce, Clipboard, type Signal, setColorScheme, signal } from 'nsh'
+import { type Accessor, announce, batch, Clipboard, setColorScheme, signal } from 'nsh'
 import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
 import { NativeCapture, NativeShell } from 'poietica-native'
@@ -164,26 +164,30 @@ export class AppData {
   readonly defaultModel = signal<{ readonly provider: string; readonly id: string } | null>(null)
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
-  readonly notice = signal<AppNotice | null>(null)
+  readonly #notice = signal<AppNotice | null>(null)
+  readonly notice = (): AppNotice | null => this.#notice()
   readonly doneUnread = signal<ReadonlySet<string>>(new Set())
-  readonly automationRequest = signal<AutomationOpenRequest | null>(null)
+  readonly #automationRequest = signal<AutomationOpenRequest | null>(null)
+  readonly automationRequest = (): AutomationOpenRequest | null => this.#automationRequest()
   readonly surface = signal<Surface>('home')
   readonly activeWorkspaceId = signal<string | null>(null)
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
-  readonly dockOpen: Signal<boolean>
-  readonly skillsDockOpen = signal(false)
-  readonly dockPanes: Signal<readonly DockPaneId[]>
-  readonly dockPanel: Signal<DockPaneId>
+  readonly dockOpen: Accessor<boolean>
+  readonly #skillsDockOpen = signal(false)
+  readonly skillsDockOpen = (): boolean => this.#skillsDockOpen()
+  readonly dockPanes: Accessor<readonly DockPaneId[]>
+  readonly dockPanel: Accessor<DockPaneId>
   readonly subagentTabs = signal<ReadonlyMap<string, readonly SubagentTab[]>>(new Map())
-  readonly dockFullscreen: Signal<boolean>
+  readonly dockFullscreen: Accessor<boolean>
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
   readonly commandCatalog = signal<readonly SlashCommandWire[]>([])
   readonly contextOpenRequest = signal(0)
   readonly controlsOpenRequest = signal<{ readonly seq: number; readonly pane: 'level' | 'model' } | null>(null)
-  readonly pendingShareThreadId = signal<string | null>(null)
+  readonly #pendingShareThreadId = signal<string | null>(null)
+  readonly pendingShareThreadId = (): string | null => this.#pendingShareThreadId()
   readonly titlingThreadId = signal<string | null>(null)
   readonly activeThreadId = signal<string | null>(null)
   readonly session = signal<ThreadSession | null>(null)
@@ -207,14 +211,14 @@ export class AppData {
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
   readonly postureIntent = signal<string | null>(null)
-  readonly gitFacts: Signal<StatusGitData | null>
-  readonly gitBusy: Signal<boolean>
+  readonly gitFacts: Accessor<StatusGitData | null>
+  readonly gitBusy: Accessor<boolean>
   readonly turnChanges = signal<readonly TurnChangesView[]>([])
   readonly paletteSkills = signal<readonly PaletteSkill[]>([])
   readonly paletteMcp = signal<readonly PaletteMcpServer[]>([])
-  readonly homeDraft: Signal<string>
-  readonly draftRevision: Signal<number>
-  readonly draftAttachments: Signal<ReadonlyMap<string, readonly DraftAttachmentView[]>>
+  readonly homeDraft: Accessor<string>
+  readonly draftRevision: Accessor<number>
+  readonly draftAttachments: Accessor<ReadonlyMap<string, readonly DraftAttachmentView[]>>
   readonly #subagentSessions = new Map<string, ThreadSession>()
   readonly #dock: DockState
   readonly #draftStore: DraftStore
@@ -247,10 +251,10 @@ export class AppData {
     this.gitFacts = this.#git.facts
     this.gitBusy = this.#git.busy
     this.#dock = new DockState()
-    this.dockOpen = this.#dock.open
-    this.dockPanes = this.#dock.panes
-    this.dockPanel = this.#dock.panel
-    this.dockFullscreen = this.#dock.fullscreen
+    this.dockOpen = this.#dock.isOpen
+    this.dockPanes = this.#dock.panesOf
+    this.dockPanel = this.#dock.panelOf
+    this.dockFullscreen = this.#dock.isFullscreen
     this.#draftStore = new DraftStore({
       request: (method, params) => this.core.request(method, params),
       readAttachmentBytes: (sha256) => this.core.readAttachmentBytes(sha256),
@@ -374,8 +378,10 @@ export class AppData {
         posture: postureOfControl(this.postureIntent() ?? '') ?? null,
       })
       if (seq !== this.#draftControlsSeq) return
-      this.draftControls.set(sessionConfigControlsOf(controls))
-      this.draftControlsPending.set(false)
+      batch(() => {
+        this.draftControls.set(sessionConfigControlsOf(controls))
+        this.draftControlsPending.set(false)
+      })
     } catch (error) {
       if (seq !== this.#draftControlsSeq) return
       this.draftControlsPending.set(false)
@@ -537,10 +543,12 @@ export class AppData {
         const posture = postureOfControl(value)
         if (posture !== undefined) {
           this.#draftControlsSeq += 1
-          this.draftControls.update((held) =>
-            held.map((control) => (control.id === 'permission' ? { ...control, current: value } : control)),
-          )
-          this.postureIntent.set(value)
+          batch(() => {
+            this.draftControls.update((held) =>
+              held.map((control) => (control.id === 'permission' ? { ...control, current: value } : control)),
+            )
+            this.postureIntent.set(value)
+          })
           void this.core
             .request('uiState.set', { key: 'conversation.permissionPosture', value })
             .catch((error: unknown) => logger.warn('permission posture save failed', { error: errorMessageOf(error) }))
@@ -571,8 +579,10 @@ export class AppData {
       thread.state === 'idle'
     const next = held.slice()
     next[at] = thread
-    this.threads.set(next)
-    if (finished) this.doneUnread.update((set) => new Set([...set, thread.id]))
+    batch(() => {
+      this.threads.set(next)
+      if (finished) this.doneUnread.update((set) => new Set([...set, thread.id]))
+    })
     const titling = this.titlingThreadId()
     if (titling === thread.id && thread.title !== this.#titlingBaseTitle) this.endTitling()
   }
@@ -591,24 +601,26 @@ export class AppData {
           )
         })
         .map((thread) => thread.id)
-      this.threads.set(result.threads)
       this.#threadsLoaded = true
       const alive = new Set(result.threads.map((thread) => thread.id))
       this.#dock.prune(alive)
       const subagents = this.subagentTabs()
       const keptSubagents = new Map([...subagents].filter(([id]) => alive.has(id)))
-      if (keptSubagents.size !== subagents.size) this.subagentTabs.set(keptSubagents)
-      this.doneUnread.update((held) => {
-        const next = new Set([...held].filter((id) => alive.has(id)))
-        for (const id of finished) next.add(id)
-        if (next.size === held.size && [...next].every((id) => held.has(id))) return held
-        return next
+      batch(() => {
+        this.threads.set(result.threads)
+        if (keptSubagents.size !== subagents.size) this.subagentTabs.set(keptSubagents)
+        this.doneUnread.update((held) => {
+          const next = new Set([...held].filter((id) => alive.has(id)))
+          for (const id of finished) next.add(id)
+          if (next.size === held.size && [...next].every((id) => held.has(id))) return held
+          return next
+        })
+        const titling = this.titlingThreadId()
+        if (titling !== null) {
+          const titled = result.threads.find((thread) => thread.id === titling)
+          if (titled === undefined || titled.title !== this.#titlingBaseTitle) this.endTitling()
+        }
       })
-      const titling = this.titlingThreadId()
-      if (titling !== null) {
-        const titled = result.threads.find((thread) => thread.id === titling)
-        if (titled === undefined || titled.title !== this.#titlingBaseTitle) this.endTitling()
-      }
       this.error.set(null)
       this.#logStartupReady()
     } catch (error) {
@@ -785,20 +797,27 @@ export class AppData {
   }
 
   navigate(surface: Surface): void {
-    this.surface.set(surface)
-    if (surface !== 'home' && this.activeThreadId() !== null) {
-      this.#dock.remember(this.activeThreadId())
-      this.#dock.restore(null)
-      this.#disposeSubagentSessions()
-      this.#disposeSession()
-      this.activeThreadId.set(null)
-      this.session.set(null)
-      this.#syncSubagentPanes(null)
-    }
+    if (surface === 'models') this.ensureModels()
     if (surface === 'review') this.#ensureReview()
     if (surface === 'automations') this.#ensureAutomations()
     if (surface === 'files') this.#ensureFiles()
     if (surface === 'usage') this.ensureUsage()
+    const threadId = this.activeThreadId()
+    const closesThread = surface !== 'home' && threadId !== null
+    if (closesThread) {
+      this.#dock.remember(threadId)
+      this.#disposeSubagentSessions()
+      this.#disposeSession()
+    }
+    batch(() => {
+      this.surface.set(surface)
+      if (closesThread) {
+        this.#dock.restore(null)
+        this.activeThreadId.set(null)
+        this.session.set(null)
+      }
+    })
+    if (closesThread) this.#syncSubagentPanes(null)
   }
 
   ensureUsage(): void {
@@ -898,7 +917,11 @@ export class AppData {
   }
 
   closeSkillsDock = (): void => {
-    this.skillsDockOpen.set(false)
+    this.#skillsDockOpen.set(false)
+  }
+
+  setSkillsDockOpen = (open: boolean): void => {
+    this.#skillsDockOpen.set(open)
   }
 
   toggleDockFullscreen = (): void => {
@@ -984,9 +1007,12 @@ export class AppData {
   }
 
   #applyWorkspace(workspaceId: string): void {
-    this.activeWorkspaceId.set(workspaceId)
-    this.review()?.setWorkspace(workspaceId)
-    this.files()?.setWorkspace(workspaceId)
+    batch(() => {
+      this.activeWorkspaceId.set(workspaceId)
+      this.review()?.setWorkspace(workspaceId)
+      this.pr()?.setWorkspace(workspaceId)
+      this.files()?.setWorkspace(workspaceId)
+    })
     void this.refreshPaletteToolkit()
     void this.refreshCommandCatalog()
   }
@@ -1089,7 +1115,7 @@ export class AppData {
         skills,
       )
       this.#draftStore.setAttachments(HOME_ATTACHMENT_KEY, [])
-      this.homeDraft.set('')
+      this.#draftStore.setHomeDraft('')
     } catch (error) {
       this.error.set(`提交失败：${errorMessageOf(error)}`)
       this.#restoreFailedHomeSend(prompt)
@@ -1111,8 +1137,8 @@ export class AppData {
 
   #restoreHomeDraft(text: string): void {
     if (text.trim() === '' || this.homeDraft().trim() !== '') return
-    this.homeDraft.set(text)
-    this.draftRevision.update((value) => value + 1)
+    this.#draftStore.setHomeDraft(text)
+    this.#draftStore.bumpRevision()
   }
 
   async #openDraftThread(): Promise<ThreadSession | null> {
@@ -1243,9 +1269,9 @@ export class AppData {
 
   #rejectCommand(message: string, text: string, place: 'draft' | 'thread'): void {
     this.notify(message, 'warning')
-    if (place === 'draft') this.homeDraft.set(text)
+    if (place === 'draft') this.#draftStore.setHomeDraft(text)
     else this.setDraft(text)
-    this.draftRevision.update((value) => value + 1)
+    this.#draftStore.bumpRevision()
   }
 
   #dispatchCommand(effect: CommandEffect, args: string, text: string, place: 'draft' | 'thread'): void {
@@ -1276,7 +1302,7 @@ export class AppData {
       return
     }
     await session.runCommand(text.trim())
-    this.homeDraft.set('')
+    this.#draftStore.setHomeDraft('')
   }
 
   #runNativeAction(action: NativeAction, args: string, place: 'draft' | 'thread'): void {
@@ -1298,7 +1324,7 @@ export class AppData {
         this.#runThreadAction((threadId) => void this.exportThread(threadId))
         return
       case 'share':
-        this.#runThreadAction((threadId) => this.pendingShareThreadId.set(threadId))
+        this.#runThreadAction((threadId) => this.requestShare(threadId))
         return
       case 'plan':
         this.#applyPlanArg(args, place)
@@ -1440,7 +1466,7 @@ export class AppData {
   ): void {
     this.#noticeSeq += 1
     const holdMs = extra?.holdMs ?? (tone === undefined ? undefined : NOTICE_HOLD_MS[tone])
-    this.notice.set({
+    this.#notice.set({
       id: this.#noticeSeq,
       text,
       ...(tone === undefined ? {} : { tone }),
@@ -1450,9 +1476,18 @@ export class AppData {
     announce(text)
   }
 
+  dismissNotice(noticeId: number): void {
+    if (this.#notice()?.id === noticeId) this.#notice.set(null)
+  }
+
   openSettingsPage = (pageId: string): void => {
+    this.#ensureSettingsPage(pageId)
     this.settingsPage.set(pageId)
     this.navigate('settings')
+  }
+
+  #ensureSettingsPage(pageId: string): void {
+    if (pageId === 'models.catalog') this.ensureModels()
     if (pageId === 'usage.overview') this.ensureUsage()
     if (pageId.startsWith('agent-settings.')) this.ensureAgentSettings()
     if (pageId === 'conversation.archived') this.ensureArchived()
@@ -1528,6 +1563,14 @@ export class AppData {
     })
   }
 
+  requestShare(threadId: string): void {
+    this.#pendingShareThreadId.set(threadId)
+  }
+
+  cancelShare(): void {
+    this.#pendingShareThreadId.set(null)
+  }
+
   async shareThread(threadId: string): Promise<void> {
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread === undefined) return
@@ -1591,7 +1634,7 @@ export class AppData {
     if (thread === undefined) return
     const prompt = await this.#firstUserPrompt(threadId)
     this.#automationRequestSeq += 1
-    this.automationRequest.set({
+    this.#automationRequest.set({
       id: this.#automationRequestSeq,
       draft: {
         title: thread.title === '' ? '未命名定时任务' : thread.title.slice(0, 80),
@@ -1612,8 +1655,12 @@ export class AppData {
 
   openAutomation(automationId: string): void {
     this.#automationRequestSeq += 1
-    this.automationRequest.set({ id: this.#automationRequestSeq, draft: null, automationId })
+    this.#automationRequest.set({ id: this.#automationRequestSeq, draft: null, automationId })
     this.navigate('automations')
+  }
+
+  consumeAutomationRequest(requestId: number): void {
+    if (this.#automationRequest()?.id === requestId) this.#automationRequest.set(null)
   }
 
   runAutomation(automationId: string): void {
@@ -1814,15 +1861,7 @@ export class AppData {
   #syncSubagentPanes(threadId: string | null): void {
     const tabs = this.subagentTabsOf(threadId)
     const paneIds = tabs.map((tab): SubagentPaneId => `subagent:${tab.agentId}`)
-    const wanted = new Set<string>(paneIds)
-    this.#dock.panes.update((held) => [
-      ...held.filter((id): id is Exclude<DockPaneId, SubagentPaneId> => !id.startsWith('subagent:')),
-      ...paneIds,
-    ])
-    if (this.#dock.panel().startsWith('subagent:') && !wanted.has(this.#dock.panel())) {
-      const rest = this.#dock.panes().filter((id) => !id.startsWith('subagent:'))
-      this.#dock.panel.set(rest[rest.length - 1] ?? 'files')
-    }
+    this.#dock.setSubagentPanes(paneIds)
     if (threadId !== null) {
       this.#dock.remember(threadId)
       for (const tab of tabs) this.#ensureSubagentSession(threadId, tab.agentId)
@@ -1838,15 +1877,17 @@ export class AppData {
     })
     this.#disposeSubagentSessions()
     this.#disposeSession()
-    this.#dock.restore(threadId)
-    this.activeThreadId.set(threadId)
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread !== undefined && this.activeWorkspaceId() !== thread.workspaceId) {
       this.#applyWorkspace(thread.workspaceId)
     }
     const session = new ThreadSession(this.core, threadId, logger, this.#draftStore.attachmentPreviewOf)
-    this.session.set(session)
-    this.turnChanges.set([])
+    batch(() => {
+      this.#dock.restore(threadId)
+      this.activeThreadId.set(threadId)
+      this.session.set(session)
+      this.turnChanges.set([])
+    })
     void this.refreshTurnChanges(threadId)
     this.#syncSubagentPanes(threadId)
     this.#dock.remember(threadId)
@@ -1855,16 +1896,19 @@ export class AppData {
   }
 
   async closeThread(): Promise<void> {
-    this.#dock.remember(this.activeThreadId())
-    this.#dock.restore(null)
+    const threadId = this.activeThreadId()
+    this.#dock.remember(threadId)
     this.#disposeSubagentSessions()
     this.#disposeSession()
     this.#turnChangesSeq += 1
-    this.turnChanges.set([])
-    this.activeThreadId.set(null)
-    this.session.set(null)
+    batch(() => {
+      this.#dock.restore(null)
+      this.turnChanges.set([])
+      this.activeThreadId.set(null)
+      this.session.set(null)
+      this.surface.set('home')
+    })
     this.#syncSubagentPanes(null)
-    this.surface.set('home')
   }
 
   draft = (): string => this.#draftStore.draft()
@@ -1886,7 +1930,7 @@ export class AppData {
     const threadId = this.activeThreadId()
     const key = threadId ?? HOME_ATTACHMENT_KEY
     const bumpDraft = (): void => {
-      this.draftRevision.update((value) => value + 1)
+      this.#draftStore.bumpRevision()
     }
     await deliverPickedElement(picked, {
       addReport: async (name, mime, bytes) => {
@@ -1895,7 +1939,7 @@ export class AppData {
       currentDraft: () => (threadId === null ? this.homeDraft() : this.draft()),
       setDraft: (text) => {
         if (threadId === null) {
-          this.homeDraft.set(text)
+          this.#draftStore.setHomeDraft(text)
           bumpDraft()
           return
         }
@@ -2018,7 +2062,7 @@ export class AppData {
       ]
     })
     if (incoming.length > 0) this.#draftStore.setAttachments(id, [...existing, ...incoming])
-    this.draftRevision.update((value) => value + 1)
+    this.#draftStore.bumpRevision()
     this.focusComposer()
   }
 

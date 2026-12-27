@@ -15,7 +15,6 @@ import {
   keymap,
   Notifications,
   openUrl,
-  setColorScheme,
   setFpsEnabled,
   signal,
   Text,
@@ -33,7 +32,7 @@ import { applicationMenuOf, keymapAction } from './keymap-actions'
 import { UpdateBanner } from './update-banner'
 import { UpdateController } from './update-controller'
 import { dockFor, dockFullscreenFor, dockOpenFor } from './views/dock'
-import { mainOf } from './views/pages'
+import { MainView } from './views/pages'
 
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
 const REPOSITORY_URL = 'https://github.com/xiaojianc916/poietica'
@@ -107,10 +106,7 @@ export function PoieticaApp() {
 
   effect(() => {
     const preferences = data.preferences()
-    if (preferences !== null) {
-      updates.scheduleAutoCheck(preferences.updates.autoCheck)
-      untracked(() => setColorScheme(preferences.theme))
-    }
+    if (preferences !== null) updates.scheduleAutoCheck(preferences.updates.autoCheck)
   })
 
   effect(() => {
@@ -198,6 +194,8 @@ export function PoieticaApp() {
     return off
   })
 
+  const main = <MainView data={data} browsers={browsers} pointer={pointer} />
+
   return (
     <Window
       id="main"
@@ -218,10 +216,56 @@ export function PoieticaApp() {
         }
       }}
     >
-      <ErrorBoundary fallback={(error) => <CrashScreen error={error} />}>
+      <ErrorBoundary fallback={(error) => crashScreen(error)}>
         <WindowShell
           sidebar={
-            data.surface() === 'settings' ? (
+            <If
+              when={data.surface() === 'settings'}
+              else={
+                <Sidebar
+                  workspaces={data.workspaces()}
+                  threads={data.threads().map((thread) => ({
+                    id: thread.id,
+                    title: thread.title,
+                    workspaceId: thread.workspaceId,
+                    archived: thread.archived,
+                    pinned: thread.pinned,
+                    updatedAt: thread.updatedAt,
+                    state: thread.state,
+                    pendingInteraction: thread.pendingInteraction,
+                    origin: thread.origin,
+                    doneUnread: data.doneUnread().has(thread.id),
+                  }))}
+                  activeThreadId={data.activeThreadId()}
+                  activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+                  surface={data.surface()}
+                  automationCount={() => data.automationEnabledCount()}
+                  onOpenThread={(threadId) => void data.openThread(threadId)}
+                  onNewThread={() => void data.closeThread()}
+                  onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
+                  onAddWorkspace={() => data.openAddWorkspace()}
+                  onCreateThreadIn={(workspaceId) => data.newThreadIn(workspaceId)}
+                  onRemoveWorkspace={(workspaceId) => {
+                    const workspace = data.workspaces().find((row) => row.id === workspaceId)
+                    if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
+                  }}
+                  onRename={(threadId, title) => void data.renameThread(threadId, title)}
+                  onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
+                  onArchive={(threadId) => void data.archiveThread(threadId)}
+                  onDelete={askDelete}
+                  docsUrl={DOCS_URL}
+                  repositoryUrl={REPOSITORY_URL}
+                  updatePhase={() => updates.phase()}
+                  onCheckUpdate={checkUpdate}
+                  onOpenDevtools={() => {
+                    if (!appInfo().development) return
+                    setFpsEnabled(!fpsEnabled())
+                  }}
+                  onOpenUrl={(url) => void openUrl(url)}
+                  onNavigate={(surface) => data.navigate(surface)}
+                />
+              }
+            >
               <SettingsNavigation
                 pages={SETTINGS_PAGES}
                 groups={SETTINGS_GROUPS}
@@ -229,52 +273,9 @@ export function PoieticaApp() {
                 onSelect={(pageId) => data.openSettingsPage(pageId)}
                 onBack={() => data.navigate('home')}
               />
-            ) : (
-              <Sidebar
-                workspaces={data.workspaces()}
-                threads={data.threads().map((thread) => ({
-                  id: thread.id,
-                  title: thread.title,
-                  workspaceId: thread.workspaceId,
-                  archived: thread.archived,
-                  pinned: thread.pinned,
-                  updatedAt: thread.updatedAt,
-                  state: thread.state,
-                  pendingInteraction: thread.pendingInteraction,
-                  origin: thread.origin,
-                  doneUnread: data.doneUnread().has(thread.id),
-                }))}
-                activeThreadId={data.activeThreadId()}
-                activeWorkspaceId={data.currentWorkspace()?.id ?? null}
-                surface={data.surface()}
-                automationCount={() => data.automationEnabledCount()}
-                onOpenThread={(threadId) => void data.openThread(threadId)}
-                onNewThread={() => void data.closeThread()}
-                onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}
-                onAddWorkspace={() => data.openAddWorkspace()}
-                onCreateThreadIn={(workspaceId) => data.newThreadIn(workspaceId)}
-                onRemoveWorkspace={(workspaceId) => {
-                  const workspace = data.workspaces().find((row) => row.id === workspaceId)
-                  if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
-                }}
-                onRename={(threadId, title) => void data.renameThread(threadId, title)}
-                onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
-                onArchive={(threadId) => void data.archiveThread(threadId)}
-                onDelete={askDelete}
-                docsUrl={DOCS_URL}
-                repositoryUrl={REPOSITORY_URL}
-                updatePhase={() => updates.phase()}
-                onCheckUpdate={checkUpdate}
-                onOpenDevtools={() => {
-                  if (!appInfo().development) return
-                  setFpsEnabled(!fpsEnabled())
-                }}
-                onOpenUrl={(url) => void openUrl(url)}
-                onNavigate={(surface) => data.navigate(surface)}
-              />
-            )
+            </If>
           }
-          main={mainOf(data, browsers, pointer)}
+          main={main}
           dock={dockFor(data, terminals, browsers, pointer)}
           onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
           onPointerLeave={() => pointer.set(null)}
@@ -315,15 +316,13 @@ export function PoieticaApp() {
                 ...(action.prefix === undefined ? {} : { prefix: action.prefix }),
                 label: action.label,
                 onClick: () => {
-                  if (data.notice()?.id === notice().id) data.notice.set(null)
+                  data.dismissNotice(notice().id)
                   action.run()
                 },
               }))
             }
             holdMs={() => notice().holdMs}
-            onDone={() => {
-              if (data.notice()?.id === notice().id) data.notice.set(null)
-            }}
+            onDone={() => data.dismissNotice(notice().id)}
           />
         )}
       </If>
@@ -333,10 +332,10 @@ export function PoieticaApp() {
         title="分享这条对话？"
         description="会把这条对话加密上传，生成一条链接并复制到剪贴板。拿到链接的人都能打开它。"
         confirmLabel="生成并复制链接"
-        onClose={() => data.pendingShareThreadId.set(null)}
+        onClose={() => data.cancelShare()}
         onConfirm={() => {
           const threadId = data.pendingShareThreadId()
-          data.pendingShareThreadId.set(null)
+          data.cancelShare()
           if (threadId !== null) void data.shareThread(threadId)
         }}
       />
@@ -385,8 +384,8 @@ export function PoieticaApp() {
   )
 }
 
-function CrashScreen(props: { readonly error: unknown }) {
-  const detail = props.error instanceof Error ? props.error.message : String(props.error)
+function crashScreen(error: unknown) {
+  const detail = error instanceof Error ? error.message : String(error)
   return (
     <View
       testID="crash-screen"
