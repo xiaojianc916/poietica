@@ -1,5 +1,5 @@
 {
-  "version": 104,
+  "version": 105,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -14230,7 +14230,7 @@
       "name": "review.applyTurnRewind",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "撤销这一轮的文件改动（只回退工作区，聊天历史不动）；有文件被外部改过时整轮拒绝 → rewind_unsafe",
+      "description": "撤销这一轮的文件改动（只回退工作区，对话记录不动）；有文件被外部改过时整轮拒绝 → rewind_unsafe",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -38022,7 +38022,7 @@
     },
     {
       "code": "conversation.thread_busy",
-      "message": "对话正在运行，请先停止"
+      "message": "对话正在运行，先停止再继续"
     },
     {
       "code": "conversation.thread_empty",
@@ -38054,7 +38054,7 @@
     },
     {
       "code": "extensions.skill_not_removable",
-      "message": "内置或项目技能不能删除"
+      "message": "内置或工作区技能不能删除"
     },
     {
       "code": "files.is_directory",

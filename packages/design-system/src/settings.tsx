@@ -156,14 +156,14 @@ export function ToggleRow(props: {
   readonly checked: boolean
   readonly divided?: boolean
   readonly testID?: string
-  readonly onChange: (checked: boolean) => void
+  readonly onChange: (event: { checked: boolean }) => void
 }) {
   return (
     <SettingsRow label={props.label} description={props.description} divided={props.divided}>
       <Switch
         testID={props.testID}
         size="sm"
-        value={props.checked}
+        checked={props.checked}
         accessibilityLabel={props.label}
         onChange={props.onChange}
       />
@@ -182,7 +182,7 @@ export function SettingsSelect(props: {
   readonly accessibilityLabel: string
   readonly testID?: string
   readonly style?: StyleProp<ViewStyle>
-  readonly onChange: (value: string) => void
+  readonly onChange: (event: { value: string }) => void
 }) {
   const label = () => props.options.find((option) => option.value === props.value)?.label ?? props.value
   return (
@@ -192,7 +192,7 @@ export function SettingsSelect(props: {
       items={props.options.map((option) => ({ value: option.value, title: option.label }))}
       value={props.value}
       onChange={(event) => {
-        if (event.value !== null) props.onChange(event.value)
+        if (event.value !== null) props.onChange({ value: event.value })
       }}
       popupClass="shadow-md dark:shadow-md-dark"
       popupStyle={{

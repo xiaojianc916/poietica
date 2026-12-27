@@ -145,7 +145,7 @@ export function McpPage(props: { readonly session: McpSession }) {
           <McpToolbar
             count={servers().length}
             query={query()}
-            onQuery={(value) => query.set(value)}
+            onQuery={({ value }) => query.set(value)}
             onImport={() => creating.set('json')}
             onRefresh={() => void session.load()}
             onNew={() => creating.set('form')}
@@ -204,7 +204,7 @@ export function McpPage(props: { readonly session: McpSession }) {
 function McpToolbar(props: {
   readonly count: number
   readonly query: string
-  readonly onQuery: (value: string) => void
+  readonly onQuery: (event: { value: string }) => void
   readonly onImport: () => void
   readonly onRefresh: () => void
   readonly onNew: () => void
@@ -304,7 +304,7 @@ function McpInstalled(props: {
                 }
                 busy={props.busy()}
                 removable={!BUILTIN_MANAGED.includes(server().name)}
-                onToggle={(enabled) => props.onToggle(server(), enabled)}
+                onToggle={({ checked }) => props.onToggle(server(), checked)}
                 onRemove={() => props.onRemove(server().name)}
               />
             )}
@@ -320,7 +320,7 @@ function ServerCard(props: {
   readonly live: boolean
   readonly busy: boolean
   readonly removable: boolean
-  readonly onToggle: (enabled: boolean) => void
+  readonly onToggle: (event: { checked: boolean }) => void
   readonly onRemove: () => void
 }) {
   const description = (): string => `个人 · ${props.server.enabled ? '已启用 · 连接状态由会话确认' : '已停用'}`
@@ -394,7 +394,7 @@ function ServerCard(props: {
         <Switch
           testID={`mcp-enabled-${props.server.name}`}
           size="sm"
-          value={props.server.enabled}
+          checked={props.server.enabled}
           disabled={props.busy}
           accessibilityLabel={`启用 ${props.server.name}`}
           onChange={props.onToggle}
@@ -551,7 +551,7 @@ function CreatePanel(props: {
             { value: 'form', label: '表单' },
             { value: 'json', label: 'JSON' },
           ]}
-          onChange={(value) => props.onTab(value as CreateTab)}
+          onChange={({ value }) => props.onTab(value as CreateTab)}
         />
       </View>
       {props.tab === 'form' ? (
@@ -617,7 +617,7 @@ function McpForm(props: {
           testID="mcp-form-name"
           value={name()}
           placeholder="my-mcp-server"
-          onChange={(value) => name.set(value)}
+          onChange={({ value }) => name.set(value)}
         />
       </Field>
       <Field label="类型">
@@ -626,7 +626,7 @@ function McpForm(props: {
           value={transport()}
           options={TRANSPORTS}
           accessibilityLabel="类型"
-          onChange={(value) => transport.set(value as 'stdio' | 'http' | 'sse')}
+          onChange={({ value }) => transport.set(value as 'stdio' | 'http' | 'sse')}
         />
       </Field>
       {transport() === 'stdio' ? (
@@ -636,7 +636,7 @@ function McpForm(props: {
               testID="mcp-form-command"
               value={command()}
               placeholder="npx"
-              onChange={(value) => command.set(value)}
+              onChange={({ value }) => command.set(value)}
             />
           </Field>
           <Field label="参数（JSON 字符串数组）">
@@ -644,7 +644,7 @@ function McpForm(props: {
               testID="mcp-form-args"
               value={args()}
               placeholder='["-y", "@modelcontextprotocol/server-memory"]'
-              onChange={(value) => args.set(value)}
+              onChange={({ value }) => args.set(value)}
             />
           </Field>
         </>
@@ -654,7 +654,7 @@ function McpForm(props: {
             testID="mcp-form-url"
             value={url()}
             placeholder="https://example.com/mcp"
-            onChange={(value) => url.set(value)}
+            onChange={({ value }) => url.set(value)}
           />
         </Field>
       )}
@@ -673,7 +673,7 @@ function McpForm(props: {
           testID="mcp-form-env"
           value={env()}
           placeholder={'{\n  "MY_API_KEY": "your-key"\n}'}
-          onChange={(value) => env.set(value)}
+          onChange={({ value }) => env.set(value)}
         />
       ) : null}
 
@@ -743,7 +743,7 @@ function McpJson(props: {
           value={text()}
           placeholder={'{\n  "my-mcp-server": {\n    "type": "stdio",\n    "command": "",\n    "args": []\n  }\n}'}
           style={{ minHeight: 220 }}
-          onChange={(value) => {
+          onChange={({ value }) => {
             text.set(value)
             selected.set(new Set())
             error.set(null)

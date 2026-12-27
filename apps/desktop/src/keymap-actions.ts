@@ -27,7 +27,7 @@ export function keymapAction(
         if (session === null || !session.running()) return
         void session.cancel().catch((error: unknown) => {
           logger.warn('keymap cancel failed', { error: errorMessageOf(error) })
-          data.notify('停止运行失败', 'error')
+          data.notify('没能停止运行，请重试', 'error')
         })
       }
     case 'conversation.focusComposer':
@@ -108,7 +108,7 @@ export function keymapAction(
     case 'browser.pickElement':
       return () => {
         if (!browserVisible(data)) return
-        if (!browsers.startPick()) data.notify('请先打开一个网页，再拾取元素')
+        if (!browsers.startPick()) data.notify('先打开一个网页，再拾取元素')
       }
     case 'workspaces.open':
       return () => void data.openWorkspaceFromDialog()
@@ -126,7 +126,7 @@ export function keymapAction(
       return () => {
         void data.core.request('storage.openDataFolder', {}).catch((error: unknown) => {
           logger.warn('keymap open data folder failed', { error: errorMessageOf(error) })
-          data.notify('打开数据文件夹失败', 'error')
+          data.notify('没能打开数据文件夹，请重试', 'error')
         })
       }
     default:

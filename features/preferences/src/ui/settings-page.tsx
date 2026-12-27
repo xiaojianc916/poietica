@@ -42,14 +42,14 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
             label="用修饰键发送"
             description={`开启后 Enter 换行，${keymap.label('mod+enter')} 发送；关闭时相反`}
             checked={general().sendWithModifier}
-            onChange={(sendWithModifier) => props.onUpdate({ general: { sendWithModifier } })}
+            onChange={({ checked: sendWithModifier }) => props.onUpdate({ general: { sendWithModifier } })}
           />
           <ToggleRow
             label="完成时通知"
             description="长任务结束时发一条系统通知；窗口在前台时只留屏幕上那一条"
             checked={general().notifyOnCompletion}
             divided
-            onChange={(notifyOnCompletion) => props.onUpdate({ general: { notifyOnCompletion } })}
+            onChange={({ checked: notifyOnCompletion }) => props.onUpdate({ general: { notifyOnCompletion } })}
           />
         </SettingsGroup>
 
@@ -58,7 +58,7 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
             label="删除前确认"
             description="删除对话前再确认一次"
             checked={general().confirmBeforeDelete}
-            onChange={(confirmBeforeDelete) => props.onUpdate({ general: { confirmBeforeDelete } })}
+            onChange={({ checked: confirmBeforeDelete }) => props.onUpdate({ general: { confirmBeforeDelete } })}
           />
         </SettingsGroup>
 
@@ -97,7 +97,7 @@ export function AppearanceSettingsPage(props: AppearanceSettingsProps) {
               value={props.preferences.theme}
               options={COLOR_MODES}
               accessibilityLabel="颜色模式"
-              onChange={(theme) => props.onUpdate({ theme: theme as Preferences['theme'] })}
+              onChange={({ value: theme }) => props.onUpdate({ theme: theme as Preferences['theme'] })}
             />
           </SettingsRow>
           <SettingsRow label="界面语言" description="界面文案使用的语言" divided>
@@ -105,7 +105,7 @@ export function AppearanceSettingsPage(props: AppearanceSettingsProps) {
               value={props.preferences.language}
               options={LANGUAGES}
               accessibilityLabel="界面语言"
-              onChange={(language) => props.onUpdate({ language: language as Preferences['language'] })}
+              onChange={({ value: language }) => props.onUpdate({ language: language as Preferences['language'] })}
             />
           </SettingsRow>
         </SettingsGroup>
@@ -116,7 +116,7 @@ export function AppearanceSettingsPage(props: AppearanceSettingsProps) {
               value={appearance().density}
               options={DENSITIES}
               accessibilityLabel="显示密度"
-              onChange={(density) =>
+              onChange={({ value: density }) =>
                 props.onUpdate({ appearance: { density: density as Preferences['appearance']['density'] } })
               }
             />
@@ -126,14 +126,14 @@ export function AppearanceSettingsPage(props: AppearanceSettingsProps) {
             description="关掉过渡与位移动画，只保留状态变化"
             checked={appearance().reduceMotion}
             divided
-            onChange={(reduceMotion) => props.onUpdate({ appearance: { reduceMotion } })}
+            onChange={({ checked: reduceMotion }) => props.onUpdate({ appearance: { reduceMotion } })}
           />
           <ToggleRow
             label="消息时间戳"
             description="在每条消息旁显示发生时间"
             checked={appearance().messageTimestamps}
             divided
-            onChange={(messageTimestamps) => props.onUpdate({ appearance: { messageTimestamps } })}
+            onChange={({ checked: messageTimestamps }) => props.onUpdate({ appearance: { messageTimestamps } })}
           />
         </SettingsGroup>
 
@@ -142,14 +142,14 @@ export function AppearanceSettingsPage(props: AppearanceSettingsProps) {
             label="自动巡演"
             description="欢迎页的吉祥物自动在各个场景之间巡演"
             checked={props.autoTour}
-            onChange={(value) => props.onUiState('mascot.autoTour', value)}
+            onChange={({ checked }) => props.onUiState('mascot.autoTour', checked)}
           />
           <ToggleRow
             label="跟随指针"
             description="吉祥物的目光与身体跟随鼠标指针"
             checked={props.followPointer}
             divided
-            onChange={(value) => props.onUiState('mascot.followPointer', value)}
+            onChange={({ checked }) => props.onUiState('mascot.followPointer', checked)}
           />
         </SettingsGroup>
       </SettingsPage>

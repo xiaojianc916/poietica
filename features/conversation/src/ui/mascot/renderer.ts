@@ -234,7 +234,7 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
   let planeG = 4
   let baseHue = 0
   let spawnAt: number[] = []
-  let spawnIdx = 0
+  let spawnCount = 0
   let wasFast = false
   let prevYaw = 0
   let prevNow = 0
@@ -251,7 +251,7 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
     }
     planeG = Math.round(rand(4, 6))
     baseHue = rand(0, 360)
-    spawnIdx = 0
+    spawnCount = 0
   }
 
   function orbitPoint(o: Orbit, lam: number): OrbitSample {
@@ -293,7 +293,7 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
   }
 
   function spawnTrail(lam0: number, dir: number): void {
-    const pl = planes[spawnIdx % planes.length]!
+    const pl = planes[spawnCount % planes.length]!
     const tierStep = 38 / Math.max(planeG - 1, 1)
     const rw = planeG <= 3 ? rand(8, 10.5) : planeG === 4 ? rand(6.6, 8.6) : rand(5.6, 7.4)
     createTrail({
@@ -302,19 +302,19 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
         lamVel: dir * rand(0.5, 1.1),
         tilt: pl.tilt + rand(-0.04, 0.04),
         roll: pl.roll + rand(-0.05, 0.05),
-        rad: 116 + spawnIdx * tierStep + rand(-1.5, 1.5),
+        rad: 116 + spawnCount * tierStep + rand(-1.5, 1.5),
         radVel: rand(0, 2.5),
         follow: rand(0.74, 0.94),
         carry: 0,
         arc: rand(2.2, 3.4),
       },
       r: rw,
-      hue: baseHue + (360 * spawnIdx) / Math.max(planeG, 1) + rand(-14, 14),
+      hue: baseHue + (360 * spawnCount) / Math.max(planeG, 1) + rand(-14, 14),
     })
-    spawnIdx++
+    spawnCount++
   }
 
-  function spawnOrbit(idx: number): void {
+  function spawnOrbit(index: number): void {
     createTrail({
       orbit: true,
       o: {
@@ -322,7 +322,7 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
         lamVel: (Math.random() < 0.5 ? -1 : 1) * rand(1.7, 2.3),
         tilt: rand(0.1, 0.22),
         roll: rand(-0.12, 0.12),
-        rad: 124 + idx * 16,
+        rad: 124 + index * 16,
         radVel: 0,
         follow: 0.8,
         carry: 0,
@@ -349,8 +349,8 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
       nx.push(-dy * d)
       ny.push(dx * d)
     }
-    function cap(idx: number): string {
-      const hw = Math.max(Math.hypot(nx[idx]!, ny[idx]!), 0.2)
+    function cap(index: number): string {
+      const hw = Math.max(Math.hypot(nx[index]!, ny[index]!), 0.2)
       return `A${r2(hw)} ${r2(hw)} 0 0 0 `
     }
     function seg(a: number, b: number): string {

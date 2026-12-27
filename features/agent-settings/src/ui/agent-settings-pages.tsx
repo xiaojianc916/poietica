@@ -116,9 +116,9 @@ export function CapabilitiesPage(props: CapabilitiesPageProps) {
                   <Switch
                     testID={`capability-${name()}`}
                     size="sm"
-                    value={caps()?.[name()] ?? false}
+                    checked={caps()?.[name()] ?? false}
                     accessibilityLabel={RISK[name()].label}
-                    onChange={(enabled) => void session.setCapability(name(), enabled)}
+                    onChange={({ checked }) => void session.setCapability(name(), checked)}
                   />
                 </SettingsRow>
               )}
@@ -167,10 +167,10 @@ function SettingControl(props: {
         <Switch
           testID={`agent-setting-${props.entry.path}`}
           size="sm"
-          value={props.entry.value === true}
+          checked={props.entry.value === true}
           disabled={props.saving}
           accessibilityLabel={props.entry.label}
-          onChange={(next) => props.onChange(next)}
+          onChange={({ checked }) => props.onChange(checked)}
         />
       )
     case 'number':
@@ -200,7 +200,7 @@ function ChoiceControl(props: {
       value={current()}
       options={options()}
       accessibilityLabel={props.entry.label}
-      onChange={(next) => props.onChange(props.entry.type === 'number' ? Number(next) : next)}
+      onChange={({ value }) => props.onChange(props.entry.type === 'number' ? Number(value) : value)}
     />
   )
 }
@@ -225,7 +225,7 @@ function NumberControl(props: {
         accessibilityLabel={props.entry.label}
         value={draft()}
         disabled={props.saving}
-        onChange={(value) => draft.set(value)}
+        onChange={({ value }) => draft.set(value)}
         onSubmit={commit}
       />
     </View>
@@ -265,7 +265,7 @@ function PlainTextControl(props: {
         value={draft()}
         disabled={props.saving}
         placeholder={textOf(props.entry.value) || '未设置'}
-        onChange={(value) => draft.set(value)}
+        onChange={({ value }) => draft.set(value)}
         onSubmit={commit}
       />
     </View>
@@ -288,7 +288,7 @@ function SecretControl(props: {
         disabled={props.saving}
         masked
         placeholder={props.entry.hasValue ? '已配置' : '未配置'}
-        onChange={(value) => draft.set(value)}
+        onChange={({ value }) => draft.set(value)}
         onSubmit={() => {
           if (draft() === '') return
           props.onChange(draft())

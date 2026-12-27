@@ -45,8 +45,28 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 6. 放在输入卡等 `overflow: hidden` 容器内的弹层使用 `Popover` / `Menu` / `Overlay` 等 nsh 浮层原语，不使用绝对定位放在容器内部。
 7. 命令与操作使用 `Button` / `IconButton` / `Pressable` 承载焦点、键盘、禁用与无障碍，图标按钮必须有 `accessibilityLabel`；图标使用 `Icon` 组件，不使用文字字符或 emoji。设计系统原语提供 `focus-visible` 焦点环（`Button`、`IconButton`、`Pressable`、`Toggle`、`Tabs`、`Checkbox`、`Switch`、`Slider`），非控件的可聚焦视图（如分栏手柄）显式设置 `focusVisibleStyle`。
 8. 动效使用 nsh 原生工具：状态变化用 `transition-*` 类或状态样式，展开收起用 `Collapsible` 的 `reveal`，布局变化用 `LayoutAnimation`，循环或逐帧动效用 `Animated` / `createMotion`，加载旋转用 `animate-spin motion-reduce:animate-none`，并遵守 `reduceMotion()` / `motion-reduce:`。
-9. 界面文案、图标与几何以迁移前的原版实现及已确认截图为基准；视觉与文案改动需用户确认。中文日期与相对时间自行格式化，避免 `Intl.RelativeTimeFormat` / `toLocaleString` 跟随应用语言输出英文。
+9. 界面图标与几何以迁移前的原版实现及已确认截图为基准；视觉改动需用户确认。界面文案按 `## 界面语言` 的术语与规则书写。中文日期与相对时间自行格式化，避免 `Intl.RelativeTimeFormat` / `toLocaleString` 跟随应用语言输出英文。
 10. 界面状态由 `AppData` 与功能 session 持有；组件不直接拼接 RPC 方法名。客户端界面测试放在 `apps/desktop/*.test.tsx`，由 `bun run nsh:test` 运行。
+
+## 界面语言
+
+界面文案遵循 nsh 设计指南的 Interface language：一个对象一个词，短标签不带句末句号，确认弹窗只写新的信息，错误说明发生了什么与下一步。
+
+| 概念             | 界面用词                             | 不用的说法       |
+| ---------------- | ------------------------------------ | ---------------- |
+| 对话             | 对话                                 | 聊天             |
+| 工作区           | 工作区                               | 项目             |
+| 定时任务         | 定时任务（对象）、自动化（导航入口） | 任务、自动化任务 |
+| 代码审查         | 代码审查（入口）、审查（右坞与动作） | 评审             |
+| 技能、MCP 服务器 | 技能、MCP 服务器                     | —                |
+| 归档             | 已归档                               | 存档             |
+
+- 目标与对象用名词（`工作区`、`设置`、`用量`），命令用动词（`删除`、`重命名`、`导出`），状态用形容词或短语（`运行中`、`已归档`、`等待审批`）。
+- 「会话」只指引擎 Session（Session ID、会话文件、运行中的会话），不指界面上的一条对话。
+- 按钮、菜单项、标签、占位符与空状态不带句末句号；说明、警告与错误的完整句子使用全角标点并带句号。
+- 省略号统一为 `…`；占位符不带省略号；会打开浮层或还需要输入的命令带 `…`。
+- 确认弹窗的标题写决定（`删除这条对话？`），正文只写新的范围、后果或恢复方式，动作是 `取消` 与结果动词（`删除`）。
+- 错误说明发生了什么，必要时给出下一步；结果已经显示在界面上时不追加“成功”提示。
 
 ## 动效清单
 

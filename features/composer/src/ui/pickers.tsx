@@ -39,7 +39,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
       popupStyle={{ minWidth: 216 }}
       trigger={
         <Pressable
-          accessibilityLabel="切换项目"
+          accessibilityLabel="切换工作区"
           hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
             height: token('cp-control'),
@@ -62,7 +62,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
               color: active() === undefined ? token('cp-ink-subtle') : token('foreground'),
             }}
           >
-            {active()?.name ?? '选择项目'}
+            {active()?.name ?? '选择工作区'}
           </Text>
         </Pressable>
       }
@@ -116,10 +116,10 @@ function WorkspaceBody(props: {
         <TextField
           variant="bare"
           testID="composer-workspace-search"
-          accessibilityLabel="搜索项目"
-          placeholder="搜索项目…"
+          accessibilityLabel="搜索工作区"
+          placeholder="搜索工作区"
           value={props.query()}
-          onChange={(value) => props.query.set(value)}
+          onChange={({ value }) => props.query.set(value)}
           style={{
             flex: 1,
             minWidth: 0,
@@ -162,14 +162,14 @@ function WorkspaceBody(props: {
             color: token('cp-ink-subtle'),
           }}
         >
-          {props.choices.length === 0 ? '还没有项目。' : '没有匹配的项目。'}
+          {props.choices.length === 0 ? '还没有工作区' : '没有匹配的工作区'}
         </Text>
       ) : null}
 
       <AppMenuSeparator />
       <AppMenuItem testID="workspace-option-add" onSelect={() => props.onBrowse()}>
         <Icon name="Plus" color={token('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>新建项目</Text>
+        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>新建工作区</Text>
       </AppMenuItem>
     </>
   )
@@ -287,9 +287,9 @@ function BranchBody(props: {
           variant="bare"
           testID="composer-branch-search"
           accessibilityLabel="搜索或新建分支"
-          placeholder="搜索或新建分支…"
+          placeholder="搜索或新建分支"
           value={props.query()}
-          onChange={(value) => props.query.set(value)}
+          onChange={({ value }) => props.query.set(value)}
           style={{
             flex: 1,
             minWidth: 0,

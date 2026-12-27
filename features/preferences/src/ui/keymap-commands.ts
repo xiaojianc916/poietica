@@ -10,7 +10,7 @@ export const KEYMAP_COMMANDS: readonly KeymapCommand[] = [
   { id: 'conversation.deleteThread', title: '删除对话', category: '对话', defaultKey: null },
   { id: 'preferences.open', title: '打开设置', category: '设置', defaultKey: 'Ctrl+,' },
   { id: 'workspaces.open', title: '打开文件夹…', category: '工作区', defaultKey: 'Ctrl+O' },
-  { id: 'workspaces.isolate', title: '为当前项目创建隔离副本', category: '工作区', defaultKey: null },
+  { id: 'workspaces.isolate', title: '为当前工作区创建隔离副本', category: '工作区', defaultKey: null },
   { id: 'workspaces.deliver', title: '交付隔离副本到主仓库', category: '工作区', defaultKey: null },
   { id: 'workspaces.discard', title: '丢弃隔离副本', category: '工作区', defaultKey: null },
   { id: 'review.openChanges', title: '打开改动面板', category: 'Git', defaultKey: 'Ctrl+Shift+G' },

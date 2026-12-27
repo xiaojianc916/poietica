@@ -224,7 +224,7 @@ function RangeTweak(props: {
         step={props.control.step}
         value={Number(props.value())}
         accessibilityLabel={props.label}
-        onChange={props.onChange}
+        onChange={({ value }) => props.onChange(value)}
       />
       <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
         {String(props.value())}
@@ -257,7 +257,7 @@ function ColorTweak(props: {
           color: token('foreground'),
           backgroundColor: token('cp-timeline-output-surface'),
         }}
-        onChange={props.onChange}
+        onChange={({ value }) => props.onChange(value)}
       />
       <View
         style={{
@@ -332,9 +332,9 @@ function TweakField(props: {
       <If when={props.control.type === 'toggle'}>
         <SettingSwitch
           size="sm"
-          value={props.value() === true}
+          checked={props.value() === true}
           accessibilityLabel={label()}
-          onChange={(next) => props.onChange(next)}
+          onChange={({ checked }) => props.onChange(checked)}
         />
       </If>
       <If when={props.control.type === 'select'}>
@@ -548,7 +548,7 @@ function FrameTools(props: {
         />
       </If>
       <ShellIconButton testID="intelligent-ui-copy" label="复制为图片" icon="Image" onPress={props.onCopy} />
-      <ShellIconButton testID="intelligent-ui-export" label="导出 HTML" icon="Download" onPress={props.onExport} />
+      <ShellIconButton testID="intelligent-ui-export" label="导出 HTML…" icon="Download" onPress={props.onExport} />
       <If when={props.onExpand !== undefined}>
         <ShellIconButton
           testID="intelligent-ui-expand"

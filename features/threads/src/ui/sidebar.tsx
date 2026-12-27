@@ -406,7 +406,7 @@ export function Sidebar(props: SidebarProps) {
                 testID="thread-rename"
                 value={renameText()}
                 autoFocus
-                onChange={(value) => renameText.set(value)}
+                onChange={({ value }) => renameText.set(value)}
                 onSubmit={() => {
                   const title = renameText().trim()
                   if (title === '') return
@@ -784,7 +784,7 @@ function HeaderTitle(props: { readonly searching: () => boolean }) {
         transitionTimingFunction: EASE_STANDARD,
       }}
     >
-      <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('foreground') }}>项目</Text>
+      <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('foreground') }}>工作区</Text>
     </View>
   )
 }
@@ -819,7 +819,7 @@ function SearchBar(props: {
     >
       <HeaderButton
         icon="Search"
-        label="搜索会话"
+        label="搜索对话"
         active={false}
         expanded={props.searching()}
         hoverable={!props.searching()}
@@ -842,8 +842,8 @@ function SearchBar(props: {
           testID="threads-search"
           inputRef={props.inputRef}
           value={props.query()}
-          placeholder="搜索会话名称"
-          onChange={props.onQueryChange}
+          placeholder="搜索对话名称"
+          onChange={({ value }) => props.onQueryChange(value)}
           onSubmit={props.onClose}
           onKeyPress={(event) => {
             if (event.key === 'Escape') props.onClose()
@@ -995,7 +995,7 @@ function ViewOptionsButton(props: {
       >
         <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>单列表</Text>
       </AppMenuItem>
-      <MenuLabel text="筛选会话" />
+      <MenuLabel text="筛选对话" />
       <AppMenuItem
         role="menuitemradio"
         checked={props.archivedFilter() === 'hide'}
@@ -1120,7 +1120,7 @@ function WorkspaceHeader(props: {
           trigger={
             <Pressable
               testID={`workspace-more-${props.workspace().id}`}
-              accessibilityLabel={`项目操作：${props.workspace().name}`}
+              accessibilityLabel={`工作区操作：${props.workspace().name}`}
               hoverStyle={{ backgroundColor: token('cp-hover') }}
               style={{
                 width: ROW_ACTION,
@@ -1139,7 +1139,7 @@ function WorkspaceHeader(props: {
         >
           <AppMenuItem testID={`workspace-remove-${props.workspace().id}`} onSelect={() => props.onRemove?.()}>
             <Icon name="Trash2" color={token('destructive')} size={14} />
-            <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>删除项目</Text>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>删除工作区</Text>
           </AppMenuItem>
         </AppMenu>
       </If>

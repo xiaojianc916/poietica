@@ -1,4 +1,4 @@
-import { Hint, Icon, Pressable } from '@poietica/design-system'
+import { Icon, Pressable, Tooltip } from '@poietica/design-system'
 import { computed, Image, type JSX, Scroll, signal, Text, token, View } from 'nsh'
 import type { OpenLightbox } from './lightbox-model'
 import {
@@ -191,7 +191,9 @@ export function QueueBar(props: QueueBarProps) {
                       }}
                     >
                       <View
-                        tooltip={<Hint text={many() ? `${row().tier} · 第 ${String(row().ordinal)} 条` : row().tier} />}
+                        tooltip={
+                          <Tooltip text={many() ? `${row().tier} · 第 ${String(row().ordinal)} 条` : row().tier} />
+                        }
                         style={{
                           width: 16,
                           height: 16,
@@ -224,7 +226,7 @@ export function QueueBar(props: QueueBarProps) {
 
                       <View
                         style={{ flex: 1, minWidth: 0 }}
-                        tooltip={row().caption === null ? <Hint text={row().text} /> : undefined}
+                        tooltip={row().caption === null ? <Tooltip text={row().text} /> : undefined}
                       >
                         <Text
                           style={{
@@ -267,7 +269,7 @@ function QueueActions(props: {
         accessibilityLabel={STEER_LABEL}
         accessibilityState={{ pressed: active(), disabled: props.pending() }}
         disabled={props.pending()}
-        tooltip={<Hint text={STEER_LABEL} />}
+        tooltip={<Tooltip text={STEER_LABEL} />}
         hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
         disabledStyle={{ opacity: 0.45 }}
         onPress={() => props.onPick('steer')}
@@ -282,7 +284,7 @@ function QueueActions(props: {
         accessibilityLabel={WITHDRAW_LABEL}
         accessibilityState={{ disabled: props.pending() }}
         disabled={props.pending()}
-        tooltip={<Hint text={WITHDRAW_LABEL} />}
+        tooltip={<Tooltip text={WITHDRAW_LABEL} />}
         hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
         disabledStyle={{ opacity: 0.45 }}
         onPress={props.onWithdraw}
@@ -308,7 +310,7 @@ function QueueThumbnail(props: {
   return (
     <Pressable
       accessibilityLabel={label()}
-      tooltip={<Hint text={label()} />}
+      tooltip={<Tooltip text={label()} />}
       onPress={props.onOpen}
       style={{
         position: 'relative',
@@ -365,7 +367,7 @@ function QueueFileFlag(props: { readonly files: () => readonly string[] }): JSX.
   const more = (): number => props.files().length - 1
   return (
     <View
-      tooltip={<Hint text={props.files().join('\n')} />}
+      tooltip={<Tooltip text={props.files().join('\n')} />}
       style={{
         maxWidth: '40%',
         height: token('cp-queue-thumb'),

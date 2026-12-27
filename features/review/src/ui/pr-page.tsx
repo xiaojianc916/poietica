@@ -679,7 +679,7 @@ function SidebarHead(props: {
             testID="pr-search"
             value={props.query()}
             placeholder="搜索或粘贴 PR 链接"
-            onChange={props.onQuery}
+            onChange={({ value }) => props.onQuery(value)}
             onKeyPress={(event) => {
               if (event.key === 'Escape' && props.query() !== '') props.onQuery('')
             }}
@@ -917,7 +917,7 @@ function PullBody(props: {
                 value={props.draft}
                 placeholder={props.tab === 'timeline' ? '留下评论' : '写评论…'}
                 style={{ minHeight: 38 }}
-                onChange={props.onDraft}
+                onChange={({ value }) => props.onDraft(value)}
               />
             </View>
             <Pressable
@@ -1197,7 +1197,7 @@ function IssueBody(props: {
                 value={props.draft()}
                 placeholder="留下评论"
                 style={{ minHeight: 38 }}
-                onChange={props.onDraft}
+                onChange={({ value }) => props.onDraft(value)}
               />
             </View>
             <Pressable
@@ -1251,7 +1251,7 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
       </View>
       {props.pull.mergeStatus === 'conflicting' ? (
         <Text style={{ fontSize: 13, lineHeight: 18.85, color: token('muted-foreground') }}>
-          {`请先解决与 ${props.pull.baseBranch} 的冲突，之后才能合并。`}
+          {`先解决与 ${props.pull.baseBranch} 的冲突，之后才能合并。`}
         </Text>
       ) : null}
     </View>
@@ -1373,7 +1373,7 @@ function MergeButton(props: {
         <>
           <AppMenuItem disabled>
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-              {`请先解决与 ${props.pull?.baseBranch ?? '基线分支'} 的冲突`}
+              {`先解决与 ${props.pull?.baseBranch ?? '基线分支'} 的冲突`}
             </Text>
           </AppMenuItem>
           <AppMenuSeparator />

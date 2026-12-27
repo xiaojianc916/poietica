@@ -72,7 +72,7 @@ export function HelpMenu(props: HelpMenuProps) {
       >
         <Icon name="BookOpen" color={token('muted-foreground')} />
         <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
-          项目文档
+          文档
         </Text>
       </AppMenuItem>
 

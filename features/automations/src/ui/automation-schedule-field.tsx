@@ -431,7 +431,7 @@ function IntervalRow(props: {
         variant="bare"
         accessibilityLabel="间隔"
         value={String(props.rule().interval)}
-        onChange={(value) => {
+        onChange={({ value }) => {
           const next = Number(value)
           if (Number.isInteger(next) && next >= 1 && next <= 200) {
             props.onChange({ ...props.rule(), interval: next, anchorAt: Date.now() })
@@ -740,7 +740,7 @@ export function AutomationScheduleField(props: AutomationScheduleFieldProps) {
                   accessibilityLabel="crontab 表达式"
                   placeholder="0 9 * * *"
                   value={cron() ?? ''}
-                  onChange={(value) => props.onChange({ cron: value, at: null, rule: null })}
+                  onChange={({ value }) => props.onChange({ cron: value, at: null, rule: null })}
                   style={{
                     height: 28,
                     minWidth: 176,

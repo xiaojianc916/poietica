@@ -21,7 +21,7 @@ export interface TextFieldProps {
   focusStyle?: InputProps['focusStyle']
   testID?: string
   accessibilityLabel?: string
-  onChange?: (value: string) => void
+  onChange?: (event: { value: string }) => void
   onSubmit?: () => void
   onFocus?: () => void
   onBlur?: () => void
@@ -140,15 +140,15 @@ export function TextField(props: TextFieldProps) {
     input = ref
     if (ref !== null) props.inputRef?.(ref)
   }
-  const handleChange = (value: string): void => {
+  const changeText = (value: string): void => {
     text = value
-    props.onChange?.(value)
+    props.onChange?.({ value })
   }
-  const handleSelectionChange = (event: { readonly start: number; readonly end: number }): void => {
+  const trackSelection = (event: { readonly start: number; readonly end: number }): void => {
     selectionStart = event.start
     selectionEnd = event.end
   }
-  const handleContextMenu = (event: ContextMenuEvent): void => {
+  const openFieldMenu = (event: ContextMenuEvent): void => {
     const ref = input
     if (ref === null) return
     const items = fieldContextMenuItems({
@@ -192,9 +192,9 @@ export function TextField(props: TextFieldProps) {
           submitBehavior={props.submitBehavior}
           testID={props.testID}
           accessibilityLabel={props.accessibilityLabel}
-          onChange={(event) => handleChange(event.value)}
-          onSelectionChange={handleSelectionChange}
-          onContextMenu={handleContextMenu}
+          onChange={(event) => changeText(event.value)}
+          onSelectionChange={trackSelection}
+          onContextMenu={openFieldMenu}
           onSubmit={() => props.onSubmit?.()}
           onFocus={props.onFocus}
           onBlur={props.onBlur}
@@ -239,9 +239,9 @@ export function TextField(props: TextFieldProps) {
       submitBehavior={props.submitBehavior}
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
-      onChange={(event) => handleChange(event.value)}
-      onSelectionChange={handleSelectionChange}
-      onContextMenu={handleContextMenu}
+      onChange={(event) => changeText(event.value)}
+      onSelectionChange={trackSelection}
+      onContextMenu={openFieldMenu}
       onSubmit={() => props.onSubmit?.()}
       onFocus={props.onFocus}
       onBlur={props.onBlur}

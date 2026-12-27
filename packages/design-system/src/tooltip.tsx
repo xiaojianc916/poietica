@@ -1,7 +1,7 @@
 import { Text, token } from 'nsh'
 import { Tooltip as BaseTooltip } from 'nsh/base'
 
-export function Hint(props: { text: string; delay?: number }) {
+export function Tooltip(props: { text: string; delay?: number }) {
   return (
     <BaseTooltip
       delay={props.delay ?? 450}

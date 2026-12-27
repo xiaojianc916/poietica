@@ -349,10 +349,10 @@ function AuxiliaryComposer(props: {
         <TextField
           variant="bare"
           testID="auxiliary-input"
-          accessibilityLabel="侧边提问"
+          accessibilityLabel="向辅助对话提问"
           value={props.draft()}
-          placeholder={topic() === undefined ? '问问侧边聊天...' : '接着问...'}
-          onChange={(value) => props.draft.set(value)}
+          placeholder={topic() === undefined ? '向辅助对话提问' : '接着问'}
+          onChange={({ value }) => props.draft.set(value)}
           onSubmit={props.onSubmit}
           style={{
             flex: 1,

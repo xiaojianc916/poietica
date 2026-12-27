@@ -90,7 +90,7 @@ function validateTransport(body: InputBodyData): McpValidation<McpEntry> | null 
   try {
     url = new URL(body.url)
   } catch {
-    return mcpInvalid('请输入完整的 HTTP 或 HTTPS 地址。', 'url')
+    return mcpInvalid('地址需要以 http:// 或 https:// 开头。', 'url')
   }
   if (!['http:', 'https:'].includes(url.protocol) || url.username !== '' || url.password !== '') {
     return mcpInvalid('仅支持 HTTP/HTTPS；凭据请使用环境变量引用或请求头，不要放进 URL。', 'url')

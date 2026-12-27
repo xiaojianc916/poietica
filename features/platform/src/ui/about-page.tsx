@@ -30,7 +30,7 @@ export interface AboutPageProps {
   readonly dataRoot: string
   readonly updates?: {
     readonly autoCheck: () => boolean
-    readonly onAutoCheckChange: (checked: boolean) => void
+    readonly onAutoCheckChange: (event: { checked: boolean }) => void
   }
 }
 

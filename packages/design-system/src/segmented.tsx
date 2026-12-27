@@ -13,7 +13,7 @@ export interface SegmentedProps<T extends string> {
   readonly testID?: string
   readonly accessibilityLabel?: string
   readonly tone?: 'default' | 'raised'
-  readonly onChange?: (value: T) => void
+  readonly onChange?: (event: { value: T }) => void
 }
 
 export function Segmented<T extends string>(props: SegmentedProps<T>) {
@@ -21,7 +21,7 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
   const current = (): T => props.value ?? held()
   const choose = (value: T) => {
     if (props.value === undefined) held.set(value)
-    props.onChange?.(value)
+    props.onChange?.({ value })
   }
 
   return (

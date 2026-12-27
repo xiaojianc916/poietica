@@ -273,7 +273,7 @@ function ImagePreview(props: { readonly path: () => string; readonly src: () => 
           </If>
         }
       >
-        <PanelPlaceholder title="图片加载失败" description="文件可能已被删除或格式不受支持。" />
+        <PanelPlaceholder title="图片没能加载" description="文件可能已被删除，或格式不受支持。" />
       </If>
     </View>
   )
@@ -427,7 +427,7 @@ function HtmlPreview(props: { readonly text: () => string }) {
   })
   return (
     <View testID="files-html-preview" style={{ flex: 1, minHeight: 0 }}>
-      <If when={failed() === null} else={<PanelPlaceholder title="HTML 预览失败" description={failed() ?? ''} />}>
+      <If when={failed() === null} else={<PanelPlaceholder title="HTML 没能预览" description={failed() ?? ''} />}>
         <WebView
           testID="files-html-webview"
           html={props.text()}

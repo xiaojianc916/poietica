@@ -330,7 +330,7 @@ export function PoieticaApp() {
         testID="share-thread-dialog"
         open={data.pendingShareThreadId() !== null}
         title="分享这条对话？"
-        description="会把这条对话加密上传，生成一条链接并复制到剪贴板。拿到链接的人都能打开它。"
+        description="会加密上传这条对话，生成链接并复制到剪贴板；拿到链接的人都能打开。"
         confirmLabel="生成并复制链接"
         onClose={() => data.cancelShare()}
         onConfirm={() => {
@@ -342,8 +342,8 @@ export function PoieticaApp() {
       <ConfirmDialog
         testID="restart-update-dialog"
         open={pendingRestart()}
-        title="重启并安装"
-        description="有对话正在运行，重启将中断它们。"
+        title="重启并安装？"
+        description="有对话正在运行，重启会中断它们。"
         confirmLabel="重启并安装"
         destructive
         onClose={() => pendingRestart.set(false)}
@@ -356,7 +356,7 @@ export function PoieticaApp() {
         testID="delete-thread-dialog"
         open={pendingDelete() !== null}
         title="删除这条对话？"
-        description={`「${data.threads().find((thread) => thread.id === pendingDelete())?.title ?? ''}」删除后不能恢复。`}
+        description={`「${data.threads().find((thread) => thread.id === pendingDelete())?.title ?? ''}」的对话记录会被删除，不能恢复。`}
         confirmLabel="删除"
         destructive
         onClose={() => pendingDelete.set(null)}
@@ -369,9 +369,9 @@ export function PoieticaApp() {
       <ConfirmDialog
         testID="delete-workspace-dialog"
         open={pendingWorkspaceDelete() !== null}
-        title="删除项目？"
-        description={`「${pendingWorkspaceDelete()?.name ?? ''}」会从侧栏移除，其中的对话会一起删除。磁盘上的文件夹不会被删除。`}
-        confirmLabel="删除项目"
+        title="删除工作区？"
+        description={`「${pendingWorkspaceDelete()?.name ?? ''}」会从侧栏移除，其中的对话一并删除；磁盘上的文件夹保留。`}
+        confirmLabel="删除工作区"
         destructive
         onClose={() => pendingWorkspaceDelete.set(null)}
         onConfirm={() => {

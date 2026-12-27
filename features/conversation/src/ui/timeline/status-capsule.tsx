@@ -1,4 +1,4 @@
-import { Hint, hairline, Pressable } from '@poietica/design-system'
+import { hairline, Pressable, Tooltip } from '@poietica/design-system'
 import { effect, type JSX, reduceMotion, Scroll, signal, Text, token, View, windowSize } from 'nsh'
 import { Popover } from 'nsh/base'
 
@@ -361,7 +361,7 @@ export function StatusCapsule(props: StatusCapsuleProps) {
   const accessibilityLabel = (): string | undefined => accessibilityLabelOf(hiddenLabel(), hint(), props.label?.())
   const tooltip = (): JSX.Element | undefined => {
     const value = hint()
-    return value === undefined ? undefined : <Hint text={value} />
+    return value === undefined ? undefined : <Tooltip text={value} />
   }
   const measureNode = (): JSX.Element => (props.measure !== undefined ? props.measure() : (props.label?.() ?? ''))
   const iconSlotStyle = () => ({

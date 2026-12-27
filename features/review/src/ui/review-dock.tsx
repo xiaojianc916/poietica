@@ -7,7 +7,6 @@ import {
   Checkbox,
   FileTree,
   FileTypeMark,
-  Hint,
   hairline,
   Icon,
   IconButton,
@@ -18,6 +17,7 @@ import {
   scrollbarTheme,
   TextField,
   Toolbar,
+  Tooltip,
 } from '@poietica/design-system'
 import {
   Clipboard,
@@ -254,7 +254,7 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                           尚无文件变更
                         </Text>
                         <Text style={{ fontSize: 12, lineHeight: 16, opacity: 0.5, color: token('foreground') }}>
-                          项目变更将显示在此处
+                          工作区变更将显示在此处
                         </Text>
                       </View>
                     }
@@ -333,8 +333,8 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
                             testID="review-tree-filter"
                             variant="bare"
                             value={query()}
-                            placeholder="筛选文件…"
-                            onChange={(value) => query.set(value)}
+                            placeholder="筛选文件"
+                            onChange={({ value }) => query.set(value)}
                             onKeyPress={(event) => {
                               if (event.key === 'Escape' && query() !== '') query.set('')
                             }}
@@ -671,9 +671,9 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
           variant="bare"
           autoFocus={menuOpen()}
           value={draft()}
-          placeholder="提交信息（留空将自动生成）…"
+          placeholder="提交信息（留空将自动生成）"
           multiline
-          onChange={(value: string) => draft.set(value)}
+          onChange={({ value }) => draft.set(value)}
           style={{
             width: '100%',
             minHeight: 80,
@@ -782,7 +782,7 @@ function IconAction(props: {
       disabled={props.disabled}
       variant="ghost"
       size="icon"
-      tooltip={<Hint text={props.label} />}
+      tooltip={<Tooltip text={props.label} />}
       accessibilityState={{ pressed: props.active === true }}
       class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 aria-pressed:bg-dock-hover aria-pressed:opacity-100 corner-squircle"
       hoverStyle={{ backgroundColor: token('dock-hover') }}

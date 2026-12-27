@@ -155,11 +155,11 @@ export function Composer(props: ComposerProps) {
   }
 
   const plugin = new RichEditorPlugin('composer-keys').captureKeys(['Enter', 'Mod-Enter'], (key) =>
-    handleEnter(isQueuedKey(key)),
+    submitOrPickRow(isQueuedKey(key)),
   )
   plugin.capturing = true
   navPlugin = new RichEditorPlugin('composer-nav').captureKeys(['ArrowUp', 'ArrowDown', 'Tab', 'Escape'], (key) =>
-    handleNavKey(key),
+    routeEditorKey(key),
   )
   const editor = createRichEditor({
     content: props.draft ?? '',
@@ -178,11 +178,11 @@ export function Composer(props: ComposerProps) {
     ],
   })
   plugin.capturing = true
-  editor.on('update', handleEditorUpdate)
+  editor.on('update', syncDraftFromEditor)
   restoreInitialFileChips()
   refreshSlashState()
 
-  function handleEditorUpdate(): void {
+  function syncDraftFromEditor(): void {
     if (editor.revision === lastSyncedRevision) return
     const draft = syncDraft()
     reconcileFileAttachments(draft)
@@ -386,7 +386,7 @@ export function Composer(props: ComposerProps) {
     return /(?:mod|ctrl|meta)/i.test(key)
   }
 
-  function handleEnter(queued = false): void {
+  function submitOrPickRow(queued = false): void {
     if (paletteVisible()) {
       const row = activeRow()
       if (row !== undefined) {
@@ -408,7 +408,7 @@ export function Composer(props: ComposerProps) {
     slashHighlighted.update((at) => (at + (key === 'ArrowDown' ? 1 : -1) + count) % count)
   }
 
-  function handleNavKey(key: string): void {
+  function routeEditorKey(key: string): void {
     if (key === 'Escape') {
       if (slashOpen()) slashMuted.set(true)
       else paletteOpen.set(false)
@@ -975,7 +975,7 @@ function ContextBar(props: {
             testID="composer-context-label"
             style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}
           >
-            {props.workspaceName() ?? '选择项目'}
+            {props.workspaceName() ?? '选择工作区'}
           </Text>
         </>
       ) : (

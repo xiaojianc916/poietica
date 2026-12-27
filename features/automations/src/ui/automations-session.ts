@@ -99,7 +99,7 @@ export class AutomationsSession {
   }
 
   async create(draft: AutomationDraftView): Promise<boolean> {
-    return this.#command('create', '创建失败', async () => {
+    return this.#command('create', '没能创建定时任务，请重试', async () => {
       await this.#core.request('automations.create', draft)
       await this.refresh()
     })
@@ -116,7 +116,7 @@ export class AutomationsSession {
   }
 
   async remove(id: string): Promise<boolean> {
-    return this.#command(`remove:${id}`, '删除失败', async () => {
+    return this.#command(`remove:${id}`, '没能删除定时任务，请重试', async () => {
       await this.#core.request('automations.remove', { automationId: id })
       if (this.#closed) return
       const runs = { ...this.runs() }
@@ -127,7 +127,7 @@ export class AutomationsSession {
   }
 
   async setEnabled(id: string, enabled: boolean): Promise<boolean> {
-    return this.#command(`enable:${id}`, '修改计划状态失败', async () => {
+    return this.#command(`enable:${id}`, '没能修改计划状态，请重试', async () => {
       await this.#core.request('automations.setEnabled', { automationId: id, enabled })
       await this.refresh()
     })

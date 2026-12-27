@@ -10,6 +10,18 @@
 
 ## 偏差与裁决
 
+### 界面语言与命名约定对齐（2026-12-27）
+
+按 nsh Design Guides 的 Interface language 与 Coding Guides 的 File and naming conventions 重写客户端文案与控件事件接口，规则写入 `docs/design/README.md` 的「界面语言」。
+
+- **术语**：工作区对象统一写作「工作区」，对话统一写作「对话」，定时任务对象统一写作「定时任务」（「自动化」只作导航入口），并同步 `STORAGE_LABELS`、快捷键命令、slash 命令说明与扩展错误文案。筛选来源里的「项目」同样改为「工作区」。
+- **文案**：占位符去掉 `...` 与句末句号；打开浮层或文件选择器的命令补 `…`（`导出对话…`、`复制对话链接…`、`导出 HTML…`、`从文件夹安装…`、`从 Zip 安装…`）；确认弹窗标题改为决定（`删除这条对话？`、`永久删除全部对话？`），正文只留后果，确认按钮改为结果动词；错误提示补下一步（`没能停止运行，请重试`、`没能打开数据文件夹，请重试`），成功提示改为结果状态（`已登录`、`Python 已安装`）。
+- **静态约束**：新增 `tooling/checks/interface-copy.ts`（L1 聊天、L2 项目、L3 请先/请输入、L4 省略号、L5 短标签句号），接入 `bun run lint`，替代人工约定。
+- **事件接口**：`TextField`、`Slider`、`Segmented`、`SettingsSelect`、`ToggleRow`、`Switch` 的 `onChange` 统一传一个对象（`{ value }` / `{ checked }`），`Switch` 的属性按 nsh 改为 `checked`/`defaultChecked`；`Hint` 更名为 `Tooltip`，与设计文档的组件表一致。调用点由类型检查逐一修正，没有放宽类型。
+- **命名**：组件内的按键与指针处理函数按意图命名（`submitOrPickRow`、`routeEditorKey`、`syncDraftFromEditor`、`zoomOrCloseOnPress`、`zoomByWheel`、`zoomByPinch`、`panByDrag`、`moveCardFocus`、`advanceOnEnter`、`toggleOnSpace`、`activateOnKey`、`routeCardKey`），吉祥物 Canvas 里的 `idx` 改为 `index`/`spawnCount`。
+- **协议**：`thread_busy` 的错误文案属于契约快照的一部分，`PROTOCOL_VERSION` 104 → 105 并重新生成 `contract.snapshot.json`。
+- **未做**：`AppData` 更名与 `app-data.ts` 拆分涉及全部客户端宿主代码与架构文档，本轮不动；`handle*` 仍保留在 `packages/rpc`、`engine-omp` 等协议与引擎内部，它们描述的是接到的帧或事件，不承担界面意图。
+
 ### AI 提问界面复刻 ZCode ElicitationDialog（2026-12-27）
 
 - **界面结构**：`features/conversation/src/ui/question-dialog.tsx` 按 ZCode `ElicitationDialog` 实现底部提问卡片：`popover` 卡面、16 圆角、1px `divider` 边框与 `shadow-xs` 阴影，限高 `min(72% 视口, 672)`；标题行含 `header` 徽标与问题文本的内联基线排版、上一题/题号/下一题分页；选项列表按单选序号、多选复选框呈现，标签与说明内联换行；自定义回答行始终显示，随内容增高至 5 行后内部滚动；底部为键盘提示与「忽略」「继续/提交」。

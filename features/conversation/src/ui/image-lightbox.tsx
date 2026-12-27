@@ -429,7 +429,7 @@ function LightboxBody(props: ImageLightboxProps) {
     setState(panBy(state(), dx, dy, fitted(), viewport()))
   }
 
-  const handleStagePress = (event: {
+  const zoomOrCloseOnPress = (event: {
     readonly position: { readonly x: number; readonly y: number }
     readonly clickCount: number
   }): void => {
@@ -445,7 +445,7 @@ function LightboxBody(props: ImageLightboxProps) {
     if (action === 'close') requestClose()
   }
 
-  const handleWheel = (event: {
+  const zoomByWheel = (event: {
     readonly position: { readonly x: number; readonly y: number }
     readonly delta: { readonly x: number; readonly y: number }
     readonly deltaMode: 'points' | 'lines'
@@ -457,7 +457,7 @@ function LightboxBody(props: ImageLightboxProps) {
     )
   }
 
-  const handlePinch = (event: {
+  const zoomByPinch = (event: {
     readonly position: { readonly x: number; readonly y: number }
     readonly delta: number
   }): void => {
@@ -467,7 +467,7 @@ function LightboxBody(props: ImageLightboxProps) {
     setState(zoomAtPoint(state(), target, pointerOf(event.position), fitted(), viewport(), maxZoom()))
   }
 
-  const handleMouseMove = (event: {
+  const panByDrag = (event: {
     readonly pagePosition: { readonly x: number; readonly y: number }
     readonly pressedButton: string | null
   }): void => {
@@ -514,9 +514,9 @@ function LightboxBody(props: ImageLightboxProps) {
           now: Math.round(zoom() * 100),
           text: `${String(Math.round(zoom() * 100))}%`,
         }}
-        onWheel={handleWheel}
-        onPinch={handlePinch}
-        onMouseMove={handleMouseMove}
+        onWheel={zoomByWheel}
+        onPinch={zoomByPinch}
+        onMouseMove={panByDrag}
         onMouseUp={() => {
           dragLast = null
         }}
@@ -535,7 +535,7 @@ function LightboxBody(props: ImageLightboxProps) {
       >
         <View
           testID="image-lightbox-press"
-          onPress={handleStagePress}
+          onPress={zoomOrCloseOnPress}
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
 

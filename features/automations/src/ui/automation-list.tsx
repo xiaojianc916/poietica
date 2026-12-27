@@ -205,9 +205,9 @@ function KeepAwakeRow() {
       <Switch
         testID="automation-keep-awake-switch"
         size="md"
-        value={keepAwake()}
+        checked={keepAwake()}
         accessibilityLabel="运行会话时保持电脑唤醒"
-        onChange={(value) => keepAwake.set(value)}
+        onChange={({ checked }) => keepAwake.set(checked)}
       />
     </View>
   )
@@ -348,7 +348,7 @@ function TaskMenu(props: {
       trigger={
         <Pressable
           testID={`automation-menu-${props.automation.id}`}
-          accessibilityLabel={`${props.automation.title}的操作`}
+          accessibilityLabel={`${props.automation.title}的更多操作`}
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
@@ -443,7 +443,7 @@ function ConfirmDelete(props: {
     <ConfirmDialog
       testID="automation-delete-dialog"
       open={props.target !== null}
-      title="删除这条自动化？"
+      title="删除这条定时任务？"
       description="删除任务定义及保留的运行索引。已有对话内容不会删除。"
       confirmLabel="删除"
       destructive

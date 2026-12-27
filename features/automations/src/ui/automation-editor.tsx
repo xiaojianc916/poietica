@@ -219,7 +219,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
               testID="automation-editor-view"
               value={view()}
               options={EDITOR_VIEWS}
-              onChange={(value) => view.set(value)}
+              onChange={({ value }) => view.set(value)}
             />
             <View style={{ flex: 1 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -296,7 +296,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
       <ConfirmDialog
         testID="automation-delete-dialog"
         open={confirmingDelete()}
-        title="删除这条自动化？"
+        title="删除这条定时任务？"
         description="删除任务定义与保留的运行索引；已有对话内容仍然保留。活动运行必须先结束。"
         confirmLabel="删除"
         destructive
@@ -367,9 +367,9 @@ function SettingsForm(props: {
                 <Switch
                   testID="automation-enabled"
                   size="md"
-                  value={props.enabled()}
+                  checked={props.enabled()}
                   accessibilityLabel="启用周期任务"
-                  onChange={(value) => props.enabled.set(value)}
+                  onChange={({ checked }) => props.enabled.set(checked)}
                 />
               </View>
             ) : null}
@@ -382,7 +382,7 @@ function SettingsForm(props: {
           testID="automation-title"
           value={props.title()}
           placeholder="未命名定时任务"
-          onChange={(value) => props.title.set(value)}
+          onChange={({ value }) => props.title.set(value)}
           style={{
             height: 44,
             minHeight: 44,
@@ -729,7 +729,7 @@ function RunOptionsField(props: {
             testID="automation-thread-mode"
             value={props.threadMode()}
             options={THREAD_OPTIONS}
-            onChange={(value) => props.onThreadModeChange(value)}
+            onChange={({ value }) => props.onThreadModeChange(value)}
           />
         </OptionRow>
         <View style={{ height: 1, backgroundColor: token('divider-subtle') }} />
@@ -738,7 +738,7 @@ function RunOptionsField(props: {
             testID="automation-notify"
             value={props.notify()}
             options={NOTIFY_OPTIONS}
-            onChange={(value) => props.onNotifyChange(value)}
+            onChange={({ value }) => props.onNotifyChange(value)}
           />
         </OptionRow>
         {props.hasSchedule() ? (
@@ -748,9 +748,9 @@ function RunOptionsField(props: {
               <Switch
                 testID="automation-catch-up"
                 size="md"
-                value={props.catchUp()}
+                checked={props.catchUp()}
                 accessibilityLabel="错过补跑"
-                onChange={(value) => props.onCatchUpChange(value)}
+                onChange={({ checked }) => props.onCatchUpChange(checked)}
               />
             </OptionRow>
           </>

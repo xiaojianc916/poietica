@@ -508,16 +508,16 @@ export class Engine {
     return this
   }
 
-  private _setExpr(idx: number, speed?: number): void {
-    if (idx === this._exprIdx && this._ringSpring.x >= 0.999) return
+  private _setExpr(index: number, speed?: number): void {
+    if (index === this._exprIdx && this._ringSpring.x >= 0.999) return
     const s = clamp(this._ringSpring.x, 0, 1)
     this._ringSrc = [lerpRing(this._ringSrc[0], this._ringDst[0], s), lerpRing(this._ringSrc[1], this._ringDst[1], s)]
-    this._ringDst = [EXPR[idx]![0], EXPR[idx]![1]]
+    this._ringDst = [EXPR[index]![0], EXPR[index]![1]]
     this._ringSpring.x = 0
     this._ringSpring.v = 0
     this._ringSpring.t = 1
     this._ringSpeed = speed || 7
-    this._exprIdx = idx
+    this._exprIdx = index
   }
 
   private _blinkNow(t: number): void {

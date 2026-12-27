@@ -3,13 +3,13 @@ import {
   AppMenuItem,
   AppMenuSeparator,
   FileTree,
-  Hint,
   hairline,
   Icon,
   IconButton,
   type IconName,
   Pressable,
   TextField,
+  Tooltip,
   type TreeItem,
   type TreeRef,
 } from '@poietica/design-system'
@@ -117,9 +117,9 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
             testID="files-tree-filter"
             variant="bare"
             value={query()}
-            placeholder="搜索文件..."
+            placeholder="搜索文件"
             accessibilityLabel="搜索文件"
-            onChange={(value) => session.setQuery(value)}
+            onChange={({ value }) => session.setQuery(value)}
             onKeyPress={(event) => {
               if (event.key === 'Escape' && query() !== '') session.clearQuery()
             }}
@@ -371,7 +371,7 @@ export function DockIconAction(props: {
       disabled={props.disabled}
       variant="ghost"
       size="icon"
-      tooltip={<Hint text={props.label} />}
+      tooltip={<Tooltip text={props.label} />}
       accessibilityState={{ pressed: props.active === true }}
       class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 disabled:opacity-30 aria-pressed:bg-dock-hover aria-pressed:opacity-100 corner-squircle"
       style={props.spacing === true ? { marginLeft: 2 } : undefined}

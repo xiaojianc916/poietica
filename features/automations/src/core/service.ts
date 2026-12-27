@@ -121,7 +121,7 @@ export function createAutomationsService(d: {
       if (repo.count() >= AUTOMATION_CREATE_LIMIT) {
         throw new AppError(
           automationsErrors.create_limit,
-          `最多保留 ${AUTOMATION_CREATE_LIMIT} 条定时任务，请先删除一条`,
+          `最多保留 ${AUTOMATION_CREATE_LIMIT} 条定时任务，先删除一条再创建`,
         )
       }
       assertSchedule(draft.schedule, now, false)

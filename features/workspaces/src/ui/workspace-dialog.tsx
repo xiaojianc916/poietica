@@ -35,20 +35,22 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
   return (
     <AppDialog
       open={props.open}
-      headerTitle="创建项目"
+      headerTitle="创建工作区"
       style={{ maxWidth: 520, padding: 20, gap: 18 }}
       onOpenChange={(event) => event.open === false && props.onClose()}
     >
       <View style={{ gap: 16 }}>
         <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>项目名称</Text>
+          <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>
+            工作区名称
+          </Text>
           <TextField
             testID="workspace-name"
             value={name()}
-            placeholder="新项目"
+            placeholder="新工作区"
             autoFocus
             style={{ minHeight: 36, fontSize: 14, lineHeight: 20 }}
-            onChange={(value) => name.set(value)}
+            onChange={({ value }) => name.set(value)}
             onSubmit={submit}
           />
         </View>
@@ -111,7 +113,7 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
           <Text>取消</Text>
         </Button>
         <Button variant="default" size="sm" disabled={!ready()} onPress={submit}>
-          <Text>创建项目</Text>
+          <Text>创建工作区</Text>
         </Button>
       </View>
     </AppDialog>

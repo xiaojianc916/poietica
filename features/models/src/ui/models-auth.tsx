@@ -223,7 +223,7 @@ export function ProviderAuth(props: ProviderAuthProps) {
             tone="raised"
             value={method()}
             options={METHODS}
-            onChange={(value) => picked.set(value)}
+            onChange={({ value }) => picked.set(value)}
           />
         )}
       </If>
@@ -403,7 +403,7 @@ function ApiKeySection(props: {
             disabled={locked()}
             placeholder={props.keySaved() ? '已保存，输入新的 Key 以替换' : '粘贴 API Key'}
             accessibilityLabel="API Key"
-            onChange={(next) => value.set(next)}
+            onChange={({ value: next }) => value.set(next)}
             onSubmit={() => void save()}
           />
         </View>
@@ -448,7 +448,7 @@ export function SecretInput(props: {
   readonly disabled?: boolean
   readonly placeholder?: string
   readonly accessibilityLabel?: string
-  readonly onChange?: (value: string) => void
+  readonly onChange?: (event: { value: string }) => void
   readonly onSubmit?: () => void
 }) {
   const revealed = signal(false)
@@ -464,7 +464,7 @@ export function SecretInput(props: {
         disabled={props.disabled}
         placeholder={props.placeholder}
         accessibilityLabel={props.accessibilityLabel}
-        onChange={(value) => props.onChange?.(value)}
+        onChange={props.onChange}
         onSubmit={() => props.onSubmit?.()}
         style={{ paddingRight: 36 }}
       />
@@ -624,7 +624,7 @@ function LoginOutcome(props: { readonly flow: () => LoginFlow | null }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="CircleCheck" color={token('success')} size={16} />
               <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: '550', color: token('foreground') }}>
-                {current.key ? '已获取 API Key' : '登录成功'}
+                {current.key ? '已获取 API Key' : '已登录'}
               </Text>
             </View>
             {current.account === null ? null : (
@@ -798,7 +798,7 @@ function PromptForm(props: { readonly prompt: () => PromptEvent; readonly onSubm
             placeholder={props.prompt().placeholder ?? undefined}
             masked={props.prompt().secret}
             accessibilityLabel={props.prompt().message}
-            onChange={(next) => value.set(next)}
+            onChange={({ value: next }) => value.set(next)}
             onSubmit={submit}
           />
         </View>
@@ -840,7 +840,7 @@ function ManualCodeForm(props: { readonly prompt: () => PromptEvent; readonly on
             value={value()}
             masked={props.prompt().secret}
             accessibilityLabel={props.prompt().message}
-            onChange={(next) => value.set(next)}
+            onChange={({ value: next }) => value.set(next)}
             onSubmit={() => {
               if (value().trim() !== '') props.onSubmit(value().trim())
             }}

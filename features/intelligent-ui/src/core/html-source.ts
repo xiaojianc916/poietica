@@ -111,7 +111,7 @@ async function readImage(raw: string, baseDir: string): Promise<{ mime: string; 
     if (info.size > INTELLIGENT_UI_IMAGE_MAX) {
       throw new AppError(
         SystemErrorCode.invalidParams,
-        `本地图片太大：${raw}（${mib(info.size)}），上限 ${mib(INTELLIGENT_UI_IMAGE_MAX)}。请先压缩图片。`,
+        `本地图片太大：${raw}（${mib(info.size)}），上限 ${mib(INTELLIGENT_UI_IMAGE_MAX)}。压缩后再试。`,
       )
     }
     let bytes: Buffer
@@ -123,7 +123,7 @@ async function readImage(raw: string, baseDir: string): Promise<{ mime: string; 
     if (bytes.byteLength > INTELLIGENT_UI_IMAGE_MAX) {
       throw new AppError(
         SystemErrorCode.invalidParams,
-        `本地图片太大：${raw}（${mib(bytes.byteLength)}），上限 ${mib(INTELLIGENT_UI_IMAGE_MAX)}。请先压缩图片。`,
+        `本地图片太大：${raw}（${mib(bytes.byteLength)}），上限 ${mib(INTELLIGENT_UI_IMAGE_MAX)}。压缩后再试。`,
       )
     }
     const mime = imageMimeOf(bytes)

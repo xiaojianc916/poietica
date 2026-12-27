@@ -1030,7 +1030,7 @@ function InputBar(props: { session: ThreadSession; request: unknown }) {
             value={text()}
             placeholder={placeholder ?? ''}
             multiline={multiline}
-            onChange={(value) => text.set(value)}
+            onChange={({ value }) => text.set(value)}
             onSubmit={() => answer(text() === '' ? null : text())}
           />
         </View>
@@ -1220,7 +1220,7 @@ function ToolDrawer(props: {
   readonly onOpenLink?: (url: string) => void
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
-  const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
+  const emptyNote = () => (props.row.state === 'running' ? '正在运行…' : '这次调用没有返回内容。')
   const response = () => props.facets.response ?? emptyNote()
 
   return (
@@ -1293,7 +1293,7 @@ function TabsDrawer(props: {
   readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const active = () => (props.facets.response === null ? 'request' : props.state.tab)
-  const emptyNote = () => (props.row.state === 'running' ? 'Running...' : '这次调用没有返回内容。')
+  const emptyNote = () => (props.row.state === 'running' ? '正在运行…' : '这次调用没有返回内容。')
   return (
     <>
       <Tabs accessibilityLabel="工具调用详情" class="flex-row items-center gap-1.5 px-3 py-1.5">

@@ -160,7 +160,7 @@ export const reviewContract = defineContract({
       owner: 'core',
       params: z.object({ threadId: z.string().min(1), turn: z.number().int().positive() }),
       result: z.object({ turn: z.number().int().positive(), reverted: z.literal(true) }),
-      description: '撤销这一轮的文件改动（只回退工作区，聊天历史不动）；有文件被外部改过时整轮拒绝 → rewind_unsafe',
+      description: '撤销这一轮的文件改动（只回退工作区，对话记录不动）；有文件被外部改过时整轮拒绝 → rewind_unsafe',
     }),
   ],
   notifications: [

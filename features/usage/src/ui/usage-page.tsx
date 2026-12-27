@@ -96,7 +96,7 @@ export function UsagePage(props: UsagePageProps) {
               accessibilityLabel="概览的时间范围"
               value={selectedSpan()}
               options={SPANS}
-              onChange={(value) => void session.setDays(Number(value))}
+              onChange={({ value }) => void session.setDays(Number(value))}
             />
           }
         >

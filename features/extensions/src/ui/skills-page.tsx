@@ -40,7 +40,7 @@ type SourceFilter = 'all' | 'managed' | 'project' | 'builtin'
 const SOURCE_LABELS: Readonly<Record<Exclude<SourceFilter, 'all'>, string>> = {
   builtin: '内置',
   managed: '本机',
-  project: '项目',
+  project: '工作区',
 }
 
 const SOURCE_ORDER: readonly Exclude<SourceFilter, 'all'>[] = ['builtin', 'managed', 'project']
@@ -248,7 +248,7 @@ export function SkillsPage(props: SkillsPageProps) {
                 searchFocused.set(false)
                 focusedKey.set(undefined)
               }}
-              onChange={(value) => query.set(value)}
+              onChange={({ value }) => query.set(value)}
             />
           </View>
           <SettingsSelect
@@ -256,7 +256,7 @@ export function SkillsPage(props: SkillsPageProps) {
             value={source()}
             options={options()}
             accessibilityLabel="技能来源"
-            onChange={(value) => source.set(value as SourceFilter)}
+            onChange={({ value }) => source.set(value as SourceFilter)}
           />
           <AppMenu
             testID="skills-install"
@@ -283,11 +283,11 @@ export function SkillsPage(props: SkillsPageProps) {
           >
             <AppMenuItem onSelect={() => startInstall('directory')} testID="skills-install-directory">
               <Icon name="FolderOpen" color={token('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从文件夹安装</Text>
+              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从文件夹安装…</Text>
             </AppMenuItem>
             <AppMenuItem onSelect={() => startInstall('zip')} testID="skills-install-zip">
               <Icon name="FileArchive" color={token('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从 zip 安装</Text>
+              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从 Zip 安装…</Text>
             </AppMenuItem>
           </AppMenu>
         </View>
@@ -295,7 +295,7 @@ export function SkillsPage(props: SkillsPageProps) {
         {session.skills() === null ? (
           <CardMessage text="正在扫描技能…" />
         ) : filtered().length === 0 ? (
-          <CardMessage text="没有匹配的技能。" />
+          <CardMessage text="没有匹配的技能" />
         ) : (
           <View
             style={{
@@ -315,7 +315,7 @@ export function SkillsPage(props: SkillsPageProps) {
                   divided={() => index() > 0}
                   focused={() => focusedKey() === skill().id}
                   onOpen={() => openSkill(skill())}
-                  onToggle={(enabled) => void session.setEnabled(skill().id, enabled)}
+                  onToggle={({ checked }) => void session.setEnabled(skill().id, checked)}
                   onTrash={() => trashing.set(skill())}
                   onRef={(node) => {
                     rowRefs.set(skill().id, node)
@@ -352,7 +352,7 @@ function SkillRow(props: {
   readonly divided: () => boolean
   readonly focused: () => boolean
   readonly onOpen: () => void
-  readonly onToggle: (enabled: boolean) => void
+  readonly onToggle: (event: { checked: boolean }) => void
   readonly onTrash: () => void
   readonly onRef?: (node: ViewRef) => void
 }) {
@@ -501,7 +501,7 @@ function SkillRow(props: {
       <Switch
         testID={`skill-enabled-${props.skill.id}`}
         size="sm"
-        value={props.skill.enabled}
+        checked={props.skill.enabled}
         disabled={!writable}
         accessibilityLabel={`${props.skill.enabled ? '停用' : '启用'} ${props.skill.name}`}
         onChange={props.onToggle}

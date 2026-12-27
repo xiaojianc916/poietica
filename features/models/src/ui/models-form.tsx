@@ -89,7 +89,7 @@ export function ProviderForm(props: ProviderFormProps) {
           testID="provider-form-name"
           value={name()}
           placeholder="my-provider"
-          onChange={(value) => name.set(value)}
+          onChange={({ value }) => name.set(value)}
         />
       </Field>
       <Field label="Base URL">
@@ -97,7 +97,7 @@ export function ProviderForm(props: ProviderFormProps) {
           testID="provider-form-base-url"
           value={baseUrl()}
           placeholder="https://api.example.com/v1"
-          onChange={(value) => baseUrl.set(value)}
+          onChange={({ value }) => baseUrl.set(value)}
         />
       </Field>
       <Field label="API 格式">
@@ -107,15 +107,15 @@ export function ProviderForm(props: ProviderFormProps) {
           options={selectOptions}
           accessibilityLabel="API 格式"
           style={{ width: '100%', height: 28 }}
-          onChange={(value) => providerType.set(value)}
+          onChange={({ value }) => providerType.set(value)}
         />
       </Field>
       <Field label="API Key">
         <SecretInput
           value={apiKey()}
-          placeholder={props.current?.provider.hasApiKey === true ? '留空保留现有 Key' : '输入 key...'}
+          placeholder={props.current?.provider.hasApiKey === true ? '留空保留现有 Key' : '输入 API Key'}
           accessibilityLabel="API Key"
-          onChange={(value) => apiKey.set(value)}
+          onChange={({ value }) => apiKey.set(value)}
         />
       </Field>
       <ModelListEditor
@@ -224,21 +224,21 @@ function ModelListEditor(props: {
                   placeholder="模型 ID"
                   accessibilityLabel={`${name()} ID`}
                   style={{ minWidth: 0 }}
-                  onChange={(value) => props.onUpdate(model().key, { model: value })}
+                  onChange={({ value }) => props.onUpdate(model().key, { model: value })}
                 />
                 <TextField
                   value={model().maxContextSize}
                   placeholder="上下文"
                   accessibilityLabel={`${name()}上下文长度`}
                   style={{ minWidth: 0 }}
-                  onChange={(value) => props.onUpdate(model().key, { maxContextSize: value })}
+                  onChange={({ value }) => props.onUpdate(model().key, { maxContextSize: value })}
                 />
                 <TextField
                   value={model().displayName}
                   placeholder="可选"
                   accessibilityLabel={`${name()}显示名`}
                   style={{ minWidth: 0 }}
-                  onChange={(value) => props.onUpdate(model().key, { displayName: value })}
+                  onChange={({ value }) => props.onUpdate(model().key, { displayName: value })}
                 />
                 <RemoveButton
                   label={`删除${name()}`}

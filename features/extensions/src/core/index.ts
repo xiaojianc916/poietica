@@ -68,7 +68,7 @@ export default defineCoreModule({
         throw new AppError(extensionsErrors.skill_not_found, '技能不存在')
       }
       if (skill.source !== 'user') {
-        throw new AppError(extensionsErrors.skill_not_removable, '内置或项目技能不能删除')
+        throw new AppError(extensionsErrors.skill_not_removable, '内置或工作区技能不能删除')
       }
       await ctx.host.call(platformContract, 'shell.trashItem', { path: skill.path })
       await skillsPort.forget(p.skillId)

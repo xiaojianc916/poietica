@@ -2,13 +2,13 @@ import {
   AppMenu,
   AppMenuItem,
   Button,
-  Hint,
   Icon,
   IconButton,
   type IconName,
   Pressable,
   Tab,
   Tabs,
+  Tooltip,
 } from '@poietica/design-system'
 import { type JSX, reduceMotion, signal, Text, token, View } from 'nsh'
 
@@ -153,7 +153,7 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
           variant="ghost"
           size="icon"
           expanded={props.fullscreen === true}
-          tooltip={<Hint text={props.fullscreen === true ? '退出全屏显示' : '全屏显示'} />}
+          tooltip={<Tooltip text={props.fullscreen === true ? '退出全屏显示' : '全屏显示'} />}
           class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:bg-launcher hover:opacity-100 aria-expanded:opacity-100 corner-squircle"
           style={
             props.fullscreen === true
@@ -184,7 +184,7 @@ function NewTabMenu(props: { readonly offers: readonly DockOffer[]; readonly onO
         <Pressable
           testID="dock-new-tab-trigger"
           accessibilityLabel="新建标签页"
-          tooltip={<Hint text="新建标签页" />}
+          tooltip={<Tooltip text="新建标签页" />}
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
           hoverStyle={{ backgroundColor: token('launcher') }}
@@ -235,7 +235,7 @@ function DockTab(props: {
         selected={props.active}
         accessibilityLabel={props.tab.title}
         accessibilityDescription="Delete 关闭"
-        tooltip={props.tab.hint === undefined ? undefined : <Hint text={props.tab.hint} />}
+        tooltip={props.tab.hint === undefined ? undefined : <Tooltip text={props.tab.hint} />}
         onPress={props.onSelect}
         class="group min-w-24 max-w-44 shrink-0 flex-row items-center gap-0.5 rounded-md px-1.5 py-1 text-xs transition-none selected:bg-dock-tab-active hover:bg-dock-tab-active corner-squircle"
       >

@@ -52,7 +52,7 @@ export function registerImageTool(d: {
       if (!SHOWABLE_EXTENSIONS.has(extension)) {
         throw new AppError(
           SystemErrorCode.invalidParams,
-          `不支持的图片类型「${extension === '' ? '无扩展名' : extension}」：只能展示 ${SHOWABLE_LIST}，请先转换成 PNG`,
+          `不支持的图片类型「${extension === '' ? '无扩展名' : extension}」：只能展示 ${SHOWABLE_LIST}，先转换成 PNG 再试`,
         )
       }
       const [imported] = await attachments.importPaths([file])

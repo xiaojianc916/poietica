@@ -213,7 +213,7 @@ export class ThreadService implements ThreadsService {
   async delete(threadId: string): Promise<void> {
     const row = this.requireRow(threadId)
     if (await this.#isBusy(threadId)) {
-      throw new AppError(ThreadsErrorCode.busy, '对话正在运行，请先停止')
+      throw new AppError(ThreadsErrorCode.busy, '对话正在运行，先停止再继续')
     }
     await this.cleanup(row)
     this.p.emitThreadRemoved(threadId)
@@ -222,7 +222,7 @@ export class ThreadService implements ThreadsService {
   async fork(threadId: string, keepTurns: number | undefined, title?: string): Promise<ThreadRow> {
     const row = this.requireRow(threadId)
     if (await this.#isBusy(threadId)) {
-      throw new AppError(ThreadsErrorCode.busy, '对话正在运行，请先停止')
+      throw new AppError(ThreadsErrorCode.busy, '对话正在运行，先停止再继续')
     }
     if (row.sessionFile === null) {
       throw new AppError(ThreadsErrorCode.empty, '对话还没有任何内容')

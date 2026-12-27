@@ -190,7 +190,7 @@ function ConfiguredModels(props: {
               value={query()}
               placeholder="搜索模型"
               accessibilityLabel="搜索已配置模型"
-              onChange={(value) => query.set(value)}
+              onChange={({ value }) => query.set(value)}
             />
           </View>
           <ModelsIconButton
@@ -213,7 +213,7 @@ function ConfiguredModels(props: {
         </View>
 
         {models().length === 0 ? (
-          <ModelsEmpty text="还没有已配置的模型。" />
+          <ModelsEmpty text="还没有配置模型" />
         ) : (
           <View style={{ flexDirection: 'column' }}>
             <Each of={models()} key={(model) => `${model.provider}/${model.model}`}>
@@ -222,8 +222,8 @@ function ConfiguredModels(props: {
                   model={model}
                   divided={index() > 0}
                   visible={() => !hidden().has(modelAlias(model().provider, model().model))}
-                  onVisibleChange={(visible) =>
-                    props.onVisibilityChange(modelAlias(model().provider, model().model), visible)
+                  onVisibleChange={({ checked }) =>
+                    props.onVisibilityChange(modelAlias(model().provider, model().model), checked)
                   }
                 />
               )}
@@ -258,7 +258,7 @@ function ConfiguredModelRow(props: {
   readonly model: () => ModelDescriptor
   readonly divided: boolean
   readonly visible: () => boolean
-  readonly onVisibleChange: (visible: boolean) => void
+  readonly onVisibleChange: (event: { checked: boolean }) => void
 }) {
   const name = () => props.model().displayName ?? props.model().model
   return (
@@ -297,7 +297,7 @@ function ConfiguredModelRow(props: {
           testID={`model-visible-${props.model().provider}-${props.model().model}`}
           size="sm"
           accessibilityLabel={`在输入框中显示 ${name()}`}
-          value={props.visible()}
+          checked={props.visible()}
           onChange={props.onVisibleChange}
         />
       </View>
@@ -381,7 +381,7 @@ function ProviderWorkspace(props: {
           )}
         </Each>
         <If when={providers().length === 0 && open() !== ADD_PROVIDER}>
-          {() => <ModelsEmpty text="还没有供应商，点右上角添加。" />}
+          {() => <ModelsEmpty text="还没有供应商，点右上角添加" />}
         </If>
       </View>
     </View>
@@ -565,7 +565,7 @@ function AddProviderItem(props: {
                 accessibilityLabel="添加方式"
                 value={mode()}
                 options={modes}
-                onChange={(value) => mode.set(value)}
+                onChange={({ value }) => mode.set(value)}
               />
             </View>
             <View style={{ paddingTop: 12 }}>
@@ -700,7 +700,7 @@ function CatalogAddTab(props: {
               placeholder="搜索供应商"
               accessibilityLabel="搜索供应商"
               style={{ borderRadius: token('radius-md'), borderCurve: 'continuous' }}
-              onChange={(value) => query.set(value)}
+              onChange={({ value }) => query.set(value)}
             />
             <View
               style={{
@@ -715,7 +715,7 @@ function CatalogAddTab(props: {
               }}
             >
               <Scroll scrollbar={false} style={{ maxHeight: 280 }}>
-                <If when={catalog().length === 0}>{() => <ModelsEmpty text="没有匹配的目录项。" />}</If>
+                <If when={catalog().length === 0}>{() => <ModelsEmpty text="没有匹配的目录项" />}</If>
                 <Each of={catalog()} key={(provider) => provider.id}>
                   {(provider, index) => (
                     <CatalogRow

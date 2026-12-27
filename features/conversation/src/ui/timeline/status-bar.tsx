@@ -1592,9 +1592,9 @@ function GitBranchMenuBody(props: {
           variant="bare"
           testID="git-card-branch-search"
           accessibilityLabel="搜索或新建分支"
-          placeholder="搜索或新建分支…"
+          placeholder="搜索或新建分支"
           value={props.query()}
-          onChange={(value) => props.query.set(value)}
+          onChange={({ value }) => props.query.set(value)}
           style={{
             flex: 1,
             minWidth: 0,
@@ -1727,7 +1727,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
           multiline
           value={draft()}
           placeholder="提交信息（留空将自动生成）"
-          onChange={(value) => draft.set(value)}
+          onChange={({ value }) => draft.set(value)}
           style={{
             minHeight: 92,
             width: '100%',

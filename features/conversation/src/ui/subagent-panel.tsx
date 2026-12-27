@@ -190,9 +190,9 @@ export function SubagentPanel(props: SubagentPanelProps) {
               testID={`subagent-steer-field-${props.agentId}`}
               accessibilityLabel="引导这个子代理"
               value={draft()}
-              placeholder="引导这个子代理（它在下一步之前读到）..."
+              placeholder="引导这个子代理（它在下一步之前读到）"
               disabled={busy() === 'cancel'}
-              onChange={(value) => draft.set(value)}
+              onChange={({ value }) => draft.set(value)}
               onSubmit={() => {
                 if (busy() === null && draft().trim() !== '') steer()
               }}

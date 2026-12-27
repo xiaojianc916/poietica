@@ -412,9 +412,9 @@ export function pickerRuntime(args: PickerRuntimeArgs): void {
     '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.6 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
   const markup =
-    `<div class="bar" hidden><button class="barGlyph" type="button" aria-label="打开元素样式面板">${sliders}</button><textarea class="barNote" rows="1" aria-label="评论" placeholder="添加评论..."></textarea><button class="send barSend" type="button" aria-label="发送">${check}</button></div>` +
+    `<div class="bar" hidden><button class="barGlyph" type="button" aria-label="打开元素样式面板">${sliders}</button><textarea class="barNote" rows="1" aria-label="评论" placeholder="添加评论"></textarea><button class="send barSend" type="button" aria-label="发送">${check}</button></div>` +
     '<section class="panel" data-open="false" role="dialog" aria-label="编辑所选元素">' +
-    `<div class="head"><span class="glyph">${sliders}</span><textarea class="note" rows="1" aria-label="修改需求" placeholder="描述这些更改..."></textarea></div>` +
+    `<div class="head"><span class="glyph">${sliders}</span><textarea class="note" rows="1" aria-label="修改需求" placeholder="描述这些更改"></textarea></div>` +
     `<div class="band"><span class="tag">&lt;a&gt;</span><span class="grip">${grip}</span></div>` +
     '<div class="body" role="group" aria-label="元素属性"></div>' +
     '<div class="status" role="status"></div>' +

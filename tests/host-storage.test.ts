@@ -148,8 +148,8 @@ describe('host storage', () => {
       expect(usage.measuredAt).toBe(NOW)
       expect(totalsOf(usage)).toEqual(EXPECTED_TOTALS)
       expect(usage.entries.map((entry) => entry.label)).toEqual([
-        '聊天',
-        'Agent 数据',
+        '对话',
+        '应用数据',
         '附件',
         '检查点',
         'Agent 数据',

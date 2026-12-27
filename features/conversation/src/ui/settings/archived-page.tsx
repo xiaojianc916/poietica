@@ -143,10 +143,10 @@ export function ArchivedPage(props: ArchivedPageProps) {
       }))
       .filter((group) => group.items.length > 0)
   const workspaceOptions = () => [
-    { value: 'all', label: '所有项目' },
+    { value: 'all', label: '所有工作区' },
     ...groupByWorkspace(listed(), props.workspaceNames).map((group) => ({
       value: group.id,
-      label: group.name ?? '默认项目',
+      label: group.name ?? '默认工作区',
     })),
   ]
 
@@ -157,19 +157,19 @@ export function ArchivedPage(props: ArchivedPageProps) {
     const target = pending()
     if (target?.kind === 'all') {
       return {
-        confirmLabel: '全部永久删除',
-        description: `将永久删除全部 ${String(listed().length)} 个已归档聊天。此操作无法撤销。`,
-        title: '永久删除全部已归档聊天',
+        confirmLabel: '全部删除',
+        description: `将删除全部 ${String(listed().length)} 个已归档对话，不能恢复。`,
+        title: '永久删除全部对话？',
       }
     }
     if (target?.kind === 'single') {
       return {
         confirmLabel: '永久删除',
-        description: `将永久删除“${target.title}”。此操作无法撤销。`,
-        title: '永久删除聊天',
+        description: `「${target.title}」会从归档中永久删除，不能恢复。`,
+        title: '永久删除这条对话？',
       }
     }
-    return { confirmLabel: '永久删除', description: '', title: '永久删除聊天' }
+    return { confirmLabel: '永久删除', description: '', title: '永久删除这条对话？' }
   }
 
   const confirmationDescription = () => {
@@ -214,8 +214,8 @@ export function ArchivedPage(props: ArchivedPageProps) {
   return (
     <SettingsContent testID="settings-archived" title="已归档">
       <SettingsPage>
-        <SettingsGroup title="管理">
-          <SettingsRow label="保留与恢复" description="归档只会将聊天移出活动列表，内容仍然保留并可随时恢复">
+        <SettingsGroup title="归档规则">
+          <SettingsRow label="保留与恢复" description="归档只把对话移出活动列表，内容与标题都保留，可随时恢复">
             <Button
               variant="dangerSoft"
               size="xs"
@@ -236,34 +236,34 @@ export function ArchivedPage(props: ArchivedPageProps) {
               <TextField
                 testID="archived-search"
                 value={query()}
-                placeholder="搜索已归档聊天"
-                accessibilityLabel="搜索已归档聊天"
+                placeholder="搜索已归档对话"
+                accessibilityLabel="搜索已归档对话"
                 leading={<Icon name="Search" color={token('muted-foreground')} size={16} />}
-                onChange={(value) => query.set(value)}
+                onChange={({ value }) => query.set(value)}
               />
             </View>
             <SettingsSelect
               testID="archived-workspace"
               value={workspaceId()}
               options={workspaceOptions()}
-              accessibilityLabel="项目"
+              accessibilityLabel="工作区"
               style={{ width: 'auto', minWidth: 88, maxWidth: 190 }}
-              onChange={(value) => workspaceId.set(value)}
+              onChange={({ value }) => workspaceId.set(value)}
             />
           </View>
         </SettingsGroup>
 
         {session.failure() === null ? null : <ArchivedMessage text={session.failure() ?? ''} error />}
-        {session.items() === null ? <ArchivedMessage text="正在读取已归档聊天…" /> : null}
-        {session.items() !== null && listed().length === 0 ? <ArchivedMessage text="还没有已归档的聊天" /> : null}
+        {session.items() === null ? <ArchivedMessage text="正在读取已归档对话…" /> : null}
+        {session.items() !== null && listed().length === 0 ? <ArchivedMessage text="还没有已归档的对话" /> : null}
         {session.items() !== null && listed().length > 0 && groups().length === 0 ? (
-          <ArchivedMessage text="没有符合当前筛选条件的聊天" />
+          <ArchivedMessage text="没有符合当前筛选条件的对话" />
         ) : null}
 
         <View style={{ gap: 24 }}>
           <Each of={groups()} key={(group) => group.id}>
             {(group) => (
-              <SettingsGroup title={`${group().name ?? '默认项目'} · ${String(group().items.length)} 个聊天`}>
+              <SettingsGroup title={`${group().name ?? '默认工作区'} · ${String(group().items.length)} 个对话`}>
                 <Each of={group().items} key={(item) => item.id}>
                   {(item, index) => (
                     <ArchivedRow

@@ -315,7 +315,7 @@ const BUILTINS: readonly BuiltinSpec[] = [
   {
     name: 'init',
     group: 'workflow',
-    description: '为当前项目生成 AGENTS.md',
+    description: '为当前工作区生成 AGENTS.md',
     places: DRAFT_OR_IDLE,
     engine: true,
     effect: { kind: 'prompt' },

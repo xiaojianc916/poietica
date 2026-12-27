@@ -17,23 +17,23 @@ const DIMS: Readonly<Record<SwitchSize, SwitchDims>> = {
 }
 
 export interface SwitchProps {
-  readonly value?: boolean
-  readonly defaultValue?: boolean
+  readonly checked?: boolean
+  readonly defaultChecked?: boolean
   readonly disabled?: boolean
   readonly size?: SwitchSize
   readonly testID?: string
   readonly accessibilityLabel?: string
-  readonly onChange?: (value: boolean) => void
+  readonly onChange?: (event: { checked: boolean }) => void
 }
 
 export function Switch(props: SwitchProps) {
   const dims = (): SwitchDims => DIMS[props.size ?? 'md']
-  const checked = linkedSignal<boolean>(() => props.value ?? props.defaultValue ?? false)
+  const current = linkedSignal<boolean>(() => props.checked ?? props.defaultChecked ?? false)
 
   return (
     <BaseSwitch
       testID={props.testID}
-      checked={checked()}
+      checked={current()}
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
       class="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -44,7 +44,7 @@ export function Switch(props: SwitchProps) {
         borderRadius: token('radius-full'),
         borderCurve: 'circular',
         padding: dims().pad,
-        backgroundColor: checked() ? token('switch-checked') : token('input'),
+        backgroundColor: current() ? token('switch-checked') : token('input'),
       }}
       thumbStyle={{
         width: dims().thumb,
@@ -52,14 +52,14 @@ export function Switch(props: SwitchProps) {
         borderRadius: token('radius-full'),
         borderCurve: 'circular',
         backgroundColor: token('switch-thumb'),
-        translate: checked() ? dims().travel : 0,
+        translate: current() ? dims().travel : 0,
         transitionProperty: 'transform',
         transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'ease-in-out',
       }}
       onChange={(event) => {
-        if (props.value === undefined) checked.set(event.checked)
-        props.onChange?.(event.checked)
+        if (props.checked === undefined) current.set(event.checked)
+        props.onChange?.({ checked: event.checked })
       }}
     />
   )

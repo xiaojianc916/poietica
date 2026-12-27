@@ -86,7 +86,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
                 autoFocus
                 selectTextOnFocus
                 submitBehavior="blurAndSubmit"
-                onChange={(value) => draft.set(value)}
+                onChange={({ value }) => draft.set(value)}
                 onSubmit={() => commitRename()}
                 onKeyPress={(event) => {
                   if (event.key === 'Escape') renaming.set(false)
@@ -127,7 +127,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
           trigger={
             <Pressable
               testID="thread-title-menu-trigger"
-              accessibilityLabel="对话操作"
+              accessibilityLabel="这条对话的操作"
               accessibilityState={{ expanded: menuOpen() }}
               hoverStyle={{ backgroundColor: token('cp-hover') }}
               style={{
@@ -149,7 +149,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
             <MenuAction
               testID="thread-title-pin"
               icon={props.pinned ? 'PinOff' : 'Pin'}
-              label={props.pinned ? '取消置顶' : '置顶会话'}
+              label={props.pinned ? '取消置顶' : '置顶对话'}
               onSelect={() => props.onSetPinned?.(!props.pinned)}
             />
           </If>
@@ -171,7 +171,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
             <MenuAction
               testID="thread-title-export"
               icon="Download"
-              label="导出会话"
+              label="导出对话…"
               onSelect={() => props.onExport?.()}
             />
           </If>
@@ -179,7 +179,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
             <MenuAction
               testID="thread-title-share"
               icon="Link2"
-              label="复制会话链接"
+              label="复制对话链接…"
               onSelect={() => props.onShare?.()}
             />
           </If>

@@ -1022,7 +1022,7 @@ export class AppData {
       this.selectWorkspace(workspace.id)
       this.error.set(null)
     } catch (error) {
-      this.error.set(`创建项目失败：${errorMessageOf(error)}`)
+      this.error.set(`创建工作区失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1042,7 +1042,7 @@ export class AppData {
       await Promise.all([this.refreshWorkspaces(), this.refreshThreads()])
       this.error.set(null)
     } catch (error) {
-      this.error.set(`删除项目失败：${errorMessageOf(error)}`)
+      this.error.set(`删除工作区失败：${errorMessageOf(error)}`)
     }
   }
 
@@ -1128,7 +1128,7 @@ export class AppData {
   async #openDraftThread(): Promise<ThreadSession | null> {
     const workspace = this.currentWorkspace()
     if (workspace === null) {
-      this.error.set('先选择或新建一个项目，才能发送消息')
+      this.error.set('先选择或新建一个工作区，才能发送消息')
       return null
     }
     const draftControls = this.draftControls()
@@ -1543,7 +1543,7 @@ export class AppData {
   intelligentUiShowInFolder(path: string): void {
     void revealPath(path).catch((error: unknown) => {
       logger.warn('intelligent-ui show in folder failed', { error: errorMessageOf(error) })
-      this.notify('打开文件夹失败', 'error')
+      this.notify('没能在文件夹中显示，文件可能已被移动', 'error')
     })
   }
 

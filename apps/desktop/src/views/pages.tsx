@@ -313,7 +313,7 @@ function skillsOf(data: AppData) {
       pickZip={() =>
         FileDialog.openFile({
           title: '选择技能包',
-          filters: [{ name: 'Zip archive', extensions: ['zip'] }],
+          filters: [{ name: 'Zip 压缩包', extensions: ['zip'] }],
         })
       }
       documentVisible={() => data.skillsDockOpen()}
@@ -329,7 +329,7 @@ function mcpOf(data: AppData) {
 
 function archivedOf(data: AppData) {
   const session = data.archived()
-  if (session === null) return centered('正在读取已归档聊天…')
+  if (session === null) return centered('正在读取已归档对话…')
   return (
     <ArchivedPage
       session={session}
@@ -352,7 +352,7 @@ function aboutOf(data: AppData) {
       dataRoot={data.dataRoot}
       updates={{
         autoCheck: () => data.preferences()?.updates.autoCheck ?? true,
-        onAutoCheckChange: (autoCheck) => void data.updatePreferences({ updates: { autoCheck } }),
+        onAutoCheckChange: ({ checked }) => void data.updatePreferences({ updates: { autoCheck: checked } }),
       }}
     />
   )

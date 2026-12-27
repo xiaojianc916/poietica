@@ -142,7 +142,7 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
           }}
         >
           <Icon name="CircleCheck" color={token('success')} size={14} />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>Python 安装成功</Text>
+          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>Python 已安装</Text>
           <Pressable
             accessibilityLabel="关闭提示"
             onPress={() => session.installed.set(false)}

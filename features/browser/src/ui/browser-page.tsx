@@ -159,16 +159,16 @@ export function BrowserPage(props: BrowserPageProps) {
     addressRef?.blur()
   }
 
-  const editAddress = (value: string): void => {
+  const editAddress = (event: { value: string }): void => {
     const tab = active()
     if (tab !== null) {
       runtime.setEditing(tab.id, true)
-      runtime.setAddress(tab.id, value)
+      runtime.setAddress(tab.id, event.value)
       return
     }
     const id = runtime.newTab()
     runtime.setEditing(id, true)
-    runtime.setAddress(id, value)
+    runtime.setAddress(id, event.value)
   }
 
   const focusAddress = (): void => {

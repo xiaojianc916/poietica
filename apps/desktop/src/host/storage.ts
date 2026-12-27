@@ -40,8 +40,8 @@ export interface HostStorageOptions {
 }
 
 export const STORAGE_LABELS: Readonly<Record<StorageEntryId, string>> = Object.freeze({
-  conversations: '聊天',
-  database: 'Agent 数据',
+  conversations: '对话',
+  database: '应用数据',
   attachments: '附件',
   checkpoints: '检查点',
   'omp-other': 'Agent 数据',

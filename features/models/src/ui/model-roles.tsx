@@ -194,7 +194,7 @@ function DefaultRow(props: {
               value={role()?.selector ?? ''}
               options={optionsOf(role() as ModelRoleView, props.nameOf)}
               accessibilityLabel="默认模型"
-              onChange={(value) => void props.session.setRole((role() as ModelRoleView).role, value)}
+              onChange={({ value }) => void props.session.setRole((role() as ModelRoleView).role, value)}
             />
           </SettingsRow>
         </If>
@@ -234,7 +234,7 @@ function RoleSection(props: {
                 ...optionsOf(role(), props.nameOf),
               ]}
               accessibilityLabel={role().name}
-              onChange={(value) => void props.session.setRole(role().role, value === UNSET ? null : value)}
+              onChange={({ value }) => void props.session.setRole(role().role, value === UNSET ? null : value)}
             />
           </SettingsRow>
         )}

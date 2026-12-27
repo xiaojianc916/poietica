@@ -85,12 +85,12 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
     drafts.update((all) => ({ ...all, [question.id]: updater(all[question.id] ?? EMPTY_DRAFT) }))
   }
 
-  const changeCustomAnswer = (value: string): void => {
+  const changeCustomAnswer = (event: { value: string }): void => {
     const question = currentQuestion()
     if (question === undefined) return
     updateDraft(question, (draft) => ({
       selectedValues: question.multiple ? draft.selectedValues : [],
-      customAnswer: value,
+      customAnswer: event.value,
     }))
   }
 
@@ -236,7 +236,7 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
     focusCustomInput()
   }
 
-  const handleNavigationKey = (event: KeyEvent): boolean => {
+  const moveCardFocus = (event: KeyEvent): boolean => {
     const key = event.key
     const index = activeOptionIndex()
     if (key === 'Escape') {
@@ -264,7 +264,7 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
     else activateActiveRow(question, index)
   }
 
-  const handleEnterKey = (): void => {
+  const advanceOnEnter = (): void => {
     const question = currentQuestion()
     const index = activeOptionIndex()
     if (question === undefined || index < 0 || question.multiple) {
@@ -274,22 +274,22 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
     activateRow(question, index)
   }
 
-  const handleSpaceKey = (): void => {
+  const toggleOnSpace = (): void => {
     const question = currentQuestion()
     const index = activeOptionIndex()
     if (question === undefined || index < 0) return
     activateRow(question, index)
   }
 
-  const handleActivationKey = (key: string): void => {
-    if (key === 'Enter') handleEnterKey()
-    else if (key === ' ' || key === 'Spacebar' || key === 'Space') handleSpaceKey()
+  const activateOnKey = (key: string): void => {
+    if (key === 'Enter') advanceOnEnter()
+    else if (key === ' ' || key === 'Spacebar' || key === 'Space') toggleOnSpace()
   }
 
-  const handleCardKeyDown = (event: KeyEvent): void => {
+  const routeCardKey = (event: KeyEvent): void => {
     if (!cardFocused()) return
-    if (handleNavigationKey(event)) return
-    handleActivationKey(event.key)
+    if (moveCardFocus(event)) return
+    activateOnKey(event.key)
   }
 
   const inputEnter = (): void => {
@@ -341,7 +341,7 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
         captureKeys={cardFocused() ? CARD_KEYS : 'none'}
         onFocus={() => cardFocused.set(true)}
         onBlur={() => cardFocused.set(false)}
-        onKeyDown={handleCardKeyDown}
+        onKeyDown={routeCardKey}
         class="shadow-xs dark:shadow-xs-dark"
         style={{
           position: 'relative',
@@ -508,7 +508,7 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
                             input = ref
                           }}
                           value={customAnswer()}
-                          placeholder="输入你的回答..."
+                          placeholder="输入你的回答"
                           multiline
                           style={{
                             width: '100%',

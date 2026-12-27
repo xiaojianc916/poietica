@@ -1,6 +1,6 @@
 import type { AssistantRow, NoticeRow, RetryRow, Row, TranscriptUsageJSON, TurnState } from './model'
 
-export const FORK_UNAVAILABLE = '会话仍在运行或等待输入，暂不可分叉。'
+export const FORK_UNAVAILABLE = '对话仍在运行或等待输入，暂不可分叉。'
 
 export interface TurnInfo {
   readonly turn: number

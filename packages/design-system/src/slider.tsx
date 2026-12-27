@@ -12,7 +12,7 @@ export interface SliderProps {
   readonly accessibilityLabel?: string
   readonly testID?: string
   readonly style?: StyleProp<ViewStyle>
-  readonly onChange?: (value: number) => void
+  readonly onChange?: (event: { value: number }) => void
 }
 
 export function Slider(props: SliderProps): JSX.Element {
@@ -49,7 +49,7 @@ export function Slider(props: SliderProps): JSX.Element {
         backgroundColor: token('primary'),
       }}
       onChange={(event) => {
-        if (typeof event.value === 'number') props.onChange?.(event.value)
+        if (typeof event.value === 'number') props.onChange?.({ value: event.value })
       }}
     />
   )
