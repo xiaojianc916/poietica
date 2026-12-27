@@ -1325,7 +1325,7 @@ Facts poietica relies on:
 
 ## Q. File writes: before/after text lives in the tool result, not on disk
 
-Revoking a turn's file edits needs the text that was there **before** the write (omp knowledge #23, `packages/engine-omp/src/session/file-changes.ts`). It exists in exactly one place and only after the fact: the edit tool's result details. Nothing on the session or filesystem surface hands it back once the file is rewritten.
+The edit tool's result details carry the text that was there **before** a write (omp knowledge #23). It exists in exactly one place and only after the fact: the edit tool's result details. Nothing on the session or filesystem surface hands it back once the file is rewritten; Poietica's turn rewind reads checkpoint snapshots instead (ADR-010).
 
 ```ts
 // from: dist/types/tools/details/edit.d.ts:1-50 — EditToolPerFileResult (one per changed file)

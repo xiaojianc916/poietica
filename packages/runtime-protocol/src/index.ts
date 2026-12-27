@@ -76,7 +76,6 @@ export type { RuntimeServices } from './services'
 export type {
   EngineSession,
   EngineSessionEvent,
-  FileChange,
   OpenSessionSpec,
   PageOptions,
   QueueOutcome,

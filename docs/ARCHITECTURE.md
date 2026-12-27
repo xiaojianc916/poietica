@@ -67,7 +67,7 @@ L0  foundation
 | 线程、工作区、附件元数据、自动化、用量等      | 各功能 `core`    | `core/poietica.db`（SQLite），每个功能只建自己前缀的表                                                                            |
 | Journal 事件与分段                            | journal          | 同一 SQLite 的 `journal_events` / `journal_segments`；超过 64 KiB 的工具帧外置到 `core/journal-blobs/<sha 前 2 位>/<sha>.json`    |
 | 附件内容                                      | attachments      | `attachments/<sha 前 2 位>/<sha>`                                                                                                 |
-| 检查点                                        | checkpoints      | `checkpoints/<工作区哈希>.git`（影子裸仓库，ADR-010）                                                                             |
+| 检查点                                        | checkpoints      | `checkpoints/<工作区哈希>/`（影子 git 对象库与检查点日志，ADR-010）                                                               |
 | 隔离工作树                                    | workspaces       | `worktrees/`                                                                                                                      |
 | Host 状态（偏好、界面状态、快捷键、窗口状态） | 客户端           | 客户端数据目录的 `host.json` 等文件                                                                                               |
 | 凭据                                          | secrets / 客户端 | `secrets/vault.json`，Windows DPAPI 加密，仅存密文                                                                                |

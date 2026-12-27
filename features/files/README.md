@@ -20,4 +20,4 @@
 
 ## 边界
 
-文件功能只读：不负责编辑、写入或版本控制；Git 改动与检查点归 review。工作区边界校验在 Core 完成。架构见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。
+文件功能只读：不负责编辑、写入或版本控制；Git 改动归 review，工作区检查点归 checkpoints。工作区边界校验在 Core 完成。架构见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

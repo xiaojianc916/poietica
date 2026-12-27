@@ -24,9 +24,8 @@ import {
   SUBMISSION_FAILED_TOPIC,
   submissionFailed,
   THREAD_REMOVED_TOPIC,
-  TURN_FILE_CHANGED_TOPIC,
   TURN_SETTLED_TOPIC,
-  turnFileChanged,
+  turnCheckpointed,
   turnSettled,
   USAGE_SAMPLED_TOPIC,
   USER_MESSAGE_SUBMITTED_TOPIC,
@@ -47,7 +46,7 @@ export default defineCoreModule({
   contract: conversationContract,
   dependsOn: ['threads', 'runs', 'timeline', 'workspaces', 'attachments', 'journal', 'checkpoints'],
   migrations,
-  events: [turnSettled, turnFileChanged, submissionFailed, usageSampled, userMessageSubmitted],
+  events: [turnSettled, turnCheckpointed, submissionFailed, usageSampled, userMessageSubmitted],
   setup(ctx) {
     const hub = ctx.services.get(TimelineServiceToken)
     hub.configure({
@@ -79,6 +78,7 @@ export default defineCoreModule({
       checkpoints,
       journal,
       logger: ctx.logger,
+      emitTurnChanges: (p) => ctx.events.emit(turnCheckpointed, p),
     })
 
     const core = new ConversationCore({
@@ -91,8 +91,9 @@ export default defineCoreModule({
       createSessionPool,
       runtime: { ...ctx.agentRuntime.sessions, models: ctx.agentRuntime.models, settings: ctx.agentRuntime.settings },
       journal: ctx.services.get(JournalServiceToken),
-      checkpoints,
-      onStepCompleted: checkpointScheduler.atStep,
+      checkpoints: { beginTurn: (p) => checkpointScheduler.beginTurn(p) },
+      onRunStarted: checkpointScheduler.onRunStarted,
+      onRunCompleted: checkpointScheduler.onRunCompleted,
       hub,
       workspaces,
       writeLease,
@@ -108,7 +109,10 @@ export default defineCoreModule({
       },
       readOnly: ctx.runtime.dataMode.mode === 'readOnly',
       emitThreadUpdated: (thread) => ctx.rpc.emit('threads.updated', thread),
-      emitThreadRemoved: (threadId) => ctx.rpc.emit('threads.removed', { threadId }),
+      emitThreadRemoved: (threadId) => {
+        checkpointScheduler.forgetThread(threadId)
+        ctx.rpc.emit('threads.removed', { threadId })
+      },
       emitTurnState: (state) => ctx.rpc.emit('turns.state', state),
       emitTurnDropped: (p) => ctx.rpc.emit('turns.dropped', p),
       emitQueue: (p) => ctx.rpc.emit('queue.changed', p),
@@ -119,14 +123,13 @@ export default defineCoreModule({
       emitSideTopic: (p) => ctx.rpc.emit('side.topic', p),
       emitSideDelta: (p) => sideHub.push(p),
       emitSideNotice: (p) => ctx.rpc.emit('side.notice', p),
-      emitFileChanged: (p) => ctx.outbox.enqueue({ topic: TURN_FILE_CHANGED_TOPIC, payload: p }),
       emitInteractionRequested: (p) => ctx.rpc.emit('interactions.requested', p),
       emitInteractionResolved: (p) => ctx.rpc.emit('interactions.resolved', p),
       emitSubmissionChanged: (submission) =>
         ctx.rpc.emit('submissions.changed', { threadId: submission.threadId, submission }),
       emitSubmissionRemoved: (p) => ctx.rpc.emit('submissions.removed', p),
       emitTurnSettled: (p) => {
-        checkpointScheduler.atTurnEnd(p.threadId)
+        checkpointScheduler.atTurnSettled(p.threadId)
         submissionsService.releaseWriteLease(p.threadId)
         ctx.outbox.enqueue({ topic: TURN_SETTLED_TOPIC, payload: p })
       },

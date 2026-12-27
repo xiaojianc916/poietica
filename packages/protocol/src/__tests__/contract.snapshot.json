@@ -1,5 +1,5 @@
 {
-  "version": 102,
+  "version": 103,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -14275,7 +14275,7 @@
       "name": "review.previewTurnRewind",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "撤销前的检查：按盘上当前内容与账本里的 after 比对，列出安全与不安全的文件；canApply = 没有不安全的",
+      "description": "撤销前的检查：按盘上当前内容与轮次结束检查点比对，列出安全与不安全的文件；canApply = 没有不安全的",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14449,7 +14449,7 @@
       "name": "review.turnFilePatch",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "这一轮某文件改前改后的正文（右坞那一格 diff 的两半）；有工具账用账本，否则读起止检查点；撤销之后仍交原来的两半；二进制只交 binary 标记与存在性，没有这一笔 → turn_file_missing",
+      "description": "这一轮某文件改前改后的正文（右坞那一格 diff 的两半）；读起止检查点；撤销之后仍交原来的两半；二进制只交 binary 标记与存在性，没有这一笔 → turn_file_missing",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -23380,10 +23380,14 @@
                             "enum": [
                               "turn_start",
                               "turn_end",
-                              "step",
                               "manual",
                               "revert"
                             ]
+                          },
+                          "turn": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -37383,10 +37387,14 @@
                       "enum": [
                         "turn_start",
                         "turn_end",
-                        "step",
                         "manual",
                         "revert"
                       ]
+                    },
+                    "turn": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -37970,6 +37978,10 @@
     {
       "code": "checkpoints.invalid_path",
       "message": "路径不在工作区之内"
+    },
+    {
+      "code": "checkpoints.not_found",
+      "message": "找不到这个检查点"
     },
     {
       "code": "conversation.core_restarted",

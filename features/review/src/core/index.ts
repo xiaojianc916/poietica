@@ -3,9 +3,8 @@ import { CheckpointServiceToken } from '@poietica/feature-checkpoints/core-api'
 import {
   ConversationServiceToken,
   THREAD_REMOVED_TOPIC,
-  TURN_FILE_CHANGED_TOPIC,
   threadRemovedPayload,
-  turnFileChangedPayload,
+  turnCheckpointed,
 } from '@poietica/feature-conversation/core-api'
 import {
   WORKSPACE_REMOVED_TOPIC,
@@ -19,9 +18,8 @@ import { reviewErrors } from '../contract/errors'
 import { createGithubContext } from './github-context'
 import { migrations } from './migrations'
 import { createTurnRewind } from './rewind'
+import { createRevertedTurnsRepository } from './rewind-repository'
 import { createReviewService, type ReviewService } from './service'
-import { createTurnFileLedger } from './turn-files'
-import { createTurnFilesRepository } from './turn-files-repository'
 import { createReviewWatcher, repositoryWatcher } from './watch'
 
 export default defineCoreModule({
@@ -56,27 +54,23 @@ export default defineCoreModule({
     const pathOf = (workspaceId: string): string => workspaces.requireUsable(workspaceId).path
 
     const rewind = createTurnRewind({
-      repo: createTurnFilesRepository(ctx.db),
       checkpoints,
+      reverted: createRevertedTurnsRepository(ctx.db),
       logger: ctx.logger,
       emitChanged: (threadId) => {
         ctx.rpc.emit('review.turnChangesChanged', { threadId })
       },
     })
-    const ledger = createTurnFileLedger({
-      rewind,
-      logger: ctx.logger,
-      workspaceIdOf: (threadId) => conversation.get(threadId)?.workspaceId ?? null,
-      pathOf,
-    })
 
     ctx.disposables.add({ dispose: () => watcher.dispose() })
     ctx.lifecycle.onShutdown(() => watcher.dispose())
+    ctx.disposables.add(
+      ctx.events.on(turnCheckpointed, (payload) => {
+        ctx.rpc.emit('review.turnChangesChanged', { threadId: payload.threadId })
+      }),
+    )
     ctx.outboxHandlers.register(WORKSPACE_REMOVED_TOPIC, (payload) => {
       watcher.forget(workspaceRemovedPayload.parse(payload).workspaceId)
-    })
-    ctx.outboxHandlers.register(TURN_FILE_CHANGED_TOPIC, (payload) => {
-      ledger.record(turnFileChangedPayload.parse(payload))
     })
     ctx.outboxHandlers.register(THREAD_REMOVED_TOPIC, (payload) => {
       rewind.forgetThread(threadRemovedPayload.parse(payload).threadId)

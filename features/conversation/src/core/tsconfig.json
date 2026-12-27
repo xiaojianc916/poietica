@@ -33,6 +33,9 @@
       "path": "../../../attachments/src/core-api"
     },
     {
+      "path": "../../../checkpoints/src/contract"
+    },
+    {
       "path": "../../../checkpoints/src/core-api"
     },
     {

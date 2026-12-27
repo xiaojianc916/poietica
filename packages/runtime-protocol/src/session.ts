@@ -81,14 +81,6 @@ export type EngineSessionEvent =
       readonly delta: string
     }
   | { readonly type: 'sideNotice'; readonly message: string }
-  | ({ readonly type: 'fileChanged' } & FileChange)
-
-export interface FileChange {
-  readonly turn: number
-  readonly path: string
-  readonly before: string | null
-  readonly after: string | null
-}
 
 export interface EngineSession {
   readonly sessionId: string

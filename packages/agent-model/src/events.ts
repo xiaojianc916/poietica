@@ -140,7 +140,8 @@ export type AgentEvent =
       readonly checkpointId: string
       readonly workspaceRoot: string
       readonly label?: string
-      readonly reason: 'turn_start' | 'turn_end' | 'step' | 'manual' | 'revert'
+      readonly reason: 'turn_start' | 'turn_end' | 'manual' | 'revert'
+      readonly turn?: number
     })
   | (CommittedBase & {
       readonly type: 'policy.decided'
@@ -338,7 +339,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
     checkpointId: z.string(),
     workspaceRoot: z.string(),
     label: z.string().optional(),
-    reason: z.enum(['turn_start', 'turn_end', 'step', 'manual', 'revert']),
+    reason: z.enum(['turn_start', 'turn_end', 'manual', 'revert']),
+    turn: z.number().int().positive().optional(),
   }),
   z.object({
     ...envelope,

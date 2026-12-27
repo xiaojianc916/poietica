@@ -85,8 +85,10 @@ describe('conversation core 模块', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    await h.clock.advanceAsync(1)
-    expect((await api.call('threads.get', { threadId: thread.id })).state).not.toBe('idle')
+    await waitFor(async () => {
+      await h.clock.advanceAsync(20)
+      return (await api.call('threads.get', { threadId: thread.id })).state !== 'idle'
+    })
 
     const second = await api.call('turns.submit', {
       threadId: thread.id,
@@ -131,17 +133,21 @@ describe('conversation core 模块', () => {
     })
     await runOneBeat(h)
 
-    const runs = h
-      .notifications(conversationContract, 'timeline.events')
-      .flatMap((n) => n.events)
-      .filter(
-        (event): event is Extract<AgentEvent, { type: 'run.started' | 'run.queued' }> =>
-          event.type === 'run.started' || event.type === 'run.queued',
-      )
-    const stamped = runs.filter((event) => event.run.clientTurnId === 'CLIENT-1')
-    expect(stamped.length).toBeGreaterThan(0)
+    const runs = () =>
+      h
+        .notifications(conversationContract, 'timeline.events')
+        .flatMap((n) => n.events)
+        .filter(
+          (event): event is Extract<AgentEvent, { type: 'run.started' | 'run.queued' }> =>
+            event.type === 'run.started' || event.type === 'run.queued',
+        )
+    await waitFor(async () => {
+      await h.clock.advanceAsync(20)
+      return runs().some((event) => event.run.clientTurnId === 'CLIENT-1')
+    })
+    const stamped = runs().filter((event) => event.run.clientTurnId === 'CLIENT-1')
     const turnId = stamped[0]!.run.turnId
-    const onTurn = runs.filter((event) => event.run.turnId === turnId)
+    const onTurn = runs().filter((event) => event.run.turnId === turnId)
     expect(onTurn.every((event) => event.run.clientTurnId === 'CLIENT-1')).toBe(true)
     await finish()
   })

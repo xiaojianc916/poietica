@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### 检查点按 Alma 做法重构（2026-12-27）
+
+- **快照模型**：参照 Alma 的 `HerdrCheckpoints`，把检查点从「每次 `git commit` + 解析提交信息 JSON」改为影子对象库上的树快照（`git add -A` + `write-tree`），元数据写入 `checkpoints.jsonl`（保留 400 条 / 30 天，超限原子重写），不建提交、不依赖 `git log`；检查点 id 改为独立 UUID，日志记录 `tree`。工作区是 git 仓库根时通过 `objects/info/alternates` 借用用户仓库对象、继承其 `info/exclude`；不复制用户 index（Windows 上用户 `core.autocrlf` 归一化与影子仓字节一致性可能冲突），首次快照由影子仓自己建立 stat cache。
+- **成本与健壮性**：未跟踪文件超过 2 万个时跳过快照并返回空；超过 8 MiB 的未跟踪文件追加到影子仓 `info/exclude`，不进快照也不在恢复时删除；`gc.auto=0`、单条 git 命令 30 秒超时、每次 `add` 前清理超过 60 秒的 `index.lock`（参考 Alma postmortem 543）；快照、比对与恢复统一按工作区串行，工作区仓库发现与影子库初始化去重并原子 rename。
+- **轮次关联与调度**：取消步骤级检查点；提交前打 `turn_start`，`run.completed` 打 `turn_end` 并在日志记录 `startId`，取消等无 `run.completed` 的轮在收尾兜底；排队续轮沿用上一轮结束快照。Journal `checkpoint.created` 由调度器统一写入（`reason` 去掉 `step`，`turn_end` 带 `turn`），轮次结束检查点完成后经 `conversation.turnCheckpointed` 通知 review 刷新。
+- **review 撤销单一事实源**：删除工具级文件账本（SQLite `review_turn_files`、`turn-files`、引擎 `file-changes.ts` 与 `fileChanged` 事件链路），`review.turnChanges` / `turnFilePatch` / `previewTurnRewind` / `applyTurnRewind` 只读检查点；迁移 3 删除 `review_turn_files`。恢复前先存当前态为 `revert` 检查点，按 `expect` 核对目标路径后整次恢复或拒绝；`PROTOCOL_VERSION` 升到 103。
+- **验证**：`bun run all`；`bun test features/checkpoints features/review features/conversation features/timeline features/runs features/audit packages/engine-omp packages/engine-testkit`。
+
 ### 右坞浏览器按标签常驻 WebView（2026-12-26）
 
 - **根因**：`browser-page.tsx` 把 `<WebView>` 放在读取 `active()` 的三元表达式里，`onLoadStart` / `onNavigationStateChange` 更新 `tabs` 即重建整个 `webview` 宿主元素，页面每次导航都会销毁重建加载，表现为一直空白与加载中。
@@ -155,7 +163,7 @@
 - **浏览器驱动边界**（2026-12-17）：nsh 0.9 的 WebView2 封装没有 `WebContents.debugger` / CDP 挂载接口；浏览器面板定位为用户查看器，不实现 relay 桥或改接外部 Chromium，omp browser 工具继续经 relay / 扩展驱动外部 Chromium。`BrowserRuntime.drivenTabs` 与流光环保留给未来宿主报告本面板标签被驱动，生产路径保持为空。
 - **缓存预算强制**（2026-12-17）：Host 启动 60 秒后检查 WebView2 `EBWebView/Default/Cache`（超过 128MB × 1.25）与 `Code Cache`（超过 64MB），超出则清对应目录并记录 `chromium caches over budget cleared`。
 - **Journal 与 SQLite 维护**（2026-12-17）：Journal 保持完整事件与序号无空洞约束，不按时间删行；时间线独立索引迁移后单独立项评估保留期。自动 VACUUM 不执行（受 `sql-guard` 禁止），备份走 `VACUUM INTO`，空间回收留给停机维护。
-- **检查点保留策略**（2026-12-17）：继续每轮保存完整工作树检查点，不自动删除也不定期 `git gc`；大文件排除与保留策略待检查点格式单独升级时处理。
+- **检查点保留策略**（2026-12-27 取代 2026-12-17 条）：检查点日志保留最近 400 条且 30 天内，超限时原子重写裁剪；影子仓库 `gc.auto=0`，不主动回收已裁剪记录对应的 git 对象；超过 8 MiB 的未跟踪文件写进影子仓库排除表，超过 2 万个未跟踪文件时跳过快照。
 - **写租约 TTL**（2026-12-17）：不增加心跳续租，默认 TTL 从 60 秒调到 30 分钟；同 Thread 重入续期。
 - **engine-omp 两处本地实现**（2026-12-17）：保留 `resolveThinkingLevelForModel` 与 `enabledModels` 的现有本地实现，避免替换官方 helper 改变入口页 `off` / `auto` 展示与模型启用边角结论。
 - **MCP 在线目录**（2026-12-17）：MCP 页不展示在线目录（Smithery 停服且 omp 19 已删 SDK），保留本地过滤、导入 JSON、手动新建与 `mcp.catalog` 转发契约。

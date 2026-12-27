@@ -33,15 +33,7 @@ export class EventRouter implements EventRouterContract {
   onEvent(threadId: string, event: EngineSessionEvent): void {
     switch (event.type) {
       case 'timeline': {
-        const events = this.d.journal.appendAndStamp(threadId, event.agentId, event.events)
-        const attributed = event.agentId === MAIN_AGENT_ID ? this.attributeClientTurn(threadId, events) : events
-        this.d.hub.push(threadId, event.agentId, attributed)
-        this.trackOpenTurns(threadId, event.agentId, attributed)
-        for (const one of attributed) {
-          if (one.type === 'step.completed') {
-            this.d.onStepCompleted?.({ threadId, stepId: one.step.stepId })
-          }
-        }
+        this.onTimeline(threadId, event.agentId, event.events)
         break
       }
       case 'timelineReset':
@@ -110,15 +102,28 @@ export class EventRouter implements EventRouterContract {
       case 'sideNotice':
         this.d.emitSideNotice({ threadId, message: event.message })
         break
-      case 'fileChanged':
-        this.d.emitFileChanged({
+    }
+  }
+
+  private onTimeline(threadId: string, agentId: string, events: readonly AgentEvent[]): void {
+    const stamped = this.d.journal.appendAndStamp(threadId, agentId, events)
+    const attributed = agentId === MAIN_AGENT_ID ? this.attributeClientTurn(threadId, stamped) : stamped
+    this.d.hub.push(threadId, agentId, attributed)
+    this.trackOpenTurns(threadId, agentId, attributed)
+    this.notifyRunEdges(threadId, attributed)
+  }
+
+  private notifyRunEdges(threadId: string, events: readonly AgentEvent[]): void {
+    for (const event of events) {
+      if (event.type === 'run.started') {
+        this.d.onRunStarted?.({
           threadId,
-          turn: event.turn,
-          path: event.path,
-          before: event.before,
-          after: event.after,
+          turnId: event.run.turnId,
+          ...(event.run.clientTurnId === undefined ? {} : { clientTurnId: event.run.clientTurnId }),
         })
-        break
+      } else if (event.type === 'run.completed') {
+        this.d.onRunCompleted?.({ threadId, turnId: event.runId })
+      }
     }
   }
 

@@ -26,4 +26,10 @@ CREATE INDEX review_turn_files_by_turn ON review_turn_files (thread_id, turn);`,
   PRIMARY KEY (thread_id, turn)
 );`,
   },
+  {
+    version: 3,
+    name: 'drop_turn_files',
+    sql: `DROP INDEX IF EXISTS review_turn_files_by_turn;
+DROP TABLE IF EXISTS review_turn_files;`,
+  },
 ]

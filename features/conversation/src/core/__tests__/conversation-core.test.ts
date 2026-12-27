@@ -9,7 +9,7 @@ import type { Workspace } from '@poietica/feature-workspaces/contract'
 import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { AppError, createId, systemClock } from '@poietica/foundation'
 import { EngineErrorCode } from '@poietica/runtime-protocol'
-import { createFakeEngine, type FakeEngine, type ScenarioScript, writeFile } from '@poietica/runtime-protocol-testkit'
+import { createFakeEngine, type FakeEngine, type ScenarioScript } from '@poietica/runtime-protocol-testkit'
 import { openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, tempDir, waitFor } from '@poietica/test-kit'
 import type { QueueView, Thread } from '../../contract'
@@ -87,9 +87,6 @@ async function makeCore(
   const queues: { threadId: string; queue: QueueView }[] = []
   const threadDeleted: string[] = []
   const states: { threadId: string; state: string }[] = []
-  const fileChanges: { threadId: string; turn: number; path: string; before: string | null; after: string | null }[] =
-    []
-  const completedSteps: { threadId: string; stepId: string }[] = []
 
   const engine: FakeEngine = overrides.runtime ?? createFakeEngine()
   engine.freezeTools()
@@ -158,12 +155,6 @@ async function makeCore(
     emitUserMessage: (p) => {
       messages.push(p)
     },
-    emitFileChanged: (p) => {
-      fileChanges.push({ ...p })
-    },
-    onStepCompleted: (p) => {
-      completedSteps.push(p)
-    },
   })
 
   return {
@@ -186,8 +177,6 @@ async function makeCore(
     queues,
     threadDeleted,
     states,
-    fileChanges,
-    completedSteps,
     hub,
   }
 }
@@ -232,30 +221,6 @@ describe('conversation core（不经内核的直连测试）', () => {
     expect(
       appended.flatMap((entry) => entry.events).some((event) => (event as { type?: string }).type === 'run.started'),
     ).toBe(true)
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
-  test('step.completed 交给 Core 的增量检查点钩子', async () => {
-    const { core, completedSteps, dir, db } = await makeCore()
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    core.onEvent(row.id, {
-      type: 'timeline',
-      agentId: 'main',
-      events: [
-        {
-          type: 'step.completed',
-          durability: 'committed',
-          schema: 1,
-          at: new Date(0).toISOString(),
-          runId: 't1',
-          turnId: 't1',
-          step: { kind: 'step', stepId: 't1.2', turnId: 't1', ordinal: 2, state: 'completed' },
-        },
-      ],
-    })
-    expect(completedSteps).toEqual([{ threadId: row.id, stepId: 't1.2' }])
     await core.dispose()
     db.close()
     await dir.dispose()
@@ -363,7 +328,6 @@ describe('conversation core（不经内核的直连测试）', () => {
       emitSideTopic: () => undefined,
       emitSideDelta: () => undefined,
       emitSideNotice: () => undefined,
-      emitFileChanged: () => undefined,
       emitContextUsage: () => undefined,
       emitUserMessage: () => undefined,
     })
@@ -655,27 +619,6 @@ describe('conversation core（不经内核的直连测试）', () => {
     expect(core.turns.peek(row.id)).toBeUndefined()
     const caught = hub.catchUp(row.id, 'main', epoch, 0)
     expect(caught.complete).toBe(false)
-
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
-  test('引擎报 fileChanged：带轮号与本轮对话号原样转给 Core 事件', async () => {
-    const { core, fileChanges, dir, db } = await makeCore({
-      runtime: createFakeEngine({ script: () => [writeFile('src/a.ts', 'old\n', 'new\n')] }),
-    })
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    await submit(core, row.id, '改一下')
-    await waitFor(() => fileChanges.length > 0, { message: 'fileChanged 没有被转出去' })
-
-    expect(fileChanges[0]).toEqual({
-      threadId: row.id,
-      turn: 1,
-      path: 'src/a.ts',
-      before: 'old\n',
-      after: 'new\n',
-    })
 
     await core.dispose()
     db.close()
@@ -1101,7 +1044,6 @@ describe('conversation core（不经内核的直连测试）', () => {
         emitSideTopic: () => undefined,
         emitSideDelta: () => undefined,
         emitSideNotice: () => undefined,
-        emitFileChanged: () => undefined,
         emitContextUsage: () => undefined,
         emitInteractionRequested: () => undefined,
         emitInteractionResolved: () => undefined,

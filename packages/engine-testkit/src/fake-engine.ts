@@ -324,11 +324,11 @@ class FakeSession implements EngineSession {
     this.setState('running')
     const steps = this.o.script(input, ordinal - 1)
     this.o.clock.setTimeout(() => {
-      void this.run(steps, turn, ordinal)
+      void this.run(steps, turn)
     }, 0)
   }
 
-  private async run(steps: readonly ScenarioStep[], turn: string, ordinal: number): Promise<void> {
+  private async run(steps: readonly ScenarioStep[], turn: string): Promise<void> {
     for (const step of steps) {
       if (this.disposed) return
       if (step.kind === 'fail') {
@@ -346,7 +346,7 @@ class FakeSession implements EngineSession {
         this.setState('idle', { code: step.code, message: step.message })
         return
       }
-      const events = await this.apply(step, turn, ordinal)
+      const events = await this.apply(step, turn)
       this.push(events)
     }
     if (this.disposed) return
@@ -364,7 +364,7 @@ class FakeSession implements EngineSession {
     this.reportContextUsage()
   }
 
-  private async apply(step: ScenarioStep, turn: string, ordinal: number): Promise<AgentEvent[]> {
+  private async apply(step: ScenarioStep, turn: string): Promise<AgentEvent[]> {
     switch (step.kind) {
       case 'text':
       case 'thinking': {
@@ -476,9 +476,6 @@ class FakeSession implements EngineSession {
         this.emit({ type: 'contextUsage', usage: this.o.contextUsage() })
         return []
       }
-      case 'file':
-        this.emit({ type: 'fileChanged', turn: ordinal, path: step.path, before: step.before, after: step.after })
-        return []
       case 'fail':
         return []
     }

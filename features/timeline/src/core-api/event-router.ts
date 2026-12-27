@@ -6,7 +6,6 @@ import type {
   ContextUsage,
   Controls,
   EngineSessionEvent,
-  FileChange,
   Interaction,
   Posture,
   UsageSample,
@@ -75,8 +74,8 @@ export interface EventRouterDeps {
   readonly emitUsageSampled: (p: { threadId: string; sample: UsageSample; at: number }) => void
   readonly emitCommandOutput: (p: { threadId: string; text: string; tone: CommandOutputTone }) => void
   readonly emitCommandsChanged: (p: { threadId: string }) => void
-  readonly emitFileChanged: (p: { threadId: string } & FileChange) => void
-  readonly onStepCompleted?: (p: { threadId: string; stepId: string }) => void
+  readonly onRunStarted?: (p: { threadId: string; turnId: string; clientTurnId?: string }) => void
+  readonly onRunCompleted?: (p: { threadId: string; turnId: string }) => void
   readonly emitSideTopic: (p: { threadId: string; topic: import('@poietica/runtime-protocol').SideTopic }) => void
   readonly emitSideDelta: (p: SideDelta) => void
   readonly emitSideNotice: (p: { threadId: string; message: string }) => void

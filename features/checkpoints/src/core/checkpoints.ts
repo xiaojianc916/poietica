@@ -1,198 +1,278 @@
-import { createHash } from 'node:crypto'
-import { mkdir, rm, stat } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { rm, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { AppError } from '@poietica/foundation'
-import { RunError, run, which } from '@poietica/process-kit'
+import { AppError, type Logger, mapLimited } from '@poietica/foundation'
 import type {
   Checkpoint,
   CheckpointChangedPathsParams,
   CheckpointCreateParams,
   CheckpointDiffParams,
+  CheckpointListParams,
   CheckpointRestoreParams,
   CheckpointRestoreResult,
+  CheckpointTurnSpansParams,
 } from '../contract/entities'
-import type { CheckpointNumstat, CheckpointReadFileParams, CheckpointService } from '../core-api'
+import type {
+  CheckpointCreateInput,
+  CheckpointNumstat,
+  CheckpointReadFileParams,
+  CheckpointService,
+  CheckpointTurnSpan,
+} from '../core-api'
+import { appendCheckpointLog, readCheckpointLog, type StoredCheckpoint } from './checkpoint-log'
+import { createShadowStore, type ShadowRepo, type ShadowStore } from './shadow-repo'
 
 export interface CreateCheckpointServiceOptions {
   readonly dir: string
   readonly gitPath?: string
   readonly env?: Readonly<Record<string, string | undefined>>
+  readonly logger?: Logger
+  readonly now?: () => number
+  readonly bigFileBytes?: number
+  readonly maxUntracked?: number
+  readonly keep?: number
+  readonly keepMs?: number
+  readonly gitTimeoutMs?: number
+  readonly staleLockMs?: number
+  readonly maxCachedRepos?: number
 }
 
-interface CheckpointMeta {
-  readonly workspaceRoot?: string
+const BIG_FILE_BYTES = 8 * 1024 * 1024
+const MAX_UNTRACKED = 20_000
+const KEEP = 400
+const KEEP_MS = 30 * 24 * 3600_000
+const GIT_TIMEOUT_MS = 30_000
+const MAX_CACHED_REPOS = 64
+const PATH_CHUNK = 100
+const VANISHED = /unable to (stat|index)|no such file/i
+const TREE_HASH = /^[0-9a-f]{40,64}$/
+
+interface SnapshotMeta {
+  readonly reason: CheckpointCreateParams['reason']
   readonly threadId?: string
-  readonly runId?: string
-  readonly stepId?: string
+  readonly turn?: number
   readonly label?: string
+  readonly startId?: string
 }
 
-const IDENTITY = [
-  '-c',
-  'user.name=Poietica',
-  '-c',
-  'user.email=checkpoint@poietica.local',
-  '-c',
-  'commit.gpgSign=false',
-  '-c',
-  'core.bare=false',
-] as const
+type TurnEndRecord = StoredCheckpoint & { readonly turn: number }
+
+function isTurnEndFor(record: StoredCheckpoint, threadId: string): record is TurnEndRecord {
+  return record.reason === 'turn_end' && record.threadId === threadId && record.turn !== undefined
+}
+
+function latestTurnEnds(records: readonly StoredCheckpoint[], threadId: string): Map<number, TurnEndRecord> {
+  const ends = new Map<number, TurnEndRecord>()
+  for (const record of records) {
+    if (isTurnEndFor(record, threadId)) ends.set(record.turn, record)
+  }
+  return ends
+}
 
 export function createCheckpointService(o: CreateCheckpointServiceOptions): CheckpointService {
-  let resolved = o.gitPath
-  const env = o.env ?? process.env
-  const initLocks = new Map<string, Promise<void>>()
-
-  const gitExe = async (): Promise<string> => {
-    if (resolved !== undefined) return resolved
-    const found = await which('git', env)
-    if (found === null) throw new AppError('checkpoints.git_failed', '找不到 git，请安装 Git for Windows')
-    resolved = found
-    return found
-  }
-
-  const repoDirOf = (workspaceRoot: string): string => {
-    const key = createHash('sha256').update(path.resolve(workspaceRoot)).digest('hex').slice(0, 32)
-    return path.join(o.dir, `${key}.git`)
-  }
-
-  const visiblePaths = (workspaceRoot: string, paths: readonly string[]): string[] => {
-    const shadowRel = path.relative(workspaceRoot, repoDirOf(workspaceRoot)).split(path.sep).join('/')
-    if (shadowRel.startsWith('..') || path.isAbsolute(shadowRel)) return [...paths]
-    return paths.filter((entry) => entry !== shadowRel && !entry.startsWith(`${shadowRel}/`))
-  }
-
-  const shadowEnv = (repoDir: string, workspaceRoot: string, includeGitDir = true) => ({
-    ...env,
-    GIT_TERMINAL_PROMPT: '0',
-    ...(includeGitDir ? { GIT_DIR: repoDir, GIT_WORK_TREE: workspaceRoot } : {}),
+  const now = o.now ?? Date.now
+  const bigFileBytes = o.bigFileBytes ?? BIG_FILE_BYTES
+  const maxUntracked = o.maxUntracked ?? MAX_UNTRACKED
+  const logLimits = { keep: o.keep ?? KEEP, keepMs: o.keepMs ?? KEEP_MS }
+  const gitTimeoutMs = o.gitTimeoutMs ?? GIT_TIMEOUT_MS
+  const store: ShadowStore = createShadowStore({
+    dir: o.dir,
+    ...(o.gitPath === undefined ? {} : { gitPath: o.gitPath }),
+    ...(o.env === undefined ? {} : { env: o.env }),
+    ...(o.logger === undefined ? {} : { logger: o.logger }),
+    timeoutMs: gitTimeoutMs,
+    staleLockMs: o.staleLockMs ?? gitTimeoutMs * 2,
+    maxCachedRepos: o.maxCachedRepos ?? MAX_CACHED_REPOS,
   })
 
-  const ensureRepo = async (workspaceRoot: string): Promise<string> => {
-    const repoDir = repoDirOf(workspaceRoot)
-    const pending = initLocks.get(repoDir)
-    if (pending !== undefined) {
-      await pending
-      return repoDir
+  const normalizePaths = (root: string, paths: readonly string[]): string[] => {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const entry of paths) {
+      const relative = safeRelative(root, entry)
+      if (seen.has(relative)) continue
+      seen.add(relative)
+      out.push(relative)
     }
-    const init = (async () => {
-      try {
-        await stat(path.join(repoDir, 'HEAD'))
-        return
-      } catch {}
-      await mkdir(o.dir, { recursive: true })
-      const exe = await gitExe()
-      try {
-        await run(exe, ['init', '--quiet', '--bare', repoDir], {
-          cwd: workspaceRoot,
-          env: shadowEnv(repoDir, workspaceRoot, false),
-        })
-      } catch (e) {
-        throw gitFailure(e, ['init', repoDir])
-      }
-    })()
-    initLocks.set(repoDir, init)
-    try {
-      await init
-    } finally {
-      initLocks.delete(repoDir)
-    }
-    return repoDir
+    return out
   }
 
-  const shadow = async (
-    workspaceRoot: string,
+  const visiblePaths = (repo: ShadowRepo, paths: readonly string[]): string[] => {
+    const relatives: string[] = []
+    for (const target of [repo.dir, o.dir]) {
+      const relative = path.relative(repo.root, target).split(path.sep).join('/')
+      if (relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative)) relatives.push(relative)
+    }
+    if (relatives.length === 0) return [...paths]
+    return paths.filter((entry) => !relatives.some((rel) => entry === rel || entry.startsWith(`${rel}/`)))
+  }
+
+  const loadLog = async (repo: ShadowRepo): Promise<StoredCheckpoint[]> => await readCheckpointLog(repo.dir)
+
+  const recordOf = async (repo: ShadowRepo, checkpointId: string): Promise<StoredCheckpoint> => {
+    const record = (await loadLog(repo)).find((entry) => entry.id === checkpointId)
+    if (record === undefined) {
+      throw new AppError('checkpoints.not_found', `找不到检查点：${checkpointId}`)
+    }
+    return record
+  }
+
+  const diffTree = async (
+    repo: ShadowRepo,
+    fromTree: string,
+    toTree: string,
     args: readonly string[],
-    options: { readonly okExitCodes?: readonly number[]; readonly maxOutputBytes?: number } = {},
-  ) => {
-    const repoDir = await ensureRepo(workspaceRoot)
-    const exe = await gitExe()
+  ): Promise<string> => {
+    if (fromTree === toTree) return ''
+    return (await store.git(repo, [...args, fromTree, toTree])).stdout
+  }
+
+  const changedNames = async (repo: ShadowRepo, fromTree: string, toTree: string): Promise<string[]> => {
+    const stdout = await diffTree(repo, fromTree, toTree, ['diff-tree', '-r', '--name-only', '-z'])
+    return visiblePaths(repo, splitNul(stdout))
+  }
+
+  const excludeBigUntracked = async (repo: ShadowRepo, untracked: readonly string[]): Promise<void> => {
+    const sized = await mapLimited(untracked, 32, async (entry) => {
+      const info = await stat(path.join(repo.root, entry)).catch(() => null)
+      return info !== null && info.isFile() && info.size > bigFileBytes ? entry : null
+    })
+    await store.excludeUntracked(
+      repo,
+      sized.filter((entry): entry is string => entry !== null),
+    )
+  }
+
+  const addAll = async (repo: ShadowRepo): Promise<void> => {
     try {
-      return await run(exe, [...IDENTITY, ...args], {
-        cwd: workspaceRoot,
-        env: shadowEnv(repoDir, workspaceRoot),
-        timeoutMs: 120_000,
-        ...(options.okExitCodes === undefined ? {} : { okExitCodes: options.okExitCodes }),
-        maxOutputBytes: options.maxOutputBytes ?? 16 * 1024 * 1024,
+      await store.git(repo, ['add', '-A', '--ignore-errors', '--', '.'])
+    } catch (error) {
+      if (!(error instanceof AppError) || !VANISHED.test(error.message)) throw error
+    }
+  }
+
+  const buildRecord = (tree: string, meta: SnapshotMeta): StoredCheckpoint => ({
+    id: randomUUID(),
+    tree,
+    at: now(),
+    reason: meta.reason,
+    ...(meta.threadId === undefined ? {} : { threadId: meta.threadId }),
+    ...(meta.turn === undefined ? {} : { turn: meta.turn }),
+    ...(meta.label === undefined ? {} : { label: meta.label }),
+    ...(meta.startId === undefined ? {} : { startId: meta.startId }),
+  })
+
+  const take = async (repo: ShadowRepo, log: boolean, meta: SnapshotMeta): Promise<StoredCheckpoint | null> => {
+    const listed = await store.git(repo, ['ls-files', '-o', '--exclude-standard', '-z'])
+    const untracked = splitNul(listed.stdout)
+    if (untracked.length > maxUntracked) {
+      o.logger?.warn('checkpoint skipped: too many untracked files', {
+        event: 'checkpoint.skipped',
+        workspaceRoot: repo.root,
+        untracked: untracked.length,
       })
-    } catch (e) {
-      throw gitFailure(e, args)
+      return null
     }
+    await excludeBigUntracked(repo, untracked)
+    await store.dropStaleLock(repo)
+    await addAll(repo)
+    const tree = (await store.git(repo, ['write-tree'])).stdout.trim()
+    if (!TREE_HASH.test(tree)) {
+      throw new AppError('checkpoints.git_failed', `git write-tree 返回了无效的树：${tree.slice(0, 100)}`)
+    }
+    const record = buildRecord(tree, meta)
+    if (log) await appendCheckpointLog(repo.dir, record, logLimits)
+    return record
   }
 
-  const createOnce = async (workspaceRoot: string, input: CheckpointCreateParams): Promise<Checkpoint> => {
-    const meta = checkpointMeta(workspaceRoot, input)
-    const repoDir = await ensureRepo(workspaceRoot)
-    const shadowRel = path.relative(workspaceRoot, repoDir)
-    const outsideWorkspace = shadowRel.startsWith('..') || path.isAbsolute(shadowRel)
-    const exclude = shadowRel.length > 0 && !outsideWorkspace ? [`:(exclude)${shadowRel.replaceAll('\\', '/')}/**`] : []
-    await shadow(workspaceRoot, ['add', '-A', '--', '.', ...exclude])
-    await shadow(workspaceRoot, ['commit', '--allow-empty', '--no-verify', '-m', JSON.stringify(meta)])
-    const head = (await shadow(workspaceRoot, ['log', '-1', '--format=%H%x00%cI'])).stdout.trim().split('\u0000')
-    const id = head[0] ?? ''
-    const createdAt = head[1] ?? ''
-    return {
-      id,
-      workspaceRoot,
-      createdAt,
-      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
-      ...(input.runId === undefined ? {} : { runId: input.runId }),
-      ...(input.stepId === undefined ? {} : { stepId: input.stepId }),
-      ...(input.label === undefined ? {} : { label: input.label }),
+  const toCheckpoint = (record: StoredCheckpoint, workspaceRoot: string): Checkpoint => ({
+    id: record.id,
+    workspaceRoot,
+    tree: record.tree,
+    createdAt: new Date(record.at).toISOString(),
+    reason: record.reason,
+    ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
+    ...(record.turn === undefined ? {} : { turn: record.turn }),
+    ...(record.label === undefined ? {} : { label: record.label }),
+  })
+
+  const existingInTree = async (
+    repo: ShadowRepo,
+    tree: string,
+    paths: readonly string[],
+  ): Promise<ReadonlySet<string>> => {
+    const existing = new Set<string>()
+    for (const chunk of chunks(paths, PATH_CHUNK)) {
+      if (chunk.length === 0) continue
+      const listed = await store.git(repo, ['ls-tree', '-r', '-z', '--name-only', tree, '--', ...chunk])
+      for (const entry of splitNul(listed.stdout)) existing.add(entry)
     }
+    return existing
   }
 
-  const createTails = new Map<string, Promise<void>>()
-  const create = async (input: CheckpointCreateParams): Promise<Checkpoint> => {
+  const create = async (input: CheckpointCreateInput): Promise<Checkpoint | null> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
-    const previous = createTails.get(workspaceRoot) ?? Promise.resolve()
-    const run = previous.then(
-      () => createOnce(workspaceRoot, input),
-      () => createOnce(workspaceRoot, input),
-    )
-    createTails.set(
-      workspaceRoot,
-      run.then(
-        () => undefined,
-        () => undefined,
-      ),
-    )
-    return await run
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return null
+    const meta: SnapshotMeta = {
+      reason: input.reason,
+      ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+      ...(input.turn === undefined ? {} : { turn: input.turn }),
+      ...(input.label === undefined ? {} : { label: input.label }),
+      ...(input.startId === undefined ? {} : { startId: input.startId }),
+    }
+    return await store.serialize(workspaceRoot, async () => {
+      const record = await take(repo, true, meta)
+      return record === null ? null : toCheckpoint(record, workspaceRoot)
+    })
   }
 
-  const list = async (workspaceRootInput: string, limit = 50): Promise<Checkpoint[]> => {
-    const workspaceRoot = path.resolve(workspaceRootInput)
-    const n = Math.min(Math.max(limit, 1), 2_000)
-    const result = await shadow(workspaceRoot, ['log', '-n', String(n), '--format=%H%x00%cI%x00%s', '--'])
-    return result.stdout
-      .split(/\r?\n/)
-      .filter((line) => line.length > 0)
-      .map((line) => {
-        const [id = '', createdAt = '', subject = ''] = line.split('\u0000')
-        const meta = parseMeta(subject)
-        return {
-          id,
-          workspaceRoot: meta.workspaceRoot ?? workspaceRoot,
-          createdAt,
-          ...(meta.threadId === undefined ? {} : { threadId: meta.threadId }),
-          ...(meta.runId === undefined ? {} : { runId: meta.runId }),
-          ...(meta.stepId === undefined ? {} : { stepId: meta.stepId }),
-          ...(meta.label === undefined ? {} : { label: meta.label }),
-        }
+  const list = async (input: CheckpointListParams): Promise<Checkpoint[]> => {
+    const workspaceRoot = path.resolve(input.workspaceRoot)
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return []
+    const records = (await loadLog(repo))
+      .filter((record) => input.threadId === undefined || record.threadId === input.threadId)
+      .filter((record) => input.turn === undefined || record.turn === input.turn)
+      .filter((record) => input.reason === undefined || record.reason === input.reason)
+      .reverse()
+    const limited = input.limit === undefined ? records : records.slice(0, input.limit)
+    return limited.map((record) => toCheckpoint(record, workspaceRoot))
+  }
+
+  const turnSpans = async (input: CheckpointTurnSpansParams): Promise<CheckpointTurnSpan[]> => {
+    const workspaceRoot = path.resolve(input.workspaceRoot)
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return []
+    const records = await loadLog(repo)
+    const byId = new Map(records.map((record) => [record.id, record]))
+    return [...latestTurnEnds(records, input.threadId)]
+      .sort((left, right) => left[0] - right[0])
+      .flatMap(([turn, end]) => {
+        const start = end.startId === undefined ? undefined : byId.get(end.startId)
+        if (start === undefined) return []
+        return [{ turn, start: toCheckpoint(start, workspaceRoot), end: toCheckpoint(end, workspaceRoot) }]
       })
   }
 
   const diffPaths = async (input: CheckpointDiffParams): Promise<string[]> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
-    const result = await shadow(workspaceRoot, ['diff', '--name-only', '-z', input.from, input.to, '--'])
-    return visiblePaths(workspaceRoot, splitNul(result.stdout))
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return []
+    const from = await recordOf(repo, input.from)
+    const to = await recordOf(repo, input.to)
+    return await changedNames(repo, from.tree, to.tree)
   }
 
   const diffNumstat = async (input: CheckpointDiffParams): Promise<CheckpointNumstat[]> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
-    const result = await shadow(workspaceRoot, ['diff', '--numstat', '--no-renames', '-z', input.from, input.to, '--'])
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return []
+    const from = await recordOf(repo, input.from)
+    const to = await recordOf(repo, input.to)
+    const stdout = await diffTree(repo, from.tree, to.tree, ['diff-tree', '-r', '--numstat', '--no-renames', '-z'])
     const entries: CheckpointNumstat[] = []
-    for (const record of splitNul(result.stdout)) {
+    for (const record of splitNul(stdout)) {
       const first = record.indexOf('\t')
       const second = record.indexOf('\t', first + 1)
       if (first < 0 || second < 0) continue
@@ -208,7 +288,7 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
     }
     const visible = new Set(
       visiblePaths(
-        workspaceRoot,
+        repo,
         entries.map((entry) => entry.path),
       ),
     )
@@ -217,8 +297,11 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
 
   const readFile = async (input: CheckpointReadFileParams): Promise<string | null> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return null
+    const record = await recordOf(repo, input.checkpoint)
     const relative = safeRelative(workspaceRoot, input.path)
-    const result = await shadow(workspaceRoot, ['show', `${input.checkpoint}:${relative}`], {
+    const result = await store.git(repo, ['show', `${record.tree}:${relative}`], {
       okExitCodes: [0, 128],
       maxOutputBytes: 8 * 1024 * 1024,
     })
@@ -227,70 +310,97 @@ export function createCheckpointService(o: CreateCheckpointServiceOptions): Chec
 
   const changedPaths = async (input: CheckpointChangedPathsParams): Promise<string[]> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
-    const tracked = await shadow(workspaceRoot, ['diff', '--name-only', '-z', input.checkpoint, '--'])
-    const untracked = await shadow(workspaceRoot, ['ls-files', '--others', '--exclude-standard', '-z', '--'])
-    return visiblePaths(workspaceRoot, [...new Set([...splitNul(tracked.stdout), ...splitNul(untracked.stdout)])])
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) return []
+    const target = await recordOf(repo, input.checkpoint)
+    return await store.serialize(workspaceRoot, async () => {
+      const current = await take(repo, false, { reason: 'manual' })
+      if (current === null) {
+        throw new AppError('checkpoints.git_failed', '未跟踪文件过多，无法与检查点比对')
+      }
+      return await changedNames(repo, current.tree, target.tree)
+    })
+  }
+
+  const guardRestore = async (
+    repo: ShadowRepo,
+    target: StoredCheckpoint,
+    expect: StoredCheckpoint,
+    paths: readonly string[],
+  ): Promise<StoredCheckpoint> => {
+    const current = await take(repo, false, { reason: 'revert' })
+    if (current === null) {
+      throw new AppError('checkpoints.git_failed', '未跟踪文件过多，无法建立恢复前检查点')
+    }
+    const wanted = new Set(paths)
+    const drift = (await changedNames(repo, current.tree, expect.tree)).filter((entry) => wanted.has(entry))
+    if (drift.length > 0) {
+      throw new AppError('checkpoints.conflict', '工作区在这一轮之后又被改过，恢复会覆盖这些改动', {
+        paths: drift,
+      })
+    }
+    await appendCheckpointLog(
+      repo.dir,
+      {
+        id: randomUUID(),
+        tree: current.tree,
+        at: now(),
+        reason: 'revert',
+        label: `revert ${target.id}`,
+      },
+      logLimits,
+    )
+    return current
+  }
+
+  const applyPaths = async (
+    repo: ShadowRepo,
+    workspaceRoot: string,
+    targetTree: string,
+    currentTree: string,
+    paths: readonly string[],
+  ): Promise<void> => {
+    const existing = await existingInTree(repo, targetTree, paths)
+    const present = paths.filter((entry) => existing.has(entry))
+    const absent = paths.filter((entry) => !existing.has(entry))
+    const currentPaths = await existingInTree(repo, currentTree, absent)
+    const removable = absent.filter((entry) => currentPaths.has(entry))
+    for (const chunk of chunks(present, PATH_CHUNK)) {
+      if (chunk.length === 0) continue
+      await store.git(repo, ['checkout', targetTree, '--', ...chunk])
+    }
+    for (const chunk of chunks(removable, PATH_CHUNK)) {
+      if (chunk.length === 0) continue
+      await store.git(repo, ['rm', '-f', '--ignore-unmatch', '--', ...chunk])
+      await Promise.all(chunk.map((entry) => rm(path.join(workspaceRoot, entry), { force: true })))
+    }
   }
 
   const restore = async (input: CheckpointRestoreParams): Promise<CheckpointRestoreResult> => {
     const workspaceRoot = path.resolve(input.workspaceRoot)
-    const paths = input.paths.map((p) => safeRelative(workspaceRoot, p))
-    if (input.expect !== undefined) {
-      const wanted = new Set(paths)
-      const drift = (await changedPaths({ workspaceRoot, checkpoint: input.expect })).filter((p) => wanted.has(p))
-      if (drift.length > 0) {
-        throw new AppError('checkpoints.conflict', '工作区在这一轮之后又被改过，恢复会覆盖这些改动', {
-          paths: drift,
-        })
-      }
-    }
-    const dirty = await shadow(workspaceRoot, ['status', '--porcelain', '--', ...paths])
-    if (dirty.stdout.trim() !== '') {
-      throw new AppError('checkpoints.conflict', '工作区在最近检查点之后被手动改过，恢复会覆盖这些改动')
-    }
-    const existing: string[] = []
-    for (const entry of paths) {
-      const listed = await shadow(workspaceRoot, ['ls-tree', '--name-only', '-z', input.checkpoint, '--', entry])
-      if (splitNul(listed.stdout).includes(entry)) existing.push(entry)
-      else await rm(path.join(workspaceRoot, entry), { force: true })
-    }
-    if (existing.length > 0) await shadow(workspaceRoot, ['checkout', input.checkpoint, '--', ...existing])
-    await create({ workspaceRoot, label: `revert ${input.checkpoint.slice(0, 12)}` })
-    return { restored: paths }
+    const repo = await store.open(workspaceRoot)
+    if (repo === null) throw new AppError('checkpoints.git_failed', `工作区不可用：${workspaceRoot}`)
+    const paths = normalizePaths(workspaceRoot, input.paths)
+    return await store.serialize(workspaceRoot, async () => {
+      const target = await recordOf(repo, input.checkpoint)
+      const expect = await recordOf(repo, input.expect)
+      const current = await guardRestore(repo, target, expect, paths)
+      await applyPaths(repo, workspaceRoot, target.tree, current.tree, paths)
+      return { restored: paths }
+    })
   }
 
-  return { create, list, diffPaths, diffNumstat, changedPaths, readFile, restore }
+  return { create, list, turnSpans, diffPaths, diffNumstat, changedPaths, readFile, restore }
 }
 
 function splitNul(stdout: string): string[] {
   return stdout.split('\u0000').filter((line) => line.length > 0)
 }
 
-function checkpointMeta(workspaceRoot: string, input: CheckpointCreateParams): CheckpointMeta {
-  return {
-    workspaceRoot,
-    ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
-    ...(input.runId === undefined ? {} : { runId: input.runId }),
-    ...(input.stepId === undefined ? {} : { stepId: input.stepId }),
-    ...(input.label === undefined ? {} : { label: input.label }),
-  }
-}
-
-function parseMeta(subject: string): CheckpointMeta {
-  try {
-    const value = JSON.parse(subject) as unknown
-    if (typeof value !== 'object' || value === null) return { label: subject }
-    const record = value as Record<string, unknown>
-    return {
-      ...(typeof record.workspaceRoot === 'string' ? { workspaceRoot: record.workspaceRoot } : {}),
-      ...(typeof record.threadId === 'string' ? { threadId: record.threadId } : {}),
-      ...(typeof record.runId === 'string' ? { runId: record.runId } : {}),
-      ...(typeof record.stepId === 'string' ? { stepId: record.stepId } : {}),
-      ...(typeof record.label === 'string' ? { label: record.label } : {}),
-    }
-  } catch {
-    return { label: subject }
-  }
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size))
+  return out
 }
 
 function safeRelative(workspaceRoot: string, input: string): string {
@@ -300,15 +410,4 @@ function safeRelative(workspaceRoot: string, input: string): string {
     throw new AppError('checkpoints.invalid_path', `路径不在工作区内：${input}`)
   }
   return relative.split(path.sep).join('/')
-}
-
-function gitFailure(error: unknown, args: readonly string[]): AppError {
-  if (error instanceof AppError) return error
-  if (error instanceof RunError) {
-    return new AppError('checkpoints.git_failed', `git ${args[0] ?? ''} 失败：${error.message}`, {
-      exitCode: error.exitCode,
-      stderr: error.stderr.slice(0, 2000),
-    })
-  }
-  return new AppError('checkpoints.git_failed', error instanceof Error ? error.message : String(error))
 }

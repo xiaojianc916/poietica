@@ -472,27 +472,8 @@ export class SubmissionService implements SubmissionServiceContract {
 
   private async checkpointAtTurnStart(row: SubmissionRow): Promise<void> {
     if (this.p.checkpoints === undefined) return
-    const thread = this.p.requireThread(row.threadId)
-    const workspace = this.p.workspaces.get(thread.workspaceId)
-    if (workspace === null) return
     try {
-      const checkpoint = await this.p.checkpoints.create({
-        workspaceRoot: workspace.path,
-        threadId: row.threadId,
-        label: '轮次开始',
-      })
-      this.p.journal?.append(row.threadId, 'main', [
-        {
-          schema: 1,
-          at: new Date().toISOString(),
-          durability: 'committed',
-          type: 'checkpoint.created',
-          checkpointId: checkpoint.id,
-          workspaceRoot: workspace.path,
-          label: '轮次开始',
-          reason: 'turn_start',
-        },
-      ])
+      await this.p.checkpoints.beginTurn({ threadId: row.threadId, clientTurnId: row.clientTurnId })
     } catch (error) {
       this.d.logger.warn('检查点失败，本轮仍继续', {
         threadId: row.threadId,

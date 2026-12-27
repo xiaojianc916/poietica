@@ -1,9 +1,9 @@
 import type { AttachmentsService } from '@poietica/feature-attachments/core-api'
-import type { CheckpointService } from '@poietica/feature-checkpoints/core-api'
 import type { JournalService } from '@poietica/feature-journal/core-api'
 import type {
   CreateSessionPool,
   SessionPool,
+  SubmissionCheckpointsPort,
   SubmissionService,
   SubmissionWriteLeasePort,
   TurnContextRegistry,
@@ -19,7 +19,6 @@ import type {
   ContextUsage,
   Controls,
   EngineSessionEvent,
-  FileChange,
   Interaction,
   SideTopic,
   UsageSample,
@@ -38,7 +37,7 @@ export interface ConversationCoreDeps {
   readonly createEventRouter: CreateEventRouter
   readonly runtime: ConversationRuntime
   readonly journal: JournalService
-  readonly checkpoints?: CheckpointService
+  readonly checkpoints?: SubmissionCheckpointsPort
   readonly hub: TimelineService
   readonly workspaces: WorkspacesService
   readonly attachments: AttachmentsService
@@ -56,8 +55,8 @@ export interface ConversationCoreDeps {
   readonly emitContextUsage: (p: { threadId: string; usage: ContextUsage | null }) => void
   readonly emitCommandOutput: (p: { threadId: string; text: string; tone: CommandOutputTone }) => void
   readonly emitCommandsChanged: (p: { threadId: string }) => void
-  readonly emitFileChanged: (p: { threadId: string } & FileChange) => void
-  readonly onStepCompleted?: (p: { threadId: string; stepId: string }) => void
+  readonly onRunStarted?: (p: { threadId: string; turnId: string; clientTurnId?: string }) => void
+  readonly onRunCompleted?: (p: { threadId: string; turnId: string }) => void
   readonly emitSideTopic: (p: { threadId: string; topic: SideTopic }) => void
   readonly emitSideDelta: (p: SideDelta) => void
   readonly emitSideNotice: (p: { threadId: string; message: string }) => void
@@ -137,7 +136,6 @@ export class ConversationCore {
       workspaces: d.workspaces,
       attachments: d.attachments,
       ...(d.checkpoints === undefined ? {} : { checkpoints: d.checkpoints }),
-      ...(d.journal === undefined ? {} : { journal: d.journal }),
       ...(d.writeLease === undefined ? {} : { writeLease: d.writeLease }),
       requireThread: (threadId) => this.threads.requireRow(threadId),
       autoTitle: (threadId, text) => this.threads.autoTitle(threadId, text),
@@ -174,8 +172,8 @@ export class ConversationCore {
       emitUsageSampled: d.emitUsageSampled,
       emitCommandOutput: d.emitCommandOutput,
       emitCommandsChanged: d.emitCommandsChanged,
-      emitFileChanged: d.emitFileChanged,
-      ...(d.onStepCompleted === undefined ? {} : { onStepCompleted: d.onStepCompleted }),
+      ...(d.onRunStarted === undefined ? {} : { onRunStarted: d.onRunStarted }),
+      ...(d.onRunCompleted === undefined ? {} : { onRunCompleted: d.onRunCompleted }),
       emitSideTopic: d.emitSideTopic,
       emitSideDelta: d.emitSideDelta,
       emitSideNotice: d.emitSideNotice,

@@ -4,13 +4,21 @@ import type {
   CheckpointChangedPathsParams,
   CheckpointCreateParams,
   CheckpointDiffParams,
+  CheckpointListParams,
   CheckpointRestoreParams,
   CheckpointRestoreResult,
+  CheckpointTurnSpansParams,
 } from '../contract/entities'
 
-export const CHECKPOINT_TURN_START_LABEL = '轮次开始'
-export const CHECKPOINT_TURN_END_LABEL = '轮次结束'
-export const CHECKPOINT_STEP_LABEL = '步骤结束'
+export interface CheckpointCreateInput extends CheckpointCreateParams {
+  readonly startId?: string
+}
+
+export interface CheckpointTurnSpan {
+  readonly turn: number
+  readonly start: Checkpoint
+  readonly end: Checkpoint
+}
 
 export interface CheckpointNumstat {
   readonly path: string
@@ -26,8 +34,9 @@ export interface CheckpointReadFileParams {
 }
 
 export interface CheckpointService {
-  create(input: CheckpointCreateParams): Promise<Checkpoint>
-  list(workspaceRoot: string, limit?: number): Promise<Checkpoint[]>
+  create(input: CheckpointCreateInput): Promise<Checkpoint | null>
+  list(input: CheckpointListParams): Promise<Checkpoint[]>
+  turnSpans(input: CheckpointTurnSpansParams): Promise<CheckpointTurnSpan[]>
   diffPaths(input: CheckpointDiffParams): Promise<string[]>
   diffNumstat(input: CheckpointDiffParams): Promise<CheckpointNumstat[]>
   changedPaths(input: CheckpointChangedPathsParams): Promise<string[]>

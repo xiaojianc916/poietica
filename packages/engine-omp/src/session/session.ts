@@ -7,7 +7,6 @@ import {
   EngineErrorCode,
   type EngineSession,
   type EngineSessionEvent,
-  type FileChange,
   type Interaction,
   type InteractionAnswer,
   interactionCardOf,
@@ -901,10 +900,6 @@ export class OmpSession implements EngineSession {
   timelineReset(agentId: string): void {
     if (agentId === 'main') this.liveState = EMPTY_THREAD_STATE
     this.emit({ type: 'timelineReset', agentId })
-  }
-
-  emitFileChanged(change: FileChange): void {
-    this.emit({ type: 'fileChanged', ...change })
   }
 
   finishTurn(): void {

@@ -1,4 +1,4 @@
-import type { AgentEvent, TranscriptPage } from '@poietica/agent-model'
+import type { TranscriptPage } from '@poietica/agent-model'
 import { defineServiceToken } from '@poietica/foundation'
 import {
   type QueueView,
@@ -29,11 +29,7 @@ export interface SubmissionAttachmentsPort {
 }
 
 export interface SubmissionCheckpointsPort {
-  create(input: { workspaceRoot: string; threadId: string; label: string }): Promise<{ readonly id: string }>
-}
-
-export interface SubmissionJournalPort {
-  append(threadId: string, agentId: string, events: readonly AgentEvent[]): number
+  beginTurn(input: { threadId: string; clientTurnId: string }): Promise<void>
 }
 
 export interface SubmissionWriteLeasePort {
@@ -52,7 +48,6 @@ export interface SubmissionServicePorts {
   readonly workspaces: SubmissionWorkspacesPort
   readonly attachments: SubmissionAttachmentsPort
   readonly checkpoints?: SubmissionCheckpointsPort
-  readonly journal?: SubmissionJournalPort
   readonly writeLease?: SubmissionWriteLeasePort
   readonly requireThread: (threadId: string) => {
     readonly id: string

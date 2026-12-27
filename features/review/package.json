@@ -15,7 +15,6 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
-    "@poietica/diff": "workspace:*",
     "@poietica/feature-checkpoints": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
@@ -27,6 +26,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@poietica/diff": "workspace:*",
     "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:"
   },

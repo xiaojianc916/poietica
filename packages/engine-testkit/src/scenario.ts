@@ -9,7 +9,6 @@ export type ScenarioStep =
       readonly interaction: DistributiveOmit<Interaction, 'id' | 'createdAt' | 'timeoutAt'>
     }
   | { readonly kind: 'usage'; readonly usage: Omit<UsageSample, 'at'> }
-  | { readonly kind: 'file'; readonly path: string; readonly before: string | null; readonly after: string }
   | { readonly kind: 'fail'; readonly code: string; readonly message: string }
 
 export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -27,11 +26,4 @@ export const callTool = (name: string, args: unknown, result = ''): ScenarioStep
   name,
   args,
   result,
-})
-
-export const writeFile = (path: string, before: string | null, after: string): ScenarioStep => ({
-  kind: 'file',
-  path,
-  before,
-  after,
 })

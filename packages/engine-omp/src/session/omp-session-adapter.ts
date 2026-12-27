@@ -33,7 +33,6 @@ import { TodoMirror } from '../projector/todos'
 import type { SettingsScope } from '../settings-access'
 import { type OmpUsageStatisticsLike, toContextUsage } from './context-usage'
 import { describeError, EventFaults } from './event-faults'
-import { captureBefore, changesOf, writePathsOf } from './file-changes'
 import { createGoalHost, type GoalHost } from './goal-host'
 import type { GoalCapableSession, PlanArtifactSession, PlanCapableSession } from './plan-goal'
 import {
@@ -408,45 +407,6 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
   void agentIdNote(sessionKey)
   // omp 知识 #8：必须接上 setPromptDropped —— 不接的话 omp 丢弃用户输入（例如压缩期间）时消息会凭空消失
   session.setPromptDropped((prompt) => ompSession.emitPromptDropped(prompt.text))
-  interface PendingWrite {
-    readonly turn: number
-    readonly before: Promise<ReadonlyMap<string, string | null | undefined>>
-  }
-  const pendingWrites = new Map<string, PendingWrite>()
-  const fileChanges: ToolFileChanges = {
-    capture(toolCallId, toolName, args) {
-      const paths = writePathsOf(toolName, args)
-      if (paths.length === 0) return
-      if (pendingWrites.has(toolCallId)) return
-      const cwd = session.sessionManager.getCwd()
-      pendingWrites.set(toolCallId, {
-        turn: projector.turnOrdinal,
-        before: captureBefore(cwd, paths).catch((error: unknown) => {
-          input.logger.warn('file change capture failed', {
-            event: 'tool.file_change.capture_failed',
-            tool: toolName,
-            error: describeError(error),
-          })
-          return new Map<string, string | null | undefined>()
-        }),
-      })
-    },
-    async settle(toolCallId, toolName, result) {
-      const held = pendingWrites.get(toolCallId)
-      pendingWrites.delete(toolCallId)
-      if (held === undefined) return
-      try {
-        const changes = await changesOf(session.sessionManager.getCwd(), toolName, result, await held.before)
-        for (const change of changes) ompSession.emitFileChanged({ turn: held.turn, ...change })
-      } catch (error) {
-        input.logger.warn('file change settle failed', {
-          event: 'tool.file_change.settle_failed',
-          tool: toolName,
-          error: describeError(error),
-        })
-      }
-    },
-  }
   const pump: EventPump = {
     session: ompSession,
     projector,
@@ -455,7 +415,6 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
     latestCompaction: () => latestCompactionOf(transcriptOf()),
     logger: input.logger,
     streamsInput: (toolName) => input.tools.get(toolName)?.streamInput === true,
-    fileChanges,
     afterEvent: (type) => {
       if (type === 'tool_execution_end' || type === 'todo_auto_clear' || type === 'agent_end') syncTodos()
       if (type === 'tool_execution_end' || type === 'message_end' || type === 'agent_end') refreshJobs()
@@ -496,7 +455,6 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
       closed = true
       if (jobTimer !== null) clearTimeout(jobTimer)
       jobTimer = null
-      pendingWrites.clear()
     }),
     ompSession.attachBroker(),
     /* omp 知识 #17：回调**不带名字**（要自己读 getSessionName），订阅**没有回放** */
@@ -851,16 +809,6 @@ interface EventPump {
   readonly logger: Logger
   readonly afterEvent: (type: string) => void
   readonly streamsInput: (toolName: string) => boolean
-  readonly fileChanges: ToolFileChanges
-}
-
-interface ToolFileChanges {
-  capture(toolCallId: string, toolName: string, args: unknown): void
-  settle(
-    toolCallId: string,
-    toolName: string,
-    result: { readonly details?: unknown; readonly isError: boolean },
-  ): Promise<void>
 }
 
 const TOOL_EVENTS = new Set(['tool_execution_start', 'tool_execution_update', 'tool_execution_end'])
@@ -1004,7 +952,6 @@ function applyToolEvent(eventType: string, event: Record<string, unknown>, pump:
     pump.logger.debug('tool event', { ...toolLogFields(eventType, event), toolName, toolCallId })
   }
   if (eventType === 'tool_execution_start') {
-    pump.fileChanges.capture(toolCallId, toolName, event.args)
     session.requestTimeline(
       projector.toolStart({
         toolCallId,
@@ -1029,11 +976,6 @@ function applyToolEvent(eventType: string, event: Record<string, unknown>, pump:
     }),
   )
   session.onToolEnd(toolCallId, toolName)
-  const result = event.result as { readonly details?: unknown; readonly isError?: unknown } | undefined
-  void pump.fileChanges.settle(toolCallId, toolName, {
-    details: result?.details,
-    isError: result?.isError === true || event.isError === true,
-  })
 }
 
 function applyNotice(event: Record<string, unknown>, pump: EventPump): void {

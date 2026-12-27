@@ -146,14 +146,14 @@ export const reviewContract = defineContract({
       }),
       result: TurnFilePatch,
       description:
-        '这一轮某文件改前改后的正文（右坞那一格 diff 的两半）；有工具账用账本，否则读起止检查点；撤销之后仍交原来的两半；二进制只交 binary 标记与存在性，没有这一笔 → turn_file_missing',
+        '这一轮某文件改前改后的正文（右坞那一格 diff 的两半）；读起止检查点；撤销之后仍交原来的两半；二进制只交 binary 标记与存在性，没有这一笔 → turn_file_missing',
     }),
     defineMethod({
       name: 'review.previewTurnRewind',
       owner: 'core',
       params: z.object({ threadId: z.string().min(1), turn: z.number().int().positive() }),
       result: TurnRewindPreview,
-      description: '撤销前的检查：按盘上当前内容与账本里的 after 比对，列出安全与不安全的文件；canApply = 没有不安全的',
+      description: '撤销前的检查：按盘上当前内容与轮次结束检查点比对，列出安全与不安全的文件；canApply = 没有不安全的',
     }),
     defineMethod({
       name: 'review.applyTurnRewind',
