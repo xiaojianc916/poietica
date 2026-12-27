@@ -148,7 +148,9 @@ export function PoieticaApp() {
     const notify = data.preferences()?.general.notifyOnCompletion === true
     if (settledRunning && !running && notify) {
       const id = threadId === null ? 'turn-done' : `thread:${threadId}`
-      void Notifications.show({ id, title: 'Poietica', body: '这一轮已经完成' }).catch(() => undefined)
+      const threads = untracked(() => data.threads())
+      const task = threads.find((thread) => thread.id === threadId)?.title.trim() ?? ''
+      void Notifications.show({ id, title: '任务已完成', body: `任务：${task}` }).catch(() => undefined)
     }
     settledRunning = running
   })
@@ -408,4 +410,3 @@ function CrashScreen(props: { readonly error: unknown }) {
     </View>
   )
 }
-
