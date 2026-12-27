@@ -25,7 +25,7 @@ import {
 } from '@poietica/feature-composer/ui'
 import type { JSX } from 'nsh'
 import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
-import { DiffView, type DiffViewStyles, TextView } from 'nsh/base'
+import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QueueBar } from './queue-bar'
@@ -1244,8 +1244,7 @@ function StandardToolCard(props: ToolCardProps) {
   const state = () => props.toolState()[props.row.key] ?? CLOSED_TOOL
   const open = () => state().open
   const hovered = () => props.hoveredTool() === props.row.key
-  const ink = () =>
-    props.row.state === 'error' ? token('destructive') : hovered() ? token('foreground') : token('cp-ink-subtle')
+  const ink = () => (hovered() ? token('foreground') : token('cp-ink-subtle'))
 
   const stat = () => toolDiffStatOf(props.row)
   const added = (): number => stat()?.added ?? 0
@@ -1458,6 +1457,27 @@ function TabsDrawer(props: {
   )
 }
 
+function renderWrappedToolCodeBlock(code: TextViewCodeBlock) {
+  return (
+    <TextView
+      document={{
+        blocks: [
+          {
+            type: 'codeBlock',
+            code: code.code,
+            ...(code.language === undefined ? {} : { language: code.language }),
+            wrap: true,
+          },
+        ],
+      }}
+      selectable
+      codeBlockLanguageLabel={false}
+      codeBlockScrollbar={false}
+      styles={toolProseStyles()}
+    />
+  )
+}
+
 function ToolPanel(props: {
   readonly row: ToolRow
   readonly part: string
@@ -1487,6 +1507,7 @@ function ToolPanel(props: {
               onContextMenu={menu.onContextMenu}
               codeBlockLanguageLabel={false}
               codeBlockScrollbar={false}
+              renderCodeBlock={renderWrappedToolCodeBlock}
               onLinkPress={(event) => props.onOpenLink?.(event.url)}
               styles={toolProseStyles()}
             />
