@@ -45,18 +45,6 @@ export function hasPromptChip(node: PromptDocNode, kind: PromptChipKind, id: str
   return (node.content ?? []).some((child) => hasPromptChip(child, kind, id))
 }
 
-function inlineText(node: PromptDocNode): string {
-  if (node.type === 'text') return node.text ?? ''
-  if (node.type === 'hardBreak') return '\n'
-  const kind = chipKindOf(node)
-  if (kind === CHIP_KIND_MCP) {
-    const id = typeof node.attrs?.id === 'string' ? node.attrs.id : ''
-    return `@mcp:${id}`
-  }
-  if (kind === CHIP_KIND_SKILL || kind === CHIP_KIND_FILE) return ''
-  return (node.content ?? []).map(inlineText).join('')
-}
-
 interface ChipBuckets {
   readonly skill: Set<string>
   readonly mcp: Set<string>
@@ -82,14 +70,19 @@ function collectChips(node: PromptDocNode, buckets: ChipBuckets): void {
   for (const child of node.content ?? []) collectChips(child, buckets)
 }
 
-export function readComposerDoc(doc: PromptDocNode): ComposerDraftRead {
-  const blocks = doc.content ?? []
-  const buckets: ChipBuckets = { skill: new Set(), mcp: new Set(), file: new Set() }
-  collectChips(doc, buckets)
-  const text = blocks.map(inlineText).join('\n\n')
-  return { text, skills: [...buckets.skill], mcp: [...buckets.mcp], files: [...buckets.file] }
+/** 读取草稿所需的编辑器能力；正文取编辑器自己的纯文本序列化，与 `setContent(text, 'text')` 互逆。 */
+export interface ComposerEditorRead {
+  getJSON(): PromptDocNode
+  getText(): string
 }
 
-export function readComposerDraft(editor: { getJSON(): PromptDocNode }): ComposerDraftRead {
-  return readComposerDoc(editor.getJSON())
+export function readComposerDraft(editor: ComposerEditorRead): ComposerDraftRead {
+  const buckets: ChipBuckets = { skill: new Set(), mcp: new Set(), file: new Set() }
+  collectChips(editor.getJSON(), buckets)
+  return {
+    text: editor.getText(),
+    skills: [...buckets.skill],
+    mcp: [...buckets.mcp],
+    files: [...buckets.file],
+  }
 }
