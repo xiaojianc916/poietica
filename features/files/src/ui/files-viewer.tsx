@@ -218,7 +218,7 @@ function ImagePreview(props: { readonly path: () => string; readonly src: () => 
           gap: 8,
           paddingHorizontal: 12,
           borderBottomWidth: hairline(),
-          borderBottomColor: token('cp-hairline'),
+          borderBottomColor: token('divider-subtle'),
         }}
       >
         <Text
@@ -348,7 +348,7 @@ function DelimitedPreview(props: {
                 style={{
                   flexDirection: 'row',
                   borderBottomWidth: hairline(),
-                  borderBottomColor: token('cp-hairline'),
+                  borderBottomColor: token('divider-subtle'),
                   backgroundColor: token('cp-timeline-output-surface'),
                 }}
               >
@@ -363,7 +363,7 @@ function DelimitedPreview(props: {
                     style={{
                       flexDirection: 'row',
                       borderBottomWidth: hairline(),
-                      borderBottomColor: token('cp-hairline'),
+                      borderBottomColor: token('divider-subtle'),
                     }}
                   >
                     <TableCell width={ROW_NUMBER_WIDTH} text={String(rowIndex() + 1)} muted />
@@ -410,7 +410,7 @@ function TableCell(props: {
           lineHeight: 16,
           fontFamily: props.muted === true ? token('font-mono') : undefined,
           fontWeight: props.bold === true ? '600' : 'normal',
-          color: props.muted === true ? token('cp-timeline-quiet-text') : token('cp-timeline-body-ink'),
+          color: props.muted === true ? token('cp-ink-subtle') : token('cp-timeline-body-ink'),
           numberOfLines: 1,
         }}
       >

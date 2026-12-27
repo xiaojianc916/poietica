@@ -99,7 +99,7 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
         >
           <Icon
             name={current()?.icon ?? 'ShieldAlert'}
-            color={current()?.alert === true ? token('caution-ink') : token('cp-ink-muted')}
+            color={current()?.alert === true ? token('caution-ink') : token('muted-foreground')}
           />
           {props.iconOnly === true ? null : (
             <Text
@@ -107,7 +107,7 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
               style={{
                 fontSize: 13,
                 lineHeight: 13,
-                color: current()?.alert === true ? token('caution-ink') : token('cp-ink-muted'),
+                color: current()?.alert === true ? token('caution-ink') : token('muted-foreground'),
               }}
             >
               {current()?.pill ?? ''}

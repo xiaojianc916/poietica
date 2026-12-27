@@ -84,7 +84,7 @@ export function SettingsGroup(props: {
         <View
           style={{
             borderWidth: hairline(),
-            borderColor: token('settings-frame'),
+            borderColor: token('card-frame'),
             borderRadius: token('radius-lg'),
             borderCurve: 'continuous',
             backgroundColor: token('card'),

@@ -72,7 +72,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
         maxWidth: '55%',
       }}
     >
-      <Icon name="Laptop" color={token('cp-ink-muted')} />
+      <Icon name="Laptop" color={token('muted-foreground')} />
 
       <If when={renaming()}>
         {() => (
@@ -100,7 +100,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
                   borderRadius: token('radius-md'),
                   borderCurve: 'continuous',
                   backgroundColor: token('cp-hover'),
-                  color: token('cp-ink'),
+                  color: token('foreground'),
                   fontSize: 14,
                   lineHeight: 20,
                 }}
@@ -271,7 +271,7 @@ function TitleText(props: { readonly title: string; readonly titling: () => bool
     <If
       when={props.titling()}
       else={
-        <Text testID="thread-title" style={{ ...TITLE_STYLE, color: token('cp-ink') }}>
+        <Text testID="thread-title" style={{ ...TITLE_STYLE, color: token('foreground') }}>
           {props.title}
         </Text>
       }
@@ -280,7 +280,7 @@ function TitleText(props: { readonly title: string; readonly titling: () => bool
         <ShimmerText
           active
           base={token('cp-ink-subtle')}
-          sweep={token('cp-ink')}
+          sweep={token('foreground')}
           testID="thread-title"
           text={TITLING}
           textStyle={TITLE_STYLE}

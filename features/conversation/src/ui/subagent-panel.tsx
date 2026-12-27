@@ -116,7 +116,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
             fontSize: 13,
             lineHeight: 18,
             numberOfLines: 1,
-            color: token('cp-ink'),
+            color: token('foreground'),
           }}
         >
           {title()}
@@ -182,7 +182,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
               borderColor: token('cp-edge'),
               borderRadius: token('radius-full'),
               borderCurve: 'circular',
-              backgroundColor: token('cp-surface'),
+              backgroundColor: token('surface'),
             }}
           >
             <TextField
@@ -203,9 +203,9 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 backgroundColor: 'transparent',
                 fontSize: 14,
                 lineHeight: 20,
-                color: token('cp-ink'),
+                color: token('foreground'),
                 placeholderColor: token('cp-placeholder'),
-                caretColor: token('cp-ink'),
+                caretColor: token('foreground'),
               }}
             />
             <Pressable
@@ -221,11 +221,10 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 borderCurve: 'circular',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor:
-                  busy() !== null || draft().trim() === '' ? token('cp-accent-idle') : token('cp-accent'),
+                backgroundColor: busy() !== null || draft().trim() === '' ? token('cp-accent-idle') : token('primary'),
               }}
             >
-              <Icon name="ArrowUp" color={token('cp-accent-foreground')} size={14} />
+              <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
             </Pressable>
           </View>
         </View>
@@ -271,7 +270,7 @@ function ConfirmStopButton(props: {
   }
 
   const label = (): string => (armed() ? '确认停止' : '停止')
-  const accent = (): string => (armed() ? token('cp-diff-removed-text') : token('cp-ink'))
+  const accent = (): string => (armed() ? token('cp-diff-removed-text') : token('foreground'))
   const frame = (): string => (armed() ? token('cp-diff-removed-text') : token('control-frame-strong'))
 
   return (

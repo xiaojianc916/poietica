@@ -51,7 +51,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
             borderCurve: 'circular',
           }}
         >
-          <Icon name="FolderClosed" color={token('cp-ink-muted')} />
+          <Icon name="FolderClosed" color={token('muted-foreground')} />
           <Text
             testID="composer-context-label"
             style={{
@@ -59,7 +59,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
               fontSize: 13,
               lineHeight: 19.5,
               numberOfLines: 1,
-              color: active() === undefined ? token('cp-ink-subtle') : token('cp-ink'),
+              color: active() === undefined ? token('cp-ink-subtle') : token('foreground'),
             }}
           >
             {active()?.name ?? '选择项目'}
@@ -125,7 +125,7 @@ function WorkspaceBody(props: {
             minWidth: 0,
             fontSize: 13,
             lineHeight: 19.5,
-            color: token('cp-ink'),
+            color: token('foreground'),
             backgroundColor: 'transparent',
           }}
         />
@@ -139,7 +139,7 @@ function WorkspaceBody(props: {
             checked={choice().id === props.currentId}
             onSelect={() => props.onChoose(choice().id)}
           >
-            <Icon name="FolderClosed" color={token('cp-ink-muted')} />
+            <Icon name="FolderClosed" color={token('muted-foreground')} />
             <Text
               style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
             >
@@ -168,7 +168,7 @@ function WorkspaceBody(props: {
 
       <AppMenuSeparator />
       <AppMenuItem testID="workspace-option-add" onSelect={() => props.onBrowse()}>
-        <Icon name="Plus" color={token('cp-ink-muted')} />
+        <Icon name="Plus" color={token('muted-foreground')} />
         <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>新建项目</Text>
       </AppMenuItem>
     </>
@@ -226,8 +226,8 @@ export function BranchPicker(props: BranchPickerProps) {
             borderCurve: 'circular',
           }}
         >
-          <Icon name="GitBranch" color={token('cp-ink-muted')} />
-          <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('cp-ink') }}>
+          <Icon name="GitBranch" color={token('muted-foreground')} />
+          <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}>
             {label()}
           </Text>
         </Pressable>
@@ -295,7 +295,7 @@ function BranchBody(props: {
             minWidth: 0,
             fontSize: 13,
             lineHeight: 19.5,
-            color: token('cp-ink'),
+            color: token('foreground'),
             backgroundColor: 'transparent',
           }}
         />
@@ -311,7 +311,7 @@ function BranchBody(props: {
               disabled={props.busy}
               onSelect={() => props.onSwitch(name())}
             >
-              <Icon name="GitBranch" color={token('cp-ink-muted')} />
+              <Icon name="GitBranch" color={token('muted-foreground')} />
               <Text
                 style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
               >
@@ -345,7 +345,7 @@ function BranchBody(props: {
         disabled={!props.creatable() || props.busy}
         onSelect={() => props.onCreate(props.draft())}
       >
-        <Icon name="Plus" color={token('cp-ink-muted')} />
+        <Icon name="Plus" color={token('muted-foreground')} />
         <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>
           {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
         </Text>

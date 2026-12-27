@@ -419,7 +419,7 @@ function ArchivedMessage(props: { readonly text: string; readonly error?: boolea
         paddingVertical: 16,
         paddingHorizontal: 14,
         borderWidth: hairline(),
-        borderColor: token('settings-frame'),
+        borderColor: token('card-frame'),
         borderRadius: token('radius-lg'),
         borderCurve: 'continuous',
         backgroundColor: token('card'),

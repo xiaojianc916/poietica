@@ -39,7 +39,7 @@ export function PrAvatar(props: PrAvatarProps) {
         justifyContent: 'center',
         backgroundColor: token('muted'),
         borderWidth: hairline(),
-        borderColor: token('border'),
+        borderColor: token('divider'),
       }}
     >
       <Text
@@ -71,7 +71,7 @@ export function PrAvatar(props: PrAvatarProps) {
         borderCurve: 'circular',
         objectFit: 'cover',
         borderWidth: hairline(),
-        borderColor: token('border'),
+        borderColor: token('divider'),
       }}
     />
   )

@@ -4,7 +4,7 @@ type ColorKey = keyof Pick<
   Tokens,
   | 'background'
   | 'cp-timeline-body-ink'
-  | 'cp-ink-muted'
+  | 'muted-foreground'
   | 'cp-ink-subtle'
   | 'cp-timeline-output-surface'
   | 'card'
@@ -12,8 +12,8 @@ type ColorKey = keyof Pick<
   | 'cp-edge'
   | 'input-border'
   | 'cp-hover'
-  | 'cp-accent'
-  | 'cp-accent-foreground'
+  | 'primary'
+  | 'primary-foreground'
   | 'cp-timeline-link-ink'
   | 'ring'
   | 'success'
@@ -37,7 +37,7 @@ type ColorKey = keyof Pick<
 const COLORS: Readonly<Record<string, ColorKey>> = {
   '--color-background': 'background',
   '--color-text': 'cp-timeline-body-ink',
-  '--color-text-muted': 'cp-ink-muted',
+  '--color-text-muted': 'muted-foreground',
   '--color-text-subtle': 'cp-ink-subtle',
   '--color-surface': 'cp-timeline-output-surface',
   '--color-surface-raised': 'card',
@@ -45,8 +45,8 @@ const COLORS: Readonly<Record<string, ColorKey>> = {
   '--color-border': 'cp-edge',
   '--color-border-strong': 'input-border',
   '--color-hover': 'cp-hover',
-  '--color-accent': 'cp-accent',
-  '--color-accent-text': 'cp-accent-foreground',
+  '--color-accent': 'primary',
+  '--color-accent-text': 'primary-foreground',
   '--color-link': 'cp-timeline-link-ink',
   '--color-focus': 'ring',
   '--color-success': 'success',

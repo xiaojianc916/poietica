@@ -334,7 +334,7 @@ function ServerCard(props: {
         paddingVertical: 12,
         paddingHorizontal: 12,
         borderWidth: hairline(),
-        borderColor: token('settings-frame'),
+        borderColor: token('card-frame'),
         borderRadius: token('radius-lg'),
         borderCurve: 'continuous',
         backgroundColor: token('card'),
@@ -419,7 +419,7 @@ function EmptyState(props: {
         paddingVertical: 48,
         paddingHorizontal: 24,
         borderWidth: hairline(),
-        borderColor: token('settings-frame'),
+        borderColor: token('card-frame'),
         borderRadius: token('radius-xl'),
         borderCurve: 'continuous',
       }}

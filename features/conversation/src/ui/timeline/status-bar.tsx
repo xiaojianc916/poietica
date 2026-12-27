@@ -1321,7 +1321,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             <Icon name="FolderGit2" size={16} color={token('cp-ink-subtle')} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>
+            <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('foreground') }}>
               Git · {props.workspaceName?.() ?? '工作区'}
             </Text>
             {props.workspacePath?.() === undefined || props.workspacePath?.() === null ? null : (
@@ -1351,7 +1351,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           }}
         >
           <Icon name="FileDiff" size={16} color={token('cp-ink-subtle')} />
-          <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>待同步</Text>
+          <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('foreground') }}>待同步</Text>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
             <SyncStat status={status} />
           </View>
@@ -1373,7 +1373,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           }}
         >
           <Icon name="Upload" size={16} color={token('cp-ink-subtle')} />
-          <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>提交并推送</Text>
+          <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('foreground') }}>提交并推送</Text>
         </Pressable>
       </View>
     </View>
@@ -1531,7 +1531,7 @@ function GitBranchRow(props: {
           }}
         >
           <Icon name="GitBranch" size={16} color={token('cp-ink-subtle')} />
-          <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('cp-ink') }}>
+          <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('foreground') }}>
             {label()}
           </Text>
           {interactive ? <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} /> : null}
@@ -1600,7 +1600,7 @@ function GitBranchMenuBody(props: {
             minWidth: 0,
             fontSize: 13,
             lineHeight: 19.5,
-            color: token('cp-ink'),
+            color: token('foreground'),
             backgroundColor: 'transparent',
           }}
         />
@@ -1614,7 +1614,7 @@ function GitBranchMenuBody(props: {
                 disabled={props.busy()}
                 onSelect={() => props.onSwitch(name())}
               >
-                <Icon name="GitBranch" color={token('cp-ink-muted')} />
+                <Icon name="GitBranch" color={token('muted-foreground')} />
                 <Text
                   style={{
                     flexShrink: 1,
@@ -1653,7 +1653,7 @@ function GitBranchMenuBody(props: {
         disabled={!props.creatable() || props.busy()}
         onSelect={() => props.onCreate(props.draft())}
       >
-        <Icon name="Plus" color={token('cp-ink-muted')} />
+        <Icon name="Plus" color={token('muted-foreground')} />
         <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>
           {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
         </Text>
@@ -1708,7 +1708,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
           <Icon name="GitBranch" size={16} color={token('cp-ink-subtle')} />
-          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('cp-ink') }}>
+          <Text style={{ fontSize: 14, lineHeight: 19.6, numberOfLines: 1, color: token('foreground') }}>
             {status()?.branch ?? '分离 HEAD'}
           </Text>
           <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} />
@@ -1739,9 +1739,9 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             backgroundColor: 'transparent',
             fontSize: 14,
             lineHeight: 22.4,
-            color: token('cp-ink'),
+            color: token('foreground'),
             placeholderColor: token('cp-placeholder'),
-            caretColor: token('cp-ink'),
+            caretColor: token('foreground'),
           }}
         />
         <Pressable
@@ -1786,15 +1786,17 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: hairline(),
-            borderColor: stageAll() ? token('cp-ink') : `color-mix(in srgb, ${token('cp-ink')} 30%, transparent)`,
+            borderColor: stageAll()
+              ? token('foreground')
+              : `color-mix(in srgb, ${token('foreground')} 30%, transparent)`,
             borderRadius: token('radius-full'),
             borderCurve: 'circular',
-            backgroundColor: stageAll() ? token('cp-ink') : 'transparent',
+            backgroundColor: stageAll() ? token('foreground') : 'transparent',
           }}
         >
-          {stageAll() ? <Icon name="Check" size={11} color={token('cp-ground')} /> : null}
+          {stageAll() ? <Icon name="Check" size={11} color={token('background')} /> : null}
         </View>
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18.2, color: token('cp-ink') }}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18.2, color: token('foreground') }}>
           包含未暂存的更改
         </Text>
         <Text
@@ -1870,7 +1872,7 @@ function CommitActionRow(props: {
       }}
     >
       <Icon name={props.icon} size={16} color={token('cp-ink-subtle')} />
-      <Text style={{ flex: 1, fontSize: 14, lineHeight: 19.6, color: token('cp-ink') }}>{props.label}</Text>
+      <Text style={{ flex: 1, fontSize: 14, lineHeight: 19.6, color: token('foreground') }}>{props.label}</Text>
       {props.kbd === undefined ? null : (
         <Text style={{ fontSize: 11, lineHeight: 14, color: token('cp-ink-subtle') }}>{props.kbd}</Text>
       )}

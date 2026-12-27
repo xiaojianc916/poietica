@@ -215,7 +215,7 @@ export function BrowserPage(props: BrowserPageProps) {
   const loading = (): boolean => active()?.loading === true
 
   return (
-    <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
+    <View testID="browser-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
       <View
         style={{
           height: 40,

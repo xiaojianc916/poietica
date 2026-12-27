@@ -97,7 +97,7 @@ function MarkdownPreviewImage(props: { readonly image: TextViewImage }) {
       onLayout={(event) => available.set(event.bounds.size.width)}
     >
       {failed() ? (
-        <Text style={{ fontSize: PROSE_SIZE, lineHeight: PROSE_LINE_HEIGHT, color: token('cp-timeline-quiet-text') }}>
+        <Text style={{ fontSize: PROSE_SIZE, lineHeight: PROSE_LINE_HEIGHT, color: token('cp-ink-subtle') }}>
           {props.image.alt ?? ''}
         </Text>
       ) : imageSize() === null ? null : (
@@ -111,7 +111,7 @@ function MarkdownPreviewImage(props: { readonly image: TextViewImage }) {
             borderRadius: token('radius-md'),
             borderCurve: 'continuous',
             outlineWidth: 1,
-            outlineColor: token('cp-hairline'),
+            outlineColor: token('divider-subtle'),
             outlineOffset: -1,
             backgroundColor: token('cp-timeline-output-surface'),
           }}
@@ -153,17 +153,17 @@ export function markdownProseStyles() {
     heading4: {
       fontSize: '1em' as const,
       lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
-      color: token('cp-timeline-quiet-text'),
+      color: token('cp-ink-subtle'),
     },
     heading5: {
       fontSize: '1em' as const,
       lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
-      color: token('cp-timeline-quiet-text'),
+      color: token('cp-ink-subtle'),
     },
     heading6: {
       fontSize: '1em' as const,
       lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
-      color: token('cp-timeline-quiet-text'),
+      color: token('cp-ink-subtle'),
     },
     strong: { fontWeight: '600' as const },
     link: {
@@ -181,7 +181,7 @@ export function markdownProseStyles() {
       gap: PROSE_SIZE * 0.25,
     },
     listItem: {},
-    listMarker: { color: token('cp-timeline-quiet-text') },
+    listMarker: { color: token('cp-ink-subtle') },
     blockquote: {
       marginTop: 0,
       marginBottom: 0,
@@ -190,8 +190,8 @@ export function markdownProseStyles() {
       paddingLeft: PROSE_SIZE * 0.875,
       paddingRight: 0,
       borderLeftWidth: 2,
-      borderLeftColor: token('cp-hairline'),
-      color: token('cp-timeline-quiet-text'),
+      borderLeftColor: token('divider-subtle'),
+      color: token('cp-ink-subtle'),
       fontStyle: 'normal' as const,
       gap: PROSE_FLOW,
     },
@@ -200,7 +200,7 @@ export function markdownProseStyles() {
       marginBottom: 0,
       height: 1,
       borderWidth: 0,
-      backgroundColor: token('cp-hairline'),
+      backgroundColor: token('divider-subtle'),
     },
     code: {
       fontFamily: token('font-mono'),
@@ -252,7 +252,7 @@ export function markdownProseStyles() {
     },
     tableRow: {
       borderTopWidth: 1,
-      borderTopColor: token('cp-hairline'),
+      borderTopColor: token('divider-subtle'),
       borderLeftWidth: 0,
       borderRightWidth: 0,
       borderBottomWidth: 0,
@@ -313,9 +313,7 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
           borderBottomColor: token('code-header-rule'),
         }}
       >
-        <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-timeline-quiet-text') }}>
-          {props.code.language ?? ''}
-        </Text>
+        <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-ink-subtle') }}>{props.code.language ?? ''}</Text>
         <View style={{ flex: 1 }} />
         <Pressable
           testID="code-block-copy"
@@ -330,7 +328,7 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
             justifyContent: 'center',
           }}
         >
-          <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-timeline-quiet-text')} size={14} />
+          <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-ink-subtle')} size={14} />
         </Pressable>
       </View>
       <Scroll style={{ maxHeight: CODE_BLOCK_MAX }}>

@@ -97,7 +97,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
           }}
           focusWithinStyle={{
             borderColor: token('input-border-hover'),
-            backgroundColor: token('input-focused'),
+            backgroundColor: token('input-surface'),
           }}
         >
           <View

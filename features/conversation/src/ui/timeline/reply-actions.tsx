@@ -88,7 +88,7 @@ function ReplyActionsRow(props: {
             marginLeft: 4,
             fontSize: 13,
             lineHeight: 13,
-            color: token('cp-timeline-quiet-text'),
+            color: token('cp-ink-subtle'),
           }}
         >
           {usageLabel(plan().usage) ?? ''}
@@ -101,7 +101,7 @@ function ReplyActionsRow(props: {
 function CopyReplyButton(props: { readonly text: string; readonly turn: number }) {
   const { copied, copy } = copyFeedback(COPY_MS)
   const hovering = signal(false)
-  const ink = (): string => (hovering() || copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const ink = (): string => (hovering() || copied() ? token('foreground') : token('cp-ink-subtle'))
   return (
     <IconButton
       testID={`reply-copy-${props.turn}`}
@@ -130,7 +130,7 @@ function TurnActionButton(props: {
   const hovering = signal(false)
   const disabled = (): boolean => props.unavailable !== null
   const label = (): string => (disabled() ? `${props.name}（${props.unavailable ?? ''}）` : props.name)
-  const ink = (): string => (hovering() && !disabled() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const ink = (): string => (hovering() && !disabled() ? token('foreground') : token('cp-ink-subtle'))
   return (
     <Button
       variant="ghost"
@@ -184,13 +184,13 @@ export function RetryTurn(props: { readonly onRetry: () => void }) {
           paddingBottom: 4,
           paddingHorizontal: 10,
           borderWidth: 1,
-          borderColor: token('cp-hairline'),
+          borderColor: token('divider-subtle'),
           borderRadius: token('radius-md'),
           borderCurve: 'continuous',
         }}
       >
-        <Icon name="RotateCcw" size={14} color={token('cp-ink-muted')} />
-        <Text style={{ fontSize: 13, lineHeight: 18.2, color: token('cp-ink-muted') }}>重试这一轮</Text>
+        <Icon name="RotateCcw" size={14} color={token('muted-foreground')} />
+        <Text style={{ fontSize: 13, lineHeight: 18.2, color: token('muted-foreground') }}>重试这一轮</Text>
       </Button>
     </View>
   )

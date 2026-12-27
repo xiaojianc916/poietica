@@ -141,7 +141,7 @@ function PaletteGroupItem(props: {
 
 function PaletteRowItem(props: { readonly row: () => PaletteRow; readonly props: ComposerPaletteProps }) {
   const row = props.row
-  const textColor = (): string => (row().disabled === true ? token('cp-ink-subtle') : token('cp-ink'))
+  const textColor = (): string => (row().disabled === true ? token('cp-ink-subtle') : token('foreground'))
   return (
     <View
       testID={`palette-row-${row().id.split(':').join('-')}`}
@@ -164,14 +164,14 @@ function PaletteRowItem(props: { readonly row: () => PaletteRow; readonly props:
         backgroundColor: props.props.highlightedId?.() === row().id ? token('menu-hover') : 'transparent',
       }}
     >
-      {row().icon === undefined ? null : <Icon name={row().icon ?? 'Circle'} color={token('cp-ink-muted')} />}
+      {row().icon === undefined ? null : <Icon name={row().icon ?? 'Circle'} color={token('muted-foreground')} />}
       <Text style={{ flexShrink: 0, fontSize: 13, lineHeight: 18, color: textColor() }}>{row().label}</Text>
       {row().argument === undefined ? null : <PaletteMeta text={row().argument ?? ''} />}
       {row().detail === undefined ? null : <PaletteDetail text={row().detail ?? ''} />}
       <View style={{ flex: 1 }} />
       {row().hint === undefined ? null : <PaletteMeta text={row().hint ?? ''} />}
       {row().trail === undefined ? null : <PaletteMeta text={row().trail ?? ''} />}
-      {row().checked === true ? <Icon name="Check" color={token('cp-ink')} /> : null}
+      {row().checked === true ? <Icon name="Check" color={token('foreground')} /> : null}
     </View>
   )
 }

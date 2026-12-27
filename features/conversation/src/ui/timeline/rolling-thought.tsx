@@ -216,9 +216,7 @@ export function RollingThought(props: RollingThoughtProps) {
             pointerEvents: 'none',
           }}
         >
-          <Text
-            style={{ fontSize: 14, lineHeight: LINE_HEIGHT, numberOfLines: 1, color: token('cp-timeline-quiet-text') }}
-          >
+          <Text style={{ fontSize: 14, lineHeight: LINE_HEIGHT, numberOfLines: 1, color: token('cp-ink-subtle') }}>
             {previous() ?? ''}
           </Text>
         </View>
@@ -235,7 +233,7 @@ export function RollingThought(props: RollingThoughtProps) {
                   fontSize: 14,
                   lineHeight: LINE_HEIGHT,
                   numberOfLines: 1,
-                  color: token('cp-timeline-quiet-text'),
+                  color: token('cp-ink-subtle'),
                 }}
               >
                 {lineText().slice(0, settledLength())}
@@ -247,8 +245,8 @@ export function RollingThought(props: RollingThoughtProps) {
           >
             <ShimmerText
               active
-              base={token('cp-timeline-quiet-text')}
-              sweep={token('cp-ink')}
+              base={token('cp-ink-subtle')}
+              sweep={token('foreground')}
               text="正在思考"
               textStyle={{ width: textWidth(), fontSize: 14, lineHeight: LINE_HEIGHT, numberOfLines: 1 }}
             />

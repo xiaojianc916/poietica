@@ -523,7 +523,7 @@ function TreeSplitter(props: {
           height: '100%',
           borderRadius: token('radius-full'),
           borderCurve: 'circular',
-          backgroundColor: token('cp-accent'),
+          backgroundColor: token('primary'),
           opacity: props.active() || hovering() ? 1 : 0,
           transitionProperty: 'opacity',
           transitionDuration: reduceMotion() ? 0 : 150,

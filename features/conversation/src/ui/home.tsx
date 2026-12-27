@@ -60,8 +60,8 @@ export function Home(props: HomeProps) {
   }
 
   return (
-    <View testID="home" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
-      <View style={{ height: 40, flexShrink: 0, backgroundColor: token('cp-ground') }} />
+    <View testID="home" style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
+      <View style={{ height: 40, flexShrink: 0, backgroundColor: token('background') }} />
       <View style={{ flex: 1, minHeight: 0, flexDirection: 'column' }}>
         <View
           style={{

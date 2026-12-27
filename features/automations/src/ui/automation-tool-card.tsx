@@ -62,11 +62,11 @@ function toneColor(tone: Tone): string {
   if (tone === 'success') return token('success')
   if (tone === 'warning') return token('warning')
   if (tone === 'danger') return token('destructive')
-  return token('cp-timeline-quiet-text')
+  return token('cp-ink-subtle')
 }
 
 function dotColor(tone: Tone): string {
-  return tone === 'quiet' ? tint(token('cp-timeline-quiet-text'), 45) : toneColor(tone)
+  return tone === 'quiet' ? tint(token('cp-ink-subtle'), 45) : toneColor(tone)
 }
 
 function statusOf(row: AutomationToolRow): ToolStatus {
@@ -96,7 +96,7 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
     return body.kind === 'run' ? body.threadId : null
   }
   const lit = () => props.hovered() && expandable()
-  const rowInk = () => (lit() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const rowInk = () => (lit() ? token('foreground') : token('cp-ink-subtle'))
   const now = () => props.now?.() ?? Date.now()
 
   return (
@@ -183,7 +183,7 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
                 transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
               }}
             >
-              <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} size={16} />
+              <Icon name="ChevronDown" color={token('cp-ink-subtle')} size={16} />
             </View>
           </If>
         </Pressable>
@@ -196,7 +196,7 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
             onPress={() => props.onOpenThread(runThreadId() ?? '')}
             onMouseEnter={() => props.onHoverLink(true)}
             onMouseLeave={() => props.onHoverLink(false)}
-            hoverStyle={{ backgroundColor: tint(token('cp-ink'), 7) }}
+            hoverStyle={{ backgroundColor: tint(token('foreground'), 7) }}
             style={{
               flexShrink: 0,
               flexDirection: 'row',
@@ -215,7 +215,7 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
               style={{
                 fontSize: 13,
                 lineHeight: 19.5,
-                color: props.hoveredLink() ? token('cp-ink') : token('cp-timeline-quiet-text'),
+                color: props.hoveredLink() ? token('foreground') : token('cp-ink-subtle'),
               }}
             >
               查看这次运行
@@ -223,7 +223,7 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
             <Icon
               name="ArrowUpRight"
               size={14}
-              color={props.hoveredLink() ? token('cp-ink') : token('cp-timeline-quiet-text')}
+              color={props.hoveredLink() ? token('foreground') : token('cp-ink-subtle')}
             />
           </Pressable>
         </If>
@@ -297,7 +297,7 @@ function StatusChip(props: { readonly model: () => ToolCardModel; readonly ink: 
             lineHeight: 19.5,
             opacity: 0.75,
             fontVariant: ['tabular-nums'],
-            color: token('cp-timeline-quiet-text'),
+            color: token('cp-ink-subtle'),
           }}
         >
           {props.model().hint ?? ''}
@@ -312,7 +312,7 @@ function bodySurface(extra?: ViewStyle): ViewStyle {
     marginTop: CARD_GAP,
     marginLeft: TOOL_INDENT,
     maxWidth: TOOL_BODY_MAX,
-    borderRadius: token('cp-radius-item'),
+    borderRadius: token('radius-md'),
     borderCurve: 'continuous',
     backgroundColor: token('cp-timeline-drawer-surface'),
     overflow: 'hidden',
@@ -393,7 +393,7 @@ function AutomationCardBody(props: {
             lineHeight: 21,
             fontWeight: '560',
             numberOfLines: 1,
-            color: token('cp-ink'),
+            color: token('foreground'),
           }}
         >
           {automation().title}
@@ -409,7 +409,7 @@ function AutomationCardBody(props: {
               backgroundColor: dotColor(currentExists() ? automation().state.tone : 'quiet'),
             }}
           />
-          <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink-subtle') }}>
             {currentExists() ? automation().state.label : '已删除'}
           </Text>
         </View>
@@ -418,7 +418,7 @@ function AutomationCardBody(props: {
       <NextLine automation={automation} now={props.now} />
 
       <If when={props.body().changed.length > 0}>
-        <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}>
+        <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-subtle') }}>
           已修改：{props.body().changed.join('、')}
         </Text>
       </If>
@@ -430,7 +430,7 @@ function AutomationCardBody(props: {
             fontSize: 13,
             lineHeight: 19.5,
             numberOfLines: 2,
-            color: token('cp-timeline-quiet-text'),
+            color: token('cp-ink-subtle'),
           }}
         >
           {automation().prompt}
@@ -465,7 +465,7 @@ function AutomationCardBody(props: {
                   width: 36,
                   fontSize: 12,
                   lineHeight: 18,
-                  color: token('cp-timeline-quiet-text'),
+                  color: token('cp-ink-subtle'),
                 }}
               >
                 {row().label}
@@ -477,7 +477,7 @@ function AutomationCardBody(props: {
                   fontSize: 13,
                   lineHeight: 19.5,
                   numberOfLines: 1,
-                  color: token('cp-ink'),
+                  color: token('foreground'),
                 }}
               >
                 {row().value}
@@ -506,7 +506,7 @@ function AutomationCardBody(props: {
               fontSize: 12,
               lineHeight: 18,
               fontVariant: ['tabular-nums'],
-              color: token('cp-timeline-quiet-text'),
+              color: token('cp-ink-subtle'),
             }}
           >
             接下来 {automation().upcoming.join(' · ')}
@@ -548,23 +548,23 @@ function NextLine(props: { readonly automation: () => CardAutomation; readonly n
   }
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, alignItems: 'center' }}>
-      <Text style={{ ...planStyle, color: token('cp-ink') }}>{props.automation().plan}</Text>
+      <Text style={{ ...planStyle, color: token('foreground') }}>{props.automation().plan}</Text>
       <If when={next() !== null && when() !== null}>
         <If
           when={props.automation().once}
           else={
             <>
-              <Text style={{ ...planStyle, color: token('cp-timeline-quiet-text') }}>·</Text>
+              <Text style={{ ...planStyle, color: token('cp-ink-subtle') }}>·</Text>
               <View style={{ flexDirection: 'row' }}>
-                <Text style={{ ...planStyle, color: token('cp-ink') }}>下次 {when() ?? ''}</Text>
-                <Text style={{ ...planStyle, color: token('cp-timeline-quiet-text') }}>
+                <Text style={{ ...planStyle, color: token('foreground') }}>下次 {when() ?? ''}</Text>
+                <Text style={{ ...planStyle, color: token('cp-ink-subtle') }}>
                   （{describeMoment(next() ?? 0, props.now())}）
                 </Text>
               </View>
             </>
           }
         >
-          <Text style={{ ...planStyle, color: token('cp-timeline-quiet-text') }}>
+          <Text style={{ ...planStyle, color: token('cp-ink-subtle') }}>
             （{describeMoment(next() ?? 0, props.now())}）
           </Text>
         </If>
@@ -586,7 +586,7 @@ function CardAction(props: {
       focusable
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: tint(token('cp-ink'), 7) }}
+      hoverStyle={{ backgroundColor: tint(token('foreground'), 7) }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -602,11 +602,11 @@ function CardAction(props: {
       }}
     >
       <If when={props.iconSide === 'lead'}>
-        <Icon name={props.icon} size={14} color={token('cp-ink')} />
+        <Icon name={props.icon} size={14} color={token('foreground')} />
       </If>
-      <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink') }}>{props.label}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>{props.label}</Text>
       <If when={props.iconSide === 'trail'}>
-        <Icon name={props.icon} size={14} color={token('cp-ink')} />
+        <Icon name={props.icon} size={14} color={token('foreground')} />
       </If>
     </Pressable>
   )
@@ -621,7 +621,7 @@ function EmptyNote(props: { readonly text: string; readonly testKey: () => strin
         marginLeft: TOOL_INDENT,
         fontSize: 13,
         lineHeight: 19.5,
-        color: token('cp-timeline-quiet-text'),
+        color: token('cp-ink-subtle'),
       }}
     >
       {props.text}
@@ -648,7 +648,7 @@ function ListBody(props: {
               paddingBottom: 6,
               fontSize: 12,
               lineHeight: 18,
-              color: token('cp-timeline-quiet-text'),
+              color: token('cp-ink-subtle'),
             }}
           >
             还有 {props.body().more}
@@ -667,7 +667,7 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
       focusable
       accessibilityLabel={props.row().title}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: tint(token('cp-ink'), 6) }}
+      hoverStyle={{ backgroundColor: tint(token('foreground'), 6) }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -697,7 +697,7 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
           fontSize: 13,
           lineHeight: 19.5,
           numberOfLines: 1,
-          color: token('cp-ink'),
+          color: token('foreground'),
         }}
       >
         {props.row().title}
@@ -708,7 +708,7 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
           fontSize: 13,
           lineHeight: 19.5,
           fontVariant: ['tabular-nums'],
-          color: token('cp-timeline-quiet-text'),
+          color: token('cp-ink-subtle'),
         }}
       >
         {props.row().plan}
@@ -721,7 +721,7 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
             fontSize: 12,
             lineHeight: 18,
             fontVariant: ['tabular-nums'],
-            color: props.row().lastTone === 'quiet' ? token('cp-timeline-quiet-text') : toneColor(props.row().lastTone),
+            color: props.row().lastTone === 'quiet' ? token('cp-ink-subtle') : toneColor(props.row().lastTone),
           }}
         >
           {props.row().last ?? ''}
@@ -754,7 +754,7 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
     if (g === 'succeeded') return token('success')
     if (g === 'failed') return token('destructive')
     if (g === 'awaiting') return token('warning')
-    return token('cp-timeline-quiet-text')
+    return token('cp-ink-subtle')
   }
   return (
     <Pressable
@@ -765,7 +765,7 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
         const threadId = props.row().threadId
         if (threadId !== null) props.onOpenThread(threadId)
       }}
-      hoverStyle={props.row().threadId === null ? undefined : { backgroundColor: tint(token('cp-ink'), 6) }}
+      hoverStyle={props.row().threadId === null ? undefined : { backgroundColor: tint(token('foreground'), 6) }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -790,7 +790,7 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
           fontSize: 13,
           lineHeight: 19.5,
           fontVariant: ['tabular-nums'],
-          color: token('cp-timeline-quiet-text'),
+          color: token('cp-ink-subtle'),
         }}
       >
         {props.row().when}
@@ -802,12 +802,10 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
             borderRadius: token('radius-sm'),
             borderCurve: 'continuous',
             paddingHorizontal: 5,
-            backgroundColor: tint(token('cp-timeline-quiet-text'), 7),
+            backgroundColor: tint(token('cp-ink-subtle'), 7),
           }}
         >
-          <Text style={{ fontSize: 12, lineHeight: 19.2, color: token('cp-timeline-quiet-text') }}>
-            {props.row().tag ?? ''}
-          </Text>
+          <Text style={{ fontSize: 12, lineHeight: 19.2, color: token('cp-ink-subtle') }}>{props.row().tag ?? ''}</Text>
         </View>
       </If>
       <Text
@@ -817,7 +815,7 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
           fontSize: 13,
           lineHeight: 19.5,
           numberOfLines: 1,
-          color: token('cp-timeline-quiet-text'),
+          color: token('cp-ink-subtle'),
         }}
       >
         {props.row().text ?? glyph().label}
@@ -846,7 +844,7 @@ function ReportBody(props: {
           <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '560', color: token('warning') }}>需要你关注</Text>
         </View>
       </If>
-      <Text style={{ fontSize: 13, lineHeight: 20.15, color: token('cp-ink') }}>{props.body().summary}</Text>
+      <Text style={{ fontSize: 13, lineHeight: 20.15, color: token('foreground') }}>{props.body().summary}</Text>
     </View>
   )
 }

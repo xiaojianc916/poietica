@@ -34,7 +34,7 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
   }
 
   return (
-    <View testID="settings-nav" style={{ flex: 1, minHeight: 0, paddingTop: 8, backgroundColor: token('sidebar') }}>
+    <View testID="settings-nav" style={{ flex: 1, minHeight: 0, paddingTop: 8, backgroundColor: token('chrome') }}>
       <Button
         variant="ghost"
         testID="settings-back"

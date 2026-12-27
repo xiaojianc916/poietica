@@ -117,7 +117,7 @@ function AutomationsListScreen(
   },
 ) {
   return (
-    <View testID="automations-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
+    <View testID="automations-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{

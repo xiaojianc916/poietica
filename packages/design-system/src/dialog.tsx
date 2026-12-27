@@ -40,7 +40,7 @@ export function AppDialog(props: AppDialogProps) {
           padding: 16,
           gap: 16,
           borderWidth: 1,
-          borderColor: token('border'),
+          borderColor: token('divider'),
           borderRadius: token('radius-2xl'),
           borderCurve: 'continuous',
           backgroundColor: token('popover'),

@@ -103,8 +103,8 @@ export function QueueBar(props: QueueBarProps) {
               paddingTop: 2,
               paddingBottom: 2,
               overflow: 'hidden',
-              borderTopLeftRadius: token('cp-queue-radius'),
-              borderTopRightRadius: token('cp-queue-radius'),
+              borderTopLeftRadius: token('radius-xl'),
+              borderTopRightRadius: token('radius-xl'),
               borderCurve: 'continuous',
               backgroundColor: token('cp-dock-glass'),
               backdropFilter: 'blur(40px) saturate(150%)',
@@ -140,7 +140,7 @@ export function QueueBar(props: QueueBarProps) {
                   }}
                 >
                   <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name="QueueGlyph" size={16} color={token('cp-ink-muted')} />
+                    <Icon name="QueueGlyph" size={16} color={token('muted-foreground')} />
                   </View>
                   <Text
                     style={{
@@ -149,7 +149,7 @@ export function QueueBar(props: QueueBarProps) {
                       fontWeight: '500',
                       lineHeight: 24,
                       numberOfLines: 1,
-                      color: token('cp-ink'),
+                      color: token('foreground'),
                     }}
                   >
                     {String(rows().length)}
@@ -165,7 +165,7 @@ export function QueueBar(props: QueueBarProps) {
                   hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
                   style={actionStyle()}
                 >
-                  <Icon name={expanded() ? 'ChevronDown' : 'ChevronUp'} size={14} color={token('cp-ink-muted')} />
+                  <Icon name={expanded() ? 'ChevronDown' : 'ChevronUp'} size={14} color={token('muted-foreground')} />
                 </Pressable>
               </View>
             </If>
@@ -186,7 +186,7 @@ export function QueueBar(props: QueueBarProps) {
                         paddingBottom: 4,
                         paddingLeft: 12,
                         paddingRight: 5,
-                        borderRadius: token('cp-queue-row-radius'),
+                        borderRadius: token('radius-lg'),
                         borderCurve: 'continuous',
                       }}
                     >
@@ -200,13 +200,13 @@ export function QueueBar(props: QueueBarProps) {
                           justifyContent: 'center',
                         }}
                       >
-                        <If when={many()} else={<Icon name="QueueGlyph" size={16} color={token('cp-ink-muted')} />}>
+                        <If when={many()} else={<Icon name="QueueGlyph" size={16} color={token('muted-foreground')} />}>
                           <Text
                             style={{
                               fontSize: token('cp-queue-font'),
                               lineHeight: 20,
                               fontVariant: 'tabular-nums',
-                              color: token('cp-ink-muted'),
+                              color: token('muted-foreground'),
                             }}
                           >
                             {String(row().ordinal)}
@@ -231,7 +231,7 @@ export function QueueBar(props: QueueBarProps) {
                             fontSize: token('cp-queue-font'),
                             lineHeight: 20,
                             numberOfLines: 1,
-                            color: row().caption === null ? token('cp-ink') : token('cp-ink-muted'),
+                            color: row().caption === null ? token('foreground') : token('muted-foreground'),
                           }}
                         >
                           {row().caption ?? row().text}
@@ -273,8 +273,8 @@ function QueueActions(props: {
         onPress={() => props.onPick('steer')}
         style={actionStyle()}
       >
-        <If when={active()} else={<Icon name="Zap" size={14} color={token('cp-ink-muted')} />}>
-          <Icon name="QueueSteerActive" size={14} color={token('cp-ink')} />
+        <If when={active()} else={<Icon name="Zap" size={14} color={token('muted-foreground')} />}>
+          <Icon name="QueueSteerActive" size={14} color={token('foreground')} />
         </If>
       </Pressable>
       <Pressable
@@ -288,7 +288,7 @@ function QueueActions(props: {
         onPress={props.onWithdraw}
         style={actionStyle()}
       >
-        <Icon name="Trash2" size={14} color={token('cp-ink-muted')} />
+        <Icon name="Trash2" size={14} color={token('muted-foreground')} />
       </Pressable>
     </>
   )
@@ -328,7 +328,7 @@ function QueueThumbnail(props: {
     >
       <If
         when={first().previewData !== undefined && !failed()}
-        else={<Icon name="Image" size={14} color={token('cp-ink-muted')} />}
+        else={<Icon name="Image" size={14} color={token('muted-foreground')} />}
       >
         <Image
           src={first().previewData ?? ''}
@@ -381,7 +381,7 @@ function QueueFileFlag(props: { readonly files: () => readonly string[] }): JSX.
         backgroundColor: token('cp-queue-hover'),
       }}
     >
-      <Icon name="BookOpenText" size={12} color={token('cp-ink-muted')} />
+      <Icon name="BookOpenText" size={12} color={token('muted-foreground')} />
       <Text
         style={{
           minWidth: 0,
@@ -389,7 +389,7 @@ function QueueFileFlag(props: { readonly files: () => readonly string[] }): JSX.
           fontSize: 12,
           lineHeight: 16,
           numberOfLines: 1,
-          color: token('cp-ink-muted'),
+          color: token('muted-foreground'),
         }}
       >
         {first()}
@@ -401,7 +401,7 @@ function QueueFileFlag(props: { readonly files: () => readonly string[] }): JSX.
             fontSize: 12,
             lineHeight: 16,
             fontVariant: 'tabular-nums',
-            color: token('cp-ink-muted'),
+            color: token('muted-foreground'),
           }}
         >
           +{String(more())}

@@ -199,7 +199,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
   const blocked = () => !ready() || !dirty() || saving()
 
   return (
-    <View testID="automation-editor" style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
+    <View testID="automation-editor" style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
       <Breadcrumb
         title={automation() === null ? '新建任务' : (automation()?.title ?? '')}
         saving={saving()}

@@ -323,7 +323,7 @@ function AuxiliaryComposer(props: {
           borderColor: token('cp-edge'),
           borderRadius: token('radius-full'),
           borderCurve: 'circular',
-          backgroundColor: token('cp-surface'),
+          backgroundColor: token('surface'),
         }}
       >
         <Pressable
@@ -343,7 +343,7 @@ function AuxiliaryComposer(props: {
             backgroundColor: props.paletteOpen() ? token('cp-input-hover') : 'transparent',
           }}
         >
-          <Icon name="Plus" color={props.paletteOpen() ? token('cp-ink') : token('cp-ink-muted')} />
+          <Icon name="Plus" color={props.paletteOpen() ? token('foreground') : token('muted-foreground')} />
         </Pressable>
 
         <TextField
@@ -363,11 +363,11 @@ function AuxiliaryComposer(props: {
             paddingVertical: 0,
             borderWidth: 0,
             backgroundColor: 'transparent',
-            color: token('cp-ink'),
+            color: token('foreground'),
             fontSize: token('cp-font-label'),
             lineHeight: 19,
             placeholderColor: token('cp-placeholder'),
-            caretColor: token('cp-ink'),
+            caretColor: token('foreground'),
             selectionColor: token('selection-background'),
           }}
           focusStyle={{ borderWidth: 0 }}
@@ -407,14 +407,14 @@ function StopButton(props: { readonly onPress: () => void }) {
         borderCurve: 'circular',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: token('cp-accent'),
-        boxShadow: `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`,
+        backgroundColor: token('primary'),
+        boxShadow: `inset 0 1px 0 color-mix(in srgb, ${token('primary-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('primary')} 32%, transparent)`,
         transitionProperty: 'background-color, transform',
         transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name="Square" color={token('cp-accent-foreground')} />
+      <Icon name="Square" color={token('primary-foreground')} />
     </Pressable>
   )
 }
@@ -437,16 +437,16 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
         borderCurve: 'circular',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active() ? token('cp-accent') : token('cp-accent-idle'),
+        backgroundColor: active() ? token('primary') : token('cp-accent-idle'),
         boxShadow: active()
-          ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
+          ? `inset 0 1px 0 color-mix(in srgb, ${token('primary-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('primary')} 32%, transparent)`
           : 'none',
         transitionProperty: 'background-color, transform',
         transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name="ArrowUp" color={token('cp-accent-foreground')} />
+      <Icon name="ArrowUp" color={token('primary-foreground')} />
     </Pressable>
   )
 }
@@ -483,7 +483,7 @@ function SideIntro(props: {
                     alignItems: 'center',
                     gap: token('cp-control-gap'),
                     paddingHorizontal: token('cp-pad-mid'),
-                    borderRadius: token('cp-radius-item'),
+                    borderRadius: token('radius-md'),
                     borderCurve: 'continuous',
                   }}
                 >
@@ -494,7 +494,7 @@ function SideIntro(props: {
                       fontSize: token('cp-font-caption'),
                       lineHeight: token('cp-font-caption') * 1.5,
                       numberOfLines: 1,
-                      color: token('cp-ink-muted'),
+                      color: token('muted-foreground'),
                     }}
                   >
                     {titleOfTopic(item())}
@@ -608,7 +608,7 @@ function TurnQuestion(props: { readonly question: () => string }) {
           maxWidth: '90%',
           paddingVertical: token('cp-pad-mid'),
           paddingHorizontal: token('cp-pad-x'),
-          borderRadius: token('cp-radius'),
+          borderRadius: token('radius-xl'),
           borderCurve: 'continuous',
           backgroundColor: token('cp-timeline-user-surface'),
           color: token('cp-timeline-body-ink'),
@@ -691,7 +691,7 @@ function TurnOutcome(props: { readonly turn: () => SideTurnView }) {
           style={{
             fontSize: token('cp-font-caption'),
             lineHeight: token('cp-font-caption') * 1.5,
-            color: outcome()?.error === true ? token('cp-timeline-danger-text') : token('cp-ink-subtle'),
+            color: outcome()?.error === true ? token('destructive') : token('cp-ink-subtle'),
           }}
         >
           {outcome()?.text ?? ''}
@@ -806,7 +806,7 @@ function CopyButton(props: { readonly text: () => string }) {
         borderCurve: 'continuous',
       }}
     >
-      <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? token('cp-ink') : token('cp-ink-subtle')} />
+      <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? token('foreground') : token('cp-ink-subtle')} />
     </Pressable>
   )
 }
@@ -833,9 +833,9 @@ function Notice(props: {
         paddingRight: token('cp-pad-mid'),
         borderWidth: 1,
         borderColor: token('cp-edge'),
-        borderRadius: token('cp-notice-radius'),
+        borderRadius: token('radius-lg'),
         borderCurve: 'continuous',
-        backgroundColor: token('cp-surface'),
+        backgroundColor: token('surface'),
       }}
     >
       <Text
@@ -844,7 +844,7 @@ function Notice(props: {
           minWidth: 0,
           fontSize: token('cp-font-caption'),
           lineHeight: token('cp-font-caption') * 1.5,
-          color: props.tone() === 'error' ? token('cp-timeline-danger-text') : token('cp-ink-muted'),
+          color: props.tone() === 'error' ? token('destructive') : token('muted-foreground'),
         }}
       >
         {props.text()}

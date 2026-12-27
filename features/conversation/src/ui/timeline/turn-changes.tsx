@@ -27,9 +27,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
   const reverted = (): boolean => props.view().reverted
   const view = () => props.view()
   const statColor = (kind: 'added' | 'removed'): string =>
-    reverted()
-      ? token('cp-timeline-quiet-text')
-      : token(kind === 'added' ? 'cp-diff-added-text' : 'cp-diff-removed-text')
+    reverted() ? token('cp-ink-subtle') : token(kind === 'added' ? 'cp-diff-added-text' : 'cp-diff-removed-text')
   return (
     <View
       testID={`turn-changes-${view().turn}`}
@@ -84,7 +82,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
               lineHeight: 17.5,
               fontWeight: '500',
               numberOfLines: 1,
-              color: reverted() ? token('cp-timeline-quiet-text') : token('cp-ink'),
+              color: reverted() ? token('cp-ink-subtle') : token('foreground'),
             }}
           >
             {fileCountLabel(view().fileCount)}
@@ -120,7 +118,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
         <View
           style={{
             borderTopWidth: hairline(),
-            borderTopColor: token('cp-hairline'),
+            borderTopColor: token('divider-subtle'),
           }}
         >
           <Each of={view().files} key={(file) => file.path}>
@@ -164,13 +162,13 @@ function RewindButton(props: {
       <Icon
         name="Undo2"
         size={14}
-        color={disabled() ? token('cp-timeline-quiet-text') : hovering() ? token('cp-ink') : token('cp-ink-subtle')}
+        color={disabled() ? token('cp-ink-subtle') : hovering() ? token('foreground') : token('cp-ink-subtle')}
       />
       <Text
         style={{
           fontSize: PROSE_SIZE,
           lineHeight: 17.5,
-          color: disabled() ? token('cp-timeline-quiet-text') : hovering() ? token('cp-ink') : token('cp-ink-subtle'),
+          color: disabled() ? token('cp-ink-subtle') : hovering() ? token('foreground') : token('cp-ink-subtle'),
         }}
       >
         {props.view().reverted ? '已撤销' : '撤销'}
@@ -217,7 +215,7 @@ function TurnChangesFileRow(props: {
             fontSize: AUX_SIZE,
             lineHeight: 17,
             numberOfLines: 1,
-            color: token('cp-ink'),
+            color: token('foreground'),
           }}
         >
           {baseNameOf(file().path)}

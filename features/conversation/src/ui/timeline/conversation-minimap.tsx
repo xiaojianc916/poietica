@@ -367,7 +367,7 @@ function PreviewCard(props: {
               lineHeight: 16.8,
               fontWeight: '600',
               numberOfLines: 1,
-              color: token('cp-ink'),
+              color: token('foreground'),
             }}
           >
             {view()?.prompt.trim() || UNNAMED}

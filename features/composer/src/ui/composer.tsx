@@ -527,8 +527,8 @@ export function Composer(props: ComposerProps) {
           position: 'relative',
           zIndex: 1,
           borderWidth: 1,
-          borderColor: dragOver() ? token('cp-accent') : token('cp-edge'),
-          borderRadius: token('cp-radius'),
+          borderColor: dragOver() ? token('primary') : token('cp-edge'),
+          borderRadius: token('radius-xl'),
           borderCurve: 'continuous',
           backgroundColor: token('cp-input-surface'),
           overflow: 'hidden',
@@ -574,12 +574,12 @@ export function Composer(props: ComposerProps) {
             placeholder={props.placeholder ?? '问我任何问题，输入 / 使用命令'}
             style={{ minHeight: 65, maxHeight: 208 }}
             styles={{
-              root: { fontSize: token('cp-font-editor'), color: token('cp-ink') },
+              root: { fontSize: token('cp-font-label'), color: token('foreground') },
               content: {
                 paddingTop: token('cp-pad-top'),
                 paddingHorizontal: token('cp-pad-x'),
                 paddingBottom: 0,
-                lineHeight: token('cp-font-editor') * 1.625,
+                lineHeight: token('cp-font-label') * 1.625,
               },
               placeholder: { color: token('cp-placeholder'), fontSize: token('cp-font'), lineHeight: 24 },
             }}
@@ -650,18 +650,18 @@ export function Composer(props: ComposerProps) {
           style={{
             position: 'relative',
             zIndex: 0,
-            marginTop: -token('cp-radius'),
-            paddingTop: token('cp-radius') + token('cp-pad-mid') / 2,
+            marginTop: -token('radius-xl'),
+            paddingTop: token('radius-xl') + token('cp-pad-mid') / 2,
             paddingBottom: token('cp-pad-mid') / 2,
             paddingLeft: token('cp-inset'),
             paddingRight: token('cp-inset'),
-            minHeight: token('cp-control') + token('cp-pad-mid') + token('cp-radius'),
+            minHeight: token('cp-control') + token('cp-pad-mid') + token('radius-xl'),
             flexDirection: 'row',
             alignItems: 'center',
             gap: token('cp-control-gap'),
-            backgroundColor: token('cp-shelf'),
-            borderBottomLeftRadius: token('cp-radius'),
-            borderBottomRightRadius: token('cp-radius'),
+            backgroundColor: token('sunken'),
+            borderBottomLeftRadius: token('radius-xl'),
+            borderBottomRightRadius: token('radius-xl'),
             borderCurve: 'continuous',
           }}
         >
@@ -697,7 +697,7 @@ function tileFaceStyle() {
     overflow: 'hidden' as const,
     borderWidth: 1,
     borderColor: token('cp-tile-edge'),
-    borderRadius: token('cp-tile-corner'),
+    borderRadius: token('radius-lg'),
     borderCurve: 'continuous' as const,
     backgroundColor: token('cp-tile-face'),
   }
@@ -824,16 +824,16 @@ function SubmitButton(props: {
         flexShrink: 0,
         borderRadius: token('radius-full'),
         borderCurve: 'circular',
-        backgroundColor: props.active ? token('cp-accent') : token('cp-accent-idle'),
+        backgroundColor: props.active ? token('primary') : token('cp-accent-idle'),
         boxShadow: props.active
-          ? `inset 0 1px 0 color-mix(in srgb, ${token('cp-accent-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('cp-accent')} 32%, transparent)`
+          ? `inset 0 1px 0 color-mix(in srgb, ${token('primary-foreground')} 28%, transparent), 0 1px 2px color-mix(in srgb, ${token('primary')} 32%, transparent)`
           : 'none',
         transitionProperty: 'background-color, transform',
         transitionDuration: reduceMotion() ? 0 : 140,
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name={props.stop ? 'Square' : 'ArrowUp'} color={token('cp-accent-foreground')} />
+      <Icon name={props.stop ? 'Square' : 'ArrowUp'} color={token('primary-foreground')} />
     </Button>
   )
 }
@@ -860,7 +860,7 @@ function ToolButton(props: {
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('cp-input-hover') }}
     >
-      <Icon name={props.icon} color={props.active ? token('cp-ink') : token('cp-ink-muted')} />
+      <Icon name={props.icon} color={props.active ? token('foreground') : token('muted-foreground')} />
     </IconButton>
   )
 }
@@ -921,7 +921,7 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
       >
         <If
           when={hovering()}
-          else={<Icon name={props.control.id === 'goal' ? 'Goal' : 'Siren'} color={token('cp-ink-muted')} />}
+          else={<Icon name={props.control.id === 'goal' ? 'Goal' : 'Siren'} color={token('muted-foreground')} />}
         >
           <View
             style={{
@@ -934,7 +934,7 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
               backgroundColor: token('cp-ink-subtle'),
             }}
           >
-            <Icon name="X" color={token('cp-surface')} size={token('cp-icon') - 6} />
+            <Icon name="X" color={token('surface')} size={token('cp-icon') - 6} />
           </View>
         </If>
       </View>
@@ -942,7 +942,7 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
         style={{
           fontSize: 13,
           lineHeight: 13,
-          color: hovering() ? token('cp-ink') : token('cp-ink-muted'),
+          color: hovering() ? token('foreground') : token('muted-foreground'),
         }}
       >
         {props.control.label}
@@ -966,10 +966,10 @@ function ContextBar(props: {
     <>
       {props.workspaces() === undefined ? (
         <>
-          <Icon name="FolderClosed" color={token('cp-ink-muted')} />
+          <Icon name="FolderClosed" color={token('muted-foreground')} />
           <Text
             testID="composer-context-label"
-            style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-muted') }}
+            style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}
           >
             {props.workspaceName() ?? '选择项目'}
           </Text>

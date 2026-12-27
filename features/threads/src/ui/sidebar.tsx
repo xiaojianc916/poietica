@@ -786,7 +786,7 @@ function HeaderTitle(props: { readonly searching: () => boolean }) {
         transitionTimingFunction: EASE_STANDARD,
       }}
     >
-      <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('cp-ink') }}>项目</Text>
+      <Text style={{ fontSize: 13, lineHeight: 17.6, color: token('foreground') }}>项目</Text>
     </View>
   )
 }
@@ -869,7 +869,7 @@ function SearchBar(props: {
           onPress={props.onClose}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
         >
-          <Icon name="X" color={token('cp-ink-muted')} />
+          <Icon name="X" color={token('muted-foreground')} />
         </IconButton>
       </If>
     </View>
@@ -944,7 +944,7 @@ function HeaderButton(props: {
       hoverStyle={props.hoverable === false ? undefined : { backgroundColor: token('sidebar-accent') }}
       style={{ backgroundColor: props.active ? token('sidebar-accent') : 'transparent' }}
     >
-      <Icon name={props.icon} color={lit() ? token('foreground') : token('cp-ink-muted')} />
+      <Icon name={props.icon} color={lit() ? token('foreground') : token('muted-foreground')} />
     </IconButton>
   )
 }
@@ -978,7 +978,7 @@ function ViewOptionsButton(props: {
             backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >
-          <Icon name="Menu" color={open() ? token('foreground') : token('cp-ink-muted')} />
+          <Icon name="Menu" color={open() ? token('foreground') : token('muted-foreground')} />
         </Pressable>
       }
     >
@@ -1080,14 +1080,14 @@ function WorkspaceHeader(props: {
           paddingLeft: ROW_LEAD,
         }}
       >
-        <Icon name={props.open() ? 'FolderOpen' : 'FolderClosed'} color={token('cp-ink-muted')} />
+        <Icon name={props.open() ? 'FolderOpen' : 'FolderClosed'} color={token('muted-foreground')} />
         <Text
           style={{
             flexShrink: 1,
             fontSize: 13,
             lineHeight: 17.6,
             numberOfLines: 1,
-            color: props.workspace().exists === false ? token('cp-ink-subtle') : token('cp-ink'),
+            color: props.workspace().exists === false ? token('cp-ink-subtle') : token('foreground'),
           }}
         >
           {label()}
@@ -1109,7 +1109,7 @@ function WorkspaceHeader(props: {
           pointerEvents: props.hovering() ? 'auto' : 'none',
         }}
       >
-        <Icon name="SquarePen" color={token('cp-ink-muted')} size={14} />
+        <Icon name="SquarePen" color={token('muted-foreground')} size={14} />
       </IconButton>
 
       <If when={props.onRemove !== undefined}>
@@ -1135,7 +1135,7 @@ function WorkspaceHeader(props: {
                 pointerEvents: props.hovering() ? 'auto' : 'none',
               }}
             >
-              <Icon name="MoreHorizontal" color={token('cp-ink-muted')} size={14} />
+              <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
             </Pressable>
           }
         >
@@ -1185,7 +1185,7 @@ function ThreadItem(props: {
           fontSize: 13,
           lineHeight: 17.6,
           numberOfLines: 1,
-          color: token('cp-ink'),
+          color: token('foreground'),
         }}
       >
         {props.thread().title}
@@ -1292,7 +1292,7 @@ function RowAction(props: { readonly icon: IconName; readonly label: string; rea
       onPress={props.onPress}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
-      <Icon name={props.icon} color={token('cp-ink-muted')} />
+      <Icon name={props.icon} color={token('muted-foreground')} />
     </IconButton>
   )
 }

@@ -29,7 +29,7 @@ export interface LinkCardProps {
 export function LinkCard(props: LinkCardProps) {
   const text = () => say(props.row.link)
   const inFlight = () => props.live() && props.row.link.state === 'retrying'
-  const ink = () => (props.hovered() || props.open() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const ink = () => (props.hovered() || props.open() ? token('foreground') : token('cp-ink-subtle'))
   return (
     <View style={{ paddingVertical: 4 }}>
       <Button
@@ -51,8 +51,8 @@ export function LinkCard(props: LinkCardProps) {
         {inFlight() ? (
           <ShimmerText
             active
-            base={token('cp-timeline-quiet-text')}
-            sweep={token('cp-ink')}
+            base={token('cp-ink-subtle')}
+            sweep={token('foreground')}
             shrink
             testID={`link-label-${props.row.key}`}
             text={text().line}
@@ -77,7 +77,7 @@ export function LinkCard(props: LinkCardProps) {
             rotate: props.open() ? 0 : -90,
           }}
         >
-          <Icon name="ChevronDown" color={token('cp-timeline-quiet-text')} />
+          <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
         </View>
       </Button>
       <If when={props.open()}>
@@ -94,7 +94,7 @@ export function LinkCard(props: LinkCardProps) {
             backgroundColor: token('cp-timeline-drawer-surface'),
           }}
         >
-          <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-muted') }}>{text().detail}</Text>
+          <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}>{text().detail}</Text>
         </View>
       </If>
     </View>

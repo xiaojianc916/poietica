@@ -23,7 +23,7 @@ export { type ComposerDraftRead, readComposerDraft } from './prompt-chip-model'
 
 const MOTION_MS = 140
 const MOTION_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
-const chipHeight = (): number => token('cp-font-editor') * 1.625
+const chipHeight = (): number => token('cp-font-label') * 1.625
 const LABEL_MAX_WIDTH = 240 - 8 - 14 - 3
 
 export function insertPromptChip(editor: RichEditorSession, kind: PromptChipKind, id: string, name: string): boolean {
@@ -77,7 +77,7 @@ function PromptChipView(props: RichNodeViewProps) {
       <Text
         style={{
           maxWidth: LABEL_MAX_WIDTH,
-          fontSize: token('cp-font-editor'),
+          fontSize: token('cp-font-label'),
           lineHeight: chipHeight(),
           numberOfLines: 1,
           color: token('cp-chip-ink'),

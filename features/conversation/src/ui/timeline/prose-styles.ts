@@ -38,17 +38,17 @@ export function toolProseStyles() {
     heading4: {
       fontSize: '1em' as const,
       lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
-      color: token('cp-timeline-quiet-text'),
+      color: token('cp-ink-subtle'),
     },
     heading5: {
       fontSize: '1em' as const,
       lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
-      color: token('cp-timeline-quiet-text'),
+      color: token('cp-ink-subtle'),
     },
     heading6: {
       fontSize: '1em' as const,
       lineHeight: PROSE_SIZE * PROSE_LINE_TIGHT,
-      color: token('cp-timeline-quiet-text'),
+      color: token('cp-ink-subtle'),
     },
     strong: { fontWeight: '600' as const },
     link: {
@@ -66,7 +66,7 @@ export function toolProseStyles() {
       gap: PROSE_SIZE * 0.25,
     },
     listItem: {},
-    listMarker: { color: token('cp-timeline-quiet-text') },
+    listMarker: { color: token('cp-ink-subtle') },
     blockquote: {
       marginTop: 0,
       marginBottom: 0,
@@ -75,8 +75,8 @@ export function toolProseStyles() {
       paddingLeft: PROSE_SIZE * 0.875,
       paddingRight: 0,
       borderLeftWidth: 2,
-      borderLeftColor: token('cp-hairline'),
-      color: token('cp-timeline-quiet-text'),
+      borderLeftColor: token('divider-subtle'),
+      color: token('cp-ink-subtle'),
       fontStyle: 'normal' as const,
       gap: PROSE_FLOW,
     },
@@ -85,7 +85,7 @@ export function toolProseStyles() {
       marginBottom: 0,
       height: 1,
       borderWidth: 0,
-      backgroundColor: token('cp-hairline'),
+      backgroundColor: token('divider-subtle'),
     },
     code: {
       fontFamily: token('font-mono'),
@@ -137,7 +137,7 @@ export function toolProseStyles() {
     },
     tableRow: {
       borderTopWidth: 1,
-      borderTopColor: token('cp-hairline'),
+      borderTopColor: token('divider-subtle'),
       borderLeftWidth: 0,
       borderRightWidth: 0,
       borderBottomWidth: 0,

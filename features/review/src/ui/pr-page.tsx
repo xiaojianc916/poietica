@@ -308,7 +308,7 @@ function ReviewBody(props: CodeReviewPageProps) {
     <View
       testID="review-page"
       onLayout={(event) => width.set(event.bounds.size.width)}
-      style={{ flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: token('cp-ground') }}
+      style={{ flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: token('background') }}
     >
       <PrSidebar
         counts={counts}
@@ -668,7 +668,7 @@ function SidebarHead(props: {
           borderRadius: token('radius-full'),
           borderCurve: 'circular',
           borderWidth: 1,
-          borderColor: token('border'),
+          borderColor: token('divider'),
           backgroundColor: token('surface'),
         }}
       >
@@ -903,7 +903,7 @@ function PullBody(props: {
               borderRadius: token('radius-lg'),
               borderCurve: 'continuous',
               borderWidth: 1,
-              borderColor: token('border'),
+              borderColor: token('divider'),
               backgroundColor: token('surface'),
             }}
           >
@@ -1181,7 +1181,7 @@ function IssueBody(props: {
               borderRadius: token('radius-lg'),
               borderCurve: 'continuous',
               borderWidth: 1,
-              borderColor: token('border'),
+              borderColor: token('divider'),
               backgroundColor: token('surface'),
             }}
           >

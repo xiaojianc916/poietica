@@ -6,7 +6,7 @@ import {
 
 export const TOKEN_SOURCES: Readonly<Record<string, string>> = {
   '--color-text': '--cp-timeline-body-ink',
-  '--color-text-muted': '--cp-ink-muted',
+  '--color-text-muted': '--muted-foreground',
   '--color-text-subtle': '--cp-ink-subtle',
   '--color-surface': '--cp-timeline-output-surface',
   '--color-surface-raised': '--ui-card',
@@ -14,8 +14,8 @@ export const TOKEN_SOURCES: Readonly<Record<string, string>> = {
   '--color-border': '--cp-edge',
   '--color-border-strong': '--ui-input',
   '--color-hover': '--ui-control-hover',
-  '--color-accent': '--cp-accent',
-  '--color-accent-text': '--cp-accent-foreground',
+  '--color-accent': '--primary',
+  '--color-accent-text': '--primary-foreground',
   '--color-link': '--cp-timeline-link-ink',
   '--color-focus': '--ui-ring',
   '--color-success': '--ui-success',

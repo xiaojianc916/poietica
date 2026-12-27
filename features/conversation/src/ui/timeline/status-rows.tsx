@@ -41,7 +41,7 @@ function StatusRowFrame(props: {
   readonly onHover: (hovering: boolean) => void
   readonly children: JSX.Element
 }) {
-  const ink = () => (props.hovered && props.expandable ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const ink = () => (props.hovered && props.expandable ? token('foreground') : token('cp-ink-subtle'))
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
       <Pressable
@@ -83,8 +83,8 @@ function StatusRowFrame(props: {
         >
           <ShimmerText
             active
-            base={token('cp-timeline-quiet-text')}
-            sweep={token('cp-ink')}
+            base={token('cp-ink-subtle')}
+            sweep={token('foreground')}
             shrink
             text={props.label}
             textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
@@ -122,7 +122,7 @@ function StatusDrawer(props: { readonly testID: string; readonly children: JSX.E
         marginTop: 6,
         marginLeft: TOOL_INDENT,
         maxWidth: TOOL_BODY_MAX,
-        borderRadius: token('cp-radius-item'),
+        borderRadius: token('radius-md'),
         borderCurve: 'continuous',
         backgroundColor: token('cp-timeline-drawer-surface'),
         overflow: 'hidden',
@@ -143,7 +143,7 @@ function CopyButton(props: {
   readonly onPress: () => void
 }) {
   const hovering = signal(false)
-  const ink = () => (hovering() || props.copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const ink = () => (hovering() || props.copied() ? token('foreground') : token('cp-ink-subtle'))
   return (
     <Button
       variant="ghost"
@@ -232,7 +232,7 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
                 marginBottom: caption() === null ? 0 : 8,
                 fontSize: 13,
                 lineHeight: 19.5,
-                color: token('cp-ink-muted'),
+                color: token('muted-foreground'),
               }}
             >
               {notes() ?? ''}
@@ -242,7 +242,7 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
               <Text
                 testID={`compaction-caption-${key()}`}
-                style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}
+                style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: token('cp-ink-subtle') }}
               >
                 {caption() ?? ''}
               </Text>
@@ -332,7 +332,7 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
             <Text
               testID={`retry-caption-${key()}`}
-              style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}
+              style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19.5, color: token('cp-ink-subtle') }}
             >
               {String(failedCount())} 次请求失败
             </Text>
@@ -348,10 +348,10 @@ export function RetryRowView(props: CollapsibleStatusProps<RetryRow>) {
             <Each of={runs()} key={(run) => `${run.from}-${run.to}`}>
               {(run) => (
                 <View style={{ flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-timeline-quiet-text') }}>
+                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-subtle') }}>
                     {requestsOf(run())}
                   </Text>
-                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('cp-ink-muted') }}>
+                  <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}>
                     {run().text === '' ? '（没有报错信息）' : run().text}
                   </Text>
                 </View>
@@ -370,11 +370,11 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
   const warning = () => props.row.level === 'warning'
   const verb = () => (warning() ? '提示' : '报错')
   const markColor = () => {
-    if (copied()) return token('cp-ink')
-    if (warning()) return token('cp-timeline-quiet-text')
-    return token('cp-timeline-danger-text')
+    if (copied()) return token('foreground')
+    if (warning()) return token('cp-ink-subtle')
+    return token('destructive')
   }
-  const textColor = () => (hovering() || copied() ? token('cp-ink') : token('cp-timeline-quiet-text'))
+  const textColor = () => (hovering() || copied() ? token('foreground') : token('cp-ink-subtle'))
   const fade = token('cp-error-rule-fade')
   return (
     <View
@@ -392,7 +392,7 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
           flex: 1,
           minWidth: 12,
           height: hairline(),
-          backgroundImage: `linear-gradient(to right, transparent, ${token('cp-error-rule')} ${fade})`,
+          backgroundImage: `linear-gradient(to right, transparent, ${token('divider')} ${fade})`,
         }}
       />
       <Button
@@ -429,7 +429,7 @@ export function ErrorNoticeView(props: { readonly row: NoticeRow }) {
           flex: 1,
           minWidth: 12,
           height: hairline(),
-          backgroundImage: `linear-gradient(to left, transparent, ${token('cp-error-rule')} ${fade})`,
+          backgroundImage: `linear-gradient(to left, transparent, ${token('divider')} ${fade})`,
         }}
       />
     </View>

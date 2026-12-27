@@ -77,14 +77,14 @@ export function PosturePicker(props: PosturePickerProps) {
         >
           <Icon
             name={current()?.icon ?? 'ShieldAlert'}
-            color={current()?.alert === true ? token('caution-ink') : token('cp-ink-muted')}
+            color={current()?.alert === true ? token('caution-ink') : token('muted-foreground')}
             size={14}
           />
           <Text
             style={{
               fontSize: 13,
               lineHeight: 13,
-              color: current()?.alert === true ? token('caution-ink') : token('cp-ink-muted'),
+              color: current()?.alert === true ? token('caution-ink') : token('muted-foreground'),
             }}
           >
             {current()?.pill ?? ''}

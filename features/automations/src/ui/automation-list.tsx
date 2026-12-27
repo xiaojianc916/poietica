@@ -466,7 +466,7 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
               testID={`automation-template-${template().id}`}
               accessibilityLabel={`使用模板：${template().title}`}
               onPress={() => props.onPick(template())}
-              hoverStyle={{ backgroundColor: token('popup-highlight') }}
+              hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
               style={{
                 flexDirection: 'column',
                 borderWidth: 1,

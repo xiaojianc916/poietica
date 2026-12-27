@@ -11,7 +11,7 @@ export interface PageProps {
 
 export function Page(props: PageProps) {
   return (
-    <View testID={props.testID ?? 'page'} style={{ flex: 1, minHeight: 0, backgroundColor: token('cp-ground') }}>
+    <View testID={props.testID ?? 'page'} style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
       <View
         style={{
           height: token('cp-control') + 8,
@@ -22,7 +22,9 @@ export function Page(props: PageProps) {
         }}
       >
         <View style={{ height: token('cp-control'), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: token('cp-ink') }}>{props.title}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
+            {props.title}
+          </Text>
           {props.subtitle === undefined ? null : (
             <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.subtitle}</Text>
           )}
@@ -65,7 +67,7 @@ export function Section(props: SectionProps) {
       <View
         style={{
           borderWidth: 1,
-          borderColor: token('border'),
+          borderColor: token('divider'),
           borderRadius: token('radius-lg'),
           borderCurve: 'continuous',
           backgroundColor: token('card'),

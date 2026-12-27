@@ -97,7 +97,7 @@ function ShellIconButton(props: {
       }}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
-      <Icon name={props.icon} color={props.pressed === true ? token('cp-ink') : token('cp-timeline-quiet-text')} />
+      <Icon name={props.icon} color={props.pressed === true ? token('foreground') : token('cp-ink-subtle')} />
     </Pressable>
   )
 }
@@ -126,7 +126,7 @@ function ShellToggle(props: {
       }}
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
-      <Icon name={props.icon} color={props.pressed ? token('cp-ink') : token('cp-timeline-quiet-text')} />
+      <Icon name={props.icon} color={props.pressed ? token('foreground') : token('cp-ink-subtle')} />
     </Toggle>
   )
 }
@@ -134,7 +134,7 @@ function ShellToggle(props: {
 function ViewFailure(props: { readonly message: string; readonly title: string }) {
   return (
     <View testID="intelligent-ui-failure" style={{ marginVertical: 4, paddingVertical: 6 }}>
-      <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-timeline-quiet-text') }}>
+      <Text style={{ fontSize: 13, lineHeight: 20, color: token('cp-ink-subtle') }}>
         界面「{props.title}」没能显示：{props.message}
       </Text>
     </View>
@@ -176,7 +176,7 @@ function AskBar(props: {
         backgroundColor: token('cp-timeline-output-surface'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('foreground') }}>
         {lead()}：{props.ask.kind === 'open' ? said() : `「${said()}」`}
       </Text>
       {props.ask.kind === 'draft' ? null : (
@@ -195,7 +195,7 @@ function AskBar(props: {
         </Pressable>
       )}
       <Pressable focusable onPress={props.onDone}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>忽略</Text>
+        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink-subtle') }}>忽略</Text>
       </Pressable>
     </View>
   )
@@ -218,7 +218,7 @@ function RangeTweak(props: {
         accessibilityLabel={props.label}
         onChange={props.onChange}
       />
-      <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: token('cp-ink') }}>
+      <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
         {String(props.value())}
         {props.control.unit}
       </Text>
@@ -246,7 +246,7 @@ function ColorTweak(props: {
           borderCurve: 'continuous',
           paddingHorizontal: 8,
           fontSize: 12,
-          color: token('cp-ink'),
+          color: token('foreground'),
           backgroundColor: token('cp-timeline-output-surface'),
         }}
         onChange={props.onChange}
@@ -283,16 +283,16 @@ function SelectOptionPill(props: {
         borderCurve: 'circular',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: props.selected() ? token('cp-accent') : token('cp-edge'),
-        backgroundColor: props.selected() ? token('cp-accent') : 'transparent',
+        borderColor: props.selected() ? token('primary') : token('cp-edge'),
+        backgroundColor: props.selected() ? token('primary') : 'transparent',
       }}
-      hoverStyle={{ backgroundColor: props.selected() ? token('cp-accent') : token('cp-hover') }}
+      hoverStyle={{ backgroundColor: props.selected() ? token('primary') : token('cp-hover') }}
     >
       <Text
         style={{
           fontSize: 12,
           lineHeight: 16,
-          color: props.selected() ? token('cp-accent-foreground') : token('cp-ink'),
+          color: props.selected() ? token('primary-foreground') : token('foreground'),
         }}
       >
         {props.label()}
@@ -309,7 +309,7 @@ function TweakField(props: {
   const label = (): string => props.control.label
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28, minWidth: 0 }}>
-      <Text style={{ width: 96, fontSize: 12, lineHeight: 16, color: token('cp-timeline-quiet-text') }}>{label()}</Text>
+      <Text style={{ width: 96, fontSize: 12, lineHeight: 16, color: token('cp-ink-subtle') }}>{label()}</Text>
       <If when={props.control.type === 'range'}>
         <RangeTweak
           control={props.control as Extract<TweakControl, { type: 'range' }>}
@@ -362,7 +362,7 @@ function TweakGroupView(props: {
         paddingVertical: 4,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: token('cp-ink') }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: token('foreground') }}>
         {props.group().label}
       </Text>
       <Each of={props.group().controls} key={(control) => control.key}>
@@ -425,7 +425,7 @@ function TweakPanel(props: {
       <Each of={props.groups()} key={(group) => group.id}>
         {(group) => <TweakGroupView group={group} onChange={props.onChange} />}
       </Each>
-      <Text style={{ flexBasis: '100%', fontSize: 12, lineHeight: 16, color: token('cp-timeline-quiet-text') }}>
+      <Text style={{ flexBasis: '100%', fontSize: 12, lineHeight: 16, color: token('cp-ink-subtle') }}>
         调过的值会在你下一句话时一并告诉 agent。
       </Text>
     </View>
@@ -575,7 +575,7 @@ function ExpandedPlaceholder(props: {
         padding: 12,
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-quiet-text') }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink-subtle') }}>
         界面「{props.titles()}」已展开
       </Text>
       <Pressable focusable onPress={props.onCollapse}>
@@ -599,7 +599,7 @@ function ExpandedDialog(props: {
       onOpenChange={(event) => props.setExpanded(event.open)}
       headerTitle={props.titles()}
       headerExtra={props.tools}
-      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: token('cp-ground') }}
+      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: token('background') }}
     >
       <Scroll style={{ flexGrow: 1, minHeight: 0 }}>
         <If when={props.expanded()}>{props.inner()}</If>

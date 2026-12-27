@@ -60,7 +60,7 @@ export function HelpMenu(props: HelpMenuProps) {
             backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >
-          <Icon name="CircleQuestionMark" color={open() ? token('foreground') : token('cp-ink-muted')} />
+          <Icon name="CircleQuestionMark" color={open() ? token('foreground') : token('muted-foreground')} />
         </Pressable>
       }
     >

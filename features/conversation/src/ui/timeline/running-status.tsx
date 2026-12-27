@@ -55,7 +55,7 @@ export function RunningStatus(props: RunningStatusProps) {
             state={status().state}
             size={21}
             ink={token('cp-agent-loader-ink')}
-            surface={token('cp-ground')}
+            surface={token('background')}
             testID="running-status-loader"
           />
         </View>
@@ -71,7 +71,7 @@ export function RunningStatus(props: RunningStatusProps) {
                 lineHeight: 23.1,
                 fontVariant: ['tabular-nums'],
                 numberOfLines: 1,
-                color: status().state === 'error' ? token('cp-timeline-danger-text') : token('cp-timeline-quiet-text'),
+                color: status().state === 'error' ? token('destructive') : token('cp-ink-subtle'),
               }}
             >
               {label()}
@@ -80,8 +80,8 @@ export function RunningStatus(props: RunningStatusProps) {
         >
           <ShimmerText
             active
-            base={token('cp-timeline-quiet-text')}
-            sweep={token('cp-ink')}
+            base={token('cp-ink-subtle')}
+            sweep={token('foreground')}
             shrink
             testID="running-status-text"
             text={label()}

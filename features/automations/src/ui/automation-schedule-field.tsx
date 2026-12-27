@@ -251,7 +251,7 @@ function ScheduleMenu(props: {
             testID="automation-schedule-add"
             accessibilityLabel="添加计划"
             accessibilityState={{ expanded: open() }}
-            hoverStyle={{ backgroundColor: token('popup-highlight') }}
+            hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
             style={{
               height: 44,
               width: '100%',

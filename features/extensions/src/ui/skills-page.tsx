@@ -301,7 +301,7 @@ export function SkillsPage(props: SkillsPageProps) {
             style={{
               paddingVertical: 6,
               borderWidth: hairline(),
-              borderColor: token('settings-frame'),
+              borderColor: token('card-frame'),
               borderRadius: token('radius-lg'),
               borderCurve: 'continuous',
               backgroundColor: token('card'),
@@ -519,7 +519,7 @@ function CardMessage(props: { readonly text: string }) {
         paddingVertical: 40,
         paddingHorizontal: 14,
         borderWidth: hairline(),
-        borderColor: token('settings-frame'),
+        borderColor: token('card-frame'),
         borderRadius: token('radius-lg'),
         borderCurve: 'continuous',
         backgroundColor: token('card'),
