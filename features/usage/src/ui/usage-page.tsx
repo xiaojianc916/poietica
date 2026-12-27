@@ -377,6 +377,66 @@ function trendGrid(ceiling: number): number[] {
   return [0, 0.25, 0.5, 0.75, 1].map((share) => share * ceiling)
 }
 
+interface TrendCurveRow {
+  readonly count: number
+}
+
+const CURVE_STEPS = 16
+
+function curveEndSlope(first: number, second: number): number {
+  const slope = (3 * first - second) / 2
+  if (slope * first <= 0) return 0
+  return first * second <= 0 && Math.abs(slope) > 3 * Math.abs(first) ? 3 * first : slope
+}
+
+function curveSlopes(values: readonly number[]): number[] {
+  const last = values.length - 1
+  const delta = values.slice(1).map((value, index) => value - (values[index] ?? 0))
+  const slopes = values.map(() => 0)
+  for (let index = 1; index < last; index += 1) {
+    const before = delta[index - 1] ?? 0
+    const after = delta[index] ?? 0
+    slopes[index] = before * after > 0 ? (2 * before * after) / (before + after) : 0
+  }
+  if (last >= 1) {
+    const first = delta[0] ?? 0
+    const end = delta[last - 1] ?? 0
+    slopes[0] = curveEndSlope(first, delta[1] ?? first)
+    slopes[last] = curveEndSlope(end, delta[last - 2] ?? end)
+  }
+  return slopes
+}
+
+function curvePoint(from: number, to: number, fromSlope: number, toSlope: number, t: number): number {
+  const square = t * t
+  const cube = square * t
+  return (
+    (2 * cube - 3 * square + 1) * from +
+    (cube - 2 * square + t) * fromSlope +
+    (-2 * cube + 3 * square) * to +
+    (cube - square) * toSlope
+  )
+}
+
+// 单调三次插值采样成折线：nsh 的 natural 曲线会在峰值后的 0 值处过冲、跌破基线，这里保持平滑且不越出数据范围。
+function trendCurveOf(days: readonly ActivityDay[]): TrendCurveRow[] {
+  const values = days.map((day) => day.count)
+  const slopes = curveSlopes(values)
+  const rows: TrendCurveRow[] = []
+  for (let index = 0; index + 1 < values.length; index += 1) {
+    const from = values[index] ?? 0
+    const to = values[index + 1] ?? 0
+    const fromSlope = slopes[index] ?? 0
+    const toSlope = slopes[index + 1] ?? 0
+    for (let step = 0; step < CURVE_STEPS; step += 1) {
+      rows.push({ count: curvePoint(from, to, fromSlope, toSlope, step / CURVE_STEPS) })
+    }
+  }
+  const end = values.at(-1)
+  if (end !== undefined) rows.push({ count: end })
+  return rows
+}
+
 function labelledTicks(count: number): number[] {
   if (count <= AXIS_LABELS) return Array.from({ length: count }, (_, index) => index)
   const kept: number[] = []
@@ -498,7 +558,7 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
         <Each of={props.series()} key={(line) => line.model}>
           {(line, index) => (
             <Line
-              data={trendRowsOf(line().days)}
+              data={trendCurveOf(line().days)}
               y="count"
               curve="linear"
               class={seriesStroke(index())}
