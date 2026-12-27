@@ -369,64 +369,12 @@ function trendRowsOf(days: readonly ActivityDay[]): TrendRow[] {
   return days.map((day) => ({ date: day.date, count: day.count }))
 }
 
-function trendGrid(domain: readonly [number, number]): number[] {
-  return [0, 0.25, 0.5, 0.75, 1].map((share) => domain[0] + (domain[1] - domain[0]) * share)
+function trendDomain(top: number): [number, number] {
+  return top <= 0 ? [0, 1] : [-top / 13, (top * 14) / 13]
 }
 
-function curveAt(from: number, first: number, second: number, to: number, t: number): number {
-  const rest = 1 - t
-  return rest * rest * rest * from + 3 * rest * rest * t * first + 3 * rest * t * t * second + t * t * t * to
-}
-
-function curveRoots(from: number, first: number, second: number, to: number): number[] {
-  const start = first - from
-  const middle = second - first
-  const end = to - second
-  const quadratic = start - 2 * middle + end
-  const linear = 2 * (middle - start)
-  if (Math.abs(quadratic) < 1e-12) return Math.abs(linear) < 1e-12 ? [] : [-start / linear]
-  const discriminant = linear * linear - 4 * quadratic * start
-  if (discriminant < 0) return []
-  const root = Math.sqrt(discriminant)
-  return [(-linear + root) / (2 * quadratic), (-linear - root) / (2 * quadratic)]
-}
-
-// nsh 的 natural 曲线是 Catmull-Rom 样条：相邻两点之间为三次贝塞尔，控制点由前后邻点给出，会在峰值后的 0 值处摆到 0 以下。
-function naturalExtentOf(values: readonly number[]): [number, number] {
-  if (values.length === 0) return [0, 0]
-  let low = Infinity
-  let high = -Infinity
-  const take = (value: number) => {
-    low = Math.min(low, value)
-    high = Math.max(high, value)
-  }
-  for (let index = 0; index + 1 < values.length; index += 1) {
-    const before = values[Math.max(index - 1, 0)] ?? 0
-    const from = values[index] ?? 0
-    const to = values[index + 1] ?? 0
-    const after = values[Math.min(index + 2, values.length - 1)] ?? 0
-    const first = from + (to - before) / 6
-    const second = to - (after - from) / 6
-    take(from)
-    take(to)
-    for (const t of curveRoots(from, first, second, to)) {
-      if (t > 0 && t < 1) take(curveAt(from, first, second, to, t))
-    }
-  }
-  if (values.length === 1) take(values[0] ?? 0)
-  return [low, high]
-}
-
-function trendDomain(series: readonly ModelSeries[]): [number, number] {
-  let low = Infinity
-  let high = -Infinity
-  for (const line of series) {
-    const [lineLow, lineHigh] = naturalExtentOf(line.days.map((day) => day.count))
-    low = Math.min(low, lineLow)
-    high = Math.max(high, lineHigh)
-  }
-  if (!(high > 0)) return [0, 1]
-  return [Math.min(low, 0), (high * 15) / 14]
+function trendGrid(top: number): number[] {
+  return [0, 0.25, 0.5, 0.75, 1].map((share) => share * top)
 }
 
 function labelledTicks(count: number): number[] {
@@ -503,8 +451,9 @@ function TrendTooltip(props: { readonly series: () => readonly ModelSeries[]; re
 function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
   const hovered = signal<number | null>(null)
   const days = computed(() => props.series()[0]?.days ?? [])
-  const domain = computed(() => trendDomain(props.series()))
-  const grid = computed(() => trendGrid(domain()))
+  const busiest = computed(() => busiestOf(props.series().flatMap((line) => line.days)))
+  const domain = computed(() => trendDomain(busiest()))
+  const grid = computed(() => trendGrid(busiest()))
   const ticks = computed(() => labelledTicks(days().length))
   const value = computed(() => trendValueOf(days(), hovered()))
 
@@ -538,7 +487,6 @@ function ModelTrend(props: { readonly series: () => readonly ModelSeries[] }) {
         accessibilityLabel="每日 Token 趋势图"
         accessibilityValue={{ text: value() }}
         crossLineClass="w-px h-full bg-divider"
-        tooltipPlacement="pointer"
         tooltipOffset={10}
         tooltipContent={<TrendTooltip series={props.series} index={hovered} />}
         onHoverChange={({ index }) => hovered.set(index)}
