@@ -23,6 +23,7 @@ interface TextFrame {
   readonly frameId: string
   readonly role: 'user' | 'assistant'
   readonly text: string
+  readonly attachmentIds?: readonly string[]
 }
 
 interface ThinkingFrame {
@@ -217,11 +218,21 @@ export function latestTodoItemsOf(todos: ReadonlyMap<string, TodoJSON>): readonl
   return latest === undefined || latest.items.length === 0 ? [] : latest.items
 }
 
+export interface AttachmentJSON {
+  readonly attachmentId: string
+  readonly mediaType: string
+  readonly name?: string
+  readonly size?: number
+  readonly source?: { readonly kind: 'blob'; readonly sha256: string }
+  readonly placeholder?: string
+}
+
 export interface PageJSON {
   readonly items: readonly ItemJSON[]
   readonly interactions?: readonly InteractionJSON[]
   readonly tasks?: readonly TaskJSON[]
   readonly todos?: readonly TodoJSON[]
+  readonly attachments?: readonly AttachmentJSON[]
   readonly hasMoreOlder?: boolean
   readonly outline?: readonly OutlineEntryJSON[]
 }
@@ -269,6 +280,7 @@ export interface UserRow {
   readonly turn: number
   readonly text: string
   readonly clientTurnId?: string
+  readonly attachmentIds?: readonly string[]
   readonly undelivered?: boolean
   readonly automation?: string
   readonly skills: readonly string[]
@@ -453,7 +465,16 @@ function frameRow(turn: number, frame: Frame): Row | null | undefined {
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
-        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [], images: [] }
+        ? {
+            kind: 'user',
+            key: frame.frameId,
+            turn,
+            text: frame.text,
+            ...(frame.attachmentIds === undefined ? {} : { attachmentIds: frame.attachmentIds }),
+            skills: [],
+            files: [],
+            images: [],
+          }
         : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: false }
     case 'thinking':
       return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: false }
@@ -532,6 +553,7 @@ function userRowOf(turn: TurnJSON): Row | undefined {
     turn: turn.ordinal,
     text: turn.prompt ?? '',
     ...(turn.clientTurnId === undefined ? {} : { clientTurnId: turn.clientTurnId }),
+    ...(turn.attachmentIds === undefined ? {} : { attachmentIds: turn.attachmentIds }),
     skills: [],
     files: [],
     images: [],

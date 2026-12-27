@@ -16,6 +16,7 @@ import {
 import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 import type { CommandOutputTone, CommandOutputView, CommandStatus, SlashCommandWire } from '../slash-commands'
+import { attachmentViewsOf, withAttachmentViews } from './attachments'
 import {
   applyEvent,
   dropStartedSubmissions,
@@ -26,6 +27,7 @@ import {
   type TranscriptState,
 } from './events'
 import {
+  type AttachmentJSON,
   type BackgroundTaskView,
   backgroundTasksOf,
   type InteractionJSON,
@@ -47,9 +49,12 @@ import { type ReplyPlan, replyPlansOf, replyPresenceOf, sameReplyPresence, type 
 export type { QueueAttachmentView, QueueItemView, WithdrawnMessage } from './queue-model'
 
 type SubmittedAttachment = SubmissionJSON['attachments'][number] & { readonly previewData?: string }
-export type AttachmentPreviewReader = (
-  attachment: SubmittedAttachment & { readonly sha256?: string },
-) => Promise<string | undefined>
+export interface AttachmentPreviewRequest {
+  readonly kind: 'image' | 'file'
+  readonly mime: string
+  readonly sha256?: string
+}
+export type AttachmentPreviewReader = (attachment: AttachmentPreviewRequest) => Promise<string | undefined>
 
 export interface CoreLink {
   on(method: string, listener: (params: unknown) => void): () => void
@@ -170,15 +175,21 @@ export class ThreadSession {
     readonly subagents: readonly SubagentView[]
     readonly backgroundTasks: readonly BackgroundTaskView[]
   } | null = null
-  #rowsCache: { readonly transcript: TranscriptState; readonly submissions: readonly SubmissionJSON[] } | null = null
+  #rowsCache: {
+    readonly transcript: TranscriptState
+    readonly submissions: readonly SubmissionJSON[]
+    readonly attachmentsVersion: number
+  } | null = null
   #todoCache: { readonly transcript: TranscriptState; readonly items: readonly TodoItemJSON[] } | null = null
   readonly #core: CoreLink
   readonly #log: TimelineLogger
   readonly #previewReader: AttachmentPreviewReader | undefined
   readonly #unsubscribes: (() => void)[] = []
   readonly #sentAttachments = new Map<string, readonly SubmittedAttachment[]>()
-  readonly #turnAttachments = new Map<string, readonly SubmittedAttachment[]>()
+  readonly #previewCache = new Map<string, string>()
+  readonly #previewAttempted = new Set<string>()
   readonly #queueAttachmentCache = new Map<string, QueueAttachmentView>()
+  #attachmentsVersion = 0
 
   constructor(
     core: CoreLink,
@@ -359,6 +370,7 @@ export class ThreadSession {
     this.#transcript.set(merged)
     if (page.outline !== undefined) this.#coldOutline.set(page.outline)
     this.#earlier = page.hasMoreOlder === true ? earliestTurnId(merged) : null
+    this.#ensurePreviews()
     this.#recompute()
   }
 
@@ -528,7 +540,6 @@ export class ThreadSession {
     this.#earlier = null
     this.revealing.set(null)
     this.#sentAttachments.clear()
-    this.#turnAttachments.clear()
     this.#eventQueue = Promise.resolve()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     if (this.#epoch > 0) {
@@ -817,7 +828,7 @@ export class ThreadSession {
     this.#submissions.set(snapshot.submissions)
     this.#interactions.set(snapshot.page.interactions ?? [])
     this.#pickApproval()
-    void this.#loadPageAttachments(snapshot.page)
+    this.#ensurePreviews()
     if (this.agentId === 'main') void this.#refreshQueue()
     this.#recompute()
     this.status.set('ready')
@@ -870,6 +881,7 @@ export class ThreadSession {
       }
     }
     this.#transcript.set(dropStartedSubmissions(state, startedClients))
+    this.#ensurePreviews()
     this.#recompute()
   }
 
@@ -902,82 +914,82 @@ export class ThreadSession {
   }
 
   #withAttachments(row: UserRow): UserRow {
-    const id = row.clientTurnId
-    const turnId = row.key.startsWith('turn:') ? row.key.slice('turn:'.length) : undefined
-    const attachments =
-      (id === undefined ? undefined : this.#sentAttachments.get(id)) ??
-      (turnId === undefined ? undefined : this.#turnAttachments.get(turnId))
-    if (attachments === undefined) return row
-    return {
-      ...row,
-      files: attachments
-        .filter((attachment) => attachment.kind === 'file')
-        .map((attachment) => ({ name: attachment.name, meta: '' })),
-      images: attachments
-        .filter((attachment) => attachment.kind === 'image')
-        .map((attachment) => ({
-          name: attachment.name,
-          ...(attachment.previewData === undefined ? {} : { previewData: attachment.previewData }),
-        })),
+    const sent = row.clientTurnId === undefined ? undefined : this.#sentAttachments.get(row.clientTurnId)
+    if (sent !== undefined) {
+      return {
+        ...row,
+        files: sent
+          .filter((attachment) => attachment.kind === 'file')
+          .map((attachment) => ({ name: attachment.name, meta: '' })),
+        images: sent
+          .filter((attachment) => attachment.kind === 'image')
+          .map((attachment) => ({
+            name: attachment.name,
+            ...(attachment.previewData === undefined ? {} : { previewData: attachment.previewData }),
+          })),
+      }
+    }
+    const views = attachmentViewsOf(row.attachmentIds, this.#transcript().attachments, (sha256) =>
+      this.#previewCache.get(sha256),
+    )
+    return withAttachmentViews(row, views)
+  }
+
+  #ensurePreviews(): void {
+    if (this.#closed || this.#previewReader === undefined) return
+    const transcript = this.#transcript()
+    for (const row of transcript.rows) {
+      if (row.kind === 'user') this.#ensureRowPreviews(row.attachmentIds, transcript.attachments)
     }
   }
 
-  #pendingAttachmentTurns(page: PageJSON): { readonly turnId: string; readonly ids: readonly string[] }[] {
-    const wanted: { readonly turnId: string; readonly ids: readonly string[] }[] = []
-    for (const item of page.items) {
-      if (item.kind !== 'turn' || item.attachmentIds === undefined || item.attachmentIds.length === 0) continue
-      if (!this.#turnAttachments.has(item.turnId)) wanted.push({ turnId: item.turnId, ids: item.attachmentIds })
+  #ensureRowPreviews(ids: readonly string[] | undefined, attachments: ReadonlyMap<string, AttachmentJSON>): void {
+    if (ids === undefined) return
+    for (const id of ids) {
+      const attachment = attachments.get(id)
+      if (attachment === undefined) continue
+      const sha256 = attachment.mediaType.startsWith('image/') ? attachment.source?.sha256 : undefined
+      if (sha256 === undefined) continue
+      if (this.#previewCache.has(sha256) || this.#previewAttempted.has(sha256)) continue
+      this.#previewAttempted.add(sha256)
+      void this.#loadPreview(sha256, attachment.mediaType)
     }
-    return wanted
   }
 
-  async #fetchTurnAttachments(ids: readonly string[]): Promise<SubmittedAttachment[]> {
-    const loaded = await Promise.all(
-      ids.map(async (attachmentId): Promise<SubmittedAttachment | undefined> => {
-        try {
-          const metadata = await this.#core.request<SubmittedAttachment & { readonly sha256?: string }>(
-            'attachments.get',
-            { attachmentId },
-          )
-          const previewData = await this.#previewReader?.(metadata)
-          return previewData === undefined ? metadata : { ...metadata, previewData }
-        } catch (error) {
-          this.#log.warn('attachment metadata load failed', {
-            threadId: this.threadId,
-            attachmentId,
-            error: errorMessageOf(error),
-          })
-          return undefined
-        }
-      }),
-    )
-    return loaded.filter((attachment): attachment is SubmittedAttachment => attachment !== undefined)
-  }
-
-  async #loadPageAttachments(page: PageJSON): Promise<void> {
-    const wanted = this.#pendingAttachmentTurns(page)
-    if (wanted.length === 0) return
-    let changed = false
-    await Promise.all(
-      wanted.map(async (turn) => {
-        const attachments = await this.#fetchTurnAttachments(turn.ids)
-        if (this.#closed || attachments.length === 0) return
-        this.#turnAttachments.set(turn.turnId, attachments)
-        changed = true
-      }),
-    )
-    if (changed && !this.#closed) this.#recompute()
+  async #loadPreview(sha256: string, mime: string): Promise<void> {
+    const reader = this.#previewReader
+    if (reader === undefined) return
+    try {
+      const previewData = await reader({ kind: 'image', mime, sha256 })
+      if (this.#closed || previewData === undefined) return
+      this.#previewCache.set(sha256, previewData)
+      this.#attachmentsVersion += 1
+      this.#recompute()
+    } catch (error) {
+      this.#log.warn('attachment preview load failed', {
+        threadId: this.threadId,
+        sha256,
+        error: errorMessageOf(error),
+      })
+    }
   }
 
   #recompute(): void {
     const transcript = this.#transcript()
     const submissions = this.#submissions()
     const cached = this.#rowsCache
-    if (cached !== null && cached.transcript === transcript && cached.submissions === submissions) return
+    if (
+      cached !== null &&
+      cached.transcript === transcript &&
+      cached.submissions === submissions &&
+      cached.attachmentsVersion === this.#attachmentsVersion
+    ) {
+      return
+    }
     const base = transcript.rows.map((row) => (row.kind === 'user' ? this.#withAttachments(row) : row))
     const pending = submissions.length === 0 ? EMPTY_ROWS : this.#pendingRows(base, submissions)
     this.rows.set(pending.length === 0 ? base : [...base, ...pending])
-    this.#rowsCache = { transcript, submissions }
+    this.#rowsCache = { transcript, submissions, attachmentsVersion: this.#attachmentsVersion }
   }
 
   #pendingRows(base: readonly Row[], submissions: readonly SubmissionJSON[]): readonly Row[] {

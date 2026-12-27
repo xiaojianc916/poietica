@@ -1,4 +1,5 @@
 import type {
+  AttachmentJSON,
   Frame,
   InteractionJSON,
   ItemJSON,
@@ -27,6 +28,7 @@ export interface TimelineEvent {
   readonly run?: TurnJSON
   readonly interaction?: InteractionJSON
   readonly item?: ItemJSON
+  readonly attachment?: AttachmentJSON
   readonly task?: TaskJSON
   readonly taskId?: string
   readonly todo?: TodoJSON
@@ -49,6 +51,7 @@ export interface TranscriptState {
   readonly turnOutline: ReadonlyMap<string, TurnOutlineJSON>
   readonly tasks: ReadonlyMap<string, TaskJSON>
   readonly todos: ReadonlyMap<string, TodoJSON>
+  readonly attachments: ReadonlyMap<string, AttachmentJSON>
 }
 
 export function emptyState(): TranscriptState {
@@ -62,6 +65,7 @@ export function emptyState(): TranscriptState {
     turnOutline: new Map(),
     tasks: new Map(),
     todos: new Map(),
+    attachments: new Map(),
   }
 }
 
@@ -105,8 +109,10 @@ export function stateFromPage(page: PageJSON): TranscriptState {
   const collected = collectTurns(page.items)
   const tasks = new Map<string, TaskJSON>()
   const todos = new Map<string, TodoJSON>()
+  const attachments = new Map<string, AttachmentJSON>()
   for (const task of page.tasks ?? []) tasks.set(task.taskId, task)
   for (const todo of page.todos ?? []) todos.set(todo.todoId, todo)
+  for (const attachment of page.attachments ?? []) attachments.set(attachment.attachmentId, attachment)
   return {
     rows: rowsFromPage(page),
     turns: collected.turns,
@@ -117,6 +123,7 @@ export function stateFromPage(page: PageJSON): TranscriptState {
     turnOutline: collected.turnOutline,
     tasks,
     todos,
+    attachments,
   }
 }
 
@@ -132,6 +139,7 @@ export function mergeOlderState(current: TranscriptState, older: TranscriptState
     turnOutline: new Map([...older.turnOutline, ...current.turnOutline]),
     tasks: current.tasks,
     todos: current.todos,
+    attachments: new Map([...older.attachments, ...current.attachments]),
   }
 }
 
@@ -161,6 +169,7 @@ function userRowOf(run: TurnJSON): Row | undefined {
     turn: run.ordinal,
     text: run.prompt ?? '',
     ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
+    ...(run.attachmentIds === undefined ? {} : { attachmentIds: run.attachmentIds }),
     skills: [],
     files: [],
     images: [],
@@ -203,7 +212,16 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
-        ? { kind: 'user', key: frame.frameId, turn, text: frame.text, skills: [], files: [], images: [] }
+        ? {
+            kind: 'user',
+            key: frame.frameId,
+            turn,
+            text: frame.text,
+            ...(frame.attachmentIds === undefined ? {} : { attachmentIds: frame.attachmentIds }),
+            skills: [],
+            files: [],
+            images: [],
+          }
         : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: started }
     case 'thinking':
       return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: started }
@@ -403,6 +421,12 @@ function todoEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   return { ...state, todos: new Map(state.todos).set(todo.todoId, todo) }
 }
 
+function attachmentEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
+  const attachment = event.attachment
+  if (attachment === undefined) return state
+  return { ...state, attachments: new Map(state.attachments).set(attachment.attachmentId, attachment) }
+}
+
 export function applyEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   switch (event.type) {
     case 'run.started':
@@ -432,6 +456,8 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
       return taskOutputEvent(state, event)
     case 'todo.updated':
       return todoEvent(state, event)
+    case 'attachment.added':
+      return attachmentEvent(state, event)
     default:
       return state
   }

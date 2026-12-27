@@ -48,6 +48,7 @@ export {
   sessionGoalOf,
   sessionUsageOf,
 } from './controls'
+export { ImageTile, type ImageTileProps } from './image-tile'
 export { ModelPicker } from './model-picker'
 export { PermissionPicker } from './permission-picker'
 export { BranchPicker, type WorkspaceOption, WorkspacePicker } from './pickers'

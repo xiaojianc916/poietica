@@ -20,6 +20,7 @@ import {
   type ComposerCommand,
   type ComposerDelivery,
   type ComposerPastedFile,
+  ImageTile,
   type PaletteMcpServer,
   type PaletteSkill,
 } from '@poietica/feature-composer/ui'
@@ -1881,17 +1882,6 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
 }
 
 function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: OpenLightbox }) {
-  const menu = selectableAreaMenu()
-  const openUserImage = (target: UserRow['images'][number]): void => {
-    const slides: LightboxImage[] = []
-    let slideIndex = 0
-    for (const [at, candidate] of props.row.images.entries()) {
-      if (candidate.previewData === undefined) continue
-      if (candidate === target) slideIndex = slides.length
-      slides.push({ src: candidate.previewData, alt: `图片 ${String(at + 1)}` })
-    }
-    props.onOpenImage(slides, slideIndex)
-  }
   if (props.row.automation !== undefined) {
     return (
       <View
@@ -1911,6 +1901,59 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
       </View>
     )
   }
+  const openUserImage = (target: UserRow['images'][number]): void => {
+    if (target.previewData === undefined) return
+    const slides: LightboxImage[] = []
+    let slideIndex = 0
+    for (const [at, candidate] of props.row.images.entries()) {
+      if (candidate.previewData === undefined) continue
+      if (candidate === target) slideIndex = slides.length
+      slides.push({ src: candidate.previewData, alt: `图片 ${String(at + 1)}` })
+    }
+    props.onOpenImage(slides, slideIndex)
+  }
+  const saidKey = props.row.key.split(':').join('-')
+  return (
+    <View style={{ paddingVertical: PROSE_GAP, alignItems: 'flex-end', gap: token('cp-control-gap') }}>
+      <UserImageTiles images={props.row.images} saidKey={saidKey} onOpen={openUserImage} />
+      <UserBubble row={props.row} saidKey={saidKey} />
+    </View>
+  )
+}
+
+function UserImageTiles(props: {
+  readonly images: UserRow['images']
+  readonly saidKey: string
+  readonly onOpen: (target: UserRow['images'][number]) => void
+}) {
+  if (props.images.length === 0) return null
+  return (
+    <View
+      testID={`said-images-${props.saidKey}`}
+      style={{
+        maxWidth: 512,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+        gap: token('cp-control-gap'),
+      }}
+    >
+      {props.images.map((image, index) => (
+        <ImageTile
+          testID={`said-image-${props.saidKey}-${String(index)}`}
+          label={image.name === '' ? '预览图片' : `预览 ${image.name}`}
+          name={image.name}
+          previewData={image.previewData}
+          onPress={() => props.onOpen(image)}
+        />
+      ))}
+    </View>
+  )
+}
+
+function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) {
+  if (props.row.text === '' && props.row.files.length === 0) return null
+  const menu = selectableAreaMenu()
   const scrolls = props.row.text.split('\n').length > USER_SAID_LINES
   const said = (
     <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
@@ -1918,114 +1961,76 @@ function UserMessageRow(props: { readonly row: UserRow; readonly onOpenImage: Op
     </View>
   )
   return (
-    <View style={{ paddingVertical: PROSE_GAP, alignItems: 'flex-end' }}>
-      <View
-        testID={`said-${props.row.key.split(':').join('-')}`}
+    <View
+      testID={`said-${props.saidKey}`}
+      style={{
+        maxWidth: 512,
+        width: scrolls ? '100%' : undefined,
+        paddingVertical: 10,
+        paddingLeft: 14,
+        paddingRight: scrolls ? 4 : 14,
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
+        backgroundColor: token('cp-timeline-user-surface'),
+        borderWidth: props.row.undelivered === true ? 1 : 0,
+        borderColor: token('cp-edge'),
+        borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
+      }}
+    >
+      {props.row.text === '' ? null : scrolls ? (
+        <Scroll scrollbar={scrollbarTheme(false)} style={{ maxHeight: USER_SAID_MAX, paddingRight: 8 }}>
+          {said}
+        </Scroll>
+      ) : (
+        said
+      )}
+      {props.row.files.length === 0 ? null : (
+        <View
+          testID={`said-attachments-${props.saidKey}`}
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            gap: 4,
+            marginTop: props.row.text === '' ? 0 : 6,
+          }}
+        >
+          {props.row.files.map((file) => (
+            <UserFileChip name={file.name} />
+          ))}
+        </View>
+      )}
+    </View>
+  )
+}
+
+function UserFileChip(props: { readonly name: string }) {
+  return (
+    <View
+      style={{
+        maxWidth: 180,
+        height: 22,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 6,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
+        backgroundColor: token('cp-hover'),
+      }}
+    >
+      <Icon name="Paperclip" color={token('muted-foreground')} size={12} />
+      <Text
         style={{
-          maxWidth: 512,
-          width: scrolls ? '100%' : undefined,
-          paddingVertical: 10,
-          paddingLeft: 14,
-          paddingRight: scrolls ? 4 : 14,
-          borderRadius: token('radius-xl'),
-          borderCurve: 'continuous',
-          backgroundColor: token('cp-timeline-user-surface'),
-          borderWidth: props.row.undelivered === true ? 1 : 0,
-          borderColor: token('cp-edge'),
-          borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
+          fontSize: 12,
+          lineHeight: 16,
+          color: token('cp-timeline-body-ink'),
+          maxWidth: 140,
+          numberOfLines: 1,
         }}
       >
-        {props.row.text === '' ? null : scrolls ? (
-          <Scroll scrollbar={scrollbarTheme(false)} style={{ maxHeight: USER_SAID_MAX, paddingRight: 8 }}>
-            {said}
-          </Scroll>
-        ) : (
-          said
-        )}
-        {props.row.images.length === 0 && props.row.files.length === 0 ? null : (
-          <View
-            testID={`said-attachments-${props.row.key.split(':').join('-')}`}
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              justifyContent: 'flex-end',
-              gap: 4,
-              marginTop: props.row.text === '' ? 0 : 6,
-            }}
-          >
-            {props.row.images.map((image) => (
-              <View
-                style={{
-                  maxWidth: 180,
-                  height: 22,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingHorizontal: 6,
-                  borderRadius: token('radius-md'),
-                  borderCurve: 'continuous',
-                  backgroundColor: token('cp-hover'),
-                }}
-              >
-                {image.previewData === undefined ? (
-                  <Icon name="Image" color={token('muted-foreground')} size={12} />
-                ) : (
-                  <Pressable
-                    testID={`said-image-${props.row.key.split(':').join('-')}-${image.name}`}
-                    accessibilityLabel={`预览 ${image.name}`}
-                    onPress={() => openUserImage(image)}
-                    style={{ width: 18, height: 18 }}
-                  >
-                    <Image
-                      src={image.previewData}
-                      style={{ width: 18, height: 18, borderRadius: token('radius-sm'), borderCurve: 'continuous' }}
-                    />
-                  </Pressable>
-                )}
-                <Text
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    color: token('cp-timeline-body-ink'),
-                    maxWidth: 140,
-                    numberOfLines: 1,
-                  }}
-                >
-                  {image.name}
-                </Text>
-              </View>
-            ))}
-            {props.row.files.map((file) => (
-              <View
-                style={{
-                  maxWidth: 180,
-                  height: 22,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingHorizontal: 6,
-                  borderRadius: token('radius-md'),
-                  borderCurve: 'continuous',
-                  backgroundColor: token('cp-hover'),
-                }}
-              >
-                <Icon name="Paperclip" color={token('muted-foreground')} size={12} />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    color: token('cp-timeline-body-ink'),
-                    maxWidth: 140,
-                    numberOfLines: 1,
-                  }}
-                >
-                  {file.name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
+        {props.name}
+      </Text>
     </View>
   )
 }
