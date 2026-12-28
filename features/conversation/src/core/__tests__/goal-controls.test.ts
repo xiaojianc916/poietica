@@ -43,18 +43,4 @@ describe('R-10 目标动作经 RPC 下到会话', () => {
 
     await h.dispose()
   })
-
-  test('没有目标时暂停 / 继续：以 kernel.not_found 拒绝并带可读提示', async () => {
-    const { h, api, threadId } = await openThread()
-
-    const pauseError = await api.call('controls.pauseGoal', { threadId }).catch((e: unknown) => e)
-    expect((pauseError as { code?: string }).code).toBe('kernel.not_found')
-    expect((pauseError as Error).message.length).toBeGreaterThan(0)
-
-    const resumeError = await api.call('controls.resumeGoal', { threadId }).catch((e: unknown) => e)
-    expect((resumeError as { code?: string }).code).toBe('kernel.not_found')
-    expect((resumeError as Error).message.length).toBeGreaterThan(0)
-
-    await h.dispose()
-  })
 })

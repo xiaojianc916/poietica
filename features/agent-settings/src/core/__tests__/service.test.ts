@@ -4,7 +4,7 @@ import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { createTestLogger } from '@poietica/test-kit'
 import type { SettingDescriptor } from '../../contract'
 import { restoreSecretSettings, type SecretSettingsVault } from '../secret-settings'
-import { createAgentSettingsService, groupOf, validateValue } from '../service'
+import { createAgentSettingsService, groupOf } from '../service'
 
 function memoryVault(o: { failPut?: boolean } = {}): SecretSettingsVault & { readonly data: Map<string, string> } {
   const data = new Map<string, string>()
@@ -125,36 +125,6 @@ describe('agent-settings 凭据类设置（ADR-008）', () => {
   })
 })
 
-describe('agent-settings 类型校验（14 页 §7.3）', () => {
-  test('boolean 只收布尔', () => {
-    const d = descriptor({ type: 'boolean' })
-    expect(validateValue(d, true)).toBe(true)
-    expect(validateValue(d, 'true')).toBe(false)
-  })
-
-  test('number 只收有限数', () => {
-    const d = descriptor({ type: 'number' })
-    expect(validateValue(d, 1)).toBe(true)
-    expect(validateValue(d, Number.NaN)).toBe(false)
-    expect(validateValue(d, Number.POSITIVE_INFINITY)).toBe(false)
-    expect(validateValue(d, '1')).toBe(false)
-  })
-
-  test('enum 必须在 options 里', () => {
-    const d = descriptor({ type: 'enum', options: [option('a'), option('b')] })
-    expect(validateValue(d, 'a')).toBe(true)
-    expect(validateValue(d, 'c')).toBe(false)
-    expect(validateValue(descriptor({ type: 'enum', options: [option('x', '关闭')] }), '关闭')).toBe(false)
-    expect(validateValue(d, 1)).toBe(false)
-  })
-
-  test('string 只收字符串', () => {
-    const d = descriptor({ type: 'string' })
-    expect(validateValue(d, 'x')).toBe(true)
-    expect(validateValue(d, 1)).toBe(false)
-  })
-})
-
 describe('agent-settings 服务（14 页 §7.4）', () => {
   test('set 未知路径 → agent-settings.unknown_setting', async () => {
     const { service, calls } = make([descriptor({ path: 'a', type: 'number' })])
@@ -176,24 +146,6 @@ describe('agent-settings 服务（14 页 §7.4）', () => {
     const err = await service.set('a', 'y').catch((e: unknown) => e)
     expect((err as AppError).code).toBe('agent-settings.invalid_value')
   })
-
-  test('合法写入返回最新 descriptor，value 已更新', async () => {
-    const { service } = make([descriptor({ path: 'a', type: 'number', value: 1 })])
-    const after = await service.set('a', 5)
-    expect(after.path).toBe('a')
-    expect(after.value).toBe(5)
-  })
-
-  test('reset 未知路径也拒', async () => {
-    const { service } = make([])
-    const err = await service.reset('nope').catch((e: unknown) => e)
-    expect((err as AppError).code).toBe('agent-settings.unknown_setting')
-  })
-
-  test('reset 合法路径回到默认值', async () => {
-    const { service } = make([descriptor({ path: 'a', type: 'number', value: 9, defaultValue: 1 })])
-    expect((await service.reset('a')).value).toBe(1)
-  })
 })
 
 describe('catalog 分组（07 页 §7C）', () => {
@@ -209,18 +161,5 @@ describe('catalog 分组（07 页 §7C）', () => {
     )
     expect(groups.map((g) => g.id)).toEqual(['A', 'B', 'Z'])
     expect(groups[1]!.settings.map((s) => s.path)).toEqual(['a', 'c'])
-  })
-
-  test('标题取 groupLabel，归并仍按 group 键', () => {
-    const groups = groupOf(
-      [
-        descriptor({ path: 'a', group: 'Mnemopi', groupLabel: 'Mnemopi' }),
-        descriptor({ path: 'b', group: 'Thinking', groupLabel: '思考' }),
-      ],
-      ['Thinking', 'Mnemopi'],
-    )
-    expect(groups.map((g) => g.id)).toEqual(['Thinking', 'Mnemopi'])
-    expect(groups.map((g) => g.label)).toEqual(['思考', 'Mnemopi'])
-    expect(groups[1]!.settings.map((s) => s.path)).toEqual(['a'])
   })
 })

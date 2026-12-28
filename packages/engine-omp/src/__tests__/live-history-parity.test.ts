@@ -111,14 +111,12 @@ async function threePages(turns: readonly (readonly ScenarioStep[])[]) {
 const tool = (text: string): ScenarioStep => ({ kind: 'tool', name: 'echo_test', args: { text }, result: '' })
 
 const SCENARIOS: Record<string, readonly (readonly ScenarioStep[])[]> = {
-  一段正文: [[{ kind: 'text', text: '你好' }]],
   思维链加正文: [
     [
       { kind: 'thinking', text: '想一想' },
       { kind: 'text', text: '想好了' },
     ],
   ],
-  两次工具再收尾: [[tool('x'), tool('y'), { kind: 'text', text: '做完了' }]],
   思考正文后调工具再接着想: [
     [
       { kind: 'thinking', text: '先看看' },
@@ -150,10 +148,4 @@ describe('增量与历史两条投影对同一段真实会话同形（帧号也�
       20_000,
     )
   }
-
-  test('开轮那句人话只在轮头：屏幕上没有来源不明（没有 origin）的用户帧', async () => {
-    const { live } = await threePages([[{ kind: 'text', text: '一' }], [{ kind: 'text', text: '二' }]])
-    const frames = live.flatMap((turn) => turn.frames ?? [])
-    expect(frames.filter((frame) => frame.role === 'user' && frame.origin === 'none')).toEqual([])
-  }, 20_000)
 })

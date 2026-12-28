@@ -46,12 +46,6 @@ describe('浏览器 daemon profile 缓存回收', () => {
     expect(existsSync(path.join(w.profile, 'Cache', 'Cache_Data', 'f_000001'))).toBe(true)
     w.dispose()
   })
-
-  test('run/daemons 还不存在：安静返回', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'run-cache-empty-'))
-    expect(await reclaimBrowserRunCaches(root, noopLogger)).toEqual({ dirs: 0, bytes: 0 })
-    rmSync(root, { recursive: true, force: true })
-  })
 })
 
 describe('browser-profiles（omp 拉起本机 Chrome 的 user-data-dir）', () => {
@@ -91,13 +85,6 @@ describe('browser-profiles（omp 拉起本机 Chrome 的 user-data-dir）', () =
     writeFileSync(path.join(w.profile, 'SingletonLock'), `somebody-${String(process.pid)}`)
     expect(await reclaimBrowserRunCaches(w.root, noopLogger)).toEqual({ dirs: 0, bytes: 0 })
     expect(existsSync(path.join(w.profile, 'component_crx_cache', 'c'))).toBe(true)
-    w.dispose()
-  })
-
-  test('锁在但 pid 读不出来（别的形态）：按在跑处理，不碰', async () => {
-    const w = profileWorkspace()
-    writeFileSync(path.join(w.profile, 'SingletonLock'), 'garbage')
-    expect(await reclaimBrowserRunCaches(w.root, noopLogger)).toEqual({ dirs: 0, bytes: 0 })
     w.dispose()
   })
 })

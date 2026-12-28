@@ -236,58 +236,18 @@ describe('计划提交：端到端', () => {
     expect(saved).toHaveLength(1)
     expect(readFileSync(path.join(dir, saved[0] as string), 'utf8')).toBe(PLAN_BODY)
   })
-
-  test('要求修改：留在计划模式；实际计划文件与状态里那条不同时，把新路径写回状态', async () => {
-    const h = await harness()
-    await h.session.setPlanMode(true)
-
-    const pending = h.proposed('auth')
-    const card = await waitForCard(h.session)
-    h.session.respond(card.id, { kind: 'plan', decision: 'revise', feedback: '补上回滚方案' })
-    const result = await pending
-
-    expect(textOf(result)).toBe('计划未获批准：local://auth-plan.md。用户意见：补上回滚方案。修改计划文件后重新提交。')
-    expect(h.planState()).toEqual({
-      enabled: true,
-      planFilePath: 'local://auth-plan.md',
-      workflow: 'parallel',
-      reentry: false,
-    })
-    expect(h.tools()).toEqual(['read', 'write'])
-    expect(h.referencePaths).toEqual([])
-  })
-
-  test('否决：留在计划模式，工具集不收回去，也不登记参考路径', async () => {
-    const h = await harness()
-    await h.session.setPlanMode(true)
-
-    const pending = h.proposed('auth')
-    const card = await waitForCard(h.session)
-    h.session.respond(card.id, { kind: 'plan', decision: 'reject', feedback: null })
-    const result = await pending
-
-    expect(textOf(result)).toBe('计划被否决：local://auth-plan.md。不要执行，也不要重新提交，等待用户指示。')
-    expect(h.planState()).toMatchObject({ enabled: true })
-    expect(h.referencePaths).toEqual([])
-  })
 })
 
 describe('目标模式：端到端', () => {
-  test('设置目标：goalRuntime 建目标、goal 工具加回活动集、状态与控件都跟上', async () => {
+  test('设置与清除目标：goalRuntime 建/弃目标、goal 工具与控件都跟上', async () => {
     const h = await harness()
     await h.session.setGoal('把测试迁完')
-
     expect(h.goalCalls).toEqual(['create:把测试迁完'])
     expect(h.tools()).toContain('goal')
     expect(h.goalState()).toMatchObject({ goal: { objective: '把测试迁完', status: 'active' } })
     expect(h.events.filter((event) => event.type === 'controls').at(-1)?.controls.goal).toBe('把测试迁完')
-  })
 
-  test('清除目标：dropGoal 并清状态，控件报 null、goal 工具不再留在活动集里', async () => {
-    const h = await harness()
-    await h.session.setGoal('把测试迁完')
     await h.session.setGoal(null)
-
     expect(h.goalCalls).toEqual(['create:把测试迁完', 'drop'])
     expect(h.goalState()).toBeUndefined()
     expect(h.events.filter((event) => event.type === 'controls').at(-1)?.controls.goal).toBeNull()

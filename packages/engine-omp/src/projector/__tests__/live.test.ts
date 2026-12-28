@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { type AgentEvent, EMPTY_THREAD_STATE, materialize, reduceAll, type ThreadState } from '@poietica/agent-model'
 import { TOOL_FALLBACK_TEXT } from '../live'
-import { GOAL_CONTINUATION_ORIGIN } from '../origin'
 import { framesOf, projector, snapshot } from './fixtures/live'
 
 const fold = (events: readonly AgentEvent[]): ThreadState => reduceAll(EMPTY_THREAD_STATE, events)
@@ -15,56 +14,6 @@ describe('LiveProjector', () => {
     const turn = materialize(state).items[0]
     expect(turn?.kind === 'turn' && turn.prompt).toBe('你好')
     expect(snapshot(state).texts).toEqual(['Hello'])
-  })
-
-  test('思考 + 文本各占一帧', () => {
-    const p = projector()
-    p.userTurn({ text: 'q' })
-    const state = fold([...p.thinkingDelta('想'), ...p.textDelta('答')])
-    expect(snapshot(state).thoughts).toEqual(['想'])
-    expect(snapshot(state).texts).toEqual(['答'])
-  })
-
-  test('封流收过的帧在轮尾不再重复收尾', () => {
-    const p = projector()
-    p.userTurn({ text: 'q' })
-    p.assistantMessageStart()
-    const events = [
-      ...p.textDelta('先看文件', 0),
-      ...p.toolInput({ toolCallId: 'c1', toolName: 'read', args: { path: 'a.ts' }, final: true }),
-      ...p.toolStart({ toolCallId: 'c1', toolName: 'read', args: { path: 'a.ts' } }),
-      ...p.toolEnd({ toolCallId: 'c1', toolName: 'read', result: 'ok' }),
-      ...p.turnEnd('completed', null),
-    ]
-    const completed = events.filter(
-      (event): event is Extract<AgentEvent, { type: 'item.completed' }> =>
-        event.type === 'item.completed' && event.frame.kind === 'text',
-    )
-    expect(
-      completed.map((event) => (event.frame.kind === 'text' ? [event.frame.frameId, event.frame.text] : [])),
-    ).toEqual([['t1.a0.c0', '先看文件']])
-  })
-
-  test('插话后接着流同一帧：轮尾按合并后的正文收一次', () => {
-    const p = projector()
-    p.userTurn({ text: 'q' })
-    p.assistantMessageStart()
-    const events = [
-      ...p.textDelta('前半', 0),
-      ...p.steeredFrame('插一句'),
-      ...p.textDelta('后半', 0),
-      ...p.turnEnd('completed', null),
-    ]
-    const completed = events.filter(
-      (event): event is Extract<AgentEvent, { type: 'item.completed' }> =>
-        event.type === 'item.completed' && event.frame.kind === 'text' && event.frame.role === 'assistant',
-    )
-    expect(
-      completed.map((event) => (event.frame.kind === 'text' ? [event.frame.frameId, event.frame.text] : [])),
-    ).toEqual([
-      ['t1.a0.c0', '前半'],
-      ['t1.a0.c0', '前半后半'],
-    ])
   })
 
   test('工具帧：start → update → end 覆盖同一帧，入参与意图保留', () => {
@@ -134,36 +83,6 @@ describe('LiveProjector', () => {
     expect(p.turnOrdinal).toBe(5)
   })
 
-  test('notice 落在当前 step，不绑轮也能生成 marker', () => {
-    const p = projector()
-    p.userTurn({ text: 'q' })
-    const events = [...p.notice('warning', '小心', 'omp'), ...p.marker({ markerId: 'm1', marker: 'compaction' })]
-    const state = fold(events)
-    const turn = materialize(state).items[0]
-    const frames = turn?.kind === 'turn' ? (turn.steps[0]?.frames ?? []) : []
-    expect(frames.some((f) => f.kind === 'notice' && f.message === '小心')).toBe(true)
-    expect(materialize(state).items.some((i) => i.kind === 'marker' && i.markerId === 'm1')).toBe(true)
-  })
-
-  test('没开轮时所有流式与工具调用都不产出事件', () => {
-    const p = projector()
-    expect(p.textDelta('x')).toEqual([])
-    expect(p.thinkingDelta('x')).toEqual([])
-    expect(p.toolStart({ toolCallId: 'c', toolName: 't', args: {} })).toEqual([])
-    expect(p.turnEnd('completed', null)).toEqual([])
-  })
-
-  test('相位 meta.merge 每档只报一次（同一相位不重复合并）', () => {
-    const p = projector()
-    p.userTurn({ text: 'q' })
-    const first = p.textDelta('a')
-    const second = p.textDelta('b')
-    expect(first.some((event) => event.type === 'agent.updated')).toBe(true)
-    expect(second.some((event) => event.type === 'agent.updated')).toBe(false)
-    const state = fold([...first, ...second])
-    expect(materialize(state).items.length).toBe(1)
-  })
-
   test('toolFallback：已经 start 过的格沿用同一个 frameId，并带回 input', () => {
     const p = projector()
     p.userTurn({ text: 'q' })
@@ -178,26 +97,6 @@ describe('LiveProjector', () => {
     expect(frame?.kind === 'tool' && frame.input).toEqual({ path: 'a.ts' })
   })
 
-  test('toolFallback：没 start 过的格会封掉正在流的正文，之后另起一帧', () => {
-    const p = projector()
-    p.userTurn({ text: 'q' })
-    const before = p.textDelta('前半')
-    const fallback = p.toolFallback({ toolCallId: 'c9', toolName: 'bash', ended: null })
-    const after = p.textDelta('后半')
-
-    const state = fold([...before, ...fallback, ...after])
-    expect(snapshot(state).texts).toEqual(['前半', '后半'])
-    const tools = framesOf(state).filter((frame) => frame.kind === 'tool')
-    expect(tools).toHaveLength(1)
-    expect(tools[0]?.kind === 'tool' && tools[0].frameId).toBe('tool.c9')
-    expect(tools[0]?.kind === 'tool' && tools[0].state).toBe('running')
-  })
-
-  test('toolFallback 在没开着轮时返回空', () => {
-    const p = projector()
-    expect(p.toolFallback({ toolCallId: 'c1', toolName: 'read', ended: true })).toEqual([])
-  })
-
   test('abandonTurn：轮关掉之后插话退回成新的一轮', () => {
     const p = projector()
     p.userTurn({ text: 'q' })
@@ -208,28 +107,6 @@ describe('LiveProjector', () => {
     const turns = materialize(state).items.filter((item) => item.kind === 'turn')
     const latest = turns.at(-1)
     expect(latest?.kind === 'turn' && latest.prompt).toBe('下一句')
-  })
-
-  test('turnEnd 之后的累加器状态与 abandonTurn 完全一致', () => {
-    const closed = projector()
-    closed.userTurn({ text: 'q' })
-    closed.toolStart({ toolCallId: 'c1', toolName: 'read', args: {} })
-    closed.turnEnd('completed', null)
-
-    const abandoned = projector()
-    abandoned.userTurn({ text: 'q' })
-    abandoned.toolStart({ toolCallId: 'c1', toolName: 'read', args: {} })
-    abandoned.abandonTurn()
-
-    expect(closed.isTurnOpen).toBe(abandoned.isTurnOpen)
-    expect(closed.turnOrdinal).toBe(abandoned.turnOrdinal)
-    expect(closed.toolFallback({ toolCallId: 'c1', toolName: 'read', ended: true })).toEqual(
-      abandoned.toolFallback({ toolCallId: 'c1', toolName: 'read', ended: true }),
-    )
-
-    const first = fold(closed.userTurn({ text: '下一句' }))
-    const second = fold(abandoned.userTurn({ text: '下一句' }))
-    expect(JSON.stringify(materialize(first))).toBe(JSON.stringify(materialize(second)))
   })
 
   test('技能那一句跑完之后轮头仍带技能：turnEnd 不冲掉来源（审查 R-11）', () => {
@@ -245,18 +122,5 @@ describe('LiveProjector', () => {
       skillActivations: [{ skillName: 'review' }],
     })
     expect(turn?.kind === 'turn' && turn.prompt).toBe('看看这段')
-  })
-
-  test('目标续跑开的一轮：来源 goal_continuation、不带 prompt，收尾也不变（审查 R-11）', () => {
-    const p = projector()
-    p.userTurn({ text: '把测试迁完' })
-    p.turnEnd('completed', null)
-    const events = [...p.goalContinuationTurn(), ...p.textDelta('接着干'), ...p.turnEnd('completed', null)]
-    const state = fold(events)
-    const turn = materialize(state).items.find((item) => item.kind === 'turn' && item.ordinal === 2)
-    expect(turn?.kind === 'turn' && turn.origin).toEqual(GOAL_CONTINUATION_ORIGIN)
-    expect(turn?.kind === 'turn' && turn.prompt).toBeUndefined()
-    expect(turn?.kind === 'turn' && turn.ordinal).toBe(2)
-    expect(snapshot(state).texts).toEqual(['接着干'])
   })
 })

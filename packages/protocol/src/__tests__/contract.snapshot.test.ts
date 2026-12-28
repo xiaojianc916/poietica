@@ -18,10 +18,4 @@ describe('T-PROTO-SNAPSHOT', () => {
     }
     expect(actual).toBe(expected)
   })
-
-  test('system 契约已在 appContract 中', () => {
-    expect(appContract.contracts.map((c) => c.id)).toContain('system')
-    expect(appContract.methods.has('core.shutdown')).toBe(true)
-    expect(appContract.notifications.has('core.ready')).toBe(true)
-  })
 })

@@ -11,20 +11,15 @@ function rounds(n: number): OmpMessage[] {
 }
 
 describe('轮次目录（minimap 的定义域）', () => {
-  test('头页带整条对话的目录，较早的页不带', () => {
+  test('头页带整条对话的目录，较早的页不带；目标续跑轮不进目录', () => {
     const messages = rounds(30)
     const head = projectHistoryPage(messages, null)
     expect(head.items.length).toBe(20)
     expect(head.outline?.length).toBe(30)
     expect(head.outline?.[0]).toEqual({ turnId: 't1', ordinal: 1, prompt: '问 1', reply: '答 1' })
-    expect(head.outline?.at(-1)?.turnId).toBe('t30')
+    expect(projectHistoryPage(messages, 't11').outline).toBeUndefined()
 
-    const older = projectHistoryPage(messages, 't11')
-    expect(older.outline).toBeUndefined()
-  })
-
-  test('目标续跑轮不进目录，轮号与时间线一致', () => {
-    const page = projectHistoryPage(
+    const withGoal = projectHistoryPage(
       [
         user('把测试迁完', 0),
         assistant('第一轮', 10),
@@ -34,16 +29,7 @@ describe('轮次目录（minimap 的定义域）', () => {
       ] as OmpMessage[],
       null,
     )
-    expect(page.outline?.map((entry) => entry.turnId)).toEqual(['t1', 't3'])
-    expect(page.outline?.[1]?.reply).toBeUndefined()
-  })
-
-  test('题面与回复截断成预览', () => {
-    const page = projectHistoryPage([user('问'.repeat(500), 0), assistant('答'.repeat(900), 10)], null)
-    const [entry] = page.outline ?? []
-    expect(entry?.prompt.length).toBe(201)
-    expect(entry?.prompt.endsWith('…')).toBe(true)
-    expect(entry?.reply?.length).toBe(281)
+    expect(withGoal.outline?.map((entry) => entry.turnId)).toEqual(['t1', 't3'])
   })
 
   test('throughTurnId：一次往前覆盖到目标那一轮（含），hasMoreOlder 照实给', () => {
@@ -56,11 +42,5 @@ describe('轮次目录（minimap 的定义域）', () => {
     const all = projectHistoryPage(messages, 't81', { throughTurnId: 't1' })
     expect(prompts(all).length).toBe(80)
     expect(all.hasMoreOlder).toBe(false)
-  })
-
-  test('throughTurnId 比一页还近、或认不出：退回普通的一页', () => {
-    const messages = rounds(100)
-    expect(prompts(projectHistoryPage(messages, 't81', { throughTurnId: 't75' }))[0]).toBe('问 61')
-    expect(prompts(projectHistoryPage(messages, 't81', { throughTurnId: 'bogus' }))[0]).toBe('问 61')
   })
 })

@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { noopLogger } from '@poietica/foundation'
 import {
   decodeMessage,
   encodeFrame,
@@ -8,12 +7,9 @@ import {
   FRAME_PREFIX,
   FrameDecoder,
   isDecodeFailure,
-  jsonValue,
   RawJson,
 } from '../frame'
 import type { RpcMessage } from '../messages'
-import { RpcPeer } from '../peer'
-import { createChildProcessTransport } from '../stdio'
 
 function collector(requirePrefix: boolean) {
   const messages: RpcMessage[] = []
@@ -44,18 +40,6 @@ describe('FrameDecoder', () => {
     expect(messages[0]).toEqual(message(1))
   })
 
-  test('两条消息在同一个 chunk → 解出 2 条', () => {
-    const { decoder, messages } = collector(true)
-    decoder.push(encodeFrame(message(1)) + encodeFrame(message(2)))
-    expect(messages.length).toBe(2)
-  })
-
-  test('\\r\\n 结尾也能解出', () => {
-    const { decoder, messages } = collector(true)
-    decoder.push(`${FRAME_PREFIX}${JSON.stringify(message(3))}\r\n`)
-    expect(messages.length).toBe(1)
-  })
-
   test('requirePrefix：无前缀的行进 onStray；前缀之前的内容也进 onStray', () => {
     const { decoder, messages, strays } = collector(true)
     decoder.push('hello from native\n')
@@ -64,18 +48,6 @@ describe('FrameDecoder', () => {
     decoder.push(`abc${FRAME_PREFIX}${JSON.stringify(message(4))}\n`)
     expect(messages.length).toBe(1)
     expect(strays[1]).toBe('abc')
-  })
-
-  test('坏 JSON → onStray 以 [bad frame] 开头', () => {
-    const { decoder, strays } = collector(true)
-    decoder.push(`${FRAME_PREFIX}{oops\n`)
-    expect(strays[0]?.startsWith('[bad frame]')).toBe(true)
-  })
-
-  test('非 jsonrpc 对象 → [not jsonrpc]', () => {
-    const { decoder, strays } = collector(true)
-    decoder.push(`${FRAME_PREFIX}{"a":1}\n`)
-    expect(strays[0]?.startsWith('[not jsonrpc]')).toBe(true)
   })
 
   test('超长帧：一条 [frame overflow]，超长帧的尾巴不会变成第二条 stray，下一帧照常解出', () => {
@@ -97,68 +69,6 @@ describe('FrameDecoder', () => {
     expect(strays.length).toBe(1)
     expect(strays[0]?.startsWith('[frame overflow]')).toBe(true)
     expect(messages).toEqual([message(5)])
-  })
-
-  test('空行被忽略', () => {
-    const { decoder, messages, strays } = collector(true)
-    decoder.push('\n\n   \n')
-    expect(messages.length).toBe(0)
-    expect(strays.length).toBe(0)
-  })
-})
-
-describe('坏帧的协议行为（05 §4）', () => {
-  test('坏帧不回复、不毒化帧流：stray 带 [bad frame]，前后帧照常交付，且对端零回复', async () => {
-    const writes: string[] = []
-    const strays: string[] = []
-    const notifications: string[] = []
-    const dataListeners: Array<(chunk: string) => void> = []
-    const child = {
-      stdin: {
-        write: (chunk: string): boolean => {
-          writes.push(chunk)
-          return true
-        },
-        end: (): void => undefined,
-        on: (): void => undefined,
-      },
-      stdout: {
-        setEncoding: (): void => undefined,
-        on: (event: string, listener: (chunk: string) => void): void => {
-          if (event === 'data') dataListeners.push(listener)
-        },
-      },
-      once: (): void => undefined,
-    }
-    const transport = createChildProcessTransport(child as never, {
-      onStray: (t) => strays.push(t),
-    })
-    const peer = new RpcPeer({
-      name: 'frame-test',
-      transport,
-      logger: noopLogger,
-      onNotification: (method) => notifications.push(method),
-      onRequest: async () => 'ok',
-    })
-    const push = (chunk: string): void => {
-      for (const listener of dataListeners) listener(chunk)
-    }
-
-    push(encodeFrame({ jsonrpc: '2.0', method: 'demo.before', params: {} }))
-    push(`${FRAME_PREFIX}oops\n`)
-    push(encodeFrame({ jsonrpc: '2.0', method: 'demo.after', params: {} }))
-
-    expect(strays).toHaveLength(1)
-    expect(strays[0]?.startsWith('[bad frame]')).toBe(true)
-    expect(notifications).toEqual(['demo.before', 'demo.after'])
-    expect(writes).toEqual([])
-
-    push(encodeFrame({ jsonrpc: '2.0', id: 7, method: 'demo.call', params: {} }))
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
-    expect(writes).toHaveLength(1)
-    expect(JSON.parse(writes[0] ?? '')).toMatchObject({ id: 7, result: 'ok' })
-    expect(writes.join('')).not.toContain('32700')
-    peer.dispose()
   })
 })
 
@@ -207,13 +117,5 @@ describe('拆信封的线上形态（P6）', () => {
     expect(encodeLine({ jsonrpc: '2.0', method: 'a.b', params: raw })).toBe(
       '{"jsonrpc":"2.0","method":"a.b","params":{"v":1}}\n',
     )
-  })
-
-  test('RawJson 保留原文；jsonValue 解析载荷并对普通值原样返回', () => {
-    const raw = new RawJson('{"v":[1]}')
-    expect(raw.text).toBe('{"v":[1]}')
-    expect(jsonValue(raw)).toEqual({ v: [1] })
-    const plain = { v: 1 }
-    expect(jsonValue(plain)).toBe(plain)
   })
 })

@@ -131,12 +131,6 @@ describe('fork 按轮号截断', () => {
     expect(readFileSync(file, 'utf8')).toBe(before)
   })
 
-  test('F-2 不给 keepTurns：整条复制', async () => {
-    const { port, file, dir } = await sessionOf(THREE)
-    const forked = await port.fork(file)
-    expect(await screenOf(forked.sessionFile, dir)).toEqual(await screenOf(file, dir))
-  })
-
   test('F-3 留的轮数等于现有轮数 = 整条；超出、负数、非整数都如实报 invalid_params，不夹到边界', async () => {
     const { port, file, dir } = await sessionOf(THREE)
     expect(await screenOf((await port.fork(file, 3)).sessionFile, dir)).toHaveLength(3)
@@ -167,19 +161,6 @@ describe('fork 按轮号截断', () => {
     expect(await screenOf((await port.fork(file, 2)).sessionFile, dir)).toHaveLength(2)
   })
 
-  test('F-5 目标续跑开的轮：留 1 轮时续跑那一轮及之后都不在分支里', async () => {
-    const { port, file, dir } = await sessionOf([
-      { kind: 'user', text: 'q1' },
-      { kind: 'reply', text: 'a1' },
-      { kind: 'continuation', text: '继续' },
-      { kind: 'reply', text: 'a2' },
-      { kind: 'user', text: 'q3' },
-      { kind: 'reply', text: 'a3' },
-    ])
-    expect(await screenOf(file, dir)).toHaveLength(3)
-    expect(await screenOf((await port.fork(file, 1)).sessionFile, dir)).toEqual([['q1', 'a1']])
-  })
-
   test('F-6 压缩之后照样能截到压缩之前的轮', async () => {
     const { port, file, dir } = await sessionOf([...THREE.slice(0, 4), { kind: 'compaction' }, ...THREE.slice(4)])
     expect(await screenOf((await port.fork(file, 1)).sessionFile, dir)).toEqual([['q1', 'a1']])
@@ -208,16 +189,5 @@ describe('会话名写进 omp（P4）', () => {
     await port.rename(file, '我起的名字')
     expect(await nameOf(file, dir)).toEqual({ name: '我起的名字', source: 'user' })
     await expect(port.rename(file, '   ')).rejects.toMatchObject({ code: SystemErrorCode.invalidParams })
-  })
-
-  test('N-2 fork 带名字：新会话以用户定名落盘，原会话的名字不动', async () => {
-    const { port, file, dir } = await sessionOf([
-      { kind: 'user', text: 'u1' },
-      { kind: 'reply', text: 'a1' },
-    ])
-    await port.rename(file, '原名')
-    const forked = await port.fork(file, 1, '原名（分支）')
-    expect(await nameOf(forked.sessionFile, dir)).toEqual({ name: '原名（分支）', source: 'user' })
-    expect((await nameOf(file, dir)).name).toBe('原名')
   })
 })

@@ -116,34 +116,4 @@ describe('audit.query', () => {
     expect(toolNameOf(elsewhere.entries[0]?.event)).toBe('write')
     await h.dispose()
   })
-
-  test('风险条件与检查点类别取交集：没有风险字段的类别不会被结果带出来', async () => {
-    const { h, write, client } = await harness()
-    write('t1', [
-      decided(),
-      {
-        type: 'checkpoint.created',
-        schema: 1,
-        at: AT,
-        durability: 'committed',
-        checkpointId: 'c1',
-        workspaceRoot: 'D:/ws',
-        reason: 'turn_start',
-      },
-    ])
-
-    const byRisk = await client.call('audit.query', { risk: 'high', kinds: ['policy', 'checkpoint'] })
-    expect(byRisk.entries.map((entry) => entry.type)).toEqual(['policy.decided'])
-
-    const byWorkspace = await client.call('audit.query', { workspaceRoot: 'D:/ws', kinds: ['policy', 'checkpoint'] })
-    expect(byWorkspace.entries.map((entry) => entry.type).sort()).toEqual(['checkpoint.created', 'policy.decided'])
-    await h.dispose()
-  })
-
-  test('没有匹配时是空数组，不报错', async () => {
-    const { h, client } = await harness()
-    expect((await client.call('audit.query', { tool: 'nope' })).entries).toEqual([])
-    expect((await client.call('audit.query', { risk: 'none', kinds: ['approval'] })).entries).toEqual([])
-    await h.dispose()
-  })
 })

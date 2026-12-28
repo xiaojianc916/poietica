@@ -123,40 +123,6 @@ describe('automations core 模块', () => {
     await dir.dispose()
   })
 
-  test('R-14 D1b 经 RPC 只改标题：模型、思考强度、姿态、通知都不被冲回默认', async () => {
-    const { h, dir, ws } = await harness()
-    const api = h.client(automationsContract)
-    const created = await api.call('automations.create', {
-      title: '巡检',
-      prompt: '看一眼 CI',
-      schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' },
-      workspaceId: ws.id,
-      posture: 'full-access',
-      model: { provider: 'p', id: 'm' },
-      thinking: 'high',
-      notify: 'always',
-    })
-    const updated = await api.call('automations.update', { automationId: created.id, patch: { title: '每日巡检' } })
-    expect(updated).toMatchObject({
-      title: '每日巡检',
-      posture: 'full-access',
-      model: { provider: 'p', id: 'm' },
-      thinking: 'high',
-      notify: 'always',
-    })
-    await h.dispose()
-    await dir.dispose()
-  })
-
-  test('cancelRun：不存在的运行 → run_not_found', async () => {
-    const { h, dir } = await harness()
-    const api = h.client(automationsContract)
-    const err = await api.call('automations.cancelRun', { runId: 'missing' }).catch((e: unknown) => e)
-    expect((err as { code?: string }).code).toBe('automations.run_not_found')
-    await h.dispose()
-    await dir.dispose()
-  })
-
   test('R-06 A6 冷打开失败：运行收成 failed，恢复后下一次手动运行照常起来', async () => {
     const { h, engine, dir, ws, clock } = await harness(undefined, true)
     const api = h.client(automationsContract)

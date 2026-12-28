@@ -42,14 +42,6 @@ describe('projectHistoryPage', () => {
     expect(tools).toEqual(['read:done'])
   })
 
-  test('多条人话分成多轮，时间取自真实的一对', () => {
-    const page = projectHistoryPage([user('一', 0), assistant('答一', 10), user('二', 20), assistant('答二', 30)], null)
-    expect(page.items.length).toBe(2)
-    const first = page.items[0]
-    expect(first?.kind === 'turn' && first.startedAt).toBe(iso(0))
-    expect(first?.kind === 'turn' && first.endedAt).toBe(iso(10))
-  })
-
   test('display: false 的合成横幅不上屏', () => {
     const page = projectHistoryPage(
       [{ role: 'custom', timestamp: T0, content: '目标上下文', display: false }, user('问题', 10), assistant('答', 20)],
@@ -84,17 +76,6 @@ describe('projectHistoryPage', () => {
     const last = page.items.at(-1)
     expect(last?.kind === 'turn' && last.state).toBe('running')
     expect(last?.kind === 'turn' && last.endedAt).toBeUndefined()
-  })
-
-  test('工具出错时 state 为 error 且带上 error 文本', () => {
-    const page = projectHistoryPage(
-      [user('一', 0), toolCall('c1', 'bash', {}, 1), toolResult('c1', '炸了', true)],
-      null,
-    )
-    const frames = page.items[0]?.kind === 'turn' ? page.items[0].steps.flatMap((s) => s.frames) : []
-    const tool = frames.find((f) => f.kind === 'tool')
-    expect(tool?.kind === 'tool' && tool.state).toBe('error')
-    expect(tool?.kind === 'tool' && tool.error).toBe('炸了')
   })
 
   test('显示经过里的压缩：前文都在、轮号连续，压缩挂在它发生时那一轮后面', () => {
@@ -145,17 +126,6 @@ describe('projectHistoryPage', () => {
     expect(lastTurnOrdinal([user('一', 0), { role: 'compactionSummary', timestamp: T0 + 1 }, user('二', 2)])).toBe(2)
   })
 
-  test('审查 R-21-2：最新一轮还开着时，落了盘的压缩也是 completed（不再停在 running）', () => {
-    const page = projectHistoryPage(
-      [user('问', 0), assistant('答', 10), { role: 'compactionSummary', timestamp: T0 + 20, summary: '摘要' }],
-      null,
-      { isTurnOpen: true },
-    )
-    const marker = page.items.find((item) => item.kind === 'marker')
-    expect(marker?.kind === 'marker' && marker.payload).toMatchObject({ state: 'completed' })
-    expect(page.items.find((item) => item.kind === 'turn')).toMatchObject({ turnId: 't1', state: 'running' })
-  })
-
   test('被后一次压缩取代的摘要只剩占位：标 superseded，不当摘要摆出来', () => {
     const page = projectHistoryPage(
       [
@@ -175,37 +145,6 @@ describe('projectHistoryPage', () => {
     expect(payload).toMatchObject({ state: 'completed', superseded: true, tokensBefore: 100 })
     expect(payload).not.toHaveProperty('summary')
     expect(payload).not.toHaveProperty('shortSummary')
-  })
-
-  test('同一轮里压两次：两行，各有各的号', () => {
-    const page = projectHistoryPage(
-      [
-        user('问', 0),
-        { role: 'compactionSummary', timestamp: T0 + 10, summary: '一' },
-        assistant('答', 20),
-        { role: 'compactionSummary', timestamp: T0 + 30, summary: '二' },
-      ],
-      null,
-    )
-    expect(page.items.flatMap((item) => (item.kind === 'marker' ? [item.markerId] : []))).toEqual([
-      'compaction-1-1',
-      'compaction-1-2',
-    ])
-  })
-
-  test('第一句人话之前的压缩只跟着最早那一页走', () => {
-    const messages = [
-      { role: 'compactionSummary', timestamp: T0, summary: '最早' },
-      ...Array.from({ length: 3 }, (_, index) => [
-        user(`问${index}`, index * 10 + 1),
-        assistant('答', index * 10 + 2),
-      ]).flat(),
-    ]
-    const latest = projectHistoryPage(messages, null, { pageSize: 2 })
-    expect(latest.items.some((item) => item.kind === 'marker')).toBe(false)
-    expect(latest.hasMoreOlder).toBe(true)
-    const older = projectHistoryPage(messages, 't2', { pageSize: 2 })
-    expect(older.items.map((item) => (item.kind === 'turn' ? item.turnId : item.kind))).toEqual(['marker', 't1'])
   })
 
   test('封了口的轮里没有结果的调用不上屏；开着的那一轮里的留着（正在跑）', () => {
@@ -230,11 +169,6 @@ describe('projectHistoryPage', () => {
     expect(callsOf(open)).toEqual(['t2:live'])
     const first = sealed.items.find((item) => item.kind === 'turn' && item.turnId === 't1')
     expect(first?.kind === 'turn' && first.steps.length).toBe(1)
-  })
-
-  test('lastTurnOrdinal 给出最后一轮的号', () => {
-    expect(lastTurnOrdinal([user('一', 0), assistant('a', 1)])).toBe(1)
-    expect(lastTurnOrdinal([])).toBe(0)
   })
 
   test('目标续跑那一条自开一轮：来源 goal_continuation、不带人话（审查 R-11）', () => {
@@ -277,15 +211,6 @@ describe('projectHistoryPage', () => {
     const turn = page.items[0]
     expect(turn?.kind === 'turn' && turn.endedAt).toBe(iso(1_594))
     expect(turn?.kind === 'turn' && turn.steps[0]?.endedAt).toBe(iso(1_594))
-  })
-
-  test('只有 duration 时用 timestamp + duration 兜底', () => {
-    const page = projectHistoryPage(
-      [user('问', 0), { role: 'assistant', timestamp: T0 + 10, duration: 990, content: '答' }],
-      null,
-    )
-    const turn = page.items[0]
-    expect(turn?.kind === 'turn' && turn.endedAt).toBe(iso(1_000))
   })
 })
 

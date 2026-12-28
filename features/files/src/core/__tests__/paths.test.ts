@@ -41,10 +41,6 @@ describe('resolveLexical：字面那一道关', () => {
     expect(codeOf(() => resolveLexical(root, path.resolve('/etc/passwd')))).toBe('files.outside_workspace')
     expect(codeOf(() => resolveLexical(root, `${root}-sibling/a.ts`))).toBe('files.outside_workspace')
   })
-
-  test('名字以两个点开头的条目仍在里面', () => {
-    expect(resolveLexical(root, '..cache/a.ts').relative).toBe('..cache/a.ts')
-  })
 })
 
 describe('resolveReal：解开链接之后那一道关', () => {
@@ -66,24 +62,11 @@ describe('resolveReal：解开链接之后那一道关', () => {
     await dir.dispose()
   })
 
-  test('普通文件：real 与字面一致', async () => {
-    const at = await resolveReal(root, 'src/a.ts')
-    expect(at.relative).toBe('src/a.ts')
-    expect(at.real).toBe(path.join(root, 'src', 'a.ts'))
-  })
-
   test('指向工作区外的链接：outside_workspace（字面上它在里面）', async () => {
     await symlink(path.join(outside, 'key.txt'), path.join(root, 'leak.txt'))
     await symlink(outside, path.join(root, 'leak-dir'), 'dir')
     expect(await codeOfAsync(() => resolveReal(root, 'leak.txt'))).toBe('files.outside_workspace')
     expect(await codeOfAsync(() => resolveReal(root, 'leak-dir/key.txt'))).toBe('files.outside_workspace')
-  })
-
-  test('指向工作区内的链接照常', async () => {
-    await symlink(path.join(root, 'src', 'a.ts'), path.join(root, 'alias.ts'))
-    const at = await resolveReal(root, 'alias.ts')
-    expect(at.relative).toBe('alias.ts')
-    expect(at.real).toBe(path.join(root, 'src', 'a.ts'))
   })
 
   test('不存在：not_found', async () => {

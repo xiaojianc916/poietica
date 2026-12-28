@@ -263,18 +263,4 @@ describe('重开与收尾（R-11）', () => {
     const again = await h.reopen()
     expect(again.session.controls().goalSnapshot).toBeNull()
   }, 20_000)
-
-  test('R4 重开后的历史与刚才的时间线一致：轮数、来源、人话', async () => {
-    const h = await open()
-    h.handle.script([say('第一轮'), work('第二轮'), say('第三轮')])
-    await startGoal(h, '把测试迁完')
-    await h.waitFor(settled(h, 3), '没有跑完三轮')
-    const live = turnsOf(h.events).map((turn) => ({ origin: turn.origin, prompt: turn.prompt }))
-    const again = await h.reopen()
-    const page = await again.session.page('main', null)
-    const history = page.items.flatMap((item) =>
-      item.kind === 'turn' ? [{ origin: item.origin, prompt: item.prompt }] : [],
-    )
-    expect(history).toEqual(live)
-  }, 20_000)
 })

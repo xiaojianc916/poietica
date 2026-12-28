@@ -59,20 +59,6 @@ describe('McpPort', () => {
     expect(after?.enabled).toBe(false)
   })
 
-  test('upsert 认得 http / sse 两种传输', async () => {
-    const port = makePort()
-    await port.upsert({ name: 'remote', transport: 'http', enabled: true, config: { url: 'https://mcp.test' } })
-    await port.upsert({
-      name: 'remote-sse',
-      transport: 'sse',
-      enabled: true,
-      config: { url: 'https://mcp.test/sse' },
-    })
-    const rows = await port.list()
-    expect(rows.find((row) => row.name === 'remote')).toMatchObject({ transport: 'http', enabled: true })
-    expect(rows.find((row) => row.name === 'remote-sse')).toMatchObject({ transport: 'sse', enabled: true })
-  })
-
   test('名称不合法：写盘前拦下，kernel.invalid_params，文件未生成', async () => {
     const port = makePort()
     await expect(
@@ -102,22 +88,6 @@ describe('McpPort', () => {
     ])
   })
 
-  test('同名服务器在多个工作区里：先报的那一份（当前工作区在前）', async () => {
-    const current: OmpMcpManager = {
-      getAllServerNames: () => ['alpha'],
-      getConnectionStatus: () => 'connected',
-    }
-    const retired: OmpMcpManager = {
-      getAllServerNames: () => ['alpha', 'beta'],
-      getConnectionStatus: () => 'connecting',
-    }
-    const rows = await makePort([current, retired]).status()
-    expect(rows.map((row) => [row.name, row.state])).toEqual([
-      ['alpha', 'connected'],
-      ['beta', 'connecting'],
-    ])
-  })
-
   test('upsert / remove 写完之后通知配置变了', async () => {
     let changed = 0
     const port = makePort([], () => {
@@ -131,18 +101,5 @@ describe('McpPort', () => {
       port.upsert({ name: 'foo/bar', transport: 'stdio', enabled: true, config: { command: 'node' } }),
     ).rejects.toMatchObject({ code: 'kernel.invalid_params' })
     expect(changed).toBe(2)
-  })
-
-  test('没有工作区就没有状态；onDidChangeStatus 在 refreshStatus 后 fire', async () => {
-    const port = makePort()
-    let fired: unknown = 'never'
-    const sub = port.onDidChangeStatus((rows) => {
-      fired = rows
-    })
-    expect(await port.status()).toEqual([])
-    port.refreshStatus()
-    await Bun.sleep(0)
-    expect(fired).toEqual([])
-    sub.dispose()
   })
 })

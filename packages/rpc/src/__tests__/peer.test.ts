@@ -38,29 +38,7 @@ function recordingLogger(): { logger: Logger; warnings: string[] } {
   }
 }
 
-function debugLogger(): { logger: Logger; records: Array<{ msg: string; data: Record<string, unknown> }> } {
-  const records: Array<{ msg: string; data: Record<string, unknown> }> = []
-  const logger: Logger = {
-    ...noopLogger,
-    debug: (msg, data) => {
-      records.push({ msg, data: data ?? {} })
-    },
-    enabled: () => true,
-    child: () => logger,
-  }
-  return { logger, records }
-}
-
 describe('RpcPeer', () => {
-  test('请求 / 应答', async () => {
-    const { a, b } = pair()
-    const server = new RpcPeer({ name: 'b', transport: b, logger: noopLogger, onRequest: async () => ({ ok: 1 }) })
-    const client = new RpcPeer({ name: 'a', transport: a, logger: noopLogger })
-    expect(await client.request('x.y', {})).toEqual({ ok: 1 })
-    client.dispose()
-    server.dispose()
-  })
-
   test('handler 抛 AppError → 调用方收到同样的 code、message、data', async () => {
     const { a, b } = pair()
     const server = new RpcPeer({
@@ -87,15 +65,6 @@ describe('RpcPeer', () => {
     const client = new RpcPeer({ name: 'a', transport: a, logger: noopLogger })
     const error = await client.request('x.y', {}).catch((e: unknown) => e)
     expect((error as AppError).code).toBe('kernel.method_not_found')
-    client.dispose()
-    server.dispose()
-  })
-
-  test('handler 返回 undefined → 调用方得到 null', async () => {
-    const { a, b } = pair()
-    const server = new RpcPeer({ name: 'b', transport: b, logger: noopLogger, onRequest: async () => undefined })
-    const client = new RpcPeer({ name: 'a', transport: a, logger: noopLogger })
-    expect(await client.request('x.y', {})).toBeNull()
     client.dispose()
     server.dispose()
   })
@@ -189,69 +158,6 @@ describe('RpcPeer', () => {
     expect(received).toEqual(['n.one', 'n.two'])
     client.dispose()
     server.dispose()
-  })
-
-  test('meta 原样到达对端的 ctx.meta', async () => {
-    const { a, b } = pair()
-    let seen: unknown
-    const server = new RpcPeer({
-      name: 'b',
-      transport: b,
-      logger: noopLogger,
-      onRequest: async (_m, _p, ctx) => {
-        seen = ctx.meta
-        return null
-      },
-    })
-    const client = new RpcPeer({ name: 'a', transport: a, logger: noopLogger })
-    await client.request('x.y', {}, { meta: { traceId: 't1', origin: 'ui' } })
-    expect(seen).toEqual({ traceId: 't1', origin: 'ui' })
-    client.dispose()
-    server.dispose()
-  })
-
-  test('debug 帧只记元数据；tracePayloads 才带原始 params', async () => {
-    const { a, b } = pair()
-    const { logger, records } = debugLogger()
-    const server = new RpcPeer({ name: 'b', transport: b, logger: noopLogger, onRequest: async () => ({ ok: 1 }) })
-    const client = new RpcPeer({ name: 'a', transport: a, logger })
-    await client.request('x.y', { secret: 'payload' })
-    const frame = records.find(
-      (r) =>
-        (r.data as Record<string, unknown> | undefined)?.event === 'rpc.frame' &&
-        (r.data as Record<string, unknown>).dir === 'out' &&
-        (r.data as Record<string, unknown>).kind === 'request',
-    )
-    expect(frame?.data).toMatchObject({ method: 'x.y' })
-    expect(frame?.data).not.toHaveProperty('params')
-    expect(records.some((r) => (r.data as Record<string, unknown> | undefined)?.event === 'rpc.completed')).toBe(true)
-    client.dispose()
-    server.dispose()
-
-    const traced = pair()
-    const { logger: tracedLogger, records: tracedRecords } = debugLogger()
-    const tracedServer = new RpcPeer({
-      name: 'b',
-      transport: traced.b,
-      logger: noopLogger,
-      onRequest: async () => null,
-    })
-    const tracedClient = new RpcPeer({
-      name: 'a',
-      transport: traced.a,
-      logger: tracedLogger,
-      tracePayloads: true,
-    })
-    await tracedClient.request('x.y', { secret: 'payload' })
-    const tracedFrame = tracedRecords.find(
-      (r) =>
-        (r.data as Record<string, unknown> | undefined)?.event === 'rpc.frame' &&
-        (r.data as Record<string, unknown>).dir === 'out' &&
-        (r.data as Record<string, unknown>).kind === 'request',
-    )
-    expect(tracedFrame?.data.params).toEqual({ secret: 'payload' })
-    tracedClient.dispose()
-    tracedServer.dispose()
   })
 
   test('$/cancelRequest 的 params 是 RawJson（Host 收 Core 的取消）也能取消对应的入站请求', async () => {

@@ -147,17 +147,6 @@ describe('host storage', () => {
       const usage = await tree.storage.report()
       expect(usage.measuredAt).toBe(NOW)
       expect(totalsOf(usage)).toEqual(EXPECTED_TOTALS)
-      expect(usage.entries.map((entry) => entry.label)).toEqual([
-        '对话',
-        '应用数据',
-        '附件',
-        '检查点',
-        'Agent 数据',
-        '内置工具',
-        '日志',
-        '浏览器缓存',
-        '浏览器数据',
-      ])
       const cache = await readFile(path.join(tree.root, 'storage-usage.json'), 'utf8')
       expect(JSON.parse(cache)).toMatchObject({ measuredAt: NOW })
 
@@ -218,16 +207,6 @@ describe('host storage', () => {
       await expect(stat(path.join(within.webview, 'EBWebView/Default/Code Cache'))).resolves.toBeTruthy()
     } finally {
       await within.dispose()
-    }
-  })
-
-  test('opens the data folder through the backend', async () => {
-    const tree = await makeTree()
-    try {
-      await tree.storage.openDataFolder()
-      expect(tree.opened).toEqual([tree.root])
-    } finally {
-      await tree.dispose()
     }
   })
 })

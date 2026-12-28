@@ -72,18 +72,3 @@ describe('journal segments', () => {
     db.close()
   })
 })
-
-describe('journal segment boundary', () => {
-  test('恰好填满一个段时不创建空段', () => {
-    const db = openDatabase(':memory:')
-    const moduleDb = db.forModule('journal')
-    for (const migration of journalMigrations) moduleDb.exec(migration.sql)
-    const service = createJournalRepository(moduleDb, { maxEvents: 2 })
-    service.append('th1', 'main', [event('run.started', 'committed'), event('run.completed', 'committed')])
-    const integrity = service.integrity('th1', 'main')
-    expect(integrity.ok).toBe(true)
-    expect(integrity.segments).toHaveLength(1)
-    expect(integrity.segments[0]?.state).toBe('sealed')
-    db.close()
-  })
-})

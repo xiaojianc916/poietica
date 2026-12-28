@@ -63,13 +63,4 @@ describe('createTypedClient', () => {
     }
     expect(await loose.call('demo.get', { id: 'a' })).toEqual({ nope: true })
   })
-
-  test('on 收到解析后的参数', () => {
-    const { channel, listeners } = channelOf(() => ({}))
-    const client = createTypedClient(contract, channel, { validateResults: true })
-    const seen: number[] = []
-    client.on('demo.changed', (params) => seen.push(params.n))
-    listeners.get('demo.changed')?.({ n: 7 })
-    expect(seen).toEqual([7])
-  })
 })

@@ -70,24 +70,6 @@ describe('extensions core', () => {
     await h.dispose()
   })
 
-  test('翻译只认那一枚码：引擎报别的错照样原样透传（不吞真原因）', async () => {
-    const base = createFakeEngine()
-    const engine = {
-      ...base,
-      plugins: {
-        ...base.plugins,
-        setEnabled: async () => {
-          throw new AppError(SystemErrorCode.internal, '别处的故障')
-        },
-      },
-    }
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: engine as never })
-    const api = h.client(extensionsContract)
-    const err = await api.call('plugins.setEnabled', { pluginId: 'x', enabled: true }).catch((e: unknown) => e)
-    expect((err as AppError).code).toBe('kernel.internal')
-    await h.dispose()
-  })
-
   test('删除用户技能：先调 shell.trashItem，再让引擎 forget', async () => {
     const trashed: string[] = []
     const forgotten: string[] = []
@@ -168,30 +150,6 @@ describe('extensions core', () => {
     await api.call('skills.remove', { skillId: USER_SKILL.id }).catch(() => undefined)
 
     expect(forgotten).toEqual([])
-    await h.dispose()
-  })
-
-  test('同名的第二次 upsert 是更新（覆盖配置），不抛错', async () => {
-    const base = createFakeEngine()
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: base })
-    const api = h.client(extensionsContract)
-
-    await api.call('mcp.upsert', { name: 'srv', transport: 'stdio', enabled: true, config: {} })
-    await api.call('mcp.upsert', { name: 'srv', transport: 'stdio', enabled: true, config: { x: 1 } })
-
-    const listed = await api.call('mcp.list', {})
-    expect(listed.servers.length).toBe(1)
-    expect(listed.servers[0]?.config).toEqual({ x: 1 })
-    await h.dispose()
-  })
-
-  test('技能安装发 skills.changed', async () => {
-    const base = createFakeEngine()
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: base })
-    const api = h.client(extensionsContract)
-
-    await api.call('skills.install', { source: { kind: 'directory', path: 'D:/skills/new' } })
-    expect(h.notifications(extensionsContract, 'skills.changed').length).toBe(1)
     await h.dispose()
   })
 

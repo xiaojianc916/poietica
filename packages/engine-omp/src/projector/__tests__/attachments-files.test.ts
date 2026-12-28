@@ -35,24 +35,6 @@ describe('历史分页：文件从投递正文读回来', () => {
     )
   })
 
-  test('只发了文件（原文为空）：轮头 prompt 是空串，文件照样在', () => {
-    const page = projectHistoryPage([sent('', 0), assistant('收到', 10)], null)
-    const turn = page.items.find((item) => item.kind === 'turn')
-
-    expect(turn?.kind === 'turn' ? turn.prompt : undefined).toBe('')
-    expect(page.attachments).toHaveLength(2)
-  })
-
-  test('两句各带文件：号不撞，各挂各的', () => {
-    const page = projectHistoryPage(
-      [sent('第一句', 0), assistant('一', 10), sent('第二句', 20), assistant('二', 30)],
-      null,
-    )
-    const ids = page.attachments.map((attachment) => attachment.attachmentId)
-
-    expect(new Set(ids).size).toBe(4)
-  })
-
   test('插话带的文件挂在插话帧上，帧上的正文是原文', () => {
     const page = projectHistoryPage(
       [

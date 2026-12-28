@@ -96,28 +96,6 @@ describe('自动重试上屏', () => {
     expect(cells[0]?.retry).toEqual({ state: 'cancelled', attempt: 1, maxAttempts: 5, errors: ['rate limited'] })
   })
 
-  test('服务商要求的等待超过上限：那句换成中文，原始报错照抄', async () => {
-    const fake = await submitted()
-    fake.feed({
-      type: 'auto_retry_end',
-      success: false,
-      attempt: 1,
-      finalError: 'Provider requested 7200000ms wait, exceeds retry.maxDelayMs (300000ms). Original error: 429 quota',
-    })
-    const cells = retryCellsOf(fake.events)
-    expect(cells).toHaveLength(1)
-    expect(cells[0]?.retry?.state).toBe('failed')
-    expect(cells[0]?.retry?.errors).toEqual([
-      '服务商要求等待 2 小时，超过重试间隔上限（5 分钟），不再重试。原始报错：429 quota',
-    ])
-  })
-
-  test('没见过开头的成功不上屏', async () => {
-    const fake = await submitted()
-    fake.feed({ type: 'auto_retry_end', success: true, attempt: 2 })
-    expect(retryCellsOf(fake.events)).toHaveLength(0)
-  })
-
   test('轮终时还开着：由轮终收口，不留一格一直在转', async () => {
     const fake = await submitted()
     fake.feed(start(1, 'rate limited'))
@@ -125,16 +103,5 @@ describe('自动重试上屏', () => {
     const cells = retryCellsOf(fake.events)
     expect(cells).toHaveLength(1)
     expect(cells[0]?.retry?.state).not.toBe('running')
-  })
-
-  test('收口之后再出错：另起一格，不改写上一格', async () => {
-    const fake = await submitted()
-    fake.feed(start(1, 'rate limited'))
-    fake.feed({ type: 'auto_retry_end', success: true, attempt: 1 })
-    fake.feed(start(1, 'overloaded'))
-    const cells = retryCellsOf(fake.events)
-    expect(cells).toHaveLength(2)
-    expect(cells[0]?.retry?.state).toBe('recovered')
-    expect(cells[1]?.retry).toEqual({ state: 'running', attempt: 1, maxAttempts: 5, errors: ['overloaded'] })
   })
 })

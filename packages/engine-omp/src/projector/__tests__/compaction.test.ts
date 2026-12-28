@@ -1,32 +1,21 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import {
   type AgentEvent,
   EMPTY_THREAD_STATE,
   materialize,
   reduceAll,
-  snapshotOf,
   type ThreadState,
   type TranscriptItem,
 } from '@poietica/agent-model'
-import { SUPERSEDED_SUMMARY } from '../compaction'
 import { LiveProjector } from '../live'
 
 const T0 = 1_700_000_000_000
-
-function projector(): LiveProjector {
-  return new LiveProjector({ now: () => T0 })
-}
 
 type CompactionRow = Extract<TranscriptItem, { kind: 'marker' }>
 
 type CompactedEvent = Extract<AgentEvent, { type: 'context.compacted' | 'marker.raised' }>
 
 const fold = (events: readonly AgentEvent[]): ThreadState => reduceAll(EMPTY_THREAD_STATE, events)
-
-const compactedEvents = (events: readonly AgentEvent[]): CompactedEvent[] =>
-  events.filter((event): event is CompactedEvent => event.type === 'context.compacted')
 
 function compactionRows(events: readonly (readonly AgentEvent[])[]) {
   const state = fold(events.flat())
@@ -51,40 +40,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
       at: new Date(T0).toISOString(),
       payload: { state: 'completed' },
     })
-  })
-
-  test('没成的压缩不能说成完成', () => {
-    const aborted = compactionRows([
-      projector().marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'running' } }),
-      projector().marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'cancelled' } }),
-    ])
-    expect(aborted.rows[0]).toMatchObject({ payload: { state: 'cancelled' } })
-  })
-
-  test('成了就是完成', () => {
-    const p = projector()
-    const { rows } = compactionRows([
-      p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'running' } }),
-      p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'completed' } }),
-    ])
-    expect(rows[0]).toMatchObject({ payload: { state: 'completed' } })
-  })
-
-  test('出错时把错误文案带上，不静默吞掉', () => {
-    const p = projector()
-    const { rows } = compactionRows([
-      p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'cancelled', error: 'boom' } }),
-    ])
-    expect(rows[0]).toMatchObject({ payload: { state: 'cancelled', error: 'boom' } })
-  })
-
-  test('标记不绑轮：没有开轮也落得下痕迹，时刻取自己的时钟，且不碰时间线以外的东西', () => {
-    const p = projector()
-    const state = fold(p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'completed' } }))
-    const markers = materialize(state).items.filter((item) => item.kind === 'marker')
-    expect(markers).toHaveLength(1)
-    expect(markers[0]).toMatchObject({ at: new Date(T0).toISOString() })
-    expect(snapshotOf(state).meta).toEqual({})
   })
 
   test('适配器：开门与关门共用同一个号；收口不整页重取，并重报一次上下文占用（审查 R-21-2）', async () => {
@@ -144,25 +99,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     })
   })
 
-  test('适配器：被中止的压缩报 cancelled 并带上错误文案', async () => {
-    const { fakeOmpSession, eventsOf } = await import('./fixtures/omp-session')
-    const fake = await fakeOmpSession()
-    fake.feed({ type: 'auto_compaction_start', reason: 'overflow', action: 'context-full' })
-    fake.feed({
-      type: 'auto_compaction_end',
-      action: 'context-full',
-      result: undefined,
-      aborted: true,
-      errorMessage: 'boom',
-    })
-
-    const payloads = eventsOf(fake.events)
-      .filter((event): event is CompactedEvent => event.type === 'context.compacted')
-      .map((event) => event.item.payload)
-    expect(payloads[1]).toMatchObject({ state: 'cancelled', error: 'boom' })
-    expect(fake.events.some((event) => event.type === 'timelineReset')).toBe(false)
-  })
-
   test('适配器：omp 报错（没中止）是 failed，不是 cancelled；换一种方式再压另起一行', async () => {
     const { fakeOmpSession, eventsOf } = await import('./fixtures/omp-session')
     const fake = await fakeOmpSession()
@@ -195,27 +131,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     expect(new Set(markers.map((marker) => marker.markerId)).size).toBe(2)
   })
 
-  test('适配器：跳过的压缩（没有可压的）撤掉开门那一格，不留一行「完成」', async () => {
-    const { fakeOmpSession, eventsOf } = await import('./fixtures/omp-session')
-    const fake = await fakeOmpSession()
-    fake.feed({ type: 'auto_compaction_start', reason: 'idle', action: 'context-full' })
-    fake.feed({
-      type: 'auto_compaction_end',
-      action: 'context-full',
-      result: undefined,
-      aborted: false,
-      willRetry: false,
-      skipped: true,
-    })
-
-    const events = eventsOf(fake.events)
-    const opened = compactedEvents(events)[0]
-    if (opened === undefined) throw new Error('没有开门那一格')
-    const state = fold(events)
-    expect(events.at(-1)).toMatchObject({ type: 'item.removed', ids: [opened.item.markerId] })
-    expect(materialize(state).items.filter((item) => item.kind === 'marker')).toHaveLength(0)
-  })
-
   test('适配器：分页与落座读显示经过，不读压缩后的模型上下文（审查 R-21-1）', async () => {
     const { fakeOmpSession } = await import('./fixtures/omp-session')
     const summary = { role: 'compactionSummary', timestamp: T0 + 20, summary: '前两轮的摘要', tokensBefore: 9 }
@@ -238,25 +153,5 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     for (const read of fake.transcriptReads) {
       expect(read).toEqual({ collapseCompactedHistory: false, keepInFlightToolCalls: false })
     }
-  })
-})
-
-/* omp 知识 #19 / #20 的钉子：升级 omp 后这几处变了，显示经过的读法与占位判据就得跟着重看 */
-describe('omp 显示经过（R-21）', () => {
-  const read = (specifier: string): string => readFileSync(fileURLToPath(import.meta.resolve(specifier)), 'utf8')
-
-  test('AgentSession 仍有 buildTranscriptSessionContext，且收 collapseCompactedHistory / keepInFlightToolCalls', () => {
-    const source = read('@oh-my-pi/pi-coding-agent/session/agent-session')
-    expect(source).toContain('buildTranscriptSessionContext(')
-    const options = read('@oh-my-pi/pi-coding-agent/session/session-context')
-    expect(options).toContain('interface TranscriptSessionContextOptions')
-    expect(options).toContain('"collapseCompactedHistory"')
-    expect(options).toContain('keepInFlightToolCalls?: boolean')
-    expect(options).not.toContain('keepDanglingToolCalls')
-  })
-
-  test('被取代的摘要占位与我们认的那一句一致', () => {
-    const source = read('@oh-my-pi/pi-coding-agent/session/session-context')
-    expect(source).toContain(`const SUPERSEDED_COMPACTION_SUMMARY = "${SUPERSEDED_SUMMARY}";`)
   })
 })

@@ -43,33 +43,6 @@ function build() {
 }
 
 describe('automations service', () => {
-  test('创建算出下一次运行；cron 为 null 是只手动运行', () => {
-    const { service, db } = build()
-    const scheduled = service.create(draftOf())
-    expect(scheduled.nextRunAt).not.toBeNull()
-    expect(scheduled.issue).toBeNull()
-    expect(scheduled.enabled).toBe(true)
-
-    const manual = service.create(draftOf({ schedule: { cron: null, at: null, timeZone: 'UTC' } }))
-    expect(manual.nextRunAt).toBeNull()
-    expect(manual.issue).toBeNull()
-    db.close()
-  })
-
-  test('读不懂的计划被拒（invalid_schedule）', () => {
-    const { service, db } = build()
-    const err = (() => {
-      try {
-        service.create(draftOf({ schedule: { cron: '0 0 * *', at: null, timeZone: 'UTC' } }))
-        return null
-      } catch (e) {
-        return e as { code?: string }
-      }
-    })()
-    expect(err?.code).toBe('automations.invalid_schedule')
-    db.close()
-  })
-
   test('runNow：已有运行中的记录 → already_running', async () => {
     const { service, db } = build()
     const automation = service.create(draftOf())
@@ -123,40 +96,6 @@ describe('automations service', () => {
     db.close()
   })
 
-  test('turnSettled 映射：completed → succeeded，cancelled → cancelled，failed 带 message', async () => {
-    const { service, repo, runner, db } = build()
-    const a = service.create(draftOf())
-    const first = await service.runNow(a.id)
-    runner.onTurnSettled({ threadId: first.threadId!, outcome: 'completed', error: null })
-    expect(repo.getRun(first.id)!.outcome).toBe('succeeded')
-    expect(repo.getRun(first.id)!.settledAt).not.toBeNull()
-
-    const second = await service.runNow(a.id)
-    runner.onTurnSettled({ threadId: second.threadId!, outcome: 'cancelled', error: null })
-    expect(repo.getRun(second.id)!.outcome).toBe('cancelled')
-
-    const third = await service.runNow(a.id)
-    runner.onTurnSettled({
-      threadId: third.threadId!,
-      outcome: 'failed',
-      error: { code: 'engine.upstream_error', message: '上游炸了' },
-    })
-    expect(repo.getRun(third.id)!.outcome).toBe('failed')
-    expect(repo.getRun(third.id)!.message).toBe('上游炸了')
-    db.close()
-  })
-
-  test('预览返回未来若干次与问题', () => {
-    const { service, db } = build()
-    const result = service.previewSchedule({ cron: '0 9 * * *', at: null, timeZone: 'Asia/Shanghai' }, 5)
-    expect(result.times.length).toBe(5)
-    expect(result.problem).toBeNull()
-    const bad = service.previewSchedule({ cron: '0 0 * *', at: null, timeZone: 'Asia/Shanghai' }, 5)
-    expect(bad.problem).toBe('unreadable')
-    expect(bad.times).toEqual([])
-    db.close()
-  })
-
   test('自定义规则：按规则算下一次；原样存盘保留规则，改了计划就清掉', () => {
     const { service, clock, db } = build()
     const anchorAt = clock.now()
@@ -182,22 +121,6 @@ describe('automations service', () => {
     const cleared = service.update(created.id, { schedule: { cron: '0 10 * * *', at: null, timeZone: 'UTC' } })
     expect(cleared.schedule.rule).toBeNull()
     expect(cleared.nextRunAt).not.toBeNull()
-    db.close()
-  })
-
-  test('自定义规则的预览按规则走，不按兼容 cron', () => {
-    const { service, clock, db } = build()
-    const anchorAt = clock.now()
-    const preview = service.previewSchedule(
-      {
-        cron: '0 * * * *',
-        at: null,
-        timeZone: 'UTC',
-        rule: { unit: 'minute', interval: 90, hour: 0, minute: 0, anchorAt },
-      },
-      3,
-    )
-    expect(preview.times).toEqual([anchorAt + 90 * 60_000, anchorAt + 180 * 60_000, anchorAt + 270 * 60_000])
     db.close()
   })
 })

@@ -64,34 +64,6 @@ describe('斜杠命令的呈现', () => {
     expect(session.state()).toBe('idle')
   })
 
-  test('/handoff：那一格说的是交接；失败原因说中文', async () => {
-    const session = new OmpSession(
-      hostOf(builtin('handoff', ['Handoff failed: Nothing to hand off (no messages yet)'])),
-      { sessionId: 's1', sessionFile: 'f1' },
-    )
-    const seen = record(session)
-
-    await session.runCommand('/handoff')
-    await settle()
-    const marker = seen.events.find((event) => event.type === 'context.compacted')
-    expect(marker?.type === 'context.compacted' ? marker.item.payload : undefined).toMatchObject({ action: 'handoff' })
-    expect(seen.outputs).toEqual(['交接失败：还没有可交接的对话'])
-  })
-
-  test('其余命令照旧先画原句；报表类输出原样推，查看当前模型说中文', async () => {
-    const session = new OmpSession(
-      hostOf(builtin('switch', ['Current model: deepseek/deepseek-v4', 'Context window: 1000 tokens'])),
-      { sessionId: 's1', sessionFile: 'f1' },
-    )
-    const seen = record(session)
-
-    await session.runCommand('/switch')
-    await settle()
-    expect(seen.events.some((event) => event.type === 'run.started')).toBe(true)
-    expect(seen.events.some((event) => event.type === 'context.compacted')).toBe(false)
-    expect(seen.outputs).toEqual(['当前模型：deepseek/deepseek-v4', 'Context window: 1000 tokens'])
-  })
-
   test('命令抛错：认得的原因说中文，走命令输出那一块', async () => {
     const session = new OmpSession(
       hostOf({

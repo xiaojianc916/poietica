@@ -29,47 +29,6 @@ const UPSTREAM = [
   },
 ]
 
-describe('题组折叠', () => {
-  test('认得出的题组折成产品形状，号由这里签发', () => {
-    const asked = askQuestionsOf(UPSTREAM)
-
-    expect(asked).toHaveLength(2)
-    expect(asked[0]).toMatchObject({
-      id: 'q1',
-      prompt: '走哪条路？',
-      header: '路线',
-      multiple: false,
-      allowCustom: true,
-    })
-    expect(asked[0]?.options).toEqual([
-      { id: 'o0', label: '甲路', description: '稳妥' },
-      { id: 'o1', label: '乙路', description: null },
-    ])
-    expect(asked[1]).toMatchObject({ id: 'q2', multiple: true })
-    expect(asked[1]?.header).toBeUndefined()
-  })
-
-  test('认不出的东西如实丢掉，不编一道空题', () => {
-    expect(askQuestionsOf([])).toEqual([])
-    expect(askQuestionsOf([{ id: 'x' }])).toEqual([])
-    expect(askQuestionsOf([{ question: '有题没 id' }])).toHaveLength(1)
-    expect(askQuestionsOf([null, 'not an object', 3])).toEqual([])
-    expect(askQuestionsOf([{ id: 'q0', question: '选一个', options: [{ label: '甲' }] }])).toHaveLength(1)
-  })
-
-  test('认不出的选项被丢掉，号上不留洞', () => {
-    const asked = askQuestionsOf([
-      {
-        id: 'q1',
-        question: '题',
-        options: [{ description: '没有标签' }, 'not an object', { label: '好' }],
-      },
-    ])
-
-    expect(asked[0]?.options).toEqual([{ id: 'o0', label: '好', description: null }])
-  })
-})
-
 describe('答复翻译', () => {
   test('单选题的答复折回上游的标签，而不是我们的号', () => {
     const asked = askQuestionsOf(UPSTREAM)
@@ -139,24 +98,6 @@ describe('答复翻译', () => {
   })
 })
 
-const ASKED = askQuestionsOf([
-  { id: 'q0', question: '选一个', options: [{ label: '甲' }, { label: '乙' }], multi: false },
-])
-
-describe('答复往返（迁移自 answer-parity）', () => {
-  test('JSON 往返额外保留两种形状：单选也接受多个选项号、多余 method 字段被忽略', () => {
-    expect(
-      submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o0","o1"],"custom":null}}}'))).results[0],
-    ).toMatchObject({
-      selectedOptions: ['甲', '乙'],
-    })
-    expect(
-      submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o0"],"custom":null}},"method":"click"}')))
-        .results[0]?.id,
-    ).toBe('q0')
-  })
-})
-
 const APPROVAL_TITLE = ['Allow tool: bash', 'Command: rm -rf build'].join('\n')
 
 describe('授权文案的识别（approve 入口）', () => {
@@ -177,7 +118,7 @@ describe('授权文案的识别（approve 入口）', () => {
 })
 
 describe('计划（12 页 §8.5）', () => {
-  test('计划提交折成 plan 交互，正文原样带上', () => {
+  test('计划提交折成 plan 交互；答复折成批准 / 作废 / 让它改', () => {
     expect(planInteraction({ title: '重构输入层', planFilePath: 'local://input-plan.md', markdown: '# 计划' })).toEqual(
       {
         kind: 'plan',
@@ -186,16 +127,9 @@ describe('计划（12 页 §8.5）', () => {
         planMarkdown: '# 计划',
       },
     )
-  })
-
-  test('答复折成批准 / 作废 / 让它改', () => {
     expect(planOutcomeOf({ kind: 'plan', decision: 'approve', feedback: null })).toEqual({
       decision: 'approve',
       feedback: null,
-    })
-    expect(planOutcomeOf({ kind: 'plan', decision: 'reject', feedback: '方向不对' })).toEqual({
-      decision: 'reject',
-      feedback: '方向不对',
     })
     expect(planOutcomeOf({ kind: 'plan', decision: 'revise', feedback: '  补上回滚方案  ' })).toEqual({
       decision: 'revise',

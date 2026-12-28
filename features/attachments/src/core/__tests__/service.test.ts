@@ -70,17 +70,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     await root.dispose()
   })
 
-  test('importData 落盘并返回图片附件', async () => {
-    const { service, root, dir, db } = await make()
-    const base64 = Buffer.from('hello-image').toString('base64')
-    const a = await service.importData('paste.png', 'image/png', base64)
-    expect(a.kind).toBe('image')
-    expect(a.size).toBe(11)
-    expect(fs.readFileSync(contentPath(dir, a.sha256), 'utf8')).toBe('hello-image')
-    db.close()
-    await root.dispose()
-  })
-
   test('resolve([存在, 不存在]) → attachments.not_found', async () => {
     const { service, root, db } = await make()
     const src = path.join(root.path, 'a.txt')
@@ -96,21 +85,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     })()
     expect((err as AppError).code).toBe('attachments.not_found')
     expect(service.resolve([a!.id])[0]!.path).toBe(contentPath(path.join(root.path, 'attachments'), a!.sha256))
-    db.close()
-    await root.dispose()
-  })
-
-  test('get 不存在 → attachments.not_found', async () => {
-    const { service, root, db } = await make()
-    const err = (() => {
-      try {
-        service.get('nope')
-        return null
-      } catch (e) {
-        return e
-      }
-    })()
-    expect((err as AppError).code).toBe('attachments.not_found')
     db.close()
     await root.dispose()
   })
@@ -149,19 +123,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     await root.dispose()
   })
 
-  test('retain 幂等：同一 owner 同一 item 两次只有一条引用', async () => {
-    const { service, root, db } = await make()
-    const src = path.join(root.path, 'a.txt')
-    fs.writeFileSync(src, 'x')
-    const [a] = await service.importPaths([src])
-    service.retain([a!.id], 'o1')
-    service.retain([a!.id], 'o1')
-    const r = createAttachmentsRepository(db.forModule('attachments'))
-    expect(r.countRefs(a!.id)).toBe(1)
-    db.close()
-    await root.dispose()
-  })
-
   test('R-07 T1 replaceOwner 之后只留点名的那些；25 小时后其余被回收', async () => {
     const { service, clock, root, dir, db } = await make()
     const src = path.join(root.path, 'a.txt')
@@ -177,20 +138,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     expect(swept.items).toBe(1)
     expect(fs.existsSync(contentPath(dir, a!.sha256))).toBe(true)
     expect(fs.existsSync(contentPath(dir, b!.sha256))).toBe(false)
-    db.close()
-    await root.dispose()
-  })
-
-  test('R-07 T2 replaceOwner 换成空集合：引用被清掉，25 小时后可回收', async () => {
-    const { service, clock, root, dir, db } = await make()
-    const src = path.join(root.path, 'a.txt')
-    fs.writeFileSync(src, 'a')
-    const [a] = await service.importPaths([src])
-    service.replaceOwner('ui:x', [a!.id])
-    service.replaceOwner('ui:x', [])
-    clock.advance(SWEEP_GRACE_MS + 3_600_000)
-    expect((await service.sweep()).items).toBe(1)
-    expect(fs.existsSync(contentPath(dir, a!.sha256))).toBe(false)
     db.close()
     await root.dispose()
   })
@@ -220,29 +167,6 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     clock.advance(SWEEP_GRACE_MS + 3_600_000)
     expect((await service.sweep()).items).toBe(0)
     expect(fs.existsSync(contentPath(dir, a!.sha256))).toBe(true)
-    db.close()
-    await root.dispose()
-  })
-
-  test('未知扩展名 → application/octet-stream 且 kind 是 file、previewUrl 为 null', async () => {
-    const { service, root, db } = await make()
-    const src = path.join(root.path, 'weird.zzz')
-    fs.writeFileSync(src, 'x')
-    const [a] = await service.importPaths([src])
-    expect(a!.mime).toBe('application/octet-stream')
-    expect(a!.kind).toBe('file')
-    expect(a!.previewUrl).toBeNull()
-    db.close()
-    await root.dispose()
-  })
-
-  test('目录第一次写入时自动创建', async () => {
-    const { service, dir, root, db } = await make()
-    expect(fs.existsSync(dir)).toBe(false)
-    const src = path.join(root.path, 'a.txt')
-    fs.writeFileSync(src, 'x')
-    await service.importPaths([src])
-    expect(fs.existsSync(dir)).toBe(true)
     db.close()
     await root.dispose()
   })

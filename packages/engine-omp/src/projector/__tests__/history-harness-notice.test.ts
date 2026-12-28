@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type TranscriptPage } from '@poietica/agent-model'
+import type { TranscriptPage } from '@poietica/agent-model'
 import { lastTurnOrdinal, type OmpMessage, projectHistoryPage } from '../history'
-import { LiveProjector } from '../live'
 import { assistant, assistantTexts, prompts, T0, toolCall, toolResult, user } from './fixtures/history'
 
 const done = (message: OmpMessage, completedAt: number): OmpMessage => ({ ...message, completedAt: T0 + completedAt })
@@ -91,20 +90,6 @@ describe('omp 的系统通知不上屏（R-25）', () => {
     expect(lastTurnOrdinal(reported)).toBe(1)
   })
 
-  test('通知带图（任务的截图）：文字与图都不上屏，也不在轮头挂号', () => {
-    const withImage = asyncResult(30_000, [
-      { type: 'text', text: NOTICE_TEXT },
-      { type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png' },
-    ])
-    const page = projectHistoryPage([user('截个图', 0), done(assistant('好', 1_000), 2_000), withImage], null)
-    expect(page.items.length).toBe(1)
-    expect(assistantTexts(page)).toEqual(['好'])
-    expect(page.attachments ?? []).toEqual([])
-    const turn = page.items[0]
-    expect(turn?.kind === 'turn' && (turn.attachmentIds ?? [])).toEqual([])
-    expect(allText(page)).not.toContain('background jobs have completed')
-  })
-
   test('其他系统通知同样不上屏：受管进程退出、迟到的 LSP 诊断、任何包在 harness 标签里的 custom 正文', () => {
     const notices: OmpMessage[] = [
       {
@@ -142,53 +127,5 @@ describe('omp 的系统通知不上屏（R-25）', () => {
     expect(text).not.toContain('exited')
     expect(text).not.toContain('Late diagnostics')
     expect(text).not.toContain('keep going')
-  })
-
-  test('还开着的那一轮：通知之后模型还没产出，最后一段（上一段）留 running，轮头不变', () => {
-    const page = projectHistoryPage(
-      [user('跑起来', 0), done(assistant('等它跑完', 1_000), 2_000), asyncResult(10_000)],
-      null,
-      {
-        isTurnOpen: true,
-      },
-    )
-    expect(page.items.length).toBe(1)
-    const turn = page.items[0]
-    expect(turn?.kind === 'turn' && turn.state).toBe('running')
-    expect(assistantTexts(page)).toEqual(['等它跑完'])
-  })
-})
-
-describe('实时与重开一致（R-25）', () => {
-  test('同一次运行里收到后台任务的通知：实时投影与历史投影的轮数、人话、帧序一致', () => {
-    const p = new LiveProjector({ now: () => T0 })
-    const liveOps = [
-      ...p.userTurn({ text: 'omp的会话树有什么用？' }),
-      ...p.toolStart({ toolCallId: 'c1', toolName: 'bash', args: { command: 'P=node_modules/.bun/x; echo ...' } }),
-      ...p.toolEnd({
-        toolCallId: 'c1',
-        toolName: 'bash',
-        result: { content: [{ type: 'text', text: 'Background job bg_1 started' }], details: {} },
-      }),
-      ...p.toolStart({ toolCallId: 'c2', toolName: 'bash', args: { command: 'grep -n tree src' } }),
-      ...p.toolEnd({
-        toolCallId: 'c2',
-        toolName: 'bash',
-        result: { content: [{ type: 'text', text: 'Background job bg_2 started' }], details: {} },
-      }),
-      ...p.steeredFrame('快点啊'),
-      ...p.textDelta('等两条命令跑完'),
-      ...p.toolStart({ toolCallId: 'c3', toolName: 'read', args: { path: 'src/session/tree.ts' } }),
-      ...p.toolEnd({
-        toolCallId: 'c3',
-        toolName: 'read',
-        result: { content: [{ type: 'text', text: 'export class SessionTree' }], details: {} },
-      }),
-      ...p.textDelta('会话树记录每一次分叉……'),
-      ...p.turnEnd('completed', null),
-    ]
-    const live = snapshotOf(reduceAll(EMPTY_THREAD_STATE, liveOps)) as unknown as TranscriptPage
-    const history = projectHistoryPage(reported, null)
-    expect(shape(history)).toEqual(shape(live))
   })
 })

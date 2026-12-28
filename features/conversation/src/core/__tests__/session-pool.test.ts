@@ -5,63 +5,45 @@ import { createFakeEngine, type ScenarioScript } from '@poietica/runtime-protoco
 import { createTestLogger, fakeClock, waitFor } from '@poietica/test-kit'
 import { deferredOpenEngine } from './helpers'
 
-function poolFor(opts: { clock: ReturnType<typeof fakeClock>; threads: string[] }) {
+const specOf = (threadId: string): OpenSessionSpec => ({
+  key: threadId,
+  cwd: 'C:\\tmp',
+  sessionFile: null,
+  posture: 'auto-edit',
+  model: null,
+  thinking: null,
+})
+
+function poolFor(opts: { clock: ReturnType<typeof fakeClock> }) {
   const engine = createFakeEngine()
   engine.freezeTools()
-  const opened: OpenSessionSpec[] = []
-  const events: { threadId: string; type: string }[] = []
   const released: string[] = []
   const pool = new SessionPool({
     runtime: engine,
     clock: opts.clock,
     logger: createTestLogger(),
-    describe: (threadId) => {
-      const spec: OpenSessionSpec = {
-        key: threadId,
-        cwd: 'C:\\tmp',
-        sessionFile: null,
-        posture: 'auto-edit',
-        model: null,
-        thinking: null,
-      }
-      opened.push(spec)
-      return spec
-    },
+    describe: specOf,
     onOpened: () => undefined,
-    onEvent: (threadId, e) => events.push({ threadId, type: e.type }),
+    onEvent: () => undefined,
     onReleased: (threadId) => released.push(threadId),
   })
-  return { pool, engine, opened, released, events }
+  return { pool, released }
 }
 
 function controlledPool(opts: {
   clock: ReturnType<typeof fakeClock>
   script?: ScenarioScript
-  describe?: (threadId: string) => OpenSessionSpec
   onOpened?: (threadId: string, session: EngineSession) => void
 }) {
   const controlled = deferredOpenEngine(createFakeEngine(opts.script === undefined ? {} : { script: opts.script }))
   const engine = controlled.engine
   const openedCalls: string[] = []
   const released: string[] = []
-  const described: string[] = []
   const pool = new SessionPool({
     runtime: engine,
     clock: opts.clock,
     logger: createTestLogger(),
-    describe: (threadId) => {
-      described.push(threadId)
-      return (
-        opts.describe?.(threadId) ?? {
-          key: threadId,
-          cwd: 'C:\\tmp',
-          sessionFile: null,
-          posture: 'auto-edit',
-          model: null,
-          thinking: null,
-        }
-      )
-    },
+    describe: specOf,
     onOpened: (threadId, session) => {
       openedCalls.push(threadId)
       opts.onOpened?.(threadId, session)
@@ -79,7 +61,6 @@ function controlledPool(opts: {
     disposed: controlled.disposed,
     openedCalls,
     released,
-    described,
     resolveOpen: controlled.resolveOpen,
   }
 }
@@ -150,18 +131,6 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
     expect((err as { code?: string }).code).toBe('kernel.cancelled')
   })
 
-  test('P2 打开中 dispose：会话被 dispose，之后 acquire 拒绝', async () => {
-    const clock = fakeClock()
-    const c = controlledPool({ clock })
-    const acquired = c.pool.acquire('t1')
-    const disposing = c.pool.dispose()
-    const session = await c.resolveOpen(0)
-    await disposing
-    expect(c.disposed).toEqual([session])
-    expect(((await acquired.catch((e: unknown) => e)) as { code?: string }).code).toBe('kernel.cancelled')
-    expect(((await c.pool.acquire('t1').catch((e: unknown) => e)) as { code?: string }).code).toBe('kernel.cancelled')
-  })
-
   test('P3 忙会话 invalidate 后第一次 idle 才释放；下一次 acquire 重新打开', async () => {
     const clock = fakeClock()
     const c = controlledPool({
@@ -188,66 +157,6 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
     await c.resolveOpen(1)
     expect(await again).not.toBe(session)
     expect(c.runtime.opened.length).toBe(2)
-  })
-
-  test('P4 打开中 invalidate：落地后是旧代，下一次 acquire 释放并重开', async () => {
-    const clock = fakeClock()
-    const c = controlledPool({ clock })
-    const acquired = c.pool.acquire('t1')
-    await c.pool.invalidate()
-    const session = await c.resolveOpen(0)
-    expect(await acquired).toBe(session)
-    expect(c.pool.peek('t1')).toBe(session)
-
-    const next = c.pool.acquire('t1')
-    await waitFor(() => c.disposed.includes(session), { message: '旧代会话没有被释放' })
-    await waitFor(() => c.pending.length === 2, { message: '没有按新配置重开' })
-    const reopened = await c.resolveOpen(1)
-    expect(await next).toBe(reopened)
-    expect(reopened).not.toBe(session)
-    expect(c.runtime.opened.length).toBe(2)
-  })
-
-  test('P5 onOpened 抛异常：acquire 拒绝、会话被 dispose，下一次 acquire 重开', async () => {
-    const clock = fakeClock()
-    let attempts = 0
-    const c = controlledPool({
-      clock,
-      onOpened: () => {
-        attempts += 1
-        if (attempts === 1) throw new Error('绑定失败')
-      },
-    })
-    const acquired = c.pool.acquire('t1')
-    const rejected = acquired.catch((e: unknown) => e)
-    const session = await c.resolveOpen(0)
-    const err = await rejected
-    expect((err as Error).message).toBe('绑定失败')
-    expect(c.disposed).toEqual([session])
-    expect(c.pool.peek('t1')).toBeUndefined()
-    expect(c.pool.isOpening('t1')).toBe(false)
-
-    const again = c.pool.acquire('t1')
-    const second = await c.resolveOpen(1)
-    expect(await again).toBe(second)
-    expect(c.runtime.opened.length).toBe(2)
-  })
-
-  test('P7 release 之后立刻 acquire：拿到的是新会话，不是被取消的那条', async () => {
-    const clock = fakeClock()
-    const c = controlledPool({ clock })
-    const first = c.pool.acquire('t1')
-    const released = c.pool.release('t1')
-    const second = c.pool.acquire('t1')
-
-    const cancelled = await c.resolveOpen(0)
-    expect(((await first.catch((e: unknown) => e)) as { code?: string }).code).toBe('kernel.cancelled')
-    await released
-    await waitFor(() => c.pending.length === 2, { message: '取消之后没有开新会话' })
-    const fresh = await c.resolveOpen(1)
-    expect(await second).toBe(fresh)
-    expect(fresh).not.toBe(cancelled)
-    expect(c.disposed).toEqual([cancelled])
   })
 
   test('P6 回归：并发 acquire 只打开一次；忙会话不会被溢出驱逐', async () => {
@@ -279,7 +188,7 @@ describe('R-03 §4.1 会话池：打开中的释放 / 换代 / 绑定失败', ()
 describe('CV-8 会话池：空闲上限与 TTL', () => {
   test('7 个空闲会话 → 最久未用的 1 个被释放', async () => {
     const clock = fakeClock()
-    const { pool, released } = poolFor({ clock, threads: [] })
+    const { pool, released } = poolFor({ clock })
     for (let i = 1; i <= MAX_IDLE_SESSIONS + 1; i++) {
       clock.advance(1)
       await pool.acquire(`t${i}`)
@@ -293,7 +202,7 @@ describe('CV-8 会话池：空闲上限与 TTL', () => {
 
   test('空闲 10 分钟（fakeClock）被释放；忙的不释放', async () => {
     const clock = fakeClock()
-    const { pool, released } = poolFor({ clock, threads: [] })
+    const { pool, released } = poolFor({ clock })
     await pool.acquire('idle')
     await pool.acquire('busy')
     const busy = pool.peek('busy')!

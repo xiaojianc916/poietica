@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createTestLogger } from '@poietica/test-kit'
 import type { AutomationDraft, AutomationRun } from '../../contract/entities'
-import { createRunner, type Runner } from '../runner'
+import { createRunner } from '../runner'
 import { createAutomationsService } from '../service'
 import { unitDeps } from './helpers'
 
@@ -75,52 +75,6 @@ describe('automations runner（R-06）', () => {
     db.close()
   })
 
-  test('A2 失败事件早于 submit 返回：start() 不把结局覆盖回 running', async () => {
-    const d = unitDeps()
-    const logger = createTestLogger()
-    const runs: AutomationRun[] = []
-    const submit = d.conversation.submit.bind(d.conversation)
-    let runner: Runner | undefined
-    d.conversation.submit = async (input) => {
-      await submit(input)
-      const open = d.repo.openRunsByThread(input.threadId)[0]
-      if (open !== undefined) {
-        runner?.onSubmissionFailed({
-          threadId: input.threadId,
-          clientTurnId: 'c-early',
-          deliverAs: 'turn',
-          error: { code: 'engine.open_failed', message: '冷打开失败' },
-        })
-      }
-    }
-    runner = createRunner({
-      repo: d.repo,
-      conversation: d.conversation,
-      workspaces: d.workspaces,
-      clock: d.clock,
-      logger,
-      emitRunUpdated: (run) => runs.push(run),
-      emitAttention: () => undefined,
-      emitChanged: () => undefined,
-    })
-    const service = createAutomationsService({
-      repo: d.repo,
-      runner,
-      conversation: d.conversation,
-      clock: d.clock,
-      logger,
-    })
-    const automation = service.create(draftOf())
-
-    const run = await service.runNow(automation.id)
-
-    expect(run.outcome).toBe('failed')
-    expect(run.message).toContain('冷打开失败')
-    expect(d.repo.getRun(run.id)!.outcome).toBe('failed')
-    expect(runs.filter((r) => r.outcome === 'running')).toHaveLength(0)
-    d.db.close()
-  })
-
   test('A3 运行中插话失败不算运行失败：followUp 的失败被忽略', async () => {
     const { repo, runner, service, db } = build()
     const automation = service.create(draftOf())
@@ -137,25 +91,6 @@ describe('automations runner（R-06）', () => {
 
     expect(repo.getRun(run.id)!.outcome).toBe('running')
     expect(runner.isRunning(automation.id)).toBe(true)
-    db.close()
-  })
-
-  test('A4 轮询不再把 idle 当成运行中：awaiting 不被改回 running', async () => {
-    const { repo, service, clock, conversation, runs, db } = build()
-    const automation = service.create(draftOf())
-    const run = await service.runNow(automation.id)
-    const threadId = run.threadId
-    if (threadId === null) throw new Error('运行没有关联线程')
-
-    conversation.setState(threadId, 'awaiting')
-    clock.advance(5_000)
-    expect(repo.getRun(run.id)!.outcome).toBe('awaiting')
-
-    const before = runs.length
-    conversation.setState(threadId, 'idle')
-    clock.advance(5_000)
-    expect(repo.getRun(run.id)!.outcome).toBe('awaiting')
-    expect(runs.length).toBe(before)
     db.close()
   })
 

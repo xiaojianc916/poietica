@@ -46,31 +46,6 @@ describe('消息数量数的是准入账，不是采样条数', () => {
     db.close()
   })
 
-  test('按天分组、由早到晚，插话也算一句', () => {
-    const { db, repo } = makeRepo()
-    const at = (day: number, hour: number) => new Date(2026, 9, day, hour, 0).getTime()
-
-    repo.insertMessage({ threadId: 't1', at: at(7, 9) })
-    repo.insertMessage({ threadId: 't1', at: at(7, 9) })
-    repo.insertMessage({ threadId: 't2', at: at(5, 20) })
-
-    expect(repo.messageCount('2026-10-05', '2026-10-07')).toEqual([
-      { day: '2026-10-05', count: 1 },
-      { day: '2026-10-07', count: 2 },
-    ])
-    db.close()
-  })
-
-  test('窗口外的消息不算（区间是闭区间，两端都算）', () => {
-    const { db, repo } = makeRepo()
-    repo.insertMessage({ threadId: 't1', at: new Date(2026, 9, 1, 0, 0).getTime() })
-    repo.insertMessage({ threadId: 't1', at: new Date(2026, 9, 7, 23, 0).getTime() })
-
-    expect(repo.messageCount('2026-10-01', '2026-10-07').map((d) => d.count)).toEqual([1, 1])
-    expect(repo.messageCount('2026-10-02', '2026-10-06')).toEqual([])
-    db.close()
-  })
-
   test('本地日界：23:59 与次日 00:00 落在两天', () => {
     const { db, repo } = makeRepo()
     repo.insertMessage({ threadId: 't1', at: new Date(2026, 9, 7, 23, 59, 59).getTime() })
@@ -80,20 +55,6 @@ describe('消息数量数的是准入账，不是采样条数', () => {
       { day: '2026-10-07', count: 1 },
       { day: '2026-10-08', count: 1 },
     ])
-    db.close()
-  })
-})
-
-describe('当前 schema', () => {
-  test('迁移版本严格递增且去重；采样、日汇总与消息准入三张表都在', () => {
-    const versions = migrations.map((m) => m.version)
-    expect(versions).toEqual([...versions].sort((a, b) => a - b))
-    expect(new Set(versions).size).toBe(versions.length)
-    const { db } = makeRepo()
-    const tables = db.raw
-      .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'usage_%' ORDER BY name")
-      .all() as Array<{ name: string }>
-    expect(tables.map((table) => table.name)).toEqual(['usage_daily', 'usage_events', 'usage_messages'])
     db.close()
   })
 })

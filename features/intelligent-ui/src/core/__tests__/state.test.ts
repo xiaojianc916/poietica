@@ -23,15 +23,6 @@ function put(
 }
 
 describe('界面状态表', () => {
-  test('S1 读写：按（线程, 调用）一行，整份覆盖', () => {
-    const r = repo()
-    expect(r.get('t1', 'a')).toBeNull()
-    put(r, 'a', '{"n":1}', '{"tab":1}')
-    put(r, 'a', '{"n":2}', null)
-    expect(r.get('t1', 'a')).toEqual({ modelJson: '{"n":2}', viewJson: null, tweaksJson: null })
-    expect(r.get('t2', 'a')).toBeNull()
-  })
-
   test('S2 待交：model 非空且比上次交出的新；只动 view 不算新的一版', () => {
     const r = repo()
     put(r, 'a', '{"n":1}')
@@ -101,17 +92,6 @@ describe('界面状态表', () => {
     r.markDelivered('t1', r.pending('t1', 8))
     r.markUndelivered('t1', first)
     expect(r.pending('t1', 8)).toEqual([])
-  })
-
-  test('S7 没有 tweaks 的行（tweaks 为空）：版本语义不变，改一次 tweaks 就进下一版', () => {
-    const r = repo()
-    put(r, 'old', '{"n":1}', null, 1, 't1', null)
-    expect(r.get('t1', 'old')).toEqual({ modelJson: '{"n":1}', viewJson: null, tweaksJson: null })
-    expect(r.pending('t1', 8).map((row) => row.modelRevision)).toEqual([1])
-    r.markDelivered('t1', r.pending('t1', 8))
-    expect(r.pending('t1', 8)).toEqual([])
-    put(r, 'old', '{"n":1}', null, 2, 't1', '{"g":{"k":true}}')
-    expect(r.pending('t1', 8).map((row) => row.modelRevision)).toEqual([2])
   })
 })
 

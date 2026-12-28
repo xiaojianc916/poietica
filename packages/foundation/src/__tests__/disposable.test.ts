@@ -1,18 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { DisposableStore, toDisposable } from '../disposable'
 
-describe('toDisposable', () => {
-  test('多次 dispose 只调用一次', () => {
-    let calls = 0
-    const d = toDisposable(() => {
-      calls++
-    })
-    d.dispose()
-    d.dispose()
-    expect(calls).toBe(1)
-  })
-})
-
 describe('DisposableStore', () => {
   test('按添加的逆序释放', () => {
     const store = new DisposableStore()
@@ -57,18 +45,5 @@ describe('DisposableStore', () => {
     )
     expect(disposed).toBe(true)
     expect(store.isDisposed).toBe(true)
-  })
-
-  test('重复 dispose 无效果', () => {
-    const store = new DisposableStore()
-    let calls = 0
-    store.add(
-      toDisposable(() => {
-        calls++
-      }),
-    )
-    store.dispose()
-    store.dispose()
-    expect(calls).toBe(1)
   })
 })

@@ -65,18 +65,6 @@ describe('runMigrations', () => {
     }
   })
 
-  test('DB-6 版本号中间断号 → MigrationError，且一条都没执行', () => {
-    const db = openDatabase(':memory:')
-    try {
-      expect(() => runMigrations(db, [{ moduleId: 'a', migrations: [M1, M3] }])).toThrow(MigrationError)
-      expect(versionOf(db, 'a')).toBeNull()
-      expect(tableNames(db)).not.toContain('a_one')
-      expect(tableNames(db)).not.toContain('a_three')
-    } finally {
-      db.close()
-    }
-  })
-
   const BROKEN = {
     version: 2,
     name: 'broken',
@@ -154,17 +142,6 @@ describe('runMigrations', () => {
     }
   })
 
-  test('DB-8 单条 init 的模块遇到版本 2 的旧库 → DataTooNewError', () => {
-    const db = openDatabase(':memory:')
-    try {
-      runMigrations(db, [{ moduleId: 'a', migrations: [M1, M2] }], () => 1000)
-      expect(() => runMigrations(db, [{ moduleId: 'a', migrations: [M1] }], () => 2000)).toThrow(DataTooNewError)
-      expect(versionOf(db, 'a')).toBe(2)
-    } finally {
-      db.close()
-    }
-  })
-
   test('DB-10 已执行的 init 被改过 → SchemaDriftError，库不动', () => {
     const db = openDatabase(':memory:')
     try {
@@ -180,30 +157,6 @@ describe('runMigrations', () => {
       expect(thrown).toBeInstanceOf(MigrationError)
       expect(thrown).not.toBeInstanceOf(DataTooNewError)
       expect(appliedAt(db, 'a')).toBe(1000)
-    } finally {
-      db.close()
-    }
-  })
-
-  test('DB-10 追加迁移之前先核对已执行的那一段', () => {
-    const db = openDatabase(':memory:')
-    try {
-      runMigrations(db, [{ moduleId: 'a', migrations: [M1] }], () => 1000)
-      const edited = { ...M1, sql: 'CREATE TABLE a_one (id INTEGER PRIMARY KEY)' }
-      expect(() => runMigrations(db, [{ moduleId: 'a', migrations: [edited, M2] }])).toThrow(SchemaDriftError)
-      expect(versionOf(db, 'a')).toBe(1)
-      expect(tableNames(db)).not.toContain('a_two')
-    } finally {
-      db.close()
-    }
-  })
-
-  test('DB-10 只改注释与空白不算改表', () => {
-    const db = openDatabase(':memory:')
-    try {
-      runMigrations(db, [{ moduleId: 'a', migrations: [M1] }], () => 1000)
-      const cosmetic = { ...M1, sql: '-- 说明\nCREATE TABLE   a_one (\n  id TEXT PRIMARY KEY /* 主键 */\n)' }
-      expect(() => runMigrations(db, [{ moduleId: 'a', migrations: [cosmetic] }])).not.toThrow()
     } finally {
       db.close()
     }

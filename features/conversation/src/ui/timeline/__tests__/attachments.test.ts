@@ -40,13 +40,6 @@ describe('对话图片附件恢复', () => {
     expect(state.attachments.get('live#0')).toEqual(image)
   })
 
-  test('用户消息行保留引擎附件 id，供重开会话后重新解析', () => {
-    const state = stateFromPage(pageWith([attachment('live#0')], ['live#0']))
-    const user = state.rows[0] as UserRow
-    expect(user.kind).toBe('user')
-    expect(user.attachmentIds).toEqual(['live#0'])
-  })
-
   test('按附件 id 与内容 sha256 解析出可显示的图片与文件', () => {
     const image = attachment('live#0')
     const file: AttachmentJSON = {

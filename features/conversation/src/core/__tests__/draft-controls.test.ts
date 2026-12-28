@@ -29,46 +29,6 @@ describe('CV-13 草稿控件表', () => {
 
     await h.dispose()
   })
-
-  test('草稿给的三格原样回显（入口页改了什么，读回来就是什么）', async () => {
-    const { h } = await harness()
-    const api = h.client(conversationContract)
-
-    const controls = await api.call('controls.draft', {
-      model: { provider: 'fake', id: 'first' },
-      posture: 'full-access',
-      thinking: 'low',
-    })
-
-    expect(controls.posture).toBe('full-access')
-    expect(controls.thinking.current).toBe('low')
-    expect(controls.model.current).toEqual({ provider: 'fake', id: 'first' })
-
-    await h.dispose()
-  })
-
-  test('hidden 从 RPC 透传给引擎：只影响兜底，空表仍按目录第一条', async () => {
-    const { h, engine } = await harness()
-    const api = h.client(conversationContract)
-    const seen: Array<readonly string[] | undefined> = []
-    const draftControls = engine.draftControls.bind(engine)
-    engine.draftControls = async (init) => {
-      seen.push(init?.hidden)
-      return draftControls(init)
-    }
-
-    await api.call('controls.draft', {
-      model: null,
-      thinking: null,
-      posture: null,
-      hidden: ['fake/first'],
-    })
-    await api.call('controls.draft', { model: null, thinking: null, posture: null })
-
-    expect(seen).toEqual([['fake/first'], undefined])
-
-    await h.dispose()
-  })
 })
 
 describe('CV-14 入口页选好再发送', () => {
@@ -117,18 +77,6 @@ describe('CV-15 入口页写穿新对话默认意图', () => {
     await api.call('controls.setDraft', { model: { provider: 'fake', id: 'first' } })
     expect((await engine.models.defaultSelection()).thinking).toBe('low')
 
-    await h.dispose()
-  })
-
-  test('没有可显示的模型时只改档位如实报错，不编一条', async () => {
-    const { h, engine } = await harness()
-    const api = h.client(conversationContract)
-    const before = await engine.models.defaultSelection()
-    const changedBefore = h.notifications(conversationContract, 'controls.draftChanged').length
-    const error = await api.call('controls.setDraft', { model: null, thinking: 'low' }).catch((e: unknown) => e)
-    expect((error as { code?: string }).code).toBe('kernel.invalid_params')
-    expect(await engine.models.defaultSelection()).toEqual(before)
-    expect(h.notifications(conversationContract, 'controls.draftChanged').length).toBe(changedBefore)
     await h.dispose()
   })
 

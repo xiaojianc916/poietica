@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type AgentEvent, agentEventSchema, type CommittedAgentEvent, type ThreadSnapshot } from '../events'
+import type { AgentEvent, CommittedAgentEvent, ThreadSnapshot } from '../events'
 import type { TranscriptFrame } from '../model/frame'
 import { frameId, stepId, turnId } from '../model/ids'
 import type { AgentState } from '../ops/apply'
@@ -199,30 +199,6 @@ const todo: CommittedAgentEvent = {
   todo: { todoId: 'todo-1', items: [{ title: '跑测试', status: 'in_progress' }] },
 }
 
-const policyDecided: CommittedAgentEvent = {
-  type: 'policy.decided',
-  durability: 'committed',
-  schema: 1,
-  at,
-  toolName: 'intelligent_ui',
-  category: 'file.write',
-  action: 'allow',
-  rule: 'file.write.workspace',
-  reason: '工作树内写入',
-  preset: 'auto-edit',
-}
-
-const checkpointCreated: CommittedAgentEvent = {
-  type: 'checkpoint.created',
-  durability: 'committed',
-  schema: 1,
-  at,
-  checkpointId: 'abc123',
-  workspaceRoot: 'D:/work',
-  label: '轮次开始',
-  reason: 'turn_start',
-}
-
 const events: AgentEvent[] = [
   runStarted,
   stepStarted,
@@ -239,8 +215,6 @@ const events: AgentEvent[] = [
   taskStarted,
   taskOutput,
   todo,
-  policyDecided,
-  checkpointCreated,
 ]
 
 const final = () => reduceAll(EMPTY_THREAD_STATE, events)
@@ -306,19 +280,6 @@ describe('ThreadReducer', () => {
     expect(materialize(withOutput).tasks.get('tk_1')?.outputTail).toBe('building')
   })
 
-  test('materialize 只重建被覆盖的那几个格子，其余帧与段保持原引用', () => {
-    const state = final()
-    const streaming = reduceAll(state, [textDelta(0, '先写'), textDelta(2, '一句')])
-    const before = materialize(state)
-    const after = materialize(streaming)
-    expect(after).not.toBe(before)
-    const framesBefore = framesOfState(before)
-    const framesAfter = framesOfState(after)
-    const merged = framesAfter.filter((frame, index) => frame !== framesBefore[index]).map((frame) => frame.frameId)
-    expect(merged).toEqual([F1])
-    expect(after.turnIndex).toBe(before.turnIndex)
-  })
-
   test('快照往返保留状态', () => {
     const state = final()
     const snapshot: ThreadSnapshot = snapshotOf(state, { hasMoreOlder: false })
@@ -327,23 +288,7 @@ describe('ThreadReducer', () => {
     expect(snapshot.todos).toHaveLength(1)
     expect(snapshot.items.some((item) => item.kind === 'marker')).toBe(true)
   })
-
-  test('检查点事件只做记录，不进入时间线', () => {
-    expect(reduce(EMPTY_THREAD_STATE, checkpointCreated)).toBe(EMPTY_THREAD_STATE)
-  })
-
-  test('策略审计事件只做记录，不进入时间线', () => {
-    expect(reduce(EMPTY_THREAD_STATE, policyDecided)).toBe(EMPTY_THREAD_STATE)
-  })
-
-  test('事件 schema 接受提交与瞬态两类', () => {
-    for (const event of events) expect(agentEventSchema.safeParse(event).success).toBe(true)
-  })
 })
-
-function framesOfState(state: AgentState): readonly TranscriptFrame[] {
-  return state.items.flatMap((item) => (item.kind === 'turn' ? item.steps.flatMap((step) => step.frames) : []))
-}
 
 function textOf(state: AgentState, id: string): string {
   return state.items

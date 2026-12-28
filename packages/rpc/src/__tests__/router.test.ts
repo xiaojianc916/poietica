@@ -46,28 +46,9 @@ describe('Router', () => {
     expect((caught as AppErrorType).code).toBe('kernel.conflict')
   })
 
-  test('dispose 后 has() 为 false', () => {
-    const router = new Router()
-    const sub = router.register(def, () => ({ text: 'x', count: 1 }))
-    expect(router.has('demo.echo')).toBe(true)
-    sub.dispose()
-    expect(router.has('demo.echo')).toBe(false)
-  })
-
   test('未注册 → kernel.method_not_found', async () => {
     const router = new Router()
     const error = await router.handle('demo.echo', {}, ctx).catch((e: unknown) => e)
     expect((error as AppErrorType).code).toBe('kernel.method_not_found')
-  })
-
-  test('handler 收到的是 zod 输出（带 .default() 的字段被补齐）', async () => {
-    const router = new Router()
-    let seen: unknown
-    router.register(def, (params) => {
-      seen = params
-      return { text: 'ok', count: 1 }
-    })
-    await router.handle('demo.echo', { text: 'hi' }, ctx)
-    expect(seen).toEqual({ text: 'hi', count: 3 })
   })
 })

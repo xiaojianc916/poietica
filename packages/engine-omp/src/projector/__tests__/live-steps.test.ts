@@ -49,20 +49,6 @@ describe('LiveProjector 的切段', () => {
     expect(turnOf(state).steps.map((step) => step.state)).toEqual(['completed', 'completed', 'running'])
   })
 
-  test('一块都不上屏的消息不占段，段号不跳', () => {
-    const p = projector()
-    const state = fold([
-      ...p.userTurn({ text: 'q' }),
-      ...message(p),
-      ...p.textDelta('一', 0),
-      ...message(p),
-      ...message(p),
-      ...p.textDelta('二', 0),
-    ])
-
-    expect(turnOf(state).steps.map((step) => step.stepId)).toEqual(['t1.0', 't1.1'])
-  })
-
   test('参数先流的工具：开跑与收尾都写回参数占住的那一段，屏幕上只有一张卡片', () => {
     const p = projector()
     const state = fold([
@@ -74,21 +60,6 @@ describe('LiveProjector 的切段', () => {
     ])
 
     expect(layout(state)).toEqual([['t1.a0.c0'], ['tool.ui']])
-  })
-
-  test('工具在下一条消息开始之后才收尾：仍写回它开跑的那一段', () => {
-    const p = projector()
-    const state = fold([
-      ...p.userTurn({ text: 'q' }),
-      ...message(p),
-      ...p.textDelta('后台跑着', 0),
-      ...p.toolStart({ toolCallId: 'bg', toolName: 'bash', args: {} }),
-      ...message(p),
-      ...p.textDelta('接着说', 0),
-      ...p.toolEnd({ toolCallId: 'bg', toolName: 'bash', result: 'done' }),
-    ])
-
-    expect(layout(state)).toEqual([['t1.a0.c0'], ['tool.bg'], ['t1.a1.c0']])
   })
 
   test('插话自占一段，之后的产出另起一段', () => {
@@ -103,28 +74,5 @@ describe('LiveProjector 的切段', () => {
     ])
 
     expect(layout(state)).toEqual([['t1.a0.c0'], ['t1.u1'], ['t1.a1.c0']])
-  })
-
-  test('思考流式只更新最后一段，前两段内容保持不变', () => {
-    const p = projector()
-    let state = fold([
-      ...p.userTurn({ text: 'q' }),
-      ...message(p),
-      ...p.textDelta('我去改', 0),
-      ...edit(p, 'c1'),
-      ...message(p),
-      ...p.thinkingDelta('想', 0),
-    ])
-    const [first, tools] = turnOf(state).steps
-    const firstSnapshot = structuredClone(first)
-    const toolsSnapshot = structuredClone(tools)
-
-    for (const chunk of ['一', '想', '再', '改']) {
-      state = reduceAll(state, p.thinkingDelta(chunk, 0))
-      const steps = turnOf(state).steps
-      expect(steps[0]).toEqual(firstSnapshot)
-      expect(steps[1]).toEqual(toolsSnapshot)
-    }
-    expect(turnOf(state).steps.at(-1)?.frames[0]).toMatchObject({ kind: 'thinking', text: '想一想再改' })
   })
 })

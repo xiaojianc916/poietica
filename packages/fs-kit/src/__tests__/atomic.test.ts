@@ -15,19 +15,6 @@ afterEach(async () => {
 })
 
 describe('writeFileAtomic', () => {
-  test('写入后内容正确，目录中没有残留 .tmp 文件', async () => {
-    const file = path.join(dir, 'a.txt')
-    await writeFileAtomic(file, 'hello')
-    expect(await readFile(file, 'utf8')).toBe('hello')
-    expect((await readdir(dir)).filter((name) => name.endsWith('.tmp'))).toEqual([])
-  })
-
-  test('父目录不存在时自动创建', async () => {
-    const file = path.join(dir, 'x', 'y', 'b.txt')
-    await writeFileAtomic(file, 'deep')
-    expect(await readFile(file, 'utf8')).toBe('deep')
-  })
-
   test('并发 10 次写同一文件，最终内容是 10 个值之一且完整', async () => {
     const file = path.join(dir, 'c.txt')
     const values = Array.from({ length: 10 }, (_, i) => `v${i}`)

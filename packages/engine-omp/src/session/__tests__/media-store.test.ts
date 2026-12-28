@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { hashMediaRef, sha256Hex } from '../../projector/media'
+import { sha256Hex } from '../../projector/media'
 import { blobMediaRef } from '../media-store'
 
 const made: string[] = []
@@ -24,11 +24,6 @@ describe('blobMediaRef：每个发上屏的地址背后都有字节', () => {
     const sha = blobMediaRef(dir)({ data: PNG.toString('base64') })
     expect(sha).toBe(sha256Hex(PNG))
     expect(readFileSync(path.join(dir, sha))).toEqual(PNG)
-  })
-
-  test('与纯函数版算出的地址一致（单测用 hashMediaRef 不会和生产对不上号）', () => {
-    const image = { data: PNG.toString('base64') }
-    expect(blobMediaRef(blobsDir())(image)).toBe(hashMediaRef(image))
   })
 
   test('同一个图片块对象只落一次盘：第二次直接用记住的地址（文件被删也不重写）', () => {

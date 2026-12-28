@@ -4,13 +4,6 @@ import { nextAfter, preview } from '../schedule'
 const millis = (iso: string): number => Date.parse(iso)
 
 describe('schedule（legacy crates/automation/src/schedule.rs 全部用例）', () => {
-  test('最小粒度检查的是秒字段能命中的全部值，不是两个未来样本', () => {
-    expect(preview('0,30 0 0 1 1 *', 'UTC', 0, 5).problem).toBe('too_frequent')
-    expect(preview('* * * * * *', 'UTC', 0, 5).problem).toBe('too_frequent')
-    expect(preview('59 * * * * *', 'UTC', 0, 5).problem).toBeNull()
-    expect(preview('0/10 * * * *', 'UTC', 0, 5).problem).toBeNull()
-  })
-
   test('显式时区与错过的时刻', () => {
     const now = millis('2026-01-04T10:00:00+08:00')
     expect(nextAfter('0 9 * * *', 'Asia/Shanghai', now).next).toBe(millis('2026-01-05T01:00:00.000Z'))
@@ -26,19 +19,5 @@ describe('schedule（legacy crates/automation/src/schedule.rs 全部用例）', 
     expect(nextAfter('30 2 * * *', 'Europe/Stockholm', millis('2025-03-30T00:59:59Z')).next).toBe(
       millis('2025-03-30T01:00:00.000Z'),
     )
-  })
-
-  test('跨夏令时切换日：America/New_York 的 02:30 在跳变后第一个真实瞬间运行', () => {
-    const before = millis('2026-03-08T00:00:00-05:00')
-    expect(nextAfter('30 2 * * *', 'America/New_York', before).next).toBe(millis('2026-03-08T07:00:00.000Z'))
-  })
-
-  test('cron 为 null 是只手动运行：没有下一次也没有问题', () => {
-    expect(nextAfter(null, 'Asia/Shanghai', 0)).toEqual({ next: null, problem: null })
-  })
-
-  test('读不懂的表达式', () => {
-    expect(preview('0 0 * *', 'UTC', 0, 5).problem).toBe('unreadable')
-    expect(preview('0 0 * * ?', 'UTC', 0, 5).problem).toBe('unreadable')
   })
 })

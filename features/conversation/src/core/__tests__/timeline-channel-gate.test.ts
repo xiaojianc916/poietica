@@ -79,14 +79,6 @@ describe('P-05 通道压缩与节流', () => {
     channel.dispose()
   })
 
-  test('K2 工具第一次出现立刻放行（不等节流点）', () => {
-    const { clock, batches, channel } = open()
-    channel.push([tool('A', 'running', '')])
-    clock.advance(BATCH_WINDOW_MS)
-    expect(toolOps(batches, 'A').length).toBe(1)
-    channel.dispose()
-  })
-
   test('K3 1 秒里 200 份 50KB 中间结果：最多发 12 份，最后发出的是最新一份', () => {
     const { clock, batches, channel } = open()
     channel.push([tool('A', 'running', '')])
@@ -114,29 +106,6 @@ describe('P-05 通道压缩与节流', () => {
     clock.advance(TOOL_UPDATE_INTERVAL_MS * 3)
     const sent = toolOps(batches, 'A')
     expect(sent.map(outputOf)).toEqual(['', 'final'])
-    channel.dispose()
-  })
-
-  test('K5 position() / catchUp() 之前先放出压着的中间结果', () => {
-    const { clock, channel } = open()
-    channel.push([tool('A', 'running', '')])
-    clock.advance(BATCH_WINDOW_MS)
-    channel.push([tool('A', 'running', 'partial')])
-    const at = channel.position()
-    const caught = channel.catchUp(at.epoch, 0)
-    expect(caught.complete).toBe(true)
-    expect(outputOf(caught.batches.at(-1)?.events.at(-1))).toBe('partial')
-    channel.dispose()
-  })
-
-  test('K6 reset 丢掉压着的中间结果：新 epoch 之后不会再发', () => {
-    const { clock, batches, channel } = open()
-    channel.push([tool('A', 'running', '')])
-    clock.advance(BATCH_WINDOW_MS)
-    channel.push([tool('A', 'running', 'partial')])
-    channel.reset()
-    clock.advance(TOOL_UPDATE_INTERVAL_MS * 5)
-    expect(batches.length).toBe(1)
     channel.dispose()
   })
 

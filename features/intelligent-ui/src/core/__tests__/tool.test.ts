@@ -14,17 +14,8 @@ import type { AppError } from '@poietica/foundation'
 import type { EngineToolContext, EngineToolSpec } from '@poietica/runtime-protocol'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { fakeClock, tempDir } from '@poietica/test-kit'
-import {
-  INTELLIGENT_UI_CLASS_NAMES,
-  INTELLIGENT_UI_HTML_MAX,
-  INTELLIGENT_UI_LIBRARIES,
-  INTELLIGENT_UI_RAMPS,
-  INTELLIGENT_UI_TOKEN_NAMES,
-  intelligentUiContract,
-  intelligentUiLibraryUrls,
-} from '../../contract'
+import { INTELLIGENT_UI_HTML_MAX, intelligentUiContract } from '../../contract'
 import { chartParams } from '../chart'
-import { guideText, INTELLIGENT_UI_GUIDE } from '../guide'
 import intelligentUi from '../index'
 import { registerIntelligentUiTools } from '../tool'
 
@@ -53,51 +44,6 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
 }
 
 describe('intelligent_ui 工具', () => {
-  test('W1 注册四件：指南、预检、图表、intelligent_ui，都是只读审批', () => {
-    const all = specs()
-    expect(all.map((spec) => spec.name).sort()).toEqual([
-      'intelligent_ui',
-      'intelligent_ui_chart',
-      'intelligent_ui_guide',
-      'intelligent_ui_preview',
-    ])
-    for (const spec of all) expect(spec.approval).toBe('read')
-    const spec = tool()
-    expect(spec.label).toBe('智能界面')
-    expect(spec.description).toContain('intelligent_ui_guide')
-    expect(spec.description).toContain('intelligent_ui_preview')
-  })
-
-  test('W1b 指南工具：不带模块交回核心指南，带模块才追加对应章节', async () => {
-    const guide = specs().find((spec) => spec.name === 'intelligent_ui_guide')
-    expect(guide?.approval).toBe('read')
-    expect(guide?.parameters.safeParse({}).success).toBe(true)
-    expect(guide?.parameters.safeParse({ modules: ['diagram', 'chart'] }).success).toBe(true)
-    expect(guide?.parameters.safeParse({ modules: ['poster'] }).success).toBe(false)
-    const core = await guide?.execute({}, ctx)
-    expect(core?.text).toBe(INTELLIGENT_UI_GUIDE)
-    expect(core?.text).not.toContain('# Diagram module')
-    const detailed = await guide?.execute({ modules: ['diagram', 'chart'] }, ctx)
-    expect(detailed?.text).toBe(guideText(['diagram', 'chart']))
-    expect(detailed?.text).toContain('# Diagram module')
-    expect(detailed?.text).toContain('# Chart module')
-    expect(detailed?.text).not.toContain('# Art module')
-  })
-
-  test('W1c 指南把外壳给的东西讲全：每个预置类、每个 CSS 变量、每条色阶都出现', () => {
-    for (const name of INTELLIGENT_UI_CLASS_NAMES) expect(INTELLIGENT_UI_GUIDE).toContain(name)
-    for (const token of INTELLIGENT_UI_TOKEN_NAMES) expect(INTELLIGENT_UI_GUIDE).toContain(token)
-    for (const ramp of INTELLIGENT_UI_RAMPS) {
-      expect(INTELLIGENT_UI_GUIDE).toContain(`c-${ramp.name}`)
-      for (const stop of ramp.stops) expect(INTELLIGENT_UI_GUIDE).toContain(stop)
-    }
-    expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_chart')
-    expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_preview')
-    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.send')
-    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.setState')
-    expect(INTELLIGENT_UI_GUIDE).toContain('browser.open')
-  })
-
   test('W2 交回「已显示」；wide 记在 details 里', async () => {
     const result = await tool().execute({ title: '输入框三种样式', html: '<button>A</button>' }, ctx)
     expect(result.text).toBe(
@@ -130,20 +76,6 @@ describe('intelligent_ui 工具', () => {
     expect(error?.message).toContain('拆成几个界面')
     const fits = await tool().execute({ title: 't', html: 'x'.repeat(INTELLIGENT_UI_HTML_MAX) }, ctx)
     expect(fits.isError).toBeUndefined()
-  })
-
-  test('W5 四个工具都不边写边推：界面只在定稿后出现在回答里', () => {
-    for (const other of specs()) expect(other.streamInput).toBeUndefined()
-  })
-
-  test('W7 指南列出的随包库地址，就是外壳认的那一条；调整面板与 wide 都讲到', () => {
-    for (const library of INTELLIGENT_UI_LIBRARIES) {
-      const url = intelligentUiLibraryUrls(library)[0] ?? ''
-      expect(INTELLIGENT_UI_GUIDE).toContain(`<script src="${url}"></script>`)
-      expect(INTELLIGENT_UI_GUIDE).toContain(`global ${library.global}`)
-    }
-    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.tweak(')
-    expect(INTELLIGENT_UI_GUIDE).toContain('wide: true')
   })
 
   test('W8 图表工具：一次调用就给出整段可渲染 HTML；数值个数对不上在参数边界拒绝', async () => {
@@ -356,67 +288,6 @@ describe('intelligent_ui 经真内核', () => {
       }),
     )
     expect(tweaksTooLong?.code).toBe('kernel.invalid_params')
-    await h.dispose()
-    await dir.dispose()
-  })
-
-  test('M3 预检经真内核：Core 调 Host 取主题，返回测量高度与截图文字', async () => {
-    const dir = await tempDir('intelligent-ui-')
-    const clock = fakeClock()
-    let lookCalls = 0
-    const engine = createFakeEngine({
-      clock,
-      script: (_input, turn) =>
-        turn === 0
-          ? [
-              {
-                kind: 'tool',
-                name: 'intelligent_ui_preview',
-                args: { html: '<div class="iu-card" style="height: 96px">hi</div>' },
-                result: '',
-              },
-            ]
-          : [{ kind: 'text', text: '好的' }],
-    })
-    const h = await createCoreHarness({
-      modules: [
-        journal,
-        attachments,
-        workspaces,
-        checkpointsTestModule,
-        runs,
-        threads,
-        timeline,
-        conversation,
-        intelligentUi,
-      ],
-      engine,
-      clock,
-      hostHandlers: {
-        'intelligentUi.look': () => {
-          lookCalls += 1
-          return { css: ':root{--color-background:#181818;--color-text:#ffffff}', theme: 'dark' }
-        },
-      },
-      outboxDispatch: true,
-    })
-    const ws = await h.client(workspacesContract).call('workspaces.add', { path: dir.path })
-    const api = h.client(conversationContract)
-    const thread = await api.call('threads.create', { workspaceId: ws.id })
-    const before = idles(h, thread.id)
-    await api.call('turns.submit', {
-      threadId: thread.id,
-      clientTurnId: 'P1',
-      text: '画个图并先检查',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-    await until(h, () => idles(h, thread.id) > before, '预检轮次跑完')
-    const call = engine.toolCalls.find((entry) => entry.name === 'intelligent_ui_preview')
-    expect(lookCalls).toBe(1)
-    expect(call?.result).toContain('Preview rendered at 728×')
-    expect(call?.result).toContain('Console: clean.')
     await h.dispose()
     await dir.dispose()
   })

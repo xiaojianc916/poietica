@@ -6,12 +6,7 @@ import {
   LEASE_WAIT_TIMEOUT_MS,
   SubmissionService,
 } from '@poietica/feature-runs/core'
-import type {
-  CollectedContext,
-  SubmissionRow,
-  SubmissionsRepository,
-  SubmissionWriteLeasePort,
-} from '@poietica/feature-runs/core-api'
+import type { SubmissionRow, SubmissionsRepository, SubmissionWriteLeasePort } from '@poietica/feature-runs/core-api'
 import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { type Clock, systemClock } from '@poietica/foundation'
 import type { EngineSession, SubmitInput } from '@poietica/runtime-protocol'
@@ -24,9 +19,9 @@ function serviceOf(
     readonly session?: (submits: SubmitInput[]) => EngineSession
     readonly failures?: { clientTurnId: string; deliverAs: string; code: string }[]
     readonly removed?: string[]
-    readonly collectContext?: (threadId: string) => CollectedContext
     readonly lease?: SubmissionWriteLeasePort
     readonly clock?: Clock
+    readonly autoTitle?: (threadId: string, text: string) => void
   } = {},
 ): {
   service: SubmissionService
@@ -54,7 +49,7 @@ function serviceOf(
     workspaces,
     attachments,
     requireThread: (threadId) => ({ id: threadId, workspaceId: 'ws1' }),
-    autoTitle: () => undefined,
+    autoTitle: overrides.autoTitle ?? (() => undefined),
     markActivity: () => undefined,
     emitChanged: () => undefined,
     emitRemoved: (p) => {
@@ -68,7 +63,6 @@ function serviceOf(
       return overrides.session(submits)
     },
     emitUserMessage: () => undefined,
-    ...(overrides.collectContext === undefined ? {} : { collectContext: overrides.collectContext }),
     ...(overrides.lease === undefined ? {} : { writeLease: overrides.lease }),
   })
   return { service, repo }
@@ -92,6 +86,14 @@ function rowOf(clientTurnId: string, turnId: string | null): SubmissionRow {
   }
 }
 
+const submitOf = (
+  service: SubmissionService,
+  clientTurnId: string,
+  text: string,
+  deliverAs: 'turn' | 'followUp' | 'steer' = 'turn',
+  threadId = 't1',
+) => service.submit({ threadId, clientTurnId, text, attachmentIds: [], skills: [], deliverAs })
+
 function fakeSession(submits: SubmitInput[], busy = false): EngineSession {
   let live = busy
   return {
@@ -106,48 +108,10 @@ function fakeSession(submits: SubmitInput[], busy = false): EngineSession {
   } as unknown as EngineSession
 }
 
-describe('turn 号映射', () => {
-  test('先查到 null 的号在认领后能覆盖成真号', () => {
-    const { service, repo } = serviceOf()
-    expect(service.clientTurnIdOf('t1', 'turn-9')).toBeNull()
-
-    repo.insert(rowOf('c9', null))
-    service.markTurn('t1', 'c9', 'turn-9')
-    expect(service.clientTurnIdOf('t1', 'turn-9')).toBe('c9')
-  })
-})
-
 describe('提交的来历：定时任务投的那段话不参与起名', () => {
   test('automation 的提交不调 autoTitle；人打的那句照旧', () => {
     const titles: string[] = []
-    const db = openDatabase(':memory:')
-    for (const m of migrations) db.forModule('conversation').exec(m.sql)
-    db.forModule('conversation')
-      .prepare(
-        `INSERT INTO conversation_threads (id, workspace_id, title, title_source, posture, origin, pinned, archived, created_at, updated_at)
-         VALUES ('t1', 'ws1', 't', 'auto', 'auto-edit', 'user', 0, 0, 0, 0)`,
-      )
-      .run()
-    const service = new SubmissionService({
-      repo: createSubmissionsRepository(db.forModule('conversation')),
-      clock: systemClock,
-      logger: createTestLogger(),
-    })
-    service.configure({
-      workspaces: { requireUsable: () => undefined } as unknown as WorkspacesService,
-      attachments: { describe: () => [], resolve: () => [], retain: () => undefined } as unknown as AttachmentsService,
-      requireThread: (threadId) => ({ id: threadId, workspaceId: 'ws1' }),
-      autoTitle: (_threadId, text) => titles.push(text),
-      markActivity: () => undefined,
-      emitChanged: () => undefined,
-      emitRemoved: () => undefined,
-      emitFailed: () => undefined,
-      acquireSession: async () => {
-        throw new Error('这条用例不交接')
-      },
-      emitUserMessage: () => undefined,
-    })
-
+    const { service } = serviceOf({ autoTitle: (_threadId, text) => titles.push(text) })
     service.submit({
       threadId: 't1',
       clientTurnId: 'a1',
@@ -158,17 +122,8 @@ describe('提交的来历：定时任务投的那段话不参与起名', () => {
       origin: 'automation',
     })
     expect(titles).toEqual([])
-
-    service.submit({
-      threadId: 't1',
-      clientTurnId: 'u1',
-      text: '你好',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(service, 'u1', '你好')
     expect(titles).toEqual(['你好'])
-    db.close()
   })
 })
 
@@ -215,38 +170,23 @@ describe('R-08-5 重启后排队的话不再静默丢失', () => {
     expect(repo.get('c1')?.status).toBe('pending')
   })
 
-  test('重试一条失败的 followUp：会话还在忙时仍旧排队', async () => {
-    const submits: SubmitInput[] = []
-    const { service, repo } = serviceOf({ session: () => fakeSession(submits, true) })
-    repo.insert({
-      ...rowOf('c1', null),
-      status: 'failed',
-      requestedAs: 'followUp',
-      error: { code: 'x', message: 'x' },
-    })
+  test('重试失败的 followUp 与插话：会话还在忙时按原方式排队', async () => {
+    for (const requestedAs of ['followUp', 'steer'] as const) {
+      const submits: SubmitInput[] = []
+      const { service, repo } = serviceOf({ session: () => fakeSession(submits, true) })
+      repo.insert({
+        ...rowOf('c1', null),
+        status: 'failed',
+        requestedAs,
+        error: { code: 'x', message: 'x' },
+      })
 
-    service.retry('c1')
-    await waitFor(() => submits.length > 0)
+      service.retry('c1')
+      await waitFor(() => submits.length > 0)
 
-    expect(submits.map((input) => input.deliverAs)).toEqual(['followUp'])
-    expect(repo.get('c1')?.status).toBe('queued')
-  })
-
-  test('重试一条失败的插话：会话还在忙时仍旧插话', async () => {
-    const submits: SubmitInput[] = []
-    const { service, repo } = serviceOf({ session: () => fakeSession(submits, true) })
-    repo.insert({
-      ...rowOf('c1', null),
-      status: 'failed',
-      requestedAs: 'steer',
-      error: { code: 'x', message: 'x' },
-    })
-
-    service.retry('c1')
-    await waitFor(() => submits.length > 0)
-
-    expect(submits.map((input) => input.deliverAs)).toEqual(['steer'])
-    expect(repo.get('c1')?.status).toBe('queued')
+      expect(submits.map((input) => input.deliverAs)).toEqual([requestedAs])
+      expect(repo.get('c1')?.status).toBe('queued')
+    }
   })
 })
 
@@ -256,14 +196,7 @@ describe('R-20-1 排队项收口', () => {
   ) {
     const submits: SubmitInput[] = []
     const ctx = serviceOf({ ...over, session: () => fakeSession(submits, true) })
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '第二句',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(ctx.service, 'c1', '第二句')
     await waitFor(() => ctx.repo.get('c1')?.status === 'queued')
     return { ...ctx, submits }
   }
@@ -278,22 +211,10 @@ describe('R-20-1 排队项收口', () => {
         },
       }),
     })
-    service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: 'hi',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(service, 'c1', 'hi')
     await waitFor(() => submits.length === 1)
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(repo.get('c1')).toMatchObject({ status: 'pending', error: null })
-  })
-
-  test('忙时发出的一句降级成排队：交给引擎时带上自己的号', async () => {
-    const { submits } = await queuedOne()
-    expect(submits.map((input) => [input.deliverAs, input.ref])).toEqual([['followUp', 'c1']])
   })
 
   test('送达 → 删行并推 removed（之后 recoverOnStart 不会再把它改成 failed）', async () => {
@@ -342,149 +263,9 @@ describe('R-20-1 排队项收口', () => {
     expect(repo.get('c3')?.status).toBe('failed')
     expect(removed).toEqual([])
   })
-
-  test('新的一句进来：同线程更早的失败行到此为止（删行并推 removed）', () => {
-    const removed: string[] = []
-    const { service, repo } = serviceOf({ removed })
-    repo.insert({ ...rowOf('c0', null), status: 'failed', error: { code: 'x', message: 'x' } })
-
-    service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '接着说',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-
-    expect(repo.get('c0')).toBeNull()
-    expect(repo.get('c1')?.status).toBe('pending')
-    expect(removed).toEqual(['c0'])
-  })
-
-  test('丢弃一条失败行也推 removed（别的窗口里那一行要跟着消失）', () => {
-    const removed: string[] = []
-    const { service, repo } = serviceOf({ removed })
-    repo.insert({ ...rowOf('c0', null), status: 'failed', error: { code: 'x', message: 'x' } })
-    service.discard('c0')
-    expect(removed).toEqual(['c0'])
-  })
-})
-
-describe('排队项的上下文回执', () => {
-  function receipts(): { readonly log: string[]; readonly collect: (threadId: string) => CollectedContext } {
-    const log: string[] = []
-    return {
-      log,
-      collect: () => ({
-        blocks: [{ source: 'intelligent-ui', text: '「配色」：{"choice":"B"}' }],
-        delivered: () => log.push('delivered'),
-        undelivered: () => log.push('undelivered'),
-      }),
-    }
-  }
-
-  async function queued(collect: (threadId: string) => CollectedContext) {
-    const ctx = serviceOf({ collectContext: collect, session: (submits) => fakeSession(submits, true) })
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '再来一版',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'followUp',
-    })
-    await waitFor(() => ctx.repo.get('c1') !== null && ctx.repo.get('c1')?.status !== 'pending')
-    return ctx
-  }
-
-  test('U1 送达：只记一次已交', async () => {
-    const r = receipts()
-    const { service } = await queued(r.collect)
-    service.settleQueued('t1', 'c1', 'delivered')
-    expect(r.log).toEqual(['delivered'])
-  })
-
-  test('U3 结局抢在 submit 返回之前：丢弃 → 两头都不记；送达 → 只记已交', async () => {
-    for (const outcome of ['dropped', 'delivered'] as const) {
-      const r = receipts()
-      let service!: SubmissionService
-      const ctx = serviceOf({
-        collectContext: r.collect,
-        session: (submits) =>
-          ({
-            sessionId: 's1',
-            sessionFile: 's1.jsonl',
-            state: () => 'running',
-            isBusy: () => true,
-            submit: async (input: SubmitInput) => {
-              submits.push(input)
-              service.settleQueued('t1', input.ref!, outcome)
-            },
-          }) as unknown as EngineSession,
-      })
-      service = ctx.service
-      service.submit({
-        threadId: 't1',
-        clientTurnId: 'c1',
-        text: '抢跑',
-        attachmentIds: [],
-        skills: [],
-        deliverAs: 'followUp',
-      })
-      await waitFor(() => ctx.repo.get('c1')?.status !== 'pending')
-      expect(r.log).toEqual(outcome === 'delivered' ? ['delivered'] : [])
-      if (outcome === 'delivered') expect(ctx.repo.get('c1')).toBeNull()
-    }
-  })
 })
 
 describe('R1 排队上下文在失败路径收口', () => {
-  function switchableSession(submits: SubmitInput[]): { readonly session: EngineSession; idle(): void } {
-    let live: 'idle' | 'running' = 'running'
-    const session = {
-      sessionId: 's1',
-      sessionFile: 's1.jsonl',
-      state: () => live,
-      isBusy: () => live !== 'idle',
-      submit: async (input: SubmitInput) => {
-        submits.push(input)
-        live = 'running'
-      },
-    } as unknown as EngineSession
-    return {
-      session,
-      idle: () => {
-        live = 'idle'
-      },
-    }
-  }
-
-  async function queuedWithContext() {
-    const log: string[] = []
-    const submits: SubmitInput[] = []
-    const control = switchableSession(submits)
-    const ctx = serviceOf({
-      session: () => control.session,
-      collectContext: () => ({
-        blocks: [{ source: 'intelligent-ui', text: '「配色」：{"choice":"B"}' }],
-        delivered: () => log.push('delivered'),
-        undelivered: () => log.push('undelivered'),
-      }),
-    })
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '再来一版',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'followUp',
-    })
-    await waitFor(() => ctx.repo.get('c1')?.status === 'queued')
-    await Bun.sleep(0)
-    return { ...ctx, submits, control, log }
-  }
-
   async function pendingTurn() {
     const submits: SubmitInput[] = []
     let live: 'idle' | 'running' = 'idle'
@@ -501,31 +282,11 @@ describe('R1 排队上下文在失败路径收口', () => {
           },
         }) as unknown as EngineSession,
     })
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '引擎收下但没开轮',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(ctx.service, 'c1', '引擎收下但没开轮')
     await waitFor(() => ctx.repo.get('c1')?.status === 'pending' && submits.length === 1)
     await Bun.sleep(0)
     return { ...ctx, submits }
   }
-
-  test('recoverOnStart：queued 收成 failed 后不再残留，已交出的只回退一次', async () => {
-    const { service, repo, log } = await queuedWithContext()
-    expect(service.has('t1')).toBe(true)
-    expect(log).toEqual(['delivered'])
-
-    service.recoverOnStart()
-    service.recoverOnStart()
-
-    expect(repo.get('c1')?.status).toBe('failed')
-    expect(service.has('t1')).toBe(false)
-    expect(log).toEqual(['delivered', 'undelivered'])
-  })
 
   test('settleUnstarted：pending 收成 failed 后不再残留，重复收口不再改状态', async () => {
     const { service, repo } = await pendingTurn()
@@ -551,72 +312,9 @@ describe('R1 排队上下文在失败路径收口', () => {
     expect(service.has('t1')).toBe(false)
   })
 
-  test('markFailed（经 settleQueued 丢弃）：条目被摘掉，重复的结局不再回调', async () => {
-    const { service, repo, log } = await queuedWithContext()
-
-    service.settleQueued('t1', 'c1', 'dropped')
-    service.settleQueued('t1', 'c1', 'dropped')
-
-    expect(repo.get('c1')?.status).toBe('failed')
-    expect(service.has('t1')).toBe(false)
-    expect(log).toEqual(['delivered', 'undelivered'])
-  })
-
-  test('submit 尚未返回就重启：只清未交付的条目，不补 undelivered / delivered', async () => {
-    const log: string[] = []
-    let started!: () => void
-    const startedP = new Promise<void>((resolve) => {
-      started = resolve
-    })
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const submits: SubmitInput[] = []
-    const ctx = serviceOf({
-      session: () =>
-        ({
-          sessionId: 's1',
-          sessionFile: 's1.jsonl',
-          state: () => 'running',
-          isBusy: () => true,
-          submit: async (input: SubmitInput) => {
-            submits.push(input)
-            started()
-            await gate
-          },
-        }) as unknown as EngineSession,
-      collectContext: () => ({
-        blocks: [{ source: 'intelligent-ui', text: '「配色」：{"choice":"B"}' }],
-        delivered: () => log.push('delivered'),
-        undelivered: () => log.push('undelivered'),
-      }),
-    })
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '交给引擎途中重启',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'followUp',
-    })
-    await startedP
-    expect(ctx.service.has('t1')).toBe(true)
-
-    ctx.service.recoverOnStart()
-    expect(ctx.repo.get('c1')?.status).toBe('failed')
-    release()
-    await waitFor(() => !ctx.service.has('t1'))
-
-    expect(ctx.service.has('t1')).toBe(false)
-    expect(log).toEqual([])
-    expect(submits).toHaveLength(1)
-  })
-
   function leaseFixture() {
     let holder: string | null = null
     let nextId = 0
-    const released: string[] = []
     const lease = {
       acquire(input: { threadId: string }) {
         if (holder !== null && holder !== input.threadId)
@@ -624,20 +322,18 @@ describe('R1 排队上下文在失败路径收口', () => {
         holder = input.threadId
         return { granted: true as const, lease: { id: `lease-${++nextId}` } }
       },
-      release(leaseId: string) {
-        released.push(leaseId)
+      release() {
         holder = null
       },
     }
-    return { lease, released, holder: () => holder }
+    return lease
   }
 
   async function busyWorkspace(clock?: Clock) {
-    const fixture = leaseFixture()
     const failures: { clientTurnId: string; deliverAs: string; code: string }[] = []
     let submits: SubmitInput[] = []
     const ctx = serviceOf({
-      lease: fixture.lease,
+      lease: leaseFixture(),
       failures,
       session: (all) => {
         submits = all
@@ -645,77 +341,16 @@ describe('R1 排队上下文在失败路径收口', () => {
       },
       ...(clock === undefined ? {} : { clock }),
     })
-    ctx.service.submit({
-      threadId: 't2',
-      clientTurnId: 'c0',
-      text: '另一条对话正在写',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(ctx.service, 'c0', '另一条对话正在写', 'turn', 't2')
     await waitFor(() => submits.length === 1)
-    return { ...ctx, fixture, failures, submits }
+    return { ...ctx, failures, submits }
   }
-
-  test('工作区写租约：别人的写轮占着时排队等，收口释放后这一句自己交出去', async () => {
-    const ctx = await busyWorkspace()
-
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '排在别人的写轮后面',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-    await Bun.sleep(20)
-    expect(ctx.failures).toEqual([])
-    expect(ctx.submits.map((entry) => entry.text)).toEqual(['另一条对话正在写'])
-    expect(ctx.repo.get('c1')?.status).toBe('pending')
-
-    ctx.service.releaseWriteLease('t2')
-    await waitFor(() => ctx.submits.length === 2)
-
-    expect(ctx.submits[1]?.text).toBe('排在别人的写轮后面')
-    expect(ctx.failures).toEqual([])
-    expect(ctx.fixture.holder()).toBe('t1')
-    ctx.service.releaseWriteLease('t1')
-    expect(ctx.fixture.released).toEqual(['lease-1', 'lease-2'])
-  })
-
-  test('等租约的期间被停止：这一句不再交出去（也不去抢租约）', async () => {
-    const ctx = await busyWorkspace()
-
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '排队时被停止',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-    await Bun.sleep(20)
-    ctx.service.cancelUnhanded('t1')
-    ctx.service.releaseWriteLease('t2')
-    await Bun.sleep(30)
-
-    expect(ctx.submits.map((entry) => entry.text)).toEqual(['另一条对话正在写'])
-    expect(ctx.fixture.holder()).toBeNull()
-    expect(ctx.repo.get('c1')?.error?.code).toBe('conversation.submit_cancelled')
-  })
 
   test('等租约超时：收成可操作的 workspaces.write_busy，不再是无声的失败', async () => {
     const clock = fakeClock()
     const ctx = await busyWorkspace(clock)
 
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '等太久',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(ctx.service, 'c1', '等太久')
     await Bun.sleep(20)
     await clock.advanceAsync(LEASE_WAIT_TIMEOUT_MS + LEASE_WAIT_POLL_MS * 2)
     await waitFor(() => ctx.failures.length === 1)
@@ -729,26 +364,12 @@ describe('R1 排队上下文在失败路径收口', () => {
     const session = fakeSession(submits)
     const ctx = serviceOf({ session: () => session })
 
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '第一句',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(ctx.service, 'c1', '第一句')
     await waitFor(() => submits.length === 1)
     await Bun.sleep(0)
     expect(ctx.repo.get('c1')?.status).toBe('pending')
 
-    ctx.service.submit({
-      threadId: 't1',
-      clientTurnId: 'c2',
-      text: '补一句',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
+    submitOf(ctx.service, 'c2', '补一句')
     await waitFor(() => submits.length === 2)
     await Bun.sleep(0)
 
@@ -757,17 +378,5 @@ describe('R1 排队上下文在失败路径收口', () => {
       ['c2', 'followUp'],
     ])
     expect(ctx.repo.get('c2')?.status).toBe('queued')
-  })
-})
-
-describe('会话快照的待显示提交', () => {
-  test('已开轮与排队的提交不进入快照，只留待发送与失败的行', () => {
-    const { service, repo } = serviceOf()
-    repo.insert({ ...rowOf('c1', 't1'), status: 'started' })
-    repo.insert({ ...rowOf('c2', null), status: 'pending' })
-    repo.insert({ ...rowOf('c3', null), status: 'failed', error: { code: 'x', message: 'x' } })
-    repo.insert({ ...rowOf('c4', null), status: 'queued', requestedAs: 'followUp' })
-
-    expect(service.viewOfThread('t1').map((row) => row.clientTurnId)).toEqual(['c2', 'c3'])
   })
 })

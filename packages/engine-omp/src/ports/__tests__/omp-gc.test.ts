@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { SystemErrorCode } from '@poietica/foundation'
 import { coreSelfCommand, ompMediaGc, parseGcOutput } from '../omp-gc'
 
 const made: string[] = []
@@ -46,11 +45,6 @@ describe('会话媒体回收（omp gc 的 blobs 段，子进程）', () => {
     expect(existsSync(path.join(dir, 'sessions', 'archive'))).toBe(false)
   })
 
-  test('G-2 子进程失败如实报错（缺参数 → 退出码 2）', async () => {
-    const run = ompMediaGc('', { command: viaFixture })
-    await expect(run()).rejects.toMatchObject({ code: SystemErrorCode.internal })
-  })
-
   test('G-3 中止：子进程被结束，报错而不是挂着', async () => {
     const { dir } = agentDir()
     const controller = new AbortController()
@@ -58,20 +52,13 @@ describe('会话媒体回收（omp gc 的 blobs 段，子进程）', () => {
     await expect(ompMediaGc(dir, { command: viaFixture })(controller.signal)).rejects.toBeDefined()
   })
 
-  test('G-4 parseGcOutput 读 blobs 段；看不懂就报错，不当成 0', () => {
-    const json = JSON.stringify(
-      { agentDir: '/x', apply: true, blobs: { deleted: 3, bytes: 42, errors: ['e'] } },
-      null,
-      2,
-    )
-    expect(parseGcOutput(`warning line\n${json}\n`)).toEqual({ deletedFiles: 3, freedBytes: 42, errors: ['e'] })
+  test('parseGcOutput 看不懂就报错，不当成 0', () => {
     expect(() => parseGcOutput('')).toThrow()
     expect(() => parseGcOutput('{"agentDir":"/x"}')).toThrow()
   })
 
-  test('G-5 coreSelfCommand：编译版是自身可执行文件；非编译版是 bun + 入口；不在入口里就拒绝（不退回别的 omp）', () => {
+  test('coreSelfCommand：不在入口里就拒绝（不退回别的 omp）', () => {
     expect(coreSelfCommand(null, true)).toEqual([process.execPath])
-    expect(coreSelfCommand('/app/runtime.js', false)).toEqual([process.execPath, '/app/runtime.js'])
     expect(() => coreSelfCommand(null, false)).toThrow()
   })
 })

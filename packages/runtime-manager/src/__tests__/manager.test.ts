@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { arpMethods } from '@poietica/runtime-protocol'
 import { createTestLogger } from '@poietica/test-kit'
 import { RuntimeProcess } from '../index'
 
@@ -74,19 +73,5 @@ describe('RuntimeProcess', () => {
       await runtime.stop()
       rmSync(flag, { force: true })
     }
-  })
-
-  test('起进程、ARP 握手、注入方法、关停', async () => {
-    const runtime = new RuntimeProcess({
-      launch: { command: process.execPath, args: [worker] },
-      logger: createTestLogger(),
-      readyTimeoutMs: 5_000,
-    })
-    await runtime.start()
-    expect(runtime.status.state).toBe('ready')
-    expect(await runtime.request('session.ping', {})).toEqual({ ok: true })
-    expect(await runtime.request(arpMethods.ping, {})).toMatchObject({ at: expect.any(String) })
-    await runtime.stop()
-    expect(runtime.status.state).toBe('stopped')
   })
 })

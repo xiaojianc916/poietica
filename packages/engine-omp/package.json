@@ -27,7 +27,6 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "@poietica/test-kit": "workspace:*",
-    "@poietica/runtime-manager": "workspace:*"
+    "@poietica/test-kit": "workspace:*"
   }
 }

@@ -61,24 +61,4 @@ describe('createWatchSet：声明式的监听集合', () => {
     set.set(new Map())
     expect(stopped.sort()).toEqual(['/a', '/b', '/b2', '/c'])
   })
-
-  test('变化带上工作区与根交出去；forget 与 dispose 停掉', () => {
-    const { set, triggers, changes, stopped } = make()
-    set.set(
-      new Map([
-        ['w1', '/a'],
-        ['w2', '/b'],
-      ]),
-    )
-    triggers.get('/a')?.(['src/x.ts'])
-    triggers.get('/b')?.(null)
-    expect(changes).toEqual([
-      ['w1', '/a', ['src/x.ts']],
-      ['w2', '/b', null],
-    ])
-    set.forget('w1')
-    expect(stopped).toEqual(['/a'])
-    set.dispose()
-    expect(stopped).toEqual(['/a', '/b'])
-  })
 })

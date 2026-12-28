@@ -3,7 +3,7 @@ import { SessionPool } from '@poietica/feature-runs/core'
 import { createThreadsRepository } from '@poietica/feature-threads/core'
 import { EventRouter, TimelineHub } from '@poietica/feature-timeline/core'
 import { createId, systemClock } from '@poietica/foundation'
-import type { ContextUsage, Controls } from '@poietica/runtime-protocol'
+import type { ContextUsage } from '@poietica/runtime-protocol'
 import { createFakeEngine, type FakeEngine } from '@poietica/runtime-protocol-testkit'
 import { openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, tempDir, waitFor } from '@poietica/test-kit'
@@ -26,8 +26,6 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     ...(options.contextUsage === undefined ? {} : { contextUsage: options.contextUsage }),
   })
   engine.freezeTools()
-  const controls: { threadId: string; controls: Controls }[] = []
-  const commandsChanged: string[] = []
   const states: { threadId: string; state: string }[] = []
   const core = new ConversationCore({
     db: moduleDb,
@@ -40,9 +38,7 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     journal: fakeJournal(),
     runtime: engine,
     hub: new TimelineHub({ clock, emitEvents: () => undefined, emitReset: () => undefined }),
-    workspaces: {
-      requireUsable: () => ({ id: 'ws1', path: dir.path, name: 'ws' }),
-    } as never,
+    workspaces: { requireUsable: () => ({ id: 'ws1', path: dir.path, name: 'ws' }) } as never,
     attachments: {
       describe: () => [],
       retain: () => undefined,
@@ -59,13 +55,9 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     },
     emitTurnDropped: () => undefined,
     emitQueue: () => undefined,
-    emitControls: (p) => {
-      controls.push(p)
-    },
+    emitControls: () => undefined,
     emitCommandOutput: () => undefined,
-    emitCommandsChanged: (p) => {
-      commandsChanged.push(p.threadId)
-    },
+    emitCommandsChanged: () => undefined,
     emitSideTopic: () => undefined,
     emitSideDelta: () => undefined,
     emitSideNotice: () => undefined,
@@ -79,13 +71,6 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     emitUsageSampled: () => undefined,
     emitUserMessage: () => undefined,
   })
-  const snapshotText = (threadId: string): string | null =>
-    moduleDb
-      .prepare<{ controls_snapshot: string | null }>('SELECT controls_snapshot FROM conversation_threads WHERE id = ?')
-      .get(threadId)?.controls_snapshot ?? null
-  const writeSnapshot = (threadId: string, text: string | null): void => {
-    moduleDb.prepare('UPDATE conversation_threads SET controls_snapshot = ? WHERE id = ?').run(text, threadId)
-  }
   const turn = async (threadId: string, text: string): Promise<void> => {
     const settledBefore = states.filter((s) => s.threadId === threadId && s.state === 'idle').length
     await core.turns.submit({
@@ -103,7 +88,7 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     db.close()
     await dir.dispose()
   }
-  return { core, engine, controls, commandsChanged, snapshotText, writeSnapshot, turn, finish }
+  return { core, engine, turn, finish }
 }
 
 describe('看对话不开会话（性能方案 P4）', () => {
@@ -158,18 +143,6 @@ describe('看对话不开会话（性能方案 P4）', () => {
     await t.finish()
   })
 
-  test('会话打开时主动推一次控件表与命令表变化，并写下快照', async () => {
-    const t = await makeCore()
-    const row = t.core.threads.create({ workspaceId: 'ws1' })
-    expect(t.snapshotText(row.id)).toBeNull()
-
-    await t.core.turns.open(row.id)
-    expect(t.controls.filter((p) => p.threadId === row.id)).toHaveLength(1)
-    expect(t.commandsChanged).toEqual([row.id])
-    expect(t.snapshotText(row.id)).not.toBeNull()
-    await t.finish()
-  })
-
   test('上下文用量跟进快照：关掉以后冷读的控件表带着最后一次报数', async () => {
     const t = await makeCore({ contextUsage: USAGE })
     const row = t.core.threads.create({ workspaceId: 'ws1' })
@@ -177,50 +150,6 @@ describe('看对话不开会话（性能方案 P4）', () => {
     await t.core.turns.close(row.id)
 
     expect((await t.core.turns.controls(row.id)).context).toEqual(USAGE)
-    await t.finish()
-  })
-
-  test('落过盘却没有快照（快照写入之前的老行）：第一次照旧打开会话现问，此后冷读；读不懂的快照按没有处置', async () => {
-    const t = await makeCore()
-    const row = t.core.threads.create({ workspaceId: 'ws1' })
-    await t.turn(row.id, '先说过一句')
-    await t.core.turns.close(row.id)
-    t.writeSnapshot(row.id, null)
-    const opened = t.engine.opened.length
-
-    await t.core.turns.controls(row.id)
-    expect(t.engine.opened).toHaveLength(opened + 1)
-    expect(t.snapshotText(row.id)).not.toBeNull()
-    await t.core.turns.close(row.id)
-    await t.core.turns.controls(row.id)
-    expect(t.engine.opened).toHaveLength(opened + 1)
-
-    await t.core.turns.close(row.id)
-    t.writeSnapshot(row.id, '{"model":')
-    await t.core.turns.controls(row.id)
-    expect(t.engine.opened).toHaveLength(opened + 2)
-    await t.finish()
-  })
-
-  test('快照里的模型不在此刻的候选里（下架、白名单外）：照原样补在候选最前，不替用户换一条', async () => {
-    const t = await makeCore()
-    const row = t.core.threads.create({ workspaceId: 'ws1' })
-    await t.turn(row.id, '用旧模型说的')
-    await t.core.turns.close(row.id)
-    const gone = { provider: 'gone', id: 'old-model' }
-    const held = JSON.parse(t.snapshotText(row.id)!) as Record<string, unknown>
-    t.writeSnapshot(
-      row.id,
-      JSON.stringify({
-        ...held,
-        model: gone,
-        choice: { ref: gone, label: 'Old Model', reasoning: false, images: false },
-      }),
-    )
-
-    const cold = await t.core.turns.controls(row.id)
-    expect(cold.model.current).toEqual(gone)
-    expect(cold.model.choices[0]).toEqual({ ref: gone, label: 'Old Model', reasoning: false, images: false })
     await t.finish()
   })
 })

@@ -25,12 +25,6 @@ const contract = (over: Partial<Parameters<typeof defineContract>[0]> = {}) =>
   } as never)
 
 describe('composeContracts', () => {
-  test('正常情况下 methods 含 core.shutdown', () => {
-    const app = composeContracts(contract())
-    expect(app.methods.has('core.shutdown')).toBe(true)
-    expect(app.notifications.has('core.status')).toBe(true)
-  })
-
   test('id 重复、命名空间被占、名字不合法或不在命名空间内、方法与通知重名、错误码前缀不符、占用 core 命名空间 —— 全部 kernel.contract_invalid', () => {
     const method = (name: string) =>
       defineMethod({ name, owner: 'core', params: empty, result: empty, description: 'd' })

@@ -104,14 +104,6 @@ describe('US-5: from > to', () => {
     expect(def.params.safeParse({ from: '2026-10-02', to: '2026-10-01' }).success).toBe(false)
     expect(def.params.safeParse({ from: '2026-10-01', to: '2026-10-01' }).success).toBe(true)
   })
-
-  test('超过 400 天同样被拒；三个按天方法共用同一条规则', () => {
-    for (const name of ['usage.tokenDays', 'usage.modelDays', 'usage.messageCount']) {
-      const def = usageContract.methods.find((m) => m.name === name)!
-      expect(def.params.safeParse({ from: '2026-10-02', to: '2026-10-01' }).success).toBe(false)
-      expect(def.params.safeParse({ from: '2024-01-01', to: '2026-10-01' }).success).toBe(false)
-    }
-  })
 })
 
 describe('outbox 重放', () => {

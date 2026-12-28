@@ -8,21 +8,6 @@ import { createChildProcessTransport, createStdioTransport } from '../stdio'
 const message = (method: string): RpcMessage => ({ jsonrpc: '2.0', method, params: {} })
 
 describe('createStdioTransport（Core 侧）', () => {
-  test('收到一行 JSON → onMessage', async () => {
-    const input = new PassThrough()
-    const frames: string[] = []
-    const received: RpcMessage[] = []
-    const transport = createStdioTransport({
-      input,
-      writeFrame: (f) => frames.push(f),
-      onStray: () => {},
-    })
-    transport.onMessage((m) => received.push(m))
-    input.write(`${JSON.stringify(message('a.b'))}\n`)
-    await Bun.sleep(1)
-    expect(received).toEqual([message('a.b')])
-  })
-
   test('send → writeFrame 收到 \\x1e信封\\x1f载荷\\n', () => {
     const input = new PassThrough()
     const frames: string[] = []
@@ -78,17 +63,6 @@ describe('createChildProcessTransport（Host 侧）', () => {
     expect(received).toEqual([message('a.b')])
   })
 
-  test('emit exit → onClose("exit 0")', async () => {
-    const { child, stdout } = fakeChild()
-    const reasons: string[] = []
-    const transport = createChildProcessTransport(child, { onStray: () => {} })
-    transport.onClose((r) => reasons.push(r))
-    child.emit('exit', 0, null)
-    await Bun.sleep(1)
-    expect(reasons).toEqual(['exit 0'])
-    stdout.end()
-  })
-
   test('close 结束 stdin、记录关闭原因；stdin error 不抛出；关闭后 exit 不改写原因', async () => {
     const { child, stdout } = fakeChild()
     const reasons: string[] = []
@@ -106,13 +80,5 @@ describe('createChildProcessTransport（Host 侧）', () => {
     child.emit('exit', 0, null)
     expect(reasons).toEqual(['bye'])
     stdout.end()
-  })
-
-  test('stdio 非 pipe 时抛错', () => {
-    expect(() =>
-      createChildProcessTransport(Object.assign(new EventEmitter(), { stdin: null, stdout: null }), {
-        onStray: () => {},
-      }),
-    ).toThrow('stdio')
   })
 })

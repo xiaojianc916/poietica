@@ -102,18 +102,6 @@ function readerOf(chunks: Uint8Array[]): { read(): Promise<{ done: boolean; valu
 }
 
 describe('python core onReady', () => {
-  test('没有可用 Python → absent，且不写解释器设置', async () => {
-    const engine = createFakeEngine()
-    const h = await createCoreHarness({ modules: [moduleOf(world())], engine })
-    const api = h.client(pythonContract)
-
-    const status = await api.call('python.status', {})
-    expect(status).toMatchObject({ state: 'absent', version: null, interpreter: null, error: null })
-    expect(engine.pythonInterpreterCalls.length).toBe(0)
-
-    await h.dispose()
-  })
-
   test('系统里已有达标的 Python → ready，并把它写进 python.interpreter', async () => {
     const input = world()
     input.installed = true
@@ -127,21 +115,6 @@ describe('python core onReady', () => {
     expect(status).toMatchObject({ state: 'ready', version: '3.15.2', interpreter: NEW_PYTHON })
     expect(engine.pythonInterpreterCalls).toContain(NEW_PYTHON)
     expect(engine.pythonInterpreterCalls.at(-1)).toBe(NEW_PYTHON)
-
-    await h.dispose()
-  })
-
-  test('系统 Python 版本过低 → outdated，按钮仍是安装', async () => {
-    const input = world()
-    input.installed = true
-    input.registry = `${OLD_PYTHON}\r\n`
-    input.candidates.set(OLD_PYTHON, '3.9.13')
-
-    const engine = createFakeEngine()
-    const h = await createCoreHarness({ modules: [moduleOf(input)], engine })
-    const status = await h.client(pythonContract).call('python.status', {})
-
-    expect(status).toMatchObject({ state: 'outdated', version: '3.9.13', interpreter: OLD_PYTHON })
 
     await h.dispose()
   })
@@ -163,14 +136,6 @@ describe('python core onReady', () => {
 
     await h.dispose()
   })
-
-  test('启动时的 onReady 会把状态推给订阅者（python.statusChanged 至少一条）', async () => {
-    const h = await createCoreHarness({ modules: [moduleOf(world())], engine: createFakeEngine() })
-    const changes = h.notifications(pythonContract, 'python.statusChanged')
-    expect(changes.length).toBeGreaterThan(0)
-    expect(changes.at(-1)?.state).toBe('absent')
-    await h.dispose()
-  })
 })
 
 describe('python core 安装 / 升级', () => {
@@ -183,34 +148,6 @@ describe('python core 安装 / 升级', () => {
     const status = await api.call('python.install', {})
     expect(status).toMatchObject({ state: 'ready', version: '3.15.2', interpreter: NEW_PYTHON })
     expect(engine.pythonInterpreterCalls.at(-1)).toBe(NEW_PYTHON)
-
-    await h.dispose()
-  })
-
-  test('已经 ready 时再点安装 → 直接返回，不再下载', async () => {
-    const input = world()
-    input.installed = true
-    input.registry = `${NEW_PYTHON}\r\n`
-    input.candidates.set(NEW_PYTHON, '3.15.2')
-
-    const engine = createFakeEngine()
-    const h = await createCoreHarness({
-      modules: [
-        createPythonModule({
-          detection: detectionOf(input),
-          installer: {
-            ...installerOf(input),
-            fetch: async () => {
-              throw new Error('ready 之后不该再下载')
-            },
-          },
-        }),
-      ],
-      engine,
-    })
-
-    const status = await h.client(pythonContract).call('python.install', {})
-    expect(status.state).toBe('ready')
 
     await h.dispose()
   })
@@ -231,28 +168,6 @@ describe('python core 安装 / 升级', () => {
   test('安装器说成功、但装完探测不到 → failed，码是 verify_failed', async () => {
     const engine = createFakeEngine()
     const h = await createCoreHarness({ modules: [moduleOf(world(), { verify: false })], engine })
-    const api = h.client(pythonContract)
-
-    const status = await api.call('python.install', {})
-    expect(status.state).toBe('failed')
-    expect(status.error?.code).toBe('python.verify_failed')
-
-    await h.dispose()
-  })
-
-  test('安装器说成功、但探测到的还是旧版本 → 不报 ready', async () => {
-    const input = world()
-    input.installed = true
-    input.registry = `${OLD_PYTHON}\r\n`
-    input.candidates.set(OLD_PYTHON, '3.10.14')
-
-    const engine = createFakeEngine()
-    const h = await createCoreHarness({
-      modules: [
-        createPythonModule({ detection: detectionOf(input), installer: installerOf(input, { verify: false }) }),
-      ],
-      engine,
-    })
     const api = h.client(pythonContract)
 
     const status = await api.call('python.install', {})

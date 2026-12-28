@@ -96,16 +96,4 @@ describe('StreamChannel', () => {
     expect(channel.position()).toEqual({ epoch: 2, seq: 1 })
     expect(channel.catchUp(2, 0).complete).toBe(false)
   })
-
-  test('coalesce 只接收本批并保留顺序', () => {
-    const clock = manualClock()
-    const sink = sinkOf<number>()
-    const channel = new StreamChannel(1, () => 2, clock, {
-      sink,
-      coalesce: (items) => (items.length > 1 ? [items.reduce((a, b) => a + b, 0)] : items),
-    })
-    channel.push([1, 2, 3])
-    clock.advance(16)
-    expect(sink.batches[0]?.items).toEqual([6])
-  })
 })

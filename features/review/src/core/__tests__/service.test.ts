@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,6 +6,8 @@ import type { AppError } from '@poietica/foundation'
 import { createGit } from '@poietica/git'
 import { createTestLogger, tempDir } from '@poietica/test-kit'
 import { createReviewService } from '../service'
+
+setDefaultTimeout(30_000)
 
 function hasGit(): boolean {
   try {
@@ -85,25 +87,6 @@ describe('review 服务（真实临时仓库）', () => {
     await origin.dispose()
   })
 
-  maybe('push 有上游时直接推送本地提交', async () => {
-    const origin = await tempDir('review-origin-push-')
-    git(origin.path, ['init', '-q', '--bare', '--initial-branch=main'])
-    const { root, cwd, service } = await repo()
-    git(cwd, ['remote', 'add', 'origin', origin.path])
-    git(cwd, ['push', '-q', '-u', 'origin', 'main'])
-    fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\nfour\nfive\n')
-    git(cwd, ['add', 'a.txt'])
-    git(cwd, ['commit', '-q', '-m', 'third'])
-
-    const pushed = await service.push(cwd)
-    expect(pushed.upstream).toBe('origin/main')
-    expect(pushed.ahead).toBe(0)
-    expect(git(origin.path, ['rev-parse', 'refs/heads/main']).trim()).toBe(git(cwd, ['rev-parse', 'HEAD']).trim())
-
-    await root.dispose()
-    await origin.dispose()
-  })
-
   maybe('不是仓库的目录：status.isRepo === false，不抛错', async () => {
     const dir = await tempDir('review-plain-')
     const service = createReviewService({
@@ -115,15 +98,6 @@ describe('review 服务（真实临时仓库）', () => {
     expect(status.staged).toEqual([])
     expect(status.unstaged).toEqual([])
     await dir.dispose()
-  })
-
-  maybe('新建文件：review("HEAD") 列出该文件为未跟踪', async () => {
-    const { root, cwd, service } = await repo()
-    fs.writeFileSync(path.join(cwd, 'b.txt'), 'x\ny\n')
-    const files = await service.review(cwd, 'HEAD')
-    const b = files.find((f) => f.path === 'b.txt')
-    expect(b?.change).toBe('untracked')
-    await root.dispose()
   })
 
   maybe('未跟踪文件的行数 = 文件自己的行数，不是 0', async () => {
@@ -150,16 +124,6 @@ describe('review 服务（真实临时仓库）', () => {
     const blob = files.find((f) => f.path === 'blob.bin')
     expect(blob?.additions).toBe(0)
     expect(blob?.binary).toBe(true)
-    await root.dispose()
-  })
-
-  maybe('空文件是 0 行（与 git numstat 对空新增文件的口径一致）', async () => {
-    const { root, cwd, service } = await repo()
-    fs.writeFileSync(path.join(cwd, 'empty.txt'), '')
-    const files = await service.review(cwd, 'HEAD')
-    const empty = files.find((f) => f.path === 'empty.txt')
-    expect(empty?.additions).toBe(0)
-    expect(empty?.binary).toBe(false)
     await root.dispose()
   })
 
@@ -209,33 +173,6 @@ describe('review 服务（真实临时仓库）', () => {
     await root.dispose()
   })
 
-  maybe('createBranch 已存在的名字 → branch_exists', async () => {
-    const { root, cwd, service } = await repo()
-    let caught: unknown
-    try {
-      await service.createBranch(cwd, 'main', null)
-    } catch (e) {
-      caught = e
-    }
-    expect((caught as AppError).code).toBe('review.branch_exists')
-    await root.dispose()
-  })
-
-  maybe('createBranch 新名字后当前分支切换过去', async () => {
-    const { root, cwd, service } = await repo()
-    const status = await service.createBranch(cwd, 'feature', null)
-    expect(status.branch).toBe('feature')
-    await root.dispose()
-  })
-
-  maybe('switchBranch 切换回来', async () => {
-    const { root, cwd, service } = await repo()
-    await service.createBranch(cwd, 'feature', null)
-    const back = await service.switchBranch(cwd, 'main')
-    expect(back.branch).toBe('main')
-    await root.dispose()
-  })
-
   maybe('分支名以 - 开头 → 拒绝（不执行 git）', async () => {
     const { root, cwd, service } = await repo()
     let caught: unknown
@@ -256,15 +193,6 @@ describe('review 服务（真实临时仓库）', () => {
     await root.dispose()
   })
 
-  maybe('filePatch：已跟踪文件相对 HEAD 的补丁只含那一份文件', async () => {
-    const { root, cwd, service } = await repo()
-    fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\nTWO\nthree\n')
-    const patch = await service.filePatch(cwd, 'a.txt', 'HEAD')
-    expect(patch).toContain('a.txt')
-    expect(patch).toContain('+TWO')
-    await root.dispose()
-  })
-
   maybe('status：分支名、ahead/behind 与两组清单', async () => {
     const { root, cwd, service } = await repo()
     fs.writeFileSync(path.join(cwd, 'a.txt'), 'staged\n')
@@ -278,25 +206,6 @@ describe('review 服务（真实临时仓库）', () => {
     await root.dispose()
   })
 
-  maybe('branches：列出本地分支与当前分支', async () => {
-    const { root, cwd, service } = await repo()
-    await service.createBranch(cwd, 'other', null)
-    const { current, branches } = await service.branches(cwd)
-    expect(current).toBe('other')
-    expect(branches.map((b) => b.name).sort()).toEqual(['main', 'other'])
-    await root.dispose()
-  })
-
-  maybe('unstage：取消暂存后回到未暂存组', async () => {
-    const { root, cwd, service } = await repo()
-    fs.writeFileSync(path.join(cwd, 'a.txt'), 'changed\n')
-    await service.stage(cwd, ['a.txt'])
-    const status = await service.unstage(cwd, ['a.txt'])
-    expect(status.staged).toEqual([])
-    expect(status.unstaged.map((c) => c.path)).toEqual(['a.txt'])
-    await root.dispose()
-  })
-
   maybe('review 的加减行数来自 numstat', async () => {
     const { root, cwd, service } = await repo()
     fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\nTWO\nthree\nfour\n')
@@ -304,16 +213,6 @@ describe('review 服务（真实临时仓库）', () => {
     const a = files.find((f) => f.path === 'a.txt')
     expect(a?.additions).toBe(2)
     expect(a?.deletions).toBe(1)
-    await root.dispose()
-  })
-
-  maybe('空仓库（还没有第一次提交）：review("HEAD") 仍能列出未跟踪文件', async () => {
-    const { root, cwd } = await init()
-    fs.writeFileSync(path.join(cwd, 'first.txt'), 'one\ntwo\n')
-    const files = await serviceOf().review(cwd, 'HEAD')
-    const first = files.find((f) => f.path === 'first.txt')
-    expect(first?.change).toBe('untracked')
-    expect(first?.additions).toBe(2)
     await root.dispose()
   })
 

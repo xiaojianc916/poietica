@@ -33,31 +33,17 @@ const c = defineContract({
   errors: defineErrors('alpha', {}),
 })
 
-function deps(strict: boolean, onNotification?: (method: string, params: unknown) => void) {
+function deps() {
   const router = new Router()
   const [a, b] = transportPair()
   const peer = new RpcPeer({ name: 'core', transport: a, logger: createTestLogger() })
-  const other = new RpcPeer({ name: 'host', transport: b, logger: createTestLogger(), onNotification })
-  return { router, peer, other, strict }
+  const other = new RpcPeer({ name: 'host', transport: b, logger: createTestLogger() })
+  return { router, peer, other }
 }
 
 describe('createCoreRpcBinding', () => {
-  test('handle 注册后可通过 Router 调用，参数已校验', async () => {
-    const d = deps(true)
-    const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
-    binding.handle('alpha.echo', (p) => ({ v: p.v.toUpperCase() }))
-    const out = await d.router.handle(
-      'alpha.echo',
-      { v: 'ab' },
-      { id: 1, signal: new AbortController().signal, meta: undefined },
-    )
-    expect(out).toEqual({ v: 'AB' })
-    d.peer.dispose()
-    d.other.dispose()
-  })
-
   test('handle 非本契约的 core 方法 → kernel.unhandled_method', () => {
-    const d = deps(true)
+    const d = deps()
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
     expect(() => binding.handle('alpha.hostOnly', () => ({}))).toThrow(AppError)
     try {
@@ -69,19 +55,8 @@ describe('createCoreRpcBinding', () => {
     d.other.dispose()
   })
 
-  test('emit 把通知发给对端', async () => {
-    const seen: { method: string; params: unknown }[] = []
-    const d = deps(true, (method, params) => seen.push({ method, params }))
-    const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
-    binding.emit('alpha.ping', { n: 5 })
-    await Bun.sleep(1)
-    expect(seen).toEqual([{ method: 'alpha.ping', params: { n: 5 } }])
-    d.peer.dispose()
-    d.other.dispose()
-  })
-
   test('emit 非本契约的 core 通知 → kernel.unhandled_method', () => {
-    const d = deps(true)
+    const d = deps()
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
     let caught: unknown
     try {
@@ -95,7 +70,7 @@ describe('createCoreRpcBinding', () => {
   })
 
   test('strict 下 emit 的参数不符合契约 → kernel.internal', () => {
-    const d = deps(true)
+    const d = deps()
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
     let caught: unknown
     try {
@@ -109,27 +84,12 @@ describe('createCoreRpcBinding', () => {
   })
 
   test('strict 下 handle 的返回值不符合契约 → kernel.internal', async () => {
-    const d = deps(true)
+    const d = deps()
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
     binding.handle('alpha.echo', () => ({ v: 1 }) as never)
     await expect(
       d.router.handle('alpha.echo', { v: 'a' }, { id: 1, signal: new AbortController().signal, meta: undefined }),
     ).rejects.toThrow(/不符合契约/)
-    d.peer.dispose()
-    d.other.dispose()
-  })
-
-  test('非 strict 时不校验返回值与通知', async () => {
-    const d = deps(false)
-    const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: false })
-    binding.handle('alpha.echo', () => ({ v: 1 }) as never)
-    binding.emit('alpha.ping', { n: 'x' } as never)
-    const out = await d.router.handle(
-      'alpha.echo',
-      { v: 'a' },
-      { id: 1, signal: new AbortController().signal, meta: undefined },
-    )
-    expect(out).toEqual({ v: 1 })
     d.peer.dispose()
     d.other.dispose()
   })

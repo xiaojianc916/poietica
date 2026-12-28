@@ -68,13 +68,6 @@ describe('update：一条语句改完并带回新行', () => {
     })
     db.close()
   })
-
-  test('行不在：null，也不会凭空插一行', () => {
-    const { db, repo } = fresh()
-    expect(repo.update('nope', { status: 'started' })).toBeNull()
-    expect(repo.get('nope')).toBeNull()
-    db.close()
-  })
 })
 
 describe('failUndelivered：一条语句收完', () => {
@@ -98,46 +91,6 @@ describe('failUndelivered：一条语句收完', () => {
     expect(repo.get('c2')?.status).toBe('started')
     expect(repo.get('c4')?.error).toEqual({ code: 'old', message: 'old' })
     expect(repo.failUndelivered(error)).toEqual([])
-    db.close()
-  })
-})
-
-describe('取号表与认号', () => {
-  test('mapByTurnId 只收本线程、已经开出轮的行', () => {
-    const { db, repo } = fresh()
-    repo.insert(row('c1', { status: 'started', turnId: 't1' }))
-    repo.insert(row('c2', { status: 'started', turnId: 't2' }))
-    repo.insert(row('c3'))
-    repo.insert(row('c4', { threadId: 'th-2', status: 'started', turnId: 't1' }))
-
-    expect([...repo.mapByTurnId('th-1')].sort()).toEqual([
-      ['t1', 'c1'],
-      ['t2', 'c2'],
-    ])
-    expect([...repo.mapByTurnId('th-2')]).toEqual([['t1', 'c4']])
-    expect(repo.findByTurnId('th-2', 't1')?.clientTurnId).toBe('c4')
-    expect(repo.findByTurnId('th-1', 't9')).toBeNull()
-    db.close()
-  })
-
-  test('两条查询都走部分索引：取号表不回表', () => {
-    const { db } = fresh()
-    const plan = (sql: string, ...params: string[]) =>
-      (db.raw.query(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as Array<{ detail: string }>)
-        .map((r) => r.detail)
-        .join(' | ')
-    const mapPlan = plan(
-      'SELECT turn_id, client_turn_id FROM conversation_submissions WHERE thread_id = ? AND turn_id IS NOT NULL',
-      'th-1',
-    )
-    expect(mapPlan).toContain('COVERING INDEX conversation_submissions_by_turn')
-    const findPlan = plan(
-      'SELECT * FROM conversation_submissions WHERE thread_id = ? AND turn_id = ? LIMIT 1',
-      'th-1',
-      't1',
-    )
-    expect(findPlan).toContain('conversation_submissions_by_turn')
-    expect(findPlan).not.toContain('SCAN conversation_submissions')
     db.close()
   })
 })

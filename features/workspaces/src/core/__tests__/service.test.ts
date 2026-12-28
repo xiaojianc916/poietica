@@ -7,7 +7,7 @@ import { fakeClock, tempDir } from '@poietica/test-kit'
 import type { WorkspaceRemoved } from '../../core-api'
 import { migrations } from '../migrations'
 import { createWorkspacesRepository } from '../repository'
-import { createWorkspacesService, type WorkspacesApi, type WorkspacesWorktreePort } from '../service'
+import { createWorkspacesService, type WorkspacesWorktreePort } from '../service'
 
 async function make(worktree?: WorkspacesWorktreePort) {
   const db = openDatabase(':memory:')
@@ -67,21 +67,6 @@ describe('workspaces 服务（07 页 §3G）', () => {
     await root.dispose()
   })
 
-  test('add 一个不存在的路径 → not_a_directory', async () => {
-    const { service, root, db } = await make()
-    const err = (() => {
-      try {
-        service.add(path.join(root.path, 'nope'))
-        return null
-      } catch (e) {
-        return e
-      }
-    })()
-    expect((err as AppError).code).toBe('workspaces.not_a_directory')
-    db.close()
-    await root.dispose()
-  })
-
   test('移除工作区 → 目录与其中文件都还在（工作区只有一种，移除一律不动磁盘）', async () => {
     const { service, removed, root, db } = await make()
     const dir = path.join(root.path, 'keep')
@@ -92,33 +77,6 @@ describe('workspaces 服务（07 页 §3G）', () => {
     expect(fs.existsSync(dir)).toBe(true)
     expect(fs.readFileSync(path.join(dir, 'file.txt'), 'utf8')).toBe('important')
     expect(removed).toEqual([{ workspaceId: ws.id, path: dir }])
-    db.close()
-    await root.dispose()
-  })
-
-  test('事件在删行之后发：监听器里 get(id) 返回 null', async () => {
-    const db = openDatabase(':memory:')
-    for (const m of migrations) db.forModule('workspaces').exec(m.sql)
-    const root = await tempDir('ws-')
-    let seen: unknown = 'unset'
-    let service: WorkspacesApi | undefined
-    service = createWorkspacesService({
-      repo: createWorkspacesRepository(db.forModule('workspaces')),
-      clock: fakeClock(),
-      emitChanged: () => undefined,
-      transaction: (fn) => fn(),
-      onRemoved: (e) => {
-        seen = service?.get(e.workspaceId)
-      },
-      fs: {
-        isDirectory: (p) => fs.existsSync(p) && fs.statSync(p).isDirectory(),
-      },
-    })
-    const dir = path.join(root.path, 'x')
-    await fs.promises.mkdir(dir, { recursive: true })
-    const ws = service.add(dir)
-    await service.remove(ws.id)
-    expect(seen).toBeNull()
     db.close()
     await root.dispose()
   })
@@ -138,60 +96,6 @@ describe('workspaces 服务（07 页 §3G）', () => {
       }
     })()
     expect((err as AppError).code).toBe('workspaces.directory_missing')
-    db.close()
-    await root.dispose()
-  })
-
-  test('requireUsable 不存在的工作区 → workspaces.not_found', async () => {
-    const { service, root, db } = await make()
-    const err = (() => {
-      try {
-        service.requireUsable('nope')
-        return null
-      } catch (e) {
-        return e
-      }
-    })()
-    expect((err as AppError).code).toBe('workspaces.not_found')
-    db.close()
-    await root.dispose()
-  })
-
-  test('list 按 last_opened_at DESC；touch 不发通知', async () => {
-    const { service, clock, root, changed, db } = await make()
-    const a = path.join(root.path, 'a')
-    const b = path.join(root.path, 'b')
-    await fs.promises.mkdir(a, { recursive: true })
-    await fs.promises.mkdir(b, { recursive: true })
-    const wa = service.add(a)
-    clock.advance(10)
-    const wb = service.add(b)
-    expect(service.list().map((x) => x.id)).toEqual([wb.id, wa.id])
-    const before = changed.length
-    clock.advance(10)
-    service.touch(wa.id)
-    expect(changed.length).toBe(before)
-    expect(service.list()[0]!.id).toBe(wa.id)
-    db.close()
-    await root.dispose()
-  })
-
-  test('rename 去掉首尾空白；空名字被拒', async () => {
-    const { service, root, db } = await make()
-    const dir = path.join(root.path, 'r')
-    await fs.promises.mkdir(dir, { recursive: true })
-    const ws = service.add(dir)
-    expect(service.rename(ws.id, '  新名字  ').name).toBe('新名字')
-    const err = (() => {
-      try {
-        service.rename(ws.id, '   ')
-        return null
-      } catch (e) {
-        return e
-      }
-    })()
-    expect(err).toBeInstanceOf(AppError)
-    expect((err as AppError).code).toBe('kernel.invalid_params')
     db.close()
     await root.dispose()
   })

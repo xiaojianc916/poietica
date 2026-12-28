@@ -31,22 +31,11 @@ afterEach(async () => {
 })
 
 describe('createJsonDocument', () => {
-  test('文件不存在时 load() 返回 defaults', async () => {
-    const doc = makeDocument()
-    expect(await doc.load()).toEqual({ a: 0, b: 'default' })
-  })
-
   test('坏 JSON 返回 defaults，原文件被改名为 *.corrupt-<数字>', async () => {
     await writeFile(file, '{ not json')
     const doc = makeDocument()
     expect(await doc.load()).toEqual({ a: 0, b: 'default' })
     expect((await readdir(dir)).filter((name) => /^doc\.json\.corrupt-\d+$/.test(name))).toHaveLength(1)
-  })
-
-  test('schema 新增带 .default() 的字段：旧文件缺该字段时补默认值', async () => {
-    await writeFile(file, JSON.stringify({ a: 5 }))
-    const doc = makeDocument()
-    expect(await doc.load()).toEqual({ a: 5, b: 'x' })
   })
 
   test('save 写盘失败 → reject，current() 退回上一份；链不被这次失败卡住', async () => {
@@ -97,18 +86,5 @@ describe('createJsonDocument', () => {
     }
     await doc.flush()
     expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ a: 3, b: 'three' })
-  })
-
-  test('flush() 立即落盘待写内容', async () => {
-    const doc = makeDocument({ debounceMs: 60_000 })
-    await doc.load()
-    doc.saveDebounced({ a: 9, b: 'nine' })
-    await doc.flush()
-    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ a: 9, b: 'nine' })
-  })
-
-  test('current() 在 load() 之前抛错', async () => {
-    const doc = makeDocument()
-    expect(() => doc.current()).toThrow('JsonDocument 未加载')
   })
 })

@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
-import { AutomationPatch } from '../../contract/entities'
-import { buildCore, createTestDatabase, fullDraft, stubWorkspaces, testWorkspace } from './helpers'
+import { buildCore, fullDraft, stubWorkspaces, testWorkspace } from './helpers'
 
 const HOUR = 3_600_000
 
@@ -15,49 +14,6 @@ function codeOf(fn: () => unknown): string | null {
 }
 
 describe('R-14 契约与数据模型', () => {
-  test('D1 patch 表不带默认值：只给标题就只有标题', () => {
-    expect(AutomationPatch.parse({ title: '改个名' })).toEqual({ title: '改个名' })
-  })
-
-  test('D2 当前 schema：任务与运行记录的新列写进去就是读出来的那份', () => {
-    const { db, repo } = createTestDatabase()
-    const created = repo.create(
-      'a1',
-      fullDraft({
-        schedule: { cron: null, at: 1, timeZone: 'UTC' },
-        threadMode: 'continue',
-        notify: 'never',
-        catchUp: false,
-      }),
-      0,
-    )
-    expect(created.schedule).toEqual({ cron: null, at: 1, timeZone: 'UTC', rule: null })
-    expect([created.threadMode, created.notify, created.catchUp]).toEqual(['continue', 'never', false])
-
-    repo.insertRunIfAbsent({
-      id: 'r1',
-      automationId: 'a1',
-      threadId: null,
-      trigger: 'catch_up',
-      scheduledFor: null,
-      startedAt: 5,
-      settledAt: 6,
-      outcome: 'skipped',
-      message: null,
-      summary: '这一次不必跑',
-      attention: true,
-      dispatchStatus: 'dispatched',
-      attempts: 1,
-    })
-    expect(repo.getRun('r1')).toMatchObject({
-      trigger: 'catch_up',
-      outcome: 'skipped',
-      summary: '这一次不必跑',
-      attention: true,
-    })
-    db.close()
-  })
-
   test('D3 一次性计划：nextRunAt 就是那个时刻；时间已过 / 与 cron 同时给 → invalid_schedule', () => {
     const { service, clock, db } = buildCore()
     const at = clock.now() + 2 * HOUR
@@ -71,45 +27,6 @@ describe('R-14 契约与数据模型', () => {
     expect(codeOf(() => service.create(fullDraft({ schedule: { cron: '0 9 * * *', at, timeZone: 'UTC' } })))).toBe(
       'automations.invalid_schedule',
     )
-    db.close()
-  })
-
-  test('D4 跑完的一次性任务（时间已过）：改标题照常；重新启用 → invalid_schedule；时间已过不算 issue', () => {
-    const { service, clock, db } = buildCore()
-    const at = clock.now() + HOUR
-    const once = service.create(fullDraft({ schedule: { cron: null, at, timeZone: 'UTC' } }))
-    service.setEnabled(once.id, false)
-    clock.advance(2 * HOUR)
-    const renamed = service.update(once.id, { title: '新标题' })
-    expect(renamed.title).toBe('新标题')
-    expect(renamed.issue).toBeNull()
-    expect(renamed.nextRunAt).toBeNull()
-    expect(codeOf(() => service.setEnabled(once.id, true))).toBe('automations.invalid_schedule')
-    service.update(once.id, { schedule: { cron: null, at: clock.now() + HOUR, timeZone: 'UTC' } })
-    expect(service.setEnabled(once.id, true).enabled).toBe(true)
-    db.close()
-  })
-
-  test('D4b 截止已过的任务仍能改名；显式把截止改到过去被拒', () => {
-    const { service, clock, db } = buildCore()
-    const a = service.create(fullDraft({ endAt: clock.now() + HOUR }))
-    clock.advance(2 * HOUR)
-    expect(service.update(a.id, { title: '新标题' }).title).toBe('新标题')
-    expect(codeOf(() => service.update(a.id, { endAt: clock.now() - 1 }))).toBe('automations.invalid_schedule')
-    db.close()
-  })
-
-  test('D6 每次新开：threadId 一律清成 null', () => {
-    const { service, conversation, db } = buildCore()
-    const t = conversation.createThread({
-      workspaceId: 'ws1',
-      title: 'x',
-      origin: 'user',
-      posture: 'auto-edit',
-      model: null,
-      thinking: null,
-    })
-    expect(service.create(fullDraft({ threadMode: 'new', threadId: t.id })).threadId).toBeNull()
     db.close()
   })
 

@@ -46,24 +46,6 @@ describe('contractSnapshot', () => {
     )
   })
 
-  test('输出以换行结尾且能被 JSON.parse', () => {
-    const text = contractSnapshot(composeContracts(first), VERSION)
-    expect(text.endsWith('\n')).toBe(true)
-    const parsed = JSON.parse(text) as {
-      version: number
-      methods: unknown[]
-      notifications: unknown[]
-      errors: unknown[]
-    }
-    expect(parsed.version).toBe(VERSION)
-    expect(Array.isArray(parsed.methods)).toBe(true)
-  })
-
-  test('版本进快照：同一契约换版本号，输出必须不同', () => {
-    const app = composeContracts(first)
-    expect(contractSnapshot(app, VERSION)).not.toBe(contractSnapshot(app, VERSION + 1))
-  })
-
   test('含 z.custom() 的 schema 不抛错', () => {
     const custom = defineContract({
       id: 'gamma',

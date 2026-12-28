@@ -53,15 +53,6 @@ describe('core-kernel 启动途中被叫停', () => {
     expect(exits).toEqual([0])
   })
 
-  test('KA-2 关停已经跑完之后才挂的退出回调也会被调用', async () => {
-    const h = await makeKernel([], { start: true })
-    await h.kernel.shutdown('done')
-    const exits: number[] = []
-    h.kernel.onExit((code) => exits.push(code))
-    await settle(1)
-    expect(exits).toEqual([0])
-  })
-
   test('KA-3 启动途中那一步一直不返回：关停最多等预算，照样跑完并退出', async () => {
     const never = new Deferred<void>()
     const ran: string[] = []

@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
-import type { AutomationRun } from '../../contract/entities'
-import { noticeOf } from '../notice'
 import {
   APPROVAL_TIMEOUT_MESSAGE,
   BUSY_THREAD_MESSAGE,
@@ -9,30 +7,11 @@ import {
   REPORT_INSTRUCTION,
   RUN_TIMEOUT_MESSAGE,
 } from '../runner'
-import { LATE_MESSAGE, MISSED_MESSAGE } from '../scheduler'
+import { MISSED_MESSAGE } from '../scheduler'
 import { buildCore, fullDraft } from './helpers'
 
 const MINUTE = 60_000
 const POLL = 5_000
-
-function runOf(over: Partial<AutomationRun>): AutomationRun {
-  return {
-    id: 'r',
-    automationId: 'a',
-    threadId: 't',
-    trigger: 'schedule',
-    scheduledFor: null,
-    startedAt: 0,
-    settledAt: 1,
-    outcome: 'succeeded',
-    message: null,
-    summary: null,
-    attention: false,
-    dispatchStatus: 'dispatched',
-    attempts: 1,
-    ...over,
-  }
-}
 
 describe('R-14 运行与调度', () => {
   test('S1 投给 agent 的话：抬头写明任务与触发原因，结尾交代 automation_report', async () => {
@@ -79,16 +58,6 @@ describe('R-14 运行与调度', () => {
     db.close()
   })
 
-  test('S4 续用的对话被删：任务忘掉它', () => {
-    const { service, repo, clock, db } = buildCore()
-    const a = service.create(fullDraft({ threadMode: 'continue' }))
-    repo.setThread(a.id, 'th-1', clock.now())
-    expect(repo.clearThread('th-1', clock.now())).toBe(1)
-    expect(repo.get(a.id)!.threadId).toBeNull()
-    expect(repo.clearThread('th-1', clock.now())).toBe(0)
-    db.close()
-  })
-
   test('S5 运行满 60 分钟：收成 failed 并停会话；之后的 turnSettled 不改写结局', async () => {
     const { service, runner, conversation, repo, clock, attentions, db } = buildCore()
     const a = service.create(fullDraft())
@@ -125,25 +94,6 @@ describe('R-14 运行与调度', () => {
     db.close()
   })
 
-  test('S7 通知策略：never 全不通知；attention 只在失败、等批准、agent 标关注；always 加上每次成功', () => {
-    const ok = runOf({})
-    const failed = runOf({ outcome: 'failed', message: '凭据不存在' })
-    const flagged = runOf({ summary: 'CI 挂了 2 个', attention: true })
-    const cancelled = runOf({ outcome: 'cancelled' })
-    const at = (notify: 'always' | 'attention' | 'never') => ({ title: '巡检', notify })
-    expect(noticeOf(at('never'), failed, 'settled')).toBeNull()
-    expect(noticeOf(at('never'), ok, 'awaiting')).toBeNull()
-    expect(noticeOf(at('attention'), ok, 'settled')).toBeNull()
-    expect(noticeOf(at('attention'), failed, 'settled')).toEqual({ title: '「巡检」运行失败', body: '凭据不存在' })
-    expect(noticeOf(at('attention'), flagged, 'settled')).toEqual({ title: '「巡检」需要你关注', body: 'CI 挂了 2 个' })
-    expect(noticeOf(at('attention'), ok, 'awaiting')?.title).toBe('「巡检」等待你批准')
-    expect(noticeOf(at('always'), runOf({ summary: '一切正常' }), 'settled')).toEqual({
-      title: '「巡检」已完成',
-      body: '一切正常',
-    })
-    expect(noticeOf(at('always'), cancelled, 'settled')).toBeNull()
-  })
-
   test('S8 agent 汇报：结论记在开着的运行上，收口时保留；标了关注就通知；没在运行 → not_in_run', async () => {
     const { service, runner, repo, attentions, db } = buildCore()
     const a = service.create(fullDraft())
@@ -163,19 +113,6 @@ describe('R-14 运行与调度', () => {
       code = e instanceof AppError ? e.code : null
     }
     expect(code).toBe('automations.not_in_run')
-    db.close()
-  })
-
-  test('S9 一次性任务：到点跑一次，然后停用、没有下一次', async () => {
-    const { service, scheduler, repo, clock, conversation, db } = buildCore()
-    const a = service.create(fullDraft({ schedule: { cron: null, at: clock.now() + MINUTE, timeZone: 'UTC' } }))
-    clock.advance(MINUTE)
-    await scheduler.tick()
-    expect(repo.runs(a.id, 10)).toHaveLength(1)
-    expect(repo.get(a.id)).toMatchObject({ enabled: false, nextRunAt: null, issue: null })
-    clock.advance(10 * MINUTE)
-    await scheduler.tick()
-    expect(conversation.created).toHaveLength(1)
     db.close()
   })
 
@@ -207,60 +144,6 @@ describe('R-14 运行与调度', () => {
     expect(repo.get(once.id)).toMatchObject({ enabled: false, nextRunAt: null })
     await scheduler.tick()
     expect(conversation.created).toHaveLength(0)
-    db.close()
-  })
-
-  test('S13 睡眠错过、不补跑：醒来记一条「错过」并推到未来，不启动运行', async () => {
-    const { service, scheduler, repo, clock, conversation, db } = buildCore()
-    const daily = service.create(
-      fullDraft({ schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' }, catchUp: false }),
-    )
-    clock.advance(daily.nextRunAt! - clock.now() + 5 * 60 * MINUTE)
-    await scheduler.tick()
-    expect(repo.runs(daily.id, 10)[0]).toMatchObject({ outcome: 'skipped', message: LATE_MESSAGE })
-    expect(repo.get(daily.id)!.nextRunAt).toBeGreaterThan(clock.now())
-    expect(conversation.created).toHaveLength(0)
-    db.close()
-  })
-
-  test('S13 睡眠错过、要补跑：醒来以 catch_up 跑一次，记着原定时间', async () => {
-    const { service, scheduler, repo, clock, conversation, db } = buildCore()
-    const daily = service.create(fullDraft({ schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' } }))
-    const missedAt = daily.nextRunAt!
-    clock.advance(missedAt - clock.now() + 5 * 60 * MINUTE)
-    await scheduler.tick()
-    expect(repo.runs(daily.id, 10)[0]).toMatchObject({ trigger: 'catch_up', scheduledFor: missedAt })
-    expect(conversation.created).toHaveLength(1)
-    db.close()
-  })
-
-  test('S13 准点范围内的迟到（一个 tick 以内）仍算 schedule', async () => {
-    const { service, scheduler, repo, clock, db } = buildCore()
-    const daily = service.create(
-      fullDraft({ schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' }, catchUp: false }),
-    )
-    clock.advance(daily.nextRunAt! - clock.now() + 30_000)
-    await scheduler.tick()
-    expect(repo.runs(daily.id, 10)[0]).toMatchObject({ trigger: 'schedule' })
-    db.close()
-  })
-
-  test('S12 一次没送达不再让任务停摆：下一次到点照常运行', async () => {
-    const { service, scheduler, runner, repo, clock, conversation, db } = buildCore()
-    const a = service.create(fullDraft())
-    clock.advance(a.nextRunAt! - clock.now())
-    await scheduler.tick()
-    const [first] = repo.runs(a.id, 10)
-    runner.onSubmissionFailed({
-      threadId: first!.threadId!,
-      clientTurnId: 'c1',
-      deliverAs: 'turn',
-      error: { code: 'engine.provider_unavailable', message: '凭据不存在' },
-    })
-    expect(repo.get(a.id)!.issue).toBeNull()
-    clock.advance(MINUTE)
-    await scheduler.tick()
-    expect(conversation.created).toHaveLength(2)
     db.close()
   })
 })

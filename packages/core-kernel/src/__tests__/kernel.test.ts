@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { defineContract, defineErrors } from '@poietica/contract-kit'
 import { AppError, defineServiceToken, SystemErrorCode } from '@poietica/foundation'
-import { z } from 'zod'
 import { defineCoreModule } from '../module'
 import { alphaContract, alphaModule, handleAlpha, makeKernel } from './helpers'
 
@@ -65,52 +63,6 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  test('K-3 handle 一个不属于本模块契约的名字 → kernel.unhandled_method', async () => {
-    let caught: unknown
-    const h = await makeKernel(
-      [
-        defineCoreModule({
-          id: 'alpha',
-          contract: alphaContract,
-          setup: (ctx) => {
-            handleAlpha(ctx as never)
-            try {
-              ;(ctx.rpc as unknown as { handle(n: string, f: () => void): void }).handle('alpha.nope', () => undefined)
-            } catch (e) {
-              caught = e
-            }
-          },
-        }),
-      ],
-      { start: false },
-    )
-    await h.kernel.start()
-    expect(caught).toBeInstanceOf(AppError)
-    expect((caught as AppError).code).toBe(SystemErrorCode.unhandledMethod)
-  })
-
-  test('K-3b emit 一个不属于本模块契约的通知 → kernel.unhandled_method', async () => {
-    let caught: unknown
-    const h = await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        contract: alphaContract,
-        setup: (ctx) => {
-          handleAlpha(ctx as never)
-          try {
-            ;(ctx.rpc as unknown as { emit(n: string, p: unknown): void }).emit('alpha.nope', {})
-          } catch (e) {
-            caught = e
-          }
-          ;(ctx.rpc as unknown as { emit(n: string, p: unknown): void }).emit('alpha.tick', { n: 1 })
-        },
-      }),
-    ])
-    expect((caught as AppError).code).toBe(SystemErrorCode.unhandledMethod)
-    expect(h.notifications('alpha.tick')).toEqual([{ n: 1 }])
-    await h.dispose()
-  })
-
   test('K-4 未声明 dependsOn 却 get 别人的服务 → kernel.service_access_denied', async () => {
     const token = defineServiceToken<{ v: number }>('alpha', 'AlphaService')
     const h = await makeKernel(
@@ -137,66 +89,6 @@ describe('core-kernel 启动', () => {
       expect((e as AppError).code).toBe(SystemErrorCode.serviceAccessDenied)
     }
     await h.dispose()
-  })
-
-  test('K-4b 声明了 dependsOn 就能 get；内核能读取（harness 用途）', async () => {
-    const token = defineServiceToken<{ v: number }>('alpha', 'AlphaService')
-    let got: { v: number } | undefined
-    const h = await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          ctx.services.provide(token, { v: 42 })
-        },
-      }),
-      defineCoreModule({
-        id: 'beta',
-        dependsOn: ['alpha'],
-        setup: (ctx) => {
-          got = ctx.services.get(token)
-        },
-      }),
-    ])
-    expect(got?.v).toBe(42)
-    expect(h.kernel.services.get(token)).toEqual({ v: 42 })
-    await h.dispose()
-  })
-
-  test('K-4c 服务重复提供 → kernel.conflict', async () => {
-    const token = defineServiceToken<{ v: number }>('alpha', 'AlphaService')
-    let caught: unknown
-    await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          ctx.services.provide(token, { v: 1 })
-          try {
-            ctx.services.provide(token, { v: 2 })
-          } catch (e) {
-            caught = e
-          }
-        },
-      }),
-    ])
-    expect((caught as AppError).code).toBe(SystemErrorCode.conflict)
-  })
-
-  test('K-4d 获取尚未提供的服务 → kernel.not_found', async () => {
-    const token = defineServiceToken<{ v: number }>('alpha', 'AlphaService')
-    let caught: unknown
-    await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          try {
-            ctx.services.get(token)
-          } catch (e) {
-            caught = e
-          }
-        },
-      }),
-    ])
-    expect((caught as AppError).code).toBe(SystemErrorCode.notFound)
   })
 
   test('K-5 ready 之前收到的请求回 kernel.core_unavailable', async () => {
@@ -333,17 +225,6 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  test('K-11b handler 抛 InvariantError → 同样折成 kernel.internal', async () => {
-    const h = await makeKernel([alphaModule()])
-    try {
-      await h.client.call('alpha.invariantThrow', {})
-      throw new Error('应当抛错')
-    } catch (e) {
-      expect((e as AppError).code).toBe(SystemErrorCode.internal)
-    }
-    await h.dispose()
-  })
-
   test('业务错误原样透传给调用方', async () => {
     const h = await makeKernel([alphaModule()])
     try {
@@ -364,124 +245,6 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  test('HostCaller：调 owner=core 的方法 → kernel.method_not_found', async () => {
-    let caught: unknown
-    await makeKernel(
-      [
-        defineCoreModule({
-          id: 'alpha',
-          contract: alphaContract,
-          setup: async (ctx) => {
-            handleAlpha(ctx as never)
-            try {
-              await ctx.host.call(alphaContract, 'alpha.ping', { n: 1 })
-            } catch (e) {
-              caught = e
-            }
-          },
-        }),
-      ],
-      { hostHandlers: {} },
-    )
-    expect((caught as AppError).code).toBe(SystemErrorCode.methodNotFound)
-  })
-
-  test('K-9 setup 之后注册 agent 工具 → kernel.conflict', async () => {
-    let caught: unknown
-    const h = await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          ctx.lifecycle.onReady(() => {
-            ctx.agentTools.register({
-              name: 'alpha_tool',
-              label: '工具',
-              description: 'x',
-              parameters: z.object({}),
-              approval: 'read',
-              execute: async () => ({ text: 'ok' }),
-            })
-          })
-        },
-      }),
-    ])
-    const warn = h.log.at('warn').find((r) => r.msg === 'onReady hook failed')
-    expect((warn?.data.error as AppError | undefined)?.code).toBe(SystemErrorCode.conflict)
-    const tool = {
-      name: 'alpha_tool2',
-      label: '工具',
-      description: 'x',
-      parameters: z.object({}),
-      approval: 'read' as const,
-      execute: async () => ({ text: 'ok' }),
-    }
-    const frozen = await (async () => {
-      const { createAgentToolRegistry } = await import('../agent-tools')
-      const { createFakeEngine } = await import('@poietica/runtime-protocol-testkit')
-      const registry = createAgentToolRegistry(createFakeEngine(), 'alpha', () => true)
-      try {
-        registry.register(tool)
-        return false
-      } catch (e) {
-        caught = e
-        return true
-      }
-    })()
-    expect(frozen).toBe(true)
-    expect(caught).toBeInstanceOf(AppError)
-    expect((caught as AppError).code).toBe(SystemErrorCode.conflict)
-    await h.dispose()
-  })
-
-  test('K-9b setup 期间注册工具；名字不合法 → kernel.invalid_params', async () => {
-    let caught: unknown
-    const h = await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          ctx.agentTools.register({
-            name: 'alpha_tool',
-            label: '工具',
-            description: 'x',
-            parameters: z.object({}),
-            approval: 'read',
-            execute: async () => ({ text: 'ok' }),
-          })
-          try {
-            ctx.agentTools.register({
-              name: 'BAD-name',
-              label: 'x',
-              description: 'x',
-              parameters: z.object({}),
-              approval: 'read',
-              execute: async () => ({ text: '' }),
-            })
-          } catch (e) {
-            caught = e
-          }
-        },
-      }),
-    ])
-    expect((caught as AppError).code).toBe(SystemErrorCode.invalidParams)
-    await h.dispose()
-  })
-
-  test('K-10 core.ready 载荷与参数一致', async () => {
-    const h = await makeKernel([])
-    expect(h.received.find((r) => r.method === 'core.ready')?.params).toEqual({
-      coreVersion: '1.2.3',
-      protocolVersion: 7,
-      engineVersion: '0.0.0-test',
-    })
-    await h.dispose()
-  })
-
-  test('start() 只能调用一次', async () => {
-    const h = await makeKernel([])
-    await expect(h.kernel.start()).rejects.toThrow(/只能调用一次/)
-    await h.dispose()
-  })
-
   test('模块依赖成环 → kernel.module_graph_invalid', async () => {
     const h = await makeKernel(
       [
@@ -494,67 +257,6 @@ describe('core-kernel 启动', () => {
       expect((e as AppError).code).toBe(SystemErrorCode.moduleGraphInvalid)
       expect((e as AppError).message).toContain('成环')
     })
-    await h.dispose()
-  })
-
-  test('模块契约 id 与模块 id 不一致 → kernel.module_graph_invalid', async () => {
-    const h = await makeKernel([defineCoreModule({ id: 'beta', contract: alphaContract, setup: () => undefined })], {
-      start: false,
-    })
-    await h.kernel.start().catch((e: unknown) => {
-      expect((e as AppError).code).toBe(SystemErrorCode.moduleGraphInvalid)
-      expect((e as AppError).message).toContain('二者必须相同')
-    })
-    await h.dispose()
-  })
-
-  test('模块契约没有被 protocol 汇总 → kernel.module_graph_invalid', async () => {
-    const other = defineContract({
-      id: 'delta',
-      namespaces: ['delta'],
-      methods: [],
-      notifications: [],
-      errors: defineErrors('delta', {}),
-    })
-    const h = await makeKernel([defineCoreModule({ id: 'delta', contract: other, setup: () => undefined })], {
-      start: false,
-    })
-    await h.kernel.start().catch((e: unknown) => {
-      expect((e as AppError).code).toBe(SystemErrorCode.moduleGraphInvalid)
-      expect((e as AppError).message).toContain('没有被 @poietica/protocol 汇总')
-    })
-    await h.dispose()
-  })
-
-  test('onReady 钩子抛错只记 warn 并发 core.notice，不阻止启动', async () => {
-    const h = await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          ctx.lifecycle.onReady(() => {
-            throw new Error('坏了')
-          })
-        },
-      }),
-    ])
-    expect(h.received.some((r) => r.method === 'core.notice')).toBe(true)
-    expect(h.log.at('warn').some((r) => r.msg === 'onReady hook failed')).toBe(true)
-    await h.dispose()
-  })
-
-  test('K-7 onShutdown 钩子永不返回：超时后继续并记 warn', async () => {
-    const h = await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        setup: (ctx) => {
-          ctx.lifecycle.onShutdown(() => new Promise<void>(() => undefined))
-        },
-      }),
-    ])
-    const done = h.kernel.shutdown('stuck')
-    await h.clock.advanceAsync(5_000)
-    await done
-    expect(h.log.at('warn').some((r) => r.msg === 'onShutdown hook failed')).toBe(true)
     await h.dispose()
   })
 

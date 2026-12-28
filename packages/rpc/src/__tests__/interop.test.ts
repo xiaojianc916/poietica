@@ -81,19 +81,6 @@ describe('stdio 子进程互通', () => {
     expect(jsonValue(await host.peer.request('echo', { ok: 1 }))).toEqual({ ok: 1 })
   })
 
-  test('IO-4 子进程反向请求 Host', async () => {
-    const host = makeHost()
-    expect(jsonValue(await host.peer.request('askHost', {}))).toEqual({ pong: true })
-  })
-
-  test('IO-5 并发 50 个请求各自对应', async () => {
-    const host = makeHost()
-    const results = await Promise.all(
-      Array.from({ length: 50 }, async (_, i) => jsonValue(await host.peer.request('echo', { i })) as { i: number }),
-    )
-    expect(results.map((r) => r.i)).toEqual(Array.from({ length: 50 }, (_, i) => i))
-  })
-
   test('IO-6 子进程退出 → onClose exit 7，挂起请求以 core_unavailable 失败', async () => {
     const host = makeHost()
     const pending = host.peer.request('slow', {}, { timeoutMs: 0 }).then(

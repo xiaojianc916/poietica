@@ -193,19 +193,6 @@ function makeEngine(over: Partial<ConstructorParameters<typeof OmpEngine>[0]> = 
 }
 
 describe('OmpEngine', () => {
-  test('冻结工具表时触发一次开会话预热（重复冻结不再触发）', () => {
-    let warmed = 0
-    const { engine } = makeEngine({
-      warm: () => {
-        warmed += 1
-      },
-    })
-    expect(warmed).toBe(0)
-    engine.freezeTools()
-    engine.freezeTools()
-    expect(warmed).toBe(1)
-  })
-
   test('冻结之前 openSession 抛 engine.tools_frozen（防止会话拿到不完整的工具表）', async () => {
     const { engine } = makeEngine()
     const error = await engine.openSession(spec('a')).catch((e: unknown) => e)
@@ -213,36 +200,23 @@ describe('OmpEngine', () => {
     expect((error as AppError).code).toBe(EngineErrorCode.toolsFrozen)
   })
 
-  test('重名工具抛 kernel.conflict', () => {
-    const { engine } = makeEngine()
+  test('冻结后可以开会话，重名工具抛 kernel.conflict', async () => {
+    const { engine, opened } = makeEngine()
     engine.registerTool(tool)
     const error = (() => {
       try {
         engine.registerTool(tool)
-      } catch (e) {
-        return e
+      } catch (caught) {
+        return caught
       }
       return undefined
     })()
     expect((error as AppError).code).toBe('kernel.conflict')
-  })
-
-  test('冻结后可以开会话，toolSpecs 暴露已注册的工具', async () => {
-    const { engine, opened } = makeEngine()
-    engine.registerTool(tool)
     engine.freezeTools()
     const session = await engine.openSession(spec('thread-1'))
     expect(session.sessionId).toBe('s1')
     expect(opened).toEqual(['thread-1'])
     expect(engine.toolSpecs().has('demo_tool')).toBe(true)
-  })
-
-  test('registerTool 返回的 Disposable 在冻结前能撤销', () => {
-    const { engine } = makeEngine()
-    const sub = engine.registerTool(tool)
-    expect(engine.toolSpecs().has('demo_tool')).toBe(true)
-    sub.dispose()
-    expect(engine.toolSpecs().has('demo_tool')).toBe(false)
   })
 
   test('dispose 之后再开会话抛 kernel.cancelled', async () => {

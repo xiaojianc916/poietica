@@ -116,7 +116,7 @@ describe('交互经 OmpSession 上屏', () => {
     expect(JSON.stringify(output?.output ?? '')).not.toContain('this.broker')
   })
 
-  test('审批请求到达 UI，卡片 pending；答复后卡片收口、轮子继续到 idle', async () => {
+  test('审批请求到达 UI，卡片 pending；批准后卡片收口、工具完成，拒绝是 rejected', async () => {
     const { handle, session } = await open('ask')
     handle.script(toolTurn('write_test', 'x'))
     const h = record(session)
@@ -125,10 +125,7 @@ describe('交互经 OmpSession 上屏', () => {
     const requested = h.events.find((e) => e.type === 'interactionRequested')
     if (requested?.type !== 'interactionRequested') throw new Error('形状不对')
     expect(requested.interaction.kind).toBe('approval')
-    const pageWhilePending = pageOf(h.events)
-    expect(pageWhilePending.interactions.some((i) => i.state === 'pending')).toBe(true)
     expect(session.interactions().length).toBe(1)
-
     session.respond(requested.interaction.id, {
       kind: 'approval',
       decision: 'approve',
@@ -136,42 +133,22 @@ describe('交互经 OmpSession 上屏', () => {
       feedback: null,
     })
     await h.waitFor((events) => events.some((e) => e.type === 'state' && e.state === 'idle'), '答复后没有结束')
-    expect(h.events.some((e) => e.type === 'interactionResolved')).toBe(true)
-    const page = pageOf(h.events)
-    expect(page.interactions.some((i) => i.state === 'approved')).toBe(true)
-    const toolText = page.items.flatMap((item) =>
-      item.kind === 'turn'
-        ? item.steps.flatMap((s) => s.frames.flatMap((f) => (f.kind === 'tool' ? [String(f.state)] : [])))
-        : [],
+    expect(pageOf(h.events).interactions.some((i) => i.state === 'approved')).toBe(true)
+
+    handle.script(toolTurn('write_test', 'y'))
+    await session.submit({ text: 'go again', images: [], files: [], skills: [], deliverAs: 'turn' } as never)
+    await h.waitFor(
+      (events) => events.filter((e) => e.type === 'interactionRequested').length >= 2,
+      '没有得到第二次审批请求',
     )
-    expect(toolText).toContain('done')
-  })
-
-  test('拒绝同样收口，卡片是 rejected', async () => {
-    const { handle, session } = await open('ask')
-    handle.script(toolTurn('write_test', 'x'))
-    const h = record(session)
-    await session.submit({ text: 'go', images: [], files: [], skills: [], deliverAs: 'turn' } as never)
-    await h.waitFor((events) => events.some((e) => e.type === 'interactionRequested'), '没有得到审批请求')
-    const requested = h.events.find((e) => e.type === 'interactionRequested')
-    if (requested?.type !== 'interactionRequested') throw new Error('形状不对')
-    session.respond(requested.interaction.id, {
-      kind: 'approval',
-      decision: 'reject',
-      scope: 'once',
-      feedback: null,
-    })
-    await h.waitFor((events) => events.some((e) => e.type === 'state' && e.state === 'idle'), '拒绝后没有结束')
+    const second = h.events.filter((e) => e.type === 'interactionRequested').at(-1)
+    if (second?.type !== 'interactionRequested') throw new Error('形状不对')
+    session.respond(second.interaction.id, { kind: 'approval', decision: 'reject', scope: 'once', feedback: null })
+    await h.waitFor(
+      (events) => events.filter((e) => e.type === 'state' && e.state === 'idle').length >= 2,
+      '拒绝后没有结束',
+    )
     expect(pageOf(h.events).interactions.some((i) => i.state === 'rejected')).toBe(true)
-  })
-
-  test('full-access 姿态下同一个工具不发起审批', async () => {
-    const { handle, session } = await open('full-access')
-    handle.script(toolTurn('write_test', 'x'))
-    const h = record(session)
-    await session.submit({ text: 'go', images: [], files: [], skills: [], deliverAs: 'turn' } as never)
-    await h.waitFor((events) => events.some((e) => e.type === 'state' && e.state === 'idle'), '这一轮没有结束')
-    expect(h.events.some((e) => e.type === 'interactionRequested')).toBe(false)
   })
 
   test('对不存在的交互答复抛 engine.interaction_expired', async () => {

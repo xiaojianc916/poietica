@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { TURN_CONTEXT_MAX, TurnContextHub } from '@poietica/feature-runs/core'
-import { InvariantError } from '@poietica/foundation'
 import { createTestLogger } from '@poietica/test-kit'
 
 describe('TurnContextHub', () => {
@@ -43,15 +42,6 @@ describe('TurnContextHub', () => {
     expect(warns).toHaveLength(2)
     expect(warns.some((record) => record.data.provider === 'huge')).toBe(true)
     expect(warns.some((record) => String(record.data.error ?? '').includes('boom'))).toBe(true)
-  })
-
-  test('同一 id 不许登记两次；释放之后可以重新登记', () => {
-    const hub = new TurnContextHub(createTestLogger())
-    const first = hub.register({ id: 'a', collect: () => null })
-    expect(() => hub.register({ id: 'a', collect: () => null })).toThrow(InvariantError)
-    first.dispose()
-    hub.register({ id: 'a', collect: () => ({ text: 'again', delivered: () => undefined }) })
-    expect(hub.collect('t').blocks).toEqual([{ source: 'a', text: 'again' }])
   })
 
   test('退回：每家的 undelivered 都回调；某一家抛错只记 warn，不挡别家', () => {

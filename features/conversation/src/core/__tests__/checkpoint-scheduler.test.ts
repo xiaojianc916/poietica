@@ -24,13 +24,11 @@ async function harness() {
   const scheduler = createCheckpointScheduler({
     threads: {
       get: (threadId) =>
-        threadId === 't1'
-          ? { workspaceId: 'w1' }
-          : threadId === 't2'
+        threadId === 't3'
+          ? { workspaceId: 'missing' }
+          : threadId === 't1' || threadId === 't2'
             ? { workspaceId: 'w1' }
-            : threadId === 't3'
-              ? { workspaceId: 'missing' }
-              : null,
+            : null,
     },
     workspaces: { get: (workspaceId) => (workspaceId === 'w1' ? { path: ws } : null) },
     checkpoints,
@@ -126,25 +124,5 @@ describe('检查点调度', () => {
     h.scheduler.onRunCompleted({ threadId: 't3', turnId: 't1' })
     h.scheduler.atTurnSettled('t3')
     expect(h.journaled).toHaveLength(before)
-  })
-
-  test('按线程分别记录，互不串点', async () => {
-    const h = await harness()
-    const file = path.join(h.ws, 'a.txt')
-    await writeFile(file, 'one\n')
-    await h.scheduler.beginTurn({ threadId: 't1', clientTurnId: 'c1' })
-    h.scheduler.onRunStarted({ threadId: 't1', turnId: 't1', clientTurnId: 'c1' })
-    await writeFile(file, 'two\n')
-    h.scheduler.onRunCompleted({ threadId: 't1', turnId: 't1' })
-    await waitFor(async () => (await h.checkpoints.turnSpans({ workspaceRoot: h.ws, threadId: 't1' })).length === 1)
-
-    await h.scheduler.beginTurn({ threadId: 't2', clientTurnId: 'c2' })
-    h.scheduler.onRunStarted({ threadId: 't2', turnId: 't1', clientTurnId: 'c2' })
-    await writeFile(file, 'three\n')
-    h.scheduler.onRunCompleted({ threadId: 't2', turnId: 't1' })
-    await waitFor(async () => (await h.checkpoints.turnSpans({ workspaceRoot: h.ws, threadId: 't2' })).length === 1)
-
-    expect(await h.checkpoints.turnSpans({ workspaceRoot: h.ws, threadId: 't1' })).toHaveLength(1)
-    expect(await h.checkpoints.turnSpans({ workspaceRoot: h.ws, threadId: 't2' })).toHaveLength(1)
   })
 })

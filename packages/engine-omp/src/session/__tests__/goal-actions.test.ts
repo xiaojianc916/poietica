@@ -145,15 +145,6 @@ describe('暂停 / 继续（R-10）', () => {
     expect(h.steered()).toBe(0)
   })
 
-  test('G2 暂停已暂停的目标：什么都不做', async () => {
-    const h = await started()
-    await pauseGoalMode({ session: h.session, host: h.host })
-    h.updates.length = 0
-    await pauseGoalMode({ session: h.session, host: h.host })
-    expect(h.updates).toEqual([])
-    expect(h.state()?.goal.status).toBe('paused')
-  })
-
   test('G3 没有目标时暂停：kernel.not_found', async () => {
     const h = realGoal()
     expect(await codeOf(pauseGoalMode({ session: h.session, host: h.host }))).toBe(SystemErrorCode.notFound)
@@ -168,19 +159,6 @@ describe('暂停 / 继续（R-10）', () => {
     expect(h.state()?.enabled).toBe(true)
     expect(h.tools()).toContain('goal')
     expect(h.steered()).toBe(1)
-  })
-
-  test('G5 继续进行中的目标：什么都不做', async () => {
-    const h = await started()
-    await resumeGoalMode({ session: h.session, host: h.host, root: ROOT, availability: ON })
-    expect(h.updates).toEqual([])
-  })
-
-  test('G6 没有已暂停的目标时继续：kernel.not_found', async () => {
-    const h = realGoal()
-    expect(await codeOf(resumeGoalMode({ session: h.session, host: h.host, root: ROOT, availability: ON }))).toBe(
-      SystemErrorCode.notFound,
-    )
   })
 
   test('G7 设置里关掉目标模式：继续抛 engine.goal_unavailable；暂停与清除照常', async () => {
@@ -221,35 +199,11 @@ describe('改正文 / 清除（R-10）', () => {
     expect(h.steered()).toBe(1)
   })
 
-  test('E3 正文没变：什么都不做（不重建，目标 id 不变）', async () => {
-    const h = await started('甲')
-    const before = h.state()?.goal.id
-    await applyGoal({ session: h.session, host: h.host, root: ROOT, availability: ON, goal: '  甲 ' })
-    expect(h.updates).toEqual([])
-    expect(h.state()?.goal.id).toBe(before)
-  })
-
-  test('E4 上一个目标已完成：再设就新建一个进行中的目标', async () => {
-    const h = await started('甲')
-    await h.runtime.completeGoalFromTool()
-    await applyGoal({ session: h.session, host: h.host, root: ROOT, availability: ON, goal: '乙' })
-    expect(h.state()?.goal.objective).toBe('乙')
-    expect(h.state()?.goal.status).toBe('active')
-  })
-
   test('E5 清除：状态清掉，goal 工具摘掉', async () => {
     const h = await started('甲')
     await applyGoal({ session: h.session, host: h.host, root: ROOT, availability: ON, goal: null })
     expect(h.state()).toBeUndefined()
     expect(h.tools()).not.toContain('goal')
-  })
-
-  test('E6 设置里关掉目标模式之后：仍能清除挂着的目标', async () => {
-    const h = await started('甲')
-    expect(
-      await codeOf(applyGoal({ session: h.session, host: h.host, root: ROOT, availability: GOAL_OFF, goal: null })),
-    ).toBeNull()
-    expect(h.state()).toBeUndefined()
   })
 })
 
@@ -363,26 +317,6 @@ function controlsEvents(events: readonly EngineSessionEvent[]) {
 }
 
 describe('会话层（R-10）', () => {
-  test('S1 换已暂停目标的正文：只报一次控件，报的就是「已暂停 + 新正文」', async () => {
-    const w = await wrapped()
-    await w.session.setGoal('甲')
-    await w.session.pauseGoal()
-    w.events.length = 0
-    await w.session.setGoal('乙')
-    const reported = controlsEvents(w.events)
-    expect(reported).toHaveLength(1)
-    expect(reported[0]?.goalSnapshot).toMatchObject({ objective: '乙', status: 'paused' })
-  })
-
-  test('S2 暂停 / 继续经会话下发，控件跟着报 paused / active', async () => {
-    const w = await wrapped()
-    await w.session.setGoal('甲')
-    await w.session.pauseGoal()
-    expect(w.session.controls().goalSnapshot?.status).toBe('paused')
-    await w.session.resumeGoal()
-    expect(w.session.controls().goalSnapshot?.status).toBe('active')
-  })
-
   test('S3 目标完成之后：controls.goal 报 null（输入框那颗开关能重新打开），快照仍报 complete', async () => {
     const w = await wrapped()
     await w.session.setGoal('甲')

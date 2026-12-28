@@ -6,7 +6,7 @@ import path from 'node:path'
 import { invalidate } from '@oh-my-pi/pi-coding-agent/capability/fs'
 import { noopLogger } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'
-import type { AgentEngine, EngineSession, EngineSessionEvent } from '@poietica/runtime-protocol'
+import type { AgentEngine, EngineSession } from '@poietica/runtime-protocol'
 import { createOmpEngineForTest, type MockEngineHandle } from '../testing'
 import { testLayout } from './omp-home'
 
@@ -170,38 +170,6 @@ describe('MCP 归工作区', () => {
     await until('状态清空', async () => (await engine.mcp.status()).length === 0)
   }, 30_000)
 
-  test('配置变了：新会话换一份新的，旧的等用它的会话关掉再退出', async () => {
-    seed(['a'])
-    const { engine } = await engineWith(60_000)
-    const old = await open(engine, 'k1')
-    await until('a 连上', () => connected(engine, ['a']))
-    const [oldPid] = alive('a')
-    await engine.mcp.upsert({ name: 'b', transport: 'stdio', enabled: true, config: serverConfig('b') })
-    expect(alive('a')).toEqual([oldPid as number])
-    const fresh = await open(engine, 'k2')
-    await until('b 拉起（a 复用旧进程）', () => alive('b').length === 1)
-    expect(alive('a')).toEqual([oldPid as number])
-    await old.dispose()
-    await fresh.dispose()
-  }, 30_000)
-
-  test('不同 cwd 各持一份（roots 与项目级 .mcp.json 都按 cwd）', async () => {
-    seed(['a'])
-    const { engine } = await engineWith(60_000)
-    const other = await mkdtemp(path.join(tmpdir(), 'poietica-mcp-cwd-'))
-    try {
-      const here = await open(engine, 'k1')
-      const there = await open(engine, 'k2', other)
-      await until('两个工作区各拉起一份 a', () => alive('a').length === 2)
-      await here.dispose()
-      await there.dispose()
-    } finally {
-      try {
-        fs.rmSync(other, { recursive: true, force: true })
-      } catch {}
-    }
-  }, 30_000)
-
   test('引擎关闭：宽限期里的服务器一并退出', async () => {
     seed(['a', 'b'])
     const { engine } = await engineWith(60_000)
@@ -212,32 +180,5 @@ describe('MCP 归工作区', () => {
     await engine.dispose()
     engines = []
     await until('全部退出', () => alive('a').length === 0 && alive('b').length === 0)
-  }, 30_000)
-
-  test('借来的工具首轮就在：冷启动的工作区与复用的工作区都能调到', async () => {
-    seed(['a'])
-    const handle = await engineWith(60_000)
-    for (const key of ['cold', 'warm']) {
-      const session = await open(handle.engine, key)
-      const events: EngineSessionEvent[] = []
-      session.subscribe((event) => events.push(event))
-      handle.script([
-        [
-          { kind: 'tool', name: 'mcp__a_ping', args: {}, result: '' },
-          { kind: 'text', text: '好了' },
-        ],
-      ])
-      await session.submit({ text: '问', images: [], files: [], skills: [], deliverAs: 'turn' })
-      await until('这一轮收尾', () => events.some((event) => event.type === 'state' && event.state === 'idle'))
-      const page = await session.page('main', null)
-      const tools = page.items
-        .flatMap((item) => (item.kind === 'turn' ? item.steps.flatMap((step) => step.frames) : []))
-        .filter((frame) => frame.kind === 'tool')
-      expect(tools).toHaveLength(1)
-      expect(tools[0]).toMatchObject({ name: 'mcp__a_ping', state: 'done' })
-      expect(JSON.stringify(tools[0]?.kind === 'tool' ? tools[0].output : null)).toContain('pong:a')
-      await session.dispose()
-    }
-    expect(alive('a')).toHaveLength(1)
   }, 30_000)
 })

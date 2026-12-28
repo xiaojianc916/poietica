@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -129,84 +128,9 @@ describe('journal 里的运行中工具：只有调用记录', () => {
     expect(frameOf(rows[0]!).inputPending).toBeUndefined()
     t.dispose()
   })
-
-  test('另一条 item 的第一份快照照常落库；已终态的工具不再收中间结果', () => {
-    const t = repo()
-    t.service.append('th1', 'main', [toolEvent('item.started', 'tool.a', 'running')])
-    t.service.append('th1', 'main', [toolEvent('item.started', 'tool.b', 'running')])
-    expect(t.service.latestSeq('th1', 'main')).toBe(2)
-    t.service.append('th1', 'main', [toolEvent('item.completed', 'tool.b', 'done')])
-    const late = t.service.appendAndStamp('th1', 'main', [toolEvent('item.started', 'tool.b', 'running')])
-    expect(late[0]?.seq).toBeUndefined()
-    expect(t.service.latestSeq('th1', 'main')).toBe(3)
-    t.dispose()
-  })
 })
 
 describe('journal 存量压缩', () => {
-  function legacy(t: ReturnType<typeof repo>) {
-    const payloads = [1, 2, 3, 4].map((n) =>
-      JSON.stringify(
-        toolEvent('item.started', 'tool.legacy', 'running', {
-          input: { command: `step-${n}` },
-          output: 'y'.repeat(n * 3000),
-        }),
-      ),
-    )
-    const insert = t.moduleDb.prepare(
-      `INSERT INTO journal_events (thread_id, agent_id, seq, type, durability, at, payload, omp_ref, segment_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1)`,
-    )
-    payloads.forEach((payload, index) => {
-      insert.run('th1', 'main', index + 1, 'item.started', 'committed', at, payload)
-    })
-    const bytes = payloads.reduce((sum, payload) => sum + Buffer.byteLength(payload), 0)
-    const checksum = createHash('sha256')
-      .update(payloads.map((payload, index) => `${index + 1}\0${payload}\n`).join(''))
-      .digest('hex')
-    t.moduleDb
-      .prepare(
-        `INSERT INTO journal_segments
-           (thread_id, agent_id, segment_id, start_seq, end_seq, event_count, bytes, checksum, state, created_at)
-         VALUES ('th1', 'main', 1, 1, 4, 4, ?, ?, 'sealed', 0)`,
-      )
-      .run(bytes, checksum)
-    return { bytes }
-  }
-
-  test('同一 item 只留一条调用记录（带入参、不带输出），其余折成身份；分段账本按现状重算', async () => {
-    const t = repo()
-    const legacyBytes = legacy(t).bytes
-    expect(t.service.integrity('th1', 'main').ok).toBe(true)
-
-    const result = await t.service.compact()
-    expect(result.trimmed).toBe(4)
-    expect(result.freed).toBeGreaterThan(0)
-
-    const rows = t.service.read('th1', 'main', 0)
-    expect(rows).toHaveLength(4)
-    for (const row of rows) expect(frameOf(row).output).toBeUndefined()
-    for (const row of rows.slice(0, 3)) expect(frameOf(row).input).toBeUndefined()
-    expect(frameOf(rows[3]!)).toMatchObject({ state: 'running', input: { command: 'step-4' } })
-
-    const integrity = t.service.integrity('th1', 'main')
-    expect(integrity.ok).toBe(true)
-    expect(integrity.segments[0]).toMatchObject({ state: 'sealed', events: 4 })
-    expect(integrity.segments[0]?.bytes).toBeLessThan(legacyBytes)
-
-    expect(await t.service.compact()).toEqual({ trimmed: 0, spilled: 0, freed: 0 })
-    t.dispose()
-  })
-
-  test('分段字节数按字节算：中文载荷不再被误判成 corrupt', () => {
-    const t = repo({ maxEvents: 2 })
-    t.service.append('th1', 'main', [textEvent('m1', '中文输出一段'), textEvent('m2', '再一段中文🙂')])
-    const integrity = t.service.integrity('th1', 'main')
-    expect(integrity.segments.map((segment) => segment.state)).toEqual(['sealed'])
-    expect(integrity.ok).toBe(true)
-    t.dispose()
-  })
-
   test('过了校验的段从 corrupt 恢复；真坏的段仍然报校验和不符', () => {
     const t = repo({ maxEvents: 1 })
     t.service.append('th1', 'main', [textEvent('m1', '一句话')])

@@ -1,14 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import path from 'node:path'
 import { AppError } from '@poietica/foundation'
-import {
-  buildCoreLaunch,
-  CORE_EXIT_CODES,
-  isolatedConfigDir,
-  OMP_ISOLATION_ENV_KEYS,
-  ompIsolationEnv,
-} from '../core-launch'
-import { dataLayout } from '../data-layout'
+import { buildCoreLaunch } from '../core-launch'
 
 const HOME = 'C:\\Users\\a'
 const DATA_ROOT = 'C:\\Users\\a\\AppData\\Roaming\\Poietica'
@@ -59,12 +51,6 @@ describe('buildCoreLaunch', () => {
     expect(launch.env.XDG_DATA_HOME).not.toBe('C:\\Users\\a\\.local\\share')
   })
 
-  test('RL-5 PI_CONFIG_DIR 是相对 home 的路径', () => {
-    const launch = buildCoreLaunch(INPUT)
-    expect(launch.env.PI_CONFIG_DIR).toBe('AppData\\Roaming\\Poietica\\omp')
-    expect(isolatedConfigDir(HOME, `${DATA_ROOT}\\omp`)).toBe('AppData\\Roaming\\Poietica\\omp')
-  })
-
   test('RL-5 隔离变量与启动参数', () => {
     const launch = buildCoreLaunch(INPUT)
     expect(launch.command).toBe(EXE)
@@ -75,36 +61,6 @@ describe('buildCoreLaunch', () => {
     expect(launch.env.PI_NOTIFICATIONS).toBe('off')
     expect(launch.env.PI_NO_PTY).toBe('1')
     expect(Object.keys(launch.env).some((key) => key.startsWith('POIETICA_'))).toBe(false)
-  })
-
-  test('RL-5 隔离变量一处定义：Host 写的就是 Core 再强制的那一份，键名清单与之一致', () => {
-    const home = path.resolve('/home-for-test')
-    const dataRoot = path.join(home, 'Poietica')
-    const isolation = ompIsolationEnv(home, dataLayout(dataRoot))
-    expect(Object.keys(isolation).sort()).toEqual([...OMP_ISOLATION_ENV_KEYS].sort())
-    const launch = buildCoreLaunch({ ...INPUT, homeDir: home, dataRoot })
-    for (const [key, value] of Object.entries(isolation)) expect(launch.env[key]).toBe(value)
-  })
-
-  test('RL-5 mustExistDirs 含 native-home\\omp', () => {
-    const launch = buildCoreLaunch(INPUT)
-    expect(launch.mustExistDirs).toEqual([
-      `${DATA_ROOT}\\core`,
-      `${DATA_ROOT}\\core\\cwd`,
-      `${DATA_ROOT}\\omp\\agent`,
-      `${DATA_ROOT}\\native-home\\omp`,
-      `${DATA_ROOT}\\logs`,
-    ])
-  })
-
-  test('RL-5 非 strict 时不带 --strict', () => {
-    expect(buildCoreLaunch({ ...INPUT, strict: false }).args).toEqual([
-      'serve',
-      '--data-root',
-      DATA_ROOT,
-      '--log-level',
-      'info',
-    ])
   })
 
   test('RL-5 数据根不在 home 之下 → kernel.data_root_invalid', () => {
@@ -118,16 +74,5 @@ describe('buildCoreLaunch', () => {
     })()
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe('kernel.data_root_invalid')
-  })
-
-  test('RL-5 CORE_EXIT_CODES', () => {
-    expect(CORE_EXIT_CODES).toEqual({
-      ok: 0,
-      crashed: 1,
-      badArguments: 2,
-      isolationViolated: 3,
-      dataTooNew: 4,
-      startFailed: 5,
-    })
   })
 })

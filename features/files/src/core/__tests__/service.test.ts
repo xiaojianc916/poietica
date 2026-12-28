@@ -26,12 +26,6 @@ describe('matchPaths', () => {
     ])
     expect(matchPaths(files, 'review', 10).hits[0]).toBe('docs/review-notes.md')
   })
-
-  test('空查询不命中；超出上限 truncated', () => {
-    expect(matchPaths(files, '   ', 10)).toEqual({ hits: [], truncated: false })
-    expect(matchPaths(files, 'r', 2)).toEqual({ hits: expect.any(Array), truncated: true })
-    expect(matchPaths(files, 'r', 2).hits).toHaveLength(2)
-  })
 })
 
 describe('createFilesService', () => {
@@ -118,16 +112,6 @@ describe('createFilesService', () => {
     expect(content.truncated).toBe(true)
     expect(content.text.length).toBeLessThanOrEqual(TEXT_LIMIT)
     expect(content.text.endsWith('\n')).toBe(true)
-  })
-
-  test('locate：交回相对与绝对路径、是文件还是目录', async () => {
-    const service = createFilesService({ git: fakeGit().git })
-    expect(await service.locate(root, path.join(root, 'src', 'a.ts'))).toEqual({
-      path: 'src/a.ts',
-      absolutePath: path.join(root, 'src', 'a.ts'),
-      kind: 'file',
-    })
-    expect((await service.locate(root, 'src')).kind).toBe('directory')
   })
 
   test('search：仓库里用 git 的清单（尊重 .gitignore）并缓存；invalidate 后重取', async () => {

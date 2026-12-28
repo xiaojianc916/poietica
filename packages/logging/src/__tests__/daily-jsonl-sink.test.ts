@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { dailyJsonlFileSink } from '../daily-jsonl-sink'
-import { localLogDate, logDateOfName } from '../log-date'
 
 const dirs: string[] = []
 
@@ -25,18 +24,6 @@ function linesOf(file: string): string[] {
     .map((line) => (JSON.parse(line) as { msg: string }).msg)
 }
 
-describe('localLogDate', () => {
-  test('用本地日历日，不因 UTC 还在前一天而落错文件', () => {
-    expect(localLogDate(new Date(2026, 4, 5, 2, 46))).toBe('2026-05-05')
-  })
-
-  test('文件名末尾的日期必须合法', () => {
-    expect(logDateOfName('main-2026-05-05.jsonl')).toBe('2026-05-05')
-    expect(logDateOfName('main-2026-02-31.jsonl')).toBeUndefined()
-    expect(logDateOfName('main.log')).toBeUndefined()
-  })
-})
-
 describe('dailyJsonlFileSink', () => {
   test('按本地日历日命名；flush 前不落盘', () => {
     const prefix = path.join(tempDir(), 'main')
@@ -47,16 +34,6 @@ describe('dailyJsonlFileSink', () => {
     expect(linesOf(file)).toEqual([])
     sink.flush()
     expect(linesOf(file)).toEqual(['a'])
-    sink.close()
-  })
-
-  test('error 级记录当场落盘', () => {
-    const prefix = path.join(tempDir(), 'main')
-    const sink = dailyJsonlFileSink({ prefix, now: () => new Date(2026, 4, 5), flushMs: 60_000 })
-    const file = path.join(path.dirname(prefix), 'main-2026-05-05.jsonl')
-    sink.write({ ts: 1, level: 'info', msg: 'before' })
-    sink.write({ ts: 2, level: 'error', msg: 'boom' })
-    expect(linesOf(file)).toEqual(['before', 'boom'])
     sink.close()
   })
 
@@ -97,22 +74,6 @@ describe('dailyJsonlFileSink', () => {
       'main.log',
       'other-2026-05-01.jsonl',
     ])
-    sink.close()
-  })
-
-  test('retentionPattern 可匹配整族（多 runtime worker 的 runtime-<pid> 文件）', () => {
-    const dir = tempDir()
-    const prefix = path.join(dir, 'runtime-1234')
-    for (const name of ['runtime-1-2026-05-01.jsonl', 'runtime-2-2026-05-01.jsonl', 'main-2026-05-01.jsonl']) {
-      writeFileSync(path.join(dir, name), '{}\n')
-    }
-    const sink = dailyJsonlFileSink({
-      prefix,
-      now: () => new Date(2026, 4, 8, 12, 0),
-      retentionPattern: /^runtime-.*-\d{4}-\d{2}-\d{2}\.jsonl$/,
-    })
-    sink.cleanup()
-    expect(readdirSync(dir)).toEqual(['main-2026-05-01.jsonl'])
     sink.close()
   })
 

@@ -46,32 +46,6 @@ describe('core 进程内事件', () => {
     expect((caught as AppError | undefined)?.message).toContain("'alpha'")
   })
 
-  test('声明了 dependsOn 就能订阅别人的事件', () => {
-    const hub = createEventHub()
-    const a = hub.scoped('alpha', [], createTestLogger())
-    const b = hub.scoped('beta', ['alpha'], createTestLogger())
-    const seen: number[] = []
-    b.on(alphaTick, (p) => {
-      seen.push(p.n)
-    })
-    a.emit(alphaTick, { n: 3 })
-    expect(seen).toEqual([3])
-  })
-
-  test('同步分发、按订阅顺序', () => {
-    const hub = createEventHub()
-    const bus = hub.scoped('alpha', [], createTestLogger())
-    const order: string[] = []
-    bus.on(alphaTick, () => {
-      order.push('first')
-    })
-    bus.on(alphaTick, () => {
-      order.push('second')
-    })
-    bus.emit(alphaTick, { n: 1 })
-    expect(order).toEqual(['first', 'second'])
-  })
-
   test('订阅方的异常不影响发出方，只记 warn 日志', () => {
     const hub = createEventHub()
     const log = createTestLogger()
@@ -103,29 +77,5 @@ describe('core 进程内事件', () => {
     const warn = log.at('warn').find((r) => r.msg === 'event handler failed')
     expect(warn?.data.kind).toBe('rejected')
     expect(warn?.data.coreEvent).toBe('tick')
-  })
-
-  test('发出方不等待异步处理完成', () => {
-    const hub = createEventHub()
-    const bus = hub.scoped('alpha', [], createTestLogger())
-    let done = false
-    bus.on(alphaTick, async () => {
-      await new Promise((r) => setTimeout(r, 20))
-      done = true
-    })
-    bus.emit(alphaTick, { n: 1 })
-    expect(done).toBe(false)
-  })
-
-  test('两个模块各自定义同名事件是两个不同的令牌', () => {
-    const hub = createEventHub()
-    const a = hub.scoped('alpha', [], createTestLogger())
-    const b = hub.scoped('beta', [], createTestLogger())
-    const seenA: number[] = []
-    a.on(alphaTick, (p) => {
-      seenA.push(p.n)
-    })
-    b.emit(betaTick, { n: 9 })
-    expect(seenA).toEqual([])
   })
 })

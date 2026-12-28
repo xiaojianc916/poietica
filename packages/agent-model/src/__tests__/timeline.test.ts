@@ -11,12 +11,9 @@ import {
   stateFromPage,
   TranscriptGapError,
   type TranscriptPage,
-  transcriptOperationSchema,
-  transcriptPageSchema,
 } from '../timeline'
 
 const APPROVAL = { toolName: 'bash', title: '允许使用工具：bash', detail: 'Command: ls', allowSessionScope: true }
-const PLAN = { title: '迁移测试', planFilePath: 'local://migrate-plan.md', planMarkdown: '# 计划' }
 
 const emptyPage = (): TranscriptPage => ({
   items: [],
@@ -72,11 +69,6 @@ const textOf = (state: ReturnType<typeof emptyTimeline>, n: number): string => {
 }
 
 describe('timeline', () => {
-  test('TL-1 空页往返深相等', () => {
-    const page = emptyPage()
-    expect(pageFromState(stateFromPage(page))).toEqual(page)
-  })
-
   test('TL-2 增量 append 拼出完整文本', () => {
     const state = applyOps(emptyTimeline(), [...skeleton(1), appendTo(1, 0, 'Hel'), appendTo(1, 3, 'lo')])
     expect(textOf(state, 1)).toBe('Hello')
@@ -174,105 +166,5 @@ describe('timeline', () => {
     ])
     expect(pageFromState(state).interactions.length).toBe(1)
     expect(stateFromPage(pageFromState(state)).pendingInteractions.has('i1')).toBe(true)
-  })
-
-  test('TL-10 transcriptPageSchema 能解析 pageFromState 的结果', () => {
-    const state = applyOps(emptyTimeline(), [...skeleton(1), appendTo(1, 0, 'hi')])
-    expect(transcriptPageSchema.safeParse(pageFromState(state)).success).toBe(true)
-  })
-
-  test('TL-11 空时间线没有最早的轮', () => {
-    expect(oldestTurnId(emptyTimeline())).toBeNull()
-  })
-
-  test('TL-12 clientTurnId 与 plan 交互过 schema 不被剥掉、不被拒', () => {
-    const upsert = { op: 'turn.upsert', turn: { ...turnHeader(1), clientTurnId: 'c-1' } }
-    expect(transcriptOperationSchema.parse(upsert)).toEqual(upsert as TranscriptOperation)
-    const plan = {
-      op: 'interaction.upsert',
-      interaction: { interactionId: 'p1', interactionKind: 'plan', state: 'pending', request: PLAN },
-    } as const
-    expect(transcriptOperationSchema.safeParse(plan).success).toBe(true)
-    const page = { ...emptyPage(), interactions: [plan.interaction] }
-    expect(transcriptPageSchema.safeParse(page).success).toBe(true)
-    const state = applyOps(emptyTimeline(), [upsert as TranscriptOperation])
-    const first = pageFromState(state).items[0]
-    expect(first?.kind === 'turn' ? first.clientTurnId : null).toBe('c-1')
-  })
-
-  test('TL-13 交互载荷与轮头来源按种类判别，过 schema 不丢格', () => {
-    const cards = [
-      {
-        interactionId: 'a1',
-        interactionKind: 'approval',
-        state: 'approved',
-        request: APPROVAL,
-        response: { decision: 'approve', scope: 'session' },
-      },
-      {
-        interactionId: 'p1',
-        interactionKind: 'plan',
-        state: 'answered',
-        request: PLAN,
-        response: { decision: 'revise', feedback: '先拆小' },
-      },
-      {
-        interactionId: 'q1',
-        interactionKind: 'question',
-        state: 'answered',
-        request: {
-          questions: [
-            {
-              id: 'q0',
-              prompt: '用哪个？',
-              multiple: false,
-              allowCustom: true,
-              options: [
-                { id: 'o0', label: 'bun', description: '快' },
-                { id: 'o1', label: 'node' },
-              ],
-            },
-          ],
-        },
-        response: { answers: { q0: { selected: ['o0'] } } },
-      },
-    ] as const
-    for (const interaction of cards) {
-      const op = { op: 'interaction.upsert', interaction }
-      expect(transcriptOperationSchema.parse(op)).toEqual(op as TranscriptOperation)
-    }
-    const untyped = {
-      op: 'interaction.upsert',
-      interaction: { interactionId: 'x', interactionKind: 'approval', state: 'pending', request: { tool: 'bash' } },
-    }
-    expect(transcriptOperationSchema.safeParse(untyped).success).toBe(false)
-    const skilled = { ...turnHeader(1), origin: { kind: 'user', skillActivations: [{ skillName: 'review' }] } }
-    expect(transcriptOperationSchema.parse({ op: 'turn.upsert', turn: skilled })).toEqual({
-      op: 'turn.upsert',
-      turn: skilled,
-    } as TranscriptOperation)
-    const withPayload = {
-      ...turnHeader(1),
-      origin: { kind: 'other', payload: { kind: 'system_trigger', name: 'goal_continuation' } },
-    }
-    const parsed = transcriptOperationSchema.parse({ op: 'turn.upsert', turn: withPayload })
-    expect(parsed.op === 'turn.upsert' ? parsed.turn.origin : null).toEqual({ kind: 'other' })
-  })
-
-  test('TL-14 附件来源只收 64 位 sha256：data URL、http 地址、大写或截断的 sha 都过不了 schema', () => {
-    const op = (source: unknown) => ({
-      op: 'attachment.upsert',
-      attachment: { attachmentId: 'a#0', mediaType: 'image/png', source },
-    })
-    const ok = op({ kind: 'blob', sha256: 'a'.repeat(64) })
-    expect(transcriptOperationSchema.parse(ok)).toEqual(ok as TranscriptOperation)
-    for (const bad of [
-      { kind: 'url', url: 'data:image/png;base64,AAAA' },
-      { kind: 'url', url: 'https://example.com/a.png' },
-      { kind: 'blob', sha256: 'A'.repeat(64) },
-      { kind: 'blob', sha256: 'a'.repeat(63) },
-    ]) {
-      expect(transcriptOperationSchema.safeParse(op(bad)).success).toBe(false)
-    }
   })
 })

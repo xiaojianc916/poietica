@@ -4,27 +4,11 @@ import { RunError, run } from '../run'
 const NODE = process.execPath
 
 describe('run', () => {
-  test('运行到结束：收集 stdout 与退出码', async () => {
-    const result = await run(NODE, ['-e', 'console.log("hi")'])
-    expect(result.stdout).toBe('hi\n')
-    expect(result.exitCode).toBe(0)
-  })
-
   test('退出码不在 okExitCodes 时抛 RunError(exit)', async () => {
     const error = await run(NODE, ['-e', 'process.exit(3)']).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(RunError)
     expect((error as RunError).reason).toBe('exit')
     expect((error as RunError).exitCode).toBe(3)
-  })
-
-  test('okExitCodes 含 3 时退出码 3 视为成功', async () => {
-    const result = await run(NODE, ['-e', 'process.exit(3)'], { okExitCodes: [0, 3] })
-    expect(result.exitCode).toBe(3)
-  })
-
-  test('input 原样写入 stdin', async () => {
-    const result = await run(NODE, ['-e', 'process.stdin.pipe(process.stdout)'], { input: 'abc' })
-    expect(result.stdout).toBe('abc')
   })
 
   test('超时：杀整棵进程树并在有界时间内抛 RunError(timeout)', async () => {

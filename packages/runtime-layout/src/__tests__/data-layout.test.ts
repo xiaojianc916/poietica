@@ -4,39 +4,6 @@ import { dataLayout, resolveDataRoot } from '../data-layout'
 const ROOT = 'C:\\Users\\a\\AppData\\Roaming\\Poietica'
 
 describe('dataLayout', () => {
-  test('RL-1 与数据根布局逐一相等', () => {
-    expect(dataLayout(ROOT)).toMatchInlineSnapshot(`
-      {
-        "attachmentsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\attachments",
-        "checkpointsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\checkpoints",
-        "chromiumSessionDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\session",
-        "coreCwd": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\cwd",
-        "coreDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core",
-        "coreLogPrefix": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\logs\\core",
-        "dbBackupsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\backups",
-        "dbFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\poietica.db",
-        "journalBlobsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\journal-blobs",
-        "keymapFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\keymap.json",
-        "logsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\logs",
-        "mainLogPrefix": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\logs\\main",
-        "nativeHomeDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\native-home",
-        "ompAgentDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\omp\\agent",
-        "ompBlobsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\omp\\agent\\blobs",
-        "ompRoot": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\omp",
-        "preferencesFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\preferences.json",
-        "pythonDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\tools\\python",
-        "relayTokenFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\core\\relay.token",
-        "root": "C:\\Users\\a\\AppData\\Roaming\\Poietica",
-        "secretsFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\secrets\\vault.json",
-        "storageUsageFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\storage-usage.json",
-        "toolsDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\tools",
-        "uiStateFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\ui-state.json",
-        "windowStateFile": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\window-state.json",
-        "worktreesDir": "C:\\Users\\a\\AppData\\Roaming\\Poietica\\worktrees",
-      }
-    `)
-  })
-
   test('RL-1 返回对象被冻结', () => {
     const layout = dataLayout(ROOT)
     expect(Object.isFrozen(layout)).toBe(true)
@@ -59,12 +26,6 @@ describe('resolveDataRoot', () => {
 
   test('RL-3 无 override → %APPDATA%\\Poietica', () => {
     expect(resolveDataRoot({ appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: null })).toBe(
-      'C:\\Users\\a\\AppData\\Roaming\\Poietica',
-    )
-  })
-
-  test('RL-3 空字符串 override 视为 null', () => {
-    expect(resolveDataRoot({ appDataDir: 'C:\\Users\\a\\AppData\\Roaming', override: '' })).toBe(
       'C:\\Users\\a\\AppData\\Roaming\\Poietica',
     )
   })

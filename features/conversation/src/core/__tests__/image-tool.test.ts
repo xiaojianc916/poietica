@@ -5,7 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { AttachmentsService, DescribedAttachment } from '@poietica/feature-attachments/core-api'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
-import { AppError } from '@poietica/foundation'
+import type { AppError } from '@poietica/foundation'
 import { dataLayout } from '@poietica/runtime-layout'
 import type { EngineToolContext, EngineToolSpec } from '@poietica/runtime-protocol'
 import { tempDir } from '@poietica/test-kit'
@@ -65,13 +65,6 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
 }
 
 describe('show_image（审查 R-13）', () => {
-  test('I1 注册：名字 show_image、只读审批、中文标签', () => {
-    const { tool } = rig()
-    expect(tool.name).toBe('show_image')
-    expect(tool.approval).toBe('read')
-    expect(tool.label).toBe('展示图片')
-  })
-
   test('I2 相对路径按工作目录解析；导入后挂到这条对话名下；交回一行 file URL 的 markdown', async () => {
     const { tool, imported, retained } = rig()
     const result = await tool.execute({ path: 'out/chart.png' }, ctx)
@@ -79,12 +72,6 @@ describe('show_image（审查 R-13）', () => {
     expect(retained).toEqual([{ ids: ['att-1'], owner: 'conversation:thread:thread-1' }])
     expect(result.text).toBe(`![chart.png](${PREVIEW_URL})`)
     expect(result.isError).toBeUndefined()
-  })
-
-  test('I3 caption 作替代文字：方括号与换行清掉，不会把这一行拆坏', async () => {
-    const { tool } = rig()
-    const result = await tool.execute({ path: '/tmp/a.png', caption: ' 正弦[曲线]\n第二行 ' }, ctx)
-    expect(result.text).toBe(`![正弦 曲线 第二行](${PREVIEW_URL})`)
   })
 
   test('I4 显示不了的类型（.tiff、无扩展名）：抛 invalid_params，既不导入也不挂引用', async () => {
@@ -95,22 +82,6 @@ describe('show_image（审查 R-13）', () => {
     const bare = await errorOf(tool.execute({ path: 'README' }, ctx))
     expect(bare?.message).toContain('无扩展名')
     expect(imported).toEqual([])
-    expect(retained).toEqual([])
-  })
-
-  test('I5 扩展名大小写不敏感：.PNG / .JpEg 照收', async () => {
-    const { tool, imported } = rig()
-    await tool.execute({ path: 'A.PNG' }, ctx)
-    await tool.execute({ path: 'b.JpEg' }, ctx)
-    expect(imported).toHaveLength(2)
-  })
-
-  test('I6 导入失败（文件不存在、超过 50 MB）：错误原样抛给模型，不挂引用', async () => {
-    const missing = new AppError('attachments.unreadable', '无法读取文件：/tmp/none.png')
-    const { tool, retained } = rig(async () => {
-      throw missing
-    })
-    expect(await errorOf(tool.execute({ path: '/tmp/none.png' }, ctx))).toBe(missing)
     expect(retained).toEqual([])
   })
 

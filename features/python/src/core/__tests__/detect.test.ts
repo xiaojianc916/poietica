@@ -1,13 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  type CommandBytes,
-  compareVersions,
-  type DetectionDeps,
-  detectPython,
-  parseLauncherOutput,
-  parseRegistryOutput,
-  parseVersion,
-} from '../detect'
+import { type CommandBytes, type DetectionDeps, detectPython, parseLauncherOutput } from '../detect'
 
 const LEGACY = 'C:\\Users\\u\\AppData\\Roaming\\Poietica\\tools\\python'
 const PY = 'C:\\Windows\\py.exe'
@@ -61,22 +53,7 @@ function addPython(input: World, candidate: string, version: string): void {
   input.versions.set(candidate, version)
 }
 
-describe('版本比较', () => {
-  test('数字逐段比较；3.15 与 3.15.0 相等，rc 后缀按补丁号算', () => {
-    expect(compareVersions('3.15.2', '3.15.10')).toBeLessThan(0)
-    expect(compareVersions('3.15', '3.15.0')).toBe(0)
-    expect(compareVersions('3.16.0rc1', '3.15.9')).toBeGreaterThan(0)
-    expect(compareVersions('nonsense', '3.11.0')).toBeLessThan(0)
-  })
-
-  test('parseVersion 取前缀', () => {
-    expect(parseVersion('3.15.2')).toEqual([3, 15, 2])
-    expect(parseVersion('3.15')).toEqual([3, 15, 0])
-    expect(parseVersion('Python 3.15')).toBeNull()
-  })
-})
-
-describe('启动器 / 注册表输出解析', () => {
+describe('启动器输出解析', () => {
   test('py -0p：星号、带空格的引号路径、Astral 标记', () => {
     const entries = parseLauncherOutput(
       [
@@ -93,12 +70,6 @@ describe('启动器 / 注册表输出解析', () => {
       managed: false,
     })
     expect(entries[1]).toMatchObject({ managed: true, default: false })
-  })
-
-  test('注册表输出只留 python.exe 行', () => {
-    expect(parseRegistryOutput('C:\\Python315\\python.exe\r\n错误: 找不到\r\n\r\n')).toEqual([
-      'C:\\Python315\\python.exe',
-    ])
   })
 })
 

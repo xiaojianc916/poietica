@@ -249,7 +249,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/rpc": "workspace:*",
         "@poietica/runtime-layout": "workspace:*",
         "@poietica/runtime-protocol-testkit": "workspace:*",
         "@poietica/test-kit": "workspace:*",
@@ -438,7 +437,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/diff": "workspace:*",
         "@poietica/test-kit": "workspace:*",
         "@types/bun": "catalog:",
       },
@@ -631,7 +629,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/runtime-manager": "workspace:*",
         "@poietica/test-kit": "workspace:*",
         "@types/bun": "catalog:",
       },

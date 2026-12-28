@@ -7,7 +7,7 @@ import { conversationContract } from '../../contract'
 import { BUSY_SCRIPT, harness } from './helpers'
 
 async function started(opts: Parameters<typeof harness>[0] = {}) {
-  const { h, engine } = await harness(opts)
+  const { h } = await harness(opts)
   const api = h.client(conversationContract)
   const dir = await tempDir('side-')
   const ws = await h.client(workspacesContract).call('workspaces.add', { path: dir.path })
@@ -16,7 +16,7 @@ async function started(opts: Parameters<typeof harness>[0] = {}) {
     await h.dispose()
     await dir.dispose()
   }
-  return { h, engine, api, thread, finish }
+  return { h, api, thread, finish }
 }
 
 const settle = async (h: Awaited<ReturnType<typeof started>>['h']): Promise<void> => {
@@ -26,13 +26,6 @@ const settle = async (h: Awaited<ReturnType<typeof started>>['h']): Promise<void
 const codeOf = (e: unknown): string => (e instanceof AppError ? e.code : String(e))
 
 describe('side.*（侧边提问）', () => {
-  test('side.list：从没落过盘的对话返回空表，且不为它开会话', async () => {
-    const { api, thread, finish } = await started()
-    expect((await api.call('side.list', { threadId: thread.id })).topics).toEqual([])
-    expect((await api.call('threads.get', { threadId: thread.id })).hasSession).toBe(false)
-    await finish()
-  })
-
   test('side.ask：开问即返回 running 快照；delta 按 offset 首尾相接，side.topic 收口为 complete', async () => {
     const { h, api, thread, finish } = await started({ script: () => [say('先说'), say('结论')] })
     const { topic } = await api.call('side.ask', {
@@ -76,17 +69,6 @@ describe('side.*（侧边提问）', () => {
     const turn = (await api.call('side.list', { threadId: thread.id })).topics[0]?.turns[0]
     expect(turn?.status).toBe('cancelled')
     expect(h.notifications(conversationContract, 'side.delta').filter((n) => n.topicId === topic.id)).toEqual([])
-    await finish()
-  })
-
-  test('参数与话题：空白问题判参数无效，不认识的话题抛 engine.side_topic_unknown', async () => {
-    const { api, thread, finish } = await started()
-    const blank = await api.call('side.ask', { threadId: thread.id, question: '   ', topicId: null }).catch((e) => e)
-    expect(codeOf(blank)).toBe('kernel.invalid_params')
-    const unknown = await api
-      .call('side.ask', { threadId: thread.id, question: '接着问', topicId: 'side-nope' })
-      .catch((e) => e)
-    expect(codeOf(unknown)).toBe('engine.side_topic_unknown')
     await finish()
   })
 

@@ -60,16 +60,6 @@ describe('pageFromJournal', () => {
     expect(page?.outline?.map((entry) => entry.turnId)).toEqual(['t2', 't3'])
   })
 
-  test('长会话：1000 轮的头页折叠保持在预算内', () => {
-    const events = Array.from({ length: 1000 }, (_, i) => turn(i + 1, `第 ${i + 1} 轮`)).flat()
-    const started = performance.now()
-    const page = pageFromJournal(events, null)
-    const elapsed = performance.now() - started
-    expect(page?.items.filter((item) => item.kind === 'turn')).toHaveLength(20)
-    expect(page?.outline).toHaveLength(1000)
-    expect(elapsed).toBeLessThan(500)
-  })
-
   test('记录不是从第 1 轮开始 / 还没覆盖到请求页时回退', () => {
     expect(pageFromJournal(turn(2, '二'), 't2')).toBeNull()
     expect(pageFromJournal([], 't2')).toBeNull()

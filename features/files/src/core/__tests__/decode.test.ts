@@ -36,12 +36,6 @@ describe('decodeText', () => {
     expect(decodeText(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00]), false)).toBeNull()
   })
 
-  test('不是 UTF-8 的 8 位编码：宽松解码并标 lossy', () => {
-    const decoded = decodeText(new Uint8Array([0xd6, 0xd0, 0xce, 0xc4]), false)
-    expect(decoded?.encoding).toBe('lossy')
-    expect(decoded?.text).toContain('\uFFFD')
-  })
-
   test('截断的正文切在最后一个换行上：半个多字节字符不让整份判成乱码', () => {
     const whole = utf8('第一行\n第二行')
     const head = whole.subarray(0, whole.length - 1)

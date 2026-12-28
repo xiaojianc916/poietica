@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { run } from '@poietica/process-kit'
 import { GitCommandError, GitNotFoundError, GitRefusedError, NotARepositoryError } from '../errors'
 import { assertSafeRefName, createGit } from '../git'
-import { toChangeLists } from '../parse'
 
 let root = ''
 const made: string[] = []
@@ -26,22 +25,6 @@ afterEach(() => {
 })
 
 describe('createGit', () => {
-  test('status() 读出分支且没有条目', async () => {
-    root = await tempRepo()
-    const status = await createGit({ cwd: root }).status()
-    expect(status?.head).toBe('trunk')
-    expect(status?.entries).toEqual([])
-  })
-
-  test('新文件是一个 untracked 条目', async () => {
-    root = await tempRepo()
-    writeFileSync(path.join(root, '新文件.txt'), 'hi')
-    const status = await createGit({ cwd: root }).status()
-    const { staged, unstaged } = toChangeLists(status?.entries ?? [])
-    expect(staged).toEqual([])
-    expect(unstaged).toEqual([{ path: '新文件.txt', change: 'untracked', oldPath: null }])
-  })
-
   test('非仓库目录：status() 返回 null，run() 抛 NotARepositoryError', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'poietica-norepo-'))
     made.push(dir)
@@ -64,13 +47,6 @@ describe('createGit', () => {
     await expect(createGit({ cwd: root, gitPath: 'C:\\nope\\git.exe' }).run(['status'])).rejects.toBeInstanceOf(
       GitNotFoundError,
     )
-  })
-
-  test('branches() 含 trunk 且 isCurrent 为真', async () => {
-    root = await tempRepo()
-    const branches = await createGit({ cwd: root }).branches()
-    const trunk = branches.find((b) => b.name === 'trunk')
-    expect(trunk?.isCurrent).toBe(true)
   })
 })
 

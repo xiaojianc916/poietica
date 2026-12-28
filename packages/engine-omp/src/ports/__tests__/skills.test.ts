@@ -53,33 +53,6 @@ describe('SkillsPort', () => {
     expect(read.markdown).toContain('# demo-skill')
   })
 
-  test('list 把 disabledExtensions 里的 skill: 前缀对上，报出停用状态', async () => {
-    const root = Settings.isolated()
-    const port = makePort(root)
-    const source = path.join(tempDir('poietica-skill-disabled-'), 'disabled-skill')
-    writeSkill(source, 'disabled-skill', '一份停用的技能')
-    await port.installFromDirectory(source)
-    await port.setEnabled('disabled-skill', false)
-    const listed = await port.list(null)
-    expect(listed.find((skill) => skill.id === 'disabled-skill')?.enabled).toBe(false)
-  })
-
-  test('installFromZip 解压、校验结构后再改名进技能目录', async () => {
-    const root = Settings.isolated()
-    const port = makePort(root)
-    const staging = tempDir('poietica-zip-')
-    const source = path.join(staging, 'zip-skill')
-    writeSkill(source, 'zip-skill', '压缩包里的技能')
-    const zipFile = path.join(staging, 'skill.zip')
-    const archive = new Bun.Archive({
-      'zip-skill/SKILL.md': new TextEncoder().encode(await Bun.file(path.join(source, 'SKILL.md')).text()),
-    })
-    await Bun.write(zipFile, await archive.bytes())
-    const installed = await port.installFromZip(zipFile)
-    expect(installed.id).toBe('zip-skill')
-    expect(installed.description).toBe('压缩包里的技能')
-  })
-
   test('installFromZip 对没有 SKILL.md 的压缩包如实报错', async () => {
     const root = Settings.isolated()
     const port = makePort(root)

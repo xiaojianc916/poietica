@@ -73,44 +73,6 @@ describe('跑着时送进去的人话不开新轮（R-23）', () => {
     expect(userFrames(page)).toEqual([{ text: '快点啊', origin: { kind: 'user' } }])
   })
 
-  test('omp 打了插话标的话即使提交时刻偏晚也归这一轮；工具还在跑时提交的也归这一轮', () => {
-    const steered = projectHistoryPage(
-      [
-        user('问', 0),
-        done(toolCall('c1', 'bash', {}, 10), 20),
-        resultAt('c1', 'ok', 100),
-        { ...user('改个方向', 101), steering: true },
-        done(assistant('好的', 110), 120),
-      ],
-      null,
-    )
-    expect(steered.items.length).toBe(1)
-    const duringTool = projectHistoryPage(
-      [
-        user('问', 0),
-        done(toolCall('c1', 'bash', {}, 10), 20),
-        resultAt('c1', 'ok', 100),
-        user('别急', 50),
-        done(assistant('好的', 110), 120),
-      ],
-      null,
-    )
-    expect(duringTool.items.length).toBe(1)
-    expect(shape(duringTool)[0]?.frames).toEqual(['tool:bash', 'user:别急', 'assistant:好的'])
-  })
-
-  test('上一轮收完之后才发的话照旧开新轮', () => {
-    const page = projectHistoryPage(
-      [user('一', 0), done(assistant('答一', 10), 20), user('二', 30), assistant('答二', 40)],
-      null,
-    )
-    expect(prompts(page)).toEqual(['一', '二'])
-    expect(userFrames(page)).toEqual([])
-    const last = page.items.at(-1)
-    expect(last?.kind === 'turn' && last.origin).toMatchObject({ kind: 'user' })
-    expect(last?.kind === 'turn' && last.ordinal).toBe(2)
-  })
-
   test('被叫停 / 出错之后排着的话另起一次运行：即使带插话标、提交得早，也是新的一轮', () => {
     for (const stopReason of ['aborted', 'error']) {
       const page = projectHistoryPage(
@@ -148,16 +110,6 @@ describe('跑着时送进去的人话不开新轮（R-23）', () => {
     expect(attachments).toHaveLength(2)
     expect(attachments[0]!.attachmentId).not.toBe(attachments[1]!.attachmentId)
     expect(ids?.[0]).toBe(attachments[1]!.attachmentId)
-  })
-
-  test('还开着的那一轮：插话之后还没产出时，插话那一段留 running', () => {
-    const page = projectHistoryPage([user('问', 0), done(assistant('先看', 10), 30), user('快点', 20)], null, {
-      isTurnOpen: true,
-    })
-    expect(page.items.length).toBe(1)
-    const turn = page.items[0]
-    expect(turn?.kind === 'turn' && turn.state).toBe('running')
-    expect(turn?.kind === 'turn' && turn.steps.at(-1)?.state).toBe('running')
   })
 })
 

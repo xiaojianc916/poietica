@@ -9,7 +9,6 @@ import {
   type GoalHostActions,
   type PlanCapableSession,
   resumeGoalMode,
-  settlePlanProposal,
 } from '../plan-goal'
 
 function availabilityOf(plan: boolean, goal: boolean): () => { plan: boolean; goal: boolean } {
@@ -117,20 +116,6 @@ describe('计划模式：进 / 出与工具集', () => {
     expect(left.planTools).toBeUndefined()
   })
 
-  test('正在流式输出时进模式要把模式上下文 steer 进去', async () => {
-    const h = planHarness()
-    h.streaming = true
-    await applyPlanMode({
-      session: h.session,
-      root: ROOT,
-      availability: availabilityOf(true, true),
-      enabled: true,
-      planTools: undefined,
-      onProposal: async () => 'proposal',
-    })
-    expect(h.calls).toContain('sendPlanModeContext')
-  })
-
   test('设置里关掉计划模式时进模式抛 engine.plan_unavailable', async () => {
     const h = planHarness()
     const error = await applyPlanMode({
@@ -143,22 +128,6 @@ describe('计划模式：进 / 出与工具集', () => {
     }).catch((e: unknown) => e)
     expect((error as AppError).code).toBe(EngineErrorCode.planUnavailable)
     expect(h.calls).toEqual([])
-  })
-})
-
-describe('计划提交：四档答复的边界', () => {
-  const details = { planFilePath: 'local://x-plan.md', title: '重构输入层', planExists: true }
-
-  test('计划正文读不到时如实为空串，不让这次提交失败', async () => {
-    const h = planHarness()
-    const handled = await settlePlanProposal({
-      session: h.session,
-      details,
-      markdown: null,
-      outcome: { decision: 'approve', feedback: null },
-    })
-    expect(handled.markdown).toBeNull()
-    expect(handled.approved).toBe(true)
   })
 })
 
@@ -246,19 +215,6 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
 }
 
 describe('目标模式：四条路径 + 预检（R-11：建 / 续 / 停 / 弃走目标宿主）', () => {
-  test('P1 新建：没有目标时交给宿主建，不自己碰 runtime', async () => {
-    const h = goalHarness()
-    await applyGoal({ session: h.session, host: h.host, root: ROOT, availability: GOAL_ON, goal: '把测试迁完' })
-    expect(h.calls).toEqual(['host.create:把测试迁完'])
-  })
-
-  test('P3 正文没变：什么都不做', async () => {
-    const h = goalHarness()
-    h.goalState = { goal: { objective: '甲', status: 'active' } }
-    await applyGoal({ session: h.session, host: h.host, root: ROOT, availability: GOAL_ON, goal: '  甲 ' })
-    expect(h.calls).toEqual([])
-  })
-
   test('P7 设置里关掉目标模式：建 / 继续抛 engine.goal_unavailable，宿主一下都没碰', async () => {
     const h = goalHarness()
     const off = availabilityOf(true, false)

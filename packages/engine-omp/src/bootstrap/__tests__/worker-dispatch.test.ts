@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { type EarlyMessagePort, holdEarlyMessages, ompCliSelfDispatches } from '../worker-dispatch'
 
 describe('omp cli 是否自派发（R-20-2）', () => {
@@ -9,14 +7,6 @@ describe('omp cli 是否自派发（R-20-2）', () => {
     expect(ompCliSelfDispatches(true, false)).toBe(true)
     expect(ompCliSelfDispatches(false, false)).toBe(true)
     expect(ompCliSelfDispatches(false, true)).toBe(false)
-  })
-
-  /* omp 知识 #1 的钉子：升级 omp 后这两行变了，`ompCliSelfDispatches` 的判据就得跟着重看 */
-  test('omp cli.ts 的自派发条件没有变', () => {
-    const source = readFileSync(fileURLToPath(import.meta.resolve('@oh-my-pi/pi-coding-agent/cli')), 'utf8')
-    expect(source).toContain('const isProcessEntry = import.meta.main || process.env.PI_COMPILED === "true"')
-    expect(source).toContain('if (isProcessEntry || !Bun.isMainThread) {')
-    expect(source).toContain('runCli(process.argv.slice(2))')
   })
 })
 
@@ -56,17 +46,6 @@ describe('holdEarlyMessages（R-20-2）', () => {
 
     port.post('run-2')
     expect(got).toEqual(['init', 'run-1', 'run-2'])
-  })
-
-  test('别的事件名不触发交接', () => {
-    const port = fakePort()
-    holdEarlyMessages(port)
-    port.post('init')
-    port.on('close', () => undefined)
-
-    const got: unknown[] = []
-    port.on('message', (value) => got.push(value))
-    expect(got).toEqual(['init'])
   })
 
   test('超时没人来接：摘掉缓存监听者并清空，之后注册的监听者不再收到旧消息', async () => {

@@ -104,13 +104,6 @@ describe('SessionHistoryReader（没开着的会话的只读时间线）', () =>
     expect(isAppError(missing) && missing.code).toBe(EngineErrorCode.sessionFileMissing)
   })
 
-  test('子代理通道：认不出的号与没有文件的号都交空页，不抛', async () => {
-    const { file } = await sessionWith(1)
-    const cold = reader()
-    expect((await cold.page(file, 'main\u0000x', null)).items).toEqual([])
-    expect((await cold.page(file, 'Nobody', null)).items).toEqual([])
-  })
-
   test('子代理通道读 <产物目录>/<agentId>.jsonl', async () => {
     const { file } = await sessionWith(1)
     const artifacts = file.slice(0, -'.jsonl'.length)

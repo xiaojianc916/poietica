@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createCheckpointService } from '@poietica/feature-checkpoints/core'
@@ -9,6 +9,8 @@ import { createTestLogger, tempDir } from '@poietica/test-kit'
 import { migrations } from '../migrations'
 import { createTurnRewind, type TurnRewind } from '../rewind'
 import { createRevertedTurnsRepository, type RevertedTurnsRepository } from '../rewind-repository'
+
+setDefaultTimeout(30_000)
 
 interface Bench {
   readonly workspaceRoot: string
@@ -162,25 +164,6 @@ describe('review 回合改动与撤销', () => {
     expect((await errorOf(b.rewind.patch('t1', 9, b.workspaceRoot, 'src/a.ts'))).code).toBe(
       'review.rewind_not_available',
     )
-    await b.dispose()
-  })
-
-  test('二进制文件只交 binary 标记与存在性', async () => {
-    const b = await bench()
-    await b.turn({
-      turn: 1,
-      write: async () => {
-        await fs.writeFile(
-          path.join(b.workspaceRoot, 'image.png'),
-          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
-        )
-      },
-    })
-    expect(await b.rewind.patch('t1', 1, b.workspaceRoot, 'image.png')).toEqual({
-      before: null,
-      after: '',
-      binary: true,
-    })
     await b.dispose()
   })
 

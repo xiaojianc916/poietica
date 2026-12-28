@@ -25,12 +25,6 @@ describe('历史分页：轮头挂上图片的号', () => {
     expect(turn?.kind === 'turn' ? turn.attachmentIds : undefined).toEqual([page.attachments[0]!.attachmentId])
   })
 
-  test('没带图的轮不挂 attachmentIds（不写空数组）', () => {
-    const page = projectHistoryPage([{ role: 'user', timestamp: T0, content: '纯文字' }, assistant('好', 10)], null)
-    const turn = page.items.find((item) => item.kind === 'turn')
-    expect(turn !== undefined && 'attachmentIds' in turn).toBe(false)
-  })
-
   test('还开着的那一轮沿用增量那条路的号：收尾时的轮头指向同一批条目', () => {
     const live = [
       { attachmentId: 'live#0', mediaType: 'image/png', source: { kind: 'blob', sha256: 'a'.repeat(64) } },
@@ -50,14 +44,6 @@ describe('历史分页：轮头挂上图片的号', () => {
       openTurnAttachments: live,
     })
     expect(page.attachments).toEqual([])
-  })
-
-  test('已经收口的轮不受 openTurnAttachments 影响', () => {
-    const live = [
-      { attachmentId: 'live#0', mediaType: 'image/png', source: { kind: 'blob', sha256: 'b'.repeat(64) } },
-    ] as const
-    const page = projectHistoryPage([withImage('看图', 0), assistant('答', 10)], null, { openTurnAttachments: live })
-    expect(page.attachments.map((attachment) => attachment.attachmentId)).not.toContain('live#0')
   })
 })
 

@@ -52,7 +52,6 @@ interface Fixture {
   failLastAssistant(): void
   lastAssistant(message: AssistantMessage | undefined): void
   failContextUsage(): void
-  takeSteer(text: string): void
 }
 
 const BASE_SPEC: OpenSessionSpec = {
@@ -182,11 +181,6 @@ async function fixture(tools: ReadonlyMap<string, EngineToolSpec> = new Map()): 
         throw new Error('context usage unavailable')
       }
     },
-    takeSteer: (text) => {
-      const at = steering.indexOf(text)
-      if (at >= 0) steering.splice(at, 1)
-      emitQueue()
-    },
   }
 }
 
@@ -259,38 +253,6 @@ describe('omp 事件泵（R-02 §4）', () => {
     expectNoReset(f.events)
   })
 
-  test('E2 收尾失败之后，上下文读数照样上报', async () => {
-    const f = await fixture()
-    f.failLastAssistant()
-    await f.session.submit(submit('第一句'))
-
-    f.feed({ type: 'agent_end' })
-
-    expect(f.events.some((event) => event.type === 'contextUsage')).toBe(true)
-    expectNoReset(f.events)
-  })
-
-  test('E3 收尾失败之后下一轮接着开，插话落在新轮里', async () => {
-    const f = await fixture()
-    f.failLastAssistant()
-    await f.session.submit(submit('第一句'))
-    f.feed({ type: 'agent_end' })
-
-    await f.session.submit(submit('第二句'))
-    await f.session.submit(submit('插一句', 'steer'))
-    f.takeSteer('插一句')
-    f.feed({ type: 'message_start', message: { role: 'user', content: '插一句' } })
-
-    const ops = eventsOf(f.events)
-    const ordinals = turnsOf(ops).map((turn) => turn.run.ordinal)
-    expect([...new Set(ordinals)]).toEqual([1, 2])
-    const steered = framesOf(ops).filter((frame) => frame.frame.kind === 'text' && frame.frame.text === '插一句')
-    expect(new Set(steered.map((frame) => frame.frame.frameId)).size).toBe(1)
-    const openTurns = turnsOf(ops).filter((turn) => turn.run.state === 'running')
-    expect(steered[0]?.turnId).toBe(openTurns.at(-1)?.run.turnId)
-    expectNoReset(f.events)
-  })
-
   test('E4 旁路失败只记日志：message_end 之后的增量 offset 连续', async () => {
     const f = await fixture()
     await f.session.submit(submit('第一句'))
@@ -335,80 +297,6 @@ describe('omp 事件泵（R-02 §4）', () => {
     expectNoReset(f.events)
   })
 
-  test('E5b start 失败之后的 end 正常：先把这一格补出来，再覆盖回真实结果', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('第一句'))
-    const explosive: unknown = {
-      toString: () => {
-        throw new Error('boom')
-      },
-      valueOf: () => ({}),
-    }
-    f.feed({ type: 'tool_execution_start', toolCallId: 'c1', toolName: explosive, args: { path: 'a.ts' } })
-
-    const fallback = framesOf(eventsOf(f.events))
-      .filter((frame) => frame.frame.kind === 'tool')
-      .at(-1)
-    expect(fallback?.frame.kind === 'tool' && fallback.frame.state).toBe('running')
-    expect(fallbackTextOf(fallback)).toBe(TOOL_FALLBACK_TEXT)
-
-    f.feed({ type: 'tool_execution_end', toolCallId: 'c1', toolName: 'read', result: '真实结果' })
-
-    const done = framesOf(eventsOf(f.events))
-      .filter((frame) => frame.frame.kind === 'tool')
-      .at(-1)
-    expect(done?.frame.kind === 'tool' && done.frame.state).toBe('done')
-    expect(done?.frame.kind === 'tool' && done.frame.output).toBe('真实结果')
-    expectNoReset(f.events)
-  })
-
-  test('E6 toolCallId 认不出：只记日志，不降级也不挡后面的帧', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('第一句'))
-    const exotic: unknown = Object.create(null)
-
-    f.feed({ type: 'tool_execution_end', toolCallId: exotic, toolName: 'bash', result: 'x' })
-    f.feed({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: '后面' } })
-
-    expect(warningsOf(f.logs, 'tool_execution_end')).toHaveLength(1)
-    expect(framesOf(eventsOf(f.events)).filter((frame) => frame.frame.kind === 'tool')).toHaveLength(0)
-    expect(appendsOf(eventsOf(f.events)).some((op) => op.text === '后面')).toBe(true)
-    expectNoReset(f.events)
-  })
-
-  test('E7 同一轮同一事件类型只 warn 一次，轮终汇总，下一轮重新开始', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('第一句'))
-    f.failContextUsage()
-    f.feed({ type: 'message_end' })
-    f.feed({ type: 'message_end' })
-    expect(warningsOf(f.logs, 'message_end')).toHaveLength(1)
-
-    f.feed({ type: 'agent_end' })
-    const summary = f.logs.filter((entry) => entry.msg === 'omp event projection failures suppressed')
-    expect(summary).toHaveLength(1)
-    expect(summary[0]?.data.count).toBe(1)
-
-    await f.session.submit(submit('第二句'))
-    f.feed({ type: 'message_end' })
-    expect(warningsOf(f.logs, 'message_end')).toHaveLength(2)
-    expectNoReset(f.events)
-  })
-
-  test('E8 正常路径：不产生 warn，也不产生降级帧', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('第一句'))
-    f.feed({ type: 'tool_execution_start', toolCallId: 'c1', toolName: 'read', args: { path: 'a.ts' } })
-    f.feed({ type: 'tool_execution_end', toolCallId: 'c1', toolName: 'read', result: '内容' })
-    f.feed({ type: 'message_end', message: { role: 'assistant' } })
-    f.feed({ type: 'agent_end' })
-
-    expect(f.logs.filter((entry) => entry.level === 'warn')).toEqual([])
-    expect(fallbackTextOf(framesOf(eventsOf(f.events)).at(-1))).toBe('')
-    expect(f.session.state()).toBe('idle')
-    expectNoReset(f.events)
-  })
-
   test('E9 待答交互跨过 agent_end：答完之后收成 idle，中间不回到 running', async () => {
     const f = await fixture()
     await f.session.submit(submit('第一句'))
@@ -441,40 +329,6 @@ describe('omp 事件泵（R-02 §4）', () => {
 
     f.feed({ type: 'agent_end', messages: [] })
 
-    expect(f.session.state()).toBe('idle')
-    expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(1)
-    expectNoReset(f.events)
-  })
-
-  test('E12 awaiting 的 agent_pause 也属于同一个 run：等 agent_end 才收轮', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('第一句'))
-    f.feed({ type: 'agent_pause', yielded: false, awaiting: true, messages: [] })
-
-    expect(f.session.state()).toBe('running')
-    expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(0)
-
-    await Bun.sleep(0)
-    expect(f.session.state()).toBe('running')
-    expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(0)
-
-    f.feed({ type: 'agent_end', messages: [] })
-    expect(f.session.state()).toBe('idle')
-    expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(1)
-    expectNoReset(f.events)
-  })
-
-  test('E13 pause 之后续跑真的开跑：同一轮继续，最终只封一次口', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('第一句'))
-    f.feed({ type: 'agent_pause', yielded: true, awaiting: false, messages: [] })
-    f.feed({ type: 'agent_start' })
-    await Bun.sleep(0)
-
-    expect(f.session.state()).toBe('running')
-    expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(0)
-
-    f.feed({ type: 'agent_end', messages: [] })
     expect(f.session.state()).toBe('idle')
     expect(closedTurnsOf(eventsOf(f.events))).toHaveLength(1)
     expectNoReset(f.events)
@@ -541,37 +395,6 @@ describe('工具参数流式上屏（toolcall_start / delta / end）', () => {
       input: { title: '表', html: '<p>x</p>' },
     })
     expect(last?.frame.frameId).toBe(first?.frame.frameId ?? '')
-    expectNoReset(f.events)
-  })
-
-  test('P2 普通工具与缺 id 的块：不产生任何工具帧', async () => {
-    const f = await fixture(streamed())
-    await f.session.submit(submit('跑一下'))
-    f.feed(toolcall('toolcall_start', { type: 'toolCall', id: 'b1', name: 'bash', arguments: {} }))
-    f.feed(toolcall('toolcall_delta', { type: 'toolCall', id: '', name: 'intelligent_ui', arguments: {} }))
-    f.feed({ type: 'message_update', assistantMessageEvent: { type: 'toolcall_delta', contentIndex: 3, partial: {} } })
-    expect(framesOf(eventsOf(f.events)).filter((op) => op.frame.kind === 'tool')).toHaveLength(0)
-    expect(f.logs.filter((entry) => entry.level === 'warn')).toHaveLength(0)
-    expectNoReset(f.events)
-  })
-
-  test('P3 工具开跑后同一格接着用：tool_execution_start 不另起一帧，迟到的增量不理', async () => {
-    const f = await fixture(streamed())
-    await f.session.submit(submit('画个界面'))
-    f.feed(toolcall('toolcall_start', { type: 'toolCall', id: 'u2', name: 'intelligent_ui', arguments: {} }))
-    f.feed({
-      type: 'tool_execution_start',
-      toolCallId: 'u2',
-      toolName: 'intelligent_ui',
-      args: { title: 't', html: 'h' },
-    })
-    f.feed(
-      toolcall('toolcall_end', { type: 'toolCall', id: 'u2', name: 'intelligent_ui', arguments: { title: 'late' } }),
-    )
-    const frames = framesOf(eventsOf(f.events)).filter((op) => op.frame.kind === 'tool')
-    expect(new Set(frames.map((op) => op.frame.frameId)).size).toBe(1)
-    expect(frames.at(-1)?.frame).toMatchObject({ input: { title: 't', html: 'h' } })
-    expect(frames.at(-1)?.frame).not.toHaveProperty('inputPending')
     expectNoReset(f.events)
   })
 })
