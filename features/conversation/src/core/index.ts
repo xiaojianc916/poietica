@@ -36,6 +36,7 @@ import { createCheckpointScheduler } from './checkpoint-scheduler'
 import { ConversationCore } from './conversation'
 import { conversationService } from './conversation-service'
 import { registerHandlers } from './handlers'
+import { showImageSkill } from './image-skill'
 import { registerImageTool } from './image-tool'
 import { migrations } from './migrations'
 import { SideTopicHub } from './side-topic-hub'
@@ -156,6 +157,7 @@ export default defineCoreModule({
 
     registerHandlers(ctx, core, hub)
     registerImageTool({ tools: ctx.agentTools, attachments })
+    ctx.builtinSkills.register(showImageSkill())
     ctx.services.provide(ConversationServiceToken, conversationService(core))
 
     const invalidateSessions = (): void => {

@@ -204,6 +204,13 @@ describe('show_image', () => {
 })
 
 describe('show_image 经真内核', () => {
+  test('M0 模块启动时把 show-image 内置技能写入数据根', async () => {
+    const { h } = await harness({ script: () => [{ kind: 'text', text: '好' }] })
+    const skillDir = path.join(dataLayout(h.dataRoot).ompBuiltinSkillsDir, 'show-image')
+    expect(existsSync(path.join(skillDir, 'SKILL.md'))).toBe(true)
+    await h.dispose()
+  })
+
   test('M1 agent 调 show_image：文件进附件库，交回确认文本而不是本地 file URL', async () => {
     const dir = await tempDir('show-image-')
     const png = pngBytes(16, 8)

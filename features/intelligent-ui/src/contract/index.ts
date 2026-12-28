@@ -69,7 +69,6 @@ export const INTELLIGENT_UI_RAMPS: readonly IntelligentUiRamp[] = [
 ]
 
 export const INTELLIGENT_UI_TOOL = 'intelligent_ui'
-export const INTELLIGENT_UI_GUIDE_TOOL = 'intelligent_ui_guide'
 export const INTELLIGENT_UI_PREVIEW_TOOL = 'intelligent_ui_preview'
 export const INTELLIGENT_UI_CHART_TOOL = 'intelligent_ui_chart'
 

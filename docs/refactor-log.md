@@ -10,6 +10,15 @@
 
 ## 偏差与裁决
 
+### 自建工具提示词改为内置技能（2026-12-28）
+
+- **机制**：新增 `ctx.builtinSkills` 注册表，功能模块在 `setup` 中注册 `BuiltinSkillSpec`（名称、说明、正文与参考文件）；内核在模块装配结束后冻结并落盘到 `DataLayout.ompBuiltinSkillsDir`（清理旧版本目录），Runtime 把该目录并入 omp 的 `skills.customDirectories`，模型按 omp 官方技能规则先读 `skill://<name>`（参考文件用 `skill://<name>/<path>`）再调用工具；`skills.list` / `skills.read` 携带自定义目录设置，并把该目录下的技能标为 `builtin`。
+- **提示词归属**：`show_image` 的完整说明移入内置技能 `show-image`；`intelligent_ui` 的核心指南与五份模块参考移入内置技能 `intelligent-ui`（`references/<module>.md` 按需读取），删除 `intelligent_ui_guide` 工具、契约常量与工具载荷类型；工具描述只保留用途、技能入口与结果约束。技能说明按 Alma 的触发词式写法（`MUST use`、`Triggers`、`NOT for`）重写，正文按 omp 技能渐进披露与 `skill://` 资源读取组织。
+- **前后对比**：`show_image` 工具描述 133 → 47 词并指向 `skill://show-image`；`intelligent_ui` 四件工具（含指南工具）的常驻描述合计 452 → 147 词，工具由 4 个减为 3 个；原约 24.6k 字符的指南改为核心技能正文加 5 份参考文件（约 14.1k 字符），按需经 `skill://` 读取。工具参数与结果结构不变。
+- **提示词瘦身**：核心正文 12.9k → 6.1k 字符，五份参考合计 10.4k → 6.5k 字符；色阶十六进制表改为色阶类名（外壳按 `INTELLIGENT_UI_RAMPS` 生成），色阶与 SVG 辅助类移入 `references/diagram.md`，合并重复的沙盒、布局与样式说明。
+- **未做**：未改技能设置页的启停与删除交互，内置技能仍不可删除；未改工具参数与结构化 `details`。
+- **验证**：`bun run all`（888 pass / 1 skip）、`bun run nsh check apps/desktop` 通过；`packages/engine-omp/src/__tests__/builtin-skills.test.ts` 用真实 omp 会话验证内置目录发现与 `skill://` 正文读取。
+
 ### AI 发送图片链路重构（2026-12-28）
 
 - **结构化投递**：参照 Alma 的 `alma send photo`（带外附件、零上下文成本、内容嗅探）与 omp 工具结果 `details`，`show_image` 返回短确认文本与 `details`（`kind: 'image'`、附件 id、sha256、名称、MIME、尺寸、说明）；时间线在调用位置渲染 `ShowImageBlock`（按嗅探尺寸预留比例、nsh 原生 `Image` 解码与降采样、点击进灯箱、显示说明、加载与不可用占位），成功行与 `intelligent_ui` 一样不归入过程折叠。

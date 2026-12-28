@@ -15,7 +15,7 @@ import { wrapOmpSession } from './session/omp-session-adapter'
 import { ensurePolicyExtensionFile } from './session/policy-gate'
 import { SessionFactory } from './session/session-factory'
 import { listCommandCatalog } from './session/slash-commands'
-import { isConfiguredSetting, overrideSetting, writeGlobalSetting } from './settings-access'
+import { isConfiguredSetting, overrideSetting, readSetting, writeGlobalSetting } from './settings-access'
 
 export interface CreateEngineOptions {
   readonly layout: DataLayout
@@ -108,6 +108,14 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   for (const [path, value] of unset) writeGlobalSetting(root, path, value)
   if (unset.length > 0) await root.flush()
   overrideSetting(root, 'browser.relayUrl', `http://127.0.0.1:${String(o.relayPort)}`)
+  const configuredSkillDirs = readSetting(root, 'skills.customDirectories')
+  const skillDirs = Array.isArray(configuredSkillDirs)
+    ? configuredSkillDirs.filter((entry): entry is string => typeof entry === 'string')
+    : []
+  const builtinSkillsDir = o.layout.ompBuiltinSkillsDir
+  if (!skillDirs.includes(builtinSkillsDir)) {
+    overrideSetting(root, 'skills.customDirectories', [...skillDirs, builtinSkillsDir])
+  }
 
   overrideSetting(root, 'title.icons', 'boring')
   const authStorage = await omp.discoverAuthStorage()

@@ -2,8 +2,6 @@ import type { AgentToolRegistry } from '@poietica/core-kernel'
 import { z } from 'zod'
 import {
   INTELLIGENT_UI_CHART_TOOL,
-  INTELLIGENT_UI_GUIDE_MODULES,
-  INTELLIGENT_UI_GUIDE_TOOL,
   INTELLIGENT_UI_PREVIEW_MAX_WIDTH,
   INTELLIGENT_UI_PREVIEW_MIN_WIDTH,
   INTELLIGENT_UI_PREVIEW_TOOL,
@@ -11,16 +9,11 @@ import {
   INTELLIGENT_UI_WIDE_WIDTH,
 } from '../contract'
 import { type ChartParams, chartHtml, chartParams } from './chart'
-import { guideText } from './guide'
 import { resolveViewSource } from './html-source'
 import { type PreviewLook, previewSummary, renderViewPreview } from './preview'
+import { INTELLIGENT_UI_SKILL_NAME } from './skill'
 
-export {
-  INTELLIGENT_UI_CHART_TOOL,
-  INTELLIGENT_UI_GUIDE_TOOL,
-  INTELLIGENT_UI_PREVIEW_TOOL,
-  INTELLIGENT_UI_TOOL,
-} from '../contract'
+export { INTELLIGENT_UI_CHART_TOOL, INTELLIGENT_UI_PREVIEW_TOOL, INTELLIGENT_UI_TOOL } from '../contract'
 
 const sourceParams = {
   html: z
@@ -77,52 +70,27 @@ const previewParams = z
     path: ['html'],
   })
 
-const guideParams = z.object({
-  modules: z
-    .array(z.enum(INTELLIGENT_UI_GUIDE_MODULES))
-    .optional()
-    .describe('Which detail modules to load. Pick every one that fits: diagram, chart, mockup, interactive, art.'),
-})
-
 type IntelligentUiParams = z.output<typeof intelligentUiParams>
 type PreviewParams = z.output<typeof previewParams>
-type GuideParams = z.output<typeof guideParams>
 
 const DESCRIPTION = [
-  'Show an interactive view (a live mini app) inline in your reply: design variants side by side, interactive charts,',
-  'explorable data, calculators, simulations, parameter tweakers, diagrams with controls, or a small form that collects',
-  'structured choices. The view can report what the user picked; you get it with their next message.',
-  `Before the first ${INTELLIGENT_UI_TOOL} call in a conversation, call ${INTELLIGENT_UI_GUIDE_TOOL} once for the`,
-  'environment, design system and bridge API. For a plain bar, line, area, pie or donut chart from numbers, call',
-  `${INTELLIGENT_UI_CHART_TOOL} instead of writing html.`,
-  `For a non-trivial view, call ${INTELLIGENT_UI_PREVIEW_TOOL} first to check the rendered screenshot and console output.`,
-  'Pass inline html or a path to an .html file; local images referenced by path are inlined.',
-  'The html is self-contained: scripts run, the network is blocked except bundled libraries and a few CDN origins.',
-  'To show one existing image file to the user, call show_image with its path; it displays the image in the',
-  'conversation at that point without adding it to your context. To show a real running web page (e.g. a dev server),',
-  'use the built-in browser (browser.open in eval) instead. Do not repeat the view in your reply.',
-].join('\n')
-
-const GUIDE_DESCRIPTION = [
-  `Get the guide for ${INTELLIGENT_UI_TOOL}: sandbox rules, bundled libraries, CSS variables and classes, color ramps for`,
-  'diagrams, layout rules, local images, the window.poietica bridge (send, draft, open, state, tweak) and recipes.',
-  'Call it once per conversation before your first view; pass modules to also load the detail for what you are about to',
-  `build (diagram, chart, mockup, interactive, art). ${INTELLIGENT_UI_PREVIEW_TOOL} checks a view before the user sees it.`,
+  'Render a live interactive view inline in your reply.',
+  `Read skill://${INTELLIGENT_UI_SKILL_NAME} first, then the matching skill://${INTELLIGENT_UI_SKILL_NAME}/references/<module>.md before building.`,
+  `Check non-trivial views with ${INTELLIGENT_UI_PREVIEW_TOOL} before showing them; for a plain chart from numbers use ${INTELLIGENT_UI_CHART_TOOL}.`,
+  'Do not repeat the view in your reply.',
 ].join(' ')
 
 const PREVIEW_DESCRIPTION = [
-  `Render a view offscreen and check it before calling ${INTELLIGENT_UI_TOOL}. Not shown to the user.`,
-  'Returns a PNG screenshot you can inspect, the measured content height, and console output (including page errors).',
-  'It uses the same sandbox, theme, base styles and bundled libraries as the final view. Use it for charts, diagrams,',
-  'mockups and any non-trivial layout; fix problems and re-check, then call intelligent_ui.',
-  'Pass the same html or path, bare and wide that you will pass to intelligent_ui.',
+  'Render a view offscreen and return a PNG screenshot, measured content height and console output.',
+  'Not shown to the user.',
+  `Read skill://${INTELLIGENT_UI_SKILL_NAME} before using.`,
+  `Pass the same html or path, bare and wide that you will pass to ${INTELLIGENT_UI_TOOL}.`,
 ].join(' ')
 
 const CHART_DESCRIPTION = [
-  'Draw a themed bar, horizontal bar, line, area, pie or donut chart inline in your reply from numbers you already have.',
-  'Pass labels, one or more series with the same number of values, an optional unit, and the chart kind; it renders with',
-  'the app theme and a readable legend, so prefer it over hand-written Chart.js.',
-  'Use intelligent_ui instead when the chart needs annotations, mixed axes, live controls or a layout around it.',
+  'Draw a themed bar, horizontal bar, line, area, pie or donut chart inline from numbers you already have.',
+  `Read skill://${INTELLIGENT_UI_SKILL_NAME} before using.`,
+  `Use ${INTELLIGENT_UI_TOOL} when the chart needs annotations, mixed axes, live controls or a layout around it.`,
   'Do not repeat the chart data in your reply.',
 ].join(' ')
 
@@ -130,16 +98,6 @@ export function registerIntelligentUiTools(d: {
   readonly tools: AgentToolRegistry
   readonly look: () => Promise<PreviewLook>
 }): void {
-  d.tools.register({
-    name: INTELLIGENT_UI_GUIDE_TOOL,
-    label: '智能界面指南',
-    description: GUIDE_DESCRIPTION,
-    parameters: guideParams,
-    approval: 'read',
-    async execute(params: GuideParams) {
-      return { text: guideText(params.modules ?? []) }
-    },
-  })
   d.tools.register({
     name: INTELLIGENT_UI_PREVIEW_TOOL,
     label: '智能界面预检',

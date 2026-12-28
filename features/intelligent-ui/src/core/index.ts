@@ -9,6 +9,7 @@ import { AppError } from '@poietica/foundation'
 import { intelligentUiContract, intelligentUiErrors } from '../contract'
 import { migrations } from './migrations'
 import { createStatesRepo } from './repo'
+import { intelligentUiSkill } from './skill'
 import { stateContextProvider } from './state-context'
 import { registerIntelligentUiTools } from './tool'
 
@@ -22,6 +23,7 @@ export default defineCoreModule({
       tools: ctx.agentTools,
       look: () => ctx.host.call(intelligentUiContract, 'intelligentUi.look', {}),
     })
+    ctx.builtinSkills.register(intelligentUiSkill())
     const repo = createStatesRepo(ctx.db)
     const conversation = ctx.services.get(ConversationServiceToken)
 

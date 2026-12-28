@@ -326,7 +326,6 @@ export interface OmpToolInputs {
   readonly grep: GrepToolInput
   readonly hub: OmpHubToolInput
   readonly ida: OmpIdaToolInput
-  readonly intelligent_ui_guide: OmpNoToolInput
   readonly js: OmpEvalToolInput
   readonly learn: OmpLearnToolInput
   readonly lsp: OmpLspToolInput
@@ -388,7 +387,6 @@ export interface OmpToolDetailFields {
   readonly grep: GrepToolDetails
   readonly hub: OmpOpaqueToolDetails
   readonly ida: OmpOpaqueToolDetails
-  readonly intelligent_ui_guide: OmpOpaqueToolDetails
   readonly js: EvalToolDetails
   readonly learn: OmpOpaqueToolDetails
   readonly lsp: LspToolDetails

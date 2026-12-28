@@ -4,6 +4,7 @@ import type { DataLayout } from '@poietica/runtime-layout'
 import type { AgentEngine, RuntimeServices } from '@poietica/runtime-protocol'
 import type { Migration, ModuleDatabase } from '@poietica/storage-sqlite'
 import type { AgentToolRegistry } from './agent-tools'
+import type { BuiltinSkillRegistry } from './builtin-skills'
 import type { CoreEvent, CoreEventBus } from './events'
 import type { IdempotencyService } from './idempotency'
 import type { JobRecord, KernelJobsService } from './jobs'
@@ -91,6 +92,7 @@ export interface CoreModuleContext<C extends Contract = Contract> {
   readonly services: ModuleServices
   readonly events: CoreEventBus
   readonly agentTools: AgentToolRegistry
+  readonly builtinSkills: BuiltinSkillRegistry
   readonly runtime: CoreRuntimeInfo
   readonly lifecycle: {
     onReady(fn: () => void | Promise<void>): void

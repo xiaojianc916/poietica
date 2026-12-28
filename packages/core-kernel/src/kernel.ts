@@ -25,6 +25,7 @@ import {
   runMigrations,
 } from '@poietica/storage-sqlite'
 import { createAgentToolRegistry } from './agent-tools'
+import { type BuiltinSkillSpec, createBuiltinSkillRegistry, materializeBuiltinSkills } from './builtin-skills'
 import { describeCoreModules } from './descriptor'
 import { createEventHub } from './events'
 import { createIdempotency } from './idempotency'
@@ -171,6 +172,17 @@ function assertTierOrder(
 const ENGINE_DISPOSE_FLOOR_MS = 1_000
 const DEFAULT_BACKUP_KEEP = 1
 
+async function syncBuiltinSkills(
+  dir: string,
+  skills: ReadonlyMap<string, BuiltinSkillSpec>,
+  log: Logger,
+): Promise<void> {
+  await materializeBuiltinSkills(dir, skills, log)
+  if (skills.size > 0) {
+    log.info('builtin skills ready', { event: 'core.builtin_skills.ready', count: skills.size })
+  }
+}
+
 const READONLY_WRITE = /readonly database|read-only|query_only|attempt to write/i
 
 export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
@@ -188,6 +200,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   let peer: RpcPeer | undefined
   let db: Database | undefined
   let toolsFrozen = false
+  let builtinSkillsFrozen = false
+  const builtinSkills = new Map<string, BuiltinSkillSpec>()
   let outboxDispatcher: OutboxDispatcher | undefined
   let jobRunner: JobRunner | undefined
   let dataMode: CoreDataMode = { mode: 'readWrite' }
@@ -371,6 +385,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         services: registry.scoped(m.id, m.dependsOn ?? []),
         events: eventHub.scoped(m.id, m.dependsOn ?? [], logger),
         agentTools: createAgentToolRegistry(opts.engine, m.id, () => toolsFrozen),
+        builtinSkills: createBuiltinSkillRegistry(m.id, builtinSkills, () => builtinSkillsFrozen),
         runtime: { coreVersion: opts.coreVersion, engineVersion: opts.engineVersion, dataMode, ...opts.runtime },
         lifecycle: {
           onReady: (fn) => {
@@ -394,6 +409,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         status: 'ready',
       })
     }
+    builtinSkillsFrozen = true
+    await syncBuiltinSkills(opts.layout.ompBuiltinSkillsDir, builtinSkills, log)
     if (opts.outboxDispatch !== false && outboxHandlerMap.size > 0 && dataMode.mode !== 'readOnly') {
       outboxDispatcher = createOutboxDispatcher({
         outbox,

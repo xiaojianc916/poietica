@@ -4,6 +4,7 @@ import path from 'node:path'
 import { discoverSkills } from '@oh-my-pi/pi-coding-agent'
 import { parseFrontmatter } from '@oh-my-pi/pi-utils'
 import { AppError, type Logger, mapLimited, SystemErrorCode } from '@poietica/foundation'
+import { isInside } from '@poietica/fs-kit'
 import type { SkillInfo, SkillsPort } from '@poietica/runtime-protocol'
 import type { z } from 'zod'
 import { toEngineError } from '../errors'
@@ -18,6 +19,7 @@ const STAT_CONCURRENCY = 8
 export interface SkillsPortDeps {
   readonly root: SettingsScope
   readonly ompAgentDir: string
+  readonly builtinSkillsDir: string
   readonly logger: Logger
 }
 
@@ -26,13 +28,13 @@ export class OmpSkillsPort implements SkillsPort {
 
   async list(cwd: string | null): Promise<z.infer<typeof SkillInfo>[]> {
     try {
-      const found = await discoverSkills(cwd ?? process.cwd())
+      const found = await discoverSkills(cwd ?? process.cwd(), undefined, this.#discoverySettings())
       const disabled = new Set(this.#disabledNames())
       return found.skills.map((skill) => ({
         id: skill.name,
         name: skill.name,
         description: skill.description,
-        source: sourceOf(skill.source, skill._source?.level),
+        source: this.#sourceOf(skill.source, skill._source?.level, skill.filePath),
         enabled: !disabled.has(`skill:${skill.name}`),
         path: skill.baseDir,
       }))
@@ -90,7 +92,7 @@ export class OmpSkillsPort implements SkillsPort {
 
   async read(id: string): Promise<{ markdown: string }> {
     try {
-      const found = await discoverSkills(process.cwd())
+      const found = await discoverSkills(process.cwd(), undefined, this.#discoverySettings())
       const skill = found.skills.find((item) => item.name === id)
       if (skill === undefined) {
         throw new AppError(SystemErrorCode.notFound, `没有这个技能：${id}`)
@@ -140,12 +142,23 @@ export class OmpSkillsPort implements SkillsPort {
     const value = readSetting(this.d.root, DISABLED_EXTENSIONS)
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
   }
-}
 
-function sourceOf(source: string, level: string | undefined): 'builtin' | 'user' | 'project' {
-  if (level === 'project') return 'project'
-  if (level === 'native' || source.includes('managed')) return 'builtin'
-  return 'user'
+  #discoverySettings(): Parameters<typeof discoverSkills>[2] {
+    const configured = readSetting(this.d.root, 'skills.customDirectories')
+    const dirs = Array.isArray(configured)
+      ? configured.filter((entry): entry is string => typeof entry === 'string')
+      : []
+    return {
+      customDirectories: dirs.includes(this.d.builtinSkillsDir) ? dirs : [...dirs, this.d.builtinSkillsDir],
+    }
+  }
+
+  #sourceOf(source: string, level: string | undefined, filePath: string): 'builtin' | 'user' | 'project' {
+    if (isInside(this.d.builtinSkillsDir, filePath, { orEqual: true })) return 'builtin'
+    if (level === 'project') return 'project'
+    if (level === 'native' || source.includes('managed')) return 'builtin'
+    return 'user'
+  }
 }
 
 function stringOf(value: unknown): string | undefined {

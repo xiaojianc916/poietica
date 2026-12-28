@@ -116,7 +116,12 @@ export async function ompPorts(o: OmpPortsOptions): Promise<{
     }),
     models,
     settings: new OmpSettingsPort({ root: o.root, logger: o.logger, registry: registryPortOf(o.registry) }),
-    skills: new OmpSkillsPort({ root: o.root, ompAgentDir: o.layout.ompAgentDir, logger: o.logger }),
+    skills: new OmpSkillsPort({
+      root: o.root,
+      ompAgentDir: o.layout.ompAgentDir,
+      builtinSkillsDir: o.layout.ompBuiltinSkillsDir,
+      logger: o.logger,
+    }),
     mcp,
     mcpRefreshStatus: () => mcp.refreshStatus(),
     plugins: new OmpPluginsPort({ cwd: o.layout.coreCwd, logger: o.logger }),

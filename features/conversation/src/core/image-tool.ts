@@ -7,6 +7,7 @@ import { ownerKeyOf } from '@poietica/feature-threads/core-api'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { isInside } from '@poietica/fs-kit'
 import { z } from 'zod'
+import { SHOW_IMAGE_SKILL_NAME } from './image-skill'
 
 const SHOWABLE_MIMES: ReadonlySet<string> = new Set([
   'image/png',
@@ -19,16 +20,14 @@ const SHOWABLE_MIMES: ReadonlySet<string> = new Set([
 const SHOWABLE_LIST = 'png, jpg, jpeg, gif, webp, svg, heic'
 
 const showImageParams = z.object({
-  path: z.string().min(1).describe('Path of the image file: absolute, or relative to the working directory.'),
+  path: z.string().min(1).describe('Image file path: absolute, or relative to the working directory.'),
   caption: z.string().optional().describe('Short caption shown under the image and used as its alt text.'),
 })
 
 const DESCRIPTION = [
-  'Show an existing image file to the user in this conversation. The image appears automatically at the point where you call this tool; do not paste its path or a Markdown image into your reply.',
-  `Supported formats: ${SHOWABLE_LIST}. Supply an absolute path, or a path relative to the working directory (relative paths must stay inside it).`,
-  'The file is copied into the application, so later changes to the original file do not alter what was shown.',
-  'The image is not added to your model context; use read if you need to see the image yourself.',
-  'Use show_image for a single existing image file, such as a screenshot, a rendered chart, or an image you generated. For charts, diagrams, mockups or interactive views, use intelligent_ui_preview and intelligent_ui instead.',
+  'Show an existing image file to the user in this conversation without adding it to your context.',
+  `Read skill://${SHOW_IMAGE_SKILL_NAME} first.`,
+  'The image appears at the point where you call this tool; do not paste its path or a Markdown image into your reply.',
 ].join(' ')
 
 function resolveShowPath(cwd: string, input: string): string {

@@ -19,6 +19,7 @@ export interface DataLayout {
   readonly checkpointsDir: string
   readonly ompRoot: string
   readonly ompAgentDir: string
+  readonly ompBuiltinSkillsDir: string
   readonly ompBlobsDir: string
   readonly nativeHomeDir: string
   readonly toolsDir: string
@@ -55,6 +56,7 @@ export function dataLayout(root: string): DataLayout {
     checkpointsDir: path.join(r, 'checkpoints'),
     ompRoot,
     ompAgentDir: path.join(ompRoot, 'agent'),
+    ompBuiltinSkillsDir: path.join(ompRoot, 'builtin-skills'),
     ompBlobsDir: path.join(ompRoot, 'agent', 'blobs'),
     nativeHomeDir: path.join(r, 'native-home'),
     toolsDir,

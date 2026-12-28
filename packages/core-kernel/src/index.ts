@@ -1,4 +1,10 @@
 export { type AgentToolRegistry, createAgentToolRegistry } from './agent-tools'
+export {
+  type BuiltinSkillRegistry,
+  type BuiltinSkillSpec,
+  createBuiltinSkillRegistry,
+  materializeBuiltinSkills,
+} from './builtin-skills'
 export { describeCoreModules } from './descriptor'
 export { type CoreEvent, type CoreEventBus, createEventHub, defineCoreEvent, type EventHub } from './events'
 export { createIdempotency, type IdempotencyService } from './idempotency'

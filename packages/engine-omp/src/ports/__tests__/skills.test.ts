@@ -28,7 +28,12 @@ function writeSkill(dir: string, name: string, description: string): void {
 }
 
 function makePort(root: Settings): OmpSkillsPort {
-  return new OmpSkillsPort({ root, ompAgentDir: testLayout.ompAgentDir, logger: noopLogger })
+  return new OmpSkillsPort({
+    root,
+    ompAgentDir: testLayout.ompAgentDir,
+    builtinSkillsDir: testLayout.ompBuiltinSkillsDir,
+    logger: noopLogger,
+  })
 }
 
 function disabledOf(root: Settings): readonly string[] {
@@ -80,5 +85,25 @@ describe('SkillsPort', () => {
     const root = Settings.isolated()
     const port = makePort(root)
     await expect(port.read('definitely-not-installed')).rejects.toMatchObject({ code: 'kernel.not_found' })
+  })
+
+  test('内置目录里的技能标为 builtin，可读且可停用', async () => {
+    const root = Settings.isolated()
+    const dir = tempDir('poietica-builtin-skills-')
+    const builtinDir = path.join(dir, 'builtin-skills')
+    writeSkill(path.join(builtinDir, 'builtin-demo'), 'builtin-demo', '内置演示技能')
+    const port = new OmpSkillsPort({
+      root,
+      ompAgentDir: path.join(dir, 'agent'),
+      builtinSkillsDir: builtinDir,
+      logger: noopLogger,
+    })
+    const listed = await port.list(null)
+    const found = listed.find((skill) => skill.id === 'builtin-demo')
+    expect(found?.source).toBe('builtin')
+    expect(found?.path).toBe(path.join(builtinDir, 'builtin-demo'))
+    expect((await port.read('builtin-demo')).markdown).toContain('# builtin-demo')
+    await port.setEnabled('builtin-demo', false)
+    expect((await port.list(null)).find((skill) => skill.id === 'builtin-demo')?.enabled).toBe(false)
   })
 })

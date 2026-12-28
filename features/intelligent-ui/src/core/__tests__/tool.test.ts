@@ -14,9 +14,10 @@ import type { AppError } from '@poietica/foundation'
 import type { EngineToolContext, EngineToolSpec } from '@poietica/runtime-protocol'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { fakeClock, tempDir } from '@poietica/test-kit'
-import { INTELLIGENT_UI_HTML_MAX, intelligentUiContract } from '../../contract'
+import { INTELLIGENT_UI_GUIDE_MODULES, INTELLIGENT_UI_HTML_MAX, intelligentUiContract } from '../../contract'
 import { chartParams } from '../chart'
 import intelligentUi from '../index'
+import { intelligentUiSkill } from '../skill'
 import { registerIntelligentUiTools } from '../tool'
 
 function specs(): readonly EngineToolSpec[] {
@@ -76,6 +77,16 @@ describe('intelligent_ui 工具', () => {
     expect(error?.message).toContain('拆成几个界面')
     const fits = await tool().execute({ title: 't', html: 'x'.repeat(INTELLIGENT_UI_HTML_MAX) }, ctx)
     expect(fits.isError).toBeUndefined()
+  })
+
+  test('内置技能 intelligent-ui 提供核心指南与五份按需读取的模块参考', () => {
+    const skill = intelligentUiSkill()
+    expect(skill.name).toBe('intelligent-ui')
+    expect(Object.keys(skill.files ?? {})).toEqual(
+      INTELLIGENT_UI_GUIDE_MODULES.map((module) => `references/${module}.md`),
+    )
+    expect(skill.body).toContain('skill://intelligent-ui/references/')
+    expect(skill.body).toContain('intelligent_ui_preview')
   })
 
   test('W8 图表工具：一次调用就给出整段可渲染 HTML；数值个数对不上在参数边界拒绝', async () => {
