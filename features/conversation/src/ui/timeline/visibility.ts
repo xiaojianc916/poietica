@@ -22,7 +22,7 @@ export function visibleRows(rows: readonly Row[], open: Readonly<Record<number, 
   for (const row of rows) {
     if (row.kind === 'seal') {
       out.push(row)
-      hiding = open[row.turn] === true ? null : row.turn
+      hiding = row.canCollapse && open[row.turn] !== true ? row.turn : null
       continue
     }
     if (hiding !== null && row.turn === hiding) {

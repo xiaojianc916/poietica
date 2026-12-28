@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { Row, SealRow, ToolRow } from '../model'
+import { applyEvent, emptyState } from '../events'
+import { type Frame, type Row, rowsFromPage, type SealRow, type ToolRow } from '../model'
 import { isProcessRow, visibleRows } from '../visibility'
 
 function seal(turn: number): SealRow {
@@ -10,6 +11,7 @@ function seal(turn: number): SealRow {
     turnId: `t${String(turn)}`,
     outcome: 'completed',
     hasProcess: true,
+    canCollapse: true,
   }
 }
 
@@ -62,5 +64,107 @@ describe('回合收起时的行可见性', () => {
       image: { attachmentId: 'att-1', name: 'x.png', mime: 'image/png', src: null, pending: false },
     })
     expect(isProcessRow(failed)).toBe(true)
+  })
+})
+
+function toolFrame(frameId: string): Frame {
+  return { kind: 'tool', frameId, toolCallId: frameId, name: 'bash', state: 'done' }
+}
+
+function userFrame(frameId: string, text: string): Frame {
+  return { kind: 'text', frameId, role: 'user', text }
+}
+
+function assistantFrame(frameId: string, text: string): Frame {
+  return { kind: 'text', frameId, role: 'assistant', text }
+}
+
+function completedTurn(frames: readonly Frame[]) {
+  return {
+    items: [
+      {
+        kind: 'turn' as const,
+        turnId: 't1',
+        ordinal: 1,
+        state: 'completed' as const,
+        origin: { kind: 'user' },
+        prompt: '干活',
+        startedAt: '2026-12-28T00:00:00.000Z',
+        endedAt: '2026-12-28T00:00:05.000Z',
+        steps: [{ stepId: 't1:s0', state: 'completed', frames }],
+      },
+    ],
+  }
+}
+
+function sealOf(rows: readonly Row[]): SealRow {
+  const found = rows.find((row) => row.kind === 'seal')
+  expect(found?.kind).toBe('seal')
+  return found as SealRow
+}
+
+describe('中途插话的回合不收起', () => {
+  test('过程之后出现用户的话：封条不可收起且过程保持可见', () => {
+    const rows = rowsFromPage(
+      completedTurn([toolFrame('t1:s0:t0'), userFrame('t1:s0:f0', '算了'), assistantFrame('t1:s0:f1', '已停')]),
+    )
+    expect(sealOf(rows).canCollapse).toBe(false)
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual([
+      'turn:t1',
+      'seal:t1',
+      't1:s0:t0',
+      't1:s0:f0',
+      't1:s0:f1',
+    ])
+  })
+
+  test('没有插话的回合照常可收起', () => {
+    const rows = rowsFromPage(completedTurn([toolFrame('t1:s0:t0'), assistantFrame('t1:s0:f1', '看完了')]))
+    expect(sealOf(rows).canCollapse).toBe(true)
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1', 't1:s0:f1'])
+  })
+
+  test('产出之前的用户帧不算插话', () => {
+    const rows = rowsFromPage(
+      completedTurn([userFrame('t1:s0:f0', '先这样'), toolFrame('t1:s0:t0'), assistantFrame('t1:s0:f1', '好')]),
+    )
+    expect(sealOf(rows).canCollapse).toBe(true)
+  })
+
+  test('实时事件收口同样按插话判定', () => {
+    let state = emptyState()
+    state = applyEvent(state, {
+      type: 'run.started',
+      durability: 'committed',
+      run: {
+        kind: 'turn',
+        turnId: 't1',
+        ordinal: 1,
+        state: 'running',
+        origin: { kind: 'user' },
+        prompt: '干活',
+        steps: [],
+      },
+    })
+    state = applyEvent(state, {
+      type: 'item.completed',
+      durability: 'committed',
+      turnId: 't1',
+      frame: toolFrame('t1:s0:t0'),
+    })
+    state = applyEvent(state, {
+      type: 'item.completed',
+      durability: 'committed',
+      turnId: 't1',
+      frame: userFrame('t1:s0:f0', '算了'),
+    })
+    state = applyEvent(state, {
+      type: 'run.completed',
+      durability: 'committed',
+      runId: 't1',
+      outcome: 'completed',
+    })
+    expect(sealOf(state.rows).canCollapse).toBe(false)
+    expect(visibleRows(state.rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1', 't1:s0:t0', 't1:s0:f0'])
   })
 })

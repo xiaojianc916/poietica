@@ -382,6 +382,7 @@ export interface SealRow {
   readonly endedAt?: string
   readonly durationMs?: number
   readonly hasProcess: boolean
+  readonly canCollapse: boolean
 }
 
 export type Row =
@@ -535,16 +536,17 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
   const rows: Row[] = []
   const user = userRowOf(turn)
   if (user !== undefined) rows.push(user)
-  const frames = turn.steps.flatMap((step) => step.frames)
+  const frameRows: Row[] = []
+  for (const frame of turn.steps.flatMap((step) => step.frames)) {
+    const row = frameRow(turn.ordinal, frame)
+    if (row !== undefined && row !== null) frameRows.push(row)
+  }
   const outcome = outcomeOf(turn.state)
   if (outcome !== undefined) {
-    const seal = sealOf(turn, frames, outcome)
+    const seal = sealOf(turn, frameRows, outcome)
     if (seal !== undefined) rows.push(seal)
   }
-  for (const frame of frames) {
-    const row = frameRow(turn.ordinal, frame)
-    if (row !== undefined && row !== null) rows.push(row)
-  }
+  rows.push(...frameRows)
   if (turn.error !== undefined && turn.error !== '') {
     rows.push({
       kind: 'notice',
@@ -579,8 +581,21 @@ function outcomeOf(state: TurnJSON['state']): SealRow['outcome'] | undefined {
   return undefined
 }
 
-function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outcome']): SealRow | undefined {
-  const hasProcess = frames.some((frame) => frame.kind === 'thinking' || frame.kind === 'tool')
+// 中途插话指用户的话出现在本轮已有产出之后；有插话的回合过程里夹着用户的话，不收起
+export function interjectedIn(rows: readonly Row[]): boolean {
+  let worked = false
+  for (const row of rows) {
+    if (row.kind === 'assistant' || row.kind === 'thinking' || row.kind === 'tool') {
+      worked = true
+      continue
+    }
+    if (worked && row.kind === 'user') return true
+  }
+  return false
+}
+
+function sealOf(turn: TurnJSON, rows: readonly Row[], outcome: SealRow['outcome']): SealRow | undefined {
+  const hasProcess = rows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
   if (!hasProcess) return undefined
   return {
     kind: 'seal',
@@ -589,6 +604,7 @@ function sealOf(turn: TurnJSON, frames: readonly Frame[], outcome: SealRow['outc
     turnId: turn.turnId,
     outcome,
     hasProcess,
+    canCollapse: !interjectedIn(rows),
     ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
     ...(turn.endedAt === undefined ? {} : { endedAt: turn.endedAt }),
     ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),

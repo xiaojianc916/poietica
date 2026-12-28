@@ -2085,9 +2085,9 @@ function SealView(props: {
   readonly onToggleSeal: (turn: number) => void
   readonly onHoverTool: (key: string | null) => void
 }) {
-  const canCollapse = () => true
-  const open = () => canCollapse() && (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
-  const hovered = () => props.hoveredTool() === props.row.key
+  const canCollapse = () => props.row.canCollapse
+  const open = () => !canCollapse() || (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
+  const hovered = () => canCollapse() && props.hoveredTool() === props.row.key
   const id = () => props.row.key.split(':').join('-')
   return (
     <View
@@ -2099,41 +2099,55 @@ function SealView(props: {
         borderBottomColor: token('cp-turn-seal-rule'),
       }}
     >
-      <Pressable
-        testID={`seal-label-${id()}`}
-        focusable
-        accessibilityLabel={sealLabel(props.row)}
-        accessibilityState={{ expanded: open() }}
-        onPress={() => {
-          props.onToggleSeal(props.row.turn)
-        }}
-        onMouseEnter={() => {
-          props.onHoverTool(props.row.key)
-        }}
-        onMouseLeave={() => props.onHoverTool(null)}
-        style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
+      <If
+        when={canCollapse()}
+        else={
+          <View
+            testID={`seal-label-${id()}`}
+            style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' }}
+          >
+            <Text style={{ fontSize: 14, lineHeight: 17.5, color: token('cp-ink-subtle') }}>
+              {sealLabel(props.row)}
+            </Text>
+          </View>
+        }
       >
-        <Text
-          style={{
-            fontSize: 14,
-            lineHeight: 17.5,
-            color: hovered() ? token('foreground') : token('cp-ink-subtle'),
+        <Pressable
+          testID={`seal-label-${id()}`}
+          focusable
+          accessibilityLabel={sealLabel(props.row)}
+          accessibilityState={{ expanded: open() }}
+          onPress={() => {
+            props.onToggleSeal(props.row.turn)
           }}
-        >
-          {sealLabel(props.row)}
-        </Text>
-        <View
-          style={{
-            width: 16,
-            height: 16,
-            alignItems: 'center',
-            justifyContent: 'center',
-            rotate: open() ? 0 : -90,
+          onMouseEnter={() => {
+            props.onHoverTool(props.row.key)
           }}
+          onMouseLeave={() => props.onHoverTool(null)}
+          style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
         >
-          <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
-        </View>
-      </Pressable>
+          <Text
+            style={{
+              fontSize: 14,
+              lineHeight: 17.5,
+              color: hovered() ? token('foreground') : token('cp-ink-subtle'),
+            }}
+          >
+            {sealLabel(props.row)}
+          </Text>
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+              rotate: open() ? 0 : -90,
+            }}
+          >
+            <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
+          </View>
+        </Pressable>
+      </If>
     </View>
   )
 }

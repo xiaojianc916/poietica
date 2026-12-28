@@ -13,7 +13,7 @@ import type {
   TurnOutlineJSON,
   TurnState,
 } from './model'
-import { compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage } from './model'
+import { compactionRowOf, interjectedIn, noticeRowOf, type PageJSON, rowsFromPage } from './model'
 
 export interface TimelineEvent {
   readonly type: string
@@ -299,7 +299,8 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   if (turnId === undefined) return state
   const turn = state.turns.get(turnId)
   if (turn === undefined) return state
-  const hasProcess = state.rows.some((row) => row.turn === turn && (row.kind === 'thinking' || row.kind === 'tool'))
+  const turnRows = state.rows.filter((row) => row.turn === turn)
+  const hasProcess = turnRows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
   if (!hasProcess) return state
   const key = `seal:${turnId}`
   const outcome = outcomeOfRun(event.outcome)
@@ -324,6 +325,7 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
     turnId,
     outcome,
     hasProcess,
+    canCollapse: !interjectedIn(turnRows),
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(endedAt === undefined ? {} : { endedAt }),
     ...(durationMs === undefined ? {} : { durationMs }),
