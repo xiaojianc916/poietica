@@ -304,6 +304,17 @@ export interface ThinkingRow {
   readonly streaming: boolean
 }
 
+export interface ToolRowImage {
+  readonly attachmentId: string
+  readonly name: string
+  readonly mime: string
+  readonly src: string | null
+  readonly pending: boolean
+  readonly width?: number
+  readonly height?: number
+  readonly caption?: string
+}
+
 export interface ToolRow {
   readonly kind: 'tool'
   readonly key: string
@@ -317,6 +328,7 @@ export interface ToolRow {
   readonly error?: string
   readonly progress?: { readonly kind: string; readonly text?: string; readonly percent?: number }
   readonly agentRefs?: readonly AgentRefJSON[]
+  readonly image?: ToolRowImage
 }
 
 export interface NoticeRow {

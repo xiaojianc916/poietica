@@ -73,6 +73,7 @@ const GLYPHS: Readonly<Record<string, ToolGlyph>> = {
   rewind: 'github',
   search: 'search',
   security_scan: 'bug',
+  show_image: 'image',
   task: 'delegate',
   think: 'other',
   todo: 'todo',

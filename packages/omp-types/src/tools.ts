@@ -81,6 +81,23 @@ export interface OmpBrowserToolInput {
   readonly chain?: unknown
 }
 
+export interface OmpShowImageToolInput {
+  readonly path: string
+  readonly caption?: string
+}
+
+export interface OmpShowImageToolDetails {
+  readonly kind: 'image'
+  readonly attachmentId: string
+  readonly sha256: string
+  readonly name: string
+  readonly mime: string
+  readonly size: number
+  readonly width?: number
+  readonly height?: number
+  readonly caption?: string
+}
+
 export interface OmpComputerToolInput {
   readonly action?: string
   readonly code?: string
@@ -331,6 +348,7 @@ export interface OmpToolInputs {
   readonly rewind: OmpRewindToolInput
   readonly search: GrepToolInput
   readonly security_scan: OmpSecurityScanToolInput
+  readonly show_image: OmpShowImageToolInput
   readonly task: OmpTaskToolInput
   readonly think: OmpThinkToolInput
   readonly todo: OmpTodoToolInput
@@ -392,6 +410,7 @@ export interface OmpToolDetailFields {
   readonly rewind: OmpOpaqueToolDetails
   readonly search: GrepToolDetails
   readonly security_scan: OmpOpaqueToolDetails
+  readonly show_image: OmpShowImageToolDetails
   readonly task: TaskToolDetails
   readonly think: OmpOpaqueToolDetails
   readonly todo: TodoToolDetails

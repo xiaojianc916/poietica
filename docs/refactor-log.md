@@ -10,6 +10,16 @@
 
 ## 偏差与裁决
 
+### AI 发送图片链路重构（2026-12-28）
+
+- **结构化投递**：参照 Alma 的 `alma send photo`（带外附件、零上下文成本、内容嗅探）与 omp 工具结果 `details`，`show_image` 返回短确认文本与 `details`（`kind: 'image'`、附件 id、sha256、名称、MIME、尺寸、说明）；时间线在调用位置渲染 `ShowImageBlock`（按嗅探尺寸预留比例、nsh 原生 `Image` 解码与降采样、点击进灯箱、显示说明、加载与不可用占位），成功行与 `intelligent_ui` 一样不归入过程折叠。
+- **单轨制**：项目尚无真实用户，不保留旧 Markdown 结果解析与旧 `$$IMG` 指代 `show_image` 的分支，只保留结构化 `details` 一条链路。
+- **引用编号对齐 omp**：`$$IMG<n>$$` 只映射用户附件（与 omp `SessionAtomRefs` 的会话内编号一致），删除把 `show_image` 结果追加到编号末尾并正则解析工具输出的逻辑，修复 AI 发图后后续用户图片引用错位。
+- **图片内容校验**：附件库新增 `imageInfoOf` 内容嗅探（PNG/JPEG/GIF/WebP/BMP/HEIC/AVIF/SVG，含 JPEG EXIF 旋转宽高），导入与粘贴按内容校正 MIME；`show_image` 只接受 nsh 原生可显示格式（png/jpg/jpeg/gif/webp/svg/heic），拒绝假扩展名、TIFF 与 BMP，错误给出转换提示；相对路径越界、空路径与 NUL 路径拒绝。
+- **过程行收起**：`visibleRows` 改为在收起回合内持续隐藏过程行（不再被同回合的文本行提前解除隐藏），保证 AI 图片块之后的工具调用仍随回合收起。
+- **未做**：未改 `generate_image` 与工具结果内嵌图片的既有抽屉展示。
+- **验证**：`bun run all`、`bun run nsh check apps/desktop`、`bun run nsh build apps/desktop`。
+
 ### 冷启动优化（2026-12-28）
 
 - **沙箱自检**：`sandboxSelfCheck` 不再拉起 `cmd.exe` 探针子进程（约 47 ms），改为直接创建并设置 Job Object 验证内核 API；`RuntimeProcess` 在真实 `spawnSandboxed` 失败时记录 `sandbox.unavailable` 并回退 `off` 重拉，保留原有降级语义。

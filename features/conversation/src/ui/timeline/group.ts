@@ -1,4 +1,5 @@
 import type { Row, ThinkingRow, ToolRow } from './model'
+import { isInlineContentRow } from './visibility'
 
 const LEAST = 2
 
@@ -65,9 +66,7 @@ function flavorOf(row: Row): string | undefined {
   if (row.kind === 'thinking') return THOUGHT
   if (row.kind !== 'tool') return undefined
   if (row.name === 'delegate' || row.name === 'task') return undefined
-  if ((row.name === 'intelligent_ui' || row.name === 'intelligent_ui_chart') && row.state !== 'error') {
-    return undefined
-  }
+  if (isInlineContentRow(row)) return undefined
   return familyOfTool(row.name)
 }
 

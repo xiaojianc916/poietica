@@ -44,6 +44,21 @@ describe('attachments 服务（07 页 §4G、14 页 §8.6）', () => {
     await root.dispose()
   })
 
+  test('图片 MIME 按内容校正：扩展名或声明写错的 JPEG 仍记为 image/jpeg', async () => {
+    const { service, root, db } = await make()
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x20, 0x00, 0x30, 0x00])
+    const named = path.join(root.path, 'photo.png')
+    fs.writeFileSync(named, jpeg)
+    const [imported] = await service.importPaths([named])
+    expect(imported?.mime).toBe('image/jpeg')
+    expect(imported?.kind).toBe('image')
+    const pasted = await service.importData('clipboard.png', 'image/png', jpeg.toString('base64'))
+    expect(pasted.mime).toBe('image/jpeg')
+    expect(pasted.kind).toBe('image')
+    db.close()
+    await root.dispose()
+  })
+
   test('50 MB + 1 字节 → attachments.too_large，磁盘上没有残留临时文件', async () => {
     const { service, root, dir, db } = await make()
     const big = path.join(root.path, 'big.bin')

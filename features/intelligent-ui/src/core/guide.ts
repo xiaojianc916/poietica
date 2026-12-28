@@ -40,8 +40,9 @@ parameter tweakers, diagrams with controls, or a small form that collects struct
 When data has a trend or comparison, use a chart or diagram instead of a table dump.
 Do not use it for plain text, short lists or a single static table: write Markdown instead.
 To show a real running web page (a dev server, a deployed site), use the built-in browser (browser.open in eval).
-To show one existing image file in your reply, use show_image. An image to post, send or use elsewhere is a .png file
-path, not an intelligent_ui view. Never start a server for an intelligent_ui view.
+To show one existing image file to the user, call show_image with its path; the image appears in the conversation at
+that point without entering your context. An image to post, send or use elsewhere is a .png file path, not an
+intelligent_ui view. Never start a server for an intelligent_ui view.
 
 ## Loading detail
 This is the core guide. Call intelligent_ui_guide again with modules to load the detail for what you are about to build:

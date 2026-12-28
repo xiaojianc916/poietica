@@ -30,6 +30,9 @@
       "path": "../../../../packages/stream-kit"
     },
     {
+      "path": "../../../attachments/src/contract"
+    },
+    {
       "path": "../../../attachments/src/core-api"
     },
     {

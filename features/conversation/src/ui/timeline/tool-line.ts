@@ -27,6 +27,7 @@ const VERBS: Readonly<Record<string, string>> = {
   reflect: '反思',
   rewind: '回退',
   search: '搜索',
+  show_image: '展示图片',
   task: '派发任务',
   think: '思考',
   todo: '更新任务清单',

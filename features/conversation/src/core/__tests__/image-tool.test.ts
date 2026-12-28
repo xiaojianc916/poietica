@@ -16,6 +16,35 @@ import { harness } from './helpers'
 const SHA = 'a'.repeat(64)
 const PREVIEW_URL = `file:///C:/Users/poietica/attachments/aa/${SHA}`
 
+function pngBytes(width: number, height: number): Buffer {
+  const bytes = Buffer.alloc(24)
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
+  bytes.writeUInt32BE(13, 8)
+  bytes.write('IHDR', 12, 'ascii')
+  bytes.writeUInt32BE(width, 16)
+  bytes.writeUInt32BE(height, 20)
+  return bytes
+}
+
+function jpegBytes(width: number, height: number): Buffer {
+  const bytes = Buffer.alloc(12)
+  bytes.set([0xff, 0xd8, 0xff, 0xc0], 0)
+  bytes.writeUInt16BE(17, 4)
+  bytes[6] = 8
+  bytes.writeUInt16BE(height, 7)
+  bytes.writeUInt16BE(width, 9)
+  return bytes
+}
+
+function bmpBytes(width: number, height: number): Buffer {
+  const bytes = Buffer.alloc(26)
+  bytes[0] = 0x42
+  bytes[1] = 0x4d
+  bytes.writeInt32LE(width, 18)
+  bytes.writeInt32LE(height, 22)
+  return bytes
+}
+
 interface Rig {
   readonly tool: EngineToolSpec
   readonly imported: string[][]
@@ -33,10 +62,11 @@ function rig(importPaths?: AttachmentsService['importPaths']): Rig {
         imported.push([...paths])
         return paths.map((p): DescribedAttachment => ({
           id: 'att-1',
+          sha256: SHA,
           name: p.split(/[\\/]/).at(-1) ?? p,
           mime: 'image/png',
           kind: 'image',
-          size: 3,
+          size: 24,
           previewUrl: PREVIEW_URL,
         }))
       }),
@@ -54,8 +84,9 @@ function rig(importPaths?: AttachmentsService['importPaths']): Rig {
   return { tool, imported, retained }
 }
 
-const CWD = process.platform === 'win32' ? 'C:\\work\\repo' : '/work/repo'
-const ctx: EngineToolContext = { cwd: CWD, signal: new AbortController().signal, sessionKey: 'thread-1' }
+function ctxOf(cwd: string): EngineToolContext {
+  return { cwd, signal: new AbortController().signal, sessionKey: 'thread-1' }
+}
 
 async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
   return await promise.then(
@@ -64,44 +95,118 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
   )
 }
 
-describe('show_image（审查 R-13）', () => {
-  test('I2 相对路径按工作目录解析；导入后挂到这条对话名下；交回一行 file URL 的 markdown', async () => {
+describe('show_image', () => {
+  test('I2 相对路径按工作目录解析，导入后挂到这条对话名下，结果带结构化图片元数据', async () => {
+    const dir = await tempDir('show-image-')
+    writeFileSync(path.join(dir.path, 'chart.png'), pngBytes(16, 8))
     const { tool, imported, retained } = rig()
-    const result = await tool.execute({ path: 'out/chart.png' }, ctx)
-    expect(imported).toEqual([[path.resolve(CWD, 'out/chart.png')]])
+    const result = await tool.execute({ path: 'chart.png', caption: '  图表  ' }, ctxOf(dir.path))
+    expect(imported).toEqual([[path.join(dir.path, 'chart.png')]])
     expect(retained).toEqual([{ ids: ['att-1'], owner: 'conversation:thread:thread-1' }])
-    expect(result.text).toBe(`![chart.png](${PREVIEW_URL})`)
     expect(result.isError).toBeUndefined()
+    expect(result.text).toContain('chart.png')
+    expect(result.text).not.toContain('![')
+    expect(result.text).not.toContain('file://')
+    expect(result.details).toEqual({
+      kind: 'image',
+      attachmentId: 'att-1',
+      sha256: SHA,
+      name: 'chart.png',
+      mime: 'image/png',
+      size: 24,
+      width: 16,
+      height: 8,
+      caption: '图表',
+    })
+    await dir.dispose()
   })
 
-  test('I4 显示不了的类型（.tiff、无扩展名）：抛 invalid_params，既不导入也不挂引用', async () => {
+  test('按内容识别图片：扩展名写错的 JPEG 照常接受并按实际尺寸记录', async () => {
+    const dir = await tempDir('show-image-')
+    writeFileSync(path.join(dir.path, 'photo.png'), jpegBytes(48, 32))
+    const { tool } = rig(async (paths) => [
+      {
+        id: 'att-jpeg',
+        sha256: SHA,
+        name: paths[0]?.split(/[\\/]/).at(-1) ?? '',
+        mime: 'image/jpeg',
+        kind: 'image',
+        size: 12,
+        previewUrl: PREVIEW_URL,
+      },
+    ])
+    const result = await tool.execute({ path: 'photo.png' }, ctxOf(dir.path))
+    expect(result.details).toEqual({
+      kind: 'image',
+      attachmentId: 'att-jpeg',
+      sha256: SHA,
+      name: 'photo.png',
+      mime: 'image/jpeg',
+      size: 12,
+      width: 48,
+      height: 32,
+    })
+    await dir.dispose()
+  })
+
+  test('I4 内容不是可显示图片（假 PNG、TIFF、无扩展名、BMP）：抛 invalid_params，既不导入也不挂引用', async () => {
+    const dir = await tempDir('show-image-')
+    writeFileSync(path.join(dir.path, 'fake.png'), 'not an image')
+    writeFileSync(path.join(dir.path, 'scan.TIFF'), Buffer.from([0x49, 0x49, 0x2a, 0x00]))
+    writeFileSync(path.join(dir.path, 'README'), 'text')
+    writeFileSync(path.join(dir.path, 'shot.bmp'), bmpBytes(8, 8))
     const { tool, imported, retained } = rig()
+    const ctx = ctxOf(dir.path)
+
+    const fake = await errorOf(tool.execute({ path: 'fake.png' }, ctx))
+    expect(fake?.code).toBe('kernel.invalid_params')
+    expect(fake?.message).toContain('.png')
+
     const tiff = await errorOf(tool.execute({ path: 'scan.TIFF' }, ctx))
     expect(tiff?.code).toBe('kernel.invalid_params')
     expect(tiff?.message).toContain('.tiff')
+
     const bare = await errorOf(tool.execute({ path: 'README' }, ctx))
     expect(bare?.message).toContain('无扩展名')
+
+    const bmp = await errorOf(tool.execute({ path: 'shot.bmp' }, ctx))
+    expect(bmp?.code).toBe('kernel.invalid_params')
+    expect(bmp?.message).toContain('image/bmp')
+
     expect(imported).toEqual([])
     expect(retained).toEqual([])
+    await dir.dispose()
   })
 
-  test('I7 相对路径不许爬出工作目录；绝对路径照收（工具要能展示 agent 写在别处的图）', async () => {
+  test('I7 相对路径不许爬出工作目录，绝对路径照收；不存在的文件报 attachments.unreadable', async () => {
+    const dir = await tempDir('show-image-')
+    const other = await tempDir('show-image-abs-')
+    const outside = path.join(other.path, 'outside.png')
+    writeFileSync(outside, pngBytes(4, 4))
     const { tool, imported, retained } = rig()
+    const ctx = ctxOf(dir.path)
+
     const escaped = await errorOf(tool.execute({ path: '../outside.png' }, ctx))
     expect(escaped?.code).toBe('kernel.invalid_params')
     expect(escaped?.message).toContain('越出')
     expect(imported).toEqual([])
     expect(retained).toEqual([])
 
-    await tool.execute({ path: '/tmp/a.png' }, ctx)
-    expect(imported).toEqual([[path.resolve(CWD, '/tmp/a.png')]])
+    const missing = await errorOf(tool.execute({ path: 'missing.png' }, ctx))
+    expect(missing?.code).toBe('attachments.unreadable')
+
+    const result = await tool.execute({ path: outside }, ctx)
+    expect(result.details).toMatchObject({ kind: 'image', name: 'outside.png' })
+    expect(imported).toEqual([[outside]])
+    await dir.dispose()
+    await other.dispose()
   })
 })
 
-describe('show_image 经真内核（审查 R-13）', () => {
-  test('M1 agent 调 show_image：文件进附件库、挂到这条对话名下，交回的地址就是附件文件的 file URL', async () => {
+describe('show_image 经真内核', () => {
+  test('M1 agent 调 show_image：文件进附件库，交回确认文本而不是本地 file URL', async () => {
     const dir = await tempDir('show-image-')
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+    const png = pngBytes(16, 8)
     writeFileSync(path.join(dir.path, 'shot.png'), png)
     const { h, engine } = await harness({
       script: () => [{ kind: 'tool', name: 'show_image', args: { path: 'shot.png' }, result: '' }],
@@ -125,7 +230,9 @@ describe('show_image 经真内核（审查 R-13）', () => {
     const sha = createHash('sha256').update(png).digest('hex')
     const stored = path.join(dataLayout(h.dataRoot).attachmentsDir, sha.slice(0, 2), sha)
     expect(call?.sessionKey).toBe(thread.id)
-    expect(call?.result).toBe(`![shot.png](${pathToFileURL(stored).href})`)
+    expect(call?.result).toContain('shot.png')
+    expect(call?.result).not.toContain('![')
+    expect(call?.result).not.toContain(pathToFileURL(stored).href)
     expect(existsSync(stored)).toBe(true)
     await h.dispose()
     await dir.dispose()

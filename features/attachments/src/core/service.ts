@@ -6,7 +6,7 @@ import { AppError, type Clock, createId, type Logger, mapLimited } from '@poieti
 import type { Attachment } from '../contract'
 import { MAX_ATTACHMENT_BYTES } from '../contract/entities'
 import { attachmentsErrors } from '../contract/errors'
-import type { DescribedAttachment, ResolvedAttachment } from '../core-api'
+import { type DescribedAttachment, imageInfoOf, type ResolvedAttachment } from '../core-api'
 import { kindOf, mimeOf } from './mime'
 import type { AttachmentsRepository, ItemRow } from './repository'
 
@@ -149,7 +149,7 @@ export function createAttachmentsService(d: AttachmentsServiceDeps): Attachments
     const sha256 = Bun.SHA256.hash(bytes, 'hex')
     await store(bytes, sha256, bytes.byteLength)
     const name = path.basename(p)
-    return record(sha256, bytes.byteLength, name, mimeOf(name))
+    return record(sha256, bytes.byteLength, name, imageInfoOf(bytes)?.mime ?? mimeOf(name))
   }
 
   return {
@@ -173,7 +173,7 @@ export function createAttachmentsService(d: AttachmentsServiceDeps): Attachments
         assertAttachmentSize(bytes.byteLength, name)
         const sha256 = Bun.SHA256.hash(bytes, 'hex')
         await store(bytes, sha256, bytes.byteLength)
-        return record(sha256, bytes.byteLength, name, mime === '' ? mimeOf(name) : mime)
+        return record(sha256, bytes.byteLength, name, imageInfoOf(bytes)?.mime ?? (mime === '' ? mimeOf(name) : mime))
       })
     },
     get(id) {
@@ -199,6 +199,7 @@ export function createAttachmentsService(d: AttachmentsServiceDeps): Attachments
         const file = d.repo.getFile(row.sha256)
         return {
           id: row.id,
+          sha256: row.sha256,
           name: row.name,
           mime: row.mime,
           kind: row.kind,

@@ -46,7 +46,15 @@ async function makeCore(
   const retained: { ids: readonly string[]; ownerKey: string }[] = []
   const released: string[] = []
   const described = (ids: readonly string[]) =>
-    ids.map((id) => ({ id, name: id, mime: 'image/png', kind: 'image' as const, size: 1, previewUrl: null }))
+    ids.map((id) => ({
+      id,
+      sha256: 'a'.repeat(64),
+      name: id,
+      mime: 'image/png',
+      kind: 'image' as const,
+      size: 1,
+      previewUrl: null,
+    }))
   const attachments: AttachmentsService = {
     importPaths: async () => [],
     resolve: (ids) => ids.map((id) => ({ id, name: id, mime: 'image/png', kind: 'image' as const, path: `/x/${id}` })),

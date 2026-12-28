@@ -98,7 +98,8 @@ const DESCRIPTION = [
   `For a non-trivial view, call ${INTELLIGENT_UI_PREVIEW_TOOL} first to check the rendered screenshot and console output.`,
   'Pass inline html or a path to an .html file; local images referenced by path are inlined.',
   'The html is self-contained: scripts run, the network is blocked except bundled libraries and a few CDN origins.',
-  'To show one existing image file in your reply, use show_image. To show a real running web page (e.g. a dev server),',
+  'To show one existing image file to the user, call show_image with its path; it displays the image in the',
+  'conversation at that point without adding it to your context. To show a real running web page (e.g. a dev server),',
   'use the built-in browser (browser.open in eval) instead. Do not repeat the view in your reply.',
 ].join('\n')
 

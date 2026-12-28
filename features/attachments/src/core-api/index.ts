@@ -1,5 +1,7 @@
 import { defineServiceToken } from '@poietica/foundation'
 
+export { IMAGE_HEADER_BYTES, type ImageInfo, imageInfoOf } from './image-meta'
+
 export interface ResolvedAttachment {
   readonly id: string
   readonly name: string
@@ -9,6 +11,7 @@ export interface ResolvedAttachment {
 }
 export interface DescribedAttachment {
   readonly id: string
+  readonly sha256: string
   readonly name: string
   readonly mime: string
   readonly kind: 'image' | 'file'

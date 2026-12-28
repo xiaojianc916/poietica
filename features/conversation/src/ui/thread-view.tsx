@@ -69,6 +69,7 @@ import { endsInError, latestReplyTurn, type ReplyPlan } from './timeline/reply-p
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
 import { ShimmerText } from './timeline/shimmer-text'
+import { ShowImageBlock } from './timeline/show-image-block'
 import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
 import type { ThreadSession, WithdrawnMessage } from './timeline/thread-session'
@@ -77,6 +78,7 @@ import { toolLine } from './timeline/tool-line'
 import { facetsOf, type ToolFacets, type ToolImage, toolDiffStatOf } from './timeline/tool-view'
 import { TurnChangesBar } from './timeline/turn-changes'
 import { describeRewind, type TurnChangesView, type TurnRewindPreview } from './timeline/turn-changes-model'
+import { visibleRows } from './timeline/visibility'
 
 const GRID = 768
 const GUTTER = 24
@@ -1112,11 +1114,12 @@ interface ToolCardProps {
 function ToolCard(props: ToolCardProps) {
   const custom = () => props.toolRenderer?.handles(props.row.name) === true
   const delegate = () => isDelegateCall(props.row)
+  const inlineImage = () => props.row.image !== undefined
   const prose = () => props.row.name === 'intelligent_ui' || props.row.name === 'intelligent_ui_chart'
   const pending = () => prose() && props.row.state === 'running'
   return (
     <If when={!pending()}>
-      <View style={{ paddingVertical: props.inGroup === true ? 0 : prose() ? PROSE_GAP : GLYPH_GAP }}>
+      <View style={{ paddingVertical: props.inGroup === true ? 0 : prose() || inlineImage() ? PROSE_GAP : GLYPH_GAP }}>
         <If
           when={delegate()}
           else={
@@ -1157,59 +1160,66 @@ function StandardToolCard(props: ToolCardProps) {
     token(kind === 'added' ? 'cp-diff-added-text' : 'cp-diff-removed-text')
 
   return (
-    <>
-      <Pressable
-        testID={`tool-${props.row.key}`}
-        focusable
-        accessibilityLabel={toolLine(props.row.name, props.row.input)}
-        accessibilityState={{ expanded: open() }}
-        onPress={() => props.onToggleTool(props.row.key)}
-        onMouseEnter={() => props.onHoverTool(props.row.key)}
-        onMouseLeave={() => props.onHoverTool(null)}
-        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-      >
-        <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
-        <ShimmerText
-          active={props.row.state === 'running'}
-          base={props.row.state === 'running' ? token('cp-ink-subtle') : ink()}
-          sweep={token('foreground')}
-          shrink
-          testID={`tool-label-${props.row.key}`}
-          text={toolLine(props.row.name, props.row.input)}
-          textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
-        />
-        <If when={added() > 0}>
-          <Text style={{ fontSize: 13, lineHeight: 17, color: statColor('added') }}>+{added()}</Text>
-        </If>
-        <If when={deleted() > 0}>
-          <Text style={{ fontSize: 13, lineHeight: 17, color: statColor('removed') }}>−{deleted()}</Text>
-        </If>
-        <View
-          testID={`tool-chevron-${props.row.key}`}
-          style={{
-            width: 16,
-            height: 16,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: open() || hovered() ? 1 : 0,
-            rotate: open() ? 0 : -90,
-          }}
-        >
-          <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
-        </View>
-      </Pressable>
+    <If
+      when={props.row.image !== undefined}
+      else={
+        <>
+          <Pressable
+            testID={`tool-${props.row.key}`}
+            focusable
+            accessibilityLabel={toolLine(props.row.name, props.row.input)}
+            accessibilityState={{ expanded: open() }}
+            onPress={() => props.onToggleTool(props.row.key)}
+            onMouseEnter={() => props.onHoverTool(props.row.key)}
+            onMouseLeave={() => props.onHoverTool(null)}
+            style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          >
+            <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
+            <ShimmerText
+              active={props.row.state === 'running'}
+              base={props.row.state === 'running' ? token('cp-ink-subtle') : ink()}
+              sweep={token('foreground')}
+              shrink
+              testID={`tool-label-${props.row.key}`}
+              text={toolLine(props.row.name, props.row.input)}
+              textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
+            />
+            <If when={added() > 0}>
+              <Text style={{ fontSize: 13, lineHeight: 17, color: statColor('added') }}>+{added()}</Text>
+            </If>
+            <If when={deleted() > 0}>
+              <Text style={{ fontSize: 13, lineHeight: 17, color: statColor('removed') }}>−{deleted()}</Text>
+            </If>
+            <View
+              testID={`tool-chevron-${props.row.key}`}
+              style={{
+                width: 16,
+                height: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: open() || hovered() ? 1 : 0,
+                rotate: open() ? 0 : -90,
+              }}
+            >
+              <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
+            </View>
+          </Pressable>
 
-      {open() ? (
-        <ToolDrawer
-          row={props.row}
-          facets={facets()}
-          state={state()}
-          onOpenImage={props.onOpenImage}
-          onOpenLink={props.onOpenLink}
-          onChooseTab={props.onChooseToolTab}
-        />
-      ) : null}
-    </>
+          {open() ? (
+            <ToolDrawer
+              row={props.row}
+              facets={facets()}
+              state={state()}
+              onOpenImage={props.onOpenImage}
+              onOpenLink={props.onOpenLink}
+              onChooseTab={props.onChooseToolTab}
+            />
+          ) : null}
+        </>
+      }
+    >
+      {() => <ShowImageBlock rowKey={props.row.key} image={() => props.row.image} onOpenImage={props.onOpenImage} />}
+    </If>
   )
 }
 
@@ -2150,39 +2160,6 @@ function elapsedMs(start: string | undefined, end: string | undefined): number |
   const to = Date.parse(end)
   if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined
   return Math.max(0, to - from)
-}
-
-function visibleRows(rows: readonly Row[], open: Readonly<Record<number, boolean>>): readonly Row[] {
-  const out: Row[] = []
-  let hiding: number | null = null
-  for (const row of rows) {
-    if (row.kind === 'seal') {
-      out.push(row)
-      hiding = sealHides(row, open)
-      continue
-    }
-    if (hiding !== null && row.turn === hiding && isProcessRow(row)) continue
-    if (hiding !== null && (row.turn !== hiding || !isProcessRow(row))) hiding = null
-    out.push(row)
-  }
-  return out
-}
-
-function sealHides(row: SealRow, open: Readonly<Record<number, boolean>>): number | null {
-  return (open[row.turn] ?? CLOSED_SEAL) === false ? row.turn : null
-}
-
-function isProcessRow(row: Row): boolean {
-  if (row.kind === 'tool' && (row.name === 'intelligent_ui' || row.name === 'intelligent_ui_chart')) {
-    if (row.state !== 'error') return false
-  }
-  return (
-    row.kind !== 'assistant' &&
-    row.kind !== 'user' &&
-    row.kind !== 'notice' &&
-    row.kind !== 'retry' &&
-    row.kind !== 'link'
-  )
 }
 
 function ToolGlyphIcon(props: { readonly glyph: ToolGlyph; readonly color: string }) {

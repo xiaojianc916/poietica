@@ -40,11 +40,13 @@ import {
   subagentsOf,
   submissionRow,
   type TodoItemJSON,
+  type ToolRow,
   type UserRow,
 } from './model'
 import { outlineMarksOf, type TurnMarkView } from './outline'
 import { type QueueAttachmentView, type QueueItemView, type WithdrawnMessage, withdrawnOf } from './queue-model'
 import { type ReplyPlan, replyPlansOf, replyPresenceOf, sameReplyPresence, type TurnInfo } from './reply-plan'
+import { showImageRefOf } from './show-image'
 
 export type { QueueAttachmentView, QueueItemView, WithdrawnMessage } from './queue-model'
 
@@ -188,6 +190,8 @@ export class ThreadSession {
   readonly #sentAttachments = new Map<string, readonly SubmittedAttachment[]>()
   readonly #previewCache = new Map<string, string>()
   readonly #previewAttempted = new Set<string>()
+  readonly #showImageCache = new Map<string, string | null>()
+  readonly #showImageAttempted = new Set<string>()
   readonly #queueAttachmentCache = new Map<string, QueueAttachmentView>()
   #attachmentsVersion = 0
 
@@ -936,10 +940,61 @@ export class ThreadSession {
   }
 
   #ensurePreviews(): void {
+    this.#ensureShowImagePreviews()
     if (this.#closed || this.#previewReader === undefined) return
     const transcript = this.#transcript()
     for (const row of transcript.rows) {
       if (row.kind === 'user') this.#ensureRowPreviews(row.attachmentIds, transcript.attachments)
+    }
+  }
+
+  #ensureShowImagePreviews(): void {
+    if (this.#closed) return
+    for (const row of this.#transcript().rows) {
+      if (row.kind !== 'tool') continue
+      const ref = showImageRefOf(row)
+      if (ref === undefined || this.#showImageAttempted.has(ref.attachmentId)) continue
+      this.#showImageAttempted.add(ref.attachmentId)
+      void this.#loadShowImage(ref.attachmentId)
+    }
+  }
+
+  async #loadShowImage(attachmentId: string): Promise<void> {
+    try {
+      const attachment = await this.#core.request<{
+        readonly kind?: string
+        readonly previewUrl?: string | null
+      }>('attachments.get', { attachmentId })
+      if (this.#closed) return
+      const url =
+        attachment.kind === 'image' && typeof attachment.previewUrl === 'string' && attachment.previewUrl !== ''
+          ? attachment.previewUrl
+          : null
+      this.#showImageCache.set(attachmentId, url)
+    } catch (error) {
+      if (this.#closed) return
+      this.#showImageCache.set(attachmentId, null)
+      this.#log.warn('show_image attachment load failed', {
+        threadId: this.threadId,
+        attachmentId,
+        error: errorMessageOf(error),
+      })
+    }
+    this.#attachmentsVersion += 1
+    this.#recompute()
+  }
+
+  #withShowImage(row: ToolRow): ToolRow {
+    const ref = showImageRefOf(row)
+    if (ref === undefined) return row
+    const resolved = this.#showImageCache.get(ref.attachmentId)
+    return {
+      ...row,
+      image: {
+        ...ref,
+        src: resolved ?? null,
+        pending: !this.#showImageCache.has(ref.attachmentId),
+      },
     }
   }
 
@@ -986,7 +1041,11 @@ export class ThreadSession {
     ) {
       return
     }
-    const base = transcript.rows.map((row) => (row.kind === 'user' ? this.#withAttachments(row) : row))
+    const base = transcript.rows.map((row) => {
+      if (row.kind === 'user') return this.#withAttachments(row)
+      if (row.kind === 'tool') return this.#withShowImage(row)
+      return row
+    })
     const pending = submissions.length === 0 ? EMPTY_ROWS : this.#pendingRows(base, submissions)
     this.rows.set(pending.length === 0 ? base : [...base, ...pending])
     this.#rowsCache = { transcript, submissions, attachmentsVersion: this.#attachmentsVersion }
