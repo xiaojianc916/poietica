@@ -27,10 +27,10 @@ process.on('unhandledRejection', (error) => {
 })
 {
   const { serve } = await import('./serve')
-  const { coreStartFailureExitCode } = await import('@poietica/core-kernel')
   try {
     await serve()
   } catch (error) {
+    const { coreStartFailureExitCode } = await import('@poietica/core-kernel')
     fatal('serve', error)
     process.exit(coreStartFailureExitCode(error))
   }

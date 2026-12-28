@@ -194,16 +194,21 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
         return runInstall()
       }
 
-      const removeLegacyInstall = async (): Promise<void> => {
+      const clearLegacyInterpreter = async (): Promise<void> => {
         const current = await readInterpreter()
-        if (current !== null && isInside(pythonDir, current)) {
-          try {
-            await ctx.agentRuntime.settings.setPythonInterpreter(null)
-          } catch (e) {
-            ctx.logger.warn('清空旧版内置 Python 设置失败', { error: String(e) })
-          }
+        if (current === null || !isInside(pythonDir, current)) return
+        try {
+          await ctx.agentRuntime.settings.setPythonInterpreter(null)
+        } catch (e) {
+          ctx.logger.warn('清空旧版内置 Python 设置失败', { error: String(e) })
         }
+      }
 
+      const removeLegacyInstall = async (): Promise<void> => {
+        const hasLegacyDir = await fileExists(pythonDir)
+        const hasToolsDir = await fileExists(toolsDir)
+        if (!hasLegacyDir && !hasToolsDir) return
+        if (hasLegacyDir) await clearLegacyInterpreter()
         await removeLegacyInstallFiles({
           pythonDir,
           toolsDir,
@@ -231,6 +236,8 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
   })
 }
 
+const LEGACY_TOOL_PREFIXES = ['python.staging-', 'python.old-', 'python-setup-'] as const
+
 export async function removeLegacyInstallFiles(args: {
   readonly pythonDir: string
   readonly toolsDir: string
@@ -245,17 +252,20 @@ export async function removeLegacyInstallFiles(args: {
     }
   }
 
-  if (!(await fileExists(args.toolsDir))) return
-
-  for (const pattern of ['python.staging-*', 'python.old-*', 'python-setup-*']) {
+  let entries: readonly string[]
+  try {
+    entries = await readdir(args.toolsDir)
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (!LEGACY_TOOL_PREFIXES.some((prefix) => entry.startsWith(prefix))) continue
+    const target = path.join(args.toolsDir, entry)
     try {
-      for await (const entry of new Bun.Glob(pattern).scan({ cwd: args.toolsDir, onlyFiles: false })) {
-        const target = path.join(args.toolsDir, entry)
-        await rm(target, { recursive: true, force: true })
-        args.log('info', '已清理 Python 安装残留', { target })
-      }
+      await rm(target, { recursive: true, force: true })
+      args.log('info', '已清理 Python 安装残留', { target })
     } catch (e) {
-      args.log('warn', `清理 ${pattern} 失败`, { error: String(e) })
+      args.log('warn', `清理 ${entry} 失败`, { error: String(e) })
     }
   }
 }

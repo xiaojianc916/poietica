@@ -12,10 +12,11 @@ export interface CreateOmpEngineOptions {
   readonly logger: Logger
   readonly appVersion: string
   readonly engineVersion?: string
+  readonly relayPort?: number
 }
 
 export async function createOmpEngine(o: CreateOmpEngineOptions): Promise<OmpEngine> {
-  const relayPort = await pickFreePort()
+  const relayPort = o.relayPort ?? (await pickFreePort())
   prepareRelayToken(o.layout)
   return await createOmpEngineWith({ ...o, relayPort, engineVersion: o.engineVersion ?? OMP_VERSION }, null)
 }

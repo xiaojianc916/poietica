@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { DataLayout } from '@poietica/runtime-layout'
-import { parseRelayToken } from '@poietica/runtime-protocol'
+import { parseRelayToken } from '@poietica/runtime-protocol/browser-relay'
 
 export const RELAY_TOKEN_FILE_ENV = 'POIETICA_RELAY_TOKEN_FILE'
 

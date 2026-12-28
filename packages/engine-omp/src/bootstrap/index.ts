@@ -1,3 +1,4 @@
+export { pickFreePort } from '../relay-port'
 export { type IsolationResult, isolationEnv, prepareIsolation } from './isolation-env'
 export { captureLaunchEnv, type LaunchEnv } from './launch-env'
 export { runMaintenance } from './maintenance'

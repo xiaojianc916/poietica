@@ -6,6 +6,7 @@ import { dataLayout } from '@poietica/runtime-layout'
 import {
   installStdoutGuard,
   type LaunchEnv,
+  pickFreePort,
   prepareIsolation,
   runIsolationSelfCheck,
 } from '@poietica/runtime-protocol-omp/bootstrap'
@@ -23,6 +24,8 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
   const level: LogLevel = LOG_LEVELS.includes(rawLevel as LogLevel) ? (rawLevel as LogLevel) : 'info'
   const layout = dataLayout(root)
   prepareIsolation(layout)
+  const ompImport = import('@poietica/runtime-protocol-omp')
+  const relayPort = pickFreePort()
   const scrubbed = await launchEnv.scrubInjected()
   const runtimeLog = dailyJsonlFileSink({
     prefix: path.join(layout.logsDir, `runtime-${process.pid}`),
@@ -44,11 +47,12 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
     logger.error('isolation self-check failed', { event: 'runtime.isolation_violated', violations: check.violations })
     process.exit(3)
   }
-  const { createOmpEngine, createOmpRuntimeWorker } = await import('@poietica/runtime-protocol-omp')
+  const { createOmpEngine, createOmpRuntimeWorker } = await ompImport
   const engine = await createOmpEngine({
     layout,
     logger: logger.child({ module: 'engine' }),
     appVersion: CORE_VERSION,
+    relayPort: await relayPort,
   })
   logger.info('runtime ready', {
     event: 'runtime.ready',

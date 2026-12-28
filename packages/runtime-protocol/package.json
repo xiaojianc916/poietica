@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./browser-relay": "./src/browser-relay.ts"
   },
   "dependencies": {
     "@poietica/foundation": "workspace:*",

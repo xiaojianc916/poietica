@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### 冷启动优化（2026-12-28）
+
+- **沙箱自检**：`sandboxSelfCheck` 不再拉起 `cmd.exe` 探针子进程（约 47 ms），改为直接创建并设置 Job Object 验证内核 API；`RuntimeProcess` 在真实 `spawnSandboxed` 失败时记录 `sandbox.unavailable` 并回退 `off` 重拉，保留原有降级语义。
+- **Python 就绪钩子**：`removeLegacyInstall` 在旧内置目录与工具目录均不存在时直接返回，不再经 ARP 读取 `python.interpreter`；残留清理由 `Bun.Glob` 改为 `readdir` 前缀匹配（钩子 43–45 ms → 2–3 ms）。
+- **Runtime 启动**：`runtime-main` 先并行发起引擎模块导入与空闲端口探测，再做环境清洗与引擎创建；浏览器运行缓存回收改为后台任务；`bootstrap/process-mode` 改从 `@oh-my-pi/pi-utils/worker-host` 子路径导入并合并两处 `pi-coding-agent/cli` 动态导入，`relay-token` 改从 `@poietica/runtime-protocol/browser-relay` 导入，避免启动早期加载 zod 与 pi-utils 全量入口（`packages/protocol`、`packages/runtime-protocol` 增加对应子路径导出）。
+- **Core 启动**：`serve` 先启动 Runtime 连接，再动态加载 `core-kernel`、`protocol`、模块清单与功能令牌，把内核与全部功能模块的求值移到 Runtime 启动期间；`main` 的失败退出码模块改为错误分支内加载。
+- **对比**（`bun run bench -- --only process`，优化前 3 次采样、优化后 5 次采样中位）：冷启动到 `core.ready` 594.5 → 505.4 ms（-15.0%）；已迁移数据根 534.9 → 457.5 ms（-14.5%）；Runtime 到 `runtime.hello` 396.9 → 382.1 ms（-3.7%）；其余 RPC 与关闭场景在噪声内。
+
 ### 界面语言与命名约定对齐（2026-12-27）
 
 按 nsh Design Guides 的 Interface language 与 Coding Guides 的 File and naming conventions 重写客户端文案与控件事件接口，规则写入 `docs/design/README.md` 的「界面语言」。

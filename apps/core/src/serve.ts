@@ -1,20 +1,16 @@
 import path from 'node:path'
-import { createCoreKernel } from '@poietica/core-kernel'
 import type { PolicyPreset } from '@poietica/feature-policy/contract'
-import { PolicyServiceToken } from '@poietica/feature-policy/core-api'
-import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
-import { systemClock } from '@poietica/foundation'
+import { type Logger, systemClock } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
-import { appContract, PROTOCOL_VERSION } from '@poietica/protocol'
+import { PROTOCOL_VERSION } from '@poietica/protocol/version'
 import { createStdioTransport } from '@poietica/rpc/stdio'
-import { CORE_EXIT_CODES, dataLayout, parseCoreArgs } from '@poietica/runtime-layout'
+import { CORE_EXIT_CODES, type DataLayout, dataLayout, parseCoreArgs } from '@poietica/runtime-layout'
 import {
   installStdoutGuard,
   prepareIsolation,
   runIsolationSelfCheck,
 } from '@poietica/runtime-protocol-omp/bootstrap/core'
 import { type SandboxLevel, type SandboxOptions, sandboxSelfCheck } from '@poietica/sandbox-win'
-import { coreModules, featureDescriptors, retiredCoreModules } from './modules'
 import { CORE_VERSION } from './version'
 
 export async function serve(): Promise<void> {
@@ -48,7 +44,22 @@ export async function serve(): Promise<void> {
     logger.error('isolation self-check failed', { event: 'core.isolation_violated', violations: check.violations })
     process.exit(CORE_EXIT_CODES.isolationViolated)
   }
-  const engine = await createRealEngine(layout, logger, args.logLevel)
+  const enginePromise = createRealEngine(layout, logger, args.logLevel)
+  void enginePromise.catch(() => undefined)
+  const [
+    { createCoreKernel },
+    { appContract },
+    { PolicyServiceToken },
+    { SettingsServiceToken },
+    { coreModules, featureDescriptors, retiredCoreModules },
+  ] = await Promise.all([
+    import('@poietica/core-kernel'),
+    import('@poietica/protocol'),
+    import('@poietica/feature-policy/core-api'),
+    import('@poietica/feature-settings/core-api'),
+    import('./modules'),
+  ])
+  const engine = await enginePromise
   let strayCount = 0
   const kernel = createCoreKernel({
     modules: coreModules,
@@ -179,7 +190,7 @@ function urlOf(input: Record<string, unknown>): string | undefined {
   return undefined
 }
 
-async function resolveSandbox(logger: Parameters<typeof createCoreKernel>[0]['logger']): Promise<SandboxOptions> {
+async function resolveSandbox(logger: Logger): Promise<SandboxOptions> {
   const requested: SandboxLevel = process.env.POIETICA_SANDBOX === 'off' ? 'off' : 'job'
   if (requested === 'off') return { level: 'off' }
   const check = await sandboxSelfCheck(requested)
@@ -192,11 +203,7 @@ async function resolveSandbox(logger: Parameters<typeof createCoreKernel>[0]['lo
   return { level: 'off' }
 }
 
-async function createRealEngine(
-  layout: Parameters<typeof createCoreKernel>[0]['layout'],
-  logger: Parameters<typeof createCoreKernel>[0]['logger'],
-  logLevel: 'debug' | 'info' | 'warn' | 'error',
-) {
+async function createRealEngine(layout: DataLayout, logger: Logger, logLevel: 'debug' | 'info' | 'warn' | 'error') {
   if (process.env.POIETICA_RUNTIME_ARP !== '0') {
     const { ArpEngine } = await import('@poietica/runtime-manager')
     const sandbox = await resolveSandbox(logger)

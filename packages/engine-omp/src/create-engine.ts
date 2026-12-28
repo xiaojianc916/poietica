@@ -84,10 +84,16 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   // omp 知识 #3
   const theme = await import('@oh-my-pi/pi-coding-agent')
   theme.ensureTheme()
-  const reclaimed = await reclaimBrowserRunCaches(o.layout.ompRoot, o.logger)
-  if (reclaimed.dirs > 0) {
-    o.logger.info('browser run caches reclaimed', { event: 'engine.browser.caches_reclaimed', ...reclaimed })
-  }
+  // 浏览器运行缓存回收是启动期后台维护，不阻塞引擎就绪
+  void reclaimBrowserRunCaches(o.layout.ompRoot, o.logger)
+    .then((reclaimed) => {
+      if (reclaimed.dirs > 0) {
+        o.logger.info('browser run caches reclaimed', { event: 'engine.browser.caches_reclaimed', ...reclaimed })
+      }
+    })
+    .catch((error: unknown) => {
+      o.logger.warn('browser run caches reclaim failed', { event: 'engine.browser.caches_reclaim_failed', error })
+    })
   const omp = await ompModules()
   const root = await omp.Settings.init()
   const mediaRef = blobMediaRef(o.layout.ompBlobsDir)

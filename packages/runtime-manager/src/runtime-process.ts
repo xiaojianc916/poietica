@@ -58,6 +58,7 @@ export class RuntimeProcess {
   private stopping = false
   private restartTimer: ReturnType<typeof setTimeout> | undefined
   private readyAt = 0
+  private sandbox: SandboxOptions | undefined
   private helloInfo: {
     protocolVersion: number
     runtimeVersion: string
@@ -66,7 +67,9 @@ export class RuntimeProcess {
   } | null = null
   private readonly notificationListeners = new Set<(method: string, params: unknown) => void>()
 
-  constructor(private readonly o: RuntimeProcessOptions) {}
+  constructor(private readonly o: RuntimeProcessOptions) {
+    this.sandbox = o.sandbox
+  }
 
   get status(): { state: RuntimeProcessState; error: string | null; attempt: number } {
     return { state: this.state, error: this.lastError, attempt: this.attempts }
@@ -102,8 +105,17 @@ export class RuntimeProcess {
       if (this.o.spawn !== undefined) {
         return this.o.spawn(this.o.launch.command, [...this.o.launch.args], spawnOptions)
       }
-      if (this.o.sandbox !== undefined) {
-        return spawnSandboxed(this.o.launch.command, this.o.launch.args, spawnOptions, this.o.sandbox)
+      if (this.sandbox !== undefined) {
+        try {
+          return spawnSandboxed(this.o.launch.command, this.o.launch.args, spawnOptions, this.sandbox)
+        } catch (error) {
+          this.o.logger.warn('sandbox unavailable; spawning runtime without job', {
+            event: 'sandbox.unavailable',
+            level: this.sandbox.level,
+            reason: error instanceof Error ? error.message : String(error),
+          })
+          this.sandbox = { level: 'off' }
+        }
       }
       return nodeSpawn(this.o.launch.command, [...this.o.launch.args], spawnOptions)
     } catch (error) {

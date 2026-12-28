@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads'
-import { declareWorkerHostEntry, isWorkerHostSelector } from '@oh-my-pi/pi-utils'
+import { declareWorkerHostEntry, isWorkerHostSelector } from '@oh-my-pi/pi-utils/worker-host'
 import { MAINTENANCE_MODE, runMaintenance } from './maintenance'
 import { withRelayToken } from './relay-token'
 import { type EarlyMessagePort, holdEarlyMessages, ompCliSelfDispatches } from './worker-dispatch'
@@ -39,6 +39,12 @@ export function classifyChildMode(selector: string | undefined): ChildProcessMod
   return null
 }
 
+async function dispatchCli(args: readonly string[]): Promise<never> {
+  const cli = await import('@oh-my-pi/pi-coding-agent/cli')
+  if (!ompCliSelfDispatches()) void cli.runCli([...args])
+  return never()
+}
+
 export async function dispatchChildMode(argv: readonly string[] = process.argv): Promise<null> {
   const selector = argv[2]
   if (selector === undefined) return null
@@ -46,17 +52,13 @@ export async function dispatchChildMode(argv: readonly string[] = process.argv):
   if (mode === null) return null
   if (mode === 'worker') {
     if (parentPort !== null) holdEarlyMessages(parentPort as unknown as EarlyMessagePort)
-    const cli = await import('@oh-my-pi/pi-coding-agent/cli')
-    if (!ompCliSelfDispatches()) void cli.runCli([selector])
-    return never()
+    return dispatchCli([selector])
   }
   if (mode === 'browser-relay') {
     // omp 知识 #2：browser-relay 子命令走 runCli(argv)；编译版里 cli 已经自己派发过（omp 知识 #1）。
     const relayArgs = relayArgsOrExit(argv.slice(2))
     process.argv.splice(2, process.argv.length - 2, ...relayArgs)
-    const cli = await import('@oh-my-pi/pi-coding-agent/cli')
-    if (!ompCliSelfDispatches()) void cli.runCli([...relayArgs])
-    return never()
+    return dispatchCli(relayArgs)
   }
   process.exit(await runMaintenance(argv.slice(3)))
 }

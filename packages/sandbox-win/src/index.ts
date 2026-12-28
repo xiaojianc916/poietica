@@ -160,24 +160,13 @@ export async function sandboxSelfCheck(level: SandboxLevel): Promise<SandboxSelf
   if (level === 'off') return { ok: true, level, reason: null }
   if (process.platform !== 'win32') return { ok: false, level, reason: '仅支持 Windows' }
   if (level === 'restricted') return { ok: false, level, reason: 'restricted 尚未实现' }
-  const comspec = process.env.ComSpec ?? 'cmd.exe'
-  let child: SandboxedChild | undefined
   try {
-    child = spawnSandboxed(comspec, ['/d', '/s', '/c', 'exit 0'], { stdio: 'ignore', windowsHide: true }, { level })
-    const { promise, resolve, reject } = Promise.withResolvers<void>()
-    const timer = setTimeout(() => reject(new Error('自检进程超时')), 5_000)
-    child.once('exit', () => {
-      clearTimeout(timer)
-      resolve()
-    })
-    child.once('error', (error) => {
-      clearTimeout(timer)
-      reject(error)
-    })
-    await promise
+    const k = kernel32()
+    const job = openJob({ level })
+    if (invalid(job)) throw new Error('CreateJobObjectW 失败')
+    k.CloseHandle(job)
     return { ok: true, level, reason: null }
   } catch (error) {
-    child?.terminateSandbox()
     return { ok: false, level, reason: error instanceof Error ? error.message : String(error) }
   }
 }

@@ -55,7 +55,7 @@ L0  foundation
 - 引擎端口为 `@poietica/runtime-protocol`（`AgentEngine`、`EngineSession`、`RuntimeServices`、事件与值类型）；唯一实现为 `packages/engine-omp`。工具载荷按工具名在 `omp-types` 中定义（`OmpToolInput` / `OmpToolDetails`），未识别工具保留 generic 兜底。
 - Runtime 入口先执行 `dispatchChildMode` 处理 omp 的 worker 选择子、`browser-relay` 与 `gc` 维护模式，再进入 runtime 主模式。`runtime-manager` 的 `ArpEngine` 连接 Runtime，`runtime-kernel` 提供通用 Worker 外壳，`engine-omp/src/arp` 把会话调用映射到 `AgentEngine`。
 - 策略：每次工具调用前经 ARP `policy.check` 交给 Core 的 `policy` 模块裁决，裁决写入 Journal（`policy.decided`）。姿态为 `ask` / `auto-edit` / `full-access`（只读档已删除）；未知工具按高风险询问；Core 不可用时 fail closed；「本会话都批准」只在当前会话进程内放行，不落库。`tools.approvalMode` 固定为 `yolo`，产品审批走结构化 `approval` 交互，解析界面文案不参与裁决。网络规则（`network.allowlist` / `network.not_allowlisted` / `network.unparsed`）只裁决，不拦截流量。
-- 沙箱：`packages/sandbox-win` 用 Job Object 包裹 Runtime Worker（默认 64 个进程、8 GiB 内存、`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`，停止时用 `TerminateJobObject`）。启动自检失败记录 warn 并降级 `off`；`restricted` 级别未实现。L2 受限令牌与网络强制面尚未落地（ADR-008）。
+- 沙箱：`packages/sandbox-win` 用 Job Object 包裹 Runtime Worker（默认 64 个进程、8 GiB 内存、`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`，停止时用 `TerminateJobObject`）。启动自检或首次包裹 Runtime 失败记录 warn 并降级 `off`；`restricted` 级别未实现。L2 受限令牌与网络强制面尚未落地（ADR-008）。
 - 隔离：omp 的全部数据只落在 `DataLayout.ompRoot`；启动时 `prepareIsolation` 与自检（不达标退出，Core 退出码 3），全局 `~/.omp`、`.env` 与其他工具凭据变量被清洗屏蔽。改动启动、环境或路径相关代码时运行 `packages/engine-omp/src/__tests__/isolation.test.ts` 与 `bun run core:probe`。
 - omp 版本在根 `package.json` 的 catalog 与 overrides 中精确锁定。升级流程见 ADR-013：`omp:upgrade:pull` 或手改版本 → `bun install` → `bun run check:omp-doc:write` 刷新 `docs/omp-sdk-reference.md` 行号锚点 → 核对代码中的「omp 知识 #N」注释 → `bun run core:build`、`core:probe`、`bun run all`。行号锚点由 `bun run lint` 中的 `check:omp-doc` 核对。
 
