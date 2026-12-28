@@ -1,11 +1,13 @@
 import { Button } from '@poietica/design-system'
 import { effect, signal, Text, token, View } from 'nsh'
-import { Terminal, type TerminalRef } from 'nsh/base'
+import { Terminal, type TerminalPalette, type TerminalRef } from 'nsh/base'
 import { LocalPty } from 'poietica-native'
-import type { TerminalProcess, TerminalRuntime, TerminalTab } from './terminal-runtime'
+import type { TerminalTab } from './terminal-model'
+import type { TerminalProcess, TerminalRuntime } from './terminal-runtime'
 
 export interface TerminalDockPanelProps {
   readonly runtime: TerminalRuntime
+  readonly visible: () => boolean
 }
 
 export function spawnLocalShell(cwd: string | null, cols: number, rows: number): TerminalProcess {
@@ -27,20 +29,34 @@ export function spawnLocalShell(cwd: string | null, cols: number, rows: number):
   }
 }
 
+function terminalPalette(): TerminalPalette {
+  return {
+    foreground: token('terminal-foreground'),
+    background: token('terminal-background'),
+    ansi: [
+      token('terminal-ansi-black'),
+      token('terminal-ansi-red'),
+      token('terminal-ansi-green'),
+      token('terminal-ansi-yellow'),
+      token('terminal-ansi-blue'),
+      token('terminal-ansi-magenta'),
+      token('terminal-ansi-cyan'),
+      token('terminal-ansi-white'),
+      token('terminal-ansi-bright-black'),
+      token('terminal-ansi-bright-red'),
+      token('terminal-ansi-bright-green'),
+      token('terminal-ansi-bright-yellow'),
+      token('terminal-ansi-bright-blue'),
+      token('terminal-ansi-bright-magenta'),
+      token('terminal-ansi-bright-cyan'),
+      token('terminal-ansi-bright-white'),
+    ],
+  }
+}
+
 export function TerminalDockPanel(props: TerminalDockPanelProps) {
   const runtime = props.runtime
-  const termRef = signal<TerminalRef | null>(null)
-  const active = (): TerminalTab | null => runtime.active()
   const hasTabs = (): boolean => runtime.tabs().length > 0
-
-  effect(() => {
-    const id = runtime.activeId()
-    const ref = termRef()
-    if (id !== null && ref !== null) runtime.attach(ref)
-    return () => {
-      if (ref !== null) runtime.detach(ref)
-    }
-  })
 
   return (
     <View
@@ -73,26 +89,62 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
           </View>
         }
       >
-        <View
-          style={{
-            flex: 1,
-            minHeight: 0,
-            backgroundColor: token('terminal-background'),
-            paddingHorizontal: 10,
-            paddingVertical: 6,
-          }}
-        >
-          <Terminal
-            ref={(ref) => termRef.set(ref)}
-            accessibilityLabel={active()?.title ?? '终端'}
-            fontSize={13}
-            lineHeight={18}
-            style={{ flex: 1, minHeight: 0 }}
-            onData={(event) => runtime.writeInput(event.data)}
-            onResize={(event) => runtime.resizeActive(event.cols, event.rows)}
-          />
+        <View testID="terminal-panes" style={{ flex: 1, minHeight: 0 }}>
+          <Each of={runtime.tabs()} key={(tab) => tab.id}>
+            {(tab) => <TerminalPane runtime={runtime} tab={tab()} visible={props.visible} />}
+          </Each>
         </View>
       </If>
+    </View>
+  )
+}
+
+function TerminalPane(props: {
+  readonly runtime: TerminalRuntime
+  readonly tab: TerminalTab
+  readonly visible: () => boolean
+}) {
+  const termRef = signal<TerminalRef | null>(null)
+  const tabId = props.tab.id
+
+  effect(() => {
+    const node = termRef()
+    if (node === null) return
+    props.runtime.bindRef(tabId, node)
+    return () => props.runtime.unbindRef(tabId, node)
+  })
+
+  effect(() => {
+    const request = props.runtime.focusRequest()
+    const node = termRef()
+    if (request === 0 || node === null) return
+    if (props.runtime.activeId() !== tabId || !props.visible()) return
+    node.focus()
+  })
+
+  return (
+    <View
+      testID={`terminal-pane-${tabId}`}
+      style={{
+        flex: 1,
+        minHeight: 0,
+        display: props.runtime.activeId() === tabId ? 'flex' : 'none',
+        backgroundColor: token('terminal-background'),
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+      }}
+    >
+      <Terminal
+        ref={(node) => termRef.set(node ?? null)}
+        accessibilityLabel={props.tab.title}
+        fontSize={13}
+        lineHeight={18}
+        palette={terminalPalette()}
+        style={{ flex: 1, minHeight: 0 }}
+        onData={(event) => props.runtime.writeInput(tabId, event.data)}
+        onResize={(event) => props.runtime.resize(tabId, event.cols, event.rows)}
+        onTitleChange={(event) => props.runtime.setProgramTitle(tabId, event.title)}
+      />
     </View>
   )
 }

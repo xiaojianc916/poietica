@@ -1,11 +1,10 @@
 import type { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
-import type { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
 import { errorMessageOf } from '@poietica/foundation'
 import { appInfo, fpsEnabled, setFpsEnabled } from 'nsh'
 import type { MenuItem } from 'nsh/desktop'
 import type { AppData, DockPaneId } from './app-data'
 import { logger } from './host/log'
-import { browserVisible, openBrowserTab } from './views/dock'
+import { browserVisible, closeTerminalTab, openBrowserTab } from './views/dock'
 
 function openSettingsPage(data: AppData, pageId: string): void {
   data.openSettingsPage(pageId)
@@ -15,7 +14,6 @@ export function keymapAction(
   data: AppData,
   commandId: string,
   askDelete: (threadId: string) => void,
-  terminals: TerminalRuntime,
   browsers: BrowserRuntime,
 ): (() => void) | undefined {
   switch (commandId) {
@@ -70,20 +68,23 @@ export function keymapAction(
       return () => {
         if (data.activeThreadId() === null) return
         const wasOpen = data.dockOpen() && data.dockPanel() === 'terminal'
-        if (!wasOpen && terminals.tabs().length === 0) terminals.open()
+        if (!wasOpen && data.terminals.tabs().length === 0) data.terminals.open()
         if (wasOpen) data.closeDock()
         else data.openDockPanel('terminal')
       }
     case 'terminal.new':
       return () => {
         if (data.activeThreadId() === null) return
-        terminals.open()
+        data.terminals.open()
         data.openDockPanel('terminal')
       }
     case 'terminal.closeActive':
-      return () => terminals.closeActive()
+      return () => {
+        const id = data.terminals.activeId()
+        if (id !== null) closeTerminalTab(data, id)
+      }
     case 'terminal.clear':
-      return () => terminals.clearActive()
+      return () => data.terminals.clearActive()
     case 'browser.toggle':
       return () => {
         if (data.activeThreadId() === null) return

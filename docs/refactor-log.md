@@ -10,6 +10,16 @@
 
 ## 偏差与裁决
 
+### 右坞终端会话与标签重构（2026-12-28）
+
+- **标签命名**：标题改为按当前打开的终端顺序派生，只有一条时为「终端」，多条时为「终端 1」「终端 2」……，关闭后重排；内部 id 仍用递增序号保持身份稳定，标题不再取序号，关闭后重开不再出现「终端 2」「终端 3」。
+- **每标签独立终端**：`TerminalDockPanel` 按标签挂载独立 `Terminal` 并以 `display` 切换显隐，切换标签或右坞面板不再重建画面与重放 200k 回滚文本，回滚、备用屏与光标保留；历史缓冲只在该面板卸载后重挂载时回放。右坞把终端层常驻挂载（`dock-terminal`），切到文件、审查等面板只隐藏。
+- **启动尺寸**：对齐 Alma 的 Windows ConPTY 处理，`open()` 先建标签，等 `Terminal` 首次 `onResize` 拿到实际网格后再以该尺寸启动 PTY（写入前仍未启动时按默认网格兜底），避免先按默认尺寸绘制提示符后再缩放。
+- **官方能力**：接入 `Terminal` 的 `onTitleChange`（程序标题作为标签提示）、`TerminalRef.focus()`（新建、切换标签或终端面板重新可见时聚焦当前终端）与 `TerminalPalette`（前景、背景与 16 个 ANSI 色取 `terminal-*` 令牌）；标签状态更新用 `batch`。
+- **归属与关闭**：`TerminalRuntime` 从根组件移到 `AppData`，随 `AppData.dispose()` 释放，热重载不再销毁终端；标签 × 与键盘 `terminal.closeActive` 共用 `closeTerminalTab`，最后一条关闭时让出终端面板。
+- **未做**：不持久化终端会话（进程随应用退出），不加关闭前确认（`LocalPty` 无前台进程信息），不改原生 `LocalPty` 轮询协议。
+- **验证**：`bun test features/terminal`、`bun run all`、`bun run nsh check apps/desktop`、`bun run nsh build apps/desktop`。
+
 ### 自建工具提示词改为内置技能（2026-12-28）
 
 - **机制**：新增 `ctx.builtinSkills` 注册表，功能模块在 `setup` 中注册 `BuiltinSkillSpec`（名称、说明、正文与参考文件）；内核在模块装配结束后冻结并落盘到 `DataLayout.ompBuiltinSkillsDir`（清理旧版本目录），Runtime 把该目录并入 omp 的 `skills.customDirectories`，模型按 omp 官方技能规则先读 `skill://<name>`（参考文件用 `skill://<name>/<path>`）再调用工具；`skills.list` / `skills.read` 携带自定义目录设置，并把该目录下的技能标为 `builtin`。

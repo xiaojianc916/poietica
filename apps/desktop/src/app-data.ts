@@ -57,6 +57,8 @@ import type { Preferences, PreferencesPatch } from '@poietica/feature-preference
 import { PythonSession } from '@poietica/feature-python/ui'
 import { PrSession } from '@poietica/feature-review/ui/pr'
 import { ReviewSession } from '@poietica/feature-review/ui/session'
+import { spawnLocalShell } from '@poietica/feature-terminal/ui'
+import { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
 import { UsageSession } from '@poietica/feature-usage/ui/session'
 import {
   deliverCurrentWorkspace,
@@ -179,6 +181,7 @@ export class AppData {
   readonly dockPanel: Accessor<DockPaneId>
   readonly subagentTabs = signal<ReadonlyMap<string, readonly SubagentTab[]>>(new Map())
   readonly dockFullscreen: Accessor<boolean>
+  readonly terminals: TerminalRuntime
   readonly mascotAutoTour = signal(true)
   readonly mascotFollowPointer = signal(true)
   readonly keymap = signal<Readonly<Record<string, string | null>>>({})
@@ -254,6 +257,7 @@ export class AppData {
     this.dockPanes = this.#dock.panesOf
     this.dockPanel = this.#dock.panelOf
     this.dockFullscreen = this.#dock.isFullscreen
+    this.terminals = new TerminalRuntime(spawnLocalShell, () => this.currentWorkspace()?.path ?? null)
     this.#draftStore = new DraftStore({
       request: (method, params) => this.core.request(method, params),
       readAttachmentBytes: (sha256) => this.core.readAttachmentBytes(sha256),
@@ -337,6 +341,7 @@ export class AppData {
     this.modelsPage()?.dispose()
     this.skills()?.dispose()
     this.mcp()?.dispose()
+    this.terminals.dispose()
     this.core.dispose()
   }
 

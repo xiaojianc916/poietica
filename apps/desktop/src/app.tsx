@@ -2,8 +2,6 @@ import { appScrollbarTheme, Banner, ConfirmDialog, ContextMenuHost } from '@poie
 import { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import type { ThreadSession } from '@poietica/feature-conversation/ui'
 import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-preferences/ui/keymap-commands'
-import { spawnLocalShell } from '@poietica/feature-terminal/ui'
-import { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
 import { Sidebar } from '@poietica/feature-threads/ui'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui'
 import { CHROME_HEIGHT, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench'
@@ -31,7 +29,7 @@ import { createWindowStateWriter, windowStateFileOf } from './host/window-state'
 import { applicationMenuOf, keymapAction } from './keymap-actions'
 import { UpdateBanner } from './update-banner'
 import { UpdateController } from './update-controller'
-import { dockFor, dockFullscreenFor, dockOpenFor } from './views/dock'
+import { DockHost, dockFullscreenFor, dockOpenFor } from './views/dock'
 import { MainView } from './views/pages'
 
 const DOCS_URL = 'https://github.com/xiaojianc916/poietica/tree/main/docs'
@@ -62,7 +60,6 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 export function PoieticaApp() {
   const data = sharedAppData()
   const updates = new UpdateController({ error: (message) => data.notify(message, 'error') })
-  const terminals = new TerminalRuntime(spawnLocalShell, () => data.currentWorkspace()?.path ?? null)
   const browsers = new BrowserRuntime()
   const windowStateFile = windowStateFileOf(data.dataRoot)
   const windowStateWriter = createWindowStateWriter(windowStateFile)
@@ -100,7 +97,6 @@ export function PoieticaApp() {
       for (const off of windowStateOffs.splice(0)) off()
       windowStateWriter.dispose()
       updates.dispose()
-      terminals.dispose()
     }
   })
 
@@ -114,7 +110,7 @@ export function PoieticaApp() {
     const bound = new Map<string, () => void>()
     const handlers: Record<string, () => void> = {}
     for (const binding of bindings) {
-      const action = keymapAction(data, binding.commandId, askDelete, terminals, browsers)
+      const action = keymapAction(data, binding.commandId, askDelete, browsers)
       if (action === undefined) continue
       bound.set(binding.commandId, action)
       handlers[binding.keystroke] = action
@@ -276,7 +272,7 @@ export function PoieticaApp() {
             </If>
           }
           main={main}
-          dock={dockFor(data, terminals, browsers, pointer)}
+          dock={<DockHost data={data} browsers={browsers} pointer={pointer} />}
           onPointerMove={(point) => pointer.set({ x: point.x, y: point.y })}
           onPointerLeave={() => pointer.set(null)}
           dockOpen={dockOpenFor(data)}

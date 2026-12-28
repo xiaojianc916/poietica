@@ -52,7 +52,7 @@ function animateLayout(update: () => void): void {
 export interface WindowShellProps {
   readonly sidebar: JSX.Element
   readonly main: JSX.Element
-  readonly dock?: JSX.Element
+  readonly dock: JSX.Element
   readonly dockOpen?: boolean
   readonly dockFullscreen?: boolean
   readonly onCloseDock?: () => void
@@ -263,24 +263,22 @@ export function WindowShell(props: WindowShellProps) {
               overflow: 'hidden',
             }}
           >
-            {props.dock === undefined ? null : (
-              <View
-                testID="dock-panel"
-                style={{
-                  width: Math.max(0, dockSize() - CARD_GAP),
-                  alignSelf: 'stretch',
-                  flexShrink: 0,
-                  marginRight: CARD_GAP,
-                  marginBottom: CARD_GAP,
-                  borderRadius: token('radius-xl'),
-                  borderCurve: 'continuous',
-                  overflow: 'hidden',
-                  backgroundColor: token('background'),
-                }}
-              >
-                {props.dock}
-              </View>
-            )}
+            <View
+              testID="dock-panel"
+              style={{
+                width: Math.max(0, dockSize() - CARD_GAP),
+                alignSelf: 'stretch',
+                flexShrink: 0,
+                marginRight: CARD_GAP,
+                marginBottom: CARD_GAP,
+                borderRadius: token('radius-xl'),
+                borderCurve: 'continuous',
+                overflow: 'hidden',
+                backgroundColor: token('background'),
+              }}
+            >
+              {props.dock}
+            </View>
           </View>
         </View>
 

@@ -9,7 +9,6 @@ import type { FilesSession } from '@poietica/feature-files/ui/session'
 import { PanelPlaceholder } from '@poietica/feature-files/ui/viewer'
 import { ReviewDockPanel } from '@poietica/feature-review/ui/dock'
 import { TerminalDockPanel } from '@poietica/feature-terminal/ui'
-import type { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
 import { Dock, type DockTabItem } from '@poietica/workbench'
 import { type JSX, token, View } from 'nsh'
 import type { AppData, DockPaneId } from '../app-data'
@@ -24,6 +23,11 @@ export function openBrowserTab(browsers: BrowserRuntime): void {
 export function browserVisible(data: AppData): boolean {
   if (data.activeThreadId() === null) return data.surface() === 'browser'
   return data.dockOpen() && data.dockPanel() === 'browser'
+}
+
+export function closeTerminalTab(data: AppData, id: string): void {
+  data.terminals.close(id)
+  if (data.terminals.tabs().length === 0) data.closeDockPane('terminal')
 }
 
 const DOCK_OFFERS = [
@@ -52,8 +56,13 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
   }))
 }
 
-function terminalDockTabs(terminals: TerminalRuntime): DockTabItem[] {
-  return terminals.tabs().map((tab) => ({ id: tab.id, title: tab.title, icon: 'SquareTerminal' }))
+function terminalDockTabs(data: AppData): DockTabItem[] {
+  return data.terminals.tabs().map((tab) => ({
+    id: tab.id,
+    title: tab.title,
+    icon: 'SquareTerminal',
+    ...(tab.programTitle === '' ? {} : { hint: tab.programTitle }),
+  }))
 }
 
 function fileNameOf(path: string): string {
@@ -75,9 +84,8 @@ function filesDockTabs(files: FilesSession | null, offer: (typeof DOCK_OFFERS)[n
 }
 
 function offerDockTabs(
-  terminals: TerminalRuntime,
+  data: AppData,
   browsers: BrowserRuntime,
-  files: FilesSession | null,
   offer: (typeof DOCK_OFFERS)[number],
   hasPane: boolean,
 ): DockTabItem[] {
@@ -85,21 +93,18 @@ function offerDockTabs(
     return hasPane || browsers.tabs().length > 0 ? browserDockTabs(browsers) : []
   }
   if (offer.id === 'files') {
-    return hasPane ? filesDockTabs(files, offer) : []
+    return hasPane ? filesDockTabs(data.files(), offer) : []
   }
   if (offer.id === 'terminal') {
-    const terminalTabs = terminalDockTabs(terminals)
+    const terminalTabs = terminalDockTabs(data)
     return hasPane || terminalTabs.length > 0 ? terminalTabs : []
   }
   return hasPane ? [{ id: offer.id, title: offer.title, icon: offer.icon }] : []
 }
 
-function allDockTabs(data: AppData, terminals: TerminalRuntime, browsers: BrowserRuntime): DockTabItem[] {
+function allDockTabs(data: AppData, browsers: BrowserRuntime): DockTabItem[] {
   const held = data.dockPanes()
-  const files = data.files()
-  const views = DOCK_OFFERS.flatMap((offer) =>
-    offerDockTabs(terminals, browsers, files, offer, held.includes(offer.id)),
-  )
+  const views = DOCK_OFFERS.flatMap((offer) => offerDockTabs(data, browsers, offer, held.includes(offer.id)))
   for (const tab of data.subagentTabsOf(data.activeThreadId())) {
     views.push({
       id: `subagent:${tab.agentId}`,
@@ -119,13 +124,14 @@ function allDockTabs(data: AppData, terminals: TerminalRuntime, browsers: Browse
   return views
 }
 
-function dockOf(
-  data: AppData,
-  terminals: TerminalRuntime,
-  browsers: BrowserRuntime,
-  pointer: () => { readonly x: number; readonly y: number } | null,
-) {
-  const tabs = (): DockTabItem[] => allDockTabs(data, terminals, browsers)
+function DockSurface(props: {
+  readonly data: AppData
+  readonly browsers: BrowserRuntime
+  readonly pointer: () => { readonly x: number; readonly y: number } | null
+}) {
+  const data = props.data
+  const browsers = props.browsers
+  const tabs = (): DockTabItem[] => allDockTabs(data, browsers)
   const closePane = (id: string): void => {
     if (browsers.tabs().some((tab) => tab.id === id)) {
       browsers.close(id)
@@ -136,9 +142,8 @@ function dockOf(
       data.closeSubagentTab(id.slice('subagent:'.length))
       return
     }
-    if (terminals.tabs().some((tab) => tab.id === id)) {
-      terminals.close(id)
-      if (terminals.tabs().length === 0) data.closeDockPane('terminal')
+    if (data.terminals.tabs().some((tab) => tab.id === id)) {
+      closeTerminalTab(data, id)
       return
     }
     data.closeDockPane(id as DockPaneId)
@@ -146,7 +151,7 @@ function dockOf(
   const activeId = (): string | null => {
     const panel = data.dockPanel()
     if (panel === 'browser') return browsers.activeId() ?? panel
-    if (panel === 'terminal') return terminals.activeId() ?? null
+    if (panel === 'terminal') return data.terminals.activeId() ?? null
     return panel
   }
   return (
@@ -163,7 +168,7 @@ function dockOf(
           return
         }
         if (id === 'terminal') {
-          terminals.open()
+          data.terminals.open()
           data.openDockPanel('terminal')
           return
         }
@@ -176,24 +181,24 @@ function dockOf(
           browsers.select(id)
           data.openDockPanel('browser')
         } else if (id.startsWith('subagent:')) data.openDockPanel(id as DockPaneId)
-        else if (terminals.tabs().some((tab) => tab.id === id)) {
-          terminals.select(id)
+        else if (data.terminals.tabs().some((tab) => tab.id === id)) {
+          data.terminals.select(id)
           data.openDockPanel('terminal')
         } else if (isDockPane(id)) data.openDockPanel(id)
       }}
       onToggleFullscreen={() => data.toggleDockFullscreen()}
     >
-      {() => <DockContent data={data} terminals={terminals} browsers={browsers} pointer={pointer} />}
+      {() => <DockContent data={data} browsers={browsers} pointer={props.pointer} />}
     </Dock>
   )
 }
 
 function DockContent(props: {
   readonly data: AppData
-  readonly terminals: TerminalRuntime
   readonly browsers: BrowserRuntime
   readonly pointer: () => { readonly x: number; readonly y: number } | null
 }) {
+  const panel = (): DockPaneId => props.data.dockPanel()
   return (
     <View testID="dock-body" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
       <View
@@ -201,10 +206,29 @@ function DockContent(props: {
         style={{
           flex: 1,
           minHeight: 0,
-          display: props.data.dockPanel() === 'browser' ? 'none' : 'flex',
+          display: panel() === 'browser' || panel() === 'terminal' ? 'none' : 'flex',
         }}
       >
-        {dockPanelOf(props.data, props.terminals)}
+        {dockPanelOf(props.data)}
+      </View>
+      <View
+        testID="dock-terminal"
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          display: panel() === 'terminal' ? 'flex' : 'none',
+        }}
+      >
+        {/* 终端面板常驻挂载，切到其他右坞面板时只隐藏，保留各标签的终端画面与回滚。 */}
+        <If when={panel() === 'terminal' || props.data.terminals.tabs().length > 0}>
+          <TerminalDockPanel
+            runtime={props.data.terminals}
+            visible={() => props.data.dockPanel() === 'terminal' && props.data.dockOpen()}
+          />
+        </If>
       </View>
       <View
         testID="dock-browser"
@@ -214,10 +238,10 @@ function DockContent(props: {
           right: 0,
           bottom: 0,
           left: 0,
-          display: props.data.dockPanel() === 'browser' ? 'flex' : 'none',
+          display: panel() === 'browser' ? 'flex' : 'none',
         }}
       >
-        <If when={props.data.dockPanel() === 'browser' || props.browsers.tabs().length > 0}>
+        <If when={panel() === 'browser' || props.browsers.tabs().length > 0}>
           {() => browserOf(props.data, props.browsers, props.pointer)}
         </If>
       </View>
@@ -225,12 +249,12 @@ function DockContent(props: {
   )
 }
 
-function dockPanelOf(data: AppData, terminals: TerminalRuntime) {
+function dockPanelOf(data: AppData) {
   const panel = data.dockPanel()
   const files = data.files()
   const review = data.review()
   const workspaceName = data.currentWorkspace()?.name ?? null
-  if (panel === 'browser') return null
+  if (panel === 'browser' || panel === 'terminal') return null
   if (panel.startsWith('subagent:')) {
     const agentId = panel.slice('subagent:'.length)
     const threadId = data.activeThreadId()
@@ -256,13 +280,6 @@ function dockPanelOf(data: AppData, terminals: TerminalRuntime) {
     )
   }
   if (panel === 'files') return dockContent(filesPanelOf(data, files, workspaceName))
-  if (panel === 'terminal') {
-    return (
-      <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
-        <TerminalDockPanel runtime={terminals} />
-      </View>
-    )
-  }
   if (panel === 'auxiliary') {
     return (
       <View testID="dock-content" style={{ flex: 1, minHeight: 0 }}>
@@ -323,19 +340,39 @@ function filesPanelOf(data: AppData, files: FilesSession | null, workspaceName: 
   )
 }
 
-export function dockFor(
-  data: AppData,
-  terminals: TerminalRuntime,
-  browsers: BrowserRuntime,
-  pointer: () => { readonly x: number; readonly y: number } | null,
-): JSX.Element | undefined {
-  if (data.surface() === 'settings') {
-    if (data.settingsPage() !== 'extensions.skills') return undefined
-    const document = data.skills()?.document()
-    if (document === null || document === undefined) return undefined
-    return <SkillDocumentPane document={() => data.skills()?.document() ?? undefined} />
-  }
-  return data.activeThreadId() === null ? undefined : dockOf(data, terminals, browsers, pointer)
+export function DockHost(props: {
+  readonly data: AppData
+  readonly browsers: BrowserRuntime
+  readonly pointer: () => { readonly x: number; readonly y: number } | null
+}) {
+  return (
+    <If
+      when={props.data.surface() === 'settings'}
+      else={<ThreadDock data={props.data} browsers={props.browsers} pointer={props.pointer} />}
+    >
+      <SkillDock data={props.data} />
+    </If>
+  )
+}
+
+function SkillDock(props: { readonly data: AppData }) {
+  return (
+    <If when={props.data.settingsPage() === 'extensions.skills' && props.data.skills()?.document() != null}>
+      <SkillDocumentPane document={() => props.data.skills()?.document() ?? undefined} />
+    </If>
+  )
+}
+
+function ThreadDock(props: {
+  readonly data: AppData
+  readonly browsers: BrowserRuntime
+  readonly pointer: () => { readonly x: number; readonly y: number } | null
+}) {
+  return (
+    <If when={props.data.activeThreadId() !== null}>
+      <DockSurface data={props.data} browsers={props.browsers} pointer={props.pointer} />
+    </If>
+  )
 }
 
 export function dockOpenFor(data: AppData): boolean {
