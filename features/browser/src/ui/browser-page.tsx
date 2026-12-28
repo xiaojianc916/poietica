@@ -2,6 +2,7 @@ import { hairline, Icon, Pressable, TextField } from '@poietica/design-system'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
 import {
   colorScheme,
+  computed,
   effect,
   reduceMotion,
   type Signal,
@@ -387,23 +388,27 @@ interface BrowserTabPaneProps {
 function BrowserTabPane(props: BrowserTabPaneProps) {
   const runtime = props.runtime
   const tabId = props.tab().id
-  const source = signal(props.tab().url)
+  const navigation = computed<{ readonly navSeq: number; readonly url: string }>((previous) => {
+    const tab = props.tab()
+    if (previous !== undefined && previous.navSeq === tab.navSeq) return previous
+    return { navSeq: tab.navSeq, url: tab.url }
+  })
+  const source = computed(() => navigation().url)
   const view = signal<WebViewRef | null>(null)
-  let seenNavSeq = props.tab().navSeq
-  let requestedUrl = props.tab().url
+  let seenNavSeq = navigation().navSeq
+  let requestedUrl = navigation().url
   let appliedZoom = ''
 
   effect(() => {
-    const tab = props.tab()
-    if (tab.navSeq === seenNavSeq) return
-    seenNavSeq = tab.navSeq
-    if (tab.url === '') return
-    if (tab.url !== requestedUrl) {
-      requestedUrl = tab.url
-      source.set(tab.url)
+    const nav = navigation()
+    if (nav.navSeq === seenNavSeq) return
+    seenNavSeq = nav.navSeq
+    if (nav.url === '') return
+    if (nav.url !== requestedUrl) {
+      requestedUrl = nav.url
       return
     }
-    view()?.load({ src: tab.url })
+    view()?.load({ src: nav.url })
   })
 
   effect(() => {
