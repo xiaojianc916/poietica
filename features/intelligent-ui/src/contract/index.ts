@@ -32,12 +32,12 @@ export const INTELLIGENT_UI_LIBRARIES: readonly IntelligentUiLibrary[] = [
     asset: 'chart.js-4.6.2.umd.min.js',
   },
   {
-    name: 'lucide',
-    version: '1.84.0',
-    file: 'dist/umd/lucide.min.js',
-    global: 'lucide',
-    license: 'ISC',
-    asset: 'lucide-1.84.0.min.js',
+    name: 'kubai-icons',
+    version: '0.36.0',
+    file: 'dist/duotone/index.js',
+    global: 'kubai',
+    license: 'MIT',
+    asset: 'kubai-icons-0.36.0.min.js',
   },
 ]
 

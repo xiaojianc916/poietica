@@ -542,7 +542,7 @@ function FrameTools(props: {
         <ShellToggle
           testID="intelligent-ui-tweak"
           label="调整"
-          icon="SlidersHorizontal"
+          icon="Sliders"
           pressed={props.tweaking()}
           onChange={props.onToggleTweak}
         />
@@ -553,7 +553,7 @@ function FrameTools(props: {
         <ShellIconButton
           testID="intelligent-ui-expand"
           label="展开"
-          icon="Maximize2"
+          icon="Maximize"
           onPress={() => props.onExpand?.()}
         />
       </If>

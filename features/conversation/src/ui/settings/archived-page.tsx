@@ -224,7 +224,7 @@ export function ArchivedPage(props: ArchivedPageProps) {
               disabled={pending() !== null || deleteInProgress() || listed().length === 0}
               onPress={requestDeleteAll}
             >
-              <Icon name="Trash2" color={token('destructive')} size={14} />
+              <Icon name="Trash" color={token('destructive')} size={14} />
               <Text>{session.deletingAll() ? '正在删除…' : '全部删除'}</Text>
             </Button>
           </SettingsRow>
@@ -372,7 +372,7 @@ function ArchivedRow(props: {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <DeleteButton label={`永久删除 ${props.item.title}`} disabled={props.busy} onPress={props.onDelete} />
         <Button variant="soft" size="xs" style={{ gap: 6 }} disabled={props.busy} onPress={props.onRestore}>
-          <Icon name="ArchiveRestore" color={token('foreground')} size={14} />
+          <Icon name="Archive" color={token('foreground')} size={14} />
           <Text>{props.restoring ? '处理中…' : '取消归档'}</Text>
         </Button>
       </View>
@@ -403,7 +403,7 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
         opacity: props.disabled ? 0.5 : 1,
       }}
     >
-      <Icon name="Trash2" color={active() ? token('destructive') : token('muted-foreground')} size={14} />
+      <Icon name="Trash" color={active() ? token('destructive') : token('muted-foreground')} size={14} />
     </Pressable>
   )
 }

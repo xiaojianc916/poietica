@@ -632,7 +632,7 @@ function EditActions(props: {
               backgroundColor: token('divider'),
             }}
           >
-            <Icon name="Ellipsis" color={token('foreground')} />
+            <Icon name="MoreHorizontal" color={token('foreground')} />
           </Pressable>
         }
       >
@@ -644,7 +644,7 @@ function EditActions(props: {
               props.onToggleEnabled(!props.enabled)
             }}
           >
-            <Icon name={props.enabled ? 'CirclePause' : 'CirclePlay'} color={token('foreground')} />
+            <Icon name={props.enabled ? 'CirclePause' : 'PlayCircle'} color={token('foreground')} />
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
               {props.enabled ? '暂停' : '启用'}
             </Text>

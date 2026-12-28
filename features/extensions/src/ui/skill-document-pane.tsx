@@ -179,7 +179,7 @@ function PreviewView(props: { readonly document: () => SkillDocumentView | undef
             backgroundColor: `color-mix(in oklab, ${token('destructive')} 8%, transparent)`,
           }}
         >
-          <Icon name="AlertTriangle" color={token('destructive')} size={14} />
+          <Icon name="TriangleAlert" color={token('destructive')} size={14} />
           <Text style={{ flex: 1, fontSize: 11, lineHeight: 15.95, color: token('destructive') }}>
             {issues().join('；')}
           </Text>

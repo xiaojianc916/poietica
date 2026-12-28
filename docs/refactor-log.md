@@ -10,6 +10,12 @@
 
 ## 偏差与裁决
 
+### 图标库替换为 Kubai Icons（2026-12-28）
+
+- **应用界面**：`packages/design-system` 的 `Icon` 从 `nsh-icon` + `nsh-icon-lucide` 换成 `kubai-icons-nsh` 的线性（line）风格；`Icon` 组件保持 `name` / `color` / `size` 接口与 16pt 默认尺寸，`IconName` 直接使用 Kubai 图标原名，调用方全部改用对应名称（29 个缺失旧名按语义换成最接近的 Kubai 名称，8 个自绘 data URI 图标换成 Kubai 图标）；传 `hover={false}` 保持静态。
+- **智能界面随包库**：`lucide` 换成 `kubai-icons` 双色面性风格（MIT），`generate-vendor.ts` 用 `Bun.build` 把 `kubai-icons/duotone` 打包为挂到全局 `kubai` 的 IIFE 内嵌，`INTELLIGENT_UI_LIBRARIES` 条目改为 `kubai-icons`，指南补充 `kubai.createIcon` / `kubai.replaceIcons` 用法。
+- **未做**：未启用图标悬停动效。
+
 ### 右坞终端会话与标签重构（2026-12-28）
 
 - **标签命名**：标题改为按当前打开的终端顺序派生，只有一条时为「终端」，多条时为「终端 1」「终端 2」……，关闭后重排；内部 id 仍用递增序号保持身份稳定，标题不再取序号，关闭后重开不再出现「终端 2」「终端 3」。
@@ -207,7 +213,7 @@
 - nsh 按设备像素取整布局长度：1 个设备像素的卡框与分隔线使用 `hairline()`（`1 / pixelRatio()`），直接写 `1` 在 150% 缩放下会画成 2 个物理像素。
 - `Intl.RelativeTimeFormat` 与 `toLocaleString` 跟随应用语言，中文日期与相对时间需自行格式化。
 - nsh 的 stdin 等待队列上限为 1 MiB：`CoreClient` 将超过 256 KiB 的请求按 256 KiB 切片写入（`apps/desktop/src/host/stdin-slices.ts`）。
-- 图标使用 `nsh-icon` 的 Lucide 名称表；文件类型与品牌标记使用预栅格 PNG data URI（nsh 只打包应用目录内文件，TS 跨包导入不受限）。
+- 图标使用 `kubai-icons-nsh` 的线性（line）名称表；文件类型与品牌标记使用预栅格 PNG data URI（nsh 只打包应用目录内文件，TS 跨包导入不受限）。
 - `DiffView` 需要显式高度；`Overlay` 使用 `class="inset-0"` 铺满窗口；`TextView` 通过 `renderCodeBlock` 自绘代码块抬头；Canvas conic gradient 的 `startAngle` 需由 signal 推进（传 AnimatedNode 会得到 NaN）。
 - nsh 侧不为 UI 拉入 zod 契约或 omp 类型：`@oh-my-pi/pi-ai` 会把 `@types/node` 拖进类型图并覆盖 nsh 环境声明，`ui` 对契约形状使用本地轻形状并保持与 contract 同步。
 - `nsh test apps/desktop` 会尝试打包应用目录下所有 `*.test.ts`，宿主的 Bun 测试（`storage.ts` / `command-output.ts`）放在根 `tests/` 并纳入 `tsconfig.tests.json`，避免被当成 nsh 应用测试。

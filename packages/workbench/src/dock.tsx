@@ -163,7 +163,7 @@ function TabStrip(props: DockProps & { readonly leftInset: number; readonly righ
           onPress={() => props.onToggleFullscreen?.()}
         >
           <Icon
-            name={props.fullscreen === true ? 'Minimize2' : 'Maximize2'}
+            name={props.fullscreen === true ? 'Minimize' : 'Maximize'}
             color={props.fullscreen === true ? token('foreground') : token('muted-foreground')}
           />
         </IconButton>

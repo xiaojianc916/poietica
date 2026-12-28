@@ -19,7 +19,7 @@
       "!packages/protocol/src/__tests__/contract.snapshot.json",
       "!**/*.svg",
       "!**/*.min.js",
-      "!features/intelligent-ui/src/ui/vendor.generated.ts",
+      "!features/intelligent-ui/src/contract/vendor.generated.ts",
       "!docs/baseline"
     ],
     "maxSize": 2097152

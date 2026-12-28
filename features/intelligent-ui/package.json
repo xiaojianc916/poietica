@@ -18,7 +18,7 @@
     "@poietica/storage-sqlite": "workspace:*",
     "chart.js": "catalog:",
     "d3": "catalog:",
-    "lucide": "catalog:",
+    "kubai-icons": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -35,7 +35,7 @@
     "@poietica/feature-threads": "workspace:*",
     "chart.js": "catalog:",
     "d3": "catalog:",
-    "lucide": "catalog:"
+    "kubai-icons": "catalog:"
   },
   "poietica": {
     "kind": "agent-tool"

@@ -861,7 +861,7 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
       >
         <If
           when={hovering()}
-          else={<Icon name={props.control.id === 'goal' ? 'Goal' : 'Siren'} color={token('muted-foreground')} />}
+          else={<Icon name={props.control.id === 'goal' ? 'Target' : 'Siren'} color={token('muted-foreground')} />}
         >
           <View
             style={{
@@ -906,7 +906,7 @@ function ContextBar(props: {
     <>
       {props.workspaces() === undefined ? (
         <>
-          <Icon name="FolderClosed" color={token('muted-foreground')} />
+          <Icon name="Folder" color={token('muted-foreground')} />
           <Text
             testID="composer-context-label"
             style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}

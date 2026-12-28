@@ -114,7 +114,7 @@ export function AutomationList(props: AutomationListProps) {
                 justifyContent: 'center',
               }}
             >
-              <Icon name="RefreshCw" color={token('muted-foreground')} />
+              <Icon name="RotateCw" color={token('muted-foreground')} />
             </Pressable>
             <CreateButton onPress={props.onCreateBlank} />
           </View>
@@ -361,7 +361,7 @@ function TaskMenu(props: {
             justifyContent: 'center',
           }}
         >
-          <Icon name="Ellipsis" color={token('muted-foreground')} />
+          <Icon name="MoreHorizontal" color={token('muted-foreground')} />
         </Pressable>
       }
     >
@@ -398,7 +398,7 @@ function TaskMenu(props: {
             void props.session.setEnabled(props.automation.id, !props.automation.enabled)
           }}
         >
-          <Icon name={props.automation.enabled ? 'Pause' : 'CirclePlay'} color={token('foreground')} />
+          <Icon name={props.automation.enabled ? 'Pause' : 'PlayCircle'} color={token('foreground')} />
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
             {props.automation.enabled ? '暂停' : '启用'}
           </Text>

@@ -189,7 +189,7 @@ export function WindowShell(props: WindowShellProps) {
           activeStyle={{ backgroundColor: token('control-hover') }}
           onPress={toggleSidebar}
         >
-          <Icon name="PanelLeft" color={token('muted-foreground')} size={SIDEBAR_ROW.icon} />
+          <Icon name="Sidebar" color={token('muted-foreground')} size={SIDEBAR_ROW.icon} />
         </IconButton>
       </TitleBar>
 

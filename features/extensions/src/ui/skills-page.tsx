@@ -427,7 +427,7 @@ function SkillRow(props: {
             backgroundColor: token('divider'),
           }}
         >
-          <Icon name="PackageOpen" color={token('muted-foreground')} size={14} />
+          <Icon name="Package" color={token('muted-foreground')} size={14} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text
@@ -491,7 +491,7 @@ function SkillRow(props: {
           <>
             <AppMenuSeparator />
             <AppMenuItem destructive onSelect={props.onTrash}>
-              <Icon name="Trash2" color={token('destructive')} size={14} />
+              <Icon name="Trash" color={token('destructive')} size={14} />
               <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>移到回收站</Text>
             </AppMenuItem>
           </>

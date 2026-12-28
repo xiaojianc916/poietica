@@ -47,7 +47,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
   { id: 'models.catalog', title: '模型', icon: 'Cpu', group: 'agent', order: 300 },
   { id: 'agent-settings.memory', title: '记忆', icon: 'Brain', group: 'agent', order: 400 },
   { id: 'agent-settings.persona', title: '个性化', icon: 'Wand', group: 'agent', order: 410 },
-  { id: 'extensions.skills', title: '技能', icon: 'PackageOpen', group: 'agent', order: 500 },
+  { id: 'extensions.skills', title: '技能', icon: 'Package', group: 'agent', order: 500 },
   { id: 'extensions.mcp', title: 'MCP', icon: 'Plug', group: 'agent', order: 520 },
   { id: 'preferences.keymap', title: '快捷键', icon: 'Keyboard', group: 'agent', order: 530 },
   { id: 'agent-settings.capabilities', title: '电脑控制', icon: 'Monitor', group: 'agent', order: 540 },

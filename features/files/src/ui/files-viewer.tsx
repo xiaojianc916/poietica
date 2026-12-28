@@ -443,7 +443,7 @@ function HtmlPreview(props: { readonly text: () => string }) {
 export function PanelPlaceholder(props: {
   readonly title: string
   readonly description: string
-  readonly icon?: 'FolderTree' | 'FileDiff' | 'FileText'
+  readonly icon?: 'FolderNetwork' | 'FileDiff' | 'FileText'
 }) {
   return (
     <View
@@ -457,7 +457,7 @@ export function PanelPlaceholder(props: {
       }}
     >
       <View style={{ opacity: 0.3 }}>
-        <Icon name={props.icon ?? 'FolderTree'} color={token('foreground')} />
+        <Icon name={props.icon ?? 'FolderNetwork'} color={token('foreground')} />
       </View>
       <Text
         style={{

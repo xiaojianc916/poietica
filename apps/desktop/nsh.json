@@ -8,8 +8,7 @@
     "poietica-native": {
       "path": "ext/poietica-native"
     },
-    "nsh-icon": "^0.2.5",
-    "nsh-icon-lucide": "^0.2.5"
+    "kubai-icons-nsh": "^0.36.0"
   },
   "nsh": "0.11",
   "singleInstance": true,
@@ -43,8 +42,16 @@
     "network": {
       "hosts": ["avatars.githubusercontent.com"],
       "http": [
-        { "host": "api.github.com", "methods": ["GET", "POST", "PUT"], "pathPrefixes": ["/repos/"] },
-        { "host": "api.github.com", "methods": ["POST"], "paths": ["/graphql"] }
+        {
+          "host": "api.github.com",
+          "methods": ["GET", "POST", "PUT"],
+          "pathPrefixes": ["/repos/"]
+        },
+        {
+          "host": "api.github.com",
+          "methods": ["POST"],
+          "paths": ["/graphql"]
+        }
       ]
     },
     "openUrl": true,

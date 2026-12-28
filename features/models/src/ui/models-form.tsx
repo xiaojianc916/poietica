@@ -343,7 +343,7 @@ export function RemoveButton(props: {
         opacity: props.disabled() ? 0.45 : 1,
       }}
     >
-      <Icon name="Trash2" color={active() ? token('foreground') : token('muted-foreground')} size={16} />
+      <Icon name="Trash" color={active() ? token('foreground') : token('muted-foreground')} size={16} />
     </Pressable>
   )
 }

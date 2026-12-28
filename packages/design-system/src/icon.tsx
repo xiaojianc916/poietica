@@ -1,13 +1,10 @@
-import type { TextStyle } from 'nsh'
-import { Icon as NshIcon } from 'nsh-icon'
+import { LineIcon } from 'kubai-icons-nsh/line'
 import { ICONS, type IconName } from './icons'
 
 export type { IconName }
 
-function tintStyle(color: string): TextStyle {
-  return { color }
-}
+const ICON_SIZE = 16
 
 export function Icon(props: { name: IconName; color: string; size?: number }) {
-  return <NshIcon icon={ICONS[props.name]} size={props.size} style={tintStyle(props.color)} />
+  return <LineIcon icon={ICONS[props.name]} size={props.size ?? ICON_SIZE} color={props.color} hover={false} />
 }

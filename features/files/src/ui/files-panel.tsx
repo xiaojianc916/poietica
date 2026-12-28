@@ -162,7 +162,7 @@ export function FilesPanel(props: FilesPanelProps) {
                 </Text>
                 <DockIconAction
                   testID="files-turn-diff-wrap"
-                  icon="TextWrap"
+                  icon="WrapText"
                   label="自动换行"
                   size={14}
                   active={wrap()}
@@ -410,7 +410,7 @@ function OpenActions(props: {
             props.onToggleWrap()
           }}
         >
-          <Icon name="TextWrap" size={16} color={token('muted-foreground')} />
+          <Icon name="WrapText" size={16} color={token('muted-foreground')} />
           <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>自动换行</Text>
         </AppMenuItem>
         <If when={props.onReload !== undefined}>
@@ -420,7 +420,7 @@ function OpenActions(props: {
               props.onReload?.()
             }}
           >
-            <Icon name="RefreshCw" size={16} color={token('muted-foreground')} />
+            <Icon name="RotateCw" size={16} color={token('muted-foreground')} />
             <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>重新读取</Text>
           </AppMenuItem>
         </If>

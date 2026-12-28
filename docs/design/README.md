@@ -16,14 +16,14 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 组件
 
-| 角色                          | 导出                                                                                                                               |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 按钮与输入                    | `Button`、`IconButton`、`TextField`（`outlined` / `bare`）、`Slider`、`Switch`、`Checkbox`、`Segmented`、`StateDot`                |
-| 浮层                          | `AppDialog`、`ConfirmDialog`、`AppMenu`、`AppMenuItem`、`AppMenuSeparator`、`Tooltip`                                              |
-| 设置页                        | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`                                   |
-| 标记与资产                    | `Icon`（nsh-icon Lucide 名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`Banner`、`Page`、`ScrollArea`、`scrollbarTheme`、`cn` |
-| 树                            | `FileTree`（包装 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                         |
-| 外壳（`@poietica/workbench`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                                        |
+| 角色                          | 导出                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 按钮与输入                    | `Button`、`IconButton`、`TextField`（`outlined` / `bare`）、`Slider`、`Switch`、`Checkbox`、`Segmented`、`StateDot`                        |
+| 浮层                          | `AppDialog`、`ConfirmDialog`、`AppMenu`、`AppMenuItem`、`AppMenuSeparator`、`Tooltip`                                                      |
+| 设置页                        | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`                                           |
+| 标记与资产                    | `Icon`（kubai-icons-nsh 线性图标名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`Banner`、`Page`、`ScrollArea`、`scrollbarTheme`、`cn` |
+| 树                            | `FileTree`（包装 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                                 |
+| 外壳（`@poietica/workbench`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                                                |
 
 设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`Button` / `IconButton` / `Pressable` 包装 `Button`，`Toggle` 包装 `Toggle`，`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Checkbox` 包装 `Checkbox`，`Segmented` 包装 `Tabs`/`Tab`，`FileTree` 包装 `Tree`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 与 `ConfirmDialog` 包装 `Dialog`（确认弹窗使用 `alertdialog` 语义），`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面直接引入 `nsh/base` 的范围限于复合文档元素（`TextView`、`DiffView`、`Editor`、`Terminal`）与浮层原语（`Popover`）；`ToggleGroup`、`Toolbar`、`DatePicker`、`TimeField`、富文本编辑器 API（`RichEditor`、`StarterKit`、`createRichEditor`、`defineExtension`、`command`）与 `TreeItem`/`TreeRef` 类型由 `@poietica/design-system` 透出；坞标签条直接由 `Tabs`/`Tab` 承担标签语义与键盘导航。
 

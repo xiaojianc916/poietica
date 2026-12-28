@@ -105,7 +105,7 @@ function GoalCapsule(props: GoalCapsuleProps) {
     const status = props.goal().status
     return (
       <Icon
-        name={status === 'complete' ? 'CircleCheckBig' : 'Goal'}
+        name={status === 'complete' ? 'CircleCheck' : 'Target'}
         size={16}
         color={status === 'complete' ? token('success') : token('cp-timeline-body-ink')}
       />
@@ -203,7 +203,7 @@ function GoalCard(props: {
           <GoalActionButton disabled={props.pending()} kind="resume" onPress={props.onResume} />
         </If>
         <If when={status() === 'complete'}>
-          <Icon name="CircleCheckBig" size={16} color={token('success')} />
+          <Icon name="CircleCheck" size={16} color={token('success')} />
         </If>
       </View>
       <If when={props.error() !== null}>

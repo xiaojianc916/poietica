@@ -67,7 +67,7 @@ function BannerGlyph(props: { readonly tone?: BannerProps['tone']; readonly icon
         }}
       >
         {props.tone?.() === 'success' ? (
-          <Icon name="CheckCircle" size={16} color={token('success')} />
+          <Icon name="CircleCheck" size={16} color={token('success')} />
         ) : props.tone?.() === 'error' ? (
           <Icon name="TriangleAlert" size={16} color={token('destructive')} />
         ) : props.icon?.() === 'LoaderCircle' ? (

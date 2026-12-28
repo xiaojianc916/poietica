@@ -1078,7 +1078,7 @@ function WorkspaceHeader(props: {
           paddingLeft: ROW_LEAD,
         }}
       >
-        <Icon name={props.open() ? 'FolderOpen' : 'FolderClosed'} color={token('muted-foreground')} />
+        <Icon name={props.open() ? 'FolderOpen' : 'Folder'} color={token('muted-foreground')} />
         <Text
           style={{
             flexShrink: 1,
@@ -1138,7 +1138,7 @@ function WorkspaceHeader(props: {
           }
         >
           <AppMenuItem testID={`workspace-remove-${props.workspace().id}`} onSelect={() => props.onRemove?.()}>
-            <Icon name="Trash2" color={token('destructive')} size={14} />
+            <Icon name="Trash" color={token('destructive')} size={14} />
             <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>删除工作区</Text>
           </AppMenuItem>
         </AppMenu>

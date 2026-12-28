@@ -32,7 +32,7 @@ export function closeTerminalTab(data: AppData, id: string): void {
 
 const DOCK_OFFERS = [
   { id: 'auxiliary', title: '辅助对话', icon: 'MessageSquareText' },
-  { id: 'files', title: '文件', icon: 'FolderTree' },
+  { id: 'files', title: '文件', icon: 'FolderNetwork' },
   { id: 'review', title: '审查', icon: 'FileDiff' },
   { id: 'terminal', title: '终端', icon: 'SquareTerminal' },
   { id: 'browser', title: '浏览器', icon: 'Globe' },

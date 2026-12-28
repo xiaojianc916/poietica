@@ -199,7 +199,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
         />
         <DockIconAction
           testID="files-refresh"
-          icon="RefreshCw"
+          icon="RotateCw"
           label="刷新文件树"
           size={14}
           spacing
@@ -275,7 +275,7 @@ function TreeMenu(props: {
             opacity: hovering() || open() ? 1 : 0.6,
           }}
         >
-          <Icon name="Ellipsis" size={14} color={token('foreground')} />
+          <Icon name="MoreHorizontal" size={14} color={token('foreground')} />
         </Pressable>
       }
     >
@@ -295,7 +295,7 @@ function TreeMenu(props: {
           props.onCollapseAll()
         }}
       >
-        <Icon name="ListCollapse" size={16} color={token('muted-foreground')} />
+        <Icon name="ListMinus" size={16} color={token('muted-foreground')} />
         <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>全部折叠</Text>
       </AppMenuItem>
       <If when={props.onOpenWorkspace !== undefined || hasWorkspacePath()}>
@@ -334,7 +334,7 @@ export function FilesDockPlaceholder() {
       style={{ flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}
     >
       <View style={{ opacity: 0.3 }}>
-        <Icon name="FolderTree" color={token('foreground')} />
+        <Icon name="FolderNetwork" color={token('foreground')} />
       </View>
       <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>还没有工作区</Text>
       <Text

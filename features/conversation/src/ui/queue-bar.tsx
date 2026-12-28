@@ -140,7 +140,7 @@ export function QueueBar(props: QueueBarProps) {
                   }}
                 >
                   <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name="QueueGlyph" size={16} color={token('muted-foreground')} />
+                    <Icon name="ListTodo" size={16} color={token('muted-foreground')} />
                   </View>
                   <Text
                     style={{
@@ -202,7 +202,7 @@ export function QueueBar(props: QueueBarProps) {
                           justifyContent: 'center',
                         }}
                       >
-                        <If when={many()} else={<Icon name="QueueGlyph" size={16} color={token('muted-foreground')} />}>
+                        <If when={many()} else={<Icon name="ListTodo" size={16} color={token('muted-foreground')} />}>
                           <Text
                             style={{
                               fontSize: token('cp-queue-font'),
@@ -276,7 +276,7 @@ function QueueActions(props: {
         style={actionStyle()}
       >
         <If when={active()} else={<Icon name="Zap" size={14} color={token('muted-foreground')} />}>
-          <Icon name="QueueSteerActive" size={14} color={token('foreground')} />
+          <Icon name="Zap" size={14} color={token('foreground')} />
         </If>
       </Pressable>
       <Pressable
@@ -290,7 +290,7 @@ function QueueActions(props: {
         onPress={props.onWithdraw}
         style={actionStyle()}
       >
-        <Icon name="Trash2" size={14} color={token('muted-foreground')} />
+        <Icon name="Trash" size={14} color={token('muted-foreground')} />
       </Pressable>
     </>
   )

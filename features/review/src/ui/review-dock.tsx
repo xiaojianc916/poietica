@@ -539,7 +539,7 @@ function MoreMenu(props: {
       }
     >
       <AppMenuItem onSelect={props.onRefresh}>
-        <Icon name="RefreshCw" color={token('muted-foreground')} />
+        <Icon name="RotateCw" color={token('muted-foreground')} />
         <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>刷新</Text>
       </AppMenuItem>
       <AppMenuSeparator />
@@ -718,7 +718,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
         style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => run(false)}
       >
-        <Icon name="GitCommitHorizontal" color={token('muted-foreground')} />
+        <Icon name="GitCommit" color={token('muted-foreground')} />
         <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>提交</Text>
         <View
           style={{

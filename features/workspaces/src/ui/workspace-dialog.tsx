@@ -141,7 +141,7 @@ function FolderRow(props: {
         backgroundColor: token('input-surface'),
       }}
     >
-      <Icon name="FolderClosed" color={token('muted-foreground')} size={16} />
+      <Icon name="Folder" color={token('muted-foreground')} size={16} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text
           testID="workspace-path"

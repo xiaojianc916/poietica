@@ -311,7 +311,7 @@ export function BrowserPage(props: BrowserPageProps) {
         />
         <ToolbarButton
           testID="browser-pick"
-          icon="SquareDashedMousePointer"
+          icon="MousePointerClick"
           label={picking() ? '关闭元素选择' : '选择网页元素'}
           disabled={!canDrive()}
           pressed={picking()}

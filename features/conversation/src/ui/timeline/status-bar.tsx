@@ -242,7 +242,7 @@ function TodoStatusChip(props: {
   const label = (): string => (inProgress() ? '处理中' : allDone() ? '已完成' : '待处理')
   const icon = (): JSX.Element =>
     allDone() ? (
-      <Icon name="CheckCircle2" size={16} color={token('success')} />
+      <Icon name="CircleCheck" size={16} color={token('success')} />
     ) : (
       <Icon name="ListChecks" size={16} color={token('cp-timeline-body-ink')} />
     )
@@ -279,8 +279,8 @@ function TodoCard(props: { readonly todos: () => readonly TodoItemJSON[] }) {
 function TodoLine(props: { readonly todo: () => TodoItemJSON }) {
   let revealed = false
   const status = (): TodoItemJSON['status'] => props.todo().status
-  const glyph = (): 'CheckCircle2' | 'ArrowRight' | 'Circle' =>
-    status() === 'done' ? 'CheckCircle2' : status() === 'in_progress' ? 'ArrowRight' : 'Circle'
+  const glyph = (): 'CircleCheck' | 'ArrowRight' | 'Circle' =>
+    status() === 'done' ? 'CircleCheck' : status() === 'in_progress' ? 'ArrowRight' : 'Circle'
   const glyphInk = (): string =>
     status() === 'done'
       ? token('success')
@@ -684,7 +684,7 @@ function ActivityFallbackIcon(props: { readonly chip: () => ActivityChip }) {
   }
   return (
     <View style={{ position: 'relative', width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="MonitorActivity" size={16} color={token('cp-timeline-body-ink')} />
+      <Icon name="Activity" size={16} color={token('cp-timeline-body-ink')} />
       {completedBadge() ? (
         <View
           style={{
@@ -1318,7 +1318,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           }}
         >
           <View style={{ width: 16, height: 16, marginTop: 2, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="FolderGit2" size={16} color={token('cp-ink-subtle')} />
+            <Icon name="FolderGit" size={16} color={token('cp-ink-subtle')} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('foreground') }}>
@@ -1816,7 +1816,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
 
       <CommitActionRow
         testID="git-commit-submit"
-        icon="GitCommitHorizontal"
+        icon="GitCommit"
         label="提交"
         kbd={keymap.label('mod+enter')}
         disabled={!canCommit()}
@@ -1842,7 +1842,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
 
 function CommitActionRow(props: {
   readonly testID: string
-  readonly icon: 'GitCommitHorizontal' | 'ArrowUp' | 'Upload'
+  readonly icon: 'GitCommit' | 'ArrowUp' | 'Upload'
   readonly label: string
   readonly kbd?: string
   readonly disabled: boolean

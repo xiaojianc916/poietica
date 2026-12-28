@@ -637,7 +637,7 @@ function SidebarHead(props: {
           }
         >
           <AppMenuItem disabled={props.busy()} onSelect={props.onRefresh}>
-            <Icon name="RefreshCw" color={token('muted-foreground')} size={14} />
+            <Icon name="RotateCw" color={token('muted-foreground')} size={14} />
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>刷新</Text>
           </AppMenuItem>
           {narrowed() ? (
@@ -1243,7 +1243,7 @@ function MergeStatusLine(props: { readonly pull: GithubPullView }) {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon
-          name={props.pull.mergeStatus === 'conflicting' ? 'GitMergeConflict' : 'CheckCircle'}
+          name={props.pull.mergeStatus === 'conflicting' ? 'GitMergeConflict' : 'CircleCheck'}
           color={props.pull.mergeStatus === 'conflicting' ? token('destructive') : token('success')}
           size={16}
         />

@@ -305,7 +305,7 @@
         "@poietica/storage-sqlite": "workspace:*",
         "chart.js": "catalog:",
         "d3": "catalog:",
-        "lucide": "catalog:",
+        "kubai-icons": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -322,7 +322,7 @@
         "@types/node": "catalog:",
         "chart.js": "catalog:",
         "d3": "catalog:",
-        "lucide": "catalog:",
+        "kubai-icons": "catalog:",
       },
     },
     "features/journal": {
@@ -869,7 +869,7 @@
     "d3": "7.9.2",
     "dependency-cruiser": "18.9.0",
     "diff": "9.0.0",
-    "lucide": "1.84.0",
+    "kubai-icons": "0.36.0",
     "tanstack-query-nsh": "0.1.1",
     "typescript": "7.0.2",
     "zod": "4.6.7",
@@ -1317,7 +1317,7 @@
 
     "kleur": ["kleur@3.0.3", "", {}, "sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w=="],
 
-    "lucide": ["lucide@1.84.0", "", {}, "sha512-V3+9TKw/0DkvgvdNgm3pYg1utGXFKdnB5edmZ+y4EajFam5MwxHnZfsOsvm3VXVWKeroLISh3R2mFoFHBNfMvQ=="],
+    "kubai-icons": ["kubai-icons@0.36.0", "", {}, "sha512-j5UYGnTFMxBVE8c6M+WxZLE5yOxgf/rYuSCoUjxVa70chCyHCDK8cSsKSNs57qGe0vJ7HCNPLdyq9noQz04jBw=="],
 
     "lucide-react": ["lucide-react@1.84.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-kTIK/SVxMHW/d7hpjgleufRON3s6iWOvv7w9C8AeGQDYM4tDyWp58xltDHzlh7+x2uydNevrr7FgiAv0/dynLA=="],
 

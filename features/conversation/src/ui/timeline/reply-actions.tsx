@@ -75,7 +75,7 @@ function ReplyActionsRow(props: {
         <TurnActionButton
           testID={`reply-rewrite-${plan().turn}`}
           name={REWRITE}
-          icon="PenLine"
+          icon="PencilLine"
           turn={plan().keepTurns}
           unavailable={plan().forkUnavailableReason ?? (plan().keepTurns === null ? '这一轮还不能分叉。' : null)}
           onPress={props.onRewrite}
@@ -121,7 +121,7 @@ function CopyReplyButton(props: { readonly textOf: () => string; readonly turn: 
 function TurnActionButton(props: {
   readonly testID: string
   readonly name: string
-  readonly icon: 'Split' | 'PenLine'
+  readonly icon: 'Split' | 'PencilLine'
   readonly split?: boolean
   readonly turn: number | null
   readonly unavailable: string | null

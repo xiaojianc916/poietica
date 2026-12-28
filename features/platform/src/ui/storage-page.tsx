@@ -209,7 +209,7 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                     animationIterationCount: 'infinite',
                   }}
                 >
-                  <Icon name="RefreshCw" color={token('foreground')} />
+                  <Icon name="RotateCw" color={token('foreground')} />
                 </View>
                 <Text>{session.busy() ? '测量中…' : '重新测量'}</Text>
               </Button>

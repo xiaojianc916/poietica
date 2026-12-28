@@ -615,7 +615,7 @@ function LightboxBody(props: ImageLightboxProps) {
             }}
           >
             <View class="animate-spin motion-reduce:animate-none">
-              <Icon name="LightboxLoading" color={token('lightbox-ink')} size={ICON_SIZE} />
+              <Icon name="LoaderCircle" color={token('lightbox-ink')} size={ICON_SIZE} />
             </View>
           </View>
         ) : null}
@@ -633,7 +633,7 @@ function LightboxBody(props: ImageLightboxProps) {
               pointerEvents: 'none',
             }}
           >
-            <Icon name="LightboxError" color={token('lightbox-error')} size={48} />
+            <Icon name="ImageOff" color={token('lightbox-error')} size={48} />
           </View>
         </If>
 
@@ -664,19 +664,13 @@ function LightboxChrome(props: {
           padding: 0,
         }}
       >
-        <ToolbarButton
-          testID="image-lightbox-close"
-          label="关闭"
-          icon="LightboxClose"
-          disabled={false}
-          onPress={props.onClose}
-        />
+        <ToolbarButton testID="image-lightbox-close" label="关闭" icon="X" disabled={false} onPress={props.onClose} />
       </View>
 
       <NavButton
         testID="image-lightbox-prev"
         label="上一张"
-        icon="LightboxPrevious"
+        icon="ChevronLeft"
         edge="left"
         disabled={props.index() <= 0}
         onPress={() => props.onGo(-1)}
@@ -684,7 +678,7 @@ function LightboxChrome(props: {
       <NavButton
         testID="image-lightbox-next"
         label="下一张"
-        icon="LightboxNext"
+        icon="ChevronRight"
         edge="right"
         disabled={props.index() >= props.total() - 1}
         onPress={() => props.onGo(1)}
@@ -712,7 +706,7 @@ function LightboxChrome(props: {
 function NavButton(props: {
   readonly testID: string
   readonly label: string
-  readonly icon: 'LightboxPrevious' | 'LightboxNext'
+  readonly icon: 'ChevronLeft' | 'ChevronRight'
   readonly edge: 'left' | 'right'
   readonly disabled: boolean
   readonly onPress: () => void
@@ -743,7 +737,7 @@ function NavButton(props: {
 function ToolbarButton(props: {
   readonly testID: string
   readonly label: string
-  readonly icon: 'LightboxClose' | 'LightboxPrevious' | 'LightboxNext'
+  readonly icon: 'X' | 'ChevronLeft' | 'ChevronRight'
   readonly disabled: boolean
   readonly wide?: boolean
   readonly onPress: () => void

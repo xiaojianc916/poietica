@@ -51,7 +51,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
             borderCurve: 'circular',
           }}
         >
-          <Icon name="FolderClosed" color={token('muted-foreground')} />
+          <Icon name="Folder" color={token('muted-foreground')} />
           <Text
             testID="composer-context-label"
             style={{
@@ -139,7 +139,7 @@ function WorkspaceBody(props: {
             checked={choice().id === props.currentId}
             onSelect={() => props.onChoose(choice().id)}
           >
-            <Icon name="FolderClosed" color={token('muted-foreground')} />
+            <Icon name="Folder" color={token('muted-foreground')} />
             <Text
               style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
             >

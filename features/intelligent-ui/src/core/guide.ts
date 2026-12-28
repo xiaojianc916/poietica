@@ -60,6 +60,7 @@ skill://show-image first); a running web page (use the built-in browser via brow
 ## Libraries
 Bundled (offline; classic <script>, no type="module"/integrity/crossorigin; use the global):
 ${BUNDLED}
+Icons: kubai-icons two-tone, global kubai: kubai.createIcon(kubai.Trash, { size: 16 }) returns an <svg> (PascalCase names, e.g. kubai.FolderOpen, kubai.CircleCheck); kubai.replaceIcons({ icons: kubai }) replaces <i data-kubai="trash"></i>. Inherits currentColor.
 Other: ${INTELLIGENT_UI_LIBRARY_ORIGINS.join(', ')} (script/link tags or ES module imports).
 
 ## Look and feel
