@@ -6,7 +6,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
@@ -423,8 +423,8 @@ function findIscc(): string | null {
   const candidates = [
     ...pathDirs.flatMap((dir) => ['ISCC.exe', 'iscc.exe', 'iscc'].map((file) => path.join(dir, file))),
     ...bases.flatMap((base) => [
-      path.join(base, 'Inno Setup 6', 'ISCC.exe'),
-      path.join(base, 'Programs', 'Inno Setup 6', 'ISCC.exe'),
+      path.join(base, 'Inno Setup 7', 'ISCC.exe'),
+      path.join(base, 'Programs', 'Inno Setup 7', 'ISCC.exe'),
     ]),
   ]
   return candidates.find((candidate) => existsSync(candidate)) ?? null
@@ -439,8 +439,13 @@ function buildWindowsInstaller(name: string): string {
   const iscc = findIscc()
   if (iscc === null) {
     throw new Abort(
-      '找不到 Inno Setup 6 的 ISCC.exe，无法生成 Windows 安装器。请先安装：winget install JRSoftware.InnoSetup',
+      '找不到 Inno Setup 7 的 ISCC.exe，无法生成 Windows 安装器。请先安装：winget install --id JRSoftware.InnoSetup.7 -e',
     )
+  }
+  /* nsh package 生成的脚本没有 SetupArchitecture，Inno Setup 7 默认出 32 位安装器。 */
+  const text = readFileSync(script, 'utf8')
+  if (!/^SetupArchitecture=/m.test(text)) {
+    writeFileSync(script, text.replace(/^\[Setup\](\r?\n)/m, `[Setup]$1SetupArchitecture=x64$1`))
   }
   run(iscc, '/Q', `/O${path.resolve(BUNDLE_DIR)}`, path.resolve(script))
   const setup = path.join(BUNDLE_DIR, `${name}-setup.exe`)
