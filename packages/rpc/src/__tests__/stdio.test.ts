@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { decodeMessage, encodeFrame, jsonValue, RawJson } from '../frame'
-import type { NotificationMessage, RpcMessage } from '../messages'
+import { decodeMessage } from '../frame'
+import type { RpcMessage } from '../messages'
 import { createChildProcessTransport, createStdioTransport } from '../stdio'
 
 const message = (method: string): RpcMessage => ({ jsonrpc: '2.0', method, params: {} })
@@ -78,21 +78,18 @@ describe('createChildProcessTransport（Host 侧）', () => {
     expect(received).toEqual([message('a.b')])
   })
 
-  test('新帧：载荷留成 RawJson（Host 不解码、不解析），信封照常交付', async () => {
+  test('emit exit → onClose("exit 0")', async () => {
     const { child, stdout } = fakeChild()
-    const received: RpcMessage[] = []
+    const reasons: string[] = []
     const transport = createChildProcessTransport(child, { onStray: () => {} })
-    transport.onMessage((m) => received.push(m))
-    stdout.write(encodeFrame({ jsonrpc: '2.0', method: 'a.b', params: { s: '中文' } }))
+    transport.onClose((r) => reasons.push(r))
+    child.emit('exit', 0, null)
     await Bun.sleep(1)
-    expect(received).toHaveLength(1)
-    const params = (received[0] as NotificationMessage).params
-    expect(params).toBeInstanceOf(RawJson)
-    expect((params as RawJson).text).toBe('{"s":"中文"}')
-    expect(jsonValue(params)).toEqual({ s: '中文' })
+    expect(reasons).toEqual(['exit 0'])
+    stdout.end()
   })
 
-  test('emit exit → onClose("exit 0")；close 结束 stdin；stdin error 不抛出', async () => {
+  test('close 结束 stdin、记录关闭原因；stdin error 不抛出；关闭后 exit 不改写原因', async () => {
     const { child, stdout } = fakeChild()
     const reasons: string[] = []
     const transport = createChildProcessTransport(child, { onStray: () => {} })

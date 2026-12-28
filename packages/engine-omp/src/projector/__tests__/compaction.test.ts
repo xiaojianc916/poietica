@@ -53,17 +53,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     })
   })
 
-  test('第二次压缩另起一行', () => {
-    const p = projector()
-    const { rows } = compactionRows([
-      p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'running' } }),
-      p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'completed' } }),
-      p.marker({ markerId: 'compaction-2', marker: 'compaction', payload: { state: 'running' } }),
-      p.marker({ markerId: 'compaction-2', marker: 'compaction', payload: { state: 'completed' } }),
-    ])
-    expect(rows.map((row) => row.markerId)).toEqual(['compaction-1', 'compaction-2'])
-  })
-
   test('没成的压缩不能说成完成', () => {
     const aborted = compactionRows([
       projector().marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'running' } }),
@@ -89,10 +78,13 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     expect(rows[0]).toMatchObject({ payload: { state: 'cancelled', error: 'boom' } })
   })
 
-  test('标记不绑轮：没有开轮也落得下痕迹', () => {
+  test('标记不绑轮：没有开轮也落得下痕迹，时刻取自己的时钟，且不碰时间线以外的东西', () => {
     const p = projector()
     const state = fold(p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'completed' } }))
-    expect(materialize(state).items.filter((item) => item.kind === 'marker')).toHaveLength(1)
+    const markers = materialize(state).items.filter((item) => item.kind === 'marker')
+    expect(markers).toHaveLength(1)
+    expect(markers[0]).toMatchObject({ at: new Date(T0).toISOString() })
+    expect(snapshotOf(state).meta).toEqual({})
   })
 
   test('适配器：开门与关门共用同一个号；收口不整页重取，并重报一次上下文占用（审查 R-21-2）', async () => {
@@ -246,13 +238,6 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     for (const read of fake.transcriptReads) {
       expect(read).toEqual({ collapseCompactedHistory: false, keepInFlightToolCalls: false })
     }
-  })
-
-  test('标记带上自己的时刻，且不碰时间线以外的东西', () => {
-    const p = projector()
-    const state = fold(p.marker({ markerId: 'compaction-1', marker: 'compaction', payload: { state: 'completed' } }))
-    expect(materialize(state).items[0]).toMatchObject({ at: new Date(T0).toISOString() })
-    expect(snapshotOf(state).meta).toEqual({})
   })
 })
 

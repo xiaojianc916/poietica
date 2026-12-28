@@ -70,10 +70,7 @@ describe('跑着时送进去的人话不开新轮（R-23）', () => {
     expect(turn?.kind === 'turn' && turn.startedAt).toBe(iso(0))
     expect(turn?.kind === 'turn' && turn.endedAt).toBe(iso(182_000))
     expect(lastTurnOrdinal(reported)).toBe(1)
-  })
-
-  test('插话帧与实时那条同一个形状：role user、origin user', () => {
-    expect(userFrames(projectHistoryPage(reported, null))).toEqual([{ text: '快点啊', origin: { kind: 'user' } }])
+    expect(userFrames(page)).toEqual([{ text: '快点啊', origin: { kind: 'user' } }])
   })
 
   test('omp 打了插话标的话即使提交时刻偏晚也归这一轮；工具还在跑时提交的也归这一轮', () => {
@@ -109,6 +106,9 @@ describe('跑着时送进去的人话不开新轮（R-23）', () => {
     )
     expect(prompts(page)).toEqual(['一', '二'])
     expect(userFrames(page)).toEqual([])
+    const last = page.items.at(-1)
+    expect(last?.kind === 'turn' && last.origin).toMatchObject({ kind: 'user' })
+    expect(last?.kind === 'turn' && last.ordinal).toBe(2)
   })
 
   test('被叫停 / 出错之后排着的话另起一次运行：即使带插话标、提交得早，也是新的一轮', () => {
@@ -144,8 +144,10 @@ describe('跑着时送进去的人话不开新轮（R-23）', () => {
     )[0]
     const ids = frame?.kind === 'text' ? frame.attachmentIds : undefined
     expect(ids?.length).toBe(1)
-    expect(page.attachments.map((a) => a.attachmentId)).toEqual([`${iso(0)}#1`, `${iso(20)}#1`])
-    expect(ids?.[0]).toBe(`${iso(20)}#1`)
+    const attachments = page.attachments
+    expect(attachments).toHaveLength(2)
+    expect(attachments[0]!.attachmentId).not.toBe(attachments[1]!.attachmentId)
+    expect(ids?.[0]).toBe(attachments[1]!.attachmentId)
   })
 
   test('还开着的那一轮：插话之后还没产出时，插话那一段留 running', () => {

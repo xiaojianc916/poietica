@@ -259,7 +259,7 @@ describe('timeline', () => {
     expect(parsed.op === 'turn.upsert' ? parsed.turn.origin : null).toEqual({ kind: 'other' })
   })
 
-  test('TL-13 附件来源只收 64 位 sha256：data URL、http 地址、大写或截断的 sha 都过不了 schema', () => {
+  test('TL-14 附件来源只收 64 位 sha256：data URL、http 地址、大写或截断的 sha 都过不了 schema', () => {
     const op = (source: unknown) => ({
       op: 'attachment.upsert',
       attachment: { attachmentId: 'a#0', mediaType: 'image/png', source },

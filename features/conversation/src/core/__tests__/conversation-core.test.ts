@@ -226,142 +226,6 @@ describe('conversation core（不经内核的直连测试）', () => {
     await dir.dispose()
   })
 
-  test('threads.create 不打开会话；submit 之后绑定会话文件', async () => {
-    const { core, engine, dir, db } = await makeCore()
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    expect(row.sessionFile).toBeNull()
-    expect(core.threads.threadOf(row).hasSession).toBe(false)
-
-    await submit(core, row.id, '你好')
-    await new Promise((r) => setTimeout(r, 30))
-    const after = core.threads.row(row.id)!
-    expect(after.sessionFile).not.toBeNull()
-    expect(core.threads.threadOf(after).hasSession).toBe(true)
-    expect(engine.opened.length).toBe(1)
-    expect(engine.opened[0]!.key).toBe(row.id)
-    expect(engine.opened[0]!.posture).toBe('auto-edit')
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
-  test('CV-4 clientTurnId 只写一次', async () => {
-    const db = openDatabase(':memory:')
-    for (const m of migrations) db.forModule('conversation').exec(m.sql)
-    const dir = await tempDir('conv-core-')
-    const clock = systemClock
-    const batches: { seq: number; events: readonly AgentEvent[] }[] = []
-    const hub = new TimelineHub({
-      clock,
-      emitEvents: (p) => batches.push({ seq: p.seq, events: p.events }),
-      emitReset: () => undefined,
-    })
-    const workspaces = {
-      get: (id: string) =>
-        id === 'ws1'
-          ? {
-              id: 'ws1',
-              path: dir.path,
-              name: 'ws1',
-              createdAt: 0,
-              lastOpenedAt: 0,
-              exists: true,
-            }
-          : null,
-      requireUsable(id: string) {
-        const ws = this.get(id)
-        if (ws === null) throw new Error('workspaces.not_found')
-        return ws
-      },
-      list: () => [],
-    } as WorkspacesService
-    const attachments: AttachmentsService = {
-      importPaths: async () => [],
-      resolve: (ids) =>
-        ids.map((id) => ({ id, name: id, mime: 'image/png', kind: 'image' as const, path: `/x/${id}` })),
-      describe: (ids) =>
-        ids.map((id) => ({
-          id,
-          name: id,
-          mime: 'image/png',
-          kind: 'image' as const,
-          size: 1,
-          previewUrl: null,
-        })),
-      retain: () => undefined,
-      copyOwner: () => undefined,
-      releaseOwner: () => undefined,
-    }
-    const engine = createFakeEngine()
-    engine.freezeTools()
-    const core = new ConversationCore({
-      db: db.forModule('conversation'),
-      submissionsService: createTestSubmissionService(db.forModule('conversation'), systemClock),
-      turnService: createTestTurnService(systemClock),
-      createEventRouter: (deps) => new EventRouter(deps),
-      createSessionPool: (deps) => new SessionPool(deps),
-
-      repo: createThreadsRepository(db.forModule('conversation')),
-      threads: createTestThreads(db.forModule('conversation'), systemClock),
-      journal: fakeJournal(),
-      runtime: engine,
-      hub,
-      workspaces,
-      attachments,
-      clock,
-      logger: createTestLogger(),
-      emitThreadUpdated: () => undefined,
-      emitThreadRemoved: () => undefined,
-      emitTurnState: () => undefined,
-      emitTurnDropped: () => undefined,
-      emitQueue: () => undefined,
-      emitControls: () => undefined,
-      emitInteractionRequested: () => undefined,
-      emitInteractionResolved: () => undefined,
-      emitSubmissionChanged: () => undefined,
-      emitSubmissionRemoved: () => undefined,
-      emitSubmissionFailed: () => undefined,
-      emitTurnSettled: () => undefined,
-      emitUsageSampled: () => undefined,
-      emitCommandOutput: () => undefined,
-      emitCommandsChanged: () => undefined,
-      emitSideTopic: () => undefined,
-      emitSideDelta: () => undefined,
-      emitSideNotice: () => undefined,
-      emitContextUsage: () => undefined,
-      emitUserMessage: () => undefined,
-    })
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    const clientTurnId = createId()
-    await core.turns.submit({
-      threadId: row.id,
-      clientTurnId,
-      text: '首句',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-    await new Promise((r) => setTimeout(r, 60))
-
-    const runs = batches
-      .flatMap((b) => b.events)
-      .filter(
-        (event): event is Extract<AgentEvent, { type: 'run.started' | 'run.queued' }> =>
-          event.type === 'run.started' || event.type === 'run.queued',
-      )
-    expect(runs.length).toBeGreaterThan(0)
-
-    const stamped = runs.filter((event) => event.run.clientTurnId === clientTurnId)
-    expect(stamped.length).toBeGreaterThan(0)
-    const turnId = stamped[0]!.run.turnId
-    const allOnTurn = runs.filter((event) => event.run.turnId === turnId)
-    expect(allOnTurn.every((event) => event.run.clientTurnId === clientTurnId)).toBe(true)
-
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
   test('CV-10 取消后 outcome 为 cancelled', async () => {
     const { core, settled, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
     const row = core.threads.create({ workspaceId: 'ws1' })
@@ -389,34 +253,14 @@ describe('conversation core（不经内核的直连测试）', () => {
     await dir.dispose()
   })
 
-  test('CV-5 删除空闲线程：会话文件被删、附件引用被释放、threads.removed 发出', async () => {
-    const { core, engine, removed, released, dir, db } = await makeCore()
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    await submit(core, row.id, 'hi')
-    await new Promise((r) => setTimeout(r, 30))
-    const file = core.threads.row(row.id)!.sessionFile!
-    expect(engine.sessionFiles.exists(file)).resolves.toBe(true)
-
-    await core.threads.delete(row.id)
-    expect(removed).toContain(row.id)
-    expect(released).toContain(`conversation:thread:${row.id}`)
-    expect(await engine.sessionFiles.exists(file)).toBe(false)
-    expect(core.threads.row(row.id)).toBeNull()
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
   test('CV-5 删除运行中的线程被拒（thread_busy）', async () => {
     const { core, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
     const row = core.threads.create({ workspaceId: 'ws1' })
     await submit(core, row.id, '长任务')
-    await new Promise((r) => setTimeout(r, 5))
-    const session = core.turns.peek(row.id)
-    if (session?.isBusy() === true) {
-      const err = await core.threads.delete(row.id).catch((e: unknown) => e)
-      expect((err as { code?: string }).code).toBe('conversation.thread_busy')
-    }
+    await waitFor(() => core.turns.peek(row.id)?.isBusy() === true, { message: '会话没有进入忙态' })
+    const err = await core.threads.delete(row.id).catch((e: unknown) => e)
+    expect((err as { code?: string }).code).toBe('conversation.thread_busy')
+    expect(core.threads.row(row.id)).not.toBeNull()
     await core.turns.cancel(row.id).catch(() => undefined)
     await new Promise((r) => setTimeout(r, 30))
     await core.dispose()
@@ -450,56 +294,18 @@ describe('conversation core（不经内核的直连测试）', () => {
     await dir.dispose()
   })
 
-  test('CV-6 移除工作区：该工作区的线程被删除（运行中的先取消）', async () => {
-    const { core, removed, dir, db } = await makeCore()
-    const a = core.threads.create({ workspaceId: 'ws1' })
-    const b = core.threads.create({ workspaceId: 'ws1' })
-    await submit(core, a.id, '第一句')
-    await new Promise((r) => setTimeout(r, 30))
+  test('CV-6 移除工作区：运行中的线程先取消再删除，空闲线程一并删除', async () => {
+    const { core, removed, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const busy = core.threads.create({ workspaceId: 'ws1' })
+    const idle = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, busy.id, '长任务')
+    await waitFor(() => core.turns.peek(busy.id)?.isBusy() === true, { message: '会话没有进入忙态' })
     await core.threads.removeWorkspaceThreads('ws1')
-    expect(removed).toContain(a.id)
-    expect(removed).toContain(b.id)
-    expect(core.threads.row(a.id)).toBeNull()
-    expect(core.threads.row(b.id)).toBeNull()
-    await core.dispose()
-    db.close()
-    await dir.dispose()
-  })
-
-  test('CV-3 运行中提交 turn 被接受并转为排队，steer 与 followUp 也被接受', async () => {
-    const { core, engine, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
-    const row = core.threads.create({ workspaceId: 'ws1' })
-    await submit(core, row.id, '第一句')
-    await new Promise((r) => setTimeout(r, 5))
-    const session = core.turns.peek(row.id)!
-    expect(session.isBusy()).toBe(true)
-    const second = await core.turns.submit({
-      threadId: row.id,
-      clientTurnId: createId(),
-      text: '再来',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-    expect(second.submission.status).toBe('pending')
-    await core.turns.submit({
-      threadId: row.id,
-      clientTurnId: createId(),
-      text: '插话',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'steer',
-    })
-    await core.turns.submit({
-      threadId: row.id,
-      clientTurnId: createId(),
-      text: '排队',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'followUp',
-    })
-    await new Promise((r) => setTimeout(r, 40))
-    void engine
+    expect(removed).toContain(busy.id)
+    expect(removed).toContain(idle.id)
+    expect(core.threads.row(busy.id)).toBeNull()
+    expect(core.threads.row(idle.id)).toBeNull()
+    expect(core.turns.peek(busy.id)).toBeUndefined()
     await core.dispose()
     db.close()
     await dir.dispose()
@@ -652,7 +458,7 @@ describe('conversation core（不经内核的直连测试）', () => {
     expect(core.threads.row(row.id)).toBeNull()
 
     await waitFor(() => controlled.disposed.includes(session), { message: '打开中的会话没有被 dispose' })
-    expect(engine.sessionFiles.exists(session.sessionFile)).resolves.toBe(false)
+    await expect(engine.sessionFiles.exists(session.sessionFile)).resolves.toBe(false)
     expect(controlled.pending[0]!.sessionFile).toBeNull()
 
     await core.dispose()

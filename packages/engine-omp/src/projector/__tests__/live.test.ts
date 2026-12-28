@@ -7,11 +7,13 @@ import { framesOf, projector, snapshot } from './fixtures/live'
 const fold = (events: readonly AgentEvent[]): ThreadState => reduceAll(EMPTY_THREAD_STATE, events)
 
 describe('LiveProjector', () => {
-  test('纯文本：分两段 append 拼成完整正文', () => {
+  test('纯文本：分两段 append 拼成完整正文，prompt 不被流式覆盖', () => {
     const p = projector()
-    p.userTurn({ text: '你好' })
-    const events = [...p.textDelta('Hel'), ...p.textDelta('lo'), ...p.turnEnd('completed', null)]
+    const opened = p.userTurn({ text: '你好' })
+    const events = [...opened, ...p.textDelta('Hel'), ...p.textDelta('lo'), ...p.turnEnd('completed', null)]
     const state = fold(events)
+    const turn = materialize(state).items[0]
+    expect(turn?.kind === 'turn' && turn.prompt).toBe('你好')
     expect(snapshot(state).texts).toEqual(['Hello'])
   })
 
@@ -95,13 +97,19 @@ describe('LiveProjector', () => {
 
   test('插话：开着一轮时进当前 step 并封掉正在流的帧', () => {
     const p = projector()
-    p.userTurn({ text: 'q' })
-    const state = fold([...p.textDelta('前半'), ...p.steeredFrame('插一句'), ...p.textDelta('后半')])
+    const opened = p.userTurn({ text: 'q' })
+    const state = fold([...opened, ...p.textDelta('前半'), ...p.steeredFrame('插一句'), ...p.textDelta('后半')])
     const textFrames = framesOf(state).filter((frame) => frame.kind === 'text')
     const texts = textFrames.map((frame) => frame.text)
     const roles = textFrames.map((frame) => frame.role)
     expect(texts).toEqual(['前半', '插一句', '后半'])
     expect(roles).toEqual(['assistant', 'user', 'assistant'])
+    const turn = materialize(state).items[0]
+    const steps = turn?.kind === 'turn' ? turn.steps : []
+    expect(steps.map((step) => step.frames.length)).toEqual([1, 1, 1])
+    expect(turn?.kind === 'turn' && turn.prompt).toBe('q')
+    expect(textFrames[1]?.kind === 'text' && textFrames[1].origin).toEqual({ kind: 'user' })
+    expect(materialize(state).items.filter((item) => item.kind === 'turn')).toHaveLength(1)
   })
 
   test('turnEnd 收 step 与 turn，并 merge activity: idle', () => {

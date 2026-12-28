@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
-import { tempDir } from '@poietica/test-kit'
+import { tempDir, waitFor } from '@poietica/test-kit'
 import { conversationContract } from '../../contract'
 import { harness } from './helpers'
 
@@ -42,6 +42,7 @@ describe('CV-13 草稿控件表', () => {
 
     expect(controls.posture).toBe('full-access')
     expect(controls.thinking.current).toBe('low')
+    expect(controls.model.current).toEqual({ provider: 'fake', id: 'first' })
 
     await h.dispose()
   })
@@ -120,9 +121,14 @@ describe('CV-15 入口页写穿新对话默认意图', () => {
   })
 
   test('没有可显示的模型时只改档位如实报错，不编一条', async () => {
-    const { h } = await harness()
+    const { h, engine } = await harness()
     const api = h.client(conversationContract)
-    await expect(api.call('controls.setDraft', { model: null, thinking: 'low' })).rejects.toThrow()
+    const before = await engine.models.defaultSelection()
+    const changedBefore = h.notifications(conversationContract, 'controls.draftChanged').length
+    const error = await api.call('controls.setDraft', { model: null, thinking: 'low' }).catch((e: unknown) => e)
+    expect((error as { code?: string }).code).toBe('kernel.invalid_params')
+    expect(await engine.models.defaultSelection()).toEqual(before)
+    expect(h.notifications(conversationContract, 'controls.draftChanged').length).toBe(changedBefore)
     await h.dispose()
   })
 
@@ -133,18 +139,16 @@ describe('CV-15 入口页写穿新对话默认意图', () => {
     const thread = await api.call('threads.create', { workspaceId: workspace.id })
     await api.call('threads.open', { threadId: thread.id })
     const openedAfterOpen = openedOf(engine).length
-    const changedBefore = h.notifications(conversationContract, 'controls.draftChanged').length
+    const draftChanges = () => h.notifications(conversationContract, 'controls.draftChanged').length
+    const changedBefore = draftChanges()
 
     await api.call('controls.setDraft', { model: { provider: 'fake', id: 'second' }, thinking: 'high' })
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(h.notifications(conversationContract, 'controls.draftChanged').length).toBeGreaterThan(changedBefore)
-    await api.call('controls.get', { threadId: thread.id })
+    await waitFor(() => draftChanges() === changedBefore + 1)
+    expect(draftChanges()).toBe(changedBefore + 1)
+    await api.call('threads.open', { threadId: thread.id })
     expect(openedOf(engine).length).toBe(openedAfterOpen)
 
     await engine.models.setModelEnabled({ provider: 'fake', id: 'second' }, false)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    await api.call('controls.get', { threadId: thread.id })
-    expect(openedOf(engine).length).toBe(openedAfterOpen)
     await api.call('threads.open', { threadId: thread.id })
     expect(openedOf(engine).length).toBe(openedAfterOpen + 1)
 

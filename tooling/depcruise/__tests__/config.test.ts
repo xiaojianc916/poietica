@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -66,16 +65,28 @@ describe('depcruise 配置的自检', () => {
     }
   })
 
-  test('omp-confined 规则还在，例外只有 engine-omp、omp-types 与 apps/core/scripts', () => {
-    const src = readFileSync(CONFIG, 'utf8')
-    expect(src).toContain("name: 'omp-confined'")
-    expect(src).toContain("pathNot: '^(packages/engine-omp/|packages/omp-types/|apps/core/scripts/)'")
+  test('真实解析：只有 engine-omp 能 import omp 实现', async () => {
+    const result = await cruiseFixture('packages', {
+      '../node_modules/@oh-my-pi/pi-ai/package.json': '{"name":"@oh-my-pi/pi-ai","main":"index.js"}\n',
+      '../node_modules/@oh-my-pi/pi-ai/index.js': 'export const pi = true\n',
+      'foundation/src/illegal.ts': "import { pi } from '@oh-my-pi/pi-ai'\nvoid pi\n",
+      'engine-omp/src/legal.ts': "import { pi } from '@oh-my-pi/pi-ai'\nvoid pi\n",
+    })
+
+    expect(violationsOf(result, 'omp-confined')).toEqual(['packages/foundation/src/illegal.ts'])
   })
 
-  test('workbench-agnostic 规则还在：workbench 与 core-kernel 不认识功能', () => {
-    const src = readFileSync(CONFIG, 'utf8')
-    expect(src).toContain("name: 'workbench-agnostic'")
-    expect(src).toContain('^packages/(workbench|core-kernel)/')
+  test('真实解析：workbench 与 core-kernel 不认识功能', async () => {
+    const result = await cruiseFixture('packages', {
+      '../features/demo/src/index.ts': 'export const demo = true\n',
+      'workbench/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
+      'core-kernel/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
+    })
+
+    expect(violationsOf(result, 'workbench-agnostic').sort()).toEqual([
+      'packages/core-kernel/src/illegal.ts',
+      'packages/workbench/src/illegal.ts',
+    ])
   })
 
   test('真实解析：core-api 只在 core 子入口跨功能可用，ui / contract 被拒', async () => {

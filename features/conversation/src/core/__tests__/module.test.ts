@@ -52,7 +52,7 @@ const runToIdle = async (
 
 describe('conversation core 模块', () => {
   test('CV-1 threads.create 后 hasSession 为 false；第一次 turns.submit 后为 true，会话文件已绑定', async () => {
-    const { api, thread, h, finish } = await started()
+    const { api, thread, h, engine, finish } = await started()
     expect(thread.hasSession).toBe(false)
     expect(thread.sessionId).toBeNull()
     expect(thread.state).toBe('idle')
@@ -72,6 +72,9 @@ describe('conversation core 模块', () => {
     expect(after.sessionId).toBeString()
     expect(after.title).toBe('你好')
     expect(after.titleSource).toBe('auto')
+    expect(engine.opened.length).toBe(1)
+    expect(engine.opened[0]!.key).toBe(thread.id)
+    expect(engine.opened[0]!.posture).toBe('auto-edit')
     await finish()
   })
 

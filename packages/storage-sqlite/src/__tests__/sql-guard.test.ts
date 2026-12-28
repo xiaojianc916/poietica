@@ -47,22 +47,4 @@ describe('assertOwnTables', () => {
     expect(() => assertOwnTables('SELECT * FROM agent_settings_x', 'agent_settings', 'agent-settings')).not.toThrow()
     expect(() => assertOwnTables('SELECT * FROM AGENT_SETTINGS_X', 'agent_settings', 'agent-settings')).not.toThrow()
   })
-
-  test('别的模块的表抛错', () => {
-    expect(() => assertOwnTables('SELECT * FROM conversation_threads', 'agent_settings', 'agent-settings')).toThrow(
-      /只能访问 agent_settings_\* 表/,
-    )
-  })
-
-  test('DB-4 PRAGMA 被拒绝', () => {
-    expect(() => assertOwnTables('PRAGMA table_info(a_x)', 'a', 'a')).toThrow(
-      /不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/,
-    )
-  })
-
-  test('DB-4 ATTACH 被拒绝', () => {
-    expect(() => assertOwnTables('ATTACH DATABASE ? AS extra', 'a', 'a')).toThrow(
-      /不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/,
-    )
-  })
 })

@@ -62,8 +62,15 @@ describe('McpPort', () => {
   test('upsert 认得 http / sse 两种传输', async () => {
     const port = makePort()
     await port.upsert({ name: 'remote', transport: 'http', enabled: true, config: { url: 'https://mcp.test' } })
+    await port.upsert({
+      name: 'remote-sse',
+      transport: 'sse',
+      enabled: true,
+      config: { url: 'https://mcp.test/sse' },
+    })
     const rows = await port.list()
     expect(rows.find((row) => row.name === 'remote')).toMatchObject({ transport: 'http', enabled: true })
+    expect(rows.find((row) => row.name === 'remote-sse')).toMatchObject({ transport: 'sse', enabled: true })
   })
 
   test('名称不合法：写盘前拦下，kernel.invalid_params，文件未生成', async () => {
@@ -137,11 +144,5 @@ describe('McpPort', () => {
     await Bun.sleep(0)
     expect(fired).toEqual([])
     sub.dispose()
-  })
-})
-
-describe('McpPort.catalog', () => {
-  test('目录源没了：恒回空数组，不抛错', async () => {
-    expect(await makePort().catalog('demo')).toEqual([])
   })
 })

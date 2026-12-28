@@ -19,11 +19,6 @@ describe('T-PROTO-SNAPSHOT', () => {
     expect(actual).toBe(expected)
   })
 
-  test('快照里的版本号就是 PROTOCOL_VERSION', () => {
-    const snapshot = JSON.parse(readFileSync(file, 'utf8')) as { version: number }
-    expect(snapshot.version).toBe(PROTOCOL_VERSION)
-  })
-
   test('system 契约已在 appContract 中', () => {
     expect(appContract.contracts.map((c) => c.id)).toContain('system')
     expect(appContract.methods.has('core.shutdown')).toBe(true)

@@ -36,7 +36,9 @@ function registryOf(): { registry: OmpModelRegistry; calls: string[] } {
     getAvailable: () => [],
     find: () => undefined,
     hasConfiguredAuth: () => false,
-    hydrateCredentialScopedModelCaches: async () => undefined,
+    hydrateCredentialScopedModelCaches: async () => {
+      calls.push('hydrateCredentials')
+    },
     refreshIfStale: async () => {
       calls.push('refreshIfStale')
       return true
@@ -96,7 +98,7 @@ describe('ompPorts 的 reload 回调', () => {
   test('写掉 key 之后也重读（凭据换了目录要跟着重算）', async () => {
     const { models, calls } = await portsOf()
     await models.setApiKey('anthropic', 'sk-test')
-    expect(calls).toContain('refresh:offline')
+    expect(calls).toEqual(['hydrateCredentials', 'refreshInBackground', 'refresh:offline'])
   })
 })
 
@@ -152,6 +154,7 @@ describe('ompPorts 的外部文件监视', () => {
       await waitFor(() => root.getModelRole('default') === 'magpie/demo/pro')
       await waitFor(() => events.includes('defaults'))
 
+      events.length = 0
       writeFileSync(modelsFile, 'providers:\n  magpie:\n    baseUrl: http://127.0.0.1:3425/v1\n')
       await waitFor(() => calls.includes('refresh:offline'))
       await waitFor(() => events.includes('change'))

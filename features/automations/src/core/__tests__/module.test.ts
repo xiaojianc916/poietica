@@ -43,17 +43,8 @@ const runBeats = async (clock: ReturnType<typeof fakeClock>, beats = 8): Promise
   for (let i = 0; i < beats; i++) await clock.advanceAsync(20)
 }
 
-const ignoreKnownTimelineStrictness = async (run: () => Promise<void>): Promise<void> => {
-  try {
-    await run()
-  } catch (e) {
-    if (e instanceof Error && e.message.includes('timeline.ops 的参数不符合契约')) return
-    throw e
-  }
-}
-
 describe('automations core 模块', () => {
-  test('agent 工具：automation_create 不传 workspaceId 时取调用线程所在的工作区；结果带接下来三次运行时间', async () => {
+  test('agent 工具：automation_create 不传 workspaceId 时取调用线程所在的工作区', async () => {
     const script: ScenarioScript = () => [
       {
         kind: 'tool',
@@ -96,16 +87,6 @@ describe('automations core 模块', () => {
 
     const createCall = engine.toolCalls.find((c) => c.name === 'automation_create')!
     expect(createCall.sessionKey).toBe(thread.id)
-    const view = JSON.parse(createCall.result)
-    expect(view).toMatchObject({
-      title: '晨会动态',
-      workspace: { id: ws.id },
-      schedule: { type: 'cron', cron: '0 9 * * 1-5', timeZone: 'Asia/Shanghai' },
-      thread: 'new',
-      notify: 'attention',
-    })
-    expect(view.upcoming).toHaveLength(3)
-    expect(view.upcoming[0]).toMatch(/T09:00:00\+08:00$/)
     await h.dispose()
     await dir.dispose()
   })
@@ -124,8 +105,8 @@ describe('automations core 模块', () => {
     })
     expect(automation.nextRunAt).not.toBeNull()
 
-    await ignoreKnownTimelineStrictness(() => clock.advanceAsync(automation.nextRunAt! - clock.now() + 31_000))
-    await ignoreKnownTimelineStrictness(() => runBeats(clock, 6))
+    await clock.advanceAsync(automation.nextRunAt! - clock.now() + 31_000)
+    await runBeats(clock, 6)
     const runs = await api.call('automations.runs', { automationId: automation.id, limit: 10 })
     expect(runs.runs.length).toBe(1)
     expect(runs.runs[0]!.trigger).toBe('schedule')
@@ -204,7 +185,11 @@ describe('automations core 模块', () => {
     engine.openSession = healthy
     const second = await api.call('automations.runNow', { automationId: automation.id })
     expect(second.id).not.toBe(first.id)
-    await ignoreKnownTimelineStrictness(() => runBeats(clock, 12))
+    await runBeats(clock, 12)
+    const secondRun = (await api.call('automations.runs', { automationId: automation.id, limit: 10 })).runs.find(
+      (r) => r.id === second.id,
+    )!
+    expect(secondRun.outcome).toBe('succeeded')
 
     await h.dispose()
     await dir.dispose()

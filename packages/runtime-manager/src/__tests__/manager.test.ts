@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'bun:test'
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { arpMethods } from '@poietica/runtime-protocol'
 import { createTestLogger } from '@poietica/test-kit'
 import { RuntimeProcess } from '../index'
 
 const worker = path.join(import.meta.dir, 'fixtures', 'worker.ts')
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 5_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+}
 
 describe('RuntimeProcess', () => {
   test('Worker 意外退出被标成 failed', async () => {
@@ -20,7 +26,7 @@ describe('RuntimeProcess', () => {
     })
     await runtime.start()
     expect(runtime.status.state).toBe('ready')
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await waitUntil(() => runtime.status.state === 'failed')
     expect(runtime.status.state).toBe('failed')
     expect(runtime.status.error).toContain('Worker 退出')
     await runtime.stop()
@@ -38,7 +44,7 @@ describe('RuntimeProcess', () => {
     await a.start()
     await b.start()
     await a.kill()
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await waitUntil(() => a.status.state === 'failed')
     expect(a.status.state).toBe('failed')
     expect(await b.request('session.ping', {})).toEqual({ ok: true })
     expect(b.status.state).toBe('ready')
@@ -46,7 +52,7 @@ describe('RuntimeProcess', () => {
   })
 
   test('意外退出后按退避自动重启', async () => {
-    const flag = path.join(import.meta.dir, 'fixtures', `exit-${Date.now()}.flag`)
+    const flag = path.join(tmpdir(), `poietica-exit-${process.pid}-${Date.now()}.flag`)
     writeFileSync(flag, '1')
     const runtime = new RuntimeProcess({
       launch: {
@@ -59,16 +65,15 @@ describe('RuntimeProcess', () => {
       autoRestart: true,
       backoffMs: [20],
     })
-    await runtime.start()
-    for (let i = 0; i < 100 && runtime.status.attempt === 0; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
+    try {
+      await runtime.start()
+      await waitUntil(() => runtime.status.attempt === 1 && runtime.status.state === 'ready')
+      expect(runtime.status.state).toBe('ready')
+      expect(runtime.status.attempt).toBe(1)
+    } finally {
+      await runtime.stop()
+      rmSync(flag, { force: true })
     }
-    for (let i = 0; i < 100 && runtime.status.state !== 'ready'; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    }
-    expect(runtime.status.state).toBe('ready')
-    expect(runtime.status.attempt).toBe(1)
-    await runtime.stop()
   })
 
   test('起进程、ARP 握手、注入方法、关停', async () => {

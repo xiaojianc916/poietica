@@ -329,12 +329,10 @@ describe('ThreadReducer', () => {
   })
 
   test('检查点事件只做记录，不进入时间线', () => {
-    expect(agentEventSchema.safeParse(checkpointCreated).success).toBe(true)
     expect(reduce(EMPTY_THREAD_STATE, checkpointCreated)).toBe(EMPTY_THREAD_STATE)
   })
 
   test('策略审计事件只做记录，不进入时间线', () => {
-    expect(agentEventSchema.safeParse(policyDecided).success).toBe(true)
     expect(reduce(EMPTY_THREAD_STATE, policyDecided)).toBe(EMPTY_THREAD_STATE)
   })
 

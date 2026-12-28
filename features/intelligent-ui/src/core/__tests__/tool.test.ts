@@ -18,7 +18,6 @@ import {
   INTELLIGENT_UI_CLASS_NAMES,
   INTELLIGENT_UI_HTML_MAX,
   INTELLIGENT_UI_LIBRARIES,
-  INTELLIGENT_UI_RAMP_CLASS_NAMES,
   INTELLIGENT_UI_RAMPS,
   INTELLIGENT_UI_TOKEN_NAMES,
   intelligentUiContract,
@@ -54,28 +53,19 @@ async function errorOf(promise: Promise<unknown>): Promise<AppError | null> {
 }
 
 describe('intelligent_ui 工具', () => {
-  test('W1 注册四件：指南、预检、图表、intelligent_ui，都是只读审批；描述短，细节都在指南里', () => {
+  test('W1 注册四件：指南、预检、图表、intelligent_ui，都是只读审批', () => {
     const all = specs()
-    expect(all.map((spec) => spec.name)).toEqual([
+    expect(all.map((spec) => spec.name).sort()).toEqual([
+      'intelligent_ui',
+      'intelligent_ui_chart',
       'intelligent_ui_guide',
       'intelligent_ui_preview',
-      'intelligent_ui_chart',
-      'intelligent_ui',
     ])
+    for (const spec of all) expect(spec.approval).toBe('read')
     const spec = tool()
-    expect(spec.approval).toBe('read')
     expect(spec.label).toBe('智能界面')
     expect(spec.description).toContain('intelligent_ui_guide')
     expect(spec.description).toContain('intelligent_ui_preview')
-    expect(spec.description.length).toBeLessThan(1200)
-    expect(spec.description).not.toContain('--color-text')
-    expect(tool('intelligent_ui_preview').approval).toBe('read')
-    expect(INTELLIGENT_UI_GUIDE).toContain('https://cdn.jsdelivr.net')
-    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.send')
-    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.setState')
-    expect(INTELLIGENT_UI_GUIDE).toContain('--color-text')
-    expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_preview')
-    expect(INTELLIGENT_UI_GUIDE).toContain('--color-chart-1')
   })
 
   test('W1b 指南工具：不带模块交回核心指南，带模块才追加对应章节', async () => {
@@ -102,6 +92,10 @@ describe('intelligent_ui 工具', () => {
       for (const stop of ramp.stops) expect(INTELLIGENT_UI_GUIDE).toContain(stop)
     }
     expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_chart')
+    expect(INTELLIGENT_UI_GUIDE).toContain('intelligent_ui_preview')
+    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.send')
+    expect(INTELLIGENT_UI_GUIDE).toContain('poietica.setState')
+    expect(INTELLIGENT_UI_GUIDE).toContain('browser.open')
   })
 
   test('W2 交回「已显示」；wide 记在 details 里', async () => {
@@ -125,6 +119,9 @@ describe('intelligent_ui 工具', () => {
     expect(blank?.code).toBe('kernel.invalid_params')
     const neither = await errorOf(spec.execute({ title: 't' }, ctx))
     expect(neither?.code).toBe('kernel.invalid_params')
+    const stripped = spec.parameters.safeParse({ title: 't', html: '<p>x</p>', url: 'http://localhost:5173/' })
+    expect(stripped.success).toBe(true)
+    expect(stripped.data).not.toHaveProperty('url')
   })
 
   test('W4 html 超过上限：拒绝，并提示拆分', async () => {
@@ -135,26 +132,8 @@ describe('intelligent_ui 工具', () => {
     expect(fits.isError).toBeUndefined()
   })
 
-  test('W5 四个工具都不边写边推：界面只在定稿后出现在回答里；短开关排在 html/path 前面', () => {
-    const spec = tool()
+  test('W5 四个工具都不边写边推：界面只在定稿后出现在回答里', () => {
     for (const other of specs()) expect(other.streamInput).toBeUndefined()
-    const shape = (spec.parameters as unknown as { readonly shape: Record<string, unknown> }).shape
-    expect(Object.keys(shape)).toEqual(['title', 'wide', 'bare', 'html', 'path'])
-    const previewShape = (
-      tool('intelligent_ui_preview').parameters as unknown as {
-        readonly shape: Record<string, unknown>
-      }
-    ).shape
-    expect(Object.keys(previewShape)).toEqual(['bare', 'wide', 'width', 'html', 'path'])
-  })
-
-  test('W6 url 来源已删除：看真实网页交给内置浏览器', () => {
-    const spec = tool()
-    expect(spec.description).toContain('browser.open')
-    expect(INTELLIGENT_UI_GUIDE).toContain('browser.open')
-    const parsed = spec.parameters.safeParse({ title: 't', html: '<p>x</p>', url: 'http://localhost:5173/' })
-    expect(parsed.success).toBe(true)
-    expect(parsed.data).not.toHaveProperty('url')
   })
 
   test('W7 指南列出的随包库地址，就是外壳认的那一条；调整面板与 wide 都讲到', () => {
@@ -189,12 +168,6 @@ describe('intelligent_ui 工具', () => {
     expect(html).toContain('chart.umd.min.js')
     expect(html).toContain('poietica:theme')
     expect(html).toContain('华东')
-  })
-
-  test('W9 色阶类与外壳样式同名：每个 c-{name} 都是契约给出的名字', () => {
-    for (const name of INTELLIGENT_UI_RAMP_CLASS_NAMES) {
-      expect(INTELLIGENT_UI_GUIDE).toContain(name)
-    }
   })
 })
 

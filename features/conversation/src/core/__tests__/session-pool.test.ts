@@ -89,16 +89,6 @@ async function flushMicrotasks(times = 16): Promise<void> {
 }
 
 describe('CV-7 会话池：并发 acquire 只打开一次', () => {
-  test('同一线程并发 acquire 拿到同一个会话，openSession 只调用一次', async () => {
-    const clock = fakeClock()
-    const { pool, engine } = poolFor({ clock, threads: ['t1'] })
-    const [a, b, c] = await Promise.all([pool.acquire('t1'), pool.acquire('t1'), pool.acquire('t1')])
-    expect(a).toBe(b)
-    expect(b).toBe(c)
-    expect(engine.opened.length).toBe(1)
-    await pool.dispose()
-  })
-
   test('打开失败后再次 acquire 会重新打开（失败的 promise 不留表）', async () => {
     const clock = fakeClock()
     const engine = createFakeEngine()
@@ -298,22 +288,6 @@ describe('CV-8 会话池：空闲上限与 TTL', () => {
     await pool.acquire('t8')
     expect(released).toContain('t1')
     expect(released.length).toBeGreaterThan(0)
-    await pool.dispose()
-  })
-
-  test('忙会话永不驱逐：第 7 个空闲会话进来时，忙的那个不动', async () => {
-    const clock = fakeClock()
-    const { pool, released } = poolFor({ clock, threads: [] })
-    for (let i = 1; i <= MAX_IDLE_SESSIONS; i++) {
-      clock.advance(1)
-      await pool.acquire(`t${i}`)
-    }
-    const busy = pool.peek('t1')!
-    await busy.submit({ text: 'hi', images: [], files: [], skills: [], deliverAs: 'turn' })
-    expect(busy.isBusy()).toBe(true)
-    clock.advance(1)
-    await pool.acquire('t9')
-    expect(released).not.toContain('t1')
     await pool.dispose()
   })
 

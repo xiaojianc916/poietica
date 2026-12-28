@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { ExtensionFactory, ToolCallEvent } from '@oh-my-pi/pi-coding-agent'
 import type { ArpPolicyCheckParams, ArpPolicyDecision } from '@poietica/runtime-protocol'
 import { createPolicyGate, ensurePolicyExtensionFile, type PolicyApprovalRequest, policyGateFor } from '../policy-gate'
@@ -85,10 +86,10 @@ describe('policy gate', () => {
         checkpoint: true,
       },
     })
-    expect(await h.run()).toEqual({
-      block: true,
-      reason: '策略拒绝：命中危险命令规则（command.system_destructive）',
-    })
+    const result = await h.run()
+    expect(result?.block).toBe(true)
+    expect(result?.reason).toContain('命中危险命令规则')
+    expect(result?.reason).toContain('command.system_destructive')
   })
 
   test('ask 批准后放行，审批卡片拿到工具名与具体命令', async () => {
@@ -111,7 +112,10 @@ describe('policy gate', () => {
       decision: ASK_DECISION,
       approved: false,
     })
-    expect(await h.run()).toEqual({ block: true, reason: '用户拒绝：命令不在安全表内（command.unknown）' })
+    const result = await h.run()
+    expect(result?.block).toBe(true)
+    expect(result?.reason).toContain('命令不在安全表内')
+    expect(result?.reason).toContain('command.unknown')
   })
 
   test('选了本会话放行后，下一次不再问 Core，也不再审批', async () => {
@@ -133,7 +137,10 @@ describe('policy gate', () => {
 
   test('Core 不可用时 fail closed', async () => {
     const h = harness({ checkThrows: true })
-    expect(await h.run()).toEqual({ block: true, reason: '策略拒绝：core offline（policy.unavailable）' })
+    const result = await h.run()
+    expect(result?.block).toBe(true)
+    expect(result?.reason).toContain('core offline')
+    expect(result?.reason).toContain('policy.unavailable')
   })
 
   test('setPreset 改的是下一次请求的档位', async () => {
@@ -183,15 +190,30 @@ describe('策略门注册表与文件扩展', () => {
     strict.dispose()
   })
 
-  test('文件扩展是稳定的 mjs，只调进程内桥', () => {
+  test('文件扩展是稳定的 mjs，加载后经进程内桥转发 tool_call', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'poietica-policy-'))
+    const seen: { event: ToolCallEvent; cwd: string }[] = []
+    const previous = globalThis.__poieticaPolicyBridge
+    globalThis.__poieticaPolicyBridge = {
+      toolCall: async (event, ctx) => {
+        seen.push({ event, cwd: ctx.cwd })
+        return { block: true, reason: '由桥拦下' }
+      },
+    }
     try {
       const file = ensurePolicyExtensionFile(dir)
-      const source = readFileSync(file, 'utf8')
-      expect(source).toContain('__poieticaPolicyBridge')
-      expect(source).toContain('tool_call')
-      expect(source).not.toContain('import ')
+      expect(path.basename(file)).toBe('poietica-policy.mjs')
+      const loaded = (await import(pathToFileURL(file).href)) as {
+        default: (pi: { on: (event: string, fn: Handler) => void }) => void
+      }
+      const handlers = new Map<string, Handler>()
+      loaded.default({ on: (event, fn) => handlers.set(event, fn) })
+      const handler = handlers.get('tool_call')
+      expect(handler).toBeDefined()
+      expect(await handler?.(BASH, { cwd: 'D:/ws' })).toEqual({ block: true, reason: '由桥拦下' })
+      expect(seen).toEqual([{ event: BASH, cwd: 'D:/ws' }])
     } finally {
+      globalThis.__poieticaPolicyBridge = previous
       rmSync(dir, { recursive: true, force: true })
     }
   })

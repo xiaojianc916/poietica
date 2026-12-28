@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const fixtures = path.join(import.meta.dir, 'fixtures')
@@ -40,9 +40,6 @@ describe('T-ISO-5：假用户目录', () => {
     expect({ code, stderr: stderr.slice(-400) }).toMatchObject({ code: 0 })
     expect(stdout).toContain('"ok":true')
 
-    const realHome = homedir()
-    if (path.resolve(fakeHome).startsWith(path.resolve(realHome))) {
-    }
     const entries = walk(fakeHome)
     const allowedTop = new Set(['AppData', 'AppData/Roaming', 'AppData/Roaming/Poietica', '.bun'])
     for (const rel of entries) {

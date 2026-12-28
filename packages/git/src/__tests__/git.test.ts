@@ -5,6 +5,7 @@ import path from 'node:path'
 import { run } from '@poietica/process-kit'
 import { GitCommandError, GitNotFoundError, GitRefusedError, NotARepositoryError } from '../errors'
 import { assertSafeRefName, createGit } from '../git'
+import { toChangeLists } from '../parse'
 
 let root = ''
 const made: string[] = []
@@ -35,11 +36,10 @@ describe('createGit', () => {
   test('新文件是一个 untracked 条目', async () => {
     root = await tempRepo()
     writeFileSync(path.join(root, '新文件.txt'), 'hi')
-    const git = createGit({ cwd: root })
-    const status = await git.status()
-    const { unstaged } = { unstaged: status?.entries.filter((e) => e.kind === 'untracked') ?? [] }
-    expect(unstaged.length).toBe(1)
-    expect(stagedNames(status)).toEqual([])
+    const status = await createGit({ cwd: root }).status()
+    const { staged, unstaged } = toChangeLists(status?.entries ?? [])
+    expect(staged).toEqual([])
+    expect(unstaged).toEqual([{ path: '新文件.txt', change: 'untracked', oldPath: null }])
   })
 
   test('非仓库目录：status() 返回 null，run() 抛 NotARepositoryError', async () => {
@@ -81,7 +81,3 @@ describe('assertSafeRefName', () => {
     expect(() => assertSafeRefName('分支名', 'feature/one')).not.toThrow()
   })
 })
-
-function stagedNames(status: { entries: readonly { kind: string }[] } | null): string[] {
-  return status?.entries.filter((e) => e.kind === 'ignored').map((e) => e.kind) ?? []
-}

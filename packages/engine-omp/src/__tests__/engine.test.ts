@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { TranscriptOperation } from '@poietica/agent-model'
+
 import { AppError, Deferred, noopLogger } from '@poietica/foundation'
 import { EngineErrorCode, type EngineSession, type EngineToolSpec } from '@poietica/runtime-protocol'
 import { z } from 'zod'
@@ -189,7 +189,6 @@ function makeEngine(over: Partial<ConstructorParameters<typeof OmpEngine>[0]> = 
     disposeRuntime: async () => undefined,
     ...over,
   })
-  void (undefined as unknown as TranscriptOperation)
   return { engine, opened }
 }
 
@@ -210,21 +209,6 @@ describe('OmpEngine', () => {
   test('冻结之前 openSession 抛 engine.tools_frozen（防止会话拿到不完整的工具表）', async () => {
     const { engine } = makeEngine()
     const error = await engine.openSession(spec('a')).catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(AppError)
-    expect((error as AppError).code).toBe(EngineErrorCode.toolsFrozen)
-  })
-
-  test('冻结之后 registerTool 抛 engine.tools_frozen', () => {
-    const { engine } = makeEngine()
-    engine.freezeTools()
-    const error = (() => {
-      try {
-        engine.registerTool(tool)
-      } catch (e) {
-        return e
-      }
-      return undefined
-    })()
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe(EngineErrorCode.toolsFrozen)
   })

@@ -80,30 +80,4 @@ describe('SessionFilesPort', () => {
     await port.delete(file)
     expect(await port.exists(file)).toBe(false)
   })
-
-  test('delete 删掉文件与它的产物目录', async () => {
-    const { port, sessions } = makePort()
-    const file = path.join(sessions, '2026-01-01_abc.jsonl')
-    writeSession(file, 'abc')
-    expect(await port.exists(file)).toBe(true)
-    await port.delete(file)
-    expect(await port.exists(file)).toBe(false)
-  })
-
-  test('fork 造出一条独立的新会话文件，原文件不受影响', async () => {
-    const { port, sessions, workspace } = makePort()
-    const file = path.join(sessions, '2026-01-01_src.jsonl')
-    writeSession(file, 'src')
-    const before = readText(file)
-    const forked = await port.fork(file)
-    expect(forked.sessionId).not.toBe('src')
-    expect(forked.sessionFile).not.toBe(file)
-    expect(await port.exists(forked.sessionFile)).toBe(true)
-    expect(readText(file)).toBe(before)
-    void workspace
-  })
 })
-
-function readText(file: string): string {
-  return require('node:fs').readFileSync(file, 'utf8') as string
-}

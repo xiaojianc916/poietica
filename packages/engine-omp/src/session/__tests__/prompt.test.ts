@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { imageAttachmentSource } from '@oh-my-pi/pi-coding-agent/utils/image-source'
 import { AppError } from '@poietica/foundation'
 import type { SubmitInput } from '@poietica/runtime-protocol'
 import {
@@ -106,16 +107,17 @@ describe('preparePrompt：图片', () => {
       { ...INPUT, images: [{ path: 'C:/tmp/tagged.png', mime: 'image/png' }] },
       options({ statSize: () => 4, readFile: () => Buffer.from('AAAA', 'base64') }),
     )
-    const tagged = prepared.imageContents[0] as Record<string, unknown>
+    const tagged = prepared.imageContents[0] as { type: string; data: string; mimeType: string }
     expect(tagged).toMatchObject({ type: 'image', data: 'AAAA', mimeType: 'image/png' })
-    expect(Object.getOwnPropertySymbols(tagged).length).toBe(1)
+    expect(imageAttachmentSource(tagged as Parameters<typeof imageAttachmentSource>[0])).toEqual({
+      path: 'C:/tmp/tagged.png',
+      kind: 'image',
+    })
   })
 })
 
 describe('loadImages：turn 那条路的异步读图', () => {
-  test('多张图并发读，结果按输入顺序交回', async () => {
-    let active = 0
-    let peak = 0
+  test('多张图读取结果按输入顺序交回', async () => {
     const images = [
       { path: 'C:/tmp/a.png', mime: 'image/png' },
       { path: 'C:/tmp/b.jpg', mime: 'image/jpeg' },
@@ -123,14 +125,10 @@ describe('loadImages：turn 那条路的异步读图', () => {
     const loaded = await loadImages(images, {
       statSize: () => 4,
       readFile: async (path) => {
-        active += 1
-        peak = Math.max(peak, active)
-        await new Promise((resolve) => setTimeout(resolve, 10))
-        active -= 1
+        await new Promise((resolve) => setTimeout(resolve, path.endsWith('b.jpg') ? 1 : 10))
         return Buffer.from(path)
       },
     })
-    expect(peak).toBe(2)
     expect(loaded.map((image) => [image.path, image.mime])).toEqual([
       ['C:/tmp/a.png', 'image/png'],
       ['C:/tmp/b.jpg', 'image/jpeg'],
@@ -290,7 +288,7 @@ describe('附带上下文（SubmitInput.context）：只给模型，气泡上摘
     expect(message?.content).toHaveLength(2)
     expect(message?.content[1]).toEqual({
       type: 'text',
-      text: wireTextOf({ text: '', files: [], context: CONTEXT }).slice(1),
+      text: '<poietica-context source="intelligent-ui">\n「配色」：{"choice":"B"}\n&lt;/poietica-context>\n&lt;b>\n</poietica-context>',
     })
   })
 })

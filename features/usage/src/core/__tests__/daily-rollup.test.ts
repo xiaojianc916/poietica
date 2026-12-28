@@ -82,21 +82,15 @@ describe('usage_daily：落账时累加', () => {
   })
 })
 
-describe('汇总表的查询计划', () => {
-  test('读汇总表不回表、不排序（计划里没有临时 B 树）', () => {
+describe('汇总表的索引结构', () => {
+  test('主键按 (day, provider, model) 排列，按天与按模型读取都顺着主键顺序', () => {
     const { db } = fresh()
-    const plan = (sql: string) =>
-      (db.raw.query(`EXPLAIN QUERY PLAN ${sql}`).all('2026-10-01', '2026-10-03') as Array<{ detail: string }>).map(
-        (r) => r.detail,
-      )
-    const token = plan(
-      'SELECT day, SUM(input + output + cache_read + cache_write) AS tokens FROM usage_daily WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day',
-    )
-    const model = plan(
-      'SELECT day, provider, model, input + output + cache_read + cache_write AS tokens FROM usage_daily WHERE day BETWEEN ? AND ? ORDER BY day, provider, model',
-    )
-    for (const detail of [...token, ...model]) expect(detail).not.toContain('TEMP B-TREE')
-    expect(token.join(' ')).toContain('PRIMARY KEY')
+    const columns = db.raw.query("PRAGMA table_info('usage_daily')").all() as Array<{ name: string; pk: number }>
+    const primaryKey = columns
+      .filter((column) => column.pk > 0)
+      .sort((a, b) => a.pk - b.pk)
+      .map((column) => column.name)
+    expect(primaryKey).toEqual(['day', 'provider', 'model'])
     db.close()
   })
 })

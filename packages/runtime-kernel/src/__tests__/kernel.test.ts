@@ -46,15 +46,20 @@ describe('runtime-kernel', () => {
 
   test('注入的方法按名字处理；未知方法报 method_not_found；shutdown 走 onShutdown', async () => {
     const shutdowns: string[] = []
-    const { kernel, core } = pair({ 'session.count': (p) => ({ count: (p as { n: number }).n }) }, (reason) =>
-      shutdowns.push(reason),
-    )
+    let signalShutdown: (() => void) | undefined
+    const shutdownSeen = new Promise<void>((resolve) => {
+      signalShutdown = resolve
+    })
+    const { kernel, core } = pair({ 'session.count': (p) => ({ count: (p as { n: number }).n }) }, (reason) => {
+      shutdowns.push(reason)
+      signalShutdown?.()
+    })
     expect(await core.request('session.count', { n: 2 })).toEqual({ count: 2 })
     const missing = await core.request('session.missing', {}).catch((e: unknown) => e)
     expect((missing as AppError).code).toBe('kernel.method_not_found')
 
     expect(await core.request(arpMethods.shutdown, {})).toEqual({})
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await shutdownSeen
     await kernel.shutdown('test')
     expect(shutdowns).toEqual(['requested'])
     core.dispose()

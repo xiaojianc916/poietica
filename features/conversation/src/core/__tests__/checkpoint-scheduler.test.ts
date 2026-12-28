@@ -23,7 +23,14 @@ async function harness() {
   const turnChanges: { threadId: string; turn: number }[] = []
   const scheduler = createCheckpointScheduler({
     threads: {
-      get: (threadId) => (threadId === 't1' ? { workspaceId: 'w1' } : threadId === 't2' ? { workspaceId: 'w1' } : null),
+      get: (threadId) =>
+        threadId === 't1'
+          ? { workspaceId: 'w1' }
+          : threadId === 't2'
+            ? { workspaceId: 'w1' }
+            : threadId === 't3'
+              ? { workspaceId: 'missing' }
+              : null,
     },
     workspaces: { get: (workspaceId) => (workspaceId === 'w1' ? { path: ws } : null) },
     checkpoints,
@@ -114,6 +121,10 @@ describe('检查点调度', () => {
     h.scheduler.onRunStarted({ threadId: 'gone', turnId: 't1' })
     h.scheduler.onRunCompleted({ threadId: 'gone', turnId: 't1' })
     h.scheduler.atTurnSettled('gone')
+    await h.scheduler.beginTurn({ threadId: 't3', clientTurnId: 'y' })
+    h.scheduler.onRunStarted({ threadId: 't3', turnId: 't1' })
+    h.scheduler.onRunCompleted({ threadId: 't3', turnId: 't1' })
+    h.scheduler.atTurnSettled('t3')
     expect(h.journaled).toHaveLength(before)
   })
 

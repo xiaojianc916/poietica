@@ -126,15 +126,18 @@ describe('取号表与认号', () => {
       (db.raw.query(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as Array<{ detail: string }>)
         .map((r) => r.detail)
         .join(' | ')
-    expect(
-      plan(
-        'SELECT turn_id, client_turn_id FROM conversation_submissions WHERE thread_id = ? AND turn_id IS NOT NULL',
-        'th-1',
-      ),
-    ).toContain('COVERING INDEX conversation_submissions_by_turn')
-    expect(
-      plan('SELECT * FROM conversation_submissions WHERE thread_id = ? AND turn_id = ? LIMIT 1', 'th-1', 't1'),
-    ).toContain('conversation_submissions_by_turn (thread_id=? AND turn_id=?)')
+    const mapPlan = plan(
+      'SELECT turn_id, client_turn_id FROM conversation_submissions WHERE thread_id = ? AND turn_id IS NOT NULL',
+      'th-1',
+    )
+    expect(mapPlan).toContain('COVERING INDEX conversation_submissions_by_turn')
+    const findPlan = plan(
+      'SELECT * FROM conversation_submissions WHERE thread_id = ? AND turn_id = ? LIMIT 1',
+      'th-1',
+      't1',
+    )
+    expect(findPlan).toContain('conversation_submissions_by_turn')
+    expect(findPlan).not.toContain('SCAN conversation_submissions')
     db.close()
   })
 })

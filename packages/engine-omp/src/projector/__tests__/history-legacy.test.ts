@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { type OmpMessage, projectHistoryPage } from '../history'
 import { sha256Hex } from '../media'
-import { assistant, assistantTexts, prompts, T0, toolCall, toolResult, user } from './fixtures/history'
+import { assistant, assistantTexts, prompts, T0, user } from './fixtures/history'
 
 describe('历史分页（legacy transcript-mirror.test.ts 的窗口语义）', () => {
   test('手上就是全部时如实说没有更早的', () => {
@@ -262,29 +262,5 @@ describe('压缩标记（legacy compaction-events.test.ts）', () => {
     const marker = page.items.find((item) => item.kind === 'marker')
     expect(marker?.kind === 'marker' && marker.payload).not.toHaveProperty('summary')
     expect(marker?.kind === 'marker' && marker.payload).toMatchObject({ state: 'completed' })
-  })
-})
-
-describe('插话在历史里的形态（legacy interjection-layers.test.ts）', () => {
-  test('折进上下文的插话是一句人话，自己开一轮', () => {
-    const page = projectHistoryPage([user('第一轮', 0), assistant('答', 10), user('一句followUp', 20)], null)
-    expect(prompts(page)).toEqual(['第一轮', '一句followUp'])
-    const last = page.items.at(-1)
-    expect(last?.kind === 'turn' && last.origin).toMatchObject({ kind: 'user' })
-    expect(last?.kind === 'turn' && last.ordinal).toBe(2)
-  })
-
-  test('一轮从人话开始到下一句人话为止：模型跑几趟也只是一轮', () => {
-    const page = projectHistoryPage(
-      [
-        user('问题', 0),
-        assistant('先看看', 10),
-        toolCall('c1', 'read', { path: 'a.ts' }, 20),
-        toolResult('c1', '文件内容'),
-        assistant('答案是 42', 30),
-      ],
-      null,
-    )
-    expect(page.items.filter((item) => item.kind === 'turn')).toHaveLength(1)
   })
 })

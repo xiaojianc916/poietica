@@ -25,7 +25,6 @@ describe('启动对账：jobs / workflows', () => {
     await waitFor(() => jobs.length === 1 && resumed.length === 1)
     expect(jobs).toEqual([{ n: 1 }])
     expect(resumed).toEqual(['wf-1'])
-    expect(h.kernel.services).toBeDefined()
     await h.dispose()
   })
 

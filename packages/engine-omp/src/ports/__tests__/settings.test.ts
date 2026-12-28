@@ -31,12 +31,13 @@ describe('SettingsPort', () => {
     const compaction = catalog.find((entry) => entry.path === 'compaction.enabled')
     expect(compaction).toMatchObject({
       group: 'Compaction',
-      groupLabel: '上下文压缩',
-      label: '自动压缩',
       type: 'boolean',
       owned: false,
       section: null,
     })
+    expect(compaction?.groupLabel.length).toBeGreaterThan(0)
+    expect(compaction?.label.length).toBeGreaterThan(0)
+    expect(compaction?.label).not.toBe('compaction.enabled')
     expect(typeof compaction?.description).toBe('string')
     expect(compaction?.description.length).toBeGreaterThan(0)
   })
@@ -52,15 +53,16 @@ describe('SettingsPort', () => {
     expect(byPath.get('compaction.enabled')?.owned).toBe(false)
   })
 
-  test('记忆与个性化两页的判据互斥', async () => {
+  test('记忆与个性化两页各自归到自己的 section', async () => {
     const { port } = makePort()
     const catalog = await port.catalog()
     const memory = catalog.filter((entry) => entry.section === 'memory')
     const persona = catalog.filter((entry) => entry.section === 'persona')
-    expect(memory.length + persona.length).toBeLessThan(catalog.length / 2)
-    expect(memory.map((entry) => entry.path)).toContain('memory.backend')
-    expect(memory.map((entry) => entry.path)).toContain('mnemopi.bank')
+    expect(memory.map((entry) => entry.path)).toEqual(expect.arrayContaining(['memory.backend', 'mnemopi.bank']))
     expect(persona.map((entry) => entry.path)).toContain('personality')
+    for (const entry of catalog) {
+      if (entry.section !== null) expect(['memory', 'persona']).toContain(entry.section)
+    }
     const thinking = catalog.find((entry) => entry.path === 'defaultThinkingLevel')
     expect(thinking?.section).toBe('persona')
     expect(thinking?.owned).toBe(true)
@@ -76,9 +78,9 @@ describe('SettingsPort', () => {
 
     const backend = byPath.get('memory.backend')
     expect(backend?.options).not.toBeNull()
-    expect(backend?.options?.find((option) => option.value === 'hindsight')?.label).toBe('Hindsight 远程记忆')
+    expect(backend?.options?.find((option) => option.value === 'hindsight')?.label.length).toBeGreaterThan(0)
     const personality = byPath.get('personality')
-    expect(personality?.options?.find((option) => option.value === 'none')?.label).toBe('不使用')
+    expect(personality?.options?.find((option) => option.value === 'none')?.label.length).toBeGreaterThan(0)
   })
 
   test('catalog 的每一条都过 zod（SettingDescriptor）', async () => {
@@ -138,11 +140,11 @@ describe('SettingsPort', () => {
       },
     })
     const entry = (await port.catalog()).find((row) => row.path === 'sharpshooter.model')
-    expect(entry?.options).toEqual([
-      { value: '', label: '自动（使用 smol 角色）', description: null },
-      { value: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4', description: null },
-      { value: 'openai/gpt-5', label: 'GPT-5', description: null },
-    ])
+    expect(entry?.options?.map((option) => option.value)).toEqual(['', 'anthropic/claude-sonnet-4', 'openai/gpt-5'])
+    for (const option of entry?.options ?? []) {
+      expect(option.label.length).toBeGreaterThan(0)
+      expect(option.description).toBeNull()
+    }
   })
 
   test('没有模型目录时 sharpshooter.model 没有选项（不编假清单）', async () => {

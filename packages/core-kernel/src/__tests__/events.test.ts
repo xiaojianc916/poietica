@@ -24,22 +24,26 @@ describe('core 进程内事件', () => {
   test('emit 不属于自己的事件 → kernel.service_access_denied', () => {
     const hub = createEventHub()
     const bus = hub.scoped('alpha', [], createTestLogger())
+    let caught: unknown
     try {
       bus.emit(betaTick, { n: 1 })
     } catch (e) {
-      expect((e as AppError).code).toBe(SystemErrorCode.serviceAccessDenied)
+      caught = e
     }
+    expect((caught as AppError | undefined)?.code).toBe(SystemErrorCode.serviceAccessDenied)
   })
 
   test('订阅前必须在 dependsOn 中声明 ownerModule', () => {
     const hub = createEventHub()
     const bus = hub.scoped('beta', [], createTestLogger())
+    let caught: unknown
     try {
       bus.on(alphaTick, () => undefined)
     } catch (e) {
-      expect((e as AppError).code).toBe(SystemErrorCode.serviceAccessDenied)
-      expect((e as AppError).message).toContain("'alpha'")
+      caught = e
     }
+    expect((caught as AppError | undefined)?.code).toBe(SystemErrorCode.serviceAccessDenied)
+    expect((caught as AppError | undefined)?.message).toContain("'alpha'")
   })
 
   test('声明了 dependsOn 就能订阅别人的事件', () => {

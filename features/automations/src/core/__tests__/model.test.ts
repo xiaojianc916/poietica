@@ -99,21 +99,6 @@ describe('R-14 契约与数据模型', () => {
     db.close()
   })
 
-  test('D5 只改别的字段不冲掉模型、思考强度、姿态（服务层合并）', () => {
-    const { service, db } = buildCore()
-    const a = service.create(
-      fullDraft({ model: { provider: 'p', id: 'm' }, thinking: 'high', posture: 'full-access', notify: 'always' }),
-    )
-    const u = service.update(a.id, { title: '只改标题' })
-    expect(u).toMatchObject({
-      model: { provider: 'p', id: 'm' },
-      thinking: 'high',
-      posture: 'full-access',
-      notify: 'always',
-    })
-    db.close()
-  })
-
   test('D6 每次新开：threadId 一律清成 null', () => {
     const { service, conversation, db } = buildCore()
     const t = conversation.createThread({

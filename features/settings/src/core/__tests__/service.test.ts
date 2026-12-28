@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
+import type { AppError } from '@poietica/foundation'
 import { openDatabase } from '@poietica/storage-sqlite'
 import { fakeClock } from '@poietica/test-kit'
+import { settingsErrors } from '../../contract/errors'
 import { migrations } from '../migrations'
 import { createSettingsService } from '../service'
 
@@ -27,11 +29,22 @@ describe('settings registry', () => {
       options: [
         { value: 'ask', label: '每次询问' },
         { value: 'auto-edit', label: '工作区自动' },
+        { value: 'full-access', label: '完全访问' },
       ],
     })
-    expect(settings.get('policy.preset').source).toBe('default')
+    const threadCtx = { workspaceId: 'w1', threadId: 't1' }
+    expect(settings.get('policy.preset', threadCtx)).toMatchObject({ value: 'auto-edit', source: 'default' })
     settings.set({ key: 'policy.preset', scope: 'global', scopeId: 'global', value: 'ask' })
-    expect(settings.get('policy.preset', { workspaceId: 'w1' }).value).toBe('ask')
+    expect(settings.get('policy.preset', threadCtx)).toMatchObject({ value: 'ask', source: 'global' })
+    settings.set({ key: 'policy.preset', scope: 'project', scopeId: 'w1', value: 'auto-edit' })
+    expect(settings.get('policy.preset', threadCtx)).toMatchObject({ value: 'auto-edit', source: 'project' })
+    expect(settings.get('policy.preset', { workspaceId: 'w2' })).toMatchObject({ value: 'ask', source: 'global' })
+    settings.set({ key: 'policy.preset', scope: 'thread', scopeId: 't1', value: 'full-access' })
+    expect(settings.get('policy.preset', threadCtx)).toMatchObject({ value: 'full-access', source: 'thread' })
+    expect(settings.get('policy.preset', { workspaceId: 'w1', threadId: 't2' })).toMatchObject({
+      value: 'auto-edit',
+      source: 'project',
+    })
     root.close()
   })
 
@@ -50,6 +63,13 @@ describe('settings registry', () => {
     expect(() => settings.set({ key: 'secret.token', scope: 'thread', scopeId: 't', value: 'x' })).toThrow(
       '不支持 thread',
     )
+    let invalid: unknown
+    try {
+      settings.set({ key: 'secret.token', scope: 'global', scopeId: 'global', value: 42 as never })
+    } catch (e) {
+      invalid = e
+    }
+    expect((invalid as AppError | undefined)?.code).toBe(settingsErrors.invalid_value)
     root.close()
   })
 })

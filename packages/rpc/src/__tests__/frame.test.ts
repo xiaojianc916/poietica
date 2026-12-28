@@ -209,11 +209,10 @@ describe('拆信封的线上形态（P6）', () => {
     )
   })
 
-  test('RawJson.value 只解析一次；jsonValue 对普通值原样返回', () => {
+  test('RawJson 保留原文；jsonValue 解析载荷并对普通值原样返回', () => {
     const raw = new RawJson('{"v":[1]}')
-    const first = raw.value()
-    expect(raw.value()).toBe(first)
-    expect(jsonValue(raw)).toBe(first)
+    expect(raw.text).toBe('{"v":[1]}')
+    expect(jsonValue(raw)).toEqual({ v: [1] })
     const plain = { v: 1 }
     expect(jsonValue(plain)).toBe(plain)
   })

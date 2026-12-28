@@ -32,16 +32,12 @@ describe('createLogger', () => {
     expect(records.map((r) => r.msg)).toEqual(['shown'])
   })
 
-  test('child 的绑定字段合并，键顺序为 ts, level, …绑定, msg, …data', () => {
+  test('child 的绑定字段合并到记录顶层', () => {
     const records: Array<Readonly<Record<string, unknown>>> = []
     const logger = createLogger({ level: 'debug', base: { proc: 'test' }, sinks: [collectingSink(records)] })
     logger.child({ module: 'x' }).child({ scope: 'y' }).info('hello', { a: 1 })
     expect(records).toHaveLength(1)
-    const record = records[0]
-    expect(record?.module).toBe('x')
-    expect(record?.scope).toBe('y')
-    expect(record?.proc).toBe('test')
-    expect(Object.keys(record ?? {})).toEqual(['ts', 'level', 'proc', 'module', 'scope', 'msg', 'a'])
+    expect(records[0]).toMatchObject({ level: 'info', proc: 'test', module: 'x', scope: 'y', msg: 'hello', a: 1 })
   })
 
   test('data 里的保留字段不覆盖 ts/level/msg', () => {
@@ -77,7 +73,7 @@ describe('createLogger', () => {
     expect(logger.enabled('debug')).toBe(true)
   })
 
-  test('event 与关联字段提升为顶层，顺序固定；data 覆盖同名绑定', () => {
+  test('event 与关联字段提升为顶层；data 覆盖同名绑定', () => {
     const records: Array<Readonly<Record<string, unknown>>> = []
     const logger = createLogger({
       level: 'debug',
@@ -94,22 +90,20 @@ describe('createLogger', () => {
       status: 'completed',
       extra: 1,
     })
-    expect(Object.keys(records[0] ?? {})).toEqual([
-      'ts',
-      'level',
-      'event',
-      'proc',
-      'module',
-      'traceId',
-      'sessionId',
-      'turnId',
-      'toolCallId',
-      'durationMs',
-      'status',
-      'msg',
-      'extra',
-    ])
-    expect(records[0]?.event).toBe('session.opened')
+    expect(records[0]).toMatchObject({
+      level: 'info',
+      event: 'session.opened',
+      proc: 'core',
+      module: 'session',
+      traceId: 'thread-1',
+      sessionId: 's-1',
+      turnId: 'turn-1',
+      toolCallId: 'tool-1',
+      durationMs: 12,
+      status: 'completed',
+      msg: 'opened',
+      extra: 1,
+    })
   })
 
   test('undefined 字段丢弃，不会写进 JSONL', () => {

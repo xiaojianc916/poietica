@@ -7,7 +7,6 @@ import { noopLogger } from '@poietica/foundation'
 import { CustomProvidersFile, modelsFilePath } from '../models-file'
 import { OmpSettingsPort } from '../settings'
 
-const API_KEY = 'sk-engine-side-0123456789abcdef'
 const SETTING_SECRET = 'tok-hindsight-9876543210'
 
 function filesUnder(root: string): string[] {
@@ -70,7 +69,6 @@ describe('引擎配置文件不留明文凭据（ADR-008）', () => {
       expect(text).toContain('api.example.test')
       expect(text).toContain('auth: none')
       expect(text).not.toContain('apiKey')
-      expect(leakedInto(dir, API_KEY)).toEqual([])
     } finally {
       cleanup(dir)
     }

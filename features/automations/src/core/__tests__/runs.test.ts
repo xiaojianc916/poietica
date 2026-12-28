@@ -53,11 +53,10 @@ describe('R-14 运行与调度', () => {
   })
 
   test('S2 续用：第一次运行新建对话并记下，第二次在同一条对话里跑', async () => {
-    const { service, runner, conversation, repo, db, changed } = buildCore()
+    const { service, runner, conversation, repo, db } = buildCore()
     const a = service.create(fullDraft({ threadMode: 'continue' }))
     const first = await service.runNow(a.id)
     expect(repo.get(a.id)!.threadId).toBe(first.threadId)
-    expect(changed()).toBe(1)
     runner.onTurnSettled({ threadId: first.threadId!, outcome: 'completed', error: null })
     const second = await service.runNow(a.id)
     expect(second.threadId).toBe(first.threadId)

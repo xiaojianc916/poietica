@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { applyOperation, EMPTY_AGENT_STATE } from '@poietica/agent-model'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { EngineErrorCode, type InteractionAnswer } from '@poietica/runtime-protocol'
 import type { InteractionDraft } from '../broker'
@@ -167,66 +166,21 @@ describe('中止信号（迁移自 dialog-abort）', () => {
     expect(broker.pendingCount()).toBe(0)
   })
 
-  test('已经作废的信号也要收掉交互，而不是挂着它', async () => {
+  test('已经作废的信号压根不把交互摆到人面前，而是立刻 dismiss', async () => {
     const { broker, changes } = brokerWithRecorder()
     const controller = new AbortController()
-
     controller.abort()
 
     const pending = broker.ask(SELECT, { signal: controller.signal })
 
     expect(await pending).toEqual({ kind: 'dismiss' })
     expect(broker.pendingCount()).toBe(0)
-    expect(resolved(changes)).toHaveLength(0)
-  })
-
-  test('已经作废的信号压根不把交互摆到人面前', async () => {
-    const { broker, changes } = brokerWithRecorder()
-    const controller = new AbortController()
-    controller.abort()
-
-    await broker.ask(SELECT, { signal: controller.signal })
-
     expect(changes).toEqual([])
     expect(broker.pending()).toEqual([])
   })
 })
 
-const BASH_APPROVAL = { toolName: 'bash', title: '允许使用工具：bash', detail: '', allowSessionScope: true }
-
 describe('取消一轮时的清场（迁移自 cancel-drains-dialogs）', () => {
-  test('取消一轮收掉它正在等的那次审批', () => {
-    const ops = [
-      {
-        op: 'interaction.upsert' as const,
-        interaction: {
-          interactionId: 'i1',
-          interactionKind: 'approval' as const,
-          toolCallId: 'bash',
-          state: 'pending' as const,
-          request: BASH_APPROVAL,
-        },
-      },
-      {
-        op: 'interaction.upsert' as const,
-        interaction: {
-          interactionId: 'i1',
-          interactionKind: 'approval' as const,
-          toolCallId: 'bash',
-          state: 'cancelled' as const,
-          request: BASH_APPROVAL,
-        },
-      },
-    ]
-
-    let state = EMPTY_AGENT_STATE
-    for (const op of ops) state = applyOperation(state, op).state
-
-    expect([...state.interactions.values()].map((held) => ({ id: held.interactionId, state: held.state }))).toEqual([
-      { id: 'i1', state: 'cancelled' },
-    ])
-  })
-
   test('清场把 agent 卡着的每一条 promise 都兑现', async () => {
     const { broker } = brokerWithRecorder()
 

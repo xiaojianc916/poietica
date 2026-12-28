@@ -1,36 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { type AgentEvent, EMPTY_THREAD_STATE, materialize, reduceAll, type ThreadState } from '@poietica/agent-model'
 import { LiveProjector } from '../live'
-import { framesOf, iso, projector, snapshot } from './fixtures/live'
+import { iso, projector } from './fixtures/live'
 
 const fold = (events: readonly AgentEvent[]): ThreadState => reduceAll(EMPTY_THREAD_STATE, events)
 
 describe('正文、工具与轮终的完整链（legacy projection.test.ts）', () => {
-  test('正文逐段追加：offset 逐条接得上，prompt 不被流式覆盖', () => {
-    const p = projector()
-    let state = fold(p.userTurn({ text: '读一下 README' }))
-    for (const chunk of ['你', '好', '，世界']) {
-      state = reduceAll(state, p.textDelta(chunk))
-    }
-    const turn = materialize(state).items[0]
-    expect(turn?.kind === 'turn' && turn.prompt).toBe('读一下 README')
-    expect(snapshot(state).texts).toEqual(['你好，世界'])
-  })
-
-  test('中间结果之后结果照旧覆盖同一帧，终态不被中间态挡住', () => {
-    const p = projector()
-    p.userTurn({ text: '跑一下' })
-    const events = [
-      ...p.toolStart({ toolCallId: 'c2', toolName: 'bash', args: {} }),
-      ...p.toolUpdate({ toolCallId: 'c2', toolName: 'bash', partial: '半截' }),
-      ...p.toolEnd({ toolCallId: 'c2', toolName: 'bash', result: '整段' }),
-    ]
-    const state = fold(events)
-    const tools = framesOf(state).filter((frame) => frame.kind === 'tool')
-    expect(tools).toHaveLength(1)
-    expect(tools[0]).toMatchObject({ state: 'done', output: '整段' })
-  })
-
   test('没开轮时的中间结果也被丢掉，不凭空造 turn', () => {
     const p = projector()
     expect(p.toolUpdate({ toolCallId: 'x', toolName: 'bash', partial: '早' })).toEqual([])
@@ -139,30 +114,6 @@ describe('结局与段封口（legacy projection.test.ts / screen-turns.test.ts�
 })
 
 describe('插话帧（legacy projection.test.ts 的「插话帧」）', () => {
-  test('开着一轮：进当前 turn 另起一帧，且封掉正在流的那一帧', () => {
-    const p = projector()
-    const state = fold([
-      ...p.userTurn({ text: '干活' }),
-      ...p.textDelta('先做一半'),
-      ...p.steeredFrame('停，改这里'),
-      ...p.textDelta('接着做'),
-    ])
-    const items = materialize(state).items
-    const turn = items[0]
-    const steps = turn?.kind === 'turn' ? turn.steps : []
-    expect(steps.map((step) => step.frames.length)).toEqual([1, 1, 1])
-    const frames = steps.flatMap((step) => step.frames)
-    expect(turn?.kind === 'turn' && turn.prompt).toBe('干活')
-    expect(frames.map((frame) => (frame.kind === 'text' ? frame.text : frame.kind))).toEqual([
-      '先做一半',
-      '停，改这里',
-      '接着做',
-    ])
-    const interjection = frames[1]
-    expect(interjection?.kind === 'text' && interjection.origin).toEqual({ kind: 'user' })
-    expect(items.filter((item) => item.kind === 'turn')).toHaveLength(1)
-  })
-
   test('没开着一轮：这句话自己开一轮，上一轮的话还在', () => {
     const p = projector()
     let state = fold(p.userTurn({ text: '第一轮' }))
@@ -179,7 +130,9 @@ describe('投影器坐到屏幕的位置上（legacy projection.test.ts / screen
     const p = projector()
     p.seat(7)
     const opened = p.userTurn({ text: '继续' })
-    expect(opened.filter((event) => event.type === 'run.started').map((event) => event.run.ordinal)).toEqual([8])
+    expect(opened.find((event) => event.type === 'run.started')).toMatchObject({
+      run: { ordinal: 8, turnId: 't8', prompt: '继续' },
+    })
     const ended = p.turnEnd('completed', null)
     const afterEnd = materialize(reduceAll(fold(opened), ended)).items[0]
     expect(afterEnd?.kind === 'turn' && afterEnd.ordinal).toBe(8)
@@ -189,15 +142,6 @@ describe('投影器坐到屏幕的位置上（legacy projection.test.ts / screen
         .filter((event) => event.type === 'run.started')
         .map((event) => event.run.ordinal),
     ).toEqual([9])
-  })
-
-  test('指定座位开轮时以它为准（legacy 的 at.ordinal 等价于先 seat 一位）', () => {
-    const p = projector()
-    p.seat(41)
-    const opened = p.userTurn({ text: '翻回来的一格' })
-    expect(opened.find((event) => event.type === 'run.started')).toMatchObject({
-      run: { turnId: 't42', prompt: '翻回来的一格' },
-    })
   })
 })
 
@@ -229,15 +173,6 @@ describe('现场图片上屏（legacy live-image-attachments.test.ts）', () => 
     expect(events.findIndex((event) => event.type === 'attachment.added')).toBeLessThan(
       events.findIndex((event) => event.type === 'run.started'),
     )
-  })
-
-  test('非图片附件不是一张画得出来的图：没有像素就没有附件事件', () => {
-    const p = projector()
-    const events = p.userTurn({ text: '看看这个\n@C:/work/notes.txt' })
-    expect(events.some((event) => event.type === 'attachment.added')).toBe(false)
-    const state = fold(events)
-    const turn = materialize(state).items[0]
-    expect(turn?.kind === 'turn' && turn.attachmentIds).toBeUndefined()
   })
 
   test('附件的号挂在轮头上；开轮不再另发一条（没有 origin 的）用户帧', () => {

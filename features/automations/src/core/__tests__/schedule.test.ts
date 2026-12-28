@@ -6,6 +6,7 @@ const millis = (iso: string): number => Date.parse(iso)
 describe('schedule（legacy crates/automation/src/schedule.rs 全部用例）', () => {
   test('最小粒度检查的是秒字段能命中的全部值，不是两个未来样本', () => {
     expect(preview('0,30 0 0 1 1 *', 'UTC', 0, 5).problem).toBe('too_frequent')
+    expect(preview('* * * * * *', 'UTC', 0, 5).problem).toBe('too_frequent')
     expect(preview('59 * * * * *', 'UTC', 0, 5).problem).toBeNull()
     expect(preview('0/10 * * * *', 'UTC', 0, 5).problem).toBeNull()
   })
@@ -25,10 +26,6 @@ describe('schedule（legacy crates/automation/src/schedule.rs 全部用例）', 
     expect(nextAfter('30 2 * * *', 'Europe/Stockholm', millis('2025-03-30T00:59:59Z')).next).toBe(
       millis('2025-03-30T01:00:00.000Z'),
     )
-  })
-
-  test('每秒的表达式读作 too_frequent', () => {
-    expect(preview('* * * * * *', 'UTC', 0, 5).problem).toBe('too_frequent')
   })
 
   test('跨夏令时切换日：America/New_York 的 02:30 在跳变后第一个真实瞬间运行', () => {

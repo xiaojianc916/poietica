@@ -68,6 +68,17 @@ describe('renameWithRetry（R-08-12）', () => {
       { sleep: async () => undefined },
     )
     expect(busy).toBe(2)
+    let denied = 0
+    await renameWithRetry(
+      async () => {
+        denied += 1
+        if (denied <= 1) throw winError('EACCES')
+      },
+      'from',
+      'to',
+      { sleep: async () => undefined },
+    )
+    expect(denied).toBe(2)
 
     let enoent = 0
     const err = await renameWithRetry(

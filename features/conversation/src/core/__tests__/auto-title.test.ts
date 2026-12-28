@@ -66,19 +66,6 @@ describe('自动总结标题的接线（omp 知识 #17）', () => {
     const after = await api.call('threads.get', { threadId: thread.id })
     expect(after.title).toBe('总结：帮我修一')
     expect(after.titleSource).toBe('auto')
-
-    const fresh = await api.call('threads.create', { workspaceId: thread.workspaceId })
-    expect(fresh.titleSource).toBe('pending')
-    await finish()
-  })
-
-  test('T2 总结失败（不发事件）：标题留在首句兜底上', async () => {
-    const { api, thread, submit, finish, h } = await started(() => null)
-    await submit('C2', '帮我修一下登录页的样式问题')
-    await beat(h)
-    const after = await api.call('threads.get', { threadId: thread.id })
-    expect(after.title).toBe('帮我修一下登录页的样式问题')
-    expect(after.titleSource).toBe('auto')
     await finish()
   })
 

@@ -39,10 +39,10 @@ describe('TurnContextHub', () => {
     })
     hub.register({ id: 'ok', collect: () => ({ text: 'fine', delivered: () => undefined }) })
     expect(hub.collect('t1').blocks).toEqual([{ source: 'ok', text: 'fine' }])
-    expect(logger.at('warn').map((r) => r.msg)).toEqual([
-      'turn context provider failed: broken',
-      'turn context too large, skipped',
-    ])
+    const warns = logger.at('warn')
+    expect(warns).toHaveLength(2)
+    expect(warns.some((record) => record.data.provider === 'huge')).toBe(true)
+    expect(warns.some((record) => String(record.data.error ?? '').includes('boom'))).toBe(true)
   })
 
   test('同一 id 不许登记两次；释放之后可以重新登记', () => {
@@ -75,6 +75,8 @@ describe('TurnContextHub', () => {
     })
     hub.collect('t').undelivered()
     expect(rolled).toEqual(['c'])
-    expect(logger.at('warn').map((r) => r.msg)).toEqual(['turn context rollback failed'])
+    const warns = logger.at('warn')
+    expect(warns).toHaveLength(1)
+    expect(String(warns[0]?.data.error ?? '')).toContain('boom')
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
 import { pythonErrors } from '../../contract/errors'
 import { createInstaller, type InstallerDeps } from '../installer'
-import { PYTHON_INSTALLER } from '../release'
+import { PYTHON_DOWNLOAD_URLS, PYTHON_INSTALLER } from '../release'
 
 interface FakeFs {
   readonly files: Map<string, string | Uint8Array>
@@ -83,7 +83,7 @@ describe('PY-1 下载：第一个地址失败、第二个成功', () => {
     const { deps, calls, statuses, fs } = fakeDeps({
       fetch: async (url) => {
         calls.push(`fetch:${url}`)
-        if (url.includes('npmmirror')) {
+        if (calls.filter((call) => call.startsWith('fetch:')).length === 1) {
           return { ok: false, status: 503, headers: { get: () => null }, body: null }
         }
         return {
@@ -98,6 +98,9 @@ describe('PY-1 下载：第一个地址失败、第二个成功', () => {
     const installer = createInstaller(deps, 'C:\\tools')
     await installer.install()
 
+    expect(calls.filter((call) => call.startsWith('fetch:'))).toEqual(
+      PYTHON_DOWNLOAD_URLS.slice(0, 2).map((url) => `fetch:${url}`),
+    )
     expect(statuses[0]).toBe('downloading')
     expect(statuses).toContain('installing')
     const run = calls.find((call) => call.startsWith('run:'))
@@ -114,12 +117,13 @@ describe('PY-1 下载：第一个地址失败、第二个成功', () => {
 
 describe('PY-2 两个地址的校验和都不对', () => {
   test('错误码是 checksum_mismatch，且暂存目录被删除', async () => {
-    const { deps, fs } = fakeDeps({ expectedSha256: SHA_WRONG })
+    const { deps, calls, fs } = fakeDeps({ expectedSha256: SHA_WRONG })
     const installer = createInstaller(deps, 'C:\\tools')
 
     const error = await installer.install().catch((e: unknown) => e)
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe(pythonErrors.checksum_mismatch)
+    expect(calls.filter((call) => call.startsWith('fetch:'))).toEqual(PYTHON_DOWNLOAD_URLS.map((url) => `fetch:${url}`))
     expect([...fs.files.keys()].some((file) => file.includes('python-setup-'))).toBe(false)
     expect([...fs.dirs].some((dir) => dir.includes('python-setup-'))).toBe(false)
   })

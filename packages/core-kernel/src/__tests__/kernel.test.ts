@@ -111,25 +111,6 @@ describe('core-kernel 启动', () => {
     await h.dispose()
   })
 
-  test('K-3c strict 下通知参数不符合契约 → 抛 kernel.internal', async () => {
-    let caught: unknown
-    await makeKernel([
-      defineCoreModule({
-        id: 'alpha',
-        contract: alphaContract,
-        setup: (ctx) => {
-          handleAlpha(ctx as never)
-          try {
-            ;(ctx.rpc as unknown as { emit(n: string, p: unknown): void }).emit('alpha.badTick', { s: 1 })
-          } catch (e) {
-            caught = e
-          }
-        },
-      }),
-    ])
-    expect((caught as AppError).code).toBe(SystemErrorCode.internal)
-  })
-
   test('K-4 未声明 dependsOn 却 get 别人的服务 → kernel.service_access_denied', async () => {
     const token = defineServiceToken<{ v: number }>('alpha', 'AlphaService')
     const h = await makeKernel(
@@ -323,22 +304,15 @@ describe('core-kernel 启动', () => {
     await dir.dispose()
   })
 
-  test('K-8 strict：handler 返回值不符合 result schema → kernel.internal', async () => {
-    const h = await makeKernel([alphaModule()])
-    try {
-      await h.client.call('alpha.badResult', {})
-      throw new Error('应当抛错')
-    } catch (e) {
-      expect((e as AppError).code).toBe(SystemErrorCode.internal)
-      expect((e as AppError).message).toContain('不符合契约')
-    }
-    await h.dispose()
-  })
-
-  test('K-8b 非 strict 时不做结果校验', async () => {
-    const h = await makeKernel([alphaModule()], { strict: false })
-    expect(await h.request('alpha.badResult', {})).toEqual({ ok: 'yes' })
-    await h.dispose()
+  test('K-8 内核 strict 开关传给 RPC 绑定：strict 拒绝不符合契约的结果，非 strict 放行', async () => {
+    const strict = await makeKernel([alphaModule()])
+    await expect(strict.client.call('alpha.badResult', {})).rejects.toMatchObject({
+      code: SystemErrorCode.internal,
+    })
+    await strict.dispose()
+    const loose = await makeKernel([alphaModule()], { strict: false })
+    expect(await loose.request('alpha.badResult', {})).toEqual({ ok: 'yes' })
+    await loose.dispose()
   })
 
   test('K-11 handler 抛非 AppError → 调用方收到 kernel.internal，日志保留原始 stack', async () => {
@@ -431,8 +405,8 @@ describe('core-kernel 启动', () => {
         },
       }),
     ])
-    expect(h.received.some((r) => r.method === 'core.notice')).toBe(true)
-    expect(h.log.at('warn').some((r) => r.msg === 'onReady hook failed')).toBe(true)
+    const warn = h.log.at('warn').find((r) => r.msg === 'onReady hook failed')
+    expect((warn?.data.error as AppError | undefined)?.code).toBe(SystemErrorCode.conflict)
     const tool = {
       name: 'alpha_tool2',
       label: '工具',

@@ -83,11 +83,13 @@ describe('createCoreRpcBinding', () => {
   test('emit 非本契约的 core 通知 → kernel.unhandled_method', () => {
     const d = deps(true)
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
+    let caught: unknown
     try {
       binding.emit('alpha.hostPing', {})
     } catch (e) {
-      expect((e as AppError).code).toBe(SystemErrorCode.unhandledMethod)
+      caught = e
     }
+    expect((caught as AppError | undefined)?.code).toBe(SystemErrorCode.unhandledMethod)
     d.peer.dispose()
     d.other.dispose()
   })
@@ -95,11 +97,13 @@ describe('createCoreRpcBinding', () => {
   test('strict 下 emit 的参数不符合契约 → kernel.internal', () => {
     const d = deps(true)
     const binding = createCoreRpcBinding(c, { moduleId: 'alpha', router: d.router, peer: () => d.peer, strict: true })
+    let caught: unknown
     try {
       binding.emit('alpha.ping', { n: 'x' } as never)
     } catch (e) {
-      expect((e as AppError).code).toBe(SystemErrorCode.internal)
+      caught = e
     }
+    expect((caught as AppError | undefined)?.code).toBe(SystemErrorCode.internal)
     d.peer.dispose()
     d.other.dispose()
   })

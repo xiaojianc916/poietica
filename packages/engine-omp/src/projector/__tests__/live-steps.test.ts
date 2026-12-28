@@ -105,7 +105,7 @@ describe('LiveProjector 的切段', () => {
     expect(layout(state)).toEqual([['t1.a0.c0'], ['t1.u1'], ['t1.a1.c0']])
   })
 
-  test('思考流式：已落定的段保持同一个对象（投影层据此复用，工具卡片不重算）', () => {
+  test('思考流式只更新最后一段，前两段内容保持不变', () => {
     const p = projector()
     let state = fold([
       ...p.userTurn({ text: 'q' }),
@@ -115,15 +115,15 @@ describe('LiveProjector 的切段', () => {
       ...message(p),
       ...p.thinkingDelta('想', 0),
     ])
-    const committedTurn = (next: ThreadState) =>
-      next.committed.items.find((item): item is TranscriptTurn => item.kind === 'turn')
-    const [first, tools] = committedTurn(state)?.steps ?? []
+    const [first, tools] = turnOf(state).steps
+    const firstSnapshot = structuredClone(first)
+    const toolsSnapshot = structuredClone(tools)
 
     for (const chunk of ['一', '想', '再', '改']) {
       state = reduceAll(state, p.thinkingDelta(chunk, 0))
-      const steps = committedTurn(state)?.steps ?? []
-      expect(steps[0]).toBe(first)
-      expect(steps[1]).toBe(tools)
+      const steps = turnOf(state).steps
+      expect(steps[0]).toEqual(firstSnapshot)
+      expect(steps[1]).toEqual(toolsSnapshot)
     }
     expect(turnOf(state).steps.at(-1)?.frames[0]).toMatchObject({ kind: 'thinking', text: '想一想再改' })
   })

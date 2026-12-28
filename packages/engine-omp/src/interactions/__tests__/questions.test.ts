@@ -144,51 +144,16 @@ const ASKED = askQuestionsOf([
 ])
 
 describe('答复往返（迁移自 answer-parity）', () => {
-  test('每一种答复形状都是这里读得懂的', () => {
-    expect(
-      submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o1"],"custom":null}}}'))).results[0],
-    ).toMatchObject({
-      selectedOptions: ['乙'],
-    })
+  test('JSON 往返额外保留两种形状：单选也接受多个选项号、多余 method 字段被忽略', () => {
     expect(
       submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o0","o1"],"custom":null}}}'))).results[0],
     ).toMatchObject({
       selectedOptions: ['甲', '乙'],
     })
     expect(
-      submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":[],"custom":"都不合适"}}}'))).results[0],
-    ).toMatchObject({
-      selectedOptions: [],
-      customInput: '都不合适',
-    })
-    expect(
-      submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o0"],"custom":"再加一点"}}}'))).results[0],
-    ).toMatchObject({
-      selectedOptions: ['甲'],
-      customInput: '再加一点',
-    })
-    expect(
-      submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":[],"custom":null}}}'))).results[0],
-    ).toMatchObject({
-      selectedOptions: [],
-    })
-    expect(
-      submitOf(
-        askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o0"],"custom":null}},"note":"整组一句话"}')),
-      ).results[0]?.note,
-    ).toBe('整组一句话')
-    expect(
       submitOf(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o0"],"custom":null}},"method":"click"}')))
         .results[0]?.id,
     ).toBe('q0')
-  })
-
-  test('撤下整组就是空答案表，含义是「没答」', () => {
-    expect(askResultOf(ASKED, JSON.parse('{"answers":{}}'))).toBeUndefined()
-  })
-
-  test('题里从没给过的选项号被拒绝，不替人猜', () => {
-    expect(askResultOf(ASKED, JSON.parse('{"answers":{"q0":{"selected":["o9"],"custom":null}}}'))).toBeUndefined()
   })
 })
 

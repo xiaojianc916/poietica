@@ -7,7 +7,7 @@ import { fakeClock, tempDir } from '@poietica/test-kit'
 import type { WorkspaceRemoved } from '../../core-api'
 import { migrations } from '../migrations'
 import { createWorkspacesRepository } from '../repository'
-import { createWorkspacesService, type WorkspacesWorktreePort } from '../service'
+import { createWorkspacesService, type WorkspacesApi, type WorkspacesWorktreePort } from '../service'
 
 async function make(worktree?: WorkspacesWorktreePort) {
   const db = openDatabase(':memory:')
@@ -97,28 +97,27 @@ describe('workspaces 服务（07 页 §3G）', () => {
   })
 
   test('事件在删行之后发：监听器里 get(id) 返回 null', async () => {
-    const { service, root, db } = await make()
+    const db = openDatabase(':memory:')
+    for (const m of migrations) db.forModule('workspaces').exec(m.sql)
+    const root = await tempDir('ws-')
     let seen: unknown = 'unset'
-    const dir = path.join(root.path, 'x')
-    await fs.promises.mkdir(dir, { recursive: true })
-    const ws = service.add(dir)
-    const removedCb = (e: WorkspaceRemoved): void => {
-      seen = service.get(e.workspaceId)
-    }
-    void removedCb
-    const probe = createWorkspacesService({
+    let service: WorkspacesApi | undefined
+    service = createWorkspacesService({
       repo: createWorkspacesRepository(db.forModule('workspaces')),
       clock: fakeClock(),
       emitChanged: () => undefined,
       transaction: (fn) => fn(),
       onRemoved: (e) => {
-        seen = service.get(e.workspaceId)
+        seen = service?.get(e.workspaceId)
       },
       fs: {
         isDirectory: (p) => fs.existsSync(p) && fs.statSync(p).isDirectory(),
       },
     })
-    await probe.remove(ws.id)
+    const dir = path.join(root.path, 'x')
+    await fs.promises.mkdir(dir, { recursive: true })
+    const ws = service.add(dir)
+    await service.remove(ws.id)
     expect(seen).toBeNull()
     db.close()
     await root.dispose()

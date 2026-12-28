@@ -216,10 +216,15 @@ describe('RpcPeer', () => {
     const server = new RpcPeer({ name: 'b', transport: b, logger: noopLogger, onRequest: async () => ({ ok: 1 }) })
     const client = new RpcPeer({ name: 'a', transport: a, logger })
     await client.request('x.y', { secret: 'payload' })
-    const frame = records.find((r) => r.msg === 'rpc request')
-    expect(frame?.data).toMatchObject({ event: 'rpc.frame', dir: 'out', kind: 'request', method: 'x.y' })
+    const frame = records.find(
+      (r) =>
+        (r.data as Record<string, unknown> | undefined)?.event === 'rpc.frame' &&
+        (r.data as Record<string, unknown>).dir === 'out' &&
+        (r.data as Record<string, unknown>).kind === 'request',
+    )
+    expect(frame?.data).toMatchObject({ method: 'x.y' })
     expect(frame?.data).not.toHaveProperty('params')
-    expect(records.some((r) => r.msg === 'rpc completed')).toBe(true)
+    expect(records.some((r) => (r.data as Record<string, unknown> | undefined)?.event === 'rpc.completed')).toBe(true)
     client.dispose()
     server.dispose()
 
@@ -238,7 +243,12 @@ describe('RpcPeer', () => {
       tracePayloads: true,
     })
     await tracedClient.request('x.y', { secret: 'payload' })
-    const tracedFrame = tracedRecords.find((r) => r.msg === 'rpc request')
+    const tracedFrame = tracedRecords.find(
+      (r) =>
+        (r.data as Record<string, unknown> | undefined)?.event === 'rpc.frame' &&
+        (r.data as Record<string, unknown>).dir === 'out' &&
+        (r.data as Record<string, unknown>).kind === 'request',
+    )
     expect(tracedFrame?.data.params).toEqual({ secret: 'payload' })
     tracedClient.dispose()
     tracedServer.dispose()

@@ -156,9 +156,15 @@ describe('models 服务（14 页 §6.5）', () => {
   })
 
   test('clearApiKey 记日志也只带服务商名', async () => {
-    const { service, records } = make(PROVIDERS)
+    const { service, records, vault, engine } = make(PROVIDERS)
+    await service.setApiKey('anthropic', 'sk-ant-xxxxxxxx')
+    records.length = 0
     await service.clearApiKey('anthropic')
-    expect(JSON.stringify(records)).toContain('api key cleared')
+    const dump = JSON.stringify(records)
+    expect(dump).toContain('anthropic')
+    expect(dump).not.toContain('sk-ant')
+    expect(vault.data.has('anthropic')).toBe(false)
+    expect(engine.apiKeys.has('anthropic')).toBe(false)
   })
 
   test('启动：引擎磁盘上的旧钥匙搬进凭据库，再把凭据库全部交给引擎内存；搬不进的留在原处', async () => {

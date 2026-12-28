@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { frameId, stepId, turnId } from '../model/ids'
 import type { StepHeader, TranscriptOperation, TurnHeader } from '../ops/operation'
-import { applyOps, emptyTimeline, pageFromState, stateFromPage } from '../timeline'
+import { applyOps, emptyTimeline, pageFromState } from '../timeline'
 
 const S1 = stepId(turnId(1), 1)
 const turnHeader = (n: number): TurnHeader => ({
@@ -63,18 +63,19 @@ describe('applyOps 语义', () => {
   })
 
   test('reset 覆盖整页并重建索引', () => {
+    const before = applyOps(emptyTimeline(), [
+      { op: 'turn.upsert', turn: turnHeader(1) },
+      { op: 'task.upsert', task: { taskId: 'k1', kind: 'shell', state: 'running', detached: false, outputTail: '' } },
+    ])
     const page = {
-      items: [turnHeader(1) as never],
-      tasks: [],
-      interactions: [],
-      attachments: [],
-      todos: [],
-      prompts: [],
-      meta: {},
+      ...pageFromState(applyOps(emptyTimeline(), [{ op: 'turn.upsert', turn: turnHeader(2) }])),
       hasMoreOlder: true,
     }
-    const state = stateFromPage(page)
-    expect(state.turnIndex.get('t1')).toBe(0)
+    const state = applyOps(before, [{ op: 'reset', agentId: 'local', snapshot: page }])
+    expect(state.items.map((item) => (item.kind === 'turn' ? item.turnId : item.kind))).toEqual(['t2'])
+    expect(state.turnIndex.get('t2')).toBe(0)
+    expect(state.turnIndex.has('t1')).toBe(false)
+    expect(state.tasks.size).toBe(0)
     expect(state.hasMoreOlder).toBe(true)
     expect(pageFromState(state).items.length).toBe(1)
   })

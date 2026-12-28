@@ -210,13 +210,15 @@ describe('改正文 / 清除（R-10）', () => {
     expect(h.tools()).not.toContain('goal')
   })
 
-  test('E2 改进行中目标的正文：replace，仍进行中', async () => {
+  test('E2 改进行中目标的正文：replace，仍进行中；正在跑时把新目标 steer 进去', async () => {
     const h = await started('甲')
     const before = h.state()?.goal.id
+    h.streaming = true
     await applyGoal({ session: h.session, host: h.host, root: ROOT, availability: ON, goal: '乙' })
     expect(h.state()?.goal.objective).toBe('乙')
     expect(h.state()?.goal.status).toBe('active')
     expect(h.state()?.goal.id).not.toBe(before)
+    expect(h.steered()).toBe(1)
   })
 
   test('E3 正文没变：什么都不做（不重建，目标 id 不变）', async () => {

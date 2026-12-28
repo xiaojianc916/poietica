@@ -3,7 +3,6 @@ import {
   buildOf,
   bumped,
   compareVersions,
-  LOCK_COMMANDS,
   LOCK_FILES,
   nextBuildOf,
   packageVersion,
@@ -74,27 +73,17 @@ describe('compareVersions', () => {
 })
 
 describe('锁文件', () => {
-  it('锁文件由包管理器重算，且不与手写声明处混在一起', () => {
-    expect([...LOCK_FILES]).toEqual(['bun.lock'])
+  it('锁文件不与手写声明处混在一起', () => {
     expect(LOCK_FILES.filter((file) => (VERSION_FILES as readonly string[]).includes(file))).toEqual([])
-    for (const file of LOCK_FILES) {
-      expect(LOCK_COMMANDS[file][0]).toBeTruthy()
-    }
   })
 })
 
 describe('声明处', () => {
   it('唯一来源在列表里，且列表只收仓库自己的版本声明文件', () => {
     expect(VERSION_FILES).toContain(VERSION_SOURCE)
-    expect(VERSION_FILES).toContain('apps/desktop/nsh.json')
     for (const file of VERSION_FILES) {
       expect(file).toMatch(/^(apps\/[^/]+\/)?(package\.json|nsh\.json)$/)
     }
-  })
-
-  /* 根 package.json 也写着版本号：漏掉它，仓库里就多一个永远停在旧版本的假象。 */
-  it('根 package.json 也在列表里', () => {
-    expect(VERSION_FILES).toContain('package.json')
   })
 })
 

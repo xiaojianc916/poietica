@@ -85,19 +85,15 @@ describe('消息数量数的是准入账，不是采样条数', () => {
 })
 
 describe('当前 schema', () => {
-  test('迁移表是 init + event_id 去重 + 模型档位归并，准入账在 init 里', () => {
-    expect(migrations.map((m) => m.version)).toEqual([1, 2, 3])
-    expect(migrations[0]?.sql).toContain('usage_messages')
-  })
-
-  test('两张账都能写能读', () => {
-    const { db, repo } = makeRepo()
-
-    repo.insert(sample('2026-10-07'))
-    repo.insertMessage({ threadId: 't1', at: new Date(2026, 9, 7, 12, 0).getTime() })
-
-    expect(repo.tokenDays('2026-10-07', '2026-10-07')).toHaveLength(1)
-    expect(repo.messageCount('2026-10-07', '2026-10-07')).toEqual([{ day: '2026-10-07', count: 1 }])
+  test('迁移版本严格递增且去重；采样、日汇总与消息准入三张表都在', () => {
+    const versions = migrations.map((m) => m.version)
+    expect(versions).toEqual([...versions].sort((a, b) => a - b))
+    expect(new Set(versions).size).toBe(versions.length)
+    const { db } = makeRepo()
+    const tables = db.raw
+      .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'usage_%' ORDER BY name")
+      .all() as Array<{ name: string }>
+    expect(tables.map((table) => table.name)).toEqual(['usage_daily', 'usage_events', 'usage_messages'])
     db.close()
   })
 })

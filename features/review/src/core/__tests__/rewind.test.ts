@@ -5,7 +5,7 @@ import { createCheckpointService } from '@poietica/feature-checkpoints/core'
 import type { CheckpointService } from '@poietica/feature-checkpoints/core-api'
 import type { AppError } from '@poietica/foundation'
 import { openDatabase, runMigrations } from '@poietica/storage-sqlite'
-import { createTestLogger, tempDir, waitFor } from '@poietica/test-kit'
+import { createTestLogger, tempDir } from '@poietica/test-kit'
 import { migrations } from '../migrations'
 import { createTurnRewind, type TurnRewind } from '../rewind'
 import { createRevertedTurnsRepository, type RevertedTurnsRepository } from '../rewind-repository'
@@ -280,19 +280,6 @@ describe('review 回合改动与撤销', () => {
     const b = await bench()
     expect((await errorOf(b.rewind.preview('t1', 9, b.workspaceRoot))).code).toBe('review.rewind_not_available')
     expect((await errorOf(b.rewind.apply('t1', 9, b.workspaceRoot))).code).toBe('review.rewind_not_available')
-    await b.dispose()
-  })
-
-  test('撤销后等待通知：新检查点落盘时列表能读到最新一轮', async () => {
-    const b = await bench()
-    const created = b.turn({
-      turn: 1,
-      write: async () => {
-        await put(b.workspaceRoot, 'a.txt', 'x\n')
-      },
-    })
-    await created
-    await waitFor(async () => (await b.rewind.list('t1', b.workspaceRoot)).turns.length === 1)
     await b.dispose()
   })
 })

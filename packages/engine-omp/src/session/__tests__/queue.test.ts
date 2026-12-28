@@ -386,10 +386,10 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     }
   })
 
-  test('Q8 撤回一条 omp 已经取走的项：抛 engine.queue_item_consumed，它仍然会上屏一次', async () => {
+  test('Q8 撤回一条 omp 已经取走的项：抛 engine.queue_item_consumed，按 delivered 报结局且仍然只上屏一次', async () => {
     const f = await fixture()
     await f.session.submit(submit('打底'))
-    await f.session.submit(submit('已经取走', 'steer'))
+    await f.session.submit(submit('已经取走', 'steer', { ref: 'c2' }))
     const item = f.session.queue().items.find((entry) => entry.text === '已经取走')!
     f.steering.splice(f.steering.indexOf('已经取走'), 1)
 
@@ -401,6 +401,9 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     }
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe('engine.queue_item_consumed')
+    expect(f.events.flatMap((event) => (event.type === 'queueSettled' ? [[event.ref, event.outcome]] : []))).toEqual([
+      ['c2', 'delivered'],
+    ])
 
     f.messageStart({ role: 'user', content: '已经取走', timestamp: NOW + 1 })
     expect(textsOf(textFrames(f.events), '已经取走')).toBe(1)
@@ -475,7 +478,10 @@ describe('排队 / 插话链路（R-01 §5.1）', () => {
     expect(f.imageReads.count).toBe(1)
     const queued = f.session.queue().items
     expect(queued).toHaveLength(1)
-    expect(Object.keys(queued[0]!).sort()).toEqual(['createdAt', 'deliverAs', 'id', 'text'])
+    expect(queued[0]).toMatchObject({ text: '看这张图', deliverAs: 'followUp' })
+    expect(queued[0]).not.toHaveProperty('images')
+    expect(queued[0]).not.toHaveProperty('imageContents')
+    expect(JSON.stringify(queued[0])).not.toContain('QUJD')
 
     const before = eventsOf(f.events).length
     f.followUp.splice(0, f.followUp.length)
@@ -555,18 +561,6 @@ describe('排队项结局（R-20-1）', () => {
       ['c2', 'withdrawn'],
       ['c3', 'delivered'],
     ])
-    await f.session.cancel()
-  })
-
-  test('撤回时 omp 已经取走 → delivered（并照旧报「撤不回来」）', async () => {
-    const f = await fixture()
-    await f.session.submit(submit('打底'))
-    await f.session.submit(submit('来不及撤', 'followUp', { ref: 'c2' }))
-    const item = f.session.queue().items.find((entry) => entry.text === '来不及撤')!
-    f.followUp.length = 0
-
-    expect(() => f.session.withdraw(item.id)).toThrow(AppError)
-    expect(settled(f.events)).toEqual([['c2', 'delivered']])
     await f.session.cancel()
   })
 

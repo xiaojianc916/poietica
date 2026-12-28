@@ -54,6 +54,8 @@ describe('openDatabase', () => {
       const mdb = db.forModule('agent-settings')
       expect(() => mdb.exec('PRAGMA table_info(agent_settings_x)')).toThrow(/不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/)
       expect(() => mdb.prepare('ATTACH DATABASE ? AS extra')).toThrow(/不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/)
+      expect(() => mdb.exec('DETACH DATABASE extra')).toThrow(/不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/)
+      expect(() => mdb.exec('VACUUM')).toThrow(/不允许执行 ATTACH\/DETACH\/PRAGMA\/VACUUM/)
       expect(db.raw.query('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 })
     } finally {
       db.close()

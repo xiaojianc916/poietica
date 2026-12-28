@@ -36,7 +36,14 @@ describe('Router', () => {
   test('重复注册 → kernel.conflict', () => {
     const router = new Router()
     router.register(def, () => ({ text: 'x', count: 1 }))
-    expect(() => router.register(def, () => ({ text: 'y', count: 2 }))).toThrow(AppError)
+    let caught: unknown
+    try {
+      router.register(def, () => ({ text: 'y', count: 2 }))
+    } catch (e) {
+      caught = e
+    }
+    expect(caught).toBeInstanceOf(AppError)
+    expect((caught as AppErrorType).code).toBe('kernel.conflict')
   })
 
   test('dispose 后 has() 为 false', () => {

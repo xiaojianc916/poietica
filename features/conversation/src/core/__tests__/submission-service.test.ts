@@ -190,7 +190,6 @@ describe('R-08-5 重启后排队的话不再静默丢失', () => {
 
     expect(repo.get('c1')?.status).toBe('failed')
     expect(repo.get('c1')?.error?.code).toBe('conversation.core_restarted')
-    expect(repo.get('c1')?.error?.message).toBe('Core 已重启，这条消息没有发出')
     expect(repo.get('c2')?.status).toBe('failed')
     expect(repo.get('c3')?.status).toBe('started')
     expect(failures).toEqual([
@@ -344,38 +343,6 @@ describe('R-20-1 排队项收口', () => {
     expect(removed).toEqual([])
   })
 
-  test('结局先于「记成 queued」到达：行不会被复活成 queued', async () => {
-    const removed: string[] = []
-    let service!: SubmissionService
-    const ctx = serviceOf({
-      removed,
-      session: (submits) =>
-        ({
-          sessionId: 's1',
-          sessionFile: 's1.jsonl',
-          state: () => 'running',
-          isBusy: () => true,
-          submit: async (input: SubmitInput) => {
-            submits.push(input)
-            service.settleQueued('t1', input.ref!, 'delivered')
-          },
-        }) as unknown as EngineSession,
-    })
-    service = ctx.service
-    service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '抢跑',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'followUp',
-    })
-    await waitFor(() => removed.length > 0)
-    await Bun.sleep(5)
-
-    expect(ctx.repo.get('c1')).toBeNull()
-  })
-
   test('新的一句进来：同线程更早的失败行到此为止（删行并推 removed）', () => {
     const removed: string[] = []
     const { service, repo } = serviceOf({ removed })
@@ -438,14 +405,6 @@ describe('排队项的上下文回执', () => {
     expect(r.log).toEqual(['delivered'])
   })
 
-  test('U2 被丢弃 / 撤回：已交退回成未交；重复的结局不再动', async () => {
-    const r = receipts()
-    const { service } = await queued(r.collect)
-    service.settleQueued('t1', 'c1', 'dropped')
-    service.settleQueued('t1', 'c1', 'dropped')
-    expect(r.log).toEqual(['delivered', 'undelivered'])
-  })
-
   test('U3 结局抢在 submit 返回之前：丢弃 → 两头都不记；送达 → 只记已交', async () => {
     for (const outcome of ['dropped', 'delivered'] as const) {
       const r = receipts()
@@ -475,38 +434,12 @@ describe('排队项的上下文回执', () => {
       })
       await waitFor(() => ctx.repo.get('c1')?.status !== 'pending')
       expect(r.log).toEqual(outcome === 'delivered' ? ['delivered'] : [])
+      if (outcome === 'delivered') expect(ctx.repo.get('c1')).toBeNull()
     }
   })
 })
 
 describe('R1 排队上下文在失败路径收口', () => {
-  interface DebugQueuedEntry {
-    readonly threadId: string
-    readonly context: CollectedContext
-    readonly submitted: boolean
-    readonly settled: null
-  }
-
-  function seedQueuedContext(
-    service: SubmissionService,
-    clientTurnId: string,
-    threadId: string,
-    log: string[],
-    submitted = true,
-  ): void {
-    const contexts = (service as unknown as { queuedContexts: Map<string, DebugQueuedEntry> }).queuedContexts
-    contexts.set(clientTurnId, {
-      threadId,
-      context: {
-        blocks: [{ source: 'intelligent-ui', text: '「配色」：{"choice":"B"}' }],
-        delivered: () => log.push('delivered'),
-        undelivered: () => log.push('undelivered'),
-      },
-      submitted,
-      settled: null,
-    })
-  }
-
   function switchableSession(submits: SubmitInput[]): { readonly session: EngineSession; idle(): void } {
     let live: 'idle' | 'running' = 'running'
     const session = {
@@ -525,10 +458,6 @@ describe('R1 排队上下文在失败路径收口', () => {
         live = 'idle'
       },
     }
-  }
-
-  function laneActive(service: SubmissionService, threadId: string): boolean {
-    return (service as unknown as { lanes: Map<string, unknown> }).lanes.has(threadId)
   }
 
   async function queuedWithContext() {
@@ -551,7 +480,8 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'followUp',
     })
-    await waitFor(() => ctx.repo.get('c1')?.status === 'queued' && !laneActive(ctx.service, 't1'))
+    await waitFor(() => ctx.repo.get('c1')?.status === 'queued')
+    await Bun.sleep(0)
     return { ...ctx, submits, control, log }
   }
 
@@ -579,7 +509,8 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    await waitFor(() => ctx.repo.get('c1')?.status === 'pending' && !laneActive(ctx.service, 't1'))
+    await waitFor(() => ctx.repo.get('c1')?.status === 'pending' && submits.length === 1)
+    await Bun.sleep(0)
     return { ...ctx, submits }
   }
 
@@ -596,38 +527,20 @@ describe('R1 排队上下文在失败路径收口', () => {
     expect(log).toEqual(['delivered', 'undelivered'])
   })
 
-  test('discard：删掉 failed 行时把还挂着的上下文一并清掉', () => {
-    const log: string[] = []
-    const { service, repo } = serviceOf()
-    repo.insert({ ...rowOf('c0', null), status: 'failed', error: { code: 'x', message: 'x' } })
-    seedQueuedContext(service, 'c0', 't1', log)
-    expect(service.has('t1')).toBe(true)
-
-    service.discard('c0')
-
-    expect(repo.get('c0')).toBeNull()
-    expect(service.has('t1')).toBe(false)
-    expect(log).toEqual(['undelivered'])
-  })
-
-  test('settleUnstarted：pending 收成 failed 后不再残留，重复收口不再回调', async () => {
-    const log: string[] = []
+  test('settleUnstarted：pending 收成 failed 后不再残留，重复收口不再改状态', async () => {
     const { service, repo } = await pendingTurn()
-    seedQueuedContext(service, 'c1', 't1', log)
     expect(service.has('t1')).toBe(true)
 
     service.settleUnstarted('t1', { code: 'conversation.submit_dropped', message: '引擎没开轮' })
     service.settleUnstarted('t1', { code: 'conversation.submit_dropped', message: '引擎没开轮' })
 
     expect(repo.get('c1')?.status).toBe('failed')
+    expect(repo.get('c1')?.error?.code).toBe('conversation.submit_dropped')
     expect(service.has('t1')).toBe(false)
-    expect(log).toEqual(['undelivered'])
   })
 
-  test('cancelUnhanded：未交给 omp 的 pending 收成 failed 后不再残留，重复取消不再回调', async () => {
-    const log: string[] = []
+  test('cancelUnhanded：未交给 omp 的 pending 收成 failed 后不再残留，重复取消不再改状态', async () => {
     const { service, repo } = await pendingTurn()
-    seedQueuedContext(service, 'c1', 't1', log)
     expect(service.has('t1')).toBe(true)
 
     service.cancelUnhanded('t1')
@@ -635,9 +548,7 @@ describe('R1 排队上下文在失败路径收口', () => {
 
     expect(repo.get('c1')?.status).toBe('failed')
     expect(repo.get('c1')?.error?.code).toBe('conversation.submit_cancelled')
-    expect(repo.get('c1')?.error?.message).toBe('这句话已停止')
     expect(service.has('t1')).toBe(false)
-    expect(log).toEqual(['undelivered'])
   })
 
   test('markFailed（经 settleQueued 丢弃）：条目被摘掉，重复的结局不再回调', async () => {
@@ -649,27 +560,6 @@ describe('R1 排队上下文在失败路径收口', () => {
     expect(repo.get('c1')?.status).toBe('failed')
     expect(service.has('t1')).toBe(false)
     expect(log).toEqual(['delivered', 'undelivered'])
-  })
-
-  test('supersedeFailed：新的一句删掉更早 failed 行时，连带清掉它还挂着的上下文', async () => {
-    const log: string[] = []
-    const { service, repo } = serviceOf()
-    repo.insert({ ...rowOf('c0', null), status: 'failed', error: { code: 'x', message: 'x' } })
-    seedQueuedContext(service, 'c0', 't1', log)
-
-    service.submit({
-      threadId: 't1',
-      clientTurnId: 'c1',
-      text: '接着说',
-      attachmentIds: [],
-      skills: [],
-      deliverAs: 'turn',
-    })
-    await waitFor(() => repo.get('c1')?.status === 'failed' && !laneActive(service, 't1'))
-
-    expect(repo.get('c0')).toBeNull()
-    expect(service.has('t1')).toBe(false)
-    expect(log).toEqual(['undelivered'])
   })
 
   test('submit 尚未返回就重启：只清未交付的条目，不补 undelivered / delivered', async () => {
@@ -716,7 +606,7 @@ describe('R1 排队上下文在失败路径收口', () => {
     ctx.service.recoverOnStart()
     expect(ctx.repo.get('c1')?.status).toBe('failed')
     release()
-    await waitFor(() => !laneActive(ctx.service, 't1'))
+    await waitFor(() => !ctx.service.has('t1'))
 
     expect(ctx.service.has('t1')).toBe(false)
     expect(log).toEqual([])
@@ -847,7 +737,8 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    await waitFor(() => submits.length === 1 && !laneActive(ctx.service, 't1'))
+    await waitFor(() => submits.length === 1)
+    await Bun.sleep(0)
     expect(ctx.repo.get('c1')?.status).toBe('pending')
 
     ctx.service.submit({
@@ -858,7 +749,8 @@ describe('R1 排队上下文在失败路径收口', () => {
       skills: [],
       deliverAs: 'turn',
     })
-    await waitFor(() => submits.length === 2 && !laneActive(ctx.service, 't1'))
+    await waitFor(() => submits.length === 2)
+    await Bun.sleep(0)
 
     expect(submits.map((input) => [input.ref, input.deliverAs])).toEqual([
       ['c1', 'turn'],

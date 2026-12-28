@@ -28,6 +28,7 @@ describe('ArpEngine', () => {
       })
       expect(session.state()).toBe('idle')
       expect((await session.page('main', null)).items).toEqual([])
+      expect(session.queue().items).toEqual([])
 
       const events: string[] = []
       session.subscribe((event) => events.push(event.type))

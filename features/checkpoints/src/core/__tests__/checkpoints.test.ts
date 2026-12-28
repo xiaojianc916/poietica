@@ -244,5 +244,6 @@ describe('影子检查点', () => {
     expect(listed.length).toBeLessThanOrEqual(6)
     expect(listed.length).toBeGreaterThan(0)
     expect(listed[0]?.createdAt).toBe(new Date(12_000).toISOString())
+    for (const entry of listed) expect(Date.parse(entry.createdAt)).toBeGreaterThanOrEqual(12_000 - 10_000)
   })
 })

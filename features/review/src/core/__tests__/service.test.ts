@@ -67,17 +67,36 @@ describe('review 服务（真实临时仓库）', () => {
     await origin.dispose()
   })
 
-  maybe('push 把本地提交推到上游（没有上游时补上 origin 同名分支）', async () => {
+  maybe('push 没有上游时补上 origin 同名分支', async () => {
     const origin = await tempDir('review-origin-push-')
     git(origin.path, ['init', '-q', '--bare', '--initial-branch=main'])
     const { root, cwd, service } = await repo()
     git(cwd, ['remote', 'add', 'origin', origin.path])
-    git(cwd, ['push', '-q', '-u', 'origin', 'main'])
     fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\nfour\n')
     git(cwd, ['add', 'a.txt'])
     git(cwd, ['commit', '-q', '-m', 'second'])
 
     const pushed = await service.push(cwd)
+    expect(pushed.upstream).toBe('origin/main')
+    expect(pushed.ahead).toBe(0)
+    expect(git(origin.path, ['rev-parse', 'refs/heads/main']).trim()).toBe(git(cwd, ['rev-parse', 'HEAD']).trim())
+
+    await root.dispose()
+    await origin.dispose()
+  })
+
+  maybe('push 有上游时直接推送本地提交', async () => {
+    const origin = await tempDir('review-origin-push-')
+    git(origin.path, ['init', '-q', '--bare', '--initial-branch=main'])
+    const { root, cwd, service } = await repo()
+    git(cwd, ['remote', 'add', 'origin', origin.path])
+    git(cwd, ['push', '-q', '-u', 'origin', 'main'])
+    fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\ntwo\nthree\nfour\nfive\n')
+    git(cwd, ['add', 'a.txt'])
+    git(cwd, ['commit', '-q', '-m', 'third'])
+
+    const pushed = await service.push(cwd)
+    expect(pushed.upstream).toBe('origin/main')
     expect(pushed.ahead).toBe(0)
     expect(git(origin.path, ['rev-parse', 'refs/heads/main']).trim()).toBe(git(cwd, ['rev-parse', 'HEAD']).trim())
 

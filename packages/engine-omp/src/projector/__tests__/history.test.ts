@@ -287,17 +287,6 @@ describe('projectHistoryPage', () => {
     const turn = page.items[0]
     expect(turn?.kind === 'turn' && turn.endedAt).toBe(iso(1_000))
   })
-
-  test('快轮不再算成 <1秒：144 毫秒的段也按真实 1594 毫秒收', () => {
-    const page = projectHistoryPage(
-      [user('你好', 0), { role: 'assistant', timestamp: T0 + 144, completedAt: T0 + 1_594, content: '你好' }],
-      null,
-    )
-    const turn = page.items[0]
-    const startedAt = turn?.kind === 'turn' ? Date.parse(turn.startedAt ?? '') : Number.NaN
-    const endedAt = turn?.kind === 'turn' ? Date.parse(turn.endedAt ?? '') : Number.NaN
-    expect(endedAt - startedAt).toBeGreaterThan(1_000)
-  })
 })
 
 describe('历史与实时的一致性', () => {

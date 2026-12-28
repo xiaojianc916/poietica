@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { createRuntimeKernel } from '@poietica/runtime-kernel'
-import { ArpSession } from '@poietica/runtime-manager'
 import { ARP_VERSION, arpMethods } from '@poietica/runtime-protocol'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
@@ -65,44 +64,6 @@ describe('omp ARP over runtime-kernel', () => {
     }
   })
 
-  test('ArpSession 客户端走完整会话方法', async () => {
-    const engine = createFakeEngine()
-    engine.freezeTools()
-    const [workerSide, coreSide] = transportPair()
-    const arp = createArpHandlers({ engine, callCore: async () => ({}), emit: () => undefined })
-    const kernel = createRuntimeKernel({
-      transport: workerSide,
-      logger: createTestLogger(),
-      info: { runtimeVersion: 'test', engineVersion: 'fake' },
-      handlers: arp.handlers,
-    })
-    const core = new RpcPeer({ name: 'arp-session-core', transport: coreSide, logger: createTestLogger() })
-    const dir = await tempDir('omp-arp-session-')
-    try {
-      const session = await ArpSession.open({
-        spec: {
-          key: 'k',
-          cwd: dir.path,
-          sessionFile: null,
-          posture: 'auto-edit',
-          model: null,
-          thinking: null,
-        },
-        request: (method, params) => core.request(method, params),
-        onError: () => undefined,
-      })
-      expect(session.state()).toBe('idle')
-      expect((await session.page('main', null)).items).toEqual([])
-      expect(session.queue().items).toEqual([])
-      await session.dispose()
-    } finally {
-      core.dispose()
-      kernel.peer.dispose()
-      await arp.dispose()
-      await dir.dispose()
-    }
-  })
-
   test('hello 后直接调 session.*，事件通道保持空闲', async () => {
     const engine = createFakeEngine()
     engine.freezeTools()
@@ -114,7 +75,15 @@ describe('omp ARP over runtime-kernel', () => {
       info: { runtimeVersion: 'test', engineVersion: 'fake' },
       handlers: arp.handlers,
     })
-    const core = new RpcPeer({ name: 'arp-test-core', transport: coreSide, logger: createTestLogger() })
+    const notifications: string[] = []
+    const core = new RpcPeer({
+      name: 'arp-test-core',
+      transport: coreSide,
+      logger: createTestLogger(),
+      onNotification: (method) => {
+        notifications.push(method)
+      },
+    })
     const dir = await tempDir('omp-arp-kernel-')
     try {
       const hello = (await core.request(arpMethods.hello, { protocolVersion: ARP_VERSION, coreVersion: '0.5.20' })) as {
@@ -134,6 +103,7 @@ describe('omp ARP over runtime-kernel', () => {
       }
       expect(page.items).toEqual([])
       await core.request(arpMethods.sessionClose, { key: 'k' })
+      expect(notifications).toEqual([])
     } finally {
       core.dispose()
       kernel.peer.dispose()
