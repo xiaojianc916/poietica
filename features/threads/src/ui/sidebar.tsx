@@ -976,7 +976,7 @@ function ViewOptionsButton(props: {
             backgroundColor: open() ? token('sidebar-accent') : 'transparent',
           }}
         >
-          <Icon name="Menu" color={open() ? token('foreground') : token('muted-foreground')} />
+          <Icon name="Filter" color={open() ? token('foreground') : token('muted-foreground')} />
         </Pressable>
       }
     >
