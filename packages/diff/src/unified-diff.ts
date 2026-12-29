@@ -1,4 +1,4 @@
-import { diffLines, diffWordsWithSpace, formatPatch, parsePatch, structuredPatch } from 'diff'
+import { createPatch, diffWordsWithSpace, parsePatch, type StructuredPatch, structuredPatch } from 'diff'
 
 export interface PieceColor {
   readonly light: string
@@ -57,8 +57,7 @@ const HEADER = 'diff --git '
 const NO_ROWS: readonly DiffRow[] = []
 const NO_PIECES: readonly DiffPiece[] = []
 
-type Patch = ReturnType<typeof parsePatch>[number]
-type Hunk = Patch['hunks'][number]
+type Hunk = StructuredPatch['hunks'][number]
 
 interface Line {
   readonly kind: Exclude<DiffRowKind, 'gap'>
@@ -75,24 +74,6 @@ interface Count {
 
 const COMPUTE_CACHE_ENTRIES = 24
 const COMPUTE_CACHE_CHARS = 8_000_000
-
-interface ComputedLine {
-  readonly kind: 'added' | 'removed' | 'context'
-  readonly text: string
-}
-
-interface ComputedHunk {
-  readonly oldStart: number
-  readonly newStart: number
-  readonly lines: readonly ComputedLine[]
-}
-
-interface DiffComponent {
-  readonly value: string
-  readonly added?: boolean
-  readonly removed?: boolean
-  lines?: readonly string[]
-}
 
 interface CachedFile {
   readonly path: string
@@ -119,142 +100,15 @@ function cacheKeyOf(path: string, oldText: string, newText: string): string {
   return `${hashOf(path).toString(36)}:${hashOf(oldText).toString(36)}:${hashOf(newText).toString(36)}:${oldText.length}:${newText.length}`
 }
 
-function splitDiffLines(text: string): readonly string[] {
-  const hasTrailingNewline = text.endsWith('\n')
-  const lines = text.split('\n').map((line) => `${line}\n`)
-  if (hasTrailingNewline) {
-    lines.pop()
-    return lines
-  }
-  const last = lines.pop() ?? ''
-  lines.push(last.slice(0, -1))
-  return lines
-}
-
-interface HunkBuilder {
-  oldRangeStart: number
-  newRangeStart: number
-  held: ComputedLine[]
-  oldLine: number
-  newLine: number
-}
-
-function changesOf(oldText: string, newText: string): readonly DiffComponent[] {
-  const components: DiffComponent[] = diffLines(oldText, newText).map((change) => ({
-    value: change.value,
-    ...(change.added === true ? { added: true } : {}),
-    ...(change.removed === true ? { removed: true } : {}),
-  }))
-  components.push({ value: '', lines: [] })
-  return components
-}
-
-function appendChange(
-  builder: HunkBuilder,
-  components: readonly DiffComponent[],
-  index: number,
-  current: DiffComponent,
-  lines: readonly string[],
-): void {
-  if (builder.oldRangeStart === 0) {
-    const previous = components[index - 1]
-    builder.oldRangeStart = builder.oldLine
-    builder.newRangeStart = builder.newLine
-    if (previous !== undefined) {
-      const kept = (previous.lines ?? []).slice(-KEPT)
-      for (const text of kept) builder.held.push({ kind: 'context', text })
-      builder.oldRangeStart -= kept.length
-      builder.newRangeStart -= kept.length
-    }
-  }
-  const kind = current.added === true ? 'added' : 'removed'
-  for (const text of lines) builder.held.push({ kind, text })
-  if (current.added === true) builder.newLine += lines.length
-  else builder.oldLine += lines.length
-}
-
-function appendContext(
-  builder: HunkBuilder,
-  hunks: ComputedHunk[],
-  lines: readonly string[],
-  index: number,
-  total: number,
-): void {
-  if (builder.oldRangeStart !== 0) {
-    if (lines.length <= KEPT * 2 && index < total - 2) {
-      for (const text of lines) builder.held.push({ kind: 'context', text })
-    } else {
-      const contextSize = Math.min(lines.length, KEPT)
-      for (const text of lines.slice(0, contextSize)) builder.held.push({ kind: 'context', text })
-      hunks.push({ oldStart: builder.oldRangeStart, newStart: builder.newRangeStart, lines: builder.held })
-      builder.oldRangeStart = 0
-      builder.newRangeStart = 0
-      builder.held = []
-    }
-  }
-  builder.oldLine += lines.length
-  builder.newLine += lines.length
-}
-
-function buildHunks(oldText: string, newText: string): readonly ComputedHunk[] {
-  const components = changesOf(oldText, newText)
-  const hunks: ComputedHunk[] = []
-  const builder: HunkBuilder = { oldRangeStart: 0, newRangeStart: 0, held: [], oldLine: 1, newLine: 1 }
-  for (let index = 0; index < components.length; index += 1) {
-    const current = components[index]
-    if (current === undefined) continue
-    const lines = current.lines ?? splitDiffLines(current.value)
-    current.lines = lines
-    if (current.added === true || current.removed === true) {
-      appendChange(builder, components, index, current, lines)
-    } else {
-      appendContext(builder, hunks, lines, index, components.length)
-    }
-  }
-  return hunks
-}
-
-function stripNewline(text: string): string {
-  return text.endsWith('\n') ? text.slice(0, -1) : text
-}
-
-function rowsOfHunks(hunks: readonly ComputedHunk[]): {
-  readonly rows: readonly DiffRow[]
-  readonly added: number
-  readonly removed: number
-} {
-  const rows: DiffRow[] = []
-  let added = 0
-  let removed = 0
-  let next = 1
-  for (const hunk of hunks) {
-    if (hunk.newStart > next) rows.push(gapOf(rows.length, hunk.newStart - next, []))
-    let oldNumber = hunk.oldStart
-    let newNumber = hunk.newStart
-    for (const line of hunk.lines) {
-      const text = stripNewline(line.text)
-      if (line.kind === 'added') {
-        rows.push(rowOf({ kind: 'added', number: newNumber, text }, rows.length))
-        newNumber += 1
-        added += 1
-      } else if (line.kind === 'removed') {
-        rows.push(rowOf({ kind: 'removed', number: oldNumber, text }, rows.length))
-        oldNumber += 1
-        removed += 1
-      } else {
-        rows.push(rowOf({ kind: 'context', number: newNumber, text }, rows.length))
-        newNumber += 1
-        oldNumber += 1
-      }
-    }
-    next = newNumber
-  }
-  return { rows, added, removed }
-}
-
 function computeFileUncached(path: string, oldText: string, newText: string): DiffFile {
-  const { rows, added, removed } = rowsOfHunks(buildHunks(oldText, newText))
-  return { binary: false, path, rows, stat: { added, removed } }
+  const count: Count = { added: 0, removed: 0 }
+  const { hunks } = structuredPatch(path, path, oldText, newText, undefined, undefined, { context: KEPT })
+  return {
+    binary: false,
+    path,
+    rows: fold(flatten(hunks, count)),
+    stat: { added: count.added, removed: count.removed },
+  }
 }
 
 export function computeFile(path: string, oldText: string, newText: string): DiffFile {
@@ -314,7 +168,7 @@ export function patchOf(path: string, oldText: string, newText: string): string 
   if (cached !== undefined && cached.path === path && cached.oldText === oldText && cached.newText === newText) {
     return cached.text
   }
-  const text = formatPatch(structuredPatch(path, path, oldText, newText, '', '', { context: KEPT }))
+  const text = createPatch(path, oldText, newText, undefined, undefined, { context: KEPT })
   if (patchCache.size >= PATCH_CACHE_ENTRIES) {
     const oldest = patchCache.keys().next().value
     if (oldest !== undefined) patchCache.delete(oldest)
@@ -347,9 +201,9 @@ export function parseUnifiedPatch(patch: string, emphasis: boolean): readonly Di
 
   for (const section of sectionsOf(patch)) {
     const [parsed] = parsePatch(section)
-    const binary = section.includes('\nBinary files ')
+    const path = sidePath(parsed?.newFileName) ?? sidePath(parsed?.oldFileName) ?? ''
 
-    files.push(fileOf(pathOf(parsed, section), parsed?.hunks ?? [], binary, emphasis))
+    files.push(fileOf(path, parsed?.hunks ?? [], parsed?.isBinary === true, emphasis))
   }
 
   return files
@@ -551,13 +405,13 @@ function pair(rows: DiffRow[], before: number, after: number): void {
   for (const part of diffWordsWithSpace(removed.text, added.text)) {
     const text = part.value
     if (text === '') continue
-    if (part.added !== true) {
-      left.push({ at: leftAt, color: null, emphasis: part.removed === true, text })
+    if (!part.added) {
+      left.push({ at: leftAt, color: null, emphasis: part.removed, text })
       leftAt += text.length
     }
 
-    if (part.removed !== true) {
-      right.push({ at: rightAt, color: null, emphasis: part.added === true, text })
+    if (!part.removed) {
+      right.push({ at: rightAt, color: null, emphasis: part.added, text })
       rightAt += text.length
     }
   }
@@ -594,10 +448,6 @@ function gapOf(at: number, lines: number, hidden: readonly Line[]): DiffRow {
   }
 }
 
-function pathOf(parsed: Patch | undefined, section: string): string {
-  return sidePath(parsed?.newFileName) ?? sidePath(parsed?.oldFileName) ?? headerPath(section)
-}
-
 function sidePath(value: string | undefined): string | null {
   if (value === undefined) {
     return null
@@ -610,11 +460,4 @@ function sidePath(value: string | undefined): string | null {
   }
 
   return held.startsWith('a/') || held.startsWith('b/') ? held.slice(2) : held
-}
-
-function headerPath(section: string): string {
-  const [header = ''] = section.split('\n')
-  const cut = header.lastIndexOf(' b/')
-
-  return cut < 0 ? header.slice(HEADER.length) : header.slice(cut + 3)
 }
