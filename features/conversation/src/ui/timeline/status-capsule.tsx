@@ -106,9 +106,19 @@ function hoverBackground(): string {
   return `color-mix(in srgb, ${token('input-surface')} ${String(CAPSULE_HOVER_SHARE)}%, transparent)`
 }
 
+const LABEL_FADE = 16
+
+// maskImage 的色标位置只认百分比或从线起点算的长度，不认 calc()：
+// 按实测宽度把末尾 LABEL_FADE 点换算成百分比。
+function labelFadeMask(width: number): string {
+  const percent = Math.round(Math.max(0, ((width - LABEL_FADE) / width) * 1e4)) / 1e2
+  return `linear-gradient(to right, black ${String(percent)}%, transparent)`
+}
+
 function labelTextStyle(
   overflow: boolean,
   hidden: boolean,
+  width: number,
 ): {
   width: number | 'max-content' | '100%'
   fontSize: number
@@ -125,7 +135,7 @@ function labelTextStyle(
     numberOfLines: 1,
     textOverflow: 'clip',
     color: token('cp-timeline-body-ink'),
-    ...(overflow && !hidden ? { maskImage: 'linear-gradient(to right, black calc(100% - 1rem), transparent)' } : {}),
+    ...(overflow && !hidden ? { maskImage: labelFadeMask(width) } : {}),
   }
 }
 
@@ -392,7 +402,7 @@ export function StatusCapsule(props: StatusCapsuleProps) {
         <View style={{ minWidth: 0, overflow: 'hidden' }}>{props.summary?.()}</View>
       ) : (
         <View onLayout={(event) => labelWidth.set(event.bounds.size.width)} style={labelWrapperStyle(hiddenLabel())}>
-          <Text style={labelTextStyle(labelOverflow(), hiddenLabel())}>{props.label?.() ?? ''}</Text>
+          <Text style={labelTextStyle(labelOverflow(), hiddenLabel(), labelWidth())}>{props.label?.() ?? ''}</Text>
         </View>
       )}
       {hasSecondary() ? (
