@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { AgentEvent, TranscriptFrame } from '@poietica/agent-model'
 import { type CoreModule, defineCoreModule } from '@poietica/core-kernel'
 import { type Logger, noopLogger } from '@poietica/foundation'
@@ -32,24 +31,11 @@ interface EventStats {
   readonly bytes: number
 }
 
-interface HeavyRow {
-  readonly seq: number
-  readonly type: string
-  readonly bytes: number
-  readonly payload: string
-}
-
 interface AppendCursor {
   seq: number
   segment: SegmentRow | undefined
   count: number
   bytes: number
-}
-
-interface CompactionTally {
-  trimmed: number
-  spilled: number
-  freed: number
 }
 
 interface StoredFrameRef extends JournalBlobRef {
@@ -64,9 +50,6 @@ const DEFAULT_MAX_EVENTS = 1_000
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 const DEFAULT_BLOB_THRESHOLD = 64 * 1024
 const PREVIEW_CHARS = 160
-const TRIM_FLOOR_BYTES = 2_048
-const COMPACT_CHUNK = 400
-const COMPACTION_VERSION = 2
 const BLOB_REF_IN_PAYLOAD = /"\$journalBlob":"([0-9a-f]{64})"/g
 
 type FrameEvent = Extract<AgentEvent, { type: 'item.started' | 'item.completed' | 'item.failed' }>
@@ -91,14 +74,6 @@ const callRecordOf = (frame: ToolFrame): ToolFrame => {
   return { ...kept, state: 'running' }
 }
 
-const identityFrameOf = (frame: ToolFrame): ToolFrame => ({
-  kind: 'tool',
-  frameId: frame.frameId,
-  toolCallId: frame.toolCallId,
-  name: frame.name,
-  state: 'running',
-})
-
 const isRunningToolSnapshot = (event: AgentEvent): boolean => {
   const frame = toolFrameOf(event)
   return frame !== undefined && frame.state === 'running'
@@ -109,15 +84,6 @@ const isInputPreview = (event: AgentEvent): boolean => {
   return frame !== undefined && frame.state === 'running' && frame.inputPending === true
 }
 
-const parseFrameEvent = (payload: string): FrameEvent | undefined => {
-  try {
-    const parsed = JSON.parse(payload) as AgentEvent
-    return isFrameEvent(parsed) ? parsed : undefined
-  } catch {
-    return undefined
-  }
-}
-
 export interface CreateJournalOptions {
   readonly maxEvents?: number
   readonly maxBytes?: number
@@ -126,14 +92,7 @@ export interface CreateJournalOptions {
   readonly logger?: Logger
 }
 
-export interface JournalCompaction {
-  readonly trimmed: number
-  readonly spilled: number
-  readonly freed: number
-}
-
 export interface JournalRepository extends JournalService {
-  compact(): Promise<JournalCompaction>
   sweepBlobs(): { readonly deleted: number; readonly bytes: number }
 }
 
@@ -203,48 +162,10 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
      WHERE thread_id = ? AND agent_id = ? AND type = 'item.started' AND item_id = ? LIMIT 1`,
   )
 
-  const compactionVersion = db.prepare<{ value: string }>(
-    "SELECT value FROM journal_meta WHERE key = 'compaction_version'",
-  )
-  const markCompaction = db.prepare(
-    `INSERT INTO journal_meta (key, value) VALUES ('compaction_version', ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-  )
-  const backfillItemIds = db.prepare(
-    `UPDATE journal_events SET item_id = json_extract(payload, '$.itemId')
-     WHERE item_id IS NULL AND type IN ('item.started', 'item.completed', 'item.failed')`,
-  )
-  const carrierRows = db.prepare<{ seq: number; item_id: string; rank: number }>(
-    `SELECT seq, item_id,
-       CASE
-         WHEN json_type(payload, '$.frame.inputPending') = 'true' THEN 0
-         WHEN json_type(payload, '$.frame.input') IS NULL THEN 1
-         ELSE 2
-       END AS rank
-     FROM journal_events
-     WHERE thread_id = ? AND agent_id = ? AND type = 'item.started' AND item_id IS NOT NULL
-       AND json_valid(payload)
-       AND json_extract(payload, '$.frame.kind') = 'tool'
-       AND json_extract(payload, '$.frame.state') = 'running'
-     ORDER BY seq ASC`,
-  )
-  const compactRows = db.prepare<HeavyRow>(
-    `SELECT seq, type, LENGTH(CAST(payload AS BLOB)) AS bytes, payload FROM journal_events
-     WHERE thread_id = ? AND agent_id = ? AND seq >= ? AND seq < ?
-       AND (type = 'item.started' OR LENGTH(CAST(payload AS BLOB)) > ?)`,
-  )
-  const updatePayload = db.prepare(
-    'UPDATE journal_events SET payload = ? WHERE thread_id = ? AND agent_id = ? AND seq = ?',
-  )
-  const rewriteSegment = db.prepare(
-    `UPDATE journal_segments SET bytes = ?, event_count = ?, start_seq = ?, end_seq = ?, checksum = ?, state = ?
-     WHERE thread_id = ? AND agent_id = ? AND segment_id = ?`,
-  )
-
   const latestSeq = (threadId: string, agentId: string): number => latest.get(threadId, agentId)?.seq ?? 0
 
   const checksumOf = (threadId: string, agentId: string, segmentId: number): string => {
-    const hash = createHash('sha256')
+    const hash = new Bun.CryptoHasher('sha256')
     for (const row of segmentPayloads.all(threadId, agentId, segmentId)) {
       hash.update(`${row.seq}\0${row.payload}\n`)
     }
@@ -485,136 +406,6 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     }
   }
 
-  const recomputeSegments = (threadId: string, agentId: string): void => {
-    for (const segment of segments.all(threadId, agentId)) {
-      const stats = segmentStats.get(threadId, agentId, segment.segment_id) ?? {
-        count: 0,
-        start: null,
-        end: null,
-        bytes: 0,
-      }
-      const checksum = segment.checksum === null ? null : checksumOf(threadId, agentId, segment.segment_id)
-      rewriteSegment.run(
-        stats.bytes,
-        stats.count,
-        stats.start ?? segment.start_seq,
-        stats.end ?? segment.start_seq,
-        checksum,
-        checksum === null ? 'open' : 'sealed',
-        threadId,
-        agentId,
-        segment.segment_id,
-      )
-    }
-  }
-
-  const carrierOf = (threadId: string, agentId: string): Map<string, number> => {
-    const carriers = new Map<string, { seq: number; rank: number }>()
-    for (const row of carrierRows.all(threadId, agentId)) {
-      const held = carriers.get(row.item_id)
-      if (held === undefined || row.rank >= held.rank) carriers.set(row.item_id, { seq: row.seq, rank: row.rank })
-    }
-    return new Map([...carriers].map(([itemId, carried]) => [itemId, carried.seq]))
-  }
-
-  const compactedFrame = (
-    row: HeavyRow,
-    event: FrameEvent,
-    source: ToolFrame,
-    carriers: ReadonlyMap<string, number>,
-  ): ToolFrame | undefined => {
-    if (row.type !== 'item.started' || source.state !== 'running') return undefined
-    const carrier = event.itemId === undefined ? undefined : carriers.get(event.itemId)
-    return carrier === undefined || carrier === row.seq ? callRecordOf(source) : identityFrameOf(source)
-  }
-
-  const trimOrSpill = (
-    row: HeavyRow,
-    event: FrameEvent,
-    carriers: ReadonlyMap<string, number>,
-  ): { readonly payload: string; readonly kind: 'trim' | 'spill' } | undefined => {
-    const source = toolFrameOf(event)
-    if (source === undefined) return undefined
-    const compacted = compactedFrame(row, event, source, carriers)
-    if (compacted !== undefined) {
-      const payload = JSON.stringify({ ...event, frame: compacted })
-      return payload === row.payload ? undefined : { payload, kind: 'trim' }
-    }
-    const encoded = serializeFrameEvent(event, source)
-    return encoded.spilled ? { payload: encoded.payload, kind: 'spill' } : undefined
-  }
-
-  const compactRow = (
-    row: HeavyRow,
-    carriers: ReadonlyMap<string, number>,
-  ): { readonly payload: string; readonly kind: 'trim' | 'spill' } | undefined => {
-    if (row.type !== 'item.started' && row.type !== 'item.completed' && row.type !== 'item.failed') return undefined
-    const event = parseFrameEvent(row.payload)
-    return event === undefined ? undefined : trimOrSpill(row, event, carriers)
-  }
-
-  const compactChunk = (
-    threadId: string,
-    agentId: string,
-    from: number,
-    carriers: ReadonlyMap<string, number>,
-    tally: CompactionTally,
-  ): number => {
-    let changed = 0
-    for (const row of compactRows.all(threadId, agentId, from, from + COMPACT_CHUNK, TRIM_FLOOR_BYTES)) {
-      const rewritten = compactRow(row, carriers)
-      if (rewritten === undefined) continue
-      updatePayload.run(rewritten.payload, threadId, agentId, row.seq)
-      changed += 1
-      if (rewritten.kind === 'trim') tally.trimmed += 1
-      else tally.spilled += 1
-      const saved = row.bytes - Buffer.byteLength(rewritten.payload)
-      if (saved > 0) tally.freed += saved
-    }
-    return changed
-  }
-
-  const compactPair = (threadId: string, agentId: string, tally: CompactionTally): number =>
-    db.transaction(() => {
-      const max = latestSeq(threadId, agentId)
-      if (max === 0) return 0
-      const carriers = carrierOf(threadId, agentId)
-      let changed = 0
-      for (let from = 1; from <= max; from += COMPACT_CHUNK) {
-        changed += compactChunk(threadId, agentId, from, carriers, tally)
-      }
-      if (changed > 0) recomputeSegments(threadId, agentId)
-      return changed
-    })
-
-  const compactionApplied = (): boolean => Number(compactionVersion.get()?.value ?? 0) >= COMPACTION_VERSION
-
-  const pauseLoop = (): Promise<void> =>
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, 0)
-    })
-
-  const compactThreads = async (tally: CompactionTally): Promise<void> => {
-    const pairs = db
-      .prepare<{ thread_id: string; agent_id: string }>('SELECT DISTINCT thread_id, agent_id FROM journal_events')
-      .all()
-    for (let index = 0; index < pairs.length; index += 1) {
-      const pair = pairs[index]
-      if (pair === undefined) continue
-      compactPair(pair.thread_id, pair.agent_id, tally)
-      if (index < pairs.length - 1) await pauseLoop()
-    }
-  }
-
-  const compact = async (): Promise<JournalCompaction> => {
-    const tally: CompactionTally = { trimmed: 0, spilled: 0, freed: 0 }
-    if (compactionApplied()) return tally
-    backfillItemIds.run()
-    await compactThreads(tally)
-    markCompaction.run(String(COMPACTION_VERSION))
-    return tally
-  }
-
   const referencedHashes = (): Set<string> => {
     const referenced = new Set<string>()
     const rows = db
@@ -693,7 +484,6 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
 
     latestSeq,
     integrity,
-    compact,
     sweepBlobs,
 
     clear(threadId) {
@@ -719,14 +509,13 @@ export const journalMigrations = [
   at         TEXT NOT NULL,
   payload    TEXT NOT NULL,
   omp_ref    TEXT,
+  segment_id INTEGER,
+  item_id    TEXT,
   PRIMARY KEY (thread_id, agent_id, seq)
 );
-CREATE INDEX journal_events_thread ON journal_events (thread_id, agent_id, seq);`,
-  },
-  {
-    version: 2,
-    name: 'segments',
-    sql: `ALTER TABLE journal_events ADD COLUMN segment_id INTEGER;
+CREATE INDEX journal_events_thread ON journal_events (thread_id, agent_id, seq);
+CREATE INDEX journal_events_segment ON journal_events (thread_id, agent_id, segment_id, seq);
+CREATE INDEX journal_events_item ON journal_events (thread_id, agent_id, type, item_id);
 CREATE TABLE journal_segments (
   thread_id  TEXT NOT NULL,
   agent_id   TEXT NOT NULL,
@@ -740,17 +529,6 @@ CREATE TABLE journal_segments (
   created_at INTEGER NOT NULL,
   sealed_at  INTEGER,
   PRIMARY KEY (thread_id, agent_id, segment_id)
-);
-CREATE INDEX journal_events_segment ON journal_events (thread_id, agent_id, segment_id, seq);`,
-  },
-  {
-    version: 3,
-    name: 'item-snapshots',
-    sql: `ALTER TABLE journal_events ADD COLUMN item_id TEXT;
-CREATE INDEX journal_events_item ON journal_events (thread_id, agent_id, type, item_id);
-CREATE TABLE journal_meta (
-  key   TEXT PRIMARY KEY,
-  value TEXT NOT NULL
 );`,
   },
 ] as const
@@ -764,12 +542,8 @@ const journalCoreModule: CoreModule = defineCoreModule({
       logger: ctx.logger,
     })
     ctx.services.provide(JournalServiceToken, repository)
-    ctx.lifecycle.onReady(async () => {
+    ctx.lifecycle.onReady(() => {
       if (ctx.runtime.dataMode.mode === 'readOnly') return
-      const compaction = await repository.compact()
-      if (compaction.trimmed > 0 || compaction.spilled > 0) {
-        ctx.logger.info('journal compacted', { event: 'journal.compacted', ...compaction, status: 'completed' })
-      }
       const swept = repository.sweepBlobs()
       if (swept.deleted > 0) {
         ctx.logger.info('journal blobs swept', { event: 'journal.blobs.swept', ...swept, status: 'completed' })

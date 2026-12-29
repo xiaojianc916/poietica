@@ -203,38 +203,5 @@ export function journalScenarios(config: BenchConfig): Scenario[] {
         }
       },
     },
-    {
-      suite: 'journal',
-      id: 'compact-heavy-frames',
-      title: '压缩历史重工具帧',
-      workload: '200 条运行快照，每条 32 KiB 输出',
-      unit: '次压缩',
-      iterations: 1,
-      warmup: 0,
-      samples: config.quick ? 2 : 4,
-      create() {
-        const fixture = openFixture()
-        const output = 'o'.repeat(32 * 1024)
-        const insert = fixture.moduleDb.prepare(
-          `INSERT INTO journal_events (thread_id, agent_id, seq, type, durability, at, payload, omp_ref, segment_id, item_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1, ?)`,
-        )
-        for (let index = 0; index < 200; index += 1) {
-          const frameId = `tool.${index}`
-          const event = toolSnapshot(frameId, output)
-          insert.run('th1', 'main', index + 1, 'item.started', 'committed', AT, JSON.stringify(event), frameId)
-        }
-        return {
-          async run() {
-            const compaction = await fixture.service.compact()
-            if (compaction.trimmed <= 0) throw new Error(`压缩没有裁剪任何运行快照：${JSON.stringify(compaction)}`)
-            return 1
-          },
-          dispose() {
-            fixture.dispose()
-          },
-        }
-      },
-    },
   ]
 }

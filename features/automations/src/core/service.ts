@@ -6,7 +6,6 @@ import type { AutomationsRepository } from './repository'
 import { AUTOMATION_CREATE_LIMIT } from './repository'
 import type { Runner } from './runner'
 import { nextOf, PROBLEM_TEXT, previewOf, type ScheduleProblem } from './schedule'
-import { compatCronOf } from './schedule-rule'
 
 export type AutomationPatch = { readonly [K in keyof AutomationDraft]?: AutomationDraft[K] | undefined }
 
@@ -40,18 +39,6 @@ function assertLimits(draft: AutomationDraft, now: number): void {
   }
 }
 
-function mergedSchedule(current: Schedule, next: Schedule | undefined): Schedule {
-  if (next === undefined) return current
-  if (next.rule !== undefined) return next
-  const unchanged = next.cron === current.cron && next.at === current.at && next.timeZone === current.timeZone
-  return { ...next, rule: unchanged ? (current.rule ?? null) : null }
-}
-
-function normalizedSchedule(schedule: Schedule): Schedule {
-  if (schedule.rule == null) return schedule
-  return { ...schedule, cron: compatCronOf(schedule.rule), at: null }
-}
-
 function mergePatch(current: Automation, patch: AutomationPatch): AutomationDraft {
   const workspaceId = patch.workspaceId ?? current.workspaceId
   const threadId =
@@ -59,7 +46,7 @@ function mergePatch(current: Automation, patch: AutomationPatch): AutomationDraf
   return {
     title: patch.title ?? current.title,
     prompt: patch.prompt ?? current.prompt,
-    schedule: normalizedSchedule(mergedSchedule(current.schedule, patch.schedule)),
+    schedule: patch.schedule ?? current.schedule,
     workspaceId,
     posture: patch.posture ?? current.posture,
     model: patch.model === undefined ? current.model : patch.model,
@@ -126,8 +113,7 @@ export function createAutomationsService(d: {
       }
       assertSchedule(draft.schedule, now, false)
       assertLimits(draft, now)
-      const normalized = normalizeThread({ ...draft, schedule: normalizedSchedule(draft.schedule) })
-      const created = repo.create(createId(), normalized, now)
+      const created = repo.create(createId(), normalizeThread(draft), now)
       return recompute(created.id)
     },
     update(id, patch) {

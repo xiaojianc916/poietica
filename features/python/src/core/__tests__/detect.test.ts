@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { type CommandBytes, type DetectionDeps, detectPython, parseLauncherOutput } from '../detect'
 
-const LEGACY = 'C:\\Users\\u\\AppData\\Roaming\\Poietica\\tools\\python'
 const PY = 'C:\\Windows\\py.exe'
 
 interface World {
@@ -41,7 +40,6 @@ function depsOf(input: World, overrides: Partial<DetectionDeps> = {}): Detection
       PATH: '',
       ProgramFiles: 'C:\\Program Files',
     },
-    legacyDir: LEGACY,
     current: null,
     log: () => undefined,
     ...overrides,
@@ -74,19 +72,17 @@ describe('启动器输出解析', () => {
 })
 
 describe('探测本机 Python', () => {
-  test('只用正常安装；uv 管的版本不算系统 Python；WindowsApps 桩与旧内置目录都跳过', async () => {
+  test('只用正常安装；uv 管的版本不算系统 Python；WindowsApps 桩跳过', async () => {
     const input = world()
     addPython(input, PY, '')
     input.launcher = [
       ' -V:3.14 *        C:\\Python314\\python.exe',
       ' -V:3.15.2        C:\\Users\\u\\AppData\\Local\\Programs\\Python\\Python315\\python.exe',
       ' -V:Astral\\CPython3.16.0 C:\\Users\\u\\AppData\\Roaming\\uv\\python\\cpython-3.16.0\\python.exe',
-      ` -V:2.7           ${LEGACY}\\python.exe`,
     ].join('\r\n')
     addPython(input, 'C:\\Python314\\python.exe', '3.14.0')
     addPython(input, 'C:\\Users\\u\\AppData\\Local\\Programs\\Python\\Python315\\python.exe', '3.15.2')
     addPython(input, 'C:\\Users\\u\\AppData\\Roaming\\uv\\python\\cpython-3.16.0\\python.exe', '3.16.0')
-    addPython(input, `${LEGACY}\\python.exe`, '2.7.18')
 
     const stub = 'C:\\Users\\u\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe'
     addPython(input, stub, '3.15.2')
@@ -106,7 +102,6 @@ describe('探测本机 Python', () => {
     expect(candidates.map((candidate) => candidate.version)).toEqual(['3.15.2', '3.14.0'])
     expect(candidates.every((candidate) => !candidate.managed)).toBe(true)
     expect(candidates.some((candidate) => candidate.path === stub)).toBe(false)
-    expect(candidates.some((candidate) => candidate.path.startsWith(LEGACY))).toBe(false)
   })
 
   test('只有 uv 管的 Python 时不算「系统里装了 Python」', async () => {

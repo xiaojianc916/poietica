@@ -4,14 +4,12 @@ import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
 import { policyContract } from '../contract'
 import { type PolicyCheckInput, PolicyServiceToken } from '../core-api'
 import { createPolicyAudit } from './audit'
-import { migrations } from './migrations'
 import { evaluateClassification, evaluatePolicy } from './policy'
 
 export default defineCoreModule({
   id: 'policy',
   contract: policyContract,
   dependsOn: ['settings', 'journal'],
-  migrations,
   settings: ['policy.preset'],
   setup(ctx) {
     ctx.services.get(SettingsServiceToken).register({

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError, type Logger } from '@poietica/foundation'
@@ -100,7 +100,7 @@ export function createShadowStore(o: ShadowStoreOptions): ShadowStore {
   }
 
   const shadowKey = (workspaceRoot: string): string =>
-    createHash('sha1').update(normalizeRoot(workspaceRoot)).digest('hex').slice(0, 20)
+    new Bun.CryptoHasher('sha1').update(normalizeRoot(workspaceRoot)).digest('hex').slice(0, 20)
 
   const shadowDirOf = (workspaceRoot: string): string => path.join(o.dir, shadowKey(workspaceRoot))
 

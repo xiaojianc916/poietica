@@ -77,7 +77,6 @@ export interface FakeEngineOptions {
   readonly autoTitle?: (text: string) => string | null | undefined
   readonly mcpCatalog?: readonly z.infer<typeof McpCatalogEntry>[]
   readonly storedApiKeys?: readonly ApiKeyEntry[]
-  readonly storedSecrets?: readonly { readonly path: string; readonly value: string }[]
 }
 
 export interface FakeToolCall {
@@ -939,7 +938,6 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
   const apiKeys = new Map<string, string>()
   let storedApiKeys: ApiKeyEntry[] = [...(opts.storedApiKeys ?? [])]
   const injectedSecrets = new Map<string, string>()
-  let storedSecrets = [...(opts.storedSecrets ?? [])]
   const setConfigured = (id: string, configured: boolean): void => {
     providers = providers.map((p) => (p.id === id ? { ...p, configured } : p))
   }
@@ -1225,15 +1223,10 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async injectSecret(path, value) {
         if (value === null) injectedSecrets.delete(path)
         else injectedSecrets.set(path, value)
-        if (value === null) storedSecrets = storedSecrets.filter((stored) => stored.path !== path)
         settings = settings.map((s) => (s.path === path ? { ...s, hasValue: value !== null } : s))
         change.fire()
       },
-      async storedSecrets() {
-        return [...storedSecrets]
-      },
       async reset(path) {
-        storedSecrets = storedSecrets.filter((stored) => stored.path !== path)
         settings = settings.map((s) => (s.path === path ? { ...s, value: s.defaultValue } : s))
         change.fire()
       },

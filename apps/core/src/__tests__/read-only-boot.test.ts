@@ -8,7 +8,7 @@ import { dataLayout } from '@poietica/runtime-layout'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { openDatabase } from '@poietica/storage-sqlite'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
-import { coreModules, retiredCoreModules } from '../modules'
+import { coreModules } from '../modules'
 
 async function boot(dataDir: string) {
   const [coreSide, hostSide] = transportPair()
@@ -28,7 +28,6 @@ async function boot(dataDir: string) {
   })
   const kernel = createCoreKernel({
     modules: coreModules,
-    retiredModules: retiredCoreModules,
     engine: createFakeEngine(),
     databaseFile: join(dataDir, 'core.db'),
     layout: dataLayout(dataDir),

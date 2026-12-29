@@ -21,7 +21,6 @@ export {
   defineCoreModule,
   type ModuleKind,
   type ModuleProcess,
-  type RetiredCoreModule,
 } from './module'
 export { createOutbox, type EnqueueInput, type OutboxRecord, type OutboxService } from './outbox'
 export {

@@ -10,16 +10,12 @@ export const migrations: readonly Migration[] = [
   path_key       TEXT NOT NULL UNIQUE,
   name           TEXT NOT NULL,
   created_at     INTEGER NOT NULL,
-  last_opened_at INTEGER NOT NULL
+  last_opened_at INTEGER NOT NULL,
+  mode           TEXT NOT NULL DEFAULT 'local',
+  source_path    TEXT,
+  base_ref       TEXT,
+  branch         TEXT
 );
 CREATE INDEX workspaces_workspaces_by_opened ON workspaces_workspaces (last_opened_at DESC);`,
-  },
-  {
-    version: 2,
-    name: 'isolation',
-    sql: `ALTER TABLE workspaces_workspaces ADD COLUMN mode TEXT NOT NULL DEFAULT 'local';
-ALTER TABLE workspaces_workspaces ADD COLUMN source_path TEXT;
-ALTER TABLE workspaces_workspaces ADD COLUMN base_ref TEXT;
-ALTER TABLE workspaces_workspaces ADD COLUMN branch TEXT;`,
   },
 ]

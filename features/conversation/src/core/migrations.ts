@@ -40,7 +40,8 @@ CREATE TABLE conversation_submissions (
   error_message    TEXT,
   rev              INTEGER NOT NULL DEFAULT 1,
   created_at       INTEGER NOT NULL,
-  updated_at       INTEGER NOT NULL
+  updated_at       INTEGER NOT NULL,
+  origin           TEXT NOT NULL DEFAULT 'user' CHECK (origin IN ('user', 'automation'))
 );
 CREATE INDEX conversation_submissions_by_thread ON conversation_submissions (thread_id, created_at);
 CREATE INDEX conversation_submissions_by_turn ON conversation_submissions (thread_id, turn_id, client_turn_id) WHERE turn_id IS NOT NULL;
@@ -52,16 +53,5 @@ CREATE TABLE conversation_reclaim (
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
 );`,
-  },
-  {
-    version: 2,
-    name: 'submission-origin',
-    sql: `ALTER TABLE conversation_submissions ADD COLUMN origin TEXT NOT NULL DEFAULT 'user'
-  CHECK (origin IN ('user', 'automation'));`,
-  },
-  {
-    version: 3,
-    name: 'drop-read-only-posture',
-    sql: `UPDATE conversation_threads SET posture = 'ask' WHERE posture = 'read-only';`,
   },
 ]

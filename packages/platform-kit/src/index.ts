@@ -32,10 +32,6 @@ export const windowsCommands = Object.freeze({
     windowsSystem32(windowsExecutable('cmd'), env),
 })
 
-export function defaultPathExtensions(): string[] {
-  return ['COM', 'EXE', 'BAT', 'CMD'].map((ext) => `.${ext}`)
-}
-
 export function pathKey(value: string): string {
   return isWindows ? value.toLowerCase().replace(/^\\\\\?\\/, '') : value
 }

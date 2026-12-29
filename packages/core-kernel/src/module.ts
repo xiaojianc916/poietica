@@ -1,7 +1,7 @@
 import type { Contract } from '@poietica/contract-kit'
 import type { Clock, DisposableStore, Logger, ModuleServices } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'
-import type { AgentEngine, RuntimeServices } from '@poietica/runtime-protocol'
+import type { RuntimeServices } from '@poietica/runtime-protocol'
 import type { Migration, ModuleDatabase } from '@poietica/storage-sqlite'
 import type { AgentToolRegistry } from './agent-tools'
 import type { BuiltinSkillRegistry } from './builtin-skills'
@@ -59,12 +59,6 @@ export interface CoreModule<C extends Contract = Contract> {
 
 export type CoreDataMode =
   { readonly mode: 'readWrite' } | { readonly mode: 'readOnly'; readonly reason: 'data_too_new' | 'migration_failed' }
-
-export interface RetiredCoreModule {
-  readonly id: string
-  readonly adr: string
-  cleanup?(ctx: { readonly engine: AgentEngine; readonly logger: Logger }): Promise<void>
-}
 
 export interface CoreRuntimeInfo {
   readonly coreVersion: string

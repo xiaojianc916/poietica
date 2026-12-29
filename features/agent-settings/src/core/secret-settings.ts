@@ -29,27 +29,6 @@ export async function restoreSecretSettings(d: {
   readonly settings: SettingsPort
   readonly logger: Logger
 }): Promise<void> {
-  const moved: string[] = []
-  for (const stored of await d.settings.storedSecrets()) {
-    try {
-      await d.vault.put(stored.path, stored.value)
-      await d.settings.reset(stored.path)
-      moved.push(stored.path)
-    } catch (e) {
-      d.logger.error('legacy secret setting not moved to vault', {
-        event: 'agent_settings.secret.plaintext_left',
-        path: stored.path,
-        error: e,
-      })
-    }
-  }
-  if (moved.length > 0) {
-    d.logger.info('legacy secret settings moved to vault', {
-      event: 'agent_settings.secret.migrated',
-      count: moved.length,
-      paths: moved,
-    })
-  }
   let leased: Record<string, string>
   try {
     leased = await d.vault.all()

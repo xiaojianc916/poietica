@@ -15,7 +15,6 @@
     "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-settings": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -66,10 +66,10 @@
         "@poietica/runtime-protocol": "workspace:*",
         "@poietica/runtime-protocol-omp": "workspace:*",
         "@poietica/sandbox-win": "workspace:*",
-        "@poietica/storage-sqlite": "workspace:*",
       },
       "devDependencies": {
         "@poietica/runtime-protocol-testkit": "workspace:*",
+        "@poietica/storage-sqlite": "workspace:*",
         "@poietica/test-kit": "workspace:*",
         "@types/bun": "catalog:",
       },
@@ -380,7 +380,6 @@
         "@poietica/feature-journal": "workspace:*",
         "@poietica/feature-settings": "workspace:*",
         "@poietica/foundation": "workspace:*",
-        "@poietica/storage-sqlite": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -410,7 +409,6 @@
         "@poietica/core-kernel": "workspace:*",
         "@poietica/design-system": "workspace:*",
         "@poietica/foundation": "workspace:*",
-        "@poietica/fs-kit": "workspace:*",
         "@poietica/platform-kit": "workspace:*",
         "zod": "catalog:",
       },

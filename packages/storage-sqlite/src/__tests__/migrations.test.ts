@@ -162,26 +162,6 @@ describe('runMigrations', () => {
     }
   })
 
-  test('DB-10 早于指纹列的库：补列、补记指纹，之后照常核对', () => {
-    const db = openDatabase(':memory:')
-    try {
-      db.raw.exec(
-        'CREATE TABLE kernel_migrations (module TEXT PRIMARY KEY, version INTEGER NOT NULL, applied_at INTEGER NOT NULL)',
-      )
-      db.raw.exec(M1.sql)
-      db.raw.exec("INSERT INTO kernel_migrations (module, version, applied_at) VALUES ('a', 1, 1000)")
-      runMigrations(db, [{ moduleId: 'a', migrations: [M1] }], () => 2000)
-      const row = db.raw.query("SELECT checksum FROM kernel_migrations WHERE module = 'a'").get() as {
-        checksum: string | null
-      }
-      expect(row.checksum).toMatch(/^[0-9a-f]{64}$/)
-      const edited = { ...M1, sql: 'CREATE TABLE a_one (id TEXT PRIMARY KEY, extra TEXT)' }
-      expect(() => runMigrations(db, [{ moduleId: 'a', migrations: [edited] }])).toThrow(SchemaDriftError)
-    } finally {
-      db.close()
-    }
-  })
-
   test('DB-9 嵌套事务内层回滚，外层提交', () => {
     const db = openDatabase(':memory:')
     try {

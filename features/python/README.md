@@ -7,7 +7,6 @@
 - `python.status` 报告 `absent`、`outdated`、`downloading`、`installing`、`ready`、`failed` 六档状态，以及版本、解释器路径、进度与失败信息。
 - 默认复用系统里正常安装的 Python：`py -0p`、注册表、PATH、`%LOCALAPPDATA%\Programs\Python` 与 Program Files。每个候选都真跑一次 `python -X utf8 -c ...` 验证，注册表里卸载残留的条目在这一步被剔除。uv / Astral 管的解释器不算系统安装（会被 `uv python prune` 清掉），只有用户已经把它配置在 `python.interpreter` 时才沿用。
 - `python.install` 幂等：没有可用解释器或版本低于 3.11 时，下载钉住的官方安装包（3.15.2，SHA-256 校验），以当前用户静默安装到系统默认位置并写入用户 PATH；装完重新探测，指向新解释器。
-- 启动时清理旧版内置解释器（`tools/python`、`python.staging-*`、`python.old-*`、`python-setup-*`）。没有「删除」：系统 Python 不归产品删。
 
 ## 子入口
 

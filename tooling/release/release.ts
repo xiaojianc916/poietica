@@ -397,7 +397,7 @@ async function coreDeliveryFiles(): Promise<string[]> {
 }
 
 async function copyCoreIntoPackage(packagedDir: string): Promise<void> {
-  const target = path.join(packagedDir, 'core')
+  const target = path.join(packagedDir, 'nsh', 'assets', 'core')
   await mkdir(target, { recursive: true })
   const files = await coreDeliveryFiles()
   for (const name of files) {

@@ -149,7 +149,6 @@ function makeEngine(over: Partial<ConstructorParameters<typeof OmpEngine>[0]> = 
       set: async () => undefined,
       reset: async () => undefined,
       injectSecret: async () => undefined,
-      storedSecrets: async () => [],
       capabilities: async () => ({ computerUse: false, browserControl: false }),
       setCapability: async () => undefined,
       getPythonInterpreter: async () => null,

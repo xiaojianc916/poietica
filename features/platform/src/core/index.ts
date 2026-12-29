@@ -17,7 +17,6 @@ export default defineCoreModule({
         dbFile: ctx.layout.dbFile,
         attachmentsDir: ctx.layout.attachmentsDir,
         toolsDir: ctx.layout.toolsDir,
-        pythonDir: ctx.layout.pythonDir,
         logsDir: ctx.layout.logsDir,
         chromiumSessionDir: ctx.layout.chromiumSessionDir,
       },

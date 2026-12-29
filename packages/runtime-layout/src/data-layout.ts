@@ -23,7 +23,6 @@ export interface DataLayout {
   readonly ompBlobsDir: string
   readonly nativeHomeDir: string
   readonly toolsDir: string
-  readonly pythonDir: string
   readonly logsDir: string
   readonly mainLogPrefix: string
   readonly coreLogPrefix: string
@@ -60,7 +59,6 @@ export function dataLayout(root: string): DataLayout {
     ompBlobsDir: path.join(ompRoot, 'agent', 'blobs'),
     nativeHomeDir: path.join(r, 'native-home'),
     toolsDir,
-    pythonDir: path.join(toolsDir, 'python'),
     logsDir,
     mainLogPrefix: path.join(logsDir, 'main'),
     coreLogPrefix: path.join(logsDir, 'core'),

@@ -29,7 +29,7 @@ describe('SettingsPort', () => {
     expect(JSON.stringify(entry)).not.toContain('token-should-not-leak')
   })
 
-  test('凭据类设置：set 拒绝；injectSecret 只进覆盖层；null 清掉旧值；storedSecrets 交出旧明文', async () => {
+  test('凭据类设置：set 拒绝；injectSecret 只进覆盖层；null 清掉旧值', async () => {
     const { port, settings } = makePort()
     await expect(port.set('hindsight.apiToken', 'plain')).rejects.toMatchObject({ code: 'kernel.invalid_params' })
     expect(globalAt(settings, 'hindsight.apiToken')).toBeUndefined()
@@ -39,11 +39,7 @@ describe('SettingsPort', () => {
     expect((await port.catalog()).find((row) => row.path === 'hindsight.apiToken')?.hasValue).toBe(true)
 
     await port.injectSecret('hindsight.apiToken', null)
-    const handle = (await import('@oh-my-pi/pi-coding-agent/config/registry')).lookup('hindsight.apiToken')
-    handle?.set(settings, 'tok-legacy' as never)
-    expect(await port.storedSecrets()).toEqual([{ path: 'hindsight.apiToken', value: 'tok-legacy' }])
-    await port.injectSecret('hindsight.apiToken', null)
-    expect(await port.storedSecrets()).toEqual([])
+    expect((await port.catalog()).find((row) => row.path === 'hindsight.apiToken')?.hasValue).toBe(false)
     await expect(port.injectSecret('compaction.enabled', 'x')).rejects.toMatchObject({ code: 'kernel.invalid_params' })
   })
 

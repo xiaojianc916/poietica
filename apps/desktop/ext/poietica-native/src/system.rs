@@ -22,7 +22,7 @@ impl NativeCrypto {
     }
 }
 
-/// 外壳扩展：任意路径文本写入与应用安装目录查询。
+/// 外壳扩展：任意路径文本写入。
 #[module]
 pub struct NativeShell;
 
@@ -32,14 +32,6 @@ impl NativeShell {
     pub fn write_text(path: String, contents: String) -> Result<(), String> {
         inner::write_text(path, contents)
     }
-
-    /// 当前可执行文件所在目录，用于定位随包 Core。
-    pub fn app_dir() -> Option<String> {
-        std::env::current_exe()
-            .ok()?
-            .parent()
-            .map(|dir| dir.to_string_lossy().into_owned())
-    }
 }
 
 #[cfg(windows)]
@@ -48,6 +40,7 @@ pub(crate) mod inner {
     use std::ptr::{null, null_mut};
     use std::slice;
 
+    use base64::prelude::*;
     use windows_sys::Win32::Foundation::{GetLastError, LocalFree};
     use windows_sys::Win32::Security::Cryptography::{
         CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB, CryptProtectData, CryptUnprotectData,
@@ -94,11 +87,13 @@ pub(crate) mod inner {
                 GetLastError()
             }));
         }
-        Ok(base64_encode(&take(out)))
+        Ok(BASE64_STANDARD.encode(take(out)))
     }
 
     pub fn decrypt(cipher: String) -> Result<String, String> {
-        let bytes = base64_decode(&cipher).ok_or_else(|| "invalid base64 ciphertext".to_string())?;
+        let bytes = BASE64_STANDARD
+            .decode(&cipher)
+            .map_err(|_| "invalid base64 ciphertext".to_string())?;
         let mut out = CRYPT_INTEGER_BLOB::default();
         let ok = unsafe {
             CryptUnprotectData(
@@ -121,69 +116,6 @@ pub(crate) mod inner {
 
     pub fn write_text(path: String, contents: String) -> Result<(), String> {
         std::fs::write(&path, contents.as_bytes()).map_err(|error| format!("write {path} failed: {error}"))
-    }
-
-    const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub(crate) fn base64_encode(bytes: &[u8]) -> String {
-        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-        for chunk in bytes.chunks(3) {
-            let b0 = chunk[0] as u32;
-            let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
-            let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
-            let n = (b0 << 16) | (b1 << 8) | b2;
-            out.push(BASE64[((n >> 18) & 63) as usize] as char);
-            out.push(BASE64[((n >> 12) & 63) as usize] as char);
-            out.push(if chunk.len() > 1 {
-                BASE64[((n >> 6) & 63) as usize] as char
-            } else {
-                '='
-            });
-            out.push(if chunk.len() > 2 {
-                BASE64[(n & 63) as usize] as char
-            } else {
-                '='
-            });
-        }
-        out
-    }
-
-    pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
-        let bytes = text.as_bytes();
-        if bytes.is_empty() || bytes.len() % 4 != 0 {
-            return None;
-        }
-        let value = |byte: u8| -> Option<u32> {
-            Some(match byte {
-                b'A'..=b'Z' => (byte - b'A') as u32,
-                b'a'..=b'z' => (byte - b'a' + 26) as u32,
-                b'0'..=b'9' => (byte - b'0' + 52) as u32,
-                b'+' => 62,
-                b'/' => 63,
-                _ => return None,
-            })
-        };
-        let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
-        for (index, chunk) in bytes.chunks(4).enumerate() {
-            let last = index + 1 == bytes.len() / 4;
-            let pad = chunk[2] == b'=' as u8 || chunk[3] == b'=' as u8;
-            if pad && !last {
-                return None;
-            }
-            let a = value(chunk[0])?;
-            let b = value(chunk[1])?;
-            let c = if chunk[2] == b'=' { 0 } else { value(chunk[2])? };
-            let d = if chunk[3] == b'=' { 0 } else { value(chunk[3])? };
-            let n = (a << 18) | (b << 12) | (c << 6) | d;
-            out.push(((n >> 16) & 0xff) as u8);
-            if chunk[2] != b'=' {
-                out.push(((n >> 8) & 0xff) as u8);
-            }
-            if chunk[3] != b'=' {
-                out.push((n & 0xff) as u8);
-            }
-        }
-        Some(out)
     }
 }
 

@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { isInside } from '@poietica/fs-kit'
 import { pathKey, windowsCommands, windowsExecutable } from '@poietica/platform-kit'
 
 export interface CommandBytes {
@@ -14,7 +13,6 @@ export interface DetectionDeps {
   readonly readdir: (dir: string) => Promise<readonly string[]>
   readonly which: (name: string) => Promise<string | null>
   readonly env: Readonly<Record<string, string | undefined>>
-  readonly legacyDir: string
   readonly current: string | null
   readonly log: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void
 }
@@ -39,7 +37,7 @@ interface RawCandidate {
 const PROBE_SCRIPT = 'import sys;print(sys.version.split()[0]);print(sys.executable)'
 const PROBE_TIMEOUT_MS = 5_000
 const QUERY_TIMEOUT_MS = 10_000
-const VERSION_PREFIX = /^\d+\.\d+(?:\.\d+)?/
+const VERSION_PREFIX = /^(\d+)\.(\d+)(?:\.(\d+))?/
 
 const REGISTRY_SCRIPT = [
   '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;',
@@ -53,25 +51,21 @@ const REGISTRY_SCRIPT = [
   '}',
 ].join(' ')
 
-export function parseVersion(value: string): readonly [number, number, number] | null {
-  const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(value)
+function normalizeVersion(value: string): string | null {
+  const match = VERSION_PREFIX.exec(value)
   if (match === null) return null
   const major = Number(match[1])
   const minor = Number(match[2])
   const patch = match[3] === undefined ? 0 : Number(match[3])
   if (!Number.isFinite(major) || !Number.isFinite(minor) || !Number.isFinite(patch)) return null
-  return [major, minor, patch]
+  return `${major}.${minor}.${patch}`
 }
 
 export function compareVersions(a: string, b: string): number {
-  const left = parseVersion(a)
-  const right = parseVersion(b)
+  const left = normalizeVersion(a)
+  const right = normalizeVersion(b)
   if (left === null || right === null) return left === null ? (right === null ? 0 : -1) : 1
-  for (let i = 0; i < 3; i += 1) {
-    const diff = left[i]! - right[i]!
-    if (diff !== 0) return diff
-  }
-  return 0
+  return Bun.semver.order(left, right)
 }
 
 export function parseLauncherOutput(output: string): readonly RawCandidate[] {
@@ -104,8 +98,8 @@ export async function detectPython(deps: DetectionDeps): Promise<readonly Python
   const raw = await collect(deps)
   const probes = new Map<string, PythonCandidate | null>()
 
-  for (const candidate of dedupeRaw(raw, deps.legacyDir)) {
-    if (isIgnored(candidate.path, deps.legacyDir)) continue
+  for (const candidate of dedupeRaw(raw)) {
+    if (isIgnored(candidate.path)) continue
     if (!(await deps.exists(candidate.path))) continue
     const probe = await probePython(deps, candidate.path)
     if (probe === null) {
@@ -258,10 +252,10 @@ async function safeRun(
   }
 }
 
-function dedupeRaw(raw: readonly RawCandidate[], legacyDir: string): readonly RawCandidate[] {
+function dedupeRaw(raw: readonly RawCandidate[]): readonly RawCandidate[] {
   const unique = new Map<string, RawCandidate>()
   for (const candidate of raw) {
-    if (isIgnored(candidate.path, legacyDir)) continue
+    if (isIgnored(candidate.path)) continue
     const key = pathKey(candidate.path)
     const previous = unique.get(key)
     unique.set(key, previous === undefined ? candidate : mergeRaw(previous, candidate))
@@ -313,8 +307,7 @@ function sourceRank(source: CandidateSource): number {
   }
 }
 
-function isIgnored(candidate: string, legacyDir: string): boolean {
-  if (isInside(legacyDir, candidate)) return true
+function isIgnored(candidate: string): boolean {
   return pathKey(candidate).includes('\\windowsapps\\')
 }
 

@@ -6,7 +6,7 @@
 
 - `core` 用 SQLite 的 `automations_automations`、`automations_runs` 保存任务、下次运行时间、派发台账与运行历史。
 - `cron` 与 `at` 二选一，都带 IANA 时区；校验区分 `unreadable`、`never_runs`、`too_frequent`、`time_zone`、`in_past`、`conflict`。
-- `schedule.rule` 承载自定义重复（每 N 分钟/小时/天/周/月/年，含星期、月日、月份），是真实调度事实；`cron` 只是兼容展示。编辑器有「自定义间隔」入口，服务端按规则写兼容 cron，改规则不会留下旧 cron；旧版存盘不带 `rule` 时，计划三格没变就保留原规则。
+- `schedule.rule` 承载自定义重复（每 N 分钟/小时/天/周/月/年，含星期、月日、月份）；`cron` 只承载 cron 计划，两者互斥，规则计划不写 `cron`。
 - 有限次与截止：`maxRuns` 限制成功派发次数，`endAt` 之后不再排程，达到任一条件即停用；agent 工具的 `recurring=false` 默认只跑一次，`endAt` 用带时差的 ISO 8601。
 - 调度器每 30 秒扫描到期任务：在 SQLite 事务里原子认领（同一窗口只派发一次），超过 10 分钟未结算的认领作为崩溃残留回收；启动时释放上一进程的认领并修复中断的运行。
 - 错过窗口：一次性任务直接停用、不再补跑；周期任务按 `catchUp` 补跑或记 `skipped`，上一次未结束时跳过。

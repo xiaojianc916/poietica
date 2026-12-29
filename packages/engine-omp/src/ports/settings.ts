@@ -149,20 +149,6 @@ export class OmpSettingsPort implements SettingsPort {
     }
   }
 
-  async storedSecrets(): Promise<readonly { readonly path: string; readonly value: string }[]> {
-    try {
-      const out: { path: string; value: string }[] = []
-      for (const row of catalogRows()) {
-        if (!isCredentialSetting(row.id) || !isConfiguredSetting(this.d.root, row.id)) continue
-        const value = readSetting(this.d.root, row.id)
-        if (typeof value === 'string' && value !== '') out.push({ path: row.id, value })
-      }
-      return out
-    } catch (error) {
-      throw toEngineError(error)
-    }
-  }
-
   async capabilities(): Promise<z.infer<typeof Capabilities>> {
     try {
       return {

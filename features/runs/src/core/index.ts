@@ -29,7 +29,6 @@ const runsCoreModule: CoreModule = defineCoreModule({
 
 export default runsCoreModule
 
-export { eventsFromPage, pagesToPage } from './journal-rebuild'
 export { IDLE_TTL_MS, MAX_IDLE_SESSIONS, SessionPool, SWEEP_INTERVAL_MS } from './session-pool'
 export { LEASE_WAIT_POLL_MS, LEASE_WAIT_TIMEOUT_MS, SubmissionService } from './submission-service'
 export { TURN_CONTEXT_MAX, TurnContextHub } from './turn-context'

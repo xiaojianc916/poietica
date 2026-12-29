@@ -12,9 +12,6 @@
       "path": "../../../../packages/foundation"
     },
     {
-      "path": "../../../../packages/storage-sqlite"
-    },
-    {
       "path": "../../../journal/src/core-api"
     },
     {

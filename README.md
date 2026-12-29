@@ -78,7 +78,6 @@ bun run dev          # 构建 Core 并启动 nsh 桌面端
 | `bun run nsh check apps/desktop`                         | nsh 类型检查                                              |
 | `bun run new:package` / `new:feature`                    | 创建包或功能的唯一入口                                    |
 | `bun run version:set <x.y.z>`                            | 同步版本号并递增 `nsh.json` 构建号                        |
-| `bun run schema:snapshot`                                | 发布时写入已发布 schema 快照                              |
 | `bun run python:pin`                                     | 升级安装器钉住的 Python 版本时钉住校验和                  |
 
 改契约、加功能、升级 omp 的完整步骤见 [AGENTS.md](AGENTS.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { backupDatabase, listBackups } from '../backup'
 import { openDatabase } from '../database'
-import { MigrationError, planMigrations, purgeRetiredModules, runMigrations } from '../migrations'
+import { MigrationError, planMigrations, runMigrations } from '../migrations'
 
 const A1 = { version: 1, name: 'init', sql: 'CREATE TABLE a_one (id TEXT PRIMARY KEY)' }
 const A2 = { version: 2, name: 'add-two', sql: 'CREATE TABLE a_two (id TEXT PRIMARY KEY)' }
@@ -111,35 +111,5 @@ describe('只读打开', () => {
       /readonly|read-only|query_only/i,
     )
     ro.close()
-  })
-})
-
-describe('purgeRetiredModules', () => {
-  test('删掉退役模块的全部表与迁移记录，其它模块不动；内容不留在库文件里', () => {
-    const file = path.join(dir, 'p.db')
-    const db = openDatabase(file)
-    runMigrations(db, [
-      {
-        moduleId: 'old-feature',
-        migrations: [
-          {
-            version: 1,
-            name: 'init',
-            sql: 'CREATE TABLE old_feature_accounts (token TEXT); CREATE INDEX old_feature_accounts_by_token ON old_feature_accounts (token)',
-          },
-        ],
-      },
-      { moduleId: 'a', migrations: [A1] },
-    ])
-    db.raw.exec("INSERT INTO old_feature_accounts VALUES ('PLAINTEXT-SECRET-123')")
-    expect(purgeRetiredModules(db, ['old-feature', 'never-existed'])).toEqual(['old-feature'])
-    expect(tables(db)).toEqual(['a_one', 'kernel_migrations'])
-    expect(db.raw.query('SELECT module FROM kernel_migrations').all()).toEqual([{ module: 'a' }])
-    expect(purgeRetiredModules(db, ['old-feature'])).toEqual([])
-    db.close()
-    const bytes = readFileSync(file).toString('latin1')
-    expect(bytes.includes('PLAINTEXT-SECRET-123')).toBe(false)
-    if (existsSync(`${file}-wal`))
-      expect(readFileSync(`${file}-wal`).toString('latin1').includes('PLAINTEXT-SECRET-123')).toBe(false)
   })
 })

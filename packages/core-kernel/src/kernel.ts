@@ -39,7 +39,6 @@ import type {
   CoreModuleDescriptorView,
   JobHandlerRegistry,
   OutboxHandlerRegistry,
-  RetiredCoreModule,
   WorkflowHandlerRegistry,
 } from './module'
 import { createOutbox } from './outbox'
@@ -61,7 +60,6 @@ export interface CoreKernelOptions {
   readonly coreVersion: string
   readonly engineVersion: string
   readonly strict: boolean
-  readonly retiredModules?: readonly RetiredCoreModule[]
   readonly moduleDescriptors?: readonly CoreModuleDescriptor[]
   readonly backupKeep?: number
   readonly outboxDispatch?: boolean

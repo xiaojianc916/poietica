@@ -96,39 +96,4 @@ describe('内核：数据演进（ADR-004）', () => {
     snap.close()
     await dir.dispose()
   })
-
-  test('退役模块：保留数据与迁移记录，不运行破坏性清理', async () => {
-    const dir = await tempDir('kernel-evo-')
-    const legacy: CoreModule = {
-      id: 'old-feature',
-      migrations: [
-        {
-          version: 1,
-          name: 'init',
-          sql: "CREATE TABLE old_feature_tokens (t TEXT); INSERT INTO old_feature_tokens VALUES ('secret')",
-        },
-      ],
-      setup: () => undefined,
-    }
-    const before = await makeKernel([notesModule([V1]), legacy], { databaseFile: 'core.db', dataDir: dir.path })
-    await before.dispose()
-
-    let cleanups = 0
-    const retiredModules = [{ id: 'old-feature', adr: 'ADR-000', cleanup: async () => void cleanups++ }]
-    const after = await makeKernel([notesModule([V1])], { databaseFile: 'core.db', dataDir: dir.path, retiredModules })
-    expect(after.failed).toBe(false)
-    await after.dispose()
-    const again = await makeKernel([notesModule([V1])], { databaseFile: 'core.db', dataDir: dir.path, retiredModules })
-    await again.dispose()
-    expect(cleanups).toBe(0)
-
-    const db = openDatabase(`${dir.path}/core.db`, { readonly: true })
-    const names = (db.raw.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(
-      (r) => r.name,
-    )
-    expect(names).toContain('old_feature_tokens')
-    expect(db.raw.query("SELECT 1 AS x FROM kernel_migrations WHERE module = 'old-feature'").get()).not.toBeNull()
-    db.close()
-    await dir.dispose()
-  })
 })

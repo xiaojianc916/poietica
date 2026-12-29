@@ -12,18 +12,18 @@
 
 ## 子入口
 
-| 入口             | 内容                                                             |
-| ---------------- | ---------------------------------------------------------------- |
-| `contract`       | `browser.*` 方法、通知、`BrowserState` / `PickedElement`、错误码 |
-| `core`           | 只实现 `browser.relayEndpoint`，从引擎取 relay 端口或 `null`     |
-| `picker-runtime` | 页面内元素拾取脚本                                               |
-| `ui`             | 浏览器面板、工具栏、地址栏、更多菜单与 agent 驱动光效            |
-| `ui/runtime`     | `BrowserRuntime` 与标签状态、缩放、拾取命令                      |
-| `ui/pick`        | 拾取结果的草稿交付                                               |
+| 入口             | 内容                                                         |
+| ---------------- | ------------------------------------------------------------ |
+| `contract`       | `browser.relayEndpoint`                                      |
+| `core`           | 只实现 `browser.relayEndpoint`，从引擎取 relay 端口或 `null` |
+| `picker-runtime` | 页面内元素拾取脚本                                           |
+| `ui`             | 浏览器面板、工具栏、地址栏、更多菜单与 agent 驱动光效        |
+| `ui/runtime`     | `BrowserRuntime` 与标签状态、缩放、拾取命令                  |
+| `ui/pick`        | 拾取结果的草稿交付                                           |
 
 ## 对外接口
 
-Core 方法为 `browser.relayEndpoint`。契约中的 `browser.*` 宿主方法保留旧宿主接口形状，当前 nsh 客户端由本地 `BrowserRuntime` 实现标签、导航、缩放与拾取状态。UI 命令：`browser.toggle`、`browser.newTab`、`browser.focusAddress`、`browser.pickElement`。
+Core 方法为 `browser.relayEndpoint`。标签、导航、缩放与拾取状态由本地 `BrowserRuntime` 管理。UI 命令：`browser.toggle`、`browser.newTab`、`browser.focusAddress`、`browser.pickElement`。
 
 ## 边界
 

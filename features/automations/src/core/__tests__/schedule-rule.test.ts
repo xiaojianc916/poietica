@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { ScheduleRule } from '../../contract/entities'
-import { compatCronOf, computeRuleNext, parseCompatFields, ruleFromInterval } from '../schedule-rule'
+import { computeRuleNext, fieldsFromCron, ruleFromInterval } from '../schedule-rule'
 
 const SH = 'Asia/Shanghai'
 
@@ -34,12 +34,11 @@ describe('schedule rule', () => {
     expect(computeRuleNext(daily, 'America/New_York', Date.UTC(2026, 2, 7, 15, 0))).toBe(Date.UTC(2026, 2, 8, 13, 0))
   })
 
-  test('carrier 归一化：兼容 cron 决定时分与星期，真实间隔由 interval 决定', () => {
+  test('间隔规则从 cron 取时分与星期，间隔由 interval 决定', () => {
     const anchorAt = Date.UTC(2026, 0, 5, 1, 30)
-    const fields = parseCompatFields('30 9 * * 1,3,5', anchorAt, SH)
+    const fields = fieldsFromCron('30 9 * * 1,3,5', anchorAt, SH)
     expect(fields).toEqual({ minute: 30, hour: 9, weekdays: [1, 3, 5], monthDays: undefined, months: undefined })
     const weekly = ruleFromInterval('weekly', 2, fields, anchorAt)
-    expect(compatCronOf(weekly)).toBe('30 9 * * 1,3,5')
     expect(computeRuleNext(weekly, SH, anchorAt)).toBe(Date.UTC(2026, 0, 7, 1, 30))
   })
 })

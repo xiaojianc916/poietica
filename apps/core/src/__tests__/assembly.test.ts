@@ -7,7 +7,7 @@ import { transportPair } from '@poietica/rpc/testing'
 import { dataLayout } from '@poietica/runtime-layout'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
-import { coreModules, featureDescriptors, retiredCoreModules } from '../modules'
+import { coreModules, featureDescriptors } from '../modules'
 
 describe('Core 装配清单（真实模块 + 真实描述符）', () => {
   test('每个模块都有描述符，级别与依赖方向自洽', () => {
@@ -46,7 +46,6 @@ describe('Core 装配清单（真实模块 + 真实描述符）', () => {
     const kernel = createCoreKernel({
       modules: coreModules,
       moduleDescriptors: Object.values(featureDescriptors),
-      retiredModules: retiredCoreModules,
       engine: createFakeEngine({ clock: fakeClock() }),
       databaseFile: join(dir.path, 'core.db'),
       layout: dataLayout(dir.path),

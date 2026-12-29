@@ -12,6 +12,6 @@ SQLite 存储层（L2）：基于 `bun:sqlite` 的模块化连接、迁移与表
 
 ## 约束
 
-模块只经 `forModule` 访问数据库，`raw` 仅供内核；迁移版本须从 1 连续递增，已发版迁移不可改写，schema 变更追加前向迁移（ADR-004）；已发布 schema 快照位于 `apps/core/schema/released/`。
+模块只经 `forModule` 访问数据库，`raw` 仅供内核；每个模块只保留一条 `init` 迁移描述当前 schema，结构变化直接改写 `init` 并重建本地库，迁移指纹核对用于发现结构漂移（ADR-004）。
 
 数据归属见 [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)。

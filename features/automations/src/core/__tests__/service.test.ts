@@ -96,13 +96,13 @@ describe('automations service', () => {
     db.close()
   })
 
-  test('自定义规则：按规则算下一次；原样存盘保留规则，改了计划就清掉', () => {
+  test('自定义规则：按规则算下一次，不写兼容 cron；换成 cron 计划就清掉规则', () => {
     const { service, clock, db } = build()
     const anchorAt = clock.now()
     const created = service.create(
       draftOf({
         schedule: {
-          cron: '0 9 * * *',
+          cron: null,
           at: null,
           timeZone: 'UTC',
           rule: { unit: 'minute', interval: 90, hour: 0, minute: 0, anchorAt },
@@ -111,15 +111,11 @@ describe('automations service', () => {
     )
     expect(created.nextRunAt).toBe(anchorAt + 90 * 60_000)
     expect(created.schedule.rule?.unit).toBe('minute')
-
-    expect(created.schedule.cron).toBe('0 * * * *')
-    const kept = service.update(created.id, {
-      schedule: { cron: created.schedule.cron, at: null, timeZone: 'UTC' },
-    })
-    expect(kept.schedule.rule?.interval).toBe(90)
+    expect(created.schedule.cron).toBeNull()
 
     const cleared = service.update(created.id, { schedule: { cron: '0 10 * * *', at: null, timeZone: 'UTC' } })
     expect(cleared.schedule.rule).toBeNull()
+    expect(cleared.schedule.cron).toBe('0 10 * * *')
     expect(cleared.nextRunAt).not.toBeNull()
     db.close()
   })

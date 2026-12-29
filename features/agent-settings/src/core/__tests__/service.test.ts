@@ -74,9 +74,6 @@ function make(catalog: SettingDescriptor[], vault = memoryVault()) {
         calls.push({ op: 'inject', path, value })
         current = current.map((s) => (s.path === path ? { ...s, hasValue: value !== null } : s))
       },
-      async storedSecrets() {
-        return []
-      },
       onDidChange: () => ({ dispose: () => undefined }),
     },
     groupOrder: [],
@@ -107,21 +104,16 @@ describe('agent-settings 凭据类设置（ADR-008）', () => {
     expect(calls).toEqual([])
   })
 
-  test('启动：config.yml 里的旧明文搬进凭据库并删掉，凭据库的每一格注入引擎；搬不进的留在原处', async () => {
-    const engine = createFakeEngine({ storedSecrets: [{ path: 'hindsight.apiToken', value: 'tok-legacy' }] })
+  test('启动：凭据库的每一格注入引擎，日志不带明文', async () => {
+    const engine = createFakeEngine()
     const vault = memoryVault()
-    vault.data.set('searxng.token', 'tok-vault')
+    vault.data.set('hindsight.apiToken', 'tok-vault')
+    vault.data.set('searxng.token', 'tok-vault-2')
     const logger = createTestLogger()
     await restoreSecretSettings({ vault, settings: engine.settings, logger })
-    expect(vault.data.get('hindsight.apiToken')).toBe('tok-legacy')
-    expect(engine.injectedSecrets.get('hindsight.apiToken')).toBe('tok-legacy')
-    expect(engine.injectedSecrets.get('searxng.token')).toBe('tok-vault')
+    expect(engine.injectedSecrets.get('hindsight.apiToken')).toBe('tok-vault')
+    expect(engine.injectedSecrets.get('searxng.token')).toBe('tok-vault-2')
     expect(JSON.stringify(logger.records)).not.toContain('tok-')
-
-    const stuck = createFakeEngine({ storedSecrets: [{ path: 'hindsight.apiToken', value: 'tok-legacy' }] })
-    await restoreSecretSettings({ vault: memoryVault({ failPut: true }), settings: stuck.settings, logger })
-    expect(await stuck.settings.storedSecrets()).toEqual([{ path: 'hindsight.apiToken', value: 'tok-legacy' }])
-    expect(stuck.injectedSecrets.size).toBe(0)
   })
 })
 

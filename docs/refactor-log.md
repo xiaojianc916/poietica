@@ -10,6 +10,15 @@
 
 ## 偏差与裁决
 
+### 删除旧版本兼容与双轨代码（2026-12-29）
+
+- **背景**：项目没有真实用户，不做跨版本数据兼容，也不保留旧接口形状与并行实现。
+- **迁移**：各模块迁移链折叠为单条 `init`（automations、conversation、workspaces、review、usage、settings、journal；policy 不再建表），删除已发布 schema 基线 `apps/core/schema/released/`、`schema:snapshot` 脚本与 `apps/core/src/schema-snapshot.ts`，删除 storage-sqlite 旧库无指纹列时的补列与补记逻辑；保留迁移前备份、事务回滚、只读打开与迁移指纹核对（开发期防漂移）。
+- **旧数据路径**：删除 python 启动清理旧 `tools/python` 与 staging 残留及 `DataLayout.pythonDir`；删除 agent-settings 把 omp 配置明文凭据搬进凭据库的 `storedSecrets` 迁移与端口方法；删除 journal 一次性存量压缩（`compact`、`journal_meta`、`compaction_version`）；删除 runs 冷读时从会话文件逐页回填 Journal（`journal-rebuild.ts`）；删除退役模块机制（`retiredCoreModules` / `retiredModules` / `purgeRetiredModules`）。
+- **双轨**：automations 规则计划不再写兼容 cron，删除 `compatCronOf` 与旧存盘无 rule 时保留规则的 `mergedSchedule`，interval 视图不再携带 cron；浏览器契约删除 16 个无调用方的旧宿主 `browser.*` 方法与 2 个通知（客户端由 `BrowserRuntime` 实现），只留 `browser.relayEndpoint`，`PROTOCOL_VERSION` 升到 106。
+- **保留**：models 把 omp 凭据表中的 API Key 搬入凭据库（omp 浏览器登录仍写入 `api_key`，登录后 `adoptKeys` 依赖它）；`omp-resolve-compat.ts` 与构建期 `omp-legacy-pi-modules` 桩（随包 omp 19.8.6 仍注册旧 pi 说明符重写）；内置技能目录同步（每次启动镜像当前技能）。
+- **影响**：本地旧库的迁移指纹与当前 `init` 不一致，需删除 `%APPDATA%\Poietica` 下的数据库重建；对应旧迁移与旧路径测试删除或改写。
+
 ### 图标库替换为 Kubai Icons（2026-12-28）
 
 - **应用界面**：`packages/design-system` 的 `Icon` 从 `nsh-icon` + `nsh-icon-lucide` 换成 `kubai-icons-nsh` 的线性（line）风格；`Icon` 组件保持 `name` / `color` / `size` 接口与 16pt 默认尺寸，`IconName` 直接使用 Kubai 图标原名，调用方全部改用对应名称（29 个缺失旧名按语义换成最接近的 Kubai 名称，8 个自绘 data URI 图标换成 Kubai 图标）；传 `hover={false}` 保持静态。
@@ -253,13 +262,13 @@
 - **安全与凭据范围**（2026-12-17）：本轮沿用 DPAPI 保险库与本机 L1 边界；L2 受限令牌 / 低完整性级别、审批超时配置化、账号 / OAuth 令牌迁移按 ADR-008 作为后续独立安全切片，不阻塞 nsh 界面与发布链。
 - **发布与下发官方链路**（2026-12-17）：按 nsh「发布」「下发与安全」文档接入官方签名与 OTA：`keys/root` 离线根密钥签发 `keys/release` 的证书（仅覆盖 `com.poietica.Poietica`），`keys/update` 签名更新清单；`apps/desktop/nsh.json` 配置 `updater.publicKey` 与 `updater.packages.roots`；`version:set` 每次发布递增 `build`，应用构建与 `.nshpkg` 共用计数；发布脚本依次执行 `nsh package`、`nsh publish`、`nsh verify`、`nsh update-manifest`（`latest.json.sig` 与差分补丁随 Release 上传），不再由 `latest-json` 包装生成 `SHA256SUMS.txt`。客户端 `UpdateController` 先 `checkForPackage` / `downloadPackage` / `restartToPackage`，无包更新时再 `checkForUpdate` / `downloadUpdate` / `installAndRestart`，`canInstall` 为 false 时走 `openUrl` 打开下载页。Windows 可执行文件本身仍未做 Authenticode 签名（无代码签名证书，SmartScreen 提示未知发布者），清单与 OTA 包校验已签名。
 
-- **删除只读档**（2026-11-22）：`Posture` 与策略预设恢复三档 `ask` / `auto-edit` / `full-access`；存量 `read-only` 前向迁移为 `ask`；网络出口不再有单独的“关闭”档，硬关网络需另立独立开关。
-- **Python 改为复用系统解释器**（2026-11-22）：不随包安装或删除 Python；`python.status` 增加 `outdated`，删除 `python.remove` / `python.busy`；探测 `py -0p`、注册表、PATH、`%LOCALAPPDATA%\Programs\Python` 与 Program Files 并实跑验证；uv / Astral 管理的解释器默认不算系统 Python；安装钉住官方 3.15.2，最低版本 3.11；启动时清理旧 `tools/python` 与 staging 目录；界面无删除按钮。
-- **定时任务对齐 ZCode 调度模型**（2026-11-22）：schema v2 / v3 增加原子认领与僵尸回收、`<automationId>:<scheduledFor>` 幂等运行键、失败退避、`max_runs` / `end_at`，`schedule_rule` 为唯一调度事实、cron 仅作兼容展示；调度器留在 Core；一次性任务错过即终态；`runNow` 直接派发；保留每任务 `catchUp` 选项；列表与编辑器显示 `lastError` / `retryAt`。
+- **删除只读档**（2026-11-22）：`Posture` 与策略预设恢复三档 `ask` / `auto-edit` / `full-access`；网络出口不再有单独的“关闭”档，硬关网络需另立独立开关。
+- **Python 改为复用系统解释器**（2026-11-22）：不随包安装或删除 Python；`python.status` 增加 `outdated`，删除 `python.remove` / `python.busy`；探测 `py -0p`、注册表、PATH、`%LOCALAPPDATA%\Programs\Python` 与 Program Files 并实跑验证；uv / Astral 管理的解释器默认不算系统 Python；安装钉住官方 3.15.2，最低版本 3.11；界面无删除按钮。
+- **定时任务对齐 ZCode 调度模型**（2026-11-22）：原子认领与僵尸回收、`<automationId>:<scheduledFor>` 幂等运行键、失败退避、`max_runs` / `end_at`；`schedule_rule` 为自定义重复的唯一调度事实，规则计划不写 `cron`；调度器留在 Core；一次性任务错过即终态；`runNow` 直接派发；保留每任务 `catchUp` 选项；列表与编辑器显示 `lastError` / `retryAt`。
 - **定时任务的提交来源**（2026-11-19）：`SubmissionView.origin` / `conversation_submissions.origin` 区分 `user` 与 `automation`；automation 提交不画用户气泡、不进取回文字、不参与首句自动起名；界面用居中系统条显示任务指令原文；线程名取任务名；提交错误码文案收在 `product-model` 的 `submissionErrorText`。
-- **存储账目**（2026-12-03）：存储页「Agent 数据」不计 `native-home`（omp 原生模块归入内置工具，是随版本变化的常数）；浏览器缓存回收覆盖 `run/daemons/.../omp.browser.*.profile` 与 `browser-profiles/<浏览器名>-<hash>` 两类 profile；Journal 压缩只改写载荷不删行；`models.db` 的三代策略保持不变。
+- **存储账目**（2026-12-03）：存储页「Agent 数据」不计 `native-home`（omp 原生模块归入内置工具，是随版本变化的常数）；浏览器缓存回收覆盖 `run/daemons/.../omp.browser.*.profile` 与 `browser-profiles/<浏览器名>-<hash>` 两类 profile；`models.db` 的三代策略保持不变。
 - **存储占用契约与宿主实现**（2026-12-24）：删除恒为 0 的 `kernel-state` 槽位与无消费者的 `cleanable` 字段，`storage.clear` 只返回空对象、不再回传 `freedBytes`（取消清理前后两次子树扫描，由页面清理后重测一次）；Host 存储改用 `DataLayout` 与契约 schema，缓存预算合并为一次原生测量，NativeStorage 每个文件只打开一次句柄同时取大小与硬链接身份；`PROTOCOL_VERSION` 升到 100。
-- **授权管理删除**（2026-12-27）：删除设置页「授权管理」、`policy.grants.list` / `policy.grants.revoke` 契约与实现、`policy_grants` 表（新增迁移 2 删表）、ARP `policy.grant`、`policy.granted` / `policy.revoked` 审计事件及对应桌面会话；「本会话都批准」仅在当前会话进程内放行。`PROTOCOL_VERSION` 升到 102。
+- **授权管理删除**（2026-12-27）：删除设置页「授权管理」、`policy.grants.list` / `policy.grants.revoke` 契约与实现、`policy_grants` 表、ARP `policy.grant`、`policy.granted` / `policy.revoked` 审计事件及对应桌面会话；「本会话都批准」仅在当前会话进程内放行。`PROTOCOL_VERSION` 升到 102。
 - **设置实现精简**（2026-12-24）：偏好默认值只由契约 `Preferences` schema 生成，宿主初始偏好与设置页「恢复默认」共用同一份定义（恢复默认补齐 `modelPicker` 与 `updates`）；删除无调用方的 `theme.set` / `theme.changed` 及 CoreClient 的重复处理，主题只经 `prefs.update` → nsh `setColorScheme`；`prefs.update` 的 Core 宿主调用改走统一更新路径（补齐持久化与广播），删除 CoreClient 中 Core 不调用的 `uiState` 宿主分支；`host.json` 载入按 schema 校验且不再触发启动写盘，内容未变化时跳过保存；`UiStateKey` 收敛为实际使用的五个键并补上 `conversation.draftAttachments`，删除无引用的 `UI_STATE_RESTORE` / `UiState` schema、偏好错误码与 `SettingsService.describe`；`PROTOCOL_VERSION` 升到 101。宿主状态仍落 `host.json` 而非 `nsh/storage`：nsh 开发版不能跟随统一数据根，`nsh/storage` 只用于会话阅读位置。
 - **应用 id 与更新路径对齐**（2026-12-24）：项目尚无用户，`apps/desktop/nsh.json` 的应用 id 由 `com.poietica.Poietica` 改为 `Poietica`，并删除 `dataDir` 与临时 `logDir`：nsh 默认数据目录 `<APPDATA>/<app id>` 即 `%APPDATA%\Poietica`，与业务数据根、启动器读取的 `%APPDATA%\Poietica\updates` 及 `downloadPackage` 写入位置一致，日志落在 `%APPDATA%\Poietica\logs`；`capabilities.fs` 收敛为读 `${dataDir}` 与 `${homeDir}`、写 `${dataDir}`。`keys/release.cert` 用 root 密钥重新签发，覆盖 `Poietica`、发布密钥不变；`tooling/release` 的通道校验与清单测试同步新 id 与包名 `Poietica-<build>.nshpkg`。已有 0.7.2/0.7.3 安装仍绑定旧 id，应用内更新不再覆盖它们（无用户，不迁移）。更新横幅提示与动作拆分到纯模型 `update-model.ts`，`available` 常驻到点击下载或稍后，手动检查清除已稍后状态并重新显示结果，下载/安装失败回报通知并保持可重试阶段，启动自动检查只执行一次，横幅与帮助菜单的「重启并安装」共用运行中对话确认。
 - **Runtime worker 分派**（2026-11-17）：`runtime-entry` 必须先调用 `dispatchChildMode` 再进入 runtime 主模式，否则 omp 的 eval worker 子进程会落进 runtime 模式并以 `badArguments` 退出，`computer` 工具不可用。

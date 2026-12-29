@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Logger } from '@poietica/foundation'
@@ -62,7 +61,7 @@ export function journalBlobStore(dir: string, logger: Logger): JournalBlobStore 
   return {
     dir,
     put(text) {
-      const hash = createHash('sha256').update(text).digest('hex')
+      const hash = Bun.SHA256.hash(text, 'hex')
       const bytes = Buffer.byteLength(text)
       const file = fileOf(hash)
       if (existsSync(file)) return { hash, bytes }

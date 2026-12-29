@@ -21,6 +21,7 @@ mod inner {
     use std::ptr::null_mut;
     use std::slice;
 
+    use base64::prelude::*;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
         BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, ClientToScreen, CreateCompatibleDC,
@@ -245,84 +246,25 @@ mod inner {
             ReleaseDC(null_mut(), screen_dc);
         }
         let rgb = pixels.ok_or_else(|| "screen capture came back empty".to_string())?;
-        let png = png_rgb(width, height, &rgb);
-        Ok(format!(
-            "data:image/png;base64,{}",
-            crate::system::inner::base64_encode(&png)
-        ))
+        let png = png_rgb(width, height, &rgb)?;
+        Ok(format!("data:image/png;base64,{}", BASE64_STANDARD.encode(&png)))
     }
 
-    fn crc32(bytes: &[u8]) -> u32 {
-        let mut crc = 0xffff_ffffu32;
-        for &byte in bytes {
-            crc ^= u32::from(byte);
-            for _ in 0..8 {
-                crc = if crc & 1 != 0 {
-                    (crc >> 1) ^ 0xedb8_8320
-                } else {
-                    crc >> 1
-                };
-            }
-        }
-        !crc
-    }
-
-    fn adler32(bytes: &[u8]) -> u32 {
-        let mut a = 1u32;
-        let mut b = 0u32;
-        for &byte in bytes {
-            a = (a + u32::from(byte)) % 65_521;
-            b = (b + a) % 65_521;
-        }
-        (b << 16) | a
-    }
-
-    fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        let start = out.len();
-        out.extend_from_slice(kind);
-        out.extend_from_slice(data);
-        let crc = crc32(&out[start..]);
-        out.extend_from_slice(&crc.to_be_bytes());
-    }
-
-    fn zlib_stored(raw: &[u8]) -> Vec<u8> {
-        let mut out = vec![0x78, 0x01];
-        let mut offset = 0usize;
-        while offset < raw.len() {
-            let end = (offset + 65_535).min(raw.len());
-            let last = end == raw.len();
-            out.push(if last { 1 } else { 0 });
-            let len = (end - offset) as u16;
-            out.extend_from_slice(&len.to_le_bytes());
-            out.extend_from_slice(&(!len).to_le_bytes());
-            out.extend_from_slice(&raw[offset..end]);
-            offset = end;
-        }
-        if raw.is_empty() {
-            out.extend_from_slice(&[1, 0, 0, 0xff, 0xff]);
-        }
-        out.extend_from_slice(&adler32(raw).to_be_bytes());
-        out
-    }
-
-    fn png_rgb(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
-        let stride = width as usize * 3;
-        let mut raw = Vec::with_capacity((stride + 1) * height as usize);
-        for row in 0..height as usize {
-            raw.push(0);
-            let start = row * stride;
-            raw.extend_from_slice(&rgb[start..start + stride]);
-        }
-        let mut out = vec![137, 80, 78, 71, 13, 10, 26, 10];
-        let mut ihdr = Vec::with_capacity(13);
-        ihdr.extend_from_slice(&width.to_be_bytes());
-        ihdr.extend_from_slice(&height.to_be_bytes());
-        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
-        png_chunk(&mut out, b"IHDR", &ihdr);
-        png_chunk(&mut out, b"IDAT", &zlib_stored(&raw));
-        png_chunk(&mut out, b"IEND", &[]);
-        out
+    fn png_rgb(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
+        let mut out = Vec::new();
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|error| format!("png header failed: {error}"))?;
+        writer
+            .write_image_data(rgb)
+            .map_err(|error| format!("png encode failed: {error}"))?;
+        writer
+            .finish()
+            .map_err(|error| format!("png finish failed: {error}"))?;
+        Ok(out)
     }
 
     #[cfg(test)]
@@ -330,28 +272,17 @@ mod inner {
         use super::*;
 
         #[test]
-        fn png_has_signature_ihdr_and_iend() {
-            let png = png_rgb(2, 1, &[255, 0, 0, 0, 255, 0]);
+        fn png_round_trips_rgb_pixels() {
+            let rgb = [255, 0, 0, 0, 255, 0];
+            let png = png_rgb(2, 1, &rgb).unwrap();
             assert_eq!(&png[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
-            assert_eq!(&png[12..16], b"IHDR");
-            assert_eq!(&png[16..20], &2u32.to_be_bytes());
-            assert_eq!(&png[20..24], &1u32.to_be_bytes());
-            assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
-            assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
-            assert_eq!(adler32(b"Wikipedia"), 0x11e6_0398);
+            let decoder = png::Decoder::new(std::io::Cursor::new(&png));
+            let mut reader = decoder.read_info().unwrap();
+            let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+            let info = reader.next_frame(&mut buf).unwrap();
+            assert_eq!((info.width, info.height), (2, 1));
+            assert_eq!(&buf[..6], &rgb);
         }
-
-        #[test]
-        fn zlib_stored_equals_input_after_header() {
-            let stream = zlib_stored(&[1, 2, 3]);
-            assert_eq!(&stream[..2], &[0x78, 0x01]);
-            assert_eq!(stream[2], 1);
-            assert_eq!(stream[3..5], [3, 0]);
-            assert_eq!(stream[5..7], [0xfc, 0xff]);
-            assert_eq!(&stream[7..10], &[1, 2, 3]);
-            assert_eq!(stream.len(), 2 + 1 + 2 + 2 + 3 + 4);
-        }
-
     }
 }
 

@@ -172,7 +172,6 @@ export interface MakeKernelOptions {
   readonly start?: boolean
   readonly databaseFile?: string
   readonly dataDir?: string
-  readonly retiredModules?: CoreKernelOptions['retiredModules']
   readonly coreVersion?: string
   readonly outboxDispatch?: boolean
   readonly moduleDescriptors?: CoreKernelOptions['moduleDescriptors']
@@ -207,7 +206,6 @@ export async function makeKernel(modules: readonly CoreModule[], opts: MakeKerne
     engine: createFakeEngine(),
     databaseFile: opts.databaseFile === undefined ? ':memory:' : join(dir.path, opts.databaseFile),
     layout: memoryLayout(dir.path),
-    ...(opts.retiredModules === undefined ? {} : { retiredModules: opts.retiredModules }),
     logger: log,
     clock,
     transport: coreSide,

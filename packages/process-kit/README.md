@@ -5,7 +5,7 @@ Windows 进程工具（L2）：运行子进程、查找可执行文件、枚举�
 ## 关键导出
 
 - `run`：参数数组启动并收集 UTF-8 输出；失败分为 `spawn`、`exit`、`timeout`、`aborted`
-- `which`：按 `PATH` 与 `PATHEXT` 查找，环境可注入
+- `which`：基于 `Bun.which`，按注入环境的 `PATH` 查找
 - `listProcesses`：经 `tasklist` 与 PowerShell `Win32_Process` 枚举
 - `killTree`：`taskkill /T /F` 结束整棵树，永不 reject
 

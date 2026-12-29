@@ -13,7 +13,6 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/fs-kit": "workspace:*",
     "@poietica/platform-kit": "workspace:*",
     "zod": "catalog:"
   },

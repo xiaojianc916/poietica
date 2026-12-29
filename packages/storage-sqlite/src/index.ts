@@ -9,7 +9,6 @@ export {
   migrationChecksum,
   type PendingMigration,
   planMigrations,
-  purgeRetiredModules,
   runMigrations,
   SchemaDriftError,
   type TooNewModule,

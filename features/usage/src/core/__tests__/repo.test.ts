@@ -74,28 +74,6 @@ describe('US-1（core 半边）：tokenDays / modelDays 的按天分组', () => 
     expect(repo.tokenDays('2026-10-01', '2026-10-01')).toEqual([{ day: '2026-10-01', tokens: 194 }])
     db.close()
   })
-
-  test('迁移 v3 把旧库里带思考档位后缀的日汇总合并到基础模型，token 总数不变', () => {
-    const db = openDatabase(':memory:')
-    const mdb = db.forModule('usage')
-    for (const m of migrations.slice(0, 2)) mdb.exec(m.sql)
-    const ins = mdb.prepare(
-      `INSERT INTO usage_daily (day, provider, model, input, output, cache_read, cache_write, cost)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    ins.run('2026-12-21', 'magpie', 'workbuddy/deepseek-v4.1-flash', 10, 2, 100, 5, 0.01)
-    ins.run('2026-12-21', 'magpie', 'workbuddy/deepseek-v4.1-flash:max:max:max', 20, 3, 50, 1, 0.02)
-    ins.run('2026-12-21', 'anthropic', 'claude-opus-4-5:high', 5, 5, 5, 5, 0.5)
-    mdb.exec(migrations[2]!.sql)
-
-    const repo = createUsageRepo(mdb)
-    expect(repo.modelDays('2026-12-21', '2026-12-21')).toEqual([
-      { day: '2026-12-21', provider: 'anthropic', model: 'claude-opus-4-5', tokens: 20 },
-      { day: '2026-12-21', provider: 'magpie', model: 'workbuddy/deepseek-v4.1-flash', tokens: 191 },
-    ])
-    expect(repo.tokenDays('2026-12-21', '2026-12-21')).toEqual([{ day: '2026-12-21', tokens: 211 }])
-    db.close()
-  })
 })
 
 describe('US-5: from > to', () => {

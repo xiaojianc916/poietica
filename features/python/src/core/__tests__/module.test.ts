@@ -1,11 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { pythonContract } from '../../contract'
-import { createPythonModule, type PythonModuleOverrides, removeLegacyInstallFiles } from '../index'
+import { createPythonModule, type PythonModuleOverrides } from '../index'
 import { PYTHON_INSTALLER } from '../release'
 
 const NEW_PYTHON = 'C:\\Python315\\python.exe'
@@ -175,35 +172,5 @@ describe('python core 安装 / 升级', () => {
     expect(status.error?.code).toBe('python.verify_failed')
 
     await h.dispose()
-  })
-})
-
-describe('旧版内置目录清理', () => {
-  test('删掉 tools/python 与 python-setup-* 残留', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'poietica-python-cleanup-'))
-    try {
-      const tools = path.join(root, 'tools')
-      const pythonDir = path.join(tools, 'python')
-      const staging = path.join(tools, 'python-setup-old')
-      await mkdir(pythonDir, { recursive: true })
-      await mkdir(staging, { recursive: true })
-      await writeFile(path.join(pythonDir, 'python.exe'), 'old')
-      await writeFile(path.join(staging, 'python-3.15.2-amd64.exe'), 'old')
-
-      const logs: string[] = []
-      await removeLegacyInstallFiles({
-        pythonDir,
-        toolsDir: tools,
-        log: (_level, message) => {
-          logs.push(message)
-        },
-      })
-
-      await expect(stat(pythonDir)).rejects.toThrow()
-      await expect(stat(staging)).rejects.toThrow()
-      expect(logs.length).toBeGreaterThan(0)
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
   })
 })

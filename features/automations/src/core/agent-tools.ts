@@ -6,7 +6,7 @@ import type { Controls, ModelRef, Posture, RuntimeServices } from '@poietica/run
 import { z } from 'zod'
 import type { Automation, AutomationDraft, AutomationRun, Schedule, ScheduleRule } from '../contract/entities'
 import { automationsErrors } from '../contract/errors'
-import { compatCronOf, defaultFields, parseCompatFields, ruleFromInterval } from './schedule-rule'
+import { defaultFields, fieldsFromCron, ruleFromInterval } from './schedule-rule'
 import type { AutomationPatch, AutomationsService } from './service'
 import { isoIn, parseIsoWithOffset } from './time'
 
@@ -194,7 +194,6 @@ export function registerAgentTools(d: {
           type: 'interval' as const,
           unit: s.rule.unit,
           interval: s.rule.interval,
-          cron: s.cron,
           timeZone: s.timeZone,
         }
       : s.cron !== null
@@ -258,8 +257,7 @@ export function registerAgentTools(d: {
       invalid('intervalUnit 与 interval 必须成对给（每 N 分钟/小时/天/周/月/年）')
     }
     const anchorAt = d.clock.now()
-    const fields =
-      p.cron === undefined ? defaultFields(anchorAt, timeZone) : parseCompatFields(p.cron, anchorAt, timeZone)
+    const fields = p.cron === undefined ? defaultFields(anchorAt, timeZone) : fieldsFromCron(p.cron, anchorAt, timeZone)
     return ruleFromInterval(p.intervalUnit, p.interval, fields, anchorAt)
   }
 
@@ -277,7 +275,7 @@ export function registerAgentTools(d: {
   }
 
   const recurringSchedule = (p: ScheduleParam, rule: ScheduleRule | null, timeZone: string): Schedule => {
-    if (rule !== null) return { cron: compatCronOf(rule), at: null, timeZone, rule }
+    if (rule !== null) return { cron: null, at: null, timeZone, rule }
     if (p.cron === undefined) invalid('schedule.type 为 cron 时必须给 schedule.cron，或给 intervalUnit+interval')
     return { cron: p.cron, at: null, timeZone, rule: null }
   }

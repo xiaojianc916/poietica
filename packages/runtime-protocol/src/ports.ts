@@ -111,7 +111,6 @@ export interface SettingsPort {
   set(path: string, value: unknown): Promise<void>
   reset(path: string): Promise<void>
   injectSecret(path: string, value: string | null): Promise<void>
-  storedSecrets(): Promise<readonly { readonly path: string; readonly value: string }[]>
   capabilities(): Promise<z.infer<typeof Capabilities>>
   setCapability(name: keyof z.infer<typeof Capabilities>, enabled: boolean): Promise<void>
   getPythonInterpreter(): Promise<string | null>

@@ -7,7 +7,6 @@
 - **裁决**：`policy.check` 对一次工具执行返回 `allow` / `ask` / `deny`，按会话姿态（`ask` / `auto-edit` / `full-access`）、工具分类、命令、路径与网络目标判断，并把 `policy.decided` 写入 Journal。未知工具按高风险询问；只读档已删除。
 - **网络规则**：`network.allowlist` / `network.not_allowlisted` / `network.unparsed` 只进入裁决结果，不拦截实际流量。
 - **服务与设置**：`PolicyServiceToken`、`PolicyAudit`；设置项 `policy.preset`（默认 `auto-edit`）。「本会话都批准」只在当前会话进程内放行，不落库。
-- **迁移**：迁移 2 删除已移除的 `policy_grants` 表。
 
 ## 子入口
 

@@ -22,7 +22,6 @@ import {
 } from '@poietica/runtime-protocol'
 import type { TurnServicePorts } from '../core-api'
 import { TurnErrorCode } from '../core-api'
-import { eventsFromPage, pagesToPage } from './journal-rebuild'
 
 interface TurnServiceBaseDeps {
   readonly clock: Clock
@@ -85,37 +84,6 @@ export class TurnService {
     return this.p.submissions.viewOfThread(threadId)
   }
 
-  private readonly backfilling = new Set<string>()
-
-  private async backfillJournal(threadId: string, agentId: string, sessionFile: string): Promise<void> {
-    const key = `${threadId}\u0000${agentId}`
-    if (this.backfilling.has(key)) return
-    this.backfilling.add(key)
-    try {
-      const first = await this.p.runtime.sessionFiles.readPage(sessionFile, agentId, null)
-      const pages = [first]
-      let page = first
-      while (page.hasMoreOlder === true && pages.length < 500) {
-        const oldest = page.items.find((item) => item.kind === 'turn')
-        if (oldest === undefined || oldest.kind !== 'turn') break
-        page = await this.p.runtime.sessionFiles.readPage(sessionFile, agentId, oldest.turnId)
-        pages.push(page)
-      }
-      if (page.hasMoreOlder === true) return
-      const full = pagesToPage(pages)
-      if (full === null) return
-      if (this.p.journal.latestSeq(threadId, agentId) !== 0) return
-      this.p.journal.appendAndStamp(
-        threadId,
-        agentId,
-        eventsFromPage(full, threadId, agentId, new Date(this.d.clock.now()).toISOString()),
-      )
-    } catch {
-    } finally {
-      this.backfilling.delete(key)
-    }
-  }
-
   private emptyPage(): TranscriptPage {
     return {
       items: [],
@@ -162,9 +130,6 @@ export class TurnService {
     const { sessionFile } = this.p.threads.requireRow(threadId)
     if (sessionFile === null) return this.emptyPage()
     if (agentId === 'main') {
-      if (this.p.journal.latestSeq(threadId, agentId) === 0) {
-        void this.backfillJournal(threadId, agentId, sessionFile)
-      }
       const latest = this.p.journal.latestSeq(threadId, agentId)
       if (latest > 0) {
         const events = this.p.journal.read(threadId, agentId, 0, 100_000)

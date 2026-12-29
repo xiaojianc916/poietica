@@ -51,7 +51,7 @@ export async function serve(): Promise<void> {
     { appContract },
     { PolicyServiceToken },
     { SettingsServiceToken },
-    { coreModules, featureDescriptors, retiredCoreModules },
+    { coreModules, featureDescriptors },
   ] = await Promise.all([
     import('@poietica/core-kernel'),
     import('@poietica/protocol'),
@@ -64,7 +64,6 @@ export async function serve(): Promise<void> {
   const kernel = createCoreKernel({
     modules: coreModules,
     moduleDescriptors: Object.values(featureDescriptors),
-    retiredModules: retiredCoreModules,
     engine,
     layout,
     logger,

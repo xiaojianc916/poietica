@@ -21,7 +21,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 - 模块由 `defineCoreModule({ id, kind?, contract?, dependsOn?, events?, settings?, migrations?, setup(ctx) })` 定义。内核按 `dependsOn` 拓扑装配，校验依赖无环、`owner='core'` 的方法都有实现、表名以模块前缀（id 中的 `-` 换 `_`）开头。
 - `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`jobs` / `jobHandlers`、`idempotency`、`workflows` / `workflowHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`。
 - 启动顺序：解析参数与 `DataLayout` → 隔离自检 → 创建日志 → 连接 Runtime → `createCoreKernel` → 迁移 → 模块 `setup` → 冻结工具表 → `onReady` → `core.ready`。`setup` 只做注册与装配，耗时初始化放 `onReady`；订阅、定时器与子进程挂到 `ctx.disposables` 或 `onShutdown`。
-- 迁移只操作本功能前缀对象，版本从一个连续递增；已发版迁移不可改写（ADR-004）。只读模式（`ctx.runtime.dataMode`）下不写库、不启动写入任务。
+- 迁移只操作本功能前缀对象，每个模块只保留一条 `init` 迁移描述当前 schema，结构变化直接改写并重建本地库（ADR-004）。只读模式（`ctx.runtime.dataMode`）下不写库、不启动写入任务。
 - 跨模块协作使用 `core-api` 服务令牌与 `ctx.events`；跨进程事实走契约方法与通知。通知可能有损，UI 与模块状态依靠重读、outbox 与启动对账恢复（ADR-011）。
 
 ## 3. 分层与依赖边界
@@ -41,13 +41,13 @@ L0  foundation
 - 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。依赖只能来自本包 `package.json` 的声明。
 - 强制手段有三层：bun isolated linker 与 `manifest-deps`；tsconfig 运行时预设与项目引用（`bun run refs`）；dependency-cruiser（`tooling/depcruise/config.cjs`）。`bun run lint` 同时执行 biome、`no-biome-ignore`、`editor-project-map`、`manifest-coverage`、`style-boundaries`、`check:omp-doc`、`assembly --check`、`check:omp-upgrade`、`check:ratchet`。
-- 装配清单由脚本生成，不手改：`bun run assembly:contracts` 生成 `packages/protocol/src/contracts.generated.ts`，`bun run assembly:core` 生成 `apps/core/src/modules.generated.ts`；`apps/core/src/modules.ts` 只保留人工的 `retiredCoreModules`。
+- 装配清单由脚本生成，不手改：`bun run assembly:contracts` 生成 `packages/protocol/src/contracts.generated.ts`，`bun run assembly:core` 生成 `apps/core/src/modules.generated.ts`；`apps/core/src/modules.ts` 仅转出这两份生成清单。
 - 内置只读默认配置放在 `config/`，通过 `@poietica/config/<文件>.json` 在构建期导入。
 
 ## 4. 契约与协议
 
 - 契约用 `defineContract` / `defineMethod` 与 zod 定义。方法名与通知名为 `<命名空间>.<动作>`；`owner` 取 `core` 或 `host`；错误码为 `<契约 id>.<snake_case>`，系统级错误码为 `kernel.*`。`composeContracts` 校验命名空间、方法与通知名全局唯一，以及错误码前缀。
-- 先写契约再写实现。任何契约形状变化都提升 `packages/protocol/src/version.ts` 的 `PROTOCOL_VERSION`（当前 102），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
+- 先写契约再写实现。任何契约形状变化都提升 `packages/protocol/src/version.ts` 的 `PROTOCOL_VERSION`（当前 106），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
 - 通知有损：Core 重启前后发出的通知不会补发，UI 状态必须能靠重读一次恢复。时间线流使用 `epoch` + `seq` 补齐协议：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发，缺号无法补齐时整页重取，`timeline.reset` 要求重置。其他流式数据使用 `stream-kit` 或每次整读（ADR-006）。
 
 ## 5. 引擎、策略与沙箱

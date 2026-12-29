@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import type { AgentEvent } from '@poietica/agent-model'
-import { JournalServiceToken } from '@poietica/feature-journal/core-api'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
 import type { ScenarioScript } from '@poietica/runtime-protocol-testkit'
 import { tempDir, waitFor } from '@poietica/test-kit'
@@ -162,29 +161,6 @@ describe('conversation core 模块', () => {
       .map((item) => (item.kind === 'turn' ? item.turnId : ''))
     expect(turnIds).toEqual([...new Set(turnIds)])
     expect(turnIds.length).toBe(2)
-    await finish()
-  })
-
-  test('P2 Journal 被清空：冷读时从会话文件回填，之后不再依赖文件', async () => {
-    const { api, thread, h, engine, finish } = await started()
-    for (const id of ['R1', 'R2']) {
-      await submitTurn(api, thread.id, id, `第 ${id} 句`)
-      await runToIdle(h, api, thread.id)
-    }
-    await api.call('threads.close', { threadId: thread.id })
-    const journal = h.kernel.services.get(JournalServiceToken)
-    journal.clear(thread.id)
-    expect(journal.latestSeq(thread.id, 'main')).toBe(0)
-
-    const snap = await api.call('timeline.subscribe', { threadId: thread.id, agentId: 'main' })
-    expect(snap.page.items.filter((item) => item.kind === 'turn')).toHaveLength(2)
-    await waitFor(() => journal.latestSeq(thread.id, 'main') > 0)
-
-    engine.sessionFiles.readPage = async () => {
-      throw new Error('会话文件已不可读')
-    }
-    const older = await api.call('timeline.page', { threadId: thread.id, agentId: 'main', beforeTurnId: 't2' })
-    expect(older.items.filter((item) => item.kind === 'turn')).toHaveLength(1)
     await finish()
   })
 

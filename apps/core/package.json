@@ -38,11 +38,11 @@
     "@poietica/runtime-manager": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
     "@poietica/runtime-protocol-omp": "workspace:*",
-    "@poietica/sandbox-win": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*"
+    "@poietica/sandbox-win": "workspace:*"
   },
   "devDependencies": {
     "@poietica/runtime-protocol-testkit": "workspace:*",
+    "@poietica/storage-sqlite": "workspace:*",
     "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:"
   }

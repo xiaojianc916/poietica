@@ -288,7 +288,7 @@ export function ruleFromInterval(
   }
 }
 
-export interface CompatFields {
+export interface IntervalFields {
   readonly hour: number
   readonly minute: number
   readonly weekdays?: readonly number[] | undefined
@@ -296,7 +296,7 @@ export interface CompatFields {
   readonly months?: readonly number[] | undefined
 }
 
-export function defaultFields(anchorAt: number, timeZone: string): CompatFields {
+export function defaultFields(anchorAt: number, timeZone: string): IntervalFields {
   const wall = wallOf(anchorAt, timeZone)
   return {
     hour: wall.hour,
@@ -340,7 +340,7 @@ function weekdaysOf(token: string | undefined): number[] | undefined {
   return numericList(token, 0, 7)?.map((day) => (day === 0 ? 7 : day))
 }
 
-export function parseCompatFields(cronExpr: string, anchorAt: number, timeZone: string): CompatFields {
+export function fieldsFromCron(cronExpr: string, anchorAt: number, timeZone: string): IntervalFields {
   const fallback = defaultFields(anchorAt, timeZone)
   const [minuteToken, hourToken, domToken, monthToken, dowToken] = cronExpr.trim().split(/\s+/)
   if (minuteToken === undefined) return fallback
@@ -350,26 +350,5 @@ export function parseCompatFields(cronExpr: string, anchorAt: number, timeZone: 
     weekdays: weekdaysOf(dowToken),
     monthDays: numericList(domToken, 1, 31),
     months: numericList(monthToken, 1, 12),
-  }
-}
-
-export function compatCronOf(rule: ScheduleRule): string {
-  switch (rule.unit) {
-    case 'minute':
-      return rule.interval <= 59 ? `*/${rule.interval} * * * *` : '0 * * * *'
-    case 'hourly':
-      return rule.interval <= 23 ? `0 */${rule.interval} * * *` : '0 0 * * *'
-    case 'daily':
-      return rule.interval <= 31
-        ? `${rule.minute} ${rule.hour} */${rule.interval} * *`
-        : `${rule.minute} ${rule.hour} * * *`
-    case 'weekly':
-      return `${rule.minute} ${rule.hour} * * ${(rule.weekdays?.length ? rule.weekdays : [1])
-        .map((day) => (day === 7 ? 0 : day))
-        .join(',')}`
-    case 'monthly':
-      return `${rule.minute} ${rule.hour} ${(rule.monthDays?.length ? rule.monthDays : [1]).join(',')} * *`
-    case 'yearly':
-      return `${rule.minute} ${rule.hour} ${rule.monthDays?.[0] ?? 1} ${rule.months?.[0] ?? 1} *`
   }
 }

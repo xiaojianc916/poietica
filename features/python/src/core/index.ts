@@ -1,9 +1,7 @@
 import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { defineCoreModule } from '@poietica/core-kernel'
 import { AppError } from '@poietica/foundation'
-import { isInside } from '@poietica/fs-kit'
 import { pathKey } from '@poietica/platform-kit'
 import type { PythonStatus } from '../contract'
 import { pythonContract, pythonErrors } from '../contract'
@@ -37,7 +35,6 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
     contract: pythonContract,
     setup(ctx) {
       const toolsDir = ctx.layout.toolsDir
-      const pythonDir = ctx.layout.pythonDir
 
       let status = statusOf('absent')
       let generation = 0
@@ -93,7 +90,6 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
         readdir: overrides.detection?.readdir ?? readdirNames,
         which: overrides.detection?.which ?? (async (name) => Bun.which(name)),
         env: overrides.detection?.env ?? process.env,
-        legacyDir: pythonDir,
         current: null,
         log: (level, message, data) => ctx.logger[level](message, data),
       }
@@ -194,30 +190,7 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
         return runInstall()
       }
 
-      const clearLegacyInterpreter = async (): Promise<void> => {
-        const current = await readInterpreter()
-        if (current === null || !isInside(pythonDir, current)) return
-        try {
-          await ctx.agentRuntime.settings.setPythonInterpreter(null)
-        } catch (e) {
-          ctx.logger.warn('清空旧版内置 Python 设置失败', { error: String(e) })
-        }
-      }
-
-      const removeLegacyInstall = async (): Promise<void> => {
-        const hasLegacyDir = await fileExists(pythonDir)
-        const hasToolsDir = await fileExists(toolsDir)
-        if (!hasLegacyDir && !hasToolsDir) return
-        if (hasLegacyDir) await clearLegacyInterpreter()
-        await removeLegacyInstallFiles({
-          pythonDir,
-          toolsDir,
-          log: (level, message, data) => ctx.logger[level](message, data),
-        })
-      }
-
-      ctx.lifecycle.onReady(async () => {
-        await removeLegacyInstall()
+      ctx.lifecycle.onReady(() => {
         ctx.rpc.emit('python.statusChanged', status)
         void refresh({ force: true }).catch((e: unknown) => {
           ctx.logger.warn('探测本机 Python 失败', { error: String(e) })
@@ -234,40 +207,6 @@ export function createPythonModule(overrides: PythonModuleOverrides = {}) {
       })
     },
   })
-}
-
-const LEGACY_TOOL_PREFIXES = ['python.staging-', 'python.old-', 'python-setup-'] as const
-
-export async function removeLegacyInstallFiles(args: {
-  readonly pythonDir: string
-  readonly toolsDir: string
-  readonly log: (level: 'info' | 'warn', message: string, data?: Record<string, unknown>) => void
-}): Promise<void> {
-  if (await fileExists(args.pythonDir)) {
-    try {
-      await rm(args.pythonDir, { recursive: true, force: true })
-      args.log('info', '已清理旧版内置 Python 目录', { path: args.pythonDir })
-    } catch (e) {
-      args.log('warn', '清理旧版内置 Python 目录失败', { path: args.pythonDir, error: String(e) })
-    }
-  }
-
-  let entries: readonly string[]
-  try {
-    entries = await readdir(args.toolsDir)
-  } catch {
-    return
-  }
-  for (const entry of entries) {
-    if (!LEGACY_TOOL_PREFIXES.some((prefix) => entry.startsWith(prefix))) continue
-    const target = path.join(args.toolsDir, entry)
-    try {
-      await rm(target, { recursive: true, force: true })
-      args.log('info', '已清理 Python 安装残留', { target })
-    } catch (e) {
-      args.log('warn', `清理 ${entry} 失败`, { error: String(e) })
-    }
-  }
 }
 
 const activeChildren = new Set<{ kill(): void }>()
