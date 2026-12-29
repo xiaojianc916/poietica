@@ -1,11 +1,12 @@
-import { computeFile, diffStatOf, parseUnifiedPatch } from '@poietica/diff'
+import { computeFile, diffStatOf, parseUnifiedPatch, patchOf } from '@poietica/diff'
 import { hasAnsi } from './ansi-text'
 import type { ToolRow } from './model'
 
 export interface ToolDiffFile {
   readonly path: string
-  readonly oldText: string
-  readonly newText: string
+  readonly patch: string
+  readonly added: number
+  readonly removed: number
 }
 
 export interface ToolImage {
@@ -261,20 +262,58 @@ function perFileDiffsOf(many: unknown): ToolDiffFile[] {
   if (!Array.isArray(many)) return []
   const diffs: ToolDiffFile[] = []
   for (const entry of many) {
-    const path = stringField(entry, 'path')
-    const newText = stringField(entry, 'newText')
-    if (path === undefined || newText === undefined) continue
-    diffs.push({ path, oldText: stringField(entry, 'oldText') ?? '', newText })
+    const file = diffFileOf(entry)
+    if (file !== undefined) diffs.push(file)
   }
   return diffs
 }
 
+function diffFileOf(entry: unknown): ToolDiffFile | undefined {
+  const path = stringField(entry, 'path')
+  if (path === undefined) return undefined
+  const oldText = stringField(entry, 'oldText')
+  const newText = stringField(entry, 'newText')
+  if (oldText !== undefined || newText !== undefined) return diffFileFromTexts(path, oldText ?? '', newText ?? '')
+  const raw = stringField(entry, 'diff')
+  return raw === undefined ? undefined : diffFileFromRaw(path, raw)
+}
+
 function singleDiffOf(details: unknown, input: unknown): ToolDiffFile | undefined {
   const path = stringField(details, 'path') ?? stringField(input, 'path', 'file_path')
+  if (path === undefined) return undefined
+  const oldText = stringField(details, 'oldText') ?? stringField(input, 'oldText', 'old_string')
   const newText = stringField(details, 'newText') ?? stringField(input, 'newText', 'new_string')
-  if (path === undefined || newText === undefined) return undefined
-  const oldText = stringField(details, 'oldText') ?? stringField(input, 'oldText', 'old_string') ?? ''
-  return newText === oldText ? undefined : { path, oldText, newText }
+  if (oldText !== undefined || newText !== undefined) return diffFileFromTexts(path, oldText ?? '', newText ?? '')
+  const raw = stringField(details, 'diff')
+  return raw === undefined ? undefined : diffFileFromRaw(path, raw)
+}
+
+function diffFileFromTexts(path: string, oldText: string, newText: string): ToolDiffFile | undefined {
+  if (oldText === newText) return undefined
+  const stat = computeFile(path, oldText, newText).stat
+  return { path, patch: patchOf(path, oldText, newText), added: stat.added, removed: stat.removed }
+}
+
+function diffFileFromRaw(path: string, raw: string): ToolDiffFile | undefined {
+  if (raw.trim() === '') return undefined
+  const headed = hasPatchHeader(raw)
+  const patch = headed ? raw : `--- ${path}\n+++ ${path}\n${raw}`
+  return { path, patch, ...rawDiffStatOf(raw, headed) }
+}
+
+function hasPatchHeader(diff: string): boolean {
+  return diff.startsWith('diff --git ') || diff.startsWith('Index: ') || diff.startsWith('--- ')
+}
+
+function rawDiffStatOf(diff: string, headed: boolean): { readonly added: number; readonly removed: number } {
+  let added = 0
+  let removed = 0
+  for (const line of diff.split('\n')) {
+    if (headed && (line.startsWith('+++') || line.startsWith('---'))) continue
+    if (line.startsWith('+')) added += 1
+    else if (line.startsWith('-')) removed += 1
+  }
+  return { added, removed }
 }
 
 export function facetsOf(row: ToolRow): ToolFacets {
@@ -304,11 +343,24 @@ function isKnownTool(name: string): boolean {
   return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name)
 }
 
+export function facetsDiffStatOf(
+  facets: ToolFacets,
+): { readonly added: number; readonly removed: number } | null {
+  if (facets.diffs.length > 0) {
+    let added = 0
+    let removed = 0
+    for (const file of facets.diffs) {
+      added += file.added
+      removed += file.removed
+    }
+    return { added, removed }
+  }
+  if (facets.patch === null) return null
+  return diffStatOf(parseUnifiedPatch(facets.patch, false))
+}
+
 export function toolDiffStatOf(row: ToolRow): { readonly added: number; readonly removed: number } | null {
-  const facets = facetsOf(row)
-  const files = facets.diffs.map((file) => computeFile(file.path, file.oldText, file.newText))
-  if (facets.patch !== null) files.push(...parseUnifiedPatch(facets.patch, false))
-  return diffStatOf(files)
+  return facetsDiffStatOf(facetsOf(row))
 }
 
 const FLOW_TOOLS: ReadonlySet<string> = new Set([

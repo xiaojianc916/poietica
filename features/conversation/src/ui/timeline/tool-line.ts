@@ -1,3 +1,5 @@
+import { basename } from '@poietica/diff'
+
 const VERBS: Readonly<Record<string, string>> = {
   apply_patch: '编辑',
   ast_edit: '编辑',
@@ -37,6 +39,10 @@ const VERBS: Readonly<Record<string, string>> = {
 
 const SUBJECT_KEYS = ['file_path', 'path', 'command', 'cmd', 'pattern', 'query', 'url', 'objective', 'prompt'] as const
 
+const URL_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//
+const RANGE_LIST = /^(?:\d+(?:-\d*)?|-\d+)(?:,(?:\d+(?:-\d*)?|-\d+))*$/
+const PLAIN_SELECTOR = /^(?:raw|conflicts|img)$/i
+
 function stringOf(value: unknown, key: string): string | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const found = Reflect.get(value, key)
@@ -51,13 +57,50 @@ function subjectOf(input: unknown): string | undefined {
   return undefined
 }
 
+function stripSelector(raw: string): string {
+  let path = raw
+  let plain = false
+  let ranged = false
+  for (let step = 0; step < 3; step += 1) {
+    const colon = path.lastIndexOf(':')
+    if (colon <= 0) break
+    const tail = path.slice(colon + 1)
+    if (!plain && PLAIN_SELECTOR.test(tail)) {
+      plain = true
+      path = path.slice(0, colon)
+      continue
+    }
+    if (!ranged && RANGE_LIST.test(tail)) {
+      ranged = true
+      path = path.slice(0, colon)
+      continue
+    }
+    break
+  }
+  return path
+}
+
+export function readFilePathOf(input: unknown): string | undefined {
+  const raw = stringOf(input, 'file_path') ?? stringOf(input, 'path')
+  if (raw === undefined || URL_SCHEME.test(raw)) return undefined
+  const path = stripSelector(raw)
+  return path === '' ? undefined : path
+}
+
 export function toolSubject(input: unknown): string | undefined {
   return subjectOf(input)
 }
 
+export function toolVerb(name: string): string {
+  return VERBS[name] ?? name
+}
+
 export function toolLine(name: string, input: unknown): string {
-  const verb = VERBS[name]
+  const verb = toolVerb(name)
+  if (name === 'read') {
+    const path = readFilePathOf(input)
+    if (path !== undefined) return `${verb} ${basename(path)}`
+  }
   const subject = subjectOf(input)
-  const head = verb ?? name
-  return subject === undefined ? head : `${head} ${subject}`
+  return subject === undefined ? verb : `${verb} ${subject}`
 }
