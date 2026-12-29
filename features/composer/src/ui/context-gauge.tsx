@@ -12,6 +12,10 @@ import {
 
 const RADIUS = 5.5
 const _CIRCUMFERENCE = 2 * Math.PI * RADIUS
+const BAR_HEIGHT = 4
+const MARK_HEIGHT = 8
+const MARK_WIDTH = 1.5
+const MARK_NOTCH_WIDTH = 5
 
 function ringColor(level: 'ok' | 'warn' | 'high' | 'critical'): string {
   if (level === 'warn') return token('gauge-warn')
@@ -121,30 +125,76 @@ function GaugePanel(props: { readonly usage: SessionUsageView }) {
 
       <View
         style={{
-          flexDirection: 'row',
-          gap: 1,
-          height: 4,
-          marginTop: 10,
-          marginBottom: 12,
-          borderRadius: token('radius-full'),
-          borderCurve: 'circular',
-          backgroundColor: token('gauge-bar-track'),
-          overflow: 'hidden',
+          position: 'relative',
+          justifyContent: 'center',
+          height: MARK_HEIGHT,
+          marginTop: 8,
+          marginBottom: 10,
         }}
       >
-        <Each of={layout().segments} key={(segment) => segment.key}>
-          {(segment) => (
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 1,
+            height: BAR_HEIGHT,
+            borderRadius: token('radius-full'),
+            borderCurve: 'circular',
+            backgroundColor: token('gauge-bar-track'),
+            overflow: 'hidden',
+          }}
+        >
+          <Each of={layout().segments} key={(segment) => segment.key}>
+            {(segment) => (
+              <View
+                style={{
+                  width: `${segment().width}%`,
+                  height: BAR_HEIGHT,
+                  borderRadius: token('radius-full'),
+                  borderCurve: 'circular',
+                  backgroundColor: tintOf(segment().tint),
+                }}
+              />
+            )}
+          </Each>
+        </View>
+
+        <If when={layout().compactionMark !== null}>
+          <View
+            testID="context-gauge-compaction-mark"
+            accessibilityLabel={`自动压缩阈值 ${Math.round((layout().compactionMark ?? 0) * 100)}%`}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: `${(layout().compactionMark ?? 0) * 100}%`,
+              width: MARK_WIDTH,
+              height: MARK_HEIGHT,
+              marginLeft: -MARK_WIDTH / 2,
+              pointerEvents: 'none',
+            }}
+          >
             <View
               style={{
-                width: `${segment().width}%`,
-                height: 4,
+                position: 'absolute',
+                top: (MARK_HEIGHT - BAR_HEIGHT) / 2,
+                left: (MARK_WIDTH - MARK_NOTCH_WIDTH) / 2,
+                width: MARK_NOTCH_WIDTH,
+                height: BAR_HEIGHT,
                 borderRadius: token('radius-full'),
                 borderCurve: 'circular',
-                backgroundColor: tintOf(segment().tint),
+                backgroundColor: token('popup-surface-solid'),
               }}
             />
-          )}
-        </Each>
+            <View
+              style={{
+                width: MARK_WIDTH,
+                height: MARK_HEIGHT,
+                borderRadius: token('radius-full'),
+                borderCurve: 'circular',
+                backgroundColor: token('gauge-compaction-mark'),
+              }}
+            />
+          </View>
+        </If>
       </View>
 
       <GaugeRows usage={props.usage} />

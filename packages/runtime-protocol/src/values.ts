@@ -51,6 +51,7 @@ export type SessionTokenUsage = z.infer<typeof SessionTokenUsage>
 export const ContextUsage = z.object({
   usedTokens: z.number().int(),
   windowTokens: z.number().int(),
+  compactionThresholdTokens: z.number().int().nullish(),
   breakdown: ContextUsageBreakdown.nullable(),
   session: SessionTokenUsage.nullable(),
 })

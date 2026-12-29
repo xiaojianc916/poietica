@@ -8,6 +8,7 @@ export interface OmpContextUsageLike {
 export interface OmpContextBreakdownLike {
   readonly contextWindow?: number | undefined
   readonly usedTokens?: number | undefined
+  readonly thresholdTokens?: number | undefined
   readonly categories?:
     readonly { readonly id?: string | undefined; readonly tokens?: number | undefined }[] | undefined
 }
@@ -61,9 +62,12 @@ export function toContextUsage(
     return null
   }
 
+  const threshold = count(breakdown?.thresholdTokens)
+
   return {
     usedTokens: Math.max(0, Math.trunc(used)),
     windowTokens: Math.trunc(window),
+    compactionThresholdTokens: threshold === undefined || threshold <= 0 || threshold > window ? null : threshold,
     breakdown:
       breakdown === undefined
         ? null

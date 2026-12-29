@@ -243,6 +243,7 @@
       "gauge-label": "oklch(50.76% 0.0101 248.03)",
       "gauge-track": "oklch(0% 0 0 / 12.16%)",
       "gauge-bar-track": "oklch(31.41% 0.0442 264.37 / 5.9%)",
+      "gauge-compaction-mark": "oklch(60% 0.012 258)",
       "heatmap-empty": "oklch(97.02% 0 0)",
 
       "head-hover": "oklch(96.04% 0.0011 197.14)",
@@ -409,6 +410,7 @@
       "gauge-label": "oklch(86.46% 0.006 239.83)",
       "gauge-track": "oklch(100% 0 0 / 16.08%)",
       "gauge-bar-track": "oklch(100% 0 0 / 7.8%)",
+      "gauge-compaction-mark": "oklch(72% 0.006 240)",
       "heatmap-empty": "oklch(100% 0 0 / 16%)",
 
       "head-hover": "oklch(100% 0 0 / 5%)",

@@ -35,6 +35,7 @@ export interface SessionTokensView {
 export interface SessionUsageView {
   readonly used: number
   readonly size: number
+  readonly compactionThreshold: number | null
   readonly breakdown: ContextBreakdownView | null
   readonly tokens: SessionTokensView | null
 }
@@ -74,6 +75,7 @@ export interface ControlsPayload {
   readonly context: {
     readonly usedTokens: number
     readonly windowTokens: number
+    readonly compactionThresholdTokens?: number | null
     readonly breakdown: ContextBreakdownView | null
     readonly session: SessionTokensView | null
   } | null
@@ -168,6 +170,7 @@ export function sessionUsageOf(context: ControlsPayload['context']): SessionUsag
   return {
     used: context.usedTokens,
     size: context.windowTokens,
+    compactionThreshold: context.compactionThresholdTokens ?? null,
     breakdown: context.breakdown,
     tokens: context.session,
   }
@@ -255,6 +258,7 @@ export interface GaugeLayout {
   readonly reading: string
   readonly used: number
   readonly size: number
+  readonly compactionMark: number | null
   readonly segments: readonly { readonly key: string; readonly tint?: string; readonly width: number }[]
   readonly breakdown: ContextBreakdownView | null
   readonly session: { readonly cacheHitRate: string; readonly tokensSpent: string } | null
@@ -270,9 +274,13 @@ export function gaugeLayout(usage: SessionUsageView): GaugeLayout {
       : breakdown.systemPrompt + breakdown.systemTools + breakdown.systemContext + breakdown.skills + breakdown.messages
   const tokens = usage.tokens
   const rate = tokens === null ? null : cacheHitRate(tokens)
+  const threshold = usage.compactionThreshold
+  const compactionMark =
+    threshold === null || threshold <= 0 || usage.size <= 0 ? null : Math.min(threshold / usage.size, 1)
 
   return {
     breakdown,
+    compactionMark,
     fraction,
     session:
       tokens === null

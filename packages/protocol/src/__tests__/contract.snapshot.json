@@ -1,5 +1,5 @@
 {
-  "version": 106,
+  "version": 107,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -4872,6 +4872,18 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "breakdown": {
                     "anyOf": [
                       {
@@ -5222,6 +5234,18 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "breakdown": {
                     "anyOf": [
@@ -5574,6 +5598,18 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "breakdown": {
                     "anyOf": [
                       {
@@ -5924,6 +5960,18 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "breakdown": {
                     "anyOf": [
@@ -6345,6 +6393,18 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "breakdown": {
                     "anyOf": [
                       {
@@ -6714,6 +6774,18 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "breakdown": {
                     "anyOf": [
                       {
@@ -7068,6 +7140,18 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "breakdown": {
                     "anyOf": [
@@ -7429,6 +7513,18 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "breakdown": {
                     "anyOf": [
                       {
@@ -7784,6 +7880,18 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "breakdown": {
                     "anyOf": [
@@ -28157,6 +28265,18 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "compactionThresholdTokens": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "breakdown": {
                         "anyOf": [
                           {
@@ -28307,6 +28427,18 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "compactionThresholdTokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "breakdown": {
                     "anyOf": [
