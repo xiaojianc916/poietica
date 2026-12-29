@@ -259,8 +259,7 @@
       "review-splitter-glow-ink": "oklch(83.95% 0.0018 67.8)",
       "code-header-surface": "oklch(19% 0.01 90 / 4%)",
       "code-header-rule": "oklch(90.67% 0 0)",
-      "code-block-surface": "transparent",
-      "code-block-edge": "oklch(90.67% 0 0)",
+      "code-block-surface": "oklch(19% 0.01 90 / 4%)",
 
       "minimap-rest": "oklch(86.61% 0.0011 197.14)",
       "minimap-active": "oklch(56.9% 0.0033 264.53)",
@@ -427,7 +426,6 @@
       "code-header-surface": "oklch(28.5% 0 0)",
       "code-header-rule": "transparent",
       "code-block-surface": "oklch(28.5% 0 0)",
-      "code-block-edge": "oklch(32.11% 0 0)",
 
       "minimap-rest": "oklch(39.42% 0 0)",
       "minimap-active": "oklch(65.34% 0 0)",

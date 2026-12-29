@@ -214,8 +214,7 @@ export function markdownProseStyles() {
     codeBlock: {
       marginTop: 0,
       marginBottom: 0,
-      borderWidth: 1,
-      borderColor: token('code-block-edge'),
+      borderWidth: 0,
       borderRadius: token('radius-xl'),
       borderCurve: 'continuous' as const,
       padding: 0,
@@ -292,8 +291,6 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
     <View
       testID="code-block"
       style={{
-        borderWidth: 1,
-        borderColor: token('code-block-edge'),
         borderRadius: token('radius-xl'),
         borderCurve: 'continuous' as const,
         backgroundColor: token('code-block-surface'),
@@ -308,7 +305,7 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
           alignItems: 'center',
           paddingLeft: 12,
           paddingRight: 8,
-          backgroundColor: token('code-block-surface'),
+          backgroundColor: 'transparent',
         }}
       >
         <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-ink-subtle') }}>{props.code.language ?? ''}</Text>
