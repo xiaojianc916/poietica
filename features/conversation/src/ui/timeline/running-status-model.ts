@@ -1,7 +1,7 @@
 import type { CompactionRow, InteractionJSON, NoticeRow, RetryRow, Row, ToolRow } from './model'
 import { toolSubject } from './tool-line'
 
-export type RunningLoaderState = 'thinking' | 'working' | 'waiting' | 'done' | 'error'
+export type RunningLoaderState = 'thinking' | 'working' | 'waiting'
 
 export interface RunningLoaderStatus {
   readonly state: RunningLoaderState
@@ -71,7 +71,6 @@ function toolStatus(row: ToolRow): RunningLoaderStatus {
   if (row.state === 'running') {
     return { state: 'working', key: `tool:${row.key}:running`, label: toolLabel(row) }
   }
-  if (row.state === 'error') return { state: 'error', key: `tool:${row.key}:error`, label: 'Error' }
   return { state: 'thinking', key: `tool:${row.key}:${row.state}`, label: 'Thinking' }
 }
 
@@ -83,7 +82,6 @@ function compactionStatus(row: CompactionRow): RunningLoaderStatus {
       label: row.handoff ? 'Generating handoff' : 'Compacting context',
     }
   }
-  if (row.state === 'failed') return { state: 'error', key: `compaction:${row.key}:failed`, label: 'Error' }
   return { state: 'thinking', key: `compaction:${row.key}:${row.state}`, label: 'Thinking' }
 }
 
@@ -92,12 +90,10 @@ function retryStatus(row: RetryRow): RunningLoaderStatus {
     const label = row.maxAttempts > 0 ? `Retrying ${String(row.attempt)}/${String(row.maxAttempts)}` : 'Retrying'
     return { state: 'working', key: `retry:${row.key}:running`, label }
   }
-  if (row.state === 'failed') return { state: 'error', key: `retry:${row.key}:failed`, label: 'Error' }
   return { state: 'thinking', key: `retry:${row.key}:${row.state}`, label: 'Thinking' }
 }
 
 function noticeStatus(row: NoticeRow): RunningLoaderStatus {
-  if (row.level === 'error') return { state: 'error', key: `notice:${row.key}:error`, label: 'Error' }
   return { state: 'thinking', key: `notice:${row.key}`, label: 'Thinking' }
 }
 

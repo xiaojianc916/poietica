@@ -1,35 +1,37 @@
 import { Canvas, effect, reduceMotion, signal, token, View } from 'nsh'
 import { registerLoaderFrame, unregisterLoaderFrame } from './agent-loader-clock'
 import { drawAgentLoader } from './agent-loader-draw'
-import { type AgentLoaderState, createAgentLoaderEngine } from './agent-loader-moon'
+import { AGENT_LOADER_STILL_TIME, type AgentLoaderState, agentLoaderSpeed } from './agent-loader-orb'
 
-export type { AgentLoaderState } from './agent-loader-moon'
+export type { AgentLoaderState } from './agent-loader-orb'
 
 export interface AgentLoaderProps {
   readonly state: AgentLoaderState
   readonly size?: number
   readonly ink?: string
-  readonly surface?: string
   readonly testID?: string
 }
 
 const DEFAULT_SIZE = 18
+const REVISION_MOD = 1_000_000
 
 export function AgentLoader(props: AgentLoaderProps) {
   const revision = signal(0)
-  const engine = createAgentLoaderEngine(props.state)
   const size = (): number => props.size ?? DEFAULT_SIZE
+  let frameNow = performance.now()
+  let still = false
   const frame = (now: number): boolean => {
-    const active = engine.tick(now)
-    revision.update((value) => (value + 1) % 1_000_000)
-    return active
+    frameNow = now
+    revision.update((value) => (value + 1) % REVISION_MOD)
+    return true
   }
 
   effect(() => {
-    const active = engine.sync(props.state, reduceMotion(), performance.now())
-    if (active) registerLoaderFrame(frame)
-    else unregisterLoaderFrame(frame)
-    queueMicrotask(() => revision.update((value) => (value + 1) % 1_000_000))
+    void props.state
+    still = reduceMotion()
+    if (still) unregisterLoaderFrame(frame)
+    else registerLoaderFrame(frame)
+    queueMicrotask(() => revision.update((value) => (value + 1) % REVISION_MOD))
   })
 
   effect(() => () => unregisterLoaderFrame(frame))
@@ -41,13 +43,8 @@ export function AgentLoader(props: AgentLoaderProps) {
         style={{ width: size(), height: size() }}
         draw={(cx, canvasSize) => {
           revision()
-          drawAgentLoader(
-            cx,
-            canvasSize,
-            engine.view,
-            props.ink ?? token('foreground'),
-            props.surface ?? token('background'),
-          )
+          const time = still ? AGENT_LOADER_STILL_TIME : (frameNow / 1000) * agentLoaderSpeed(props.state)
+          drawAgentLoader(cx, canvasSize, props.state, time, props.ink ?? token('foreground'))
         }}
       />
     </View>

@@ -55,7 +55,6 @@ export function RunningStatus(props: RunningStatusProps) {
             state={status().state}
             size={21}
             ink={token('cp-agent-loader-ink')}
-            surface={token('background')}
             testID="running-status-loader"
           />
         </View>
@@ -71,7 +70,7 @@ export function RunningStatus(props: RunningStatusProps) {
                 lineHeight: 23.1,
                 fontVariant: ['tabular-nums'],
                 numberOfLines: 1,
-                color: status().state === 'error' ? token('destructive') : token('cp-ink-subtle'),
+                color: token('cp-ink-subtle'),
               }}
             >
               {label()}
