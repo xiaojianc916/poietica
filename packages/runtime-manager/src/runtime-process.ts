@@ -29,8 +29,16 @@ export interface RuntimeProcessOptions {
 
 export type RuntimeProcessState = 'idle' | 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped'
 
+interface HelloInfo {
+  readonly protocolVersion: number
+  readonly runtimeVersion: string
+  readonly engineVersion: string
+  readonly capabilities: readonly string[]
+}
+
 const GRACEFUL_EXIT_MS = 1_500
 const FORCE_EXIT_MS = 500
+const DEFAULT_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000] as const
 
 function waitForExit(child: ChildProcess, ms: number): Promise<boolean> {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
@@ -59,12 +67,10 @@ export class RuntimeProcess {
   private restartTimer: ReturnType<typeof setTimeout> | undefined
   private readyAt = 0
   private sandbox: SandboxOptions | undefined
-  private helloInfo: {
-    protocolVersion: number
-    runtimeVersion: string
-    engineVersion: string
-    capabilities: string[]
-  } | null = null
+  private helloInfo: HelloInfo | null = null
+  private generation = 0
+  private startTask: Promise<void> | null = null
+  private stopTask: Promise<void> | null = null
   private readonly notificationListeners = new Set<(method: string, params: unknown) => void>()
 
   constructor(private readonly o: RuntimeProcessOptions) {
@@ -80,12 +86,7 @@ export class RuntimeProcess {
     this.o.onState?.(this.status)
   }
 
-  get hello(): {
-    protocolVersion: number
-    runtimeVersion: string
-    engineVersion: string
-    capabilities: string[]
-  } | null {
+  get hello(): HelloInfo | null {
     return this.helloInfo
   }
 
@@ -126,14 +127,30 @@ export class RuntimeProcess {
   }
 
   async start(): Promise<void> {
-    if (this.state === 'ready' || this.state === 'starting') return
+    if (this.stopTask !== null) await this.stopTask
+    if (this.startTask !== null) return await this.startTask
+    if (this.state === 'ready' && this.child !== undefined && this.child.exitCode === null) return
+    const task = this.launch()
+    this.startTask = task
+    try {
+      await task
+    } finally {
+      if (this.startTask === task) this.startTask = null
+    }
+  }
+
+  private async launch(): Promise<void> {
     this.stopping = false
-    this.setState('starting')
+    this.clearRestartTimer()
+    const generation = ++this.generation
     this.lastError = null
+    this.helloInfo = null
+    this.setState('starting')
     const startedAt = Date.now()
     const child = this.spawnWorker()
     this.child = child
-    this.sandboxedChild = isSandboxedChild(child) ? child : undefined
+    const sandboxed = isSandboxedChild(child) ? child : undefined
+    this.sandboxedChild = sandboxed
     this.o.logger.info('runtime starting', { event: 'runtime.starting', pid: child.pid })
     let stderrSeen = false
     let stdoutSeen = false
@@ -175,6 +192,7 @@ export class RuntimeProcess {
       logger: this.o.logger,
       defaultTimeoutMs: 30_000,
       onNotification: (method, params) => {
+        if (generation !== this.generation) return
         for (const listener of [...this.notificationListeners]) listener(method, params)
         if (this.notificationListeners.size !== 0) return
         const count = (notificationCounts.get(method) ?? 0) + 1
@@ -186,21 +204,7 @@ export class RuntimeProcess {
       ...(this.o.onRequest === undefined ? {} : { onRequest: this.o.onRequest }),
     })
     this.peer = peer
-    child.once('exit', (code, signal) => {
-      this.peer?.dispose()
-      this.peer = undefined
-      if (this.transport === transport) this.transport = undefined
-      this.child = undefined
-      this.sandboxedChild = undefined
-      if (this.stopping || this.state === 'stopped') return
-      this.lastError = `Worker 退出：${code ?? signal ?? 'unknown'}`
-      this.o.logger.info('runtime exited', { event: 'runtime.exited', code, signal, state: this.state })
-      if (this.o.autoRestart === true) {
-        this.scheduleRestart()
-      } else {
-        this.setState('failed')
-      }
-    })
+    child.once('exit', (code, signal) => this.onChildExit(child, generation, code, signal))
     try {
       const rawHello = await withTimeout(
         peer.request(arpMethods.hello, {
@@ -214,7 +218,10 @@ export class RuntimeProcess {
       if (hello.protocolVersion !== (this.o.protocolVersion ?? ARP_VERSION)) {
         throw new AppError('runtime.protocol_mismatch', 'Runtime Worker 协议版本不一致')
       }
-      const info = hello as NonNullable<typeof this.helloInfo>
+      if (generation !== this.generation || this.stopping) {
+        throw new AppError(SystemErrorCode.cancelled, 'Runtime Worker 启动已取消')
+      }
+      const info = hello as HelloInfo
       this.helloInfo = info
       this.setState('ready')
       this.readyAt = Date.now()
@@ -227,15 +234,48 @@ export class RuntimeProcess {
         status: 'ready',
       })
     } catch (error) {
+      if (generation !== this.generation || this.stopping) throw error
       this.lastError = error instanceof Error ? error.message : String(error)
       this.o.logger.error('runtime handshake failed', {
         event: 'runtime.handshake_failed',
         error,
         pid: child.pid,
       })
+      this.clearRestartTimer()
+      this.generation += 1
+      this.child = undefined
+      this.sandboxedChild = undefined
+      this.peer = undefined
+      this.transport = undefined
+      this.helloInfo = null
       this.setState('failed')
-      await this.stop()
+      peer.dispose()
+      transport.close('failed')
+      await this.terminateChild(child, sandboxed)
       throw error
+    }
+  }
+
+  private onChildExit(
+    child: ChildProcess,
+    generation: number,
+    code: number | null,
+    signal: NodeJS.Signals | null,
+  ): void {
+    if (this.child !== child) return
+    this.peer?.dispose()
+    this.peer = undefined
+    this.transport = undefined
+    this.child = undefined
+    this.sandboxedChild = undefined
+    this.helloInfo = null
+    if (this.stopping || generation !== this.generation) return
+    this.lastError = `Worker 退出：${code ?? signal ?? 'unknown'}`
+    this.o.logger.info('runtime exited', { event: 'runtime.exited', code, signal, state: this.state })
+    if (this.o.autoRestart === true) {
+      this.scheduleRestart()
+    } else {
+      this.setState('failed')
     }
   }
 
@@ -245,24 +285,51 @@ export class RuntimeProcess {
   }
 
   async stop(): Promise<void> {
-    this.stopping = true
-    if (this.restartTimer !== undefined) {
-      clearTimeout(this.restartTimer)
-      this.restartTimer = undefined
+    if (this.stopTask !== null) return await this.stopTask
+    const task = this.shutdown()
+    this.stopTask = task
+    try {
+      await task
+    } finally {
+      if (this.stopTask === task) this.stopTask = null
     }
-    const peer = this.peer
-    const transport = this.transport
+  }
+
+  private async shutdown(): Promise<void> {
+    const wasReady = this.state === 'ready'
+    this.stopping = true
+    this.clearRestartTimer()
+    this.generation += 1
+    this.helloInfo = null
     const child = this.child
     const sandboxed = this.sandboxedChild
+    const peer = this.peer
+    const transport = this.transport
+    this.child = undefined
+    this.sandboxedChild = undefined
+    this.peer = undefined
+    this.transport = undefined
     const pid = child?.pid
     if (peer !== undefined) {
-      await peer.request(arpMethods.shutdown, {}, { timeoutMs: 2_000 }).catch(() => undefined)
+      if (wasReady) await peer.request(arpMethods.shutdown, {}, { timeoutMs: 2_000 }).catch(() => undefined)
       peer.dispose()
     }
     if (transport !== undefined) transport.close('stopped')
-    let exited = child === undefined || child.exitCode !== null || child.signalCode !== null
-    if (!exited && child !== undefined) exited = await waitForExit(child, GRACEFUL_EXIT_MS)
-    if (!exited && child !== undefined) {
+    await this.terminateChild(child, sandboxed)
+    const starting = this.startTask
+    if (starting !== null) await starting.catch(() => undefined)
+    this.setState('stopped')
+    if (pid !== undefined) this.o.logger.info('runtime stopped', { event: 'runtime.stopped', pid })
+  }
+
+  private async terminateChild(
+    child: ChildProcess | undefined,
+    sandboxed: SandboxedChild | undefined,
+  ): Promise<void> {
+    if (child === undefined) return
+    let exited = child.exitCode !== null || child.signalCode !== null
+    if (!exited) exited = await waitForExit(child, GRACEFUL_EXIT_MS)
+    if (!exited) {
       sandboxed?.terminateSandbox()
       exited = await waitForExit(child, FORCE_EXIT_MS)
       if (!exited && child.pid !== undefined) {
@@ -270,19 +337,21 @@ export class RuntimeProcess {
         await waitForExit(child, FORCE_EXIT_MS)
       }
     }
-    this.peer = undefined
-    this.transport = undefined
-    this.child = undefined
-    this.sandboxedChild = undefined
-    this.setState('stopped')
-    if (pid !== undefined) this.o.logger.info('runtime stopped', { event: 'runtime.stopped', pid })
+  }
+
+  private clearRestartTimer(): void {
+    if (this.restartTimer === undefined) return
+    clearTimeout(this.restartTimer)
+    this.restartTimer = undefined
   }
 
   private scheduleRestart(): void {
+    if (this.stopping) return
+    this.clearRestartTimer()
     const windowMs = this.o.restartWindowMs ?? 60_000
     if (Date.now() - this.readyAt > windowMs) this.attempts = 0
     this.attempts += 1
-    const backoff = this.o.backoffMs ?? [500, 1_000, 2_000, 4_000, 8_000]
+    const backoff = this.o.backoffMs ?? DEFAULT_BACKOFF_MS
     const delay = backoff[Math.min(this.attempts - 1, backoff.length - 1)] ?? 8_000
     this.o.logger.warn('runtime restarting after backoff', {
       event: 'runtime.restarting',
@@ -292,7 +361,9 @@ export class RuntimeProcess {
     this.setState('restarting')
     this.restartTimer = setTimeout(() => {
       this.restartTimer = undefined
+      if (this.stopping || this.state !== 'restarting') return
       void this.start().catch((error: unknown) => {
+        if (this.stopping) return
         this.lastError = error instanceof Error ? error.message : String(error)
         this.setState('failed')
       })

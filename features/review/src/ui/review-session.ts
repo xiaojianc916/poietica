@@ -1,5 +1,5 @@
 import { errorMessageOf } from '@poietica/foundation'
-import { signal } from 'nsh'
+import { batch, signal } from 'nsh'
 
 export interface ReviewCore {
   request<T>(method: string, params?: unknown): Promise<T>
@@ -51,6 +51,8 @@ export class ReviewSession {
   readonly #unsubscribes: (() => void)[] = []
   #closed = false
   #refreshSeq = 0
+  #epoch = 0
+  readonly #patchSeqs = new Map<string, number>()
 
   constructor(core: ReviewCore, workspaceId: string) {
     this.#core = core
@@ -71,43 +73,47 @@ export class ReviewSession {
 
   dispose(): void {
     this.#closed = true
+    this.#refreshSeq += 1
+    this.#epoch += 1
+    this.#patchSeqs.clear()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
   setWorkspace(workspaceId: string): void {
     if (this.#workspaceId === workspaceId) return
     this.#workspaceId = workspaceId
-    this.selected.set(null)
-    this.patch.set(null)
-    this.patches.set(new Map())
-    this.files.set([])
-    this.status.set(null)
-    this.phase.set('asking')
-    this.error.set(null)
+    this.#epoch += 1
+    this.#patchSeqs.clear()
+    batch(() => {
+      this.#clearSelection()
+      this.files.set([])
+      this.status.set(null)
+      this.phase.set('asking')
+      this.error.set(null)
+    })
     void this.refresh()
   }
 
   async setBase(base: ReviewBase): Promise<void> {
     if (this.base() === base) return
     this.base.set(base)
-    this.selected.set(null)
-    this.patch.set(null)
-    this.patches.set(new Map())
+    this.#epoch += 1
+    this.#patchSeqs.clear()
+    this.#clearSelection()
     await this.refresh()
   }
 
   async refresh(): Promise<void> {
     if (this.#closed) return
     const seq = ++this.#refreshSeq
+    const epoch = ++this.#epoch
     try {
       const status = await this.#core.request<ReviewStatusView>('git.status', { workspaceId: this.#workspaceId })
       if (this.#closed || seq !== this.#refreshSeq) return
       this.status.set(status)
       if (!status.isRepo) {
+        this.#clearSelection()
         this.files.set([])
-        this.patches.set(new Map())
-        this.selected.set(null)
-        this.patch.set(null)
         this.phase.set('notARepository')
         this.error.set(null)
         return
@@ -117,21 +123,22 @@ export class ReviewSession {
         base: this.base(),
       })
       if (this.#closed || seq !== this.#refreshSeq) return
+      this.#clearSelection()
       this.files.set(result.files)
-      this.patches.set(new Map())
-      this.selected.set(null)
-      this.patch.set(null)
       this.phase.set('ready')
       this.error.set(null)
     } catch (error) {
       if (this.#closed || seq !== this.#refreshSeq) return
-      this.error.set(errorMessageOf(error))
-      this.phase.set('unreadable')
+      if (epoch === this.#epoch) {
+        this.error.set(errorMessageOf(error))
+        this.phase.set('unreadable')
+      }
     }
   }
 
   async openFile(path: string): Promise<void> {
     this.selected.set(path)
+    this.patch.set(null)
     await this.loadPatch(path)
   }
 
@@ -149,9 +156,16 @@ export class ReviewSession {
   async loadPatch(path: string): Promise<void> {
     if (this.#closed) return
     const held = this.patches().get(path)
-    if (held !== undefined && held.phase !== 'failed') return
+    if (held !== undefined && held.phase === 'ready') {
+      if (this.selected() === path) this.patch.set(held.patch)
+      return
+    }
+    if (held !== undefined && held.phase === 'loading') return
     const base = this.base()
     const workspaceId = this.#workspaceId
+    const epoch = this.#epoch
+    const seq = (this.#patchSeqs.get(path) ?? 0) + 1
+    this.#patchSeqs.set(path, seq)
     this.#setPatch(path, { phase: 'loading' })
     try {
       const result = await this.#core.request<{ readonly patch: string }>('git.filePatch', {
@@ -159,15 +173,31 @@ export class ReviewSession {
         path,
         base,
       })
-      if (this.#closed || base !== this.base() || workspaceId !== this.#workspaceId) return
+      if (this.#stalePatch(path, seq, epoch, base, workspaceId)) return
       this.#setPatch(path, { phase: 'ready', patch: result.patch })
       if (this.selected() === path) this.patch.set(result.patch)
     } catch (error) {
-      if (this.#closed || base !== this.base() || workspaceId !== this.#workspaceId) return
+      if (this.#stalePatch(path, seq, epoch, base, workspaceId)) return
       this.#setPatch(path, { phase: 'failed' })
       this.error.set(errorMessageOf(error))
       if (this.selected() === path) this.patch.set(null)
     }
+  }
+
+  #stalePatch(path: string, seq: number, epoch: number, base: ReviewBase, workspaceId: string): boolean {
+    return (
+      this.#closed ||
+      epoch !== this.#epoch ||
+      base !== this.base() ||
+      workspaceId !== this.#workspaceId ||
+      this.#patchSeqs.get(path) !== seq
+    )
+  }
+
+  #clearSelection(): void {
+    this.patches.set(new Map())
+    this.selected.set(null)
+    this.patch.set(null)
   }
 
   #setPatch(path: string, value: ReviewPatchView): void {

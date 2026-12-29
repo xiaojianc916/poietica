@@ -60,8 +60,11 @@ export class ArpEngine implements AgentEngine {
   private readonly portListeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly logins = new Map<string, LoginIO>()
   private readonly specs = new Map<string, OpenSessionSpec>()
+  private readonly sessionEpochs = new Map<string, number>()
+  private readonly opening = new Map<string, Promise<ArpSession>>()
+  private recovery: Promise<void> = Promise.resolve()
+  private readyEpoch = 0
   private toolPolicy: ((tool: ToolPolicyContext) => ToolPolicyDecision | Promise<ToolPolicyDecision>) | undefined
-  private recovering = false
 
   private constructor(
     private readonly runtime: RuntimeProcess,
@@ -90,8 +93,8 @@ export class ArpEngine implements AgentEngine {
       ...(o.sandbox === undefined ? {} : { sandbox: o.sandbox }),
       ...(o.readyTimeoutMs === undefined ? {} : { readyTimeoutMs: o.readyTimeoutMs }),
       onState: (status) => {
-        if (status.state === 'restarting' || status.state === 'failed') engineRef?.markInterrupted()
-        if (status.state === 'ready') void engineRef?.recoverSessions()
+        if (status.state === 'restarting' || status.state === 'failed') engineRef?.onRuntimeLost()
+        if (status.state === 'ready') engineRef?.onRuntimeReady()
       },
       onRequest: async (method, rawParams) => {
         const params = jsonValue(rawParams)
@@ -145,15 +148,35 @@ export class ArpEngine implements AgentEngine {
   }
 
   async openSession(spec: OpenSessionSpec): Promise<EngineSession> {
+    if (this.disposed) throw new AppError(SystemErrorCode.cancelled, '引擎已关闭')
+    await this.recovery
+    if (this.disposed) throw new AppError(SystemErrorCode.cancelled, '引擎已关闭')
+    const epoch = this.readyEpoch
+    this.specs.set(spec.key, { ...spec })
     await this.freeze
-    const session = await ArpSession.open({
+    const session = await this.openArpSession(spec)
+    if (this.disposed) {
+      await session.dispose().catch(() => undefined)
+      throw new AppError(SystemErrorCode.cancelled, '引擎已关闭')
+    }
+    this.specs.set(spec.key, { ...spec, sessionFile: session.sessionFile })
+    this.sessions.set(spec.key, session)
+    this.sessionEpochs.set(spec.key, epoch)
+    return session
+  }
+
+  private openArpSession(spec: OpenSessionSpec): Promise<ArpSession> {
+    const existing = this.opening.get(spec.key)
+    if (existing !== undefined) return existing
+    const task = ArpSession.open({
       spec,
       request: (method, params, timeoutMs) => this.runtime.request(method, params, timeoutMs),
       onError: () => undefined,
+    }).finally(() => {
+      if (this.opening.get(spec.key) === task) this.opening.delete(spec.key)
     })
-    this.specs.set(spec.key, { ...spec, sessionFile: session.sessionFile })
-    this.sessions.set(spec.key, session)
-    return session
+    this.opening.set(spec.key, task)
+    return task
   }
 
   draftControls(init?: DraftControlInit): Promise<Controls> {
@@ -176,7 +199,10 @@ export class ArpEngine implements AgentEngine {
   }
 
   freezeTools(): void {
-    this.freeze ??= this.call(['freezeTools'], [])
+    this.freeze ??= this.call(['freezeTools'], []).catch((error: unknown) => {
+      this.freeze = undefined
+      throw error
+    })
   }
 
   get sessionFiles(): AgentEngine['sessionFiles'] {
@@ -243,9 +269,12 @@ export class ArpEngine implements AgentEngine {
   async dispose(): Promise<void> {
     if (this.disposed) return
     this.disposed = true
+    this.readyEpoch += 1
     await Promise.all([...this.sessions.values()].map((session) => session.dispose()))
     this.sessions.clear()
     this.specs.clear()
+    this.sessionEpochs.clear()
+    this.opening.clear()
     this.portSubscription?.dispose()
     await this.runtime.stop()
   }
@@ -254,7 +283,8 @@ export class ArpEngine implements AgentEngine {
     return this.runtime.request(arpMethods.engineCall, { path, args: cleanArgs(args) })
   }
 
-  private markInterrupted(): void {
+  private onRuntimeLost(): void {
+    this.freeze = undefined
     for (const session of this.sessions.values()) {
       session.dispatch({
         type: 'state',
@@ -264,30 +294,49 @@ export class ArpEngine implements AgentEngine {
     }
   }
 
-  private async recoverSessions(): Promise<void> {
-    if (this.recovering || this.specs.size === 0) return
-    this.recovering = true
+  private onRuntimeReady(): void {
+    const epoch = ++this.readyEpoch
+    this.recovery = this.recovery
+      .then(() => this.recoverSessions(epoch))
+      .catch((error: unknown) => {
+        this.logger.warn('runtime session recovery failed', { error: String(error) })
+      })
+  }
+
+  private async recoverSessions(epoch: number): Promise<void> {
+    if (!this.#recoveryActive(epoch) || this.specs.size === 0) return
+    for (const spec of this.tools.values()) {
+      if (!this.#recoveryActive(epoch)) return
+      await this.runtime.request(arpMethods.engineRegisterTool, toolParams(spec))
+    }
+    if (!this.#recoveryActive(epoch)) return
+    this.freeze = this.call(['freezeTools'], []).catch((error: unknown) => {
+      this.freeze = undefined
+      throw error
+    })
+    await this.freeze
+    await Promise.allSettled([...this.opening.values()])
+    for (const [key, spec] of [...this.specs]) {
+      if (!this.#recoveryActive(epoch)) return
+      if ((this.sessionEpochs.get(key) ?? -1) >= epoch) continue
+      await this.recoverSession(key, spec, epoch)
+    }
+  }
+
+  #recoveryActive(epoch: number): boolean {
+    return !this.disposed && epoch === this.readyEpoch
+  }
+
+  private async recoverSession(key: string, spec: OpenSessionSpec, epoch: number): Promise<void> {
     try {
-      for (const spec of this.tools.values()) {
-        await this.runtime.request(arpMethods.engineRegisterTool, toolParams(spec))
-      }
-      await this.runtime.request(arpMethods.engineCall, { path: ['freezeTools'], args: [] })
-      for (const [key, spec] of this.specs) {
-        try {
-          const fresh = await ArpSession.open({
-            spec,
-            request: (method, params, timeoutMs) => this.runtime.request(method, params, timeoutMs),
-            onError: () => undefined,
-          })
-          const held = this.sessions.get(key)
-          if (held === undefined) this.sessions.set(key, fresh)
-          else held.rebind(fresh)
-        } catch (error) {
-          this.logger.warn('runtime session recovery failed', { key, error: String(error) })
-        }
-      }
-    } finally {
-      this.recovering = false
+      const fresh = await this.openArpSession(spec)
+      if (!this.#recoveryActive(epoch)) return
+      const held = this.sessions.get(key)
+      if (held === undefined || held === fresh) this.sessions.set(key, fresh)
+      else held.rebind(fresh)
+      this.sessionEpochs.set(key, epoch)
+    } catch (error) {
+      this.logger.warn('runtime session recovery failed', { key, error: String(error) })
     }
   }
 

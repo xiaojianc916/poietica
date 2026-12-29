@@ -17,9 +17,20 @@ export class GitFacts {
   readonly #host: GitFactsHost
   #watchedWorkspaceId: string | null = null
   #seq = 0
+  #pendingOps = 0
 
   constructor(host: GitFactsHost) {
     this.#host = host
+  }
+
+  #beginOp(): void {
+    this.#pendingOps += 1
+    this.#busy.set(true)
+  }
+
+  #endOp(): void {
+    this.#pendingOps -= 1
+    this.#busy.set(this.#pendingOps > 0)
   }
 
   async refresh(): Promise<void> {
@@ -93,7 +104,7 @@ export class GitFacts {
 
   async switchBranch(branch: string): Promise<boolean> {
     if (this.#host.currentWorkspace() === null) return false
-    this.#busy.set(true)
+    this.#beginOp()
     try {
       await this.requestSwitchBranch(branch)
       return true
@@ -101,13 +112,13 @@ export class GitFacts {
       this.#host.notify(`切换分支失败：${errorMessageOf(error)}`, 'error')
       return false
     } finally {
-      this.#busy.set(false)
+      this.#endOp()
     }
   }
 
   async createBranch(branch: string): Promise<boolean> {
     if (this.#host.currentWorkspace() === null) return false
-    this.#busy.set(true)
+    this.#beginOp()
     try {
       await this.requestCreateBranch(branch)
       return true
@@ -115,7 +126,7 @@ export class GitFacts {
       this.#host.notify(`新建分支失败：${errorMessageOf(error)}`, 'error')
       return false
     } finally {
-      this.#busy.set(false)
+      this.#endOp()
     }
   }
 
@@ -136,7 +147,7 @@ export class GitFacts {
   async commit(message: string, stageAll: boolean, push: boolean): Promise<void> {
     const workspace = this.#host.currentWorkspace()
     if (workspace === null) return
-    this.#busy.set(true)
+    this.#beginOp()
     try {
       await this.#host.request('git.commit', { workspaceId: workspace.id, message, stageAll })
       if (push) await this.#host.request('git.push', { workspaceId: workspace.id })
@@ -144,21 +155,21 @@ export class GitFacts {
     } catch (error) {
       this.#host.notify(`提交失败：${errorMessageOf(error)}`, 'error')
     } finally {
-      this.#busy.set(false)
+      this.#endOp()
     }
   }
 
   async push(): Promise<void> {
     const workspace = this.#host.currentWorkspace()
     if (workspace === null) return
-    this.#busy.set(true)
+    this.#beginOp()
     try {
       await this.#host.request('git.push', { workspaceId: workspace.id })
       await this.refresh()
     } catch (error) {
       this.#host.notify(`推送失败：${errorMessageOf(error)}`, 'error')
     } finally {
-      this.#busy.set(false)
+      this.#endOp()
     }
   }
 

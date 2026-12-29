@@ -1,6 +1,6 @@
 import { pathTreeItems, pathTreeRows } from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
-import { signal, untracked } from 'nsh'
+import { batch, signal, untracked } from 'nsh'
 import type { TreeItem } from 'nsh/base'
 
 export interface FilesCore {
@@ -57,12 +57,14 @@ interface TreeCache {
   readonly dimmed: ReadonlySet<string>
 }
 
+interface DirLoad {
+  readonly seq: number
+  readonly promise: Promise<boolean>
+}
+
 const SEARCH_DEBOUNCE_MS = 150
 
 export class FilesSession {
-  readonly path = signal('')
-  readonly entries = signal<readonly FileEntryView[]>([])
-  readonly truncated = signal(false)
   readonly file = signal<FileTextView | null>(null)
   readonly turnDiff = signal<TurnDiffView | null>(null)
   readonly binary = signal(false)
@@ -78,16 +80,18 @@ export class FilesSession {
   readonly tabs = signal<readonly FileTabView[]>([])
   readonly activeTabId = signal<string | null>(null)
   readonly #collapsedHits = signal<ReadonlySet<string>>(new Set())
+  readonly #currentPath = signal('')
   readonly #core: FilesCore
   readonly #unsubscribes: (() => void)[] = []
-  readonly #loading = new Set<string>()
   readonly #dirSeq = new Map<string, number>()
+  readonly #loading = new Map<string, DirLoad>()
   #workspaceId: string
   #closed = false
   #epoch = 0
   #searchTimer: ReturnType<typeof setTimeout> | undefined
   #searchSerial = 0
   #tabSerial = 0
+  #fileSerial = 0
   #treeCache: TreeCache | null = null
 
   constructor(core: FilesCore, workspaceId: string) {
@@ -98,37 +102,59 @@ export class FilesSession {
   }
 
   async start(): Promise<void> {
-    await Promise.resolve()
     if (this.#closed) return
     await this.open('')
   }
 
+  path(): string {
+    return this.#currentPath()
+  }
+
+  entriesOf(path: string): readonly FileEntryView[] {
+    return this.dirs().get(path)?.entries ?? []
+  }
+
   async loadDir(path: string, force = false): Promise<void> {
-    if (this.#closed) return
+    await this.#loadDir(path, force)
+  }
+
+  #loadDir(path: string, force: boolean): Promise<boolean> {
+    if (this.#closed) return Promise.resolve(false)
     const epoch = this.#epoch
     const held = untracked(() => this.dirs().get(path))
-    if (!force && held !== undefined && held.phase !== 'failed') return
-    if (!force && this.#loading.has(path)) return
-    this.#loading.add(path)
+    const running = this.#loading.get(path)
+    if (!force) {
+      if (held?.phase === 'ready') return Promise.resolve(true)
+      if (running !== undefined) return running.promise
+    }
     const seq = (this.#dirSeq.get(path) ?? 0) + 1
     this.#dirSeq.set(path, seq)
     if (held === undefined) {
       untracked(() => this.#setDir(path, { phase: 'loading', entries: [], truncated: false }))
     }
+    const promise = this.#fetchDir(path, seq, epoch)
+    this.#loading.set(path, { seq, promise })
+    void promise.finally(() => {
+      if (this.#loading.get(path)?.seq === seq) this.#loading.delete(path)
+    })
+    return promise
+  }
+
+  async #fetchDir(path: string, seq: number, epoch: number): Promise<boolean> {
     try {
       const result = await this.#core.request<{
         path: string
         entries: readonly FileEntryView[]
         truncated: boolean
       }>('files.list', { workspaceId: this.#workspaceId, path })
-      if (this.#staleDir(path, seq) || epoch !== this.#epoch) return
+      if (this.#staleDir(path, seq) || epoch !== this.#epoch) return false
       this.#setDir(path, { phase: 'ready', entries: result.entries, truncated: result.truncated })
       this.error.set(null)
+      return true
     } catch (error) {
-      if (this.#staleDir(path, seq) || epoch !== this.#epoch) return
+      if (this.#staleDir(path, seq) || epoch !== this.#epoch) return false
       this.#applyDirFailure(path, error)
-    } finally {
-      if (this.#dirSeq.get(path) === seq) this.#loading.delete(path)
+      return false
     }
   }
 
@@ -143,13 +169,16 @@ export class FilesSession {
   }
 
   #applyDirFailure(path: string, error: unknown): void {
-    if (path === '') {
-      this.#setDir(path, { phase: 'failed', entries: [], truncated: false })
-    } else {
-      const next = new Map(this.dirs())
-      next.delete(path)
-      this.dirs.set(next)
-      this.expanded.update((ids) => ids.filter((id) => id !== path))
+    const held = untracked(() => this.dirs().get(path))
+    if (held?.phase !== 'ready') {
+      if (path === '') {
+        this.#setDir(path, { phase: 'failed', entries: [], truncated: false })
+      } else {
+        const next = new Map(this.dirs())
+        next.delete(path)
+        this.dirs.set(next)
+        this.expanded.update((ids) => ids.filter((id) => id !== path))
+      }
     }
     this.error.set(errorMessageOf(error))
   }
@@ -234,8 +263,10 @@ export class FilesSession {
   }
 
   collapseAll(): void {
-    this.expanded.set([])
-    this.#collapsedHits.set(new Set())
+    batch(() => {
+      this.expanded.set([])
+      this.#collapsedHits.set(new Set())
+    })
   }
 
   revealed(path: string): void {
@@ -265,15 +296,12 @@ export class FilesSession {
     if (this.query().trim() !== '') this.#scheduleSearch()
   }
 
-  entriesOf(path: string): readonly FileEntryView[] {
-    return this.dirs().get(path)?.entries ?? []
-  }
-
   dispose(): void {
     this.#closed = true
     clearTimeout(this.#searchTimer)
     this.#searchSerial += 1
     this.#treeCache = null
+    this.#loading.clear()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
@@ -291,8 +319,8 @@ export class FilesSession {
     }
     const opened = this.activeTab()
     if (opened !== null && opened.diff === null && affected(opened.path)) void this.#loadActiveFile(opened.path)
-    const current = this.path()
-    if (affected(current)) void this.refreshCurrent()
+    const current = this.#currentPath()
+    if (affected(current)) void this.loadDir(current, true)
     const stale =
       paths === null || paths === undefined
         ? [...this.dirs().keys()].filter((dir) => dir !== current)
@@ -304,51 +332,32 @@ export class FilesSession {
   }
 
   async refreshCurrent(): Promise<void> {
-    const path = this.path()
-    const epoch = this.#epoch
-    try {
-      const result = await this.#core.request<{
-        path: string
-        entries: readonly FileEntryView[]
-        truncated: boolean
-      }>('files.list', { workspaceId: this.#workspaceId, path })
-      if (this.#closed || epoch !== this.#epoch || path !== this.path()) return
-      this.entries.set(result.entries)
-      this.truncated.set(result.truncated)
-      if (this.dirs().has(path)) {
-        this.#setDir(path, { phase: 'ready', entries: result.entries, truncated: result.truncated })
-      }
-      this.error.set(null)
-    } catch (error) {
-      if (!this.#closed && epoch === this.#epoch) this.error.set(errorMessageOf(error))
-    }
+    await this.loadDir(this.#currentPath(), true)
   }
 
   setWorkspace(workspaceId: string): void {
     if (this.#workspaceId === workspaceId) return
     this.#workspaceId = workspaceId
     this.#epoch += 1
-    this.#loading.clear()
     this.#dirSeq.clear()
+    this.#loading.clear()
     clearTimeout(this.#searchTimer)
     this.#searchSerial += 1
-    this.path.set('')
-    this.entries.set([])
-    this.truncated.set(false)
-    this.file.set(null)
-    this.turnDiff.set(null)
-    this.binary.set(false)
-    this.image.set(false)
-    this.error.set(null)
-    this.dirs.set(new Map())
-    this.expanded.set([])
-    this.query.set('')
-    this.search.set({ phase: 'idle' })
-    this.#collapsedHits.set(new Set())
-    this.revealTarget.set(null)
-    this.tabs.set([])
-    this.activeTabId.set(null)
     this.#treeCache = null
+    this.#fileSerial += 1
+    batch(() => {
+      this.#currentPath.set('')
+      this.error.set(null)
+      this.dirs.set(new Map())
+      this.expanded.set([])
+      this.query.set('')
+      this.search.set({ phase: 'idle' })
+      this.#collapsedHits.set(new Set())
+      this.revealTarget.set(null)
+      this.tabs.set([])
+      this.activeTabId.set(null)
+      this.#resetViewer()
+    })
     void this.open('')
   }
 
@@ -362,18 +371,7 @@ export class FilesSession {
     const tab = this.tabs().find((held) => held.id === id)
     if (tab === undefined) return
     this.activeTabId.set(id)
-    if (tab.diff !== null) {
-      this.turnDiff.set(tab.diff)
-      this.file.set(null)
-      this.binary.set(false)
-      this.image.set(false)
-      return
-    }
-    this.turnDiff.set(null)
-    this.file.set(null)
-    this.binary.set(false)
-    this.image.set(false)
-    void this.#loadActiveFile(tab.path)
+    this.#activateTab(tab)
   }
 
   closeTab(id: string): number {
@@ -384,31 +382,13 @@ export class FilesSession {
     if (this.activeTabId() !== id) return remaining.length
     const next = remaining.at(-1) ?? null
     this.activeTabId.set(next?.id ?? null)
-    if (next === null) {
-      this.file.set(null)
-      this.turnDiff.set(null)
-      this.binary.set(false)
-      this.image.set(false)
-      this.fileSize.set(0)
-    } else if (next.diff !== null) {
-      this.turnDiff.set(next.diff)
-      this.file.set(null)
-      this.binary.set(false)
-      this.image.set(false)
-    } else {
-      this.turnDiff.set(null)
-      this.file.set(null)
-      this.binary.set(false)
-      this.image.set(false)
-      void this.#loadActiveFile(next.path)
-    }
+    if (next === null) this.#resetViewer()
+    else this.#activateTab(next)
     return remaining.length
   }
 
   openTurnDiff(diff: TurnDiffView): void {
-    const existing = this.tabs().find(
-      (tab) => tab.diff !== null && tab.path === diff.path && tab.diff.turn === diff.turn,
-    )
+    const existing = this.tabs().find((tab) => tab.diff !== null && tab.path === diff.path)
     let id = existing?.id
     if (id === undefined) {
       this.#tabSerial += 1
@@ -420,11 +400,8 @@ export class FilesSession {
       this.tabs.update((held) => held.map((tab) => (tab.id === id ? { ...tab, diff } : tab)))
     }
     this.activeTabId.set(id)
-    this.turnDiff.set(diff)
-    this.file.set(null)
-    this.binary.set(false)
-    this.image.set(false)
     this.error.set(null)
+    this.#showDiff(diff)
   }
 
   setTurnDiff(diff: TurnDiffView | null): void {
@@ -436,26 +413,12 @@ export class FilesSession {
   }
 
   async open(path: string): Promise<void> {
+    if (this.#closed) return
     const epoch = this.#epoch
-    this.file.set(null)
-    this.binary.set(false)
-    this.image.set(false)
-    try {
-      const result = await this.#core.request<{
-        path: string
-        entries: readonly FileEntryView[]
-        truncated: boolean
-      }>('files.list', { workspaceId: this.#workspaceId, path })
-      if (this.#closed || epoch !== this.#epoch) return
-      this.path.set(result.path)
-      this.entries.set(result.entries)
-      this.truncated.set(result.truncated)
-      this.#setDir(path, { phase: 'ready', entries: result.entries, truncated: result.truncated })
-      this.error.set(null)
-    } catch (error) {
-      if (this.#closed || epoch !== this.#epoch) return
-      this.#applyDirFailure(path, error)
-    }
+    this.#resetViewer()
+    const loaded = await this.#loadDir(path, true)
+    if (!loaded || this.#closed || epoch !== this.#epoch) return
+    this.#currentPath.set(path)
   }
 
   async openEntry(entry: FileEntryView): Promise<void> {
@@ -477,17 +440,50 @@ export class FilesSession {
     }
     this.activeTabId.set(id)
     this.turnDiff.set(null)
-    if (this.file()?.path !== path) {
-      this.file.set(null)
-      this.binary.set(false)
-      this.image.set(false)
+    await this.#showFile(path)
+  }
+
+  async up(): Promise<void> {
+    const current = this.#currentPath()
+    if (current === '') return
+    const cut = Math.max(current.lastIndexOf('/'), current.lastIndexOf('\\'))
+    await this.open(cut <= 0 ? '' : current.slice(0, cut))
+  }
+
+  #activateTab(tab: FileTabView): void {
+    if (tab.diff !== null) {
+      this.#showDiff(tab.diff)
+      return
     }
-    await this.#loadActiveFile(path)
+    void this.#showFile(tab.path)
+  }
+
+  #showDiff(diff: TurnDiffView): void {
+    this.#fileSerial += 1
+    batch(() => {
+      this.#resetViewer()
+      this.turnDiff.set(diff)
+    })
+  }
+
+  #showFile(path: string): Promise<void> {
+    this.turnDiff.set(null)
+    this.#resetViewer()
+    return this.#loadActiveFile(path)
+  }
+
+  #resetViewer(): void {
+    this.file.set(null)
+    this.binary.set(false)
+    this.image.set(false)
+    this.imageData.set(null)
+    this.fileSize.set(0)
   }
 
   async #loadActiveFile(path: string): Promise<void> {
     if (this.#closed) return
     const epoch = this.#epoch
+    const serial = ++this.#fileSerial
     this.error.set(null)
     try {
       const result = await this.#core.request<
@@ -495,30 +491,25 @@ export class FilesSession {
         | { kind: 'image'; path: string; size: number; mime: string; dataUrl: string | null }
         | { kind: 'binary'; path: string; size: number }
       >('files.read', { workspaceId: this.#workspaceId, path })
-      if (this.#closed || epoch !== this.#epoch) return
+      if (this.#closed || epoch !== this.#epoch || serial !== this.#fileSerial) return
       const active = this.activeTab()
       if (active === null || active.path !== path || active.diff !== null) return
-      this.binary.set(result.kind === 'binary')
-      this.image.set(result.kind === 'image')
-      this.imageData.set(result.kind === 'image' ? result.dataUrl : null)
-      this.fileSize.set(result.size)
-      this.file.set(
-        result.kind === 'text'
-          ? { path: result.path, text: result.text, truncated: result.truncated, size: result.size }
-          : null,
-      )
-      this.error.set(null)
+      batch(() => {
+        this.binary.set(result.kind === 'binary')
+        this.image.set(result.kind === 'image')
+        this.imageData.set(result.kind === 'image' ? result.dataUrl : null)
+        this.fileSize.set(result.size)
+        this.file.set(
+          result.kind === 'text'
+            ? { path: result.path, text: result.text, truncated: result.truncated, size: result.size }
+            : null,
+        )
+        this.error.set(null)
+      })
     } catch (error) {
-      if (this.#closed || epoch !== this.#epoch) return
+      if (this.#closed || epoch !== this.#epoch || serial !== this.#fileSerial) return
       this.error.set(errorMessageOf(error))
     }
-  }
-
-  async up(): Promise<void> {
-    const current = this.path()
-    if (current === '') return
-    const cut = Math.max(current.lastIndexOf('/'), current.lastIndexOf('\\'))
-    await this.open(cut <= 0 ? '' : current.slice(0, cut))
   }
 
   #scheduleSearch(): void {

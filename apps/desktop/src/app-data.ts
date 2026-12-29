@@ -232,10 +232,8 @@ export class AppData {
   #startedAt = Date.now()
   #threadsLoaded = false
   #startupLogged = false
-  #threadsSeq = 0
-  #turnChangesSeq = 0
-  #draftControlsSeq = 0
-  #commandCatalogSeq = 0
+  readonly #refreshSeqs = new Map<string, number>()
+  #disposed = false
   #controlsOpenSeq = 0
   #titlingBaseTitle = ''
   #titlingTimer: ReturnType<typeof setTimeout> | null = null
@@ -271,6 +269,16 @@ export class AppData {
 
   get dataRoot(): string {
     return this.core.dataRoot
+  }
+
+  #beginRefresh(key: string): number {
+    const seq = (this.#refreshSeqs.get(key) ?? 0) + 1
+    this.#refreshSeqs.set(key, seq)
+    return seq
+  }
+
+  #isCurrentRefresh(key: string, seq: number): boolean {
+    return !this.#disposed && this.#refreshSeqs.get(key) === seq
   }
 
   start(): Promise<void> {
@@ -315,7 +323,10 @@ export class AppData {
       this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
       this.core.on('keymap.changed', (params) => {
         const overrides = (params as { overrides?: Record<string, string | null> }).overrides
-        if (overrides !== undefined) this.keymap.set(overrides)
+        if (overrides !== undefined) {
+          this.#beginRefresh('keymap')
+          this.keymap.set(overrides)
+        }
       }),
       this.core.on('agentSettings.changed', () => void this.agentSettings()?.loadCatalog()),
     )
@@ -323,6 +334,8 @@ export class AppData {
   }
 
   dispose(): void {
+    this.#disposed = true
+    this.#refreshSeqs.clear()
     this.endTitling()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#disposeSubagentSessions()
@@ -363,10 +376,12 @@ export class AppData {
   }
 
   async refreshPostureIntent(): Promise<void> {
+    const seq = this.#beginRefresh('postureIntent')
     try {
       const result = await this.core.request<{ value: unknown }>('uiState.get', {
         key: 'conversation.permissionPosture',
       })
+      if (!this.#isCurrentRefresh('postureIntent', seq)) return
       if (typeof result.value === 'string' && result.value !== '') this.postureIntent.set(result.value)
     } catch (error) {
       logger.warn('permission posture restore failed', { error: errorMessageOf(error) })
@@ -374,26 +389,27 @@ export class AppData {
   }
 
   async refreshDraftControls(): Promise<void> {
-    const seq = ++this.#draftControlsSeq
+    const seq = this.#beginRefresh('draftControls')
     try {
       const controls = await this.core.request<ControlsPayload>('controls.draft', {
         model: null,
         thinking: null,
         posture: postureOfControl(this.postureIntent() ?? '') ?? null,
       })
-      if (seq !== this.#draftControlsSeq) return
+      if (!this.#isCurrentRefresh('draftControls', seq)) return
       batch(() => {
         this.draftControls.set(sessionConfigControlsOf(controls))
         this.draftControlsPending.set(false)
       })
     } catch (error) {
-      if (seq !== this.#draftControlsSeq) return
+      if (!this.#isCurrentRefresh('draftControls', seq)) return
       this.draftControlsPending.set(false)
       logger.warn('draft controls read failed', { error: errorMessageOf(error) })
     }
   }
 
   async refreshPaletteToolkit(): Promise<void> {
+    const seq = this.#beginRefresh('paletteToolkit')
     try {
       const workspace = this.currentWorkspace()
       const [skills, servers, statuses] = await Promise.all([
@@ -406,6 +422,7 @@ export class AppData {
           servers: readonly { name: string; state: string; toolCount: number; error: string | null }[]
         }>('mcp.status'),
       ])
+      if (!this.#isCurrentRefresh('paletteToolkit', seq)) return
       this.paletteSkills.set(
         skills.skills
           .filter((skill) => skill.enabled)
@@ -451,7 +468,7 @@ export class AppData {
 
   refreshTurnChanges = async (threadId?: string | null): Promise<void> => {
     const target = threadId === undefined ? this.activeThreadId() : threadId
-    const seq = ++this.#turnChangesSeq
+    const seq = this.#beginRefresh('turnChanges')
     if (target === null) {
       this.turnChanges.set([])
       return
@@ -460,10 +477,10 @@ export class AppData {
       const result = await this.core.request<{ readonly turns: readonly TurnChangesView[] }>('review.turnChanges', {
         threadId: target,
       })
-      if (seq !== this.#turnChangesSeq || this.activeThreadId() !== target) return
+      if (!this.#isCurrentRefresh('turnChanges', seq) || this.activeThreadId() !== target) return
       this.turnChanges.set(result.turns)
     } catch (error) {
-      if (seq !== this.#turnChangesSeq) return
+      if (!this.#isCurrentRefresh('turnChanges', seq)) return
       logger.warn('turn changes read failed', { threadId: target, error: errorMessageOf(error) })
     }
   }
@@ -546,7 +563,8 @@ export class AppData {
       if (controlId === 'permission') {
         const posture = postureOfControl(value)
         if (posture !== undefined) {
-          this.#draftControlsSeq += 1
+          this.#beginRefresh('draftControls')
+          this.#beginRefresh('postureIntent')
           batch(() => {
             this.draftControls.update((held) =>
               held.map((control) => (control.id === 'permission' ? { ...control, current: value } : control)),
@@ -592,10 +610,10 @@ export class AppData {
   }
 
   async refreshThreads(): Promise<void> {
-    const seq = ++this.#threadsSeq
+    const seq = this.#beginRefresh('threads')
     try {
       const result = await this.core.request<{ threads: ThreadRow[] }>('threads.list', { includeArchived: true })
-      if (seq !== this.#threadsSeq) return
+      if (!this.#isCurrentRefresh('threads', seq)) return
       const before = new Map(this.threads().map((thread) => [thread.id, thread.state]))
       const finished = result.threads
         .filter((thread) => {
@@ -628,44 +646,55 @@ export class AppData {
       this.error.set(null)
       this.#logStartupReady()
     } catch (error) {
-      if (seq === this.#threadsSeq) this.error.set(`threads: ${errorMessageOf(error)}`)
+      if (this.#isCurrentRefresh('threads', seq)) this.error.set(`threads: ${errorMessageOf(error)}`)
     }
   }
 
   async refreshProviders(): Promise<void> {
+    const seq = this.#beginRefresh('providers')
     try {
       const result = await this.core.request<{ providers: ProviderRow[] }>('models.providers')
+      if (!this.#isCurrentRefresh('providers', seq)) return
       this.providers.set(result.providers)
       this.providersLoaded.set(true)
       this.#logStartupReady()
     } catch (error) {
+      if (!this.#isCurrentRefresh('providers', seq)) return
       this.error.set(`providers: ${errorMessageOf(error)}`)
     }
   }
 
   async refreshWorkspaces(): Promise<void> {
+    const seq = this.#beginRefresh('workspaces')
     try {
       const result = await this.core.request<{ workspaces: WorkspaceRow[] }>('workspaces.list')
+      if (!this.#isCurrentRefresh('workspaces', seq)) return
       this.workspaces.set(result.workspaces)
       this.#git.reconcile()
       void this.refreshCommandCatalog()
     } catch (error) {
+      if (!this.#isCurrentRefresh('workspaces', seq)) return
       this.error.set(`workspaces: ${errorMessageOf(error)}`)
     }
   }
 
   async refreshModels(): Promise<void> {
+    const seq = this.#beginRefresh('models')
     try {
       const result = await this.core.request<{ models: ModelRow[] }>('models.catalog')
+      if (!this.#isCurrentRefresh('models', seq)) return
       this.models.set(result.models)
     } catch (error) {
+      if (!this.#isCurrentRefresh('models', seq)) return
       this.error.set(`models: ${errorMessageOf(error)}`)
     }
   }
 
   async refreshKeymap(): Promise<void> {
+    const seq = this.#beginRefresh('keymap')
     try {
       const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.get')
+      if (!this.#isCurrentRefresh('keymap', seq)) return
       this.keymap.set(result.overrides)
     } catch (error) {
       logger.warn('keymap restore failed', { error: errorMessageOf(error) })
@@ -673,11 +702,13 @@ export class AppData {
   }
 
   async setKeymap(commandId: string, key: string | null): Promise<void> {
+    const seq = this.#beginRefresh('keymap')
     try {
       const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.set', {
         commandId,
         key,
       })
+      if (!this.#isCurrentRefresh('keymap', seq)) return
       this.keymap.set(result.overrides)
     } catch (error) {
       this.error.set(`按键保存失败：${errorMessageOf(error)}`)
@@ -685,8 +716,10 @@ export class AppData {
   }
 
   async resetKeymap(): Promise<void> {
+    const seq = this.#beginRefresh('keymap')
     try {
       const result = await this.core.request<{ overrides: Record<string, string | null> }>('keymap.reset')
+      if (!this.#isCurrentRefresh('keymap', seq)) return
       this.keymap.set(result.overrides)
     } catch (error) {
       this.error.set(`按键重置失败：${errorMessageOf(error)}`)
@@ -694,10 +727,13 @@ export class AppData {
   }
 
   async refreshMascot(): Promise<void> {
+    const seq = this.#beginRefresh('mascot')
     try {
       const autoTour = await this.core.request<{ value: unknown }>('uiState.get', { key: 'mascot.autoTour' })
+      if (!this.#isCurrentRefresh('mascot', seq)) return
       if (typeof autoTour.value === 'boolean') this.mascotAutoTour.set(autoTour.value)
       const follow = await this.core.request<{ value: unknown }>('uiState.get', { key: 'mascot.followPointer' })
+      if (!this.#isCurrentRefresh('mascot', seq)) return
       if (typeof follow.value === 'boolean') this.mascotFollowPointer.set(follow.value)
     } catch (error) {
       logger.warn('mascot prefs restore failed', { error: errorMessageOf(error) })
@@ -705,6 +741,7 @@ export class AppData {
   }
 
   setMascotUiState = (key: 'mascot.autoTour' | 'mascot.followPointer', value: boolean): void => {
+    this.#beginRefresh('mascot')
     if (key === 'mascot.autoTour') this.mascotAutoTour.set(value)
     else this.mascotFollowPointer.set(value)
     void this.core
@@ -721,21 +758,29 @@ export class AppData {
   }
 
   async refreshPreferences(): Promise<void> {
+    const seq = this.#beginRefresh('preferences')
     try {
-      this.applyPreferences(await this.core.request<Preferences>('prefs.get'))
+      const preferences = await this.core.request<Preferences>('prefs.get')
+      if (!this.#isCurrentRefresh('preferences', seq)) return
+      this.applyPreferences(preferences)
     } catch (error) {
+      if (!this.#isCurrentRefresh('preferences', seq)) return
       this.error.set(`preferences: ${errorMessageOf(error)}`)
     }
   }
 
   applyPreferences(preferences: Preferences): void {
+    this.#beginRefresh('preferences')
     this.preferences.set(preferences)
     setColorScheme(preferences.theme)
   }
 
   async updatePreferences(patch: PreferencesPatch): Promise<void> {
+    const seq = this.#beginRefresh('preferences')
     try {
-      this.applyPreferences(await this.core.request<Preferences>('prefs.update', { patch }))
+      const preferences = await this.core.request<Preferences>('prefs.update', { patch })
+      if (!this.#isCurrentRefresh('preferences', seq)) return
+      this.applyPreferences(preferences)
     } catch (error) {
       this.error.set(`偏好保存失败：${errorMessageOf(error)}`)
     }
@@ -1167,17 +1212,17 @@ export class AppData {
   }
 
   async refreshCommandCatalog(): Promise<void> {
-    const seq = ++this.#commandCatalogSeq
+    const seq = this.#beginRefresh('commandCatalog')
     const workspaceId = this.currentWorkspace()?.id
     try {
       const result = await this.core.request<{ readonly commands: readonly SlashCommandWire[] }>(
         'commands.catalog',
         workspaceId === undefined ? {} : { workspaceId },
       )
-      if (seq !== this.#commandCatalogSeq) return
+      if (!this.#isCurrentRefresh('commandCatalog', seq)) return
       this.commandCatalog.set(result.commands)
     } catch (error) {
-      if (seq !== this.#commandCatalogSeq) return
+      if (!this.#isCurrentRefresh('commandCatalog', seq)) return
       this.commandCatalog.set([])
       logger.warn('command catalog read failed', { error: errorMessageOf(error) })
     }
@@ -1889,7 +1934,7 @@ export class AppData {
     this.#dock.remember(threadId)
     this.#disposeSubagentSessions()
     this.#disposeSession()
-    this.#turnChangesSeq += 1
+    this.#beginRefresh('turnChanges')
     batch(() => {
       this.#dock.restore(null)
       this.turnChanges.set([])

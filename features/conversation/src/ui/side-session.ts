@@ -189,7 +189,7 @@ export class SideSession {
     const running = this.#inflight.get(threadId)
     if (running !== undefined) return running
     const request = this.#fetchTopics(threadId).finally(() => {
-      this.#inflight.delete(threadId)
+      if (this.#inflight.get(threadId) === request) this.#inflight.delete(threadId)
     })
     this.#inflight.set(threadId, request)
     return request

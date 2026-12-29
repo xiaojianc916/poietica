@@ -101,6 +101,13 @@ interface QueueSnapshot {
   readonly items: readonly QueueItemView[]
 }
 
+type ControlSetPayload =
+  | { readonly model: { readonly provider: string; readonly id: string } }
+  | { readonly level: string }
+  | { readonly enabled: boolean }
+  | { readonly goal: string | null }
+  | { readonly posture: string }
+
 export type InteractionAnswer =
   | {
       readonly kind: 'approval'
@@ -138,7 +145,9 @@ export class ThreadSession {
   #transcript = signal<TranscriptState>(emptyState())
   #coldOutline = signal<readonly OutlineEntryJSON[]>([])
   #earlier: string | null = null
-  #readingEarlier = false
+  #earlierQueue: Promise<void> = Promise.resolve()
+  #startTask: Promise<void> | null = null
+  #controlOpSeq = 0
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
   #epoch = 0
@@ -314,57 +323,83 @@ export class ThreadSession {
     return plans
   }
 
-  async readEarlier(): Promise<void> {
-    if (this.#closed || this.#earlier === null || this.#readingEarlier) return
-    this.#readingEarlier = true
-    try {
-      const page = await this.#core.request<PageJSON>('timeline.page', {
-        threadId: this.threadId,
-        agentId: this.agentId,
-        beforeTurnId: this.#earlier,
-      })
-      if (this.#closed) return
-      this.#mergeOlderPage(page)
-    } catch (error) {
-      if (this.#closed) return
-      this.#log.warn('timeline earlier page failed', { threadId: this.threadId, error: errorMessageOf(error) })
-    } finally {
-      this.#readingEarlier = false
-    }
-  }
-
-  async revealTurn(mark: Pick<TurnMarkView, 'turnId' | 'admissionId'>): Promise<void> {
-    if (this.#closed || this.#transcript().turns.has(mark.turnId)) return
-    if (this.#earlier === null || this.#readingEarlier) return
-    this.#readingEarlier = true
-    this.revealing.set(mark.admissionId)
-    try {
-      let guard = 0
-      while (!this.#closed && !this.#transcript().turns.has(mark.turnId) && this.#earlier !== null && guard < 64) {
-        const before = this.#earlier
+  readEarlier(): Promise<void> {
+    if (this.#closed || this.#earlier === null) return Promise.resolve()
+    return this.#enqueueEarlier(async () => {
+      if (this.#closed || this.#earlier === null) return
+      const epoch = this.#epoch
+      const subscribeSeq = this.#subscribeSeq
+      try {
         const page = await this.#core.request<PageJSON>('timeline.page', {
           threadId: this.threadId,
           agentId: this.agentId,
-          beforeTurnId: before,
+          beforeTurnId: this.#earlier,
+        })
+        if (this.#closed || epoch !== this.#epoch || subscribeSeq !== this.#subscribeSeq) return
+        this.#mergeOlderPage(page)
+      } catch (error) {
+        if (this.#closed || epoch !== this.#epoch || subscribeSeq !== this.#subscribeSeq) return
+        this.#log.warn('timeline earlier page failed', { threadId: this.threadId, error: errorMessageOf(error) })
+      }
+    })
+  }
+
+  revealTurn(mark: Pick<TurnMarkView, 'turnId' | 'admissionId'>): Promise<void> {
+    if (this.#closed || this.#transcript().turns.has(mark.turnId)) return Promise.resolve()
+    this.revealing.set(mark.admissionId)
+    return this.#enqueueEarlier(() => this.#revealTurnNow(mark)).finally(() => {
+      if (this.revealing() === mark.admissionId) this.revealing.set(null)
+    })
+  }
+
+  async #revealTurnNow(mark: Pick<TurnMarkView, 'turnId' | 'admissionId'>): Promise<void> {
+    if (this.#closed || this.#transcript().turns.has(mark.turnId) || this.#earlier === null) return
+    const epoch = this.#epoch
+    const subscribeSeq = this.#subscribeSeq
+    try {
+      for (let guard = 0; guard < 64; guard += 1) {
+        if (!this.#canRevealMore(mark, epoch, subscribeSeq)) return
+        const page = await this.#core.request<PageJSON>('timeline.page', {
+          threadId: this.threadId,
+          agentId: this.agentId,
+          beforeTurnId: this.#earlier,
           throughTurnId: mark.turnId,
         })
-        if (this.#closed) return
+        if (!this.#sameSubscription(epoch, subscribeSeq)) return
         const hadTurn = page.items.some((item) => item.kind === 'turn')
         this.#mergeOlderPage(page)
-        if (!hadTurn) break
-        guard += 1
+        if (!hadTurn) return
       }
     } catch (error) {
-      if (this.#closed) return
+      if (!this.#sameSubscription(epoch, subscribeSeq)) return
       this.#log.warn('reveal turn failed', {
         threadId: this.threadId,
         turnId: mark.turnId,
         error: errorMessageOf(error),
       })
-    } finally {
-      this.#readingEarlier = false
-      if (this.revealing() === mark.admissionId) this.revealing.set(null)
     }
+  }
+
+  #canRevealMore(
+    mark: Pick<TurnMarkView, 'turnId'>,
+    epoch: number,
+    subscribeSeq: number,
+  ): boolean {
+    return (
+      this.#sameSubscription(epoch, subscribeSeq) &&
+      !this.#transcript().turns.has(mark.turnId) &&
+      this.#earlier !== null
+    )
+  }
+
+  #sameSubscription(epoch: number, subscribeSeq: number): boolean {
+    return !this.#closed && epoch === this.#epoch && subscribeSeq === this.#subscribeSeq
+  }
+
+  #enqueueEarlier(work: () => Promise<void>): Promise<void> {
+    const task = this.#earlierQueue.then(() => (this.#closed ? undefined : work()))
+    this.#earlierQueue = task.catch(() => undefined)
+    return task
   }
 
   #mergeOlderPage(page: PageJSON): void {
@@ -423,16 +458,29 @@ export class ThreadSession {
   }
 
   async start(): Promise<void> {
+    if (this.#closed) return
+    if (this.#startTask !== null) return await this.#startTask
+    const task = this.#doStart()
+    this.#startTask = task
+    try {
+      await task
+    } finally {
+      if (this.#startTask === task) this.#startTask = null
+    }
+  }
+
+  async #doStart(): Promise<void> {
     if (this.#started || this.#closed) return
     this.#started = true
     try {
       await this.#subscribe()
     } catch (error) {
+      if (this.#closed) return
       this.status.set('error')
       this.error.set(errorMessageOf(error))
       this.#log.warn('timeline subscribe failed', { threadId: this.threadId, error: errorMessageOf(error) })
     }
-    if (this.agentId === 'main') {
+    if (this.agentId === 'main' && !this.#closed) {
       void this.#refreshControls()
       void this.#refreshCommands()
     }
@@ -440,12 +488,13 @@ export class ThreadSession {
 
   async #refreshControls(): Promise<void> {
     if (this.#closed) return
+    const seq = ++this.#controlOpSeq
     try {
       const controls = await this.#core.request<ControlsPayload>('controls.get', { threadId: this.threadId })
-      if (this.#closed) return
+      if (this.#closed || seq !== this.#controlOpSeq) return
       this.#applyControls(controls)
     } catch (error) {
-      if (this.#closed) return
+      if (this.#closed || seq !== this.#controlOpSeq) return
       this.#log.warn('controls read failed', { threadId: this.threadId, error: errorMessageOf(error) })
       this.controlsPending.set(false)
     }
@@ -453,60 +502,57 @@ export class ThreadSession {
 
   async selectControl(controlId: string, value: string): Promise<void> {
     if (this.#closed) return
+    const seq = ++this.#controlOpSeq
     try {
-      if (controlId === 'model') {
-        const at = value.indexOf('/')
-        if (at > 0) {
-          this.#applyControls(
-            await this.#core.request<ControlsPayload>('controls.setModel', {
-              threadId: this.threadId,
-              model: { provider: value.slice(0, at), id: value.slice(at + 1) },
-            }),
-          )
-        }
-        return
-      }
-      if (controlId === 'thought') {
-        this.#applyControls(
-          await this.#core.request<ControlsPayload>('controls.setThinking', { threadId: this.threadId, level: value }),
-        )
-        return
-      }
-      if (controlId === PLAN_CONTROL_ID) {
-        this.#applyControls(
-          await this.#core.request<ControlsPayload>('controls.setPlanMode', {
-            threadId: this.threadId,
-            enabled: value === PLAN_ENABLED,
-          }),
-        )
-        return
-      }
-      if (controlId === GOAL_CONTROL_ID) {
-        if (value === GOAL_DISABLED) {
-          this.#goalArmed = false
-          this.#applyControls(
-            await this.#core.request<ControlsPayload>('controls.setGoal', { threadId: this.threadId, goal: null }),
-          )
-        } else {
-          this.#goalArmed = true
-          this.controls.update((held) =>
-            held.map((control) => (control.id === GOAL_CONTROL_ID ? { ...control, current: GOAL_ENABLED } : control)),
-          )
-        }
-        return
-      }
-      if (controlId === 'permission') {
-        const posture = postureOfControl(value)
-        if (posture !== undefined) {
-          this.#applyControls(
-            await this.#core.request<ControlsPayload>('controls.setPosture', { threadId: this.threadId, posture }),
-          )
-        }
-      }
+      await this.#selectControlNow(controlId, value, seq)
     } catch (error) {
+      if (seq !== this.#controlOpSeq) return
       this.error.set(`控件更新失败：${errorMessageOf(error)}`)
       this.#log.warn('control update failed', { threadId: this.threadId, controlId, error: errorMessageOf(error) })
     }
+  }
+
+  async #selectControlNow(controlId: string, value: string, seq: number): Promise<void> {
+    if (controlId === 'model') {
+      const at = value.indexOf('/')
+      if (at > 0) {
+        await this.#setControl(
+          'controls.setModel',
+          { model: { provider: value.slice(0, at), id: value.slice(at + 1) } },
+          seq,
+        )
+      }
+      return
+    }
+    if (controlId === 'thought') {
+      await this.#setControl('controls.setThinking', { level: value }, seq)
+      return
+    }
+    if (controlId === PLAN_CONTROL_ID) {
+      await this.#setControl('controls.setPlanMode', { enabled: value === PLAN_ENABLED }, seq)
+      return
+    }
+    if (controlId === GOAL_CONTROL_ID) {
+      if (value === GOAL_DISABLED) {
+        this.#goalArmed = false
+        await this.#setControl('controls.setGoal', { goal: null }, seq)
+      } else {
+        this.#goalArmed = true
+        this.controls.update((held) =>
+          held.map((control) => (control.id === GOAL_CONTROL_ID ? { ...control, current: GOAL_ENABLED } : control)),
+        )
+      }
+      return
+    }
+    if (controlId === 'permission') {
+      const posture = postureOfControl(value)
+      if (posture !== undefined) await this.#setControl('controls.setPosture', { posture }, seq)
+    }
+  }
+
+  async #setControl(method: string, params: ControlSetPayload, seq: number): Promise<void> {
+    const controls = await this.#core.request<ControlsPayload>(method, { threadId: this.threadId, ...params })
+    if (seq === this.#controlOpSeq) this.#applyControls(controls)
   }
 
   #applyControls(controls: ControlsPayload): void {
@@ -526,9 +572,10 @@ export class ThreadSession {
   }
 
   async #goalAction(method: string): Promise<string | null> {
+    const seq = ++this.#controlOpSeq
     try {
       const controls = await this.#core.request<ControlsPayload>(method, { threadId: this.threadId })
-      this.#applyControls(controls)
+      if (seq === this.#controlOpSeq) this.#applyControls(controls)
       return null
     } catch (error) {
       return errorMessageOf(error)
@@ -541,10 +588,13 @@ export class ThreadSession {
 
   dispose(): void {
     this.#closed = true
+    this.#subscribeSeq += 1
+    this.#controlOpSeq += 1
     this.#earlier = null
     this.revealing.set(null)
     this.#sentAttachments.clear()
     this.#eventQueue = Promise.resolve()
+    this.#earlierQueue = Promise.resolve()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     if (this.#epoch > 0) {
       void this.#core
@@ -795,19 +845,19 @@ export class ThreadSession {
   #resubscribe(): Promise<void> {
     if (this.#closed || !this.#started) return Promise.resolve()
     if (this.#resubscribing !== null) return this.#resubscribing
-    let tracked: Promise<void>
-    const run = (async (): Promise<void> => {
-      this.#epoch = 0
-      await this.#subscribe()
-      if (this.#closed || this.agentId !== 'main') return
-      void this.#refreshControls()
-      void this.#refreshCommands()
-    })()
-    tracked = run.finally(() => {
-      if (this.#resubscribing === tracked) this.#resubscribing = null
+    const run = this.#doResubscribe().finally(() => {
+      if (this.#resubscribing === run) this.#resubscribing = null
     })
-    this.#resubscribing = tracked
-    return tracked
+    this.#resubscribing = run
+    return run
+  }
+
+  async #doResubscribe(): Promise<void> {
+    this.#epoch = 0
+    await this.#subscribe()
+    if (this.#closed || this.agentId !== 'main') return
+    void this.#refreshControls()
+    void this.#refreshCommands()
   }
 
   async #subscribe(): Promise<void> {

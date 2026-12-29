@@ -28,6 +28,7 @@ export class AutomationsSession {
   readonly #runSerials = new Map<string, number>()
   #unsubscribes: (() => void)[] = []
   #refreshSeq = 0
+  #commandEpoch = 0
   #timer: ReturnType<typeof setInterval> | undefined
   #closed = false
   #started = false
@@ -51,6 +52,8 @@ export class AutomationsSession {
   dispose(): void {
     this.#closed = true
     this.#started = false
+    this.#commandEpoch += 1
+    this.#refreshSeq += 1
     if (this.#timer !== undefined) clearInterval(this.#timer)
     this.#timer = undefined
     for (const unsubscribe of this.#unsubscribes.splice(0)) {
@@ -59,6 +62,8 @@ export class AutomationsSession {
       } catch {}
     }
     this.#runSerials.clear()
+    this.#commands.clear()
+    this.pending.set([])
   }
 
   automation(id: string): AutomationView | null {
@@ -70,6 +75,7 @@ export class AutomationsSession {
   }
 
   async refresh(): Promise<boolean> {
+    if (this.#closed) return false
     const seq = ++this.#refreshSeq
     try {
       const result = await this.#core.request<{ automations: readonly AutomationView[] }>('automations.list')
@@ -88,8 +94,10 @@ export class AutomationsSession {
         }
         this.runs.set(nextRuns)
       }
-      await Promise.all(result.automations.map((automation) => this.#refreshRuns(automation)))
-      return true
+      await Promise.all(
+        result.automations.map((automation) => (seq === this.#refreshSeq ? this.#refreshRuns(automation) : undefined)),
+      )
+      return seq === this.#refreshSeq
     } catch (error) {
       if (this.#closed || seq !== this.#refreshSeq) return false
       this.loaded.set(true)
@@ -121,6 +129,7 @@ export class AutomationsSession {
       if (this.#closed) return
       const runs = { ...this.runs() }
       delete runs[id]
+      this.#runSerials.delete(id)
       this.runs.set(runs)
       this.items.set(this.items().filter((row) => row.id !== id))
     })
@@ -218,17 +227,19 @@ export class AutomationsSession {
   #command(key: string, operation: string, send: () => Promise<void>): Promise<boolean> {
     const held = this.#commands.get(key)
     if (held !== undefined) return held
+    const epoch = this.#commandEpoch
     this.error.set(null)
     const receipt = Promise.resolve()
       .then(send)
       .then(
         () => true,
         (error: unknown) => {
-          if (!this.#closed) this.error.set(`${operation}：${errorMessageOf(error)}`)
+          if (!this.#closed && epoch === this.#commandEpoch) this.error.set(`${operation}：${errorMessageOf(error)}`)
           return false
         },
       )
       .finally(() => {
+        if (epoch !== this.#commandEpoch) return
         this.#commands.delete(key)
         this.pending.set([...this.#commands.keys()])
       })

@@ -86,6 +86,7 @@ export class ArpSession implements EngineSession {
   }
 
   dispatch(event: EngineSessionEvent): void {
+    if (this.disposed) return
     if (event.type === 'state') {
       this.stateValue = event.state
       this.busyValue = event.state !== 'idle'

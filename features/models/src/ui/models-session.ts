@@ -30,7 +30,11 @@ export class ModelsSession {
   readonly #core: ModelsCore
   readonly #unsubscribes: (() => void)[] = []
   readonly #loginListeners = new Set<(payload: { loginId: string; event: LoginEventView }) => void>()
-  #generation = 0
+  #loadSeq = 0
+  #loginsSeq = 0
+  #pendingLoads = 0
+  #pendingMutations = 0
+  #queue: Promise<void> = Promise.resolve()
   #closed = false
   #started = false
 
@@ -39,8 +43,7 @@ export class ModelsSession {
   }
 
   start(): void {
-    if (this.#closed) return
-    if (this.#started) return
+    if (this.#closed || this.#started) return
     this.#started = true
     if (this.#core.on !== undefined) {
       this.#unsubscribes.push(
@@ -63,30 +66,36 @@ export class ModelsSession {
 
   dispose(): void {
     this.#closed = true
-    this.#generation += 1
+    this.#loadSeq += 1
+    this.#loginsSeq += 1
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#loginListeners.clear()
   }
 
   async load(): Promise<void> {
     if (this.#closed) return
-    const generation = ++this.#generation
-    this.loading.set(true)
+    const seq = ++this.#loadSeq
+    this.#beginLoad()
     try {
-      await this.#reload(generation)
-      if (generation === this.#generation && !this.#closed) this.error.set(null)
+      const data = await this.#fetchCatalog()
+      if (this.#closed || seq !== this.#loadSeq) return
+      this.snapshot.set(data)
+      this.error.set(null)
     } catch (error) {
-      if (generation === this.#generation && !this.#closed) this.error.set(errorMessageOf(error))
+      if (this.#closed || seq !== this.#loadSeq) return
+      this.error.set(errorMessageOf(error))
     } finally {
-      if (generation === this.#generation && !this.#closed) this.loading.set(false)
+      this.#endLoad()
     }
   }
 
   async loadLogins(): Promise<void> {
     if (this.#closed) return
+    const seq = ++this.#loginsSeq
     try {
       const result = await this.#core.request<{ providers: readonly LoginProviderView[] }>('models.loginProviders')
-      if (!this.#closed) this.logins.set(result.providers)
+      if (this.#closed || seq !== this.#loginsSeq) return
+      this.logins.set(result.providers)
     } catch {}
   }
 
@@ -170,28 +179,47 @@ export class ModelsSession {
     await this.#core.request('models.cancelLogin', { loginId })
   }
 
-  async #mutate(action: () => Promise<void>): Promise<void> {
-    if (this.#closed) return
-    const generation = ++this.#generation
-    this.mutating.set(true)
-    try {
-      await action()
-      await this.#reload(generation)
-      if (generation === this.#generation && !this.#closed) this.error.set(null)
-    } catch (error) {
-      if (generation === this.#generation && !this.#closed) this.error.set(errorMessageOf(error))
-      throw error
-    } finally {
-      if (!this.#closed) this.mutating.set(false)
-    }
+  #beginLoad(): void {
+    this.#pendingLoads += 1
+    this.loading.set(true)
   }
 
-  async #reload(generation: number): Promise<void> {
+  #endLoad(): void {
+    this.#pendingLoads -= 1
+    if (this.#closed) return
+    this.loading.set(this.#pendingLoads > 0)
+  }
+
+  async #mutate(action: () => Promise<void>): Promise<void> {
+    if (this.#closed) return
+    this.#pendingMutations += 1
+    this.mutating.set(true)
+    const task = this.#queue.then(async () => {
+      try {
+        if (this.#closed) return
+        await action()
+        const seq = ++this.#loadSeq
+        const data = await this.#fetchCatalog()
+        if (this.#closed || seq !== this.#loadSeq) return
+        this.snapshot.set(data)
+        this.error.set(null)
+      } catch (error) {
+        if (!this.#closed) this.error.set(errorMessageOf(error))
+        throw error
+      } finally {
+        this.#pendingMutations -= 1
+        if (!this.#closed) this.mutating.set(this.#pendingMutations > 0)
+      }
+    })
+    this.#queue = task.catch(() => undefined)
+    await task
+  }
+
+  async #fetchCatalog(): Promise<ModelCatalogData> {
     const [providers, models] = await Promise.all([
       this.#core.request<{ providers: readonly ProviderView[] }>('models.providers'),
       this.#core.request<{ models: readonly ModelInfoView[] }>('models.catalog'),
     ])
-    if (this.#closed || generation !== this.#generation) return
-    this.snapshot.set(catalogDataOf(providers.providers, models.models))
+    return catalogDataOf(providers.providers, models.models)
   }
 }
