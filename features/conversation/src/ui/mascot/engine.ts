@@ -16,6 +16,7 @@ import type {
   EngineLogger,
   EngineOptions,
   EyePose,
+  IdlePolicy,
   NumericPosePart,
   Pose,
   PoseFrame,
@@ -355,6 +356,8 @@ export class Engine {
   private _touring: boolean
   private _tourTimer: ReturnType<typeof setInterval> | 0
   private readonly _fallbackId: string
+  private _idle: IdlePolicy | null
+  private _lastActivity: number
   private _dt = 1 / 60
   private readonly _logger: EngineLogger
   private readonly _onFrame: (() => void) | undefined
@@ -367,6 +370,7 @@ export class Engine {
     this._renderer = createRenderer({
       shape: opts.shape,
       lite: opts.lite != null ? opts.lite : opts.autostart === false,
+      viewSize: opts.viewSize,
     })
     this._seed = Math.random() * 100
     this._gaze = { x: 0, y: 0, tx: 0, ty: 0 }
@@ -401,8 +405,19 @@ export class Engine {
     this._fallbackId = opts.fallbackId || FALLBACK_ID
     this._logger = opts.logger ?? silentLogger
     this._onFrame = opts.onFrame
+    this._lastActivity = performance.now()
+    this._idle = opts.idle
+      ? {
+          standbyAfter: 60000,
+          sleepAfter: 180000,
+          standbyId: '02',
+          sleepId: '00',
+          wakeId: '01',
+          ...(opts.idle === true ? {} : opts.idle),
+        }
+      : null
 
-    this.setEmotion(opts.emotion || this._fallbackId)
+    this.setEmotion(opts.emotion || this._fallbackId, true)
     if (opts.autostart !== false) this.setActive(true)
     else this.renderStatic()
   }
@@ -446,11 +461,12 @@ export class Engine {
     if (fx.confetti > 0) this.burst(20)
   }
 
-  setEmotion(id: string): boolean {
+  setEmotion(id: string, auto = false): boolean {
     const def = this._resolveDef(id)
     if (!def) return false
     const now = performance.now()
     const prevId = this._def ? this._def.id : null
+    if (!auto) this._lastActivity = now
     this._beginTransition(def, now)
     this._scheduleBlinkPool(def, now, prevId)
     if (this._active) this._entryFx(def)
@@ -464,10 +480,10 @@ export class Engine {
     const gap = interval || 2500
     this._touring = true
     let i = 0
-    this.setEmotion(ids[0]!)
+    this.setEmotion(ids[0]!, true)
     this._tourTimer = setInterval(() => {
       i = (i + 1) % ids.length
-      this.setEmotion(ids[i]!)
+      this.setEmotion(ids[i]!, true)
     }, gap)
   }
 
@@ -477,6 +493,15 @@ export class Engine {
       this._tourTimer = 0
     }
     this._touring = false
+    this._lastActivity = performance.now()
+  }
+
+  resetIdle(): this {
+    this._lastActivity = performance.now()
+    if (this._idle && this.emotionId === this._idle.sleepId) {
+      this.setEmotion(this._idle.wakeId ?? this._idle.standbyId, true)
+    }
+    return this
   }
 
   setGaze(nx: number, ny: number): this {
@@ -555,10 +580,23 @@ export class Engine {
   tick(now: number): void {
     this._dt = this._lastTick ? clamp((now - this._lastTick) / 1000, 0.001, 0.05) : 1 / 60
     this._lastTick = now
+    if (this._idle && !this._touring) this._checkIdle(now)
     const pose = this._compose(now, 0)
     this._renderer.applyPose(pose)
     this._lastPose = pose
     this._onFrame?.()
+  }
+
+  private _checkIdle(now: number): void {
+    const idle = this._idle
+    if (!idle) return
+    const elapsed = now - this._lastActivity
+    const current = this.emotionId
+    if (elapsed >= idle.sleepAfter) {
+      if (current !== idle.sleepId) this.setEmotion(idle.sleepId, true)
+    } else if (elapsed >= idle.standbyAfter) {
+      if (current !== idle.standbyId && current !== idle.sleepId) this.setEmotion(idle.standbyId, true)
+    }
   }
 
   paint(cx: CanvasRenderingContext2D, size: CanvasSize): void {
@@ -636,6 +674,9 @@ export class Engine {
     pose.right.lookY += this._gaze.y
 
     if (def.gaze !== false) {
+      pose.body.x += this._gaze.x * 0.22
+      pose.body.y += this._gaze.y * 0.14
+      pose.body.rotate += this._gaze.x * 0.11
       const w = now / 1000
       pose.left.lookX += 1.4 * Math.sin(0.42 * w) + 0.5 * Math.sin(1.0 * w)
       pose.right.lookX += 1.4 * Math.sin(0.42 * w + 1) + 0.5 * Math.sin(1.0 * w + 2)
@@ -743,7 +784,7 @@ export class Engine {
           return null
         }
         if (typeof s === 'object' && s.next) {
-          this.setEmotion(s.next)
+          this.setEmotion(s.next, true)
           return 'switch'
         }
       }

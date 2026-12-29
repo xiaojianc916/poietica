@@ -45,6 +45,7 @@ export interface Spring {
 export interface RendererOptions {
   readonly shape?: ShapeKey | undefined
   readonly lite?: boolean | undefined
+  readonly viewSize?: number | undefined
 }
 
 export interface RendererHandle {
@@ -64,6 +65,7 @@ export interface IdlePolicy {
   sleepAfter: number
   standbyId: string
   sleepId: string
+  wakeId?: string
 }
 
 export interface EngineOptions {
@@ -74,6 +76,7 @@ export interface EngineOptions {
   readonly eyeScale?: number | undefined
   readonly fallbackId?: string | undefined
   readonly shape?: ShapeKey | undefined
+  readonly viewSize?: number | undefined
   readonly logger?: EngineLogger | undefined
   readonly onFrame?: (() => void) | undefined
 }

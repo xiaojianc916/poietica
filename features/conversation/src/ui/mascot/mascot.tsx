@@ -1,12 +1,15 @@
 import { Pressable } from '@poietica/design-system'
-import { Canvas, effect, reduceMotion, signal, token, type ViewRef } from 'nsh'
+import { Canvas, createAnimatedValue, effect, reduceMotion, signal, token, type ViewRef } from 'nsh'
 import { config, createEngine, type Engine } from './engine'
 
 export const ENTRY_EMOTION_GROUPS = ['life', 'emotion'] as const
 
 const TOUR_INTERVAL_MS = 3200
 const SIZE = 144
-const HALF = SIZE / 2
+const BLEED = 56
+const CANVAS_SIZE = SIZE + BLEED * 2
+const GAZE_SPAN = SIZE * 0.6
+const PRESS_SCALE = 0.94
 const TOUR_IDS = ENTRY_EMOTION_GROUPS.flatMap((group) => config.list(group).map((def) => def.id))
 
 export interface MascotPointer {
@@ -22,6 +25,7 @@ export interface MascotProps {
 
 export function Mascot(props: MascotProps) {
   const revision = signal(0)
+  const pressScale = createAnimatedValue(1)
   let mounted = false
   let quiet = false
   let host: ViewRef | undefined
@@ -32,6 +36,8 @@ export function Mascot(props: MascotProps) {
   const engine: Engine = createEngine({
     emotion: '02',
     shape: 'blob',
+    viewSize: SIZE,
+    idle: true,
     onFrame: () => {
       if (mounted && !quiet) revision.update((value) => value + 1)
     },
@@ -42,7 +48,15 @@ export function Mascot(props: MascotProps) {
       engine.clearGaze()
       return
     }
-    engine.setGaze((pointer.x - center.x) / HALF, (pointer.y - center.y) / HALF)
+    engine.setGaze((pointer.x - center.x) / GAZE_SPAN, (pointer.y - center.y) / GAZE_SPAN)
+  }
+
+  const pressTo = (scale: number, stiffness: number, damping: number): void => {
+    if (reduceMotion()) {
+      pressScale.set(1)
+      return
+    }
+    void pressScale.spring(scale, { stiffness, damping, mass: 0.7 })
   }
 
   const measure = (): void => {
@@ -75,6 +89,7 @@ export function Mascot(props: MascotProps) {
     quiet = true
     engine.setActive(!reduced)
     if (reduced) {
+      pressScale.set(1)
       engine.stopTour()
       engine.clearGaze()
       engine.setEmotion('02')
@@ -96,7 +111,9 @@ export function Mascot(props: MascotProps) {
   effect(() => {
     const reduced = reduceMotion()
     const follow = props.followPointer()
-    pointer = !reduced && follow ? (props.pointer?.() ?? null) : null
+    const point = !reduced && follow ? (props.pointer?.() ?? null) : null
+    pointer = point
+    if (point !== null) engine.resetIdle()
     applyGaze()
   })
 
@@ -110,7 +127,12 @@ export function Mascot(props: MascotProps) {
         measure()
       }}
       onLayout={() => measure()}
-      onPress={() => engine.spin(1)}
+      onPressDown={() => pressTo(PRESS_SCALE, 700, 30)}
+      onPressUp={() => pressTo(1, 520, 26)}
+      onPress={() => {
+        engine.resetIdle()
+        engine.spin(1)
+      }}
       focusVisibleStyle={{
         outlineWidth: 2,
         outlineColor: token('primary'),
@@ -119,10 +141,18 @@ export function Mascot(props: MascotProps) {
         borderRadius: token('radius-full'),
         borderCurve: 'circular',
       }}
-      style={{ width: SIZE, height: SIZE, cursor: 'pointer' }}
+      style={{ width: SIZE, height: SIZE, position: 'relative', cursor: 'pointer' }}
     >
       <Canvas
-        style={{ width: SIZE, height: SIZE, pointerEvents: 'none' }}
+        style={{
+          position: 'absolute',
+          left: -BLEED,
+          top: -BLEED,
+          width: CANVAS_SIZE,
+          height: CANVAS_SIZE,
+          pointerEvents: 'none',
+          transform: [{ scale: pressScale }],
+        }}
         draw={(cx, size) => {
           revision()
           engine.paint(cx, size)

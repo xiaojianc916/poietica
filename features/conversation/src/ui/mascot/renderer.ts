@@ -150,6 +150,7 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
   readonly draw: (cx: CanvasRenderingContext2D, size: CanvasSize) => void
 } {
   const lite = opts.lite === true
+  const viewSize = opts.viewSize ?? 144
   const shape = (opts.shape ? RD.SHAPES[opts.shape as ShapeKey] : undefined) ?? RD.SHAPES.blob
   const face = shape.face
   const headRing = shape.ring
@@ -694,9 +695,10 @@ export function createRenderer(opts: RendererOptions = {}): RendererHandle & {
     const eyeColor = token('cp-mascot-eye')
 
     cx.clearRect(0, 0, size.width, size.height)
-    const scale = Math.min(size.width, size.height) / 259
-    const offX = (size.width - 259 * scale) / 2
-    const offY = (size.height - 259 * scale) / 2
+    /* 彩带与撒花会超出 viewBox，按固定主体尺寸居中绘制，画布多出的区域作为出血区避免裁切。 */
+    const scale = viewSize / 259
+    const offX = (size.width - viewSize) / 2
+    const offY = (size.height - viewSize) / 2
     cx.save()
     cx.translate(offX, offY)
     cx.scale(scale, scale)
