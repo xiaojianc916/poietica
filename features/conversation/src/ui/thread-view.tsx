@@ -590,7 +590,12 @@ export function ThreadView(props: ThreadViewProps) {
                 <If when={running()}>
                   <View style={{ paddingHorizontal: GUTTER }}>
                     <View style={{ width: '100%', maxWidth: GRID, alignSelf: 'center' }}>
-                      <RunningStatus divided={hasProduced()} rows={rows()} approval={session()?.approval() ?? null} />
+                      <RunningStatus
+                        divided={hasProduced()}
+                        rows={rows()}
+                        approval={session()?.approval() ?? null}
+                        startedAt={session()?.startedAt() ?? null}
+                      />
                     </View>
                   </View>
                 </If>

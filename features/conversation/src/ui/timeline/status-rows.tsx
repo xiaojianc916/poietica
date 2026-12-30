@@ -47,7 +47,7 @@ function StatusRowFrame(props: {
     <View style={{ paddingVertical: GLYPH_GAP }}>
       <Button
         variant="ghost"
-        class="h-auto justify-start p-0 font-normal"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={props.testID}
         disabled={!props.expandable}
         accessibilityLabel={props.label}

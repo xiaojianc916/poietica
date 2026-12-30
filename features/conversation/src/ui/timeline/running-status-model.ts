@@ -1,11 +1,10 @@
-import type { CompactionRow, InteractionJSON, NoticeRow, RetryRow, Row, ToolRow } from './model'
+import type { CompactionRow, InteractionJSON, RetryRow, Row, ToolRow } from './model'
 import { toolSubject } from './tool-line'
 
 export type RunningLoaderState = 'thinking' | 'working' | 'waiting'
 
 export interface RunningLoaderStatus {
   readonly state: RunningLoaderState
-  readonly key: string
   readonly label: string
 }
 
@@ -69,32 +68,27 @@ function toolLabel(row: ToolRow): string {
 
 function toolStatus(row: ToolRow): RunningLoaderStatus {
   if (row.state === 'running') {
-    return { state: 'working', key: `tool:${row.key}:running`, label: toolLabel(row) }
+    return { state: 'working', label: toolLabel(row) }
   }
-  return { state: 'thinking', key: `tool:${row.key}:${row.state}`, label: 'Thinking' }
+  return { state: 'thinking', label: 'Thinking' }
 }
 
 function compactionStatus(row: CompactionRow): RunningLoaderStatus {
   if (row.state === 'running') {
     return {
       state: 'working',
-      key: `compaction:${row.key}:running`,
       label: row.handoff ? 'Generating handoff' : 'Compacting context',
     }
   }
-  return { state: 'thinking', key: `compaction:${row.key}:${row.state}`, label: 'Thinking' }
+  return { state: 'thinking', label: 'Thinking' }
 }
 
 function retryStatus(row: RetryRow): RunningLoaderStatus {
   if (row.state === 'running') {
     const label = row.maxAttempts > 0 ? `Retrying ${String(row.attempt)}/${String(row.maxAttempts)}` : 'Retrying'
-    return { state: 'working', key: `retry:${row.key}:running`, label }
+    return { state: 'working', label }
   }
-  return { state: 'thinking', key: `retry:${row.key}:${row.state}`, label: 'Thinking' }
-}
-
-function noticeStatus(row: NoticeRow): RunningLoaderStatus {
-  return { state: 'thinking', key: `notice:${row.key}`, label: 'Thinking' }
+  return { state: 'thinking', label: 'Thinking' }
 }
 
 function rowStatus(row: Row): RunningLoaderStatus {
@@ -106,23 +100,22 @@ function rowStatus(row: Row): RunningLoaderStatus {
     case 'retry':
       return retryStatus(row)
     case 'notice':
-      return noticeStatus(row)
+      return { state: 'thinking', label: 'Thinking' }
     case 'interaction':
       return {
         state: 'waiting',
-        key: `interaction:${row.key}`,
         label: WAITING_LABEL[row.interactionKinds] ?? 'Waiting for response',
       }
     case 'assistant':
-      return { state: 'thinking', key: `assistant:${row.key}`, label: 'Replying' }
+      return { state: 'thinking', label: 'Replying' }
     case 'link':
       return row.link.state === 'retrying'
-        ? { state: 'working', key: `link:${row.key}`, label: 'Reconnecting' }
-        : { state: 'thinking', key: `link:${row.key}:${row.link.state}`, label: 'Thinking' }
+        ? { state: 'working', label: 'Reconnecting' }
+        : { state: 'thinking', label: 'Thinking' }
     case 'thinking':
-      return { state: 'thinking', key: `thinking:${row.key}`, label: 'Thinking' }
+      return { state: 'thinking', label: 'Thinking' }
     default:
-      return { state: 'thinking', key: `row:${row.key}`, label: 'Thinking' }
+      return { state: 'thinking', label: 'Thinking' }
   }
 }
 
@@ -130,11 +123,10 @@ export function runningLoaderStatus(rows: readonly Row[], approval: InteractionJ
   if (approval !== null) {
     return {
       state: 'waiting',
-      key: `approval:${approval.interactionId}`,
       label: WAITING_LABEL[approval.interactionKind] ?? 'Waiting for response',
     }
   }
   const last = rows.at(-1)
-  if (last === undefined) return { state: 'thinking', key: 'idle', label: 'Thinking' }
+  if (last === undefined) return { state: 'thinking', label: 'Thinking' }
   return rowStatus(last)
 }

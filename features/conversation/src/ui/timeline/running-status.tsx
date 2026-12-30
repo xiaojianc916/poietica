@@ -1,5 +1,5 @@
 import { AgentLoader } from '@poietica/design-system'
-import { computed, effect, linkedSignal, signal, Text, token, View } from 'nsh'
+import { computed, effect, signal, Text, token, View } from 'nsh'
 import type { InteractionJSON, Row } from './model'
 import { runningLoaderStatus } from './running-status-model'
 import { ShimmerText } from './shimmer-text'
@@ -8,15 +8,12 @@ export interface RunningStatusProps {
   readonly divided: boolean
   readonly rows: readonly Row[]
   readonly approval: InteractionJSON | null
+  readonly startedAt: number | null
 }
 
 export function RunningStatus(props: RunningStatusProps) {
   const status = computed(() => runningLoaderStatus(props.rows, props.approval))
-  const stepKey = computed(() => status().key)
-  const stepStart = linkedSignal(() => {
-    stepKey()
-    return Date.now()
-  })
+  const mountedAt = Date.now()
   const tick = signal(0)
   effect(() => {
     const timer = setInterval(() => tick.update((value) => value + 1), 1000)
@@ -25,7 +22,7 @@ export function RunningStatus(props: RunningStatusProps) {
 
   const elapsedSeconds = (): number => {
     void tick()
-    return Math.max(0, Math.floor((Date.now() - stepStart()) / 1000))
+    return Math.max(0, Math.floor((Date.now() - (props.startedAt ?? mountedAt)) / 1000))
   }
   const label = (): string => `${status().label} · ${formatSeconds(elapsedSeconds())}`
   const shimmering = (): boolean => status().state === 'thinking' || status().state === 'working'
