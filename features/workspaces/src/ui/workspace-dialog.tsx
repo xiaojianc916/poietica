@@ -88,21 +88,27 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
                   borderCurve: 'continuous',
                 }}
               >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: token('radius-full'),
-                    borderCurve: 'circular',
-                    backgroundColor: token('cp-hover'),
-                  }}
-                >
-                  <Icon name="FolderPlus" color={token('muted-foreground')} size={16} />
+                <View style={{ alignItems: 'center', gap: 8 }}>
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: token('radius-full'),
+                      borderCurve: 'circular',
+                      backgroundColor: token('cp-hover'),
+                    }}
+                  >
+                    <Icon name="FolderPlus" color={token('muted-foreground')} size={16} />
+                  </View>
+                  <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
+                    {busy() ? '正在选择…' : '选择文件夹'}
+                  </Text>
+                  <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+                    Poietica 可读取和编辑这些文件夹
+                  </Text>
                 </View>
-                {busy() ? '正在选择…' : '选择文件夹'}
-                Poietica 可读取和编辑这些文件夹
               </Button>
             </If>
           </View>
