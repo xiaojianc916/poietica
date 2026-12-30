@@ -115,7 +115,7 @@ async function verify(endpoint: string, tag: string): Promise<Manifest> {
       }
     }
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError))
+  throw Error.isError(lastError) ? lastError : new Error(String(lastError))
 }
 
 async function main(): Promise<void> {
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
 
 if (import.meta.main) {
   main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error))
+    console.error(Error.isError(error) ? error.message : String(error))
     process.exitCode = 1
   })
 }

@@ -198,7 +198,7 @@ export function createFilesService(d: { readonly git: FilesGit; readonly now?: (
           info.size > IMAGE_PREVIEW_LIMIT
             ? null
             : await readHead(at.real, info.size)
-                .then((bytes) => `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`)
+                .then((bytes) => `data:${mime};base64,${bytes.toBase64()}`)
                 .catch((cause: unknown) => {
                   throw fsFailure(cause, input)
                 })

@@ -27,7 +27,7 @@ function relayArgsOrExit(args: readonly string[]): readonly string[] {
   try {
     return withRelayToken(args)
   } catch (error) {
-    process.stderr.write(`browser-relay 拒绝启动：${error instanceof Error ? error.message : String(error)}\n`)
+    process.stderr.write(`browser-relay 拒绝启动：${Error.isError(error) ? error.message : String(error)}\n`)
     process.exit(2)
   }
 }

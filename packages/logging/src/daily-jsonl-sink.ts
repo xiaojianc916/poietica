@@ -57,7 +57,7 @@ export function dailyJsonlFileSink(o: DailyJsonlFileSinkOptions): DailyJsonlFile
   const retentionDays = Math.max(1, Math.trunc(o.retentionDays ?? 7))
   const dir = path.dirname(o.prefix)
   const base = path.basename(o.prefix)
-  const defaultPattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}\\.jsonl$`)
+  const defaultPattern = new RegExp(`^${RegExp.escape(base)}-\\d{4}-\\d{2}-\\d{2}\\.jsonl$`)
   const retentionPattern = o.retentionPattern ?? defaultPattern
   let fd: number | null = null
   let openPath: string | null = null

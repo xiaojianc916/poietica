@@ -250,6 +250,6 @@ async function main(): Promise<void> {
 try {
   await main()
 } catch (error) {
-  process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`)
+  process.stderr.write(`${Error.isError(error) ? (error.stack ?? error.message) : String(error)}\n`)
   process.exit(1)
 }

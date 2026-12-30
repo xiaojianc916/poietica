@@ -2,7 +2,7 @@ const layers = require('./layers.json')
 
 const NM = 'node_modules/.*'
 const names = Object.keys(layers)
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const esc = (s) => RegExp.escape(s)
 const TEST = '(/__tests__/|\\.test\\.tsx?$)'
 const sameLayer = require('./same-layer.json')
 

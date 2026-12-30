@@ -17,9 +17,9 @@ export function prepareRelayToken(
 export function ensureRelayToken(file: string): string {
   const existing = readExisting(file)
   if (existing !== null) return existing
-  const token = randomBytes(32).toString('hex')
+  const token = randomBytes(32).toHex()
   mkdirSync(path.dirname(file), { recursive: true })
-  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
+  const tmp = `${file}.${randomBytes(6).toHex()}.tmp`
   writeFileSync(tmp, token, { mode: 0o600 })
   renameSync(tmp, file)
   return token

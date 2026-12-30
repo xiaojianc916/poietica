@@ -167,7 +167,7 @@ export async function sandboxSelfCheck(level: SandboxLevel): Promise<SandboxSelf
     k.CloseHandle(job)
     return { ok: true, level, reason: null }
   } catch (error) {
-    return { ok: false, level, reason: error instanceof Error ? error.message : String(error) }
+    return { ok: false, level, reason: Error.isError(error) ? error.message : String(error) }
   }
 }
 

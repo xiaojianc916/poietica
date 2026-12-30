@@ -184,7 +184,7 @@ export function createWorkspacesService(d: WorkspacesServiceDeps): WorkspacesApi
         await d.worktree.create({ repoPath: source.path, path: worktreePath, branch, base: 'HEAD' })
       } catch (error) {
         throw new AppError('workspaces.worktree_failed', '创建隔离工作区失败', {
-          cause: error instanceof Error ? error.message : String(error),
+          cause: Error.isError(error) ? error.message : String(error),
         })
       }
       const now = d.clock.now()

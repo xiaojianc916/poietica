@@ -170,7 +170,7 @@ function invalid(message: string): never {
 
 function chinese(e: unknown): never {
   if (e instanceof AppError) throw e
-  throw new AppError(SystemErrorCode.invalidParams, e instanceof Error ? e.message : String(e))
+  throw new AppError(SystemErrorCode.invalidParams, Error.isError(e) ? e.message : String(e))
 }
 
 const refText = (ref: ModelRef): string => `${ref.provider}/${ref.id}`

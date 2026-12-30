@@ -178,7 +178,7 @@ export class McpWorkspaces {
         })
       ).configs
     } catch (error) {
-      configs = `error:${error instanceof Error ? error.message : String(error)}`
+      configs = `error:${Error.isError(error) ? error.message : String(error)}`
     }
     const text = JSON.stringify({
       configs,
@@ -379,5 +379,5 @@ function promptTextOf(result: Awaited<ReturnType<MCPManager['executePrompt']>>):
 }
 
 function errorOf(error: unknown): { error: string } {
-  return { error: error instanceof Error ? error.message : String(error) }
+  return { error: Error.isError(error) ? error.message : String(error) }
 }

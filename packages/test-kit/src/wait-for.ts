@@ -16,7 +16,7 @@ export async function waitFor<T>(
     }
     if (Date.now() >= deadline) {
       throw new Error(
-        `${o.message ?? 'waitFor 超时'}（${timeoutMs}ms）：${last instanceof Error ? last.message : String(last)}`,
+        `${o.message ?? 'waitFor 超时'}（${timeoutMs}ms）：${Error.isError(last) ? last.message : String(last)}`,
       )
     }
     await Bun.sleep(intervalMs)

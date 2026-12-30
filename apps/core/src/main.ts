@@ -9,8 +9,8 @@ function fatal(scope: string, error: unknown): void {
     scope,
     msg: 'fatal',
     ...(code === undefined ? {} : { code }),
-    error: error instanceof Error ? error.message : String(error),
-    ...(error instanceof Error && error.stack !== undefined ? { stack: error.stack } : {}),
+    error: Error.isError(error) ? error.message : String(error),
+    ...(Error.isError(error) && error.stack !== undefined ? { stack: error.stack } : {}),
   }
   try {
     process.stderr.write(`${JSON.stringify(record)}\n`)

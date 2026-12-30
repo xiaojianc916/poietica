@@ -51,7 +51,7 @@ export class LoginFlows {
         this.d.emitChanged()
       })
       .catch((error: unknown) => {
-        const reason = error instanceof Error ? error.message : String(error)
+        const reason = Error.isError(error) ? error.message : String(error)
         this.d.logger.warn('account login failed', {
           event: 'models.account.login.failed',
           provider: providerId,

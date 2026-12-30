@@ -43,7 +43,7 @@ export class SubagentChannels {
       this.o.warn('subagent event projection failed', {
         agentId: id,
         type: typeof event.type === 'string' ? event.type : 'unknown',
-        error: error instanceof Error ? error.message : String(error),
+        error: Error.isError(error) ? error.message : String(error),
       })
     }
   }

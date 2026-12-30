@@ -166,7 +166,7 @@ export function createPolicyGate(o: CreatePolicyGateOptions): PolicyGate {
       return {
         action: 'deny',
         rule: 'policy.unavailable',
-        reason: error instanceof Error ? error.message : String(error),
+        reason: Error.isError(error) ? error.message : String(error),
         risk: 'high',
         category: 'unknown',
         checkpoint: false,
@@ -233,9 +233,8 @@ export function createPolicyGate(o: CreatePolicyGateOptions): PolicyGate {
   }
   if (o.cwd !== undefined) {
     const key = path.resolve(o.cwd)
-    const held = gatesByCwd.get(key) ?? new Set<PolicyGate>()
+    const held = gatesByCwd.getOrInsertComputed(key, () => new Set<PolicyGate>())
     held.add(gate)
-    gatesByCwd.set(key, held)
     lastGate = gate
   }
   return gate

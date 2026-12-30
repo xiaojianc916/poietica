@@ -69,7 +69,7 @@ async function executeTool(
       ...(result.isError === undefined ? {} : { isError: result.isError }),
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = Error.isError(error) ? error.message : String(error)
     o.logger.warn('tool execution failed', {
       event: 'tool.execution_failed',
       tool: spec.name,

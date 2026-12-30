@@ -19,7 +19,7 @@ export async function serve(): Promise<void> {
   try {
     args = parseCoreArgs(process.argv)
   } catch (e) {
-    process.stderr.write(`poietica-core: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`poietica-core: ${Error.isError(e) ? e.message : String(e)}\n`)
     process.exit(CORE_EXIT_CODES.badArguments)
   }
   const layout = dataLayout(args.dataRoot)

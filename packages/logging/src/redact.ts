@@ -131,7 +131,7 @@ export function redactSecrets(value: unknown): unknown {
     if (seen.has(v)) return '[circular]'
     if (depth >= MAX_DEPTH) return '[depth]'
     seen.add(v)
-    if (v instanceof Error) return errorOf(v, walk, depth)
+    if (Error.isError(v)) return errorOf(v, walk, depth)
     if (Array.isArray(v)) return v.map((item) => walk(item, depth + 1, null))
     return objectOf(v, (item, k) => walk(item, depth + 1, k))
   }

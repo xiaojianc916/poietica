@@ -136,9 +136,8 @@ export function createCheckpointScheduler(d: CheckpointSchedulerDeps): Checkpoin
         reason: 'turn_start',
         threadId: p.threadId,
       })
-      const list = pendingStarts.get(p.threadId) ?? []
+      const list = pendingStarts.getOrInsertComputed(p.threadId, () => [])
       list.push({ runId: p.clientTurnId, checkpoint })
-      pendingStarts.set(p.threadId, list)
       await checkpoint
     },
 
@@ -147,14 +146,13 @@ export function createCheckpointScheduler(d: CheckpointSchedulerDeps): Checkpoin
       if (workspaceRoot === null) return
       const turn = turnOrdinal(p.turnId)
       if (turn <= 0) return
-      const active = activeTurns.get(p.threadId) ?? []
+      const active = activeTurns.getOrInsertComputed(p.threadId, () => [])
       if (active.some((entry) => entry.turn === turn && !entry.ended)) return
       const start =
         takePendingStart(p.threadId, p.clientTurnId) ??
         lastSnapshots.get(p.threadId) ??
         createLogged({ workspaceRoot, reason: 'turn_start', threadId: p.threadId, turn })
       active.push({ turn, turnId: p.turnId, start, ended: false })
-      activeTurns.set(p.threadId, active)
       lastSnapshots.set(p.threadId, start)
     },
 

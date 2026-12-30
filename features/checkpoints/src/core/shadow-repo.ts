@@ -72,7 +72,7 @@ function gitFailure(error: unknown, args: readonly string[]): AppError {
       stderr: error.stderr.slice(0, 2000),
     })
   }
-  return new AppError('checkpoints.git_failed', error instanceof Error ? error.message : String(error))
+  return new AppError('checkpoints.git_failed', Error.isError(error) ? error.message : String(error))
 }
 
 function withoutGitEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> {
@@ -287,7 +287,7 @@ export function createShadowStore(o: ShadowStoreOptions): ShadowStore {
   }
 
   const serialize = <T>(key: string, task: () => Promise<T>): Promise<T> => {
-    const previous = tails.get(key) ?? Promise.resolve()
+    const previous = tails.getOrInsertComputed(key, () => Promise.resolve())
     const next = previous.catch(() => undefined).then(task)
     const tail = next.catch(() => undefined)
     tails.set(key, tail)

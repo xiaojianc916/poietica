@@ -338,9 +338,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     const outboxHandlerMap = new Map<string, OutboxHandler[]>()
     const outboxHandlers: OutboxHandlerRegistry = {
       register(topic, handle) {
-        const held = outboxHandlerMap.get(topic) ?? []
+        const held = outboxHandlerMap.getOrInsertComputed(topic, () => [])
         held.push({ topic, handle })
-        outboxHandlerMap.set(topic, held)
       },
     }
     const jobs = createKernelJobs(db, { clock: opts.clock, readonly: dataMode.mode === 'readOnly' })
@@ -598,9 +597,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         })
         continue
       }
-      await withTimeout(Promise.resolve().then(h.fn), budget, () => new Error('timeout'), opts.clock).catch(
-        (e: unknown) =>
-          log.warn('onShutdown hook failed', { event: 'core.shutdown.hook_failed', module: h.moduleId, error: e }),
+      await withTimeout(Promise.try(h.fn), budget, () => new Error('timeout'), opts.clock).catch((e: unknown) =>
+        log.warn('onShutdown hook failed', { event: 'core.shutdown.hook_failed', module: h.moduleId, error: e }),
       )
     }
   }

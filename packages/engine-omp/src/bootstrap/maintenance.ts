@@ -23,7 +23,7 @@ export async function runMaintenance(args: readonly string[]): Promise<number> {
     await runGcCommand({ flags: { apply: true, json: true, agentDir, blobs: true } })
     return 0
   } catch (error) {
-    process.stderr.write(`gc 失败：${error instanceof Error ? error.message : String(error)}\n`)
+    process.stderr.write(`gc 失败：${Error.isError(error) ? error.message : String(error)}\n`)
     return 1
   }
 }

@@ -113,14 +113,14 @@ export class RuntimeProcess {
           this.o.logger.warn('sandbox unavailable; spawning runtime without job', {
             event: 'sandbox.unavailable',
             level: this.sandbox.level,
-            reason: error instanceof Error ? error.message : String(error),
+            reason: Error.isError(error) ? error.message : String(error),
           })
           this.sandbox = { level: 'off' }
         }
       }
       return nodeSpawn(this.o.launch.command, [...this.o.launch.args], spawnOptions)
     } catch (error) {
-      this.lastError = error instanceof Error ? error.message : String(error)
+      this.lastError = Error.isError(error) ? error.message : String(error)
       this.setState('failed')
       throw error
     }
@@ -235,7 +235,7 @@ export class RuntimeProcess {
       })
     } catch (error) {
       if (generation !== this.generation || this.stopping) throw error
-      this.lastError = error instanceof Error ? error.message : String(error)
+      this.lastError = Error.isError(error) ? error.message : String(error)
       this.o.logger.error('runtime handshake failed', {
         event: 'runtime.handshake_failed',
         error,
@@ -364,7 +364,7 @@ export class RuntimeProcess {
       if (this.stopping || this.state !== 'restarting') return
       void this.start().catch((error: unknown) => {
         if (this.stopping) return
-        this.lastError = error instanceof Error ? error.message : String(error)
+        this.lastError = Error.isError(error) ? error.message : String(error)
         this.setState('failed')
       })
     }, delay)

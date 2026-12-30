@@ -370,7 +370,7 @@ async function desktopConfig(): Promise<DesktopNshConfig> {
   try {
     return await readDesktopConfig()
   } catch (error) {
-    throw new Abort(error instanceof Error ? error.message : String(error))
+    throw new Abort(Error.isError(error) ? error.message : String(error))
   }
 }
 
@@ -670,7 +670,7 @@ async function publish(options: { branch: string; tag: string; yes: boolean; dra
 async function unwind(options: { branch: string; tag: string; state: PublishState; error: unknown }): Promise<void> {
   const { branch, tag, state, error } = options
   console.log('')
-  console.log(`发布中断：${error instanceof Error ? error.message : String(error)}`)
+  console.log(`发布中断：${Error.isError(error) ? error.message : String(error)}`)
   console.log('')
 
   if (!(await confirm('要撤回这次发布吗？（删除 release、tag，并回退版本号提交）', true))) {

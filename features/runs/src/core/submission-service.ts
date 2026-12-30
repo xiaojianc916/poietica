@@ -178,13 +178,11 @@ export class SubmissionService implements SubmissionServiceContract {
   }
 
   clientTurnIdOf(threadId: string, turnId: string): string | null {
-    const cache = this.turnIds.get(threadId) ?? new Map<string, string | null>()
-    if (cache.has(turnId)) return cache.get(turnId) ?? null
-    const row = this.d.repo.findByTurnId(threadId, turnId)
-    const clientTurnId = row === null ? null : row.clientTurnId
-    cache.set(turnId, clientTurnId)
-    this.turnIds.set(threadId, cache)
-    return clientTurnId
+    const cache = this.turnIds.getOrInsertComputed(threadId, () => new Map<string, string | null>())
+    return cache.getOrInsertComputed(turnId, () => {
+      const row = this.d.repo.findByTurnId(threadId, turnId)
+      return row === null ? null : row.clientTurnId
+    })
   }
 
   claimPendingTurn(threadId: string): string | null {
@@ -201,9 +199,8 @@ export class SubmissionService implements SubmissionServiceContract {
   }
 
   markTurn(threadId: string, clientTurnId: string, turnId: string): void {
-    const cache = this.turnIds.get(threadId) ?? new Map<string, string | null>()
+    const cache = this.turnIds.getOrInsertComputed(threadId, () => new Map<string, string | null>())
     cache.set(turnId, clientTurnId)
-    this.turnIds.set(threadId, cache)
     const next = this.d.repo.update(clientTurnId, { status: 'started', turnId })
     if (next !== null) this.p.emitChanged(submissionOf(next))
   }
@@ -428,7 +425,7 @@ export class SubmissionService implements SubmissionServiceContract {
 
   private waitForPendingTurn(threadId: string): Promise<void> {
     return new Promise((resolve) => {
-      const waiters = this.turnWaiters.get(threadId) ?? new Set<() => void>()
+      const waiters = this.turnWaiters.getOrInsertComputed(threadId, () => new Set<() => void>())
       let timer: Disposable | undefined
       const wake = (): void => {
         timer?.dispose()
@@ -437,7 +434,6 @@ export class SubmissionService implements SubmissionServiceContract {
         resolve()
       }
       waiters.add(wake)
-      this.turnWaiters.set(threadId, waiters)
       timer = this.d.clock.setTimeout(wake, TURN_WAIT_POLL_MS)
     })
   }
@@ -450,7 +446,7 @@ export class SubmissionService implements SubmissionServiceContract {
 
   private waitForLease(workspaceId: string): Promise<void> {
     return new Promise((resolve) => {
-      const waiters = this.leaseWaiters.get(workspaceId) ?? new Set<() => void>()
+      const waiters = this.leaseWaiters.getOrInsertComputed(workspaceId, () => new Set<() => void>())
       let timer: Disposable | undefined
       const wake = (): void => {
         timer?.dispose()
@@ -459,7 +455,6 @@ export class SubmissionService implements SubmissionServiceContract {
         resolve()
       }
       waiters.add(wake)
-      this.leaseWaiters.set(workspaceId, waiters)
       timer = this.d.clock.setTimeout(wake, LEASE_WAIT_POLL_MS)
     })
   }
@@ -477,7 +472,7 @@ export class SubmissionService implements SubmissionServiceContract {
     } catch (error) {
       this.d.logger.warn('检查点失败，本轮仍继续', {
         threadId: row.threadId,
-        error: error instanceof Error ? error.message : String(error),
+        error: Error.isError(error) ? error.message : String(error),
       })
     }
   }

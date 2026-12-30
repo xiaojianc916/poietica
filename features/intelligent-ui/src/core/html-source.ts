@@ -160,7 +160,7 @@ export async function inlineLocalImages(html: string, baseDir: string): Promise<
       missing.push(entry.raw)
       continue
     }
-    dataUris.set(entry.raw, `data:${entry.image.mime};base64,${entry.image.bytes.toString('base64')}`)
+    dataUris.set(entry.raw, `data:${entry.image.mime};base64,${entry.image.bytes.toBase64()}`)
   }
   if (missing.length > 0) {
     throw new AppError(

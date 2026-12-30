@@ -38,7 +38,7 @@ export class EventFaults {
 }
 
 export function describeError(error: unknown): string {
-  if (error instanceof Error) return error.stack ?? error.message
+  if (Error.isError(error)) return error.stack ?? error.message
   try {
     return String(error)
   } catch {

@@ -140,10 +140,9 @@ export class EventRouter implements EventRouterContract {
     return events.map((event) => {
       if (event.type !== 'run.started' && event.type !== 'run.queued') return event
       const turnId = event.run.turnId
-      const claimedTurns = this.claimed.get(threadId) ?? new Set<string>()
+      const claimedTurns = this.claimed.getOrInsertComputed(threadId, () => new Set<string>())
       if (!claimedTurns.has(turnId)) {
         claimedTurns.add(turnId)
-        this.claimed.set(threadId, claimedTurns)
         const claimed = this.d.submissions.claimPendingTurn(threadId)
         if (claimed !== null) this.d.submissions.markTurn(threadId, claimed, turnId)
       }

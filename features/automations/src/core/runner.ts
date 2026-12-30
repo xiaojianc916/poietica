@@ -281,7 +281,7 @@ export function createRunner(d: {
       workspaces.requireUsable(a.workspaceId)
       return null
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
+      const message = Error.isError(e) ? e.message : String(e)
       logger.warn('automation workspace unavailable', { automationId: a.id, error: message })
       return message
     }
@@ -335,7 +335,7 @@ export function createRunner(d: {
         origin: 'automation',
       })
     } catch (e) {
-      return settle({ ...run, threadId }, 'failed', e instanceof Error ? e.message : String(e), 'failed_to_dispatch')
+      return settle({ ...run, threadId }, 'failed', Error.isError(e) ? e.message : String(e), 'failed_to_dispatch')
     }
     const current = openRunById(run.id)
     if (current === null) return repo.getRun(run.id) ?? run

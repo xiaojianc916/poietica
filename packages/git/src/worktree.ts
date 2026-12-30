@@ -74,7 +74,7 @@ export async function applyPatch(input: {
     await git.run(['apply', '--3way', '--binary', '-'], { input: input.patch, timeoutMs: 120_000 })
     return { applied: true }
   } catch (error) {
-    return { applied: false, reason: error instanceof Error ? error.message : String(error) }
+    return { applied: false, reason: Error.isError(error) ? error.message : String(error) }
   }
 }
 

@@ -48,7 +48,7 @@ const INITIAL_VIEWPORT_HEIGHT = 800
 const SETTLE_LIMIT_MS = 8_000
 const SETTLE_DELAY_MS = 100
 const PREVIEW_IDLE_CLOSE_MS = 30_000
-const PREVIEW_PAGE_URL = `data:text/html;base64,${Buffer.from(shellPageHtml()).toString('base64')}`
+const PREVIEW_PAGE_URL = `data:text/html;base64,${new TextEncoder().encode(shellPageHtml()).toBase64()}`
 
 interface PreviewBrowser {
   readonly view: Bun.WebView
@@ -304,7 +304,7 @@ async function renderViewPreviewOnce(input: ViewPreviewInput): Promise<ViewPrevi
         `预检渲染超时（${String(INTELLIGENT_UI_PREVIEW_TIMEOUT_MS / 1000)} 秒），页面可能加载了缓慢资源或出现死循环。`,
       )
     }
-    const message = error instanceof Error ? error.message : String(error)
+    const message = Error.isError(error) ? error.message : String(error)
     if (/chrome|chromium|edge|brave|browser|executable|spawn/i.test(message)) {
       throw new AppError(
         SystemErrorCode.internal,

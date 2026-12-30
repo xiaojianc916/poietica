@@ -367,9 +367,8 @@ export class ArpEngine implements AgentEngine {
   private portEvent(name: string, event: string): Event<never> {
     const key = `${name}:${event}`
     return (listener) => {
-      const listeners = this.portListeners.get(key) ?? new Set<(data: unknown) => void>()
+      const listeners = this.portListeners.getOrInsertComputed(key, () => new Set<(data: unknown) => void>())
       listeners.add(listener as (data: unknown) => void)
-      this.portListeners.set(key, listeners)
       return { dispose: () => listeners.delete(listener as (data: unknown) => void) }
     }
   }

@@ -182,7 +182,7 @@ export function createScheduler(d: {
             error: e,
           })
           try {
-            failedToDispatch(a, e instanceof Error ? e.message : String(e))
+            failedToDispatch(a, Error.isError(e) ? e.message : String(e))
           } catch (settleError) {
             logger.error('automation dispatch failure settlement failed', {
               event: 'automations.settle.failed',

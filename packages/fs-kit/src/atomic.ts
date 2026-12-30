@@ -46,7 +46,7 @@ export async function writeFileAtomic(
   o: { readonly rename?: Rename } & RenameRetryOptions = {},
 ): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true })
-  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
+  const tmp = `${file}.${randomBytes(6).toHex()}.tmp`
   const handle = await open(tmp, 'w')
   try {
     await handle.writeFile(data)
