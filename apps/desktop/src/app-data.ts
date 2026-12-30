@@ -1921,6 +1921,7 @@ export class AppData {
       this.activeThreadId.set(threadId)
       this.session.set(session)
       this.turnChanges.set([])
+      this.surface.set('home')
     })
     void this.refreshTurnChanges(threadId)
     this.#syncSubagentPanes(threadId)
