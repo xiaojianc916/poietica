@@ -233,7 +233,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
                   testID="automation-create"
                   variant="default"
                   size="sm"
-                  class="bg-foreground text-background"
+                  class="bg-foreground text-background hover:bg-foreground active:bg-foreground"
                   disabled={blocked()}
                   onPress={save}
                 >

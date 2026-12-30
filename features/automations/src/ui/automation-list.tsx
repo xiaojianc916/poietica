@@ -144,7 +144,7 @@ function CreateButton(props: { readonly onPress: () => void }) {
   return (
     <Button
       variant="ghost"
-      class="h-auto justify-start bg-foreground p-0 hover:opacity-90 active:opacity-90"
+      class="h-auto justify-start bg-foreground p-0 hover:bg-foreground active:bg-foreground hover:opacity-90 active:opacity-90"
       testID="automation-create-button"
       accessibilityLabel="创建定时任务"
       labelClass="text-xs font-medium"

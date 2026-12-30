@@ -22,7 +22,6 @@ import {
   DialogTitle,
   DropdownMenu,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -977,21 +976,46 @@ function ViewOptionsButton(props: {
         </Button>
       }
     >
-      <DropdownMenuLabel>分组方式</DropdownMenuLabel>
+      <ViewOptionsGroupLabel label="分组方式" />
       <DropdownMenuRadioGroup value={props.groupBy()} onChange={({ value }) => props.onGroupByChange(value as GroupBy)}>
-        <DropdownMenuRadioItem value="workspace">按工作区</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="flat">单列表</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="workspace">
+          <Icon name="Folders" color={token('muted-foreground')} size={14} />
+          按工作区
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="flat">
+          <Icon name="List" color={token('muted-foreground')} size={14} />
+          单列表
+        </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
-      <DropdownMenuLabel>筛选对话</DropdownMenuLabel>
+      <ViewOptionsGroupLabel label="筛选对话" />
       <DropdownMenuRadioGroup
         value={props.archivedFilter()}
         onChange={({ value }) => props.onArchivedFilterChange(value as ArchivedFilter)}
       >
-        <DropdownMenuRadioItem value="hide">隐藏已归档</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="show">全部对话（显示已归档）</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="only">仅显示已归档</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="hide">
+          <Icon name="EyeOff" color={token('muted-foreground')} size={14} />
+          隐藏已归档
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="show">
+          <Icon name="Eye" color={token('muted-foreground')} size={14} />
+          全部对话（显示已归档）
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="only">
+          <Icon name="Archive" color={token('muted-foreground')} size={14} />
+          仅显示已归档
+        </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
     </DropdownMenu>
+  )
+}
+
+function ViewOptionsGroupLabel(props: { readonly label: string }) {
+  return (
+    <View style={{ paddingHorizontal: 8, paddingTop: 6, paddingBottom: 2 }}>
+      <Text style={{ fontSize: 11, lineHeight: 16, fontWeight: '500', color: token('muted-foreground') }}>
+        {props.label}
+      </Text>
+    </View>
   )
 }
 
