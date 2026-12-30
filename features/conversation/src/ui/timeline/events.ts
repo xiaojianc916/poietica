@@ -243,7 +243,7 @@ function deltaEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
 function textDelta(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const frameId = event.frameId ?? ''
   const text = event.text ?? ''
-  const at = state.rows.findIndex((row) => row.key === frameId)
+  const at = rowIndex(state.rows, frameId)
   const kind = event.channel === 'thinking' ? 'thinking' : 'assistant'
   if (at === -1) {
     if (kind === 'thinking') return state
@@ -263,7 +263,7 @@ function textDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
 }
 
 function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptState {
-  const at = state.rows.findIndex((row) => row.key === event.frameId)
+  const at = rowIndex(state.rows, event.frameId ?? '')
   const row = at === -1 ? undefined : state.rows[at]
   if (row === undefined || row.kind !== 'tool') return state
   const text = event.text ?? ''
@@ -275,6 +275,13 @@ function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
     next[at] = { ...row, progress: { kind: event.channel ?? 'progress', text } }
   }
   return { ...state, rows: next }
+}
+
+function rowIndex(rows: readonly Row[], key: string): number {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    if (rows[index]?.key === key) return index
+  }
+  return -1
 }
 
 function runCompletedEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
@@ -463,6 +470,48 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
     default:
       return state
   }
+}
+
+export function applyEvents(state: TranscriptState, events: readonly TimelineEvent[]): TranscriptState {
+  let next = state
+  for (let index = 0; index < events.length; index += 1) {
+    const event = events[index]
+    if (event === undefined) continue
+    if (!isAppendEvent(event)) {
+      next = applyEvent(next, event)
+      continue
+    }
+    let merged = event
+    let end = index
+    while (end + 1 < events.length) {
+      const following = events[end + 1]
+      if (following === undefined || !continuesAppend(merged, following)) break
+      merged = { ...merged, text: `${merged.text ?? ''}${following.text ?? ''}` }
+      end += 1
+    }
+    next = applyEvent(next, merged)
+    index = end
+  }
+  return next
+}
+
+function isAppendEvent(event: TimelineEvent): boolean {
+  if (event.offset === undefined || event.text === undefined) return false
+  if (event.type === 'task.output') return true
+  return (
+    event.type === 'item.delta' &&
+    (event.channel === 'text' || event.channel === 'thinking' || event.channel === 'tool_output')
+  )
+}
+
+function continuesAppend(merged: TimelineEvent, following: TimelineEvent): boolean {
+  if (!isAppendEvent(following) || following.type !== merged.type) return false
+  if (merged.type === 'task.output') {
+    if (following.taskId !== merged.taskId) return false
+  } else if (following.frameId !== merged.frameId || following.channel !== merged.channel) {
+    return false
+  }
+  return (merged.offset ?? 0) + (merged.text?.length ?? 0) === following.offset
 }
 
 export function replyTurnTouched(event: TimelineEvent, state: TranscriptState): number | 'all' | null {

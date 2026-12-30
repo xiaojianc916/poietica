@@ -97,14 +97,31 @@ function groupFamily(tools: readonly ToolRow[]): string {
   return head === undefined ? PROCESS_FAMILY : familyOfTool(head.name)
 }
 
-function liveMemberOf(members: readonly Row[]): Row | undefined {
-  for (let index = members.length - 1; index >= 0; index -= 1) {
-    const member = members[index]
+function runTools(rows: readonly Row[], start: number, end: number): ToolRow[] {
+  const tools: ToolRow[] = []
+  for (let at = start; at < end; at += 1) {
+    const member = rows[at]
+    if (member?.kind === 'tool') tools.push(member)
+  }
+  return tools
+}
+
+function runLiveMember(rows: readonly Row[], start: number, end: number): Row | undefined {
+  for (let at = end - 1; at >= start; at -= 1) {
+    const member = rows[at]
     if (member === undefined) continue
     if (member.kind === 'thinking' && member.streaming) return member
     if (member.kind === 'tool' && member.state === 'running') return member
   }
   return undefined
+}
+
+function runStreamingThought(rows: readonly Row[], start: number, end: number): boolean {
+  for (let at = start; at < end; at += 1) {
+    const member = rows[at]
+    if (member?.kind === 'thinking' && member.streaming) return true
+  }
+  return false
 }
 
 function sameMembers(held: ProcessGroup, tools: readonly ToolRow[], liveMember: Row | undefined): boolean {
@@ -141,13 +158,15 @@ function grouped(
 
 function foldRun(
   row: Row,
-  members: readonly Row[],
+  rows: readonly Row[],
+  start: number,
+  end: number,
   reuse: Map<string, ProcessGroup> | undefined,
 ): ProcessGroup | readonly ToolRow[] | null {
-  const tools = members.filter((member): member is ToolRow => member.kind === 'tool')
-  const liveMember = liveMemberOf(members)
+  const tools = runTools(rows, start, end)
+  const liveMember = runLiveMember(rows, start, end)
   if (tools.length === 0) return liveMember?.kind === 'thinking' ? grouped(row, [], liveMember, reuse) : null
-  const streamingThought = members.some((member) => member.kind === 'thinking' && member.streaming)
+  const streamingThought = runStreamingThought(rows, start, end)
   if (tools.length < LEAST && !streamingThought) return tools
   return grouped(row, tools, liveMember, reuse)
 }
@@ -164,7 +183,7 @@ export function groupRows(rows: readonly Row[], reuse?: Map<string, ProcessGroup
       continue
     }
     const end = runEnd(rows, cursor, flavor, row.turn)
-    const folded = foldRun(row, rows.slice(cursor, end), reuse)
+    const folded = foldRun(row, rows, cursor, end, reuse)
     if (folded === null) {
     } else if ('kind' in folded) out.push(folded)
     else out.push(...folded)

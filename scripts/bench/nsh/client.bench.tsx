@@ -62,7 +62,7 @@ test('bench sidebar list', async () => {
   emit('sidebar.scroll', deltaOf(beforeScroll, app.workCounts()))
 
   const beforeSearch = app.workCounts()
-  await app.press('label:搜索会话')
+  await app.press('label:搜索对话')
   await app.paste('id:threads-search', { text: '会话 1199' })
   await app.waitFor('text:/会话 1199/', { timeout: 10000 })
   await app.wait(100)

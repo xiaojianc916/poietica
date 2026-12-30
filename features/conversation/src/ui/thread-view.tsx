@@ -53,7 +53,7 @@ import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
 import { DelegateRows } from './timeline/delegate-rows'
 import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow } from './timeline/group'
-import { type InlineImageRefs, imageRefsOf, rewriteInlineImageRefs } from './timeline/image-refs'
+import { type InlineImageRefs, imageRefsOf, rewriteInlineImageRefs, sameInlineImageRefs } from './timeline/image-refs'
 import { LinkCard } from './timeline/link-card'
 import { linkTargetOf } from './timeline/link-target'
 import { railHoldsPointer } from './timeline/minimap-geometry'
@@ -220,7 +220,7 @@ export function ThreadView(props: ThreadViewProps) {
   startReadingStorage()
   const session = () => props.session
   const rows = computed(() => props.session?.rows() ?? [])
-  const inlineImageRefs = computed(() => imageRefsOf(rows()))
+  const inlineImageRefs = computed(() => imageRefsOf(rows()), { equals: sameInlineImageRefs })
   const subagents = computed(() => props.session?.subagents() ?? [])
   const embedded = () => props.embedded === true
   const dockHeight = signal(0)
@@ -304,7 +304,7 @@ export function ThreadView(props: ThreadViewProps) {
     props.turnChanges?.().find((view) => view.turn === turn)
   const groupCache = new Map<string, ProcessGroup>()
   const timelineRows = computed(() => groupRows(visibleRows(rows(), sealOpen()), groupCache))
-  const replyAnchors = computed(() => lastRowKeysOf(timelineRows()))
+  const replyAnchors = computed(() => lastRowKeysOf(timelineRows()), { equals: sameKeySet })
   const listReady = (): boolean => {
     const current = session()
     if (current !== null && current.status() === 'loading') return false
@@ -1902,6 +1902,15 @@ function lastRowKeysOf(rows: readonly TimelineRow[]): ReadonlySet<string> {
     if (turn > 0) last.set(turn, row.key)
   }
   return new Set(last.values())
+}
+
+function sameKeySet(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  if (left === right) return true
+  if (left.size !== right.size) return false
+  for (const key of left) {
+    if (!right.has(key)) return false
+  }
+  return true
 }
 
 function TranscriptRow(

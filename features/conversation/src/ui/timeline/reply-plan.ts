@@ -105,6 +105,23 @@ export function replyPresenceOf(rows: readonly Row[]): ReadonlyMap<number, boole
   return presence
 }
 
+export function replyPresenceOfTurn(rows: readonly Row[], turn: number): boolean {
+  let trailingAssistant = false
+  let runHasText = false
+  for (const row of rows) {
+    if (row.turn !== turn) continue
+    if (isAnswerRow(row) || isAside(row)) continue
+    if (row.kind === 'assistant') {
+      trailingAssistant = true
+      if (row.text !== '') runHasText = true
+      continue
+    }
+    trailingAssistant = false
+    runHasText = false
+  }
+  return trailingAssistant && runHasText
+}
+
 export function sameReplyPresence(left: ReadonlyMap<number, boolean>, right: ReadonlyMap<number, boolean>): boolean {
   if (left.size !== right.size) return false
   for (const [turn, present] of left) {

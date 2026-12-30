@@ -20,6 +20,18 @@ export function imageRefsOf(rows: readonly Row[]): InlineImageRefs {
   return refs
 }
 
+export function sameInlineImageRefs(left: InlineImageRefs, right: InlineImageRefs): boolean {
+  if (left === right) return true
+  if (left.length !== right.length) return false
+  for (let index = 0; index < left.length; index += 1) {
+    const a = left[index]
+    const b = right[index]
+    if (a === b) continue
+    if (a === undefined || b === undefined || a.src !== b.src || a.alt !== b.alt) return false
+  }
+  return true
+}
+
 function altTextOf(alt: string): string {
   return alt.replace(/[[\]\r\n]+/g, ' ').trim()
 }

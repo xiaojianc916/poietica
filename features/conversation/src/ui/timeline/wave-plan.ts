@@ -32,24 +32,31 @@ export interface WavePlan {
   readonly busyUntil: number
 }
 
-function graphemeEdges(text: string, base: number): number[] {
+type GraphemeSegmenter = { segment: (value: string) => Iterable<{ index: number }> }
+
+type SegmenterConstructor = new (locale: string | undefined, options: { granularity: string }) => GraphemeSegmenter
+
+let cachedSegmenter: GraphemeSegmenter | null | undefined
+
+function graphemeSegmenter(): GraphemeSegmenter | null {
+  if (cachedSegmenter !== undefined) return cachedSegmenter
   try {
-    const Segmenter = (
-      Intl as unknown as {
-        Segmenter?: new (
-          locale: string | undefined,
-          options: { granularity: string },
-        ) => { segment: (value: string) => Iterable<{ index: number }> }
-      }
-    ).Segmenter
-    if (Segmenter !== undefined) {
-      const segmenter = new Segmenter(undefined, { granularity: 'grapheme' })
-      const edges: number[] = []
-      for (const piece of segmenter.segment(text.slice(base))) edges.push(base + piece.index)
-      edges.push(text.length)
-      return edges
-    }
-  } catch {}
+    const Segmenter = (Intl as unknown as { Segmenter?: SegmenterConstructor }).Segmenter
+    cachedSegmenter = Segmenter === undefined ? null : new Segmenter(undefined, { granularity: 'grapheme' })
+  } catch {
+    cachedSegmenter = null
+  }
+  return cachedSegmenter
+}
+
+function graphemeEdges(text: string, base: number): number[] {
+  const segmenter = graphemeSegmenter()
+  if (segmenter !== null) {
+    const edges: number[] = []
+    for (const piece of segmenter.segment(text.slice(base))) edges.push(base + piece.index)
+    edges.push(text.length)
+    return edges
+  }
   const edges: number[] = []
   let at = base
   for (const ch of text.slice(base)) {

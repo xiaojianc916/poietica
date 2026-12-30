@@ -24,12 +24,20 @@ interface FadeSegment {
   readonly from: number
   readonly to: number
   readonly anim: AnimatedValue
+  settled: boolean
 }
 
 const LINE_HEIGHT = 23.1
 const TAIL = 35
 const ROLL_DISTANCE = 13.86
 const ROLL_EASE = Easing.bezier(0.4, 0, 0.2, 1)
+
+function commonPrefixLength(previous: string, next: string): number {
+  if (next.length >= previous.length && next.startsWith(previous)) return previous.length
+  let known = 0
+  while (known < previous.length && known < next.length && previous[known] === next[known]) known += 1
+  return known
+}
 
 export function RollingThought(props: RollingThoughtProps) {
   const sentences = computed(() => readThoughtSentence(props.text))
@@ -56,14 +64,26 @@ export function RollingThought(props: RollingThoughtProps) {
   let rollAnimation: ReturnType<typeof Animated.parallel> | null = null
 
   const clearFade = (): void => {
+    if (fadeSegments.length === 0) return
     for (const segment of fadeSegments) segment.anim.stop()
     fadeSegments = []
     fading.set([])
   }
 
   const settle = (segment: FadeSegment): void => {
-    fadeSegments = fadeSegments.filter((held) => held !== segment)
-    fading.set(fadeSegments)
+    segment.settled = true
+  }
+
+  const pruneSettled = (): void => {
+    let settled = false
+    for (const segment of fadeSegments) {
+      if (segment.settled) settled = true
+    }
+    if (!settled) return
+    for (const segment of fadeSegments) {
+      if (segment.settled) segment.anim.stop()
+    }
+    fadeSegments = fadeSegments.filter((segment) => !segment.settled)
   }
 
   let rollSeq = 0
@@ -107,6 +127,7 @@ export function RollingThought(props: RollingThoughtProps) {
   })
 
   const appendWave = (text: string, known: number): void => {
+    pruneSettled()
     const now = Date.now()
     const plan = planWave(text, known, now, waveCursor, WAVE)
     waveCursor = plan.cursor
@@ -114,7 +135,7 @@ export function RollingThought(props: RollingThoughtProps) {
     for (const segment of plan.segments) {
       const anim = createAnimatedValue(0)
       const delay = Math.max(0, segment.start - now)
-      const held: FadeSegment = { from: segment.from, to: segment.to, anim }
+      const held: FadeSegment = { from: segment.from, to: segment.to, anim, settled: false }
       added.push(held)
       void anim.timing(1, { duration: WAVE.fadeMs, delay, easing: Easing.out(Easing.cubic) }).then((result) => {
         if (result.finished) settle(held)
@@ -138,8 +159,7 @@ export function RollingThought(props: RollingThoughtProps) {
       clearFade()
       return
     }
-    let known = 0
-    while (known < waveText.length && known < text.length && waveText[known] === text[known]) known += 1
+    const known = commonPrefixLength(waveText, text)
     if (known < waveText.length || text.length < waveText.length) {
       clearFade()
       waveText = ''

@@ -18,7 +18,7 @@ import { signal, untracked } from 'nsh'
 import type { CommandOutputTone, CommandOutputView, CommandStatus, SlashCommandWire } from '../slash-commands'
 import { attachmentViewsOf, withAttachmentViews } from './attachments'
 import {
-  applyEvent,
+  applyEvents,
   dropStartedSubmissions,
   emptyState,
   mergeOlderState,
@@ -50,6 +50,7 @@ import {
   type ReplyPlan,
   replyPlansOf,
   replyPresenceOf,
+  replyPresenceOfTurn,
   replyTextOfTurn,
   replyTextsOf,
   sameReplyPresence,
@@ -79,6 +80,16 @@ export interface TimelineLogger {
 type Status = 'loading' | 'ready' | 'error'
 
 const EMPTY_ROWS: readonly Row[] = []
+
+const STREAM_FLUSH_INTERVAL_MS = 50
+
+function isDeltaBatch(events: readonly TimelineEvent[]): boolean {
+  if (events.length === 0) return false
+  for (const event of events) {
+    if (event.type !== 'item.delta' && event.type !== 'task.output') return false
+  }
+  return true
+}
 
 interface Snapshot {
   readonly page: PageJSON
@@ -157,6 +168,15 @@ export class ThreadSession {
   #replyTexts = new Map<number, string>()
   #dirtyReplyTurns = new Set<number>()
   #allRepliesDirty = false
+  #turnVersion = signal(0)
+  #taskVersion = signal(0)
+  #todoVersion = signal(0)
+  #presenceVersion = signal(0)
+  #presence: ReadonlyMap<number, boolean> = new Map()
+  #dirtyPresenceTurns = new Set<number>()
+  #allPresenceDirty = true
+  #pendingDeltas: TimelineEvent[] = []
+  #deltaTimer: ReturnType<typeof setTimeout> | undefined
   #earlier: string | null = null
   #earlierQueue: Promise<void> = Promise.resolve()
   #startTask: Promise<void> | null = null
@@ -195,7 +215,7 @@ export class ThreadSession {
     readonly plans: ReadonlyMap<number, ReplyPlan>
   } | null = null
   #taskViewCache: {
-    readonly transcript: TranscriptState
+    readonly tasks: TranscriptState['tasks']
     readonly subagents: readonly SubagentView[]
     readonly backgroundTasks: readonly BackgroundTaskView[]
   } | null = null
@@ -204,7 +224,15 @@ export class ThreadSession {
     readonly submissions: readonly SubmissionJSON[]
     readonly attachmentsVersion: number
   } | null = null
-  #todoCache: { readonly transcript: TranscriptState; readonly items: readonly TodoItemJSON[] } | null = null
+  #baseCache: {
+    readonly rows: readonly Row[]
+    readonly base: readonly Row[]
+    readonly attachments: TranscriptState['attachments']
+    readonly attachmentsVersion: number
+    readonly sentVersion: number
+  } | null = null
+  #todoCache: { readonly todos: TranscriptState['todos']; readonly items: readonly TodoItemJSON[] } | null = null
+  #sentVersion = 0
   readonly #core: CoreLink
   readonly #log: TimelineLogger
   readonly #previewReader: AttachmentPreviewReader | undefined
@@ -239,11 +267,12 @@ export class ThreadSession {
   backgroundTasks = (): readonly BackgroundTaskView[] => this.#taskViews().backgroundTasks
 
   todoItems = (): readonly TodoItemJSON[] => {
-    const transcript = this.#transcript()
+    this.#todoVersion()
+    const transcript = untracked(() => this.#transcript())
     const cached = this.#todoCache
-    if (cached !== null && cached.transcript === transcript) return cached.items
+    if (cached !== null && cached.todos === transcript.todos) return cached.items
     const items = latestTodoItemsOf(transcript.todos)
-    this.#todoCache = { transcript, items }
+    this.#todoCache = { todos: transcript.todos, items }
     return items
   }
 
@@ -251,11 +280,12 @@ export class ThreadSession {
     readonly subagents: readonly SubagentView[]
     readonly backgroundTasks: readonly BackgroundTaskView[]
   } {
-    const transcript = this.#transcript()
+    this.#taskVersion()
+    const transcript = untracked(() => this.#transcript())
     const cached = this.#taskViewCache
-    if (cached !== null && cached.transcript === transcript) return cached
+    if (cached !== null && cached.tasks === transcript.tasks) return cached
     const next = {
-      transcript,
+      tasks: transcript.tasks,
       subagents: subagentsOf(transcript.tasks),
       backgroundTasks: backgroundTasksOf(transcript.tasks),
     }
@@ -264,7 +294,8 @@ export class ThreadSession {
   }
 
   turnInfos = (): readonly TurnInfo[] => {
-    const transcript = this.#transcript()
+    this.#turnVersion()
+    const transcript = untracked(() => this.#transcript())
     const cached = this.#turnInfosCache
     if (
       cached !== null &&
@@ -295,7 +326,8 @@ export class ThreadSession {
   }
 
   outline = (): readonly TurnMarkView[] => {
-    const transcript = this.#transcript()
+    this.#turnVersion()
+    const transcript = untracked(() => this.#transcript())
     const cold = this.#coldOutline()
     const cached = this.#outlineCache
     if (
@@ -321,6 +353,8 @@ export class ThreadSession {
   #markAllRepliesDirty(): void {
     this.#allRepliesDirty = true
     this.#dirtyReplyTurns.clear()
+    this.#allPresenceDirty = true
+    this.#dirtyPresenceTurns.clear()
     this.#repliesVersion.update((version) => version + 1)
   }
 
@@ -329,11 +363,38 @@ export class ThreadSession {
     if (touched === 'all') {
       this.#allRepliesDirty = true
       this.#dirtyReplyTurns.clear()
+      this.#allPresenceDirty = true
+      this.#dirtyPresenceTurns.clear()
       return true
     }
     if (touched === null) return false
     if (!this.#allRepliesDirty) this.#dirtyReplyTurns.add(touched)
+    if (!this.#allPresenceDirty) this.#dirtyPresenceTurns.add(touched)
     return true
+  }
+
+  #syncPresence(rows: readonly Row[]): void {
+    if (this.#allPresenceDirty) {
+      this.#allPresenceDirty = false
+      this.#dirtyPresenceTurns.clear()
+      const next = replyPresenceOf(rows)
+      if (sameReplyPresence(this.#presence, next)) return
+      this.#presence = next
+      this.#presenceVersion.update((version) => version + 1)
+      return
+    }
+    if (this.#dirtyPresenceTurns.size === 0) return
+    let next: Map<number, boolean> | null = null
+    for (const turn of this.#dirtyPresenceTurns) {
+      const present = replyPresenceOfTurn(rows, turn)
+      if ((this.#presence.get(turn) ?? false) === present) continue
+      next ??= new Map(this.#presence)
+      next.set(turn, present)
+    }
+    this.#dirtyPresenceTurns.clear()
+    if (next === null) return
+    this.#presence = next
+    this.#presenceVersion.update((version) => version + 1)
   }
 
   #replyOfTurn(turn: number): string | null {
@@ -354,17 +415,13 @@ export class ThreadSession {
   replyPlans = (): ReadonlyMap<number, ReplyPlan> => {
     const infos = this.turnInfos()
     const busy = this.running()
-    const presence = replyPresenceOf(this.#transcript().rows)
+    this.#presenceVersion()
+    const presence = this.#presence
     const cached = this.#plansCache
-    if (
-      cached !== null &&
-      cached.infos === infos &&
-      cached.busy === busy &&
-      sameReplyPresence(cached.presence, presence)
-    ) {
+    if (cached !== null && cached.infos === infos && cached.busy === busy && cached.presence === presence) {
       return cached.plans
     }
-    const plans = replyPlansOf(() => this.#transcript().rows, infos, busy, presence)
+    const plans = replyPlansOf(() => untracked(() => this.#transcript().rows), infos, busy, presence)
     this.#plansCache = { infos, busy, presence, plans }
     return plans
   }
@@ -450,6 +507,10 @@ export class ThreadSession {
     const merged = mergeOlderState(current, older)
     this.#transcript.set(merged)
     this.#markAllRepliesDirty()
+    this.#syncPresence(merged.rows)
+    this.#turnVersion.update((version) => version + 1)
+    this.#taskVersion.update((version) => version + 1)
+    this.#todoVersion.update((version) => version + 1)
     if (page.outline !== undefined) this.#coldOutline.set(page.outline)
     this.#earlier = page.hasMoreOlder === true ? earliestTurnId(merged) : null
     this.#ensurePreviews()
@@ -633,6 +694,7 @@ export class ThreadSession {
     this.#closed = true
     this.#subscribeSeq += 1
     this.#controlOpSeq += 1
+    this.#clearPendingDeltas()
     this.#earlier = null
     this.revealing.set(null)
     this.#sentAttachments.clear()
@@ -682,6 +744,7 @@ export class ThreadSession {
           }
     if (submission.attachments.length > 0) {
       this.#sentAttachments.set(submission.clientTurnId, submission.attachments)
+      this.#sentVersion += 1
     }
     this.#upsertSubmission(submission)
     return submission
@@ -896,6 +959,7 @@ export class ThreadSession {
   }
 
   async #doResubscribe(): Promise<void> {
+    this.#clearPendingDeltas()
     this.#epoch = 0
     await this.#subscribe()
     if (this.#closed || this.agentId !== 'main') return
@@ -921,6 +985,10 @@ export class ThreadSession {
     const state = stateFromPage(snapshot.page)
     this.#transcript.set(state)
     this.#markAllRepliesDirty()
+    this.#syncPresence(state.rows)
+    this.#turnVersion.update((version) => version + 1)
+    this.#taskVersion.update((version) => version + 1)
+    this.#todoVersion.update((version) => version + 1)
     this.#coldOutline.set(snapshot.page.outline ?? [])
     this.#earlier = snapshot.page.hasMoreOlder === true ? earliestTurnId(state) : null
     this.#submissions.set(snapshot.submissions)
@@ -941,10 +1009,17 @@ export class ThreadSession {
     }
     if (batch.seq <= this.#seq) return
     if (batch.seq !== this.#seq + 1) {
+      this.#flushPendingDeltas()
       await this.#catchUp()
       return
     }
-    this.#applyBatch(batch.seq, batch.events)
+    this.#seq = batch.seq
+    if (isDeltaBatch(batch.events)) {
+      this.#queueDeltas(batch.events)
+      return
+    }
+    this.#flushPendingDeltas()
+    this.#applyBatch(batch.events)
   }
 
   async #catchUp(): Promise<void> {
@@ -956,7 +1031,11 @@ export class ThreadSession {
         sinceSeq: this.#seq,
       })
       if (this.#closed) return
-      for (const batch of result.batches) this.#applyBatch(batch.seq, batch.events)
+      for (const batch of result.batches) {
+        if (batch.seq <= this.#seq) continue
+        this.#seq = batch.seq
+        this.#applyBatch(batch.events)
+      }
       if (!result.complete || result.latestSeq !== this.#seq) await this.#resubscribe()
     } catch (error) {
       this.#log.warn('timeline catch-up failed', { threadId: this.threadId, error: errorMessageOf(error) })
@@ -964,14 +1043,44 @@ export class ThreadSession {
     }
   }
 
-  #applyBatch(seq: number, events: readonly TimelineEvent[]): void {
-    if (seq <= this.#seq) return
-    this.#seq = seq
-    let state = this.#transcript()
+  #queueDeltas(events: readonly TimelineEvent[]): void {
+    this.#pendingDeltas.push(...events)
+    if (this.#deltaTimer !== undefined) return
+    this.#flushPendingDeltas()
+    this.#startDeltaTimer()
+  }
+
+  #startDeltaTimer(): void {
+    this.#deltaTimer = setTimeout(() => {
+      this.#deltaTimer = undefined
+      if (this.#pendingDeltas.length === 0) return
+      this.#flushPendingDeltas()
+      this.#startDeltaTimer()
+    }, STREAM_FLUSH_INTERVAL_MS)
+  }
+
+  #flushPendingDeltas(): void {
+    if (this.#pendingDeltas.length === 0) return
+    const events = this.#pendingDeltas
+    this.#pendingDeltas = []
+    this.#applyBatch(events)
+  }
+
+  #clearPendingDeltas(): void {
+    if (this.#deltaTimer !== undefined) {
+      clearTimeout(this.#deltaTimer)
+      this.#deltaTimer = undefined
+    }
+    this.#pendingDeltas = []
+  }
+
+  #applyBatch(events: readonly TimelineEvent[]): void {
+    if (events.length === 0) return
+    const previous = this.#transcript()
+    let state = applyEvents(previous, events)
     const startedClients: string[] = []
     let repliesTouched = false
     for (const event of events) {
-      state = applyEvent(state, event)
       if (this.#trackReplyEvent(event, state)) repliesTouched = true
       if (event.type === 'run.started' && event.run?.clientTurnId !== undefined) {
         startedClients.push(event.run.clientTurnId)
@@ -980,10 +1089,26 @@ export class ThreadSession {
         this.#trackInteraction(event)
       }
     }
-    this.#transcript.set(dropStartedSubmissions(state, startedClients))
+    state = dropStartedSubmissions(state, startedClients)
+    this.#transcript.set(state)
+    this.#syncVersions(previous, state)
     if (repliesTouched) this.#repliesVersion.update((version) => version + 1)
-    this.#ensurePreviews()
+    this.#syncPresence(state.rows)
+    if (events.some((event) => event.type !== 'item.delta' && event.type !== 'task.output')) this.#ensurePreviews()
     this.#recompute()
+  }
+
+  #syncVersions(previous: TranscriptState, state: TranscriptState): void {
+    if (
+      state.turns !== previous.turns ||
+      state.turnStates !== previous.turnStates ||
+      state.turnUsage !== previous.turnUsage ||
+      state.turnOutline !== previous.turnOutline
+    ) {
+      this.#turnVersion.update((version) => version + 1)
+    }
+    if (state.tasks !== previous.tasks) this.#taskVersion.update((version) => version + 1)
+    if (state.todos !== previous.todos) this.#todoVersion.update((version) => version + 1)
   }
 
   #trackInteraction(event: TimelineEvent): void {
@@ -1014,7 +1139,7 @@ export class ThreadSession {
     this.#recompute()
   }
 
-  #withAttachments(row: UserRow): UserRow {
+  #withAttachments(row: UserRow, attachments: TranscriptState['attachments']): UserRow {
     const sent = row.clientTurnId === undefined ? undefined : this.#sentAttachments.get(row.clientTurnId)
     if (sent !== undefined) {
       return {
@@ -1030,9 +1155,7 @@ export class ThreadSession {
           })),
       }
     }
-    const views = attachmentViewsOf(row.attachmentIds, this.#transcript().attachments, (sha256) =>
-      this.#previewCache.get(sha256),
-    )
+    const views = attachmentViewsOf(row.attachmentIds, attachments, (sha256) => this.#previewCache.get(sha256))
     return withAttachmentViews(row, views)
   }
 
@@ -1138,14 +1261,54 @@ export class ThreadSession {
     ) {
       return
     }
-    const base = transcript.rows.map((row) => {
-      if (row.kind === 'user') return this.#withAttachments(row)
-      if (row.kind === 'tool') return this.#withShowImage(row)
-      return row
-    })
+    const base = this.#baseRows(transcript)
     const pending = submissions.length === 0 ? EMPTY_ROWS : this.#pendingRows(base, submissions)
     this.rows.set(pending.length === 0 ? base : [...base, ...pending])
     this.#rowsCache = { transcript, submissions, attachmentsVersion: this.#attachmentsVersion }
+  }
+
+  #baseRows(transcript: TranscriptState): readonly Row[] {
+    const rows = transcript.rows
+    const cache = this.#baseCache
+    if (
+      cache !== null &&
+      cache.rows.length === rows.length &&
+      cache.attachments === transcript.attachments &&
+      cache.attachmentsVersion === this.#attachmentsVersion &&
+      cache.sentVersion === this.#sentVersion
+    ) {
+      let next: Row[] | null = null
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index]
+        if (row === undefined || row === cache.rows[index]) continue
+        next ??= cache.base.slice()
+        next[index] = this.#presentRow(row, transcript.attachments)
+      }
+      const base = next ?? cache.base
+      this.#baseCache = {
+        rows,
+        base,
+        attachments: transcript.attachments,
+        attachmentsVersion: this.#attachmentsVersion,
+        sentVersion: this.#sentVersion,
+      }
+      return base
+    }
+    const base = rows.map((row) => this.#presentRow(row, transcript.attachments))
+    this.#baseCache = {
+      rows,
+      base,
+      attachments: transcript.attachments,
+      attachmentsVersion: this.#attachmentsVersion,
+      sentVersion: this.#sentVersion,
+    }
+    return base
+  }
+
+  #presentRow(row: Row, attachments: TranscriptState['attachments']): Row {
+    if (row.kind === 'user') return this.#withAttachments(row, attachments)
+    if (row.kind === 'tool') return this.#withShowImage(row)
+    return row
   }
 
   #pendingRows(base: readonly Row[], submissions: readonly SubmissionJSON[]): readonly Row[] {

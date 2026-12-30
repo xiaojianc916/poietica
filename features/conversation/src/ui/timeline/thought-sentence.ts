@@ -33,6 +33,35 @@ const EMPHASIS = /__([\s\S]+?)__/gu
 const CODE = /`+([^`]+)`+/gu
 const DANGLING_BRACKET = /\[(?![^\]]*\])/gu
 
+function isSpaceCode(code: number): boolean {
+  return (
+    code === 32 ||
+    (code >= 9 && code <= 13) ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  )
+}
+
+function lineStartsFence(text: string, from: number, to: number): boolean {
+  let at = from
+  while (at < to && isSpaceCode(text.charCodeAt(at))) at += 1
+  const marker = text.charCodeAt(at)
+  if (at >= to || (marker !== 96 && marker !== 126)) return false
+  let count = 0
+  while (at < to && text.charCodeAt(at) === marker) {
+    count += 1
+    at += 1
+  }
+  return count >= 3
+}
+
 function insideFence(text: string, at: number): boolean {
   let open = false
   let from = 0
@@ -40,9 +69,9 @@ function insideFence(text: string, at: number): boolean {
   for (;;) {
     const end = text.indexOf('\n', from)
     const complete = end >= 0 && end < at
-    const line = text.slice(from, complete ? end : at)
+    const lineEnd = complete ? end : at
 
-    if (FENCE.test(line.trimStart())) open = !open
+    if (lineStartsFence(text, from, lineEnd)) open = !open
 
     if (!complete) return open
 
@@ -50,7 +79,13 @@ function insideFence(text: string, at: number): boolean {
   }
 }
 
-const isSpace = (ch: string | undefined): boolean => ch !== undefined && /\s/u.test(ch)
+function isBoundaryCandidate(code: number): boolean {
+  return (
+    code === 10 || code === 0x3002 || code === 0xff01 || code === 0xff1f || code === 33 || code === 63 || code === 46
+  )
+}
+
+const isSpace = (ch: string | undefined): boolean => ch !== undefined && isSpaceCode(ch.charCodeAt(0))
 
 function skipSpace(text: string, from: number): number | null {
   for (let at = from; at < text.length; at += 1) {
@@ -155,6 +190,7 @@ function lastSentenceStart(text: string, end: number): number {
   let hard = -1
 
   for (let at = end - 1; at >= floor; at -= 1) {
+    if (!isBoundaryCandidate(text.charCodeAt(at))) continue
     const start = boundaryAfter(text, at)
 
     if (start !== null && start < end) {
@@ -213,7 +249,7 @@ export function stripThoughtMarkup(sentence: string): string {
 }
 
 export function readThoughtSentence(raw: string): ThoughtSentences {
-  const text = raw.replaceAll(/\r\n?/gu, '\n')
+  const text = raw.includes('\r') ? raw.replaceAll(/\r\n?/gu, '\n') : raw
 
   if (text.trim() === '') return { current: EMPTY, previous: null }
 

@@ -116,7 +116,7 @@ class FakeCore {
         } as T)
       case 'queue.get':
         return Promise.resolve({
-          items: [{ id: 'q1', text: '排队消息', deliverAs: 'followUp', createdAt: 1 }],
+          items: [{ id: 'q1', text: '排队消息', deliverAs: 'followUp', createdAt: 1, attachments: [] }],
         } as T)
       case 'timeline.unsubscribe':
       case 'timeline.catchUp':
