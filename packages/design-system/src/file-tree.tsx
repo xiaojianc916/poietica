@@ -1,7 +1,6 @@
 import { type JSX, Text, token, View } from 'nsh'
 import { Tree, type TreeEntry, type TreeItem, type TreeRef } from 'nsh-ui'
 import { FileTypeMark } from './file-type-mark'
-import { Icon } from './icon'
 import { hairline } from './theme'
 
 export interface PathTreeFile {
@@ -117,191 +116,60 @@ export interface FileTreeProps {
   readonly onMouseLeave?: () => void
 }
 
-const INDENT = 16
-const WORKSPACE_INDENT = 12
-const ROW_HEIGHT = 28
-
-function paddingStart(depth: number, folder: boolean, appearance: FileTreeAppearance): number {
-  if (appearance === 'workspace') return 8 + depth * WORKSPACE_INDENT
-  if (folder || depth === 0) return 8 + depth * INDENT
-  return 8 + (depth - 1) * INDENT
-}
-
 function RowContent(
   props: {
     readonly entry: TreeEntry
     readonly appearance: FileTreeAppearance
-  } & Pick<FileTreeProps, 'activeId' | 'guides' | 'dimmed' | 'trailing'>,
+  } & Pick<FileTreeProps, 'dimmed' | 'trailing'>,
 ) {
   const entry = props.entry
-  const guides = Array.from({ length: entry.depth }, (_, index) => index)
+  const dimmed = props.dimmed?.(entry.id) === true
   if (props.appearance === 'workspace') {
     return (
-      <View
-        class="border-transparent group-hover:bg-dock-hover group-selected:border-input-border-hover transition-colors motion-reduce:transition-none"
-        style={{
-          width: '100%',
-          height: ROW_HEIGHT,
-          cursor: 'pointer',
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          paddingLeft: paddingStart(entry.depth, entry.folder, 'workspace'),
-          paddingRight: 8,
-          borderRadius: token('radius-md'),
-          borderCurve: 'continuous',
-          borderWidth: hairline(),
-        }}
-      >
-        <Each of={guides} key={(index) => index}>
-          {(index) => (
-            <View
-              style={{
-                position: 'absolute',
-                top: -1,
-                height: ROW_HEIGHT + 2,
-                left: 15 + index() * WORKSPACE_INDENT,
-                width: hairline(),
-                backgroundColor: token('guide-line'),
-                opacity: props.guides ? 1 : 0,
-                pointerEvents: 'none',
-              }}
-            />
-          )}
-        </Each>
-        <If when={entry.folder}>
-          <View
-            class="group-aria-expanded:rotate-90 transition-transform motion-reduce:transition-none"
-            style={{
-              width: 16,
-              height: 16,
-              flexShrink: 0,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="ChevronRight" size={12} color={token('placeholder')} />
-          </View>
-          <Text
-            style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: 14,
-              lineHeight: 20,
-              numberOfLines: 1,
-              color: props.dimmed?.(entry.id) === true ? token('placeholder') : token('foreground'),
-            }}
-          >
-            {entry.label}
-          </Text>
-          {props.trailing?.(entry.id) ?? null}
-        </If>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <If when={!entry.folder}>
           <View style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
             <FileTypeMark name={entry.id} />
           </View>
-          <Text
-            style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: 14,
-              lineHeight: 20,
-              numberOfLines: 1,
-              color: props.dimmed?.(entry.id) === true ? token('placeholder') : token('foreground'),
-            }}
-          >
-            {entry.label}
-          </Text>
-          {props.trailing?.(entry.id) ?? null}
         </If>
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: 14,
+            lineHeight: 20,
+            numberOfLines: 1,
+            color: dimmed ? token('placeholder') : token('foreground'),
+          }}
+        >
+          {entry.label}
+        </Text>
+        {props.trailing?.(entry.id) ?? null}
       </View>
     )
   }
   return (
-    <View
-      class="group-hover:bg-file-tree-row-hover"
-      style={{
-        flex: 1,
-        width: '100%',
-        height: ROW_HEIGHT,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingLeft: paddingStart(entry.depth, entry.folder, 'default'),
-        paddingRight: 8,
-        borderRadius: token('radius-md'),
-        borderCurve: 'continuous',
-        ...(props.activeId === entry.id ? { backgroundColor: token('cp-hover') } : {}),
-      }}
-    >
-      <Each of={guides} key={(index) => index}>
-        {(index) => (
-          <View
-            style={{
-              position: 'absolute',
-              top: -2,
-              height: ROW_HEIGHT + 2,
-              left: 16 + index() * INDENT,
-              width: hairline(),
-              backgroundColor: token('guide-line'),
-              opacity: props.guides ? 1 : 0,
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-      </Each>
-      <If when={entry.folder}>
-        <View
-          class="group-aria-expanded:rotate-90"
-          style={{
-            width: 16,
-            height: 16,
-            flexShrink: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: 0.4,
-          }}
-        >
-          <Icon name="ChevronRight" color={token('foreground')} />
-        </View>
-        <Text
-          style={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 13,
-            lineHeight: 17.6,
-            fontWeight: '500',
-            numberOfLines: 1,
-            opacity: 0.7,
-            color: token('foreground'),
-          }}
-        >
-          {entry.label}
-        </Text>
-        {props.trailing?.(entry.id) ?? null}
-      </If>
+    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <If when={!entry.folder}>
-        <If when={entry.depth > 0}>
-          <View style={{ width: 16, flexShrink: 0 }} />
-        </If>
         <View style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
           <FileTypeMark name={entry.id} />
         </View>
-        <Text
-          style={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 12,
-            lineHeight: 16,
-            numberOfLines: 1,
-            color: token('foreground'),
-            opacity: props.dimmed?.(entry.id) === true ? 0.5 : 1,
-          }}
-        >
-          {entry.label}
-        </Text>
-        {props.trailing?.(entry.id) ?? null}
       </If>
+      <Text
+        style={{
+          flex: 1,
+          minWidth: 0,
+          fontSize: entry.folder ? 13 : 12,
+          lineHeight: entry.folder ? 17.6 : 16,
+          fontWeight: entry.folder ? '500' : '400',
+          numberOfLines: 1,
+          opacity: entry.folder ? 0.7 : dimmed ? 0.5 : 1,
+          color: token('foreground'),
+        }}
+      >
+        {entry.label}
+      </Text>
+      {props.trailing?.(entry.id) ?? null}
     </View>
   )
 }
@@ -310,8 +178,8 @@ export function FileTree(props: FileTreeProps) {
   const appearance = props.appearance ?? 'default'
   const itemClass =
     appearance === 'workspace'
-      ? 'group w-full h-7 flex-col items-stretch rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary corner-squircle'
-      : 'group w-full h-7 flex-row items-center rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary corner-squircle'
+      ? 'h-7 rounded-md select-none border-transparent enabled:hover:bg-dock-hover enabled:active:bg-dock-hover aria-selected:bg-transparent aria-selected:border-input-border-hover transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary corner-squircle'
+      : 'h-7 rounded-md select-none enabled:hover:bg-file-tree-row-hover enabled:active:bg-file-tree-row-hover aria-selected:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary corner-squircle'
   return (
     <Tree
       testID={props.testID}
@@ -320,19 +188,15 @@ export function FileTree(props: FileTreeProps) {
       expanded={props.expanded}
       defaultExpanded={props.defaultExpanded}
       selected={props.selected}
+      size="md"
+      guides={props.guides}
       accessibilityLabel={props.accessibilityLabel}
       class={props.class ?? 'flex-1 min-h-0 select-none'}
       listClass={props.listClass}
       itemClass={itemClass}
+      itemStyle={appearance === 'workspace' ? { borderWidth: hairline() } : undefined}
       renderItem={(entry) => (
-        <RowContent
-          entry={entry}
-          appearance={appearance}
-          activeId={props.activeId}
-          guides={props.guides}
-          dimmed={props.dimmed}
-          trailing={props.trailing}
-        />
+        <RowContent entry={entry} appearance={appearance} dimmed={props.dimmed} trailing={props.trailing} />
       )}
       onExpandedChange={props.onExpandedChange}
       onSelectedChange={props.onSelectedChange}

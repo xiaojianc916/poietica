@@ -1029,6 +1029,7 @@ function WorkspaceHeader(props: {
       <Button
         variant="ghost"
         accessibilityLabel={label()}
+        expandable
         expanded={props.open()}
         class={`min-w-0 flex-1 justify-start rounded-lg p-0 hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent ${FOCUS_RING}`}
         labelClass="truncate"

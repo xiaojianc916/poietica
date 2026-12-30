@@ -16,6 +16,8 @@
       "toggle-radius": "9999px",
       "toggle-height-sm": "26px",
       "toggle-padding-x-sm": "12px",
+      "tree-item-height-md": "28px",
+      "tree-item-gap": "6px",
       "cp-control-gap": "6px",
       "cp-pill": "calc(32px - 6px)",
       "cp-pill-gap": "6px",
@@ -184,6 +186,7 @@
       "banner-progress-track": "oklch(19% 0.01 90 / 12%)",
 
       "dock-hover": "oklch(96.34% 0.0011 197.14)",
+      "dock-tab-active": "oklch(94.31% 0 0)",
       "launcher": "oklch(96.34% 0.0011 197.14)",
       "launcher-hover": "oklch(19% 0.01 90 / 7%)",
       "sidebar-accent": "oklch(93.02% 0.0011 197.14)",
@@ -361,6 +364,7 @@
       "banner-progress-track": "oklch(0% 0 0 / 22%)",
 
       "dock-hover": "oklch(100% 0 0 / 10%)",
+      "dock-tab-active": "oklch(26.86% 0 0)",
       "launcher": "oklch(23.93% 0 0)",
       "launcher-hover": "oklch(28.5% 0 0)",
       "sidebar-accent": "oklch(31.32% 0 0)",

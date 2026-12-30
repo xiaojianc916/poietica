@@ -900,7 +900,7 @@ function ReviewCard(props: {
             variant="ghost"
             accessibilityLabel={path()}
             accessibilityState={{ expanded: props.open }}
-            class="h-full min-w-0 flex-1 flex-row items-center justify-start gap-2 overflow-hidden rounded-none p-0 text-left transition-none hover:bg-transparent active:bg-transparent"
+            class="h-full min-w-0 flex-1 flex-row items-center justify-start gap-2 overflow-hidden rounded-none p-0 text-left transition-none hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
             hoverStyle={{ backgroundColor: 'transparent' }}
             activeStyle={{ backgroundColor: 'transparent' }}
             onPress={props.onToggle}
@@ -908,31 +908,32 @@ function ReviewCard(props: {
             <View style={{ width: 16, height: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}>
               <FileTypeMark name={path()} />
             </View>
-            <Text
-              style={{
-                flexShrink: 0,
-                fontSize: 14,
-                lineHeight: 20,
-                numberOfLines: 1,
-                color: token('foreground'),
-              }}
-            >
-              {fileName()}
-            </Text>
-            <If when={fileDir() !== ''}>
+            <View style={{ flexShrink: 0 }}>
               <Text
                 style={{
-                  flexShrink: 1,
-                  minWidth: 0,
                   fontSize: 14,
                   lineHeight: 20,
                   numberOfLines: 1,
-                  opacity: 0.5,
                   color: token('foreground'),
                 }}
               >
-                {fileDir()}
+                {fileName()}
               </Text>
+            </View>
+            <If when={fileDir() !== ''}>
+              <View style={{ flexShrink: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    lineHeight: 20,
+                    numberOfLines: 1,
+                    opacity: 0.5,
+                    color: token('foreground'),
+                  }}
+                >
+                  {fileDir()}
+                </Text>
+              </View>
             </If>
             <Tally added={props.file.additions} removed={props.file.deletions} />
           </Button>
