@@ -265,7 +265,8 @@ export function CompactionRowView(props: CollapsibleStatusProps<CompactionRow>) 
                 markdown={summary() ?? ''}
                 selectable
                 ref={menu.ref}
-                onContextMenu={menu.onContextMenu}
+                contextMenu={menu.contextMenu}
+                onContextMenuSelect={menu.onContextMenuSelect}
                 codeBlockLanguageLabel={false}
                 codeBlockScrollbar={false}
                 styles={toolProseStyles()}

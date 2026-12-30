@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### nsh 0.12 升级（2026-12-30）
+
+- **版本**：本机 nsh CLI 0.11.1 → 0.12.0；`apps/desktop/nsh.json` 的 `"nsh"` 0.11 → 0.12；`apps/desktop/ext/poietica-native` 的 `nsh-core` 0.11.0 → 0.12.0（传递更新 `nsh-macros` 0.12.0、`read-fonts` 0.47.0、`skrifa` 0.50.0、`unicode-segmentation` 1.14.0）；`nsh update` 把 `nsh-ui` 0.2.0 → 0.2.1、`kubai-icons-nsh` 0.36.0 → 0.36.1，`nsh.lock` 同步。
+- **右键菜单**：0.12 用 `contextMenu` 取代 `selectionMenu`，菜单项整体替换系统菜单。可选 `View` 直接传 `contextMenu={SELECTION_CONTEXT_MENU}`（`copy` / `selectAll` 角色由平台执行选区操作）；`TextView` 传 `contextMenu`（内置 `copy` 加自定义 `selectAll`）并用 `onContextMenuSelect` 调用 `selectAll`；`TextField` 与富文本编辑器的右键菜单改用 `Menu.popup`。删除 design-system 自绘的 `ContextMenuHost` / `openContextMenu` / `selectableAreaMenu` 与 `apps/desktop` 的 `ContextMenuHost` 挂载，`textSelectionMenu` 收拢为 `selection-menu.ts` 中的 `TextView` 接线。
+- **不适用项**：`RichEditor` 不插入图片、忽略 `run` 返回值；未使用 `DataTable`、`Resizable`、`nsh-extra`；`TitleBar` 未设水平内边距；窗口使用隐藏标题栏，`Menu.setApplicationMenu` 在根 `effect` 中随快捷键表重建（0.12 的窗口批处理覆盖该时序）；应用含自有 Rust crate 与 nshm，`nsh package` 不走纯 TSX 的 Link Kit 部件裁剪，`nsh.json` 的 `features` 不适用；nshm 均来自 crates.io 与本地路径，不涉及 Git `nsh.lock` 目录重写。
+- **nsh-ui 0.2.1**：主题未使用已移除的六个 `Button` 边框/高光令牌；未使用 `FieldTitle`、`FieldLabel`、`TabsContent`、`FileUpload`、`AvatarBadge`；`Progress` 无文字子项；`Tree` 选中行覆盖缩进引导线为官方既定视觉变化。
+- **验证**：`bun run nsh check apps/desktop`、`bun run nsh build apps/desktop` 通过；`bun run all` 898 pass / 1 skip；`bun run nsh:test` 报 `no test files`。顺带用 `bun fmt` 修复三个已提交文件的格式漂移（`automation-list.tsx`、`thread-view.tsx`、`mcp-page.tsx`）。
+
 ### 删除旧版本兼容与双轨代码（2026-12-29）
 
 - **背景**：项目没有真实用户，不做跨版本数据兼容，也不保留旧接口形状与并行实现。

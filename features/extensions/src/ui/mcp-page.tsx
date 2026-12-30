@@ -1,4 +1,12 @@
-import { hairline, Icon, Segmented, SettingsContent, SettingsPage, SettingsSelect, TextField } from '@poietica/design-system'
+import {
+  hairline,
+  Icon,
+  Segmented,
+  SettingsContent,
+  SettingsPage,
+  SettingsSelect,
+  TextField,
+} from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
 import { effect, type JSX, signal, Text, token, View } from 'nsh'
 import {

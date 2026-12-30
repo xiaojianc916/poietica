@@ -19,7 +19,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 | 角色                          | 导出                                                                                                                                                                                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 按钮与输入                    | `nsh-ui`：`Button`（含 `iconOnly`）、`Input`、`Textarea`、`InputGroup`、`Select`、`Slider`、`Switch`、`Checkbox`、`Toggle`、`ToggleGroup`、`Tabs`；设计系统：`TextField`（`outlined` / `bare`、多行、`leading`、右键编辑菜单）、`StateDot` |
-| 浮层                          | `nsh-ui`：`Dialog`、`AlertDialog`、`DropdownMenu`、`ContextMenu`、`Tooltip`；设计系统：`ContextMenuHost` / `openContextMenu` / `textSelectionMenu` / `selectableAreaMenu`（程序化文本菜单）、`Banner`（瞬态进度横幅）                      |
+| 浮层                          | `nsh-ui`：`Dialog`、`AlertDialog`、`DropdownMenu`、`ContextMenu`、`Tooltip`；设计系统：`textSelectionMenu` / `SELECTION_CONTEXT_MENU`（文本选区菜单）、`Banner`（瞬态进度横幅）                                                            |
 | 设置页                        | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`（内部使用 `nsh-ui` 的 `Switch` / `Select`）                                                                                               |
 | 标记与资产                    | `Icon`（kubai-icons-nsh 线性图标名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`、`scrollbarTheme` / `appScrollbarTheme`                                                                                 |
 | 树                            | `FileTree`（包装 `nsh-ui` 的 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                                                                                                                     |
@@ -29,7 +29,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 - 领域组件：图标名称表 `Icon`、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`。
 - 重复组合：设置页骨架与行（`Settings*`）、`FileTree` 行渲染（在 `nsh-ui` `Tree` 上叠加文件类型标记、工作区外观与尾随元素）、`TextField`（在 `nsh-ui` `Input` / `Textarea` 上补 `leading`、`bare` 与右键剪切/复制/粘贴/全选菜单）、`StateDot`（在 `nsh-ui` `Spinner` 上补状态圆点）、`Banner`（瞬态进度横幅，内部使用 `nsh-ui` `Spinner` / `Progress` / `Button`）。
-- 程序化文本菜单宿主：`ContextMenuHost` / `openContextMenu` / `textSelectionMenu` / `selectableAreaMenu` 与 `scrollbarTheme` / `appScrollbarTheme`（供 `List`、`Scroll` 与文本选区菜单使用）。
+- 文本选区菜单与滚动条主题：`textSelectionMenu`（`TextView` 的 `contextMenu` 与 `onContextMenuSelect` 接线）、`SELECTION_CONTEXT_MENU`（可选 `View` 的 `contextMenu`）与 `scrollbarTheme` / `appScrollbarTheme`（供 `List`、`Scroll` 使用）。右键菜单一律由 nsh 的 `contextMenu` 或 `Menu.popup` 提供，不另写菜单宿主。
 
 功能界面直接引入 `nsh/base` 的范围限于 `nsh-ui` 未覆盖的复合组件与原语：`TextView`、`DiffView`、`Terminal`、`Popover`、`TitleBar`、`Toolbar`、`List`、`Scroll`、`Collapsible`、`DatePicker`（一次性任务日历的日历网格样式需要 `nsh/base` 专属属性）与富文本编辑器 API（`RichEditor`、`StarterKit`、`createRichEditor`、`defineExtension`、`command`、`focus`）；`nsh/base/plot` 的图表继续使用。坞标签条使用 `nsh-ui` 的 `Tabs` / `TabsList` / `TabsTrigger` / `TabsClose` 承担标签语义、关闭按钮与键盘导航。
 

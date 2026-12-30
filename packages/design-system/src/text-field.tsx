@@ -1,7 +1,7 @@
 import type { ContextMenuEvent, InputStyle, JSX, StyleProp } from 'nsh'
-import { Clipboard, effect, keymap } from 'nsh'
+import { Clipboard, effect } from 'nsh'
+import { Menu, type MenuItem } from 'nsh/desktop'
 import { Input, InputGroup, InputGroupAddon, type InputProps, type InputRef, Textarea, type TextareaRef } from 'nsh-ui'
-import { type ContextMenuEntry, openContextMenu } from './context-menu'
 
 type FieldRef = InputRef | TextareaRef
 
@@ -47,18 +47,17 @@ interface FieldMenuState {
   readonly masked: boolean
 }
 
-function fieldContextMenuItems(state: FieldMenuState): ContextMenuEntry[] {
+function fieldContextMenuItems(state: FieldMenuState): MenuItem[] {
   const { ref, text, editable } = state
   const selected =
     state.masked || state.selectionEnd <= state.selectionStart
       ? ''
       : text.slice(state.selectionStart, state.selectionEnd)
-  const items: ContextMenuEntry[] = []
+  const items: MenuItem[] = []
   if (editable && selected !== '') {
     items.push({
-      id: 'cut',
       label: '剪切',
-      shortcut: keymap.label('mod+x'),
+      shortcut: 'mod+x',
       onSelect: () => {
         void Clipboard.writeText(selected)
         ref.insertText('')
@@ -68,9 +67,8 @@ function fieldContextMenuItems(state: FieldMenuState): ContextMenuEntry[] {
   }
   if (selected !== '') {
     items.push({
-      id: 'copy',
       label: '复制',
-      shortcut: keymap.label('mod+c'),
+      shortcut: 'mod+c',
       onSelect: () => {
         void Clipboard.writeText(selected)
         if (editable) ref.focus()
@@ -79,9 +77,8 @@ function fieldContextMenuItems(state: FieldMenuState): ContextMenuEntry[] {
   }
   if (editable) {
     items.push({
-      id: 'paste',
       label: '粘贴',
-      shortcut: keymap.label('mod+v'),
+      shortcut: 'mod+v',
       onSelect: () => {
         void Clipboard.readText()
           .then((clip) => {
@@ -94,9 +91,8 @@ function fieldContextMenuItems(state: FieldMenuState): ContextMenuEntry[] {
   }
   if (editable && text !== '' && !(state.selectionStart === 0 && state.selectionEnd === text.length)) {
     items.push({
-      id: 'select-all',
       label: '全选',
-      shortcut: keymap.label('mod+a'),
+      shortcut: 'mod+a',
       onSelect: () => {
         ref.setSelection(0, text.length)
         ref.focus()
@@ -138,7 +134,7 @@ export function TextField(props: TextFieldProps) {
       editable: props.disabled !== true,
       masked: props.masked === true,
     })
-    openContextMenu(event.pagePosition.x, event.pagePosition.y, items)
+    void Menu.popup(items, event.pagePosition)
   }
   const bare = (): boolean => props.variant === 'bare'
   const common = {

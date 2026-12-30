@@ -966,7 +966,8 @@ function SummaryTab(props: { readonly pull: GithubPullView; readonly comments: r
           markdown={props.pull.body}
           selectable
           ref={menu.ref}
-          onContextMenu={menu.onContextMenu}
+          contextMenu={menu.contextMenu}
+          onContextMenuSelect={menu.onContextMenuSelect}
           styles={proseStyles()}
         />
       )}
@@ -1067,7 +1068,8 @@ function CommentCard(props: { readonly comment: () => GithubCommentView }) {
             markdown={props.comment().body}
             selectable
             ref={menu.ref}
-            onContextMenu={menu.onContextMenu}
+            contextMenu={menu.contextMenu}
+            onContextMenuSelect={menu.onContextMenuSelect}
             styles={proseStyles()}
           />
         )}
@@ -1162,7 +1164,8 @@ function IssueBody(props: {
                 markdown={props.issue().body}
                 selectable
                 ref={menu.ref}
-                onContextMenu={menu.onContextMenu}
+                contextMenu={menu.contextMenu}
+                onContextMenuSelect={menu.onContextMenuSelect}
                 styles={proseStyles()}
               />
             )}

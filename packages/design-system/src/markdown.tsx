@@ -1,9 +1,9 @@
 import { effect, Image, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView, type TextViewCodeBlock, type TextViewImage, type TextViewProps } from 'nsh/base'
 import { Button } from 'nsh-ui'
-import { textSelectionMenu } from './context-menu'
 import { copyFeedback } from './copy-feedback'
 import { Icon } from './icon'
+import { textSelectionMenu } from './selection-menu'
 
 const PROSE_SIZE = 14
 const PROSE_LINE_HEIGHT = 23.1
@@ -40,7 +40,8 @@ export function MarkdownProse(props: MarkdownProseProps) {
       onImagePress={props.onImagePress}
       onLinkPress={props.onLinkPress}
       ref={menu.ref}
-      onContextMenu={props.selectable === true ? menu.onContextMenu : undefined}
+      contextMenu={props.selectable === true ? menu.contextMenu : undefined}
+      onContextMenuSelect={props.selectable === true ? menu.onContextMenuSelect : undefined}
       styles={markdownProseStyles()}
     />
   )
@@ -336,7 +337,8 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
             }}
             selectable
             ref={menu.ref}
-            onContextMenu={props.menu ? menu.onContextMenu : undefined}
+            contextMenu={props.menu ? menu.contextMenu : undefined}
+            onContextMenuSelect={props.menu ? menu.onContextMenuSelect : undefined}
             codeBlockLanguageLabel={false}
             codeBlockScrollbar={false}
             styles={codeOnlyStyles()}

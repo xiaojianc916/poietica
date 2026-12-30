@@ -30,8 +30,9 @@ const STATUS_FILTERS = ['全部', '进行中', '已完成', '失败'] as const
 
 type StatusFilter = (typeof STATUS_FILTERS)[number]
 
-const STATUS_FILTER_OPTIONS: readonly { readonly value: StatusFilter; readonly label: string }[] =
-  STATUS_FILTERS.map((value) => ({ value, label: value }))
+const STATUS_FILTER_OPTIONS: readonly { readonly value: StatusFilter; readonly label: string }[] = STATUS_FILTERS.map(
+  (value) => ({ value, label: value }),
+)
 
 function matchesFilter(runs: readonly AutomationRunView[], filter: StatusFilter): boolean {
   if (filter === '全部') return true
@@ -76,11 +77,7 @@ export function AutomationList(props: AutomationListProps) {
       ) : (
         <>
           <View style={{ marginTop: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Segmented
-              value={filter()}
-              options={STATUS_FILTER_OPTIONS}
-              onChange={({ value }) => filter.set(value)}
-            />
+            <Segmented value={filter()} options={STATUS_FILTER_OPTIONS} onChange={({ value }) => filter.set(value)} />
             <View style={{ flex: 1 }} />
             <Button
               variant="ghost"

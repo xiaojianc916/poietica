@@ -3,10 +3,10 @@
   "packages": [
     {
       "name": "kubai-icons-nsh",
-      "version": "0.36.0",
+      "version": "0.36.1",
       "source": "crates.io",
-      "checksum": "sha256-f0d519501698a1059214607819951d7ea9297db4aca82de8ba93f7d088b9cbce",
-      "dir": "kubai-icons-nsh/0.36.0",
+      "checksum": "sha256-8ad33bdbb0b45020a121c59edb48483f8bd203bfbb37af2458351f0aef78d04a",
+      "dir": "kubai-icons-nsh/0.36.1",
       "module": "kubai-icons-nsh/native",
       "exports": {
         "kubai-icons-nsh/duotone": "tsx/duotone.ts",
@@ -16,10 +16,10 @@
     },
     {
       "name": "nsh-ui",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "source": "crates.io",
-      "checksum": "sha256-83f288b93ff1a918947ec54bd66ef8cbcaa3668360cbf7e37e5492718e92b487",
-      "dir": "nsh-ui/0.2.0",
+      "checksum": "sha256-7de9db6a6ad6b654c36446fc39c7b261369b2ace83305a125d740cf7a66967a7",
+      "dir": "nsh-ui/0.2.1",
       "module": "nsh-ui"
     },
     {

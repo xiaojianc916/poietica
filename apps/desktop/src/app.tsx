@@ -1,4 +1,4 @@
-import { appScrollbarTheme, Banner, ContextMenuHost } from '@poietica/design-system'
+import { appScrollbarTheme, Banner } from '@poietica/design-system'
 import { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import type { ThreadSession } from '@poietica/feature-conversation/ui'
 import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-preferences/ui/keymap-commands'
@@ -295,7 +295,6 @@ export function PoieticaApp() {
           onToggleDock={() => data.toggleDock()}
         />
       </ErrorBoundary>
-      <ContextMenuHost />
       <WorkspaceDialog
         open={data.addWorkspaceOpen()}
         onClose={() => data.closeAddWorkspace()}

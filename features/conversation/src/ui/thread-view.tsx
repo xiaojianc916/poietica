@@ -3,8 +3,8 @@ import {
   FileTypeMark,
   Icon,
   MarkdownProse,
+  SELECTION_CONTEXT_MENU,
   scrollbarTheme,
-  selectableAreaMenu,
   TextField,
   textSelectionMenu,
 } from '@poietica/design-system'
@@ -640,7 +640,8 @@ export function ThreadView(props: ThreadViewProps) {
         </If>
 
         <If when={!atLatest()}>
-          <Button variant="ghost"
+          <Button
+            variant="ghost"
             testID="thread-to-latest"
             accessibilityLabel="回到最新"
             class="h-auto justify-center p-0 hover:bg-transparent active:bg-transparent focus-visible:outline-none"
@@ -1089,7 +1090,8 @@ function stringList(value: unknown, key: string): readonly string[] {
 
 function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {
   return (
-    <Button variant="ghost"
+    <Button
+      variant="ghost"
       class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
       accessibilityLabel={props.label}
       onPress={props.onPress}
@@ -1212,7 +1214,8 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
   const deleted = (): number => stat()?.removed ?? 0
   return (
     <>
-      <Button variant="ghost"
+      <Button
+        variant="ghost"
         class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
@@ -1261,7 +1264,8 @@ function ReadToolCard(props: ToolCardProps & { readonly facets: () => ToolFacets
   const label = (): string => `${verb()} ${path()}`
   return (
     <>
-      <Button variant="ghost"
+      <Button
+        variant="ghost"
         class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
@@ -1359,7 +1363,8 @@ function SingleFileEditRow(props: {
   const removed = (): number => props.file().removed
   return (
     <>
-      <Button variant="ghost"
+      <Button
+        variant="ghost"
         class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
@@ -1422,7 +1427,8 @@ function MultiFileEditRow(props: {
   const removed = (): number => props.files().reduce((sum, file) => sum + file.removed, 0)
   return (
     <>
-      <Button variant="ghost"
+      <Button
+        variant="ghost"
         class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
@@ -1490,7 +1496,8 @@ function FileChangeItem(props: {
   const removed = (): number => props.file().removed
   return (
     <View>
-      <Button variant="ghost"
+      <Button
+        variant="ghost"
         class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-file-${id()}`}
         focusable
@@ -1758,7 +1765,8 @@ function ToolPanel(props: {
               markdown={props.text}
               selectable
               ref={menu.ref}
-              onContextMenu={menu.onContextMenu}
+              contextMenu={menu.contextMenu}
+              onContextMenuSelect={menu.onContextMenuSelect}
               codeBlockLanguageLabel={false}
               codeBlockScrollbar={false}
               renderCodeBlock={renderWrappedToolCodeBlock}
@@ -1773,7 +1781,8 @@ function ToolPanel(props: {
           <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
             <Each of={props.images} key="index">
               {(image, index) => (
-                <Button variant="ghost"
+                <Button
+                  variant="ghost"
                   class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
                   testID={`tool-image-${props.row.key}-${index()}`}
                   focusable
@@ -2014,7 +2023,8 @@ function ProcessGroupRow(
       </If>
 
       <If when={group().tools.length > 0}>
-        <Button variant="ghost"
+        <Button
+          variant="ghost"
           class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
           testID={`group-${testKey()}`}
           accessibilityLabel={summary()}
@@ -2265,10 +2275,9 @@ function UserImageTiles(props: {
 
 function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) {
   if (props.row.text === '' && props.row.files.length === 0) return null
-  const menu = selectableAreaMenu()
   const scrolls = props.row.text.split('\n').length > USER_SAID_LINES
   const said = (
-    <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
+    <View selectable contextMenu={SELECTION_CONTEXT_MENU}>
       <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>{props.row.text}</Text>
     </View>
   )
@@ -2414,7 +2423,8 @@ function SealView(props: {
           </View>
         }
       >
-        <Button variant="ghost"
+        <Button
+          variant="ghost"
           class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
           testID={`seal-label-${id()}`}
           focusable

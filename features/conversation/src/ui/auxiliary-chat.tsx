@@ -1,4 +1,4 @@
-import { copyFeedback, Icon, selectableAreaMenu, TextField, textSelectionMenu } from '@poietica/design-system'
+import { copyFeedback, Icon, SELECTION_CONTEXT_MENU, TextField, textSelectionMenu } from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import {
   computed,
@@ -602,9 +602,8 @@ function SideTurn(props: {
 }
 
 function TurnQuestion(props: { readonly question: () => string }) {
-  const menu = selectableAreaMenu()
   return (
-    <View selectable ref={menu.ref} onSelectionChange={menu.onSelectionChange} onContextMenu={menu.onContextMenu}>
+    <View selectable contextMenu={SELECTION_CONTEXT_MENU}>
       <Text
         style={{
           alignSelf: 'flex-end',
@@ -640,7 +639,8 @@ function TurnAnswerBody(props: { readonly answer: () => string; readonly answeri
           markdown={props.answer()}
           selectable
           ref={menu.ref}
-          onContextMenu={menu.onContextMenu}
+          contextMenu={menu.contextMenu}
+          onContextMenuSelect={menu.onContextMenuSelect}
           options={{ streaming: props.answering() }}
           styles={answerStyles()}
         />

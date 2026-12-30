@@ -1,6 +1,6 @@
-import { type ContextMenuEntry, openContextMenu } from '@poietica/design-system'
-import { Clipboard, type ContextMenuEvent, keymap } from 'nsh'
+import { Clipboard, type ContextMenuEvent } from 'nsh'
 import { command, type RichEditorSession } from 'nsh/base'
+import { Menu, type MenuItem } from 'nsh/desktop'
 
 function selectedTextOf(editor: RichEditorSession): string {
   const selection = editor.selection
@@ -13,12 +13,11 @@ function selectedTextOf(editor: RichEditorSession): string {
 
 export function openComposerContextMenu(event: ContextMenuEvent, editor: RichEditorSession, onDone: () => void): void {
   const selected = selectedTextOf(editor)
-  const items: ContextMenuEntry[] = []
+  const items: MenuItem[] = []
   if (selected !== '') {
     items.push({
-      id: 'cut',
       label: '剪切',
-      shortcut: keymap.label('mod+x'),
+      shortcut: 'mod+x',
       onSelect: () => {
         void Clipboard.writeText(selected)
         editor.run(command('deleteSelection'))
@@ -26,9 +25,8 @@ export function openComposerContextMenu(event: ContextMenuEvent, editor: RichEdi
       },
     })
     items.push({
-      id: 'copy',
       label: '复制',
-      shortcut: keymap.label('mod+c'),
+      shortcut: 'mod+c',
       onSelect: () => {
         void Clipboard.writeText(selected)
         onDone()
@@ -36,9 +34,8 @@ export function openComposerContextMenu(event: ContextMenuEvent, editor: RichEdi
     })
   }
   items.push({
-    id: 'paste',
     label: '粘贴',
-    shortcut: keymap.label('mod+v'),
+    shortcut: 'mod+v',
     onSelect: () => {
       void Clipboard.readText()
         .then((text) => {
@@ -50,14 +47,13 @@ export function openComposerContextMenu(event: ContextMenuEvent, editor: RichEdi
   })
   if (!editor.isEmpty && editor.selection.type !== 'all') {
     items.push({
-      id: 'select-all',
       label: '全选',
-      shortcut: keymap.label('mod+a'),
+      shortcut: 'mod+a',
       onSelect: () => {
         editor.run(command('selectAll'))
         onDone()
       },
     })
   }
-  openContextMenu(event.pagePosition.x, event.pagePosition.y, items)
+  void Menu.popup(items, event.pagePosition)
 }

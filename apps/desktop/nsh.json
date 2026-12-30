@@ -11,7 +11,7 @@
     "kubai-icons-nsh": "^0.36.0",
     "nsh-ui": "^0.2.0"
   },
-  "nsh": "0.11",
+  "nsh": "0.12",
   "singleInstance": true,
   "appearance": "system",
   "locales": ["zh-CN"],
