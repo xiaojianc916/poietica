@@ -20,7 +20,7 @@ import {
   type PaletteSkill,
 } from '@poietica/feature-composer/ui'
 import type { JSX } from 'nsh'
-import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
+import { computed, effect, Image, List, type ListRef, pixelRatio, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'
 import {
   AlertDialog,
@@ -56,6 +56,7 @@ import { groupRows, groupSummary, isGroup, type ProcessGroup, type TimelineRow }
 import { type InlineImageRefs, imageRefsOf, rewriteInlineImageRefs } from './timeline/image-refs'
 import { LinkCard } from './timeline/link-card'
 import { linkTargetOf } from './timeline/link-target'
+import { railHoldsPointer } from './timeline/minimap-geometry'
 import type {
   AssistantRow,
   CompactionRow,
@@ -432,7 +433,16 @@ export function ThreadView(props: ThreadViewProps) {
     endsInError(rows())
   const activeTurnId = signal<string | null>(null)
   const minimapPointer = signal<{ readonly x: number; readonly y: number } | null>(null)
+  const bodyHeight = signal(0)
   const outlineMarks = computed(() => session()?.outline() ?? [])
+  const trackMinimapPointer = (point: { readonly x: number; readonly y: number }): void => {
+    const count = outlineMarks().length
+    if (count < 2 || !railHoldsPointer(point, bodyHeight(), count, pixelRatio())) {
+      if (minimapPointer() !== null) minimapPointer.set(null)
+      return
+    }
+    minimapPointer.set({ x: point.x, y: point.y })
+  }
   const fallbackActiveId = (): string | undefined => {
     const infos = turnInfos()
     let latest: { readonly turn: number; readonly turnId: string } | undefined
@@ -547,7 +557,8 @@ export function ThreadView(props: ThreadViewProps) {
 
       <View
         style={{ flex: 1, minHeight: 0, position: 'relative' }}
-        onMouseMove={(event) => minimapPointer.set({ x: event.position.x, y: event.position.y })}
+        onLayout={(event) => bodyHeight.set(event.bounds.size.height)}
+        onMouseMove={(event) => trackMinimapPointer(event.position)}
         onMouseLeave={() => minimapPointer.set(null)}
       >
         <If when={listReady()}>

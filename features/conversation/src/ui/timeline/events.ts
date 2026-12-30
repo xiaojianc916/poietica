@@ -465,6 +465,33 @@ export function applyEvent(state: TranscriptState, event: TimelineEvent): Transc
   }
 }
 
+export function replyTurnTouched(event: TimelineEvent, state: TranscriptState): number | 'all' | null {
+  switch (event.type) {
+    case 'item.started':
+    case 'item.completed':
+    case 'item.failed':
+    case 'notice.raised': {
+      const frame = event.frame
+      if (frame === undefined || frame.kind === 'thinking') return null
+      if (frame.kind === 'text' && frame.role === 'user') return null
+      return turnOf(state, event.turnId)
+    }
+    case 'item.delta': {
+      if (event.channel !== 'text') return null
+      const turnId = event.turnId ?? (event.frameId === undefined ? undefined : state.turnOfFrame.get(event.frameId))
+      return turnOf(state, turnId)
+    }
+    case 'interaction.requested':
+      return turnOf(state, event.turnId)
+    case 'interaction.resolved':
+      return event.turnId === undefined ? 'all' : turnOf(state, event.turnId)
+    case 'item.removed':
+      return 'all'
+    default:
+      return null
+  }
+}
+
 function markerEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const item = event.item
   if (item === undefined || item.kind !== 'marker' || item.marker !== 'compaction') return state

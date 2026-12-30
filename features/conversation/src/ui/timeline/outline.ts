@@ -1,6 +1,5 @@
 import type { TranscriptState } from './events'
-import type { OutlineEntryJSON, Row } from './model'
-import { replyTextOfTurn } from './reply-plan'
+import type { OutlineEntryJSON } from './model'
 
 export interface TurnMarkView {
   readonly turnId: string
@@ -13,7 +12,7 @@ export interface TurnMarkView {
 export function outlineMarksOf(
   state: TranscriptState,
   cold: readonly OutlineEntryJSON[],
-  rowsOf: () => readonly Row[],
+  replyOfTurn: (turn: number) => string | null,
 ): readonly TurnMarkView[] {
   let firstLoaded = Number.POSITIVE_INFINITY
   for (const ordinal of state.turns.values()) {
@@ -41,7 +40,7 @@ export function outlineMarksOf(
         admissionId: info.admissionId,
         ordinal: info.ordinal,
         prompt: info.prompt,
-        replyOf: () => replyTextOfTurn(rowsOf(), info.ordinal),
+        replyOf: () => replyOfTurn(info.ordinal),
       },
     })
   }

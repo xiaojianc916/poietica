@@ -14,7 +14,7 @@ import {
   sessionUsageOf,
 } from '@poietica/feature-composer/ui'
 import { errorMessageOf } from '@poietica/foundation'
-import { signal } from 'nsh'
+import { signal, untracked } from 'nsh'
 import type { CommandOutputTone, CommandOutputView, CommandStatus, SlashCommandWire } from '../slash-commands'
 import { attachmentViewsOf, withAttachmentViews } from './attachments'
 import {
@@ -22,6 +22,7 @@ import {
   dropStartedSubmissions,
   emptyState,
   mergeOlderState,
+  replyTurnTouched,
   stateFromPage,
   type TimelineEvent,
   type TranscriptState,
@@ -45,7 +46,15 @@ import {
 } from './model'
 import { outlineMarksOf, type TurnMarkView } from './outline'
 import { type QueueAttachmentView, type QueueItemView, type WithdrawnMessage, withdrawnOf } from './queue-model'
-import { type ReplyPlan, replyPlansOf, replyPresenceOf, sameReplyPresence, type TurnInfo } from './reply-plan'
+import {
+  type ReplyPlan,
+  replyPlansOf,
+  replyPresenceOf,
+  replyTextOfTurn,
+  replyTextsOf,
+  sameReplyPresence,
+  type TurnInfo,
+} from './reply-plan'
 import { showImageRefOf } from './show-image'
 
 export type { QueueAttachmentView, QueueItemView, WithdrawnMessage } from './queue-model'
@@ -144,6 +153,10 @@ export class ThreadSession {
   readonly revealing = signal<string | null>(null)
   #transcript = signal<TranscriptState>(emptyState())
   #coldOutline = signal<readonly OutlineEntryJSON[]>([])
+  #repliesVersion = signal(0)
+  #replyTexts = new Map<number, string>()
+  #dirtyReplyTurns = new Set<number>()
+  #allRepliesDirty = false
   #earlier: string | null = null
   #earlierQueue: Promise<void> = Promise.resolve()
   #startTask: Promise<void> | null = null
@@ -294,7 +307,7 @@ export class ThreadSession {
     ) {
       return cached.marks
     }
-    const marks = outlineMarksOf(transcript, cold, () => this.#transcript().rows)
+    const marks = outlineMarksOf(transcript, cold, (turn) => this.#replyOfTurn(turn))
     this.#outlineCache = {
       turns: transcript.turns,
       outline: transcript.turnOutline,
@@ -303,6 +316,39 @@ export class ThreadSession {
       marks,
     }
     return marks
+  }
+
+  #markAllRepliesDirty(): void {
+    this.#allRepliesDirty = true
+    this.#dirtyReplyTurns.clear()
+    this.#repliesVersion.update((version) => version + 1)
+  }
+
+  #trackReplyEvent(event: TimelineEvent, state: TranscriptState): boolean {
+    const touched = replyTurnTouched(event, state)
+    if (touched === 'all') {
+      this.#allRepliesDirty = true
+      this.#dirtyReplyTurns.clear()
+      return true
+    }
+    if (touched === null) return false
+    if (!this.#allRepliesDirty) this.#dirtyReplyTurns.add(touched)
+    return true
+  }
+
+  #replyOfTurn(turn: number): string | null {
+    this.#repliesVersion()
+    const rows = untracked(() => this.#transcript().rows)
+    if (this.#allRepliesDirty) {
+      this.#allRepliesDirty = false
+      this.#dirtyReplyTurns.clear()
+      this.#replyTexts = replyTextsOf(rows)
+    } else if (this.#dirtyReplyTurns.delete(turn)) {
+      const next = replyTextOfTurn(rows, turn)
+      if (next === null) this.#replyTexts.delete(turn)
+      else this.#replyTexts.set(turn, next)
+    }
+    return this.#replyTexts.get(turn) ?? null
   }
 
   replyPlans = (): ReadonlyMap<number, ReplyPlan> => {
@@ -403,6 +449,7 @@ export class ThreadSession {
     const current = this.#transcript()
     const merged = mergeOlderState(current, older)
     this.#transcript.set(merged)
+    this.#markAllRepliesDirty()
     if (page.outline !== undefined) this.#coldOutline.set(page.outline)
     this.#earlier = page.hasMoreOlder === true ? earliestTurnId(merged) : null
     this.#ensurePreviews()
@@ -873,6 +920,7 @@ export class ThreadSession {
     this.#seq = snapshot.seq
     const state = stateFromPage(snapshot.page)
     this.#transcript.set(state)
+    this.#markAllRepliesDirty()
     this.#coldOutline.set(snapshot.page.outline ?? [])
     this.#earlier = snapshot.page.hasMoreOlder === true ? earliestTurnId(state) : null
     this.#submissions.set(snapshot.submissions)
@@ -921,8 +969,10 @@ export class ThreadSession {
     this.#seq = seq
     let state = this.#transcript()
     const startedClients: string[] = []
+    let repliesTouched = false
     for (const event of events) {
       state = applyEvent(state, event)
+      if (this.#trackReplyEvent(event, state)) repliesTouched = true
       if (event.type === 'run.started' && event.run?.clientTurnId !== undefined) {
         startedClients.push(event.run.clientTurnId)
       }
@@ -931,6 +981,7 @@ export class ThreadSession {
       }
     }
     this.#transcript.set(dropStartedSubmissions(state, startedClients))
+    if (repliesTouched) this.#repliesVersion.update((version) => version + 1)
     this.#ensurePreviews()
     this.#recompute()
   }

@@ -1,4 +1,4 @@
-import type { AssistantRow, NoticeRow, RetryRow, Row, TranscriptUsageJSON, TurnState } from './model'
+import type { NoticeRow, RetryRow, Row, TranscriptUsageJSON, TurnState } from './model'
 
 export const FORK_UNAVAILABLE = '对话仍在运行或等待输入，暂不可分叉。'
 
@@ -30,31 +30,59 @@ function isAnswerRow(row: Row): boolean {
   return row.kind === 'user' || row.kind === 'seal' || row.kind === 'compaction' || row.kind === 'thinking'
 }
 
-function replyTextOfHeld(held: readonly Row[]): string | null {
-  let end = held.length - 1
-  while (end >= 0) {
-    const row = held[end]
-    if (row === undefined || !isAside(row)) break
-    end -= 1
+interface ReplyRun {
+  state: 'none' | 'assistant' | 'aside'
+  text: string
+}
+
+function applyReplyRow(run: ReplyRun, row: Row): void {
+  if (isAnswerRow(row)) return
+  if (row.kind === 'assistant') {
+    if (run.state !== 'assistant') {
+      run.state = 'assistant'
+      run.text = row.text
+      return
+    }
+    if (row.text !== '') run.text = run.text === '' ? row.text : `${run.text}\n\n${row.text}`
+    return
   }
-  if (end < 0) return null
-  const last = held[end]
-  if (last === undefined || last.kind !== 'assistant') return null
-  let start = end
-  while (start >= 0) {
-    const row = held[start]
-    if (row === undefined || row.kind !== 'assistant') break
-    start -= 1
+  if (isAside(row)) {
+    if (run.state === 'assistant') run.state = 'aside'
+    return
   }
-  const said = held
-    .slice(start + 1, end + 1)
-    .map((row) => (row.kind === 'assistant' ? (row as AssistantRow).text : ''))
-    .filter((text) => text !== '')
-  return said.length === 0 ? null : said.join('\n\n')
+  run.state = 'none'
+  run.text = ''
+}
+
+function replyTextOfRun(run: ReplyRun): string | null {
+  return run.state !== 'none' && run.text !== '' ? run.text : null
 }
 
 export function replyTextOfTurn(rows: readonly Row[], turn: number): string | null {
-  return replyTextOfHeld(rows.filter((row) => row.turn === turn && !isAnswerRow(row)))
+  const run: ReplyRun = { state: 'none', text: '' }
+  for (const row of rows) {
+    if (row.turn === turn) applyReplyRow(run, row)
+  }
+  return replyTextOfRun(run)
+}
+
+export function replyTextsOf(rows: readonly Row[]): Map<number, string> {
+  const runs = new Map<number, ReplyRun>()
+  for (const row of rows) {
+    if (isAnswerRow(row)) continue
+    let run = runs.get(row.turn)
+    if (run === undefined) {
+      run = { state: 'none', text: '' }
+      runs.set(row.turn, run)
+    }
+    applyReplyRow(run, row)
+  }
+  const replies = new Map<number, string>()
+  for (const [turn, run] of runs) {
+    const text = replyTextOfRun(run)
+    if (text !== null) replies.set(turn, text)
+  }
+  return replies
 }
 
 export function replyPresenceOf(rows: readonly Row[]): ReadonlyMap<number, boolean> {

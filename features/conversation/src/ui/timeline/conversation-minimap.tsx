@@ -15,44 +15,34 @@ import {
   View,
 } from 'nsh'
 import { Button } from 'nsh-ui'
-import { RAIL_PITCH_PX, RAIL_VISIBLE_TURNS, railCentre, railWeight } from './minimap-geometry'
+import {
+  RAIL_PITCH_PX,
+  type RailPoint,
+  railBarScale,
+  railCentre,
+  railPointerAnchor,
+  railRunIn,
+  railTop,
+  railViewportHeight,
+  railWeightOf,
+  railWidth,
+} from './minimap-geometry'
 import type { TurnMarkView } from './outline'
 
-const RAIL_INSET = 2
-const RAIL_LEFT = 6
-const RAIL_REACH_OUTWARD = 16
-const RAIL_REACH_INWARD = 28
-const RAIL_GAIN = 25
 const CARD_WIDTH = 220
 const LABEL_PROMPT_CHARS = 80
 const UNNAMED = '未命名轮次'
 const NO_REPLY = '暂无文本回复'
 
-function railRunIn(): number {
-  return 3 / pixelRatio()
-}
-function railLen(): number {
-  return 9 / pixelRatio()
-}
-function railWidth(): number {
-  return railLen() + RAIL_GAIN
-}
-function railViewportHeight(count: number): number {
-  return Math.min(count * RAIL_PITCH_PX, RAIL_VISIBLE_TURNS * RAIL_PITCH_PX)
+interface RailColors {
+  readonly rest: string
+  readonly active: string
+  readonly aimed: string
+  readonly cardEdge: string
+  readonly cardFace: string
 }
 
-interface RailPointer {
-  readonly x: number
-  readonly y: number
-}
-
-function railColors(): {
-  rest: string
-  active: string
-  aimed: string
-  cardEdge: string
-  cardFace: string
-} {
+function railColors(): RailColors {
   return {
     rest: token('minimap-rest'),
     active: token('minimap-active'),
@@ -70,7 +60,7 @@ function labelOf(mark: TurnMarkView, index: number, count: number): string {
 
 export interface ConversationMinimapProps {
   readonly marks: () => readonly TurnMarkView[]
-  readonly pointer?: () => RailPointer | null
+  readonly pointer?: () => RailPoint | null
   readonly activeId: () => string | undefined
   readonly busyId: () => string | null
   readonly onSelect: (mark: TurnMarkView) => void
@@ -93,6 +83,7 @@ function MinimapRail(props: ConversationMinimapProps) {
     const at = list.findIndex((mark) => mark.turnId === props.activeId())
     return at === -1 ? 0 : at
   })
+  const colors = computed((): RailColors => railColors())
   const outerHeight = signal(0)
   const scrollY = signal(0)
   const aimed = signal<number | null>(null)
@@ -106,33 +97,26 @@ function MinimapRail(props: ConversationMinimapProps) {
     scroller()?.scrollTo({ x: 0, y: top, animated: false })
   })
 
-  const railTop = (): number => Math.max(RAIL_INSET, (outerHeight() - railViewportHeight(marks().length)) / 2)
-  const pointerAnchor = (): number | null => {
+  const pointerAnchor = computed((): number | null => {
     const point = props.pointer?.() ?? null
     if (point === null) return null
-    const top = railTop()
-    const height = railViewportHeight(marks().length)
-    if (point.x < RAIL_LEFT - RAIL_REACH_OUTWARD || point.x > RAIL_LEFT + railWidth() + RAIL_REACH_INWARD) return null
-    if (point.y < top || point.y > top + height) return null
-    const anchor = point.y - top + scrollY()
-    const index = Math.floor(anchor / RAIL_PITCH_PX)
-    if (index < 0 || index >= marks().length) return null
-    return anchor
-  }
-  const shownIndex = (): number => {
+    return railPointerAnchor(point, outerHeight(), marks().length, scrollY(), pixelRatio())
+  })
+  const shownIndex = computed((): number => {
     const anchor = pointerAnchor()
     if (anchor !== null) return Math.floor(anchor / RAIL_PITCH_PX)
     return shown()
-  }
-  const cardTop = (): number => {
+  })
+  const weightAnchor = computed((): number | null => pointerAnchor() ?? aimed())
+  const cardTop = computed((): number => {
     const index = shownIndex()
     if (index < 0) return 0
-    return railTop() + index * RAIL_PITCH_PX + RAIL_PITCH_PX / 2 - scrollY()
-  }
-  const previewOf = (): TurnMarkView | undefined => {
+    return railTop(outerHeight(), marks().length) + railCentre(index) - scrollY()
+  })
+  const previewOf = computed((): TurnMarkView | undefined => {
     const index = shownIndex()
     return index >= 0 ? marks()[index] : undefined
-  }
+  })
   const cardY = createAnimatedValue(0)
   let cardPlaced = false
   let cardTarget = 0
@@ -160,7 +144,7 @@ function MinimapRail(props: ConversationMinimapProps) {
         left: 6,
         top: 0,
         bottom: 0,
-        width: railWidth(),
+        width: railWidth(pixelRatio()),
         alignItems: 'flex-start',
         pointerEvents: 'box-none',
         zIndex: 3,
@@ -175,9 +159,9 @@ function MinimapRail(props: ConversationMinimapProps) {
         }}
         style={{
           position: 'absolute',
-          top: railTop(),
+          top: railTop(outerHeight(), marks().length),
           left: 0,
-          width: railWidth(),
+          width: railWidth(pixelRatio()),
           pointerEvents: 'auto',
         }}
       >
@@ -186,7 +170,7 @@ function MinimapRail(props: ConversationMinimapProps) {
           ref={(node) => scroller.set(node)}
           scrollbar={false}
           onScroll={(event) => scrollY.set(event.offset.y)}
-          style={{ width: railWidth(), height: railViewportHeight(marks().length) }}
+          style={{ width: railWidth(pixelRatio()), height: railViewportHeight(marks().length) }}
         >
           <View>
             <Each of={marks()} key={(mark) => mark.turnId}>
@@ -195,10 +179,11 @@ function MinimapRail(props: ConversationMinimapProps) {
                   mark={mark}
                   index={index}
                   count={() => marks().length}
+                  colors={colors}
                   active={() => index() === activeIndex()}
                   busy={() => mark().admissionId === props.busyId()}
                   aimed={() => shownIndex() === index()}
-                  weight={() => weightOf(index())}
+                  anchor={weightAnchor}
                   onAim={(anchor) => aimed.set(anchor)}
                   onShow={() => shown.set(index())}
                   onSelect={() => props.onSelect(mark())}
@@ -209,29 +194,29 @@ function MinimapRail(props: ConversationMinimapProps) {
         </Scroll>
       </View>
 
-      <PreviewCard mark={previewOf} top={cardY} visible={() => shownIndex() >= 0} />
+      <PreviewCard mark={previewOf} colors={colors} top={cardY} visible={() => shownIndex() >= 0} />
     </View>
   )
-
-  function weightOf(index: number): number {
-    const anchor = pointerAnchor() ?? aimed()
-    return anchor === null ? 0 : railWeight(railCentre(index) - anchor)
-  }
 }
 
 function MinimapTick(props: {
   readonly mark: () => TurnMarkView
   readonly index: () => number
   readonly count: () => number
+  readonly colors: () => RailColors
   readonly active: () => boolean
   readonly busy: () => boolean
   readonly aimed: () => boolean
-  readonly weight: () => number
+  readonly anchor: () => number | null
   readonly onAim: (anchor: number) => void
   readonly onShow: () => void
   readonly onSelect: () => void
 }) {
-  const colors = () => railColors()
+  const aimed = computed(() => props.aimed())
+  const weight = computed(() => {
+    const anchor = props.anchor()
+    return anchor === null ? 0 : railWeightOf(props.index(), anchor)
+  })
   const pulse = createAnimatedValue(1)
   let pulseLoop: ReturnType<typeof Animated.loop> | null = null
   const stopPulse = (): void => {
@@ -262,9 +247,9 @@ function MinimapTick(props: {
     return stopPulse
   })
   const barColor = (): string => {
-    const palette = colors()
+    const palette = props.colors()
     if (props.busy()) return palette.active
-    if (props.aimed()) return palette.aimed
+    if (aimed()) return palette.aimed
     if (props.active()) return palette.active
     return palette.rest
   }
@@ -287,14 +272,14 @@ function MinimapTick(props: {
       onFocusIn={() => props.onShow()}
       focusVisibleStyle={{
         outlineWidth: 2,
-        outlineColor: colors().aimed,
+        outlineColor: props.colors().aimed,
         outlineOffset: 2,
         outlineStyle: 'solid',
         borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
       }}
       style={{
-        width: railWidth(),
+        width: railWidth(pixelRatio()),
         height: RAIL_PITCH_PX,
         flexShrink: 0,
         flexDirection: 'row',
@@ -304,13 +289,13 @@ function MinimapTick(props: {
     >
       <View
         style={{
-          marginTop: (RAIL_PITCH_PX - railRunIn()) / 2,
-          height: railRunIn(),
-          width: railWidth(),
+          marginTop: (RAIL_PITCH_PX - railRunIn(pixelRatio())) / 2,
+          height: railRunIn(pixelRatio()),
+          width: railWidth(pixelRatio()),
           backgroundColor: barColor(),
           opacity: pulse,
           transformOrigin: 'left center',
-          scale: [(railLen() + props.weight() * RAIL_GAIN) / railWidth(), 1],
+          scale: [railBarScale(weight(), pixelRatio()), 1],
           transitionProperty: 'transform, background-color, opacity',
           transitionDuration: reduceMotion() ? 0 : 140,
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -322,18 +307,19 @@ function MinimapTick(props: {
 
 function PreviewCard(props: {
   readonly mark: () => TurnMarkView | undefined
+  readonly colors: () => RailColors
   readonly top: AnimatedValue
   readonly visible: () => boolean
 }) {
   const view = computed<TurnMarkView | undefined>((previous) => props.mark() ?? previous)
-  const colors = () => railColors()
+  const reply = computed(() => view()?.replyOf()?.trim() ?? '')
   const reduced = (): boolean => reduceMotion()
   return (
     <View
       accessibilityElementsHidden
       style={{
         position: 'absolute',
-        left: railWidth() + 8,
+        left: railWidth(pixelRatio()) + 8,
         top: 0,
         width: CARD_WIDTH,
         transform: [{ translateY: props.top }],
@@ -348,10 +334,10 @@ function PreviewCard(props: {
           paddingBottom: 6,
           paddingHorizontal: 8,
           borderWidth: 1,
-          borderColor: colors().cardEdge,
+          borderColor: props.colors().cardEdge,
           borderRadius: token('radius-md'),
           borderCurve: 'continuous',
-          backgroundColor: colors().cardFace,
+          backgroundColor: props.colors().cardFace,
           translate: '0 -50%',
           opacity: props.visible() && view() !== undefined ? 1 : 0,
           pointerEvents: 'none',
@@ -385,7 +371,7 @@ function PreviewCard(props: {
               color: token('cp-ink-subtle'),
             }}
           >
-            {view()?.replyOf()?.trim() || NO_REPLY}
+            {reply() || NO_REPLY}
           </Text>
         </If>
       </View>
