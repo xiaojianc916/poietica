@@ -1090,7 +1090,7 @@ function stringList(value: unknown, key: string): readonly string[] {
 function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {
   return (
     <Button variant="ghost"
-      class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+      class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
       accessibilityLabel={props.label}
       onPress={props.onPress}
       style={{
@@ -1213,7 +1213,7 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
   return (
     <>
       <Button variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={toolLine(props.row.name, props.row.input)}
@@ -1262,7 +1262,7 @@ function ReadToolCard(props: ToolCardProps & { readonly facets: () => ToolFacets
   return (
     <>
       <Button variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={label()}
@@ -1360,7 +1360,7 @@ function SingleFileEditRow(props: {
   return (
     <>
       <Button variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={`${props.verb()} ${props.file().path}`}
@@ -1423,7 +1423,7 @@ function MultiFileEditRow(props: {
   return (
     <>
       <Button variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={label()}
@@ -1491,7 +1491,7 @@ function FileChangeItem(props: {
   return (
     <View>
       <Button variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
         testID={`tool-file-${id()}`}
         focusable
         accessibilityLabel={`${props.verb()} ${props.file().path}`}
@@ -1774,7 +1774,7 @@ function ToolPanel(props: {
             <Each of={props.images} key="index">
               {(image, index) => (
                 <Button variant="ghost"
-                  class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+                  class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
                   testID={`tool-image-${props.row.key}-${index()}`}
                   focusable
                   accessibilityLabel="查看截图"
@@ -2015,7 +2015,7 @@ function ProcessGroupRow(
 
       <If when={group().tools.length > 0}>
         <Button variant="ghost"
-          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
           testID={`group-${testKey()}`}
           accessibilityLabel={summary()}
           accessibilityState={{ expanded: state().open }}
@@ -2415,7 +2415,7 @@ function SealView(props: {
         }
       >
         <Button variant="ghost"
-          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
           testID={`seal-label-${id()}`}
           focusable
           accessibilityLabel={sealLabel(props.row)}
