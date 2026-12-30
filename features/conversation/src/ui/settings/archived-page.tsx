@@ -293,7 +293,7 @@ export function ArchivedPage(props: ArchivedPageProps) {
       <AlertDialog
         open={pending() !== null}
         onOpenChange={(event) => {
-          if (!event.open && !deleteInProgress()) cancelDeletion()
+          if (!event.open && event.reason !== 'select' && !deleteInProgress()) cancelDeletion()
         }}
       >
         <AlertDialogContent testID="archived-delete-dialog" size="sm">

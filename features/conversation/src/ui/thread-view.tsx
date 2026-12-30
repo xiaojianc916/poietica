@@ -862,7 +862,7 @@ function RewindDialog(props: {
       <AlertDialog
         open
         onOpenChange={(event) => {
-          if (!event.open && !pending().applying) props.onCancel()
+          if (!event.open && event.reason !== 'select' && !pending().applying) props.onCancel()
         }}
       >
         <AlertDialogContent testID="turn-rewind-dialog" size="sm">

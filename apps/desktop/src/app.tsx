@@ -335,7 +335,7 @@ export function PoieticaApp() {
       <AlertDialog
         open={data.pendingShareThreadId() !== null}
         onOpenChange={(event) => {
-          if (!event.open) data.cancelShare()
+          if (!event.open && event.reason !== 'select') data.cancelShare()
         }}
       >
         <AlertDialogContent testID="share-thread-dialog" size="sm">
@@ -393,7 +393,7 @@ export function PoieticaApp() {
       <AlertDialog
         open={pendingDelete() !== null}
         onOpenChange={(event) => {
-          if (!event.open) pendingDelete.set(null)
+          if (!event.open && event.reason !== 'select') pendingDelete.set(null)
         }}
       >
         <AlertDialogContent testID="delete-thread-dialog" size="sm">
@@ -424,7 +424,7 @@ export function PoieticaApp() {
       <AlertDialog
         open={pendingWorkspaceDelete() !== null}
         onOpenChange={(event) => {
-          if (!event.open) pendingWorkspaceDelete.set(null)
+          if (!event.open && event.reason !== 'select') pendingWorkspaceDelete.set(null)
         }}
       >
         <AlertDialogContent testID="delete-workspace-dialog" size="sm">
