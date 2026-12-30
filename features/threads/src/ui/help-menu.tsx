@@ -1,5 +1,6 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, BrandMark, Icon, Pressable, Spinner } from '@poietica/design-system'
-import { signal, Text, token, View } from 'nsh'
+import { BrandMark, Icon } from '@poietica/design-system'
+import { signal, token } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, Spinner } from 'nsh-ui'
 
 export type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'disabled' | 'error'
 
@@ -13,8 +14,6 @@ export interface HelpMenuProps {
 }
 
 const HEADER_BUTTON = 28
-const ROW_FONT = 14
-const ROW_LINE = 22.75
 
 function hintOf(phase: UpdatePhase): string {
   switch (phase) {
@@ -35,16 +34,17 @@ export function HelpMenu(props: HelpMenuProps) {
   const disabled = (): boolean => busy() || props.updatePhase() === 'disabled'
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="help-menu"
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="top"
       align="end"
-      offset={4}
-      popupStyle={{ width: 160, minWidth: 160, maxWidth: 160, boxSizing: 'border-box' }}
+      contentStyle={{ width: 160, minWidth: 160, maxWidth: 160, boxSizing: 'border-box' }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="help-menu-trigger"
           accessibilityLabel="帮助"
           accessibilityState={{ expanded: open() }}
@@ -61,68 +61,56 @@ export function HelpMenu(props: HelpMenuProps) {
           }}
         >
           <Icon name="CircleHelp" color={open() ? token('foreground') : token('muted-foreground')} />
-        </Pressable>
+        </Button>
       }
     >
-      <AppMenuItem
+      <DropdownMenuItem
         testID="help-docs"
         onSelect={() => {
           props.onOpenUrl(props.docsUrl)
         }}
       >
         <Icon name="BookOpen" color={token('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
-          文档
-        </Text>
-      </AppMenuItem>
+        文档
+      </DropdownMenuItem>
 
-      <AppMenuItem
+      <DropdownMenuItem
         testID="help-check-update"
         disabled={disabled()}
         closeOnSelect={false}
+        accessibilityLabel={hintOf(props.updatePhase())}
         onSelect={() => {
           props.onCheckUpdate()
         }}
       >
         <Icon name="Download" color={token('muted-foreground')} />
-        <Text
-          accessibilityLabel={hintOf(props.updatePhase())}
-          style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}
-        >
-          检查更新
-        </Text>
-        <View style={{ flex: 1 }} />
+        检查更新
         <If when={props.updatePhase() === 'checking'}>
-          <Spinner size={16} color={token('muted-foreground')} />
+          <Spinner class="size-4 text-muted-foreground" />
         </If>
-      </AppMenuItem>
+      </DropdownMenuItem>
 
-      <AppMenuItem
+      <DropdownMenuItem
         testID="help-github"
         onSelect={() => {
           props.onOpenUrl(props.repositoryUrl)
         }}
       >
         <BrandMark name="github" color={token('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
-          GitHub
-        </Text>
-      </AppMenuItem>
+        GitHub
+      </DropdownMenuItem>
 
-      <AppMenuSeparator style={{ marginHorizontal: -4 }} />
+      <DropdownMenuSeparator />
 
-      <AppMenuItem
+      <DropdownMenuItem
         testID="help-devtools"
-        spacing={false}
         onSelect={() => {
           props.onOpenDevtools()
         }}
       >
         <Icon name="Code" color={token('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: ROW_FONT, lineHeight: ROW_LINE, color: token('foreground') }}>
-          开发者工具
-        </Text>
-      </AppMenuItem>
-    </AppMenu>
+        开发者工具
+      </DropdownMenuItem>
+    </DropdownMenu>
   )
 }

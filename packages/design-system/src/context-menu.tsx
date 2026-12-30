@@ -10,7 +10,8 @@ import {
   View,
   type ViewRef,
 } from 'nsh'
-import { Button, type TextViewRef } from 'nsh/base'
+import type { TextViewRef } from 'nsh/base'
+import { Button } from 'nsh-ui'
 
 export interface ContextMenuEntry {
   readonly id: string
@@ -81,6 +82,8 @@ function ContextMenuRow(props: { readonly item: () => ContextMenuEntry }) {
   return (
     <Button
       testID={`app-context-menu-${item().id}`}
+      variant="ghost"
+      size="sm"
       role="menuitem"
       accessibilityLabel={item().label}
       disabled={item().disabled === true}
@@ -90,9 +93,6 @@ function ContextMenuRow(props: { readonly item: () => ContextMenuEntry }) {
         closeContextMenu()
         select()
       }}
-      hoverStyle={{
-        backgroundColor: item().destructive === true ? token('destructive-soft') : token('menu-hover'),
-      }}
       style={{
         minHeight: 28,
         paddingHorizontal: 8,
@@ -101,6 +101,7 @@ function ContextMenuRow(props: { readonly item: () => ContextMenuEntry }) {
         borderCurve: 'continuous',
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'flex-start',
         gap: 8,
         opacity: item().disabled === true ? 0.4 : 1,
       }}

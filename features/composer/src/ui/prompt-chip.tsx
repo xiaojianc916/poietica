@@ -1,14 +1,14 @@
+import { Icon } from '@poietica/design-system'
+import { reduceMotion, Text, token, View } from 'nsh'
 import {
   defineExtension,
-  Icon,
   type RichEditorSession,
   type RichExtension,
   type RichExtensionClass,
   type RichNodeJSON,
   type RichNodeViewProps,
   StarterKit,
-} from '@poietica/design-system'
-import { reduceMotion, Text, token, View } from 'nsh'
+} from 'nsh/base'
 import {
   CHIP_KIND_FILE,
   CHIP_KIND_MCP,

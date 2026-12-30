@@ -1,6 +1,7 @@
-import { hairline, Icon, MarkdownProse, Pressable } from '@poietica/design-system'
+import { hairline, Icon, MarkdownProse } from '@poietica/design-system'
 import { computed, Image, linkedSignal, openUrl, Scroll, signal, Text, token, View, WebView } from 'nsh'
 import { DiffView, Editor } from 'nsh/base'
+import { Button } from 'nsh-ui'
 import type { FilesSession, TurnDiffView } from './files-session'
 import { type DelimitedTable, parseDelimited, previewKindOf, resolveDocumentLink } from './preview-format'
 
@@ -282,7 +283,9 @@ function ImagePreview(props: { readonly path: () => string; readonly src: () => 
 function ImageModeButton(props: { readonly label: string; readonly onPress: () => void }) {
   const hovering = signal(false)
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={props.label}
       onPress={props.onPress}
       onMouseEnter={() => hovering.set(true)}
@@ -298,8 +301,8 @@ function ImageModeButton(props: { readonly label: string; readonly onPress: () =
         backgroundColor: hovering() ? token('dock-hover') : 'transparent',
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
-    </Pressable>
+      {props.label}
+    </Button>
   )
 }
 

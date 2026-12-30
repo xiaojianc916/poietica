@@ -1,5 +1,6 @@
-import { AgentFace, agentColor, hairline, Icon, Pressable, TextField } from '@poietica/design-system'
+import { AgentFace, agentColor, hairline, Icon, TextField } from '@poietica/design-system'
 import { effect, signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import { ThreadView } from './thread-view'
 import { faceStatusOf } from './timeline/delegate'
 import type { TaskState } from './timeline/model'
@@ -208,7 +209,9 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 caretColor: token('foreground'),
               }}
             />
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID={`subagent-steer-submit-${props.agentId}`}
               accessibilityLabel="发送引导"
               onPress={() => steer()}
@@ -225,7 +228,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
               }}
             >
               <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
-            </Pressable>
+            </Button>
           </View>
         </View>
       ) : null}
@@ -274,7 +277,9 @@ function ConfirmStopButton(props: {
   const frame = (): string => (armed() ? token('cp-diff-removed-text') : token('control-frame-strong'))
 
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`subagent-stop-${props.agentId}`}
       accessibilityLabel={armed() ? '再点一次确认停止这个子代理' : '停止这个子代理'}
       accessibilityState={{ disabled: props.disabled }}
@@ -302,6 +307,6 @@ function ConfirmStopButton(props: {
     >
       <Icon name="Square" color={accent()} size={14} />
       <Text style={{ fontSize: 12, lineHeight: 16, color: accent() }}>{label()}</Text>
-    </Pressable>
+    </Button>
   )
 }

@@ -1,4 +1,4 @@
-import { Icon, IconButton, SIDEBAR_ROW } from '@poietica/design-system'
+import { Icon, SIDEBAR_ROW } from '@poietica/design-system'
 import {
   batch,
   effect,
@@ -13,6 +13,7 @@ import {
   View,
 } from 'nsh'
 import { TitleBar } from 'nsh/base'
+import { Button } from 'nsh-ui'
 
 const SIDEBAR_MIN = 220
 const SIDEBAR_MAX = 360
@@ -175,10 +176,13 @@ export function WindowShell(props: WindowShellProps) {
         testID="chrome"
         style={{ height: CHROME_HEIGHT, flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}
       >
-        <IconButton
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
           testID="sidebar-toggle"
-          label={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
-          class="rounded-lg p-0 corner-squircle"
+          accessibilityLabel={sidebarOpen() ? '收起侧边栏' : '展开侧边栏'}
+          class="h-auto rounded-lg p-0 font-normal corner-squircle"
           style={{
             width: SIDEBAR_ROW.height,
             height: SIDEBAR_ROW.height,
@@ -190,7 +194,7 @@ export function WindowShell(props: WindowShellProps) {
           onPress={toggleSidebar}
         >
           <Icon name="Sidebar" color={token('muted-foreground')} size={SIDEBAR_ROW.icon} />
-        </IconButton>
+        </Button>
       </TitleBar>
 
       <View style={{ flex: 1, flexDirection: 'row', minHeight: 0 }}>
@@ -446,19 +450,22 @@ function DockToggle(props: { readonly open: boolean; readonly onToggle: () => vo
   const hovering = signal(false)
   const lit = (): boolean => hovering() || props.open
   return (
-    <IconButton
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
       testID="thread-dock-toggle"
-      label={props.open ? '收起辅助面板' : '打开辅助面板'}
+      accessibilityLabel={props.open ? '收起辅助面板' : '打开辅助面板'}
       expanded={props.open}
-      class="size-6 rounded-md p-0 corner-squircle"
-      style={{ opacity: lit() ? 1 : 0.6 }}
+      class="rounded-md p-0 font-normal corner-squircle"
+      style={{ width: 24, height: 24, opacity: lit() ? 1 : 0.6 }}
       onPress={props.onToggle}
       onMouseEnter={() => hovering.set(true)}
       onMouseLeave={() => hovering.set(false)}
       hoverStyle={{ backgroundColor: token('control-hover') }}
     >
       <Icon name="PanelRight" color={lit() ? token('foreground') : token('muted-foreground')} />
-    </IconButton>
+    </Button>
   )
 }
 

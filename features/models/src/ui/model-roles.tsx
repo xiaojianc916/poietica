@@ -1,14 +1,7 @@
-import {
-  CollapsePanel,
-  hairline,
-  Icon,
-  Pressable,
-  SettingsGroup,
-  SettingsRow,
-  SettingsSelect,
-  Spinner,
-} from '@poietica/design-system'
+import { hairline, Icon, SettingsGroup, SettingsRow, SettingsSelect } from '@poietica/design-system'
 import { effect, reduceMotion, signal, Text, token, View } from 'nsh'
+import { Collapsible } from 'nsh/base'
+import { Button, Spinner } from 'nsh-ui'
 
 export interface ModelRoleCandidateView {
   readonly selector: string
@@ -92,7 +85,7 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
       <View>
         {roles() === null ? (
           <SettingsRow label="默认模型" description="新对话使用的模型">
-            <Spinner size={14} color={token('muted-foreground')} />
+            <Spinner size="sm" class="text-muted-foreground" />
           </SettingsRow>
         ) : null}
         {primary() === undefined ? null : <DefaultRow role={primary() ?? null} nameOf={nameOf} session={session} />}
@@ -111,7 +104,9 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                 }}
               />
             )}
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID="model-roles-toggle"
               focusable
               accessibilityLabel="按用途指定"
@@ -154,16 +149,20 @@ export function ModelRolesGroup(props: { readonly session: ModelRolesSession }) 
                   <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
                 </View>
               </View>
-            </Pressable>
+            </Button>
 
-            <CollapsePanel open={open} testID="model-roles-panel">
-              {() => (
+            <Collapsible
+              open={open()}
+              reveal
+              revealSpring={{ stiffness: 400, damping: 40 }}
+              testID="model-roles-panel"
+              content={
                 <View>
                   <RoleSection title="对话与任务" roles={chat()} nameOf={nameOf} session={session} />
                   <RoleSection title="专用能力" roles={kind()} nameOf={nameOf} session={session} />
                 </View>
-              )}
-            </CollapsePanel>
+              }
+            />
           </View>
         )}
       </View>

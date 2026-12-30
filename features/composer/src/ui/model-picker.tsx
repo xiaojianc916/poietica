@@ -1,4 +1,4 @@
-import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import {
   effect,
   LayoutAnimation,
@@ -13,6 +13,7 @@ import {
   untracked,
   View,
 } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
 import { chosen, type SessionConfigControl, sessionControlRows } from './controls'
 import { modelChoiceGroups, modelDisplayLabel } from './model-groups'
 
@@ -65,7 +66,7 @@ function ModelMenu(
   const name = () => (props.model() === undefined ? undefined : chosen(props.model() as SessionConfigControl))
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="composer-model-menu"
       open={open()}
       onOpenChange={(event) => {
@@ -75,9 +76,8 @@ function ModelMenu(
       }}
       placement="top"
       align="end"
-      offset={6}
-      popupClass="shadow-model-panel-lift dark:shadow-model-panel-lift-dark"
-      popupStyle={{
+      contentClass="shadow-model-panel-lift dark:shadow-model-panel-lift-dark"
+      contentStyle={{
         width: PANEL,
         padding: 4,
         borderRadius: token('radius-xl'),
@@ -87,7 +87,9 @@ function ModelMenu(
         backgroundColor: token('menu'),
       }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="composer-model"
           accessibilityLabel="模型与思考档位"
           accessibilityState={{ expanded: open(), disabled: props.pending() }}
@@ -127,7 +129,7 @@ function ModelMenu(
               {band()}
             </Text>
           )}
-        </Pressable>
+        </Button>
       }
     >
       <ModelBody
@@ -138,7 +140,7 @@ function ModelMenu(
         name={name}
         onSelect={props.onSelect}
       />
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -202,7 +204,9 @@ function BandPane(props: {
   const subtitle = () => (props.name === undefined ? undefined : modelDisplayLabel(props.modelValue ?? '', props.name))
   return (
     <View style={{ width: '100%', paddingTop: 4, paddingHorizontal: 4, paddingBottom: 8, gap: 12 }}>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="composer-model-head"
         disabled={!props.hasModel}
         accessibilityLabel={props.hasModel ? '切换模型' : undefined}
@@ -210,6 +214,7 @@ function BandPane(props: {
         hoverStyle={props.hasModel && !props.switching() ? { backgroundColor: token('menu-hover') } : undefined}
         style={{
           alignSelf: 'center',
+          flexDirection: 'column',
           alignItems: 'center',
           gap: 0,
           paddingVertical: 4,
@@ -225,9 +230,11 @@ function BandPane(props: {
           {props.hasModel ? <Icon name="ChevronRight" color={token('cp-model-quiet-ink')} size={14} /> : null}
         </View>
         {subtitle() === undefined ? null : (
-          <Text style={{ fontSize: 12, lineHeight: 15, color: token('cp-model-name-ink') }}>{subtitle()}</Text>
+          <View>
+            <Text style={{ fontSize: 12, lineHeight: 15, color: token('cp-model-name-ink') }}>{subtitle()}</Text>
+          </View>
         )}
-      </Pressable>
+      </Button>
 
       <Rail level={props.level} onSelect={props.onSelect} />
     </View>
@@ -371,7 +378,7 @@ function ModelPane(props: {
               </If>
               <Each of={group().choices} key={(choice) => choice.value}>
                 {(choice) => (
-                  <AppMenuItem
+                  <DropdownMenuItem
                     testID={`model-option-${choice().value}`}
                     hoverStyle={props.switching() ? {} : undefined}
                     style={{ borderRadius: token('radius-lg') }}
@@ -392,7 +399,7 @@ function ModelPane(props: {
                     </Text>
                     <View style={{ flex: 1 }} />
                     {choice().value === props.model.current ? <Icon name="Check" color={token('foreground')} /> : null}
-                  </AppMenuItem>
+                  </DropdownMenuItem>
                 )}
               </Each>
             </View>

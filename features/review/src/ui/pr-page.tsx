@@ -1,17 +1,16 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  Icon,
-  liveNow,
-  Pressable,
-  Spinner,
-  TextField,
-  textSelectionMenu,
-} from '@poietica/design-system'
+import { Icon, liveNow, TextField, textSelectionMenu } from '@poietica/design-system'
 import { errorMessageOf, relativeTime } from '@poietica/foundation'
 import { Clipboard, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  Spinner,
+} from 'nsh-ui'
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from 'tanstack-query-nsh'
 import { PrAvatar } from './avatar'
 import { type GithubAccess, GithubClient } from './github-client'
@@ -332,7 +331,9 @@ function ReviewBody(props: CodeReviewPageProps) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 34, paddingHorizontal: 12 }}>
             <Each of={TABS} key="index">
               {(entry) => (
-                <Pressable
+                <Button
+                  variant="ghost"
+                  class="h-auto justify-start p-0 font-normal"
                   accessibilityLabel={TAB_LABEL[entry()]}
                   accessibilityState={{ selected: tab() === entry() }}
                   onPress={() => tab.set(entry())}
@@ -367,7 +368,7 @@ function ReviewBody(props: CodeReviewPageProps) {
                       </Text>
                     </>
                   ) : null}
-                </Pressable>
+                </Button>
               )}
             </Each>
           </View>
@@ -592,10 +593,12 @@ function SidebarHead(props: {
         >
           代码审查
         </Text>
-        <AppMenu
+        <DropdownMenu
           align="end"
           trigger={
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               accessibilityLabel="筛选"
               style={{
                 width: 28,
@@ -607,21 +610,21 @@ function SidebarHead(props: {
               }}
             >
               <Icon name="Funnel" color={token('muted-foreground')} size={14} />
-            </Pressable>
+            </Button>
           }
         >
-          <Each of={FILTERS} key={(tab) => tab.value}>
-            {(tab) => (
-              <AppMenuItem checked={props.filter() === tab().value} onSelect={() => props.onFilter(tab().value)}>
-                <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{tab().label}</Text>
-              </AppMenuItem>
-            )}
-          </Each>
-        </AppMenu>
-        <AppMenu
+          <DropdownMenuRadioGroup value={props.filter()} onChange={({ value }) => props.onFilter(value as PrFilter)}>
+            <Each of={FILTERS} key={(tab) => tab.value}>
+              {(tab) => <DropdownMenuRadioItem value={tab().value}>{tab().label}</DropdownMenuRadioItem>}
+            </Each>
+          </DropdownMenuRadioGroup>
+        </DropdownMenu>
+        <DropdownMenu
           align="end"
           trigger={
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               accessibilityLabel="更多代码审查操作"
               style={{
                 width: 28,
@@ -633,28 +636,28 @@ function SidebarHead(props: {
               }}
             >
               <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
-            </Pressable>
+            </Button>
           }
         >
-          <AppMenuItem disabled={props.busy()} onSelect={props.onRefresh}>
+          <DropdownMenuItem disabled={props.busy()} onSelect={props.onRefresh}>
             <Icon name="RotateCw" color={token('muted-foreground')} size={14} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>刷新</Text>
-          </AppMenuItem>
+            刷新
+          </DropdownMenuItem>
           {narrowed() ? (
             <>
-              <AppMenuSeparator />
-              <AppMenuItem
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
                 onSelect={() => {
                   props.onFilter('all')
                   props.onQuery('')
                 }}
               >
                 <Icon name="X" color={token('muted-foreground')} size={14} />
-                <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>清除筛选</Text>
-              </AppMenuItem>
+                清除筛选
+              </DropdownMenuItem>
             </>
           ) : null}
-        </AppMenu>
+        </DropdownMenu>
       </View>
 
       <View
@@ -687,7 +690,9 @@ function SidebarHead(props: {
           />
         </View>
         {props.query() === '' ? null : (
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             accessibilityLabel="清除搜索"
             onPress={() => props.onQuery('')}
             style={{
@@ -700,7 +705,7 @@ function SidebarHead(props: {
             }}
           >
             <Icon name="X" color={token('muted-foreground')} size={14} />
-          </Pressable>
+          </Button>
         )}
       </View>
 
@@ -718,7 +723,9 @@ function FilterTabs(props: {
     <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
       <Each of={FILTERS} key={(tab) => tab.value}>
         {(tab) => (
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             accessibilityLabel={`${tab().label}, ${String(props.counts()[tab().value])}`}
             accessibilityState={{ selected: props.filter() === tab().value }}
             onPress={() => props.onFilter(tab().value)}
@@ -746,7 +753,7 @@ function FilterTabs(props: {
             <Text style={{ fontSize: 11, lineHeight: 15, opacity: 0.7, color: token('muted-foreground') }}>
               {String(props.counts()[tab().value])}
             </Text>
-          </Pressable>
+          </Button>
         )}
       </Each>
     </View>
@@ -762,7 +769,9 @@ function ReviewRow(props: {
   const entry = (): ReviewEntry => props.entry()
   const now = liveNow()
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={entry().kind === 'pull' ? `pr-row-${String(entry().number)}` : `issue-row-${String(entry().number)}`}
       accessibilityLabel={`#${String(entry().number)} ${entry().title}`}
       accessibilityState={{ selected: props.selected() }}
@@ -804,7 +813,7 @@ function ReviewRow(props: {
           {`#${String(entry().number)}`}
         </Text>
       </View>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -920,7 +929,9 @@ function PullBody(props: {
                 onChange={({ value }) => props.onDraft(value)}
               />
             </View>
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID="pr-comment-send"
               accessibilityLabel="发送评论"
               onPress={props.draft.trim() === '' || props.busy ? undefined : props.onComment}
@@ -936,7 +947,7 @@ function PullBody(props: {
               }}
             >
               <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
-            </Pressable>
+            </Button>
           </View>
         </View>
       </View>
@@ -1200,7 +1211,9 @@ function IssueBody(props: {
                 onChange={({ value }) => props.onDraft(value)}
               />
             </View>
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID="pr-comment-send"
               accessibilityLabel="发送评论"
               onPress={props.draft().trim() === '' || props.busy() ? undefined : props.onComment}
@@ -1216,7 +1229,7 @@ function IssueBody(props: {
               }}
             >
               <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
-            </Pressable>
+            </Button>
           </View>
         </View>
       </View>
@@ -1325,7 +1338,7 @@ function Checks(props: {
                 when={check().state === 'pending'}
                 else={<Icon name={checkIcon(check().state)} color={checkTone(check().state)} size={16} />}
               >
-                {() => <Spinner size={16} color={checkTone(check().state)} />}
+                {() => <Spinner class={`size-4 ${checkToneClass(check().state)}`} />}
               </If>
               <Text style={{ flex: 1, fontSize: 13, lineHeight: 18.85, numberOfLines: 1, color: token('foreground') }}>
                 {check().name}
@@ -1346,10 +1359,12 @@ function MergeButton(props: {
   const blocked = (): boolean => props.pull !== null && props.pull.mergeStatus !== 'clean'
   const inert = (): boolean => props.pull === null || props.busy
   return (
-    <AppMenu
+    <DropdownMenu
       align="end"
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="合并 pull request"
           hoverStyle={inert() ? undefined : { backgroundColor: token('accent') }}
           style={{
@@ -1362,33 +1377,29 @@ function MergeButton(props: {
           }}
         >
           {props.busy ? (
-            <Spinner size={14} />
+            <Spinner size="sm" />
           ) : (
             <Icon name="GitMerge" color={inert() ? token('placeholder') : token('muted-foreground')} size={14} />
           )}
-        </Pressable>
+        </Button>
       }
     >
       {blocked() ? (
         <>
-          <AppMenuItem disabled>
-            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-              {`先解决与 ${props.pull?.baseBranch ?? '基线分支'} 的冲突`}
-            </Text>
-          </AppMenuItem>
-          <AppMenuSeparator />
+          <DropdownMenuItem disabled>{`先解决与 ${props.pull?.baseBranch ?? '基线分支'} 的冲突`}</DropdownMenuItem>
+          <DropdownMenuSeparator />
         </>
       ) : null}
-      <AppMenuItem disabled={blocked()} onSelect={() => props.onMerge('merge')}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>创建合并提交</Text>
-      </AppMenuItem>
-      <AppMenuItem disabled={blocked()} onSelect={() => props.onMerge('squash')}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>压缩并合并</Text>
-      </AppMenuItem>
-      <AppMenuItem disabled={blocked()} onSelect={() => props.onMerge('rebase')}>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>变基并合并</Text>
-      </AppMenuItem>
-    </AppMenu>
+      <DropdownMenuItem disabled={blocked()} onSelect={() => props.onMerge('merge')}>
+        创建合并提交
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={blocked()} onSelect={() => props.onMerge('squash')}>
+        压缩并合并
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={blocked()} onSelect={() => props.onMerge('rebase')}>
+        变基并合并
+      </DropdownMenuItem>
+    </DropdownMenu>
   )
 }
 
@@ -1399,7 +1410,9 @@ function IconButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={props.label}
       onPress={props.disabled ? undefined : props.onPress}
       hoverStyle={props.disabled ? undefined : { backgroundColor: token('accent') }}
@@ -1413,7 +1426,7 @@ function IconButton(props: {
       }}
     >
       <Icon name={props.icon} color={props.disabled ? token('placeholder') : token('muted-foreground')} size={14} />
-    </Pressable>
+    </Button>
   )
 }
 
@@ -1484,6 +1497,13 @@ function checkTone(state: 'success' | 'failure' | 'pending' | 'neutral' | 'skipp
   if (state === 'failure') return token('destructive')
   if (state === 'pending') return token('warning')
   return token('muted-foreground')
+}
+
+function checkToneClass(state: 'success' | 'failure' | 'pending' | 'neutral' | 'skipped'): string {
+  if (state === 'success') return 'text-success'
+  if (state === 'failure') return 'text-destructive'
+  if (state === 'pending') return 'text-warning'
+  return 'text-muted-foreground'
 }
 
 function sortChecks(

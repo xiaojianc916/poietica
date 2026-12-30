@@ -1,5 +1,5 @@
 import { type JSX, Text, token, View } from 'nsh'
-import { Tree, type TreeEntry, type TreeItem, type TreeRef } from 'nsh/base'
+import { Tree, type TreeEntry, type TreeItem, type TreeRef } from 'nsh-ui'
 import { FileTypeMark } from './file-type-mark'
 import { Icon } from './icon'
 import { hairline } from './theme'

@@ -1,13 +1,4 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  FileTypeMark,
-  hairline,
-  Icon,
-  Pressable,
-  Toolbar,
-} from '@poietica/design-system'
+import { FileTypeMark, hairline, Icon } from '@poietica/design-system'
 import {
   Clipboard,
   effect,
@@ -20,6 +11,8 @@ import {
   token,
   View,
 } from 'nsh'
+import { Toolbar } from 'nsh/base'
+import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
 import { DockIconAction, dockRule, FilesDockPanel } from './files-dock'
 import type { FilesSession } from './files-session'
 import { FilesPreviewBody } from './files-viewer'
@@ -103,7 +96,9 @@ export function FilesPanel(props: FilesPanelProps) {
             justifyContent: 'center',
           }}
         >
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             testID="files-toggle-tree"
             accessibilityLabel={treeOpen() ? '收起文件导航' : '显示文件导航'}
             hoverStyle={{ backgroundColor: token('dock-hover') }}
@@ -118,7 +113,7 @@ export function FilesPanel(props: FilesPanelProps) {
             onPress={toggleTree}
           >
             <Icon name="Folders" size={16} color={token('foreground')} />
-          </Pressable>
+          </Button>
         </View>
         <View style={{ width: hairline(), height: 12, flexShrink: 0, backgroundColor: dockRule() }} />
         <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 12 }}>
@@ -362,7 +357,9 @@ function OpenActions(props: {
         overflow: 'hidden',
       }}
     >
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="files-viewer-open"
         accessibilityLabel="打开"
         disabled={props.onOpen === undefined}
@@ -379,16 +376,18 @@ function OpenActions(props: {
         onPress={() => props.onOpen?.(props.path())}
       >
         <Icon name="ExternalLink" size={16} color={token('foreground')} />
-        <Text style={{ fontSize: 14, lineHeight: 20, color: token('foreground') }}>打开</Text>
-      </Pressable>
-      <AppMenu
+        打开
+      </Button>
+      <DropdownMenu
         testID="files-viewer-menu"
         align="end"
         open={open()}
         onOpenChange={(event) => open.set(event.open)}
-        popupStyle={{ width: 208, minWidth: 208 }}
+        contentStyle={{ width: 208, minWidth: 208 }}
         trigger={
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             testID="files-viewer-menu-trigger"
             accessibilityLabel="更多打开操作"
             hoverStyle={{ backgroundColor: token('dock-hover') }}
@@ -400,41 +399,41 @@ function OpenActions(props: {
             }}
           >
             <Icon name="ChevronDown" size={14} color={token('placeholder')} />
-          </Pressable>
+          </Button>
         }
       >
-        <AppMenuItem
+        <DropdownMenuCheckboxItem
           testID="files-viewer-wrap"
           checked={props.wrap()}
-          onSelect={() => {
+          onChange={() => {
             props.onToggleWrap()
           }}
         >
           <Icon name="WrapText" size={16} color={token('muted-foreground')} />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>自动换行</Text>
-        </AppMenuItem>
+          自动换行
+        </DropdownMenuCheckboxItem>
         <If when={props.onReload !== undefined}>
-          <AppMenuItem
+          <DropdownMenuItem
             testID="files-viewer-reload"
             onSelect={() => {
               props.onReload?.()
             }}
           >
             <Icon name="RotateCw" size={16} color={token('muted-foreground')} />
-            <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>重新读取</Text>
-          </AppMenuItem>
+            重新读取
+          </DropdownMenuItem>
         </If>
-        <AppMenuSeparator />
-        <AppMenuItem
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
           testID="files-viewer-copy-path"
           onSelect={() => {
             void Clipboard.writeText(props.path())
           }}
         >
           <Icon name="Copy" size={16} color={token('muted-foreground')} />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>复制路径</Text>
-        </AppMenuItem>
-      </AppMenu>
+          复制路径
+        </DropdownMenuItem>
+      </DropdownMenu>
     </View>
   )
 }

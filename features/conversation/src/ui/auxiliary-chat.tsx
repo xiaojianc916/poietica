@@ -1,11 +1,4 @@
-import {
-  copyFeedback,
-  Icon,
-  Pressable,
-  selectableAreaMenu,
-  TextField,
-  textSelectionMenu,
-} from '@poietica/design-system'
+import { copyFeedback, Icon, selectableAreaMenu, TextField, textSelectionMenu } from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import {
   computed,
@@ -23,6 +16,7 @@ import {
   type ViewRef,
 } from 'nsh'
 import { TextView } from 'nsh/base'
+import { Button } from 'nsh-ui'
 import {
   EMPTY_SIDE_THREAD,
   latestSideTurn,
@@ -326,7 +320,9 @@ function AuxiliaryComposer(props: {
           backgroundColor: token('surface'),
         }}
       >
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="auxiliary-topics"
           accessibilityLabel="话题"
           accessibilityState={{ expanded: props.paletteOpen() }}
@@ -344,7 +340,7 @@ function AuxiliaryComposer(props: {
           }}
         >
           <Icon name="Plus" color={props.paletteOpen() ? token('foreground') : token('muted-foreground')} />
-        </Pressable>
+        </Button>
 
         <TextField
           variant="bare"
@@ -370,7 +366,6 @@ function AuxiliaryComposer(props: {
             caretColor: token('foreground'),
             selectionColor: token('selection-background'),
           }}
-          focusStyle={{ borderWidth: 0 }}
         />
 
         <ModelPicker
@@ -393,7 +388,9 @@ function AuxiliaryComposer(props: {
 
 function StopButton(props: { readonly onPress: () => void }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID="auxiliary-stop"
       accessibilityLabel="停止回答"
       onPress={props.onPress}
@@ -415,14 +412,16 @@ function StopButton(props: { readonly onPress: () => void }) {
       }}
     >
       <Icon name="Square" color={token('primary-foreground')} />
-    </Pressable>
+    </Button>
   )
 }
 
 function SendButton(props: { readonly active: () => boolean; readonly onPress: () => void }) {
   const active = (): boolean => props.active()
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID="auxiliary-send"
       accessibilityLabel="发送"
       accessibilityState={{ disabled: !active() }}
@@ -447,7 +446,7 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
       }}
     >
       <Icon name="ArrowUp" color={token('primary-foreground')} />
-    </Pressable>
+    </Button>
   )
 }
 
@@ -472,7 +471,9 @@ function SideIntro(props: {
           <View>
             <Each of={recent()} key={(topic) => topic.id}>
               {(item) => (
-                <Pressable
+                <Button
+                  variant="ghost"
+                  class="h-auto justify-start p-0 font-normal"
                   testID={`auxiliary-recent-${item().id}`}
                   accessibilityLabel={titleOfTopic(item())}
                   onPress={() => props.onOpen(item().id)}
@@ -511,7 +512,7 @@ function SideIntro(props: {
                       {sideTopicMeta(item()) ?? ''}
                     </Text>
                   )}
-                </Pressable>
+                </Button>
               )}
             </Each>
           </View>
@@ -530,7 +531,9 @@ function SideTopic(props: {
 }) {
   return (
     <View style={{ paddingVertical: token('cp-stack'), paddingHorizontal: token('cp-gutter'), gap: token('cp-stack') }}>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="auxiliary-back"
         accessibilityLabel="全部话题"
         onPress={props.onBack}
@@ -553,7 +556,7 @@ function SideTopic(props: {
         >
           全部话题
         </Text>
-      </Pressable>
+      </Button>
       <View style={{ gap: token('cp-stack') }}>
         <Each of={props.topic().turns} key={(turn, index) => `${props.topic().id}:${String(index)}:${turn.question}`}>
           {(turn, index) => (
@@ -729,7 +732,9 @@ function TurnActions(props: {
 
 function RetryButton(props: { readonly busy: () => boolean; readonly onPress: () => void }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID="auxiliary-retry"
       accessibilityLabel="重问一次"
       accessibilityState={{ disabled: props.busy() }}
@@ -759,7 +764,7 @@ function RetryButton(props: { readonly busy: () => boolean; readonly onPress: ()
       >
         重问一次
       </Text>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -770,7 +775,9 @@ function IconButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       accessibilityLabel={props.label}
       onPress={props.onPress}
@@ -785,14 +792,16 @@ function IconButton(props: {
       }}
     >
       <Icon name={props.icon} color={token('cp-ink-subtle')} />
-    </Pressable>
+    </Button>
   )
 }
 
 function CopyButton(props: { readonly text: () => string }) {
   const { copied, copy } = copyFeedback(2000)
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID="auxiliary-copy"
       accessibilityLabel={copied() ? '已复制' : '复制回答'}
       onPress={() => copy(props.text())}
@@ -807,7 +816,7 @@ function CopyButton(props: { readonly text: () => string }) {
       }}
     >
       <Icon name={copied() ? 'Check' : 'Copy'} color={copied() ? token('foreground') : token('cp-ink-subtle')} />
-    </Pressable>
+    </Button>
   )
 }
 
@@ -849,7 +858,9 @@ function Notice(props: {
       >
         {props.text()}
       </Text>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="auxiliary-notice-close"
         accessibilityLabel="关闭提示"
         onPress={props.onClose}
@@ -864,7 +875,7 @@ function Notice(props: {
         }}
       >
         <Icon name="X" color={token('cp-ink-subtle')} />
-      </Pressable>
+      </Button>
     </View>
   )
 }

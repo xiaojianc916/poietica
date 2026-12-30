@@ -1,16 +1,7 @@
-import {
-  AgentFace,
-  AppMenu,
-  AppMenuItem,
-  agentColor,
-  FileTypeMark,
-  hairline,
-  Icon,
-  Pressable,
-  TextField,
-} from '@poietica/design-system'
+import { AgentFace, agentColor, FileTypeMark, hairline, Icon, TextField } from '@poietica/design-system'
 import type { SessionGoalView } from '@poietica/feature-composer/ui'
 import { effect, type JSX, keymap, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'
@@ -953,7 +944,9 @@ function StopActivityButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{ disabled: props.disabled === true }}
@@ -979,7 +972,7 @@ function StopActivityButton(props: {
     >
       <Icon name="CircleStop" size={12} color={token('cp-timeline-body-ink')} />
       <Text style={{ fontSize: 14, lineHeight: 14, color: token('cp-timeline-body-ink') }}>停止</Text>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -1022,7 +1015,9 @@ function RunningAgentRow(props: {
   return (
     <View style={activityRowStyle()} hoverStyle={{ backgroundColor: token('cp-hover') }}>
       {openable() ? (
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel={`打开子智能体 ${agent().title}`}
           onPress={open}
           style={{
@@ -1143,14 +1138,16 @@ function EndedAgentRow(props: {
         </View>
       }
     >
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         accessibilityLabel={`打开子智能体 ${agent().title}`}
         onPress={open}
         hoverStyle={{ backgroundColor: token('cp-hover') }}
         style={activityRowStyle()}
       >
         {content()}
-      </Pressable>
+      </Button>
     </If>
   )
 }
@@ -1277,7 +1274,9 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             >
               最近一次文件修改
             </Text>
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID="git-card-open-review"
               accessibilityLabel="查看全部变更"
               hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -1296,7 +1295,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
             >
               <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-timeline-body-ink') }}>查看全部变更</Text>
               <Icon name="ChevronRight" size={16} color={token('cp-ink-subtle')} />
-            </Pressable>
+            </Button>
           </View>
           <GitFileList
             files={files}
@@ -1357,7 +1356,9 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
           </View>
         </View>
 
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="git-card-commit-push"
           accessibilityLabel="提交并推送"
           onPress={() => props.onCommitView()}
@@ -1374,7 +1375,7 @@ function GitChangesView(props: GitCardProps & { readonly onCommitView: () => voi
         >
           <Icon name="Upload" size={16} color={token('cp-ink-subtle')} />
           <Text style={{ fontSize: 14, lineHeight: 19.6, color: token('foreground') }}>提交并推送</Text>
-        </Pressable>
+        </Button>
       </View>
     </View>
   )
@@ -1406,7 +1407,9 @@ function GitFileRow(props: {
   const directory = (): string => (cut() === -1 ? '' : path().slice(0, cut()))
   const name = (): string => (cut() === -1 ? path() : path().slice(cut() + 1))
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       disabled={!props.openable}
       accessibilityLabel={props.openable ? `打开 ${path()} 的改动` : undefined}
       onPress={props.onOpen}
@@ -1454,7 +1457,7 @@ function GitFileRow(props: {
         <Text style={addedStyle(12)}>+{props.file().added}</Text>
         <Text style={removedStyle(12)}>−{props.file().removed}</Text>
       </View>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -1502,7 +1505,7 @@ function GitBranchRow(props: {
   }
   const interactive = props.onSwitch !== undefined
   return (
-    <AppMenu
+    <DropdownMenu
       testID="git-card-branch-menu"
       open={open()}
       onOpenChange={(event) => {
@@ -1512,10 +1515,11 @@ function GitBranchRow(props: {
       }}
       placement="bottom"
       align="start"
-      offset={4}
-      popupStyle={{ width: 240 }}
+      contentStyle={{ width: 240 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="git-card-branch"
           accessibilityLabel="切换分支"
           hoverStyle={interactive ? { backgroundColor: token('cp-hover') } : undefined}
@@ -1535,7 +1539,7 @@ function GitBranchRow(props: {
             {label()}
           </Text>
           {interactive ? <Icon name="ChevronDown" size={14} color={token('cp-ink-subtle')} /> : null}
-        </Pressable>
+        </Button>
       }
     >
       <GitBranchMenuBody
@@ -1556,7 +1560,7 @@ function GitBranchRow(props: {
           void props.onCreate?.(branch)
         }}
       />
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -1609,26 +1613,15 @@ function GitBranchMenuBody(props: {
         <View>
           <Each of={props.matches()} key={(name) => name}>
             {(name) => (
-              <AppMenuItem
+              <DropdownMenuItem
                 testID={`git-branch-option-${name()}`}
                 disabled={props.busy()}
                 onSelect={() => props.onSwitch(name())}
               >
                 <Icon name="GitBranch" color={token('muted-foreground')} />
-                <Text
-                  style={{
-                    flexShrink: 1,
-                    fontSize: 13,
-                    lineHeight: 19.5,
-                    numberOfLines: 1,
-                    color: token('foreground'),
-                  }}
-                >
-                  {name()}
-                </Text>
-                <View style={{ flex: 1 }} />
+                {name()}
                 {name() === props.current() ? <Icon name="Check" color={token('foreground')} /> : null}
-              </AppMenuItem>
+              </DropdownMenuItem>
             )}
           </Each>
           {props.matches().length === 0 && !props.creatable() ? (
@@ -1648,16 +1641,14 @@ function GitBranchMenuBody(props: {
         </View>
       </Scroll>
       <View style={{ height: hairline(), marginTop: 4, marginBottom: 6, backgroundColor: token('menu-border') }} />
-      <AppMenuItem
+      <DropdownMenuItem
         testID="git-branch-create"
         disabled={!props.creatable() || props.busy()}
         onSelect={() => props.onCreate(props.draft())}
       >
         <Icon name="Plus" color={token('muted-foreground')} />
-        <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>
-          {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
-        </Text>
-      </AppMenuItem>
+        {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
+      </DropdownMenuItem>
     </>
   )
 }
@@ -1744,7 +1735,9 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
             caretColor: token('foreground'),
           }}
         />
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="git-commit-suggest"
           accessibilityLabel="自动生成提交信息"
           onPress={() => draft.set(`更新 ${files().length} 个文件`)}
@@ -1762,10 +1755,12 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
           }}
         >
           <Icon name="Sparkles" size={16} color={token('cp-ink-subtle')} />
-        </Pressable>
+        </Button>
       </View>
 
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="git-commit-stage-all"
         accessibilityLabel="包含未暂存的更改"
         accessibilityState={{ checked: stageAll() }}
@@ -1810,7 +1805,7 @@ function GitCommitView(props: GitCardProps & { readonly onDone: () => void }) {
         >
           {files().length} 个文件
         </Text>
-      </Pressable>
+      </Button>
 
       <View style={{ height: hairline(), marginTop: 4, marginBottom: 8, backgroundColor: token('menu-border') }} />
 
@@ -1849,7 +1844,9 @@ function CommitActionRow(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled }}
@@ -1876,6 +1873,6 @@ function CommitActionRow(props: {
       {props.kbd === undefined ? null : (
         <Text style={{ fontSize: 11, lineHeight: 14, color: token('cp-ink-subtle') }}>{props.kbd}</Text>
       )}
-    </Pressable>
+    </Button>
   )
 }

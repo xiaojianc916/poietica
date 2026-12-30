@@ -1,5 +1,6 @@
-import { AppDialog, Button, Icon, Pressable, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-ui'
 
 export interface WorkspaceDialogProps {
   readonly open: boolean
@@ -33,90 +34,90 @@ export function WorkspaceDialog(props: WorkspaceDialogProps) {
   }
 
   return (
-    <AppDialog
-      open={props.open}
-      headerTitle="创建工作区"
-      style={{ maxWidth: 520, padding: 20, gap: 18 }}
-      onOpenChange={(event) => event.open === false && props.onClose()}
-    >
-      <View style={{ gap: 16 }}>
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>
-            工作区名称
-          </Text>
-          <TextField
-            testID="workspace-name"
-            value={name()}
-            placeholder="新工作区"
-            autoFocus
-            style={{ minHeight: 36, fontSize: 14, lineHeight: 20 }}
-            onChange={({ value }) => name.set(value)}
-            onSubmit={submit}
-          />
-        </View>
+    <Dialog open={props.open} onOpenChange={(event) => event.open === false && props.onClose()}>
+      <DialogContent closeButton style={{ maxWidth: 520, padding: 20, gap: 18 }}>
+        <DialogHeader>
+          <DialogTitle>创建工作区</DialogTitle>
+        </DialogHeader>
+        <View style={{ gap: 16 }}>
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>
+              工作区名称
+            </Text>
+            <TextField
+              testID="workspace-name"
+              value={name()}
+              placeholder="新工作区"
+              autoFocus
+              style={{ minHeight: 36, fontSize: 14, lineHeight: 20 }}
+              onChange={({ value }) => name.set(value)}
+              onSubmit={submit}
+            />
+          </View>
 
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>源文件夹</Text>
-          <If when={ready()}>
-            <FolderRow path={path} onClear={() => path.set('')} onBrowse={() => void browse()} />
-          </If>
-          <If when={!ready()}>
-            <Pressable
-              testID="workspace-path"
-              accessibilityLabel="选择文件夹"
-              disabled={busy()}
-              onPress={() => void browse()}
-              hoverStyle={{
-                borderColor: token('input-border-hover'),
-                backgroundColor: token('cp-hover'),
-              }}
-              style={{
-                minHeight: 148,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                paddingHorizontal: 16,
-                paddingVertical: 20,
-                borderWidth: 1,
-                borderStyle: 'dashed',
-                borderColor: token('input-border'),
-                borderRadius: token('radius-md'),
-                borderCurve: 'continuous',
-              }}
-            >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: token('radius-full'),
-                  borderCurve: 'circular',
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: token('foreground') }}>
+              源文件夹
+            </Text>
+            <If when={ready()}>
+              <FolderRow path={path} onClear={() => path.set('')} onBrowse={() => void browse()} />
+            </If>
+            <If when={!ready()}>
+              <Button
+                variant="ghost"
+                class="h-auto justify-start p-0 font-normal"
+                testID="workspace-path"
+                accessibilityLabel="选择文件夹"
+                disabled={busy()}
+                onPress={() => void browse()}
+                hoverStyle={{
+                  borderColor: token('input-border-hover'),
                   backgroundColor: token('cp-hover'),
                 }}
+                style={{
+                  minHeight: 148,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingHorizontal: 16,
+                  paddingVertical: 20,
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: token('input-border'),
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
+                }}
               >
-                <Icon name="FolderPlus" color={token('muted-foreground')} size={16} />
-              </View>
-              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: token('radius-full'),
+                    borderCurve: 'circular',
+                    backgroundColor: token('cp-hover'),
+                  }}
+                >
+                  <Icon name="FolderPlus" color={token('muted-foreground')} size={16} />
+                </View>
                 {busy() ? '正在选择…' : '选择文件夹'}
-              </Text>
-              <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
                 Poietica 可读取和编辑这些文件夹
-              </Text>
-            </Pressable>
-          </If>
+              </Button>
+            </If>
+          </View>
         </View>
-      </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-        <Button variant="ghost" size="sm" onPress={() => props.onClose()}>
-          <Text>取消</Text>
-        </Button>
-        <Button variant="default" size="sm" disabled={!ready()} onPress={submit}>
-          <Text>创建工作区</Text>
-        </Button>
-      </View>
-    </AppDialog>
+        <DialogFooter>
+          <Button variant="ghost" size="sm" onPress={() => props.onClose()}>
+            取消
+          </Button>
+          <Button variant="default" size="sm" disabled={!ready()} onPress={submit}>
+            创建工作区
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -167,10 +168,10 @@ function FolderRow(props: {
         </Text>
       </View>
       <Button variant="ghost" size="sm" onPress={props.onBrowse}>
-        <Text>更换</Text>
+        更换
       </Button>
       <Button variant="ghost" size="sm" onPress={props.onClear}>
-        <Text>移除</Text>
+        移除
       </Button>
     </View>
   )

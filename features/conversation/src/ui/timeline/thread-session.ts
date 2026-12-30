@@ -380,11 +380,7 @@ export class ThreadSession {
     }
   }
 
-  #canRevealMore(
-    mark: Pick<TurnMarkView, 'turnId'>,
-    epoch: number,
-    subscribeSeq: number,
-  ): boolean {
+  #canRevealMore(mark: Pick<TurnMarkView, 'turnId'>, epoch: number, subscribeSeq: number): boolean {
     return (
       this.#sameSubscription(epoch, subscribeSeq) &&
       !this.#transcript().turns.has(mark.turnId) &&

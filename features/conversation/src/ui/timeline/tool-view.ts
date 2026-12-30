@@ -301,8 +301,10 @@ function diffFileFromRaw(path: string, raw: string): ToolDiffFile | undefined {
   return { path, patch, ...rawDiffStatOf(raw, headed) }
 }
 
+const PATCH_HEADERS = ['diff --git ', 'Index: ', '--- ']
+
 function hasPatchHeader(diff: string): boolean {
-  return diff.startsWith('diff --git ') || diff.startsWith('Index: ') || diff.startsWith('--- ')
+  return PATCH_HEADERS.some((header) => diff.startsWith(header))
 }
 
 function rawDiffStatOf(diff: string, headed: boolean): { readonly added: number; readonly removed: number } {
@@ -343,9 +345,7 @@ function isKnownTool(name: string): boolean {
   return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name)
 }
 
-export function facetsDiffStatOf(
-  facets: ToolFacets,
-): { readonly added: number; readonly removed: number } | null {
+export function facetsDiffStatOf(facets: ToolFacets): { readonly added: number; readonly removed: number } | null {
   if (facets.diffs.length > 0) {
     let added = 0
     let removed = 0

@@ -1,5 +1,6 @@
-import { AgentFace, agentColor, Pressable } from '@poietica/design-system'
+import { AgentFace, agentColor } from '@poietica/design-system'
 import { Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import type { DelegateRow } from './delegate'
 import { delegateRowsOf } from './delegate'
 import type { SubagentView, ToolRow } from './model'
@@ -31,7 +32,9 @@ function DelegateLine(props: {
 }) {
   const openable = () => props.onOpenSubagent !== undefined && props.line().agentId !== ''
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`delegate-${props.line().agentId}`}
       disabled={!openable()}
       accessibilityLabel={`${props.line().type}：${props.line().description}`}
@@ -78,6 +81,6 @@ function DelegateLine(props: {
       >
         {props.line().description}
       </Text>
-    </Pressable>
+    </Button>
   )
 }

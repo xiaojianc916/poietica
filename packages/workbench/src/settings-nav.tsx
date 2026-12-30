@@ -1,5 +1,6 @@
-import { Button, Icon, type IconName, ScrollArea } from '@poietica/design-system'
+import { Icon, type IconName } from '@poietica/design-system'
 import { Text, token, View } from 'nsh'
+import { Button, ScrollArea } from 'nsh-ui'
 
 export interface SettingsNavPage {
   readonly id: string
@@ -54,7 +55,7 @@ export function SettingsNavigation(props: SettingsNavigationProps) {
         <Text style={{ fontSize: 12, lineHeight: 14.4, color: token('muted-foreground') }}>返回</Text>
       </Button>
 
-      <ScrollArea style={{ flex: 1, minHeight: 0, marginTop: 8 }} showBar={false}>
+      <ScrollArea style={{ flex: 1, minHeight: 0, marginTop: 8 }}>
         <View style={{ paddingHorizontal: 8 }}>
           <Each of={sections()} key={(section) => section.id}>
             {(section) => (

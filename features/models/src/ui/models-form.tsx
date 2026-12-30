@@ -1,6 +1,7 @@
-import { Button, hairline, Icon, Pressable, SettingsSelect, TextField } from '@poietica/design-system'
+import { hairline, Icon, SettingsSelect, TextField } from '@poietica/design-system'
 import type { JSX } from 'nsh'
 import { reduceMotion, signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import { SecretInput } from './models-auth'
 import type { ModelsSession } from './models-session'
 import {
@@ -251,9 +252,9 @@ function ModelListEditor(props: {
         </Each>
       </View>
       <View style={{ display: 'flex' }}>
-        <Button size="xs" variant="soft" style={{ gap: 6 }} disabled={props.disabled()} onPress={props.onAdd}>
+        <Button size="xs" variant="secondary" style={{ gap: 6 }} disabled={props.disabled()} onPress={props.onAdd}>
           <Icon name="Plus" color={token('foreground')} size={14} />
-          <Text>添加模型</Text>
+          添加模型
         </Button>
       </View>
       <Text
@@ -279,8 +280,8 @@ function ModelListEditor(props: {
         }}
       >
         {props.onRemoveProvider === undefined ? null : (
-          <Button size="xs" variant="dangerSoft" disabled={props.disabled()} onPress={props.onRemoveProvider}>
-            <Text>删除供应商</Text>
+          <Button size="xs" variant="destructive" disabled={props.disabled()} onPress={props.onRemoveProvider}>
+            删除供应商
           </Button>
         )}
         <View style={{ flex: 1 }} />
@@ -297,17 +298,17 @@ function ModelListEditor(props: {
         ) : null}
         {props.onCancel === undefined ? null : (
           <Button size="xs" variant="ghost" disabled={props.disabled()} onPress={props.onCancel}>
-            <Text>取消</Text>
+            取消
           </Button>
         )}
         <Button
           testID="provider-form-submit"
           size="xs"
-          variant="soft"
+          variant="secondary"
           disabled={props.disabled()}
           onPress={props.onSubmit}
         >
-          <Text>{props.disabled() ? '正在保存…' : props.onRemoveProvider === undefined ? '添加供应商' : '保存'}</Text>
+          {props.disabled() ? '正在保存…' : props.onRemoveProvider === undefined ? '添加供应商' : '保存'}
         </Button>
       </View>
     </View>
@@ -322,7 +323,9 @@ export function RemoveButton(props: {
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled()
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled() }}
       onPress={() => {
@@ -344,6 +347,6 @@ export function RemoveButton(props: {
       }}
     >
       <Icon name="Trash" color={active() ? token('foreground') : token('muted-foreground')} size={16} />
-    </Pressable>
+    </Button>
   )
 }

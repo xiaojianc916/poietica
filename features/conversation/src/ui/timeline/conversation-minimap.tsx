@@ -1,4 +1,3 @@
-import { Pressable } from '@poietica/design-system'
 import {
   Animated,
   type AnimatedValue,
@@ -15,6 +14,7 @@ import {
   token,
   View,
 } from 'nsh'
+import { Button } from 'nsh-ui'
 import { RAIL_PITCH_PX, RAIL_VISIBLE_TURNS, railCentre, railWeight } from './minimap-geometry'
 import type { TurnMarkView } from './outline'
 
@@ -269,7 +269,9 @@ function MinimapTick(props: {
     return palette.rest
   }
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
       testID={`minimap-tick-${props.mark().turnId}`}
       accessibilityLabel={labelOf(props.mark(), props.index(), props.count())}
       accessibilityState={{ current: props.active() ? 'location' : undefined, busy: props.busy() }}
@@ -314,7 +316,7 @@ function MinimapTick(props: {
           transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
-    </Pressable>
+    </Button>
   )
 }
 

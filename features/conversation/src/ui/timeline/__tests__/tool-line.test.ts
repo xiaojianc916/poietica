@@ -30,9 +30,7 @@ describe('读取工具的文件名提取', () => {
 
   test('URL 读取保持原样文本', () => {
     expect(readFilePathOf({ path: 'https://example.com/a.ts:45-77' })).toBeUndefined()
-    expect(toolLine('read', { path: 'https://example.com/a.ts:45-77' })).toBe(
-      '读取 https://example.com/a.ts:45-77',
-    )
+    expect(toolLine('read', { path: 'https://example.com/a.ts:45-77' })).toBe('读取 https://example.com/a.ts:45-77')
   })
 
   test('其他工具的行文本不变', () => {

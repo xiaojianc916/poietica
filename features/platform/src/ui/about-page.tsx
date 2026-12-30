@@ -1,5 +1,4 @@
 import {
-  Button,
   copyFeedback,
   hairline,
   SettingsContent,
@@ -9,6 +8,7 @@ import {
   ToggleRow,
 } from '@poietica/design-system'
 import { appInfo, effect, signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 
 export interface AboutCore {
   request<T>(method: string, params?: unknown): Promise<T>
@@ -164,19 +164,19 @@ export function AboutPage(props: AboutPageProps) {
 
         <SettingsGroup title="诊断">
           <SettingsRow label="复制诊断信息" description="把版本与引擎目录复制到剪贴板，便于排查">
-            <Button variant="soft" size="xs" onPress={copyDiagnostics}>
-              <Text>{copied() ? '已复制' : '复制'}</Text>
+            <Button variant="secondary" size="xs" onPress={copyDiagnostics}>
+              {copied() ? '已复制' : '复制'}
             </Button>
           </SettingsRow>
           <SettingsRow label="打开数据文件夹" description="打开应用的数据根目录" divided>
             <Button
-              variant="soft"
+              variant="secondary"
               size="xs"
               onPress={() => {
                 void props.core.request('storage.openDataFolder', {}).catch(() => undefined)
               }}
             >
-              <Text>打开</Text>
+              打开
             </Button>
           </SettingsRow>
         </SettingsGroup>

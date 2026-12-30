@@ -1,5 +1,6 @@
-import { Button, FileTypeMark, hairline, Icon, Pressable } from '@poietica/design-system'
+import { FileTypeMark, hairline, Icon } from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import {
   addedLabel,
   baseNameOf,
@@ -186,7 +187,9 @@ function TurnChangesFileRow(props: {
   const openable = (): boolean => props.onOpenDiff !== undefined
   const dir = (): string => directoryOf(file().path)
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`turn-changes-file-${props.turn}-${file().path}`}
       disabled={!openable()}
       accessibilityLabel={openable() ? `在右坞打开 ${file().path} 的改动` : undefined}
@@ -261,6 +264,6 @@ function TurnChangesFileRow(props: {
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </Button>
   )
 }

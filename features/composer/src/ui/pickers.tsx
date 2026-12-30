@@ -1,5 +1,6 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/design-system'
 import { Scroll, signal, Text, token, View } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
 
 export interface WorkspaceOption {
   readonly id: string
@@ -26,7 +27,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
   }
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="composer-workspace-menu"
       open={open()}
       onOpenChange={(event) => {
@@ -35,10 +36,11 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
       }}
       placement="bottom"
       align="start"
-      offset={4}
-      popupStyle={{ minWidth: 216 }}
+      contentStyle={{ minWidth: 216 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="切换工作区"
           hoverStyle={{ backgroundColor: token('cp-hover') }}
           style={{
@@ -64,7 +66,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
           >
             {active()?.name ?? '选择工作区'}
           </Text>
-        </Pressable>
+        </Button>
       }
     >
       <WorkspaceBody
@@ -83,7 +85,7 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
           props.onBrowse()
         }}
       />
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -133,12 +135,7 @@ function WorkspaceBody(props: {
 
       <Each of={props.matches()} key={(choice) => choice.id}>
         {(choice) => (
-          <AppMenuItem
-            testID={`workspace-option-${choice().id}`}
-            role="menuitemradio"
-            checked={choice().id === props.currentId}
-            onSelect={() => props.onChoose(choice().id)}
-          >
+          <DropdownMenuItem testID={`workspace-option-${choice().id}`} onSelect={() => props.onChoose(choice().id)}>
             <Icon name="Folder" color={token('muted-foreground')} />
             <Text
               style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}
@@ -147,7 +144,7 @@ function WorkspaceBody(props: {
             </Text>
             <View style={{ flex: 1 }} />
             {choice().id === props.currentId ? <Icon name="Check" color={token('foreground')} /> : null}
-          </AppMenuItem>
+          </DropdownMenuItem>
         )}
       </Each>
 
@@ -166,11 +163,11 @@ function WorkspaceBody(props: {
         </Text>
       ) : null}
 
-      <AppMenuSeparator />
-      <AppMenuItem testID="workspace-option-add" onSelect={() => props.onBrowse()}>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem testID="workspace-option-add" onSelect={() => props.onBrowse()}>
         <Icon name="Plus" color={token('muted-foreground')} />
         <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>新建工作区</Text>
-      </AppMenuItem>
+      </DropdownMenuItem>
     </>
   )
 }
@@ -199,7 +196,7 @@ export function BranchPicker(props: BranchPickerProps) {
     props.branch ?? (props.detachedAt === null || props.detachedAt === undefined ? '' : `分离于 ${props.detachedAt}`)
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="composer-branch-menu"
       open={open()}
       onOpenChange={(event) => {
@@ -209,10 +206,11 @@ export function BranchPicker(props: BranchPickerProps) {
       }}
       placement="bottom"
       align="start"
-      offset={4}
-      popupStyle={{ minWidth: 216 }}
+      contentStyle={{ minWidth: 216 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="composer-branch"
           accessibilityLabel="切换分支"
           hoverStyle={{ backgroundColor: token('cp-hover') }}
@@ -230,7 +228,7 @@ export function BranchPicker(props: BranchPickerProps) {
           <Text style={{ maxWidth: 168, fontSize: 13, lineHeight: 19.5, numberOfLines: 1, color: token('foreground') }}>
             {label()}
           </Text>
-        </Pressable>
+        </Button>
       }
     >
       <BranchBody
@@ -251,7 +249,7 @@ export function BranchPicker(props: BranchPickerProps) {
           props.onCreate(name)
         }}
       />
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -304,10 +302,8 @@ function BranchBody(props: {
       <Scroll style={{ maxHeight: 168 }}>
         <Each of={props.matches()} key={(name) => name}>
           {(name) => (
-            <AppMenuItem
+            <DropdownMenuItem
               testID={`branch-option-${name()}`}
-              role="menuitemradio"
-              checked={name() === props.branch}
               disabled={props.busy}
               onSelect={() => props.onSwitch(name())}
             >
@@ -319,7 +315,7 @@ function BranchBody(props: {
               </Text>
               <View style={{ flex: 1 }} />
               {name() === props.branch ? <Icon name="Check" color={token('foreground')} /> : null}
-            </AppMenuItem>
+            </DropdownMenuItem>
           )}
         </Each>
 
@@ -339,8 +335,8 @@ function BranchBody(props: {
         ) : null}
       </Scroll>
 
-      <AppMenuSeparator />
-      <AppMenuItem
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
         testID="branch-option-create"
         disabled={!props.creatable() || props.busy}
         onSelect={() => props.onCreate(props.draft())}
@@ -349,7 +345,7 @@ function BranchBody(props: {
         <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color: token('foreground') }}>
           {props.creatable() ? `创建并检出「${props.draft()}」` : '创建并检出新分支…'}
         </Text>
-      </AppMenuItem>
+      </DropdownMenuItem>
     </>
   )
 }

@@ -1,12 +1,4 @@
-import {
-  Button,
-  ConfirmDialog,
-  Icon,
-  SettingsContent,
-  SettingsGroup,
-  SettingsPage,
-  SettingsRow,
-} from '@poietica/design-system'
+import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/design-system'
 import {
   Animated,
   Canvas,
@@ -21,6 +13,17 @@ import {
   token,
   View,
 } from 'nsh'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from 'nsh-ui'
 import type { StorageEntryId, StorageUsage } from '../contract'
 
 export interface StorageCore {
@@ -195,23 +198,14 @@ export function StoragePage(props: { readonly session: StorageSession }) {
                 </Text>
               </View>
               <Button
-                variant="soft"
+                variant="secondary"
                 size="xs"
                 class="gap-1.5"
                 testID="storage-remeasure"
-                disabled={session.busy()}
+                loading={session.busy()}
                 onPress={() => void session.load(true)}
               >
-                <View
-                  style={{
-                    animationName: session.busy() && !reduceMotion() ? 'spin' : 'none',
-                    animationDuration: '1s',
-                    animationIterationCount: 'infinite',
-                  }}
-                >
-                  <Icon name="RotateCw" color={token('foreground')} />
-                </View>
-                <Text>{session.busy() ? '测量中…' : '重新测量'}</Text>
+                {session.busy() ? '测量中…' : '重新测量'}
               </Button>
             </View>
 
@@ -236,8 +230,8 @@ export function StoragePage(props: { readonly session: StorageSession }) {
             label="浏览器缓存"
             description="网页与脚本的磁盘缓存，有上限、满了自动淘汰旧的。清完只是下次加载慢一点，登录态不动。"
           >
-            <Button variant="soft" size="xs" disabled={session.busy()} onPress={() => void session.clear('cache')}>
-              <Text>{session.busy() ? '清理中…' : '清除缓存'}</Text>
+            <Button variant="secondary" size="xs" disabled={session.busy()} onPress={() => void session.clear('cache')}>
+              {session.busy() ? '清理中…' : '清除缓存'}
             </Button>
           </SettingsRow>
           <SettingsRow
@@ -246,12 +240,12 @@ export function StoragePage(props: { readonly session: StorageSession }) {
             divided
           >
             <Button
-              variant="dangerSoft"
+              variant="destructive"
               size="xs"
               disabled={session.busy()}
               onPress={() => pendingBrowserClear.set(true)}
             >
-              <Text>删除数据</Text>
+              删除数据
             </Button>
           </SettingsRow>
           <SettingsRow
@@ -259,8 +253,8 @@ export function StoragePage(props: { readonly session: StorageSession }) {
             description="排障用；每天一个文件，只保留最近 7 天。清理会删掉今天以前的日志。"
             divided
           >
-            <Button variant="soft" size="xs" disabled={session.busy()} onPress={() => void session.clear('logs')}>
-              <Text>清理日志</Text>
+            <Button variant="secondary" size="xs" disabled={session.busy()} onPress={() => void session.clear('logs')}>
+              清理日志
             </Button>
           </SettingsRow>
           {session.failure()?.where === 'clear' ? (
@@ -270,8 +264,13 @@ export function StoragePage(props: { readonly session: StorageSession }) {
 
         <SettingsGroup title="位置">
           <SettingsRow label="数据文件夹" description="打开应用的数据根目录">
-            <Button variant="soft" size="xs" disabled={session.busy()} onPress={() => void session.openDataFolder()}>
-              <Text>打开</Text>
+            <Button
+              variant="secondary"
+              size="xs"
+              disabled={session.busy()}
+              onPress={() => void session.openDataFolder()}
+            >
+              打开
             </Button>
           </SettingsRow>
           {session.failure()?.where === 'open' ? (
@@ -280,19 +279,36 @@ export function StoragePage(props: { readonly session: StorageSession }) {
         </SettingsGroup>
       </SettingsPage>
 
-      <ConfirmDialog
-        testID="storage-clear-browser"
+      <AlertDialog
         open={pendingBrowserClear()}
-        title="清除内置浏览器数据？"
-        description="内置浏览器里所有站点的登录态与本地存储都会消失，且无法撤销。"
-        confirmLabel="清除"
-        destructive
-        onClose={() => pendingBrowserClear.set(false)}
-        onConfirm={() => {
-          pendingBrowserClear.set(false)
-          void session.clear('browser')
+        onOpenChange={(event) => {
+          if (!event.open) pendingBrowserClear.set(false)
         }}
-      />
+      >
+        <AlertDialogContent testID="storage-clear-browser" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>清除内置浏览器数据？</AlertDialogTitle>
+            <AlertDialogDescription>
+              内置浏览器里所有站点的登录态与本地存储都会消失，且无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => pendingBrowserClear.set(false)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                pendingBrowserClear.set(false)
+                void session.clear('browser')
+              }}
+            >
+              清除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SettingsContent>
   )
 }

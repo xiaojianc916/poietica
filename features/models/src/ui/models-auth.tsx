@@ -1,14 +1,6 @@
-import {
-  AppDialog,
-  Button,
-  copyFeedback,
-  hairline,
-  Icon,
-  Pressable,
-  Segmented,
-  TextField,
-} from '@poietica/design-system'
+import { copyFeedback, hairline, Icon, Segmented, TextField } from '@poietica/design-system'
 import { computed, linkedSignal, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-ui'
 import type { ModelsSession } from './models-session'
 import type { LoginEventView, LoginProviderView } from './models-view'
 
@@ -220,9 +212,9 @@ export function ProviderAuth(props: ProviderAuthProps) {
           <Segmented
             testID={`models-auth-mode-${props.providerId}`}
             accessibilityLabel="认证方式"
-            tone="raised"
             value={method()}
             options={METHODS}
+            itemTestID={(value) => `models-auth-mode-${props.providerId}-${value}`}
             onChange={({ value }) => picked.set(value)}
           />
         )}
@@ -304,7 +296,7 @@ function AccountSection(props: {
               </Text>
             </View>
             <Button disabled={props.disabled()} size="xs" onPress={props.onSignIn}>
-              <Text>登录</Text>
+              登录
             </Button>
           </View>
         )}
@@ -337,10 +329,10 @@ function AccountSection(props: {
             </View>
             <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Button disabled={props.disabled() || busy()} size="xs" variant="ghost" onPress={() => void logout()}>
-                <Text>退出登录</Text>
+                退出登录
               </Button>
-              <Button disabled={props.disabled() || busy()} size="xs" variant="soft" onPress={props.onSignIn}>
-                <Text>切换账号</Text>
+              <Button disabled={props.disabled() || busy()} size="xs" variant="secondary" onPress={props.onSignIn}>
+                切换账号
               </Button>
             </View>
           </View>
@@ -408,11 +400,11 @@ function ApiKeySection(props: {
           />
         </View>
         <Button disabled={locked() || value().trim() === ''} size="xs" onPress={() => void save()}>
-          <Text>{props.submitLabel}</Text>
+          {props.submitLabel}
         </Button>
         {props.keySaved() ? (
           <Button disabled={locked()} size="xs" variant="ghost" onPress={() => void remove()}>
-            <Text>移除</Text>
+            移除
           </Button>
         ) : null}
       </View>
@@ -468,7 +460,9 @@ export function SecretInput(props: {
         onSubmit={() => props.onSubmit?.()}
         style={{ paddingRight: 36 }}
       />
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         accessibilityLabel={revealed() ? '隐藏 API Key' : '显示 API Key'}
         accessibilityState={{ disabled: props.disabled === true }}
         onPress={props.disabled === true ? undefined : toggle}
@@ -487,7 +481,7 @@ export function SecretInput(props: {
         }}
       >
         <Icon name={revealed() ? 'EyeOff' : 'Eye'} color={token('muted-foreground')} size={16} />
-      </Pressable>
+      </Button>
     </View>
   )
 }
@@ -496,19 +490,23 @@ export function ModelsLoginDialog(props: { readonly login: ModelsLoginController
   const flow = () => props.login.flow()
   const headerTitle = () => (flow() === null ? '登录' : `登录 ${flow()?.entry.name ?? ''}`)
   return (
-    <AppDialog
+    <Dialog
       open={flow() !== null}
-      title={headerTitle()}
-      headerTitle={headerTitle}
       closeOnBackdropPress={false}
-      style={{ maxWidth: 416 }}
-      onOpenChange={(event) => {
-        if (!event.open) props.login.close()
+      onOpenChange={({ open }) => {
+        if (!open) props.login.close()
       }}
-      footer={<LoginFooter login={props.login} />}
     >
-      <If when={flow() !== null}>{() => <LoginBody controller={props.login} />}</If>
-    </AppDialog>
+      <DialogContent closeButton style={{ maxWidth: 416 }}>
+        <DialogHeader>
+          <DialogTitle>{headerTitle()}</DialogTitle>
+        </DialogHeader>
+        <If when={flow() !== null}>{() => <LoginBody controller={props.login} />}</If>
+        <DialogFooter>
+          <LoginFooter login={props.login} />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -519,14 +517,14 @@ function LoginFooter(props: { readonly login: ModelsLoginController }) {
       <If when={outcome() === null}>
         {() => (
           <Button size="sm" variant="ghost" onPress={() => props.login.close()}>
-            <Text>取消</Text>
+            取消
           </Button>
         )}
       </If>
       <If when={outcome() !== null && outcome()?.ok === true}>
         {() => (
           <Button size="sm" onPress={() => props.login.close()}>
-            <Text>完成</Text>
+            完成
           </Button>
         )}
       </If>
@@ -534,10 +532,10 @@ function LoginFooter(props: { readonly login: ModelsLoginController }) {
         {() => (
           <>
             <Button size="sm" variant="ghost" onPress={() => props.login.close()}>
-              <Text>关闭</Text>
+              关闭
             </Button>
             <Button size="sm" onPress={() => props.login.retry()}>
-              <Text>重试</Text>
+              重试
             </Button>
           </>
         )}
@@ -651,7 +649,7 @@ function DeviceCodeBody(props: { readonly flow: () => LoginFlow | null; readonly
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Button
           size="xs"
-          variant="soft"
+          variant="secondary"
           style={{ gap: 5 }}
           onPress={() => {
             const url = auth()?.url
@@ -659,7 +657,7 @@ function DeviceCodeBody(props: { readonly flow: () => LoginFlow | null; readonly
           }}
         >
           <Icon name="ExternalLink" color={token('foreground')} size={14} />
-          <Text>打开网页</Text>
+          打开网页
         </Button>
       </View>
     </View>
@@ -714,7 +712,7 @@ function AuthLinks(props: { readonly url: () => string }) {
     <View style={{ flexDirection: 'row', gap: 6 }}>
       <Button
         size="xs"
-        variant="soft"
+        variant="secondary"
         style={{ gap: 5 }}
         onPress={() => {
           const url = props.url()
@@ -722,11 +720,11 @@ function AuthLinks(props: { readonly url: () => string }) {
         }}
       >
         <Icon name="ExternalLink" color={token('foreground')} size={14} />
-        <Text>重新打开</Text>
+        重新打开
       </Button>
       <Button size="xs" variant="ghost" style={{ gap: 5 }} onPress={() => copy(props.url())}>
         <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={14} />
-        <Text>{copied() ? '已复制' : '复制链接'}</Text>
+        {copied() ? '已复制' : '复制链接'}
       </Button>
     </View>
   )
@@ -770,7 +768,7 @@ function DeviceCode(props: { readonly code: () => string }) {
         onPress={() => copy(props.code())}
       >
         <Icon name={copied() ? 'Check' : 'Copy'} color={token('foreground')} size={14} />
-        <Text>{copied() ? '已复制' : '复制'}</Text>
+        {copied() ? '已复制' : '复制'}
       </Button>
     </View>
   )
@@ -803,7 +801,7 @@ function PromptForm(props: { readonly prompt: () => PromptEvent; readonly onSubm
           />
         </View>
         <Button disabled={blocked()} size="sm" onPress={submit}>
-          <Text>继续</Text>
+          继续
         </Button>
       </View>
     </View>
@@ -853,7 +851,7 @@ function ManualCodeForm(props: { readonly prompt: () => PromptEvent; readonly on
             if (value().trim() !== '') props.onSubmit(value().trim())
           }}
         >
-          <Text>继续</Text>
+          继续
         </Button>
       </View>
     </View>

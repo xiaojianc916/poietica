@@ -1,6 +1,6 @@
-import { Pressable } from '@poietica/design-system'
 import { Canvas, linkedSignal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
+import { Button } from 'nsh-ui'
 import {
   type ContextBreakdownView,
   formatTokens,
@@ -59,7 +59,9 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
         backgroundColor: token('popup-surface-solid'),
       }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="context-gauge-trigger"
           accessibilityLabel={`上下文已用 ${layout().label}`}
           accessibilityState={{ expanded: open() }}
@@ -75,7 +77,7 @@ function GaugeTrigger(props: { readonly usage: () => SessionUsageView; readonly 
           }}
         >
           <Ring fraction={layout().fraction} tint={ringColor(level())} />
-        </Pressable>
+        </Button>
       }
     >
       <GaugePanel usage={props.usage()} />

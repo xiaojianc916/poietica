@@ -1,15 +1,15 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  type CalendarEntry,
-  DatePicker,
-  hairline,
-  Icon,
-  Pressable,
-  TextField,
-  TimeField,
-} from '@poietica/design-system'
+import { hairline, Icon, TextField } from '@poietica/design-system'
 import { type JSX, signal, Text, token, View } from 'nsh'
+import { type CalendarEntry, DatePicker } from 'nsh/base'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  TimeField,
+} from 'nsh-ui'
 import {
   DEFAULT_SCHEDULE,
   describeRule,
@@ -85,15 +85,16 @@ function ChipMenu(props: {
   const open = signal(false)
   const current = () => props.options.find((option) => option.value === props.value())?.label ?? props.label
   return (
-    <AppMenu
+    <DropdownMenu
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="bottom"
       align="start"
-      offset={4}
-      popupStyle={{ width: props.width, maxHeight: 260 }}
+      contentStyle={{ width: props.width, maxHeight: 260 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID={props.testID}
           accessibilityLabel={props.label}
           accessibilityState={{ expanded: open() }}
@@ -114,35 +115,29 @@ function ChipMenu(props: {
             {current()}
           </Text>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-        </Pressable>
+        </Button>
       }
     >
-      <Each of={props.options} key={(option) => option.value}>
-        {(option) => (
-          <AppMenuItem
-            testID={props.testID === undefined ? undefined : `${props.testID}-${option().value}`}
-            role="menuitemradio"
-            checked={option().value === props.value()}
-            onSelect={() => {
-              open.set(false)
-              props.onPick(option().value)
-            }}
-          >
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 12,
-                lineHeight: 16,
-                color: token('foreground'),
-                ...(props.tabular === true ? { fontVariant: ['tabular-nums'] } : {}),
-              }}
+      <DropdownMenuRadioGroup
+        value={props.value()}
+        onChange={({ value }) => {
+          open.set(false)
+          props.onPick(value)
+        }}
+      >
+        <Each of={props.options} key={(option) => option.value}>
+          {(option) => (
+            <DropdownMenuRadioItem
+              testID={props.testID === undefined ? undefined : `${props.testID}-${option().value}`}
+              value={option().value}
+              labelClass={props.tabular === true ? 'tabular-nums' : undefined}
             >
               {option().label}
-            </Text>
-          </AppMenuItem>
-        )}
-      </Each>
-    </AppMenu>
+            </DropdownMenuRadioItem>
+          )}
+        </Each>
+      </DropdownMenuRadioGroup>
+    </DropdownMenu>
   )
 }
 
@@ -162,7 +157,7 @@ function ScheduleTimeField(props: {
       onChange={(event) => {
         if (event.value !== props.time()) props.onChange(event.value)
       }}
-      class="h-7 flex-row items-center rounded-full px-2 corner-round"
+      class="h-7 flex-row items-center rounded-full border-0 px-2 corner-round"
       style={{ backgroundColor: accentSoft() }}
       segmentClass="group rounded-sm px-0.5 text-xs tabular-nums text-foreground focus:bg-sidebar-accent corner-squircle"
       separatorClass="text-xs text-muted-foreground"
@@ -183,15 +178,16 @@ function WeekdayPicker(props: {
           .map((day) => WEEKDAY_LABELS[day])
           .join('、')
   return (
-    <AppMenu
+    <DropdownMenu
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="bottom"
       align="start"
-      offset={4}
-      popupStyle={{ width: 144 }}
+      contentStyle={{ width: 144 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="星期"
           accessibilityState={{ expanded: open() }}
           hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -212,31 +208,28 @@ function WeekdayPicker(props: {
             {label()}
           </Text>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-        </Pressable>
+        </Button>
       }
     >
       <Each of={WEEKDAY_ORDER} key={(day) => day}>
         {(day) => {
           const active = () => props.weekdays().includes(day())
           return (
-            <AppMenuItem
-              role="menuitemcheckbox"
+            <DropdownMenuCheckboxItem
               checked={active()}
-              onSelect={() => {
+              onChange={() => {
                 const held = props.weekdays()
                 if (active() && held.length === 1) return
                 const next = active() ? held.filter((value) => value !== day()) : [...held, day()]
                 props.onChange(WEEKDAY_ORDER.filter((value) => next.includes(value)))
               }}
             >
-              <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-                {WEEKDAY_LABELS[day()]}
-              </Text>
-            </AppMenuItem>
+              {WEEKDAY_LABELS[day()]}
+            </DropdownMenuCheckboxItem>
           )
         }}
       </Each>
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -247,16 +240,17 @@ function ScheduleMenu(props: {
 }) {
   const open = signal(false)
   return (
-    <AppMenu
+    <DropdownMenu
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="bottom"
       align="start"
-      offset={4}
-      popupStyle={{ width: 192 }}
+      contentStyle={{ width: 192 }}
       trigger={
         props.empty ? (
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             testID="automation-schedule-add"
             accessibilityLabel="添加计划"
             accessibilityState={{ expanded: open() }}
@@ -277,9 +271,11 @@ function ScheduleMenu(props: {
           >
             <Icon name="Plus" color={token('muted-foreground')} />
             <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>添加计划</Text>
-          </Pressable>
+          </Button>
         ) : (
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             testID="automation-schedule-kind-trigger"
             accessibilityLabel="计划频率"
             accessibilityState={{ expanded: open() }}
@@ -300,24 +296,24 @@ function ScheduleMenu(props: {
               {LABELS[props.selected() ?? 'daily']}
             </Text>
             <Icon name="ChevronDown" color={token('muted-foreground')} size={14} />
-          </Pressable>
+          </Button>
         )
       }
     >
       <Each of={OPTIONS} key={(kind) => kind}>
         {(kind) => (
-          <AppMenuItem
+          <DropdownMenuItem
             testID={`automation-schedule-kind-${kind()}`}
             onSelect={() => {
               open.set(false)
               props.onPick(kind())
             }}
           >
-            <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>{LABELS[kind()]}</Text>
-          </AppMenuItem>
+            {LABELS[kind()]}
+          </DropdownMenuItem>
         )}
       </Each>
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -349,7 +345,9 @@ function RowShell(props: {
       <ScheduleMenu empty={false} selected={props.selected} onPick={props.onPick} />
       {props.children}
       <View style={{ flex: 1 }} />
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="automation-schedule-clear"
         accessibilityLabel="移除计划"
         hoverStyle={{ backgroundColor: token('sidebar-accent') }}
@@ -357,7 +355,7 @@ function RowShell(props: {
         style={{ padding: 6, borderRadius: token('radius-md'), borderCurve: 'continuous' }}
       >
         <Icon name="X" color={token('muted-foreground')} size={16} />
-      </Pressable>
+      </Button>
     </View>
   )
 }

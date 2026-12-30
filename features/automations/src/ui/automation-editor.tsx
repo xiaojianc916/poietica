@@ -1,15 +1,4 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  Button,
-  ConfirmDialog,
-  Icon,
-  Pressable,
-  Segmented,
-  Switch,
-  TextField,
-} from '@poietica/design-system'
+import { Icon, Segmented, TextField } from '@poietica/design-system'
 import {
   Composer,
   type ControlsPayload,
@@ -19,6 +8,21 @@ import {
 } from '@poietica/feature-composer/ui'
 import { errorMessageOf } from '@poietica/foundation'
 import { effect, type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Switch,
+} from 'nsh-ui'
 import { AutomationRunHistory } from './automation-run-history'
 import { AutomationScheduleField } from './automation-schedule-field'
 import {
@@ -219,6 +223,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
               testID="automation-editor-view"
               value={view()}
               options={EDITOR_VIEWS}
+              itemTestID={(value) => `automation-editor-view-${value}`}
               onChange={({ value }) => view.set(value)}
             />
             <View style={{ flex: 1 }} />
@@ -508,7 +513,9 @@ function Breadcrumb(props: { readonly title: string; readonly saving: boolean; r
       testID="automation-breadcrumb"
       style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 8 }}
     >
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="automation-breadcrumb-back"
         accessibilityLabel="返回自动化"
         disabled={props.saving}
@@ -524,7 +531,7 @@ function Breadcrumb(props: { readonly title: string; readonly saving: boolean; r
         }}
       >
         <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>自动化</Text>
-      </Pressable>
+      </Button>
       <Icon name="ChevronRight" color={token('cp-ink-subtle')} size={14} />
       <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: token('foreground') }}>
         {props.title}
@@ -597,28 +604,29 @@ function EditActions(props: {
     props.session.runsOf(props.automation.id).find((run) => run.outcome === 'running' || run.outcome === 'awaiting')
   return (
     <>
-      <Button testID="automation-save" variant="soft" size="sm" disabled={props.blocked} onPress={props.onSave}>
+      <Button testID="automation-save" variant="secondary" size="sm" disabled={props.blocked} onPress={props.onSave}>
         {props.saving ? '保存中…' : '保存'}
       </Button>
       <Button
         testID="automation-run-now"
-        variant="soft"
+        variant="secondary"
         size="sm"
         disabled={props.saving || active() !== undefined}
         onPress={() => void props.session.runNow(props.automation.id)}
       >
         立即运行
       </Button>
-      <AppMenu
+      <DropdownMenu
         testID="automation-more"
         open={open()}
         onOpenChange={(event) => open.set(event.open)}
         placement="bottom"
         align="end"
-        offset={4}
-        popupStyle={{ width: 176 }}
+        contentStyle={{ width: 176 }}
         trigger={
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             accessibilityLabel="更多操作"
             accessibilityState={{ expanded: open() }}
             hoverStyle={{ backgroundColor: token('divider') }}
@@ -633,11 +641,11 @@ function EditActions(props: {
             }}
           >
             <Icon name="MoreHorizontal" color={token('foreground')} />
-          </Pressable>
+          </Button>
         }
       >
         {props.hasSchedule ? (
-          <AppMenuItem
+          <DropdownMenuItem
             testID="automation-toggle-enabled"
             onSelect={() => {
               open.set(false)
@@ -645,15 +653,13 @@ function EditActions(props: {
             }}
           >
             <Icon name={props.enabled ? 'CirclePause' : 'PlayCircle'} color={token('foreground')} />
-            <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-              {props.enabled ? '暂停' : '启用'}
-            </Text>
-          </AppMenuItem>
+            {props.enabled ? '暂停' : '启用'}
+          </DropdownMenuItem>
         ) : null}
-        <AppMenuSeparator />
-        <AppMenuItem
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
           testID="automation-delete"
-          destructive
+          variant="destructive"
           disabled={active() !== undefined}
           onSelect={() => {
             open.set(false)
@@ -661,9 +667,9 @@ function EditActions(props: {
           }}
         >
           <Icon name="Trash" color={token('destructive')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>删除</Text>
-        </AppMenuItem>
-      </AppMenu>
+          删除
+        </DropdownMenuItem>
+      </DropdownMenu>
     </>
   )
 }
@@ -684,9 +690,14 @@ function OptionRow(props: {
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
         <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.help}</Text>
         {props.link === undefined ? null : (
-          <Pressable accessibilityLabel={props.link.label} onPress={props.link.onPress}>
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
+            accessibilityLabel={props.link.label}
+            onPress={props.link.onPress}
+          >
             <Text style={{ fontSize: 12, lineHeight: 20, color: token('foreground') }}>{props.link.label}</Text>
-          </Pressable>
+          </Button>
         )}
       </View>
     </View>
@@ -729,6 +740,7 @@ function RunOptionsField(props: {
             testID="automation-thread-mode"
             value={props.threadMode()}
             options={THREAD_OPTIONS}
+            itemTestID={(value) => `automation-thread-mode-${value}`}
             onChange={({ value }) => props.onThreadModeChange(value)}
           />
         </OptionRow>
@@ -738,6 +750,7 @@ function RunOptionsField(props: {
             testID="automation-notify"
             value={props.notify()}
             options={NOTIFY_OPTIONS}
+            itemTestID={(value) => `automation-notify-${value}`}
             onChange={({ value }) => props.onNotifyChange(value)}
           />
         </OptionRow>
@@ -757,5 +770,46 @@ function RunOptionsField(props: {
         ) : null}
       </View>
     </Field>
+  )
+}
+
+function ConfirmDialog(props: {
+  readonly testID: string
+  readonly open: boolean
+  readonly title: string
+  readonly description: string
+  readonly confirmLabel: string
+  readonly destructive?: boolean
+  readonly busy?: boolean
+  readonly onClose: () => void
+  readonly onConfirm: () => void
+}) {
+  return (
+    <AlertDialog
+      open={props.open}
+      onOpenChange={(event) => {
+        if (!event.open && event.reason !== 'select' && props.busy !== true) props.onClose()
+      }}
+    >
+      <AlertDialogContent testID={props.testID} size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{props.title}</AlertDialogTitle>
+          <AlertDialogDescription>{props.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel testID="confirm-cancel" disabled={props.busy === true} onPress={props.onClose}>
+            取消
+          </AlertDialogCancel>
+          <AlertDialogAction
+            testID="confirm-accept"
+            variant={props.destructive === true ? 'destructive' : 'default'}
+            loading={props.busy === true}
+            onPress={props.onConfirm}
+          >
+            {props.busy === true ? '处理中…' : props.confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

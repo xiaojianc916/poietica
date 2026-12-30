@@ -1,6 +1,7 @@
-import { Button, copyFeedback, Icon, IconButton } from '@poietica/design-system'
+import { copyFeedback, Icon } from '@poietica/design-system'
 import type { JSX } from 'nsh'
 import { reduceMotion, signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import { type ReplyPlan, usageLabel } from './reply-plan'
 
 const FORK = '从这一运行分叉'
@@ -103,9 +104,12 @@ function CopyReplyButton(props: { readonly textOf: () => string; readonly turn: 
   const hovering = signal(false)
   const ink = (): string => (hovering() || copied() ? token('foreground') : token('cp-ink-subtle'))
   return (
-    <IconButton
+    <Button
+      variant="ghost"
+      iconOnly
+      size="md"
       testID={`reply-copy-${props.turn}`}
-      label={copied() ? '已复制' : '复制回复'}
+      accessibilityLabel={copied() ? '已复制' : '复制回复'}
       class="size-7 rounded-md p-0 corner-squircle"
       onPress={() => copy(props.textOf())}
       onMouseEnter={() => hovering.set(true)}
@@ -114,7 +118,7 @@ function CopyReplyButton(props: { readonly textOf: () => string; readonly turn: 
       style={actionButtonStyle(hovering() || copied())}
     >
       <Icon name={copied() ? 'Check' : 'Copy'} size={14} color={ink()} />
-    </IconButton>
+    </Button>
   )
 }
 

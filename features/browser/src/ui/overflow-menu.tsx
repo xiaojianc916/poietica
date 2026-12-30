@@ -1,5 +1,6 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
 import type { BrowserRuntime } from './browser-runtime'
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomPercent } from './zoom'
 
@@ -35,7 +36,9 @@ function ZoomStep(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       accessibilityLabel={props.label}
       onPress={props.onPress}
@@ -51,7 +54,7 @@ function ZoomStep(props: {
       }}
     >
       <Icon name={props.icon} color={token('foreground')} size={16} />
-    </Pressable>
+    </Button>
   )
 }
 
@@ -60,7 +63,7 @@ function ZoomRow(props: { readonly level: () => number; readonly onZoom: (level:
     <View
       accessibilityLabel="缩放"
       style={{
-        minHeight: token('control-height-sm'),
+        minHeight: token('cp-control'),
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
@@ -109,16 +112,17 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
   const recent = () => props.runtime.recentlyClosed()
   const zoomLevel = () => props.runtime.zoomOfActive()
   return (
-    <AppMenu
+    <DropdownMenu
       testID="browser-menu"
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="bottom"
       align="end"
-      offset={4}
-      popupStyle={{ width: 256, minWidth: 256, maxWidth: 256, boxSizing: 'border-box' }}
+      contentStyle={{ width: 256, minWidth: 256, maxWidth: 256, boxSizing: 'border-box' }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="browser-menu-trigger"
           accessibilityLabel="更多操作"
           accessibilityState={{ expanded: open() }}
@@ -136,49 +140,29 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
           }}
         >
           <Icon name="MoreHorizontal" color={token('foreground')} size={16} />
-        </Pressable>
+        </Button>
       }
     >
       <Each of={COMMAND_ROWS} key={(row) => row.id}>
         {(row) => {
           const entry = row()
-          if (entry.kind === 'divider') return <AppMenuSeparator />
+          if (entry.kind === 'divider') return <DropdownMenuSeparator />
           if (entry.kind === 'zoom') {
             return <ZoomRow level={zoomLevel} onZoom={(level) => props.runtime.setActiveZoom(level)} />
           }
           return (
-            <AppMenuItem disabled testID={`browser-menu-${entry.id}`} spacing={false}>
-              <Text
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: 12,
-                  lineHeight: 16,
-                  numberOfLines: 1,
-                  color: token('foreground'),
-                }}
-              >
-                {entry.label ?? ''}
-              </Text>
+            <DropdownMenuItem disabled testID={`browser-menu-${entry.id}`}>
+              {entry.label ?? ''}
               {entry.submenu === true ? <Icon name="ChevronRight" color={token('muted-foreground')} size={14} /> : null}
-            </AppMenuItem>
+            </DropdownMenuItem>
           )
         }}
       </Each>
-      <AppMenuSeparator />
-      <If
-        when={recent().length > 0}
-        else={
-          <AppMenuItem disabled spacing={false}>
-            <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-              没有最近关闭的标签页
-            </Text>
-          </AppMenuItem>
-        }
-      >
+      <DropdownMenuSeparator />
+      <If when={recent().length > 0} else={<DropdownMenuItem disabled>没有最近关闭的标签页</DropdownMenuItem>}>
         <Each of={recent()} key={(item, index) => `${item.url}#${index}`}>
           {(item, index) => (
-            <AppMenuItem
+            <DropdownMenuItem
               testID={`browser-reopen-${index()}`}
               onSelect={() => {
                 open.set(false)
@@ -186,24 +170,13 @@ export function BrowserOverflowMenu(props: { readonly runtime: BrowserRuntime })
               }}
             >
               <Icon name="History" color={token('muted-foreground')} size={14} />
-              <Text
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: 12,
-                  lineHeight: 16,
-                  numberOfLines: 1,
-                  color: token('foreground'),
-                }}
-              >
-                {item().title}
-              </Text>
+              {item().title}
               <Icon name="ChevronRight" color={token('muted-foreground')} size={14} />
-            </AppMenuItem>
+            </DropdownMenuItem>
           )}
         </Each>
       </If>
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 

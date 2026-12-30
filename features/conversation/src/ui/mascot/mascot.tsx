@@ -1,5 +1,5 @@
-import { Pressable } from '@poietica/design-system'
 import { Canvas, createAnimatedValue, effect, reduceMotion, signal, token, type ViewRef } from 'nsh'
+import { Button as BaseButton } from 'nsh/base'
 import { config, createEngine, type Engine } from './engine'
 
 export const ENTRY_EMOTION_GROUPS = ['life', 'emotion'] as const
@@ -118,7 +118,7 @@ export function Mascot(props: MascotProps) {
   })
 
   return (
-    <Pressable
+    <BaseButton
       testID="mascot"
       accessibilityLabel="球球吉祥物，点击旋转"
       focusable
@@ -158,6 +158,6 @@ export function Mascot(props: MascotProps) {
           engine.paint(cx, size)
         }}
       />
-    </Pressable>
+    </BaseButton>
   )
 }

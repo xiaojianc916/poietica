@@ -1,21 +1,23 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  Button,
-  Checkbox,
-  ConfirmDialog,
-  hairline,
-  Icon,
-  Pressable,
-  Segmented,
-  SettingsContent,
-  SettingsPage,
-  SettingsSelect,
-  Switch,
-  TextField,
-} from '@poietica/design-system'
+import { hairline, Icon, Segmented, SettingsContent, SettingsPage, SettingsSelect, TextField } from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
 import { effect, type JSX, signal, Text, token, View } from 'nsh'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Checkbox,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  Switch,
+} from 'nsh-ui'
 import { type McpEntry, type McpField, mcpEntryFromForm, parseMcpImport, serverNameError } from './mcp-config'
 
 export interface McpServerView {
@@ -120,6 +122,11 @@ export class McpSession {
 
 type CreateTab = 'form' | 'json'
 
+const CREATE_TABS: readonly { readonly value: CreateTab; readonly label: string }[] = [
+  { value: 'form', label: '表单' },
+  { value: 'json', label: 'JSON' },
+]
+
 export function McpPage(props: { readonly session: McpSession }) {
   const session = props.session
   const query = signal('')
@@ -183,20 +190,37 @@ export function McpPage(props: { readonly session: McpSession }) {
         />
       )}
 
-      <ConfirmDialog
-        testID="mcp-remove-dialog"
+      <AlertDialog
         open={removing() !== null}
-        title={`删除 ${removing() ?? ''}？`}
-        description="仅删除这台服务器的用户配置，不删除程序文件。已有会话的调用可能失效；此操作不能从界面撤销。"
-        confirmLabel="删除配置"
-        destructive
-        onClose={() => removing.set(null)}
-        onConfirm={() => {
-          const name = removing()
-          removing.set(null)
-          if (name !== null) void session.remove(name)
+        onOpenChange={({ open, reason }) => {
+          if (!open && reason !== 'select') removing.set(null)
         }}
-      />
+      >
+        <AlertDialogContent testID="mcp-remove-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`删除 ${removing() ?? ''}？`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              仅删除这台服务器的用户配置，不删除程序文件。已有会话的调用可能失效；此操作不能从界面撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => removing.set(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                const name = removing()
+                removing.set(null)
+                if (name !== null) void session.remove(name)
+              }}
+            >
+              删除配置
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SettingsContent>
   )
 }
@@ -229,7 +253,9 @@ function McpToolbar(props: {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>已安装</Text>
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="导入 JSON"
           onPress={props.onImport}
           hoverStyle={{ backgroundColor: token('control-hover') }}
@@ -243,8 +269,10 @@ function McpToolbar(props: {
           }}
         >
           <Icon name="Download" color={token('muted-foreground')} size={14} />
-        </Pressable>
-        <Pressable
+        </Button>
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="刷新"
           onPress={props.onRefresh}
           hoverStyle={{ backgroundColor: token('control-hover') }}
@@ -258,10 +286,10 @@ function McpToolbar(props: {
           }}
         >
           <Icon name="RotateCw" color={token('muted-foreground')} size={14} />
-        </Pressable>
-        <Button variant="soft" size="sm" testID="mcp-new" onPress={props.onNew}>
+        </Button>
+        <Button variant="secondary" size="sm" testID="mcp-new" onPress={props.onNew}>
           <Icon name="Plus" color={token('foreground')} size={14} />
-          <Text>新建</Text>
+          新建
         </Button>
       </View>
     </>
@@ -387,8 +415,8 @@ function ServerCard(props: {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {props.removable ? (
-          <Button variant="dangerSoft" size="xs" disabled={props.busy} onPress={props.onRemove}>
-            <Text>删除</Text>
+          <Button variant="destructive" size="xs" disabled={props.busy} onPress={props.onRemove}>
+            删除
           </Button>
         ) : null}
         <Switch
@@ -430,11 +458,11 @@ function EmptyState(props: {
         <View style={{ marginTop: 8, flexDirection: 'row', gap: 8 }}>
           <Button variant="default" size="sm" onPress={props.onNew}>
             <Icon name="Plus" color={token('primary-foreground')} size={14} />
-            <Text>新建 MCP 服务器</Text>
+            新建 MCP 服务器
           </Button>
-          <Button variant="soft" size="sm" onPress={props.onImport}>
+          <Button variant="secondary" size="sm" onPress={props.onImport}>
             <Icon name="Download" color={token('foreground')} size={14} />
-            <Text>导入</Text>
+            导入
           </Button>
         </View>
       )}
@@ -444,9 +472,11 @@ function EmptyState(props: {
 
 function ScopePill() {
   return (
-    <AppMenu
+    <DropdownMenu
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="作用域"
           style={{
             height: 26,
@@ -460,22 +490,20 @@ function ScopePill() {
           }}
         >
           <Icon name="Monitor" color={token('muted-foreground')} size={13} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>用户</Text>
+          用户
           <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
-        </Pressable>
+        </Button>
       }
     >
-      <AppMenuItem role="menuitemradio" checked onSelect={() => undefined}>
-        <Icon name="Monitor" color={token('muted-foreground')} size={14} />
-        <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>用户</Text>
-      </AppMenuItem>
-      <AppMenuItem disabled>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>工作区</Text>
-      </AppMenuItem>
-      <AppMenuItem disabled>
-        <Text style={{ fontSize: 13, lineHeight: 18, color: token('muted-foreground') }}>当前仅支持用户作用域</Text>
-      </AppMenuItem>
-    </AppMenu>
+      <DropdownMenuRadioGroup value="user" onChange={() => undefined}>
+        <DropdownMenuRadioItem value="user">
+          <Icon name="Monitor" color={token('muted-foreground')} size={14} />
+          用户
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      <DropdownMenuItem disabled>工作区</DropdownMenuItem>
+      <DropdownMenuItem disabled>当前仅支持用户作用域</DropdownMenuItem>
+    </DropdownMenu>
   )
 }
 
@@ -518,7 +546,7 @@ function CreateBack(props: { readonly onBack: () => void }) {
           onPress={props.onBack}
         >
           <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
-          <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>返回</Text>
+          返回
         </Button>
       </View>
     </View>
@@ -547,11 +575,9 @@ function CreatePanel(props: {
         <Segmented
           testID="mcp-create-mode"
           value={props.tab}
-          options={[
-            { value: 'form', label: '表单' },
-            { value: 'json', label: 'JSON' },
-          ]}
-          onChange={({ value }) => props.onTab(value as CreateTab)}
+          options={CREATE_TABS}
+          itemTestID={(value) => `mcp-create-mode-${value}`}
+          onChange={({ value }) => props.onTab(value)}
         />
       </View>
       {props.tab === 'form' ? (
@@ -658,7 +684,9 @@ function McpForm(props: {
           />
         </Field>
       )}
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         accessibilityLabel="环境变量（可选）"
         onPress={() => envOpen.set(!envOpen())}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
@@ -666,8 +694,8 @@ function McpForm(props: {
         <View style={{ rotate: envOpen() ? 0 : -90 }}>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={13} />
         </View>
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>环境变量（可选）</Text>
-      </Pressable>
+        环境变量（可选）
+      </Button>
       {envOpen() ? (
         <TextField
           testID="mcp-form-env"
@@ -684,11 +712,11 @@ function McpForm(props: {
       )}
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button variant="soft" size="sm" disabled={props.busy || !canSave()} onPress={submit}>
-          <Text>{props.busy ? '保存中…' : '保存'}</Text>
+        <Button variant="secondary" size="sm" disabled={props.busy || !canSave()} onPress={submit}>
+          {props.busy ? '保存中…' : '保存'}
         </Button>
         <Button variant="ghost" size="sm" disabled={props.busy} onPress={props.onClose}>
-          <Text>取消</Text>
+          取消
         </Button>
       </View>
     </View>
@@ -786,15 +814,15 @@ function McpJson(props: {
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
-          variant="soft"
+          variant="secondary"
           size="sm"
           disabled={props.busy || selected().size === 0 || parseError() !== null}
           onPress={save}
         >
-          <Text>{props.busy ? '保存中…' : '保存'}</Text>
+          {props.busy ? '保存中…' : '保存'}
         </Button>
         <Button variant="ghost" size="sm" disabled={props.busy} onPress={props.onClose}>
-          <Text>取消</Text>
+          取消
         </Button>
       </View>
     </View>
@@ -823,7 +851,6 @@ function CheckRow(props: {
         borderColor: props.checked ? token('primary') : token('input-border'),
         backgroundColor: props.checked ? token('primary') : 'transparent',
       }}
-      indicator={props.checked ? <Icon name="Check" color={token('primary-foreground')} size={10} /> : undefined}
     >
       <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
     </Checkbox>

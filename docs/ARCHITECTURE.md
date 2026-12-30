@@ -83,7 +83,7 @@ L0  foundation
 ## 7. 客户端与设计系统
 
 - 客户端入口：`apps/desktop/App.tsx` 挂载 `apps/desktop/src/app.tsx`（根组件、Effects 与外壳对话框）；`src/app-data.ts` 的 `AppData` 持有 Core 客户端、各功能 session 与界面状态，Git 事实、右坞状态与草稿/附件状态分别由 `src/git-facts.ts`、`src/dock-state.ts`、`src/draft-store.ts` 承载；快捷键与菜单在 `src/keymap-actions.ts`，右坞与页面装配在 `src/views/`，各功能页面由 `features/<id>/src/ui` 提供。审查页的 GitHub 数据由 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理，`fetch` 的取消与超时使用 `AbortSignal`。
-- `packages/workbench/src` 提供窗口外壳、右坞标签条与设置导航；`packages/design-system/src` 提供设计令牌读取与通用原语，导出 `@poietica/design-system`。
+- `packages/workbench/src` 提供窗口外壳、右坞标签条与设置导航；通用控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），`packages/design-system/src` 只保留领域组件、重复组合与令牌读取，导出 `@poietica/design-system`。
 - 设计令牌与组件规则见 `docs/design/README.md`。主题差异留在令牌层；1 个设备像素的细线使用 `hairline()`；界面以迁移前的原版实现为基准，视觉与文案改动需用户确认。
 - nsh 平台约束：nsh 运行时使用裸模块名（`path`、`fs/promises`），不解析 `node:` 前缀；组件函数只在首帧执行，会随信号变化的状态通过取值函数或信号传入并在 JSX 中求值；`Each` 与 `If` 为全局标识符；`Intl` 的本地化输出跟随应用语言，中文文案需自行格式化；布局长度按设备像素取整。
 

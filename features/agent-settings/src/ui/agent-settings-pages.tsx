@@ -1,5 +1,4 @@
 import {
-  Button,
   hairline,
   Icon,
   SettingsContent,
@@ -7,11 +6,10 @@ import {
   SettingsPage,
   SettingsRow,
   SettingsSelect,
-  Spinner,
-  Switch,
   TextField,
 } from '@poietica/design-system'
 import { effect, linkedSignal, signal, Text, token, View } from 'nsh'
+import { Button, Spinner, Switch } from 'nsh-ui'
 import type {
   AgentSettingsSession,
   CapabilitiesView,
@@ -303,7 +301,7 @@ function LoadingState(props: { readonly label: string }) {
   return (
     <View style={{ minHeight: 128, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Spinner size={16} color={token('muted-foreground')} />
+        <Spinner class="size-4 text-muted-foreground" />
         <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>{props.label}</Text>
       </View>
     </View>
@@ -346,7 +344,7 @@ function ErrorState(props: { readonly message: string; readonly onRetry: () => v
         {props.message}
       </Text>
       <Button variant="outline" size="sm" onPress={props.onRetry} style={{ marginTop: 16 }}>
-        <Text>重试</Text>
+        重试
       </Button>
     </View>
   )

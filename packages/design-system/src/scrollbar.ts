@@ -1,15 +1,4 @@
-import { type JSX, Scroll, type StyleProp, type ViewStyle } from 'nsh'
 import type { ScrollbarMode, ScrollbarMotion, ScrollbarTheme } from 'nsh/base'
-
-export interface ScrollAreaProps {
-  children?: JSX.Element
-  style?: StyleProp<ViewStyle>
-  contentStyle?: StyleProp<ViewStyle>
-  horizontal?: boolean
-  showBar?: boolean
-  mode?: ScrollbarMode
-  testID?: string
-}
 
 const MIN_THUMB_LENGTH = 32
 const MOTION: ScrollbarMotion = { idle: 800, enter: 0, exit: 200 }
@@ -42,18 +31,4 @@ export function appScrollbarTheme(mode: ScrollbarMode = 'hover'): ScrollbarTheme
     vertical: BAR_LOOK.vertical,
     horizontal: BAR_LOOK.horizontal,
   }
-}
-
-export function ScrollArea(props: ScrollAreaProps) {
-  return (
-    <Scroll
-      horizontal={props.horizontal}
-      scrollbar={props.showBar === false ? false : scrollbarTheme(props.horizontal === true, props.mode)}
-      contentStyle={props.contentStyle}
-      style={[{ flex: 1, minHeight: 0, minWidth: 0 }, props.style]}
-      testID={props.testID}
-    >
-      {props.children}
-    </Scroll>
-  )
 }

@@ -1,21 +1,29 @@
 import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  Button,
-  ConfirmDialog,
   copyFeedback,
   hairline,
   Icon,
-  Pressable,
   SettingsContent,
   SettingsPage,
   SettingsSelect,
-  Switch,
   TextField,
 } from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
 import { effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Switch,
+} from 'nsh-ui'
 import { type SkillDocumentView, skillDocumentOf } from './skill-document'
 
 export type { SkillDocumentFacts, SkillDocumentView } from './skill-document'
@@ -258,11 +266,13 @@ export function SkillsPage(props: SkillsPageProps) {
             accessibilityLabel="技能来源"
             onChange={({ value }) => source.set(value as SourceFilter)}
           />
-          <AppMenu
+          <DropdownMenu
             testID="skills-install"
             align="end"
             trigger={
-              <Pressable
+              <Button
+                variant="ghost"
+                class="h-auto justify-start p-0 font-normal"
                 accessibilityLabel="安装技能"
                 hoverStyle={{ backgroundColor: token('divider') }}
                 style={{
@@ -277,19 +287,18 @@ export function SkillsPage(props: SkillsPageProps) {
                 }}
               >
                 <Icon name="Plus" color={token('foreground')} size={13} />
-                <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>安装</Text>
-              </Pressable>
+                安装
+              </Button>
             }
           >
-            <AppMenuItem onSelect={() => startInstall('directory')} testID="skills-install-directory">
+            <DropdownMenuItem onSelect={() => startInstall('directory')} testID="skills-install-directory">
               <Icon name="FolderOpen" color={token('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从文件夹安装…</Text>
-            </AppMenuItem>
-            <AppMenuItem onSelect={() => startInstall('zip')} testID="skills-install-zip">
-              <Icon name="FileArchive" color={token('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>从 Zip 安装…</Text>
-            </AppMenuItem>
-          </AppMenu>
+              从文件夹安装…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => startInstall('zip')} testID="skills-install-zip">
+              <Icon name="FileArchive" color={token('muted-foreground')} size={14} />从 Zip 安装…
+            </DropdownMenuItem>
+          </DropdownMenu>
         </View>
 
         {session.skills() === null ? (
@@ -327,22 +336,39 @@ export function SkillsPage(props: SkillsPageProps) {
         )}
       </SettingsPage>
 
-      <ConfirmDialog
-        testID="skill-remove-dialog"
+      <AlertDialog
         open={trashing() !== null}
-        title={trashing() === null ? '' : `移除 ${trashing()?.name ?? ''}？`}
-        description={
-          trashing() === null ? '' : `会把 ${trashing()?.name ?? ''} 的整个目录移到系统回收站，可以从系统回收站恢复。`
-        }
-        confirmLabel="移到回收站"
-        destructive
-        onClose={() => trashing.set(null)}
-        onConfirm={() => {
-          const skill = trashing()
-          trashing.set(null)
-          if (skill !== null) void session.remove(skill.id)
+        onOpenChange={({ open, reason }) => {
+          if (!open && reason !== 'select') trashing.set(null)
         }}
-      />
+      >
+        <AlertDialogContent testID="skill-remove-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{trashing() === null ? '' : `移除 ${trashing()?.name ?? ''}？`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {trashing() === null
+                ? ''
+                : `会把 ${trashing()?.name ?? ''} 的整个目录移到系统回收站，可以从系统回收站恢复。`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => trashing.set(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                const skill = trashing()
+                trashing.set(null)
+                if (skill !== null) void session.remove(skill.id)
+              }}
+            >
+              移到回收站
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SettingsContent>
   )
 }
@@ -401,7 +427,9 @@ function SkillRow(props: {
         />
       ) : null}
 
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         accessibilityLabel={props.skill.name}
         onPress={props.onOpen}
         focusVisibleStyle={{ boxShadow: `inset 0 0 0 2px ${token('ring')}` }}
@@ -452,12 +480,14 @@ function SkillRow(props: {
             {props.skill.description === '' ? props.skill.path : props.skill.description}
           </Text>
         </View>
-      </Pressable>
+      </Button>
 
-      <AppMenu
+      <DropdownMenu
         align="end"
         trigger={
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             accessibilityLabel={`${props.skill.name} 的更多操作`}
             onMouseEnter={() => moreHovered.set(true)}
             onMouseLeave={() => moreHovered.set(false)}
@@ -478,25 +508,23 @@ function SkillRow(props: {
               color={moreHovered() ? token('foreground') : token('muted-foreground')}
               size={15}
             />
-          </Pressable>
+          </Button>
         }
       >
-        <AppMenuItem closeOnSelect={false} onSelect={() => copyPath(props.skill.path)}>
+        <DropdownMenuItem closeOnSelect={false} onSelect={() => copyPath(props.skill.path)}>
           <Icon name={copied() ? 'Check' : 'Copy'} color={token('muted-foreground')} size={14} />
-          <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>
-            {copied() ? '已复制' : '复制路径'}
-          </Text>
-        </AppMenuItem>
+          {copied() ? '已复制' : '复制路径'}
+        </DropdownMenuItem>
         {writable ? (
           <>
-            <AppMenuSeparator />
-            <AppMenuItem destructive onSelect={props.onTrash}>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={props.onTrash}>
               <Icon name="Trash" color={token('destructive')} size={14} />
-              <Text style={{ fontSize: 13, lineHeight: 18, color: token('destructive') }}>移到回收站</Text>
-            </AppMenuItem>
+              移到回收站
+            </DropdownMenuItem>
           </>
         ) : null}
-      </AppMenu>
+      </DropdownMenu>
 
       <Switch
         testID={`skill-enabled-${props.skill.id}`}
@@ -553,7 +581,7 @@ function ErrorBar(props: { readonly text: string; readonly onRetry: () => void }
         {`技能操作失败：${props.text}`}
       </Text>
       <Button variant="ghost" size="xs" onPress={props.onRetry}>
-        <Text>重试</Text>
+        重试
       </Button>
     </View>
   )

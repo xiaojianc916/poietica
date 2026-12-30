@@ -1,9 +1,9 @@
 import { effect, Image, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView, type TextViewCodeBlock, type TextViewImage, type TextViewProps } from 'nsh/base'
+import { Button } from 'nsh-ui'
 import { textSelectionMenu } from './context-menu'
 import { copyFeedback } from './copy-feedback'
 import { Icon } from './icon'
-import { Pressable } from './pressable'
 
 const PROSE_SIZE = 14
 const PROSE_LINE_HEIGHT = 23.1
@@ -310,21 +310,17 @@ function MarkdownCodeBlock(props: { readonly code: TextViewCodeBlock; readonly m
       >
         <Text style={{ fontSize: 14, lineHeight: 24, color: token('cp-ink-subtle') }}>{props.code.language ?? ''}</Text>
         <View style={{ flex: 1 }} />
-        <Pressable
+        <Button
           testID="code-block-copy"
+          variant="ghost"
+          size="xs"
+          iconOnly
           accessibilityLabel={copied() ? '已复制' : '复制代码'}
           onPress={() => copy(props.code.code)}
-          style={{
-            width: 20,
-            height: 20,
-            borderRadius: token('radius-md'),
-            borderCurve: 'continuous',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          class="size-5 p-0"
         >
           <Icon name={copied() ? 'Check' : 'Copy'} color={token('cp-ink-subtle')} size={14} />
-        </Pressable>
+        </Button>
       </View>
       <Scroll style={{ maxHeight: CODE_BLOCK_MAX }}>
         <View style={{ padding: 12 }}>

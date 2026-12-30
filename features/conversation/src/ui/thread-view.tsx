@@ -1,16 +1,10 @@
 import {
-  AppDialog,
   BrandMark,
-  Button,
-  ConfirmDialog,
   FileTypeMark,
   Icon,
   MarkdownProse,
-  Pressable,
   scrollbarTheme,
   selectableAreaMenu,
-  Tab,
-  Tabs,
   TextField,
   textSelectionMenu,
 } from '@poietica/design-system'
@@ -28,6 +22,26 @@ import {
 import type { JSX } from 'nsh'
 import { computed, effect, Image, List, type ListRef, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from 'nsh-ui'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QuestionDialog } from './question-dialog'
@@ -626,9 +640,10 @@ export function ThreadView(props: ThreadViewProps) {
         </If>
 
         <If when={!atLatest()}>
-          <Pressable
+          <Button variant="ghost"
             testID="thread-to-latest"
             accessibilityLabel="回到最新"
+            class="h-auto justify-center p-0 hover:bg-transparent active:bg-transparent focus-visible:outline-none"
             onPress={() => {
               followPaused.set(false)
               listRef()?.scrollToEnd({ animated: true })
@@ -638,6 +653,7 @@ export function ThreadView(props: ThreadViewProps) {
               left: 0,
               right: 0,
               bottom: clearance() + 16,
+              flexDirection: 'column',
               alignItems: 'center',
             }}
           >
@@ -657,7 +673,7 @@ export function ThreadView(props: ThreadViewProps) {
             >
               <Icon name="ArrowDown" color={token('foreground')} />
             </View>
-          </Pressable>
+          </Button>
         </If>
 
         <ConversationMinimap
@@ -810,54 +826,60 @@ function RewindDialog(props: {
     <If
       when={pending().preview.canApply}
       else={
-        <AppDialog
+        <Dialog
           open
-          title="撤销本轮文件改动"
-          testID="turn-rewind-dialog"
           onOpenChange={(event) => {
             if (!event.open) props.onCancel()
           }}
-          style={{
-            maxWidth: 448,
-            padding: 20,
-            gap: 20,
-            borderWidth: 0,
-            backgroundColor: token('popover'),
-          }}
-          class="shadow-float dark:shadow-float"
         >
-          <View style={{ gap: 10 }}>
-            <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: '600', color: token('foreground') }}>
-              撤销本轮文件改动
-            </Text>
-            <Text style={{ fontSize: 14, lineHeight: 24, color: token('muted-foreground') }}>{description()}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-            <Button
-              testID="turn-rewind-blocked-cancel"
-              onPress={props.onCancel}
-              variant="ghost"
-              style={{ boxShadow: 'none' }}
-            >
-              <Text>取消</Text>
-            </Button>
-            <Button testID="turn-rewind-blocked-confirm" disabled style={{ boxShadow: 'none' }}>
-              <Text>撤销</Text>
-            </Button>
-          </View>
-        </AppDialog>
+          <DialogContent
+            testID="turn-rewind-dialog"
+            closeButton={false}
+            class="shadow-float dark:shadow-float"
+            style={{
+              maxWidth: 448,
+              gap: 20,
+              borderWidth: 0,
+              backgroundColor: token('popover'),
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>撤销本轮文件改动</DialogTitle>
+              <DialogDescription>{description()}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button testID="turn-rewind-blocked-cancel" onPress={props.onCancel} variant="ghost">
+                取消
+              </Button>
+              <Button testID="turn-rewind-blocked-confirm" disabled>
+                撤销
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       }
     >
-      <ConfirmDialog
-        testID="turn-rewind-dialog"
+      <AlertDialog
         open
-        title="撤销本轮文件改动"
-        description={description()}
-        confirmLabel="撤销"
-        busy={pending().applying}
-        onConfirm={props.onConfirm}
-        onClose={props.onCancel}
-      />
+        onOpenChange={(event) => {
+          if (!event.open && !pending().applying) props.onCancel()
+        }}
+      >
+        <AlertDialogContent testID="turn-rewind-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>撤销本轮文件改动</AlertDialogTitle>
+            <AlertDialogDescription>{description()}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" disabled={pending().applying} onPress={props.onCancel}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction testID="confirm-accept" loading={pending().applying} onPress={props.onConfirm}>
+              撤销
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </If>
   )
 }
@@ -1067,10 +1089,10 @@ function stringList(value: unknown, key: string): readonly string[] {
 
 function ActionPill(props: { label: string; lead?: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Button variant="ghost"
+      class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      hoverStyle={{ backgroundColor: token('cp-input-hover') }}
       style={{
         height: 28,
         alignItems: 'center',
@@ -1081,17 +1103,19 @@ function ActionPill(props: { label: string; lead?: boolean; onPress: () => void 
         backgroundColor: props.lead === true ? token('sidebar-accent') : token('cp-hover'),
       }}
     >
-      <Text
-        style={{
-          fontSize: 13,
-          lineHeight: 13,
-          fontWeight: props.lead === true ? '600' : '500',
-          color: token('foreground'),
-        }}
-      >
-        {props.label}
-      </Text>
-    </Pressable>
+      <View>
+        <Text
+          style={{
+            fontSize: 13,
+            lineHeight: 13,
+            fontWeight: props.lead === true ? '600' : '500',
+            color: token('foreground'),
+          }}
+        >
+          {props.label}
+        </Text>
+      </View>
+    </Button>
   )
 }
 
@@ -1188,7 +1212,8 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
   const deleted = (): number => stat()?.removed ?? 0
   return (
     <>
-      <Pressable
+      <Button variant="ghost"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={toolLine(props.row.name, props.row.input)}
@@ -1209,12 +1234,8 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
           textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
         />
         <DiffStat added={added} removed={deleted} />
-        <ToolChevron
-          testID={`tool-chevron-${props.row.key}`}
-          open={open}
-          visible={() => open() || hovered()}
-        />
-      </Pressable>
+        <ToolChevron testID={`tool-chevron-${props.row.key}`} open={open} visible={() => open() || hovered()} />
+      </Button>
       {open() ? (
         <ToolDrawer
           row={props.row}
@@ -1240,7 +1261,8 @@ function ReadToolCard(props: ToolCardProps & { readonly facets: () => ToolFacets
   const label = (): string => `${verb()} ${path()}`
   return (
     <>
-      <Pressable
+      <Button variant="ghost"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={label()}
@@ -1262,12 +1284,8 @@ function ReadToolCard(props: ToolCardProps & { readonly facets: () => ToolFacets
           text={basename(path())}
           textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
         />
-        <ToolChevron
-          testID={`tool-chevron-${props.row.key}`}
-          open={open}
-          visible={() => open() || hovered()}
-        />
-      </Pressable>
+        <ToolChevron testID={`tool-chevron-${props.row.key}`} open={open} visible={() => open() || hovered()} />
+      </Button>
       {open() ? (
         <ToolDrawer
           row={props.row}
@@ -1341,7 +1359,8 @@ function SingleFileEditRow(props: {
   const removed = (): number => props.file().removed
   return (
     <>
-      <Pressable
+      <Button variant="ghost"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={`${props.verb()} ${props.file().path}`}
@@ -1352,7 +1371,9 @@ function SingleFileEditRow(props: {
         style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
         <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
-        <Text style={{ flexShrink: 0, fontSize: 14, lineHeight: 24, color: ink() }}>{props.verb()}</Text>
+        <View style={{ flexShrink: 0 }}>
+          <Text style={{ fontSize: 14, lineHeight: 24, color: ink() }}>{props.verb()}</Text>
+        </View>
         <FileMark path={() => props.file().path} />
         <ShimmerText
           active={props.running()}
@@ -1369,7 +1390,7 @@ function SingleFileEditRow(props: {
           open={props.open}
           visible={() => props.open() || props.hovered()}
         />
-      </Pressable>
+      </Button>
       <If when={props.open()}>
         <FileDiffDrawer
           testID={`tool-diff-${props.row.key}`}
@@ -1401,7 +1422,8 @@ function MultiFileEditRow(props: {
   const removed = (): number => props.files().reduce((sum, file) => sum + file.removed, 0)
   return (
     <>
-      <Pressable
+      <Button variant="ghost"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
         testID={`tool-${props.row.key}`}
         focusable
         accessibilityLabel={label()}
@@ -1427,7 +1449,7 @@ function MultiFileEditRow(props: {
           open={props.open}
           visible={() => props.open() || props.hovered()}
         />
-      </Pressable>
+      </Button>
       <If when={props.open()}>
         <Scroll testID={`tool-files-${props.row.key}`} style={{ marginTop: 2, maxHeight: 240, width: '100%' }}>
           <View style={{ gap: 2 }}>
@@ -1468,7 +1490,8 @@ function FileChangeItem(props: {
   const removed = (): number => props.file().removed
   return (
     <View>
-      <Pressable
+      <Button variant="ghost"
+        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
         testID={`tool-file-${id()}`}
         focusable
         accessibilityLabel={`${props.verb()} ${props.file().path}`}
@@ -1479,31 +1502,23 @@ function FileChangeItem(props: {
         style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
         <FileMark path={() => props.file().path} />
-        <Text
-          style={{
-            flexShrink: 1,
-            minWidth: 0,
-            fontSize: 14,
-            lineHeight: 24,
-            numberOfLines: 1,
-            color: token('cp-timeline-body-ink'),
-          }}
-        >
-          {basename(props.file().path)}
-        </Text>
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <Text
+            style={{
+              fontSize: 14,
+              lineHeight: 24,
+              numberOfLines: 1,
+              color: token('cp-timeline-body-ink'),
+            }}
+          >
+            {basename(props.file().path)}
+          </Text>
+        </View>
         <DiffStat added={added} removed={removed} />
-        <ToolChevron
-          testID={`tool-chevron-${id()}`}
-          open={open}
-          visible={() => open() || hovered()}
-        />
-      </Pressable>
+        <ToolChevron testID={`tool-chevron-${id()}`} open={open} visible={() => open() || hovered()} />
+      </Button>
       <If when={open()}>
-        <FileDiffDrawer
-          testID={`tool-diff-${id()}`}
-          patch={() => props.file().patch}
-          path={() => props.file().path}
-        />
+        <FileDiffDrawer testID={`tool-diff-${id()}`} patch={() => props.file().patch} path={() => props.file().path} />
       </If>
     </View>
   )
@@ -1534,7 +1549,11 @@ function DiffStat(props: { readonly added: () => number; readonly removed: () =>
   )
 }
 
-function ToolChevron(props: { readonly testID: string; readonly open: () => boolean; readonly visible: () => boolean }) {
+function ToolChevron(props: {
+  readonly testID: string
+  readonly open: () => boolean
+  readonly visible: () => boolean
+}) {
   return (
     <View
       testID={props.testID}
@@ -1666,57 +1685,19 @@ function TabsDrawer(props: {
   const emptyNote = () => (props.row.state === 'running' ? '正在运行…' : '这次调用没有返回内容。')
   return (
     <>
-      <Tabs accessibilityLabel="工具调用详情" class="flex-row items-center gap-1.5 px-3 py-1.5">
-        <Tab
-          selected={active() === 'request'}
-          accessibilityLabel="输入"
-          onPress={() => props.onChooseTab(props.row.key, 'request')}
-          hoverStyle={{ backgroundColor: token('cp-timeline-output-surface') }}
-          style={{
-            height: token('cp-control-sm'),
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 10,
-            borderRadius: token('radius-md'),
-            borderCurve: 'continuous',
-            backgroundColor: active() === 'request' ? token('cp-timeline-tabs-active') : 'transparent',
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 13,
-              lineHeight: 13,
-              color: active() === 'request' ? token('foreground') : token('cp-ink-subtle'),
-            }}
-          >
-            输入
-          </Text>
-        </Tab>
-        <Tab
-          selected={active() === 'response'}
-          accessibilityLabel="输出"
-          onPress={() => props.onChooseTab(props.row.key, 'response')}
-          hoverStyle={{ backgroundColor: token('cp-timeline-output-surface') }}
-          style={{
-            height: token('cp-control-sm'),
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 10,
-            borderRadius: token('radius-md'),
-            borderCurve: 'continuous',
-            backgroundColor: active() === 'response' ? token('cp-timeline-tabs-active') : 'transparent',
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 13,
-              lineHeight: 13,
-              color: active() === 'response' ? token('foreground') : token('cp-ink-subtle'),
-            }}
-          >
-            输出
-          </Text>
-        </Tab>
+      <Tabs
+        value={active()}
+        onChange={(event) => {
+          if (event.value === 'request' || event.value === 'response') {
+            props.onChooseTab(props.row.key, event.value)
+          }
+        }}
+        class="px-3 py-1.5"
+      >
+        <TabsList variant="default" size="sm" accessibilityLabel="工具调用详情">
+          <TabsTrigger value="request">输入</TabsTrigger>
+          <TabsTrigger value="response">输出</TabsTrigger>
+        </TabsList>
       </Tabs>
       <ToolPanel
         row={props.row}
@@ -1792,7 +1773,8 @@ function ToolPanel(props: {
           <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
             <Each of={props.images} key="index">
               {(image, index) => (
-                <Pressable
+                <Button variant="ghost"
+                  class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
                   testID={`tool-image-${props.row.key}-${index()}`}
                   focusable
                   accessibilityLabel="查看截图"
@@ -1809,7 +1791,7 @@ function ToolPanel(props: {
                       borderCurve: 'continuous',
                     }}
                   />
-                </Pressable>
+                </Button>
               )}
             </Each>
           </View>
@@ -2032,7 +2014,8 @@ function ProcessGroupRow(
       </If>
 
       <If when={group().tools.length > 0}>
-        <Pressable
+        <Button variant="ghost"
+          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
           testID={`group-${testKey()}`}
           accessibilityLabel={summary()}
           accessibilityState={{ expanded: state().open }}
@@ -2058,18 +2041,19 @@ function ProcessGroupRow(
             <If
               when={liveTool() !== null}
               else={
-                <Text
-                  testID={`group-label-${testKey()}`}
-                  style={{
-                    flexShrink: 1,
-                    fontSize: 14,
-                    lineHeight: 23.1,
-                    numberOfLines: 1,
-                    color: labelColor(),
-                  }}
-                >
-                  {summary()}
-                </Text>
+                <View style={{ flexShrink: 1, minWidth: 0 }}>
+                  <Text
+                    testID={`group-label-${testKey()}`}
+                    style={{
+                      fontSize: 14,
+                      lineHeight: 23.1,
+                      numberOfLines: 1,
+                      color: labelColor(),
+                    }}
+                  >
+                    {summary()}
+                  </Text>
+                </View>
               }
             >
               <ShimmerText
@@ -2084,10 +2068,14 @@ function ProcessGroupRow(
             </If>
           </If>
           <If when={additions() > 0}>
-            <Text style={{ fontSize: 13, lineHeight: 17, color: token('cp-diff-added-text') }}>+{additions()}</Text>
+            <View>
+              <Text style={{ fontSize: 13, lineHeight: 17, color: token('cp-diff-added-text') }}>+{additions()}</Text>
+            </View>
           </If>
           <If when={deletions() > 0}>
-            <Text style={{ fontSize: 13, lineHeight: 17, color: token('cp-diff-removed-text') }}>−{deletions()}</Text>
+            <View>
+              <Text style={{ fontSize: 13, lineHeight: 17, color: token('cp-diff-removed-text') }}>−{deletions()}</Text>
+            </View>
           </If>
           <View
             style={{
@@ -2101,7 +2089,7 @@ function ProcessGroupRow(
           >
             <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
           </View>
-        </Pressable>
+        </Button>
       </If>
 
       <If when={group().tools.length > 0 && state().open}>
@@ -2426,7 +2414,8 @@ function SealView(props: {
           </View>
         }
       >
-        <Pressable
+        <Button variant="ghost"
+          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
           testID={`seal-label-${id()}`}
           focusable
           accessibilityLabel={sealLabel(props.row)}
@@ -2440,15 +2429,17 @@ function SealView(props: {
           onMouseLeave={() => props.onHoverTool(null)}
           style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
         >
-          <Text
-            style={{
-              fontSize: 14,
-              lineHeight: 17.5,
-              color: hovered() ? token('foreground') : token('cp-ink-subtle'),
-            }}
-          >
-            {sealLabel(props.row)}
-          </Text>
+          <View>
+            <Text
+              style={{
+                fontSize: 14,
+                lineHeight: 17.5,
+                color: hovered() ? token('foreground') : token('cp-ink-subtle'),
+              }}
+            >
+              {sealLabel(props.row)}
+            </Text>
+          </View>
           <View
             style={{
               width: 16,
@@ -2460,7 +2451,7 @@ function SealView(props: {
           >
             <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
           </View>
-        </Pressable>
+        </Button>
       </If>
     </View>
   )

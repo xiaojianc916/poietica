@@ -171,6 +171,7 @@ module.exports = {
         pathNot: [
           '^bun:',
           '^nsh($|/)',
+          '^nsh-ui($|/)',
           '^kubai-icons-nsh($|/)',
           '^poietica-native$',
           '\\.(png|svg|woff2?|ttf|otf)$',

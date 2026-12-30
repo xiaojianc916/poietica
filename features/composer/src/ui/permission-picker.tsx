@@ -1,5 +1,6 @@
-import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
 import type { SessionConfigControl } from './controls'
 
 interface PostureOption {
@@ -59,7 +60,7 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
   const current = () => available().find((posture) => posture.value === props.control().current) ?? available()[0]
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="composer-posture-menu"
       open={open()}
       onOpenChange={(event) => {
@@ -67,9 +68,8 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
         open.set(event.open)
       }}
       placement="top"
-      offset={6}
-      popupClass="shadow-md dark:shadow-md-dark"
-      popupStyle={{
+      contentClass="shadow-md dark:shadow-md-dark"
+      contentStyle={{
         width: 336,
         padding: 4,
         borderRadius: token('radius-md'),
@@ -79,7 +79,9 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
         backgroundColor: token('menu'),
       }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="composer-posture"
           accessibilityLabel="批准方式"
           accessibilityState={{ expanded: open(), disabled: props.pending() }}
@@ -113,15 +115,13 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
               {current()?.pill ?? ''}
             </Text>
           )}
-        </Pressable>
+        </Button>
       }
     >
       <Each of={available()} key={(posture) => posture.value}>
         {(posture) => (
-          <AppMenuItem
+          <DropdownMenuItem
             testID={`posture-option-${posture().value}`}
-            role="menuitemradio"
-            checked={posture().value === props.control().current}
             onSelect={() => {
               if (props.pending()) return
               if (posture().value !== props.control().current) props.onSelect(props.control().id, posture().value)
@@ -129,10 +129,10 @@ function PermissionMenu(props: PermissionPickerProps & { readonly control: () =>
             }}
           >
             <PostureRow option={posture()} selected={posture().value === props.control().current} />
-          </AppMenuItem>
+          </DropdownMenuItem>
         )}
       </Each>
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 

@@ -1,4 +1,4 @@
-import { hairline, Icon, Pressable, TextField } from '@poietica/design-system'
+import { hairline, Icon, TextField } from '@poietica/design-system'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
 import {
   colorScheme,
@@ -15,6 +15,7 @@ import {
   WebView,
   type WebViewRef,
 } from 'nsh'
+import { Button } from 'nsh-ui'
 import { AgentGlow, type AgentGlowPoint, type AgentGlowRect } from './agent-glow'
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
 import { BrowserOverflowMenu } from './overflow-menu'
@@ -307,7 +308,6 @@ export function BrowserPage(props: BrowserPageProps) {
             caretColor: token('foreground'),
             selectionColor: token('selection-background'),
           }}
-          focusStyle={{ borderColor: token('divider') }}
         />
         <ToolbarButton
           testID="browser-pick"
@@ -505,7 +505,9 @@ function ToolbarButton(props: {
   const iconColor = () =>
     props.accent === true && !disabled() && (pressed() || hovered()) ? token('primary') : token('foreground')
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       focusable={!disabled()}
       accessibilityLabel={props.label}
@@ -536,6 +538,6 @@ function ToolbarButton(props: {
       }}
     >
       <Icon name={props.icon} color={iconColor()} size={16} />
-    </Pressable>
+    </Button>
   )
 }

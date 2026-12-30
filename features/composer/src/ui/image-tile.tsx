@@ -1,5 +1,6 @@
-import { Icon, Pressable, Spinner } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import { Image, type JSX, reduceMotion, signal, Text, token, View } from 'nsh'
+import { Button, Spinner } from 'nsh-ui'
 
 export interface ImageTileProps {
   readonly previewData?: string
@@ -35,7 +36,14 @@ export function ImageTile(props: ImageTileProps): JSX.Element {
   const failed = signal(false)
   const showsImage = (): boolean => props.previewData !== undefined && !failed()
   return (
-    <Pressable testID={props.testID} accessibilityLabel={props.label} onPress={props.onPress} style={tileFaceStyle()}>
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
+      testID={props.testID}
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      style={tileFaceStyle()}
+    >
       {showsImage() ? (
         <Image
           src={props.previewData ?? ''}
@@ -73,9 +81,9 @@ export function ImageTile(props: ImageTileProps): JSX.Element {
             pointerEvents: 'none',
           }}
         >
-          <Spinner size={16} color={token('cp-ink-subtle')} />
+          <Spinner class="size-4 text-cp-ink-subtle" />
         </View>
       ) : null}
-    </Pressable>
+    </Button>
   )
 }

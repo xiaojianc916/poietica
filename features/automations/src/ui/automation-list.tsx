@@ -1,15 +1,20 @@
-import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  ConfirmDialog,
-  Icon,
-  Pressable,
-  Switch,
-  Toggle,
-  ToggleGroup,
-} from '@poietica/design-system'
+import { Icon, Segmented } from '@poietica/design-system'
 import { signal, Text, token, View } from 'nsh'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Switch,
+} from 'nsh-ui'
 import {
   type AutomationRunView,
   type AutomationView,
@@ -24,6 +29,9 @@ import { AUTOMATION_TEMPLATES, type AutomationTemplateView, TEMPLATE_GLYPHS } fr
 const STATUS_FILTERS = ['全部', '进行中', '已完成', '失败'] as const
 
 type StatusFilter = (typeof STATUS_FILTERS)[number]
+
+const STATUS_FILTER_OPTIONS: readonly { readonly value: StatusFilter; readonly label: string }[] =
+  STATUS_FILTERS.map((value) => ({ value, label: value }))
 
 function matchesFilter(runs: readonly AutomationRunView[], filter: StatusFilter): boolean {
   if (filter === '全部') return true
@@ -68,54 +76,28 @@ export function AutomationList(props: AutomationListProps) {
       ) : (
         <>
           <View style={{ marginTop: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <ToggleGroup axis="horizontal" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Each of={STATUS_FILTERS} key="index">
-                {(tab) => (
-                  <Toggle
-                    accessibilityLabel={tab()}
-                    pressed={filter() === tab()}
-                    onChange={() => filter.set(tab())}
-                    hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingHorizontal: 10,
-                      paddingVertical: 4,
-                      borderRadius: token('radius-md'),
-                      borderCurve: 'continuous',
-                      backgroundColor: filter() === tab() ? token('sidebar-accent') : 'transparent',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        lineHeight: 16,
-                        color: filter() === tab() ? token('foreground') : token('muted-foreground'),
-                      }}
-                    >
-                      {tab()}
-                    </Text>
-                  </Toggle>
-                )}
-              </Each>
-            </ToggleGroup>
+            <Segmented
+              value={filter()}
+              options={STATUS_FILTER_OPTIONS}
+              onChange={({ value }) => filter.set(value)}
+            />
             <View style={{ flex: 1 }} />
-            <Pressable
+            <Button
+              variant="ghost"
+              iconOnly
+              class="size-8 rounded-md p-0 hover:bg-sidebar-accent active:bg-sidebar-accent"
               testID="automation-refresh"
               accessibilityLabel="刷新自动化目录"
               onPress={() => void props.session.refresh()}
-              hoverStyle={{ backgroundColor: token('sidebar-accent') }}
               style={{
                 width: 32,
                 height: 32,
                 borderRadius: token('radius-md'),
                 borderCurve: 'continuous',
-                alignItems: 'center',
-                justifyContent: 'center',
               }}
             >
               <Icon name="RotateCw" color={token('muted-foreground')} />
-            </Pressable>
+            </Button>
             <CreateButton onPress={props.onCreateBlank} />
           </View>
 
@@ -163,21 +145,23 @@ export function AutomationList(props: AutomationListProps) {
 
 function CreateButton(props: { readonly onPress: () => void }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start bg-foreground p-0 hover:opacity-90 active:opacity-90"
       testID="automation-create-button"
       accessibilityLabel="创建定时任务"
-      hoverStyle={{ opacity: 0.9 }}
+      labelClass="text-xs font-medium"
+      labelStyle={{ color: token('background') }}
       onPress={props.onPress}
       style={{
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: token('radius-md'),
         borderCurve: 'continuous',
-        backgroundColor: token('foreground'),
       }}
     >
-      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: token('background') }}>创建定时任务</Text>
-    </Pressable>
+      创建定时任务
+    </Button>
   )
 }
 
@@ -338,35 +322,34 @@ function TaskMenu(props: {
     props.automation.schedule.at !== null ||
     (props.automation.schedule.rule ?? null) !== null
   return (
-    <AppMenu
+    <DropdownMenu
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="bottom"
       align="end"
-      offset={4}
-      popupStyle={{ width: 176 }}
+      contentStyle={{ width: 176 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          iconOnly
+          class="size-6 rounded-md p-0 hover:bg-sidebar-accent active:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
           testID={`automation-menu-${props.automation.id}`}
           accessibilityLabel={`${props.automation.title}的更多操作`}
           accessibilityState={{ expanded: open() }}
-          hoverStyle={{ backgroundColor: token('sidebar-accent') }}
           style={{
             width: 24,
             height: 24,
             flexShrink: 0,
             borderRadius: token('radius-md'),
             borderCurve: 'continuous',
-            alignItems: 'center',
-            justifyContent: 'center',
           }}
         >
           <Icon name="MoreHorizontal" color={token('muted-foreground')} />
-        </Pressable>
+        </Button>
       }
     >
       {props.active === null ? (
-        <AppMenuItem
+        <DropdownMenuItem
           testID={`automation-run-${props.automation.id}`}
           disabled={busy()}
           onSelect={() => {
@@ -375,10 +358,10 @@ function TaskMenu(props: {
           }}
         >
           <Icon name="Play" color={token('foreground')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>立即运行</Text>
-        </AppMenuItem>
+          立即运行
+        </DropdownMenuItem>
       ) : (
-        <AppMenuItem
+        <DropdownMenuItem
           disabled={busy()}
           onSelect={() => {
             open.set(false)
@@ -386,12 +369,12 @@ function TaskMenu(props: {
           }}
         >
           <Icon name="Square" color={token('foreground')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>停止运行</Text>
-        </AppMenuItem>
+          停止运行
+        </DropdownMenuItem>
       )}
 
       {hasPlan() ? (
-        <AppMenuItem
+        <DropdownMenuItem
           disabled={busy()}
           onSelect={() => {
             open.set(false)
@@ -399,13 +382,11 @@ function TaskMenu(props: {
           }}
         >
           <Icon name={props.automation.enabled ? 'Pause' : 'PlayCircle'} color={token('foreground')} />
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-            {props.automation.enabled ? '暂停' : '启用'}
-          </Text>
-        </AppMenuItem>
+          {props.automation.enabled ? '暂停' : '启用'}
+        </DropdownMenuItem>
       ) : null}
 
-      <AppMenuItem
+      <DropdownMenuItem
         testID={`automation-edit-${props.automation.id}`}
         disabled={busy()}
         onSelect={() => {
@@ -414,13 +395,13 @@ function TaskMenu(props: {
         }}
       >
         <Icon name="Pencil" color={token('foreground')} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>编辑定时任务</Text>
-      </AppMenuItem>
+        编辑定时任务
+      </DropdownMenuItem>
 
-      <AppMenuSeparator />
+      <DropdownMenuSeparator />
 
-      <AppMenuItem
-        destructive
+      <DropdownMenuItem
+        variant="destructive"
         disabled={busy() || props.active !== null}
         onSelect={() => {
           open.set(false)
@@ -428,9 +409,9 @@ function TaskMenu(props: {
         }}
       >
         <Icon name="Trash" color={token('destructive')} />
-        <Text style={{ fontSize: 12, lineHeight: 16, color: token('destructive') }}>删除</Text>
-      </AppMenuItem>
-    </AppMenu>
+        删除
+      </DropdownMenuItem>
+    </DropdownMenu>
   )
 }
 
@@ -440,20 +421,35 @@ function ConfirmDelete(props: {
   readonly onClose: () => void
 }) {
   return (
-    <ConfirmDialog
-      testID="automation-delete-dialog"
+    <AlertDialog
       open={props.target !== null}
-      title="删除这条定时任务？"
-      description="删除任务定义及保留的运行索引。已有对话内容不会删除。"
-      confirmLabel="删除"
-      destructive
-      onClose={props.onClose}
-      onConfirm={() => {
-        const target = props.target
-        props.onClose()
-        if (target !== null) void props.session.remove(target.id)
+      onOpenChange={(event) => {
+        if (!event.open && event.reason !== 'select') props.onClose()
       }}
-    />
+    >
+      <AlertDialogContent testID="automation-delete-dialog" size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>删除这条定时任务？</AlertDialogTitle>
+          <AlertDialogDescription>删除任务定义及保留的运行索引。已有对话内容不会删除。</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel testID="confirm-cancel" onPress={props.onClose}>
+            取消
+          </AlertDialogCancel>
+          <AlertDialogAction
+            testID="confirm-accept"
+            variant="destructive"
+            onPress={() => {
+              const target = props.target
+              props.onClose()
+              if (target !== null) void props.session.remove(target.id)
+            }}
+          >
+            删除
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -471,18 +467,18 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
       >
         <Each of={AUTOMATION_TEMPLATES} key={(template) => template.id}>
           {(template) => (
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto flex-col items-stretch justify-start gap-0 whitespace-normal bg-card focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:bg-cp-queue-hover active:bg-cp-queue-hover"
               testID={`automation-template-${template().id}`}
               accessibilityLabel={`使用模板：${template().title}`}
               onPress={() => props.onPick(template())}
-              hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
               style={{
                 flexDirection: 'column',
                 borderWidth: 1,
                 borderColor: token('divider'),
                 borderRadius: token('radius-lg'),
                 borderCurve: 'continuous',
-                backgroundColor: token('card'),
                 paddingHorizontal: 16,
                 paddingVertical: 14,
               }}
@@ -493,22 +489,25 @@ function TemplateGallery(props: { readonly onPick: (template: AutomationTemplate
                   {template().title}
                 </Text>
               </View>
-              <Text
-                style={{
-                  marginTop: 6,
-                  fontSize: 12,
-                  lineHeight: 20,
-                  numberOfLines: 2,
-                  color: token('muted-foreground'),
-                }}
-              >
-                {template().description}
-              </Text>
+              <View style={{ marginTop: 6 }}>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 20,
+                    numberOfLines: 2,
+                    color: token('muted-foreground'),
+                  }}
+                >
+                  {template().description}
+                </Text>
+              </View>
               <View style={{ flex: 1, minHeight: 0 }} />
-              <Text style={{ marginTop: 10, fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-                {describeSchedule(template().schedule)}
-              </Text>
-            </Pressable>
+              <View style={{ marginTop: 10 }}>
+                <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+                  {describeSchedule(template().schedule)}
+                </Text>
+              </View>
+            </Button>
           )}
         </Each>
       </View>

@@ -1,5 +1,4 @@
 import {
-  Button,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
@@ -7,7 +6,8 @@ import {
   SettingsSelect,
   ToggleRow,
 } from '@poietica/design-system'
-import { type JSX, keymap, Text } from 'nsh'
+import { type JSX, keymap } from 'nsh'
+import { Button } from 'nsh-ui'
 import { Preferences, type PreferencesPatch } from '../contract/entities'
 
 export interface GeneralSettingsPagesProps {
@@ -64,8 +64,8 @@ export function GeneralSettingsPage(props: GeneralSettingsPagesProps) {
 
         <SettingsGroup title="重置">
           <SettingsRow label="恢复默认设置" description="把全部设置项还原为初始值">
-            <Button variant="soft" size="xs" onPress={() => props.onUpdate(Preferences.parse({}))}>
-              <Text>恢复默认</Text>
+            <Button variant="secondary" size="xs" onPress={() => props.onUpdate(Preferences.parse({}))}>
+              恢复默认
             </Button>
           </SettingsRow>
         </SettingsGroup>

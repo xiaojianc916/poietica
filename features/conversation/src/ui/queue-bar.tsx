@@ -1,5 +1,6 @@
-import { Icon, Pressable, Tooltip } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import { computed, Image, type JSX, Scroll, signal, Text, token, View } from 'nsh'
+import { Button, Tooltip } from 'nsh-ui'
 import type { OpenLightbox } from './lightbox-model'
 import {
   nextLayer,
@@ -125,7 +126,9 @@ export function QueueBar(props: QueueBarProps) {
                   paddingRight: 5,
                 }}
               >
-                <Pressable
+                <Button
+                  variant="ghost"
+                  class="h-auto justify-start p-0 font-normal"
                   testID="queue-summary"
                   accessibilityLabel={`${String(rows().length)}\u00A0条排队消息`}
                   accessibilityState={{ expanded: expanded() }}
@@ -155,9 +158,11 @@ export function QueueBar(props: QueueBarProps) {
                     {String(rows().length)}
                     {'\u00A0'}条排队消息
                   </Text>
-                </Pressable>
+                </Button>
                 <QueueActions last={last} pending={pending} onPick={pickDelivery} onWithdraw={withdraw} />
-                <Pressable
+                <Button
+                  variant="ghost"
+                  class="h-auto justify-start p-0 font-normal"
                   testID="queue-toggle"
                   accessibilityLabel={expanded() ? '收起排队消息' : '展开排队消息'}
                   accessibilityState={{ expanded: expanded() }}
@@ -166,7 +171,7 @@ export function QueueBar(props: QueueBarProps) {
                   style={actionStyle()}
                 >
                   <Icon name={expanded() ? 'ChevronDown' : 'ChevronUp'} size={14} color={token('muted-foreground')} />
-                </Pressable>
+                </Button>
               </View>
             </If>
 
@@ -192,7 +197,7 @@ export function QueueBar(props: QueueBarProps) {
                     >
                       <View
                         tooltip={
-                          <Tooltip text={many() ? `${row().tier} · 第 ${String(row().ordinal)} 条` : row().tier} />
+                          <Tooltip>{many() ? `${row().tier} · 第 ${String(row().ordinal)} 条` : row().tier}</Tooltip>
                         }
                         style={{
                           width: 16,
@@ -226,7 +231,7 @@ export function QueueBar(props: QueueBarProps) {
 
                       <View
                         style={{ flex: 1, minWidth: 0 }}
-                        tooltip={row().caption === null ? <Tooltip text={row().text} /> : undefined}
+                        tooltip={row().caption === null ? <Tooltip>{row().text}</Tooltip> : undefined}
                       >
                         <Text
                           style={{
@@ -264,12 +269,14 @@ function QueueActions(props: {
   const active = (): boolean => props.last()?.deliverAs === 'steer'
   return (
     <>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="queue-steer"
         accessibilityLabel={STEER_LABEL}
         accessibilityState={{ pressed: active(), disabled: props.pending() }}
         disabled={props.pending()}
-        tooltip={<Tooltip text={STEER_LABEL} />}
+        tooltip={<Tooltip>{STEER_LABEL}</Tooltip>}
         hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
         disabledStyle={{ opacity: 0.45 }}
         onPress={() => props.onPick('steer')}
@@ -278,20 +285,22 @@ function QueueActions(props: {
         <If when={active()} else={<Icon name="Zap" size={14} color={token('muted-foreground')} />}>
           <Icon name="Zap" size={14} color={token('foreground')} />
         </If>
-      </Pressable>
-      <Pressable
+      </Button>
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID="queue-withdraw"
         accessibilityLabel={WITHDRAW_LABEL}
         accessibilityState={{ disabled: props.pending() }}
         disabled={props.pending()}
-        tooltip={<Tooltip text={WITHDRAW_LABEL} />}
+        tooltip={<Tooltip>{WITHDRAW_LABEL}</Tooltip>}
         hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
         disabledStyle={{ opacity: 0.45 }}
         onPress={props.onWithdraw}
         style={actionStyle()}
       >
         <Icon name="Trash" size={14} color={token('muted-foreground')} />
-      </Pressable>
+      </Button>
     </>
   )
 }
@@ -308,9 +317,11 @@ function QueueThumbnail(props: {
     return count > 1 ? `预览 ${String(count)} 张图片` : `预览 ${first().name}`
   }
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={label()}
-      tooltip={<Tooltip text={label()} />}
+      tooltip={<Tooltip>{label()}</Tooltip>}
       onPress={props.onOpen}
       style={{
         position: 'relative',
@@ -358,7 +369,7 @@ function QueueThumbnail(props: {
           </Text>
         </View>
       </If>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -367,7 +378,7 @@ function QueueFileFlag(props: { readonly files: () => readonly string[] }): JSX.
   const more = (): number => props.files().length - 1
   return (
     <View
-      tooltip={<Tooltip text={props.files().join('\n')} />}
+      tooltip={<Tooltip>{props.files().join('\n')}</Tooltip>}
       style={{
         maxWidth: '40%',
         height: token('cp-queue-thumb'),

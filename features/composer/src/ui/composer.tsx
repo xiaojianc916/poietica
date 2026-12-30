@@ -1,15 +1,14 @@
+import { Icon } from '@poietica/design-system'
+import { effect, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
-  Button,
   createRichEditor,
   defineExtension,
-  focusCommand,
-  Icon,
-  IconButton,
+  focus as focusCommand,
   RichEditor,
   RichEditorPlugin,
   type RichEditorRef,
-} from '@poietica/design-system'
-import { effect, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
+} from 'nsh/base'
+import { Button } from 'nsh-ui'
 import { openComposerContextMenu } from './composer-context-menu'
 import {
   ComposerPalette,
@@ -710,10 +709,13 @@ function ComposerImageTile(props: {
         previewData={image().previewData}
         onPress={props.onOpen}
       />
-      <IconButton
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
         testID={`composer-attachment-remove-${image().id}`}
-        label={`移除 ${image().name}`}
-        class="rounded-full p-0 corner-round"
+        accessibilityLabel={`移除 ${image().name}`}
+        class="h-auto rounded-full p-0 font-normal corner-round"
         onPress={props.onRemove}
         hoverStyle={{ backgroundColor: token('cp-tile-badge-hover') }}
         style={{
@@ -734,7 +736,7 @@ function ComposerImageTile(props: {
         }}
       >
         <Icon name="X" color={token('cp-tile-badge-ink')} size={12} />
-      </IconButton>
+      </Button>
     </View>
   )
 }
@@ -786,11 +788,14 @@ function ToolButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <IconButton
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
       testID={props.testID}
-      label={props.label}
+      accessibilityLabel={props.label}
       expanded={props.active}
-      class="rounded-full p-0 corner-round"
+      class="h-auto rounded-full p-0 font-normal corner-round"
       style={{
         width: token('cp-pill'),
         height: token('cp-pill'),
@@ -801,7 +806,7 @@ function ToolButton(props: {
       hoverStyle={{ backgroundColor: token('cp-input-hover') }}
     >
       <Icon name={props.icon} color={props.active ? token('foreground') : token('muted-foreground')} />
-    </IconButton>
+    </Button>
   )
 }
 

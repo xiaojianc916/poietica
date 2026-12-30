@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
-    "@poietica/design-system": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

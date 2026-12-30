@@ -1,4 +1,5 @@
 import { effect, reduceMotion, type Signal, signal, Text, token, View } from 'nsh'
+import { Button, Progress, Spinner } from 'nsh-ui'
 import { Icon } from './icon'
 
 const HOLD_MS = 3000
@@ -71,12 +72,7 @@ function BannerGlyph(props: { readonly tone?: BannerProps['tone']; readonly icon
         ) : props.tone?.() === 'error' ? (
           <Icon name="TriangleAlert" size={16} color={token('destructive')} />
         ) : props.icon?.() === 'LoaderCircle' ? (
-          <View
-            class="animate-spin motion-reduce:animate-none"
-            style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon name="LoaderCircle" size={16} color={token('warning')} />
-          </View>
+          <Spinner size="sm" class="text-warning" />
         ) : (
           <Icon name={props.icon?.() ?? 'TriangleAlert'} size={16} color={token('warning')} />
         )}
@@ -133,66 +129,47 @@ export function Banner(props: BannerProps) {
         >
           <BannerGlyph tone={props.tone} icon={props.icon} />
 
-          <Text style={{ flexShrink: 1, minWidth: 0, fontSize: 14, lineHeight: 22, color: token('banner-label') }}>
-            {props.text()}
+          <View
+            style={{
+              flexShrink: 1,
+              minWidth: 0,
+              flexDirection: 'row',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              columnGap: 4,
+            }}
+          >
+            <Text style={{ fontSize: 14, lineHeight: 22, color: token('banner-label') }}>{props.text()}</Text>
             <Each of={props.actions?.() ?? []} key={(action) => action.label}>
               {(action) => (
-                <Text>
-                  <Text>{action().prefix ?? ''}</Text>
-                  <Text
-                    role="button"
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  {action().prefix === undefined ? null : (
+                    <Text style={{ fontSize: 14, lineHeight: 22, color: token('banner-label') }}>
+                      {action().prefix}
+                    </Text>
+                  )}
+                  <Button
+                    variant="link"
+                    size="xs"
                     accessibilityLabel={action().label}
                     onPress={() => action().onClick()}
-                    style={{
-                      marginHorizontal: 3,
-                      fontSize: 14,
-                      lineHeight: 22,
-                      color: token('primary'),
-                      cursor: 'pointer',
-                      pointerEvents: 'auto',
-                    }}
-                    hoverStyle={{ opacity: 0.8 }}
-                    focusVisibleStyle={{ textDecorationLine: 'underline' }}
+                    class="h-auto px-0 py-0"
                   >
                     {action().label}
-                  </Text>
-                </Text>
+                  </Button>
+                </View>
               )}
             </Each>
-          </Text>
+          </View>
 
           <If when={progress() !== undefined}>
-            <View
-              accessibilityElementsHidden
-              style={{
-                position: 'absolute',
-                right: 16,
-                bottom: 6,
-                left: 16,
-                height: 3,
-                borderRadius: token('radius-full'),
-                borderCurve: 'circular',
-                backgroundColor: token('banner-progress-track'),
-                overflow: 'hidden',
-                pointerEvents: 'none',
-              }}
-            >
-              <View
-                style={{
-                  width: '100%',
-                  height: 3,
-                  borderRadius: token('radius-full'),
-                  borderCurve: 'circular',
-                  backgroundColor: token('primary'),
-                  transformOrigin: 'left center',
-                  transform: [{ scaleX: (progress() ?? 0) / 100 }],
-                  transitionProperty: 'transform',
-                  transitionDuration: reduceMotion() ? 0 : 200,
-                  transitionTimingFunction: 'ease',
-                  pointerEvents: 'none',
-                }}
-              />
-            </View>
+            <Progress
+              value={progress() ?? 0}
+              accessibilityLabel="进度"
+              class="absolute right-4 bottom-1.5 left-4"
+              trackClass="h-[3px] rounded-full bg-banner-progress-track"
+              indicatorClass="rounded-full bg-primary"
+            />
           </If>
         </View>
       </View>

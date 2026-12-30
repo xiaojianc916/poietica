@@ -1,6 +1,7 @@
-import { Button, copyFeedback, hairline, Icon, Pressable, textSelectionMenu } from '@poietica/design-system'
+import { copyFeedback, hairline, Icon, textSelectionMenu } from '@poietica/design-system'
 import { type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
+import { Button } from 'nsh-ui'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
 import { ShimmerText } from './shimmer-text'
@@ -44,7 +45,9 @@ function StatusRowFrame(props: {
   const ink = () => (props.hovered && props.expandable ? token('foreground') : token('cp-ink-subtle'))
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         testID={props.testID}
         disabled={!props.expandable}
         accessibilityLabel={props.label}
@@ -108,7 +111,7 @@ function StatusRowFrame(props: {
             <Icon name="ChevronDown" color={ink()} />
           </View>
         ) : null}
-      </Pressable>
+      </Button>
       {props.children}
     </View>
   )

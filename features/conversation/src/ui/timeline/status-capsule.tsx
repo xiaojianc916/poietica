@@ -1,6 +1,7 @@
-import { hairline, Pressable, Tooltip } from '@poietica/design-system'
+import { hairline } from '@poietica/design-system'
 import { effect, type JSX, reduceMotion, Scroll, signal, Text, token, View, windowSize } from 'nsh'
 import { Popover } from 'nsh/base'
+import { Button, Tooltip } from 'nsh-ui'
 
 export type CapsuleId = 'goal' | 'todo' | 'git' | 'activity'
 
@@ -163,25 +164,31 @@ function labelWrapperStyle(hidden: boolean): {
   return { minWidth: 0, overflow: 'hidden' }
 }
 
-function measureTextStyle(): {
+function measureWrapperStyle(): {
   position: 'absolute'
   left: number
   top: number
-  width: 'max-content'
   opacity: number
   pointerEvents: 'none'
+} {
+  return {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    opacity: 0,
+    pointerEvents: 'none',
+  }
+}
+
+function measureTextStyle(): {
+  width: 'max-content'
   fontSize: number
   lineHeight: number
   color: string
   fontVariant: 'tabular-nums'
 } {
   return {
-    position: 'absolute',
-    left: 0,
-    top: 0,
     width: 'max-content',
-    opacity: 0,
-    pointerEvents: 'none',
     fontSize: LABEL_FONT_SIZE,
     lineHeight: LABEL_LINE_HEIGHT,
     color: token('cp-timeline-body-ink'),
@@ -371,7 +378,7 @@ export function StatusCapsule(props: StatusCapsuleProps) {
   const accessibilityLabel = (): string | undefined => accessibilityLabelOf(hiddenLabel(), hint(), props.label?.())
   const tooltip = (): JSX.Element | undefined => {
     const value = hint()
-    return value === undefined ? undefined : <Tooltip text={value} />
+    return value === undefined ? undefined : <Tooltip>{value}</Tooltip>
   }
   const measureNode = (): JSX.Element => (props.measure !== undefined ? props.measure() : (props.label?.() ?? ''))
   const iconSlotStyle = () => ({
@@ -383,12 +390,13 @@ export function StatusCapsule(props: StatusCapsuleProps) {
   })
 
   const trigger = (
-    <Pressable
+    <Button
+      variant="ghost"
       testID={props.testID}
       accessibilityLabel={accessibilityLabel()}
       accessibilityState={{ expanded: open() }}
       tooltip={tooltip()}
-      class={CAPSULE_SHADOW_CLASS}
+      class={`h-auto justify-start p-0 font-normal ${CAPSULE_SHADOW_CLASS}`}
       hoverStyle={{
         backgroundColor: hoverBackground(),
         borderColor: token('input-border-hover'),
@@ -410,10 +418,12 @@ export function StatusCapsule(props: StatusCapsuleProps) {
           {props.secondary?.()}
         </View>
       ) : null}
-      <Text onLayout={(event) => measureWidth.set(event.bounds.size.width)} style={measureTextStyle()}>
-        {measureNode()}
-      </Text>
-    </Pressable>
+      <View style={measureWrapperStyle()}>
+        <Text onLayout={(event) => measureWidth.set(event.bounds.size.width)} style={measureTextStyle()}>
+          {measureNode()}
+        </Text>
+      </View>
+    </Button>
   )
 
   return (

@@ -1,5 +1,6 @@
-import { Button, SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/design-system'
-import { type KeyEvent, keymap, signal, Text, View } from 'nsh'
+import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/design-system'
+import { type KeyEvent, keymap, signal, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import { nshKeystroke } from './keymap-commands'
 import type { KeymapCommand } from './keymap-model'
 
@@ -38,8 +39,8 @@ export function KeymapPage(props: KeymapPageProps) {
           <SettingsGroup
             title="全部命令"
             headerAction={
-              <Button variant="soft" size="xs" testID="keymap-reset" onPress={() => props.onReset()}>
-                <Text>恢复默认</Text>
+              <Button variant="secondary" size="xs" testID="keymap-reset" onPress={() => props.onReset()}>
+                恢复默认
               </Button>
             }
           >
@@ -51,13 +52,13 @@ export function KeymapPage(props: KeymapPageProps) {
                   divided={index() > 0}
                 >
                   <Button
-                    variant="soft"
+                    variant="secondary"
                     size="xs"
                     testID={`keymap-record-${command().id}`}
                     accessibilityLabel={`${command().title} 的按键`}
                     onPress={() => recording.set(recording() === command().id ? null : command().id)}
                   >
-                    <Text>{recording() === command().id ? '按下按键…' : keyLabel(keyOf(command()))}</Text>
+                    {recording() === command().id ? '按下按键…' : keyLabel(keyOf(command()))}
                   </Button>
                 </SettingsRow>
               )}

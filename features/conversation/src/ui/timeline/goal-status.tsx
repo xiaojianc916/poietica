@@ -1,6 +1,7 @@
-import { Icon, Pressable } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui'
 import { effect, linkedSignal, signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
@@ -232,7 +233,9 @@ function GoalActionButton(props: {
 }) {
   const label = (): string => (props.kind === 'pause' ? '暂停' : '继续')
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`goal-action-${props.kind}`}
       focusable={!props.disabled}
       accessibilityLabel={label()}
@@ -256,6 +259,6 @@ function GoalActionButton(props: {
     >
       <Icon name={props.kind === 'pause' ? 'Pause' : 'Play'} size={14} color={token('cp-timeline-body-ink')} />
       <Text style={{ fontSize: 14, lineHeight: 14, color: token('cp-timeline-body-ink') }}>{label()}</Text>
-    </Pressable>
+    </Button>
   )
 }

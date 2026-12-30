@@ -1,5 +1,6 @@
-import { AppMenu, AppMenuItem, AppMenuSeparator, Icon, Pressable, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/design-system'
 import { effect, Overlay, signal, Text, token, View, type ViewRef, type ViewStyle } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
 import { ShimmerText } from './timeline/shimmer-text'
 
 export interface ThreadTitleMenuProps {
@@ -117,15 +118,16 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
           titling={props.titling}
           onRename={props.onRename === undefined ? undefined : beginRename}
         />
-        <AppMenu
+        <DropdownMenu
           testID="thread-title-actions"
           placement="bottom"
           align="start"
-          offset={6}
-          popupStyle={{ minWidth: 184 }}
+          contentStyle={{ minWidth: 184 }}
           onOpenChange={(event) => menuOpen.set(event.open)}
           trigger={
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID="thread-title-menu-trigger"
               accessibilityLabel="这条对话的操作"
               accessibilityState={{ expanded: menuOpen() }}
@@ -142,7 +144,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
               }}
             >
               <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
-            </Pressable>
+            </Button>
           }
         >
           <If when={props.onSetPinned !== undefined}>
@@ -192,7 +194,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
             />
           </If>
           <If when={props.onCreateAutomation !== undefined}>
-            <AppMenuSeparator />
+            <DropdownMenuSeparator />
             <MenuAction
               testID="thread-title-automation"
               icon="AlarmClock"
@@ -200,7 +202,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
               onSelect={() => props.onCreateAutomation?.()}
             />
           </If>
-        </AppMenu>
+        </DropdownMenu>
       </If>
     </View>
   )
@@ -241,7 +243,9 @@ function TitleLabel(props: {
     <If
       when={titling()}
       else={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="thread-title-label"
           accessibilityLabel="重命名对话"
           onPress={props.onRename}
@@ -249,7 +253,7 @@ function TitleLabel(props: {
           style={labelStyle()}
         >
           <TitleText title={props.title} titling={titling} />
-        </Pressable>
+        </Button>
       }
     >
       <View testID="thread-title-label" style={labelStyle()}>
@@ -297,9 +301,9 @@ function MenuAction(props: {
   readonly onSelect: () => void
 }) {
   return (
-    <AppMenuItem testID={props.testID} onSelect={props.onSelect}>
+    <DropdownMenuItem testID={props.testID} onSelect={props.onSelect}>
       <Icon name={props.icon} color={token('muted-foreground')} />
-      <Text style={{ fontSize: 13, lineHeight: 18, color: token('foreground') }}>{props.label}</Text>
-    </AppMenuItem>
+      {props.label}
+    </DropdownMenuItem>
   )
 }

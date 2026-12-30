@@ -1,5 +1,6 @@
-import { Icon, Pressable, Spinner } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import { effect, Image, type JSX, reduceMotion, signal, Text, token, View } from 'nsh'
+import { Button, Spinner } from 'nsh-ui'
 import type { LightboxImage } from '../lightbox-model'
 import type { ToolRowImage } from './model'
 
@@ -101,7 +102,7 @@ function ShowImageUnavailable(props: {
 function ShowImageLoading(props: { readonly testKey: string; readonly size: BlockSize }): JSX.Element {
   return (
     <View testID={`show-image-loading-${props.testKey}`} style={frameStyle(props.size)}>
-      <Spinner size={16} color={token('cp-ink-subtle')} />
+      <Spinner class="size-4 text-cp-ink-subtle" />
     </View>
   )
 }
@@ -117,7 +118,9 @@ function ShowImageReady(props: {
   readonly onOpen: () => void
 }): JSX.Element {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
       testID={`show-image-${props.testKey}`}
       focusable
       accessibilityLabel={`预览 ${props.alt()}`}
@@ -153,11 +156,11 @@ function ShowImageReady(props: {
               pointerEvents: 'none',
             }}
           >
-            <Spinner size={16} color={token('cp-ink-subtle')} />
+            <Spinner class="size-4 text-cp-ink-subtle" />
           </View>
         </If>
       </View>
-    </Pressable>
+    </Button>
   )
 }
 

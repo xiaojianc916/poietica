@@ -1,14 +1,6 @@
-import {
-  Button,
-  hairline,
-  Icon,
-  Pressable,
-  ProgressBar,
-  SettingsGroup,
-  SettingsRow,
-  Spinner,
-} from '@poietica/design-system'
+import { hairline, Icon, SettingsGroup, SettingsRow } from '@poietica/design-system'
 import { Animated, createAnimatedValue, Easing, effect, signal, Text, token, View } from 'nsh'
+import { Button, Progress, Spinner } from 'nsh-ui'
 
 export interface PythonStatusView {
   readonly state: 'absent' | 'outdated' | 'downloading' | 'installing' | 'ready' | 'failed'
@@ -102,15 +94,15 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
       >
         {working() ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Spinner size={14} color={token('muted-foreground')} />
+            <Spinner size="sm" class="text-muted-foreground" />
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
               {session.status()?.state === 'installing' ? '安装中' : '下载中'}
             </Text>
           </View>
         ) : null}
         {action().kind === 'none' || working() ? null : (
-          <Button variant="soft" size="xs" disabled={session.busy()} onPress={() => void session.install()}>
-            <Text>{session.busy() ? '处理中…' : action().label}</Text>
+          <Button variant="secondary" size="xs" disabled={session.busy()} onPress={() => void session.install()}>
+            {session.busy() ? '处理中…' : action().label}
           </Button>
         )}
       </SettingsRow>
@@ -143,7 +135,9 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
         >
           <Icon name="CircleCheck" color={token('success')} size={14} />
           <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>Python 已安装</Text>
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             accessibilityLabel="关闭提示"
             onPress={() => session.installed.set(false)}
             hoverStyle={{ backgroundColor: token('control-hover') }}
@@ -157,7 +151,7 @@ export function PythonKernelGroup(props: { readonly session: PythonSession }) {
             }}
           >
             <Icon name="X" color={token('muted-foreground')} size={12} />
-          </Pressable>
+          </Button>
         </View>
       ) : null}
     </SettingsGroup>
@@ -174,9 +168,9 @@ function IndeterminateProgress(props: { readonly label: string }) {
     return () => animation.stop()
   })
   return (
-    <ProgressBar
+    <Progress
       indeterminate
-      label={props.label}
+      accessibilityLabel={props.label}
       style={{ marginHorizontal: 14, marginBottom: 11 }}
       trackStyle={{
         height: 2,

@@ -1,7 +1,9 @@
-import type { ContextMenuEvent, InputRef, InputStyle, JSX, StyleProp } from 'nsh'
-import { Clipboard, effect, keymap, token, View } from 'nsh'
-import { Input, type InputProps } from 'nsh/base'
+import type { ContextMenuEvent, InputStyle, JSX, StyleProp } from 'nsh'
+import { Clipboard, effect, keymap } from 'nsh'
+import { Input, InputGroup, InputGroupAddon, type InputProps, type InputRef, Textarea, type TextareaRef } from 'nsh-ui'
 import { type ContextMenuEntry, openContextMenu } from './context-menu'
+
+type FieldRef = InputRef | TextareaRef
 
 export interface TextFieldProps {
   variant?: 'outlined' | 'bare'
@@ -14,11 +16,10 @@ export interface TextFieldProps {
   masked?: boolean
   maxLength?: number
   autoFocus?: boolean
-  selectTextOnFocus?: InputProps['selectTextOnFocus']
+  selectTextOnFocus?: boolean
   submitBehavior?: InputProps['submitBehavior']
   leading?: JSX.Element
   style?: StyleProp<InputStyle>
-  focusStyle?: InputProps['focusStyle']
   testID?: string
   accessibilityLabel?: string
   onChange?: (event: { value: string }) => void
@@ -27,40 +28,18 @@ export interface TextFieldProps {
   onBlur?: () => void
   onKeyPress?: InputProps['onKeyPress']
   onCompositionChange?: (event: { composing: boolean; text: string }) => void
-  onContentSizeChange?: InputProps['onContentSizeChange']
+  onContentSizeChange?: (event: { size: { readonly width: number; readonly height: number } }) => void
 }
 
-const bareStyle = (): InputStyle => ({
+const bareStyle = {
   paddingHorizontal: 0,
   paddingVertical: 0,
   borderWidth: 0,
   backgroundColor: 'transparent',
-  color: token('foreground'),
-  placeholderColor: token('placeholder'),
-  caretColor: token('foreground'),
-  selectionColor: token('selection-background'),
-})
-
-const outlinedStyle = (): InputStyle => ({
-  width: '100%',
-  minHeight: 32,
-  paddingHorizontal: 10,
-  paddingVertical: 7,
-  borderWidth: 1,
-  borderColor: token('settings-input-border'),
-  borderRadius: token('radius-md'),
-  borderCurve: 'continuous',
-  backgroundColor: token('settings-input-surface'),
-  color: token('foreground'),
-  fontSize: 12,
-  lineHeight: 16,
-  placeholderColor: token('placeholder'),
-  caretColor: token('foreground'),
-  selectionColor: token('selection-background'),
-})
+}
 
 interface FieldMenuState {
-  readonly ref: InputRef
+  readonly ref: FieldRef
   readonly text: string
   readonly selectionStart: number
   readonly selectionEnd: number
@@ -128,7 +107,7 @@ function fieldContextMenuItems(state: FieldMenuState): ContextMenuEntry[] {
 }
 
 export function TextField(props: TextFieldProps) {
-  let input: InputRef | null = null
+  let input: FieldRef | null = null
   let text = props.value ?? props.defaultValue ?? ''
   let selectionStart = 0
   let selectionEnd = 0
@@ -136,7 +115,7 @@ export function TextField(props: TextFieldProps) {
     const value = props.value
     if (value !== undefined) text = value
   })
-  const attach = (ref: InputRef | null): void => {
+  const attach = (ref: FieldRef | null): void => {
     input = ref
     if (ref !== null) props.inputRef?.(ref)
   }
@@ -161,96 +140,57 @@ export function TextField(props: TextFieldProps) {
     })
     openContextMenu(event.pagePosition.x, event.pagePosition.y, items)
   }
+  const bare = (): boolean => props.variant === 'bare'
+  const common = {
+    placeholder: props.placeholder,
+    disabled: props.disabled,
+    maxLength: props.maxLength,
+    autoFocus: props.autoFocus,
+    autoCorrect: false,
+    testID: props.testID,
+    accessibilityLabel: props.accessibilityLabel,
+    onChange: (event: { value: string }) => changeText(event.value),
+    onSelectionChange: trackSelection,
+    onContextMenu: openFieldMenu,
+    onSubmit: () => props.onSubmit?.(),
+    onFocus: props.onFocus,
+    onBlur: props.onBlur,
+    onKeyPress: props.onKeyPress,
+    onCompositionChange: props.onCompositionChange,
+    onContentSizeChange: props.onContentSizeChange as unknown as InputProps['onContentSizeChange'],
+  }
   if (props.leading !== undefined) {
     return (
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          minHeight: 32,
-          paddingHorizontal: 10,
-          borderWidth: 1,
-          borderColor: token('settings-input-border'),
-          borderRadius: token('radius-md'),
-          borderCurve: 'continuous',
-          backgroundColor: token('settings-input-surface'),
-        }}
-        focusWithinStyle={{ borderColor: token('settings-input-focus') }}
-      >
-        {props.leading}
-        <Input
-          ref={attach}
-          value={props.value}
-          defaultValue={props.defaultValue}
-          placeholder={props.placeholder}
-          disabled={props.disabled}
-          maxLength={props.maxLength}
-          autoFocus={props.autoFocus}
-          autoCorrect={false}
-          selectTextOnFocus={props.selectTextOnFocus}
-          submitBehavior={props.submitBehavior}
-          testID={props.testID}
-          accessibilityLabel={props.accessibilityLabel}
-          onChange={(event) => changeText(event.value)}
-          onSelectionChange={trackSelection}
-          onContextMenu={openFieldMenu}
-          onSubmit={() => props.onSubmit?.()}
-          onFocus={props.onFocus}
-          onBlur={props.onBlur}
-          onKeyPress={props.onKeyPress}
-          onContentSizeChange={props.onContentSizeChange}
-          style={[
-            {
-              flex: 1,
-              minWidth: 0,
-              paddingHorizontal: 0,
-              paddingVertical: 7,
-              borderWidth: 0,
-              backgroundColor: 'transparent',
-              color: token('foreground'),
-              fontSize: 12,
-              lineHeight: 16,
-              placeholderColor: token('placeholder'),
-              caretColor: token('foreground'),
-              selectionColor: token('selection-background'),
-            },
-            props.style,
-          ]}
-          disabledStyle={{ opacity: 0.45 }}
-        />
-      </View>
+      <InputGroup class="w-full">
+        <InputGroupAddon>{props.leading}</InputGroupAddon>
+        <Input {...common} ref={attach} value={props.value} defaultValue={props.defaultValue} style={props.style} />
+      </InputGroup>
     )
   }
-  const bare = (): boolean => props.variant === 'bare'
+  if (props.multiline === true) {
+    return (
+      <Textarea
+        {...common}
+        ref={attach}
+        value={props.value}
+        defaultValue={props.defaultValue}
+        variant={bare() ? 'unstyled' : 'default'}
+        submitBehavior={props.submitBehavior}
+        style={[bare() ? bareStyle : {}, props.style]}
+      />
+    )
+  }
   return (
     <Input
+      {...common}
       ref={attach}
       value={props.value}
       defaultValue={props.defaultValue}
-      placeholder={props.placeholder}
-      multiline={props.multiline}
-      disabled={props.disabled}
+      variant={bare() ? 'unstyled' : 'default'}
       masked={props.masked}
-      maxLength={props.maxLength}
-      autoFocus={props.autoFocus}
-      autoCorrect={false}
       selectTextOnFocus={props.selectTextOnFocus}
       submitBehavior={props.submitBehavior}
-      testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
-      onChange={(event) => changeText(event.value)}
-      onSelectionChange={trackSelection}
-      onContextMenu={openFieldMenu}
-      onSubmit={() => props.onSubmit?.()}
-      onFocus={props.onFocus}
-      onBlur={props.onBlur}
-      onKeyPress={props.onKeyPress}
-      onCompositionChange={props.onCompositionChange}
-      onContentSizeChange={props.onContentSizeChange}
-      style={[bare() ? bareStyle() : outlinedStyle(), props.style]}
-      focusStyle={props.focusStyle ?? (bare() ? undefined : { borderColor: token('settings-input-focus') })}
-      disabledStyle={{ opacity: 0.45 }}
+      style={[bare() ? bareStyle : {}, props.style]}
     />
   )
 }

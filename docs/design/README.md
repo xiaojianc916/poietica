@@ -1,6 +1,6 @@
 # 设计规范（nsh 客户端）
 
-Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/src/ui/`，外壳位于 `packages/workbench/src/`，通用原语位于 `packages/design-system/src/`（唯一导出 `@poietica/design-system`）。设计系统不依赖功能包、不调用 RPC，数据经 props 传入，动作经回调传出。
+Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/src/ui/`，外壳位于 `packages/workbench/src/`。通用控件来自官方 UI 库 `nsh-ui`（0.2.0，依赖声明在 `apps/desktop/nsh.json`），功能与外壳直接导入 `nsh-ui`；`packages/design-system/src/`（唯一导出 `@poietica/design-system`）只保留 `nsh-ui` 之外的领域组件与重复组合（见下节）。设计系统不依赖功能包、不调用 RPC，数据经 props 传入，动作经回调传出。
 
 ## 令牌
 
@@ -16,16 +16,22 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 组件
 
-| 角色                          | 导出                                                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 按钮与输入                    | `Button`、`IconButton`、`TextField`（`outlined` / `bare`）、`Slider`、`Switch`、`Checkbox`、`Segmented`、`StateDot`                        |
-| 浮层                          | `AppDialog`、`ConfirmDialog`、`AppMenu`、`AppMenuItem`、`AppMenuSeparator`、`Tooltip`                                                      |
-| 设置页                        | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`                                           |
-| 标记与资产                    | `Icon`（kubai-icons-nsh 线性图标名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`Banner`、`Page`、`ScrollArea`、`scrollbarTheme`、`cn` |
-| 树                            | `FileTree`（包装 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                                 |
-| 外壳（`@poietica/workbench`） | `WindowShell`、`Dock`、`SettingsNavigation`                                                                                                |
+| 角色                          | 导出                                                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 按钮与输入                    | `nsh-ui`：`Button`（含 `iconOnly`）、`Input`、`Textarea`、`InputGroup`、`Select`、`Slider`、`Switch`、`Checkbox`、`Toggle`、`ToggleGroup`、`Tabs`；设计系统：`TextField`（`outlined` / `bare`、多行、`leading`、右键编辑菜单）、`StateDot` |
+| 浮层                          | `nsh-ui`：`Dialog`、`AlertDialog`、`DropdownMenu`、`ContextMenu`、`Tooltip`；设计系统：`ContextMenuHost` / `openContextMenu` / `textSelectionMenu` / `selectableAreaMenu`（程序化文本菜单）、`Banner`（瞬态进度横幅）                      |
+| 设置页                        | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`（内部使用 `nsh-ui` 的 `Switch` / `Select`）                                                                                               |
+| 标记与资产                    | `Icon`（kubai-icons-nsh 线性图标名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`、`scrollbarTheme` / `appScrollbarTheme`                                                                                 |
+| 树                            | `FileTree`（包装 `nsh-ui` 的 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                                                                                                                     |
+| 外壳（`@poietica/workbench`） | `WindowShell`、`Dock`（`nsh-ui` 的 `Tabs` / `DropdownMenu`）、`SettingsNavigation`（`nsh-ui` 的 `ScrollArea`）                                                                                                                             |
 
-设计系统原语包装 `nsh/base` 的对应组件，行为、键盘与无障碍由基础组件负责：`Button` / `IconButton` / `Pressable` 包装 `Button`，`Toggle` 包装 `Toggle`，`TextField` 包装 `Input`，`Slider` 包装 `Slider`，`Switch` 包装 `Switch`，`Checkbox` 包装 `Checkbox`，`Segmented` 包装 `Tabs`/`Tab`，`FileTree` 包装 `Tree`，`CollapsePanel` 包装 `Collapsible`，`SettingsSelect` 包装 `Select`，`AppDialog` 与 `ConfirmDialog` 包装 `Dialog`（确认弹窗使用 `alertdialog` 语义），`AppMenu` 包装 `Menu`，`Tooltip` 包装 `Tooltip`，`ScrollArea` 包装 `Scroll` 的内置滚动条。功能界面直接引入 `nsh/base` 的范围限于复合文档元素（`TextView`、`DiffView`、`Editor`、`Terminal`）与浮层原语（`Popover`）；`ToggleGroup`、`Toolbar`、`DatePicker`、`TimeField`、富文本编辑器 API（`RichEditor`、`StarterKit`、`createRichEditor`、`defineExtension`、`command`）与 `TreeItem`/`TreeRef` 类型由 `@poietica/design-system` 透出；坞标签条直接由 `Tabs`/`Tab` 承担标签语义与键盘导航。
+通用控件由 `nsh-ui` 承担，行为、键盘、无障碍与外观（含焦点环、禁用、弹层定位与动效）由库组件负责；`nsh-ui` 是 `nsh/base` 之上的官方封装，功能与外壳直接导入 `nsh-ui`，不另写同功能包装。`@poietica/design-system` 只保留 `nsh-ui` 不提供的部分：
+
+- 领域组件：图标名称表 `Icon`、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`。
+- 重复组合：设置页骨架与行（`Settings*`）、`FileTree` 行渲染（在 `nsh-ui` `Tree` 上叠加文件类型标记、工作区外观与尾随元素）、`TextField`（在 `nsh-ui` `Input` / `Textarea` 上补 `leading`、`bare` 与右键剪切/复制/粘贴/全选菜单）、`StateDot`（在 `nsh-ui` `Spinner` 上补状态圆点）、`Banner`（瞬态进度横幅，内部使用 `nsh-ui` `Spinner` / `Progress` / `Button`）。
+- 程序化文本菜单宿主：`ContextMenuHost` / `openContextMenu` / `textSelectionMenu` / `selectableAreaMenu` 与 `scrollbarTheme` / `appScrollbarTheme`（供 `List`、`Scroll` 与文本选区菜单使用）。
+
+功能界面直接引入 `nsh/base` 的范围限于 `nsh-ui` 未覆盖的复合组件与原语：`TextView`、`DiffView`、`Terminal`、`Popover`、`TitleBar`、`Toolbar`、`List`、`Scroll`、`Collapsible`、`DatePicker`（一次性任务日历的日历网格样式需要 `nsh/base` 专属属性）与富文本编辑器 API（`RichEditor`、`StarterKit`、`createRichEditor`、`defineExtension`、`command`、`focus`）；`nsh/base/plot` 的图表继续使用。坞标签条使用 `nsh-ui` 的 `Tabs` / `TabsList` / `TabsTrigger` / `TabsClose` 承担标签语义、关闭按钮与键盘导航。
 
 官方组件的使用边界：
 
@@ -36,14 +42,14 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 规则
 
-1. 功能界面只组合设计系统原语、令牌与 nsh 基础组件；被两个以上功能共用且不认识业务的界面沉淀到 `packages/design-system/src/`。
+1. 功能界面只组合 `nsh-ui` 组件、设计系统领域组件 / 组合、令牌与 nsh 基础组件；`nsh-ui` 已提供的控件不另写包装，被两个以上功能共用且不认识业务的界面沉淀到 `packages/design-system/src/`。
 2. 组件函数只在首帧执行一次。会随信号变化的值传取值函数或信号，并在 JSX 中求值，不提前读成局部常量或 props 快照；令牌颜色通过函数每次现取，不在模块顶层缓存。
 3. 短列表使用 `Each` + `key`；`Each` 与 `If` 是全局标识符，无需且不能 import。条件渲染的 `when` 直接传对象或布尔表达式，避免泛型被推断为 boolean。
 4. 可增长且拥有独立滚动区域的集合（对话时间线、侧栏会话列表、审查差异卡、文件树与变更树）使用 `List` + `keyExtractor` 或 `FileTree`（包装 `Tree`），行级状态存放在父层按 id 的 signal 中；页面级 `Scroll` 中的短区块保持 `Scroll`。
-   4a. 标签条与文档内分组切换使用 `Tabs` + `Tab`（或包装它的 `Segmented`），不手写可切换的 `View` 行组。文件出现的位置使用 `FileTypeMark`，不使用通用 `FileText` 图标代替自身类型。
+   4a. 标签条与视图切换使用 `nsh-ui` 的 `Tabs` / `TabsList` / `TabsTrigger` / `TabsContent`，少量互斥模式选择使用 `ToggleGroup` / `ToggleGroupItem`，不手写可切换的 `View` 行组。文件出现的位置使用 `FileTypeMark`，不使用通用 `FileText` 图标代替自身类型。
 5. 设置页骨架使用 `SettingsContent` / `SettingsPage` / `SettingsGroup` / `SettingsRow` / `ToggleRow`，不自行绘制行高、卡框与分隔线。
-6. 放在输入卡等 `overflow: hidden` 容器内的弹层使用 `Popover` / `Menu` / `Overlay` 等 nsh 浮层原语，不使用绝对定位放在容器内部。
-7. 命令与操作使用 `Button` / `IconButton` / `Pressable` 承载焦点、键盘、禁用与无障碍，图标按钮必须有 `accessibilityLabel`；图标使用 `Icon` 组件，不使用文字字符或 emoji。设计系统原语提供 `focus-visible` 焦点环（`Button`、`IconButton`、`Pressable`、`Toggle`、`Tabs`、`Checkbox`、`Switch`、`Slider`），非控件的可聚焦视图（如分栏手柄）显式设置 `focusVisibleStyle`。
+6. 放在输入卡等 `overflow: hidden` 容器内的弹层使用 `nsh-ui` 的 `DropdownMenu` / `Select` 或 `Popover` / `Overlay` 等浮层原语，不使用绝对定位放在容器内部。
+7. 命令与操作使用 `nsh-ui` 的 `Button`（图标按钮加 `iconOnly` 与 `accessibilityLabel`）承载焦点、键盘、禁用与无障碍；图标使用 `Icon` 组件，不使用文字字符或 emoji。`nsh-ui` 组件自带 `focus-visible` 焦点环；非控件的可聚焦视图（如分栏手柄）显式设置 `focusVisibleStyle`。
 8. 动效使用 nsh 原生工具：状态变化用 `transition-*` 类或状态样式，展开收起用 `Collapsible` 的 `reveal`，布局变化用 `LayoutAnimation`，循环或逐帧动效用 `Animated` / `createMotion`，加载旋转用 `animate-spin motion-reduce:animate-none`，并遵守 `reduceMotion()` / `motion-reduce:`。
 9. 界面图标与几何以迁移前的原版实现及已确认截图为基准；视觉改动需用户确认。界面文案按 `## 界面语言` 的术语与规则书写。中文日期与相对时间自行格式化，避免 `Intl.RelativeTimeFormat` / `toLocaleString` 跟随应用语言输出英文。
 10. 界面状态由 `AppData` 与功能 session 持有；组件不直接拼接 RPC 方法名。客户端界面测试放在 `apps/desktop/*.test.tsx`，由 `bun run nsh:test` 运行。
@@ -76,7 +82,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 | 分栏拖拽                                  | `PanResponder` 直接跟随指针，无缓动                                                                                                                                                                                                                                                                    | 同样直接跟随                                  |
 | 模型角色、供应商、添加供应商面板展开/收起 | `Collapsible` 的 `reveal` 弹簧（stiffness 400，damping 40）                                                                                                                                                                                                                                            | 直接展开/收起                                 |
 | 开关切换                                  | 轨道颜色瞬时切换，滑块 `transition-transform` 140ms `ease-in-out`                                                                                                                                                                                                                                      | 直接切换                                      |
-| 分段选择                                  | `Tabs` 原生滑动指示器，弹簧跟随选中项                                                                                                                                                                                                                                                                  | 直接跳转                                      |
+| 分段选择                                  | `nsh-ui` `ToggleGroup` / `Tabs` 的选中态与滑动指示器                                                                                                                                                                                                                                                   | 直接跳转                                      |
 | 按钮与行悬停/按下                         | `transition-colors` 与 `hover:` / `active:` 状态样式；发送键按下缩放 0.96（140ms）                                                                                                                                                                                                                     | 保留颜色反馈，无缩放                          |
 | 对话流式正文                              | `TextView` 的 `streaming` 选项按块保留与增量更新，只重建变化的块                                                                                                                                                                                                                                       | 同左                                          |
 | 思考句切换与滚动                          | `Animated.parallel` 260ms `cubic-bezier(0.4, 0, 0.2, 1)` 上下滚入滚出，完成回调清退场句；宽度增长时横向回卷                                                                                                                                                                                            | 直接替换                                      |
@@ -87,5 +93,5 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 | 浏览器 agent 驱动光效                     | `Shader` WGSL 叠加层铺满浏览器内容区（与右坞内容区同宽高），逐像素绘制染色、双色相、亮斑、双彗星、白色光泽与 Bayer 抖动像素；无点阵、无边缘细线与角落弧线；驱动状态 160ms / 320ms 指数淡入淡出；减弱动态效果冻结循环、保留静态光效                                                                     | 冻结循环，驱动仍淡入静态光效                  |
 | 入口页吉祥物                              | Canvas 原生绘制，画布留出出血区显示完整彩带与撒花；角色引擎 rAF 驱动姿态、眼环弹簧、眨眼、注视与身体轻倾、自旋彩带、撒花与待机动作；点击自旋并带 nsh `AnimatedValue.spring` 按压回弹，自动巡演 3200ms 切换 `life` / `emotion` 表情，关闭巡演后 60s 回待机 02、180s 进睡眠 00，交互或指针移动经 01 唤醒 | 停止 rAF 与巡演、清除注视，只绘制一帧静态姿态 |
 | 代理瓦片表情                              | Canvas 绘制；定时器切换离散表情与眨眼/张望，不逐帧运行 JS                                                                                                                                                                                                                                              | 停在基础表情                                  |
-| 弹层（菜单、Popover、Dialog）             | nsh/base 浮层原语自身的显隐动画与定位                                                                                                                                                                                                                                                                  | 平台减弱动态效果规则                          |
+| 弹层（菜单、Popover、Dialog）             | `nsh-ui` 弹层组件与 `nsh/base` 浮层原语自身的显隐动画与定位                                                                                                                                                                                                                                            | 平台减弱动态效果规则                          |
 | 上下文用量圆环                            | Canvas 在每次绘制时读取 `token()`，主题或用量变化触发重画                                                                                                                                                                                                                                              | 无动画                                        |

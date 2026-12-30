@@ -15,6 +15,14 @@
       }
     },
     {
+      "name": "nsh-ui",
+      "version": "0.2.0",
+      "source": "crates.io",
+      "checksum": "sha256-83f288b93ff1a918947ec54bd66ef8cbcaa3668360cbf7e37e5492718e92b487",
+      "dir": "nsh-ui/0.2.0",
+      "module": "nsh-ui"
+    },
+    {
       "name": "poietica-native",
       "version": "0.1.0",
       "path": "ext/poietica-native",

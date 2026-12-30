@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, FileTypeMark, Icon, Spinner } from '@poietica/design-system'
+import { AgentFace, agentColor, FileTypeMark, Icon } from '@poietica/design-system'
 import type { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import { SubagentPanel } from '@poietica/feature-conversation/ui'
 import { AuxiliaryChatPanel } from '@poietica/feature-conversation/ui/auxiliary'
@@ -11,6 +11,7 @@ import { ReviewDockPanel } from '@poietica/feature-review/ui/dock'
 import { TerminalDockPanel } from '@poietica/feature-terminal/ui'
 import { Dock, type DockTabItem } from '@poietica/workbench'
 import { type JSX, token, View } from 'nsh'
+import { Spinner } from 'nsh-ui'
 import type { AppData, DockPaneId } from '../app-data'
 import { browserOf } from './pages'
 
@@ -49,7 +50,7 @@ function browserDockTabs(browsers: BrowserRuntime): DockTabItem[] {
     icon: 'Globe',
     iconNode: () =>
       tab.loading ? (
-        <Spinner size={16} color={token('foreground')} />
+        <Spinner class="size-4 text-foreground" />
       ) : (
         <Icon name="Globe" color={token('foreground')} size={16} />
       ),

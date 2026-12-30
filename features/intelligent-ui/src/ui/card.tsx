@@ -1,13 +1,4 @@
-import {
-  AppDialog,
-  Icon,
-  Pressable,
-  Switch as SettingSwitch,
-  Slider,
-  TextField,
-  Toggle,
-  Toolbar,
-} from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/design-system'
 import {
   colorScheme,
   effect,
@@ -22,7 +13,9 @@ import {
   WebView,
   type WebViewRef,
 } from 'nsh'
+import { Toolbar } from 'nsh/base'
 import { windowState } from 'nsh/desktop'
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Slider, Switch, Toggle } from 'nsh-ui'
 import { INTELLIGENT_UI_WIDE_WIDTH, type IntelligentUiState } from '../contract'
 import { shellHtml } from '../contract/shell'
 import {
@@ -88,7 +81,9 @@ function ShellIconButton(props: {
   readonly testID?: string
 }): JSX.Element {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       focusable
       accessibilityLabel={props.label}
@@ -106,7 +101,7 @@ function ShellIconButton(props: {
       hoverStyle={{ backgroundColor: token('cp-hover') }}
     >
       <Icon name={props.icon} color={props.pressed === true ? token('foreground') : token('cp-ink-subtle')} />
-    </Pressable>
+    </Button>
   )
 }
 
@@ -153,9 +148,15 @@ function FrameError(props: { readonly error: string; readonly onFix: () => void 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
       <Text style={{ fontSize: 12, lineHeight: 18, color: token('destructive') }}>界面出错：{props.error}</Text>
-      <Pressable focusable onPress={props.onFix} style={{ paddingVertical: 2 }}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>让 agent 修复</Text>
-      </Pressable>
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
+        focusable
+        onPress={props.onFix}
+        style={{ paddingVertical: 2 }}
+      >
+        让 agent 修复
+      </Button>
     </View>
   )
 }
@@ -188,23 +189,28 @@ function AskBar(props: {
         {lead()}：{props.ask.kind === 'open' ? said() : `「${said()}」`}
       </Text>
       {props.ask.kind === 'draft' ? null : (
-        <Pressable focusable onPress={() => props.onAct(props.ask)}>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>
-            {props.ask.kind === 'open' ? '打开' : '发送'}
-          </Text>
-        </Pressable>
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
+          focusable
+          onPress={() => props.onAct(props.ask)}
+        >
+          {props.ask.kind === 'open' ? '打开' : '发送'}
+        </Button>
       )}
       {props.ask.kind === 'open' ? null : (
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           focusable
           onPress={() => props.onAct({ kind: 'draft', text: props.ask.kind === 'open' ? '' : props.ask.text })}
         >
-          <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>放进输入框</Text>
-        </Pressable>
+          放进输入框
+        </Button>
       )}
-      <Pressable focusable onPress={props.onDone}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink-subtle') }}>忽略</Text>
-      </Pressable>
+      <Button variant="ghost" class="h-auto justify-start p-0 font-normal" focusable onPress={props.onDone}>
+        忽略
+      </Button>
     </View>
   )
 }
@@ -224,7 +230,9 @@ function RangeTweak(props: {
         step={props.control.step}
         value={Number(props.value())}
         accessibilityLabel={props.label}
-        onChange={({ value }) => props.onChange(value)}
+        onChange={({ value }) => {
+          if (typeof value === 'number') props.onChange(value)
+        }}
       />
       <Text style={{ minWidth: 38, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
         {String(props.value())}
@@ -280,7 +288,9 @@ function SelectOptionPill(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       focusable
       accessibilityLabel={props.label()}
       onPress={props.onPress}
@@ -296,16 +306,8 @@ function SelectOptionPill(props: {
       }}
       hoverStyle={{ backgroundColor: props.selected() ? token('primary') : token('cp-hover') }}
     >
-      <Text
-        style={{
-          fontSize: 12,
-          lineHeight: 16,
-          color: props.selected() ? token('primary-foreground') : token('foreground'),
-        }}
-      >
-        {props.label()}
-      </Text>
-    </Pressable>
+      {props.label()}
+    </Button>
   )
 }
 
@@ -330,7 +332,7 @@ function TweakField(props: {
         <ColorTweak value={props.value} label={label()} onChange={props.onChange} />
       </If>
       <If when={props.control.type === 'toggle'}>
-        <SettingSwitch
+        <Switch
           size="sm"
           checked={props.value() === true}
           accessibilityLabel={label()}
@@ -382,7 +384,9 @@ function TweakGroupView(props: {
           />
         )}
       </Each>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         focusable={changed()}
         disabled={!changed()}
         accessibilityLabel="重置"
@@ -395,16 +399,8 @@ function TweakGroupView(props: {
         style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 }}
       >
         <Icon name="RotateCcw" size={12} color={changed() ? token('cp-timeline-link-ink') : token('cp-ink-subtle')} />
-        <Text
-          style={{
-            fontSize: 12,
-            lineHeight: 16,
-            color: changed() ? token('cp-timeline-link-ink') : token('cp-ink-subtle'),
-          }}
-        >
-          重置
-        </Text>
-      </Pressable>
+        重置
+      </Button>
     </View>
   )
 }
@@ -586,9 +582,9 @@ function ExpandedPlaceholder(props: {
       <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-ink-subtle') }}>
         界面「{props.titles()}」已展开
       </Text>
-      <Pressable focusable onPress={props.onCollapse}>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: token('cp-timeline-link-ink') }}>收起</Text>
-      </Pressable>
+      <Button variant="ghost" class="h-auto justify-start p-0 font-normal" focusable onPress={props.onCollapse}>
+        收起
+      </Button>
     </View>
   )
 }
@@ -601,18 +597,21 @@ function ExpandedDialog(props: {
   readonly tools: () => JSX.Element | null
 }) {
   return (
-    <AppDialog
-      testID="intelligent-ui-dialog"
-      open={props.expanded()}
-      onOpenChange={(event) => props.setExpanded(event.open)}
-      headerTitle={props.titles()}
-      headerExtra={props.tools}
-      style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: token('background') }}
-    >
-      <Scroll style={{ flexGrow: 1, minHeight: 0 }}>
-        <If when={props.expanded()}>{props.inner()}</If>
-      </Scroll>
-    </AppDialog>
+    <Dialog open={props.expanded()} onOpenChange={({ open }) => props.setExpanded(open)}>
+      <DialogContent
+        closeButton
+        testID="intelligent-ui-dialog"
+        style={{ width: '92%', maxWidth: 1000, maxHeight: '88%', backgroundColor: token('background') }}
+      >
+        <DialogHeader>
+          <DialogTitle>{props.titles()}</DialogTitle>
+        </DialogHeader>
+        {props.tools()}
+        <Scroll style={{ flexGrow: 1, minHeight: 0 }}>
+          <If when={props.expanded()}>{props.inner()}</If>
+        </Scroll>
+      </DialogContent>
+    </Dialog>
   )
 }
 

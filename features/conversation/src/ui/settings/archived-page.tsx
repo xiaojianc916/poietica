@@ -1,9 +1,6 @@
 import {
-  Button,
-  ConfirmDialog,
   hairline,
   Icon,
-  Pressable,
   SettingsContent,
   SettingsGroup,
   SettingsPage,
@@ -13,6 +10,17 @@ import {
 } from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
 import { effect, signal, Text, token, View } from 'nsh'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from 'nsh-ui'
 
 export interface ArchivedThreadView {
   readonly id: string
@@ -217,15 +225,15 @@ export function ArchivedPage(props: ArchivedPageProps) {
         <SettingsGroup title="归档规则">
           <SettingsRow label="保留与恢复" description="归档只把对话移出活动列表，内容与标题都保留，可随时恢复">
             <Button
-              variant="dangerSoft"
+              variant="destructive"
               size="xs"
               testID="archived-delete-all"
-              style={{ gap: 6 }}
+              class="gap-1.5"
               disabled={pending() !== null || deleteInProgress() || listed().length === 0}
               onPress={requestDeleteAll}
             >
-              <Icon name="Trash" color={token('destructive')} size={14} />
-              <Text>{session.deletingAll() ? '正在删除…' : '全部删除'}</Text>
+              <Icon name="Trash" color={token('destructive-foreground')} size={14} />
+              {session.deletingAll() ? '正在删除…' : '全部删除'}
             </Button>
           </SettingsRow>
         </SettingsGroup>
@@ -282,17 +290,32 @@ export function ArchivedPage(props: ArchivedPageProps) {
         </View>
       </SettingsPage>
 
-      <ConfirmDialog
-        testID="archived-delete-dialog"
+      <AlertDialog
         open={pending() !== null}
-        title={confirmation().title}
-        description={confirmationDescription()}
-        confirmLabel={confirmation().confirmLabel}
-        destructive
-        busy={deleteInProgress()}
-        onClose={cancelDeletion}
-        onConfirm={confirmDeletion}
-      />
+        onOpenChange={(event) => {
+          if (!event.open && !deleteInProgress()) cancelDeletion()
+        }}
+      >
+        <AlertDialogContent testID="archived-delete-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmation().title}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmationDescription()}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" disabled={deleteInProgress()} onPress={cancelDeletion}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              loading={deleteInProgress()}
+              onPress={confirmDeletion}
+            >
+              {confirmation().confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SettingsContent>
   )
 }
@@ -371,9 +394,9 @@ function ArchivedRow(props: {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         <DeleteButton label={`永久删除 ${props.item.title}`} disabled={props.busy} onPress={props.onDelete} />
-        <Button variant="soft" size="xs" style={{ gap: 6 }} disabled={props.busy} onPress={props.onRestore}>
+        <Button variant="secondary" size="xs" class="gap-1.5" disabled={props.busy} onPress={props.onRestore}>
           <Icon name="Archive" color={token('foreground')} size={14} />
-          <Text>{props.restoring ? '处理中…' : '取消归档'}</Text>
+          {props.restoring ? '处理中…' : '取消归档'}
         </Button>
       </View>
     </View>
@@ -384,7 +407,9 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled }}
       onPress={props.disabled ? undefined : props.onPress}
@@ -404,7 +429,7 @@ function DeleteButton(props: { readonly label: string; readonly disabled: boolea
       }}
     >
       <Icon name="Trash" color={active() ? token('destructive') : token('muted-foreground')} size={14} />
-    </Pressable>
+    </Button>
   )
 }
 

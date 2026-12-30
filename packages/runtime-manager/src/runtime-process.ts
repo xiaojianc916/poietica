@@ -322,10 +322,7 @@ export class RuntimeProcess {
     if (pid !== undefined) this.o.logger.info('runtime stopped', { event: 'runtime.stopped', pid })
   }
 
-  private async terminateChild(
-    child: ChildProcess | undefined,
-    sandboxed: SandboxedChild | undefined,
-  ): Promise<void> {
+  private async terminateChild(child: ChildProcess | undefined, sandboxed: SandboxedChild | undefined): Promise<void> {
     if (child === undefined) return
     let exited = child.exitCode !== null || child.signalCode !== null
     if (!exited) exited = await waitForExit(child, GRACEFUL_EXIT_MS)

@@ -1,5 +1,6 @@
-import { AppMenu, AppMenuItem, Icon, Pressable } from '@poietica/design-system'
-import { signal, Text, token, View } from 'nsh'
+import { Icon } from '@poietica/design-system'
+import { signal, Text, token } from 'nsh'
+import { Button, DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from 'nsh-ui'
 import type { PostureView } from './automation-view'
 
 interface PostureOption {
@@ -48,16 +49,17 @@ export function PosturePicker(props: PosturePickerProps) {
   const current = () => AUTOMATION_POSTURES.find((option) => option.value === props.posture) ?? AUTOMATION_POSTURES[0]
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="automation-posture"
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
       placement="top"
       align="start"
-      offset={6}
-      popupStyle={{ width: 336 }}
+      contentStyle={{ width: 336 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="automation-posture-trigger"
           accessibilityLabel="批准方式"
           accessibilityState={{ expanded: open() }}
@@ -89,42 +91,34 @@ export function PosturePicker(props: PosturePickerProps) {
           >
             {current()?.pill ?? ''}
           </Text>
-        </Pressable>
+        </Button>
       }
     >
-      <Each of={AUTOMATION_POSTURES} key={(option) => option.value}>
-        {(option) => (
-          <AppMenuItem
-            testID={`automation-posture-${option().value}`}
-            role="menuitemradio"
-            checked={option().value === props.posture}
-            onSelect={() => {
-              open.set(false)
-              props.onChange(option().value)
-            }}
-          >
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <DropdownMenuRadioGroup
+        value={props.posture}
+        onChange={({ value }) => {
+          open.set(false)
+          props.onChange(value as PostureView)
+        }}
+      >
+        <Each of={AUTOMATION_POSTURES} key={(option) => option.value}>
+          {(option) => (
+            <DropdownMenuRadioItem
+              testID={`automation-posture-${option().value}`}
+              value={option().value}
+              description={option().detail}
+              labelStyle={{ color: option().alert ? token('caution-ink') : token('foreground') }}
+            >
               <Icon
                 name={option().icon}
                 color={option().alert ? token('caution-ink') : token('popup-icon')}
                 size={16}
               />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    lineHeight: 20,
-                    color: option().alert ? token('caution-ink') : token('foreground'),
-                  }}
-                >
-                  {option().title}
-                </Text>
-                <Text style={{ fontSize: 12, lineHeight: 16, color: token('cp-ink-subtle') }}>{option().detail}</Text>
-              </View>
-            </View>
-          </AppMenuItem>
-        )}
-      </Each>
-    </AppMenu>
+              {option().title}
+            </DropdownMenuRadioItem>
+          )}
+        </Each>
+      </DropdownMenuRadioGroup>
+    </DropdownMenu>
   )
 }

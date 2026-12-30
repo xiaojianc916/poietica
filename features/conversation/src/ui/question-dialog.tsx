@@ -1,5 +1,6 @@
-import { Icon, Pressable, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/design-system'
 import { batch, effect, type KeyEvent, keymap, reduceMotion, Scroll, signal, Text, token, View, windowSize } from 'nsh'
+import { Button } from 'nsh-ui'
 import type { ThreadSession } from './timeline/thread-session'
 
 const BASE_FONT = 14
@@ -570,7 +571,9 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
               </Text>
             </View>
             <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Pressable
+              <Button
+                variant="ghost"
+                class="h-auto justify-start p-0 font-normal"
                 testID="question-dismiss"
                 accessibilityLabel="忽略"
                 onPress={dismiss}
@@ -593,8 +596,10 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
                 }}
               >
                 <Text style={{ fontSize: BASE_FONT, lineHeight: 20, color: token('foreground') }}>忽略</Text>
-              </Pressable>
-              <Pressable
+              </Button>
+              <Button
+                variant="ghost"
+                class="h-auto justify-start p-0 font-normal"
                 testID="question-submit"
                 accessibilityLabel={primaryLabel()}
                 onPress={continueOrSubmit}
@@ -617,7 +622,7 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
                 <Text style={{ fontSize: BASE_FONT, lineHeight: 20, color: token('primary-foreground') }}>
                   {primaryLabel()}
                 </Text>
-              </Pressable>
+              </Button>
             </View>
           </View>
         </View>
@@ -730,7 +735,9 @@ function PageButton(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       accessibilityLabel={props.label}
       disabled={props.disabled}
@@ -751,7 +758,7 @@ function PageButton(props: {
       }}
     >
       <Icon name={props.icon} size={12} color={token('foreground')} />
-    </Pressable>
+    </Button>
   )
 }
 

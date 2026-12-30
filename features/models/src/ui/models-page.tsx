@@ -1,17 +1,18 @@
-import {
-  Button,
-  CollapsePanel,
-  ConfirmDialog,
-  hairline,
-  Icon,
-  type IconName,
-  Pressable,
-  Segmented,
-  SettingsContent,
-  Switch,
-  TextField,
-} from '@poietica/design-system'
+import { hairline, Icon, type IconName, Segmented, SettingsContent, TextField } from '@poietica/design-system'
 import { effect, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
+import { Collapsible } from 'nsh/base'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Switch,
+} from 'nsh-ui'
 import { canSignInOf, ModelsLoginController, ModelsLoginDialog, ProviderAuth, signedInOf } from './models-auth'
 import { ProviderForm } from './models-form'
 import type { ModelsSession } from './models-session'
@@ -113,29 +114,48 @@ export function ModelsPage(props: ModelsPageProps) {
         </If>
       </View>
 
-      <ConfirmDialog
-        testID="provider-remove-dialog"
+      <AlertDialog
         open={removing() !== null}
-        title={removingCustom() ? '删除这个供应商？' : '移除这个供应商？'}
-        description={
-          removingCustom()
-            ? `删除 ${removing() ?? ''} 后，它的模型与密钥一起从 agent 配置里移除。`
-            : `将清除 ${removing() ?? ''} 的 API Key 并退出账号登录。之后可以从目录重新添加。`
-        }
-        confirmLabel={removingCustom() ? '删除' : '移除'}
-        destructive
-        busy={session.mutating()}
-        onClose={() => {
-          if (!session.mutating()) removing.set(null)
+        onOpenChange={({ open, reason }) => {
+          if (!open && reason !== 'select' && !session.mutating()) removing.set(null)
         }}
-        onConfirm={() => {
-          const providerId = removing()
-          removing.set(null)
-          if (providerId !== null) {
-            void run(() => session.deleteProvider(providerId))
-          }
-        }}
-      />
+      >
+        <AlertDialogContent testID="provider-remove-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{removingCustom() ? '删除这个供应商？' : '移除这个供应商？'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removingCustom()
+                ? `删除 ${removing() ?? ''} 后，它的模型与密钥一起从 agent 配置里移除。`
+                : `将清除 ${removing() ?? ''} 的 API Key 并退出账号登录。之后可以从目录重新添加。`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              testID="confirm-cancel"
+              disabled={session.mutating()}
+              onPress={() => {
+                if (!session.mutating()) removing.set(null)
+              }}
+            >
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              loading={session.mutating()}
+              onPress={() => {
+                const providerId = removing()
+                removing.set(null)
+                if (providerId !== null) {
+                  void run(() => session.deleteProvider(providerId))
+                }
+              }}
+            >
+              {removingCustom() ? '删除' : '移除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ModelsLoginDialog login={login} />
     </SettingsContent>
@@ -342,12 +362,12 @@ function ProviderWorkspace(props: {
         <Button
           testID="models-add-provider"
           size="xs"
-          variant="soft"
+          variant="secondary"
           style={{ gap: 6 }}
           onPress={() => openId.set(open() === ADD_PROVIDER ? null : ADD_PROVIDER)}
         >
           <Icon name="Plus" color={token('foreground')} size={14} />
-          <Text>添加供应商</Text>
+          添加供应商
         </Button>
       </View>
       <View style={cardStyle()}>
@@ -408,7 +428,9 @@ function ProviderItem(props: {
     return method() === null ? `${String(count)}\u00A0个模型` : `${method() ?? ''} · ${String(count)}\u00A0个模型`
   }
   const trigger = (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`provider-${props.provider().id}`}
       onPress={props.onToggle}
       hoverStyle={{ backgroundColor: hoverLift() }}
@@ -459,7 +481,7 @@ function ProviderItem(props: {
           <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
       </View>
-    </Pressable>
+    </Button>
   )
 
   return (
@@ -469,8 +491,12 @@ function ProviderItem(props: {
       }}
     >
       {trigger}
-      <CollapsePanel open={props.open} testID={`provider-panel-${props.provider().id}`}>
-        {() => (
+      <Collapsible
+        open={props.open()}
+        reveal
+        revealSpring={{ stiffness: 400, damping: 40 }}
+        testID={`provider-panel-${props.provider().id}`}
+        content={
           <View
             style={{
               borderTopWidth: hairline(),
@@ -498,15 +524,15 @@ function ProviderItem(props: {
                   disabled={() => props.session.mutating()}
                 />
                 <View style={{ flexDirection: 'row', paddingTop: 4 }}>
-                  <Button size="xs" variant="dangerSoft" disabled={props.session.mutating()} onPress={props.onRemove}>
-                    <Text>移除供应商</Text>
+                  <Button size="xs" variant="destructive" disabled={props.session.mutating()} onPress={props.onRemove}>
+                    移除供应商
                   </Button>
                 </View>
               </View>
             )}
           </View>
-        )}
-      </CollapsePanel>
+        }
+      />
     </View>
   )
 }
@@ -527,7 +553,9 @@ function AddProviderItem(props: {
   ]
   return (
     <View>
-      <Pressable
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
         onPress={props.onClose}
         hoverStyle={{ backgroundColor: hoverLift() }}
         style={{
@@ -541,15 +569,17 @@ function AddProviderItem(props: {
           borderCurve: 'continuous',
         }}
       >
-        <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
-          添加供应商
-        </Text>
+        添加供应商
         <View style={{ rotate: 180, transitionProperty: 'all', transitionDuration: reduceMotion() ? 0 : 140 }}>
           <Icon name="ChevronDown" color={token('muted-foreground')} size={16} />
         </View>
-      </Pressable>
-      <CollapsePanel open={() => true} testID="provider-add-panel">
-        {() => (
+      </Button>
+      <Collapsible
+        open={true}
+        reveal
+        revealSpring={{ stiffness: 400, damping: 40 }}
+        testID="provider-add-panel"
+        content={
           <View
             style={{
               borderTopWidth: hairline(),
@@ -561,10 +591,10 @@ function AddProviderItem(props: {
             <View style={{ flexDirection: 'row' }}>
               <Segmented
                 testID="models-add-mode"
-                tone="raised"
                 accessibilityLabel="添加方式"
                 value={mode()}
                 options={modes}
+                itemTestID={(value) => `models-add-mode-${value}`}
                 onChange={({ value }) => mode.set(value)}
               />
             </View>
@@ -595,8 +625,8 @@ function AddProviderItem(props: {
               )}
             </View>
           </View>
-        )}
-      </CollapsePanel>
+        }
+      />
     </View>
   )
 }
@@ -643,7 +673,9 @@ function CatalogAddTab(props: {
       <If when={selected() !== null}>
         {() => (
           <View style={{ gap: 10 }}>
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               accessibilityLabel="返回目录列表"
               onPress={() => selected.set(null)}
               hoverStyle={{ backgroundColor: token('sunken') }}
@@ -659,8 +691,8 @@ function CatalogAddTab(props: {
               }}
             >
               <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
-              <Text style={{ fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>返回目录列表</Text>
-            </Pressable>
+              返回目录列表
+            </Button>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
               <Text style={{ fontSize: 13, lineHeight: 17.55, fontWeight: '550', color: token('foreground') }}>
                 {selected()?.name ?? ''}
@@ -746,7 +778,9 @@ function CatalogRow(props: {
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled()
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={props.provider().name}
       accessibilityState={{ disabled: props.disabled() }}
       onPress={() => {
@@ -784,18 +818,8 @@ function CatalogRow(props: {
         </Text>
         {props.signIn() ? <Pill text="可账号登录" /> : null}
       </View>
-      <Text
-        style={{
-          flexShrink: 0,
-          fontSize: 11,
-          lineHeight: 15.4,
-          fontVariant: ['tabular-nums'],
-          color: token('muted-foreground'),
-        }}
-      >
-        {`${String(props.provider().models.length)}\u00A0个模型`}
-      </Text>
-    </Pressable>
+      {`${String(props.provider().models.length)}\u00A0个模型`}
+    </Button>
   )
 }
 
@@ -809,7 +833,9 @@ function ModelsIconButton(props: {
   const hovered = signal(false)
   const active = () => hovered() && !props.disabled()
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: props.disabled() }}
@@ -833,7 +859,7 @@ function ModelsIconButton(props: {
       }}
     >
       <Icon name={props.name} color={active() ? token('foreground') : token('muted-foreground')} size={16} />
-    </Pressable>
+    </Button>
   )
 }
 
@@ -911,8 +937,8 @@ function NoticeBar(props: { readonly text: string; readonly retryLabel: string; 
       <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 17.4, color: token('muted-foreground') }}>
         {props.text}
       </Text>
-      <Button size="xs" variant="soft" onPress={props.onRetry}>
-        <Text>{props.retryLabel}</Text>
+      <Button size="xs" variant="secondary" onPress={props.onRetry}>
+        {props.retryLabel}
       </Button>
     </View>
   )

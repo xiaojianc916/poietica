@@ -1,4 +1,4 @@
-import { Icon, Pressable } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import {
   Animated,
   type AnimatedValue,
@@ -17,6 +17,7 @@ import {
   type ViewRef,
 } from 'nsh'
 import { titleBar } from 'nsh/desktop'
+import { Button } from 'nsh-ui'
 import {
   clampSlideIndex,
   clampZoomState,
@@ -748,7 +749,9 @@ function ToolbarButton(props: {
     return hovered() ? token('lightbox-ink-active') : token('lightbox-ink')
   }
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       focusable={!props.disabled}
       disabled={props.disabled}
@@ -769,6 +772,6 @@ function ToolbarButton(props: {
       }}
     >
       <Icon name={props.icon} color={ink()} size={ICON_SIZE} />
-    </Pressable>
+    </Button>
   )
 }

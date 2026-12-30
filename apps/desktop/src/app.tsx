@@ -1,4 +1,4 @@
-import { appScrollbarTheme, Banner, ConfirmDialog, ContextMenuHost } from '@poietica/design-system'
+import { appScrollbarTheme, Banner, ContextMenuHost } from '@poietica/design-system'
 import { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import type { ThreadSession } from '@poietica/feature-conversation/ui'
 import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-preferences/ui/keymap-commands'
@@ -22,6 +22,16 @@ import {
 } from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { Menu, Window, type WindowRef } from 'nsh/desktop'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from 'nsh-ui'
 import { sharedAppData } from './app-data'
 import { logger } from './host/log'
 import { savedWindow } from './host/saved-window'
@@ -322,60 +332,126 @@ export function PoieticaApp() {
           />
         )}
       </If>
-      <ConfirmDialog
-        testID="share-thread-dialog"
+      <AlertDialog
         open={data.pendingShareThreadId() !== null}
-        title="分享这条对话？"
-        description="会加密上传这条对话，生成链接并复制到剪贴板；拿到链接的人都能打开。"
-        confirmLabel="生成并复制链接"
-        onClose={() => data.cancelShare()}
-        onConfirm={() => {
-          const threadId = data.pendingShareThreadId()
-          data.cancelShare()
-          if (threadId !== null) void data.shareThread(threadId)
+        onOpenChange={(event) => {
+          if (!event.open) data.cancelShare()
         }}
-      />
-      <ConfirmDialog
-        testID="restart-update-dialog"
+      >
+        <AlertDialogContent testID="share-thread-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>分享这条对话？</AlertDialogTitle>
+            <AlertDialogDescription>
+              会加密上传这条对话，生成链接并复制到剪贴板；拿到链接的人都能打开。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => data.cancelShare()}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              onPress={() => {
+                const threadId = data.pendingShareThreadId()
+                data.cancelShare()
+                if (threadId !== null) void data.shareThread(threadId)
+              }}
+            >
+              生成并复制链接
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
         open={pendingRestart()}
-        title="重启并安装？"
-        description="有对话正在运行，重启会中断它们。"
-        confirmLabel="重启并安装"
-        destructive
-        onClose={() => pendingRestart.set(false)}
-        onConfirm={() => {
-          pendingRestart.set(false)
-          void updates.install()
+        onOpenChange={(event) => {
+          if (!event.open) pendingRestart.set(false)
         }}
-      />
-      <ConfirmDialog
-        testID="delete-thread-dialog"
+      >
+        <AlertDialogContent testID="restart-update-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>重启并安装？</AlertDialogTitle>
+            <AlertDialogDescription>有对话正在运行，重启会中断它们。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => pendingRestart.set(false)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                pendingRestart.set(false)
+                void updates.install()
+              }}
+            >
+              重启并安装
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
         open={pendingDelete() !== null}
-        title="删除这条对话？"
-        description={`「${data.threads().find((thread) => thread.id === pendingDelete())?.title ?? ''}」的对话记录会被删除，不能恢复。`}
-        confirmLabel="删除"
-        destructive
-        onClose={() => pendingDelete.set(null)}
-        onConfirm={() => {
-          const threadId = pendingDelete()
-          pendingDelete.set(null)
-          if (threadId !== null) void data.deleteThread(threadId)
+        onOpenChange={(event) => {
+          if (!event.open) pendingDelete.set(null)
         }}
-      />
-      <ConfirmDialog
-        testID="delete-workspace-dialog"
+      >
+        <AlertDialogContent testID="delete-thread-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除这条对话？</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`「${data.threads().find((thread) => thread.id === pendingDelete())?.title ?? ''}」的对话记录会被删除，不能恢复。`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => pendingDelete.set(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                const threadId = pendingDelete()
+                pendingDelete.set(null)
+                if (threadId !== null) void data.deleteThread(threadId)
+              }}
+            >
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
         open={pendingWorkspaceDelete() !== null}
-        title="删除工作区？"
-        description={`「${pendingWorkspaceDelete()?.name ?? ''}」会从侧栏移除，其中的对话一并删除；磁盘上的文件夹保留。`}
-        confirmLabel="删除工作区"
-        destructive
-        onClose={() => pendingWorkspaceDelete.set(null)}
-        onConfirm={() => {
-          const workspace = pendingWorkspaceDelete()
-          pendingWorkspaceDelete.set(null)
-          if (workspace !== null) void data.removeWorkspace(workspace.id)
+        onOpenChange={(event) => {
+          if (!event.open) pendingWorkspaceDelete.set(null)
         }}
-      />
+      >
+        <AlertDialogContent testID="delete-workspace-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除工作区？</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`「${pendingWorkspaceDelete()?.name ?? ''}」会从侧栏移除，其中的对话一并删除；磁盘上的文件夹保留。`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => pendingWorkspaceDelete.set(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                const workspace = pendingWorkspaceDelete()
+                pendingWorkspaceDelete.set(null)
+                if (workspace !== null) void data.removeWorkspace(workspace.id)
+              }}
+            >
+              删除工作区
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Window>
   )
 }

@@ -1,5 +1,6 @@
-import { Icon, type IconName, Pressable } from '@poietica/design-system'
+import { Icon, type IconName } from '@poietica/design-system'
 import { reduceMotion, Text, type TextStyle, token, View, type ViewStyle } from 'nsh'
+import { Button } from 'nsh-ui'
 import { describeMoment } from './automation-view'
 import {
   type CardAutomation,
@@ -110,7 +111,9 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
           alignSelf: 'stretch',
         }}
       >
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID={`automation-row-${testKey()}`}
           disabled={!expandable()}
           accessibilityLabel={model().line}
@@ -186,10 +189,12 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
               <Icon name="ChevronDown" color={token('cp-ink-subtle')} size={16} />
             </View>
           </If>
-        </Pressable>
+        </Button>
 
         <If when={runThreadId() !== null}>
-          <Pressable
+          <Button
+            variant="ghost"
+            class="h-auto justify-start p-0 font-normal"
             testID={`automation-run-link-${testKey()}`}
             focusable
             accessibilityLabel="查看这次运行"
@@ -225,7 +230,7 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
               size={14}
               color={props.hoveredLink() ? token('foreground') : token('cp-ink-subtle')}
             />
-          </Pressable>
+          </Button>
         </If>
       </View>
 
@@ -581,7 +586,9 @@ function CardAction(props: {
   readonly onPress: () => void
 }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={props.testID}
       focusable
       accessibilityLabel={props.label}
@@ -608,7 +615,7 @@ function CardAction(props: {
       <If when={props.iconSide === 'trail'}>
         <Icon name={props.icon} size={14} color={token('foreground')} />
       </If>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -662,7 +669,9 @@ function ListBody(props: {
 
 function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () => void }) {
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`automation-item-${props.row().id}`}
       focusable
       accessibilityLabel={props.row().title}
@@ -727,7 +736,7 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
           {props.row().last ?? ''}
         </Text>
       </If>
-    </Pressable>
+    </Button>
   )
 }
 
@@ -757,7 +766,9 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
     return token('cp-ink-subtle')
   }
   return (
-    <Pressable
+    <Button
+      variant="ghost"
+      class="h-auto justify-start p-0 font-normal"
       testID={`automation-run-${props.row().id}`}
       disabled={props.row().threadId === null}
       accessibilityLabel={props.row().text ?? glyph().label}
@@ -820,7 +831,7 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
       >
         {props.row().text ?? glyph().label}
       </Text>
-    </Pressable>
+    </Button>
   )
 }
 

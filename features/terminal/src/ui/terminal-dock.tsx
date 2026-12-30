@@ -1,6 +1,6 @@
-import { Button } from '@poietica/design-system'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Terminal, type TerminalPalette, type TerminalRef } from 'nsh/base'
+import { Button } from 'nsh-ui'
 import { LocalPty } from 'poietica-native'
 import type { TerminalTab } from './terminal-model'
 import type { TerminalProcess, TerminalRuntime } from './terminal-runtime'
@@ -83,8 +83,8 @@ export function TerminalDockPanel(props: TerminalDockPanelProps) {
             }}
           >
             <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>没有打开的终端</Text>
-            <Button testID="terminal-empty-new" variant="soft" size="xs" onPress={() => runtime.open()}>
-              <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>新建终端</Text>
+            <Button testID="terminal-empty-new" variant="secondary" size="xs" onPress={() => runtime.open()}>
+              新建终端
             </Button>
           </View>
         }

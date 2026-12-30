@@ -1,5 +1,6 @@
-import { Button, Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/design-system'
 import { Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import type { LinkRow } from './model'
 import { ShimmerText } from './shimmer-text'
 

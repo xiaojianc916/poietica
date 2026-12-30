@@ -1,5 +1,6 @@
-import { hairline, Icon, MarkdownProse, Pressable } from '@poietica/design-system'
+import { hairline, Icon, MarkdownProse } from '@poietica/design-system'
 import { type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import { documentPath, type SkillDocumentView } from './skill-document'
 
 export interface SkillDocumentPaneProps {
@@ -99,7 +100,9 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
         {(option) => {
           const active = () => props.mode() === option().value
           return (
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID={`skill-document-mode-${option().value}`}
               accessibilityLabel={option().label}
               accessibilityState={{ pressed: active() }}
@@ -114,16 +117,8 @@ function ModeSwitch(props: { readonly mode: Signal<ViewMode> }) {
                 backgroundColor: active() ? token('background') : 'transparent',
               }}
             >
-              <Text
-                style={{
-                  fontSize: 11,
-                  lineHeight: 16.5,
-                  color: active() ? token('foreground') : token('muted-foreground'),
-                }}
-              >
-                {option().label}
-              </Text>
-            </Pressable>
+              {option().label}
+            </Button>
           )
         }}
       </Each>

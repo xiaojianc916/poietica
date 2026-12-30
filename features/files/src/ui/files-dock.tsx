@@ -1,19 +1,14 @@
+import { FileTree, hairline, Icon, type IconName, TextField } from '@poietica/design-system'
+import { Clipboard, effect, linkedSignal, signal, Text, token, View } from 'nsh'
 import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
-  FileTree,
-  hairline,
-  Icon,
-  IconButton,
-  type IconName,
-  Pressable,
-  TextField,
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   Tooltip,
   type TreeItem,
   type TreeRef,
-} from '@poietica/design-system'
-import { Clipboard, effect, linkedSignal, signal, Text, token, View } from 'nsh'
+} from 'nsh-ui'
 import type { FilesSession } from './files-session'
 
 const TOP_GAP = 8
@@ -139,7 +134,9 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
             classList={{ invisible: query() === '' }}
             style={{ position: 'absolute', right: 4, top: 0, bottom: 0, justifyContent: 'center' }}
           >
-            <Pressable
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
               testID="files-tree-clear"
               accessibilityLabel="清空文件搜索"
               disabled={query() === ''}
@@ -155,7 +152,7 @@ export function FilesDockPanel(props: FilesDockPanelProps) {
               onPress={() => session.clearQuery()}
             >
               <Icon name="X" size={12} color={token('placeholder')} />
-            </Pressable>
+            </Button>
           </View>
         </View>
       </View>
@@ -252,14 +249,16 @@ function TreeMenu(props: {
   const workspacePath = (): string => props.workspacePath ?? ''
   const hasWorkspacePath = (): boolean => workspacePath() !== ''
   return (
-    <AppMenu
+    <DropdownMenu
       testID="files-tree-menu"
       align="end"
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
-      popupStyle={{ width: 208, minWidth: 208 }}
+      contentStyle={{ width: 208, minWidth: 208 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           testID="files-tree-menu-trigger"
           accessibilityLabel="更多操作"
           onMouseEnter={() => hovering.set(true)}
@@ -276,10 +275,10 @@ function TreeMenu(props: {
           }}
         >
           <Icon name="MoreHorizontal" size={14} color={token('foreground')} />
-        </Pressable>
+        </Button>
       }
     >
-      <AppMenuItem
+      <DropdownMenuItem
         testID="files-reveal"
         disabled={props.activePath() === null}
         onSelect={() => {
@@ -287,43 +286,43 @@ function TreeMenu(props: {
         }}
       >
         <Icon name="Crosshair" size={16} color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>在树中定位当前文件</Text>
-      </AppMenuItem>
-      <AppMenuItem
+        在树中定位当前文件
+      </DropdownMenuItem>
+      <DropdownMenuItem
         testID="files-collapse-all"
         onSelect={() => {
           props.onCollapseAll()
         }}
       >
         <Icon name="ListMinus" size={16} color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>全部折叠</Text>
-      </AppMenuItem>
+        全部折叠
+      </DropdownMenuItem>
       <If when={props.onOpenWorkspace !== undefined || hasWorkspacePath()}>
-        <AppMenuSeparator />
+        <DropdownMenuSeparator />
       </If>
       <If when={props.onOpenWorkspace !== undefined}>
-        <AppMenuItem
+        <DropdownMenuItem
           testID="files-open-workspace"
           onSelect={() => {
             props.onOpenWorkspace?.()
           }}
         >
           <Icon name="FolderOpen" size={16} color={token('muted-foreground')} />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>在文件管理器中显示</Text>
-        </AppMenuItem>
+          在文件管理器中显示
+        </DropdownMenuItem>
       </If>
       <If when={hasWorkspacePath()}>
-        <AppMenuItem
+        <DropdownMenuItem
           testID="files-copy-workspace-path"
           onSelect={() => {
             void Clipboard.writeText(workspacePath())
           }}
         >
           <Icon name="Copy" size={16} color={token('muted-foreground')} />
-          <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>复制工作区路径</Text>
-        </AppMenuItem>
+          复制工作区路径
+        </DropdownMenuItem>
       </If>
-    </AppMenu>
+    </DropdownMenu>
   )
 }
 
@@ -365,13 +364,14 @@ export function DockIconAction(props: {
 }) {
   const box = props.size ?? 16
   return (
-    <IconButton
+    <Button
       testID={props.testID}
-      label={props.label}
+      accessibilityLabel={props.label}
       disabled={props.disabled}
       variant="ghost"
-      size="icon"
-      tooltip={<Tooltip text={props.label} />}
+      iconOnly
+      size="md"
+      tooltip={<Tooltip>{props.label}</Tooltip>}
       accessibilityState={{ pressed: props.active === true }}
       class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 disabled:opacity-30 aria-pressed:bg-dock-hover aria-pressed:opacity-100 corner-squircle"
       style={props.spacing === true ? { marginLeft: 2 } : undefined}
@@ -384,7 +384,7 @@ export function DockIconAction(props: {
       >
         <Icon name={props.icon} color={token('foreground')} size={props.size} />
       </View>
-    </IconButton>
+    </Button>
   )
 }
 

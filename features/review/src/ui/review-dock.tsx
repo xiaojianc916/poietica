@@ -1,23 +1,14 @@
 import {
-  AppMenu,
-  AppMenuItem,
-  AppMenuSeparator,
   BrandMark,
-  Button,
-  Checkbox,
   FileTree,
   FileTypeMark,
   hairline,
   Icon,
-  IconButton,
   type IconName,
-  Pressable,
   pathTreeItems,
   pathTreeRows,
   scrollbarTheme,
   TextField,
-  Toolbar,
-  Tooltip,
 } from '@poietica/design-system'
 import {
   Clipboard,
@@ -35,7 +26,17 @@ import {
   token,
   View,
 } from 'nsh'
-import { type DiffLineRange, type DiffStats, DiffView, type DiffViewRef } from 'nsh/base'
+import { type DiffLineRange, type DiffStats, DiffView, type DiffViewRef, Toolbar } from 'nsh/base'
+import {
+  Button,
+  Checkbox,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  Tooltip,
+} from 'nsh-ui'
 import type { ReviewFileView, ReviewPatchView, ReviewSession } from './review-session'
 
 const TOOLBAR_HEIGHT = 32
@@ -424,13 +425,15 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
   const picked = (): string => (props.session.base() === 'index' ? '已暂存' : '未提交')
   const open = signal(false)
   return (
-    <AppMenu
+    <DropdownMenu
       testID="review-base-menu"
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
-      popupStyle={{ width: 160, minWidth: 160 }}
+      contentStyle={{ width: 160, minWidth: 160 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="比较基准"
           hoverStyle={{ backgroundColor: token('dock-hover') }}
           style={{
@@ -459,33 +462,34 @@ function BaseMenu(props: { readonly session: ReviewSession }) {
           <View style={{ opacity: 0.4 }}>
             <Icon name="ChevronDown" color={token('foreground')} />
           </View>
-        </Pressable>
+        </Button>
       }
     >
-      <Each of={BASES} key={(entry) => entry.label}>
-        {(entry) => (
-          <>
-            <If when={entry().separatorBefore === true}>
-              <AppMenuSeparator />
-            </If>
-            <AppMenuItem
-              testID={`review-base-${entry().label}`}
-              disabled={entry().base === null}
-              checked={entry().base !== null && entry().base === props.session.base()}
-              accessibilityDescription={entry().base === null ? '这个比较基准尚未实现' : undefined}
-              onSelect={() => {
-                const base = entry().base
-                if (base !== null) void props.session.setBase(base)
-              }}
-            >
-              <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
+      <DropdownMenuRadioGroup
+        value={props.session.base()}
+        onChange={({ value }) => {
+          if (value === 'HEAD' || value === 'index') void props.session.setBase(value)
+        }}
+      >
+        <Each of={BASES} key={(entry) => entry.label}>
+          {(entry) => (
+            <>
+              <If when={entry().separatorBefore === true}>
+                <DropdownMenuSeparator />
+              </If>
+              <DropdownMenuRadioItem
+                testID={`review-base-${entry().label}`}
+                value={entry().base ?? entry().label}
+                disabled={entry().base === null}
+                accessibilityDescription={entry().base === null ? '这个比较基准尚未实现' : undefined}
+              >
                 {entry().label}
-              </Text>
-            </AppMenuItem>
-          </>
-        )}
-      </Each>
-    </AppMenu>
+              </DropdownMenuRadioItem>
+            </>
+          )}
+        </Each>
+      </DropdownMenuRadioGroup>
+    </DropdownMenu>
   )
 }
 
@@ -511,14 +515,16 @@ function MoreMenu(props: {
       })
   }
   return (
-    <AppMenu
+    <DropdownMenu
       testID="review-more-menu"
       align="end"
       open={open()}
       onOpenChange={(event) => open.set(event.open)}
-      popupStyle={{ width: 224, minWidth: 224 }}
+      contentStyle={{ width: 224, minWidth: 224 }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="更多操作"
           onMouseEnter={() => hovering.set(true)}
           onMouseLeave={() => hovering.set(false)}
@@ -535,60 +541,52 @@ function MoreMenu(props: {
           }}
         >
           <Icon name="MoreHorizontal" color={token('foreground')} />
-        </Pressable>
+        </Button>
       }
     >
-      <AppMenuItem onSelect={props.onRefresh}>
+      <DropdownMenuItem onSelect={props.onRefresh}>
         <Icon name="RotateCw" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>刷新</Text>
-      </AppMenuItem>
-      <AppMenuSeparator />
-      <AppMenuItem
+        刷新
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
         onSelect={() => {
           props.wrap.set(!props.wrap())
         }}
       >
         <Icon name="WrapText" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-          {props.wrap() ? '禁用自动换行' : '启用自动换行'}
-        </Text>
-      </AppMenuItem>
-      <AppMenuItem
+        {props.wrap() ? '禁用自动换行' : '启用自动换行'}
+      </DropdownMenuItem>
+      <DropdownMenuItem
         onSelect={() => {
           props.wordDiff.set(!props.wordDiff())
         }}
       >
         <Icon name="Type" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-          {props.wordDiff() ? '禁用文字差异' : '启用文字差异'}
-        </Text>
-      </AppMenuItem>
-      <AppMenuItem
+        {props.wordDiff() ? '禁用文字差异' : '启用文字差异'}
+      </DropdownMenuItem>
+      <DropdownMenuItem
         onSelect={() => {
           props.split.set(!props.split())
         }}
       >
         <Icon name="Split" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-          {props.split() ? '切换到统一视图' : '切换到并排视图'}
-        </Text>
-      </AppMenuItem>
-      <AppMenuItem
+        {props.split() ? '切换到统一视图' : '切换到并排视图'}
+      </DropdownMenuItem>
+      <DropdownMenuItem
         onSelect={() => {
           props.ignoreWhitespace.set(!props.ignoreWhitespace())
         }}
       >
         <Icon name="Pilcrow" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-          {props.ignoreWhitespace() ? '显示空白字符差异' : '隐藏空白字符'}
-        </Text>
-      </AppMenuItem>
-      <AppMenuSeparator />
-      <AppMenuItem disabled={!copyable()} onSelect={copyCommand}>
+        {props.ignoreWhitespace() ? '显示空白字符差异' : '隐藏空白字符'}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={!copyable()} onSelect={copyCommand}>
         <Icon name="Copy" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: token('foreground') }}>复制 git apply 命令</Text>
-      </AppMenuItem>
-    </AppMenu>
+        复制 git apply 命令
+      </DropdownMenuItem>
+    </DropdownMenu>
   )
 }
 
@@ -623,12 +621,12 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
   }
 
   return (
-    <AppMenu
+    <DropdownMenu
       testID="review-commit-menu"
       align="end"
       open={menuOpen()}
       onOpenChange={(event) => menuOpen.set(event.open)}
-      popupStyle={{
+      contentStyle={{
         width: 320,
         minWidth: 320,
         padding: 8,
@@ -636,7 +634,9 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
         borderCurve: 'continuous',
       }}
       trigger={
-        <Pressable
+        <Button
+          variant="ghost"
+          class="h-auto justify-start p-0 font-normal"
           accessibilityLabel="提交或推送"
           disabled={busy()}
           hoverStyle={{ backgroundColor: token('dock-hover') }}
@@ -662,7 +662,7 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
           <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>
             {busy() ? '正在提交…' : '提交或推送'}
           </Text>
-        </Pressable>
+        </Button>
       }
     >
       <View style={{ paddingHorizontal: 0, paddingVertical: 0 }}>
@@ -689,37 +689,22 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
         checked={stageAll()}
         onChange={({ checked }) => stageAll.set(checked)}
         class="flex-row items-center gap-2 px-3 py-2"
-        indicatorStyle={{
-          width: 16,
-          height: 16,
-          flexShrink: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: token('radius-full'),
-          borderCurve: 'circular',
-          borderWidth: hairline(),
-          borderColor: token('divider'),
-        }}
-        indicator={
-          <View classList={{ invisible: !stageAll() }}>
-            <Icon name="Check" color={token('foreground')} />
-          </View>
-        }
+        labelClass="flex-1 min-w-0 flex-row items-center gap-2"
       >
         <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
           包含未暂存的更改
         </Text>
         <Tally added={unstagedTally().added} removed={unstagedTally().removed} dense />
       </Checkbox>
-      <AppMenuSeparator />
-      <AppMenuItem
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
         testID="review-commit-run"
         disabled={!canCommit()}
         style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => run(false)}
       >
         <Icon name="GitCommit" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>提交</Text>
+        提交
         <View
           style={{
             flexShrink: 0,
@@ -742,28 +727,26 @@ function CommitMenu(props: { readonly session: ReviewSession; readonly commitReq
             {keymap.label('mod+enter')}
           </Text>
         </View>
-      </AppMenuItem>
-      <AppMenuItem
+      </DropdownMenuItem>
+      <DropdownMenuItem
         testID="review-commit-push"
         disabled={!canCommit()}
         style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => run(true)}
       >
         <Icon name="ArrowUp" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>
-          提交并推送
-        </Text>
-      </AppMenuItem>
-      <AppMenuItem
+        提交并推送
+      </DropdownMenuItem>
+      <DropdownMenuItem
         testID="review-push"
         disabled={busy()}
         style={{ borderRadius: token('radius-md'), borderCurve: 'continuous', paddingHorizontal: 12 }}
         onSelect={() => void props.session.push()}
       >
         <Icon name="Upload" color={token('muted-foreground')} />
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: token('foreground') }}>推送</Text>
-      </AppMenuItem>
-    </AppMenu>
+        推送
+      </DropdownMenuItem>
+    </DropdownMenu>
   )
 }
 
@@ -776,20 +759,21 @@ function IconAction(props: {
   readonly onPress: () => void
 }) {
   return (
-    <IconButton
+    <Button
       testID={props.testID}
-      label={props.label}
+      accessibilityLabel={props.label}
       disabled={props.disabled}
       variant="ghost"
-      size="icon"
-      tooltip={<Tooltip text={props.label} />}
+      size="md"
+      iconOnly
+      tooltip={<Tooltip>{props.label}</Tooltip>}
       accessibilityState={{ pressed: props.active === true }}
       class="size-6 shrink-0 rounded-md p-0 opacity-60 transition-none hover:opacity-100 aria-pressed:bg-dock-hover aria-pressed:opacity-100 corner-squircle"
       hoverStyle={{ backgroundColor: token('dock-hover') }}
       onPress={props.onPress}
     >
       <Icon name={props.icon} color={token('foreground')} />
-    </IconButton>
+    </Button>
   )
 }
 
