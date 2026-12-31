@@ -19,8 +19,8 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 ## 2. Core 内核与模块
 
 - 模块由 `defineCoreModule({ id, contract?, dependsOn?, events?, settings?, migrations?, setup(ctx) })` 定义。内核按 `dependsOn` 拓扑装配，校验依赖无环、`owner='core'` 的方法都有实现、表名以模块前缀（id 中的 `-` 换 `_`）开头。
-- `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`。
-- 启动顺序：解析参数与 `DataLayout` → 隔离自检 → 创建日志 → 连接 Runtime → `createCoreKernel` → 迁移 → 模块 `setup` → 冻结工具表 → `onReady` → `core.ready`。`setup` 只做注册与装配，耗时初始化放 `onReady`；订阅、定时器与子进程挂到 `ctx.disposables` 或 `onShutdown`。
+- `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`；`onReady` 第二个参数声明 `core` 或 `degradable`。
+- 启动顺序：解析参数与 `DataLayout` → 隔离自检 → 创建日志 → 连接 Runtime → `createCoreKernel` → 迁移 → 模块 `setup` → 冻结工具表 → `onReady` → `core.ready`。`setup` 只做注册与装配，耗时初始化放 `onReady`；订阅、定时器与子进程挂到 `ctx.disposables` 或 `onShutdown`。`onReady` 分核心级与可降级：核心级失败中止启动（`kernel.startup_failed`，退出码 5），可降级失败只发 `core.notice`；只读数据模式下跳过核心级步骤。关闭时先停 outbox 分发器并等待进行中的一轮投递，再排空在途请求与执行 `onShutdown`。
 - 迁移只操作本功能前缀对象，每个模块只保留一条 `init` 迁移描述当前 schema，结构变化直接改写并重建本地库（ADR-004）。只读模式（`ctx.runtime.dataMode`）下不写库、不启动写入任务。
 - 跨模块协作使用 `core-api` 服务令牌与 `ctx.events`；跨进程事实走契约方法与通知。通知可能有损，UI 与模块状态依靠重读、outbox 与启动对账恢复（ADR-011）。
 

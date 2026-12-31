@@ -24,6 +24,17 @@
 - **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（924 pass / 1 skip）。
 
+### Core 装配与内核设施收敛（2026-12-31）
+
+方案 D8 的落地记录。目标是让装配与描述符只保留一处事实，并删掉没有消费者的内核设施。
+
+- **显式装配**：`apps/core/src/composition/modules.ts` 直接列出 23 个 Core 模块，`packages/api/src/contracts.ts` 直接列出 21 个功能契约；`tooling/assembly` 与 `bun run assembly:*` 已删除。替换前用脚本比较过模块 ID 集与 `sortModules` 解析后的启动顺序，二者完全一致（23 个模块、顺序相同）。
+- **删除重复元数据**：手写 `tier`、描述符 `kind`/`processes`/`hasContract`、`features/*/package.json` 的 `poietica.kind` 与 `CoreModule.kind` 全部删除。启动顺序只由 `dependsOn` 的拓扑排序决定；重复 ID、缺失依赖、自依赖、成环、非法 ID 仍在校验范围（`module-graph` 用例保留）。功能包之间的层级约束保留在 `tooling/depcruise/feature-tiers.json`，装配遗漏由 `manifest-coverage` 拦截。
+- **删除无消费者的内核设施**：`jobs`/`jobHandlers`/`idempotency`/`workflows`/`workflowHandlers` 从 `CoreModuleContext` 与启动路径移除，没有任何功能调用过它们；跨模块事实继续走 `kernel_outbox`。`kernel_jobs`、`kernel_workflows`、`kernel_idempotency` 三张表不再创建，既有库里同名表原样保留、不再读写（ADR-016）。
+- **生命周期**：`lifecycle.onReady(fn, 'core' | 'degradable')`，核心级步骤失败中止启动并以 `kernel.startup_failed` 上报（Core 退出码 5），可降级步骤失败只发 `core.notice`；只读数据模式下跳过核心级步骤（修复型步骤无法写库）。conversation 的中断 Run 对账与 workspaces 的工作树对账是核心级，其余保持可降级。关闭时先停 outbox 分发器并等待进行中的一轮投递结束，再排空在途请求。
+- **行为变化**：就绪前修复失败会阻止 Core 就绪，Desktop 看到的是启动失败而不是带着不一致状态继续运行。这是方案「ready hook 区分核心与可降级能力」的直接结果。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（918 pass / 1 skip）；新增 `packages/core-kernel/src/__tests__/lifecycle.test.ts` 覆盖四个场景。
+
 ### 打开对话性能优化（2026-12-31）
 
 - **Core 冷读快照缓存**：`TurnService` 按 `(threadId, agentId)` 缓存 Journal 折叠后的 `ThreadState`（最多 8 条，按最近使用淘汰）；重复 `timeline.subscribe` 与 `timeline.page` 直接复用缓存，新事件只读取 `seq` 之后的增量并折叠进缓存。Journal 为空、水位落后或清空时丢弃缓存，按原逻辑回退 omp 会话文件；线程移除时通过 `forgetThread` 清理缓存。活会话仍走 `live.page`，缓存只服务冷读路径。页切片逻辑抽成 `pageFromThreadState`，`pageFromJournal` 复用同一实现。

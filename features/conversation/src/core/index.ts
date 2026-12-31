@@ -221,7 +221,7 @@ export default defineCoreModule({
             ctx.logger.warn('session media gc failed', { event: 'session.media_gc.failed', error: err })
           }
         })
-    })
+    }, 'core')
 
     ctx.lifecycle.onShutdown(async () => {
       maintenance.abort()

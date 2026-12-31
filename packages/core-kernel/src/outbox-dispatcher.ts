@@ -1,4 +1,4 @@
-import type { Clock, Logger } from '@poietica/foundation'
+import { type Clock, Deferred, type Logger } from '@poietica/foundation'
 import type { OutboxService } from './outbox'
 
 export interface OutboxHandler {
@@ -19,7 +19,7 @@ export interface OutboxDispatcherOptions {
 
 export interface OutboxDispatcher {
   start(): void
-  stop(): void
+  stop(): Promise<void>
   tick(): Promise<number>
 }
 
@@ -32,6 +32,7 @@ export function createOutboxDispatcher(o: OutboxDispatcherOptions): OutboxDispat
   }
   let timer: { dispose(): void } | undefined
   let running = false
+  let idle: Deferred<void> | undefined
 
   const deliver = async (record: { id: number; topic: string; payload: unknown }): Promise<void> => {
     const registered = handlers.get(record.topic)
@@ -62,6 +63,8 @@ export function createOutboxDispatcher(o: OutboxDispatcherOptions): OutboxDispat
       return batch.length
     } finally {
       running = false
+      idle?.resolve()
+      idle = undefined
     }
   }
 
@@ -70,9 +73,12 @@ export function createOutboxDispatcher(o: OutboxDispatcherOptions): OutboxDispat
       if (timer !== undefined) return
       timer = o.clock.setInterval(() => void tick(), o.intervalMs ?? 250)
     },
-    stop() {
+    async stop() {
       timer?.dispose()
       timer = undefined
+      if (!running) return
+      idle = new Deferred<void>()
+      await idle.promise
     },
     tick,
   }

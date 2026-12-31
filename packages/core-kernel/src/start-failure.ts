@@ -10,6 +10,7 @@ export function coreStartFailureExitCode(error: unknown): number {
     const code: string = error.code
     if (
       code === SystemErrorCode.moduleGraphInvalid ||
+      code === SystemErrorCode.startupFailed ||
       code === SystemErrorCode.unhandledMethod ||
       code === SystemErrorCode.contractInvalid ||
       code === SystemErrorCode.tableAccessDenied

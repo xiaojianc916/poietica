@@ -46,6 +46,7 @@ export const SystemErrorCode = {
   coreRestarted: 'kernel.core_restarted',
   dataRootInvalid: 'kernel.data_root_invalid',
   moduleGraphInvalid: 'kernel.module_graph_invalid',
+  startupFailed: 'kernel.startup_failed',
   unhandledMethod: 'kernel.unhandled_method',
   serviceAccessDenied: 'kernel.service_access_denied',
   tableAccessDenied: 'kernel.table_access_denied',

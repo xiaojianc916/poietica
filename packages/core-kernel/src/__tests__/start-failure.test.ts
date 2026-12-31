@@ -19,6 +19,9 @@ describe('启动失败 → Core 退出码（R-08-8）', () => {
     expect(coreStartFailureExitCode(new AppError(SystemErrorCode.moduleGraphInvalid, '成环'))).toBe(
       CORE_EXIT_CODES.startFailed,
     )
+    expect(coreStartFailureExitCode(new AppError(SystemErrorCode.startupFailed, '就绪步骤失败'))).toBe(
+      CORE_EXIT_CODES.startFailed,
+    )
     expect(coreStartFailureExitCode(new AppError(SystemErrorCode.unhandledMethod, '缺方法'))).toBe(
       CORE_EXIT_CODES.startFailed,
     )

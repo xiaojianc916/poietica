@@ -25,6 +25,8 @@ export interface CoreModule<C extends Contract = Contract> {
   setup(ctx: CoreModuleContext<C>): void | Promise<void>
 }
 
+export type ReadyHookLevel = 'core' | 'degradable'
+
 export type CoreDataMode =
   { readonly mode: 'readWrite' } | { readonly mode: 'readOnly'; readonly reason: 'data_too_new' | 'migration_failed' }
 
@@ -58,7 +60,7 @@ export interface CoreModuleContext<C extends Contract = Contract> {
   readonly builtinSkills: BuiltinSkillRegistry
   readonly runtime: CoreRuntimeInfo
   readonly lifecycle: {
-    onReady(fn: () => void | Promise<void>): void
+    onReady(fn: () => void | Promise<void>, level?: ReadyHookLevel): void
     onShutdown(fn: () => void | Promise<void>): void
   }
   readonly disposables: DisposableStore

@@ -53,7 +53,7 @@ export default defineCoreModule({
       if (result.orphans > 0 || result.missing > 0) {
         ctx.logger.info('workspace worktrees reconciled', { ...result })
       }
-    })
+    }, 'core')
     ctx.services.provide(WorkspacesServiceToken, {
       get: service.get,
       requireUsable: service.requireUsable,

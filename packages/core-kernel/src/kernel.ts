@@ -25,7 +25,14 @@ import {
 import { createAgentToolRegistry } from './agent-tools'
 import { type BuiltinSkillSpec, createBuiltinSkillRegistry, materializeBuiltinSkills } from './builtin-skills'
 import { createEventHub } from './events'
-import type { CoreContainment, CoreDataMode, CoreModule, CoreModuleContext, OutboxHandlerRegistry } from './module'
+import type {
+  CoreContainment,
+  CoreDataMode,
+  CoreModule,
+  CoreModuleContext,
+  OutboxHandlerRegistry,
+  ReadyHookLevel,
+} from './module'
 import { sortModules } from './module-graph'
 import { createOutbox } from './outbox'
 import { createOutboxDispatcher, type OutboxDispatcher, type OutboxHandler } from './outbox-dispatcher'
@@ -61,6 +68,12 @@ export interface CoreKernel {
 }
 
 type KernelState = 'created' | 'starting' | 'ready' | 'stopping' | 'stopped'
+
+interface ReadyHook {
+  readonly moduleId: string
+  readonly level: ReadyHookLevel
+  readonly fn: () => void | Promise<void>
+}
 
 const SHUTDOWN_HOOK_TIMEOUT_MS = 5_000
 const STARTUP_ABORT_WAIT_MS = 3_000
@@ -104,7 +117,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   const router = new Router()
   const registry = createServiceRegistry()
   const eventHub = createEventHub()
-  const readyHooks: Array<{ moduleId: string; fn: () => void | Promise<void> }> = []
+  const readyHooks: ReadyHook[] = []
   const shutdownHooks: Array<{ moduleId: string; fn: () => void | Promise<void> }> = []
   const moduleDisposables: DisposableStore[] = []
   const exitListeners: Array<(code: number) => void> = []
@@ -190,19 +203,37 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     if (durationMs >= 500) log.info('onReady hook slow', { event: 'core.on_ready.slow', module: moduleId, durationMs })
   }
 
+  function failReadyHook(h: ReadyHook, error: unknown): void {
+    if (h.level === 'core') {
+      log.error('core ready step failed', { event: 'core.on_ready.failed_required', module: h.moduleId, error })
+      throw new AppError(
+        SystemErrorCode.startupFailed,
+        `${h.moduleId} 的就绪步骤失败：${Error.isError(error) ? error.message : String(error)}`,
+      )
+    }
+    log.warn('onReady hook failed', { event: 'core.on_ready.failed', module: h.moduleId, error })
+    getPeer().notify('core.notice', { level: 'error', message: `${h.moduleId} 初始化未完成：${String(error)}` })
+  }
+
+  async function runReadyHook(h: ReadyHook): Promise<void> {
+    if (h.level === 'core' && dataMode.mode === 'readOnly') {
+      log.info('核心就绪步骤在只读模式下跳过', { event: 'core.on_ready.skipped', module: h.moduleId })
+      return
+    }
+    const started = opts.clock.now()
+    try {
+      await h.fn()
+    } catch (error) {
+      if (!aborted()) failReadyHook(h, error)
+    } finally {
+      noteSlowReadyHook(h.moduleId, started)
+    }
+  }
+
   async function runReadyHooks(): Promise<void> {
     for (const h of readyHooks) {
       if (aborted()) return
-      const started = opts.clock.now()
-      try {
-        await h.fn()
-      } catch (e) {
-        if (aborted()) return
-        log.warn('onReady hook failed', { event: 'core.on_ready.failed', module: h.moduleId, error: e })
-        getPeer().notify('core.notice', { level: 'error', message: `${h.moduleId} 初始化未完成：${String(e)}` })
-      } finally {
-        noteSlowReadyHook(h.moduleId, started)
-      }
+      await runReadyHook(h)
     }
   }
 
@@ -272,8 +303,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
           ...opts.runtime,
         },
         lifecycle: {
-          onReady: (fn) => {
-            readyHooks.push({ moduleId: m.id, fn })
+          onReady: (fn, level = 'degradable') => {
+            readyHooks.push({ moduleId: m.id, level, fn })
           },
           onShutdown: (fn) => {
             shutdownHooks.push({ moduleId: m.id, fn })
@@ -429,13 +460,12 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     const wasStarted = state !== 'created'
     const wasStarting = state === 'starting'
     state = 'stopping'
-    outboxDispatcher?.stop()
-    outboxDispatcher = undefined
     log.info('shutting down', { event: 'core.stopping', reason, status: 'stopping' })
     const deadline = opts.clock.now() + CORE_SHUTDOWN_BUDGET_MS
     const remaining = (cap: number): number => Math.max(0, Math.min(cap, deadline - opts.clock.now()))
     try {
       if (wasStarting) await awaitStartupYield(remaining(STARTUP_ABORT_WAIT_MS))
+      if (outboxDispatcher !== undefined) await stopOutboxDispatcher(remaining(INFLIGHT_DRAIN_MS))
       await drainInflight(remaining(INFLIGHT_DRAIN_MS))
       await runShutdownHooks(remaining)
       disposeModules()
@@ -447,6 +477,15 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     state = 'stopped'
     exitCode = 0
     for (const fn of exitListeners) fn(0)
+  }
+
+  async function stopOutboxDispatcher(budget: number): Promise<void> {
+    const dispatcher = outboxDispatcher
+    outboxDispatcher = undefined
+    if (dispatcher === undefined) return
+    await withTimeout(dispatcher.stop(), budget, () => new Error('outbox stop timeout'), opts.clock).catch(() =>
+      log.warn('outbox dispatcher did not stop in budget', { event: 'core.outbox.stop_timeout' }),
+    )
   }
 
   async function drainInflight(budget: number): Promise<void> {
