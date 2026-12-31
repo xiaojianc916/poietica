@@ -1,6 +1,7 @@
 import { errorMessageOf } from '@poietica/foundation'
 import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow, TextField } from '@poietica/ui/controls'
 import { effect, signal, Text, token, View } from 'nsh'
+import { FileDialog } from 'nsh/desktop'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,31 @@ export interface PluginMarketplaceView {
   readonly updatedAt: string
 }
 
+export type HostPluginStatusView =
+  | 'installed'
+  | 'disabled'
+  | 'starting'
+  | 'active'
+  | 'reloading'
+  | 'degraded'
+  | 'failed'
+
+export interface HostPluginView {
+  readonly id: string
+  readonly name: string
+  readonly version: string
+  readonly apiVersion: number
+  readonly description: string
+  readonly publisher: string
+  readonly enabled: boolean
+  readonly status: HostPluginStatusView
+  readonly tools: readonly string[]
+  readonly commands: readonly string[]
+  readonly events: readonly string[]
+  readonly source: string
+  readonly error: string | null
+}
+
 export interface PluginsCore {
   request<T>(method: string, params?: unknown): Promise<T>
   on?(method: string, listener: (params: unknown) => void): () => void
@@ -50,8 +76,19 @@ const SOURCE_TYPE_LABEL: Readonly<Record<PluginMarketplaceView['sourceType'], st
   local: '本地目录',
 }
 
+const HOST_STATUS_LABEL: Readonly<Record<HostPluginStatusView, string>> = {
+  installed: '已安装',
+  disabled: '已停用',
+  starting: '启动中',
+  active: '已启用；新会话可用',
+  reloading: '重新加载中',
+  degraded: '已降级',
+  failed: '加载失败',
+}
+
 export class PluginsSession {
   readonly plugins = signal<readonly PluginView[] | null>(null)
+  readonly hostPlugins = signal<readonly HostPluginView[] | null>(null)
   readonly marketplaces = signal<readonly PluginMarketplaceView[] | null>(null)
   readonly entries = signal<readonly MarketplacePluginView[] | null>(null)
   readonly failure = signal<string | null>(null)
@@ -62,7 +99,10 @@ export class PluginsSession {
 
   constructor(core: PluginsCore) {
     this.#core = core
-    if (core.on !== undefined) this.#unsubscribes.push(core.on('plugins.changed', () => void this.load()))
+    if (core.on !== undefined) {
+      this.#unsubscribes.push(core.on('plugins.changed', () => void this.load()))
+      this.#unsubscribes.push(core.on('hostPlugins.changed', () => void this.load()))
+    }
   }
 
   dispose(): void {
@@ -72,13 +112,15 @@ export class PluginsSession {
 
   async load(): Promise<void> {
     try {
-      const [plugins, marketplaces, entries] = await Promise.all([
+      const [plugins, hostPlugins, marketplaces, entries] = await Promise.all([
         this.#core.request<{ plugins: readonly PluginView[] }>('plugins.list'),
+        this.#core.request<{ plugins: readonly HostPluginView[] }>('hostPlugins.list'),
         this.#core.request<{ marketplaces: readonly PluginMarketplaceView[] }>('plugins.marketplaces'),
         this.#core.request<{ entries: readonly MarketplacePluginView[] }>('plugins.marketplace', { query: null }),
       ])
       if (this.#closed) return
       this.plugins.set(plugins.plugins)
+      this.hostPlugins.set(hostPlugins.plugins)
       this.marketplaces.set(marketplaces.marketplaces)
       this.entries.set(entries.entries)
       this.failure.set(null)
@@ -107,6 +149,18 @@ export class PluginsSession {
     await this.#mutate('plugins.refreshMarketplace', { name })
   }
 
+  async installHost(source: string): Promise<boolean> {
+    return this.#mutate('hostPlugins.install', { source })
+  }
+
+  async setHostEnabled(plugin: HostPluginView, enabled: boolean): Promise<void> {
+    await this.#mutate('hostPlugins.setEnabled', { pluginId: plugin.id, enabled })
+  }
+
+  async uninstallHost(plugin: HostPluginView): Promise<void> {
+    await this.#mutate('hostPlugins.uninstall', { pluginId: plugin.id })
+  }
+
   async #mutate(method: string, params: unknown): Promise<boolean> {
     this.busy.set(true)
     try {
@@ -129,6 +183,8 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
   const source = signal('')
   const uninstalling = signal<PluginView | null>(null)
   const installing = signal<MarketplacePluginView | null>(null)
+  const hostInstalling = signal<string | null>(null)
+  const hostUninstalling = signal<HostPluginView | null>(null)
 
   effect(() => {
     void session.load()
@@ -141,6 +197,10 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
   const entries = () =>
     (session.entries() ?? []).filter(
       (entry) => marketNeedle() === '' || entry.name.toLowerCase().includes(marketNeedle()),
+    )
+  const hostShown = () =>
+    (session.hostPlugins() ?? []).filter(
+      (plugin) => needle() === '' || plugin.name.toLowerCase().includes(needle()),
     )
 
   return (
@@ -244,6 +304,44 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
             onInstall={(entry) => installing.set(entry)}
           />
         </SettingsGroup>
+
+        <SettingsGroup title="Host 插件">
+          <HostRows
+            loaded={() => session.hostPlugins() !== null}
+            shown={hostShown}
+            filtered={() => needle() !== ''}
+            busy={() => session.busy()}
+            onToggle={(plugin, enabled) => void session.setHostEnabled(plugin, enabled)}
+            onUninstall={(plugin) => hostUninstalling.set(plugin)}
+          />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              paddingVertical: 11,
+              paddingHorizontal: 14,
+            }}
+          >
+            <Text style={{ flexShrink: 1, fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
+              Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。
+            </Text>
+            <Button
+              variant="secondary"
+              size="sm"
+              testID="host-plugins-install"
+              disabled={session.busy()}
+              onPress={() => {
+                void FileDialog.openFolder({ title: '选择 Host 插件目录' }).then((dir) => {
+                  if (dir !== null) hostInstalling.set(dir)
+                })
+              }}
+            >
+              安装本地插件
+            </Button>
+          </View>
+        </SettingsGroup>
       </SettingsPage>
 
       <AlertDialog
@@ -301,6 +399,69 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
                 const entry = installing()
                 installing.set(null)
                 if (entry !== null) void session.install(entry)
+              }}
+            >
+              安装
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={hostUninstalling() !== null}
+        onOpenChange={({ open, reason }) => {
+          if (!open && reason !== 'select') hostUninstalling.set(null)
+        }}
+      >
+        <AlertDialogContent testID="host-plugins-uninstall-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`卸载 ${hostUninstalling()?.name ?? ''}？`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              先停插件进程，再删除安装目录与注册记录；插件数据保留。停止后旧会话对它的工具调用会被拒绝。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => hostUninstalling.set(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              variant="destructive"
+              onPress={() => {
+                const plugin = hostUninstalling()
+                hostUninstalling.set(null)
+                if (plugin !== null) void session.uninstallHost(plugin)
+              }}
+            >
+              卸载
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={hostInstalling() !== null}
+        onOpenChange={({ open, reason }) => {
+          if (!open && reason !== 'select') hostInstalling.set(null)
+        }}
+      >
+        <AlertDialogContent testID="host-plugins-install-dialog" size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`安装 ${hostInstalling()?.split(/[\\/]/).pop() ?? ''}？`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              只复制目录中的文件，不执行安装脚本；安装后默认停用。Host 插件代码以当前用户权限运行，可读取工作区文件，只安装你信任的来源。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel testID="confirm-cancel" onPress={() => hostInstalling.set(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              testID="confirm-accept"
+              onPress={() => {
+                const source = hostInstalling()
+                hostInstalling.set(null)
+                if (source !== null) void session.installHost(source)
               }}
             >
               安装
@@ -411,6 +572,55 @@ function MarketRows(props: {
             )}
           </SettingsRow>
         )}
+    </Each>
+  )
+}
+
+function HostRows(props: {
+  readonly loaded: () => boolean
+  readonly shown: () => readonly HostPluginView[]
+  readonly filtered: () => boolean
+  readonly busy: () => boolean
+  readonly onToggle: (plugin: HostPluginView, enabled: boolean) => void
+  readonly onUninstall: (plugin: HostPluginView) => void
+}) {
+  if (!props.loaded()) return <PlaceholderRow text="正在读取 Host 插件…" />
+  if (props.shown().length === 0) {
+    return <PlaceholderRow text={props.filtered() ? '没有匹配的 Host 插件' : '尚未安装 Host 插件'} />
+  }
+  return (
+    <Each of={props.shown()} key={(plugin) => plugin.id}>
+      {(plugin) => (
+        <SettingsRow
+          label={plugin().name}
+          description={`Host · v${plugin().version} · ${HOST_STATUS_LABEL[plugin().status]}${
+            plugin().error === null ? '' : ` · ${plugin().error}`
+          }`}
+          divided={props.shown().indexOf(plugin()) > 0}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
+              {`工具 ${String(plugin().tools.length)}`}
+            </Text>
+            <Button
+              variant="destructive"
+              size="xs"
+              disabled={props.busy()}
+              onPress={() => props.onUninstall(plugin())}
+            >
+              卸载
+            </Button>
+            <Switch
+              testID={`host-plugins-enabled-${plugin().id}`}
+              size="sm"
+              checked={plugin().enabled}
+              disabled={props.busy()}
+              accessibilityLabel={`启用 ${plugin().name}`}
+              onChange={({ checked }) => props.onToggle(plugin(), checked)}
+            />
+          </View>
+        </SettingsRow>
+      )}
     </Each>
   )
 }

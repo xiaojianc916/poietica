@@ -10,6 +10,12 @@
 
 ## 偏差与裁决
 
+### G3d：Host 插件管理界面（2026-12-31）
+
+- 设置页「插件」新增 Host 插件分区：列出来源、版本、运行状态、工具数量与错误，支持启用/停用、卸载与从本地目录安装；安装前提示只复制文件、不执行安装脚本，并说明 Host 插件以当前用户权限运行。
+- 会话同时订阅 `plugins.changed` 与 `hostPlugins.changed`，状态与清单在运行期自动刷新。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test modules/extensions`（30 pass）。
+
 ### G3c：Host 插件生命周期与工具 Broker（2026-12-31）
 
 - **生命周期**：新增 `HostPluginManager`，install / enable / disable / uninstall 驱动 Worker 启停；`enabled` 表示用户期望状态，运行状态单独展示（starting / active / failed）；Core ready 时按 enabled 恢复，失败只记日志，不阻塞其他 Core 模块；卸载先停 Worker 再删文件。
