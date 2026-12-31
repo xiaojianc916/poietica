@@ -26,6 +26,7 @@ export interface AgentEngine {
   draftControls(init?: DraftControlInit): Promise<Controls>
   commandCatalog(cwd: string | null, options?: CommandCatalogOptions): Promise<readonly SlashCommand[]>
   registerTool(spec: EngineToolSpec): Disposable
+  registerDynamicTool(spec: EngineToolSpec): Disposable
   freezeTools(): void
   openSession(spec: OpenSessionSpec): Promise<EngineSession>
   readonly sessionFiles: SessionFilesPort

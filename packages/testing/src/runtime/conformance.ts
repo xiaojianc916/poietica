@@ -391,6 +391,30 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       expect(session.state()).toBe('idle')
     })
 
+    test('C-DYNAMIC-TOOL', async () => {
+      const late: { calls: unknown[] } = { calls: [] }
+      const spec: EngineToolSpec<z.ZodObject<{ text: z.ZodString }>> = {
+        name: 'late_test',
+        label: '后注册工具',
+        description: 'A tool registered after the tool table was frozen.',
+        parameters: z.object({ text: z.string() }),
+        approval: 'read',
+        async execute(params) {
+          late.calls.push({ text: params.text })
+          return { text: `late:${params.text}` }
+        },
+      }
+      const disposable = target.engine.registerDynamicTool(spec)
+      target.script([[{ kind: 'tool', name: 'late_test', args: { text: 'late' }, result: 'ok' }]])
+      const session = await openNew()
+      const record = recorder(session)
+      await session.submit(submit('go'))
+      await record.waitFor((events) => shape(events).includes('state:idle'), '这一轮没有结束')
+      expect(late.calls).toEqual([{ text: 'late' }])
+      disposable.dispose()
+      record.subscription.dispose()
+    })
+
     test('C-CUSTOM-PROVIDER-CONFIGURED', async () => {
       const before = await target.engine.models.providers()
       await target.engine.models.upsertCustomProvider({

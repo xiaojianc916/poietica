@@ -25,7 +25,13 @@ import { registerIntelligentUiTools } from '../tool'
 function specs(): readonly EngineToolSpec[] {
   const out: EngineToolSpec[] = []
   registerIntelligentUiTools({
-    tools: { register: (spec) => out.push(spec) },
+    tools: {
+      register: (spec) => out.push(spec),
+      registerDynamic: (spec) => {
+        out.push(spec)
+        return { dispose: () => undefined }
+      },
+    },
     look: async () => ({ css: ':root{--color-accent:#5e9fe8}', theme: 'dark' }),
   })
   return out

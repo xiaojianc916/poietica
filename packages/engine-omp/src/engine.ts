@@ -96,6 +96,15 @@ export class OmpEngine implements AgentEngine {
 
   registerTool(spec: EngineToolSpec): Disposable {
     if (this.frozen) throw new AppError(EngineErrorCode.toolsFrozen, '工具注册已关闭')
+    return this.#addTool(spec)
+  }
+
+  registerDynamicTool(spec: EngineToolSpec): Disposable {
+    if (!this.frozen) return this.registerTool(spec)
+    return this.#addTool(spec)
+  }
+
+  #addTool(spec: EngineToolSpec): Disposable {
     if (this.tools.has(spec.name)) {
       throw new AppError(SystemErrorCode.conflict, `工具重名：${spec.name}`)
     }

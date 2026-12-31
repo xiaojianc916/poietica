@@ -12,7 +12,13 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 function toolSpecs(): readonly EngineToolSpec[] {
   const specs: EngineToolSpec[] = []
   registerIntelligentUiTools({
-    tools: { register: (spec) => specs.push(spec) },
+    tools: {
+      register: (spec) => specs.push(spec),
+      registerDynamic: (spec) => {
+        specs.push(spec)
+        return { dispose: () => undefined }
+      },
+    },
     look: async () => ({ css: ':root{--color-background:#181818;--color-text:#fff}', theme: 'dark' }),
   })
   return specs

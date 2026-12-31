@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### G3a：冻结后的动态工具注册（2026-12-31）
+
+- 引擎契约新增 `registerDynamicTool`：工具表冻结后仍可注册与撤销，供 Host 插件在运行期提供工具；冻结前调用等价于普通注册，冻结后原 `registerTool` 仍抛 `engine.tools_frozen`，一致性用例继续覆盖该约束。
+- omp 引擎、ARP 管理器与 Runtime Worker 增加 `engine.registerDynamicTool` 通道（ARP 版本 4 → 5）；FakeEngine 在开会话时复制工具表，保证旧会话看不到后加的工具。
+- `AgentToolRegistry` 增加 `registerDynamic`，仍由引擎判定状态。
+- 一致性用例新增 `C-DYNAMIC-TOOL`：冻结后注册的工具可在新会话中真实执行。
+- **验证**：`bun run typecheck`、`bun test packages/engine-omp packages/testing packages/runtime`（368 pass）。
+
 ### G2：Host 插件 Worker 与握手（2026-12-31）
 
 - **Worker 协议 v1**：`plugin.hello` / `plugin.ready` / `plugin.failed` / `plugin.log` 与 `host.init` / `host.shutdown`，沿用 rpc 帧协议；插件进程 stdout 只承载协议帧，插件自身的 console 输出与意外写入转到 stderr。

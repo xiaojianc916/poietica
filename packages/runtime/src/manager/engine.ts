@@ -190,10 +190,20 @@ export class ArpEngine implements AgentEngine {
   registerTool(spec: EngineToolSpec): Disposable {
     this.tools.set(spec.name, spec)
     void this.runtime.request(arpMethods.engineRegisterTool, toolParams(spec))
+    return this.#toolDisposable(spec.name)
+  }
+
+  registerDynamicTool(spec: EngineToolSpec): Disposable {
+    this.tools.set(spec.name, spec)
+    void this.runtime.request(arpMethods.engineRegisterDynamicTool, toolParams(spec))
+    return this.#toolDisposable(spec.name)
+  }
+
+  #toolDisposable(name: string): Disposable {
     return {
       dispose: () => {
-        this.tools.delete(spec.name)
-        void this.runtime.request(arpMethods.engineUnregisterTool, { name: spec.name })
+        this.tools.delete(name)
+        void this.runtime.request(arpMethods.engineUnregisterTool, { name })
       },
     }
   }

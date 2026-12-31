@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Controls, Interaction, QueueSnapshot, SessionState } from './values'
 
-export const ARP_VERSION = 4
+export const ARP_VERSION = 5
 
 export const arpMethods = {
   hello: 'runtime.hello',
@@ -16,6 +16,7 @@ export const arpMethods = {
   engineSnapshot: 'engine.snapshot',
   policyCheck: 'policy.check',
   engineRegisterTool: 'engine.registerTool',
+  engineRegisterDynamicTool: 'engine.registerDynamicTool',
   engineUnregisterTool: 'engine.unregisterTool',
   toolExecute: 'tool.execute',
   modelsLogin: 'models.login',

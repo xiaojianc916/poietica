@@ -78,7 +78,16 @@ function rig(importPaths?: AttachmentsService['importPaths']): Rig {
     releaseOwner: () => undefined,
     copyOwner: () => undefined,
   }
-  registerImageTool({ tools: { register: (spec) => specs.push(spec) }, attachments })
+  registerImageTool({
+    tools: {
+      register: (spec) => specs.push(spec),
+      registerDynamic: (spec) => {
+        specs.push(spec)
+        return { dispose: () => undefined }
+      },
+    },
+    attachments,
+  })
   const tool = specs[0]
   if (tool === undefined) throw new Error('show_image 没有注册')
   return { tool, imported, retained }

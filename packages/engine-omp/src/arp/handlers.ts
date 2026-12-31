@@ -55,6 +55,47 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
     await held.session.dispose()
   }
 
+  const registerTool = (dynamic: boolean) => (params: unknown) => {
+    const input = parse(arpEngineRegisterToolParams, params)
+    tools.get(input.name)?.dispose()
+    const spec = {
+      name: input.name,
+      label: input.label,
+      description: input.description,
+      parameters: z.record(z.string(), z.unknown()),
+      parametersJsonSchema: input.parametersJsonSchema,
+      approval: input.approval,
+      ...(input.streamInput === undefined ? {} : { streamInput: input.streamInput }),
+      execute: async (toolParams: unknown, ctx: { readonly cwd: string; readonly sessionKey: string }) => {
+        const result = parse(
+          z.object({
+            text: z.string(),
+            details: z.unknown().optional(),
+            images: z.array(z.object({ data: z.string(), mimeType: z.string() })).optional(),
+            isError: z.boolean().optional(),
+          }),
+          jsonValue(
+            await d.callCore(arpMethods.toolExecute, {
+              name: input.name,
+              params: toolParams,
+              cwd: ctx.cwd,
+              sessionKey: ctx.sessionKey,
+            }),
+          ),
+        )
+        return {
+          text: result.text,
+          ...(result.details === undefined ? {} : { details: result.details }),
+          ...(result.images === undefined ? {} : { images: result.images }),
+          ...(result.isError === undefined ? {} : { isError: result.isError }),
+        }
+      },
+    }
+    const disposable = dynamic ? d.engine.registerDynamicTool(spec) : d.engine.registerTool(spec)
+    tools.set(input.name, { dispose: () => disposable.dispose() })
+    return {}
+  }
+
   return {
     handlers: {
       [arpMethods.modelsLogin]: async (params) => {
@@ -92,45 +133,8 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
         logins.get(input.loginId)?.abort()
         return {}
       },
-      [arpMethods.engineRegisterTool]: (params) => {
-        const input = parse(arpEngineRegisterToolParams, params)
-        tools.get(input.name)?.dispose()
-        const disposable = d.engine.registerTool({
-          name: input.name,
-          label: input.label,
-          description: input.description,
-          parameters: z.record(z.string(), z.unknown()),
-          parametersJsonSchema: input.parametersJsonSchema,
-          approval: input.approval,
-          ...(input.streamInput === undefined ? {} : { streamInput: input.streamInput }),
-          execute: async (toolParams, ctx) => {
-            const result = parse(
-              z.object({
-                text: z.string(),
-                details: z.unknown().optional(),
-                images: z.array(z.object({ data: z.string(), mimeType: z.string() })).optional(),
-                isError: z.boolean().optional(),
-              }),
-              jsonValue(
-                await d.callCore(arpMethods.toolExecute, {
-                  name: input.name,
-                  params: toolParams,
-                  cwd: ctx.cwd,
-                  sessionKey: ctx.sessionKey,
-                }),
-              ),
-            )
-            return {
-              text: result.text,
-              ...(result.details === undefined ? {} : { details: result.details }),
-              ...(result.images === undefined ? {} : { images: result.images }),
-              ...(result.isError === undefined ? {} : { isError: result.isError }),
-            }
-          },
-        })
-        tools.set(input.name, { dispose: () => disposable.dispose() })
-        return {}
-      },
+      [arpMethods.engineRegisterTool]: registerTool(false),
+      [arpMethods.engineRegisterDynamicTool]: registerTool(true),
       [arpMethods.engineUnregisterTool]: (params) => {
         const input = parse(z.object({ name: z.string().min(1) }), params)
         tools.get(input.name)?.dispose()

@@ -27,7 +27,13 @@ function rig() {
   const core = buildCore({ workspaces: stubWorkspaces([testWorkspace('ws1'), testWorkspace('ws2', 'D:/ws2')]) })
   const specs = new Map<string, EngineToolSpec>()
   registerAgentTools({
-    tools: { register: (spec) => void specs.set(spec.name, spec) },
+    tools: {
+      register: (spec) => void specs.set(spec.name, spec),
+      registerDynamic: (spec) => {
+        specs.set(spec.name, spec)
+        return { dispose: () => specs.delete(spec.name) }
+      },
+    },
     service: core.service,
     conversation: core.conversation,
     workspaces: core.workspaces,

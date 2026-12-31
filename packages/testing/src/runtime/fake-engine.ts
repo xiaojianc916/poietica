@@ -967,6 +967,12 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
     providers = providers.map((p) => (p.id === id ? { ...p, configured } : p))
   }
 
+  const addTool = (spec: EngineToolSpec): { dispose(): void } => {
+    if (tools.has(spec.name)) throw new AppError(SystemErrorCode.conflict, '工具重名')
+    tools.set(spec.name, spec)
+    return toDisposable(() => tools.delete(spec.name))
+  }
+
   const engine: FakeEngine = {
     info: { name: 'omp', version: 'fake' } satisfies EngineInfo,
     browserRelay: () => null,
@@ -1012,9 +1018,10 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
     prompts,
     registerTool(spec) {
       if (frozen) throw new AppError(EngineErrorCode.toolsFrozen, '工具注册已关闭')
-      if (tools.has(spec.name)) throw new AppError(SystemErrorCode.conflict, '工具重名')
-      tools.set(spec.name, spec)
-      return toDisposable(() => tools.delete(spec.name))
+      return addTool(spec)
+    },
+    registerDynamicTool(spec) {
+      return addTool(spec)
     },
     freezeTools() {
       frozen = true
@@ -1025,7 +1032,7 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       const session = new FakeSession({
         spec,
         script,
-        tools,
+        tools: new Map(tools),
         toolCalls,
         prompts,
         clock,
