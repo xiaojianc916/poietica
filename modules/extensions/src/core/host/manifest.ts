@@ -2,6 +2,7 @@ import path from 'node:path'
 import { AppError } from '@poietica/foundation'
 import { z } from 'zod'
 import { extensionsErrors } from '../../contract'
+import { isHostEventName } from './events'
 
 export const HOST_PLUGIN_API_VERSION = 1
 export const HOST_PLUGIN_MANIFEST_FILE = 'poietica.plugin.json'
@@ -142,6 +143,7 @@ function normalizeEvents(raw: RawContributes['events']): string[] {
   const events = raw ?? []
   for (const event of events) {
     if (event.includes('*')) invalid(`事件不能使用通配符：${event}`)
+    if (!isHostEventName(event)) invalid(`事件不在白名单：${event}`)
   }
   return [...events]
 }

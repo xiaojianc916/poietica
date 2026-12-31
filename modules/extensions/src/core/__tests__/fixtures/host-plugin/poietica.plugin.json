@@ -33,6 +33,16 @@
           "additionalProperties": false
         },
         "classification": "read"
+      },
+      {
+        "name": "events_echo",
+        "description": "回显收到的宿主事件",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "classification": "read"
       }
     ],
     "commands": [
@@ -43,7 +53,7 @@
       }
     ],
     "events": [
-      "conversation.run.completed"
+      "conversation.turnSettled"
     ],
     "settingsSchema": {
       "type": "object",

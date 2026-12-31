@@ -1,4 +1,5 @@
 import { defineCoreModule } from '@poietica/core-kernel'
+import { submissionFailed, turnSettled } from '@poietica/domain-conversation/services'
 import { platformContract } from '@poietica/domain-system/contract'
 import { WorkspacesServiceToken } from '@poietica/domain-workspace/services'
 import { AppError, isAppError, SystemErrorCode } from '@poietica/foundation'
@@ -31,7 +32,7 @@ function translateMarketplaceError(e: unknown): never {
 export default defineCoreModule({
   id: 'extensions',
   contract: extensionsContract,
-  dependsOn: ['workspaces'],
+  dependsOn: ['workspaces', 'conversation'],
   setup(ctx) {
     const { mcp: mcpPort, skills: skillsPort, plugins: pluginsPort } = ctx.agentRuntime
     const workspaces = ctx.services.get(WorkspacesServiceToken)
@@ -60,6 +61,11 @@ export default defineCoreModule({
       mcpPort.onDidChangeStatus((statuses) => {
         ctx.rpc.emit('mcp.statusChanged', { servers: statuses })
       }),
+    )
+
+    ctx.disposables.add(ctx.events.on(turnSettled, (payload) => hostPlugins.publish('conversation.turnSettled', payload)))
+    ctx.disposables.add(
+      ctx.events.on(submissionFailed, (payload) => hostPlugins.publish('conversation.submissionFailed', payload)),
     )
 
     ctx.rpc.handle('skills.list', async (p) => {

@@ -11,6 +11,7 @@ export const HOST_WORKER_METHODS = {
   shutdown: 'host.shutdown',
   execute: 'tool.execute',
   progress: 'tool.progress',
+  event: 'host.event',
 } as const
 
 export const HostWorkerHello = z.object({
@@ -39,6 +40,11 @@ export const HostWorkerLog = z.object({
 
 export const HostWorkerShutdown = z.object({ reason: z.string() })
 
+export const HostWorkerEvent = z.object({
+  name: z.string().min(1),
+  payload: z.unknown(),
+})
+
 export const HostWorkerToolExecute = z.object({
   callId: z.string().min(1),
   toolName: z.string().min(1),
@@ -60,6 +66,7 @@ export const HostWorkerToolResult = z.object({
 })
 
 export type HostWorkerInitValue = z.infer<typeof HostWorkerInit>
+export type HostWorkerEventValue = z.infer<typeof HostWorkerEvent>
 export type HostWorkerToolResultValue = z.infer<typeof HostWorkerToolResult>
 export type HostWorkerToolProgressValue = z.infer<typeof HostWorkerToolProgress>
 

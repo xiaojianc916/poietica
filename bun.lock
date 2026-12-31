@@ -160,6 +160,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
+        "@poietica/domain-conversation": "workspace:*",
         "@poietica/domain-system": "workspace:*",
         "@poietica/domain-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",

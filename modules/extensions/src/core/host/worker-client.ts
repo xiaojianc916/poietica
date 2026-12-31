@@ -6,6 +6,7 @@ import { extensionsErrors } from '../../contract'
 import {
   HOST_WORKER_METHODS,
   HOST_WORKER_PROTOCOL_VERSION,
+  HostWorkerEvent,
   HostWorkerFailed,
   HostWorkerHello,
   HostWorkerInit,
@@ -175,6 +176,12 @@ export class HostPluginWorkerClient {
       }
       throw error
     }
+  }
+
+  publish(event: { readonly name: string; readonly payload: unknown }): void {
+    const peer = this.#peer
+    if (peer === null || this.#state !== 'active') return
+    peer.notify(HOST_WORKER_METHODS.event, HostWorkerEvent.parse({ name: event.name, payload: event.payload }))
   }
 
   async stop(reason: string): Promise<void> {

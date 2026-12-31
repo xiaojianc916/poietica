@@ -34,7 +34,7 @@ async function fixture(root: string, overrides: FixtureOverrides = {}): Promise<
           },
         ],
         commands: [{ name: 'sync-project', title: '同步项目', tool: 'sync_project' }],
-        events: ['conversation.run.completed'],
+        events: ['conversation.turnSettled'],
       },
       ...overrides.manifest,
     }),
@@ -89,8 +89,14 @@ describe('Host 插件清单', () => {
     ).toThrow('未声明的工具')
   })
 
-  test('事件不允许通配符', () => {
+  test('事件只接受白名单名称：通配符与未知事件都算清单无效', () => {
     expect(() => parseHostPluginManifest({ ...minimal(), contributes: { events: ['*'] } })).toThrow('通配符')
+    expect(() =>
+      parseHostPluginManifest({ ...minimal(), contributes: { events: ['conversation.run.completed'] } }),
+    ).toThrow('白名单')
+    expect(
+      parseHostPluginManifest({ ...minimal(), contributes: { events: ['conversation.turnSettled'] } }).events,
+    ).toEqual(['conversation.turnSettled'])
   })
 })
 
@@ -171,7 +177,7 @@ describe('Host 插件安装与注册表', () => {
         status: 'disabled',
         tools: ['sync_project'],
         commands: ['sync-project'],
-        events: ['conversation.run.completed'],
+        events: ['conversation.turnSettled'],
         error: null,
       })
       expect(installed?.source).toBe(source)

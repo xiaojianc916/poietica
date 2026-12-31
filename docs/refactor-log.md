@@ -10,6 +10,13 @@
 
 ## 偏差与裁决
 
+### G4b：Host 插件低频白名单事件（2026-12-31）
+
+- **白名单**：只放行 `conversation.turnSettled` 与 `conversation.submissionFailed` 两个低频领域事实；清单声明其他名称或通配符按清单无效拒绝安装，不再接受任意事件字符串。
+- **投递**：Extensions 依赖 conversation 域并在 setup 订阅这两个 Core 事件，经 `HostPluginManager.publish` 只发给声明该事件且正在运行的插件；Worker 通道新增 `host.event` 通知（name + payload），插件运行时按 `ctx.events.subscribe` 的订阅分发，处理函数抛错只记插件日志，不影响宿主。
+- **测试**：清单白名单用例覆盖通配符、未知事件与合法事件；模块级集成用例用 stub conversation 服务发出 `turnSettled`，断言 Worker 收到 payload 并能经工具回显，验证「只投递给声明订阅的 Worker」。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（962 pass / 1 skip）。
+
 ### G4a：Host 插件命名空间设置（2026-12-31）
 
 - **存储**：设置按插件 id 命名空间保存在 `plugins/settings.json`，原子写入；文件损坏报 `extensions.host_plugin_settings_corrupt`，与注册表损坏分开。

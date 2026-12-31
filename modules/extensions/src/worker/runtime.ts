@@ -5,6 +5,7 @@ import { createStdioTransport, type TextReadable } from '@poietica/rpc/stdio'
 import {
   HOST_WORKER_METHODS,
   HOST_WORKER_PROTOCOL_VERSION,
+  HostWorkerEvent,
   HostWorkerInit,
   type HostWorkerInitValue,
   HostWorkerLog,
@@ -98,6 +99,18 @@ export async function runHostPluginWorker(proc: HostWorkerProcess): Promise<numb
     transport,
     logger: noopLogger,
     defaultTimeoutMs: 30_000,
+    onNotification: (method, params) => {
+      if (method !== HOST_WORKER_METHODS.event) return
+      const parsed = HostWorkerEvent.safeParse(jsonValue(params))
+      if (!parsed.success) return
+      for (const handler of subscriptions.get(parsed.data.name) ?? []) {
+        try {
+          handler(parsed.data.payload)
+        } catch (error) {
+          log('warn', 'event handler failed', { name: parsed.data.name, error: String(error) })
+        }
+      }
+    },
     onRequest: async (method, params, ctx) => {
       if (method === HOST_WORKER_METHODS.init) {
         if (initialized) throw new AppError(SystemErrorCode.invalidParams, '重复的 host.init')

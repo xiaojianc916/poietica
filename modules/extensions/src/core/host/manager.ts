@@ -101,6 +101,21 @@ export class HostPluginManager {
     return this.#infoOf(pluginId)
   }
 
+  publish(name: string, payload: unknown): void {
+    for (const running of this.#running.values()) {
+      if (!running.manifest.events.includes(name)) continue
+      try {
+        running.client.publish({ name, payload })
+      } catch (error) {
+        this.d.logger.warn('host plugin event publish failed', {
+          pluginId: running.manifest.id,
+          event: name,
+          error: errorMessageOf(error),
+        })
+      }
+    }
+  }
+
   async settings(pluginId: string): Promise<HostPluginSettingsView> {
     return this.d.service.settingsOf(pluginId)
   }
