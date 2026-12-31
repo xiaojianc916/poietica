@@ -1,5 +1,5 @@
 {
-  "version": 107,
+  "version": 108,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -8175,6 +8175,29 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "containment": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "job",
+                  "off"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "level",
+              "reason"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -8183,7 +8206,8 @@
           "dataRoot",
           "ompRoot",
           "dirs",
-          "dataMode"
+          "dataMode",
+          "containment"
         ],
         "additionalProperties": false
       }
@@ -28615,12 +28639,75 @@
           },
           "engineVersion": {
             "type": "string"
+          },
+          "dataMode": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "readWrite"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "readOnly"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "data_too_new",
+                      "migration_failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "containment": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "job",
+                  "off"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "level",
+              "reason"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "coreVersion",
           "protocolVersion",
-          "engineVersion"
+          "engineVersion",
+          "dataMode",
+          "containment"
         ],
         "additionalProperties": false
       }

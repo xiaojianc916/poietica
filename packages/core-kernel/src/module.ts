@@ -60,10 +60,16 @@ export interface CoreModule<C extends Contract = Contract> {
 export type CoreDataMode =
   { readonly mode: 'readWrite' } | { readonly mode: 'readOnly'; readonly reason: 'data_too_new' | 'migration_failed' }
 
+export interface CoreContainment {
+  readonly level: 'job' | 'off'
+  readonly reason: string | null
+}
+
 export interface CoreRuntimeInfo {
   readonly coreVersion: string
   readonly engineVersion: string
   readonly dataMode: CoreDataMode
+  readonly containment: CoreContainment
   setLogLevel(level: 'debug' | 'info' | 'warn' | 'error'): void
 }
 

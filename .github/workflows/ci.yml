@@ -27,6 +27,15 @@ jobs:
           bun-version: 1.5.0
       - name: Install
         run: bun install --frozen-lockfile
+      - name: Install nsh
+        shell: pwsh
+        run: |
+          $env:NSH_VERSION = "v0.12.0"
+          irm https://nsh.dev/install.ps1 | iex
+          "$env:LOCALAPPDATA\nsh\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          nsh --version
+      - name: nsh check
+        run: bun run check:nsh
       - name: Check
         run: bun run  all
 

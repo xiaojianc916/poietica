@@ -19,10 +19,20 @@ export const coreStatusSchema = z.object({
   reason: z.enum(CORE_FAILURE_REASONS).nullable(),
   attempt: z.number().int().min(0),
 })
+export const coreDataModeSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('readWrite') }),
+  z.object({ mode: z.literal('readOnly'), reason: z.enum(['data_too_new', 'migration_failed']) }),
+])
+export const coreContainmentSchema = z.object({
+  level: z.enum(['job', 'off']),
+  reason: z.string().nullable(),
+})
 export const coreReadySchema = z.object({
   coreVersion: z.string(),
   protocolVersion: z.number().int(),
   engineVersion: z.string(),
+  dataMode: coreDataModeSchema,
+  containment: coreContainmentSchema,
 })
 export const coreNoticeSchema = z.object({
   level: z.enum(['info', 'warn', 'error']),

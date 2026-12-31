@@ -21,6 +21,7 @@ export interface CoreDiagnosticsView {
   readonly ompRoot: string
   readonly dirs: Readonly<Record<string, string>>
   readonly dataMode: { readonly mode: 'readWrite' } | { readonly mode: 'readOnly'; readonly reason: string }
+  readonly containment: { readonly level: 'job' | 'off'; readonly reason: string | null }
 }
 
 export interface AboutPageProps {
@@ -140,6 +141,7 @@ export function AboutPage(props: AboutPageProps) {
           <Detail label="桌面运行时" value="nsh" />
           <Detail label="设置存储" value="JSON（应用设置）" />
           <Detail label="软件目录" value={props.dataRoot} testID="about-dataroot" />
+          <Detail label="资源约束" value={containmentText(diagnostics())} testID="about-containment" />
           <Detail
             label="Agent 引擎"
             value={
@@ -184,6 +186,14 @@ export function AboutPage(props: AboutPageProps) {
       </SettingsPage>
     </SettingsContent>
   )
+}
+
+function containmentText(diagnostics: CoreDiagnosticsView | null): string {
+  if (diagnostics === null) return '读取中'
+  if (diagnostics.containment.level === 'job') return 'Job Object（进程树资源上限）'
+  return diagnostics.containment.reason === null
+    ? '未启用（当前环境不要求）'
+    : `未启用（${diagnostics.containment.reason}）`
 }
 
 function Detail(props: { readonly label: string; readonly value: string; readonly testID?: string }) {

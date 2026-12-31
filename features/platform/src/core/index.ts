@@ -21,6 +21,7 @@ export default defineCoreModule({
         chromiumSessionDir: ctx.layout.chromiumSessionDir,
       },
       dataMode: ctx.runtime.dataMode,
+      containment: ctx.runtime.containment,
     }))
   },
 })

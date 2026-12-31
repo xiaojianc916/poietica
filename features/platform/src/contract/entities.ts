@@ -28,6 +28,10 @@ export const CoreDiagnostics = z.object({
     z.object({ mode: z.literal('readWrite') }),
     z.object({ mode: z.literal('readOnly'), reason: z.enum(['data_too_new', 'migration_failed']) }),
   ]),
+  containment: z.object({
+    level: z.enum(['job', 'off']),
+    reason: z.string().nullable(),
+  }),
 })
 
 export type CoreDiagnostics = z.infer<typeof CoreDiagnostics>

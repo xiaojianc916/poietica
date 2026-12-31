@@ -32,6 +32,7 @@ import { createIdempotency } from './idempotency'
 import { createJobRunner, type JobHandler, type JobRunner } from './job-runner'
 import { createKernelJobs, type KernelJobsService } from './jobs'
 import type {
+  CoreContainment,
   CoreDataMode,
   CoreModule,
   CoreModuleContext,
@@ -60,6 +61,7 @@ export interface CoreKernelOptions {
   readonly coreVersion: string
   readonly engineVersion: string
   readonly strict: boolean
+  readonly containment?: CoreContainment
   readonly moduleDescriptors?: readonly CoreModuleDescriptor[]
   readonly backupKeep?: number
   readonly outboxDispatch?: boolean
@@ -203,6 +205,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   let outboxDispatcher: OutboxDispatcher | undefined
   let jobRunner: JobRunner | undefined
   let dataMode: CoreDataMode = { mode: 'readWrite' }
+  const containment: CoreContainment = opts.containment ?? { level: 'off', reason: null }
   let inflight = 0
   let drained: Deferred<void> | undefined
 
@@ -383,7 +386,13 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         events: eventHub.scoped(m.id, m.dependsOn ?? [], logger),
         agentTools: createAgentToolRegistry(opts.engine, m.id, () => toolsFrozen),
         builtinSkills: createBuiltinSkillRegistry(m.id, builtinSkills, () => builtinSkillsFrozen),
-        runtime: { coreVersion: opts.coreVersion, engineVersion: opts.engineVersion, dataMode, ...opts.runtime },
+        runtime: {
+          coreVersion: opts.coreVersion,
+          engineVersion: opts.engineVersion,
+          dataMode,
+          containment,
+          ...opts.runtime,
+        },
         lifecycle: {
           onReady: (fn) => {
             readyHooks.push({ moduleId: m.id, fn })
@@ -440,6 +449,8 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       coreVersion: opts.coreVersion,
       protocolVersion: opts.protocolVersion,
       engineVersion: opts.engineVersion,
+      dataMode,
+      containment,
     })
     log.info('core ready', {
       event: 'core.ready',

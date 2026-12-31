@@ -37,6 +37,9 @@
       "height": 36
     }
   },
+  "windows": {
+    "assets": ["assets/core"]
+  },
   "capabilities": {
     "windows": true,
     "application": true,
@@ -67,7 +70,7 @@
       "write": ["${dataDir}"]
     },
     "process": {
-      "execute": ["D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica.exe"],
+      "execute": [],
       "env": ["APPDATA", "LOCALAPPDATA", "USERPROFILE", "TEMP", "TMP"]
     }
   },

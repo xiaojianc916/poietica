@@ -12,6 +12,7 @@ export { createJobRunner, type JobHandler, type JobRunner, type JobRunnerOptions
 export { createKernelJobs, type JobRecord, type KernelJobsService } from './jobs'
 export { type CoreKernel, type CoreKernelOptions, createCoreKernel } from './kernel'
 export {
+  type CoreContainment,
   type CoreDataMode,
   type CoreModule,
   type CoreModuleContext,

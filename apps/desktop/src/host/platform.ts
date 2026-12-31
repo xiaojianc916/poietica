@@ -7,11 +7,12 @@
 
 import { appInfo } from 'nsh'
 import path from 'path'
+import { dataRootOfEnv } from './data-root'
 
-export const CORE_EXE = 'D:\\xiaojianc\\poietica\\apps\\core\\dist\\poietica.exe'
-
+// 开发版运行数据根下 dev-core 的副本（bun run dev 负责同步构建产物），发布版用随包资产。
+// nsh.json 用 ${homeDir} 声明同一条路径，仓库因此不含个人绝对路径。
 export function coreExePath(): string {
-  return appInfo().development ? CORE_EXE : 'asset:/core/poietica.exe'
+  return appInfo().development ? path.join(dataRootOfEnv(), 'dev-core', 'poietica-dev.exe') : 'asset:/core/poietica.exe'
 }
 
 // 显式 cwd：nsh 的 process.spawn 不给 cwd 时会用它自己的应用数据目录（开发版是 %APPDATA%\<app id>）

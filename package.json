@@ -68,6 +68,7 @@
     "check:omp-doc": "bun run tooling/checks/omp-sdk-doc.ts",
     "check:omp-doc:write": "bun run tooling/checks/omp-sdk-doc.ts --write",
     "check:ratchet": "bun run tooling/checks/ratchet.ts",
+    "check:nsh": "bun run tooling/checks/nsh-check.ts",
     "core:runtime-probe": "bun run apps/core/scripts/runtime-probe.ts",
     "core:kill-probe": "bun run apps/core/scripts/kill-probe.ts",
     "check:omp-upgrade": "bun run tooling/checks/omp-upgrade.ts",

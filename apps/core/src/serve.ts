@@ -1,4 +1,5 @@
 import path from 'node:path'
+import type { CoreContainment } from '@poietica/core-kernel'
 import type { PolicyPreset } from '@poietica/feature-policy/contract'
 import { type Logger, systemClock } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
@@ -44,7 +45,8 @@ export async function serve(): Promise<void> {
     logger.error('isolation self-check failed', { event: 'core.isolation_violated', violations: check.violations })
     process.exit(CORE_EXIT_CODES.isolationViolated)
   }
-  const enginePromise = createRealEngine(layout, logger, args.logLevel)
+  const sandbox = await resolveSandbox(logger)
+  const enginePromise = createRealEngine(layout, logger, args.logLevel, sandbox.options)
   void enginePromise.catch(() => undefined)
   const [
     { createCoreKernel },
@@ -88,6 +90,7 @@ export async function serve(): Promise<void> {
     coreVersion: CORE_VERSION,
     engineVersion: engine.info.version,
     strict: args.strict,
+    containment: sandbox.containment,
     runtime: {
       setLogLevel: (level) => {
         logLevel = level
@@ -189,23 +192,31 @@ function urlOf(input: Record<string, unknown>): string | undefined {
   return undefined
 }
 
-async function resolveSandbox(logger: Logger): Promise<SandboxOptions> {
+async function resolveSandbox(
+  logger: Logger,
+): Promise<{ readonly options: SandboxOptions; readonly containment: CoreContainment }> {
   const requested: SandboxLevel = process.env.POIETICA_SANDBOX === 'off' ? 'off' : 'job'
-  if (requested === 'off') return { level: 'off' }
+  if (requested === 'off') {
+    return { options: { level: 'off' }, containment: { level: 'off', reason: null } }
+  }
   const check = await sandboxSelfCheck(requested)
-  if (check.ok) return { level: requested }
+  if (check.ok) return { options: { level: requested }, containment: { level: requested, reason: null } }
   logger.error('sandbox self-check failed; falling back to off', {
     event: 'sandbox.unavailable',
     level: requested,
     reason: check.reason,
   })
-  return { level: 'off' }
+  return { options: { level: 'off' }, containment: { level: 'off', reason: check.reason ?? '自检未通过' } }
 }
 
-async function createRealEngine(layout: DataLayout, logger: Logger, logLevel: 'debug' | 'info' | 'warn' | 'error') {
+async function createRealEngine(
+  layout: DataLayout,
+  logger: Logger,
+  logLevel: 'debug' | 'info' | 'warn' | 'error',
+  sandbox: SandboxOptions,
+) {
   if (process.env.POIETICA_RUNTIME_ARP !== '0') {
     const { ArpEngine } = await import('@poietica/runtime-manager')
-    const sandbox = await resolveSandbox(logger)
     logger.info('connecting runtime worker', {
       event: 'core.engine.connecting',
       sandbox: sandbox.level,
