@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { extensionsErrors, type HostPluginInfo } from '../../contract'
 import type { HostPluginManifest, HostPluginTool, HostToolClassification } from './manifest'
 import type { HostPluginRecord } from './registry'
-import type { HostPluginService } from './service'
+import type { HostPluginService, HostPluginSettingsView } from './service'
 import { HostPluginWorkerClient } from './worker-client'
 
 export interface HostPluginManagerDeps {
@@ -101,6 +101,17 @@ export class HostPluginManager {
     return this.#infoOf(pluginId)
   }
 
+  async settings(pluginId: string): Promise<HostPluginSettingsView> {
+    return this.d.service.settingsOf(pluginId)
+  }
+
+  async setSettings(pluginId: string, values: Readonly<Record<string, unknown>>): Promise<HostPluginInfo> {
+    await this.d.service.saveSettings(pluginId, values)
+    const { record, manifest } = await this.d.service.manifestOf(pluginId)
+    if (record.enabled) await this.#activate(pluginId, record, manifest)
+    return this.#infoOf(pluginId)
+  }
+
   async uninstall(pluginId: string): Promise<void> {
     await this.#stop(pluginId)
     await this.d.service.uninstall(pluginId)
@@ -169,7 +180,8 @@ export class HostPluginManager {
     const generation = (this.#generations.get(pluginId) ?? 0) + 1
     this.#generations.set(pluginId, generation)
     this.#runtime.set(pluginId, { state: previous === undefined ? 'starting' : 'reloading', error: null })
-    const client = this.#clientOf(record, manifest, generation)
+    const settings = await this.d.service.settingsValues(pluginId)
+    const client = this.#clientOf(record, manifest, generation, settings)
     try {
       await client.start()
       if (commit !== undefined) await commit()
@@ -218,7 +230,12 @@ export class HostPluginManager {
     })
   }
 
-  #clientOf(record: HostPluginRecord, manifest: HostPluginManifest, generation: number): HostPluginWorkerClient {
+  #clientOf(
+    record: HostPluginRecord,
+    manifest: HostPluginManifest,
+    generation: number,
+    settings: Readonly<Record<string, unknown>>,
+  ): HostPluginWorkerClient {
     const entryPath = path.join(record.installPath, manifest.entry)
     return new HostPluginWorkerClient({
       pluginId: record.id,
@@ -228,6 +245,7 @@ export class HostPluginManager {
       launch: this.d.launch(record.id, manifest.apiVersion, entryPath),
       logger: this.d.logger,
       events: manifest.events,
+      settings,
       ...(this.d.readyTimeoutMs === undefined ? {} : { readyTimeoutMs: this.d.readyTimeoutMs }),
       onState: (status) => {
         if (generation !== this.#generations.get(record.id) || this.#closed) return

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { AppError, errorMessageOf, isAppError } from '@poietica/foundation'
-import { extensionsErrors, type HostPluginInfo } from '../../contract'
+import { extensionsErrors, type HostPluginInfo, type HostSettingsField } from '../../contract'
+import { normalizeSettings, settingsFieldsOf } from '../../contract/settings-schema'
 import {
   commitHostPlugin,
   discardHostPlugin,
@@ -14,11 +15,18 @@ import {
 } from './installer'
 import { HOST_PLUGIN_API_VERSION, type HostPluginManifest, parseHostPluginManifest } from './manifest'
 import { type HostPluginRecord, readHostPluginRegistry, recordOf } from './registry'
+import { readHostPluginSettings, writeHostPluginSettings } from './settings'
 
 export interface HostPluginServiceDeps {
   readonly pluginsDir: string
   readonly registryFile: string
+  readonly settingsFile: string
   readonly now: () => string
+}
+
+export interface HostPluginSettingsView {
+  readonly settings: Record<string, unknown>
+  readonly fields: readonly HostSettingsField[]
 }
 
 export interface HostPluginManifestView {
@@ -95,6 +103,22 @@ export class HostPluginService {
     }).catch(installFailure)
   }
 
+  async settingsOf(pluginId: string): Promise<HostPluginSettingsView> {
+    const { manifest } = await this.manifestOf(pluginId)
+    const settings = await readHostPluginSettings(this.d.settingsFile, pluginId)
+    return { settings: { ...settings }, fields: settingsFieldsOf(manifest.settingsSchema) }
+  }
+
+  async settingsValues(pluginId: string): Promise<Record<string, unknown>> {
+    return { ...(await readHostPluginSettings(this.d.settingsFile, pluginId)) }
+  }
+
+  async saveSettings(pluginId: string, values: Readonly<Record<string, unknown>>): Promise<void> {
+    const { manifest } = await this.manifestOf(pluginId)
+    const settings = normalizeSettings(manifest.settingsSchema, values)
+    await writeHostPluginSettings(this.d.settingsFile, pluginId, settings)
+  }
+
   dataDirOf(pluginId: string): string {
     return hostPluginDataDirOf(this.d.pluginsDir, pluginId)
   }
@@ -120,6 +144,7 @@ async function infoOf(record: HostPluginRecord): Promise<HostPluginInfo> {
       tools: manifest.tools.map((tool) => tool.name),
       commands: manifest.commands.map((command) => command.name),
       events: [...manifest.events],
+      hasSettings: manifest.settingsSchema !== null,
       source: record.source,
       error: null,
     }
@@ -136,6 +161,7 @@ async function infoOf(record: HostPluginRecord): Promise<HostPluginInfo> {
       tools: [],
       commands: [],
       events: [],
+      hasSettings: false,
       source: record.source,
       error: errorMessageOf(error),
     }

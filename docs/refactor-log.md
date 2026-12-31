@@ -10,6 +10,16 @@
 
 ## 偏差与裁决
 
+### G4a：Host 插件命名空间设置（2026-12-31）
+
+- **存储**：设置按插件 id 命名空间保存在 `plugins/settings.json`，原子写入；文件损坏报 `extensions.host_plugin_settings_corrupt`，与注册表损坏分开。
+- **schema 归一化**：清单 `settingsSchema` 的 properties / required / enum / title / description 归一化成表单字段（boolean → 开关，enum → 选择，integer / number → 数字输入，其余文本）；保存时校验类型、必填与枚举，未在 schema 声明的键被丢弃，越界报 `extensions.host_plugin_invalid_settings`；没有 schema 时按原样保存。
+- **契约**：`HostPluginInfo.hasSettings`、`hostPlugins.settings`（返回设置与字段描述）、`hostPlugins.setSettings`；`PROTOCOL_VERSION` 113 → 115，重新生成契约快照。
+- **运行期**：保存后已启用的插件走与更新相同的 generation 切换路径，按新设置重启用；重启失败保留旧 Worker 与旧设置。设置经 `host.init` 的 `settings` 快照进入插件，插件通过 `ctx.settings.get` 读取。
+- **界面**：Host 插件行新增「设置」，对话框按字段描述渲染表单，必填与数字格式在本地先行拦截，服务端错误显示在对话框内。
+- **偏差（G4 第 1 项未做）**：命令映射工具延后。产品没有面向第三方命令的命令面板，插件命令没有可落入的入口；命令指向的工具已通过 Tool Broker 暴露给模型。等命令面板落地后再接。
+- **测试**：schema 归一化与校验的单元用例；模块级集成用例覆盖保存后重启、工具读到新设置、越界设置被拒且设置文件不变。
+
 ### G5：Host 插件更新、回退与卸载（2026-12-31）
 
 - **两阶段安装**：安装拆成 stage 与 commit。stage 只把新版本复制到 `plugins/installed/<id>/<version>`（staging 后原子移动）并给出候选记录，commit 才写注册表并按「当前版本 + previous」清理旧版本目录；已启用插件的启用状态由旧记录沿用，不再因更新回落为停用。

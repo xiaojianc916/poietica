@@ -39,6 +39,7 @@ export default defineCoreModule({
       service: new HostPluginService({
         pluginsDir: ctx.layout.hostPluginsDir,
         registryFile: ctx.layout.hostPluginsRegistryFile,
+        settingsFile: ctx.layout.hostPluginsSettingsFile,
         now: () => new Date(ctx.clock.now()).toISOString(),
       }),
       tools: ctx.agentTools,
@@ -175,6 +176,16 @@ export default defineCoreModule({
 
     ctx.rpc.handle('hostPlugins.install', async (p) => {
       const plugin = await hostPlugins.install(p.source)
+      ctx.rpc.emit('hostPlugins.changed', {})
+      return plugin
+    })
+
+    ctx.rpc.handle('hostPlugins.settings', async (p) => {
+      return hostPlugins.settings(p.pluginId)
+    })
+
+    ctx.rpc.handle('hostPlugins.setSettings', async (p) => {
+      const plugin = await hostPlugins.setSettings(p.pluginId, p.settings)
       ctx.rpc.emit('hostPlugins.changed', {})
       return plugin
     })

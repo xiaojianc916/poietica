@@ -25,6 +25,7 @@ export interface DataLayout {
   readonly toolsDir: string
   readonly hostPluginsDir: string
   readonly hostPluginsRegistryFile: string
+  readonly hostPluginsSettingsFile: string
   readonly logsDir: string
   readonly mainLogPrefix: string
   readonly coreLogPrefix: string
@@ -64,6 +65,7 @@ export function dataLayout(root: string): DataLayout {
     toolsDir,
     hostPluginsDir,
     hostPluginsRegistryFile: path.join(hostPluginsDir, 'registry.json'),
+    hostPluginsSettingsFile: path.join(hostPluginsDir, 'settings.json'),
     logsDir,
     mainLogPrefix: path.join(logsDir, 'main'),
     coreLogPrefix: path.join(logsDir, 'core'),

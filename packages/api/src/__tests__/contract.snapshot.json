@@ -1,5 +1,5 @@
 {
-  "version": 113,
+  "version": 115,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -10025,6 +10025,9 @@
               "type": "string"
             }
           },
+          "hasSettings": {
+            "type": "boolean"
+          },
           "source": {
             "type": "string"
           },
@@ -10047,6 +10050,7 @@
           "tools",
           "commands",
           "events",
+          "hasSettings",
           "source",
           "error"
         ],
@@ -10125,6 +10129,9 @@
                     "type": "string"
                   }
                 },
+                "hasSettings": {
+                  "type": "boolean"
+                },
                 "source": {
                   "type": "string"
                 },
@@ -10147,6 +10154,7 @@
                 "tools",
                 "commands",
                 "events",
+                "hasSettings",
                 "source",
                 "error"
               ],
@@ -10235,6 +10243,9 @@
               "type": "string"
             }
           },
+          "hasSettings": {
+            "type": "boolean"
+          },
           "source": {
             "type": "string"
           },
@@ -10257,6 +10268,7 @@
           "tools",
           "commands",
           "events",
+          "hasSettings",
           "source",
           "error"
         ],
@@ -10289,6 +10301,220 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.setSettings",
+      "owner": "core",
+      "timeoutMs": 60000,
+      "description": "按 settingsSchema 校验并保存插件设置；已启用的插件按新设置重启，设置无效 → extensions.host_plugin_invalid_settings",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "settings": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "pluginId",
+          "settings"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "description": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "installed",
+              "disabled",
+              "starting",
+              "active",
+              "reloading",
+              "degraded",
+              "failed"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hasSettings": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "apiVersion",
+          "description",
+          "publisher",
+          "enabled",
+          "status",
+          "tools",
+          "commands",
+          "events",
+          "hasSettings",
+          "source",
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.settings",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "读插件命名空间设置，并给出清单 settingsSchema 归一化后的表单字段",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "pluginId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "fields": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "number",
+                    "switch",
+                    "select"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "options": {
+                  "readOnly": true,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "kind",
+                "required",
+                "description",
+                "options"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "settings",
+          "fields"
+        ],
         "additionalProperties": false
       }
     },
@@ -37519,6 +37745,10 @@
       "message": "插件清单无效"
     },
     {
+      "code": "extensions.host_plugin_invalid_settings",
+      "message": "插件设置不符合声明的 schema"
+    },
+    {
       "code": "extensions.host_plugin_load_failed",
       "message": "插件加载失败"
     },
@@ -37529,6 +37759,10 @@
     {
       "code": "extensions.host_plugin_registry_corrupt",
       "message": "Host 插件注册表损坏"
+    },
+    {
+      "code": "extensions.host_plugin_settings_corrupt",
+      "message": "Host 插件设置文件损坏"
     },
     {
       "code": "extensions.host_plugin_timeout",

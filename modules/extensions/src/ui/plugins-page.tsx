@@ -1,6 +1,6 @@
 import { errorMessageOf } from '@poietica/foundation'
-import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow, TextField } from '@poietica/ui/controls'
-import { effect, signal, Text, token, View } from 'nsh'
+import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow, SettingsSelect, TextField } from '@poietica/ui/controls'
+import { effect, type JSX, signal, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'
 import {
   AlertDialog,
@@ -12,6 +12,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Switch,
 } from 'nsh-ui'
 
@@ -60,8 +65,24 @@ export interface HostPluginView {
   readonly tools: readonly string[]
   readonly commands: readonly string[]
   readonly events: readonly string[]
+  readonly hasSettings: boolean
   readonly source: string
   readonly error: string | null
+}
+
+export interface HostSettingsField {
+  readonly key: string
+  readonly label: string
+  readonly kind: 'text' | 'number' | 'switch' | 'select'
+  readonly required: boolean
+  readonly description: string | null
+  readonly options: readonly { readonly value: string; readonly label: string }[]
+}
+
+export interface HostSettingsView {
+  readonly pluginId: string
+  readonly name: string
+  readonly fields: readonly HostSettingsField[]
 }
 
 export interface PluginsCore {
@@ -91,6 +112,9 @@ export class PluginsSession {
   readonly hostPlugins = signal<readonly HostPluginView[] | null>(null)
   readonly marketplaces = signal<readonly PluginMarketplaceView[] | null>(null)
   readonly entries = signal<readonly MarketplacePluginView[] | null>(null)
+  readonly hostSettings = signal<HostSettingsView | null>(null)
+  readonly hostSettingsValues = signal<Readonly<Record<string, string | boolean>>>({})
+  readonly hostSettingsError = signal<string | null>(null)
   readonly failure = signal<string | null>(null)
   readonly busy = signal(false)
   readonly #core: PluginsCore
@@ -159,6 +183,51 @@ export class PluginsSession {
 
   async reloadHost(plugin: HostPluginView): Promise<void> {
     await this.#mutate('hostPlugins.reload', { pluginId: plugin.id })
+  }
+
+  async openHostSettings(plugin: HostPluginView): Promise<void> {
+    try {
+      const view = await this.#core.request<{
+        settings: Readonly<Record<string, unknown>>
+        fields: readonly HostSettingsField[]
+      }>('hostPlugins.settings', { pluginId: plugin.id })
+      if (this.#closed) return
+      this.hostSettingsValues.set(initialSettingsValues(view.fields, view.settings))
+      this.hostSettingsError.set(null)
+      this.hostSettings.set({ pluginId: plugin.id, name: plugin.name, fields: view.fields })
+    } catch (error) {
+      if (!this.#closed) this.failure.set(errorMessageOf(error))
+    }
+  }
+
+  setHostSettingsField(key: string, value: string | boolean): void {
+    this.hostSettingsValues.set({ ...this.hostSettingsValues(), [key]: value })
+  }
+
+  closeHostSettings(): void {
+    this.hostSettings.set(null)
+    this.hostSettingsValues.set({})
+    this.hostSettingsError.set(null)
+  }
+
+  async saveHostSettings(): Promise<void> {
+    const view = this.hostSettings()
+    if (view === null) return
+    const result = settingsPayloadOf(view.fields, this.hostSettingsValues())
+    if (!result.ok) {
+      this.hostSettingsError.set(result.message)
+      return
+    }
+    this.busy.set(true)
+    try {
+      await this.#core.request('hostPlugins.setSettings', { pluginId: view.pluginId, settings: result.payload })
+      await this.load()
+      this.closeHostSettings()
+    } catch (error) {
+      if (!this.#closed) this.hostSettingsError.set(errorMessageOf(error))
+    } finally {
+      if (!this.#closed) this.busy.set(false)
+    }
   }
 
   async uninstallHost(plugin: HostPluginView): Promise<void> {
@@ -317,6 +386,7 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
             busy={() => session.busy()}
             onToggle={(plugin, enabled) => void session.setHostEnabled(plugin, enabled)}
             onReload={(plugin) => void session.reloadHost(plugin)}
+            onSettings={(plugin) => void session.openHostSettings(plugin)}
             onUninstall={(plugin) => hostUninstalling.set(plugin)}
           />
           <View
@@ -474,6 +544,79 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {session.hostSettings() === null ? null : (
+        <Dialog
+          open
+          accessibilityLabel={`${session.hostSettings()?.name ?? ''} 设置`}
+          onOpenChange={(event) => {
+            if (!event.open) session.closeHostSettings()
+          }}
+        >
+          <DialogContent testID="host-plugins-settings-dialog" closeButton>
+            <DialogHeader>
+              <DialogTitle>{`${session.hostSettings()?.name ?? ''} 设置`}</DialogTitle>
+              <DialogDescription>设置按插件命名空间保存；保存后启用中的插件按新设置重启，失败时旧设置继续生效。</DialogDescription>
+            </DialogHeader>
+            <View style={{ gap: 10 }}>
+              <Each of={session.hostSettings()?.fields ?? []} key={(field) => field.key}>
+                {(field) => (
+                  <Field label={field().required ? `${field().label}（必填）` : field().label}>
+                    {field().kind === 'switch' ? (
+                      <Switch
+                        size="sm"
+                        checked={session.hostSettingsValues()[field().key] === true}
+                        accessibilityLabel={field().label}
+                        onChange={({ checked }) => session.setHostSettingsField(field().key, checked)}
+                      />
+                    ) : field().kind === 'select' ? (
+                      <SettingsSelect
+                        value={String(session.hostSettingsValues()[field().key] ?? '')}
+                        options={field().options}
+                        accessibilityLabel={field().label}
+                        onChange={({ value }) => session.setHostSettingsField(field().key, value)}
+                      />
+                    ) : (
+                      <TextField
+                        testID={`host-plugins-settings-field-${field().key}`}
+                        value={String(session.hostSettingsValues()[field().key] ?? '')}
+                        onChange={({ value }) => session.setHostSettingsField(field().key, value)}
+                      />
+                    )}
+                  </Field>
+                )}
+              </Each>
+              {session.hostSettingsError() === null ? null : (
+                <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
+                  {session.hostSettingsError()}
+                </Text>
+              )}
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  testID="host-plugins-settings-cancel"
+                  onPress={() => session.closeHostSettings()}
+                >
+                  取消
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  testID="host-plugins-settings-save"
+                  disabled={
+                    session.busy() ||
+                    !settingsFormReady(session.hostSettings()?.fields ?? [], session.hostSettingsValues())
+                  }
+                  onPress={() => void session.saveHostSettings()}
+                >
+                  保存
+                </Button>
+              </View>
+            </View>
+          </DialogContent>
+        </Dialog>
+      )}
     </SettingsContent>
   )
 }
@@ -588,6 +731,7 @@ function HostRows(props: {
   readonly busy: () => boolean
   readonly onToggle: (plugin: HostPluginView, enabled: boolean) => void
   readonly onReload: (plugin: HostPluginView) => void
+  readonly onSettings: (plugin: HostPluginView) => void
   readonly onUninstall: (plugin: HostPluginView) => void
 }) {
   if (!props.loaded()) return <PlaceholderRow text="正在读取 Host 插件…" />
@@ -608,6 +752,17 @@ function HostRows(props: {
             <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
               {`工具 ${String(plugin().tools.length)}`}
             </Text>
+            {plugin().hasSettings ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                testID={`host-plugins-settings-${plugin().id}`}
+                disabled={props.busy()}
+                onPress={() => props.onSettings(plugin())}
+              >
+                设置
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="xs"
@@ -640,10 +795,70 @@ function HostRows(props: {
   )
 }
 
+function Field(props: { readonly label: string; readonly children: JSX.Element }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>{props.label}</Text>
+      {props.children}
+    </View>
+  )
+}
+
 function PlaceholderRow(props: { readonly text: string }) {
   return (
     <View style={{ paddingVertical: 14, paddingHorizontal: 14 }}>
       <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{props.text}</Text>
     </View>
   )
+}
+
+function initialSettingsValues(
+  fields: readonly HostSettingsField[],
+  settings: Readonly<Record<string, unknown>>,
+): Record<string, string | boolean> {
+  const values: Record<string, string | boolean> = {}
+  for (const field of fields) {
+    const value = settings[field.key]
+    if (field.kind === 'switch') values[field.key] = value === true
+    else values[field.key] = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  }
+  return values
+}
+
+type SettingsPayloadResult =
+  | { readonly ok: true; readonly payload: Record<string, string | number | boolean> }
+  | { readonly ok: false; readonly message: string }
+
+function settingsPayloadOf(
+  fields: readonly HostSettingsField[],
+  values: Readonly<Record<string, string | boolean>>,
+): SettingsPayloadResult {
+  const payload: Record<string, string | number | boolean> = {}
+  for (const field of fields) {
+    const value = values[field.key]
+    if (field.kind === 'switch') {
+      payload[field.key] = value === true
+      continue
+    }
+    const text = typeof value === 'string' ? value.trim() : ''
+    if (text === '') {
+      if (field.required) return { ok: false, message: `缺少必填项：${field.label}` }
+      continue
+    }
+    if (field.kind === 'number') {
+      const parsed = Number(text)
+      if (!Number.isFinite(parsed)) return { ok: false, message: `${field.label} 需要数字` }
+      payload[field.key] = parsed
+      continue
+    }
+    payload[field.key] = text
+  }
+  return { ok: true, payload }
+}
+
+function settingsFormReady(
+  fields: readonly HostSettingsField[],
+  values: Readonly<Record<string, string | boolean>>,
+): boolean {
+  return settingsPayloadOf(fields, values).ok
 }

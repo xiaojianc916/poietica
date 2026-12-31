@@ -32,6 +32,21 @@ export const HostPluginStatus = z.enum([
 ])
 export type HostPluginStatus = z.infer<typeof HostPluginStatus>
 
+export const HostSettingsFieldOption = z.object({
+  value: z.string(),
+  label: z.string(),
+})
+
+export const HostSettingsField = z.object({
+  key: z.string(),
+  label: z.string(),
+  kind: z.enum(['text', 'number', 'switch', 'select']),
+  required: z.boolean(),
+  description: z.string().nullable(),
+  options: z.array(HostSettingsFieldOption).readonly(),
+})
+export type HostSettingsField = z.infer<typeof HostSettingsField>
+
 export const HostPluginInfo = z.object({
   id: z.string(),
   name: z.string(),
@@ -44,6 +59,7 @@ export const HostPluginInfo = z.object({
   tools: z.array(z.string()),
   commands: z.array(z.string()),
   events: z.array(z.string()),
+  hasSettings: z.boolean(),
   source: z.string(),
   error: z.string().nullable(),
 })

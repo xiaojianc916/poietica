@@ -447,6 +447,44 @@ describe('extensions core', () => {
     await h.dispose()
   })
 
+  test('hostPlugins：设置按插件命名空间保存，保存后按新设置重启，越界值被拒', async () => {
+    const engine = createFakeEngine()
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine })
+    const api = h.client(extensionsContract)
+    await api.call('hostPlugins.install', { source: path.join(import.meta.dir, 'fixtures', 'host-plugin') })
+    await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: true })
+    await waitForHostPlugin(api, 'com.acme.host-demo', 'active')
+
+    const echoAlias = [...engine.toolSpecs().keys()].find((name) => name.includes('settings_echo')) ?? ''
+    const call = { cwd: h.dataRoot, sessionKey: 'host-plugin-settings', signal: new AbortController().signal }
+    const echo = async (): Promise<string | undefined> =>
+      (await engine.toolSpecs().get(echoAlias)?.execute({}, call))?.text
+    expect(await echo()).toBe('')
+
+    const initial = await api.call('hostPlugins.settings', { pluginId: 'com.acme.host-demo' })
+    expect(initial.settings).toEqual({})
+    expect(initial.fields).toEqual([
+      { key: 'greeting', label: '问候语', kind: 'text', required: false, description: null, options: [] },
+    ])
+
+    const saved = await api.call('hostPlugins.setSettings', {
+      pluginId: 'com.acme.host-demo',
+      settings: { greeting: '你好' },
+    })
+    expect(saved).toMatchObject({ status: 'active', hasSettings: true })
+    expect(await echo()).toBe('你好')
+
+    const rejected = await api
+      .call('hostPlugins.setSettings', { pluginId: 'com.acme.host-demo', settings: { greeting: 5 } })
+      .catch((error: unknown) => error)
+    expect((rejected as AppError).code).toBe('extensions.host_plugin_invalid_settings')
+    expect(await echo()).toBe('你好')
+    const stored = JSON.parse(await readFile(path.join(h.dataRoot, 'plugins', 'settings.json'), 'utf8'))
+    expect(stored.plugins['com.acme.host-demo']).toEqual({ greeting: '你好' })
+
+    await h.dispose()
+  })
+
   test('目录取不到时抛给调用方，不假装成「没有结果」', async () => {
     const base = createFakeEngine()
     const engine = {

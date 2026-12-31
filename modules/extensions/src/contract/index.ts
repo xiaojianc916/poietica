@@ -9,7 +9,7 @@ import {
   SkillInfo,
 } from '@poietica/runtime/contract'
 import { z } from 'zod'
-import { HostPluginInfo, SkillInstallSource } from './entities'
+import { HostPluginInfo, HostSettingsField, SkillInstallSource } from './entities'
 import { extensionsErrors } from './errors'
 
 export * from './entities'
@@ -166,6 +166,24 @@ export const extensionsContract = defineContract({
       timeoutMs: 120_000,
       description:
         '从本地目录安装或更新 Host 插件，只复制文件；已启用的插件先启动新版本，就绪后切换，失败保留旧版本',
+    }),
+    defineMethod({
+      name: 'hostPlugins.settings',
+      owner: 'core',
+      params: z.object({ pluginId: z.string().min(1) }),
+      result: z.object({
+        settings: z.record(z.string(), z.unknown()),
+        fields: z.array(HostSettingsField).readonly(),
+      }),
+      description: '读插件命名空间设置，并给出清单 settingsSchema 归一化后的表单字段',
+    }),
+    defineMethod({
+      name: 'hostPlugins.setSettings',
+      owner: 'core',
+      params: z.object({ pluginId: z.string().min(1), settings: z.record(z.string(), z.unknown()) }),
+      result: HostPluginInfo,
+      timeoutMs: 60_000,
+      description: '按 settingsSchema 校验并保存插件设置；已启用的插件按新设置重启，设置无效 → extensions.host_plugin_invalid_settings',
     }),
     defineMethod({
       name: 'hostPlugins.reload',

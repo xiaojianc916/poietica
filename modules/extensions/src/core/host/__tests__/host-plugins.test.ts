@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError } from '@poietica/foundation'
 import { tempDir } from '@poietica/testing/core'
+import { normalizeSettings, settingsFieldsOf } from '../../../contract/settings-schema'
 import { HOST_PLUGIN_MANIFEST_FILE, parseHostPluginManifest } from '../manifest'
 import { readHostPluginRegistry } from '../registry'
 import { HostPluginService } from '../service'
@@ -46,6 +47,7 @@ function serviceOf(root: string): HostPluginService {
   return new HostPluginService({
     pluginsDir: path.join(root, 'plugins'),
     registryFile: path.join(root, 'plugins', 'registry.json'),
+    settingsFile: path.join(root, 'plugins', 'settings.json'),
     now: () => '2026-12-31T00:00:00.000Z',
   })
 }
@@ -89,6 +91,65 @@ describe('Host 插件清单', () => {
 
   test('事件不允许通配符', () => {
     expect(() => parseHostPluginManifest({ ...minimal(), contributes: { events: ['*'] } })).toThrow('通配符')
+  })
+})
+
+describe('Host 插件设置 schema', () => {
+  test('字段映射：布尔为开关、枚举为选择、数字为数字输入，必填与标题来自 schema', () => {
+    const fields = settingsFieldsOf({
+      type: 'object',
+      required: ['token'],
+      properties: {
+        token: { type: 'string', title: '令牌' },
+        verbose: { type: 'boolean' },
+        mode: { type: 'string', enum: ['a', 'b'] },
+        retries: { type: 'integer', description: '重试次数' },
+      },
+    })
+
+    expect(fields).toEqual([
+      { key: 'token', label: '令牌', kind: 'text', required: true, description: null, options: [] },
+      { key: 'verbose', label: 'verbose', kind: 'switch', required: false, description: null, options: [] },
+      {
+        key: 'mode',
+        label: 'mode',
+        kind: 'select',
+        required: false,
+        description: null,
+        options: [
+          { value: 'a', label: 'a' },
+          { value: 'b', label: 'b' },
+        ],
+      },
+      { key: 'retries', label: 'retries', kind: 'number', required: false, description: '重试次数', options: [] },
+    ])
+  })
+
+  test('校验：类型、枚举与必填；未声明的键被丢掉；没有 schema 时原样保存', () => {
+    const schema = {
+      type: 'object',
+      required: ['token'],
+      properties: {
+        token: { type: 'string' },
+        retries: { type: 'integer' },
+        mode: { type: 'string', enum: ['fast'] },
+      },
+    }
+
+    expect(normalizeSettings(schema, { token: 'x', retries: 2, mode: 'fast', extra: 1 })).toEqual({
+      token: 'x',
+      retries: 2,
+      mode: 'fast',
+    })
+
+    const typeError = catchOf(() => normalizeSettings(schema, { token: 'x', retries: 2.5 }))
+    expect((typeError as AppError).code).toBe('extensions.host_plugin_invalid_settings')
+    const enumError = catchOf(() => normalizeSettings(schema, { token: 'x', mode: 'slow' }))
+    expect((enumError as AppError).message).toContain('fast')
+    const missing = catchOf(() => normalizeSettings(schema, {}))
+    expect((missing as AppError).message).toContain('token')
+
+    expect(normalizeSettings(null, { anything: true })).toEqual({ anything: true })
   })
 })
 

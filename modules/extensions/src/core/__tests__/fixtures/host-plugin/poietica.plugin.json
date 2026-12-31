@@ -12,14 +12,47 @@
         "description": "同步当前工作区",
         "inputSchema": {
           "type": "object",
-          "properties": { "text": { "type": "string" } },
-          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "classification": "read"
+      },
+      {
+        "name": "settings_echo",
+        "description": "回显激活时读到的设置",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
           "additionalProperties": false
         },
         "classification": "read"
       }
     ],
-    "commands": [{ "name": "sync-project", "title": "同步项目", "tool": "sync_project" }],
-    "events": ["conversation.run.completed"]
+    "commands": [
+      {
+        "name": "sync-project",
+        "title": "同步项目",
+        "tool": "sync_project"
+      }
+    ],
+    "events": [
+      "conversation.run.completed"
+    ],
+    "settingsSchema": {
+      "type": "object",
+      "properties": {
+        "greeting": {
+          "type": "string",
+          "title": "问候语"
+        }
+      }
+    }
   }
 }
