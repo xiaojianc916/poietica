@@ -90,6 +90,8 @@ export interface TurnJSON {
   readonly steps: readonly {
     readonly stepId: string
     readonly state: string
+    readonly startedAt?: string
+    readonly endedAt?: string
     readonly frames: readonly Frame[]
   }[]
   readonly error?: string
@@ -100,6 +102,7 @@ export interface MarkerJSON {
   readonly markerId: string
   readonly marker: string
   readonly payload?: unknown
+  readonly at?: string
 }
 
 interface TaskRefJSON {
@@ -518,29 +521,45 @@ function toolRow(turn: number, frame: ToolFrame): ToolRow {
 }
 
 export function rowsFromPage(page: PageJSON): Row[] {
-  const rows: Row[] = []
-  const firstTurn = page.items.find((item): item is TurnJSON => item.kind === 'turn')?.ordinal ?? 0
-  let lastTurn = firstTurn
-  for (const item of page.items) {
-    if (item.kind === 'turn') {
-      lastTurn = item.ordinal
-      rows.push(...rowsOfTurn(item))
-    } else if (item.kind === 'marker' && item.marker === 'compaction') {
-      rows.push(compactionRowOf(item, lastTurn))
-    }
-  }
+  const turns = page.items.filter((item): item is TurnJSON => item.kind === 'turn')
+  const first = turns[0]
+  const { leading, byTurn } = markersOf(page, first?.ordinal ?? 0)
+  const rows: Row[] = first === undefined ? [] : leading.map((marker) => compactionRowOf(marker, first.ordinal))
+  for (const turn of turns) rows.push(...rowsOfTurn(turn, byTurn.get(turn.ordinal) ?? []))
   return rows
 }
 
-function rowsOfTurn(turn: TurnJSON): Row[] {
+function markersOf(
+  page: PageJSON,
+  firstOrdinal: number,
+): { readonly leading: readonly MarkerJSON[]; readonly byTurn: ReadonlyMap<number, readonly MarkerJSON[]> } {
+  const leading: MarkerJSON[] = []
+  const byTurn = new Map<number, MarkerJSON[]>()
+  let lastOrdinal = firstOrdinal
+  let seenTurn = false
+  for (const item of page.items) {
+    if (item.kind === 'turn') {
+      seenTurn = true
+      lastOrdinal = item.ordinal
+      continue
+    }
+    if (item.kind !== 'marker' || item.marker !== 'compaction') continue
+    if (!seenTurn) {
+      leading.push(item)
+      continue
+    }
+    const held = byTurn.get(lastOrdinal)
+    if (held === undefined) byTurn.set(lastOrdinal, [item])
+    else held.push(item)
+  }
+  return { leading, byTurn }
+}
+
+function rowsOfTurn(turn: TurnJSON, markers: readonly MarkerJSON[]): Row[] {
   const rows: Row[] = []
   const user = userRowOf(turn)
   if (user !== undefined) rows.push(user)
-  const frameRows: Row[] = []
-  for (const frame of turn.steps.flatMap((step) => step.frames)) {
-    const row = frameRow(turn.ordinal, frame)
-    if (row !== undefined && row !== null) frameRows.push(row)
-  }
+  const frameRows = frameRowsOf(turn, markers)
   const outcome = outcomeOf(turn.state)
   if (outcome !== undefined) {
     const seal = sealOf(turn, frameRows, outcome)
@@ -557,6 +576,47 @@ function rowsOfTurn(turn: TurnJSON): Row[] {
     })
   }
   return rows
+}
+
+function frameRowsOf(turn: TurnJSON, markers: readonly MarkerJSON[]): Row[] {
+  const blocks = turn.steps.map((step) => ({
+    start: timeOf(step.startedAt) ?? timeOf(step.endedAt),
+    rows: step.frames.flatMap((frame): Row[] => {
+      const row = frameRow(turn.ordinal, frame)
+      return row === undefined || row === null ? [] : [row]
+    }),
+  }))
+  const placed = markers
+    .map((marker, order) => ({ row: compactionRowOf(marker, turn.ordinal), at: timeOf(marker.at), order }))
+    .toSorted((left, right) => {
+      if (left.at === undefined || right.at === undefined) {
+        if (left.at === right.at) return left.order - right.order
+        return left.at === undefined ? 1 : -1
+      }
+      return left.at - right.at || left.order - right.order
+    })
+  const slots = placed.map((marker) => slotOf(blocks, marker.at))
+  const out: Row[] = []
+  for (let slot = 0; slot <= blocks.length; slot += 1) {
+    placed.forEach((marker, index) => {
+      if (slots[index] === slot) out.push(marker.row)
+    })
+    const block = blocks[slot]
+    if (block !== undefined) out.push(...block.rows)
+  }
+  return out
+}
+
+function slotOf(blocks: readonly { readonly start: number | undefined }[], at: number | undefined): number {
+  if (at === undefined) return blocks.length
+  let slot = 0
+  for (let index = 0; index < blocks.length; index += 1) {
+    const start = blocks[index]?.start
+    if (start === undefined) continue
+    if (start > at) break
+    slot = index + 1
+  }
+  return slot
 }
 
 function userRowOf(turn: TurnJSON): Row | undefined {

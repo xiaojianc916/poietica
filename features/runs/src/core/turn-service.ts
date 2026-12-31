@@ -357,11 +357,13 @@ export function pageFromJournal(
   const head = window.turns[0]!
   const tail = window.turns.at(-1)!
   const start = snapshot.items.findIndex((item) => item.kind === 'turn' && item.turnId === head.turnId)
-  const end = snapshot.items.findIndex((item) => item.kind === 'turn' && item.turnId === tail.turnId)
-  if (start < 0 || end < start) return null
+  const endTurn = snapshot.items.findIndex((item) => item.kind === 'turn' && item.turnId === tail.turnId)
+  if (start < 0 || endTurn < start) return null
+  let end = endTurn + 1
+  while (end < snapshot.items.length && snapshot.items[end]?.kind !== 'turn') end += 1
   return {
     ...snapshot,
-    items: snapshot.items.slice(start, beforeTurnId === null ? undefined : end + 1),
+    items: snapshot.items.slice(start, beforeTurnId === null ? undefined : end),
     hasMoreOlder: window.hasMoreOlder,
     ...(beforeTurnId === null ? { outline: outlineOfTurns(turns) } : {}),
   }

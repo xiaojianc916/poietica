@@ -65,4 +65,20 @@ describe('pageFromJournal', () => {
     expect(pageFromJournal([], 't2')).toBeNull()
     expect(pageFromJournal(turn(1, '一'), 't9')).toBeNull()
   })
+
+  test('往前翻页保留末尾轮之后紧跟的压缩标记', () => {
+    const marker = (id: string): AgentEvent => ({
+      type: 'context.compacted',
+      durability: 'committed',
+      schema: 1,
+      at,
+      itemId: id,
+      item: { kind: 'marker', markerId: id, marker: 'compaction', at, payload: { state: 'completed' } },
+    })
+    const events = [...turn(1, '一'), marker('compaction-1-1'), ...turn(2, '二'), marker('compaction-2-1')]
+    const page = pageFromJournal(events, 't3', 1)
+    expect(
+      page?.items.map((item) => (item.kind === 'marker' ? item.markerId : item.kind === 'turn' ? item.turnId : item.kind)),
+    ).toEqual(['t2', 'compaction-2-1'])
+  })
 })

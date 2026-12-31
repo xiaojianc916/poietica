@@ -131,6 +131,102 @@ describe('中途插话的回合不收起', () => {
     expect(sealOf(rows).canCollapse).toBe(true)
   })
 
+  test('重开页面时压缩行按发生时刻留在过程之中，有插话的回合不收起', () => {
+    const steps = [
+      { startedAt: '2026-12-28T00:00:00.000Z', endedAt: '2026-12-28T00:00:10.000Z', frames: [toolFrame('t1:s0:t0')] },
+      { startedAt: '2026-12-28T00:00:30.000Z', endedAt: '2026-12-28T00:00:40.000Z', frames: [toolFrame('t1:s1:t0')] },
+      { startedAt: '2026-12-28T00:00:50.000Z', endedAt: '2026-12-28T00:00:50.000Z', frames: [userFrame('t1:s2:f0', '插话')] },
+    ]
+    const page = {
+      items: [
+        {
+          kind: 'turn' as const,
+          turnId: 't1',
+          ordinal: 1,
+          state: 'completed' as const,
+          origin: { kind: 'user' },
+          prompt: '干活',
+          startedAt: '2026-12-28T00:00:00.000Z',
+          endedAt: '2026-12-28T00:01:00.000Z',
+          steps: steps.map((step, index) => ({
+            stepId: `t1:s${String(index)}`,
+            state: 'completed',
+            startedAt: step.startedAt,
+            endedAt: step.endedAt,
+            frames: step.frames,
+          })),
+        },
+        {
+          kind: 'marker' as const,
+          markerId: 'compaction-1-1',
+          marker: 'compaction',
+          at: '2026-12-28T00:00:20.000Z',
+          payload: { state: 'completed' },
+        },
+        {
+          kind: 'marker' as const,
+          markerId: 'compaction-1-2',
+          marker: 'compaction',
+          at: '2026-12-28T00:00:45.000Z',
+          payload: { state: 'completed' },
+        },
+      ],
+    }
+    const rows = rowsFromPage(page)
+    expect(rows.map((row) => row.key)).toEqual([
+      'turn:t1',
+      'seal:t1',
+      't1:s0:t0',
+      'compaction-1-1',
+      't1:s1:t0',
+      'compaction-1-2',
+      't1:s2:f0',
+    ])
+    expect(sealOf(rows).canCollapse).toBe(false)
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual([
+      'turn:t1',
+      'seal:t1',
+      't1:s0:t0',
+      'compaction-1-1',
+      't1:s1:t0',
+      'compaction-1-2',
+      't1:s2:f0',
+    ])
+  })
+
+  test('没有插话的回合收起时压缩行一并隐藏', () => {
+    const rows = rowsFromPage({
+      items: [
+        {
+          kind: 'turn',
+          turnId: 't1',
+          ordinal: 1,
+          state: 'completed',
+          origin: { kind: 'user' },
+          prompt: '干活',
+          steps: [
+            {
+              stepId: 't1:s0',
+              state: 'completed',
+              startedAt: '2026-12-28T00:00:00.000Z',
+              endedAt: '2026-12-28T00:00:10.000Z',
+              frames: [toolFrame('t1:s0:t0')],
+            },
+          ],
+        },
+        {
+          kind: 'marker',
+          markerId: 'compaction-1-1',
+          marker: 'compaction',
+          at: '2026-12-28T00:00:20.000Z',
+          payload: { state: 'completed' },
+        },
+      ],
+    })
+    expect(sealOf(rows).canCollapse).toBe(true)
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1'])
+  })
+
   test('实时事件收口同样按插话判定', () => {
     let state = emptyState()
     state = applyEvent(state, {
