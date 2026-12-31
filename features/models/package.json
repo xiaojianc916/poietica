@@ -15,9 +15,9 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/runtime": "workspace:*",
-    "@poietica/feature-secrets": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@poietica/feature-system": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",

@@ -1,10 +1,10 @@
 export type Runtime = 'neutral' | 'dom' | 'node' | 'bun'
-export type FeaturePart = 'core' | 'core-api' | 'ui'
+export type FeaturePart = 'core' | 'core-api' | 'services' | 'ui'
 export type FileMap = Record<string, string>
 
 export const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 export const RUNTIMES: readonly Runtime[] = ['neutral', 'dom', 'node', 'bun']
-export const FEATURE_PARTS: readonly FeaturePart[] = ['core', 'core-api', 'ui']
+export const FEATURE_PARTS: readonly FeaturePart[] = ['core', 'core-api', 'services', 'ui']
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
 export const camel = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
@@ -45,6 +45,7 @@ export function renderPackage(name: string, runtime: Runtime): FileMap {
 const PART_RUNTIME: Record<FeaturePart | 'contract', Runtime> = {
   contract: 'neutral',
   'core-api': 'neutral',
+  services: 'neutral',
   core: 'bun',
   ui: 'dom',
 }
@@ -68,6 +69,8 @@ function partSource(id: string, part: FeaturePart | 'contract'): FileMap {
       }
     case 'core-api':
       return { 'index.ts': `// ${id} 的 core-api：只导出类型、令牌与事件\nexport {}\n` }
+    case 'services':
+      return { 'index.ts': `// ${id} 的 services：只导出类型、令牌与查询/命令接口\nexport {}\n` }
   }
 }
 
@@ -79,6 +82,8 @@ function partDeps(part: FeaturePart | 'contract'): { deps: Record<string, string
         dev: {},
       }
     case 'core-api':
+      return { deps: { '@poietica/foundation': 'workspace:*', '@poietica/core-kernel': 'workspace:*' }, dev: {} }
+    case 'services':
       return { deps: { '@poietica/foundation': 'workspace:*', '@poietica/core-kernel': 'workspace:*' }, dev: {} }
     case 'core':
       return { deps: { '@poietica/core-kernel': 'workspace:*' }, dev: { '@types/bun': 'catalog:' } }

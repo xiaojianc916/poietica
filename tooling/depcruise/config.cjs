@@ -116,9 +116,9 @@ module.exports = {
     {
       name: 'feature-core-api-cross-process',
       severity: 'error',
-      comment: 'core-api 只在 Core 进程内用：只有 core 子入口可以 import 别的功能的 core-api（测试除外）',
+      comment: 'services（旧 core-api）只在 Core 进程内用：只有 core 子入口可以 import 别的功能的 services（测试除外）',
       from: { path: '^features/([^/]+)/src/(ui|contract)/', pathNot: TEST },
-      to: { path: '^features/[^/]+/src/core-api/', pathNot: '^features/$1/' },
+      to: { path: '^features/[^/]+/src/(core-api|services)/', pathNot: '^features/$1/' },
     },
     {
       name: 'feature-subentry-core',
@@ -144,11 +144,11 @@ module.exports = {
       name: 'contract-pure',
       severity: 'error',
       comment:
-        'contract / core-api 只能依赖 rpc/contract、foundation、agent-model、runtime-protocol、core-kernel/events、core-kernel/services、zod 与功能 contract',
-      from: { path: '^features/([^/]+)/src/(contract|core-api)/', pathNot: TEST },
+        'contract / services 只能依赖 rpc/contract、foundation、runtime/contract、runtime/model、core-kernel/events、core-kernel/services、zod 与功能 contract',
+      from: { path: '^features/([^/]+)/src/(contract|core-api|services)/', pathNot: TEST },
       to: {
         pathNot: [
-          '^features/$1/src/(contract|core-api)/',
+          '^features/$1/src/(contract|core-api|services)/',
           '^features/[^/]+/src/contract/',
           '^packages/(foundation|product-model)/',
           '^packages/runtime/src/(contract|model)/',

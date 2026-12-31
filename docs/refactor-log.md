@@ -24,6 +24,17 @@
 - **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（924 pass / 1 skip）。
 
+### D1：System 域合并（2026-12-31）
+
+- **原 workspace**：`features/settings`、`features/preferences`、`features/secrets`、`features/platform`、`features/python`（5 → 1）。
+- **新 Domain 路径**：`features/system`（`@poietica/feature-system`），子入口 `contract`（settings / preferences / secrets / python / diagnostics 五个契约聚合）、`services`、`core`、`ui` 与 `ui/keymap*`、`ui/python`、`ui/about`、`ui/storage`。
+- **保留的 Core Module ID**：`settings`、`preferences`、`platform`、`python`；各自保留 migration owner 与 SQL，表名不变。`platform` 模块与契约 id 不变（目录改叫 diagnostics），避免改 migration owner 与 RPC 方法。
+- **保留的 Contract id 与方法**：`settings`、`preferences`、`secrets`、`python`、`platform` 五个契约原样聚合，方法名与通知名不变；RPC 快照未改。
+- **凭据库**：`features/secrets/src/vault` 的 nsh 文件实现与 `secret-cipher` 一起移到 `apps/desktop/src/host/secrets/{vault,cipher}.ts`，测试跟到 `apps/desktop/src/host/secrets/__tests__/vault.test.ts`；System Contract 只留 DTO 与错误码。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent-settings`、`extensions`、`models`、`policy` 对五个旧包的依赖合并为 `@poietica/feature-system`；`feature-tiers` 里 system 记为 0 级。`settings/core-api` 更名为 `system/services`，依赖巡航与装配检查同时接受 `core-api` 与 `services`，其余域在 D3b/D7 跟进。
+- **启动顺序**：system 的四个模块在清单里成组前置，解析后的顺序为 settings → preferences → platform → python → 其余，依赖关系不变；`apps/core` 的启动顺序快照同步更新。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun test`（921 pass / 1 skip）、RPC 快照测试通过。
+
 ### Core 装配与内核设施收敛（2026-12-31）
 
 方案 D8 的落地记录。目标是让装配与描述符只保留一处事实，并删掉没有消费者的内核设施。

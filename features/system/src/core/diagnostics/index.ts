@@ -1,0 +1,27 @@
+import { defineCoreModule } from '@poietica/core-kernel'
+import { platformContract } from '../../contract/diagnostics'
+
+export default defineCoreModule({
+  id: 'platform',
+  contract: platformContract,
+  setup(ctx) {
+    ctx.rpc.handle('diagnostics.core', () => ({
+      coreVersion: ctx.runtime.coreVersion,
+      engineVersion: ctx.runtime.engineVersion,
+      dataRoot: ctx.layout.root,
+      ompRoot: ctx.layout.ompRoot,
+      dirs: {
+        ompAgentDir: ctx.layout.ompAgentDir,
+        nativeHomeDir: ctx.layout.nativeHomeDir,
+        coreCwd: ctx.layout.coreCwd,
+        dbFile: ctx.layout.dbFile,
+        attachmentsDir: ctx.layout.attachmentsDir,
+        toolsDir: ctx.layout.toolsDir,
+        logsDir: ctx.layout.logsDir,
+        chromiumSessionDir: ctx.layout.chromiumSessionDir,
+      },
+      dataMode: ctx.runtime.dataMode,
+      containment: ctx.runtime.containment,
+    }))
+  },
+})

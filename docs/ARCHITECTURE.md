@@ -7,7 +7,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 | 进程    | 入口                                                                                   | 职责                                                                                                                                                                                                                                |
 | ------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 客户端  | `apps/desktop`（`nsh.json`、`App.tsx`、`src/app.tsx`）                                 | 界面（`features/*/src/ui`、`packages/ui/src/workbench`、`packages/ui/src/controls`）与 Host 能力（`apps/desktop/src/host/`：看护 Core、Host 状态与凭据库、系统对话框与外壳操作；Rust 扩展在 `apps/desktop/ext/poietica-native/`）。 |
-| Core    | `apps/core`（`poietica.exe serve --data-root <绝对路径>`）                             | `core-kernel` 按显式清单装配模块；SQLite、迁移、Journal、outbox、策略、agent 工具、契约 RPC 与通知。                                                                                                                        |
+| Core    | `apps/core`（`poietica.exe serve --data-root <绝对路径>`）                             | `core-kernel` 按显式清单装配模块；SQLite、迁移、Journal、outbox、策略、agent 工具、契约 RPC 与通知。                                                                                                                                |
 | Runtime | 同一 `poietica.exe` 的 `runtime` 模式（`poietica.exe runtime --data-root <绝对路径>`） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                  |
 
 - 客户端 → Core：stdio JSON-RPC 2.0，帧格式与请求状态机来自 `@poietica/rpc`（`RpcPeer` / `FrameDecoder`）；`apps/desktop/src/core/nsh-transport.ts` 只做 nsh 子进程流与通用 Transport 的适配，`core-process.ts` 负责启动、退出与按 256 KiB 切片写入（适配 nsh stdin 队列上限）。
@@ -35,7 +35,7 @@ L1  rpc · foundation/platform（同包子入口）
 L0  foundation
 ```
 
-- 包只能依赖更低层（`tooling/depcruise/layers.json`，同层白名单在 `tooling/depcruise/same-layer.json`）。功能按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别：0 平台（platform、secrets、settings）、1 基础状态、2 能力、3 主干（conversation）、4 插件。
+- 包只能依赖更低层（`tooling/depcruise/layers.json`，同层白名单在 `tooling/depcruise/same-layer.json`）。功能按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别：0 平台（system）、1 基础状态、2 能力、3 主干（conversation）、4 插件。
 - 功能包 `features/<id>/src/` 的子入口：`contract`（跨进程 zod 契约）、`core-api`（Core 进程内服务令牌与事件）、`core`（Bun 实现）、`ui`（nsh 界面）；按需暴露专用子入口（如 `./ui/*`、`./vault`、`./picker-runtime`）。跨功能协作只能经 `contract` / `core-api` / `ui`，只有 `core` 可跨功能 import `core-api`，不得跨功能 import `core` 实现。
 - 只有 `packages/engine-omp` 与 `packages/runtime/src/omp-types` 可 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`。业务只依赖 `@poietica/runtime/contract`，omp 公开类型经 `@poietica/runtime/omp-types` 导出；`@poietica/runtime` 不提供根 barrel，Desktop 只引用 `layout` 子入口。
 - 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。

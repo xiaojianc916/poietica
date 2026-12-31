@@ -53,7 +53,7 @@ export async function serve(): Promise<void> {
       import('@poietica/core-kernel'),
       import('@poietica/api'),
       import('@poietica/feature-policy/core-api'),
-      import('@poietica/feature-settings/core-api'),
+      import('@poietica/feature-system/services'),
       import('./composition/modules'),
     ])
   const engine = await enginePromise

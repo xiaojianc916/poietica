@@ -13,9 +13,9 @@
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/feature-journal": "workspace:*",
-    "@poietica/feature-settings": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@poietica/feature-system": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "catalog:"

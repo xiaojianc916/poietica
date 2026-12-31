@@ -11,19 +11,17 @@ import files from '@poietica/feature-files/core'
 import intelligentUi from '@poietica/feature-intelligent-ui/core'
 import journal from '@poietica/feature-journal/core'
 import models from '@poietica/feature-models/core'
-import platform from '@poietica/feature-platform/core'
 import policy from '@poietica/feature-policy/core'
-import preferences from '@poietica/feature-preferences/core'
-import python from '@poietica/feature-python/core'
 import review from '@poietica/feature-review/core'
 import runs from '@poietica/feature-runs/core'
-import settings from '@poietica/feature-settings/core'
+import { systemCoreModules } from '@poietica/feature-system/core'
 import threads from '@poietica/feature-threads/core'
 import timeline from '@poietica/feature-timeline/core'
 import usage from '@poietica/feature-usage/core'
 import workspaces from '@poietica/feature-workspaces/core'
 
 export const coreModules: readonly CoreModule[] = [
+  ...systemCoreModules,
   agentSettings,
   attachments,
   audit,
@@ -36,13 +34,9 @@ export const coreModules: readonly CoreModule[] = [
   intelligentUi,
   journal,
   models,
-  platform,
   policy,
-  preferences,
-  python,
   review,
   runs,
-  settings,
   threads,
   timeline,
   usage,

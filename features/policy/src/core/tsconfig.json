@@ -15,7 +15,7 @@
       "path": "../../../journal/src/core-api"
     },
     {
-      "path": "../../../settings/src/core-api"
+      "path": "../../../system/src/services"
     },
     {
       "path": "../contract"

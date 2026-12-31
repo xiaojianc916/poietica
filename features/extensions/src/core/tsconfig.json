@@ -9,7 +9,7 @@
       "path": "../../../../packages/foundation"
     },
     {
-      "path": "../../../platform/src/contract"
+      "path": "../../../system/src/contract"
     },
     {
       "path": "../../../workspaces/src/core-api"

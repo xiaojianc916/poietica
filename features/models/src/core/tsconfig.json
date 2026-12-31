@@ -12,7 +12,7 @@
       "path": "../../../../packages/runtime"
     },
     {
-      "path": "../../../secrets/src/contract"
+      "path": "../../../system/src/contract"
     },
     {
       "path": "../contract"

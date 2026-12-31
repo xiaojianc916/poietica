@@ -1,5 +1,5 @@
 import { defineCoreModule } from '@poietica/core-kernel'
-import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
+import { SettingsServiceToken } from '@poietica/feature-system/services'
 import { agentSettingsContract } from '../contract'
 import { createOmpSettingsProvider } from './provider'
 import { hostSecretSettingsVault, restoreSecretSettings } from './secret-settings'

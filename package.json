@@ -64,7 +64,7 @@
     "desktop:dev": "bun run nsh:dev",
     "new:package": "bun run tooling/scaffold/new-package.ts",
     "new:feature": "bun run tooling/scaffold/new-feature.ts",
-    "python:pin": "bun run features/python/scripts/pin-python.ts",
+    "python:pin": "bun run features/system/scripts/pin-python.ts",
     "check:omp-doc": "bun run tooling/checks/omp-sdk-doc.ts",
     "check:omp-doc:write": "bun run tooling/checks/omp-sdk-doc.ts --write",
     "check:ratchet": "bun run tooling/checks/ratchet.ts",

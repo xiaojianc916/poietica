@@ -17,6 +17,6 @@
 | [011](011-consistency.md)            | Outbox、幂等与持久工作流     | 已实施                                           |
 | [012](012-modules-settings.md)       | 模块类型、描述符与设置注册表 | 已实施；描述符尚未覆盖 RPC / 事件 / 设置 / UI 项 |
 | [013](013-omp-upgrade.md)            | omp 升级流水线               | 持续实施；67 处深层 import 待上游公开导出        |
-| [014](014-package-granularity.md)    | 业务域边界与包粒度           | 已实施：基础包 26 → 14；域合并待做               |
+| [014](014-package-granularity.md)    | 业务域边界与包粒度           | 已实施：基础包 26 → 14；业务域合并在做           |
 | [015](015-refactor-compatibility.md) | 重构中的数据与线协议兼容     | 持续实施                                         |
 | [016](016-core-assembly.md)          | Core 装配与内核设施收敛      | 已实施                                           |

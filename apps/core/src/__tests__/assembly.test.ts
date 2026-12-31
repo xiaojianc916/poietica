@@ -13,6 +13,9 @@ describe('Core 装配（显式清单 + 真实模块）', () => {
   test('启动顺序由 dependsOn 唯一决定', () => {
     expect(sortModules(coreModules).map((module) => module.id)).toEqual([
       'settings',
+      'preferences',
+      'platform',
+      'python',
       'agent-settings',
       'attachments',
       'journal',
@@ -29,10 +32,7 @@ describe('Core 装配（显式清单 + 真实模块）', () => {
       'files',
       'intelligent-ui',
       'models',
-      'platform',
       'policy',
-      'preferences',
-      'python',
       'review',
       'usage',
     ])

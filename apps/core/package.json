@@ -18,13 +18,9 @@
     "@poietica/feature-intelligent-ui": "workspace:*",
     "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-models": "workspace:*",
-    "@poietica/feature-platform": "workspace:*",
     "@poietica/feature-policy": "workspace:*",
-    "@poietica/feature-preferences": "workspace:*",
-    "@poietica/feature-python": "workspace:*",
     "@poietica/feature-review": "workspace:*",
     "@poietica/feature-runs": "workspace:*",
-    "@poietica/feature-settings": "workspace:*",
     "@poietica/feature-threads": "workspace:*",
     "@poietica/feature-timeline": "workspace:*",
     "@poietica/feature-usage": "workspace:*",
@@ -35,7 +31,8 @@
     "@poietica/api": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/runtime": "workspace:*",
-    "@poietica/runtime-protocol-omp": "workspace:*"
+    "@poietica/runtime-protocol-omp": "workspace:*",
+    "@poietica/feature-system": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",

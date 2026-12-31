@@ -1,4 +1,4 @@
-import { type StorageEntry, type StorageEntryId, StorageUsage } from '@poietica/feature-platform/contract'
+import { type StorageEntry, type StorageEntryId, StorageUsage } from '@poietica/feature-system/contract'
 import { localLogDate, logDateOfName } from '@poietica/logging/log-date'
 import { type DataLayout, dataLayout } from '@poietica/runtime/layout/data-layout'
 import { CHROMIUM_CODE_CACHE_BYTES, CHROMIUM_HTTP_CACHE_BYTES } from '@poietica/runtime/layout/storage-budget'

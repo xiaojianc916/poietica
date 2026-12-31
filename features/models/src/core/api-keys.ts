@@ -1,5 +1,5 @@
 import type { HostCaller } from '@poietica/core-kernel'
-import { secretsContract } from '@poietica/feature-secrets/contract'
+import { secretsContract } from '@poietica/feature-system/contract'
 import type { Logger } from '@poietica/foundation'
 import type { ApiKeyEntry, ModelsPort } from '@poietica/runtime/contract'
 

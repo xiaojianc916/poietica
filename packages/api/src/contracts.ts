@@ -9,13 +9,15 @@ import { extensionsContract } from '@poietica/feature-extensions/contract'
 import { filesContract } from '@poietica/feature-files/contract'
 import { intelligentUiContract } from '@poietica/feature-intelligent-ui/contract'
 import { modelsContract } from '@poietica/feature-models/contract'
-import { platformContract } from '@poietica/feature-platform/contract'
 import { policyContract } from '@poietica/feature-policy/contract'
-import { preferencesContract } from '@poietica/feature-preferences/contract'
-import { pythonContract } from '@poietica/feature-python/contract'
 import { reviewContract } from '@poietica/feature-review/contract'
-import { secretsContract } from '@poietica/feature-secrets/contract'
-import { settingsContract } from '@poietica/feature-settings/contract'
+import {
+  platformContract,
+  preferencesContract,
+  pythonContract,
+  secretsContract,
+  settingsContract,
+} from '@poietica/feature-system/contract'
 import { terminalContract } from '@poietica/feature-terminal/contract'
 import { usageContract } from '@poietica/feature-usage/contract'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'

@@ -95,12 +95,6 @@
       "path": "features/models/src/core"
     },
     {
-      "path": "features/platform/src/contract"
-    },
-    {
-      "path": "features/platform/src/core"
-    },
-    {
       "path": "features/policy/src/contract"
     },
     {
@@ -108,18 +102,6 @@
     },
     {
       "path": "features/policy/src/core-api"
-    },
-    {
-      "path": "features/preferences/src/contract"
-    },
-    {
-      "path": "features/python/scripts"
-    },
-    {
-      "path": "features/python/src/contract"
-    },
-    {
-      "path": "features/python/src/core"
     },
     {
       "path": "features/review/src/contract"
@@ -134,16 +116,16 @@
       "path": "features/runs/src/core-api"
     },
     {
-      "path": "features/secrets/src/contract"
+      "path": "features/system/scripts"
     },
     {
-      "path": "features/settings/src/contract"
+      "path": "features/system/src/contract"
     },
     {
-      "path": "features/settings/src/core"
+      "path": "features/system/src/core"
     },
     {
-      "path": "features/settings/src/core-api"
+      "path": "features/system/src/services"
     },
     {
       "path": "features/terminal/src/contract"

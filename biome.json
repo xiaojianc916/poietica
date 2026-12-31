@@ -242,7 +242,7 @@
       }
     },
     {
-      "includes": ["features/python/src/core/installer.ts", "packages/rpc/src/contract/compose.ts"],
+      "includes": ["features/system/src/core/python/installer.ts", "packages/rpc/src/contract/compose.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -289,7 +289,7 @@
         "apps/desktop/src/host/platform.ts",
         "apps/desktop/src/host/storage.ts",
         "apps/desktop/src/host/window-state.ts",
-        "features/secrets/src/vault/index.ts",
+        "apps/desktop/src/host/secrets/vault.ts",
         "packages/runtime/src/layout/data-layout.ts"
       ],
       "linter": {

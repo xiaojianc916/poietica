@@ -42,9 +42,6 @@
       "path": "../../features/models/src/core"
     },
     {
-      "path": "../../features/platform/src/core"
-    },
-    {
       "path": "../../features/policy/src/contract"
     },
     {
@@ -54,19 +51,16 @@
       "path": "../../features/policy/src/core-api"
     },
     {
-      "path": "../../features/python/src/core"
-    },
-    {
       "path": "../../features/review/src/core"
     },
     {
       "path": "../../features/runs/src/core"
     },
     {
-      "path": "../../features/settings/src/core"
+      "path": "../../features/system/src/core"
     },
     {
-      "path": "../../features/settings/src/core-api"
+      "path": "../../features/system/src/services"
     },
     {
       "path": "../../features/threads/src/core"

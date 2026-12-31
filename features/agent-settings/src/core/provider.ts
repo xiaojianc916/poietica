@@ -1,5 +1,5 @@
-import { type SettingView, settingsErrors } from '@poietica/feature-settings/contract'
-import type { SettingsProvider } from '@poietica/feature-settings/core-api'
+import { type SettingView, settingsErrors } from '@poietica/feature-system/contract'
+import type { SettingsProvider } from '@poietica/feature-system/services'
 import { AppError } from '@poietica/foundation'
 import type { SettingDescriptor, SettingsPort } from '@poietica/runtime/contract'
 

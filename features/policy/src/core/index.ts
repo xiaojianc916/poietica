@@ -1,6 +1,6 @@
 import { defineCoreModule } from '@poietica/core-kernel'
 import { JournalServiceToken } from '@poietica/feature-journal/core-api'
-import { SettingsServiceToken } from '@poietica/feature-settings/core-api'
+import { SettingsServiceToken } from '@poietica/feature-system/services'
 import { policyContract } from '../contract'
 import { type PolicyCheckInput, PolicyServiceToken } from '../core-api'
 import { createPolicyAudit } from './audit'

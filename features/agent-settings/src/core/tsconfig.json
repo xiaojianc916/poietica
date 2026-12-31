@@ -12,13 +12,10 @@
       "path": "../../../../packages/runtime"
     },
     {
-      "path": "../../../secrets/src/contract"
+      "path": "../../../system/src/contract"
     },
     {
-      "path": "../../../settings/src/contract"
-    },
-    {
-      "path": "../../../settings/src/core-api"
+      "path": "../../../system/src/services"
     },
     {
       "path": "../contract"
