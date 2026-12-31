@@ -6,12 +6,9 @@ import type { Migration, ModuleDatabase } from '@poietica/storage/sqlite'
 import type { AgentToolRegistry } from './agent-tools'
 import type { BuiltinSkillRegistry } from './builtin-skills'
 import type { CoreEvent, CoreEventBus } from './events'
-import type { IdempotencyService } from './idempotency'
-import type { JobRecord, KernelJobsService } from './jobs'
 import type { OutboxService } from './outbox'
 import type { CoreRpcBinding, HostCaller } from './rpc-binding'
 import type { ModuleServices } from './services/registry'
-import type { WorkflowRecord, WorkflowService } from './workflows'
 
 export type ModuleKind = 'domain' | 'capability' | 'agent-runtime' | 'agent-tool' | 'integration' | 'surface'
 export type ModuleProcess = 'core' | 'host' | 'ui'
@@ -36,14 +33,6 @@ export interface CoreModuleDescriptorView extends CoreModuleDescriptor {
 
 export interface OutboxHandlerRegistry {
   register(topic: string, handle: (payload: unknown) => void | Promise<void>): void
-}
-
-export interface JobHandlerRegistry {
-  register(kind: string, handle: (payload: unknown, job: JobRecord) => void | Promise<void>): void
-}
-
-export interface WorkflowHandlerRegistry {
-  register(kind: string, resume: (record: WorkflowRecord) => void | Promise<void>): void
 }
 
 export interface CoreModule<C extends Contract = Contract> {
@@ -82,11 +71,6 @@ export interface CoreModuleContext<C extends Contract = Contract> {
   readonly db: ModuleDatabase
   readonly outbox: OutboxService
   readonly outboxHandlers: OutboxHandlerRegistry
-  readonly jobs: KernelJobsService
-  readonly jobHandlers: JobHandlerRegistry
-  readonly idempotency: IdempotencyService
-  readonly workflows: WorkflowService
-  readonly workflowHandlers: WorkflowHandlerRegistry
   readonly agentRuntime: RuntimeServices
   readonly rpc: CoreRpcBinding<C>
   readonly host: HostCaller

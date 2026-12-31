@@ -26,9 +26,6 @@ import { createAgentToolRegistry } from './agent-tools'
 import { type BuiltinSkillSpec, createBuiltinSkillRegistry, materializeBuiltinSkills } from './builtin-skills'
 import { describeCoreModules } from './descriptor'
 import { createEventHub } from './events'
-import { createIdempotency } from './idempotency'
-import { createJobRunner, type JobHandler, type JobRunner } from './job-runner'
-import { createKernelJobs, type KernelJobsService } from './jobs'
 import type {
   CoreContainment,
   CoreDataMode,
@@ -36,17 +33,13 @@ import type {
   CoreModuleContext,
   CoreModuleDescriptor,
   CoreModuleDescriptorView,
-  JobHandlerRegistry,
   OutboxHandlerRegistry,
-  WorkflowHandlerRegistry,
 } from './module'
 import { sortModules } from './module-graph'
 import { createOutbox } from './outbox'
 import { createOutboxDispatcher, type OutboxDispatcher, type OutboxHandler } from './outbox-dispatcher'
 import { createCoreRpcBinding, createHostCaller } from './rpc-binding'
 import { createServiceRegistry } from './services/registry'
-import { resumeWorkflows, type WorkflowHandler } from './workflow-resume'
-import { createWorkflowService, type WorkflowService } from './workflows'
 
 export interface CoreKernelOptions {
   readonly modules: readonly CoreModule[]
@@ -99,38 +92,6 @@ function createRuntimeServices(engine: AgentEngine): RuntimeServices {
     plugins: engine.plugins,
     browser: { relay: () => engine.browserRelay() },
   }
-}
-
-async function startPersistentWorkers(o: {
-  readonly workflows: WorkflowService
-  readonly workflowHandlers: readonly WorkflowHandler[]
-  readonly jobs: KernelJobsService
-  readonly jobHandlers: readonly JobHandler[]
-  readonly logger: Logger
-  readonly clock: Clock
-}): Promise<JobRunner | undefined> {
-  try {
-    const resumed = await resumeWorkflows({
-      workflows: o.workflows,
-      handlers: o.workflowHandlers,
-      logger: o.logger,
-    })
-    if (resumed > 0) o.logger.info('workflows resumed', { event: 'core.workflows.resumed', count: resumed })
-  } catch (error) {
-    o.logger.warn('workflow resume failed', { event: 'core.workflows.resume_failed', error })
-  }
-  if (o.jobHandlers.length === 0) return undefined
-  const runner = createJobRunner({
-    jobs: o.jobs,
-    handlers: o.jobHandlers,
-    logger: o.logger,
-    clock: o.clock,
-  })
-  runner.start()
-  void runner
-    .tick()
-    .catch((error: unknown) => o.logger.warn('job tick failed', { event: 'core.jobs.tick_failed', error }))
-  return runner
 }
 
 function descriptorOf(byId: ReadonlyMap<string, CoreModuleDescriptor>, module: CoreModule): CoreModuleDescriptor {
@@ -203,7 +164,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
   let builtinSkillsFrozen = false
   const builtinSkills = new Map<string, BuiltinSkillSpec>()
   let outboxDispatcher: OutboxDispatcher | undefined
-  let jobRunner: JobRunner | undefined
   let dataMode: CoreDataMode = { mode: 'readWrite' }
   const containment: CoreContainment = opts.containment ?? { level: 'off', reason: null }
   let inflight = 0
@@ -345,23 +305,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         held.push({ topic, handle })
       },
     }
-    const jobs = createKernelJobs(db, { clock: opts.clock, readonly: dataMode.mode === 'readOnly' })
-    const idempotency = createIdempotency(db, { clock: opts.clock, readonly: dataMode.mode === 'readOnly' })
-    const workflows = createWorkflowService(db, { clock: opts.clock, readonly: dataMode.mode === 'readOnly' })
-    const jobHandlerMap = new Map<string, JobHandler>()
-    const jobHandlers: JobHandlerRegistry = {
-      register(kind, handle) {
-        if (jobHandlerMap.has(kind)) throw new Error(`job kind 已有主人：${kind}`)
-        jobHandlerMap.set(kind, { kind, handle })
-      },
-    }
-    const workflowHandlerMap = new Map<string, WorkflowHandler>()
-    const workflowHandlers: WorkflowHandlerRegistry = {
-      register(kind, resume) {
-        if (workflowHandlerMap.has(kind)) throw new Error(`workflow kind 已有主人：${kind}`)
-        workflowHandlerMap.set(kind, { kind, resume })
-      },
-    }
     for (const m of sorted) {
       const disposables = new DisposableStore()
       moduleDisposables.push(disposables)
@@ -374,11 +317,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         db: db.forModule(m.id, m.tablePrefix),
         outbox,
         outboxHandlers,
-        jobs,
-        jobHandlers,
-        idempotency,
-        workflows,
-        workflowHandlers,
         agentRuntime: createRuntimeServices(opts.engine),
         rpc: createCoreRpcBinding(m.contract, { moduleId: m.id, router, peer: getPeer, strict: opts.strict }),
         host: createHostCaller({ peer: getPeer }),
@@ -428,16 +366,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
       void outboxDispatcher
         .tick()
         .catch((error: unknown) => log.warn('outbox tick failed', { event: 'core.outbox.tick_failed', error }))
-    }
-    if (dataMode.mode !== 'readOnly') {
-      jobRunner = await startPersistentWorkers({
-        workflows,
-        workflowHandlers: [...workflowHandlerMap.values()],
-        jobs,
-        jobHandlers: [...jobHandlerMap.values()],
-        logger: log.child({ scope: 'workers' }),
-        clock: opts.clock,
-      })
     }
     assertAllCoreMethodsHandled()
     opts.engine.freezeTools()
@@ -563,8 +491,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     state = 'stopping'
     outboxDispatcher?.stop()
     outboxDispatcher = undefined
-    jobRunner?.stop()
-    jobRunner = undefined
     log.info('shutting down', { event: 'core.stopping', reason, status: 'stopping' })
     const deadline = opts.clock.now() + CORE_SHUTDOWN_BUDGET_MS
     const remaining = (cap: number): number => Math.max(0, Math.min(cap, deadline - opts.clock.now()))

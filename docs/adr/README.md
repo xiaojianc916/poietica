@@ -19,3 +19,4 @@
 | [013](013-omp-upgrade.md)            | omp 升级流水线               | 持续实施；67 处深层 import 待上游公开导出        |
 | [014](014-package-granularity.md)    | 业务域边界与包粒度           | 已实施：基础包 26 → 14；域合并待做               |
 | [015](015-refactor-compatibility.md) | 重构中的数据与线协议兼容     | 持续实施                                         |
+| [016](016-core-assembly.md)          | Core 装配与内核设施收敛      | 已实施                                           |

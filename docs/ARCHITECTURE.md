@@ -7,7 +7,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 | 进程    | 入口                                                                                   | 职责                                                                                                                                                                                                                                |
 | ------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 客户端  | `apps/desktop`（`nsh.json`、`App.tsx`、`src/app.tsx`）                                 | 界面（`features/*/src/ui`、`packages/ui/src/workbench`、`packages/ui/src/controls`）与 Host 能力（`apps/desktop/src/host/`：看护 Core、Host 状态与凭据库、系统对话框与外壳操作；Rust 扩展在 `apps/desktop/ext/poietica-native/`）。 |
-| Core    | `apps/core`（`poietica.exe serve --data-root <绝对路径>`）                             | `core-kernel` 装配模块；SQLite、迁移、Journal、outbox、持久任务与工作流、策略、agent 工具、契约 RPC 与通知。                                                                                                                        |
+| Core    | `apps/core`（`poietica.exe serve --data-root <绝对路径>`）                             | `core-kernel` 按显式清单装配模块；SQLite、迁移、Journal、outbox、策略、agent 工具、契约 RPC 与通知。                                                                                                                        |
 | Runtime | 同一 `poietica.exe` 的 `runtime` 模式（`poietica.exe runtime --data-root <绝对路径>`） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                  |
 
 - 客户端 → Core：stdio JSON-RPC 2.0，帧格式与请求状态机来自 `@poietica/rpc`（`RpcPeer` / `FrameDecoder`）；`apps/desktop/src/core/nsh-transport.ts` 只做 nsh 子进程流与通用 Transport 的适配，`core-process.ts` 负责启动、退出与按 256 KiB 切片写入（适配 nsh stdin 队列上限）。
@@ -19,7 +19,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 ## 2. Core 内核与模块
 
 - 模块由 `defineCoreModule({ id, kind?, contract?, dependsOn?, events?, settings?, migrations?, setup(ctx) })` 定义。内核按 `dependsOn` 拓扑装配，校验依赖无环、`owner='core'` 的方法都有实现、表名以模块前缀（id 中的 `-` 换 `_`）开头。
-- `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`jobs` / `jobHandlers`、`idempotency`、`workflows` / `workflowHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`。
+- `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`。
 - 启动顺序：解析参数与 `DataLayout` → 隔离自检 → 创建日志 → 连接 Runtime → `createCoreKernel` → 迁移 → 模块 `setup` → 冻结工具表 → `onReady` → `core.ready`。`setup` 只做注册与装配，耗时初始化放 `onReady`；订阅、定时器与子进程挂到 `ctx.disposables` 或 `onShutdown`。
 - 迁移只操作本功能前缀对象，每个模块只保留一条 `init` 迁移描述当前 schema，结构变化直接改写并重建本地库（ADR-004）。只读模式（`ctx.runtime.dataMode`）下不写库、不启动写入任务。
 - 跨模块协作使用 `core-api` 服务令牌与 `ctx.events`；跨进程事实走契约方法与通知。通知可能有损，UI 与模块状态依靠重读、outbox 与启动对账恢复（ADR-011）。
