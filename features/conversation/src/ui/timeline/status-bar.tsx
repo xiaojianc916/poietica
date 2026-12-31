@@ -1,6 +1,6 @@
-import { AgentFace, agentColor, FileTypeMark, hairline, Icon, TextField } from '@poietica/design-system'
+import { AgentFace, agentColor, FileTypeMark, hairline, Icon, liveSecond, TextField } from '@poietica/design-system'
 import type { SessionGoalView } from '@poietica/feature-composer/ui'
-import { effect, type JSX, keymap, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, type JSX, keymap, Scroll, signal, Text, token, View } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { GoalStatusChip } from './goal-status'
@@ -590,15 +590,9 @@ function ActivityStatusChip(props: {
   readonly onCancelBackgroundTask?: StatusBarProps['onCancelBackgroundTask']
   readonly onCancelSubagent?: StatusBarProps['onCancelSubagent']
 }) {
-  const now = linkedSignal(() => {
-    props.chip()
-    return Date.now()
-  })
-  effect(() => {
+  const now = liveSecond(() => {
     const chip = props.chip()
-    if (chip.runningAgents.length + chip.runningTasks.length === 0) return undefined
-    const timer = setInterval(() => now.set(Date.now()), 1000)
-    return () => clearInterval(timer)
+    return chip.runningAgents.length + chip.runningTasks.length > 0
   })
   const view = (): ActivityView => activityViewOf(props.chip())
   return (

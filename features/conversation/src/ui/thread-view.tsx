@@ -140,6 +140,8 @@ const CLOSED_SEAL = false
 
 const EMPTY_REPLY_PLANS: ReadonlyMap<number, ReplyPlan> = new Map()
 
+const EMPTY_TURN_CHANGES: ReadonlyMap<number, TurnChangesView> = new Map()
+
 export interface ToolCardRenderArgs {
   readonly row: () => ToolRow
   readonly open: () => boolean
@@ -300,8 +302,14 @@ export function ThreadView(props: ThreadViewProps) {
   const turnInfos = computed(() => session()?.turnInfos() ?? [])
   const replyPlans = computed((): ReadonlyMap<number, ReplyPlan> => session()?.replyPlans() ?? EMPTY_REPLY_PLANS)
   const latestReply = computed(() => latestReplyTurn(replyPlans(), turnInfos()))
-  const changesFor = (turn: number): TurnChangesView | undefined =>
-    props.turnChanges?.().find((view) => view.turn === turn)
+  const changesByTurn = computed((): ReadonlyMap<number, TurnChangesView> => {
+    const list = props.turnChanges?.()
+    if (list === undefined || list.length === 0) return EMPTY_TURN_CHANGES
+    const map = new Map<number, TurnChangesView>()
+    for (const view of list) map.set(view.turn, view)
+    return map
+  })
+  const changesFor = (turn: number): TurnChangesView | undefined => changesByTurn().get(turn)
   const groupCache = new Map<string, ProcessGroup>()
   const timelineRows = computed(() => groupRows(visibleRows(rows(), sealOpen()), groupCache))
   const replyAnchors = computed(() => lastRowKeysOf(timelineRows()), { equals: sameKeySet })
@@ -588,11 +596,14 @@ export function ThreadView(props: ThreadViewProps) {
               const latest = distance <= LATEST_SLACK
               atLatest.set(latest)
               if (latest && followPaused()) followPaused.set(false)
+            }}
+            onScrollEnd={() => {
+              if (!alive()) return
               const current = session()
               if (current === null) return
               const key = readingKeyOf(current.threadId, current.agentId)
               if (placedKey !== key) return
-              recordScrollReading(key, latest)
+              recordScrollReading(key, atLatest())
             }}
             onViewableItemsChange={trackVisibleRows}
             header={() => <View style={{ height: GUTTER }} />}
@@ -2009,12 +2020,12 @@ function ProcessGroupRow(
   const group = () => props.group
   const state = () => props.toolState()[group().key] ?? CLOSED_TOOL
   const hovering = () => props.hoveredTool() === group().key
-  const summary = () => groupSummary(group())
+  const summary = computed(() => groupSummary(group()))
   const liveThought = () => group().liveThought
   const liveTool = () => group().liveTool
   const thinking = () => liveThought() !== null
   const glyph = () => toolGlyphOfRow(group().tools[0])
-  const stat = () =>
+  const stat = computed(() =>
     group().tools.reduce(
       (total, tool) => {
         const next = toolDiffStatOf(tool)
@@ -2024,7 +2035,8 @@ function ProcessGroupRow(
         return total
       },
       { added: 0, removed: 0 },
-    )
+    ),
+  )
   const additions = () => stat().added
   const deletions = () => stat().removed
   const testKey = () => group().key.split(':').join('-')

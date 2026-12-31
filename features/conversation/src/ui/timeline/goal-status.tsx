@@ -1,6 +1,6 @@
-import { Icon } from '@poietica/design-system'
+import { Icon, liveSecond } from '@poietica/design-system'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui'
-import { effect, linkedSignal, signal, Text, token, View } from 'nsh'
+import { effect, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 
@@ -50,18 +50,9 @@ interface GoalCapsuleProps {
 function GoalCapsule(props: GoalCapsuleProps) {
   const pending = signal(false)
   const error = signal<string | null>(null)
-  const now = linkedSignal(() => {
-    props.goal()
-    return Date.now()
-  })
+  const now = liveSecond(() => props.goal().status === 'active')
   let errorTimer: ReturnType<typeof setTimeout> | undefined
 
-  effect(() => {
-    const goal = props.goal()
-    if (goal.status !== 'active') return undefined
-    const timer = setInterval(() => now.set(Date.now()), 1000)
-    return () => clearInterval(timer)
-  })
   effect(() => () => {
     if (errorTimer !== undefined) clearTimeout(errorTimer)
   })

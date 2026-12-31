@@ -1,5 +1,5 @@
-import { AgentLoader } from '@poietica/design-system'
-import { computed, effect, signal, Text, token, View } from 'nsh'
+import { AgentLoader, liveSecond } from '@poietica/design-system'
+import { computed, Text, token, View } from 'nsh'
 import type { InteractionJSON, Row } from './model'
 import { runningLoaderStatus } from './running-status-model'
 import { ShimmerText } from './shimmer-text'
@@ -14,16 +14,9 @@ export interface RunningStatusProps {
 export function RunningStatus(props: RunningStatusProps) {
   const status = computed(() => runningLoaderStatus(props.rows, props.approval))
   const mountedAt = Date.now()
-  const tick = signal(0)
-  effect(() => {
-    const timer = setInterval(() => tick.update((value) => value + 1), 1000)
-    return () => clearInterval(timer)
-  })
+  const now = liveSecond(() => true)
 
-  const elapsedSeconds = (): number => {
-    void tick()
-    return Math.max(0, Math.floor((Date.now() - (props.startedAt ?? mountedAt)) / 1000))
-  }
+  const elapsedSeconds = (): number => Math.max(0, Math.floor((now() - (props.startedAt ?? mountedAt)) / 1000))
   const label = (): string => `${status().label} · ${formatSeconds(elapsedSeconds())}`
   const shimmering = (): boolean => status().state === 'thinking' || status().state === 'working'
 

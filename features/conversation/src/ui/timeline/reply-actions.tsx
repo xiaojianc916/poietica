@@ -30,14 +30,30 @@ export function ReplyActionHost(props: ReplyActionHostProps) {
       style={{ minWidth: 0 }}
     >
       {props.children()}
-      <ReplyActionsRow plan={props.plan} visible={visible} onFork={props.onFork} onRewrite={props.onRewrite} />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 2,
+          minHeight: 28,
+          marginTop: 4,
+          opacity: visible() ? 1 : 0,
+          pointerEvents: visible() ? 'auto' : 'none',
+          transitionProperty: 'opacity',
+          transitionDuration: reduceMotion() ? 0 : '120ms',
+          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        }}
+      >
+        <If when={visible()}>
+          <ReplyActionsRow plan={props.plan} onFork={props.onFork} onRewrite={props.onRewrite} />
+        </If>
+      </View>
     </View>
   )
 }
 
 function ReplyActionsRow(props: {
   readonly plan: () => ReplyPlan
-  readonly visible: () => boolean
   readonly onFork?: (keepTurns: number) => void
   readonly onRewrite?: (turn: number) => void
 }) {
@@ -49,13 +65,6 @@ function ReplyActionsRow(props: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 2,
-        minHeight: 28,
-        marginTop: 4,
-        opacity: props.visible() ? 1 : 0,
-        pointerEvents: props.visible() ? 'auto' : 'none',
-        transitionProperty: 'opacity',
-        transitionDuration: reduceMotion() ? 0 : '120ms',
-        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
       <CopyReplyButton textOf={plan().textOf} turn={plan().turn} />

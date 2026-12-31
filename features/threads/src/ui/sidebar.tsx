@@ -1,6 +1,7 @@
 import { Icon, type IconName, liveNow, SIDEBAR_ROW, StateDot, TextField } from '@poietica/design-system'
 import { relativeTime } from '@poietica/foundation'
 import {
+  type ContextMenuEvent,
   computed,
   effect,
   type LayoutAnimationAnimation,
@@ -13,9 +14,9 @@ import {
   View,
   type ViewRef,
 } from 'nsh'
+import { Menu, type MenuItem } from 'nsh/desktop'
 import {
   Button,
-  ContextMenu,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -24,7 +25,6 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
 } from 'nsh-ui'
 import { HelpMenu, type UpdatePhase } from './help-menu'
 
@@ -141,6 +141,63 @@ function pendingOf(value: string | null | undefined): PendingKind | null {
   return value === 'approval' || value === 'plan' || value === 'question' ? value : null
 }
 
+function matchesFilter(thread: SidebarThread, filter: ArchivedFilter, needle: string): boolean {
+  if (filter === 'hide' && thread.archived) return false
+  if (filter === 'only' && !thread.archived) return false
+  return needle === '' || thread.title.toLowerCase().includes(needle)
+}
+
+function visibleThreadsOf(
+  threads: readonly SidebarThread[],
+  filter: ArchivedFilter,
+  needle: string,
+): readonly SidebarThread[] {
+  const out: SidebarThread[] = []
+  for (const thread of threads) {
+    if (matchesFilter(thread, filter, needle)) out.push(thread)
+  }
+  return out
+}
+
+function threadStatsOf(threads: readonly SidebarThread[]): {
+  readonly counts: ReadonlyMap<string, number>
+  readonly latest: ReadonlyMap<string, number>
+} {
+  const counts = new Map<string, number>()
+  const latest = new Map<string, number>()
+  for (const thread of threads) {
+    counts.set(thread.workspaceId, (counts.get(thread.workspaceId) ?? 0) + 1)
+    const at = thread.updatedAt ?? 0
+    const held = latest.get(thread.workspaceId)
+    if (held === undefined || at > held) latest.set(thread.workspaceId, at)
+  }
+  return { counts, latest }
+}
+
+function threadsByWorkspace(threads: readonly SidebarThread[]): ReadonlyMap<string, readonly SidebarThread[]> {
+  const grouped = new Map<string, SidebarThread[]>()
+  for (const thread of threads) {
+    const held = grouped.get(thread.workspaceId)
+    if (held === undefined) grouped.set(thread.workspaceId, [thread])
+    else held.push(thread)
+  }
+  return grouped
+}
+
+function orderedWorkspaces(
+  workspaces: readonly SidebarWorkspace[],
+  stats: { readonly counts: ReadonlyMap<string, number>; readonly latest: ReadonlyMap<string, number> },
+): readonly SidebarWorkspace[] {
+  const filled: SidebarWorkspace[] = []
+  const empty: SidebarWorkspace[] = []
+  for (const workspace of workspaces) {
+    if ((stats.counts.get(workspace.id) ?? 0) > 0) filled.push(workspace)
+    else empty.push(workspace)
+  }
+  filled.sort((left, right) => (stats.latest.get(right.id) ?? 0) - (stats.latest.get(left.id) ?? 0))
+  return [...filled, ...empty]
+}
+
 interface RenameTarget {
   readonly threadId: string
   readonly title: string
@@ -156,66 +213,49 @@ export function Sidebar(props: SidebarProps) {
   const archivedFilter = signal<ArchivedFilter>('hide')
   const activeId = () => props.activeThreadId
   const hovered = signal<string | null>(null)
-  const rows = (): readonly SidebarRow[] => {
+  const now = liveNow()
+  const groups = computed((): readonly SidebarThreadGroup[] => {
+    const needle = query().trim().toLowerCase()
+    const visible = visibleThreadsOf(props.threads, archivedFilter(), needle)
+    if (groupBy() === 'flat') {
+      if (visible.length === 0) return []
+      return [
+        {
+          id: FLAT_GROUP_ID,
+          workspace: null,
+          threads: [...visible].sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0)),
+        },
+      ]
+    }
+    const byWorkspace = threadsByWorkspace(visible)
+    return orderedWorkspaces(props.workspaces, threadStatsOf(props.threads))
+      .map((workspace) => ({
+        id: workspace.id,
+        workspace,
+        threads: byWorkspace.get(workspace.id) ?? [],
+      }))
+      .filter((group) => group.threads.length > 0 || needle === '')
+  })
+
+  const rows = computed((): readonly SidebarRow[] => {
     const out: SidebarRow[] = []
+    const collapsedIds = collapsed()
     for (const group of groups()) {
+      const open = !collapsedIds.has(group.id)
       if (group.workspace !== null) {
         out.push({
           kind: 'workspace',
           key: `workspace:${group.id}`,
           workspace: group.workspace,
-          open: !collapsed().has(group.id),
+          open,
         })
       }
-      if (group.workspace === null || !collapsed().has(group.id)) {
+      if (group.workspace === null || open) {
         for (const thread of group.threads) out.push({ kind: 'thread', key: thread.id, thread })
       }
     }
     return out
-  }
-
-  const groups = (): readonly SidebarThreadGroup[] => {
-    const needle = query().trim().toLowerCase()
-    const filter = archivedFilter()
-    const visibleThreads = props.threads.filter(
-      (thread) =>
-        (filter === 'only' ? thread.archived : filter === 'show' ? true : !thread.archived) &&
-        (needle === '' || thread.title.toLowerCase().includes(needle)),
-    )
-
-    if (groupBy() === 'flat') {
-      if (visibleThreads.length === 0) return []
-      return [
-        {
-          id: FLAT_GROUP_ID,
-          workspace: null,
-          threads: [...visibleThreads].sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0)),
-        },
-      ]
-    }
-
-    const allByWorkspace = new Map<string, SidebarThread[]>()
-    for (const thread of props.threads) {
-      const held = allByWorkspace.get(thread.workspaceId)
-      if (held === undefined) allByWorkspace.set(thread.workspaceId, [thread])
-      else held.push(thread)
-    }
-    const latestOf = (workspaceId: string): number =>
-      Math.max(0, ...(allByWorkspace.get(workspaceId) ?? []).map((thread) => thread.updatedAt ?? 0))
-    const ordered = [
-      ...props.workspaces
-        .filter((workspace) => (allByWorkspace.get(workspace.id)?.length ?? 0) > 0)
-        .sort((left, right) => latestOf(right.id) - latestOf(left.id)),
-      ...props.workspaces.filter((workspace) => (allByWorkspace.get(workspace.id)?.length ?? 0) === 0),
-    ]
-    return ordered
-      .map((workspace) => ({
-        id: workspace.id,
-        workspace,
-        threads: visibleThreads.filter((thread) => thread.workspaceId === workspace.id),
-      }))
-      .filter((group) => group.threads.length > 0 || needle === '')
-  }
+  })
 
   const toggleGroup = (workspaceId: string): void => {
     const held = new Set(collapsed())
@@ -224,9 +264,9 @@ export function Sidebar(props: SidebarProps) {
     collapsed.set(held)
   }
 
-  const listBox = signal<{ readonly width: number; readonly height: number }>({ width: 0, height: 0 })
-  const scrollState = signal<{ readonly offset: number; readonly view: number; readonly content: number } | null>(null)
-  const barPointer = signal<{ readonly x: number; readonly y: number; readonly pressed: boolean } | null>(null)
+  let listBox: { readonly width: number; readonly height: number } = { width: 0, height: 0 }
+  let scrollState: { readonly offset: number; readonly view: number; readonly content: number } | null = null
+  let barPointer: { readonly x: number; readonly y: number; readonly pressed: boolean } | null = null
   const bubbleVisible = signal(false)
   const bubbleLabel = signal('')
   const bubbleY = signal(0)
@@ -241,9 +281,9 @@ export function Sidebar(props: SidebarProps) {
     return ''
   }
   const syncBubble = (): void => {
-    const pointer = barPointer()
-    const box = listBox()
-    const metrics = scrollState()
+    const pointer = barPointer
+    const box = listBox
+    const metrics = scrollState
     if (pointer === null || metrics === null || box.height <= 0 || box.width <= 0) {
       bubbleVisible.set(false)
       return
@@ -269,11 +309,11 @@ export function Sidebar(props: SidebarProps) {
     bubbleVisible.set(true)
   }
   const trackScroll = (event: ScrollEvent): void => {
-    scrollState.set({ offset: event.offset.y, view: event.size.height, content: event.contentSize.height })
+    scrollState = { offset: event.offset.y, view: event.size.height, content: event.contentSize.height }
     syncBubble()
   }
   const trackBarPointer = (x: number, y: number, pressed: boolean): void => {
-    barPointer.set({ x, y, pressed })
+    barPointer = { x, y, pressed }
     syncBubble()
   }
 
@@ -316,18 +356,18 @@ export function Sidebar(props: SidebarProps) {
         testID="sidebar-list-area"
         style={{ flex: 1, minHeight: 0, position: 'relative' }}
         onLayout={(event) => {
-          listBox.set({ width: event.bounds.size.width, height: event.bounds.size.height })
+          listBox = { width: event.bounds.size.width, height: event.bounds.size.height }
           syncBubble()
         }}
         onMouseMove={(event) => {
           trackBarPointer(event.position.x, event.position.y, event.pressedButton === 'left')
         }}
         onMouseLeave={() => {
-          barPointer.set(null)
+          barPointer = null
           bubbleVisible.set(false)
         }}
         onMouseUp={() => {
-          barPointer.update((current) => (current === null ? null : { ...current, pressed: false }))
+          if (barPointer !== null) barPointer = { ...barPointer, pressed: false }
           bubbleVisible.set(false)
         }}
       >
@@ -343,6 +383,7 @@ export function Sidebar(props: SidebarProps) {
             <SidebarCell
               row={row}
               activeId={activeId}
+              now={now}
               hovered={() => hovered()}
               onHover={(key) => hovered.set(key)}
               onToggleGroup={toggleGroup}
@@ -494,6 +535,7 @@ function SidebarScrollBubble(props: {
 function SidebarCell(props: {
   readonly row: () => SidebarRow
   readonly activeId: () => string | null
+  readonly now: () => number
   readonly hovered: () => string | null
   readonly onHover: (key: string | null) => void
   readonly onToggleGroup: (workspaceId: string) => void
@@ -525,6 +567,7 @@ function SidebarCell(props: {
         <ThreadRow
           row={props.row}
           activeId={props.activeId}
+          now={props.now}
           hovered={props.hovered}
           onHover={props.onHover}
           onOpenThread={props.onOpenThread}
@@ -556,6 +599,7 @@ function SidebarCell(props: {
 function ThreadRow(props: {
   readonly row: () => SidebarRow
   readonly activeId: () => string | null
+  readonly now: () => number
   readonly hovered: () => string | null
   readonly onHover: (key: string | null) => void
   readonly onOpenThread: (threadId: string) => void
@@ -568,65 +612,35 @@ function ThreadRow(props: {
     const current = props.row()
     return current.kind === 'thread' ? current.thread : null
   })
-  const opened = signal<SidebarThread | null>(null)
-  const current = (fallback: SidebarThread): SidebarThread => opened() ?? fallback
+  const openMenu = (event: ContextMenuEvent): void => {
+    const target = thread()
+    if (target === null) return
+    const items: MenuItem[] = [
+      { label: '重命名', onSelect: () => props.onRenameRequest?.(target.id, target.title) },
+      {
+        label: target.pinned === true ? '取消置顶' : '置顶',
+        onSelect: () => props.onSetPinned?.(target.id, target.pinned !== true),
+      },
+      { label: '归档', onSelect: () => props.onArchive?.(target.id) },
+      { type: 'separator' },
+      { label: '删除', destructive: true, onSelect: () => props.onDelete?.(target.id) },
+    ]
+    void Menu.popup(items, event.pagePosition)
+  }
   return (
     <If when={thread()}>
       {(held) => (
-        <ContextMenu
-          contentStyle={{ width: 184, minWidth: 184 }}
-          onOpenChange={(event) => opened.set(event.open ? held() : null)}
-          trigger={
-            <ThreadItem
-              thread={held}
-              active={() => props.activeId() === held().id}
-              hovering={() => props.hovered() === props.row().key}
-              onHover={(on) => props.onHover(on ? props.row().key : null)}
-              onPress={() => props.onOpenThread(held().id)}
-              onPin={(pinned) => props.onSetPinned?.(held().id, pinned)}
-              onArchive={() => props.onArchive?.(held().id)}
-            />
-          }
-        >
-          <ThreadMenuAction
-            label="重命名"
-            testID="thread-menu-rename"
-            onSelect={() => {
-              const target = current(held())
-              opened.set(null)
-              props.onRenameRequest?.(target.id, target.title)
-            }}
-          />
-          <ThreadMenuAction
-            label={current(held()).pinned === true ? '取消置顶' : '置顶'}
-            testID="thread-menu-pin"
-            onSelect={() => {
-              const target = current(held())
-              opened.set(null)
-              props.onSetPinned?.(target.id, target.pinned !== true)
-            }}
-          />
-          <ThreadMenuAction
-            label="归档"
-            testID="thread-menu-archive"
-            onSelect={() => {
-              const target = current(held())
-              opened.set(null)
-              props.onArchive?.(target.id)
-            }}
-          />
-          <DropdownMenuSeparator />
-          <ThreadMenuAction
-            label="删除"
-            testID="thread-menu-delete"
-            destructive
-            onSelect={() => {
-              const target = current(held())
-              opened.set(null)
-              props.onDelete?.(target.id)
-            }}
-          />
-        </ContextMenu>
+        <ThreadItem
+          thread={held}
+          active={() => props.activeId() === held().id}
+          now={props.now}
+          hovering={() => props.hovered() === props.row().key}
+          onHover={(on) => props.onHover(on ? props.row().key : null)}
+          onPress={() => props.onOpenThread(held().id)}
+          onPin={(pinned) => props.onSetPinned?.(held().id, pinned)}
+          onArchive={() => props.onArchive?.(held().id)}
+          onContextMenu={openMenu}
+        />
       )}
     </If>
   )
@@ -1084,58 +1098,59 @@ function WorkspaceHeader(props: {
         </If>
       </Button>
 
-      <Button
-        variant="ghost"
-        iconOnly
-        testID={`workspace-create-${props.workspace().id}`}
-        accessibilityLabel={`在${label()}中新建对话`}
-        class={`size-5 rounded-md p-0 hover:bg-cp-hover active:bg-cp-hover ${FOCUS_RING}`}
-        onPress={props.onCreate}
-        style={{
-          width: ROW_ACTION,
-          height: ROW_ACTION,
-          opacity: props.hovering() ? 1 : 0,
-          pointerEvents: props.hovering() ? 'auto' : 'none',
-        }}
-      >
-        <Icon name="SquarePen" color={token('muted-foreground')} size={14} />
-      </Button>
-
-      <If when={props.onRemove !== undefined}>
-        <DropdownMenu
-          testID={`workspace-menu-${props.workspace().id}`}
-          placement="bottom"
-          align="end"
-          contentStyle={{ minWidth: 184 }}
-          trigger={
-            <Button
-              variant="ghost"
-              iconOnly
-              class={`size-5 rounded-md p-0 hover:bg-cp-hover active:bg-cp-hover aria-expanded:bg-cp-hover ${FOCUS_RING}`}
-              testID={`workspace-more-${props.workspace().id}`}
-              accessibilityLabel={`工作区操作：${props.workspace().name}`}
-              style={{
-                width: ROW_ACTION,
-                height: ROW_ACTION,
-                borderRadius: token('radius-md'),
-                borderCurve: 'continuous',
-                opacity: props.hovering() ? 1 : 0,
-                pointerEvents: props.hovering() ? 'auto' : 'none',
-              }}
-            >
-              <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
-            </Button>
-          }
+      <If when={props.hovering()}>
+        <Button
+          variant="ghost"
+          iconOnly
+          testID={`workspace-create-${props.workspace().id}`}
+          accessibilityLabel={`在${label()}中新建对话`}
+          class={`size-5 rounded-md p-0 hover:bg-cp-hover active:bg-cp-hover ${FOCUS_RING}`}
+          onPress={props.onCreate}
+          style={{
+            width: ROW_ACTION,
+            height: ROW_ACTION,
+          }}
         >
-          <DropdownMenuItem
-            testID={`workspace-remove-${props.workspace().id}`}
-            variant="destructive"
-            onSelect={() => props.onRemove?.()}
+          <Icon name="SquarePen" color={token('muted-foreground')} size={14} />
+        </Button>
+
+        <If when={props.onRemove !== undefined}>
+          <DropdownMenu
+            testID={`workspace-menu-${props.workspace().id}`}
+            placement="bottom"
+            align="end"
+            contentStyle={{ minWidth: 184 }}
+            trigger={
+              <Button
+                variant="ghost"
+                iconOnly
+                class={`size-5 rounded-md p-0 hover:bg-cp-hover active:bg-cp-hover aria-expanded:bg-cp-hover ${FOCUS_RING}`}
+                testID={`workspace-more-${props.workspace().id}`}
+                accessibilityLabel={`工作区操作：${props.workspace().name}`}
+                style={{
+                  width: ROW_ACTION,
+                  height: ROW_ACTION,
+                  borderRadius: token('radius-md'),
+                  borderCurve: 'continuous',
+                }}
+              >
+                <Icon name="MoreHorizontal" color={token('muted-foreground')} size={14} />
+              </Button>
+            }
           >
-            <Icon name="Trash" color={token('destructive')} size={14} />
-            删除工作区
-          </DropdownMenuItem>
-        </DropdownMenu>
+            <DropdownMenuItem
+              testID={`workspace-remove-${props.workspace().id}`}
+              variant="destructive"
+              onSelect={() => props.onRemove?.()}
+            >
+              <Icon name="Trash" color={token('destructive')} size={14} />
+              删除工作区
+            </DropdownMenuItem>
+          </DropdownMenu>
+        </If>
+      </If>
+      <If when={!props.hovering()}>
+        <View style={{ width: props.onRemove === undefined ? ROW_ACTION : ROW_ACTION * 2, flexShrink: 0 }} />
       </If>
     </View>
   )
@@ -1144,18 +1159,19 @@ function WorkspaceHeader(props: {
 function ThreadItem(props: {
   readonly thread: () => SidebarThread
   readonly active: () => boolean
+  readonly now: () => number
   readonly hovering: () => boolean
   readonly onHover: (hovering: boolean) => void
   readonly onPress: () => void
   readonly onPin: (pinned: boolean) => void
   readonly onArchive: () => void
+  readonly onContextMenu: (event: ContextMenuEvent) => void
 }) {
   const pending = (): PendingKind | null => pendingOf(props.thread().pendingInteraction)
-  const now = liveNow()
-  const elapsed = computed(() => {
+  const elapsed = (): string => {
     const at = props.thread().updatedAt
-    return at === undefined ? '' : relativeTime(at, now())
-  })
+    return at === undefined ? '' : relativeTime(at, props.now())
+  }
   return (
     <Button
       variant="ghost"
@@ -1172,6 +1188,7 @@ function ThreadItem(props: {
       onPress={props.onPress}
       onMouseEnter={() => props.onHover(true)}
       onMouseLeave={() => props.onHover(false)}
+      onContextMenu={props.onContextMenu}
       style={{
         position: 'relative',
         height: ROW_HEIGHT,
@@ -1290,22 +1307,5 @@ function RowAction(props: { readonly icon: IconName; readonly label: string; rea
     >
       <Icon name={props.icon} color={token('muted-foreground')} />
     </Button>
-  )
-}
-
-function ThreadMenuAction(props: {
-  readonly label: string
-  readonly testID: string
-  readonly destructive?: boolean
-  readonly onSelect: () => void
-}) {
-  return (
-    <DropdownMenuItem
-      testID={props.testID}
-      variant={props.destructive === true ? 'destructive' : 'default'}
-      onSelect={props.onSelect}
-    >
-      {props.label}
-    </DropdownMenuItem>
   )
 }

@@ -12,6 +12,7 @@ import {
 } from '@poietica/design-system'
 import {
   Clipboard,
+  computed,
   effect,
   keymap,
   LayoutAnimation,
@@ -110,11 +111,11 @@ export function ReviewDockPanel(props: ReviewDockPanelProps) {
 
   const all = () => session.files()
   const needle = (): string => query().trim().toLowerCase()
-  const shown = (): readonly ReviewFileView[] => {
+  const shown = computed((): readonly ReviewFileView[] => {
     const text = needle()
     const items = all()
     return text === '' ? items : items.filter((file) => file.path.toLowerCase().includes(text))
-  }
+  })
   const adds = (): number => all().reduce((sum, file) => sum + file.additions, 0)
   const removes = (): number => all().reduce((sum, file) => sum + file.deletions, 0)
   const allOpen = (): boolean => all().length > 0 && openFiles().size >= all().length

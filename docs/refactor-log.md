@@ -10,6 +10,32 @@
 
 ## 偏差与裁决
 
+### 界面性能优化（2026-12-31）
+
+按 nsh 性能规则（状态写入、行函数开销、信号读取范围、List 虚拟化、闭包捕获、处理函数与缓存失效、动画有界性）检查无头基准与高频交互路径：
+
+- **侧栏**：`groups` / `rows` 改为 `computed`；工作区分组一次遍历同时统计线程数、最近更新时间与可见线程，取消每个工作区的重复过滤与 `Math.max` 展开；滚动与指针跟踪状态（`listBox` / `scrollState` / `barPointer`）改为普通变量，指针移动与滚动不写信号；`liveNow()` 提到 `Sidebar` 层共享，去掉每个会话行的 effect 与 `elapsed` `computed`；会话行右键菜单由每行常驻的 `nsh-ui` `ContextMenu`（trigger 槽、`CloseFocus` effect、`provide_menu_look` `computed` 与多个信号）改为 `ThreadItem` 的 `onContextMenu` + `Menu.popup`，删除 `ThreadMenuAction`；工作区头部的“新建对话”与“工作区操作”只在悬停时挂载，未悬停时以同宽占位保持布局。
+- **轮次导轨**：刻度改用 `nsh/base` 的 `Button`（保留角色、焦点、键盘与无障碍属性）；`active` 收敛为 `computed`，切换当前轮时只有布尔值变化的刻度更新样式与无障碍属性；脉冲动画拆为仅在忙碌刻度挂载的 `PulsingBar`，静止刻度不再创建 `AnimatedValue`、effect 与 `AnimationBindings`。
+- **对话视图**：`changesFor` 改为按 `turnChanges()` 构建 `computed` 映射；过程组摘要与差异统计改为 `computed`；滚动位置持久化从 `onScroll` 移到 `onScrollEnd`，滚动过程不再逐事件调用 `measureScrollPosition` 与延迟写盘。
+- **回复操作**：`ReplyActionHost` 的复制、分叉、重写按钮仅在可见（最新轮、悬停或聚焦）时挂载，隐藏状态保留同高行容器与透明度过渡。
+- **共享时钟**：新增 `packages/design-system/src/live-second.ts`，按活跃条件引用计数共享一个秒级 `setInterval`；`RunningStatus`、`GoalCapsule`、`ActivityStatusChip` 改用 `liveSecond()`。
+- **审查页**：`review-dock` 的 `shown` 与 `pr-page` 的 `entries` / `visible` 改为 `computed`，列表与树视图共用一次筛选结果。
+- **偏差**：`MinimapTick` 直接使用 `nsh/base` 的 `Button`（与 `Mascot` 同类例外；导轨常驻 30 个刻度，`nsh-ui` `Button` 的悬停信号、主题状态绑定与焦点环开销占比过高）；侧栏会话右键菜单改用系统菜单 `Menu.popup`（与输入框、富文本编辑器右键菜单一致），外观与 `nsh-ui` 下拉菜单不同。
+- **前后对比**（`bun run bench -- --quick --only nsh`，同机连续 A/B 采集，基线 `artifacts/bench/perf-before-nsh.json`，结果 `artifacts/bench/perf-after-nsh.json`）：
+
+  | 场景           | ops                   | mountItems            | layouts               |
+  | -------------- | --------------------- | --------------------- | --------------------- |
+  | 侧栏大列表挂载 | 2606 → 2132（−18.2%） | 3160 → 2182（−30.9%） | 766 → 760             |
+  | 侧栏列表滚动   | 136 → 117（−14.0%）   | 196 → 144（−26.5%）   | 51 → 51               |
+  | 侧栏搜索过滤   | 142 → 97（−31.7%）    | 354 → 283（−20.1%）   | 52 → 46               |
+  | 长对话挂载     | 3270 → 2394（−26.8%） | 2969 → 2255（−24.0%） | 1146 → 1024（−10.6%） |
+  | 长对话回滚     | 1541 → 245（−84.1%）  | 888 → 787（−11.4%）   | 145 → 123（−15.2%）   |
+  | 流式增量       | 21 → 21               | 43 → 43               | 44 → 44               |
+
+  trace 全部提交 232 → 213 次，中位耗时 0.851 → 0.732 ms，p95 7.037 → 4.270 ms；无头首帧总耗时首页 154.8 → 124.8 ms、侧栏 192.3 → 163.3 ms、对话 187.6 → 158.9 ms。`thread.mount` 的提交拆分随异步挂载时序变化，跨运行计数存在波动，上表为同机连续 A/B 采集值。
+
+- **验证**：`bun run nsh check apps/desktop`、`bun run lint`、`bun test features/conversation features/threads features/review`（141 pass）。
+
 ### nsh 0.12 升级（2026-12-30）
 
 - **版本**：本机 nsh CLI 0.11.1 → 0.12.0；`apps/desktop/nsh.json` 的 `"nsh"` 0.11 → 0.12；`apps/desktop/ext/poietica-native` 的 `nsh-core` 0.11.0 → 0.12.0（传递更新 `nsh-macros` 0.12.0、`read-fonts` 0.47.0、`skrifa` 0.50.0、`unicode-segmentation` 1.14.0）；`nsh update` 把 `nsh-ui` 0.2.0 → 0.2.1、`kubai-icons-nsh` 0.36.0 → 0.36.1，`nsh.lock` 同步。
@@ -287,10 +313,10 @@
 
 ### 迁移到 nsh-ui（2026-12-30）
 
-按用户要求将客户端 UI 切换到 nsh 官方 UI 库 `nsh-ui` 0.2.0（`apps/desktop/nsh.json` 声明），并安装对应 skill（全局 `~/.agents/skills/nsh-ui`）与 MCP（Trae 用户配置 `mcp.json` 的 `nsh-ui`）。功能与外壳直接使用 `nsh-ui` 的 `Button`、`Input` / `Textarea`、`Select`、`Dialog` / `AlertDialog`、`DropdownMenu`、`ContextMenu`、`Tabs`、`ToggleGroup`、`Switch`、`Checkbox`、`Slider`、`Toggle`、`Tooltip`、`Spinner`、`Progress`、`ScrollArea`、`Tree` 等；删除 `packages/design-system` 中与之重复的 17 个包装组件（`Button`、`IconButton`、`Pressable`、旧 `TextField` 实现、`Switch`、`Checkbox`、`Slider`、`Segmented`、`Toggle`、`AppMenu`、`AppDialog`、`ConfirmDialog`、`Tooltip`、`ProgressBar`、`Spinner`、`CollapsePanel`、`Page` / `Section`、`ScrollArea`、`cn`）。保留并改造为 `nsh-ui` 组合：`TextField`（`nsh-ui` `Input` / `Textarea` + `leading` + 右键编辑菜单）、`Settings*`（`nsh-ui` `Switch` / `Select`）、`FileTree`（`nsh-ui` `Tree`）、`StateDot`（`nsh-ui` `Spinner`）、`Banner`（`nsh-ui` `Spinner` / `Progress` / `Button`）、`ContextMenuHost`（程序化文本菜单宿主）与 `scrollbarTheme` / `appScrollbarTheme`（供 `List` / `Scroll` 使用）。
+按用户要求将客户端 UI 切换到 nsh 官方 UI 库 `nsh-ui` 0.2.0（`apps/desktop/nsh.json` 声明），并安装对应 skill（全局 `~/.agents/skills/nsh-ui`）与 MCP（Trae 用户配置 `mcp.json` 的 `nsh-ui`）。功能与外壳直接使用 `nsh-ui` 的 `Button`、`Input` / `Textarea`、`Select`、`Dialog` / `AlertDialog`、`DropdownMenu`、`Tabs`、`ToggleGroup`、`Switch`、`Checkbox`、`Slider`、`Toggle`、`Tooltip`、`Spinner`、`Progress`、`ScrollArea`、`Tree` 等（侧栏会话行右键菜单于 2026-12-31 改为系统菜单 `Menu.popup`，见「界面性能优化（2026-12-31）」）；删除 `packages/design-system` 中与之重复的 17 个包装组件（`Button`、`IconButton`、`Pressable`、旧 `TextField` 实现、`Switch`、`Checkbox`、`Slider`、`Segmented`、`Toggle`、`AppMenu`、`AppDialog`、`ConfirmDialog`、`Tooltip`、`ProgressBar`、`Spinner`、`CollapsePanel`、`Page` / `Section`、`ScrollArea`、`cn`）。保留并改造为 `nsh-ui` 组合：`TextField`（`nsh-ui` `Input` / `Textarea` + `leading` + 右键编辑菜单）、`Settings*`（`nsh-ui` `Switch` / `Select`）、`FileTree`（`nsh-ui` `Tree`）、`StateDot`（`nsh-ui` `Spinner`）、`Banner`（`nsh-ui` `Spinner` / `Progress` / `Button`）、`ContextMenuHost`（程序化文本菜单宿主）与 `scrollbarTheme` / `appScrollbarTheme`（供 `List` / `Scroll` 使用）。
 
 - 样式变化已获用户同意：控件尺寸、圆角、焦点环、菜单与弹窗外观改由 `nsh-ui` 令牌与组件决定；`theme.json` 补充 `border`、`card-foreground`、`popover-foreground`、`warning-foreground`、`info-foreground`、`ring-invalid`、`overlay`、`shadow`、`sidebar-*` 等语义令牌，删除只被旧包装使用的 `switch-*`、`segmented-*`、`settings-input-*`、`dock-tab-active`、`code-header-*`、`destructive-soft*`、`overlay-backdrop`、`ui-palette-blue-400`、`control-height-sm`、`cp-timeline-tabs-active` 等令牌。
-- 保留 `nsh/base` 直接导入的范围：`TextView`、`DiffView`、`Terminal`、`Popover`、`TitleBar`、`Toolbar`、`List`、`Scroll`、`Collapsible`、`RichEditor` 系列、`DatePicker`（一次性任务日历使用其专属属性）、`nsh/base/plot`；`Mascot` 因需要 `onPressDown` / `onPressUp` 仍直接使用 `nsh/base` 的 `Button`。
+- 保留 `nsh/base` 直接导入的范围：`TextView`、`DiffView`、`Terminal`、`Popover`、`TitleBar`、`Toolbar`、`List`、`Scroll`、`Collapsible`、`RichEditor` 系列、`DatePicker`（一次性任务日历使用其专属属性）、`nsh/base/plot`；`Mascot` 因需要 `onPressDown` / `onPressUp`、`ConversationMinimap` 的轮次刻度因常驻数量多（见「界面性能优化（2026-12-31）」）直接使用 `nsh/base` 的 `Button`。
 - `AlertDialogAction` 先发 `onOpenChange({ open: false, reason: 'select' })` 再调用 `onPress`，确认弹窗在 `onOpenChange` 中忽略 `select`，由动作回调自行清理状态；`nsh-ui` `Spinner` 无 `color` 属性，颜色改用 `text-*` 类；`DropdownMenu` 没有 `offset`、`spacing`、`closeOnPressOutside` 属性，对应样式交给 `nsh-ui` 令牌。
 - `tooling/depcruise/config.cjs` 的 `not-to-unresolvable` 白名单加入 `nsh-ui`；`features/terminal` 不再使用 `@poietica/design-system`，移除该依赖。
 - 顺带把 `features/conversation/src/ui/timeline/tool-view.ts` 的 `hasPatchHeader` 改为常量数组判断，避免 `english-ui-text` 只减不增闸门计数（行为不变）。

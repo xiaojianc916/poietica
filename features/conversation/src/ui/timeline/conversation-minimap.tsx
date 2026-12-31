@@ -14,7 +14,7 @@ import {
   token,
   View,
 } from 'nsh'
-import { Button } from 'nsh-ui'
+import { Button as BaseButton } from 'nsh/base'
 import {
   RAIL_PITCH_PX,
   type RailPoint,
@@ -212,54 +212,25 @@ function MinimapTick(props: {
   readonly onShow: () => void
   readonly onSelect: () => void
 }) {
+  const active = computed(() => props.active())
   const aimed = computed(() => props.aimed())
   const weight = computed(() => {
     const anchor = props.anchor()
     return anchor === null ? 0 : railWeightOf(props.index(), anchor)
   })
-  const pulse = createAnimatedValue(1)
-  let pulseLoop: ReturnType<typeof Animated.loop> | null = null
-  const stopPulse = (): void => {
-    if (pulseLoop !== null) {
-      pulseLoop.stop()
-      pulseLoop = null
-    }
-  }
-  const syncPulse = (): void => {
-    if (!props.busy() || reduceMotion()) {
-      stopPulse()
-      pulse.set(1)
-      return
-    }
-    if (pulseLoop !== null) return
-    pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.35, duration: 900, easing: Easing.inOut(Easing.ease) }),
-        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease) }),
-      ]),
-    )
-    void pulseLoop.start()
-  }
-  effect(() => {
-    props.busy()
-    reduceMotion()
-    syncPulse()
-    return stopPulse
-  })
   const barColor = (): string => {
     const palette = props.colors()
     if (props.busy()) return palette.active
     if (aimed()) return palette.aimed
-    if (props.active()) return palette.active
+    if (active()) return palette.active
     return palette.rest
   }
+  const barWeight = (): number => railBarScale(weight(), pixelRatio())
   return (
-    <Button
-      variant="ghost"
-      class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent"
+    <BaseButton
       testID={`minimap-tick-${props.mark().turnId}`}
       accessibilityLabel={labelOf(props.mark(), props.index(), props.count())}
-      accessibilityState={{ current: props.active() ? 'location' : undefined, busy: props.busy() }}
+      accessibilityState={{ current: active() ? 'location' : undefined, busy: props.busy() }}
       onPress={props.onSelect}
       onMouseEnter={(event) => {
         props.onAim(props.index() * RAIL_PITCH_PX + event.position.y)
@@ -285,23 +256,70 @@ function MinimapTick(props: {
         flexDirection: 'row',
         alignItems: 'flex-start',
         padding: 0,
+        cursor: 'pointer',
       }}
     >
-      <View
-        style={{
-          marginTop: (RAIL_PITCH_PX - railRunIn(pixelRatio())) / 2,
-          height: railRunIn(pixelRatio()),
-          width: railWidth(pixelRatio()),
-          backgroundColor: barColor(),
-          opacity: pulse,
-          transformOrigin: 'left center',
-          scale: [railBarScale(weight(), pixelRatio()), 1],
-          transitionProperty: 'transform, background-color, opacity',
-          transitionDuration: reduceMotion() ? 0 : 140,
-          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-        }}
-      />
-    </Button>
+      <If when={props.busy()} else={<MinimapBar color={barColor} weight={barWeight} pulse={null} />}>
+        <PulsingBar color={barColor} weight={barWeight} />
+      </If>
+    </BaseButton>
+  )
+}
+
+function PulsingBar(props: { readonly color: () => string; readonly weight: () => number }) {
+  const pulse = createAnimatedValue(1)
+  let loop: ReturnType<typeof Animated.loop> | null = null
+  let disposed = false
+  const stop = (): void => {
+    if (loop === null) return
+    loop.stop()
+    loop = null
+  }
+  const start = (): void => {
+    if (disposed || loop !== null || reduceMotion()) return
+    loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.35, duration: 900, easing: Easing.inOut(Easing.ease) }),
+        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.ease) }),
+      ]),
+    )
+    void loop.start()
+  }
+  effect(() => {
+    if (reduceMotion()) {
+      stop()
+      pulse.set(1)
+      return
+    }
+    start()
+  })
+  effect(() => () => {
+    disposed = true
+    stop()
+  })
+  return <MinimapBar color={props.color} weight={props.weight} pulse={pulse} />
+}
+
+function MinimapBar(props: {
+  readonly color: () => string
+  readonly weight: () => number
+  readonly pulse: AnimatedValue | null
+}) {
+  return (
+    <View
+      style={{
+        marginTop: (RAIL_PITCH_PX - railRunIn(pixelRatio())) / 2,
+        height: railRunIn(pixelRatio()),
+        width: railWidth(pixelRatio()),
+        backgroundColor: props.color(),
+        opacity: props.pulse ?? 1,
+        transformOrigin: 'left center',
+        scale: [props.weight(), 1],
+        transitionProperty: 'transform, background-color, opacity',
+        transitionDuration: reduceMotion() ? 0 : 140,
+        transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      }}
+    />
   )
 }
 

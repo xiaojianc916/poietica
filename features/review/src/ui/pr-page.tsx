@@ -1,6 +1,6 @@
 import { Icon, liveNow, TextField, textSelectionMenu } from '@poietica/design-system'
 import { errorMessageOf, relativeTime } from '@poietica/foundation'
-import { Clipboard, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
+import { Clipboard, computed, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import {
   Button,
@@ -266,8 +266,8 @@ function ReviewBody(props: CodeReviewPageProps) {
   }
   const failureText = () => failure() ?? messageOfNullable(listQuery.error()) ?? messageOfNullable(detailQuery.error())
 
-  const entries = () => mergeReviewEntries(pulls() ?? [], issues() ?? [])
-  const visible = () => visibleReviewEntries(entries(), filter(), query(), repository())
+  const entries = computed(() => mergeReviewEntries(pulls() ?? [], issues() ?? []))
+  const visible = computed(() => visibleReviewEntries(entries(), filter(), query(), repository()))
   const counts = () => reviewCounts(pulls(), issues())
   const narrow = () => isNarrowReview(width())
 
