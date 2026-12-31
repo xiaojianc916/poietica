@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### G：Host 插件 V1 清单与安装（2026-12-31）
+
+- **契约**：Extensions 增加 `hostPlugins.list` / `install` / `uninstall` / `setEnabled`、`hostPlugins.changed` 与 `HostPluginInfo`，新增 6 个稳定的 `extensions.host_plugin_*` 错误码；`PROTOCOL_VERSION` 109 → 110。
+- **清单**：`poietica.plugin.json` 包含 id、name、version、apiVersion（V1 只接受 1）、entry、description、publisher 与 contributes（tools/commands/events/settingsSchema）；entry 必须是目录内的 `.js`/`.mjs` 相对路径；工具分类缺省 `ask`、超时缺省 30 秒且上限 300 秒；命令必须指向已声明工具；事件禁止通配符；API 版本不匹配直接拒绝，不安装也不执行。
+- **安装事务**：realpath 校验源目录、拒绝越界符号链接与 entry、复制到 staging、按文件树计算 sha256、原子移动到 `plugins/installed/<id>/<version>` 后写注册表；安装后状态为 installed/disabled，不执行任何插件代码；同 id 同版本重复安装报 `extensions.host_plugin_already_installed`。
+- **注册表**：`plugins/registry.json` 原子写入；损坏时报 `extensions.host_plugin_registry_corrupt` 且不改写原文件；数据目录新增 `hostPluginsDir` 与 `hostPluginsRegistryFile`。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（944 pass / 1 skip）。
+
 ### E：页面状态归位 Domain UI（2026-12-31）
 
 - 模型、用量、存储、Python、模型角色、MCP、插件、agent 设置与已归档页面的会话改由页面组件在挂载时创建、卸载时 dispose；AppData 不再持有这些会话与 `ensure*` 方法，设置导航也不再预建页面会话。

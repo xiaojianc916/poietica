@@ -1,5 +1,5 @@
 {
-  "version": 109,
+  "version": 110,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -9947,6 +9947,262 @@
           "token",
           "repository"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.install",
+      "owner": "core",
+      "timeoutMs": 120000,
+      "description": "从本地目录安装 Host 插件，只复制文件，不执行插件代码",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "description": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "installed",
+              "disabled",
+              "failed"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "apiVersion",
+          "description",
+          "publisher",
+          "enabled",
+          "status",
+          "tools",
+          "commands",
+          "events",
+          "source",
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.list",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "列出已安装的 Host 插件",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "apiVersion": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "description": {
+                  "type": "string"
+                },
+                "publisher": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "installed",
+                    "disabled",
+                    "failed"
+                  ]
+                },
+                "tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "commands": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "version",
+                "apiVersion",
+                "description",
+                "publisher",
+                "enabled",
+                "status",
+                "tools",
+                "commands",
+                "events",
+                "source",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "plugins"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.setEnabled",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "启用/停用 Host 插件",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pluginId",
+          "enabled"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.uninstall",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "卸载 Host 插件，删除程序文件并保留插件数据",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "pluginId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
@@ -28972,6 +29228,17 @@
       }
     },
     {
+      "name": "hostPlugins.changed",
+      "owner": "core",
+      "description": "Host 插件列表或启停状态变化",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "interactions.requested",
       "owner": "core",
       "description": "引擎发起一个交互",
@@ -37111,6 +37378,30 @@
     {
       "code": "conversation.thread_start_failed",
       "message": "无法开始新的对话"
+    },
+    {
+      "code": "extensions.host_plugin_already_installed",
+      "message": "该版本插件已安装"
+    },
+    {
+      "code": "extensions.host_plugin_incompatible_api",
+      "message": "插件 API 版本不兼容"
+    },
+    {
+      "code": "extensions.host_plugin_install_failed",
+      "message": "插件安装失败"
+    },
+    {
+      "code": "extensions.host_plugin_invalid_manifest",
+      "message": "插件清单无效"
+    },
+    {
+      "code": "extensions.host_plugin_not_found",
+      "message": "Host 插件不存在"
+    },
+    {
+      "code": "extensions.host_plugin_registry_corrupt",
+      "message": "Host 插件注册表损坏"
     },
     {
       "code": "extensions.invalid_skill_package",

@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
 import { workspacesModule } from '@poietica/domain-workspace/core'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
@@ -268,6 +270,37 @@ describe('extensions core', () => {
     const err = await api.call('plugins.refreshMarketplace', { name: 'missing' }).catch((e: unknown) => e)
 
     expect((err as AppError).code).toBe('extensions.marketplace_not_found')
+    await h.dispose()
+  })
+
+  test('hostPlugins：安装本地目录后进清单并广播变化，启停写回状态', async () => {
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: createFakeEngine() })
+    const api = h.client(extensionsContract)
+    const source = path.join(h.dataRoot, 'host-plugin-src')
+    await mkdir(path.join(source, 'dist'), { recursive: true })
+    await writeFile(
+      path.join(source, 'poietica.plugin.json'),
+      JSON.stringify({
+        id: 'com.acme.sync',
+        name: 'Acme Sync',
+        version: '1.0.0',
+        apiVersion: 1,
+        entry: 'dist/index.js',
+        contributes: { tools: [{ name: 'sync_project', description: '同步', inputSchema: { type: 'object' } }] },
+      }),
+    )
+    await writeFile(path.join(source, 'dist', 'index.js'), 'export default {}\n')
+
+    const installed = await api.call('hostPlugins.install', { source })
+
+    expect(installed).toMatchObject({ id: 'com.acme.sync', status: 'disabled', enabled: false })
+    expect(h.notifications(extensionsContract, 'hostPlugins.changed')).toHaveLength(1)
+
+    await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.sync', enabled: true })
+    const plugins = (await api.call('hostPlugins.list', {})).plugins
+    expect(plugins).toHaveLength(1)
+    expect(plugins[0]).toMatchObject({ id: 'com.acme.sync', enabled: true, status: 'installed' })
+
     await h.dispose()
   })
 

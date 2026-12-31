@@ -3,6 +3,7 @@ import { platformContract } from '@poietica/domain-system/contract'
 import { WorkspacesServiceToken } from '@poietica/domain-workspace/services'
 import { AppError, isAppError, SystemErrorCode } from '@poietica/foundation'
 import { extensionsContract, extensionsErrors } from '../contract'
+import { HostPluginService } from './host/service'
 
 function translateInstallError(e: unknown): never {
   if (isAppError(e) && e.code === SystemErrorCode.invalidParams) {
@@ -32,6 +33,11 @@ export default defineCoreModule({
   setup(ctx) {
     const { mcp: mcpPort, skills: skillsPort, plugins: pluginsPort } = ctx.agentRuntime
     const workspaces = ctx.services.get(WorkspacesServiceToken)
+    const hostPlugins = new HostPluginService({
+      pluginsDir: ctx.layout.hostPluginsDir,
+      registryFile: ctx.layout.hostPluginsRegistryFile,
+      now: () => new Date(ctx.clock.now()).toISOString(),
+    })
 
     const emitSkillsChanged = (): void => {
       ctx.rpc.emit('skills.changed', {})
@@ -150,6 +156,29 @@ export default defineCoreModule({
     ctx.rpc.handle('plugins.setEnabled', async (p) => {
       await pluginsPort.setEnabled(p.pluginId, p.enabled).catch(translatePluginError)
       emitPluginsChanged()
+      return {}
+    })
+
+    ctx.rpc.handle('hostPlugins.list', async () => {
+      const plugins = await hostPlugins.list()
+      return { plugins }
+    })
+
+    ctx.rpc.handle('hostPlugins.install', async (p) => {
+      const plugin = await hostPlugins.install(p.source)
+      ctx.rpc.emit('hostPlugins.changed', {})
+      return plugin
+    })
+
+    ctx.rpc.handle('hostPlugins.uninstall', async (p) => {
+      await hostPlugins.uninstall(p.pluginId)
+      ctx.rpc.emit('hostPlugins.changed', {})
+      return {}
+    })
+
+    ctx.rpc.handle('hostPlugins.setEnabled', async (p) => {
+      await hostPlugins.setEnabled(p.pluginId, p.enabled)
+      ctx.rpc.emit('hostPlugins.changed', {})
       return {}
     })
   },

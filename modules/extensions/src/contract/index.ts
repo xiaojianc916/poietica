@@ -9,7 +9,7 @@ import {
   SkillInfo,
 } from '@poietica/runtime/contract'
 import { z } from 'zod'
-import { SkillInstallSource } from './entities'
+import { HostPluginInfo, SkillInstallSource } from './entities'
 import { extensionsErrors } from './errors'
 
 export * from './entities'
@@ -19,7 +19,7 @@ const empty = z.object({})
 
 export const extensionsContract = defineContract({
   id: 'extensions',
-  namespaces: ['skills', 'mcp', 'plugins'],
+  namespaces: ['skills', 'mcp', 'plugins', 'hostPlugins'],
   methods: [
     defineMethod({
       name: 'skills.list',
@@ -151,6 +151,35 @@ export const extensionsContract = defineContract({
       result: empty,
       description: '启用/停用插件',
     }),
+    defineMethod({
+      name: 'hostPlugins.list',
+      owner: 'core',
+      params: empty,
+      result: z.object({ plugins: z.array(HostPluginInfo) }),
+      description: '列出已安装的 Host 插件',
+    }),
+    defineMethod({
+      name: 'hostPlugins.install',
+      owner: 'core',
+      params: z.object({ source: z.string().min(1) }),
+      result: HostPluginInfo,
+      timeoutMs: 120_000,
+      description: '从本地目录安装 Host 插件，只复制文件，不执行插件代码',
+    }),
+    defineMethod({
+      name: 'hostPlugins.uninstall',
+      owner: 'core',
+      params: z.object({ pluginId: z.string().min(1) }),
+      result: empty,
+      description: '卸载 Host 插件，删除程序文件并保留插件数据',
+    }),
+    defineMethod({
+      name: 'hostPlugins.setEnabled',
+      owner: 'core',
+      params: z.object({ pluginId: z.string().min(1), enabled: z.boolean() }),
+      result: empty,
+      description: '启用/停用 Host 插件',
+    }),
   ],
   notifications: [
     defineNotification({
@@ -170,6 +199,12 @@ export const extensionsContract = defineContract({
       owner: 'core',
       params: empty,
       description: '插件列表变化',
+    }),
+    defineNotification({
+      name: 'hostPlugins.changed',
+      owner: 'core',
+      params: empty,
+      description: 'Host 插件列表或启停状态变化',
     }),
   ],
   errors: extensionsErrors,

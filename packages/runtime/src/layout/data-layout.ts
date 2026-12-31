@@ -23,6 +23,8 @@ export interface DataLayout {
   readonly ompBlobsDir: string
   readonly nativeHomeDir: string
   readonly toolsDir: string
+  readonly hostPluginsDir: string
+  readonly hostPluginsRegistryFile: string
   readonly logsDir: string
   readonly mainLogPrefix: string
   readonly coreLogPrefix: string
@@ -35,6 +37,7 @@ export function dataLayout(root: string): DataLayout {
   const coreDir = path.join(r, 'core')
   const ompRoot = path.join(r, 'omp')
   const toolsDir = path.join(r, 'tools')
+  const hostPluginsDir = path.join(r, 'plugins')
   const logsDir = path.join(r, 'logs')
   return Object.freeze({
     root: r,
@@ -59,6 +62,8 @@ export function dataLayout(root: string): DataLayout {
     ompBlobsDir: path.join(ompRoot, 'agent', 'blobs'),
     nativeHomeDir: path.join(r, 'native-home'),
     toolsDir,
+    hostPluginsDir,
+    hostPluginsRegistryFile: path.join(hostPluginsDir, 'registry.json'),
     logsDir,
     mainLogPrefix: path.join(logsDir, 'main'),
     coreLogPrefix: path.join(logsDir, 'core'),

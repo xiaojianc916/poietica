@@ -6,5 +6,11 @@ export const extensionsErrors = defineErrors('extensions', {
   invalid_skill_package: '目录或 zip 中没有 SKILL.md',
   plugin_not_found: '插件不存在',
   marketplace_not_found: '插件市场不存在',
+  host_plugin_invalid_manifest: '插件清单无效',
+  host_plugin_incompatible_api: '插件 API 版本不兼容',
+  host_plugin_already_installed: '该版本插件已安装',
+  host_plugin_not_found: 'Host 插件不存在',
+  host_plugin_install_failed: '插件安装失败',
+  host_plugin_registry_corrupt: 'Host 插件注册表损坏',
   mcp_name_conflict: 'MCP 服务器名称已存在',
 })

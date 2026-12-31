@@ -20,3 +20,23 @@ export const SkillInstallSource = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('zip'), path: z.string().min(1) }),
 ])
 export type SkillInstallSource = z.infer<typeof SkillInstallSource>
+
+export const HostPluginStatus = z.enum(['installed', 'disabled', 'failed'])
+export type HostPluginStatus = z.infer<typeof HostPluginStatus>
+
+export const HostPluginInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.string(),
+  apiVersion: z.number().int(),
+  description: z.string(),
+  publisher: z.string(),
+  enabled: z.boolean(),
+  status: HostPluginStatus,
+  tools: z.array(z.string()),
+  commands: z.array(z.string()),
+  events: z.array(z.string()),
+  source: z.string(),
+  error: z.string().nullable(),
+})
+export type HostPluginInfo = z.infer<typeof HostPluginInfo>
