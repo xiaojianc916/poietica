@@ -136,12 +136,13 @@ export function ensurePolicyExtensionFile(dir: string): string {
 
 export function createPolicyGate(o: CreatePolicyGateOptions): PolicyGate {
   let preset = o.preset
+  let policyEpoch = 0
   let approval: ((request: PolicyApprovalRequest) => Promise<PolicyApprovalResult>) | undefined
-  const granted = new Set<string>()
+  const granted = new Map<string, number>()
   const bound = new Set<string>()
 
   const decide = async (event: ToolCallEvent, cwd: string): Promise<ArpPolicyDecision> => {
-    if (granted.has(event.toolName)) {
+    if (granted.get(event.toolName) === policyEpoch) {
       return {
         action: 'allow',
         rule: 'runtime.session_grant',
@@ -185,7 +186,7 @@ export function createPolicyGate(o: CreatePolicyGateOptions): PolicyGate {
       category: decision.category,
     })
     if (!answer.approved) return { block: true, reason: `用户拒绝：${decision.reason}（${decision.rule}）` }
-    if (answer.session) granted.add(event.toolName)
+    if (answer.session) granted.set(event.toolName, policyEpoch)
     return
   }
 
@@ -205,7 +206,12 @@ export function createPolicyGate(o: CreatePolicyGateOptions): PolicyGate {
     handle,
     preset: () => preset,
     setPreset(next) {
+      if (next === preset) return
       preset = next
+      // 任何姿态变化都作废本会话已发放的授权：收紧时旧授权不得短路新策略，
+      // 放宽后重新询问一次的成本远低于误放行。
+      policyEpoch += 1
+      granted.clear()
     },
     bindApproval(fn) {
       approval = fn

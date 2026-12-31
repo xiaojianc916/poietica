@@ -129,6 +129,22 @@ describe('policy gate', () => {
     expect(h.approvals).toHaveLength(1)
   })
 
+  test('姿态变化后旧的本会话授权失效，重新询问 Core 与用户', async () => {
+    const h = harness({ decision: ASK_DECISION, session: true })
+    expect(await h.run()).toBeUndefined()
+    expect(h.requests).toHaveLength(1)
+
+    h.gate.setPreset('full-access')
+    expect(await h.run()).toBeUndefined()
+    expect(h.requests).toHaveLength(2)
+    expect(h.requests[1]?.preset).toBe('full-access')
+
+    h.gate.setPreset('ask')
+    expect(await h.run()).toBeUndefined()
+    expect(h.requests).toHaveLength(3)
+    expect(h.approvals).toHaveLength(3)
+  })
+
   test('产品工具把自报的能力等级一起交给 Core', async () => {
     const h = harness({ approval: 'write' })
     expect(await h.run()).toBeUndefined()
