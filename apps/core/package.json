@@ -6,20 +6,14 @@
   "dependencies": {
     "@oh-my-pi/pi-coding-agent": "catalog:",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/feature-attachments": "workspace:*",
     "@poietica/feature-audit": "workspace:*",
     "@poietica/feature-automations": "workspace:*",
     "@poietica/feature-browser": "workspace:*",
     "@poietica/feature-checkpoints": "workspace:*",
-    "@poietica/feature-conversation": "workspace:*",
     "@poietica/feature-extensions": "workspace:*",
     "@poietica/feature-files": "workspace:*",
     "@poietica/feature-intelligent-ui": "workspace:*",
-    "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-review": "workspace:*",
-    "@poietica/feature-runs": "workspace:*",
-    "@poietica/feature-threads": "workspace:*",
-    "@poietica/feature-timeline": "workspace:*",
     "@poietica/feature-usage": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
@@ -30,7 +24,8 @@
     "@poietica/runtime": "workspace:*",
     "@poietica/runtime-protocol-omp": "workspace:*",
     "@poietica/feature-system": "workspace:*",
-    "@poietica/feature-agent": "workspace:*"
+    "@poietica/feature-agent": "workspace:*",
+    "@poietica/feature-conversation": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",

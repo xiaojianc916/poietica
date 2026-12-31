@@ -1,7 +1,7 @@
-import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui'
 import { Icon, liveSecond } from '@poietica/ui/controls'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
+import type { SessionGoalStatus, SessionGoalView } from '../composer'
 import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {

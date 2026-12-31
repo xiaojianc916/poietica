@@ -1,4 +1,4 @@
-import { Sidebar, type SidebarThread, type SidebarWorkspace } from '@poietica/feature-threads/ui'
+import { Sidebar, type SidebarThread, type SidebarWorkspace } from '@poietica/feature-conversation/ui/sidebar'
 import { mount } from 'nsh'
 
 function noop(): void {}

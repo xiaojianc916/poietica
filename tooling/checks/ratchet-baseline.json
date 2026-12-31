@@ -35,7 +35,7 @@
   },
   "tool-payload-parsing": {
     "features/browser/src/ui/picker-message.ts": 1,
-    "features/composer/src/ui/prompt-chip-model.ts": 2,
+    "features/conversation/src/ui/composer/prompt-chip-model.ts": 2,
     "features/conversation/src/ui/lightbox-model.ts": 4,
     "features/conversation/src/ui/timeline/model.ts": 3,
     "features/conversation/src/ui/timeline/shimmer-text.tsx": 1,

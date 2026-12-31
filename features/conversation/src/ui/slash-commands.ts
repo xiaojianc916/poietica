@@ -1,4 +1,4 @@
-import { PLAN_CONTROL_ID, PLAN_ENABLED, type SessionConfigControl } from '@poietica/feature-composer/ui/controls'
+import { PLAN_CONTROL_ID, PLAN_ENABLED, type SessionConfigControl } from './composer/controls'
 import {
   COMMAND_GROUPS,
   type CommandChoice,
@@ -8,7 +8,7 @@ import {
   commandArgsOf,
   commandNameOf,
   findCommand,
-} from '@poietica/feature-composer/ui/slash'
+} from './composer/slash-model'
 
 export type CommandControl = SessionConfigControl
 

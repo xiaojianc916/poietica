@@ -17,15 +17,6 @@
       "path": "features/agent/src/services"
     },
     {
-      "path": "features/attachments/src/contract"
-    },
-    {
-      "path": "features/attachments/src/core"
-    },
-    {
-      "path": "features/attachments/src/core-api"
-    },
-    {
       "path": "features/audit/src/contract"
     },
     {
@@ -62,7 +53,10 @@
       "path": "features/conversation/src/core"
     },
     {
-      "path": "features/conversation/src/core-api"
+      "path": "features/conversation/src/services"
+    },
+    {
+      "path": "features/conversation/src/testing"
     },
     {
       "path": "features/extensions/src/contract"
@@ -86,22 +80,10 @@
       "path": "features/intelligent-ui/src/core"
     },
     {
-      "path": "features/journal/src/core"
-    },
-    {
-      "path": "features/journal/src/core-api"
-    },
-    {
       "path": "features/review/src/contract"
     },
     {
       "path": "features/review/src/core"
-    },
-    {
-      "path": "features/runs/src/core"
-    },
-    {
-      "path": "features/runs/src/core-api"
     },
     {
       "path": "features/system/scripts"
@@ -117,18 +99,6 @@
     },
     {
       "path": "features/terminal/src/contract"
-    },
-    {
-      "path": "features/threads/src/core"
-    },
-    {
-      "path": "features/threads/src/core-api"
-    },
-    {
-      "path": "features/timeline/src/core"
-    },
-    {
-      "path": "features/timeline/src/core-api"
     },
     {
       "path": "features/usage/src/contract"

@@ -1,5 +1,5 @@
 import type { Thread } from '@poietica/feature-conversation/contract'
-import type { ConversationService } from '@poietica/feature-conversation/core-api'
+import type { ConversationService } from '@poietica/feature-conversation/services'
 import type { Workspace } from '@poietica/feature-workspaces/contract'
 import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { createId } from '@poietica/foundation'

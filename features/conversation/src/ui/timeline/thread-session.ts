@@ -1,3 +1,5 @@
+import { errorMessageOf } from '@poietica/foundation'
+import { signal, untracked } from 'nsh'
 import {
   type ControlsPayload,
   GOAL_CONTROL_ID,
@@ -12,9 +14,7 @@ import {
   sessionConfigControlsOf,
   sessionGoalOf,
   sessionUsageOf,
-} from '@poietica/feature-composer/ui'
-import { errorMessageOf } from '@poietica/foundation'
-import { signal, untracked } from 'nsh'
+} from '../composer'
 import type { CommandOutputTone, CommandOutputView, CommandStatus, SlashCommandWire } from '../slash-commands'
 import { attachmentViewsOf, withAttachmentViews } from './attachments'
 import {

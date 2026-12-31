@@ -15,9 +15,9 @@
     "@poietica/ui": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "@poietica/feature-conversation": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@poietica/feature-conversation": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "catalog:"

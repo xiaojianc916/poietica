@@ -1,27 +1,10 @@
 import { ModelRolesSession } from '@poietica/feature-agent/ui/roles'
 import { ModelsSession } from '@poietica/feature-agent/ui/session'
 import { AgentSettingsSession } from '@poietica/feature-agent/ui/settings-session'
-import type { DraftAttachmentView } from '@poietica/feature-attachments/ui'
 import type { AutomationOpenRequest } from '@poietica/feature-automations/ui'
 import { AutomationsSession } from '@poietica/feature-automations/ui/session'
 import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui/view'
 import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui/pick'
-import {
-  type ComposerCommand,
-  type ComposerDelivery,
-  type ComposerPastedFile,
-  type ControlsPayload,
-  findCommand,
-  GOAL_CONTROL_ID,
-  GOAL_ENABLED,
-  type PaletteMcpServer,
-  type PaletteSkill,
-  PLAN_CONTROL_ID,
-  PLAN_ENABLED,
-  postureOfControl,
-  type SessionConfigControl,
-  sessionConfigControlsOf,
-} from '@poietica/feature-composer/ui'
 import {
   availableCommands,
   type CommandContext,
@@ -41,6 +24,23 @@ import {
   type WithdrawnMessage,
 } from '@poietica/feature-conversation/ui'
 import { ArchivedSession } from '@poietica/feature-conversation/ui/archived'
+import type { DraftAttachmentView } from '@poietica/feature-conversation/ui/attachment-draft'
+import {
+  type ComposerCommand,
+  type ComposerDelivery,
+  type ComposerPastedFile,
+  type ControlsPayload,
+  findCommand,
+  GOAL_CONTROL_ID,
+  GOAL_ENABLED,
+  type PaletteMcpServer,
+  type PaletteSkill,
+  PLAN_CONTROL_ID,
+  PLAN_ENABLED,
+  postureOfControl,
+  type SessionConfigControl,
+  sessionConfigControlsOf,
+} from '@poietica/feature-conversation/ui/composer'
 import { SkillsSession } from '@poietica/feature-extensions/ui'
 import { McpSession } from '@poietica/feature-extensions/ui/mcp'
 import { FilesSession } from '@poietica/feature-files/ui/session'

@@ -1,3 +1,5 @@
+import { signal, Text, token, View } from 'nsh'
+import { Button } from 'nsh-ui'
 import {
   Composer,
   type ComposerAttachment,
@@ -6,9 +8,7 @@ import {
   type PaletteMcpServer,
   type PaletteSkill,
   type SessionConfigControl,
-} from '@poietica/feature-composer/ui'
-import { signal, Text, token, View } from 'nsh'
-import { Button } from 'nsh-ui'
+} from './composer'
 import { ImageLightbox } from './image-lightbox'
 import type { LightboxRequest, OpenLightbox } from './lightbox-model'
 import { Mascot, type MascotPointer } from './mascot/mascot'

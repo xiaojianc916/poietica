@@ -15,9 +15,6 @@
       "path": "../../features/agent/src/services"
     },
     {
-      "path": "../../features/attachments/src/core"
-    },
-    {
       "path": "../../features/audit/src/core"
     },
     {
@@ -42,25 +39,13 @@
       "path": "../../features/intelligent-ui/src/core"
     },
     {
-      "path": "../../features/journal/src/core"
-    },
-    {
       "path": "../../features/review/src/core"
-    },
-    {
-      "path": "../../features/runs/src/core"
     },
     {
       "path": "../../features/system/src/core"
     },
     {
       "path": "../../features/system/src/services"
-    },
-    {
-      "path": "../../features/threads/src/core"
-    },
-    {
-      "path": "../../features/timeline/src/core"
     },
     {
       "path": "../../features/usage/src/core"

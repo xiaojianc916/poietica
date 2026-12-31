@@ -1,13 +1,3 @@
-import {
-  Composer,
-  type ComposerAttachment,
-  type ComposerCommand,
-  type ComposerDelivery,
-  type ComposerPastedFile,
-  ImageTile,
-  type PaletteMcpServer,
-  type PaletteSkill,
-} from '@poietica/feature-composer/ui'
 import { basename } from '@poietica/git/diff'
 import {
   BrandMark,
@@ -42,6 +32,16 @@ import {
   TabsList,
   TabsTrigger,
 } from 'nsh-ui'
+import {
+  Composer,
+  type ComposerAttachment,
+  type ComposerCommand,
+  type ComposerDelivery,
+  type ComposerPastedFile,
+  ImageTile,
+  type PaletteMcpServer,
+  type PaletteSkill,
+} from './composer'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QuestionDialog } from './question-dialog'

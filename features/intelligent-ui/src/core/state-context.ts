@@ -1,4 +1,4 @@
-import type { TurnContextPart, TurnContextProvider } from '@poietica/feature-runs/core-api'
+import type { TurnContextPart, TurnContextProvider } from '@poietica/feature-conversation/services'
 import type { StateRow, StatesRepo } from './repo'
 
 const STATES_PER_TURN = 8

@@ -12,7 +12,7 @@
       "path": "../../../../packages/runtime"
     },
     {
-      "path": "../../../journal/src/core-api"
+      "path": "../../../conversation/src/services"
     },
     {
       "path": "../../../system/src/contract"

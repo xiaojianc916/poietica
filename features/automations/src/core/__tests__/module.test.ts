@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
-import attachments from '@poietica/feature-attachments/core'
 import { checkpointsTestModule } from '@poietica/feature-checkpoints/testing'
 import { conversationContract } from '@poietica/feature-conversation/contract'
-import conversation from '@poietica/feature-conversation/core'
-import journal from '@poietica/feature-journal/core'
-import runs from '@poietica/feature-runs/core'
-import threads from '@poietica/feature-threads/core'
-import timeline from '@poietica/feature-timeline/core'
+import {
+  attachmentsModule,
+  conversationModule,
+  journalModule,
+  runsModule,
+  threadsModule,
+  timelineModule,
+} from '@poietica/feature-conversation/core'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
 import workspaces from '@poietica/feature-workspaces/core'
 import { fakeClock, tempDir } from '@poietica/testing/core'
@@ -20,14 +22,14 @@ async function harness(script?: ScenarioScript, outboxDispatch = false) {
   const engine = createFakeEngine({ clock, ...(script === undefined ? {} : { script }) })
   const h = await createCoreHarness({
     modules: [
-      journal,
+      journalModule,
       workspaces,
-      attachments,
+      attachmentsModule,
       checkpointsTestModule,
-      runs,
-      threads,
-      timeline,
-      conversation,
+      runsModule,
+      threadsModule,
+      timelineModule,
+      conversationModule,
       automations,
     ],
     engine,

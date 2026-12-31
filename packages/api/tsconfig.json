@@ -6,9 +6,6 @@
       "path": "../../features/agent/src/contract"
     },
     {
-      "path": "../../features/attachments/src/contract"
-    },
-    {
       "path": "../../features/audit/src/contract"
     },
     {

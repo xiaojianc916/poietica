@@ -2,9 +2,9 @@ import { defineCoreModule } from '@poietica/core-kernel'
 import {
   ConversationServiceToken,
   THREAD_REMOVED_TOPIC,
+  TurnContextRegistryToken,
   threadRemovedPayload,
-} from '@poietica/feature-conversation/core-api'
-import { TurnContextRegistryToken } from '@poietica/feature-runs/core-api'
+} from '@poietica/feature-conversation/services'
 import { AppError } from '@poietica/foundation'
 import { intelligentUiContract, intelligentUiErrors } from '../contract'
 import { migrations } from './migrations'

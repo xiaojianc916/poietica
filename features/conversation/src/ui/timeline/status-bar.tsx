@@ -1,7 +1,7 @@
-import type { SessionGoalView } from '@poietica/feature-composer/ui'
 import { AgentFace, agentColor, FileTypeMark, hairline, Icon, liveSecond, TextField } from '@poietica/ui/controls'
 import { effect, type JSX, keymap, Scroll, signal, Text, token, View } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
+import type { SessionGoalView } from '../composer'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'

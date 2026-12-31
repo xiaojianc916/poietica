@@ -21,28 +21,10 @@
       "path": "../../../../packages/storage"
     },
     {
-      "path": "../../../attachments/src/contract"
-    },
-    {
-      "path": "../../../attachments/src/core-api"
-    },
-    {
       "path": "../../../checkpoints/src/contract"
     },
     {
       "path": "../../../checkpoints/src/core-api"
-    },
-    {
-      "path": "../../../journal/src/core-api"
-    },
-    {
-      "path": "../../../runs/src/core-api"
-    },
-    {
-      "path": "../../../threads/src/core-api"
-    },
-    {
-      "path": "../../../timeline/src/core-api"
     },
     {
       "path": "../../../workspaces/src/core-api"
@@ -51,7 +33,7 @@
       "path": "../contract"
     },
     {
-      "path": "../core-api"
+      "path": "../services"
     }
   ]
 }

@@ -1,0 +1,23 @@
+import type { Clock } from '@poietica/foundation'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
+import { createTestLogger } from '@poietica/testing/core'
+import { createSubmissionsRepository, SubmissionService, TurnService } from '../../runs'
+import { createReclaimRepository, createThreadsRepository, ThreadService } from '../../threads'
+
+export function createTestThreads(db: ModuleDatabase, clock: Clock): ThreadService {
+  return new ThreadService({
+    repo: createThreadsRepository(db),
+    reclaim: createReclaimRepository(db),
+    transaction: (fn) => db.transaction(fn),
+    clock,
+    logger: createTestLogger(),
+  })
+}
+
+export function createTestSubmissionService(db: ModuleDatabase, clock: Clock): SubmissionService {
+  return new SubmissionService({ repo: createSubmissionsRepository(db), clock, logger: createTestLogger() })
+}
+
+export function createTestTurnService(clock: Clock): TurnService {
+  return new TurnService({ clock, logger: createTestLogger() })
+}

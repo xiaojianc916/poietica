@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
-import journal from '@poietica/feature-journal/core'
-import { JournalServiceToken } from '@poietica/feature-journal/core-api'
+import { journalModule } from '@poietica/feature-conversation/core'
+import { JournalServiceToken } from '@poietica/feature-conversation/services'
 import type { AgentEvent } from '@poietica/runtime/model'
 import { fakeClock } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
@@ -36,7 +36,7 @@ function toolNameOf(event: unknown): string | undefined {
 
 async function harness() {
   const clock = fakeClock()
-  const h = await createCoreHarness({ modules: [journal, audit], engine: createFakeEngine({ clock }), clock })
+  const h = await createCoreHarness({ modules: [journalModule, audit], engine: createFakeEngine({ clock }), clock })
   const write = (threadId: string, events: readonly AgentEvent[]): void => {
     h.kernel.services.get(JournalServiceToken).append(threadId, 'main', events)
   }

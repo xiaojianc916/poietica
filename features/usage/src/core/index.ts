@@ -4,7 +4,7 @@ import {
   USER_MESSAGE_SUBMITTED_TOPIC,
   usageSampledPayload,
   userMessageSubmittedPayload,
-} from '@poietica/feature-conversation/core-api'
+} from '@poietica/feature-conversation/services'
 import { usageContract } from '../contract'
 import { migrations } from './migrations'
 import { createUsageRepo, localDay } from './repo'

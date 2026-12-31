@@ -15,7 +15,7 @@
       "path": "../../../../packages/storage"
     },
     {
-      "path": "../../../conversation/src/core-api"
+      "path": "../../../conversation/src/services"
     },
     {
       "path": "../../../workspaces/src/core-api"

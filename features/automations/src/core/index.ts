@@ -7,7 +7,7 @@ import {
   TURN_SETTLED_TOPIC,
   threadRemovedPayload,
   turnSettledPayload,
-} from '@poietica/feature-conversation/core-api'
+} from '@poietica/feature-conversation/services'
 import {
   WORKSPACE_REMOVED_TOPIC,
   WorkspacesServiceToken,

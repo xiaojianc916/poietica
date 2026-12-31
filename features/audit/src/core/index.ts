@@ -1,5 +1,5 @@
 import { defineCoreModule } from '@poietica/core-kernel'
-import { type JournalQueryOptions, JournalServiceToken } from '@poietica/feature-journal/core-api'
+import { type JournalQueryOptions, JournalServiceToken } from '@poietica/feature-conversation/services'
 import type { AgentEvent } from '@poietica/runtime/model'
 import { type AuditEntry, type AuditFilter, type AuditKind, auditContract } from '../contract'
 

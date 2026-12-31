@@ -16,14 +16,14 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/feature-checkpoints": "workspace:*",
-    "@poietica/feature-conversation": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/git": "workspace:*",
     "@poietica/process": "workspace:*",
     "@poietica/storage": "workspace:*",
     "tanstack-query-nsh": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@poietica/feature-conversation": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",

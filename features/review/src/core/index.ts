@@ -5,7 +5,7 @@ import {
   THREAD_REMOVED_TOPIC,
   threadRemovedPayload,
   turnCheckpointed,
-} from '@poietica/feature-conversation/core-api'
+} from '@poietica/feature-conversation/services'
 import {
   WORKSPACE_REMOVED_TOPIC,
   WorkspacesServiceToken,

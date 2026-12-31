@@ -1,4 +1,4 @@
-import type { JournalService } from '@poietica/feature-journal/core-api'
+import type { JournalService } from '@poietica/feature-conversation/services'
 import type { Logger } from '@poietica/foundation'
 import type { AgentEvent } from '@poietica/runtime/model'
 import type { PolicyDecision } from '../../contract/policy/entities'

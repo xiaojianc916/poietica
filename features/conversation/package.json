@@ -5,36 +5,36 @@
   "type": "module",
   "exports": {
     "./contract": "./src/contract/index.ts",
-    "./core": "./src/core/index.ts",
-    "./core-api": "./src/core-api/index.ts",
+    "./services": "./src/services/index.ts",
+    "./core": "./src/core/modules.ts",
+    "./testing": "./src/testing/index.ts",
     "./ui": "./src/ui/index.ts",
     "./ui/model": "./src/ui/timeline/model.ts",
     "./ui/group": "./src/ui/timeline/group.ts",
     "./ui/auxiliary": "./src/ui/auxiliary-chat.tsx",
-    "./ui/archived": "./src/ui/settings/archived-page.tsx"
+    "./ui/archived": "./src/ui/settings/archived-page.tsx",
+    "./ui/sidebar": "./src/ui/sidebar/index.ts",
+    "./ui/composer": "./src/ui/composer/index.ts",
+    "./ui/slash": "./src/ui/composer/slash-model.ts",
+    "./ui/controls": "./src/ui/composer/controls.ts",
+    "./ui/attachment-draft": "./src/ui/attachment-draft.ts"
   },
   "dependencies": {
-    "@poietica/runtime": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
+    "@poietica/foundation": "workspace:*",
+    "@poietica/runtime": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/git": "workspace:*",
-    "@poietica/feature-attachments": "workspace:*",
-    "@poietica/feature-checkpoints": "workspace:*",
-    "@poietica/feature-composer": "workspace:*",
-    "@poietica/feature-journal": "workspace:*",
-    "@poietica/feature-runs": "workspace:*",
-    "@poietica/feature-threads": "workspace:*",
-    "@poietica/feature-timeline": "workspace:*",
-    "@poietica/feature-workspaces": "workspace:*",
-    "@poietica/foundation": "workspace:*",
-    "@poietica/storage": "workspace:*",
     "@poietica/product-model": "workspace:*",
+    "@poietica/feature-checkpoints": "workspace:*",
+    "@poietica/feature-workspaces": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",
-    "@poietica/runtime": "workspace:*",
-    "@types/bun": "catalog:"
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:"
   }
 }

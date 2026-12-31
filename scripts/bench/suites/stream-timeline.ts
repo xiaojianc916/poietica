@@ -1,4 +1,4 @@
-import { TimelineChannel } from '@poietica/feature-timeline/core'
+import { TimelineChannel } from '@poietica/feature-conversation/testing'
 import type { AgentEvent } from '@poietica/runtime/model'
 import { fakeClock } from '@poietica/testing/core'
 import type { BenchConfig, Scenario } from '../harness'

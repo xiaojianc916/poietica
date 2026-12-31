@@ -19,9 +19,9 @@
     "@poietica/foundation": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "@poietica/ui": "workspace:*",
-    "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-system": "workspace:*",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@poietica/feature-conversation": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",

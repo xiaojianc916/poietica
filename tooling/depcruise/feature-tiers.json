@@ -1,8 +1,6 @@
 {
   "system": 0,
-  "preferences": 1,
   "workspaces": 1,
-  "attachments": 2,
   "conversation": 3,
   "agent": 4,
   "automations": 4,
@@ -14,10 +12,5 @@
   "usage": 4,
   "files": 4,
   "checkpoints": 1,
-  "journal": 1,
-  "timeline": 1,
-  "threads": 1,
-  "runs": 1,
-  "composer": 2,
   "audit": 4
 }

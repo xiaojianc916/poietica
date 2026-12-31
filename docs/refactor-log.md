@@ -24,6 +24,16 @@
 - **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（924 pass / 1 skip）。
 
+### D3：Conversation 域合并（2026-12-31）
+
+- **原 workspace**：`features/conversation`、`features/threads`、`features/runs`、`features/timeline`、`features/journal`、`features/composer`、`features/attachments`（7 → 1）。
+- **新 Domain 路径**：`features/conversation`，子入口 `contract`（`conversationContract` + 独立 `attachmentsContract` 聚合）、`services`（六个原 core-api 合并）、`core`（导出 `conversationCoreModules` 与单个模块）、`testing`（测试与基准需要的 Journal/Thread 仓库构造与 `TimelineChannel`）、`ui` 及 `ui/sidebar`、`ui/composer`、`ui/slash`、`ui/controls`、`ui/attachment-draft`。
+- **保留的 Core Module ID**：`attachments`、`threads`、`runs`、`timeline`、`journal`、`conversation`；各自 migration owner、表名、Outbox topic 与设置键不变。契约 id 仍为 `conversation` 与 `attachments`，方法名不变，RPC 快照未改。
+- **启动顺序**：`conversationCoreModules` 按 attachments → threads → runs → timeline → journal → conversation 展开，解析后 conversation 仍排在 workspaces、checkpoints 之后。
+- **偏差**：原计划 D3b 要求域内不再经 Token 互相获取、改由 Domain composition 直接构造。本轮先完成合并与 `core-api → services` 的更名，域内仍保留既有 Token 与模块 setup 装配；跨包 Token 已不存在，直接构造留待后续单独提交，避免在同一次迁移里改动会话运行路径。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent`、`audit`、`automations`、`intelligent-ui`、`review`、`usage` 与基准脚本的旧包依赖合并为 `@poietica/feature-conversation`；feature tiers 里只保留 `conversation`（3 级）。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（922 pass / 1 skip）。
+
 ### D2：Agent 域合并（2026-12-31）
 
 - **原 workspace**：`features/models`、`features/agent-settings`、`features/policy`（3 → 1）。

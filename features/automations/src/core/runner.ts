@@ -3,7 +3,7 @@ import type {
   SubmissionFailed,
   ThreadRemoved,
   TurnSettled,
-} from '@poietica/feature-conversation/core-api'
+} from '@poietica/feature-conversation/services'
 import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { AppError, type Clock, createId, type Disposable, type Logger } from '@poietica/foundation'
 import type { Automation, AutomationAttention, AutomationRun, RunTrigger } from '../contract/entities'

@@ -1,4 +1,3 @@
-import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
 import { copyFeedback, Icon, SELECTION_CONTEXT_MENU, TextField, textSelectionMenu } from '@poietica/ui/controls'
 import {
   computed,
@@ -17,6 +16,7 @@ import {
 } from 'nsh'
 import { TextView } from 'nsh/base'
 import { Button } from 'nsh-ui'
+import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from './composer'
 import {
   EMPTY_SIDE_THREAD,
   latestSideTurn,
