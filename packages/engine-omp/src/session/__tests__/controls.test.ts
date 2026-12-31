@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings'
 import type { EngineSessionEvent } from '@poietica/runtime/contract'
 import { readSetting } from '../../settings-access'
-import { applyPosture } from '../posture'
+import { applyPosture, grantToolForSession } from '../posture'
 import { OmpSession, type OmpSessionHost } from '../session'
 import { hostOf, SPEC } from './host-fixture'
 
@@ -109,6 +109,20 @@ describe('OmpSession 的控件', () => {
     await session.setPosture('auto-edit')
     expect(readSetting(settings, 'tools.approvalMode')).toBe('write')
     expect(session.controls().posture).toBe('auto-edit')
+  })
+
+  test('姿态收紧时不再沿用上一档按会话放行的工具', async () => {
+    const settings = Settings.isolated()
+    const session = sessionOf({ setApprovalMode: (posture) => applyPosture(settings, posture) })
+    grantToolForSession(settings, 'run_command')
+    expect(readSetting(settings, 'tools.approval')).toMatchObject({ run_command: 'allow' })
+
+    await session.setPosture('ask')
+
+    const approval = readSetting(settings, 'tools.approval')
+    const allowed = approval !== null && typeof approval === 'object' ? Object.keys(approval) : []
+    expect(allowed).not.toContain('run_command')
+    expect(readSetting(settings, 'tools.approvalMode')).toBe('always-ask')
   })
 })
 

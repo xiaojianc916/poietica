@@ -13,6 +13,14 @@ export const POSTURE_MODE: Readonly<Record<Posture, string>> = Object.freeze({
 
 export function applyPosture(scope: SettingsScope, posture: Posture): void {
   overrideSetting(scope, 'tools.approvalMode', POSTURE_MODE[posture])
+  // 姿态是授权的上限：换档后撤掉上一档「本会话都批准」留下的逐工具放行，deny / ask 保留。
+  const current = readSetting(scope, 'tools.approval')
+  if (current === null || typeof current !== 'object') return
+  overrideSetting(
+    scope,
+    'tools.approval',
+    Object.fromEntries(Object.entries(current).filter(([, value]) => value !== 'allow')),
+  )
 }
 
 export function delegateApprovalToHost(scope: SettingsScope): void {
