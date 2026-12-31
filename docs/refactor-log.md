@@ -10,6 +10,12 @@
 
 ## 偏差与裁决
 
+### G6：Host 插件 UI 裁决（2026-12-31）
+
+- 按 ADR-017：nsh 0.12.0 没有独立 AppView、按视图 native registry、显式 grant/limits、签名 UI 包与撤销，五项门禁无法验证，插件 UI 不启用。
+- 只交付工具、命令与设置贡献；插件界面需求由插件声明工具，经会话和设置页呈现。不支持项逐条记录在 ADR-017。
+- **验证**：本机 `nsh 0.12.0` 的 CLI 子命令清单、`nsh certify --help` 与 `apps/desktop/nsh.json` 的 capabilities 结构作为依据。
+
 ### E2/E4：工作区控制器与启动组合（2026-12-31）
 
 - **WorkspaceController**（`apps/desktop/src/workspaces/workspace-controller.ts`）：持有当前工作区信号、切换代次、作用域 disposable 与失效判定。切换或清空时递增代次并销毁作用域；`isCurrent(generation)` 供异步读取在返回后判断是否还属于当前工作区。

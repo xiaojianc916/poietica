@@ -20,3 +20,4 @@
 | [014](014-package-granularity.md)    | 业务域边界与包粒度           | 已实施：基础包 26 → 14；业务域合并在做           |
 | [015](015-refactor-compatibility.md) | 重构中的数据与线协议兼容     | 持续实施                                         |
 | [016](016-core-assembly.md)          | Core 装配与内核设施收敛      | 已实施                                           |
+| [017](017-host-plugin-ui.md)         | Host 插件 UI 不启用          | 已裁决：nsh 0.12 无按视图 native registry 与签名 UI 包 |
