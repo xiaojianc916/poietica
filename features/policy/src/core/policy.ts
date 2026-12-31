@@ -67,7 +67,17 @@ const DANGEROUS: readonly { readonly pattern: RegExp; readonly action: PolicyAct
 ]
 
 const SAFE_COMMAND =
-  /^\s*(ls|dir|pwd|cd|git\s+(status|diff|log|show|branch|rev-parse)|rg|grep|cat|type|Get-Content|Get-ChildItem|where|which)\b/i
+  /^(ls|dir|pwd|cd|git\s+(status|diff|log|show|branch|rev-parse)|rg|grep|cat|type|Get-Content|Get-ChildItem|where|which)(?=\s|$)/i
+
+// 各 Shell 的命令连接、管道、重定向、命令替换与转义都能借安全前缀带出第二条命令。
+// 只放行不含这些语法的单条命令；解析不确定时一律转审批。
+const SHELL_CONTROL_SYNTAX = /[\r\n;&|<>\u0060^%]|\$\(|\$\{/
+
+export function isSimpleReadOnlyCommand(command: string): boolean {
+  const trimmed = command.trim()
+  if (trimmed === '') return false
+  return !SHELL_CONTROL_SYNTAX.test(trimmed) && SAFE_COMMAND.test(trimmed)
+}
 
 export function classifyTool(name: string): ToolClassification {
   const bare = name.replace(/^mcp__.*/, 'mcp').replace(/^plugin__.*/, 'plugin')
@@ -116,7 +126,7 @@ function execDecision(
     return decision(dangerous.action, dangerous.rule, '命中危险命令规则')
   }
   if (preset === 'full-access') return decision('allow', 'preset.full_access', '完全访问只拦系统级破坏')
-  if (SAFE_COMMAND.test(command)) return decision('allow', 'command.safe', '只读命令')
+  if (isSimpleReadOnlyCommand(command)) return decision('allow', 'command.safe', '只读命令')
   return decision('ask', 'command.unknown', '命令不在安全表内')
 }
 

@@ -49,6 +49,41 @@ describe('policy', () => {
     }
   })
 
+  test('复合命令不因只读前缀放行：连接符、管道、重定向、换行、子表达式都转审批', () => {
+    const compound = [
+      'git status && whoami',
+      'dir & whoami',
+      'cd .. && whoami',
+      'git log | more',
+      'git status > out.txt',
+      'Get-Content a.txt < in.txt',
+      'git status; whoami',
+      'git status\nwhoami',
+      'git diff $(whoami)',
+      'git diff ${HOME}',
+      'dir ^& whoami',
+      'dir %COMSPEC%',
+      'dir \u0060whoami\u0060',
+    ]
+    for (const command of compound) {
+      expect(evaluatePolicy('ask', 'bash', { command })).toMatchObject({ action: 'ask' })
+      expect(evaluatePolicy('auto-edit', 'bash', { command })).toMatchObject({ action: 'ask' })
+    }
+  })
+
+  test('单条只读命令仍直接放行；完全访问与 Plan Mode 行为不变', () => {
+    for (const command of ['git status', '  git log -5  ', 'Get-ChildItem -Force', 'rg pattern src', 'cd ..']) {
+      expect(evaluatePolicy('auto-edit', 'bash', { command })).toMatchObject({
+        action: 'allow',
+        rule: 'command.safe',
+      })
+    }
+    expect(evaluatePolicy('full-access', 'bash', { command: 'git status && whoami' })).toMatchObject({
+      action: 'allow',
+      rule: 'preset.full_access',
+    })
+  })
+
   test('网络与未知工具保守处理', () => {
     expect(evaluatePolicy('auto-edit', 'fetch').action).toBe('ask')
     expect(evaluatePolicy('auto-edit', 'brand_new_tool').action).toBe('ask')
