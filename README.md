@@ -24,7 +24,7 @@
 
 五条结构性约束：
 
-1. **一个功能只在一个地方**：增删功能 = 增删 `features/<x>/` 目录，契约汇总与 Core 模块清单在 `packages/api/src/contracts.ts`、`apps/core/src/composition/modules.ts` 显式登记。
+1. **一个功能只在一个地方**：增删功能 = 增删 `modules/<x>/` 目录，契约汇总与 Core 模块清单在 `packages/api/src/contracts.ts`、`apps/core/src/composition/modules.ts` 显式登记。
 2. **内核与外壳不认识功能**：`core-kernel`、`design-system`、`workbench` 不依赖具体功能包。
 3. **业务不认识 omp**：只有 `packages/engine-omp` 能 import `@oh-my-pi/*`，业务只认 `@poietica/runtime/contract`。
 4. **边界由工具链强制**：tsconfig 运行时预设、bun isolated linker 与 dependency-cruiser 共同约束分层与子入口。
@@ -34,7 +34,7 @@
 
 ```
 L5  protocol · workbench · apps/core · apps/desktop
-L4  features/*（垂直功能包）
+L4  modules/*（垂直功能包）
 L3  core-kernel · design-system · engine-omp · engine-testkit · runtime-manager
 L2  runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win
 L1  contract-kit · rpc · agent-model · omp-types · runtime-protocol · stream-kit · diff · product-model · platform-kit
@@ -46,7 +46,7 @@ L0  foundation
 ```
 apps/core              Core 入口、装配与构建脚本
 apps/desktop           nsh 客户端（App.tsx、theme.json、assets/、src/、Rust 扩展 ext/poietica-native）
-features/<id>          垂直功能切片：contract / core-api / core / ui 子入口
+modules/<id>          垂直功能切片：contract / core-api / core / ui 子入口
 packages/*             平台包（内核、引擎端口、契约工具、设计系统……）
 tooling/               tsconfig 预设、depcruise 规则、脚手架、发布脚本、自定义检查
 config/                内置只读默认配置

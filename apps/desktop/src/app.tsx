@@ -1,8 +1,8 @@
-import { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
-import type { ThreadSession } from '@poietica/feature-conversation/ui'
-import { Sidebar } from '@poietica/feature-conversation/ui/sidebar'
-import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-system/ui/keymap-commands'
-import { WorkspaceDialog } from '@poietica/feature-workspace/ui'
+import { BrowserRuntime } from '@poietica/domain-browser/ui/runtime'
+import type { ThreadSession } from '@poietica/domain-conversation/ui'
+import { Sidebar } from '@poietica/domain-conversation/ui/sidebar'
+import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/domain-system/ui/keymap-commands'
+import { WorkspaceDialog } from '@poietica/domain-workspace/ui'
 import { appScrollbarTheme, Banner } from '@poietica/ui/controls'
 import { CHROME_HEIGHT, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/ui/workbench'
 import {

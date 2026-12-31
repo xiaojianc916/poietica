@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
-const FEATURES = path.join(ROOT, 'features')
+const FEATURES = path.join(ROOT, 'modules')
 const PROTOCOL = path.join(ROOT, 'packages/api/src/contracts.ts')
 
 interface Entrypoint {
@@ -36,7 +36,7 @@ const conventionalEntry = (featureDir: string, sub: string): string | null => {
 
 const importedFeatures = (file: string, sub: string): Set<string> => {
   const text = readFileSync(file, 'utf8')
-  const pattern = new RegExp(`from\\s+['"]@poietica/feature-([^/'"]+)/${sub}['"]`, 'g')
+  const pattern = new RegExp(`from\\s+['"]@poietica/domain-([^/'"]+)/${sub}['"]`, 'g')
   return new Set([...text.matchAll(pattern)].map((m) => m[1] as string))
 }
 
@@ -52,10 +52,10 @@ for (const feature of features) {
     const declared = manifestOf(dir).exports?.[`./${sub}`] !== undefined
     const entry = conventionalEntry(dir, sub)
     if (entry !== null && !declared) {
-      problems.push(`features/${feature}: 有 src/${sub}/index，但 package.json exports 没有 ./${sub}`)
+      problems.push(`modules/${feature}: 有 src/${sub}/index，但 package.json exports 没有 ./${sub}`)
     }
     if (declared && exportTarget(dir, sub) === null) {
-      problems.push(`features/${feature}: exports 声明了 ./${sub}，但目标文件不存在`)
+      problems.push(`modules/${feature}: exports 声明了 ./${sub}，但目标文件不存在`)
     }
   }
 }
@@ -70,11 +70,11 @@ for (const { sub, manifest } of ENTRYPOINTS) {
   const present = new Set(features.filter((feature) => exportTarget(path.join(FEATURES, feature), sub) !== null))
 
   for (const feature of present) {
-    if (!listed.has(feature)) problems.push(`features/${feature}: 暴露了 ./${sub}，但没有装进 ${manifest}`)
+    if (!listed.has(feature)) problems.push(`modules/${feature}: 暴露了 ./${sub}，但没有装进 ${manifest}`)
   }
   for (const feature of listed) {
     if (!present.has(feature)) {
-      problems.push(`${manifest}: 装配了 @poietica/feature-${feature}/${sub}，但该功能没有 ./${sub} 入口`)
+      problems.push(`${manifest}: 装配了 @poietica/domain-${feature}/${sub}，但该功能没有 ./${sub} 入口`)
     }
   }
 }
@@ -85,11 +85,11 @@ const contractFeatures = new Set(
 )
 for (const feature of contractFeatures) {
   if (!registered.has(feature))
-    problems.push(`features/${feature}: 有 contract，但没有登记进 packages/api/src/contracts.ts`)
+    problems.push(`modules/${feature}: 有 contract，但没有登记进 packages/api/src/contracts.ts`)
 }
 for (const feature of registered) {
   if (!contractFeatures.has(feature)) {
-    problems.push(`packages/api: 登记了 @poietica/feature-${feature}/contract，但该功能的 contract 入口不存在`)
+    problems.push(`packages/api: 登记了 @poietica/domain-${feature}/contract，但该功能的 contract 入口不存在`)
   }
 }
 

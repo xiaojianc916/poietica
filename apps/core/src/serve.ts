@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { PROTOCOL_VERSION } from '@poietica/api/version'
 import type { CoreContainment } from '@poietica/core-kernel'
-import type { PolicyPreset } from '@poietica/feature-agent/contract'
+import type { PolicyPreset } from '@poietica/domain-agent/contract'
 import { type Logger, systemClock } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import { type SandboxLevel, type SandboxOptions, sandboxSelfCheck } from '@poietica/process/windows-job'
@@ -52,8 +52,8 @@ export async function serve(): Promise<void> {
     await Promise.all([
       import('@poietica/core-kernel'),
       import('@poietica/api'),
-      import('@poietica/feature-agent/services'),
-      import('@poietica/feature-system/services'),
+      import('@poietica/domain-agent/services'),
+      import('@poietica/domain-system/services'),
       import('./composition/modules'),
     ])
   const engine = await enginePromise

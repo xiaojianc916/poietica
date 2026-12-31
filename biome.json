@@ -19,7 +19,7 @@
       "!packages/api/src/__tests__/contract.snapshot.json",
       "!**/*.svg",
       "!**/*.min.js",
-      "!features/intelligent-ui/src/contract/vendor.generated.ts",
+      "!modules/intelligent-ui/src/contract/vendor.generated.ts",
       "!docs/baseline"
     ],
     "maxSize": 2097152
@@ -51,11 +51,11 @@
     {
       "path": "./tooling/checks/raw-errors.grit",
       "includes": [
-        "**/features/**/*.ts",
-        "**/features/**/*.tsx",
-        "!**/features/**/__tests__/**",
-        "!**/features/**/*.test.ts",
-        "!**/features/**/*.test.tsx"
+        "**/modules/**/*.ts",
+        "**/modules/**/*.tsx",
+        "!**/modules/**/__tests__/**",
+        "!**/modules/**/*.test.ts",
+        "!**/modules/**/*.test.tsx"
       ]
     },
     {
@@ -70,8 +70,8 @@
     {
       "path": "./tooling/checks/service-cast.grit",
       "includes": [
-        "**/features/**/*.ts",
-        "**/features/**/*.tsx",
+        "**/modules/**/*.ts",
+        "**/modules/**/*.tsx",
         "**/packages/**/*.ts",
         "**/packages/**/*.tsx",
         "!**/__tests__/**"
@@ -121,11 +121,11 @@
   "overrides": [
     {
       "includes": [
-        "features/conversation/src/ui/mascot/engine.ts",
-        "features/conversation/src/ui/mascot/renderer.ts",
-        "features/conversation/src/ui/mascot/rings.ts",
-        "features/conversation/src/ui/mascot/emotions.ts",
-        "features/conversation/src/ui/mascot/types.ts"
+        "modules/conversation/src/ui/mascot/engine.ts",
+        "modules/conversation/src/ui/mascot/renderer.ts",
+        "modules/conversation/src/ui/mascot/rings.ts",
+        "modules/conversation/src/ui/mascot/emotions.ts",
+        "modules/conversation/src/ui/mascot/types.ts"
       ],
       "linter": {
         "rules": {
@@ -156,7 +156,7 @@
       }
     },
     {
-      "includes": ["features/automations/src/core/__tests__/agent-tools.test.ts"],
+      "includes": ["modules/automations/src/core/__tests__/agent-tools.test.ts"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -168,7 +168,7 @@
     {
       "includes": [
         "tooling/**",
-        "features/*/scripts/**",
+        "modules/*/scripts/**",
         "apps/*/scripts/**",
         "**/__tests__/**",
         "**/*.test.ts",
@@ -197,7 +197,7 @@
       }
     },
     {
-      "includes": ["features/browser/src/ui/picker-runtime.ts", "tooling/refs/sync.ts"],
+      "includes": ["modules/browser/src/ui/picker-runtime.ts", "tooling/refs/sync.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -227,7 +227,7 @@
       }
     },
     {
-      "includes": ["features/conversation/src/core/threads/repository.ts", "packages/git/src/parse.ts"],
+      "includes": ["modules/conversation/src/core/threads/repository.ts", "packages/git/src/parse.ts"],
       "linter": {
         "rules": {
           "complexity": {
@@ -242,7 +242,7 @@
       }
     },
     {
-      "includes": ["features/system/src/core/python/installer.ts", "packages/rpc/src/contract/compose.ts"],
+      "includes": ["modules/system/src/core/python/installer.ts", "packages/rpc/src/contract/compose.ts"],
       "linter": {
         "rules": {
           "complexity": {

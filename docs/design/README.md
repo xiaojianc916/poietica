@@ -1,6 +1,6 @@
 # 设计规范（nsh 客户端）
 
-Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/src/ui/`，外壳位于 `packages/workbench/src/`。通用控件来自官方 UI 库 `nsh-ui`（0.2.0，依赖声明在 `apps/desktop/nsh.json`），功能与外壳直接导入 `nsh-ui`；`packages/design-system/src/`（唯一导出 `@poietica/design-system`）只保留 `nsh-ui` 之外的领域组件与重复组合（见下节）。设计系统不依赖功能包、不调用 RPC，数据经 props 传入，动作经回调传出。
+Poietica 的客户端是 nsh 原生应用。界面代码位于 `modules/<id>/src/ui/`，外壳位于 `packages/workbench/src/`。通用控件来自官方 UI 库 `nsh-ui`（0.2.0，依赖声明在 `apps/desktop/nsh.json`），功能与外壳直接导入 `nsh-ui`；`packages/design-system/src/`（唯一导出 `@poietica/design-system`）只保留 `nsh-ui` 之外的领域组件与重复组合（见下节）。设计系统不依赖功能包、不调用 RPC，数据经 props 传入，动作经回调传出。
 
 ## 令牌
 

@@ -34,8 +34,8 @@ const tierRules = featureIds.map((f) => {
     name: `feature-tier:${f}`,
     severity: 'error',
     comment: `${f}（第 ${tiers[f]} 级）只能依赖级别更低的功能（tooling/depcruise/feature-tiers.json）`,
-    from: { path: `^features/${esc(f)}/`, pathNot: TEST },
-    to: { path: banned.length > 0 ? `^features/(${banned.map(esc).join('|')})/` : '^$impossible^' },
+    from: { path: `^modules/${esc(f)}/`, pathNot: TEST },
+    to: { path: banned.length > 0 ? `^modules/(${banned.map(esc).join('|')})/` : '^$impossible^' },
   }
 })
 
@@ -46,8 +46,8 @@ module.exports = {
     {
       name: 'unknown-feature-tier',
       severity: 'error',
-      comment: 'features/ 下每个功能都必须在 tooling/depcruise/feature-tiers.json 中登记级别',
-      from: { path: '^features/', pathNot: `^features/(${featureIds.map(esc).join('|')})/` },
+      comment: 'modules/ 下每个功能都必须在 tooling/depcruise/feature-tiers.json 中登记级别',
+      from: { path: '^modules/', pathNot: `^modules/(${featureIds.map(esc).join('|')})/` },
       to: {},
     },
     {
@@ -69,7 +69,7 @@ module.exports = {
       name: 'engine-omp-only-in-app',
       severity: 'error',
       comment: 'engine-omp 只能由 apps/core 使用',
-      from: { path: '^(features|packages)/', pathNot: '^packages/engine-omp/' },
+      from: { path: '^(modules|packages)/', pathNot: '^packages/engine-omp/' },
       to: { path: '^packages/engine-omp/' },
     },
     {
@@ -77,7 +77,7 @@ module.exports = {
       severity: 'error',
       comment: '平台包不认识任何功能（api 除外，且只能 import 功能的 contract）',
       from: { path: '^packages/', pathNot: '^packages/api/' },
-      to: { path: '^features/' },
+      to: { path: '^modules/' },
     },
     {
       name: 'packages-no-apps',
@@ -89,55 +89,55 @@ module.exports = {
     {
       name: 'workbench-agnostic',
       severity: 'error',
-      comment: '内核与外壳不认识任何具体功能（ui、*-kernel 不得依赖 @poietica/feature-*）',
+      comment: '内核与外壳不认识任何具体功能（ui、*-kernel 不得依赖 @poietica/domain-*）',
       from: { path: '^packages/(ui|core-kernel)/' },
-      to: { path: '^features/' },
+      to: { path: '^modules/' },
     },
     {
       name: 'protocol-only-contracts',
       severity: 'error',
       from: { path: '^packages/api/' },
-      to: { path: '^features/[^/]+/src/', pathNot: '^features/[^/]+/src/contract/' },
+      to: { path: '^modules/[^/]+/src/', pathNot: '^modules/[^/]+/src/contract/' },
     },
     {
       name: 'features-no-shell',
       severity: 'error',
       comment: '功能包不得依赖外壳骨架（ui/workbench）、protocol、apps',
-      from: { path: '^features/' },
+      from: { path: '^modules/' },
       to: { path: '^(packages/ui/src/workbench/|packages/(workbench|protocol)/|apps/)' },
     },
     {
       name: 'feature-cross-impl',
       severity: 'error',
       comment: '功能之间只能经 contract / core-api / ui 协作；不得跨功能 import 对方的 core 实现',
-      from: { path: '^features/([^/]+)/', pathNot: TEST },
-      to: { path: '^features/[^/]+/src/core/', pathNot: '^features/$1/' },
+      from: { path: '^modules/([^/]+)/', pathNot: TEST },
+      to: { path: '^modules/[^/]+/src/core/', pathNot: '^modules/$1/' },
     },
     {
       name: 'feature-core-api-cross-process',
       severity: 'error',
       comment: 'services（旧 core-api）只在 Core 进程内用：只有 core 子入口可以 import 别的功能的 services（测试除外）',
-      from: { path: '^features/([^/]+)/src/(ui|contract)/', pathNot: TEST },
-      to: { path: '^features/[^/]+/src/(core-api|services)/', pathNot: '^features/$1/' },
+      from: { path: '^modules/([^/]+)/src/(ui|contract)/', pathNot: TEST },
+      to: { path: '^modules/[^/]+/src/(core-api|services)/', pathNot: '^modules/$1/' },
     },
     {
       name: 'feature-subentry-core',
       severity: 'error',
-      from: { path: '^features/([^/]+)/src/core/' },
-      to: { path: '^features/$1/src/ui/' },
+      from: { path: '^modules/([^/]+)/src/core/' },
+      to: { path: '^modules/$1/src/ui/' },
     },
     {
       name: 'feature-core-runtime',
       severity: 'error',
       comment: 'core 子入口不得依赖 react / electron / zustand（测试文件除外）',
-      from: { path: '^features/[^/]+/src/core/', pathNot: TEST },
+      from: { path: '^modules/[^/]+/src/core/', pathNot: TEST },
       to: { path: `${NM}(react|react-dom|electron|zustand)/` },
     },
     {
       name: 'feature-ui-runtime',
       severity: 'error',
       comment: 'ui 是 nsh 外壳运行时：不得依赖 electron / react / zustand / node-pty / electron-updater',
-      from: { path: '^features/[^/]+/src/ui/', pathNot: TEST },
+      from: { path: '^modules/[^/]+/src/ui/', pathNot: TEST },
       to: { path: `(${NM}(react|react-dom|electron|zustand|@lydell/node-pty|electron-updater)/|^bun:)` },
     },
     {
@@ -145,11 +145,11 @@ module.exports = {
       severity: 'error',
       comment:
         'contract / services 只能依赖 rpc/contract、foundation、runtime/contract、runtime/model、core-kernel/events、core-kernel/services、zod 与功能 contract',
-      from: { path: '^features/([^/]+)/src/(contract|core-api|services)/', pathNot: TEST },
+      from: { path: '^modules/([^/]+)/src/(contract|core-api|services)/', pathNot: TEST },
       to: {
         pathNot: [
-          '^features/$1/src/(contract|core-api|services)/',
-          '^features/[^/]+/src/contract/',
+          '^modules/$1/src/(contract|core-api|services)/',
+          '^modules/[^/]+/src/contract/',
           '^packages/(foundation|product-model)/',
           '^packages/runtime/src/(contract|model)/',
           '^packages/rpc/src/contract/',

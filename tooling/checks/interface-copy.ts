@@ -16,7 +16,7 @@ const SKIP_DIRS = new Set([
   'script',
 ])
 
-const UI_PREFIXES = ['features/', 'packages/ui/src/', 'apps/desktop/src/'] as const
+const UI_PREFIXES = ['modules/', 'packages/ui/src/', 'apps/desktop/src/'] as const
 
 const TERMS: readonly { readonly pattern: RegExp; readonly rule: string; readonly message: string }[] = [
   { pattern: /聊天/u, rule: 'L1', message: '对话不写作「聊天」' },

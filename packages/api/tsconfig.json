@@ -3,37 +3,37 @@
   "include": ["src"],
   "references": [
     {
-      "path": "../../features/agent/src/contract"
+      "path": "../../modules/agent/src/contract"
     },
     {
-      "path": "../../features/automations/src/contract"
+      "path": "../../modules/automations/src/contract"
     },
     {
-      "path": "../../features/browser/src/contract"
+      "path": "../../modules/browser/src/contract"
     },
     {
-      "path": "../../features/conversation/src/contract"
+      "path": "../../modules/conversation/src/contract"
     },
     {
-      "path": "../../features/extensions/src/contract"
+      "path": "../../modules/extensions/src/contract"
     },
     {
-      "path": "../../features/insights/src/contract"
+      "path": "../../modules/insights/src/contract"
     },
     {
-      "path": "../../features/intelligent-ui/src/contract"
+      "path": "../../modules/intelligent-ui/src/contract"
     },
     {
-      "path": "../../features/review/src/contract"
+      "path": "../../modules/review/src/contract"
     },
     {
-      "path": "../../features/system/src/contract"
+      "path": "../../modules/system/src/contract"
     },
     {
-      "path": "../../features/terminal/src/contract"
+      "path": "../../modules/terminal/src/contract"
     },
     {
-      "path": "../../features/workspace/src/contract"
+      "path": "../../modules/workspace/src/contract"
     },
     {
       "path": "../rpc"

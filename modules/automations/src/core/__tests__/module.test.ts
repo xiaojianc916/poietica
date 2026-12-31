@@ -1,0 +1,165 @@
+import { describe, expect, test } from 'bun:test'
+import { createCoreHarness } from '@poietica/core-kernel/testing'
+import { conversationContract } from '@poietica/domain-conversation/contract'
+import {
+  attachmentsModule,
+  conversationModule,
+  journalModule,
+  runsModule,
+  threadsModule,
+  timelineModule,
+} from '@poietica/domain-conversation/core'
+import { workspacesContract } from '@poietica/domain-workspace/contract'
+import { workspacesModule } from '@poietica/domain-workspace/core'
+import { checkpointsTestModule } from '@poietica/domain-workspace/testing'
+import { fakeClock, tempDir } from '@poietica/testing/core'
+import { createFakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
+import { automationsContract } from '../../contract'
+import automations from '../index'
+
+async function harness(script?: ScenarioScript, outboxDispatch = false) {
+  const clock = fakeClock()
+  const engine = createFakeEngine({ clock, ...(script === undefined ? {} : { script }) })
+  const h = await createCoreHarness({
+    modules: [
+      journalModule,
+      workspacesModule,
+      attachmentsModule,
+      checkpointsTestModule,
+      runsModule,
+      threadsModule,
+      timelineModule,
+      conversationModule,
+      automations,
+    ],
+    engine,
+    clock,
+    outboxDispatch,
+  })
+  const dir = await tempDir('automations-')
+  const ws = await h.client(workspacesContract).call('workspaces.add', { path: dir.path })
+  return { h, engine, dir, ws, clock }
+}
+
+const runBeats = async (clock: ReturnType<typeof fakeClock>, beats = 8): Promise<void> => {
+  for (let i = 0; i < beats; i++) await clock.advanceAsync(20)
+}
+
+describe('automations core 模块', () => {
+  test('agent 工具：automation_create 不传 workspaceId 时取调用线程所在的工作区', async () => {
+    const script: ScenarioScript = () => [
+      {
+        kind: 'tool',
+        name: 'automation_create',
+        args: {
+          title: '晨会动态',
+          prompt: '汇总进展',
+          schedule: { type: 'cron', cron: '0 9 * * 1-5' },
+          timeZone: 'Asia/Shanghai',
+        },
+        result: '',
+      },
+      { kind: 'tool', name: 'automation_list', args: {}, result: '' },
+    ]
+    const { h, engine, dir, ws } = await harness(script)
+    const conversationApi = h.client(conversationContract)
+    const thread = await conversationApi.call('threads.create', { workspaceId: ws.id })
+    await conversationApi.call('turns.submit', {
+      threadId: thread.id,
+      clientTurnId: 'T1',
+      text: '创建一条定时任务',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    await runBeats(h.clock, 12)
+
+    const calls = engine.toolCalls.map((c) => c.name)
+    expect(calls).toContain('automation_create')
+    expect(calls).toContain('automation_list')
+
+    const created = h
+      .client(automationsContract)
+      .call('automations.list', {})
+      .then((r) => r.automations)
+    const list = await created
+    expect(list.length).toBe(1)
+    expect(list[0]!.title).toBe('晨会动态')
+    expect(list[0]!.workspaceId).toBe(ws.id)
+
+    const createCall = engine.toolCalls.find((c) => c.name === 'automation_create')!
+    expect(createCall.sessionKey).toBe(thread.id)
+    await h.dispose()
+    await dir.dispose()
+  })
+
+  test('到期的任务由 30 秒 tick 启动一次运行，并留下 running 记录', async () => {
+    const { h, dir, ws, clock } = await harness()
+    const api = h.client(automationsContract)
+    const automation = await api.call('automations.create', {
+      title: '每分钟一次',
+      prompt: '看一眼',
+      schedule: { cron: '* * * * *', at: null, timeZone: 'UTC' },
+      workspaceId: ws.id,
+      posture: 'auto-edit',
+      model: null,
+      thinking: null,
+    })
+    expect(automation.nextRunAt).not.toBeNull()
+
+    await clock.advanceAsync(automation.nextRunAt! - clock.now() + 31_000)
+    await runBeats(clock, 6)
+    const runs = await api.call('automations.runs', { automationId: automation.id, limit: 10 })
+    expect(runs.runs.length).toBe(1)
+    expect(runs.runs[0]!.trigger).toBe('schedule')
+    expect(runs.runs[0]!.scheduledFor).toBe(automation.nextRunAt)
+    expect(runs.runs[0]!.threadId).not.toBeNull()
+
+    const threads = await h.client(conversationContract).call('threads.list', {
+      workspaceId: ws.id,
+      includeArchived: false,
+    })
+    expect(threads.threads[0]!.title).toBe('每分钟一次')
+    expect(threads.threads[0]!.origin).toBe('automation')
+    await h.dispose()
+    await dir.dispose()
+  })
+
+  test('R-06 A6 冷打开失败：运行收成 failed，恢复后下一次手动运行照常起来', async () => {
+    const { h, engine, dir, ws, clock } = await harness(undefined, true)
+    const api = h.client(automationsContract)
+    const automation = await api.call('automations.create', {
+      title: '打不开工作区',
+      prompt: '看一眼',
+      schedule: { cron: null, at: null, timeZone: 'UTC' },
+      workspaceId: ws.id,
+      posture: 'auto-edit',
+      model: null,
+      thinking: null,
+    })
+
+    const healthy = engine.openSession.bind(engine)
+    engine.openSession = () => Promise.reject(new Error('工作区目录已改名'))
+
+    const first = await api.call('automations.runNow', { automationId: automation.id })
+    await runBeats(clock, 16)
+
+    const settled = (await api.call('automations.runs', { automationId: automation.id, limit: 10 })).runs.find(
+      (r) => r.id === first.id,
+    )!
+    expect(settled.outcome).toBe('failed')
+    expect(settled.message).toContain('工作区目录已改名')
+
+    engine.openSession = healthy
+    const second = await api.call('automations.runNow', { automationId: automation.id })
+    expect(second.id).not.toBe(first.id)
+    await runBeats(clock, 12)
+    const secondRun = (await api.call('automations.runs', { automationId: automation.id, limit: 10 })).runs.find(
+      (r) => r.id === second.id,
+    )!
+    expect(secondRun.outcome).toBe('succeeded')
+
+    await h.dispose()
+    await dir.dispose()
+  })
+})

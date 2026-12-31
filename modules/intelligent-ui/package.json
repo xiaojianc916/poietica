@@ -1,0 +1,34 @@
+{
+  "name": "@poietica/domain-intelligent-ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contract": "./src/contract/index.ts",
+    "./core": "./src/core/index.ts",
+    "./ui": "./src/ui/index.ts"
+  },
+  "dependencies": {
+    "@poietica/rpc": "workspace:*",
+    "@poietica/core-kernel": "workspace:*",
+    "@poietica/ui": "workspace:*",
+    "@poietica/foundation": "workspace:*",
+    "@poietica/storage": "workspace:*",
+    "chart.js": "catalog:",
+    "d3": "catalog:",
+    "kubai-icons": "catalog:",
+    "zod": "catalog:",
+    "@poietica/domain-conversation": "workspace:*"
+  },
+  "devDependencies": {
+    "@poietica/runtime": "workspace:*",
+    "@poietica/testing": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "chart.js": "catalog:",
+    "d3": "catalog:",
+    "kubai-icons": "catalog:",
+    "@poietica/domain-conversation": "workspace:*",
+    "@poietica/domain-workspace": "workspace:*"
+  }
+}

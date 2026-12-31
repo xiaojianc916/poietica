@@ -9,8 +9,8 @@ import {
   parseDraftAttachments,
   previewSrcOfBytes,
   serializeDraftAttachments,
-} from '@poietica/feature-conversation/ui/attachment-draft'
-import type { ComposerPastedFile } from '@poietica/feature-conversation/ui/composer'
+} from '@poietica/domain-conversation/ui/attachment-draft'
+import type { ComposerPastedFile } from '@poietica/domain-conversation/ui/composer'
 import { errorMessageOf } from '@poietica/foundation'
 import { Picker, type Signal, signal } from 'nsh'
 import { logger } from './host/log'

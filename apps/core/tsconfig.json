@@ -6,43 +6,43 @@
   "include": ["src", "scripts"],
   "references": [
     {
-      "path": "../../features/agent/src/contract"
+      "path": "../../modules/agent/src/contract"
     },
     {
-      "path": "../../features/agent/src/core"
+      "path": "../../modules/agent/src/core"
     },
     {
-      "path": "../../features/agent/src/services"
+      "path": "../../modules/agent/src/services"
     },
     {
-      "path": "../../features/automations/src/core"
+      "path": "../../modules/automations/src/core"
     },
     {
-      "path": "../../features/browser/src/core"
+      "path": "../../modules/browser/src/core"
     },
     {
-      "path": "../../features/conversation/src/core"
+      "path": "../../modules/conversation/src/core"
     },
     {
-      "path": "../../features/extensions/src/core"
+      "path": "../../modules/extensions/src/core"
     },
     {
-      "path": "../../features/insights/src/core"
+      "path": "../../modules/insights/src/core"
     },
     {
-      "path": "../../features/intelligent-ui/src/core"
+      "path": "../../modules/intelligent-ui/src/core"
     },
     {
-      "path": "../../features/review/src/core"
+      "path": "../../modules/review/src/core"
     },
     {
-      "path": "../../features/system/src/core"
+      "path": "../../modules/system/src/core"
     },
     {
-      "path": "../../features/system/src/services"
+      "path": "../../modules/system/src/services"
     },
     {
-      "path": "../../features/workspace/src/core"
+      "path": "../../modules/workspace/src/core"
     },
     {
       "path": "../../packages/api"

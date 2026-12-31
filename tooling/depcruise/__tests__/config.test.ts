@@ -78,9 +78,9 @@ describe('depcruise 配置的自检', () => {
 
   test('真实解析：外壳 ui 与 core-kernel 不认识功能', async () => {
     const result = await cruiseFixture('packages', {
-      '../features/demo/src/index.ts': 'export const demo = true\n',
-      'ui/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
-      'core-kernel/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
+      '../modules/demo/src/index.ts': 'export const demo = true\n',
+      'ui/src/illegal.ts': "import { demo } from '../../../modules/demo/src/index'\nvoid demo\n",
+      'core-kernel/src/illegal.ts': "import { demo } from '../../../modules/demo/src/index'\nvoid demo\n",
     })
 
     expect(violationsOf(result, 'workbench-agnostic').sort()).toEqual([
@@ -91,7 +91,7 @@ describe('depcruise 配置的自检', () => {
 
   test('真实解析：core-api 只在 core 子入口跨功能可用，ui / contract 被拒', async () => {
     const importFrom = (specifier: string) => `import { FakeServiceToken } from '${specifier}'\nvoid FakeServiceToken\n`
-    const result = await cruiseFixture('features', {
+    const result = await cruiseFixture('modules', {
       'attachments/src/core-api/index.ts': 'export const FakeServiceToken = true\n',
       'conversation/src/core/legal.ts': importFrom('../../../attachments/src/core-api'),
       'conversation/src/core-api/own.ts': importFrom('../contract'),
@@ -101,20 +101,20 @@ describe('depcruise 配置的自检', () => {
     })
 
     expect(violationsOf(result, 'feature-core-api-cross-process').sort()).toEqual([
-      'features/conversation/src/contract/illegal.ts',
-      'features/conversation/src/ui/illegal.ts',
+      'modules/conversation/src/contract/illegal.ts',
+      'modules/conversation/src/ui/illegal.ts',
     ])
   })
 
   test('真实解析：跨功能不得 import 对方的 core 实现', async () => {
-    const result = await cruiseFixture('features', {
+    const result = await cruiseFixture('modules', {
       'attachments/src/core/index.ts': 'export const implementation = true\n',
       'conversation/src/ui/illegal.ts':
         "import { implementation } from '../../../attachments/src/core'\nvoid implementation\n",
       'conversation/src/core/own.ts': 'export const own = true\n',
     })
 
-    expect(violationsOf(result, 'feature-cross-impl')).toEqual(['features/conversation/src/ui/illegal.ts'])
+    expect(violationsOf(result, 'feature-cross-impl')).toEqual(['modules/conversation/src/ui/illegal.ts'])
   })
 })
 

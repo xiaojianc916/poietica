@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
-const MANIFESTS = ['packages/*/package.json', 'features/*/package.json', 'apps/*/package.json']
+const MANIFESTS = ['packages/*/package.json', 'modules/*/package.json', 'apps/*/package.json']
 const SKIP_DIRS = new Set(['node_modules', '.tsbuild', 'dist', 'out', 'release', 'coverage'])
 const TEST = /(\/__tests__\/|\.test\.tsx?$)/
 const SOURCE = '**/*.{ts,tsx,mts,cts,js,mjs,cjs,css}'

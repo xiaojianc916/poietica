@@ -19,7 +19,7 @@ const APP_NAME = 'Poietica'
 
 /**
  * 本仓的 bun preset 不带 DOM lib，全局 `Response` 成员是残缺的（没有 ok / status / text）；
- * 按结构声明我们要用的那几格（与 features/python/src/core/index.ts 同一个理由）。
+ * 按结构声明我们要用的那几格（与 modules/python/src/core/index.ts 同一个理由）。
  */
 type HttpResponse = {
   readonly ok: boolean

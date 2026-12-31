@@ -1,4 +1,4 @@
-import { ThreadSession, ThreadView } from '@poietica/feature-conversation/ui'
+import { ThreadSession, ThreadView } from '@poietica/domain-conversation/ui'
 import { effect, mount, signal, Text, View } from 'nsh'
 
 const THREAD_ID = 'bench-thread'

@@ -1,0 +1,549 @@
+import { describe, expect, test } from 'bun:test'
+import type { Workspace } from '@poietica/domain-workspace/contract'
+import type { WorkspacesService } from '@poietica/domain-workspace/services'
+import { AppError, createId, systemClock } from '@poietica/foundation'
+import { EngineErrorCode } from '@poietica/runtime/contract'
+import type { AgentEvent } from '@poietica/runtime/model'
+import { type Database, type ModuleDatabase, openDatabase } from '@poietica/storage/sqlite'
+import { createTestLogger, tempDir, waitFor } from '@poietica/testing/core'
+import { createFakeEngine, type FakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
+import type { QueueView } from '../../../contract/conversation'
+import type { AttachmentsService } from '../../../services/attachments'
+import type { JournalService } from '../../../services/journal'
+import { SessionPool } from '../../runs'
+import { createThreadsRepository } from '../../threads'
+import { EventRouter, TimelineHub } from '../../timeline'
+import { ConversationCore } from '../conversation'
+import { migrations } from '../migrations'
+import { fakeJournal } from './fake-journal'
+import { deferredOpenEngine } from './helpers'
+import { createTestSubmissionService, createTestThreads, createTestTurnService } from './test-threads'
+
+async function makeCore(
+  overrides: { runtime?: FakeEngine; journal?: JournalService; seed?: (db: ModuleDatabase) => void } = {},
+) {
+  const db = openDatabase(':memory:')
+  const moduleDb = db.forModule('conversation')
+  for (const m of migrations) moduleDb.exec(m.sql)
+  overrides.seed?.(moduleDb)
+  const clock = systemClock
+  const dir = await tempDir('conv-core-')
+  const hub = new TimelineHub({ clock, emitEvents: () => undefined, emitReset: () => undefined })
+
+  const workspaces: WorkspacesService = {
+    get: (id) =>
+      id === 'ws1'
+        ? ({ id: 'ws1', path: dir.path, name: 'ws1', createdAt: 0, lastOpenedAt: 0, exists: true } satisfies Workspace)
+        : null,
+    requireUsable(id) {
+      const ws = this.get(id)
+      if (ws === null) throw new Error('workspaces.not_found')
+      return ws
+    },
+    list: () => [],
+  } as WorkspacesService
+
+  const retained: { ids: readonly string[]; ownerKey: string }[] = []
+  const released: string[] = []
+  const described = (ids: readonly string[]) =>
+    ids.map((id) => ({
+      id,
+      sha256: 'a'.repeat(64),
+      name: id,
+      mime: 'image/png',
+      kind: 'image' as const,
+      size: 1,
+      previewUrl: null,
+    }))
+  const attachments: AttachmentsService = {
+    importPaths: async () => [],
+    resolve: (ids) => ids.map((id) => ({ id, name: id, mime: 'image/png', kind: 'image' as const, path: `/x/${id}` })),
+    describe: described,
+    retain: (ids, ownerKey) => {
+      retained.push({ ids, ownerKey })
+    },
+    copyOwner: () => undefined,
+    releaseOwner: (ownerKey) => {
+      released.push(ownerKey)
+    },
+  }
+
+  const settled: { threadId: string; outcome: string }[] = []
+  const messages: { threadId: string; at: number }[] = []
+  const removed: string[] = []
+  const submissionChanges: string[] = []
+  const submissionFailures: { threadId: string; clientTurnId: string; deliverAs: string; code: string }[] = []
+  const submissionRemoved: string[] = []
+  const queues: { threadId: string; queue: QueueView }[] = []
+
+  const engine: FakeEngine = overrides.runtime ?? createFakeEngine()
+  engine.freezeTools()
+
+  const core = new ConversationCore({
+    db: moduleDb,
+    submissionsService: createTestSubmissionService(moduleDb, systemClock),
+    turnService: createTestTurnService(systemClock),
+    createEventRouter: (deps) => new EventRouter(deps),
+    createSessionPool: (deps) => new SessionPool(deps),
+
+    repo: createThreadsRepository(moduleDb),
+    threads: createTestThreads(moduleDb, systemClock),
+    journal: overrides.journal ?? fakeJournal(),
+    runtime: engine,
+    hub,
+    workspaces,
+    attachments,
+    clock,
+    logger: createTestLogger(),
+    emitThreadUpdated: () => undefined,
+    emitThreadRemoved: (id) => removed.push(id),
+    emitTurnState: () => undefined,
+    emitTurnDropped: () => undefined,
+    emitQueue: (p) => queues.push(p),
+    emitControls: () => undefined,
+    emitCommandOutput: () => undefined,
+    emitCommandsChanged: () => undefined,
+    emitSideTopic: () => undefined,
+    emitSideDelta: () => undefined,
+    emitSideNotice: () => undefined,
+    emitContextUsage: () => undefined,
+    emitInteractionRequested: () => undefined,
+    emitInteractionResolved: () => undefined,
+    emitSubmissionChanged: (s) => submissionChanges.push(s.status),
+    emitSubmissionRemoved: (p) => submissionRemoved.push(p.clientTurnId),
+    emitSubmissionFailed: (p) =>
+      submissionFailures.push({
+        threadId: p.threadId,
+        clientTurnId: p.clientTurnId,
+        deliverAs: p.deliverAs,
+        code: p.error.code,
+      }),
+    enqueueThreadRemoved: () => undefined,
+    emitTurnSettled: (p) => settled.push({ threadId: p.threadId, outcome: p.outcome }),
+    emitUsageSampled: () => undefined,
+    emitUserMessage: (p) => messages.push(p),
+  })
+
+  return {
+    core,
+    engine,
+    dir,
+    db,
+    retained,
+    released,
+    settled,
+    messages,
+    removed,
+    submissionChanges,
+    submissionFailures,
+    submissionRemoved,
+    queues,
+    hub,
+  }
+}
+
+const BUSY_SCRIPT: ScenarioScript = () => [
+  { kind: 'interaction', interaction: { kind: 'confirm', title: '继续吗', message: '等一句回答' } },
+]
+
+async function shutdown(core: ConversationCore, db: Database, dir: { dispose(): Promise<void> }): Promise<void> {
+  await core.dispose()
+  db.close()
+  await dir.dispose()
+}
+
+const submit = (core: ConversationCore, threadId: string, text: string) =>
+  core.turns.submit({ threadId, clientTurnId: createId(), text, attachmentIds: [], skills: [], deliverAs: 'turn' })
+
+function stalledTurnEngine(engine: FakeEngine): FakeEngine {
+  const open = engine.openSession.bind(engine)
+  return Object.assign(engine, {
+    async openSession(spec: Parameters<FakeEngine['openSession']>[0]) {
+      const session = await open(spec)
+      let running = false
+      session.state = () => (running ? 'running' : 'idle')
+      session.submit = async () => {
+        running = true
+      }
+      return session
+    },
+  })
+}
+
+describe('conversation core（不经内核的直连测试）', () => {
+  test('CV-10 取消后 outcome 为 cancelled', async () => {
+    const { core, settled, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '开始')
+    await new Promise((r) => setTimeout(r, 5))
+    await core.turns.cancel(row.id)
+    await new Promise((r) => setTimeout(r, 40))
+    expect(settled.some((s) => s.outcome === 'cancelled')).toBe(true)
+    await shutdown(core, db, dir)
+  })
+
+  test('CV-10 引擎报错时 outcome 为 failed', async () => {
+    const engine = createFakeEngine({
+      script: () => [{ kind: 'fail', code: 'engine.upstream_error', message: '上游炸了' }],
+    })
+    const { core, settled, dir, db } = await makeCore({ runtime: engine })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '会失败')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(settled.some((s) => s.outcome === 'failed')).toBe(true)
+    await shutdown(core, db, dir)
+  })
+
+  test('US-7 发出去一句话算一句（插话也算）', async () => {
+    const { core, messages, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+
+    await submit(core, row.id, '第一句')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(messages.map((m) => m.threadId)).toEqual([row.id])
+
+    await new Promise((r) => setTimeout(r, 5))
+    expect(core.turns.peek(row.id)!.isBusy()).toBe(true)
+
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId: createId(),
+      text: '插话',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'steer',
+    })
+    await new Promise((r) => setTimeout(r, 30))
+    expect(messages).toHaveLength(2)
+
+    await shutdown(core, db, dir)
+  })
+
+  test('附件：提交时 retain 到 conversation:thread:<id>，删除时 releaseOwner', async () => {
+    const { core, retained, released, dir, db } = await makeCore()
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId: createId(),
+      text: '带附件',
+      attachmentIds: ['a1', 'a2'],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    expect(retained).toEqual([{ ids: ['a1', 'a2'], ownerKey: `conversation:thread:${row.id}` }])
+    await new Promise((r) => setTimeout(r, 30))
+    await core.threads.delete(row.id)
+    expect(released).toContain(`conversation:thread:${row.id}`)
+    await shutdown(core, db, dir)
+  })
+
+  test('R-05 M4 会话释放后该线程的补发历史被丢弃，UI 将整读', async () => {
+    const { core, hub, dir, db } = await makeCore()
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '你好')
+    await new Promise((r) => setTimeout(r, 40))
+    const epoch = hub.position(row.id, 'main').epoch
+    expect(hub.catchUp(row.id, 'main', epoch, 0).complete).toBe(true)
+
+    await core.turns.invalidateSessions()
+    expect(core.turns.peek(row.id)).toBeUndefined()
+    const caught = hub.catchUp(row.id, 'main', epoch, 0)
+    expect(caught.complete).toBe(false)
+
+    await shutdown(core, db, dir)
+  })
+
+  test('R-03 T1 打开中删除线程：会话被 dispose，不属于该线程的活会话不存在', async () => {
+    const controlled = deferredOpenEngine()
+    const { core, engine, dir, db } = await makeCore({ runtime: controlled.engine })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '第一句')
+
+    await waitFor(() => controlled.pending.length === 1, { message: 'openSession 没有被调用' })
+    expect(core.turns.peek(row.id)).toBeUndefined()
+    const deleting = core.threads.delete(row.id)
+    await new Promise((r) => setTimeout(r, 1))
+    const session = await controlled.resolveOpen(0)
+    await deleting
+    expect(core.threads.row(row.id)).toBeNull()
+
+    await waitFor(() => controlled.disposed.includes(session), { message: '打开中的会话没有被 dispose' })
+    await expect(engine.sessionFiles.exists(session.sessionFile)).resolves.toBe(false)
+    expect(controlled.pending[0]!.sessionFile).toBeNull()
+
+    await shutdown(core, db, dir)
+  })
+
+  test('R-01 queue.move 把一条 followUp 换到 steer：快照里那一项换了层', async () => {
+    const { core, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '第一句')
+    await new Promise((r) => setTimeout(r, 5))
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId: createId(),
+      text: '排队的一句',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'followUp',
+    })
+    await new Promise((r) => setTimeout(r, 30))
+
+    const before = await core.turns.queue(row.id)
+    const item = before.items.find((entry) => entry.text === '排队的一句')!
+    expect(item.deliverAs).toBe('followUp')
+
+    const after = await core.turns.move(row.id, item.id, 'steer')
+    const moved = after.items.find((entry) => entry.text === '排队的一句')!
+    expect(moved.deliverAs).toBe('steer')
+
+    await shutdown(core, db, dir)
+  })
+
+  test('R-20-1 撤回一条排队的话：提交行删掉并推 submissions.removed', async () => {
+    const { core, dir, db, submissionRemoved } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '第一句')
+    await new Promise((r) => setTimeout(r, 5))
+    const clientTurnId = createId()
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId,
+      text: '排队的一句',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'followUp',
+    })
+    await new Promise((r) => setTimeout(r, 30))
+
+    const item = (await core.turns.queue(row.id)).items.find((entry) => entry.text === '排队的一句')!
+    await core.turns.withdraw(row.id, item.id)
+
+    expect(submissionRemoved).toEqual([clientTurnId])
+    await shutdown(core, db, dir)
+  })
+
+  test('排队的一句带图：queue.get 与 queue.changed 都带着它的附件，换层之后还在', async () => {
+    const { core, dir, db, queues } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, '第一句')
+    await new Promise((r) => setTimeout(r, 5))
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId: createId(),
+      text: '快点啊',
+      attachmentIds: ['img-1'],
+      skills: [],
+      deliverAs: 'steer',
+    })
+    await new Promise((r) => setTimeout(r, 30))
+
+    const item = (await core.turns.queue(row.id)).items.find((entry) => entry.text === '快点啊')!
+    expect(item.attachments.map((a) => ({ id: a.id, kind: a.kind }))).toEqual([{ id: 'img-1', kind: 'image' }])
+    const pushed = queues.at(-1)!.queue.items.find((entry) => entry.text === '快点啊')!
+    expect(pushed.attachments.map((a) => a.id)).toEqual(['img-1'])
+
+    const moved = (await core.turns.move(row.id, item.id, 'followUp')).items.find((entry) => entry.text === '快点啊')!
+    expect(moved.attachments.map((a) => a.id)).toEqual(['img-1'])
+
+    await shutdown(core, db, dir)
+  })
+
+  test('线程仓库：置顶在前、同组按 updatedAt 倒序、归档默认不列出', async () => {
+    const { core, db, dir } = await makeCore()
+    const a = core.threads.create({ workspaceId: 'ws1' })
+    const b = core.threads.create({ workspaceId: 'ws1' })
+    const c = core.threads.create({ workspaceId: 'ws1' })
+    core.threads.setPinned(c.id, true)
+    const listed = core.threads.list({ includeArchived: false })
+    expect(listed[0]!.id).toBe(c.id)
+    core.threads.setArchived(b.id, true)
+    const after = core.threads.list({ includeArchived: false })
+    expect(after.map((t) => t.id)).not.toContain(b.id)
+    const all = core.threads.list({ includeArchived: true })
+    expect(all.map((t) => t.id)).toContain(b.id)
+    void a
+    await shutdown(core, db, dir)
+  })
+
+  describe('R-06 submissionFailed / threadRemoved', () => {
+    test('冷打开失败：恰好发一次，字段是提交行上的那一份', async () => {
+      const engine = createFakeEngine()
+      const { core, submissionFailures, dir, db } = await makeCore({ runtime: engine })
+      engine.openSession = () => Promise.reject(new Error('工作区目录已改名'))
+
+      const row = core.threads.create({ workspaceId: 'ws1' })
+      await submit(core, row.id, '跑不起来的一句')
+      await new Promise((r) => setTimeout(r, 40))
+
+      expect(submissionFailures).toHaveLength(1)
+      expect(submissionFailures[0]!.threadId).toBe(row.id)
+      expect(submissionFailures[0]!.deliverAs).toBe('turn')
+      expect(submissionFailures[0]!.code).toBe('kernel.internal')
+      expect(submissionFailures[0]!.clientTurnId.length).toBeGreaterThan(0)
+
+      await core.dispose()
+      db.close()
+      await dir.dispose()
+    })
+
+    test('settleUnstarted（引擎开轮前拒收）：发一次失败事件', async () => {
+      const { core, submissionFailures, dir, db } = await makeCore({ runtime: stalledTurnEngine(createFakeEngine()) })
+      const row = core.threads.create({ workspaceId: 'ws1' })
+      await submit(core, row.id, '被拒的一句')
+      await new Promise((r) => setTimeout(r, 30))
+
+      core.onEvent(row.id, { type: 'state', state: 'running', error: null })
+      core.onEvent(row.id, {
+        type: 'state',
+        state: 'idle',
+        error: { code: 'engine.upstream_error', message: '模型不可用' },
+      })
+
+      expect(submissionFailures).toHaveLength(1)
+      expect(submissionFailures[0]!.threadId).toBe(row.id)
+      expect(submissionFailures[0]!.code).toBe('engine.upstream_error')
+
+      await core.dispose()
+      db.close()
+      await dir.dispose()
+    })
+
+    test('运行时中途退出：把还开着的轮收成 interrupted 的 run.completed', async () => {
+      const appended: AgentEvent[] = []
+      const journal: JournalService = {
+        ...fakeJournal(),
+        appendAndStamp: (_threadId, _agentId, events) => {
+          appended.push(...events)
+          return events
+        },
+      }
+      const { core, dir, db } = await makeCore({ journal })
+      const row = core.threads.create({ workspaceId: 'ws1' })
+      const started = {
+        type: 'run.started',
+        durability: 'committed',
+        schema: 1,
+        at: '2026-01-01T00:00:00.000Z',
+        run: {
+          kind: 'turn',
+          turnId: 't1',
+          ordinal: 1,
+          state: 'running',
+          origin: { kind: 'user' },
+          prompt: '先跑一半',
+        },
+      } as AgentEvent
+
+      core.onEvent(row.id, { type: 'timeline', agentId: 'main', events: [started] })
+      core.onEvent(row.id, { type: 'state', state: 'running', error: null })
+      core.onEvent(row.id, {
+        type: 'state',
+        state: 'idle',
+        error: { code: 'runtime.worker_exited', message: '运行时已重启，正在恢复会话' },
+      })
+
+      expect(
+        appended.some(
+          (event) => event.type === 'run.completed' && event.runId === 't1' && event.outcome === 'interrupted',
+        ),
+      ).toBe(true)
+
+      await core.dispose()
+      db.close()
+      await dir.dispose()
+    })
+
+    test('recoverOnStart（Core 重启留下 pending）：发一次失败事件，库与推 UI 同步', async () => {
+      const { core, submissionChanges, submissionFailures, db, dir } = await makeCore({
+        seed: (moduleDb) => {
+          moduleDb
+            .prepare(
+              `INSERT INTO conversation_threads
+                 (id, workspace_id, title, title_source, posture, origin, created_at, updated_at)
+               VALUES ('T-old', 'ws1', '上一代', 'user', 'auto-edit', 'user', 1, 1)`,
+            )
+            .run()
+          moduleDb
+            .prepare(
+              `INSERT INTO conversation_submissions
+                 (client_turn_id, thread_id, text, attachments, skills, requested_as, status, turn_id,
+                  error_code, error_message, rev, created_at, updated_at)
+               VALUES ('C-old', 'T-old', '没来得及发出', '[]', '[]', 'turn', 'pending', NULL, NULL, NULL, 1, 1, 1)`,
+            )
+            .run()
+        },
+      })
+
+      expect(submissionFailures).toEqual([
+        { threadId: 'T-old', clientTurnId: 'C-old', deliverAs: 'turn', code: 'conversation.core_restarted' },
+      ])
+      expect(submissionChanges).toEqual(['failed'])
+      expect(
+        db
+          .forModule('conversation')
+          .prepare(`SELECT status FROM conversation_submissions WHERE client_turn_id = 'C-old'`)
+          .get(),
+      ).toEqual({ status: 'failed' })
+
+      await core.dispose()
+      db.close()
+      await dir.dispose()
+    })
+  })
+})
+
+describe('删除与会话文件回收（先记账，后动手）', () => {
+  test('会话文件删不掉时线程照样删掉：行没了、threads.removed 发出、文件留在回收队列；重试后出队', async () => {
+    const { core, engine, removed, released, dir, db } = await makeCore()
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, row.id, 'hi')
+    await new Promise((r) => setTimeout(r, 30))
+    const file = core.threads.row(row.id)!.sessionFile!
+
+    const files = engine.sessionFiles as { delete: (file: string) => Promise<void> }
+    const realDelete = files.delete
+    files.delete = async () => {
+      throw new AppError(EngineErrorCode.sessionFileMissing, `会话文件不存在：${file}`)
+    }
+    await core.threads.delete(row.id)
+    expect(core.threads.row(row.id)).toBeNull()
+    expect(removed).toContain(row.id)
+    expect(released).toContain(`conversation:thread:${row.id}`)
+    const queued = db
+      .forModule('conversation')
+      .prepare<{ session_file: string; attempts: number }>('SELECT session_file, attempts FROM conversation_reclaim')
+      .all()
+    expect(queued).toEqual([{ session_file: file, attempts: 1 }])
+
+    files.delete = realDelete
+    expect(await core.threads.reclaimPending()).toEqual({ reclaimed: 1, failed: 0 })
+    expect(await engine.sessionFiles.exists(file)).toBe(false)
+    expect(db.forModule('conversation').prepare('SELECT session_file FROM conversation_reclaim').all()).toEqual([])
+
+    await shutdown(core, db, dir)
+  })
+
+  test('启动对账：行上绑着、文件却不在的线程解绑，回到「还没有会话」；文件在的不动', async () => {
+    const { core, dir, db } = await makeCore()
+    const ghost = core.threads.create({ workspaceId: 'ws1' })
+    db.forModule('conversation')
+      .prepare('UPDATE conversation_threads SET session_id = ?, session_file = ? WHERE id = ?')
+      .run('never', `${dir.path}/never-written.jsonl`, ghost.id)
+    const real = core.threads.create({ workspaceId: 'ws1' })
+    await submit(core, real.id, 'hi')
+    await new Promise((r) => setTimeout(r, 30))
+    const realFile = core.threads.row(real.id)!.sessionFile
+    expect(realFile).not.toBeNull()
+
+    expect(await core.threads.reconcileSessionFiles()).toEqual({ unbound: 1 })
+    expect(core.threads.row(ghost.id)!.sessionFile).toBeNull()
+    expect(core.threads.row(ghost.id)!.sessionId).toBeNull()
+    expect(core.threads.row(real.id)!.sessionFile).toBe(realFile)
+
+    await core.threads.delete(ghost.id)
+    expect(core.threads.row(ghost.id)).toBeNull()
+
+    await shutdown(core, db, dir)
+  })
+})

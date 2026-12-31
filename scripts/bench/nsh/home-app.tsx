@@ -1,4 +1,4 @@
-import { Home } from '@poietica/feature-conversation/ui'
+import { Home } from '@poietica/domain-conversation/ui'
 import { mount } from 'nsh'
 
 function noop(): void {}

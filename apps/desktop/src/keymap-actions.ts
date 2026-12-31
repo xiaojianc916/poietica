@@ -1,4 +1,4 @@
-import type { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
+import type { BrowserRuntime } from '@poietica/domain-browser/ui/runtime'
 import { errorMessageOf } from '@poietica/foundation'
 import { appInfo, fpsEnabled, setFpsEnabled } from 'nsh'
 import type { MenuItem } from 'nsh/desktop'

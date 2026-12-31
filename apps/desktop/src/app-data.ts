@@ -1,10 +1,10 @@
-import { ModelRolesSession } from '@poietica/feature-agent/ui/roles'
-import { ModelsSession } from '@poietica/feature-agent/ui/session'
-import { AgentSettingsSession } from '@poietica/feature-agent/ui/settings-session'
-import type { AutomationOpenRequest } from '@poietica/feature-automations/ui'
-import { AutomationsSession } from '@poietica/feature-automations/ui/session'
-import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/feature-automations/ui/view'
-import { deliverPickedElement, type PickedElementView } from '@poietica/feature-browser/ui/pick'
+import { ModelRolesSession } from '@poietica/domain-agent/ui/roles'
+import { ModelsSession } from '@poietica/domain-agent/ui/session'
+import { AgentSettingsSession } from '@poietica/domain-agent/ui/settings-session'
+import type { AutomationOpenRequest } from '@poietica/domain-automations/ui'
+import { AutomationsSession } from '@poietica/domain-automations/ui/session'
+import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/domain-automations/ui/view'
+import { deliverPickedElement, type PickedElementView } from '@poietica/domain-browser/ui/pick'
 import {
   availableCommands,
   type CommandContext,
@@ -22,9 +22,9 @@ import {
   type TurnChangesView,
   type TurnRewindPreview,
   type WithdrawnMessage,
-} from '@poietica/feature-conversation/ui'
-import { ArchivedSession } from '@poietica/feature-conversation/ui/archived'
-import type { DraftAttachmentView } from '@poietica/feature-conversation/ui/attachment-draft'
+} from '@poietica/domain-conversation/ui'
+import { ArchivedSession } from '@poietica/domain-conversation/ui/archived'
+import type { DraftAttachmentView } from '@poietica/domain-conversation/ui/attachment-draft'
 import {
   type ComposerCommand,
   type ComposerDelivery,
@@ -40,10 +40,10 @@ import {
   postureOfControl,
   type SessionConfigControl,
   sessionConfigControlsOf,
-} from '@poietica/feature-conversation/ui/composer'
-import { SkillsSession } from '@poietica/feature-extensions/ui'
-import { McpSession } from '@poietica/feature-extensions/ui/mcp'
-import { UsageSession } from '@poietica/feature-insights/ui/session'
+} from '@poietica/domain-conversation/ui/composer'
+import { SkillsSession } from '@poietica/domain-extensions/ui'
+import { McpSession } from '@poietica/domain-extensions/ui/mcp'
+import { UsageSession } from '@poietica/domain-insights/ui/session'
 import {
   type CaptureRect,
   captureAreaOf,
@@ -51,21 +51,21 @@ import {
   type IntelligentUiState,
   type StandaloneInput,
   standaloneHtml,
-} from '@poietica/feature-intelligent-ui/ui'
-import { PrSession } from '@poietica/feature-review/ui/pr'
-import { ReviewSession } from '@poietica/feature-review/ui/session'
-import type { Preferences, PreferencesPatch } from '@poietica/feature-system/contract'
-import { PythonSession } from '@poietica/feature-system/ui/python'
-import { StorageSession } from '@poietica/feature-system/ui/storage'
-import { spawnLocalShell } from '@poietica/feature-terminal/ui'
-import { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
+} from '@poietica/domain-intelligent-ui/ui'
+import { PrSession } from '@poietica/domain-review/ui/pr'
+import { ReviewSession } from '@poietica/domain-review/ui/session'
+import type { Preferences, PreferencesPatch } from '@poietica/domain-system/contract'
+import { PythonSession } from '@poietica/domain-system/ui/python'
+import { StorageSession } from '@poietica/domain-system/ui/storage'
+import { spawnLocalShell } from '@poietica/domain-terminal/ui'
+import { TerminalRuntime } from '@poietica/domain-terminal/ui/runtime'
 import {
   deliverCurrentWorkspace,
   discardCurrentWorkspace,
   isolateCurrentWorkspace,
   type WorkspaceCommandHost,
-} from '@poietica/feature-workspace/ui/commands'
-import { FilesSession } from '@poietica/feature-workspace/ui/session'
+} from '@poietica/domain-workspace/ui/commands'
+import { FilesSession } from '@poietica/domain-workspace/ui/session'
 import { errorMessageOf } from '@poietica/foundation'
 import { type Accessor, announce, batch, Clipboard, setColorScheme, signal } from 'nsh'
 import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'

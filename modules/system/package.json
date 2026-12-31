@@ -1,0 +1,31 @@
+{
+  "name": "@poietica/domain-system",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contract": "./src/contract/index.ts",
+    "./services": "./src/services/index.ts",
+    "./core": "./src/core/modules.ts",
+    "./ui": "./src/ui/preferences/settings-page.tsx",
+    "./ui/keymap": "./src/ui/preferences/keymap-page.tsx",
+    "./ui/keymap-model": "./src/ui/preferences/keymap-model.ts",
+    "./ui/keymap-commands": "./src/ui/preferences/keymap-commands.ts",
+    "./ui/python": "./src/ui/python/python-settings.tsx",
+    "./ui/about": "./src/ui/diagnostics/about-page.tsx",
+    "./ui/storage": "./src/ui/diagnostics/storage-page.tsx"
+  },
+  "dependencies": {
+    "@poietica/rpc": "workspace:*",
+    "@poietica/core-kernel": "workspace:*",
+    "@poietica/foundation": "workspace:*",
+    "@poietica/storage": "workspace:*",
+    "@poietica/ui": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@poietica/testing": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

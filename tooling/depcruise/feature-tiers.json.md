@@ -1,6 +1,6 @@
 # feature-tiers.json
 
-L4（`features/*`）内部的分级。`layers.json` 只给 `packages/*` 定层，功能之间原先只约束「经哪种子入口协作」
+L4（`modules/*`）内部的分级。`layers.json` 只给 `packages/*` 定层，功能之间原先只约束「经哪种子入口协作」
 （`feature-cross-impl`），**不约束方向**，于是出现过：
 
 - 包级成环：conversation ⇄ attachments；platform → browser → conversation → platform；

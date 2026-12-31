@@ -9,14 +9,14 @@ describe('ratchet', () => {
       ],
     ).toBe(1)
     expect(
-      countFile("if (message === 'Approve now') {}\nif (event.key === 'Enter') {}", 'features/x/src/ui/a.ts')[
+      countFile("if (message === 'Approve now') {}\nif (event.key === 'Enter') {}", 'modules/x/src/ui/a.ts')[
         'english-ui-text'
       ],
     ).toBe(1)
     expect(
       countFile(
         "import { bag } from '@poietica/view-kit'\nconst x = bag(value)\nconst y = value as Record<string, unknown>",
-        'features/x/src/ui/a.ts',
+        'modules/x/src/ui/a.ts',
       )['tool-payload-parsing'],
     ).toBe(2)
     expect(countFile("if (process.platform === 'win32') {}", 'packages/x/a.ts')['platform-branch']).toBe(2)

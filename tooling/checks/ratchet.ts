@@ -13,7 +13,7 @@ export type Counts = Record<RuleId, Record<string, number>>
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const BASELINE = path.join(import.meta.dir, 'ratchet-baseline.json')
-const SCAN_ROOTS = ['packages', 'features', 'apps']
+const SCAN_ROOTS = ['packages', 'modules', 'apps']
 const SKIP_DIRS = new Set([
   'node_modules',
   '.tsbuild',
@@ -35,8 +35,8 @@ const PLATFORM_MODULES: readonly string[] = [
 ]
 
 const PLATFORM_DATA = new Set([
-  'features/agent/src/core/policy/policy.ts',
-  'features/system/src/contract/diagnostics/entities.ts',
+  'modules/agent/src/core/policy/policy.ts',
+  'modules/system/src/contract/diagnostics/entities.ts',
   'packages/ui/src/controls/file-type-mark.tsx',
   'packages/ui/src/controls/file-marks.generated.ts',
 ])
@@ -73,7 +73,7 @@ function countMatches(line: string, re: RegExp): number {
 
 function isUiFile(rel: string): boolean {
   return (
-    /^features\/[^/]+\/src\/ui\//.test(rel) ||
+    /^modules\/[^/]+\/src\/ui\//.test(rel) ||
     /^packages\/ui-[^/]+\//.test(rel) ||
     /^apps\/desktop\/src\/renderer\//.test(rel)
   )

@@ -20,7 +20,7 @@
 ## 项目结构
 
 - Windows 本地 AI agent 桌面应用。`apps/desktop` 为 nsh 原生客户端（TSX，原生能力在 `ext/poietica-native`），`apps/core` 由 Bun AOT 编译为单个可执行文件 `poietica.exe`（`serve` 模式为 Core，`runtime` 模式为 Runtime），两者通过 stdio JSON-RPC 通信。
-- Core 由 `core-kernel` 装配模块；功能以垂直切片放在 `features/<id>/src/`，子入口包括 `contract`、`core-api`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，Core 模块清单在 `apps/core/src/composition/modules.ts` 显式列出，`packages/api/src/contracts.ts` 与 `apps/core/src/composition/modules.ts` 是显式装配入口，新增功能需登记。
+- Core 由 `core-kernel` 装配模块；业务域放在 `modules/<domain>/src/`，包名 `@poietica/domain-<domain>`，子入口包括 `contract`、`services`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，`packages/api/src/contracts.ts` 与 `apps/core/src/composition/modules.ts` 是显式装配入口，新增域需登记。
 - 通用 UI 控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），功能与外壳直接导入；`packages/ui/src/controls` 只保留 `nsh-ui` 之外的领域组件、重复组合与文本选区菜单接线，不另写 `nsh-ui` 已有控件的包装（见 `docs/design/README.md`）。
 - 引擎为 omp（`@oh-my-pi/*`），只经 `@poietica/runtime/contract` 接入，唯一实现为 `packages/engine-omp`；omp 随包发布，数据位于 `%APPDATA%\Poietica\omp\`，与系统全局 omp 隔离。
 
@@ -32,11 +32,11 @@
 
 ## 依赖与边界
 
-- `packages/*` 只能依赖更低层（`tooling/depcruise/layers.json`）；`features/*` 按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别；功能之间只经 `contract` / `core-api` / `ui` 协作，`core-api` 只有 `core` 子入口可以跨功能 import。
+- `packages/*` 只能依赖更低层（`tooling/depcruise/layers.json`）；`modules/*` 按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别；域之间只经 `contract` / `services` / `ui` 协作，`services` 只有 `core` 子入口可以跨域 import。
 - 只有 `packages/engine-omp` 与 `packages/runtime/src/omp-types` 能 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`；业务只认 `@poietica/runtime/contract`，`@poietica/runtime` 不设根 barrel。
 - 只能 import 本包 `package.json` 声明的依赖；第三方版本只写在根 `package.json` 的 `catalog`，子包使用 `"catalog:"`；依赖改动后运行 `bun install`；禁止循环依赖。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。
-- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、core-kernel/events、product-model、zod 与功能 contract；omp 公开类型只从 `omp-types` 取。
+- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `services` 只依赖 `@poietica/rpc/contract`、`@poietica/foundation`、`@poietica/runtime/contract`、`@poietica/runtime/model`、`core-kernel/events`、`core-kernel/services`、zod 与域 contract；omp 公开类型只从 `@poietica/runtime/omp-types` 取。
 - 数据路径只来自 `DataLayout`；nsh 运行时使用裸模块名（`path`、`fs/promises`），不解析 `node:` 前缀；Bun 侧使用 `node:path`。内置只读默认配置放在 `config/`，经 `@poietica/config/<文件>.json` 构建期导入。
 
 ## 测试

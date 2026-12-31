@@ -24,33 +24,47 @@
 - **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（924 pass / 1 skip）。
 
+### D7：features → modules 与包名统一（2026-12-31）
+
+- 目录 `features/*` 机械改名为 `modules/*`，包名 `@poietica/feature-*` 统一为 `@poietica/domain-*`（11 个域：system、workspace、conversation、agent、insights、automations、browser、extensions、intelligent-ui、review、terminal）。
+- 工具链同步：工作区 glob、`tsconfig.tests.json`、dependency-cruiser 的路径与包名、`manifest-coverage`、`ratchet` 扫描根与基线、`refs` 的包目录解析、脚手架与 biome 覆盖路径、AGENTS/README/ARCHITECTURE 都指向 `modules/` 与 `@poietica/domain-*`。
+- 说明：Windows 上 `features` 目录被进程占用，整目录改名失败，改为按 git 跟踪文件逐个 `git mv` 到 `modules/`，历史保留；空目录随后删除。
+
+### D5：Insights 域合并（2026-12-31）
+
+- **原 workspace**：`features/usage`、`features/audit`（2 → 1）。
+- **新 Domain 路径**：`features/insights`（现 `modules/insights`），子入口 `contract`（usage / audit）、`core`（`insightsCoreModules`）、`ui` 与 `ui/session`。
+- **保留的 Core Module ID 与契约**：`usage`、`audit` 不变，方法与表名不变；启动顺序为 usage → audit，都在 conversation 之后。
+- **依赖方向**：Insights 单向消费 Conversation 的 Journal 查询，Conversation 不 import Insights。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun test`（922 pass / 1 skip）。
+
 ### D3：Conversation 域合并（2026-12-31）
 
-- **原 workspace**：`features/conversation`、`features/threads`、`features/runs`、`features/timeline`、`features/journal`、`features/composer`、`features/attachments`（7 → 1）。
-- **新 Domain 路径**：`features/conversation`，子入口 `contract`（`conversationContract` + 独立 `attachmentsContract` 聚合）、`services`（六个原 core-api 合并）、`core`（导出 `conversationCoreModules` 与单个模块）、`testing`（测试与基准需要的 Journal/Thread 仓库构造与 `TimelineChannel`）、`ui` 及 `ui/sidebar`、`ui/composer`、`ui/slash`、`ui/controls`、`ui/attachment-draft`。
+- **原 workspace**：`modules/conversation`、`modules/threads`、`modules/runs`、`modules/timeline`、`modules/journal`、`modules/composer`、`modules/attachments`（7 → 1）。
+- **新 Domain 路径**：`modules/conversation`，子入口 `contract`（`conversationContract` + 独立 `attachmentsContract` 聚合）、`services`（六个原 core-api 合并）、`core`（导出 `conversationCoreModules` 与单个模块）、`testing`（测试与基准需要的 Journal/Thread 仓库构造与 `TimelineChannel`）、`ui` 及 `ui/sidebar`、`ui/composer`、`ui/slash`、`ui/controls`、`ui/attachment-draft`。
 - **保留的 Core Module ID**：`attachments`、`threads`、`runs`、`timeline`、`journal`、`conversation`；各自 migration owner、表名、Outbox topic 与设置键不变。契约 id 仍为 `conversation` 与 `attachments`，方法名不变，RPC 快照未改。
 - **启动顺序**：`conversationCoreModules` 按 attachments → threads → runs → timeline → journal → conversation 展开，解析后 conversation 仍排在 workspaces、checkpoints 之后。
 - **偏差**：原计划 D3b 要求域内不再经 Token 互相获取、改由 Domain composition 直接构造。本轮先完成合并与 `core-api → services` 的更名，域内仍保留既有 Token 与模块 setup 装配；跨包 Token 已不存在，直接构造留待后续单独提交，避免在同一次迁移里改动会话运行路径。
-- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent`、`audit`、`automations`、`intelligent-ui`、`review`、`usage` 与基准脚本的旧包依赖合并为 `@poietica/feature-conversation`；feature tiers 里只保留 `conversation`（3 级）。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent`、`audit`、`automations`、`intelligent-ui`、`review`、`usage` 与基准脚本的旧包依赖合并为 `@poietica/domain-conversation`；feature tiers 里只保留 `conversation`（3 级）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（922 pass / 1 skip）。
 
 ### D2：Agent 域合并（2026-12-31）
 
-- **原 workspace**：`features/models`、`features/agent-settings`、`features/policy`（3 → 1）。
-- **新 Domain 路径**：`features/agent`（`@poietica/feature-agent`），子入口 `contract`（models / agent-settings / policy 三个契约聚合）、`services`（原 `policy/core-api`）、`core`、`ui` 与 `ui/roles`、`ui/session`、`ui/settings`、`ui/settings-session`。
+- **原 workspace**：`modules/models`、`modules/agent-settings`、`modules/policy`（3 → 1）。
+- **新 Domain 路径**：`modules/agent`（`@poietica/domain-agent`），子入口 `contract`（models / agent-settings / policy 三个契约聚合）、`services`（原 `policy/core-api`）、`core`、`ui` 与 `ui/roles`、`ui/session`、`ui/settings`、`ui/settings-session`。
 - **保留的 Core Module ID**：`models`、`agent-settings`、`policy`；迁移 owner、表与设置键（`policy.preset`）不变。启动顺序变为 models → agent-settings → journal → policy。
 - **依赖方向**：`policy` 继续通过 `journal` 的公开服务写审计，Agent 单向依赖 Conversation 的 journal；Conversation 不反向 import Agent Core。
-- **依赖边**：`apps/core`、`apps/desktop`、`packages/api` 的三条依赖合并为 `@poietica/feature-agent`；feature tiers 里 `agent` 记为 4 级（依赖 journal 1 级与 system 0 级）。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api` 的三条依赖合并为 `@poietica/domain-agent`；feature tiers 里 `agent` 记为 4 级（依赖 journal 1 级与 system 0 级）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun test`（921 pass / 1 skip）。
 
 ### D1：System 域合并（2026-12-31）
 
-- **原 workspace**：`features/settings`、`features/preferences`、`features/secrets`、`features/platform`、`features/python`（5 → 1）。
-- **新 Domain 路径**：`features/system`（`@poietica/feature-system`），子入口 `contract`（settings / preferences / secrets / python / diagnostics 五个契约聚合）、`services`、`core`、`ui` 与 `ui/keymap*`、`ui/python`、`ui/about`、`ui/storage`。
+- **原 workspace**：`modules/settings`、`modules/preferences`、`modules/secrets`、`modules/platform`、`modules/python`（5 → 1）。
+- **新 Domain 路径**：`modules/system`（`@poietica/domain-system`），子入口 `contract`（settings / preferences / secrets / python / diagnostics 五个契约聚合）、`services`、`core`、`ui` 与 `ui/keymap*`、`ui/python`、`ui/about`、`ui/storage`。
 - **保留的 Core Module ID**：`settings`、`preferences`、`platform`、`python`；各自保留 migration owner 与 SQL，表名不变。`platform` 模块与契约 id 不变（目录改叫 diagnostics），避免改 migration owner 与 RPC 方法。
 - **保留的 Contract id 与方法**：`settings`、`preferences`、`secrets`、`python`、`platform` 五个契约原样聚合，方法名与通知名不变；RPC 快照未改。
-- **凭据库**：`features/secrets/src/vault` 的 nsh 文件实现与 `secret-cipher` 一起移到 `apps/desktop/src/host/secrets/{vault,cipher}.ts`，测试跟到 `apps/desktop/src/host/secrets/__tests__/vault.test.ts`；System Contract 只留 DTO 与错误码。
-- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent-settings`、`extensions`、`models`、`policy` 对五个旧包的依赖合并为 `@poietica/feature-system`；`feature-tiers` 里 system 记为 0 级。`settings/core-api` 更名为 `system/services`，依赖巡航与装配检查同时接受 `core-api` 与 `services`，其余域在 D3b/D7 跟进。
+- **凭据库**：`modules/secrets/src/vault` 的 nsh 文件实现与 `secret-cipher` 一起移到 `apps/desktop/src/host/secrets/{vault,cipher}.ts`，测试跟到 `apps/desktop/src/host/secrets/__tests__/vault.test.ts`；System Contract 只留 DTO 与错误码。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent-settings`、`extensions`、`models`、`policy` 对五个旧包的依赖合并为 `@poietica/domain-system`；`feature-tiers` 里 system 记为 0 级。`settings/core-api` 更名为 `system/services`，依赖巡航与装配检查同时接受 `core-api` 与 `services`，其余域在 D3b/D7 跟进。
 - **启动顺序**：system 的四个模块在清单里成组前置，解析后的顺序为 settings → preferences → platform → python → 其余，依赖关系不变；`apps/core` 的启动顺序快照同步更新。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun test`（921 pass / 1 skip）、RPC 快照测试通过。
 
@@ -59,7 +73,7 @@
 方案 D8 的落地记录。目标是让装配与描述符只保留一处事实，并删掉没有消费者的内核设施。
 
 - **显式装配**：`apps/core/src/composition/modules.ts` 直接列出 23 个 Core 模块，`packages/api/src/contracts.ts` 直接列出 21 个功能契约；`tooling/assembly` 与 `bun run assembly:*` 已删除。替换前用脚本比较过模块 ID 集与 `sortModules` 解析后的启动顺序，二者完全一致（23 个模块、顺序相同）。
-- **删除重复元数据**：手写 `tier`、描述符 `kind`/`processes`/`hasContract`、`features/*/package.json` 的 `poietica.kind` 与 `CoreModule.kind` 全部删除。启动顺序只由 `dependsOn` 的拓扑排序决定；重复 ID、缺失依赖、自依赖、成环、非法 ID 仍在校验范围（`module-graph` 用例保留）。功能包之间的层级约束保留在 `tooling/depcruise/feature-tiers.json`，装配遗漏由 `manifest-coverage` 拦截。
+- **删除重复元数据**：手写 `tier`、描述符 `kind`/`processes`/`hasContract`、`modules/*/package.json` 的 `poietica.kind` 与 `CoreModule.kind` 全部删除。启动顺序只由 `dependsOn` 的拓扑排序决定；重复 ID、缺失依赖、自依赖、成环、非法 ID 仍在校验范围（`module-graph` 用例保留）。功能包之间的层级约束保留在 `tooling/depcruise/feature-tiers.json`，装配遗漏由 `manifest-coverage` 拦截。
 - **删除无消费者的内核设施**：`jobs`/`jobHandlers`/`idempotency`/`workflows`/`workflowHandlers` 从 `CoreModuleContext` 与启动路径移除，没有任何功能调用过它们；跨模块事实继续走 `kernel_outbox`。`kernel_jobs`、`kernel_workflows`、`kernel_idempotency` 三张表不再创建，既有库里同名表原样保留、不再读写（ADR-016）。
 - **生命周期**：`lifecycle.onReady(fn, 'core' | 'degradable')`，核心级步骤失败中止启动并以 `kernel.startup_failed` 上报（Core 退出码 5），可降级步骤失败只发 `core.notice`；只读数据模式下跳过核心级步骤（修复型步骤无法写库）。conversation 的中断 Run 对账与 workspaces 的工作树对账是核心级，其余保持可降级。关闭时先停 outbox 分发器并等待进行中的一轮投递结束，再排空在途请求。
 - **行为变化**：就绪前修复失败会阻止 Core 就绪，Desktop 看到的是启动失败而不是带着不一致状态继续运行。这是方案「ready hook 区分核心与可降级能力」的直接结果。
@@ -89,7 +103,7 @@
 
   120 轮挂载的 ops −36.2%、mountItems −19.7%，挂载成本不再随轮次数量线性增长；30 轮挂载与回滚差异在采样波动范围内。
 
-- **验证**：`bun test features/conversation features/runs features/timeline features/threads`（126 pass）、`bun run all`（911 pass / 1 skip）、`bun run nsh check apps/desktop`；临时 nsh 测试验证 120 轮导轨虚拟化、当前轮定位与滚动（验证后删除）。
+- **验证**：`bun test modules/conversation modules/runs modules/timeline modules/threads`（126 pass）、`bun run all`（911 pass / 1 skip）、`bun run nsh check apps/desktop`；临时 nsh 测试验证 120 轮导轨虚拟化、当前轮定位与滚动（验证后删除）。
 
 ### 界面性能优化（2026-12-31）
 
@@ -115,7 +129,7 @@
 
   trace 全部提交 232 → 213 次，中位耗时 0.851 → 0.732 ms，p95 7.037 → 4.270 ms；无头首帧总耗时首页 154.8 → 124.8 ms、侧栏 192.3 → 163.3 ms、对话 187.6 → 158.9 ms。`thread.mount` 的提交拆分随异步挂载时序变化，跨运行计数存在波动，上表为同机连续 A/B 采集值。
 
-- **验证**：`bun run nsh check apps/desktop`、`bun run lint`、`bun test features/conversation features/threads features/review`（141 pass）。
+- **验证**：`bun run nsh check apps/desktop`、`bun run lint`、`bun test modules/conversation modules/threads modules/review`（141 pass）。
 
 ### nsh 0.12 升级（2026-12-30）
 
@@ -148,7 +162,7 @@
 - **官方能力**：接入 `Terminal` 的 `onTitleChange`（程序标题作为标签提示）、`TerminalRef.focus()`（新建、切换标签或终端面板重新可见时聚焦当前终端）与 `TerminalPalette`（前景、背景与 16 个 ANSI 色取 `terminal-*` 令牌）；标签状态更新用 `batch`。
 - **归属与关闭**：`TerminalRuntime` 从根组件移到 `AppData`，随 `AppData.dispose()` 释放，热重载不再销毁终端；标签 × 与键盘 `terminal.closeActive` 共用 `closeTerminalTab`，最后一条关闭时让出终端面板。
 - **未做**：不持久化终端会话（进程随应用退出），不加关闭前确认（`LocalPty` 无前台进程信息），不改原生 `LocalPty` 轮询协议。
-- **验证**：`bun test features/terminal`、`bun run all`、`bun run nsh check apps/desktop`、`bun run nsh build apps/desktop`。
+- **验证**：`bun test modules/terminal`、`bun run all`、`bun run nsh check apps/desktop`、`bun run nsh build apps/desktop`。
 
 ### 自建工具提示词改为内置技能（2026-12-28）
 
@@ -191,7 +205,7 @@
 
 ### AI 提问界面复刻 ZCode ElicitationDialog（2026-12-27）
 
-- **界面结构**：`features/conversation/src/ui/question-dialog.tsx` 按 ZCode `ElicitationDialog` 实现底部提问卡片：`popover` 卡面、16 圆角、1px `divider` 边框与 `shadow-xs` 阴影，限高 `min(72% 视口, 672)`；标题行含 `header` 徽标与问题文本的内联基线排版、上一题/题号/下一题分页；选项列表按单选序号、多选复选框呈现，标签与说明内联换行；自定义回答行始终显示，随内容增高至 5 行后内部滚动；底部为键盘提示与「忽略」「继续/提交」。
+- **界面结构**：`modules/conversation/src/ui/question-dialog.tsx` 按 ZCode `ElicitationDialog` 实现底部提问卡片：`popover` 卡面、16 圆角、1px `divider` 边框与 `shadow-xs` 阴影，限高 `min(72% 视口, 672)`；标题行含 `header` 徽标与问题文本的内联基线排版、上一题/题号/下一题分页；选项列表按单选序号、多选复选框呈现，标签与说明内联换行；自定义回答行始终显示，随内容增高至 5 行后内部滚动；底部为键盘提示与「忽略」「继续/提交」。
 - **交互**：单选点击或回车/空格选中后推进到下一题，末题直接提交；多选空格切换勾选、回车推进/提交；分页前进时对已聚焦但未作答的单选选项自动补选；各题草稿跨分页保留；「忽略」发送 `dismiss`。卡片自身聚焦时由 `captureKeys` 接管方向键、Tab、回车、空格与 Esc；自定义回答聚焦时通过 `keymap.bind`（`when: 'always'`）处理上下键、回车、`mod+enter`/`ctrl+enter` 与 Esc，输入法组字期间解绑；Tab 从输入框可移到页脚按钮。提问等待期间状态胶囊、错误提示与输入框以 `display: none` 隐藏并保持挂载。
 - **协议**：omp `askDialog` 的题目 `header` 经 `packages/engine-omp/src/interactions/questions.ts`、`packages/runtime-protocol`、`packages/agent-model` 契约透传到时间线交互卡；`PROTOCOL_VERSION` 103 → 104 并刷新 `packages/protocol/src/__tests__/contract.snapshot.json`。
 - **令牌**：卡面 `popover`、边框 `divider`、正文 `foreground`、说明与提示 `muted-foreground`、弱化序号与页码 `cp-placeholder`、悬停/聚焦 `cp-hover`、选中 `dock-hover`、主操作 `primary`/`primary-foreground` 与 `cp-accent-hover`、复选框选中 `primary`/`primary-foreground`、阴影 `shadow-xs`/`dark:shadow-xs-dark`，圆角取 `radius-xl`/`radius-lg`/`radius-md`/`radius-sm`/`radius-full`。
@@ -215,7 +229,7 @@
 - **根因**：`WindowShell` 的 `main` prop 是取值函数，`mainOf(data, …)` 在读取时同步构建整页并触达 `error`、`draft`、`threads` 等信号；这些读取成为外壳绑定的依赖，任一变化都会重新生成整棵页面元素，页面状态随之重置（headless 探针：父信号变化后子页面计数从 2 回到 0）。
 - **改法**：`views/pages.tsx` 新增 `MainView`，用 `Each` 以 `thread:<id>`、`surface:<name>`、`settings:<page>` 为 key 选择页面；行函数在独立 root 中只构建一次，页面内的动态值经 prop 取值函数读取。`app.tsx` 在组件体里创建一次 `<MainView>` 并作为静态 `main` 传入。页面所需的 session 由 `navigate` / `openSettingsPage` 在切换路由前创建，页面不再在渲染中调用 `ensure*`。
 - **状态所有权**：`notice`、`pendingShareThreadId`、`skillsDockOpen`、`automationRequest` 改为私有 signal，界面经 `dismissNotice`、`requestShare` / `cancelShare`、`setSkillsDockOpen`、`consumeAutomationRequest` 修改；`DockState`、`GitFacts`、`DraftStore` 的 signal 全部私有，只暴露读取函数；`AppData.navigate`、`openThread`、`closeThread`、`refreshThreads` 把同一不变量的多处写入放进 `batch`。颜色方案只在 `applyPreferences` 设置一次。
-- **验证**：`nsh check apps/desktop`、`nsh build apps/desktop`、`bun run typecheck`、`bun run lint`、`bun run format:check` 通过；`bun run test` 仅两个既有 5 秒超时的 git 检查点用例失败（`features/checkpoints`、`features/review`，与本次改动无关，单独重跑仍超时）。`bun run nsh:test` 仍报告 `apps/desktop` 无界面测试文件。
+- **验证**：`nsh check apps/desktop`、`nsh build apps/desktop`、`bun run typecheck`、`bun run lint`、`bun run format:check` 通过；`bun run test` 仅两个既有 5 秒超时的 git 检查点用例失败（`modules/checkpoints`、`modules/review`，与本次改动无关，单独重跑仍超时）。`bun run nsh:test` 仍报告 `apps/desktop` 无界面测试文件。
 
 ### 检查点按 Alma 做法重构（2026-12-27）
 
@@ -223,7 +237,7 @@
 - **成本与健壮性**：未跟踪文件超过 2 万个时跳过快照并返回空；超过 8 MiB 的未跟踪文件追加到影子仓 `info/exclude`，不进快照也不在恢复时删除；`gc.auto=0`、单条 git 命令 30 秒超时、每次 `add` 前清理超过 60 秒的 `index.lock`（参考 Alma postmortem 543）；快照、比对与恢复统一按工作区串行，工作区仓库发现与影子库初始化去重并原子 rename。
 - **轮次关联与调度**：取消步骤级检查点；提交前打 `turn_start`，`run.completed` 打 `turn_end` 并在日志记录 `startId`，取消等无 `run.completed` 的轮在收尾兜底；排队续轮沿用上一轮结束快照。Journal `checkpoint.created` 由调度器统一写入（`reason` 去掉 `step`，`turn_end` 带 `turn`），轮次结束检查点完成后经 `conversation.turnCheckpointed` 通知 review 刷新。
 - **review 撤销单一事实源**：删除工具级文件账本（SQLite `review_turn_files`、`turn-files`、引擎 `file-changes.ts` 与 `fileChanged` 事件链路），`review.turnChanges` / `turnFilePatch` / `previewTurnRewind` / `applyTurnRewind` 只读检查点；迁移 3 删除 `review_turn_files`。恢复前先存当前态为 `revert` 检查点，按 `expect` 核对目标路径后整次恢复或拒绝；`PROTOCOL_VERSION` 升到 103。
-- **验证**：`bun run all`；`bun test features/checkpoints features/review features/conversation features/timeline features/runs features/audit packages/engine-omp packages/engine-testkit`。
+- **验证**：`bun run all`；`bun test modules/checkpoints modules/review modules/conversation modules/timeline modules/runs modules/audit packages/engine-omp packages/engine-testkit`。
 
 ### 右坞浏览器按标签常驻 WebView（2026-12-26）
 
@@ -231,7 +245,7 @@
 - **改法**：参考 Alma 每个标签持有独立页面并跨切换保留的做法，`BrowserPage` 用 `Each` 按标签 id 渲染 `BrowserTabPane`，每个标签常驻自己的 `<WebView>`（`If` 在 `url !== ''` 成立时创建一次），切换标签只切 `display`；右坞 `DockContent` 固定渲染浏览器层并按 `dockPanel` 显隐，切到文件/终端等面板或收起右坞不卸载页面。地址栏提交经 `BrowserRuntime.go` 递增标签 `navSeq`，只有目标变化才更新 `src`，同地址重提交与页面内导航走 `ref.load` / onNavigation 事件，不触发重载；后退/前进/刷新/停止、缩放、元素拾取与消息回传都按标签 ref 与 tabId 隔离。
 - **地址栏**：`address.ts` 按 Alma 的地址栏规则补全协议：本机、单标签主机、`.local` / `.localhost`、IP 与非 443 端口补 `http`，其余补 `https`；提交后失焦让键盘交还页面，聚焦时取消在途的失焦回填计时器。
 - **快捷键**：`browser.toggle` 在右坞已显示浏览器面板时改为收起右坞，与终端切换一致。
-- **验证**：`bun test features/browser/src/ui/__tests__/address.test.ts` 覆盖 URL 补全；`nsh check apps/desktop` 通过；开发版实测 bilibili 首页加载成功，空白标签输入 `www.bing.com` 后进入必应且地址归一为 `https://www.bing.com/`，切标签、切面板与收起/展开右坞后页面状态保留，关闭标签后剩余标签页面保持可用。
+- **验证**：`bun test modules/browser/src/ui/__tests__/address.test.ts` 覆盖 URL 补全；`nsh check apps/desktop` 通过；开发版实测 bilibili 首页加载成功，空白标签输入 `www.bing.com` 后进入必应且地址归一为 `https://www.bing.com/`，切标签、切面板与收起/展开右坞后页面状态保留，关闭标签后剩余标签页面保持可用。
 
 ### nsh 0.11 升级（2026-12-23）
 
@@ -277,7 +291,7 @@
 
 ### WorkBuddy 功能删除（2026-12-20）
 
-- **范围**：删除整个 WorkBuddy 功能，不只是内置反代：`features/workbuddy`（账号、积分、签到、反代、设置页）、`packages/workbuddy-client`（协议、会话、本机反代）、`workbuddy.*` 的 10 个方法与 2 个通知、桌面端设置页「反向代理」入口与 `AppData` 会话订阅、三处 `package.json` 依赖、根 `tsconfig.json` / `apps/core/tsconfig.json` / `packages/protocol/tsconfig.json` 的工程引用、`biome.json` 的复杂度放宽、ratchet 基线条目与 depcruise 的层级登记一并移除。
+- **范围**：删除整个 WorkBuddy 功能，不只是内置反代：`modules/workbuddy`（账号、积分、签到、反代、设置页）、`packages/workbuddy-client`（协议、会话、本机反代）、`workbuddy.*` 的 10 个方法与 2 个通知、桌面端设置页「反向代理」入口与 `AppData` 会话订阅、三处 `package.json` 依赖、根 `tsconfig.json` / `apps/core/tsconfig.json` / `packages/protocol/tsconfig.json` 的工程引用、`biome.json` 的复杂度放宽、ratchet 基线条目与 depcruise 的层级登记一并移除。
 - **协议**：`PROTOCOL_VERSION` 由 96 升到 97，契约快照重新生成。
 - **数据**：`workbuddy_accounts` / `workbuddy_settings` 两张表在 `apps/core/src/modules.ts` 以退役模块 `workbuddy` 登记（ADR-009），已有库升级时保留旧表；`apps/core/schema/released/v0.5.20.json` 是已发布基线，不改写。
 - **运行数据**：本机 `%APPDATA%\Poietica\omp\agent\models.yml` 只有 `magpie` 服务商，其中 `workbuddy/…`、`workbuddy-ai/…` 是 magpie 网关的路由模型 id，与本次删除的本机反代无关，`config.yml` 的 `modelRoles.default` 继续可用；`workbuddy_accounts` / `workbuddy_settings` 两表为空。
@@ -321,13 +335,13 @@
 
 按 nsh「构建界面」动画文档统一动效工具为单一通道：能用 transition / motion / Animated / Canvas 动画值表达的都在 UI 线程原生播放，不保留两套实现或兼容分支；只有角色物理模拟（吉祥物）与离散表情调度保留 JS 计时，且不逐帧驱动样式。
 
-- **吉祥物恢复为原生 Canvas 实现**：删除入口页静态 PNG（`features/conversation/src/ui/assets/mascot.generated.ts`）与 4pt 摆动，迁入原版 emotion-ball 的几何与 32 套表情数据，渲染层改为 nsh Canvas，驱动层保留 rAF 状态机（眼环弹簧、眨眼、池内轮换、注视、自旋、撒花、待机动作、自动巡演）。入口页通过 `WindowShell` 的鼠标事件跟踪指针注视，点击触发自旋；`mascot.autoTour` 与 `mascot.followPointer` 已接入；配色使用 `cp-mascot-body` / `cp-mascot-body-highlight` / `cp-mascot-body-shade` / `cp-mascot-eye` 主题令牌。无第二轮渲染路径。
+- **吉祥物恢复为原生 Canvas 实现**：删除入口页静态 PNG（`modules/conversation/src/ui/assets/mascot.generated.ts`）与 4pt 摆动，迁入原版 emotion-ball 的几何与 32 套表情数据，渲染层改为 nsh Canvas，驱动层保留 rAF 状态机（眼环弹簧、眨眼、池内轮换、注视、自旋、撒花、待机动作、自动巡演）。入口页通过 `WindowShell` 的鼠标事件跟踪指针注视，点击触发自旋；`mascot.autoTour` 与 `mascot.followPointer` 已接入；配色使用 `cp-mascot-body` / `cp-mascot-body-highlight` / `cp-mascot-body-shade` / `cp-mascot-eye` 主题令牌。无第二轮渲染路径。
 - **流光环改用 Canvas 动画值**：`agent-ring` 去掉 16ms `setInterval` 逐帧推信号，改为固定圆角框 `Path2D` 裁剪 + `AnimatedValue.rotate` 旋转 conic 渐变的原生重放（2400ms / 5600ms 线性循环，还原原版透明叠层）。未采用 `Shader`：本机 Windows wgpu/DXC 创建管线失败（`validator version 1,7 does not support target profile`），`Shader` 无法出图；Canvas 动画值同样保证动画期间不运行 JS。
 - **定时器动画收口**：存储占用条改用 `Animated.timing` 的 `delay`；横幅停留与淡出改用 `Animated.sequence` / `Animated.delay`；思考句退场改用 `Animated.parallel` 完成回调清场；迷你地图预览卡改用 `AnimatedValue.spring`（stiffness 484，damping 44）驱动 `translateY`，轨道条宽度改用 `scale` 过渡。视觉时长与缓动保持不变；各 transition / keyframe 动画补齐 `reduceMotion()` 守卫，减弱动态效果下直接到位。
 
 ### nsh 原生迁移（2026-12-13 至 2026-12-17）
 
-架构已切换为纯 nsh 原生客户端（`apps/desktop`，TSX + Rust 扩展 `poietica-native`）+ Core + Runtime；旧 Electron/React 源码、`ui-kernel`、`host-kernel`、`conversation-kit`、`features/update`、旧构建配置与像素工具链已删除（提交 `a1ac6aff`）。界面按迁移前的原版实现与截图基准逐页复刻。
+架构已切换为纯 nsh 原生客户端（`apps/desktop`，TSX + Rust 扩展 `poietica-native`）+ Core + Runtime；旧 Electron/React 源码、`ui-kernel`、`host-kernel`、`conversation-kit`、`modules/update`、旧构建配置与像素工具链已删除（提交 `a1ac6aff`）。界面按迁移前的原版实现与截图基准逐页复刻。
 
 **nsh 平台约束**（写代码前需遵守）：
 
@@ -353,11 +367,11 @@
 - 附件预览边界（2026-12-15）：pending / started 气泡图片的 `previewData` 不落盘（重启后草稿缩略图靠 sha256 重建，发送中的 SubmissionJSON 不再携带 previewData）；本地预览读取上限 1.5 MB。
 - 复制为图片走 GDI `PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT)`；失败时依次回退 `PrintWindow(0)` 与桌面 DC `BitBlt`，回退路径在窗口被遮挡时会截到遮挡内容。产出 PNG 使用 stored deflate，体积大于常规压缩 PNG。
 
-**已关闭项**：E-10、E-15、E-18、E-19、E-21、E-22、E-23、E-24、E-25 已随迁移完成；minimap 动效与滚顶加载、浏览器缩放 / 元素拾取 / 标签并入右坞、终端 ConPTY（`ext/poietica-native/src/pty.rs`）、附件草稿缩略图、设置页 `hairline()` 细线均已完成。凭据保险库（`features/secrets/src/vault` + `NativeCrypto` DPAPI）、`shell.trashItem`、原生文件夹 / zip / 保存对话框与智能界面 WebView 卡片已迁移。存储页宿主能力（`apps/desktop/src/host/storage.ts` + `NativeStorage`：硬链接去重扫描、清理、缓存）、辅助对话的流式与话题账（`side-session.ts`，side.topic / side.delta / side.notice 订阅）、定时任务系统通知与通知点击回对话、技能 / MCP / Python / 文件 / 工作区的通知订阅已补齐。输入卡斜杠命令已迁移：`commands.catalog` / `commands.list` 命令表、三阶段斜杠面板与键盘选择、`commands.run` 执行、`commands.output` 横幅（多行摘要、手动改名、复制全部输出）、`/share` 确认弹窗与 `/context`、`/model`、`/effort` 的控件打开请求；命令清单与路由判定在 `slash-commands.ts`，输出横幅换算在 `command-output.ts`，会话侧命令表、输出与末轮状态在 `ThreadSession`。图片灯箱已补齐：正文图片经 `TextView.parse` + `imagesOfDocument` 分组，用户附件与工具截图各自成组，支持翻页、计数、缩放（按钮 / 键盘 / 滚轮 / 双击 / 拖拽 / 捏合）与关闭；无头环境 `Image.onLoad` 不触发时按 data URI 头解析尺寸回退。智能界面复制为图片已补齐：`NativeCapture.captureRect` 抓主窗口客户区像素，`captureAreaOf` 换算 DPR 与可见裁切，行内与展开对话框表头共用工具条，实测 128×96 窗口区域抓到有效红色像素并经 `Clipboard.writeImage` 写入系统剪贴板（读回尺寸一致）。发布打包链已对齐 nsh 官方链路：`desktop:package` 用 `nsh package` 输出 `apps/desktop/release`，发布脚本把 Core sidecars 复制到 `Poietica/core/` 并重打 `<Name>-<version>-windows-x86_64.zip`，`nsh publish` 生成签名 `.nshpkg` 并用 `nsh verify` 校验，`nsh update-manifest --key` 写入 `latest.json`、`latest.json.sig`（含上一版差分补丁），`verify-channel` 校验 GitHub latest release 的清单、签名清单、归档与 OTA 包可访问；旧自定义 `latest-json` 包装与 `SHA256SUMS.txt` 已删除。UI 动效与交互已补齐：Python 忙碌图标与跨组件 Loader 旋转（`Spinner`）、模型角色与供应商折叠面板身高 160ms ease-out 过渡（`CollapsePanel`）、标题生成扫光（`ShimmerText`）、旧轮回复操作悬停与键盘焦点显隐；流式正文改由 `TextView` 的 `streaming` 选项按块更新（E-08 关闭），一次性任务日历与时刻改由 `DatePicker` / `TimeField` 承载（E-20 关闭）。缓存预算强制已迁移：Host 启动 60 秒后检查 WebView2 `Cache`（超过 128MB × 1.25）与 `Code Cache`（超过 64MB），超出则清对应目录并记录日志。
+**已关闭项**：E-10、E-15、E-18、E-19、E-21、E-22、E-23、E-24、E-25 已随迁移完成；minimap 动效与滚顶加载、浏览器缩放 / 元素拾取 / 标签并入右坞、终端 ConPTY（`ext/poietica-native/src/pty.rs`）、附件草稿缩略图、设置页 `hairline()` 细线均已完成。凭据保险库（`modules/secrets/src/vault` + `NativeCrypto` DPAPI）、`shell.trashItem`、原生文件夹 / zip / 保存对话框与智能界面 WebView 卡片已迁移。存储页宿主能力（`apps/desktop/src/host/storage.ts` + `NativeStorage`：硬链接去重扫描、清理、缓存）、辅助对话的流式与话题账（`side-session.ts`，side.topic / side.delta / side.notice 订阅）、定时任务系统通知与通知点击回对话、技能 / MCP / Python / 文件 / 工作区的通知订阅已补齐。输入卡斜杠命令已迁移：`commands.catalog` / `commands.list` 命令表、三阶段斜杠面板与键盘选择、`commands.run` 执行、`commands.output` 横幅（多行摘要、手动改名、复制全部输出）、`/share` 确认弹窗与 `/context`、`/model`、`/effort` 的控件打开请求；命令清单与路由判定在 `slash-commands.ts`，输出横幅换算在 `command-output.ts`，会话侧命令表、输出与末轮状态在 `ThreadSession`。图片灯箱已补齐：正文图片经 `TextView.parse` + `imagesOfDocument` 分组，用户附件与工具截图各自成组，支持翻页、计数、缩放（按钮 / 键盘 / 滚轮 / 双击 / 拖拽 / 捏合）与关闭；无头环境 `Image.onLoad` 不触发时按 data URI 头解析尺寸回退。智能界面复制为图片已补齐：`NativeCapture.captureRect` 抓主窗口客户区像素，`captureAreaOf` 换算 DPR 与可见裁切，行内与展开对话框表头共用工具条，实测 128×96 窗口区域抓到有效红色像素并经 `Clipboard.writeImage` 写入系统剪贴板（读回尺寸一致）。发布打包链已对齐 nsh 官方链路：`desktop:package` 用 `nsh package` 输出 `apps/desktop/release`，发布脚本把 Core sidecars 复制到 `Poietica/core/` 并重打 `<Name>-<version>-windows-x86_64.zip`，`nsh publish` 生成签名 `.nshpkg` 并用 `nsh verify` 校验，`nsh update-manifest --key` 写入 `latest.json`、`latest.json.sig`（含上一版差分补丁），`verify-channel` 校验 GitHub latest release 的清单、签名清单、归档与 OTA 包可访问；旧自定义 `latest-json` 包装与 `SHA256SUMS.txt` 已删除。UI 动效与交互已补齐：Python 忙碌图标与跨组件 Loader 旋转（`Spinner`）、模型角色与供应商折叠面板身高 160ms ease-out 过渡（`CollapsePanel`）、标题生成扫光（`ShimmerText`）、旧轮回复操作悬停与键盘焦点显隐；流式正文改由 `TextView` 的 `streaming` 选项按块更新（E-08 关闭），一次性任务日历与时刻改由 `DatePicker` / `TimeField` 承载（E-20 关闭）。缓存预算强制已迁移：Host 启动 60 秒后检查 WebView2 `Cache`（超过 128MB × 1.25）与 `Code Cache`（超过 64MB），超出则清对应目录并记录日志。
 
 ### 浏览器内容区驱动光效（2026-12-21）
 
-按卡片光效规格替换 `features/browser` 的 `agent-ring`：`Shader` WGSL 叠加层直接铺在 `browser-viewport` 内（`pointerEvents: none`，与右坞内容区同宽高，底角由右坞面板圆角裁剪），绘制染色、双色相、亮斑、双彗星、白色光泽与 Bayer 8×8 抖动像素；按用户要求删去外侧点阵、边缘细线与角落 rim 弧线，浏览器底色保持 `cp-ground`。驱动状态点亮时按 160ms 淡入、320ms 淡出指数曲线进入；循环周期 33.6s；浅色主题改用染纸混合（22% 染色、86% 色相混合、45% 白色光泽），深色主题使用 `1 - e^(-light * 1.15)` 与白色叠加；`keep` 区域按 24px 内缩近似内容文字保护；固定使用默认值（强度 75%、色相宽度 60px、文字保护 55%），色板固定 Lagoon（`agent-glow-*` 令牌），不保留调参面板与开发版入口。减弱动态效果冻结循环并停止 rAF，悬停淡入仍生效。
+按卡片光效规格替换 `modules/browser` 的 `agent-ring`：`Shader` WGSL 叠加层直接铺在 `browser-viewport` 内（`pointerEvents: none`，与右坞内容区同宽高，底角由右坞面板圆角裁剪），绘制染色、双色相、亮斑、双彗星、白色光泽与 Bayer 8×8 抖动像素；按用户要求删去外侧点阵、边缘细线与角落 rim 弧线，浏览器底色保持 `cp-ground`。驱动状态点亮时按 160ms 淡入、320ms 淡出指数曲线进入；循环周期 33.6s；浅色主题改用染纸混合（22% 染色、86% 色相混合、45% 白色光泽），深色主题使用 `1 - e^(-light * 1.15)` 与白色叠加；`keep` 区域按 24px 内缩近似内容文字保护；固定使用默认值（强度 75%、色相宽度 60px、文字保护 55%），色板固定 Lagoon（`agent-glow-*` 令牌），不保留调参面板与开发版入口。减弱动态效果冻结循环并停止 rAF，悬停淡入仍生效。
 
 **修正 2026-12-18 的 Shader 结论**：此前记录的 `validator version 1,7 does not support target profile` 根因是系统 `PATH` 中 IntelliJ JBR 目录携带旧版 `dxil.dll`（1.7）与旧 `dxcompiler.dll`，wgpu 的动态 DXC 优先加载了它们；清掉这些目录或把新版 `dxcompiler.dll`（1.10）+ `dxil.dll`（1.8）放到宿主可执行文件同目录后，Windows `Shader` 即可正常创建管线并渲染。`tooling/nsh/nsh.ts` 在 Windows 过滤含 `dxil.dll` 的 PATH 目录，并在调用 `nsh run/test/check/build` 前把 `dxcompiler.dll` 与 `tooling/nsh/dxil.dll` 复制进应用开发宿主目录（`<app>/.nsh/rust/target/debug`）供 `nsh run` 宿主优先加载；`tooling/release/release.ts` 在打包目录复制 `tooling/nsh/dxil.dll`，与 nsh 自带的 `dxcompiler.dll` 一起由 zip 与安装器分发。运行中的旧开发宿主若已加载 JBR 的旧 DLL，需要重启一次。
 
@@ -366,7 +380,7 @@
 - **数据根统一为 `%APPDATA%\Poietica`**（2026-12-20，取代 2026-12-17 的「复用」条）：nsh 的 `nsh.json` `dataDir` 只在打包版生效，`nsh run` 开发版的 `process.dataDir` 固定是应用 id 目录（`%APPDATA%\com.poietica.Poietica`），因此数据根改由应用自己解析：`CoreClient` 取 `APPDATA\Poietica`（`process.dataDir` 不再参与），`resolveDataRoot` 去掉 `isPackaged` 分支，只保留 override。`capabilities.fs` 显式授权 `${homeDir}/AppData/Roaming/Poietica` 的读写（`${dataDir}` 在开发版指向 id 目录，不能代替）。Host 状态 `host.json`、凭据库 `secrets/vault.json`、`storage-usage.json` 与 Core 的 `DataLayout` 共用该根；WebView2 profile 仍走 `process.cacheDir` 下的 `WebView2` 子目录（缓存目录不属于数据根）。发布版与开发版、`core-data` 旧布局的历史目录一并删除。
 - **构建界面官方方式对齐**（2026-12-17）：按 nsh 官方「构建界面」文档收敛为单一实现：主题令牌只在 `apps/desktop/nsh.json` 定义，删除 CSS 令牌源、`tooling/nsh/tokens.ts`、`tokens.generated.ts` 与 `color`/`points`/`css`/`raw`/`shadow` 辅助层，统一使用 `token()` 与令牌类；阴影令牌迁到 `tailwind.shadow`（浅/深两份，`shadow-* dark:shadow-*-dark`）；`Switch`、`Segmented`、`CollapsePanel`、`ScrollArea`、`Spinner`、`SettingsSelect` 改为包装 `nsh/base` 的 `Switch`、`Tabs`、`Collapsible`、`Scroll` 内置滚动条、`animate-spin`、`Select`；侧栏会话列表改用 `List`；侧栏/右坞展开收起改用 `LayoutAnimation`；思考句的波浪淡入改用 `AnimatedValue` 驱动透明度，去掉 33ms 定时器；手写 `role="button"` 的侧栏行、输入卡按钮与设置导航改由 `Button`/`IconButton` 承载；文字字符 `›` 改为 `Icon`；`style-boundaries` 改为检查 TSX 原始颜色字面量、CSS 变量引用与调色板类。界面为中文单语，未引入 `locales/` 与 `t()`；`agent-ring` 的 Canvas 锥形渐变 `startAngle` 在 nsh 0.9 只接受数字，仍由定时器推进 signal 重绘；像素级复刻的几何值继续用 `style` + `token()`/`hairline()` 表达。
 - **构建界面官方组件收敛（第二轮）**（2026-12-17）：删除自写的第二套控件实现，全部改用 nsh 官方组件：窗口标题栏改用 `nsh/base` 的 `TitleBar`，保留系统窗口按钮并删除自绘 `WindowButton` 与 `frame: none`；用量页趋势图与 26 周热力图改用 `nsh/base/plot` 的 `Plot`、`Line`、`Grid`、`PlotAxis`、`Cell`，删除 Canvas 手绘曲线、坐标轴与命中计算；流式正文删除自写 Markdown 渲染器 `streaming-prose.tsx` 与临时淡入分段，统一由 `TextView` 的 `streaming` 选项更新；一次性任务日历与时刻改用 `DatePicker` / `Calendar` / `TimeField`，删除手写日历网格与时刻列；功能层不再直接使用 `nsh/base` 的 `Input` 与 `Slider`，统一经 `TextField`（新增 `bare` 变体与键盘属性透传）与新增的 `Slider` 封装。剩余 `nsh/base` 直接导入仅限复合文档元素 `TextView` / `DiffView` / `Terminal` 与浮层原语 `Popover`。
-- **网络官方方式对齐**（2026-12-17）：审查页的 GitHub GraphQL/REST 请求从 Core 迁到 nsh 客户端，删除 Core 的 GitHub HTTP 客户端与 11 个 `github.*` RPC，契约只保留 `github.access` 返回凭据令牌与工作区远端仓库；客户端在 `features/review/src/ui/github-client.ts` 用全局 `fetch` 发请求，`github-model.ts` 承载查询与映射，页面用 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理列表、详情、评论与合并，缓存按工作区与编号分键（`staleTime` 15 秒，聚焦与恢复联网自动重取，mutation 成功后失效详情与列表）。`apps/desktop/nsh.json` 的 `capabilities.network` 用 `http` 精确授权 `api.github.com` 的 `/repos/`（GET/POST/PUT）与 `/graphql`（POST），保留 `avatars.githubusercontent.com` 远程头像。超时用 `AbortSignal.timeout(30s)` 与调用方 signal 合并，取消透传调用方 AbortError；错误分类覆盖 HTTP 非 2xx、403 限流、401 刷新凭据一次、断网 TypeError、超时 TimeoutError、能力拒绝 `ERR_ACCESS_DENIED`、GraphQL 节点缺失与合并被拒。Python 安装包下载（约 30MB，超过 nsh `fs.writeFile` 8MiB 上限且安装与探测耦合 Core 工具目录）与 omp 引擎、MCP 流量留在 Core/Runtime，均为 nsh 运行时之外的 Bun 后端或引擎进程，nsh 网络文档不适用于这些进程；保持单一实现，不迁移到客户端，也不在客户端保留第二套相同逻辑。
+- **网络官方方式对齐**（2026-12-17）：审查页的 GitHub GraphQL/REST 请求从 Core 迁到 nsh 客户端，删除 Core 的 GitHub HTTP 客户端与 11 个 `github.*` RPC，契约只保留 `github.access` 返回凭据令牌与工作区远端仓库；客户端在 `modules/review/src/ui/github-client.ts` 用全局 `fetch` 发请求，`github-model.ts` 承载查询与映射，页面用 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理列表、详情、评论与合并，缓存按工作区与编号分键（`staleTime` 15 秒，聚焦与恢复联网自动重取，mutation 成功后失效详情与列表）。`apps/desktop/nsh.json` 的 `capabilities.network` 用 `http` 精确授权 `api.github.com` 的 `/repos/`（GET/POST/PUT）与 `/graphql`（POST），保留 `avatars.githubusercontent.com` 远程头像。超时用 `AbortSignal.timeout(30s)` 与调用方 signal 合并，取消透传调用方 AbortError；错误分类覆盖 HTTP 非 2xx、403 限流、401 刷新凭据一次、断网 TypeError、超时 TimeoutError、能力拒绝 `ERR_ACCESS_DENIED`、GraphQL 节点缺失与合并被拒。Python 安装包下载（约 30MB，超过 nsh `fs.writeFile` 8MiB 上限且安装与探测耦合 Core 工具目录）与 omp 引擎、MCP 流量留在 Core/Runtime，均为 nsh 运行时之外的 Bun 后端或引擎进程，nsh 网络文档不适用于这些进程；保持单一实现，不迁移到客户端，也不在客户端保留第二套相同逻辑。
 - **浏览器驱动边界**（2026-12-17）：nsh 0.9 的 WebView2 封装没有 `WebContents.debugger` / CDP 挂载接口；浏览器面板定位为用户查看器，不实现 relay 桥或改接外部 Chromium，omp browser 工具继续经 relay / 扩展驱动外部 Chromium。`BrowserRuntime.drivenTabs` 与流光环保留给未来宿主报告本面板标签被驱动，生产路径保持为空。
 - **缓存预算强制**（2026-12-17）：Host 启动 60 秒后检查 WebView2 `EBWebView/Default/Cache`（超过 128MB × 1.25）与 `Code Cache`（超过 64MB），超出则清对应目录并记录 `chromium caches over budget cleared`。
 - **Journal 与 SQLite 维护**（2026-12-17）：Journal 保持完整事件与序号无空洞约束，不按时间删行；时间线独立索引迁移后单独立项评估保留期。自动 VACUUM 不执行（受 `sql-guard` 禁止），备份走 `VACUUM INTO`，空间回收留给停机维护。
@@ -399,5 +413,5 @@
 - 样式变化已获用户同意：控件尺寸、圆角、焦点环、菜单与弹窗外观改由 `nsh-ui` 令牌与组件决定；`theme.json` 补充 `border`、`card-foreground`、`popover-foreground`、`warning-foreground`、`info-foreground`、`ring-invalid`、`overlay`、`shadow`、`sidebar-*` 等语义令牌，删除只被旧包装使用的 `switch-*`、`segmented-*`、`settings-input-*`、`dock-tab-active`、`code-header-*`、`destructive-soft*`、`overlay-backdrop`、`ui-palette-blue-400`、`control-height-sm`、`cp-timeline-tabs-active` 等令牌。
 - 保留 `nsh/base` 直接导入的范围：`TextView`、`DiffView`、`Terminal`、`Popover`、`TitleBar`、`Toolbar`、`List`、`Scroll`、`Collapsible`、`RichEditor` 系列、`DatePicker`（一次性任务日历使用其专属属性）、`nsh/base/plot`；`Mascot` 因需要 `onPressDown` / `onPressUp`、`ConversationMinimap` 的轮次刻度因常驻数量多（见「界面性能优化（2026-12-31）」）直接使用 `nsh/base` 的 `Button`。
 - `AlertDialogAction` 先发 `onOpenChange({ open: false, reason: 'select' })` 再调用 `onPress`，确认弹窗在 `onOpenChange` 中忽略 `select`，由动作回调自行清理状态；`nsh-ui` `Spinner` 无 `color` 属性，颜色改用 `text-*` 类；`DropdownMenu` 没有 `offset`、`spacing`、`closeOnPressOutside` 属性，对应样式交给 `nsh-ui` 令牌。
-- `tooling/depcruise/config.cjs` 的 `not-to-unresolvable` 白名单加入 `nsh-ui`；`features/terminal` 不再使用 `@poietica/design-system`，移除该依赖。
-- 顺带把 `features/conversation/src/ui/timeline/tool-view.ts` 的 `hasPatchHeader` 改为常量数组判断，避免 `english-ui-text` 只减不增闸门计数（行为不变）。
+- `tooling/depcruise/config.cjs` 的 `not-to-unresolvable` 白名单加入 `nsh-ui`；`modules/terminal` 不再使用 `@poietica/design-system`，移除该依赖。
+- 顺带把 `modules/conversation/src/ui/timeline/tool-view.ts` 的 `hasPatchHeader` 改为常量数组判断，避免 `english-ui-text` 只减不增闸门计数（行为不变）。

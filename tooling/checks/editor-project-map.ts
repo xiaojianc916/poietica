@@ -154,7 +154,7 @@ if (failures.length > 0) {
   console.error('')
   console.error(`共 ${failures.length} 个文件。修法（照已有的样子）：`)
   console.error(
-    '  • 容器目录（packages/、features/、apps/）加 tsconfig.json：extends 根 tsconfig.tests.json，include 只收测试 glob；',
+    '  • 容器目录（packages/、modules/、apps/）加 tsconfig.json：extends 根 tsconfig.tests.json，include 只收测试 glob；',
   )
   console.error(
     '  • 工程与容器同名（tooling/、scripts/ 这种）则在自己的 tsconfig.json 里覆盖 exclude，只排产物目录，把测试留在工程里。',

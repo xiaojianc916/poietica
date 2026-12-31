@@ -5,10 +5,10 @@ import path from 'node:path'
 const PROJECT_PATTERNS = [
   'tooling/tsconfig.json',
   'scripts/tsconfig.json',
-  'features/*/scripts/tsconfig.json',
+  'modules/*/scripts/tsconfig.json',
   'packages/*/scripts/tsconfig.json',
   'packages/*/tsconfig.json',
-  'features/*/src/*/tsconfig.json',
+  'modules/*/src/*/tsconfig.json',
   'apps/core/tsconfig.json',
   'apps/desktop/tsconfig.json',
   'apps/desktop/src/*/tsconfig.json',
@@ -104,8 +104,8 @@ function resolveSpecifier(root: string, fromFile: string, spec: string): string 
   const m = /^@poietica\/([^/]+)(?:\/(.+))?$/.exec(spec)
   if (m === null) return null
   const [, name, sub] = m as unknown as [string, string, string | undefined]
-  const pkgDir = name.startsWith('feature-')
-    ? path.join(root, 'features', name.slice('feature-'.length))
+  const pkgDir = name.startsWith('domain-')
+    ? path.join(root, 'modules', name.slice('domain-'.length))
     : path.join(root, 'packages', name)
   const pkgFile = path.join(pkgDir, 'package.json')
   if (!existsSync(pkgFile)) return null

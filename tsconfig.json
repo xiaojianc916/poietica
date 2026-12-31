@@ -8,91 +8,91 @@
       "path": "apps/desktop"
     },
     {
-      "path": "features/agent/src/contract"
+      "path": "modules/agent/src/contract"
     },
     {
-      "path": "features/agent/src/core"
+      "path": "modules/agent/src/core"
     },
     {
-      "path": "features/agent/src/services"
+      "path": "modules/agent/src/services"
     },
     {
-      "path": "features/automations/src/contract"
+      "path": "modules/automations/src/contract"
     },
     {
-      "path": "features/automations/src/core"
+      "path": "modules/automations/src/core"
     },
     {
-      "path": "features/browser/src/contract"
+      "path": "modules/browser/src/contract"
     },
     {
-      "path": "features/browser/src/core"
+      "path": "modules/browser/src/core"
     },
     {
-      "path": "features/conversation/src/contract"
+      "path": "modules/conversation/src/contract"
     },
     {
-      "path": "features/conversation/src/core"
+      "path": "modules/conversation/src/core"
     },
     {
-      "path": "features/conversation/src/services"
+      "path": "modules/conversation/src/services"
     },
     {
-      "path": "features/conversation/src/testing"
+      "path": "modules/conversation/src/testing"
     },
     {
-      "path": "features/extensions/src/contract"
+      "path": "modules/extensions/src/contract"
     },
     {
-      "path": "features/extensions/src/core"
+      "path": "modules/extensions/src/core"
     },
     {
-      "path": "features/insights/src/contract"
+      "path": "modules/insights/src/contract"
     },
     {
-      "path": "features/insights/src/core"
+      "path": "modules/insights/src/core"
     },
     {
-      "path": "features/intelligent-ui/scripts"
+      "path": "modules/intelligent-ui/scripts"
     },
     {
-      "path": "features/intelligent-ui/src/contract"
+      "path": "modules/intelligent-ui/src/contract"
     },
     {
-      "path": "features/intelligent-ui/src/core"
+      "path": "modules/intelligent-ui/src/core"
     },
     {
-      "path": "features/review/src/contract"
+      "path": "modules/review/src/contract"
     },
     {
-      "path": "features/review/src/core"
+      "path": "modules/review/src/core"
     },
     {
-      "path": "features/system/scripts"
+      "path": "modules/system/scripts"
     },
     {
-      "path": "features/system/src/contract"
+      "path": "modules/system/src/contract"
     },
     {
-      "path": "features/system/src/core"
+      "path": "modules/system/src/core"
     },
     {
-      "path": "features/system/src/services"
+      "path": "modules/system/src/services"
     },
     {
-      "path": "features/terminal/src/contract"
+      "path": "modules/terminal/src/contract"
     },
     {
-      "path": "features/workspace/src/contract"
+      "path": "modules/workspace/src/contract"
     },
     {
-      "path": "features/workspace/src/core"
+      "path": "modules/workspace/src/core"
     },
     {
-      "path": "features/workspace/src/services"
+      "path": "modules/workspace/src/services"
     },
     {
-      "path": "features/workspace/src/testing"
+      "path": "modules/workspace/src/testing"
     },
     {
       "path": "packages/api"

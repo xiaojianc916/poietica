@@ -33,16 +33,16 @@ function fixture(): void {
   put('packages/core-kernel/tsconfig.json', ts(['src']))
   put('packages/core-kernel/src/index.ts', "import { x } from '@poietica/foundation'\nexport { x }")
   put('packages/core-kernel/src/events-def.ts', 'export {}')
-  put('packages/core-kernel/src/__tests__/k.test.ts', "import '@poietica/feature-demo/contract'")
+  put('packages/core-kernel/src/__tests__/k.test.ts', "import '@poietica/domain-demo/contract'")
   put(
-    'features/demo/package.json',
-    pkg('@poietica/feature-demo', { './contract': './src/contract/index.ts', './core-api': './src/core-api/index.ts' }),
+    'modules/demo/package.json',
+    pkg('@poietica/domain-demo', { './contract': './src/contract/index.ts', './core-api': './src/core-api/index.ts' }),
   )
-  put('features/demo/src/contract/tsconfig.json', ts(['.']))
-  put('features/demo/src/contract/index.ts', "import type { x } from '@poietica/foundation'\nexport type Y = typeof x")
-  put('features/demo/src/core-api/tsconfig.json', ts(['.']))
+  put('modules/demo/src/contract/tsconfig.json', ts(['.']))
+  put('modules/demo/src/contract/index.ts', "import type { x } from '@poietica/foundation'\nexport type Y = typeof x")
+  put('modules/demo/src/core-api/tsconfig.json', ts(['.']))
   put(
-    'features/demo/src/core-api/index.ts',
+    'modules/demo/src/core-api/index.ts',
     "import type { Y } from '../contract'\nimport '@poietica/core-kernel/events'\nimport 'zod'\nexport type Z = Y",
   )
 }
@@ -50,8 +50,8 @@ function fixture(): void {
 test('listProjects 找到全部项目', () => {
   fixture()
   expect(listProjects(root)).toEqual([
-    'features/demo/src/contract',
-    'features/demo/src/core-api',
+    'modules/demo/src/contract',
+    'modules/demo/src/core-api',
     'packages/core-kernel',
     'packages/foundation',
     'tooling',
@@ -62,8 +62,8 @@ test('computeReferences：包、子入口、相对路径；忽略测试与第三
   fixture()
   const refs = computeReferences(root)
   expect(refs.get('packages/core-kernel')).toEqual(['../foundation'])
-  expect(refs.get('features/demo/src/contract')).toEqual(['../../../../packages/foundation'])
-  expect(refs.get('features/demo/src/core-api')).toEqual(['../../../../packages/core-kernel', '../contract'])
+  expect(refs.get('modules/demo/src/contract')).toEqual(['../../../../packages/foundation'])
+  expect(refs.get('modules/demo/src/core-api')).toEqual(['../../../../packages/core-kernel', '../contract'])
   expect(refs.get('packages/foundation')).toEqual([])
 })
 
@@ -82,6 +82,6 @@ test('planSync 写出的 tsconfig 是合法 JSON，格式与 bun fmt 一致', ()
     '"references": [\n    {\n      "path": "../foundation"\n    }\n  ]',
   )
   expect(first.get('tsconfig.json')).toContain(
-    '"references": [\n    {\n      "path": "features/demo/src/contract"\n    },',
+    '"references": [\n    {\n      "path": "modules/demo/src/contract"\n    },',
   )
 })

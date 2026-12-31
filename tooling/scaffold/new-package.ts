@@ -13,7 +13,7 @@ const name = positionals[0]
 if (name === undefined || !KEBAB.test(name)) fail('包名必须是 kebab-case，例如 fs-kit')
 const layer = Number(values.layer)
 if (!Number.isInteger(layer) || layer < 0 || layer > 5 || layer === 4)
-  fail('--layer 必须是 0、1、2、3、5（L4 是 features/，请用 new:feature）')
+  fail('--layer 必须是 0、1、2、3、5（L4 是 modules/，请用 new:feature）')
 const runtime = values.runtime as Runtime
 if (!RUNTIMES.includes(runtime)) fail(`--runtime 必须是 ${RUNTIMES.join(' | ')}`)
 

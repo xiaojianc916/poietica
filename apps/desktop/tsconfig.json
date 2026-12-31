@@ -6,7 +6,7 @@
   "include": ["App.tsx", "*.test.tsx", "src/**/*.ts", "src/**/*.tsx"],
   "references": [
     {
-      "path": "../../features/system/src/contract"
+      "path": "../../modules/system/src/contract"
     },
     {
       "path": "../../packages/api"

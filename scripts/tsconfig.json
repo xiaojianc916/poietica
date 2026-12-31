@@ -13,7 +13,7 @@
   ],
   "references": [
     {
-      "path": "../features/conversation/src/testing"
+      "path": "../modules/conversation/src/testing"
     },
     {
       "path": "../packages/foundation"

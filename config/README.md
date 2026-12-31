@@ -19,5 +19,5 @@
 ## 不放在这里
 
 - 用户可改的设置：归各功能存储与客户端 Host 状态（`host.json`、omp 配置、SQLite 等）。
-- 凭据与 API Key：归客户端凭据库（`features/secrets/vault` + Windows DPAPI，ADR-008）。
+- 凭据与 API Key：归客户端凭据库（`modules/secrets/vault` + Windows DPAPI，ADR-008）。
 - 构建期才需要的工具配置：留在仓库根或 `tooling/`。
