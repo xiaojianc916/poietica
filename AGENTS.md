@@ -21,19 +21,19 @@
 
 - Windows 本地 AI agent 桌面应用。`apps/desktop` 为 nsh 原生客户端（TSX，原生能力在 `ext/poietica-native`），`apps/core` 由 Bun AOT 编译为单个可执行文件 `poietica.exe`（`serve` 模式为 Core，`runtime` 模式为 Runtime），两者通过 stdio JSON-RPC 通信。
 - Core 由 `core-kernel` 装配模块；功能以垂直切片放在 `features/<id>/src/`，子入口包括 `contract`、`core-api`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，`*.generated.ts` 由 `bun run assembly:core` / `assembly:contracts` 生成，不手改。
-- 通用 UI 控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），功能与外壳直接导入；`packages/design-system` 只保留 `nsh-ui` 之外的领域组件、重复组合与文本选区菜单接线，不另写 `nsh-ui` 已有控件的包装（见 `docs/design/README.md`）。
-- 引擎为 omp（`@oh-my-pi/*`），只经 `@poietica/runtime-protocol` 接入，唯一实现为 `packages/engine-omp`；omp 随包发布，数据位于 `%APPDATA%\Poietica\omp\`，与系统全局 omp 隔离。
+- 通用 UI 控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），功能与外壳直接导入；`packages/ui/src/controls` 只保留 `nsh-ui` 之外的领域组件、重复组合与文本选区菜单接线，不另写 `nsh-ui` 已有控件的包装（见 `docs/design/README.md`）。
+- 引擎为 omp（`@oh-my-pi/*`），只经 `@poietica/runtime/contract` 接入，唯一实现为 `packages/engine-omp`；omp 随包发布，数据位于 `%APPDATA%\Poietica\omp\`，与系统全局 omp 隔离。
 
 ## 命令
 
-- `bun run dev` 构建 Core 并启动 nsh 桌面端；`bun run nsh check apps/desktop` 做 nsh 类型检查；`bun test <路径>` 运行部分测试（在仓库根执行）。
+- `bun run dev` 构建 Core 并启动 nsh 桌面端；`bun run check:nsh` 生成 `.nsh` 声明并做 nsh 类型检查（干净环境可直接跑）；`bun test <路径>` 运行部分测试（在仓库根执行）。
 - `bun run new:package` / `bun run new:feature` 是创建包或功能的唯一入口；`bun run version:set <x.y.z>` 同步版本号并递增 `nsh.json` 构建号；`bun run release` 按 nsh 官方链路构建、签名更新清单与 OTA 包并创建 GitHub Release。
 - 升级 omp：修改根 `package.json` 的 catalog 与 overrides 中四个 `@oh-my-pi/*` 版本 → `bun install` → `bun run check:omp-doc:write` 刷新 `docs/omp-sdk-reference.md` 行号锚点 → 核对代码中的「omp 知识 #N」注释 → 运行 `core:build`、`core:probe`、`bun run all`。
 
 ## 依赖与边界
 
 - `packages/*` 只能依赖更低层（`tooling/depcruise/layers.json`）；`features/*` 按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别；功能之间只经 `contract` / `core-api` / `ui` 协作，`core-api` 只有 `core` 子入口可以跨功能 import。
-- 只有 `packages/engine-omp` 能 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`；业务只认 `@poietica/runtime-protocol`。
+- 只有 `packages/engine-omp` 与 `packages/runtime/src/omp-types` 能 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`；业务只认 `@poietica/runtime/contract`，`@poietica/runtime` 不设根 barrel。
 - 只能 import 本包 `package.json` 声明的依赖；第三方版本只写在根 `package.json` 的 `catalog`，子包使用 `"catalog:"`；依赖改动后运行 `bun install`；禁止循环依赖。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。
 - 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、core-kernel/events、product-model、zod 与功能 contract；omp 公开类型只从 `omp-types` 取。
@@ -42,7 +42,7 @@
 ## 测试
 
 - 使用 `bun:test`，测试放在 `src/**/__tests__/*.test.ts(x)`；`apps/desktop/*.test.tsx` 由 `bun run nsh:test` 运行，`bun test` 已排除该目录。
-- 内核级测试使用 `@poietica/core-kernel/testing` 的 `createCoreHarness`；引擎替身来自 `@poietica/runtime-protocol-testkit`，引擎行为变更时一致性用例同时运行 FakeEngine 与 OmpEngine；测试 logger 来自 `@poietica/test-kit`。
+- 内核级测试使用 `@poietica/core-kernel/testing` 的 `createCoreHarness`；引擎替身来自 `@poietica/testing/runtime`，引擎行为变更时一致性用例同时运行 FakeEngine 与 OmpEngine；测试 logger 来自 `@poietica/testing/core`。
 - 修复 bug 前先写一个在旧代码上失败的临时测试。隔离相关改动通过 `packages/engine-omp/src/__tests__/isolation.test.ts` 并运行 `bun run core:probe`。
 - 测试文件可以使用裸 `Error` 与 `console`，不受子入口运行时约束，但必须被带 `bun` types 的 tsconfig 收录（`bun run lint` 中的 `editor-project-map` 检查）。
 - 测试资产按长期价值管理：保留保护核心业务行为、边界与异常、接口契约、集成协作、安全边界、历史缺陷回归、并发与状态转换、资源释放及架构约束的用例；一次性验证、纯覆盖率、实现细节耦合、重复覆盖、临时调试和已过时用例在任务内删除、合并或重写。

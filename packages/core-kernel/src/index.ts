@@ -32,12 +32,7 @@ export {
   type OutboxHandler,
 } from './outbox-dispatcher'
 export { type CoreRpcBinding, createCoreRpcBinding, createHostCaller, type HostCaller } from './rpc-binding'
-export {
-  createServiceRegistry,
-  KERNEL_OWNER,
-  type ModuleServices,
-  type ServiceRegistry,
-} from './services/registry'
+export { createServiceRegistry, KERNEL_OWNER, type ModuleServices, type ServiceRegistry } from './services/registry'
 export { defineServiceToken, type ServiceToken } from './services/token'
 export { coreStartFailureExitCode } from './start-failure'
 export { type ResumeWorkflowsOptions, resumeWorkflows, type WorkflowHandler } from './workflow-resume'

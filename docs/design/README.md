@@ -11,21 +11,21 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 对齐主轴
 
-- 侧栏：内容外距 8、行高 32、行内左距 8、图标槽 16、行间距 8，由 `@poietica/design-system` 的 `SIDEBAR_ROW` 统一持有；标题栏侧栏开关与侧栏导航行共用这组几何，图标左缘与中心落在同一条主轴。
+- 侧栏：内容外距 8、行高 32、行内左距 8、图标槽 16、行间距 8，由 `@poietica/ui/controls` 的 `SIDEBAR_ROW` 统一持有；标题栏侧栏开关与侧栏导航行共用这组几何，图标左缘与中心落在同一条主轴。
 - 卡片摘要行与明细行共用内容内距与图标槽（如轮次变更卡：图标左缘 8、14 图标、6 间距，标签从 28 开始），摘要与明细不得各自另起缩进。
 
 ## 组件
 
-| 角色                          | 导出                                                                                                                                                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 按钮与输入                    | `nsh-ui`：`Button`（含 `iconOnly`）、`Input`、`Textarea`、`InputGroup`、`Select`、`Slider`、`Switch`、`Checkbox`、`Toggle`、`ToggleGroup`、`Tabs`；设计系统：`TextField`（`outlined` / `bare`、多行、`leading`、右键编辑菜单）、`StateDot` |
-| 浮层                          | `nsh-ui`：`Dialog`、`AlertDialog`、`DropdownMenu`、`ContextMenu`、`Tooltip`；设计系统：`textSelectionMenu` / `SELECTION_CONTEXT_MENU`（文本选区菜单）、`Banner`（瞬态进度横幅）                                                            |
-| 设置页                        | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`（内部使用 `nsh-ui` 的 `Switch` / `Select`）                                                                                               |
-| 标记与资产                    | `Icon`（kubai-icons-nsh 线性图标名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`、`scrollbarTheme` / `appScrollbarTheme`                                                                                 |
-| 树                            | `FileTree`（包装 `nsh-ui` 的 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                                                                                                                     |
-| 外壳（`@poietica/workbench`） | `WindowShell`、`Dock`（`nsh-ui` 的 `Tabs` / `DropdownMenu`）、`SettingsNavigation`（`nsh-ui` 的 `ScrollArea`）                                                                                                                             |
+| 角色                             | 导出                                                                                                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 按钮与输入                       | `nsh-ui`：`Button`（含 `iconOnly`）、`Input`、`Textarea`、`InputGroup`、`Select`、`Slider`、`Switch`、`Checkbox`、`Toggle`、`ToggleGroup`、`Tabs`；设计系统：`TextField`（`outlined` / `bare`、多行、`leading`、右键编辑菜单）、`StateDot` |
+| 浮层                             | `nsh-ui`：`Dialog`、`AlertDialog`、`DropdownMenu`、`ContextMenu`、`Tooltip`；设计系统：`textSelectionMenu` / `SELECTION_CONTEXT_MENU`（文本选区菜单）、`Banner`（瞬态进度横幅）                                                            |
+| 设置页                           | `SettingsContent`、`SettingsPage`、`SettingsGroup`、`SettingsRow`、`ToggleRow`、`SettingsSelect`（内部使用 `nsh-ui` 的 `Switch` / `Select`）                                                                                               |
+| 标记与资产                       | `Icon`（kubai-icons-nsh 线性图标名称表）、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`、`scrollbarTheme` / `appScrollbarTheme`                                                                                 |
+| 树                               | `FileTree`（包装 `nsh-ui` 的 `Tree`）、`pathTreeRows`、`pathTreeItems`                                                                                                                                                                     |
+| 外壳（`@poietica/ui/workbench`） | `WindowShell`、`Dock`（`nsh-ui` 的 `Tabs` / `DropdownMenu`）、`SettingsNavigation`（`nsh-ui` 的 `ScrollArea`）                                                                                                                             |
 
-通用控件由 `nsh-ui` 承担，行为、键盘、无障碍与外观（含焦点环、禁用、弹层定位与动效）由库组件负责；`nsh-ui` 是 `nsh/base` 之上的官方封装，功能与外壳直接导入 `nsh-ui`，不另写同功能包装。`@poietica/design-system` 只保留 `nsh-ui` 不提供的部分：
+通用控件由 `nsh-ui` 承担，行为、键盘、无障碍与外观（含焦点环、禁用、弹层定位与动效）由库组件负责；`nsh-ui` 是 `nsh/base` 之上的官方封装，功能与外壳直接导入 `nsh-ui`，不另写同功能包装。`@poietica/ui/controls` 只保留 `nsh-ui` 不提供的部分：
 
 - 领域组件：图标名称表 `Icon`、`FileTypeMark`、`BrandMark`、`AgentFace`、`AgentLoader`、`MarkdownProse`。
 - 重复组合：设置页骨架与行（`Settings*`）、`FileTree` 行渲染（在 `nsh-ui` `Tree` 上叠加文件类型标记、工作区外观与尾随元素）、`TextField`（在 `nsh-ui` `Input` / `Textarea` 上补 `leading`、`bare` 与右键剪切/复制/粘贴/全选菜单）、`StateDot`（在 `nsh-ui` `Spinner` 上补状态圆点）、`Banner`（瞬态进度横幅，内部使用 `nsh-ui` `Spinner` / `Progress` / `Button`）。
@@ -42,7 +42,7 @@ Poietica 的客户端是 nsh 原生应用。界面代码位于 `features/<id>/sr
 
 ## 规则
 
-1. 功能界面只组合 `nsh-ui` 组件、设计系统领域组件 / 组合、令牌与 nsh 基础组件；`nsh-ui` 已提供的控件不另写包装，被两个以上功能共用且不认识业务的界面沉淀到 `packages/design-system/src/`。
+1. 功能界面只组合 `nsh-ui` 组件、设计系统领域组件 / 组合、令牌与 nsh 基础组件；`nsh-ui` 已提供的控件不另写包装，被两个以上功能共用且不认识业务的界面沉淀到 `packages/ui/src/controls/`。
 2. 组件函数只在首帧执行一次。会随信号变化的值传取值函数或信号，并在 JSX 中求值，不提前读成局部常量或 props 快照；令牌颜色通过函数每次现取，不在模块顶层缓存。
 3. 短列表使用 `Each` + `key`；`Each` 与 `If` 是全局标识符，无需且不能 import。条件渲染的 `when` 直接传对象或布尔表达式，避免泛型被推断为 boolean。
 4. 可增长且拥有独立滚动区域的集合（对话时间线、侧栏会话列表、审查差异卡、文件树与变更树）使用 `List` + `keyExtractor` 或 `FileTree`（包装 `Tree`），行级状态存放在父层按 id 的 signal 中；页面级 `Scroll` 中的短区块保持 `Scroll`。

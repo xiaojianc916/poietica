@@ -1,12 +1,5 @@
 import type { Disposable } from '@poietica/foundation'
-import type {
-  Contract,
-  MethodName,
-  NotificationName,
-  NotificationParams,
-  ParamsIn,
-  ResultOf,
-} from './contract'
+import type { Contract, MethodName, NotificationName, NotificationParams, ParamsIn, ResultOf } from './contract'
 
 export interface CallOptions {
   readonly signal?: AbortSignal

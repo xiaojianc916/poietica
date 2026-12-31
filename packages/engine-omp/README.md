@@ -1,6 +1,6 @@
 # @poietica/runtime-protocol-omp
 
-`@poietica/runtime-protocol` 端口的生产实现：全仓唯一 import `@oh-my-pi/*` 的生产包（`apps/core/scripts` 构建脚本除外）。
+`@poietica/runtime/contract` 端口的生产实现：全仓唯一 import `@oh-my-pi/*` 的生产包（`apps/core/scripts` 构建脚本除外）。
 
 ## 职责
 

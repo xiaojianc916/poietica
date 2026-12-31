@@ -112,7 +112,9 @@ if (process.platform === 'win32' && env.PATH !== undefined) {
   // 开发版的 Core 由裸程序名启动（nsh.json 只声明 "poietica.exe"，不含个人绝对路径），这里把构建产物目录放到最前。
   const coreDist = path.join(ROOT, 'apps', 'core', 'dist')
   const dirs = [coreDist, ...env.PATH.split(path.delimiter)]
-  env.PATH = dirs.filter((dir) => dir === coreDist || dir === '' || !existsSync(path.join(dir, 'dxil.dll'))).join(path.delimiter)
+  env.PATH = dirs
+    .filter((dir) => dir === coreDist || dir === '' || !existsSync(path.join(dir, 'dxil.dll')))
+    .join(path.delimiter)
 }
 
 const child = Bun.spawnSync([NSH_BIN, ...args], {

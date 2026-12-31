@@ -10,6 +10,20 @@
 
 ## 偏差与裁决
 
+### 深度重构：安全修复与包合并（2026-12-31）
+
+按外部审查方案执行的第一批结构性改动。原则是线上协议与数据库事实不变，源码按耦合强弱重新成包。
+
+- **行为修复**：复合 Shell 命令不再因只读前缀整体放行（含连接符、管道、重定向、换行、子命令与转义）；本会话工具授权绑定 `policyEpoch`，姿态变化即作废；`withdraw`/`setQueueModes`/`setThinking`/`setPosture`/`respond` 改为等待 Worker 确认并返回权威快照，Core 确认后才落库；凭据库只有 `ENOENT` 视为空库，损坏与不可读分别报 `secrets.vault_corrupt` / `secrets.vault_unreadable` 且不改写原文件；Desktop 收到 `core.ready` 比对 `PROTOCOL_VERSION`，不一致进入 `incompatible` 并拒绝业务请求。
+- **线协议**：ARP 版本 4（`session.call` 对控制方法返回 `{controls|queue|interactions}` 快照）；`PROTOCOL_VERSION` 108（`core.ready` 增加 `dataMode` 与 `containment`）。Core Module ID、表名、设置键、Outbox topic 均未改变。
+- **包合并**：54 个工作区收敛到 43（apps 2 + features 27 + packages 14）。`platform-kit`/`stream-kit` 并入 foundation；`module-graph` 与 `service-token`/`service-registry` 归 core-kernel（`./services` 子入口给功能 core-api）；`runtime-protocol`/`agent-model`/`runtime-manager`/`runtime-kernel`/`runtime-layout`/`omp-types` 合并为 `@poietica/runtime`（`contract`/`model`/`manager`/`kernel`/`layout`/`omp-types` 子入口，无根 barrel）；`contract-kit` 并入 `rpc/contract`，`protocol` 改名 `api`；`fs-kit`+`storage-sqlite` → `storage/files|sqlite`，`process-kit`+`sandbox-win` → `process`+`process/windows-job`，`diff` → `git/diff`；`design-system`+`workbench` → `ui/controls|workbench`；`test-kit`+`engine-testkit` → `testing/core|runtime`。
+- **依赖边界调整**：`packages/runtime/src/omp-types` 与 engine-omp 同为 `@oh-my-pi/*` 的唯一入口（纯类型叶子，避免 runtime ↔ engine-omp 环）；`product-model` 提到 L2，`testing` 提到 L3；同层白名单收敛为 `git→process`、`runtime→process`、`product-model→runtime`、`core-kernel→testing`、`engine-omp→testing`。
+- **nsh 启动**：`apps/desktop/nsh.json` 不再包含个人绝对路径；开发版由 `tooling/nsh/nsh.ts` 把 Core 构建产物复制到数据根的 `dev-core` 并在运行时临时写入精确 capability，退出（含 Ctrl+C）恢复；发布版改用 `windows.assets` 声明的 `assets/core` 与 `asset:/core/poietica.exe`。压缩包与安装器仍由 `nsh package` 生成，release 脚本的复制步骤保留但已冗余。
+- **CI**：新增 `bun run check:nsh`（生成 `.nsh` → `tsc -b` 产出声明 → `nsh check apps/desktop`），CI 先跑它再跑 `bun run all`；nsh CLI 固定 0.12.0。
+- **与方案不一致**：`windows.assets` 只接受目录（源码事实，已按官方文档落地），`process.execute` 只接受字面量程序名或绝对路径，因此开发版 capability 必须在运行时生成；`workbuddy`、`workbuddy-client` 两个工作区不在审查方案的 54 个清单内，本轮保持原位。
+- **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（924 pass / 1 skip）。
+
 ### 打开对话性能优化（2026-12-31）
 
 - **Core 冷读快照缓存**：`TurnService` 按 `(threadId, agentId)` 缓存 Journal 折叠后的 `ThreadState`（最多 8 条，按最近使用淘汰）；重复 `timeline.subscribe` 与 `timeline.page` 直接复用缓存，新事件只读取 `seq` 之后的增量并折叠进缓存。Journal 为空、水位落后或清空时丢弃缓存，按原逻辑回退 omp 会话文件；线程移除时通过 `forgetThread` 清理缓存。活会话仍走 `live.page`，缓存只服务冷读路径。页切片逻辑抽成 `pageFromThreadState`，`pageFromJournal` 复用同一实现。

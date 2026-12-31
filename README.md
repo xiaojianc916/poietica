@@ -26,7 +26,7 @@
 
 1. **一个功能只在一个地方**：增删功能 = 增删 `features/<x>/` 目录，装配清单由 `bun run assembly:contracts` / `bun run assembly:core` 生成。
 2. **内核与外壳不认识功能**：`core-kernel`、`design-system`、`workbench` 不依赖具体功能包。
-3. **业务不认识 omp**：只有 `packages/engine-omp` 能 import `@oh-my-pi/*`，业务只认 `@poietica/runtime-protocol`。
+3. **业务不认识 omp**：只有 `packages/engine-omp` 能 import `@oh-my-pi/*`，业务只认 `@poietica/runtime/contract`。
 4. **边界由工具链强制**：tsconfig 运行时预设、bun isolated linker 与 dependency-cruiser 共同约束分层与子入口。
 5. **每份事实只存一处**：对话正文只在 omp 会话文件，其余数据各有唯一主人。
 

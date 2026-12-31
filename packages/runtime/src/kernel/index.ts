@@ -1,13 +1,6 @@
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
 import { type InboundContext, jsonValue, RpcPeer, type Transport } from '@poietica/rpc'
-import {
-  ARP_VERSION,
-  arpErrors,
-  arpHelloParams,
-  arpHelloResult,
-  arpMethods,
-  arpPingResult,
-} from '../contract'
+import { ARP_VERSION, arpErrors, arpHelloParams, arpHelloResult, arpMethods, arpPingResult } from '../contract'
 
 export interface RuntimeKernelInfo {
   readonly runtimeVersion: string

@@ -4,15 +4,15 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 
 ## 1. 进程与通信
 
-| 进程    | 入口                                                                                   | 职责                                                                                                                                                                                                                               |
-| ------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 客户端  | `apps/desktop`（`nsh.json`、`App.tsx`、`src/app.tsx`）                                 | 界面（`features/*/src/ui`、`packages/workbench/src`、`packages/design-system/src`）与 Host 能力（`apps/desktop/src/host/`：看护 Core、Host 状态与凭据库、系统对话框与外壳操作；Rust 扩展在 `apps/desktop/ext/poietica-native/`）。 |
-| Core    | `apps/core`（`poietica.exe serve --data-root <绝对路径>`）                             | `core-kernel` 装配模块；SQLite、迁移、Journal、outbox、持久任务与工作流、策略、agent 工具、契约 RPC 与通知。                                                                                                                       |
-| Runtime | 同一 `poietica.exe` 的 `runtime` 模式（`poietica.exe runtime --data-root <绝对路径>`） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                 |
+| 进程    | 入口                                                                                   | 职责                                                                                                                                                                                                                                |
+| ------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 客户端  | `apps/desktop`（`nsh.json`、`App.tsx`、`src/app.tsx`）                                 | 界面（`features/*/src/ui`、`packages/ui/src/workbench`、`packages/ui/src/controls`）与 Host 能力（`apps/desktop/src/host/`：看护 Core、Host 状态与凭据库、系统对话框与外壳操作；Rust 扩展在 `apps/desktop/ext/poietica-native/`）。 |
+| Core    | `apps/core`（`poietica.exe serve --data-root <绝对路径>`）                             | `core-kernel` 装配模块；SQLite、迁移、Journal、outbox、持久任务与工作流、策略、agent 工具、契约 RPC 与通知。                                                                                                                        |
+| Runtime | 同一 `poietica.exe` 的 `runtime` 模式（`poietica.exe runtime --data-root <绝对路径>`） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                  |
 
-- 客户端 → Core：stdio JSON-RPC 2.0。Core → 客户端帧以 `\x1e` 开头，后接 JSON 信封、`\x1f` 与 JSON 载荷；客户端 → Core 为纯 JSON 行。超过 256 KiB 的请求由 `CoreClient` 按 256 KiB 切片写入，适配 nsh stdin 队列 1 MiB 上限（`apps/desktop/src/host/stdin-slices.ts`）。
-- Core → Runtime：ARP（`packages/runtime-protocol/src/arp.ts`，当前版本 3），stdio JSON-RPC 2.0。`packages/runtime-manager` 负责拉起、握手、沙箱、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
-- 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreClient` 本地处理（`apps/desktop/src/host/core-client.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
+- 客户端 → Core：stdio JSON-RPC 2.0，帧格式与请求状态机来自 `@poietica/rpc`（`RpcPeer` / `FrameDecoder`）；`apps/desktop/src/core/nsh-transport.ts` 只做 nsh 子进程流与通用 Transport 的适配，`core-process.ts` 负责启动、退出与按 256 KiB 切片写入（适配 nsh stdin 队列上限）。
+- Core → Runtime：ARP（`packages/runtime/src/contract/arp.ts`，当前版本 4），stdio JSON-RPC 2.0。`packages/runtime/src/manager` 负责拉起、握手、资源约束、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
+- 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreConnection` 本地处理（`apps/desktop/src/core/core-connection.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
 - 客户端 HTTP 请求走 nsh 全局 `fetch`，主机由 `apps/desktop/nsh.json` 的 `capabilities.network` 声明（审查页授权 `api.github.com` 的 `/repos/` 与 `/graphql`，头像授权 `avatars.githubusercontent.com`）。Core 只通过 `github.access` 返回凭据令牌与工作区远端仓库，网络请求与 GraphQL/REST 映射由客户端 `features/review/src/ui/` 完成；Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
 - Core 退出或崩溃后由客户端按退避重启；Core 就绪时发送 `core.ready`（带 Core 版本与协议版本），客户端在每次就绪后重新拉取数据与订阅。
 
@@ -27,36 +27,36 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 ## 3. 分层与依赖边界
 
 ```
-L5  protocol · workbench · apps/core · apps/desktop
+L5  api · ui · apps/core · apps/desktop
 L4  features/*（垂直功能包）
-L3  core-kernel · design-system · engine-omp · engine-testkit · runtime-manager
-L2  runtime-layout · runtime-kernel · process-kit · fs-kit · logging · storage-sqlite · git · test-kit · sandbox-win
-L1  contract-kit · rpc · agent-model · omp-types · runtime-protocol · stream-kit · diff · product-model · platform-kit
+L3  core-kernel · engine-omp · testing
+L2  runtime · storage · process · git · logging · product-model
+L1  rpc · foundation/platform（同包子入口）
 L0  foundation
 ```
 
 - 包只能依赖更低层（`tooling/depcruise/layers.json`，同层白名单在 `tooling/depcruise/same-layer.json`）。功能按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别：0 平台（platform、secrets、settings）、1 基础状态、2 能力、3 主干（conversation）、4 插件。
 - 功能包 `features/<id>/src/` 的子入口：`contract`（跨进程 zod 契约）、`core-api`（Core 进程内服务令牌与事件）、`core`（Bun 实现）、`ui`（nsh 界面）；按需暴露专用子入口（如 `./ui/*`、`./vault`、`./picker-runtime`）。跨功能协作只能经 `contract` / `core-api` / `ui`，只有 `core` 可跨功能 import `core-api`，不得跨功能 import `core` 实现。
-- 只有 `packages/engine-omp` 可 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`。业务只依赖 `@poietica/runtime-protocol`，omp 公开类型经 `@poietica/omp-types` 导出。
+- 只有 `packages/engine-omp` 与 `packages/runtime/src/omp-types` 可 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`。业务只依赖 `@poietica/runtime/contract`，omp 公开类型经 `@poietica/runtime/omp-types` 导出；`@poietica/runtime` 不提供根 barrel，Desktop 只引用 `layout` 子入口。
 - 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。依赖只能来自本包 `package.json` 的声明。
 - 强制手段有三层：bun isolated linker 与 `manifest-deps`；tsconfig 运行时预设与项目引用（`bun run refs`）；dependency-cruiser（`tooling/depcruise/config.cjs`）。`bun run lint` 同时执行 biome、`no-biome-ignore`、`editor-project-map`、`manifest-coverage`、`style-boundaries`、`check:omp-doc`、`assembly --check`、`check:omp-upgrade`、`check:ratchet`。
-- 装配清单由脚本生成，不手改：`bun run assembly:contracts` 生成 `packages/protocol/src/contracts.generated.ts`，`bun run assembly:core` 生成 `apps/core/src/modules.generated.ts`；`apps/core/src/modules.ts` 仅转出这两份生成清单。
+- 装配清单由脚本生成，不手改：`bun run assembly:contracts` 生成 `packages/api/src/contracts.generated.ts`，`bun run assembly:core` 生成 `apps/core/src/modules.generated.ts`；`apps/core/src/modules.ts` 仅转出这两份生成清单。
 - 内置只读默认配置放在 `config/`，通过 `@poietica/config/<文件>.json` 在构建期导入。
 
 ## 4. 契约与协议
 
 - 契约用 `defineContract` / `defineMethod` 与 zod 定义。方法名与通知名为 `<命名空间>.<动作>`；`owner` 取 `core` 或 `host`；错误码为 `<契约 id>.<snake_case>`，系统级错误码为 `kernel.*`。`composeContracts` 校验命名空间、方法与通知名全局唯一，以及错误码前缀。
-- 先写契约再写实现。任何契约形状变化都提升 `packages/protocol/src/version.ts` 的 `PROTOCOL_VERSION`（当前 107），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
-- 通知有损：Core 重启前后发出的通知不会补发，UI 状态必须能靠重读一次恢复。时间线流使用 `epoch` + `seq` 补齐协议：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发，缺号无法补齐时整页重取，`timeline.reset` 要求重置。其他流式数据使用 `stream-kit` 或每次整读（ADR-006）。
+- 先写契约再写实现。任何契约形状变化都提升 `packages/api/src/version.ts` 的 `PROTOCOL_VERSION`（当前 108），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
+- 通知有损：Core 重启前后发出的通知不会补发，UI 状态必须能靠重读一次恢复。时间线流使用 `epoch` + `seq` 补齐协议：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发，缺号无法补齐时整页重取，`timeline.reset` 要求重置。其他流式数据使用 `@poietica/foundation` 的 `StreamChannel` 或每次整读（ADR-006）。
 
 ## 5. 引擎、策略与沙箱
 
-- 引擎端口为 `@poietica/runtime-protocol`（`AgentEngine`、`EngineSession`、`RuntimeServices`、事件与值类型）；唯一实现为 `packages/engine-omp`。工具载荷按工具名在 `omp-types` 中定义（`OmpToolInput` / `OmpToolDetails`），未识别工具保留 generic 兜底。
+- 引擎端口为 `@poietica/runtime/contract`（`AgentEngine`、`EngineSession`、`RuntimeServices`、事件与值类型）；唯一实现为 `packages/engine-omp`。工具载荷按工具名在 `@poietica/runtime/omp-types` 中定义（`OmpToolInput` / `OmpToolDetails`），未识别工具保留 generic 兜底。
 - 功能模块在 `setup` 经 `ctx.builtinSkills` 注册内置技能（`name`、`description`、`body` 与参考文件）；内核装配结束后落盘到 `DataLayout.ompBuiltinSkillsDir`，引擎把该目录并入 omp `skills.customDirectories`，模型按 omp 技能规则先读 `skill://<name>`（及 `skill://<name>/<path>` 参考文件）再调用对应工具。
-- Runtime 入口先执行 `dispatchChildMode` 处理 omp 的 worker 选择子、`browser-relay` 与 `gc` 维护模式，再进入 runtime 主模式。`runtime-manager` 的 `ArpEngine` 连接 Runtime，`runtime-kernel` 提供通用 Worker 外壳，`engine-omp/src/arp` 把会话调用映射到 `AgentEngine`。
+- Runtime 入口先执行 `dispatchChildMode` 处理 omp 的 worker 选择子、`browser-relay` 与 `gc` 维护模式，再进入 runtime 主模式。`packages/runtime/src/manager` 的 `ArpEngine` 连接 Runtime，`packages/runtime/src/kernel` 提供通用 Worker 外壳，`engine-omp/src/arp` 把会话调用映射到 `AgentEngine`。
 - 策略：每次工具调用前经 ARP `policy.check` 交给 Core 的 `policy` 模块裁决，裁决写入 Journal（`policy.decided`）。姿态为 `ask` / `auto-edit` / `full-access`（只读档已删除）；未知工具按高风险询问；Core 不可用时 fail closed；「本会话都批准」只在当前会话进程内放行，不落库。`tools.approvalMode` 固定为 `yolo`，产品审批走结构化 `approval` 交互，解析界面文案不参与裁决。网络规则（`network.allowlist` / `network.not_allowlisted` / `network.unparsed`）只裁决，不拦截流量。
-- 沙箱：`packages/sandbox-win` 用 Job Object 包裹 Runtime Worker（默认 64 个进程、8 GiB 内存、`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`，停止时用 `TerminateJobObject`）。启动自检或首次包裹 Runtime 失败记录 warn 并降级 `off`；`restricted` 级别未实现。L2 受限令牌与网络强制面尚未落地（ADR-008）。
+- 资源约束：`packages/process/src/windows-job.ts` 用 Job Object 包裹 Runtime Worker（默认 64 个进程、8 GiB 内存、`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`，停止时用 `TerminateJobObject`）。启动自检或首次包裹 Runtime 失败记录 error 并降级 `off`，同一状态进入 `core.ready` 的 `containment` 字段与诊断页；`restricted` 级别未实现。L2 受限令牌与网络强制面尚未落地（ADR-008）。
 - 隔离：omp 的全部数据只落在 `DataLayout.ompRoot`；启动时 `prepareIsolation` 与自检（不达标退出，Core 退出码 3），全局 `~/.omp`、`.env` 与其他工具凭据变量被清洗屏蔽。改动启动、环境或路径相关代码时运行 `packages/engine-omp/src/__tests__/isolation.test.ts` 与 `bun run core:probe`。
 - omp 版本在根 `package.json` 的 catalog 与 overrides 中精确锁定。升级流程见 ADR-013：`omp:upgrade:pull` 或手改版本 → `bun install` → `bun run check:omp-doc:write` 刷新 `docs/omp-sdk-reference.md` 行号锚点 → 核对代码中的「omp 知识 #N」注释 → `bun run core:build`、`core:probe`、`bun run all`。行号锚点由 `bun run lint` 中的 `check:omp-doc` 核对。
 
@@ -75,7 +75,7 @@ L0  foundation
 | 日志                                          | Core / Runtime   | `logs/core-YYYY-MM-DD.jsonl`、`logs/runtime-<pid>-YYYY-MM-DD.jsonl`，按本地日历日分文件并保留最近 7 天；客户端日志经 nsh 平台输出 |
 | 内置默认配置                                  | 仓库 `config/`   | 只读 JSON，构建期导入                                                                                                             |
 
-- 数据路径只来自 `DataLayout`（`packages/runtime-layout`），Core 由 `--data-root` 指定数据根。SQL 只写在功能 `core/` 的仓储文件与 `migrations.ts` 中；JSON 文件统一经 `@poietica/storage/files` 的 `createJsonDocument`。
+- 数据路径只来自 `DataLayout`（`@poietica/runtime/layout`），Core 由 `--data-root` 指定数据根。SQL 只写在功能 `core/` 的仓储文件与 `migrations.ts` 中；JSON 文件统一经 `@poietica/storage/files` 的 `createJsonDocument`。
 - 每份事实只存一处：对话正文只在 omp 会话文件；线程标题的事实是 omp 会话名，`threads.title` 是可重建索引；派生产物不作为独立事实（ADR-002）。
 - Journal 的保留期限、时间线独立索引重建、VACUUM 与检查点保留策略见 `docs/refactor-log.md` 待决问题（ADR-005、ADR-010）。
 - 日志是诊断索引，不承载会话事实；级别语义、记录 schema 与脱敏边界见 `packages/logging/README.md`。
@@ -83,7 +83,7 @@ L0  foundation
 ## 7. 客户端与设计系统
 
 - 客户端入口：`apps/desktop/App.tsx` 挂载 `apps/desktop/src/app.tsx`（根组件、Effects 与外壳对话框）；`src/app-data.ts` 的 `AppData` 持有 Core 客户端、各功能 session 与界面状态，Git 事实、右坞状态与草稿/附件状态分别由 `src/git-facts.ts`、`src/dock-state.ts`、`src/draft-store.ts` 承载；快捷键与菜单在 `src/keymap-actions.ts`，右坞与页面装配在 `src/views/`，各功能页面由 `features/<id>/src/ui` 提供。审查页的 GitHub 数据由 `tanstack-query-nsh` 的 `useQuery` / `useMutation` 管理，`fetch` 的取消与超时使用 `AbortSignal`。
-- `packages/workbench/src` 提供窗口外壳、右坞标签条与设置导航；通用控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），`packages/design-system/src` 只保留领域组件、重复组合与令牌读取，导出 `@poietica/design-system`。
+- `packages/ui/src/workbench` 提供窗口外壳、右坞标签条与设置导航；通用控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），`packages/ui/src/controls` 只保留领域组件、重复组合与令牌读取，导出 `@poietica/ui/controls`。
 - 设计令牌与组件规则见 `docs/design/README.md`。主题差异留在令牌层；1 个设备像素的细线使用 `hairline()`；界面以迁移前的原版实现为基准，视觉与文案改动需用户确认。
 - nsh 平台约束：nsh 运行时使用裸模块名（`path`、`fs/promises`），不解析 `node:` 前缀；组件函数只在首帧执行，会随信号变化的状态通过取值函数或信号传入并在 JSX 中求值；`Each` 与 `If` 为全局标识符；`Intl` 的本地化输出跟随应用语言，中文文案需自行格式化；布局长度按设备像素取整。
 
@@ -93,7 +93,7 @@ L0  foundation
 | ---------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | 单元与集成 | `packages/*/src/**/__tests__`、`features/*/src/**/__tests__`                | 使用 `bun:test` 与 `tooling/test/preload.ts`（happy-dom 与 omp 落盘隔离）                      |
 | 内核级     | `@poietica/core-kernel/testing` 的 `createCoreHarness`                      | 只装被测模块及其依赖的真实内核 + FakeEngine                                                    |
-| 一致性     | `@poietica/runtime-protocol-testkit`                                        | 同一套用例分别运行 FakeEngine 与 OmpEngine                                                     |
+| 一致性     | `@poietica/testing/runtime`                                                 | 同一套用例分别运行 FakeEngine 与 OmpEngine                                                     |
 | 隔离       | `packages/engine-omp/src/__tests__/isolation.test.ts`、`bun run core:probe` | 进程级自检与假用户目录零写入                                                                   |
 | 客户端界面 | `apps/desktop/*.test.tsx`                                                   | 由 `bun run nsh:test`（`nsh test apps/desktop --target windows`）运行，`bun test` 已排除该目录 |
 | 端到端     | `bun run dev`                                                               | 真机界面流程；客户端交互与几何由 nsh 测试与截图断言覆盖                                        |

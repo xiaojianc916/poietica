@@ -247,7 +247,7 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         )
       }
       if (!contractIds.has(m.contract.id)) {
-        throw new AppError(SystemErrorCode.moduleGraphInvalid, `模块 ${m.id} 的契约没有被 @poietica/protocol 汇总`)
+        throw new AppError(SystemErrorCode.moduleGraphInvalid, `模块 ${m.id} 的契约没有被 @poietica/api 汇总`)
       }
     }
   }
