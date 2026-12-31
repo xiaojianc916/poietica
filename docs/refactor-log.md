@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### G3c：Host 插件生命周期与工具 Broker（2026-12-31）
+
+- **生命周期**：新增 `HostPluginManager`，install / enable / disable / uninstall 驱动 Worker 启停；`enabled` 表示用户期望状态，运行状态单独展示（starting / active / failed）；Core ready 时按 enabled 恢复，失败只记日志，不阻塞其他 Core 模块；卸载先停 Worker 再删文件。
+- **工具 Broker**：启用后按 `host_<plugin>_<tool>` 生成稳定别名并动态注册到引擎，输入 schema 由清单 JSON Schema 转换，approval 按分类映射（read / write / exec，ask 按 exec）；执行时查找当前运行实例，插件停用或卸载后旧会话的调用报 `extensions.host_plugin_disabled`。
+- **契约**：`HostPluginInfo.status` 扩展为 installed / disabled / starting / active / reloading / degraded / failed，新增 `host_plugin_disabled` 错误码；`PROTOCOL_VERSION` 111 → 112。
+- **测试**：模块级集成用例覆盖启用后进入 active、工具经 Broker 路由到真实 Worker 进程、停用后工具撤销与状态回退；FakeEngine 暴露 `toolSpecs` 供测试直接执行已注册工具。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（953 pass / 1 skip）。
+
 ### G3b：Worker 工具执行通道（2026-12-31）
 
 - **协议**：新增 `tool.execute` 与 `tool.progress`，执行参数、进度与结果都有 Schema；`callId` 关联进度，取消经 RPC 的 `$/cancelRequest` 传到工具处理函数的 signal。

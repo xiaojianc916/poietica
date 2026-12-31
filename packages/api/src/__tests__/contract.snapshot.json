@@ -1,5 +1,5 @@
 {
-  "version": 111,
+  "version": 112,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -10000,6 +10000,10 @@
             "enum": [
               "installed",
               "disabled",
+              "starting",
+              "active",
+              "reloading",
+              "degraded",
               "failed"
             ]
           },
@@ -10096,6 +10100,10 @@
                   "enum": [
                     "installed",
                     "disabled",
+                    "starting",
+                    "active",
+                    "reloading",
+                    "degraded",
                     "failed"
                   ]
                 },
@@ -37386,6 +37394,10 @@
     {
       "code": "extensions.host_plugin_crashed",
       "message": "插件进程崩溃"
+    },
+    {
+      "code": "extensions.host_plugin_disabled",
+      "message": "插件已停用"
     },
     {
       "code": "extensions.host_plugin_incompatible_api",

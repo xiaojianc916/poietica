@@ -109,6 +109,7 @@ export interface FakeEngine extends AgentEngine {
   readonly draftAliasOf: (model: ModelRef | null) => string | null
   readonly apiKeys: ReadonlyMap<string, string>
   readonly injectedSecrets: ReadonlyMap<string, string>
+  toolSpecs(): ReadonlyMap<string, EngineToolSpec>
 }
 
 const APPROVAL_TIER: Record<EngineToolSpec['approval'], number> = { read: 0, write: 1, exec: 2 }
@@ -1016,6 +1017,7 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
     draftAliasOf: (m) => (m === null ? null : `${m.provider}/${m.id}`),
     toolCalls,
     prompts,
+    toolSpecs: () => tools,
     registerTool(spec) {
       if (frozen) throw new AppError(EngineErrorCode.toolsFrozen, '工具注册已关闭')
       return addTool(spec)

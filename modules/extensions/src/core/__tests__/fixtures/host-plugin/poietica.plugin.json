@@ -1,0 +1,25 @@
+{
+  "id": "com.acme.host-demo",
+  "name": "Host Demo",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "entry": "dist/index.mjs",
+  "description": "Host 插件测试样例",
+  "contributes": {
+    "tools": [
+      {
+        "name": "sync_project",
+        "description": "同步当前工作区",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "text": { "type": "string" } },
+          "required": ["text"],
+          "additionalProperties": false
+        },
+        "classification": "read"
+      }
+    ],
+    "commands": [{ "name": "sync-project", "title": "同步项目", "tool": "sync_project" }],
+    "events": ["conversation.run.completed"]
+  }
+}

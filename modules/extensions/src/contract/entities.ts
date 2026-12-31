@@ -21,7 +21,15 @@ export const SkillInstallSource = z.discriminatedUnion('kind', [
 ])
 export type SkillInstallSource = z.infer<typeof SkillInstallSource>
 
-export const HostPluginStatus = z.enum(['installed', 'disabled', 'failed'])
+export const HostPluginStatus = z.enum([
+  'installed',
+  'disabled',
+  'starting',
+  'active',
+  'reloading',
+  'degraded',
+  'failed',
+])
 export type HostPluginStatus = z.infer<typeof HostPluginStatus>
 
 export const HostPluginInfo = z.object({

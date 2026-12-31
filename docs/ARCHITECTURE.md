@@ -47,7 +47,7 @@ L0  foundation
 ## 4. 契约与协议
 
 - 契约用 `defineContract` / `defineMethod` 与 zod 定义。方法名与通知名为 `<命名空间>.<动作>`；`owner` 取 `core` 或 `host`；错误码为 `<契约 id>.<snake_case>`，系统级错误码为 `kernel.*`。`composeContracts` 校验命名空间、方法与通知名全局唯一，以及错误码前缀。
-- 先写契约再写实现。任何契约形状变化都提升 `packages/api/src/version.ts` 的 `PROTOCOL_VERSION`（当前 111），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
+- 先写契约再写实现。任何契约形状变化都提升 `packages/api/src/version.ts` 的 `PROTOCOL_VERSION`（当前 112），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
 - 通知有损：Core 重启前后发出的通知不会补发，UI 状态必须能靠重读一次恢复。时间线流使用 `epoch` + `seq` 补齐协议：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发，缺号无法补齐时整页重取，`timeline.reset` 要求重置。其他流式数据使用 `@poietica/foundation` 的 `StreamChannel` 或每次整读（ADR-006）。
 
 ## 5. 引擎、策略与沙箱

@@ -16,5 +16,6 @@ export const extensionsErrors = defineErrors('extensions', {
   host_plugin_timeout: '插件响应超时',
   host_plugin_crashed: '插件进程崩溃',
   host_plugin_unavailable: '插件不可用',
+  host_plugin_disabled: '插件已停用',
   mcp_name_conflict: 'MCP 服务器名称已存在',
 })

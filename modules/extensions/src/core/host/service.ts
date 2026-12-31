@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { AppError, errorMessageOf, isAppError } from '@poietica/foundation'
 import { extensionsErrors, type HostPluginInfo } from '../../contract'
 import { installHostPlugin, manifestFileOf, setHostPluginEnabled, uninstallHostPlugin } from './installer'
-import { HOST_PLUGIN_API_VERSION, parseHostPluginManifest } from './manifest'
-import { type HostPluginRecord, readHostPluginRegistry } from './registry'
+import { HOST_PLUGIN_API_VERSION, type HostPluginManifest, parseHostPluginManifest } from './manifest'
+import { type HostPluginRecord, readHostPluginRegistry, recordOf } from './registry'
 
 export interface HostPluginServiceDeps {
   readonly pluginsDir: string
@@ -19,6 +19,16 @@ export class HostPluginService {
     const rows: HostPluginInfo[] = []
     for (const record of registry.plugins) rows.push(await infoOf(record))
     return rows
+  }
+
+  async manifestOf(pluginId: string): Promise<{ record: HostPluginRecord; manifest: HostPluginManifest }> {
+    const registry = await readHostPluginRegistry(this.d.registryFile)
+    const record = recordOf(registry, pluginId)
+    if (record === undefined) {
+      throw new AppError(extensionsErrors.host_plugin_not_found, `没有这个 Host 插件：${pluginId}`)
+    }
+    const manifest = parseHostPluginManifest(JSON.parse(await readFile(manifestFileOf(record.installPath), 'utf8')))
+    return { record, manifest }
   }
 
   async install(source: string): Promise<HostPluginInfo> {

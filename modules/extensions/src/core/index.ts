@@ -3,6 +3,8 @@ import { platformContract } from '@poietica/domain-system/contract'
 import { WorkspacesServiceToken } from '@poietica/domain-workspace/services'
 import { AppError, isAppError, SystemErrorCode } from '@poietica/foundation'
 import { extensionsContract, extensionsErrors } from '../contract'
+import { hostWorkerLaunch } from './host/launch'
+import { HostPluginManager } from './host/manager'
 import { HostPluginService } from './host/service'
 
 function translateInstallError(e: unknown): never {
@@ -33,11 +35,18 @@ export default defineCoreModule({
   setup(ctx) {
     const { mcp: mcpPort, skills: skillsPort, plugins: pluginsPort } = ctx.agentRuntime
     const workspaces = ctx.services.get(WorkspacesServiceToken)
-    const hostPlugins = new HostPluginService({
-      pluginsDir: ctx.layout.hostPluginsDir,
-      registryFile: ctx.layout.hostPluginsRegistryFile,
-      now: () => new Date(ctx.clock.now()).toISOString(),
+    const hostPlugins = new HostPluginManager({
+      service: new HostPluginService({
+        pluginsDir: ctx.layout.hostPluginsDir,
+        registryFile: ctx.layout.hostPluginsRegistryFile,
+        now: () => new Date(ctx.clock.now()).toISOString(),
+      }),
+      tools: ctx.agentTools,
+      logger: ctx.logger,
+      launch: hostWorkerLaunch,
     })
+    ctx.lifecycle.onReady(() => hostPlugins.startEnabled(), 'degradable')
+    ctx.lifecycle.onShutdown(() => hostPlugins.dispose())
 
     const emitSkillsChanged = (): void => {
       ctx.rpc.emit('skills.changed', {})

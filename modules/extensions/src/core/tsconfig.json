@@ -12,6 +12,9 @@
       "path": "../../../../packages/rpc"
     },
     {
+      "path": "../../../../packages/runtime"
+    },
+    {
       "path": "../../../system/src/contract"
     },
     {

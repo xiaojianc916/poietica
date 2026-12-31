@@ -4,6 +4,7 @@ import path from 'node:path'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
 import { workspacesModule } from '@poietica/domain-workspace/core'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
+import type { TypedRpcClient } from '@poietica/rpc'
 import { createFakeEngine } from '@poietica/testing/runtime'
 import { extensionsContract } from '../../contract'
 import extensions from '../index'
@@ -33,6 +34,21 @@ const BUILTIN_SKILL: SkillRow = {
   source: 'builtin',
   enabled: true,
   path: 'D:/app/skills/builtin-1',
+}
+
+async function waitForHostPlugin(
+  api: TypedRpcClient<typeof extensionsContract>,
+  pluginId: string,
+  status: 'active' | 'disabled',
+): Promise<{ id: string; status: string; error: string | null }> {
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline) {
+    const plugin = (await api.call('hostPlugins.list', {})).plugins.find((row) => row.id === pluginId)
+    if (plugin?.status === status) return plugin
+    if (plugin?.status === 'failed') throw new Error(`Host 插件启动失败：${plugin.error ?? ''}`)
+    await Bun.sleep(20)
+  }
+  throw new Error('等待 Host 插件状态超时')
 }
 
 describe('extensions core', () => {
@@ -297,9 +313,36 @@ describe('extensions core', () => {
     expect(h.notifications(extensionsContract, 'hostPlugins.changed')).toHaveLength(1)
 
     await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.sync', enabled: true })
-    const plugins = (await api.call('hostPlugins.list', {})).plugins
-    expect(plugins).toHaveLength(1)
-    expect(plugins[0]).toMatchObject({ id: 'com.acme.sync', enabled: true, status: 'installed' })
+    const plugin = await waitForHostPlugin(api, 'com.acme.sync', 'active')
+    expect(plugin).toMatchObject({ id: 'com.acme.sync', enabled: true, status: 'active' })
+
+    await h.dispose()
+  })
+
+  test('hostPlugins：启用后注册动态工具，工具调用经 Broker 路由到 Worker，停用后撤销', async () => {
+    const engine = createFakeEngine()
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine })
+    const api = h.client(extensionsContract)
+    const source = path.join(import.meta.dir, 'fixtures', 'host-plugin')
+    await api.call('hostPlugins.install', { source })
+    await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: true })
+    await waitForHostPlugin(api, 'com.acme.host-demo', 'active')
+
+    const alias = [...engine.toolSpecs().keys()].find((name) => name.includes('sync_project'))
+    expect(alias).toBeDefined()
+    const spec = engine.toolSpecs().get(alias ?? '')
+    expect(spec?.approval).toBe('read')
+    const result = await spec?.execute({ text: 'now' }, {
+      cwd: h.dataRoot,
+      sessionKey: 'host-plugin-test',
+      signal: new AbortController().signal,
+    })
+    expect(result?.text).toBe('sync:now')
+
+    await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: false })
+    expect(engine.toolSpecs().has(alias ?? '')).toBe(false)
+    const disabled = (await api.call('hostPlugins.list', {})).plugins[0]
+    expect(disabled).toMatchObject({ id: 'com.acme.host-demo', enabled: false, status: 'disabled' })
 
     await h.dispose()
   })
