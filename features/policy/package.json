@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@poietica/agent-model": "workspace:*",
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-settings": "workspace:*",

@@ -1,6 +1,6 @@
-import type { AnyMethod } from '@poietica/contract-kit'
 import { AppError, type Disposable, SystemErrorCode } from '@poietica/foundation'
 import { z } from 'zod'
+import type { AnyMethod } from './contract'
 import type { InboundContext } from './peer'
 
 export class Router {

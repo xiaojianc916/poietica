@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const pythonErrors = defineErrors('python', {
   download_failed: 'Python 下载失败，请检查网络后重试',

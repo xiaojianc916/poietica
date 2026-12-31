@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
+import { appContract } from '@poietica/api'
 import { createCoreKernel } from '@poietica/core-kernel'
-import { appContract } from '@poietica/protocol'
 import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { dataLayout } from '@poietica/runtime-layout'

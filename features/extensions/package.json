@@ -10,7 +10,7 @@
     "./ui/mcp": "./src/ui/mcp-page.tsx"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/feature-platform": "workspace:*",

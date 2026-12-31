@@ -1,5 +1,5 @@
-import type { Contract } from '@poietica/contract-kit'
 import type { Clock, DisposableStore, Logger } from '@poietica/foundation'
+import type { Contract } from '@poietica/rpc/contract'
 import type { DataLayout } from '@poietica/runtime-layout'
 import type { RuntimeServices } from '@poietica/runtime-protocol'
 import type { Migration, ModuleDatabase } from '@poietica/storage/sqlite'

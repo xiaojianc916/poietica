@@ -1,3 +1,4 @@
+import type { Disposable } from '@poietica/foundation'
 import type {
   Contract,
   MethodName,
@@ -5,8 +6,7 @@ import type {
   NotificationParams,
   ParamsIn,
   ResultOf,
-} from '@poietica/contract-kit'
-import type { Disposable } from '@poietica/foundation'
+} from './contract'
 
 export interface CallOptions {
   readonly signal?: AbortSignal

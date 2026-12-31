@@ -3,7 +3,7 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const FEATURES = path.join(ROOT, 'features')
-const OUTPUT = path.join(ROOT, 'packages/protocol/src/contracts.generated.ts')
+const OUTPUT = path.join(ROOT, 'packages/api/src/contracts.generated.ts')
 
 interface Feature {
   readonly id: string
@@ -31,7 +31,7 @@ function render(): string {
   const list = features()
   const imports = list.map((f) => `import { ${f.variable} } from '${f.packageName}/contract'`).join('\n')
   const entries = list.map((f) => `  ${f.variable},`).join('\n')
-  return `// 由 tooling/assembly/contracts.ts 生成；不要手改。\n\nimport type { Contract } from '@poietica/contract-kit'\n${imports}\n\nexport const featureContracts: readonly Contract[] = [\n${entries}\n] as const satisfies readonly Contract[]\n`
+  return `// 由 tooling/assembly/contracts.ts 生成；不要手改。\n\n${imports}\nimport type { Contract } from '@poietica/rpc/contract'\n\nexport const featureContracts: readonly Contract[] = [\n${entries}\n] as const satisfies readonly Contract[]\n`
 }
 
 const expected = render()

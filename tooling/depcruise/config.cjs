@@ -75,8 +75,8 @@ module.exports = {
     {
       name: 'packages-no-features',
       severity: 'error',
-      comment: '平台包不认识任何功能（protocol 除外，且只能 import 功能的 contract）',
-      from: { path: '^packages/', pathNot: '^packages/protocol/' },
+      comment: '平台包不认识任何功能（api 除外，且只能 import 功能的 contract）',
+      from: { path: '^packages/', pathNot: '^packages/api/' },
       to: { path: '^features/' },
     },
     {
@@ -96,7 +96,7 @@ module.exports = {
     {
       name: 'protocol-only-contracts',
       severity: 'error',
-      from: { path: '^packages/protocol/' },
+      from: { path: '^packages/api/' },
       to: { path: '^features/[^/]+/src/', pathNot: '^features/[^/]+/src/contract/' },
     },
     {
@@ -144,13 +144,14 @@ module.exports = {
       name: 'contract-pure',
       severity: 'error',
       comment:
-        'contract / core-api 只能依赖 contract-kit、foundation、agent-model、runtime-protocol、core-kernel/events、zod 与功能 contract',
+        'contract / core-api 只能依赖 rpc/contract、foundation、agent-model、runtime-protocol、core-kernel/events、core-kernel/services、zod 与功能 contract',
       from: { path: '^features/([^/]+)/src/(contract|core-api)/', pathNot: TEST },
       to: {
         pathNot: [
           '^features/$1/src/(contract|core-api)/',
           '^features/[^/]+/src/contract/',
-          '^packages/(contract-kit|foundation|agent-model|runtime-protocol|product-model)/',
+          '^packages/(foundation|agent-model|runtime-protocol|product-model)/',
+          '^packages/rpc/src/contract/',
           '^packages/core-kernel/src/events-def\\.ts$',
           '^packages/core-kernel/src/services/',
           `${NM}zod/`,

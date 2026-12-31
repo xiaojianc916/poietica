@@ -10,10 +10,9 @@
     "./testing": "./src/testing/index.ts"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/rpc": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
     "@poietica/storage": "workspace:*",
     "@poietica/testing": "workspace:*",

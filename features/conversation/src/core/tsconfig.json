@@ -6,9 +6,6 @@
       "path": "../../../../packages/agent-model"
     },
     {
-      "path": "../../../../packages/contract-kit"
-    },
-    {
       "path": "../../../../packages/core-kernel"
     },
     {
@@ -16,6 +13,9 @@
     },
     {
       "path": "../../../../packages/product-model"
+    },
+    {
+      "path": "../../../../packages/rpc"
     },
     {
       "path": "../../../../packages/runtime-protocol"

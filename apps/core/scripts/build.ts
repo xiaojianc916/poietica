@@ -175,7 +175,7 @@ for (const f of emitted) {
   const bytes = readFileSync(path.join(outDir, f))
   sha256[f] = Bun.SHA256.hash(bytes, 'hex')
 }
-const { PROTOCOL_VERSION } = (await import('@poietica/protocol')) as { PROTOCOL_VERSION: number }
+const { PROTOCOL_VERSION } = (await import('@poietica/api')) as { PROTOCOL_VERSION: number }
 writeFileSync(
   path.join(outDir, 'core-manifest.json'),
   `${JSON.stringify(

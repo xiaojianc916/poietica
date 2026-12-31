@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const automationsErrors = defineErrors('automations', {
   not_found: '定时任务不存在',

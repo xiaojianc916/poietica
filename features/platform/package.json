@@ -10,7 +10,7 @@
     "./ui/about": "./src/ui/about-page.tsx"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "zod": "catalog:"

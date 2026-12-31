@@ -1,5 +1,5 @@
-import { type Contract, composeContracts, type NotificationName, type NotificationParams } from '@poietica/contract-kit'
 import { createTypedClient, RpcPeer, type TypedRpcClient } from '@poietica/rpc'
+import { type Contract, composeContracts, type NotificationName, type NotificationParams } from '@poietica/rpc/contract'
 import { transportPair } from '@poietica/rpc/testing'
 import type { AgentEngine } from '@poietica/runtime-protocol'
 import { createTestLogger, type FakeClock, fakeClock, type TempDir, tempDir } from '@poietica/testing/core'

@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const settingsErrors = defineErrors('settings', {
   unknown_key: '设置项没有注册',

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { defineContract, defineMethod } from '@poietica/contract-kit'
 import { AppError, type AppError as AppErrorType } from '@poietica/foundation'
 import { z } from 'zod'
+import { defineContract, defineMethod } from '../contract'
 import type { InboundContext } from '../peer'
 import { Router } from '../router'
 

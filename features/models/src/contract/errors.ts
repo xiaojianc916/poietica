@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const modelsErrors = defineErrors('models', {
   provider_not_found: '模型服务商不存在',

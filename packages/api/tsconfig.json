@@ -66,7 +66,7 @@
       "path": "../../features/workspaces/src/contract"
     },
     {
-      "path": "../contract-kit"
+      "path": "../rpc"
     }
   ]
 }

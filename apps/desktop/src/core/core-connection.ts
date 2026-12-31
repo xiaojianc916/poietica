@@ -3,10 +3,10 @@
  * 帧、分片、请求与通知语义来自 @poietica/rpc；进程细节在 CoreProcess，流适配在 NshTransport。
  */
 
+import { coreHandshakeVerdict } from '@poietica/api/version'
 import { themeNow, tokensCss } from '@poietica/feature-intelligent-ui/ui'
 import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/feature-preferences/contract'
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
-import { coreHandshakeVerdict } from '@poietica/protocol/version'
 import { RpcPeer } from '@poietica/rpc'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'

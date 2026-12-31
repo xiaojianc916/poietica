@@ -3,7 +3,7 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const FEATURES = path.join(ROOT, 'features')
-const PROTOCOL = path.join(ROOT, 'packages/protocol/src/contracts.generated.ts')
+const PROTOCOL = path.join(ROOT, 'packages/api/src/contracts.generated.ts')
 
 interface Entrypoint {
   readonly sub: 'core'

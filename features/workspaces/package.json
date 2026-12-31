@@ -11,7 +11,7 @@
     "./ui/commands": "./src/ui/workspace-commands.ts"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",

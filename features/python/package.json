@@ -9,7 +9,7 @@
     "./ui": "./src/ui/python-settings.tsx"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/foundation": "workspace:*",

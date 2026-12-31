@@ -94,7 +94,7 @@ describe('core-kernel 启动', () => {
 
   test('K-5 ready 之前收到的请求回 kernel.core_unavailable', async () => {
     const { RpcPeer } = await import('@poietica/rpc')
-    const { composeContracts } = await import('@poietica/contract-kit')
+    const { composeContracts } = await import('@poietica/rpc/contract')
     const { createFakeEngine } = await import('@poietica/testing/runtime')
     const { transportPair } = await import('@poietica/rpc/testing')
     const { createTestLogger, fakeClock, tempDir } = await import('@poietica/testing/core')
@@ -149,7 +149,7 @@ describe('core-kernel 启动', () => {
 
   test('K-6 core.shutdown 请求：先回答 {}，再执行关闭', async () => {
     const { RpcPeer } = await import('@poietica/rpc')
-    const { composeContracts } = await import('@poietica/contract-kit')
+    const { composeContracts } = await import('@poietica/rpc/contract')
     const { createFakeEngine } = await import('@poietica/testing/runtime')
     const { transportPair } = await import('@poietica/rpc/testing')
     const { createTestLogger, fakeClock, tempDir } = await import('@poietica/testing/core')
@@ -263,7 +263,7 @@ describe('core-kernel 启动', () => {
 
   test('R-05 M5 关停总预算：钩子按剩余预算放弃，db 与 engine 仍收尾', async () => {
     const { RpcPeer } = await import('@poietica/rpc')
-    const { composeContracts } = await import('@poietica/contract-kit')
+    const { composeContracts } = await import('@poietica/rpc/contract')
     const { createFakeEngine } = await import('@poietica/testing/runtime')
     const { transportPair } = await import('@poietica/rpc/testing')
     const { createTestLogger, fakeClock, tempDir } = await import('@poietica/testing/core')

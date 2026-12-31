@@ -179,7 +179,10 @@
       "path": "packages/agent-model"
     },
     {
-      "path": "packages/contract-kit"
+      "path": "packages/api"
+    },
+    {
+      "path": "packages/api/scripts"
     },
     {
       "path": "packages/core-kernel"
@@ -204,12 +207,6 @@
     },
     {
       "path": "packages/product-model"
-    },
-    {
-      "path": "packages/protocol"
-    },
-    {
-      "path": "packages/protocol/scripts"
     },
     {
       "path": "packages/rpc"

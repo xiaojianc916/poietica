@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const attachmentsErrors = defineErrors('attachments', {
   not_found: '附件不存在',

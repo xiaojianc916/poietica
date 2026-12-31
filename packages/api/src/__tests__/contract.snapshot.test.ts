@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { contractSnapshot } from '@poietica/contract-kit'
+import { contractSnapshot } from '@poietica/rpc/contract'
 import { appContract } from '../index'
 import { PROTOCOL_VERSION } from '../version'
 

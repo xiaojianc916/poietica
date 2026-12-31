@@ -1,4 +1,4 @@
-import { defineContract, defineMethod } from '@poietica/contract-kit'
+import { defineContract, defineMethod } from '@poietica/rpc/contract'
 import { z } from 'zod'
 import { PolicyContext, PolicyDecision, PolicyPreset } from './entities'
 import { policyErrors } from './errors'

@@ -2,6 +2,5 @@
   "runtime-protocol": ["agent-model"],
   "agent-model": ["omp-types"],
   "git": ["process"],
-  "rpc": ["contract-kit"],
   "product-model": ["agent-model", "runtime-protocol"]
 }

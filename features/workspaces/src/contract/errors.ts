@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const workspacesErrors = defineErrors('workspaces', {
   not_found: '工作区不存在',

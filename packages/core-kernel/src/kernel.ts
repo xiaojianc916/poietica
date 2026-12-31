@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs'
-import type { AppContract } from '@poietica/contract-kit'
 import {
   AppError,
   type Clock,
@@ -10,6 +9,7 @@ import {
   withTimeout,
 } from '@poietica/foundation'
 import { type InboundContext, Router, RpcPeer, type Transport } from '@poietica/rpc'
+import type { AppContract } from '@poietica/rpc/contract'
 import { CORE_SHUTDOWN_BUDGET_MS, type DataLayout } from '@poietica/runtime-layout'
 import type { AgentEngine, RuntimeServices } from '@poietica/runtime-protocol'
 import {

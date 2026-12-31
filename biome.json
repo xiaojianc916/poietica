@@ -16,7 +16,7 @@
       "!apps/desktop/release",
       "!**/coverage",
       "!**/*.snap",
-      "!packages/protocol/src/__tests__/contract.snapshot.json",
+      "!packages/api/src/__tests__/contract.snapshot.json",
       "!**/*.svg",
       "!**/*.min.js",
       "!features/intelligent-ui/src/contract/vendor.generated.ts",
@@ -242,7 +242,7 @@
       }
     },
     {
-      "includes": ["features/python/src/core/installer.ts", "packages/contract-kit/src/compose.ts"],
+      "includes": ["features/python/src/core/installer.ts", "packages/rpc/src/contract/compose.ts"],
       "linter": {
         "rules": {
           "complexity": {

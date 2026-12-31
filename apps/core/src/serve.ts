@@ -1,10 +1,10 @@
 import path from 'node:path'
+import { PROTOCOL_VERSION } from '@poietica/api/version'
 import type { CoreContainment } from '@poietica/core-kernel'
 import type { PolicyPreset } from '@poietica/feature-policy/contract'
 import { type Logger, systemClock } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import { type SandboxLevel, type SandboxOptions, sandboxSelfCheck } from '@poietica/process/windows-job'
-import { PROTOCOL_VERSION } from '@poietica/protocol/version'
 import { createStdioTransport } from '@poietica/rpc/stdio'
 import { CORE_EXIT_CODES, type DataLayout, dataLayout, parseCoreArgs } from '@poietica/runtime-layout'
 import {
@@ -56,7 +56,7 @@ export async function serve(): Promise<void> {
     { coreModules, featureDescriptors },
   ] = await Promise.all([
     import('@poietica/core-kernel'),
-    import('@poietica/protocol'),
+    import('@poietica/api'),
     import('@poietica/feature-policy/core-api'),
     import('@poietica/feature-settings/core-api'),
     import('./modules'),

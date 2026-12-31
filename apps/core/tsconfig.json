@@ -81,6 +81,9 @@
       "path": "../../features/workspaces/src/core"
     },
     {
+      "path": "../../packages/api"
+    },
+    {
       "path": "../../packages/core-kernel"
     },
     {
@@ -91,9 +94,6 @@
     },
     {
       "path": "../../packages/process"
-    },
-    {
-      "path": "../../packages/protocol"
     },
     {
       "path": "../../packages/rpc"

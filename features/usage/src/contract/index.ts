@@ -1,4 +1,4 @@
-import { defineContract, defineMethod } from '@poietica/contract-kit'
+import { defineContract, defineMethod } from '@poietica/rpc/contract'
 import { z } from 'zod'
 import { DayKey, MessageCountDay, ModelDay, TokenDay } from './entities'
 import { usageErrors } from './errors'

@@ -1,4 +1,4 @@
-import { defineContract, defineMethod, defineNotification } from '@poietica/contract-kit'
+import { defineContract, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import { z } from 'zod'
 import {
   ApiKeyInput,

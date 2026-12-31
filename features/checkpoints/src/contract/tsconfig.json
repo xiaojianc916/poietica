@@ -3,7 +3,7 @@
   "include": ["."],
   "references": [
     {
-      "path": "../../../../packages/contract-kit"
+      "path": "../../../../packages/rpc"
     }
   ]
 }

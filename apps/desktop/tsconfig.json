@@ -12,13 +12,13 @@
       "path": "../../features/preferences/src/contract"
     },
     {
+      "path": "../../packages/api"
+    },
+    {
       "path": "../../packages/foundation"
     },
     {
       "path": "../../packages/logging"
-    },
-    {
-      "path": "../../packages/protocol"
     },
     {
       "path": "../../packages/rpc"

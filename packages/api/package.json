@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/protocol",
+  "name": "@poietica/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "./version": "./src/version.ts"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/feature-agent-settings": "workspace:*",
     "@poietica/feature-attachments": "workspace:*",
     "@poietica/feature-audit": "workspace:*",

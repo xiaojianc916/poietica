@@ -13,7 +13,7 @@
     "./ui/viewer": "./src/ui/files-viewer.tsx"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",

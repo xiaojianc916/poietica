@@ -1,4 +1,4 @@
-import { defineContract, defineErrors, defineMethod } from '@poietica/contract-kit'
+import { defineContract, defineErrors, defineMethod } from '@poietica/rpc/contract'
 import { z } from 'zod'
 
 export const browserContract = defineContract({

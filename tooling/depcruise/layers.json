@@ -1,6 +1,5 @@
 {
   "foundation": 0,
-  "contract-kit": 1,
   "rpc": 1,
   "agent-model": 1,
   "runtime-protocol": 1,
@@ -13,7 +12,7 @@
   "engine-omp": 3,
   "core-kernel": 3,
   "ui": 5,
-  "protocol": 5,
+  "api": 5,
   "omp-types": 1,
   "runtime-kernel": 2,
   "runtime-manager": 3,

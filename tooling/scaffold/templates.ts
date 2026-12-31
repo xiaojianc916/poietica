@@ -54,9 +54,9 @@ function partSource(id: string, part: FeaturePart | 'contract'): FileMap {
   switch (part) {
     case 'contract':
       return {
-        'index.ts': `import { defineContract } from '@poietica/contract-kit'\nimport { ${c}Errors } from './errors'\n\nexport * from './entities'\nexport { ${c}Errors } from './errors'\n\nexport const ${c}Contract = defineContract({\n  id: '${id}',\n  namespaces: ['${c}'],\n  methods: [],\n  notifications: [],\n  errors: ${c}Errors,\n})\n`,
+        'index.ts': `import { defineContract } from '@poietica/rpc/contract'\nimport { ${c}Errors } from './errors'\n\nexport * from './entities'\nexport { ${c}Errors } from './errors'\n\nexport const ${c}Contract = defineContract({\n  id: '${id}',\n  namespaces: ['${c}'],\n  methods: [],\n  notifications: [],\n  errors: ${c}Errors,\n})\n`,
         'entities.ts': `// ${id} 的 zod 实体（07 页对应小节）\nexport {}\n`,
-        'errors.ts': `import { defineErrors } from '@poietica/contract-kit'\n\nexport const ${c}Errors = defineErrors('${id}', {})\n`,
+        'errors.ts': `import { defineErrors } from '@poietica/rpc/contract'\n\nexport const ${c}Errors = defineErrors('${id}', {})\n`,
       }
     case 'core':
       return {
@@ -75,7 +75,7 @@ function partDeps(part: FeaturePart | 'contract'): { deps: Record<string, string
   switch (part) {
     case 'contract':
       return {
-        deps: { '@poietica/contract-kit': 'workspace:*', '@poietica/foundation': 'workspace:*', zod: 'catalog:' },
+        deps: { '@poietica/rpc': 'workspace:*', '@poietica/foundation': 'workspace:*', zod: 'catalog:' },
         dev: {},
       }
     case 'core-api':

@@ -10,10 +10,10 @@
   "exclude": ["${configDir}/.tsbuild"],
   "references": [
     {
-      "path": "../packages/contract-kit"
+      "path": "../packages/core-kernel"
     },
     {
-      "path": "../packages/core-kernel"
+      "path": "../packages/rpc"
     },
     {
       "path": "../packages/runtime-layout"

@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const agentSettingsErrors = defineErrors('agent-settings', {
   unknown_setting: '不是产品开放的设置项',

@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const extensionsErrors = defineErrors('extensions', {
   skill_not_found: '技能不存在',

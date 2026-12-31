@@ -53,7 +53,7 @@
     "core:build": "bun run apps/core/scripts/build.ts",
     "core:probe": "bun run apps/core/scripts/probe.ts",
     "core:verify-dist": "bun run apps/core/scripts/verify-dist.ts",
-    "protocol:snapshot": "bun run packages/protocol/scripts/write-snapshot.ts",
+    "protocol:snapshot": "bun run packages/api/scripts/write-snapshot.ts",
     "desktop:build": "bun run nsh build apps/desktop",
     "release": "bun run tooling/release/release.ts",
     "build:release": "bun run core:build && bun run core:verify-dist && bun run desktop:package",

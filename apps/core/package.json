@@ -32,7 +32,7 @@
     "@poietica/foundation": "workspace:*",
     "@poietica/logging": "workspace:*",
     "@poietica/process": "workspace:*",
-    "@poietica/protocol": "workspace:*",
+    "@poietica/api": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
     "@poietica/runtime-manager": "workspace:*",

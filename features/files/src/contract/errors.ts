@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const filesErrors = defineErrors('files', {
   outside_workspace: '这个路径不在当前工作区里',

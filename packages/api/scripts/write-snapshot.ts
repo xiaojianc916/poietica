@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { contractSnapshot } from '@poietica/contract-kit'
+import { contractSnapshot } from '@poietica/rpc/contract'
 import { appContract } from '../src/index'
 import { PROTOCOL_VERSION } from '../src/version'
 

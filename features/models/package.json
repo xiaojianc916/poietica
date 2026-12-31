@@ -11,7 +11,7 @@
     "./ui/roles": "./src/ui/model-roles.tsx"
   },
   "dependencies": {
-    "@poietica/contract-kit": "workspace:*",
+    "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",

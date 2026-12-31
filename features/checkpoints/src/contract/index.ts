@@ -1,4 +1,4 @@
-import { defineContract } from '@poietica/contract-kit'
+import { defineContract } from '@poietica/rpc/contract'
 import { checkpointErrors } from './errors'
 
 export * from './entities'

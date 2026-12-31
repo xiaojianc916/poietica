@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const reviewErrors = defineErrors('review', {
   git_not_found: '系统中找不到 git',

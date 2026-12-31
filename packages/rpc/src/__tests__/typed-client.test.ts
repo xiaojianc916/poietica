@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { defineContract, defineMethod, defineNotification } from '@poietica/contract-kit'
 import { z } from 'zod'
+import { defineContract, defineMethod, defineNotification } from '../contract'
 import type { CallOptions, RpcChannel } from '../typed-client'
 import { createTypedClient } from '../typed-client'
 

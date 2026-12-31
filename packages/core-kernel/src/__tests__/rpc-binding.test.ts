@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { defineContract, defineErrors, defineMethod, defineNotification } from '@poietica/contract-kit'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { Router, RpcPeer } from '@poietica/rpc'
+import { defineContract, defineErrors, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import { transportPair } from '@poietica/rpc/testing'
 import { createTestLogger } from '@poietica/testing/core'
 import { z } from 'zod'

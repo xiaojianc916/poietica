@@ -1,6 +1,5 @@
 // 由 tooling/assembly/contracts.ts 生成；不要手改。
 
-import type { Contract } from '@poietica/contract-kit'
 import { agentSettingsContract } from '@poietica/feature-agent-settings/contract'
 import { attachmentsContract } from '@poietica/feature-attachments/contract'
 import { auditContract } from '@poietica/feature-audit/contract'
@@ -22,6 +21,7 @@ import { settingsContract } from '@poietica/feature-settings/contract'
 import { terminalContract } from '@poietica/feature-terminal/contract'
 import { usageContract } from '@poietica/feature-usage/contract'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
+import type { Contract } from '@poietica/rpc/contract'
 
 export const featureContracts: readonly Contract[] = [
   agentSettingsContract,

@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const terminalErrors = defineErrors('terminal', {
   not_found: '终端不存在或已关闭',

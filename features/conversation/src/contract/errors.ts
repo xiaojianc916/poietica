@@ -1,4 +1,4 @@
-import { defineErrors } from '@poietica/contract-kit'
+import { defineErrors } from '@poietica/rpc/contract'
 
 export const conversationErrors = defineErrors('conversation', {
   thread_not_found: '对话不存在',

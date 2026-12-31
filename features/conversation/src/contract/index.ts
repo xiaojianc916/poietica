@@ -1,5 +1,4 @@
 import { agentEventSchema, transcriptPageSchema } from '@poietica/agent-model'
-import { defineContract, defineMethod, defineNotification } from '@poietica/contract-kit'
 import {
   QueueView,
   SubmissionOrigin,
@@ -9,6 +8,7 @@ import {
   TimelineSnapshot,
   TurnState,
 } from '@poietica/product-model'
+import { defineContract, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import {
   CommandOutputTone,
   ContextUsage,

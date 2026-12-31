@@ -1,13 +1,13 @@
 import { join } from 'node:path'
+import { AppError, invariant } from '@poietica/foundation'
+import { createTypedClient, RpcPeer, type TypedRpcClient } from '@poietica/rpc'
 import {
   composeContracts,
   defineContract,
   defineErrors,
   defineMethod,
   defineNotification,
-} from '@poietica/contract-kit'
-import { AppError, invariant } from '@poietica/foundation'
-import { createTypedClient, RpcPeer, type TypedRpcClient } from '@poietica/rpc'
+} from '@poietica/rpc/contract'
 import { transportPair } from '@poietica/rpc/testing'
 import { createTestLogger, fakeClock, type TestLogger, tempDir } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'

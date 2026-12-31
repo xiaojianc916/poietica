@@ -1,3 +1,5 @@
+import { AppError, createId, type Disposable, SystemErrorCode } from '@poietica/foundation'
+import type { InboundContext, Router, RpcPeer } from '@poietica/rpc'
 import type {
   AnyMethod,
   AnyNotification,
@@ -8,9 +10,7 @@ import type {
   ParamsIn,
   ParamsOut,
   ResultOf,
-} from '@poietica/contract-kit'
-import { AppError, createId, type Disposable, SystemErrorCode } from '@poietica/foundation'
-import type { InboundContext, Router, RpcPeer } from '@poietica/rpc'
+} from '@poietica/rpc/contract'
 
 export interface CoreRpcBinding<C extends Contract> {
   handle<N extends MethodName<C>>(
