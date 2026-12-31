@@ -1,4 +1,4 @@
-import type { AgentEvent, TranscriptPage } from '@poietica/agent-model'
+import type { AgentEvent, TranscriptPage } from '@poietica/runtime/model'
 import { outcomeOf } from '../errors'
 import { isSubagentChannelId } from '../projector/agent-refs'
 import { type OmpMessage, projectHistoryPage } from '../projector/history'

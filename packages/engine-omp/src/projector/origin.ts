@@ -1,4 +1,4 @@
-import type { TranscriptTurn } from '@poietica/agent-model'
+import type { TranscriptTurn } from '@poietica/runtime/model'
 
 export type TurnOrigin = TranscriptTurn['origin']
 

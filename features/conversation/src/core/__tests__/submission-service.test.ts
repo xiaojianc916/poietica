@@ -9,7 +9,7 @@ import {
 import type { SubmissionRow, SubmissionsRepository, SubmissionWriteLeasePort } from '@poietica/feature-runs/core-api'
 import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { type Clock, systemClock } from '@poietica/foundation'
-import type { EngineSession, SubmitInput } from '@poietica/runtime-protocol'
+import type { EngineSession, SubmitInput } from '@poietica/runtime/contract'
 import { openDatabase } from '@poietica/storage/sqlite'
 import { createTestLogger, fakeClock, waitFor } from '@poietica/testing/core'
 import { migrations } from '../migrations'

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import '@oh-my-pi/pi-coding-agent/config/all-settings'
 import { noopLogger } from '@poietica/foundation'
-import type { DataLayout } from '@poietica/runtime-layout'
+import type { DataLayout } from '@poietica/runtime/layout'
 import { runEngineConformance } from '@poietica/testing/runtime'
 import { testLayout } from './omp-home'
 

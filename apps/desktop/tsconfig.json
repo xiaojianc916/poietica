@@ -24,7 +24,7 @@
       "path": "../../packages/rpc"
     },
     {
-      "path": "../../packages/runtime-layout"
+      "path": "../../packages/runtime"
     }
   ],
   "exclude": ["src/**/__tests__/**"]

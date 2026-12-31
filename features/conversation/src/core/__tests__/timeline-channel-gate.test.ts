@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import type { AgentEvent, TranscriptFrame } from '@poietica/agent-model'
 import {
   BATCH_WINDOW_MS,
   RING_MAX_CHARS,
   TimelineChannel,
   TOOL_UPDATE_INTERVAL_MS,
 } from '@poietica/feature-timeline/core'
+import type { AgentEvent, TranscriptFrame } from '@poietica/runtime/model'
 import { fakeClock } from '@poietica/testing/core'
 
 describe('P-05 通道压缩与节流', () => {

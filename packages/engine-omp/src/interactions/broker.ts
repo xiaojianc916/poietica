@@ -1,5 +1,5 @@
 import { AppError, createId, Emitter, type Event, SystemErrorCode } from '@poietica/foundation'
-import { EngineErrorCode, type Interaction, type InteractionAnswer } from '@poietica/runtime-protocol'
+import { EngineErrorCode, type Interaction, type InteractionAnswer } from '@poietica/runtime/contract'
 
 export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 

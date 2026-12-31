@@ -1,4 +1,4 @@
-import type { RetryNotice, RetryNoticeState } from '@poietica/agent-model'
+import type { RetryNotice, RetryNoticeState } from '@poietica/runtime/model'
 
 const CANCELLED = 'Retry cancelled'
 

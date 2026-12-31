@@ -1,5 +1,5 @@
-import { type TranscriptPage, transcriptPageSchema } from '@poietica/agent-model'
-import { ModelRef, Posture, QueueSnapshot, SessionState } from '@poietica/runtime-protocol'
+import { ModelRef, Posture, QueueSnapshot, SessionState } from '@poietica/runtime/contract'
+import { type TranscriptPage, transcriptPageSchema } from '@poietica/runtime/model'
 import { z } from 'zod'
 
 export const ThreadId = z.string().min(1)

@@ -2,7 +2,7 @@ import path from 'node:path'
 import { LOG_LEVELS, type LogLevel } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import { createStdioTransport } from '@poietica/rpc/stdio'
-import { dataLayout } from '@poietica/runtime-layout'
+import { dataLayout } from '@poietica/runtime/layout'
 import {
   installStdoutGuard,
   type LaunchEnv,

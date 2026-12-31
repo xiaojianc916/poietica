@@ -1,6 +1,6 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { Disposable } from '@poietica/foundation'
-import type { TurnContextBlock } from '@poietica/runtime-protocol'
+import type { TurnContextBlock } from '@poietica/runtime/contract'
 
 export interface TurnContextPart {
   readonly text: string

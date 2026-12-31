@@ -6,7 +6,7 @@ import {
   reduceAll,
   snapshotOf,
   type ThreadState,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 import { projectHistoryPage } from '../history'
 import { assistant, T0 } from './fixtures/history'
 import { projector } from './fixtures/live'

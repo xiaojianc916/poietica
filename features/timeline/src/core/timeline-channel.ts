@@ -1,6 +1,6 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import type { Clock, Disposable } from '@poietica/foundation'
 import { StreamChannel } from '@poietica/foundation'
+import type { AgentEvent } from '@poietica/runtime/model'
 
 export {
   DEFAULT_BATCH_WINDOW_MS as BATCH_WINDOW_MS,

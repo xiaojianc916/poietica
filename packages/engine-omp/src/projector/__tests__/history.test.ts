@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { EMPTY_THREAD_STATE, reduceAll, snapshotOf } from '@poietica/agent-model'
+import { EMPTY_THREAD_STATE, reduceAll, snapshotOf } from '@poietica/runtime/model'
 import { lastTurnOrdinal, projectHistoryPage } from '../history'
 import { LiveProjector } from '../live'
 import { GOAL_CONTINUATION_ORIGIN } from '../origin'

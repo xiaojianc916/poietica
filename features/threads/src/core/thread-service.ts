@@ -1,6 +1,6 @@
 import { AppError, type Clock, createId, type Logger, mapLimited } from '@poietica/foundation'
 import type { Thread, TurnState } from '@poietica/product-model'
-import type { EngineSession, ModelRef, OpenSessionSpec, Posture } from '@poietica/runtime-protocol'
+import type { EngineSession, ModelRef, OpenSessionSpec, Posture } from '@poietica/runtime/contract'
 import {
   deriveTitle,
   forkTitleOf,

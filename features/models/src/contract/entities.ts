@@ -5,7 +5,7 @@ import {
   ModelRef as ModelRefSchema,
   ModelRoleInfo as ModelRoleInfoSchema,
   ProviderInfo as ProviderInfoSchema,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { z } from 'zod'
 
 export const ModelInfo = ModelInfoSchema

@@ -22,9 +22,6 @@
       "path": "../features/timeline/src/core"
     },
     {
-      "path": "../packages/agent-model"
-    },
-    {
       "path": "../packages/foundation"
     },
     {
@@ -34,10 +31,7 @@
       "path": "../packages/rpc"
     },
     {
-      "path": "../packages/runtime-layout"
-    },
-    {
-      "path": "../packages/runtime-protocol"
+      "path": "../packages/runtime"
     },
     {
       "path": "../packages/storage"

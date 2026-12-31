@@ -11,7 +11,7 @@ import {
   type TranscriptPage,
   type TurnOutlineEntry,
   turnId,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 import { isGoalContinuationMessage, isUserSkillMessage, splitWireText } from '../session/prompt'
 import { agentRefsOf } from './agent-refs'
 import { compactionPayloadOf } from './compaction'

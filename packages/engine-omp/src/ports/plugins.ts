@@ -12,7 +12,7 @@ import {
   parsePluginId,
 } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/marketplace'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type { MarketplaceEntry, PluginInfo, PluginsPort } from '@poietica/runtime-protocol'
+import type { MarketplaceEntry, PluginInfo, PluginsPort } from '@poietica/runtime/contract'
 import type { z } from 'zod'
 import { toEngineError } from '../errors'
 

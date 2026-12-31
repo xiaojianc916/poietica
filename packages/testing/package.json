@@ -8,9 +8,8 @@
     "./runtime": "./src/runtime/index.ts"
   },
   "dependencies": {
-    "@poietica/agent-model": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,5 +1,4 @@
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type { DataLayout } from '@poietica/runtime-layout'
 import {
   type ArpPolicyCheckParams,
   type ArpPolicyDecision,
@@ -7,7 +6,8 @@ import {
   type EngineSession,
   type EngineToolSpec,
   type OpenSessionSpec,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import type { DataLayout } from '@poietica/runtime/layout'
 import type { SettingsScope } from '../settings-access'
 import { createToolsExtension } from '../tools-extension'
 import { allowGoalContinuation } from './goal-host'

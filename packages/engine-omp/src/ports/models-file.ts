@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { stringifyYamlConfig } from '@oh-my-pi/pi-utils'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type { CustomProviderDef, ProviderApi } from '@poietica/runtime-protocol'
-import { ProviderApi as ProviderApiSchema } from '@poietica/runtime-protocol'
+import type { CustomProviderDef, ProviderApi } from '@poietica/runtime/contract'
+import { ProviderApi as ProviderApiSchema } from '@poietica/runtime/contract'
 import { writeFileAtomic } from '@poietica/storage/files'
 
 interface ModelsFile {

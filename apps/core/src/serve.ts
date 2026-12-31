@@ -6,7 +6,7 @@ import { type Logger, systemClock } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
 import { type SandboxLevel, type SandboxOptions, sandboxSelfCheck } from '@poietica/process/windows-job'
 import { createStdioTransport } from '@poietica/rpc/stdio'
-import { CORE_EXIT_CODES, type DataLayout, dataLayout, parseCoreArgs } from '@poietica/runtime-layout'
+import { CORE_EXIT_CODES, type DataLayout, dataLayout, parseCoreArgs } from '@poietica/runtime/layout'
 import {
   installStdoutGuard,
   prepareIsolation,
@@ -216,7 +216,7 @@ async function createRealEngine(
   sandbox: SandboxOptions,
 ) {
   if (process.env.POIETICA_RUNTIME_ARP !== '0') {
-    const { ArpEngine } = await import('@poietica/runtime-manager')
+    const { ArpEngine } = await import('@poietica/runtime/manager')
     logger.info('connecting runtime worker', {
       event: 'core.engine.connecting',
       sandbox: sandbox.level,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { dataLayout } from '@poietica/runtime-layout'
+import { dataLayout } from '@poietica/runtime/layout'
 
 const fixtures = path.join(import.meta.dir, 'fixtures')
 const made: string[] = []

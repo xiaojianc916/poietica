@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
-import type { SubmitInput } from '@poietica/runtime-protocol'
+import type { SubmitInput } from '@poietica/runtime/contract'
 import {
   type ExpandSkillOptions,
   expandSkillMessage,

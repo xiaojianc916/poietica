@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type AgentEvent, EMPTY_THREAD_STATE, reduceAll, type TranscriptFrame } from '@poietica/agent-model'
+import { type AgentEvent, EMPTY_THREAD_STATE, reduceAll, type TranscriptFrame } from '@poietica/runtime/model'
 import { LiveProjector, TOOL_INPUT_INTERVAL_MS, TOOL_INPUT_MIN_GROWTH_BYTES } from '../live'
 import { framesOf, T0 } from './fixtures/live'
 

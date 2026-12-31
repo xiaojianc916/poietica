@@ -6,7 +6,7 @@ import {
   McpStatus,
   PluginInfo,
   SkillInfo,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { z } from 'zod'
 import { SkillInstallSource } from './entities'
 import { extensionsErrors } from './errors'

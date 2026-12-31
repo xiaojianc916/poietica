@@ -1,5 +1,5 @@
 import { parseSnapshot } from '@poietica/product-model'
-import type { Posture } from '@poietica/runtime-protocol'
+import type { Posture } from '@poietica/runtime/contract'
 import type { ModuleDatabase, SqlValue } from '@poietica/storage/sqlite'
 import type { ThreadRow, ThreadsRepository } from '../core-api'
 

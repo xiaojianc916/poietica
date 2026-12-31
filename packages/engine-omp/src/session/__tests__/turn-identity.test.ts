@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { AgentEvent } from '@poietica/agent-model'
-import type { SubmitInput } from '@poietica/runtime-protocol'
+import type { SubmitInput } from '@poietica/runtime/contract'
+import type { AgentEvent } from '@poietica/runtime/model'
 import { OmpSession } from '../session'
 import { hostOf } from './host-fixture'
 

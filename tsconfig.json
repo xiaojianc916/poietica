@@ -176,9 +176,6 @@
       "path": "features/workspaces/src/core-api"
     },
     {
-      "path": "packages/agent-model"
-    },
-    {
       "path": "packages/api"
     },
     {
@@ -200,9 +197,6 @@
       "path": "packages/logging"
     },
     {
-      "path": "packages/omp-types"
-    },
-    {
       "path": "packages/process"
     },
     {
@@ -212,16 +206,7 @@
       "path": "packages/rpc"
     },
     {
-      "path": "packages/runtime-kernel"
-    },
-    {
-      "path": "packages/runtime-layout"
-    },
-    {
-      "path": "packages/runtime-manager"
-    },
-    {
-      "path": "packages/runtime-protocol"
+      "path": "packages/runtime"
     },
     {
       "path": "packages/storage"

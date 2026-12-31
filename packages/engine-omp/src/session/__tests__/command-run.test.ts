@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { AgentEvent } from '@poietica/agent-model'
-import type { EngineSessionEvent } from '@poietica/runtime-protocol'
+import type { EngineSessionEvent } from '@poietica/runtime/contract'
+import type { AgentEvent } from '@poietica/runtime/model'
 import { OmpSession, type OmpSessionHost } from '../session'
 import type { BuiltinCommandHooks } from '../slash-commands'
 import { hostOf } from './host-fixture'

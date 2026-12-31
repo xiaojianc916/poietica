@@ -1,7 +1,7 @@
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { dataLayout } from '@poietica/runtime-layout'
+import { dataLayout } from '@poietica/runtime/layout'
 import { prepareIsolation } from '../../bootstrap/isolation-env'
 import { captureLaunchEnv } from '../../bootstrap/launch-env'
 

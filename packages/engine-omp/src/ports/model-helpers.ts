@@ -1,4 +1,4 @@
-import type { ModelRef } from '@poietica/runtime-protocol'
+import type { ModelRef } from '@poietica/runtime/contract'
 import type { OmpModelRegistry, OmpModel as OmpModelShape } from '../omp-context'
 
 export const ENABLED_MODELS_PATH = 'enabledModels'

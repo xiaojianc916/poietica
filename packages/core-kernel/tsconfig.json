@@ -9,10 +9,7 @@
       "path": "../rpc"
     },
     {
-      "path": "../runtime-layout"
-    },
-    {
-      "path": "../runtime-protocol"
+      "path": "../runtime"
     },
     {
       "path": "../storage"

@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { AgentEvent, CommittedAgentEvent } from '@poietica/agent-model'
 import { createJournalRepository, journalMigrations } from '@poietica/feature-journal/core'
+import type { AgentEvent, CommittedAgentEvent } from '@poietica/runtime/model'
 import { type ModuleDatabase, openDatabase, runMigrations } from '@poietica/storage/sqlite'
 import type { BenchConfig, Scenario } from '../harness'
 

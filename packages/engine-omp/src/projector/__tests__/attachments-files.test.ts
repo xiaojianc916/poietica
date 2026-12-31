@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type AgentEvent, EMPTY_THREAD_STATE, reduceAll, snapshotOf } from '@poietica/agent-model'
+import { type AgentEvent, EMPTY_THREAD_STATE, reduceAll, snapshotOf } from '@poietica/runtime/model'
 import { wireTextOf } from '../../session/prompt'
 import { projectHistoryPage } from '../history'
 import { FILE_MEDIA_TYPE } from '../live'

@@ -1,4 +1,4 @@
-import type { Interaction } from '@poietica/runtime-protocol'
+import type { Interaction } from '@poietica/runtime/contract'
 
 export class AskCallTracker {
   private readonly calls: string[] = []

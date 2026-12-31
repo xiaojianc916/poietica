@@ -1,6 +1,6 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { Clock, Disposable, Logger } from '@poietica/foundation'
-import type { EngineSession, EngineSessionEvent, OpenSessionSpec, RuntimeServices } from '@poietica/runtime-protocol'
+import type { EngineSession, EngineSessionEvent, OpenSessionSpec, RuntimeServices } from '@poietica/runtime/contract'
 
 export interface SessionPoolDeps {
   readonly runtime: RuntimeServices['sessions']

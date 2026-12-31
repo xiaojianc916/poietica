@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
-import type { Controls, EngineToolContext, EngineToolSpec, ModelRef } from '@poietica/runtime-protocol'
+import type { Controls, EngineToolContext, EngineToolSpec, ModelRef } from '@poietica/runtime/contract'
 import { registerAgentTools } from '../agent-tools'
 import { buildCore, fullDraft, stubWorkspaces, testWorkspace } from './helpers'
 

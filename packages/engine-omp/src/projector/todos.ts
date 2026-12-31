@@ -1,4 +1,4 @@
-import type { AgentEvent, TranscriptTodoItem as TodoItem, TranscriptTodo } from '@poietica/agent-model'
+import type { AgentEvent, TranscriptTodoItem as TodoItem, TranscriptTodo } from '@poietica/runtime/model'
 import { todoUpdated } from './events'
 
 export const OMP_TODO_ID = 'omp.todo'

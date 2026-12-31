@@ -15,7 +15,7 @@ import {
   type OpenSessionSpec,
   type Posture,
   type SlashCommand,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 
 export interface OmpEngineOptions {
   readonly info: EngineInfo

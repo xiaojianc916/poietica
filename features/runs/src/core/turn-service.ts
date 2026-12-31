@@ -1,12 +1,3 @@
-import {
-  EMPTY_THREAD_STATE,
-  prependOlder,
-  reduceAll,
-  snapshotOf,
-  type ThreadState,
-  type TranscriptPage,
-  turnOrdinal,
-} from '@poietica/agent-model'
 import { AppError, type Clock, type Logger, SystemErrorCode } from '@poietica/foundation'
 import type { QueueView, SubmissionOrigin, SubmissionView } from '@poietica/product-model'
 import { controlsFromSnapshot, DEFAULT_POSTURE, type TurnState } from '@poietica/product-model'
@@ -20,7 +11,16 @@ import {
   type QueueSnapshot,
   type SideTopic,
   type SlashCommand,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import {
+  EMPTY_THREAD_STATE,
+  prependOlder,
+  reduceAll,
+  snapshotOf,
+  type ThreadState,
+  type TranscriptPage,
+  turnOrdinal,
+} from '@poietica/runtime/model'
 import type { TurnServicePorts } from '../core-api'
 import { TurnErrorCode } from '../core-api'
 
@@ -419,7 +419,7 @@ function hasTurn(page: TranscriptPage, turnId: string): boolean {
 type JournalTurn = Extract<TranscriptPage['items'][number], { kind: 'turn' }>
 
 export function pageFromJournal(
-  events: readonly import('@poietica/agent-model').AgentEvent[],
+  events: readonly import('@poietica/runtime/model').AgentEvent[],
   beforeTurnId: string | null,
   pageSize = JOURNAL_PAGE_SIZE,
 ): TranscriptPage | null {

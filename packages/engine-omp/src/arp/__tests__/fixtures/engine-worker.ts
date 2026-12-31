@@ -1,6 +1,6 @@
 import { createStdioTransport } from '@poietica/rpc/stdio'
-import { createRuntimeKernel } from '@poietica/runtime-kernel'
-import type { ArpEventParams } from '@poietica/runtime-protocol'
+import type { ArpEventParams } from '@poietica/runtime/contract'
+import { createRuntimeKernel } from '@poietica/runtime/kernel'
 import { createTestLogger } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
 import { createArpHandlers } from '../../handlers'

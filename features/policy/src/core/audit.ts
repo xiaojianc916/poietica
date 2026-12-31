@@ -1,6 +1,6 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import type { JournalService } from '@poietica/feature-journal/core-api'
 import type { Logger } from '@poietica/foundation'
+import type { AgentEvent } from '@poietica/runtime/model'
 import type { PolicyDecision } from '../contract/entities'
 
 export interface PolicyAuditDeps {

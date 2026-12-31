@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { EMPTY_THREAD_STATE, materialize, type RetryNotice, reduceAll, retryNoticeOf } from '@poietica/agent-model'
-import type { EngineSessionEvent } from '@poietica/runtime-protocol'
+import type { EngineSessionEvent } from '@poietica/runtime/contract'
+import { EMPTY_THREAD_STATE, materialize, type RetryNotice, reduceAll, retryNoticeOf } from '@poietica/runtime/model'
 import { fakeOmpSession } from '../../projector/__tests__/fixtures/omp-session'
 
 interface RetryCell {

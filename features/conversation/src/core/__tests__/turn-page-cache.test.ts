@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import type { AgentEvent, CommittedAgentEvent, TranscriptPage } from '@poietica/agent-model'
 import { createJournalRepository, journalMigrations } from '@poietica/feature-journal/core'
 import type { JournalService } from '@poietica/feature-journal/core-api'
 import { TurnService } from '@poietica/feature-runs/core'
 import { systemClock } from '@poietica/foundation'
+import type { AgentEvent, CommittedAgentEvent, TranscriptPage } from '@poietica/runtime/model'
 import { openDatabase, runMigrations } from '@poietica/storage/sqlite'
 import { createTestLogger } from '@poietica/testing/core'
 

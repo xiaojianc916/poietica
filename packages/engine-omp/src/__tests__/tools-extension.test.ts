@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { noopLogger } from '@poietica/foundation'
-import type { EngineToolSpec } from '@poietica/runtime-protocol'
+import type { EngineToolSpec } from '@poietica/runtime/contract'
 import { z } from 'zod'
 import { createToolsExtension } from '../tools-extension'
 

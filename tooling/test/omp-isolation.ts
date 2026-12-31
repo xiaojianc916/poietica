@@ -2,7 +2,7 @@ import { afterAll } from 'bun:test'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
-import { dataLayout, ompIsolationEnv } from '@poietica/runtime-layout'
+import { dataLayout, ompIsolationEnv } from '@poietica/runtime/layout'
 import { isInside } from '@poietica/storage/files'
 
 const TEST_DATA_ROOT_ENV = 'POIETICA_TEST_DATA_ROOT'

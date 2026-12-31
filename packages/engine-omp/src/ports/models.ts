@@ -12,7 +12,7 @@ import type {
   ModelRoleInfo,
   ModelsPort,
   ProviderInfo,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import type { z } from 'zod'
 import { toEngineError } from '../errors'
 import { readSetting, type SettingsScope, unsetGlobalSetting, writeGlobalSetting } from '../settings-access'

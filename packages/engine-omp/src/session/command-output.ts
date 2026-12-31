@@ -1,4 +1,4 @@
-import type { CommandOutputTone } from '@poietica/runtime-protocol'
+import type { CommandOutputTone } from '@poietica/runtime/contract'
 
 export interface CommandOutput {
   readonly text: string

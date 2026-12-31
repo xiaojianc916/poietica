@@ -9,7 +9,7 @@
       "path": "../../../../packages/product-model"
     },
     {
-      "path": "../../../../packages/runtime-protocol"
+      "path": "../../../../packages/runtime"
     }
   ]
 }

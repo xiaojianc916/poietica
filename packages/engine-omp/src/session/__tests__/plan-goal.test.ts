@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { type AppError, SystemErrorCode } from '@poietica/foundation'
-import { EngineErrorCode } from '@poietica/runtime-protocol'
+import { EngineErrorCode } from '@poietica/runtime/contract'
 import type { SettingsScope } from '../../settings-access'
 import {
   applyGoal,

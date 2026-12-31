@@ -1,20 +1,15 @@
 {
   "foundation": 0,
   "rpc": 1,
-  "agent-model": 1,
-  "runtime-protocol": 1,
-  "runtime-layout": 2,
+  "runtime": 2,
   "logging": 2,
   "storage": 2,
   "process": 2,
   "git": 2,
-  "testing": 2,
+  "testing": 3,
   "engine-omp": 3,
   "core-kernel": 3,
   "ui": 5,
   "api": 5,
-  "omp-types": 1,
-  "runtime-kernel": 2,
-  "runtime-manager": 3,
-  "product-model": 1
+  "product-model": 2
 }

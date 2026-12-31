@@ -1,5 +1,5 @@
 import type { PendingInteraction } from '@poietica/product-model'
-import type { Interaction } from '@poietica/runtime-protocol'
+import type { Interaction } from '@poietica/runtime/contract'
 
 function kindOf(interaction: Interaction): PendingInteraction {
   switch (interaction.kind) {

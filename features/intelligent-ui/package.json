@@ -26,7 +26,7 @@
     "@poietica/feature-checkpoints": "workspace:*",
     "@poietica/feature-journal": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",

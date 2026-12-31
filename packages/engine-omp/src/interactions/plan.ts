@@ -1,4 +1,4 @@
-import type { InteractionAnswer } from '@poietica/runtime-protocol'
+import type { InteractionAnswer } from '@poietica/runtime/contract'
 import type { InteractionDraft } from './broker'
 
 export type PlanDecision = Extract<InteractionAnswer, { kind: 'plan' }>['decision']

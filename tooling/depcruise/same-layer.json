@@ -1,6 +1,7 @@
 {
-  "runtime-protocol": ["agent-model"],
-  "agent-model": ["omp-types"],
   "git": ["process"],
-  "product-model": ["agent-model", "runtime-protocol"]
+  "runtime": ["process"],
+  "product-model": ["runtime"],
+  "core-kernel": ["testing"],
+  "engine-omp": ["testing"]
 }

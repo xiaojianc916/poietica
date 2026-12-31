@@ -5,7 +5,7 @@ import type {
   McpStatus as McpStatusSchema,
   PluginInfo as PluginInfoSchema,
   SkillInfo as SkillInfoSchema,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { z } from 'zod'
 
 export type SkillInfo = z.infer<typeof SkillInfoSchema>

@@ -24,7 +24,7 @@ import {
   getThemeByName,
 } from '@oh-my-pi/pi-coding-agent/ui/theme/service'
 import { bold, currentTheme, inverse, strikethrough, type Theme, underline } from '@oh-my-pi/pi-tui/theme/index'
-import type { InteractionAnswer } from '@poietica/runtime-protocol'
+import type { InteractionAnswer } from '@poietica/runtime/contract'
 import {
   type ApprovalPrompt,
   approvalDetailOf,

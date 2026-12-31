@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { IDLE_TTL_MS, MAX_IDLE_SESSIONS, SessionPool, SWEEP_INTERVAL_MS } from '@poietica/feature-runs/core'
-import type { EngineSession, OpenSessionSpec } from '@poietica/runtime-protocol'
+import type { EngineSession, OpenSessionSpec } from '@poietica/runtime/contract'
 import { createTestLogger, fakeClock, waitFor } from '@poietica/testing/core'
 import { createFakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
 import { deferredOpenEngine } from './helpers'

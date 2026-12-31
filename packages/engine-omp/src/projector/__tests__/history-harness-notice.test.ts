@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { TranscriptPage } from '@poietica/agent-model'
+import type { TranscriptPage } from '@poietica/runtime/model'
 import { lastTurnOrdinal, type OmpMessage, projectHistoryPage } from '../history'
 import { assistant, assistantTexts, prompts, T0, toolCall, toolResult, user } from './fixtures/history'
 

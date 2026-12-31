@@ -1,5 +1,5 @@
 import { AppError, type Logger } from '@poietica/foundation'
-import type { ModelsPort } from '@poietica/runtime-protocol'
+import type { ModelsPort } from '@poietica/runtime/contract'
 import type { CustomProviderDef, ModelInfo, ModelRef, ModelRoleInfo, ProviderInfo } from '../contract'
 import { modelsErrors } from '../contract/errors'
 import type { ApiKeyVault } from './api-keys'

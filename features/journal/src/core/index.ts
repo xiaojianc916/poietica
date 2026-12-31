@@ -1,6 +1,6 @@
-import type { AgentEvent, TranscriptFrame } from '@poietica/agent-model'
 import { type CoreModule, defineCoreModule } from '@poietica/core-kernel'
 import { type Logger, noopLogger } from '@poietica/foundation'
+import type { AgentEvent, TranscriptFrame } from '@poietica/runtime/model'
 import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import { type JournalIntegrity, type JournalSegment, type JournalService, JournalServiceToken } from '../core-api'
 import { type JournalBlobRef, type JournalBlobStore, journalBlobStore } from './blobs'

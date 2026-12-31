@@ -1,5 +1,5 @@
 import { AppError, createId, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type { LoginIO, ModelsPort } from '@poietica/runtime-protocol'
+import type { LoginIO, ModelsPort } from '@poietica/runtime/contract'
 import type { LoginEvent } from '../contract'
 import { modelsErrors } from '../contract/errors'
 

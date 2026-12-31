@@ -6,7 +6,7 @@
       "path": "../../../../packages/rpc"
     },
     {
-      "path": "../../../../packages/runtime-protocol"
+      "path": "../../../../packages/runtime"
     }
   ]
 }

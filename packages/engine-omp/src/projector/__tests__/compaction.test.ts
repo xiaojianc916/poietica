@@ -6,7 +6,7 @@ import {
   reduceAll,
   type ThreadState,
   type TranscriptItem,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 import { LiveProjector } from '../live'
 
 const T0 = 1_700_000_000_000

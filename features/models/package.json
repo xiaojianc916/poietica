@@ -14,7 +14,7 @@
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/feature-secrets": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "zod": "catalog:"

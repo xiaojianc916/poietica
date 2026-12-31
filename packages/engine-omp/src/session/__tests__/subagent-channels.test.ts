@@ -7,7 +7,7 @@ import {
   snapshotOf,
   stateFromSnapshot,
   type TranscriptTurn,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 import type { OmpMessage } from '../../projector/history'
 import { SubagentChannels } from '../subagent-channels'
 

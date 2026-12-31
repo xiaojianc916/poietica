@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type AgentEvent, EMPTY_THREAD_STATE, materialize, reduceAll, type ThreadState } from '@poietica/agent-model'
+import { type AgentEvent, EMPTY_THREAD_STATE, materialize, reduceAll, type ThreadState } from '@poietica/runtime/model'
 import { TOOL_FALLBACK_TEXT } from '../live'
 import { framesOf, projector, snapshot } from './fixtures/live'
 

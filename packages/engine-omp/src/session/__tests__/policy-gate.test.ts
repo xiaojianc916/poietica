@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ExtensionFactory, ToolCallEvent } from '@oh-my-pi/pi-coding-agent'
-import type { ArpPolicyCheckParams, ArpPolicyDecision } from '@poietica/runtime-protocol'
+import type { ArpPolicyCheckParams, ArpPolicyDecision } from '@poietica/runtime/contract'
 import { createPolicyGate, ensurePolicyExtensionFile, type PolicyApprovalRequest, policyGateFor } from '../policy-gate'
 
 type Handler = (event: ToolCallEvent, ctx: { cwd: string }) => Promise<{ block?: boolean; reason?: string } | undefined>

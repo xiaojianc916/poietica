@@ -91,7 +91,7 @@ export function countFile(source: string, rel: string): Partial<Record<RuleId, n
   const ui = isUiFile(rel)
   const usesViewKit = ui && /from ['"][^'"]*view-kit['"]/.test(source)
   const platformAllowed = platformExempt(rel)
-  const typeBoundary = rel.startsWith('packages/omp-types/')
+  const typeBoundary = rel.startsWith('packages/runtime/src/omp-types/')
   let previous = ''
   for (const line of source.split('\n')) {
     const tupleOpened = previous.trim() === '['

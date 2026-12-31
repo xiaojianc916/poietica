@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { DataLayout } from '@poietica/runtime-layout'
+import type { DataLayout } from '@poietica/runtime/layout'
 import { isInside } from '@poietica/storage/files'
 
 export interface IsolationSelfCheck {

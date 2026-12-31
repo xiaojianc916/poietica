@@ -1,5 +1,5 @@
 import { type Disposable, invariant, type Logger, toDisposable } from '@poietica/foundation'
-import type { TurnContextBlock } from '@poietica/runtime-protocol'
+import type { TurnContextBlock } from '@poietica/runtime/contract'
 import type { CollectedContext, TurnContextPart, TurnContextProvider, TurnContextRegistry } from '../core-api'
 
 export const TURN_CONTEXT_MAX = 16_384

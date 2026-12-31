@@ -1,15 +1,4 @@
 import {
-  type AgentEvent,
-  EMPTY_THREAD_STATE,
-  frameId,
-  type OmpToolInputOf,
-  reduceAll,
-  snapshotOf,
-  stepId,
-  type TranscriptPage,
-  turnId,
-} from '@poietica/agent-model'
-import {
   AppError,
   type Clock,
   createId,
@@ -53,7 +42,18 @@ import {
   type SubmitInput,
   type TurnContextBlock,
   type UsageSample,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import {
+  type AgentEvent,
+  EMPTY_THREAD_STATE,
+  frameId,
+  type OmpToolInputOf,
+  reduceAll,
+  snapshotOf,
+  stepId,
+  type TranscriptPage,
+  turnId,
+} from '@poietica/runtime/model'
 import type { z } from 'zod'
 import { defaultScript, type ScenarioScript, type ScenarioStep } from './scenario'
 

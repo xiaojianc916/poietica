@@ -16,7 +16,7 @@
     "@poietica/feature-platform": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

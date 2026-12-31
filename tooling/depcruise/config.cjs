@@ -62,7 +62,7 @@ module.exports = {
       severity: 'error',
       comment:
         '只有 engine-omp 可以 import omp 的实现；omp-types 只能重导出类型（apps/core/scripts 的构建脚本是唯一例外）',
-      from: { pathNot: '^(packages/engine-omp/|packages/omp-types/|apps/core/scripts/)' },
+      from: { pathNot: '^(packages/engine-omp/|packages/runtime/src/omp-types/|apps/core/scripts/)' },
       to: { path: `${NM}@oh-my-pi/` },
     },
     {
@@ -150,7 +150,8 @@ module.exports = {
         pathNot: [
           '^features/$1/src/(contract|core-api)/',
           '^features/[^/]+/src/contract/',
-          '^packages/(foundation|agent-model|runtime-protocol|product-model)/',
+          '^packages/(foundation|product-model)/',
+          '^packages/runtime/src/(contract|model)/',
           '^packages/rpc/src/contract/',
           '^packages/core-kernel/src/events-def\\.ts$',
           '^packages/core-kernel/src/services/',

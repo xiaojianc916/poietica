@@ -1,4 +1,3 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type {
   ControlsSnapshot,
@@ -18,7 +17,8 @@ import type {
   RuntimeServices,
   SideTopic,
   SlashCommand,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import type { AgentEvent } from '@poietica/runtime/model'
 import type { SessionPool } from './session-pool'
 import type { SubmissionService } from './submission-service'
 
@@ -89,7 +89,7 @@ export interface TurnService {
     agentId: string,
     beforeTurnId: string | null,
     throughTurnId?: string | null,
-  ): Promise<import('@poietica/agent-model').TranscriptPage>
+  ): Promise<import('@poietica/runtime/model').TranscriptPage>
   queue(threadId: string): Promise<QueueView>
   withdraw(threadId: string, itemId: string): Promise<QueueView>
   move(threadId: string, itemId: string, deliverAs: 'steer' | 'followUp'): Promise<QueueView>

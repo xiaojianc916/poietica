@@ -1,4 +1,4 @@
-import type { InteractionAnswer } from '@poietica/runtime-protocol'
+import type { InteractionAnswer } from '@poietica/runtime/contract'
 import type { InteractionDraft } from './broker'
 
 const APPROVAL_LINE = 'Allow tool:'

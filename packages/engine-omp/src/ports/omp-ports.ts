@@ -9,8 +9,8 @@ import {
   roleCandidatePool,
 } from '@oh-my-pi/pi-coding-agent/config/model-roles'
 import { type Logger, systemClock } from '@poietica/foundation'
-import type { DataLayout } from '@poietica/runtime-layout'
-import type { AgentEngine } from '@poietica/runtime-protocol'
+import type { AgentEngine } from '@poietica/runtime/contract'
+import type { DataLayout } from '@poietica/runtime/layout'
 import type { OmpMcpManager, OmpModelRegistry } from '../omp-context'
 import type { MediaRef } from '../projector/media'
 import { type SettingsScope, secretsModeOf } from '../settings-access'

@@ -8,9 +8,9 @@ import {
   createInterruptedTurnAbortMessage,
 } from '@oh-my-pi/pi-coding-agent/session/exit-diagnostics'
 import { getLatestTodoPhasesFromEntries } from '@oh-my-pi/pi-coding-agent/tools/todo'
-import type { TranscriptPage, TranscriptTodo } from '@poietica/agent-model'
 import { AppError, type Logger } from '@poietica/foundation'
-import { EngineErrorCode, type PageOptions } from '@poietica/runtime-protocol'
+import { EngineErrorCode, type PageOptions } from '@poietica/runtime/contract'
+import type { TranscriptPage, TranscriptTodo } from '@poietica/runtime/model'
 import { toEngineError } from '../errors'
 import { isSubagentChannelId } from '../projector/agent-refs'
 import { type OmpMessage, projectHistoryPage } from '../projector/history'

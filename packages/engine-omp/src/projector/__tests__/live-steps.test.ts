@@ -6,7 +6,7 @@ import {
   reduceAll,
   type ThreadState,
   type TranscriptTurn,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 import type { LiveProjector } from '../live'
 import { projector } from './fixtures/live'
 

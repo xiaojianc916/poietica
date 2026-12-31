@@ -1,4 +1,4 @@
-import type { AgentEvent } from '@poietica/agent-model'
+import type { AgentEvent } from '@poietica/runtime/model'
 import {
   type AgentRef,
   type CompactionMarkerPayload,
@@ -15,7 +15,7 @@ import {
   type TranscriptAttachment,
   type TurnId,
   turnId,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 import { agentRefsOf } from './agent-refs'
 import {
   agentUpdated,

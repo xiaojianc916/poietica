@@ -1,7 +1,7 @@
 import { type SettingView, settingsErrors } from '@poietica/feature-settings/contract'
 import type { SettingsProvider } from '@poietica/feature-settings/core-api'
 import { AppError } from '@poietica/foundation'
-import type { SettingDescriptor, SettingsPort } from '@poietica/runtime-protocol'
+import type { SettingDescriptor, SettingsPort } from '@poietica/runtime/contract'
 
 const PREFIX = 'omp.'
 const PYTHON_KEY = 'omp.python.interpreter'

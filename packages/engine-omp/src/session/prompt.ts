@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { isUserInvokedSkillPrompt, SKILL_PROMPT_MESSAGE_TYPE } from '@oh-my-pi/pi-coding-agent/session/messages'
 import { tagImageAttachmentSource } from '@oh-my-pi/pi-coding-agent/utils/image-source'
 import { AppError, mapLimited, SystemErrorCode } from '@poietica/foundation'
-import type { SubmitInput, TurnContextBlock } from '@poietica/runtime-protocol'
+import type { SubmitInput, TurnContextBlock } from '@poietica/runtime/contract'
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 

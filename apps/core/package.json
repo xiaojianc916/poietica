@@ -34,9 +34,7 @@
     "@poietica/process": "workspace:*",
     "@poietica/api": "workspace:*",
     "@poietica/rpc": "workspace:*",
-    "@poietica/runtime-layout": "workspace:*",
-    "@poietica/runtime-manager": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/runtime-protocol-omp": "workspace:*"
   },
   "devDependencies": {

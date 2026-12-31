@@ -1,4 +1,4 @@
-import type { Posture } from '@poietica/runtime-protocol'
+import type { Posture } from '@poietica/runtime/contract'
 import { overrideSetting, readSetting, type SettingsScope } from '../settings-access'
 
 /**

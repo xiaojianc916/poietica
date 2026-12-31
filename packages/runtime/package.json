@@ -1,0 +1,30 @@
+{
+  "name": "@poietica/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./contract": "./src/contract/index.ts",
+    "./contract/browser-relay": "./src/contract/browser-relay.ts",
+    "./model": "./src/model/index.ts",
+    "./manager": "./src/manager/index.ts",
+    "./kernel": "./src/kernel/index.ts",
+    "./layout": "./src/layout/index.ts",
+    "./layout/data-layout": "./src/layout/data-layout.ts",
+    "./layout/storage-budget": "./src/layout/storage-budget.ts",
+    "./omp-types": "./src/omp-types/index.ts"
+  },
+  "dependencies": {
+    "@oh-my-pi/pi-coding-agent": "catalog:",
+    "@oh-my-pi/pi-tui": "catalog:",
+    "@poietica/foundation": "workspace:*",
+    "@poietica/process": "workspace:*",
+    "@poietica/rpc": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@poietica/testing": "workspace:*",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

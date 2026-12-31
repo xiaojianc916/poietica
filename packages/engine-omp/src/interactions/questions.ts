@@ -1,6 +1,6 @@
 import { fieldQuestions as fieldQuestionsOf, type HtmlFormData } from '@oh-my-pi/pi-coding-agent/tools/html-form/data'
-import type { ExtensionAskDialogResult, ExtensionAskDialogResultItem } from '@poietica/omp-types'
-import type { Interaction } from '@poietica/runtime-protocol'
+import type { Interaction } from '@poietica/runtime/contract'
+import type { ExtensionAskDialogResult, ExtensionAskDialogResultItem } from '@poietica/runtime/omp-types'
 import type { InteractionDraft } from './broker'
 
 export type EngineQuestionGroup = Extract<Interaction, { kind: 'question' }>['questions'][number]

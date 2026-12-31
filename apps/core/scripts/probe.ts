@@ -6,7 +6,7 @@ import { LineSplitter, systemClock, withTimeout } from '@poietica/foundation'
 import { createLogger, stderrJsonSink } from '@poietica/logging'
 import { jsonValue, RpcPeer } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
-import { buildCoreLaunch, type DataLayout, dataLayout } from '@poietica/runtime-layout'
+import { buildCoreLaunch, type DataLayout, dataLayout } from '@poietica/runtime/layout'
 
 const ROOT = path.resolve(import.meta.dir, '../../..')
 const DIST = path.join(ROOT, 'apps/core/dist-probe')

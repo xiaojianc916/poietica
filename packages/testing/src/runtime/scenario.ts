@@ -1,4 +1,4 @@
-import type { Interaction, SubmitInput, UsageSample } from '@poietica/runtime-protocol'
+import type { Interaction, SubmitInput, UsageSample } from '@poietica/runtime/contract'
 
 export type ScenarioStep =
   | { readonly kind: 'text'; readonly text: string }

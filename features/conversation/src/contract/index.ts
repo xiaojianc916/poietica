@@ -1,4 +1,3 @@
-import { agentEventSchema, transcriptPageSchema } from '@poietica/agent-model'
 import {
   QueueView,
   SubmissionOrigin,
@@ -20,7 +19,8 @@ import {
   Posture,
   SideTopic,
   SlashCommand,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import { agentEventSchema, transcriptPageSchema } from '@poietica/runtime/model'
 import { z } from 'zod'
 import { conversationErrors } from './errors'
 

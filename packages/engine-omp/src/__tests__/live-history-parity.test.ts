@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { noopLogger } from '@poietica/foundation'
+import type { EngineSessionEvent, EngineToolSpec } from '@poietica/runtime/contract'
+import type { DataLayout } from '@poietica/runtime/layout'
 import {
   type AgentEvent,
   EMPTY_THREAD_STATE,
@@ -9,10 +12,7 @@ import {
   snapshotOf,
   type TranscriptFrame,
   type TranscriptPage,
-} from '@poietica/agent-model'
-import { noopLogger } from '@poietica/foundation'
-import type { DataLayout } from '@poietica/runtime-layout'
-import type { EngineSessionEvent, EngineToolSpec } from '@poietica/runtime-protocol'
+} from '@poietica/runtime/model'
 import type { ScenarioStep } from '@poietica/testing/runtime'
 import { z } from 'zod'
 import { createOmpEngineForTest } from '../testing'

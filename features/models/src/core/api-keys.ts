@@ -1,7 +1,7 @@
 import type { HostCaller } from '@poietica/core-kernel'
 import { secretsContract } from '@poietica/feature-secrets/contract'
 import type { Logger } from '@poietica/foundation'
-import type { ApiKeyEntry, ModelsPort } from '@poietica/runtime-protocol'
+import type { ApiKeyEntry, ModelsPort } from '@poietica/runtime/contract'
 
 export const API_KEY_NAMESPACE = 'model-api-keys'
 

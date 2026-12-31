@@ -1,12 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import {
-  EMPTY_THREAD_STATE,
-  reduceAll,
-  snapshotOf,
-  type ThreadState,
-  type TranscriptFrame,
-  type TranscriptPage,
-} from '@poietica/agent-model'
 import { AppError, type Disposable, SystemErrorCode } from '@poietica/foundation'
 import {
   type AgentEngine,
@@ -18,7 +10,15 @@ import {
   latestSideTurn,
   type ModelRef,
   type SideTopic,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import {
+  EMPTY_THREAD_STATE,
+  reduceAll,
+  snapshotOf,
+  type ThreadState,
+  type TranscriptFrame,
+  type TranscriptPage,
+} from '@poietica/runtime/model'
 import { z } from 'zod'
 import type { ScenarioStep } from './scenario'
 

@@ -13,7 +13,7 @@
     "@poietica/ui": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/product-model": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/storage": "workspace:*"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import type { Clock, Logger } from '@poietica/foundation'
+import type { AgentEvent } from '@poietica/runtime/model'
 
 export interface ReconcileJournalPort {
   readTyped(

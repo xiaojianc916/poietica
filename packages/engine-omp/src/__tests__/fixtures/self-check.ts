@@ -1,4 +1,4 @@
-import { dataLayout } from '@poietica/runtime-layout'
+import { dataLayout } from '@poietica/runtime/layout'
 import { runIsolationSelfCheck } from '../../bootstrap/self-check'
 
 const layout = dataLayout(process.env.POIETICA_TEST_ROOT!)

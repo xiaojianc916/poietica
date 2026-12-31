@@ -1,4 +1,4 @@
-import { ModelRef, Posture } from '@poietica/runtime-protocol'
+import { ModelRef, Posture } from '@poietica/runtime/contract'
 import { z } from 'zod'
 
 export const ScheduleUnit = z.enum(['minute', 'hourly', 'daily', 'weekly', 'monthly', 'yearly'])

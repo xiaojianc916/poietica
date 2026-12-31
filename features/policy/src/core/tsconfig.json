@@ -3,13 +3,13 @@
   "include": ["."],
   "references": [
     {
-      "path": "../../../../packages/agent-model"
-    },
-    {
       "path": "../../../../packages/core-kernel"
     },
     {
       "path": "../../../../packages/foundation"
+    },
+    {
+      "path": "../../../../packages/runtime"
     },
     {
       "path": "../../../journal/src/core-api"

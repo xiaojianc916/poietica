@@ -9,7 +9,7 @@ import {
   type EngineSession,
   type EngineSessionEvent,
   type OpenSessionSpec,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { hashMediaRef } from '../../projector/media'
 import { overrideSetting } from '../../settings-access'
 import { createGoalHost, type GoalHost } from '../goal-host'

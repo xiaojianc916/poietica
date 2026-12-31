@@ -1,4 +1,4 @@
-import type { AgentEvent, TranscriptTask } from '@poietica/agent-model'
+import type { AgentEvent, TranscriptTask } from '@poietica/runtime/model'
 import { taskEvent } from './events'
 
 import { recordOf } from './wire'

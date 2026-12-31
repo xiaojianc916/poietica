@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { AgentEvent, CommittedAgentEvent } from '@poietica/agent-model'
+import type { AgentEvent, CommittedAgentEvent } from '@poietica/runtime/model'
 import { openDatabase } from '@poietica/storage/sqlite'
 import { type CreateJournalOptions, createJournalRepository, journalMigrations } from '../index'
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type TranscriptPage } from '@poietica/agent-model'
+import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type TranscriptPage } from '@poietica/runtime/model'
 import { lastTurnOrdinal, type OmpMessage, projectHistoryPage } from '../history'
 import { LiveProjector } from '../live'
 import { assistant, prompts, T0, toolCall, toolResult, user } from './fixtures/history'

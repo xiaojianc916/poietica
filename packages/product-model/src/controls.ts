@@ -1,4 +1,4 @@
-import { ContextUsage, Controls, ModelRef, type Posture, SessionGoalSnapshot } from '@poietica/runtime-protocol'
+import { ContextUsage, Controls, ModelRef, type Posture, SessionGoalSnapshot } from '@poietica/runtime/contract'
 import { z } from 'zod'
 
 const ModelChoice = Controls.shape.model.shape.choices.element

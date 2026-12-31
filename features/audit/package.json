@@ -8,7 +8,7 @@
     "./core": "./src/core/index.ts"
   },
   "dependencies": {
-    "@poietica/agent-model": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/feature-journal": "workspace:*",

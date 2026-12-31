@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { BtwHistoryRecord } from '@oh-my-pi/pi-coding-agent/session/btw-history'
 import { AppError, noopLogger, SystemErrorCode } from '@poietica/foundation'
-import { EngineErrorCode } from '@poietica/runtime-protocol'
+import { EngineErrorCode } from '@poietica/runtime/contract'
 import { type BtwControllerLike, type BtwFrame, type SideEvent, SideQuestions } from '../side-questions'
 
 const record = (patch: Partial<BtwHistoryRecord> = {}): BtwHistoryRecord => ({

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { type DataLayout, OMP_ISOLATION_ENV_KEYS, ompIsolationEnv } from '@poietica/runtime-layout'
+import { type DataLayout, OMP_ISOLATION_ENV_KEYS, ompIsolationEnv } from '@poietica/runtime/layout'
 
 export interface IsolationResult {
   readonly corrected: readonly string[]

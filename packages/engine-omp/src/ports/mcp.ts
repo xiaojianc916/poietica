@@ -9,7 +9,7 @@ import {
   validateServerName,
 } from '@oh-my-pi/pi-coding-agent/mcp/config-writer'
 import { AppError, Emitter, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type { McpCatalogEntry, McpPort, McpServerInfo, McpStatus } from '@poietica/runtime-protocol'
+import type { McpCatalogEntry, McpPort, McpServerInfo, McpStatus } from '@poietica/runtime/contract'
 import type { z } from 'zod'
 import { toEngineError } from '../errors'
 import type { OmpMcpManager } from '../omp-context'

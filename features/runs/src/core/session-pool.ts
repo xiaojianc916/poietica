@@ -1,5 +1,5 @@
 import { AppError, Deferred, type Disposable, mapLimited, SystemErrorCode } from '@poietica/foundation'
-import type { EngineSession, EngineSessionEvent } from '@poietica/runtime-protocol'
+import type { EngineSession, EngineSessionEvent } from '@poietica/runtime/contract'
 import type { SessionPool as SessionPoolContract, SessionPoolDeps } from '../core-api'
 
 export const MAX_IDLE_SESSIONS = 6

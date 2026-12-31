@@ -1,0 +1,18 @@
+{
+  "extends": "../../tooling/tsconfig/node.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../foundation"
+    },
+    {
+      "path": "../process"
+    },
+    {
+      "path": "../rpc"
+    }
+  ]
+}

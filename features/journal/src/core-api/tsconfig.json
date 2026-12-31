@@ -3,10 +3,10 @@
   "include": ["."],
   "references": [
     {
-      "path": "../../../../packages/agent-model"
+      "path": "../../../../packages/core-kernel"
     },
     {
-      "path": "../../../../packages/core-kernel"
+      "path": "../../../../packages/runtime"
     }
   ]
 }

@@ -1,4 +1,4 @@
-import type { ContextUsage, SessionTokenUsage } from '@poietica/runtime-protocol'
+import type { ContextUsage, SessionTokenUsage } from '@poietica/runtime/contract'
 
 export interface OmpContextUsageLike {
   readonly tokens?: number | undefined

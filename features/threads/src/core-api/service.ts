@@ -1,7 +1,7 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { Thread, TurnState } from '@poietica/product-model'
 import { attachmentOwnerKeyOf } from '@poietica/product-model'
-import type { EngineSession, ModelRef, OpenSessionSpec, Posture, RuntimeServices } from '@poietica/runtime-protocol'
+import type { EngineSession, ModelRef, OpenSessionSpec, Posture, RuntimeServices } from '@poietica/runtime/contract'
 import type { ThreadRow } from './types'
 
 export interface ThreadsRuntimePort {

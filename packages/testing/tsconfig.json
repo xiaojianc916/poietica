@@ -3,13 +3,10 @@
   "include": ["src"],
   "references": [
     {
-      "path": "../agent-model"
-    },
-    {
       "path": "../foundation"
     },
     {
-      "path": "../runtime-protocol"
+      "path": "../runtime"
     }
   ]
 }

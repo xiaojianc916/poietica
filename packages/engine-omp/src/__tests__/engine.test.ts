@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { AppError, Deferred, noopLogger } from '@poietica/foundation'
-import { EngineErrorCode, type EngineSession, type EngineToolSpec } from '@poietica/runtime-protocol'
+import { EngineErrorCode, type EngineSession, type EngineToolSpec } from '@poietica/runtime/contract'
 import { z } from 'zod'
 import { OmpEngine } from '../engine'
 

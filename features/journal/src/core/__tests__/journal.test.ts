@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { AgentEvent } from '@poietica/agent-model'
+import type { AgentEvent } from '@poietica/runtime/model'
 import { openDatabase } from '@poietica/storage/sqlite'
 import { createJournalRepository, journalMigrations } from '../index'
 

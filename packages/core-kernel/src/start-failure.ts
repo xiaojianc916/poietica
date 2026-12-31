@@ -1,5 +1,5 @@
 import { isAppError, SystemErrorCode } from '@poietica/foundation'
-import { CORE_EXIT_CODES } from '@poietica/runtime-layout'
+import { CORE_EXIT_CODES } from '@poietica/runtime/layout'
 import { DataTooNewError, MigrationError } from '@poietica/storage/sqlite'
 
 export function coreStartFailureExitCode(error: unknown): number {

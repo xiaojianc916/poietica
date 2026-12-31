@@ -14,7 +14,7 @@
     "./ui/archived": "./src/ui/settings/archived-page.tsx"
   },
   "dependencies": {
-    "@poietica/agent-model": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
@@ -30,12 +30,11 @@
     "@poietica/foundation": "workspace:*",
     "@poietica/storage": "workspace:*",
     "@poietica/product-model": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",
-    "@poietica/runtime-layout": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@types/bun": "catalog:"
   },
   "poietica": {

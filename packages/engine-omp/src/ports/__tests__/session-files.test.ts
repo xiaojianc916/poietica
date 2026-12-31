@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { noopLogger } from '@poietica/foundation'
-import { EngineErrorCode } from '@poietica/runtime-protocol'
+import { EngineErrorCode } from '@poietica/runtime/contract'
 import { hashMediaRef } from '../../projector/media'
 import { OmpSessionFilesPort } from '../session-files'
 import { SessionHistoryReader } from '../session-history'

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
-import { EngineErrorCode } from '@poietica/runtime-protocol'
+import { EngineErrorCode } from '@poietica/runtime/contract'
 import { outcomeOf, toEngineError } from '../errors'
 
 describe('toEngineError', () => {

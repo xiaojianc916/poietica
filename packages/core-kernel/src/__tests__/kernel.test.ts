@@ -271,7 +271,7 @@ describe('core-kernel 启动', () => {
     const path = await import('node:path')
     const { createCoreKernel } = await import('../kernel')
     const { memoryLayout } = await import('../testing/memory-layout')
-    const { CORE_SHUTDOWN_BUDGET_MS } = await import('@poietica/runtime-layout')
+    const { CORE_SHUTDOWN_BUDGET_MS } = await import('@poietica/runtime/layout')
 
     const dir = await tempDir('core-kernel-shutdown-')
     const dbFile = path.join(dir.path, 'core.db')

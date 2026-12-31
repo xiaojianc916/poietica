@@ -1,4 +1,4 @@
-import { type DataLayout, dataLayout } from '@poietica/runtime-layout'
+import { type DataLayout, dataLayout } from '@poietica/runtime/layout'
 
 const root = process.env.POIETICA_TEST_DATA_ROOT
 if (!root) {

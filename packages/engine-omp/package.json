@@ -14,15 +14,11 @@
     "@oh-my-pi/pi-coding-agent": "catalog:",
     "@oh-my-pi/pi-tui": "catalog:",
     "@oh-my-pi/pi-utils": "catalog:",
-    "@poietica/runtime-protocol": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/testing": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "@poietica/runtime-layout": "workspace:*",
-    "@poietica/agent-model": "workspace:*",
-    "@poietica/omp-types": "workspace:*",
     "zod": "catalog:",
-    "@poietica/runtime-kernel": "workspace:*",
     "@poietica/rpc": "workspace:*"
   },
   "devDependencies": {

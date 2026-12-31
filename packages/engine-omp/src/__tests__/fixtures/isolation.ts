@@ -1,4 +1,4 @@
-import { dataLayout } from '@poietica/runtime-layout'
+import { dataLayout } from '@poietica/runtime/layout'
 import { prepareIsolation } from '../../bootstrap/isolation-env'
 
 const root = process.env.POIETICA_TEST_ROOT!

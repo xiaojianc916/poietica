@@ -3,9 +3,6 @@
   "include": ["."],
   "references": [
     {
-      "path": "../../../../packages/agent-model"
-    },
-    {
       "path": "../../../../packages/core-kernel"
     },
     {
@@ -15,7 +12,7 @@
       "path": "../../../../packages/product-model"
     },
     {
-      "path": "../../../../packages/runtime-protocol"
+      "path": "../../../../packages/runtime"
     },
     {
       "path": "../core-api"

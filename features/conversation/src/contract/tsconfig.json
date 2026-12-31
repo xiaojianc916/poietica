@@ -3,16 +3,13 @@
   "include": ["."],
   "references": [
     {
-      "path": "../../../../packages/agent-model"
-    },
-    {
       "path": "../../../../packages/product-model"
     },
     {
       "path": "../../../../packages/rpc"
     },
     {
-      "path": "../../../../packages/runtime-protocol"
+      "path": "../../../../packages/runtime"
     }
   ]
 }

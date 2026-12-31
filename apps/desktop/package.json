@@ -32,7 +32,7 @@
     "@poietica/feature-usage": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/runtime-layout": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/feature-secrets": "workspace:*",
     "@poietica/logging": "workspace:*",
     "@poietica/api": "workspace:*",

@@ -1,5 +1,3 @@
-import type { AgentEvent, TranscriptInteraction, TranscriptItem, TranscriptPage } from '@poietica/agent-model'
-import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type ThreadState, turnId } from '@poietica/agent-model'
 import { AppError, createId, Emitter, type Logger, SystemErrorCode } from '@poietica/foundation'
 import {
   type ContextUsage,
@@ -20,7 +18,9 @@ import {
   type SideTopic,
   type SlashCommand,
   type SubmitInput,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import type { AgentEvent, TranscriptInteraction, TranscriptItem, TranscriptPage } from '@poietica/runtime/model'
+import { EMPTY_THREAD_STATE, reduceAll, snapshotOf, type ThreadState, turnId } from '@poietica/runtime/model'
 import { outcomeOf, type TurnOutcome, toEngineError } from '../errors'
 import { AskCallTracker } from '../interactions/ask-calls'
 import type { InteractionBroker } from '../interactions/broker'
@@ -89,7 +89,7 @@ export interface OmpSessionHost {
   readonly goalAvailable: () => boolean
   readonly livePlanMode: () => boolean
   readonly liveGoal: () => string | null
-  readonly liveGoalSnapshot: () => import('@poietica/runtime-protocol').SessionGoalSnapshot | null
+  readonly liveGoalSnapshot: () => import('@poietica/runtime/contract').SessionGoalSnapshot | null
   readonly page: (
     agentId: string,
     beforeTurnId: string | null,

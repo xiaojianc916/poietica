@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { arpMethods } from '@poietica/runtime-protocol'
+import { arpMethods } from '@poietica/runtime/contract'
 import { tempDir } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
 import { createArpHandlers } from '../handlers'

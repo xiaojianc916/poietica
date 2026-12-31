@@ -1,5 +1,5 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import { defineServiceToken } from '@poietica/core-kernel/services'
+import type { AgentEvent } from '@poietica/runtime/model'
 
 export interface JournalSegment {
   readonly id: number

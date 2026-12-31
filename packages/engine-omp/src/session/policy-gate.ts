@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ExtensionFactory, ToolCallEvent } from '@oh-my-pi/pi-coding-agent'
-import type { ArpPolicyCheckParams, ArpPolicyDecision, ArpPolicyPreset } from '@poietica/runtime-protocol'
+import type { ArpPolicyCheckParams, ArpPolicyDecision, ArpPolicyPreset } from '@poietica/runtime/contract'
 
 export interface PolicyApprovalRequest {
   readonly tool: string

@@ -1,6 +1,6 @@
 import { workerHostEntry } from '@oh-my-pi/pi-utils'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
-import type { MediaGcResult } from '@poietica/runtime-protocol'
+import type { MediaGcResult } from '@poietica/runtime/contract'
 import { MAINTENANCE_MODE } from '../bootstrap/maintenance'
 
 const GC_TIMEOUT_MS = 120_000

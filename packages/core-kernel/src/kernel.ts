@@ -10,8 +10,8 @@ import {
 } from '@poietica/foundation'
 import { type InboundContext, Router, RpcPeer, type Transport } from '@poietica/rpc'
 import type { AppContract } from '@poietica/rpc/contract'
-import { CORE_SHUTDOWN_BUDGET_MS, type DataLayout } from '@poietica/runtime-layout'
-import type { AgentEngine, RuntimeServices } from '@poietica/runtime-protocol'
+import type { AgentEngine, RuntimeServices } from '@poietica/runtime/contract'
+import { CORE_SHUTDOWN_BUDGET_MS, type DataLayout } from '@poietica/runtime/layout'
 import {
   backupDatabase,
   type Database,

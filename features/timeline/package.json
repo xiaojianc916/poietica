@@ -8,11 +8,10 @@
     "./core-api": "./src/core-api/index.ts"
   },
   "dependencies": {
-    "@poietica/agent-model": "workspace:*",
+    "@poietica/runtime": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/product-model": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*"
+    "@poietica/product-model": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0"

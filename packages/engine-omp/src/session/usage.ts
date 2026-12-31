@@ -1,4 +1,4 @@
-import type { UsageSample } from '@poietica/runtime-protocol'
+import type { UsageSample } from '@poietica/runtime/contract'
 
 export function usageOf(
   message: { readonly role?: string; readonly usage?: unknown; readonly provider?: string; readonly model?: string },

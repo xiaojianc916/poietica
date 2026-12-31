@@ -1,5 +1,5 @@
 import { AppError, SystemErrorCode } from '@poietica/foundation'
-import type { AgentEngine, EngineToolSpec } from '@poietica/runtime-protocol'
+import type { AgentEngine, EngineToolSpec } from '@poietica/runtime/contract'
 
 export interface AgentToolRegistry {
   register(spec: EngineToolSpec): void

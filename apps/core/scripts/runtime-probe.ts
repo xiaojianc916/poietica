@@ -4,8 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { jsonValue, RpcPeer } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
-import { dataLayout, ompIsolationEnv } from '@poietica/runtime-layout'
-import { ARP_VERSION } from '@poietica/runtime-protocol'
+import { ARP_VERSION } from '@poietica/runtime/contract'
+import { dataLayout, ompIsolationEnv } from '@poietica/runtime/layout'
 
 const exe = path.resolve('apps/core/dist/poietica.exe')
 const root = mkdtempSync(path.join(os.tmpdir(), 'poietica-runtime-'))

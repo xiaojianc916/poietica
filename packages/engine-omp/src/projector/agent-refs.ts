@@ -1,4 +1,4 @@
-import type { AgentRef } from '@poietica/agent-model'
+import type { AgentRef } from '@poietica/runtime/model'
 
 export const TASK_TOOL = 'task'
 

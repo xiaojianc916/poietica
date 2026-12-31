@@ -1,7 +1,7 @@
 import {
   Capabilities as CapabilitiesSchema,
   SettingDescriptor as SettingDescriptorSchema,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { z } from 'zod'
 
 export const Capabilities = CapabilitiesSchema

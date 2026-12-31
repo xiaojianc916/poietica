@@ -1,6 +1,6 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import { defineCoreModule } from '@poietica/core-kernel'
 import { type JournalQueryOptions, JournalServiceToken } from '@poietica/feature-journal/core-api'
+import type { AgentEvent } from '@poietica/runtime/model'
 import { type AuditEntry, type AuditFilter, type AuditKind, auditContract } from '../contract'
 
 const TYPES: Readonly<Record<AuditKind, readonly AgentEvent['type'][]>> = {

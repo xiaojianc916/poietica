@@ -1,6 +1,6 @@
 import { type BtwHistoryRecord, type BtwHistoryTurn, getBtwTurns } from '@oh-my-pi/pi-coding-agent/session/btw-history'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
-import { EngineErrorCode, type EngineSessionEvent, type SideTopic, type SideTurn } from '@poietica/runtime-protocol'
+import { EngineErrorCode, type EngineSessionEvent, type SideTopic, type SideTurn } from '@poietica/runtime/contract'
 import { describeError } from './event-faults'
 
 /**

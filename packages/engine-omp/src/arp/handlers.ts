@@ -1,6 +1,6 @@
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { jsonValue } from '@poietica/rpc'
-import type { AgentEngine, EngineSession } from '@poietica/runtime-protocol'
+import type { AgentEngine, EngineSession } from '@poietica/runtime/contract'
 import {
   type ArpEventParams,
   arpEngineCallParams,
@@ -14,7 +14,7 @@ import {
   arpSessionCallParams,
   arpSessionOpenParams,
   arpSessionPageParams,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { z } from 'zod'
 
 export interface ArpHandlersDeps {

@@ -1,6 +1,6 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { Disposable } from '@poietica/foundation'
+import type { AgentEvent } from '@poietica/runtime/model'
 
 export interface TimelineEventsNotice {
   readonly threadId: string

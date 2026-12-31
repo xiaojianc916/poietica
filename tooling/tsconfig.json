@@ -16,7 +16,7 @@
       "path": "../packages/rpc"
     },
     {
-      "path": "../packages/runtime-layout"
+      "path": "../packages/runtime"
     },
     {
       "path": "../packages/storage"

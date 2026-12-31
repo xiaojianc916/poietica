@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import '@oh-my-pi/pi-coding-agent/config/all-settings'
 import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings'
-import type { AgentEvent } from '@poietica/agent-model'
 import type { Logger, LogLevel } from '@poietica/foundation'
 import type {
   EngineSession,
@@ -9,7 +8,8 @@ import type {
   EngineToolSpec,
   OpenSessionSpec,
   SubmitInput,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import type { AgentEvent } from '@poietica/runtime/model'
 import { z } from 'zod'
 import { TOOL_FALLBACK_TEXT } from '../../projector/live'
 import { hashMediaRef } from '../../projector/media'

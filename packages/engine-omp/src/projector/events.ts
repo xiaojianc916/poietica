@@ -8,7 +8,7 @@ import type {
   TranscriptTask,
   TranscriptTodo,
   TurnHeader,
-} from '@poietica/agent-model'
+} from '@poietica/runtime/model'
 
 const SCHEMA = 1
 

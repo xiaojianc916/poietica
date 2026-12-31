@@ -1,5 +1,5 @@
 import { AppError, isAppError, SystemErrorCode } from '@poietica/foundation'
-import { EngineErrorCode } from '@poietica/runtime-protocol'
+import { EngineErrorCode } from '@poietica/runtime/contract'
 
 export function toEngineError(error: unknown): AppError {
   if (isAppError(error)) return error

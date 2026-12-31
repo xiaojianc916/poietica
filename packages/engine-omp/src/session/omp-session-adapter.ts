@@ -17,7 +17,7 @@ import {
   type OpenSessionSpec,
   type SessionGoalSnapshot,
   type SubmitInput,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import { InteractionBroker } from '../interactions/broker'
 import { planInteraction, planOutcomeOf } from '../interactions/plan'
 import { createUiContext } from '../interactions/ui-context'

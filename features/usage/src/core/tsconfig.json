@@ -6,7 +6,7 @@
       "path": "../../../../packages/core-kernel"
     },
     {
-      "path": "../../../../packages/runtime-protocol"
+      "path": "../../../../packages/runtime"
     },
     {
       "path": "../../../../packages/storage"

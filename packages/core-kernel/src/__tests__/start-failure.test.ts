@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
-import { CORE_EXIT_CODES } from '@poietica/runtime-layout'
+import { CORE_EXIT_CODES } from '@poietica/runtime/layout'
 import { DataTooNewError, MigrationError } from '@poietica/storage/sqlite'
 import { coreStartFailureExitCode } from '../start-failure'
 

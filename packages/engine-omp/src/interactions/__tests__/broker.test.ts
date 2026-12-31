@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
-import { EngineErrorCode, type InteractionAnswer } from '@poietica/runtime-protocol'
+import { EngineErrorCode, type InteractionAnswer } from '@poietica/runtime/contract'
 import type { InteractionDraft } from '../broker'
 import { InteractionBroker, type InteractionChange } from '../broker'
 import { createUiContext } from '../ui-context'

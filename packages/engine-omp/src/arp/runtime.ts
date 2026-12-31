@@ -1,8 +1,8 @@
 import type { Logger } from '@poietica/foundation'
 import type { Transport } from '@poietica/rpc'
-import { createRuntimeKernel, type RuntimeKernel } from '@poietica/runtime-kernel'
-import type { AgentEngine, ArpPolicyCheckParams, ArpPolicyDecision } from '@poietica/runtime-protocol'
-import { arpMethods, arpPolicyDecision, arpPortEventMethod } from '@poietica/runtime-protocol'
+import type { AgentEngine, ArpPolicyCheckParams, ArpPolicyDecision } from '@poietica/runtime/contract'
+import { arpMethods, arpPolicyDecision, arpPortEventMethod } from '@poietica/runtime/contract'
+import { createRuntimeKernel, type RuntimeKernel } from '@poietica/runtime/kernel'
 import { installPolicyBridge } from '../session/policy-gate'
 import { createArpHandlers } from './handlers'
 

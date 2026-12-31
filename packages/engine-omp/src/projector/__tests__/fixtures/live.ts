@@ -1,5 +1,5 @@
-import type { ThreadState, TranscriptFrame } from '@poietica/agent-model'
-import { materialize } from '@poietica/agent-model'
+import type { ThreadState, TranscriptFrame } from '@poietica/runtime/model'
+import { materialize } from '@poietica/runtime/model'
 import { LiveProjector } from '../../live'
 
 export const T0 = 1_700_000_000_000

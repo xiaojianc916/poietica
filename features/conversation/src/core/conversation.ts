@@ -22,7 +22,7 @@ import type {
   Interaction,
   SideTopic,
   UsageSample,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import type { ConversationRuntime } from './runtime'
 import type { SideDelta } from './side-topic-hub'

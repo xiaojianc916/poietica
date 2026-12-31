@@ -1,4 +1,4 @@
-import type { CompactionMarkerPayload } from '@poietica/agent-model'
+import type { CompactionMarkerPayload } from '@poietica/runtime/model'
 
 /**
  * omp 知识 #20：显示经过里，被后一次压缩取代的那份摘要换成了这句占位（session-context.ts 的

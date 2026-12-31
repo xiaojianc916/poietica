@@ -1,7 +1,7 @@
 import type { HostCaller } from '@poietica/core-kernel'
 import { secretsContract } from '@poietica/feature-secrets/contract'
 import type { Logger } from '@poietica/foundation'
-import type { SettingsPort } from '@poietica/runtime-protocol'
+import type { SettingsPort } from '@poietica/runtime/contract'
 
 export const SECRET_SETTINGS_NAMESPACE = 'omp-settings'
 

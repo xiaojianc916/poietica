@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { AgentEvent } from '@poietica/agent-model'
 import { pageFromJournal } from '@poietica/feature-runs/core'
+import type { AgentEvent } from '@poietica/runtime/model'
 
 const at = '2026-11-08T00:00:00.000Z'
 

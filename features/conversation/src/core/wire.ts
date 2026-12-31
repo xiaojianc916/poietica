@@ -1,6 +1,6 @@
-import type { AgentEvent, TranscriptPage } from '@poietica/agent-model'
 import type { TimelineEventsNotice, TimelineResetNotice } from '@poietica/feature-timeline/core-api'
 import type { NotificationParams, ResultOf } from '@poietica/rpc/contract'
+import type { AgentEvent, TranscriptPage } from '@poietica/runtime/model'
 import type { conversationContract } from '../contract'
 
 type EventsParams = NotificationParams<typeof conversationContract, 'timeline.events'>

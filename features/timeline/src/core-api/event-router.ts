@@ -1,4 +1,3 @@
-import type { AgentEvent } from '@poietica/agent-model'
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { ControlsSnapshot, QueueView, Thread } from '@poietica/product-model'
 import type {
@@ -9,7 +8,8 @@ import type {
   Interaction,
   Posture,
   UsageSample,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
+import type { AgentEvent } from '@poietica/runtime/model'
 import type { TimelineEventsNotice, TimelineService } from './service'
 
 export interface SideDelta {
@@ -46,8 +46,8 @@ export interface RouterSubmissionsPort {
   claimPendingTurn(threadId: string): string | null
   clientTurnIdOf(threadId: string, turnId: string): string | null
   markTurn(threadId: string, clientTurnId: string, turnId: string): void
-  queueViewOf(threadId: string, snapshot: import('@poietica/runtime-protocol').QueueSnapshot): QueueView
-  settleQueued(threadId: string, clientTurnId: string, outcome: import('@poietica/runtime-protocol').QueueOutcome): void
+  queueViewOf(threadId: string, snapshot: import('@poietica/runtime/contract').QueueSnapshot): QueueView
+  settleQueued(threadId: string, clientTurnId: string, outcome: import('@poietica/runtime/contract').QueueOutcome): void
   settleUnstarted(threadId: string, error: { code: string; message: string }): void
 }
 
@@ -76,7 +76,7 @@ export interface EventRouterDeps {
   readonly emitCommandsChanged: (p: { threadId: string }) => void
   readonly onRunStarted?: (p: { threadId: string; turnId: string; clientTurnId?: string }) => void
   readonly onRunCompleted?: (p: { threadId: string; turnId: string }) => void
-  readonly emitSideTopic: (p: { threadId: string; topic: import('@poietica/runtime-protocol').SideTopic }) => void
+  readonly emitSideTopic: (p: { threadId: string; topic: import('@poietica/runtime/contract').SideTopic }) => void
   readonly emitSideDelta: (p: SideDelta) => void
   readonly emitSideNotice: (p: { threadId: string; message: string }) => void
 }

@@ -1,6 +1,6 @@
 import './omp-resolve-compat'
 import type { Logger } from '@poietica/foundation'
-import type { DataLayout } from '@poietica/runtime-layout'
+import type { DataLayout } from '@poietica/runtime/layout'
 import { prepareRelayToken } from './bootstrap/relay-token'
 import { createOmpEngineWith } from './create-engine'
 import type { OmpEngine } from './engine'

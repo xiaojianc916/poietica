@@ -9,7 +9,7 @@ import type {
   RelayInbound,
   RelayOutbound,
   TabSnapshot,
-} from '@poietica/runtime-protocol'
+} from '@poietica/runtime/contract'
 
 type Assignable<From, To> = [From] extends [To] ? true : false
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false

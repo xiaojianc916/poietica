@@ -1,4 +1,3 @@
-import type { TranscriptPage } from '@poietica/agent-model'
 import { AppError, type Clock, type Disposable, type Logger, toAppError } from '@poietica/foundation'
 import {
   attachmentOwnerKeyOf,
@@ -6,7 +5,8 @@ import {
   type SubmissionOrigin,
   type SubmissionView,
 } from '@poietica/product-model'
-import type { EngineSession, QueueOutcome, QueueSnapshot } from '@poietica/runtime-protocol'
+import type { EngineSession, QueueOutcome, QueueSnapshot } from '@poietica/runtime/contract'
+import type { TranscriptPage } from '@poietica/runtime/model'
 import {
   type CollectedContext,
   type ResolvedAttachment,
