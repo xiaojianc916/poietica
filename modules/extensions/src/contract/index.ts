@@ -164,7 +164,16 @@ export const extensionsContract = defineContract({
       params: z.object({ source: z.string().min(1) }),
       result: HostPluginInfo,
       timeoutMs: 120_000,
-      description: '从本地目录安装 Host 插件，只复制文件，不执行插件代码',
+      description:
+        '从本地目录安装或更新 Host 插件，只复制文件；已启用的插件先启动新版本，就绪后切换，失败保留旧版本',
+    }),
+    defineMethod({
+      name: 'hostPlugins.reload',
+      owner: 'core',
+      params: z.object({ pluginId: z.string().min(1) }),
+      result: HostPluginInfo,
+      timeoutMs: 60_000,
+      description: '按已安装文件重启 Host 插件；新 Worker 就绪后切换，失败保留旧 Worker；插件未启用 → extensions.host_plugin_disabled',
     }),
     defineMethod({
       name: 'hostPlugins.uninstall',

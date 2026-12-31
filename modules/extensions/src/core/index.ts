@@ -179,6 +179,12 @@ export default defineCoreModule({
       return plugin
     })
 
+    ctx.rpc.handle('hostPlugins.reload', async (p) => {
+      const plugin = await hostPlugins.reload(p.pluginId)
+      ctx.rpc.emit('hostPlugins.changed', {})
+      return plugin
+    })
+
     ctx.rpc.handle('hostPlugins.uninstall', async (p) => {
       await hostPlugins.uninstall(p.pluginId)
       ctx.rpc.emit('hostPlugins.changed', {})

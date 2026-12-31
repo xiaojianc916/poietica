@@ -31,6 +31,7 @@ export interface HostPluginWorkerOptions {
   readonly pluginId: string
   readonly apiVersion: number
   readonly entryPath: string
+  readonly dataDir: string
   readonly launch: readonly string[]
   readonly logger: Logger
   readonly events?: readonly string[]
@@ -73,6 +74,13 @@ function waitForExit(child: ChildProcess, ms: number): Promise<boolean> {
   })
 }
 
+function delayOf(ms: number): Promise<false> {
+  return new Promise<false>((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms)
+    ;(timer as { unref?: () => void }).unref?.()
+  })
+}
+
 function failureMessageOf(params: unknown): string {
   const parsed = HostWorkerFailed.safeParse(params)
   return parsed.success ? parsed.data.message : '插件报告加载失败'
@@ -87,6 +95,8 @@ export class HostPluginWorkerClient {
   #generation = 0
   #starting: Promise<void> | null = null
   #startupFailure: AppError | null = null
+  #inflight = new Set<Promise<unknown>>()
+  #drainAbort = new AbortController()
 
   constructor(private readonly o: HostPluginWorkerOptions) {}
 
@@ -118,17 +128,45 @@ export class HostPluginWorkerClient {
       ...(request.sessionKey === undefined ? {} : { sessionKey: request.sessionKey }),
       ...(request.workspaceRoot === undefined ? {} : { workspaceRoot: request.workspaceRoot }),
     })
+    const task = this.#call(peer, params, request)
+    this.#inflight.add(task)
+    try {
+      return await task
+    } finally {
+      this.#inflight.delete(task)
+    }
+  }
+
+  async drain(timeoutMs: number): Promise<boolean> {
+    if (this.#inflight.size === 0) return true
+    const inflight = [...this.#inflight]
+    const settled = await Promise.race([Promise.allSettled(inflight).then(() => true), delayOf(timeoutMs)])
+    if (settled === true) return true
+    this.#drainAbort.abort()
+    await Promise.allSettled(inflight)
+    return false
+  }
+
+  async #call(
+    peer: RpcPeer,
+    params: unknown,
+    request: HostPluginToolRequest,
+  ): Promise<HostWorkerToolResultValue> {
+    const signal =
+      request.signal === undefined
+        ? this.#drainAbort.signal
+        : AbortSignal.any([this.#drainAbort.signal, request.signal])
     try {
       const raw = await withTimeout(
-        peer.request(HOST_WORKER_METHODS.execute, params, {
-          timeoutMs: request.timeoutMs,
-          ...(request.signal === undefined ? {} : { signal: request.signal }),
-        }),
+        peer.request(HOST_WORKER_METHODS.execute, params, { timeoutMs: request.timeoutMs, signal }),
         request.timeoutMs,
         () => new AppError(extensionsErrors.host_plugin_timeout, `${request.toolName} 超时（${request.timeoutMs}ms）`),
       )
       return HostWorkerToolResult.parse(jsonValue(raw))
     } catch (error) {
+      if (error instanceof AppError && error.code === SystemErrorCode.cancelled && this.#drainAbort.signal.aborted) {
+        throw new AppError(extensionsErrors.host_plugin_cancelled, `${request.toolName} 已随插件停止取消`)
+      }
       if (error instanceof AppError && error.code === SystemErrorCode.coreUnavailable) {
         throw new AppError(extensionsErrors.host_plugin_crashed, this.#error ?? '插件进程已退出')
       }
@@ -141,6 +179,7 @@ export class HostPluginWorkerClient {
 
   async stop(reason: string): Promise<void> {
     ++this.#generation
+    this.#drainAbort.abort()
     const peer = this.#peer
     const child = this.#child
     this.#peer = null
@@ -165,6 +204,7 @@ export class HostPluginWorkerClient {
     const generation = ++this.#generation
     this.#tools = []
     this.#startupFailure = null
+    this.#drainAbort = new AbortController()
     this.#setState('starting', null)
     const [command, ...args] = this.o.launch
     if (command === undefined) throw new AppError(extensionsErrors.host_plugin_load_failed, '缺少 Worker 启动命令')
@@ -228,6 +268,7 @@ export class HostPluginWorkerClient {
       const init = HostWorkerInit.parse({
         protocolVersion: HOST_WORKER_PROTOCOL_VERSION,
         pluginId: this.o.pluginId,
+        dataDir: this.o.dataDir,
         events: this.o.events ?? [],
         settings: this.o.settings ?? {},
       })

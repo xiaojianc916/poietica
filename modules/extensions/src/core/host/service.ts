@@ -1,7 +1,17 @@
 import { readFile } from 'node:fs/promises'
 import { AppError, errorMessageOf, isAppError } from '@poietica/foundation'
 import { extensionsErrors, type HostPluginInfo } from '../../contract'
-import { installHostPlugin, manifestFileOf, setHostPluginEnabled, uninstallHostPlugin } from './installer'
+import {
+  commitHostPlugin,
+  discardHostPlugin,
+  hostPluginDataDirOf,
+  manifestFileOf,
+  rollbackHostPlugin,
+  type StagedHostPlugin,
+  setHostPluginEnabled,
+  stageHostPlugin,
+  uninstallHostPlugin,
+} from './installer'
 import { HOST_PLUGIN_API_VERSION, type HostPluginManifest, parseHostPluginManifest } from './manifest'
 import { type HostPluginRecord, readHostPluginRegistry, recordOf } from './registry'
 
@@ -9,6 +19,11 @@ export interface HostPluginServiceDeps {
   readonly pluginsDir: string
   readonly registryFile: string
   readonly now: () => string
+}
+
+export interface HostPluginManifestView {
+  readonly record: HostPluginRecord
+  readonly manifest: HostPluginManifest
 }
 
 export class HostPluginService {
@@ -21,7 +36,7 @@ export class HostPluginService {
     return rows
   }
 
-  async manifestOf(pluginId: string): Promise<{ record: HostPluginRecord; manifest: HostPluginManifest }> {
+  async manifestOf(pluginId: string): Promise<HostPluginManifestView> {
     const registry = await readHostPluginRegistry(this.d.registryFile)
     const record = recordOf(registry, pluginId)
     if (record === undefined) {
@@ -31,14 +46,35 @@ export class HostPluginService {
     return { record, manifest }
   }
 
-  async install(source: string): Promise<HostPluginInfo> {
-    const record = await installHostPlugin({
+  async stage(source: string): Promise<StagedHostPlugin> {
+    return stageHostPlugin({
       sourceDir: source,
       pluginsDir: this.d.pluginsDir,
       registryFile: this.d.registryFile,
       now: this.d.now,
     }).catch(installFailure)
-    return infoOf(record)
+  }
+
+  async commit(staged: StagedHostPlugin): Promise<HostPluginRecord> {
+    return commitHostPlugin({
+      pluginsDir: this.d.pluginsDir,
+      registryFile: this.d.registryFile,
+      staged,
+    }).catch(installFailure)
+  }
+
+  async discard(staged: StagedHostPlugin): Promise<void> {
+    await discardHostPlugin({ pluginsDir: this.d.pluginsDir, staged })
+  }
+
+  async rollback(pluginId: string): Promise<HostPluginManifestView> {
+    await rollbackHostPlugin({
+      pluginsDir: this.d.pluginsDir,
+      registryFile: this.d.registryFile,
+      pluginId,
+      now: this.d.now,
+    }).catch(installFailure)
+    return this.manifestOf(pluginId)
   }
 
   async uninstall(pluginId: string): Promise<void> {
@@ -57,6 +93,10 @@ export class HostPluginService {
       enabled,
       now: this.d.now,
     }).catch(installFailure)
+  }
+
+  dataDirOf(pluginId: string): string {
+    return hostPluginDataDirOf(this.d.pluginsDir, pluginId)
   }
 }
 

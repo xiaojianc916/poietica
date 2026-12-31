@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
 import { workspacesModule } from '@poietica/domain-workspace/core'
@@ -34,6 +34,55 @@ const BUILTIN_SKILL: SkillRow = {
   source: 'builtin',
   enabled: true,
   path: 'D:/app/skills/builtin-1',
+}
+
+async function writeHostPluginSource(
+  root: string,
+  name: string,
+  input: { readonly version: string; readonly activateBody: string },
+): Promise<string> {
+  const dir = path.join(root, name)
+  await mkdir(path.join(dir, 'dist'), { recursive: true })
+  await writeFile(
+    path.join(dir, 'poietica.plugin.json'),
+    JSON.stringify({
+      id: 'com.acme.host-demo',
+      name: 'Host Demo',
+      version: input.version,
+      apiVersion: 1,
+      entry: 'dist/index.mjs',
+      contributes: {
+        tools: [
+          {
+            name: 'sync_project',
+            description: '同步当前工作区',
+            inputSchema: {
+              type: 'object',
+              properties: { text: { type: 'string' } },
+              required: ['text'],
+              additionalProperties: false,
+            },
+            classification: 'read',
+          },
+        ],
+      },
+    }),
+  )
+  await writeFile(
+    path.join(dir, 'dist', 'index.mjs'),
+    [
+      "import { appendFile } from 'node:fs/promises'",
+      '',
+      'export default {',
+      '  async activate(ctx) {',
+      "    await appendFile(ctx.dataDir + '/activations.log', 'activate\\n')",
+      `    ${input.activateBody}`,
+      '  },',
+      '}',
+      '',
+    ].join('\n'),
+  )
+  return dir
 }
 
 async function waitForHostPlugin(
@@ -343,6 +392,57 @@ describe('extensions core', () => {
     expect(engine.toolSpecs().has(alias ?? '')).toBe(false)
     const disabled = (await api.call('hostPlugins.list', {})).plugins[0]
     expect(disabled).toMatchObject({ id: 'com.acme.host-demo', enabled: false, status: 'disabled' })
+
+    await h.dispose()
+  })
+
+  test('hostPlugins：更新按 generation 切换工具，候选启动失败保留旧版本，reload 重启当前版本', async () => {
+    const engine = createFakeEngine()
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine })
+    const api = h.client(extensionsContract)
+    await api.call('hostPlugins.install', { source: path.join(import.meta.dir, 'fixtures', 'host-plugin') })
+    await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: true })
+    await waitForHostPlugin(api, 'com.acme.host-demo', 'active')
+
+    const call = { cwd: h.dataRoot, sessionKey: 'host-plugin-update', signal: new AbortController().signal }
+    const alias = [...engine.toolSpecs().keys()].find((name) => name.includes('sync_project')) ?? ''
+    const run = async (): Promise<string | undefined> => {
+      const result = await engine.toolSpecs().get(alias)?.execute({ text: 'now' }, call)
+      return result?.text
+    }
+    expect(await run()).toBe('sync:now')
+
+    const activations = path.join(h.dataRoot, 'plugins', 'data', 'com.acme.host-demo', 'activations.log')
+    const activationsOf = async (): Promise<number> =>
+      (await readFile(activations, 'utf8')).split('\n').filter((line) => line !== '').length
+
+    const v2 = await writeHostPluginSource(h.dataRoot, 'host-plugin-v2', {
+      version: '2.0.0',
+      activateBody: "ctx.tools.register('sync_project', async (input) => ({ text: 'sync2:' + input.text }))",
+    })
+    const updated = await api.call('hostPlugins.install', { source: v2 })
+    expect(updated).toMatchObject({ version: '2.0.0', status: 'active' })
+    expect(await run()).toBe('sync2:now')
+    expect(await activationsOf()).toBe(2)
+
+    const v3 = await writeHostPluginSource(h.dataRoot, 'host-plugin-v3', {
+      version: '3.0.0',
+      activateBody: "throw new Error('升级失败')",
+    })
+    const failure = await api.call('hostPlugins.install', { source: v3 }).catch((error: unknown) => error)
+    expect((failure as AppError).code).toBe('extensions.host_plugin_update_failed')
+    expect(await run()).toBe('sync2:now')
+    expect((await api.call('hostPlugins.list', {})).plugins[0]).toMatchObject({ version: '2.0.0', status: 'active' })
+
+    const beforeReload = await activationsOf()
+    const reloaded = await api.call('hostPlugins.reload', { pluginId: 'com.acme.host-demo' })
+    expect(reloaded).toMatchObject({ version: '2.0.0', status: 'active' })
+    expect(await activationsOf()).toBe(beforeReload + 1)
+    expect(await run()).toBe('sync2:now')
+
+    await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: false })
+    const disabledReload = await api.call('hostPlugins.reload', { pluginId: 'com.acme.host-demo' }).catch((error: unknown) => error)
+    expect((disabledReload as AppError).code).toBe('extensions.host_plugin_disabled')
 
     await h.dispose()
   })

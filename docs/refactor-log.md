@@ -10,6 +10,18 @@
 
 ## 偏差与裁决
 
+### G5：Host 插件更新、回退与卸载（2026-12-31）
+
+- **两阶段安装**：安装拆成 stage 与 commit。stage 只把新版本复制到 `plugins/installed/<id>/<version>`（staging 后原子移动）并给出候选记录，commit 才写注册表并按「当前版本 + previous」清理旧版本目录；已启用插件的启用状态由旧记录沿用，不再因更新回落为停用。
+- **按代次切换**：更新的候选 Worker 先在旧 Worker 仍运行时启动，就绪后才提交注册表、撤销旧工具注册、drain 旧 Worker 并按新 generation 注册工具；候选启动失败时丢弃候选目录、注册表与旧 Worker 均不变，调用方收到 `extensions.host_plugin_update_failed` 与旧版本号。
+- **回退**：注册表记录 `previous`（版本、安装目录、摘要）；启动或重新加载失败且存在 previous 时回退到上一版本继续运行，删除失败版本目录，并记录警告日志。
+- **drain/cancel**：Worker 客户端记录进行中的工具调用，切换或停用时先等待这些调用结束，超时后取消除未完成的调用并报 `extensions.host_plugin_cancelled`。
+- **重新加载**：新增 `hostPlugins.reload`，按已安装文件重启 Worker；插件未启用报 `extensions.host_plugin_disabled`。设置页 Host 插件行增加「重新加载」，安装入口改为「安装或更新本地插件」。
+- **数据保留**：安装时建立 `plugins/data/<id>` 并经 `host.init` 的 `dataDir` 交给 Worker，卸载只删程序文件与注册记录，数据目录保留。
+- **契约**：`PROTOCOL_VERSION` 112 → 113，新增 `host_plugin_update_failed` 与 `host_plugin_cancelled`，重新生成契约快照。
+- **测试**：注册表层覆盖更新后 previous 与目录保留、回退删除失败版本、丢弃候选不改注册表、卸载保留数据目录；模块级集成用例覆盖更新后新版本工具生效、候选失败保留旧版本与列表状态、reload 重启（以插件写出的激活次数核对）与未启用时拒绝 reload。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（见提交时的全量结果）。
+
 ### G3d：Host 插件管理界面（2026-12-31）
 
 - 设置页「插件」新增 Host 插件分区：列出来源、版本、运行状态、工具数量与错误，支持启用/停用、卸载与从本地目录安装；安装前提示只复制文件、不执行安装脚本，并说明 Host 插件以当前用户权限运行。

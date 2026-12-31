@@ -22,6 +22,7 @@ export const HostWorkerHello = z.object({
 export const HostWorkerInit = z.object({
   protocolVersion: z.number().int(),
   pluginId: z.string().min(1),
+  dataDir: z.string().min(1),
   events: z.array(z.string()),
   settings: z.record(z.string(), z.unknown()),
 })
@@ -58,6 +59,7 @@ export const HostWorkerToolResult = z.object({
   isError: z.boolean().optional(),
 })
 
+export type HostWorkerInitValue = z.infer<typeof HostWorkerInit>
 export type HostWorkerToolResultValue = z.infer<typeof HostWorkerToolResult>
 export type HostWorkerToolProgressValue = z.infer<typeof HostWorkerToolProgress>
 

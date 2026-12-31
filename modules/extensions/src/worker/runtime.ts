@@ -6,6 +6,7 @@ import {
   HOST_WORKER_METHODS,
   HOST_WORKER_PROTOCOL_VERSION,
   HostWorkerInit,
+  type HostWorkerInitValue,
   HostWorkerLog,
   HostWorkerShutdown,
   HostWorkerToolExecute,
@@ -31,6 +32,7 @@ export interface HostPluginLogger {
 
 export interface HostPluginContext {
   readonly pluginId: string
+  readonly dataDir: string
   readonly logger: HostPluginLogger
   readonly settings: { get(key: string): unknown }
   readonly tools: { register(name: string, handler: HostToolHandler): void }
@@ -101,7 +103,7 @@ export async function runHostPluginWorker(proc: HostWorkerProcess): Promise<numb
         if (initialized) throw new AppError(SystemErrorCode.invalidParams, '重复的 host.init')
         initialized = true
         const init = HostWorkerInit.parse(jsonValue(params))
-        await activate(init.settings)
+        await activate(init)
         return {}
       }
       if (method === HOST_WORKER_METHODS.shutdown) {
@@ -135,15 +137,16 @@ export async function runHostPluginWorker(proc: HostWorkerProcess): Promise<numb
     peer.notify(HOST_WORKER_METHODS.log, record)
   }
 
-  const context = (settings: Readonly<Record<string, unknown>>): HostPluginContext => ({
+  const context = (init: HostWorkerInitValue): HostPluginContext => ({
     pluginId: proc.pluginId,
+    dataDir: init.dataDir,
     logger: {
       debug: (message, detail) => log('debug', message, detail),
       info: (message, detail) => log('info', message, detail),
       warn: (message, detail) => log('warn', message, detail),
       error: (message, detail) => log('error', message, detail),
     },
-    settings: { get: (key) => settings[key] },
+    settings: { get: (key) => init.settings[key] },
     tools: {
       register: (name, handler) => {
         if (tools.has(name)) throw new AppError(SystemErrorCode.conflict, `工具重名：${name}`)
@@ -158,11 +161,11 @@ export async function runHostPluginWorker(proc: HostWorkerProcess): Promise<numb
     },
   })
 
-  async function activate(settings: Readonly<Record<string, unknown>>): Promise<void> {
+  async function activate(init: HostWorkerInitValue): Promise<void> {
     try {
       const module = await import(pathToFileURL(proc.entryPath).href)
       const loaded = definitionOf(module)
-      await loaded.activate?.(context(settings))
+      await loaded.activate?.(context(init))
       definition = loaded
       peer.notify(HOST_WORKER_METHODS.ready, { tools: [...tools.keys()] })
     } catch (error) {

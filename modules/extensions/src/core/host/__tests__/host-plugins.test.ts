@@ -98,7 +98,8 @@ describe('Host 插件安装与注册表', () => {
     try {
       const source = await fixture(root.path)
       const service = serviceOf(root.path)
-      const installed = await service.install(source)
+      await service.commit(await service.stage(source))
+      const [installed] = await service.list()
 
       expect(installed).toMatchObject({
         id: 'com.acme.sync',
@@ -112,7 +113,7 @@ describe('Host 插件安装与注册表', () => {
         events: ['conversation.run.completed'],
         error: null,
       })
-      expect(installed.source).toBe(source)
+      expect(installed?.source).toBe(source)
 
       const installPath = path.join(root.path, 'plugins', 'installed', 'com.acme.sync', '1.0.0')
       expect(await readFile(path.join(installPath, 'dist', 'index.js'), 'utf8')).toContain('export default')
@@ -120,6 +121,7 @@ describe('Host 插件安装与注册表', () => {
       expect(registry.plugins).toHaveLength(1)
       expect(registry.plugins[0]?.digest).toMatch(/^[0-9a-f]{64}$/)
       expect(registry.plugins[0]?.installPath).toBe(installPath)
+      expect(registry.plugins[0]?.previous).toBeNull()
     } finally {
       await root.dispose()
     }
@@ -130,9 +132,9 @@ describe('Host 插件安装与注册表', () => {
     try {
       const source = await fixture(root.path)
       const service = serviceOf(root.path)
-      await service.install(source)
+      await service.commit(await service.stage(source))
 
-      const error = await service.install(source).catch((e: unknown) => e)
+      const error = await service.stage(source).catch((e: unknown) => e)
       expect((error as AppError).code).toBe('extensions.host_plugin_already_installed')
       expect((await service.list()).map((plugin) => plugin.id)).toEqual(['com.acme.sync'])
     } finally {
@@ -147,7 +149,7 @@ describe('Host 插件安装与注册表', () => {
       await writeFile(path.join(root.path, 'outside.js'), 'export default {}\n')
       const service = serviceOf(root.path)
 
-      const error = await service.install(source).catch((e: unknown) => e)
+      const error = await service.stage(source).catch((e: unknown) => e)
       expect((error as AppError).code).toBe('extensions.host_plugin_invalid_manifest')
       expect(await service.list()).toEqual([])
       expect(await readdir(root.path).then((rows) => rows.includes('plugins'))).toBe(false)
@@ -160,17 +162,80 @@ describe('Host 插件安装与注册表', () => {
     const root = await tempDir('host-plugin-')
     try {
       const service = serviceOf(root.path)
-      await service.install(await fixture(root.path))
+      await service.commit(await service.stage(await fixture(root.path)))
 
       await service.setEnabled('com.acme.sync', true)
       expect((await service.list())[0]).toMatchObject({ enabled: true, status: 'installed' })
 
+      const dataFile = path.join(service.dataDirOf('com.acme.sync'), 'state.json')
+      await writeFile(dataFile, '{}')
+
       await service.uninstall('com.acme.sync')
       expect(await service.list()).toEqual([])
       expect(await readdir(path.join(root.path, 'plugins', 'installed')).then((rows) => rows.length)).toBe(0)
+      expect(await readFile(dataFile, 'utf8')).toBe('{}')
 
       const error = await service.uninstall('com.acme.sync').catch((e: unknown) => e)
       expect((error as AppError).code).toBe('extensions.host_plugin_not_found')
+    } finally {
+      await root.dispose()
+    }
+  })
+
+  test('更新：新版本成为当前版本，旧版本进 previous 并保留目录，更早版本被清理，启用状态沿用', async () => {
+    const root = await tempDir('host-plugin-')
+    try {
+      const service = serviceOf(root.path)
+      await service.commit(await service.stage(await fixture(root.path)))
+      await service.setEnabled('com.acme.sync', true)
+
+      await service.commit(await service.stage(await fixture(root.path, { manifest: { version: '1.1.0' } })))
+      const record = await service.commit(
+        await service.stage(await fixture(root.path, { manifest: { version: '1.2.0' } })),
+      )
+
+      expect(record).toMatchObject({ version: '1.2.0', enabled: true, previous: { version: '1.1.0' } })
+      expect(await readdir(path.join(root.path, 'plugins', 'installed', 'com.acme.sync')).then((rows) => rows.sort())).toEqual([
+        '1.1.0',
+        '1.2.0',
+      ])
+      expect((await service.list())[0]).toMatchObject({ version: '1.2.0', enabled: true })
+    } finally {
+      await root.dispose()
+    }
+  })
+
+  test('回退：当前版本退回 previous 并删除失败版本目录；没有旧版本时拒绝回退', async () => {
+    const root = await tempDir('host-plugin-')
+    try {
+      const service = serviceOf(root.path)
+      await service.commit(await service.stage(await fixture(root.path)))
+
+      const rejected = await service.rollback('com.acme.sync').catch((e: unknown) => e)
+      expect((rejected as AppError).code).toBe('extensions.host_plugin_update_failed')
+
+      await service.commit(await service.stage(await fixture(root.path, { manifest: { version: '1.1.0' } })))
+      const reverted = await service.rollback('com.acme.sync')
+
+      expect(reverted.record).toMatchObject({ version: '1.0.0', previous: null })
+      expect(reverted.manifest.version).toBe('1.0.0')
+      expect(await readdir(path.join(root.path, 'plugins', 'installed', 'com.acme.sync'))).toEqual(['1.0.0'])
+    } finally {
+      await root.dispose()
+    }
+  })
+
+  test('丢弃候选：只删除未提交的版本目录，清单与注册表不变', async () => {
+    const root = await tempDir('host-plugin-')
+    try {
+      const service = serviceOf(root.path)
+      await service.commit(await service.stage(await fixture(root.path)))
+      const staged = await service.stage(await fixture(root.path, { manifest: { version: '1.1.0' } }))
+
+      await service.discard(staged)
+
+      expect(await readdir(path.join(root.path, 'plugins', 'installed', 'com.acme.sync'))).toEqual(['1.0.0'])
+      expect((await service.list())[0]).toMatchObject({ version: '1.0.0' })
     } finally {
       await root.dispose()
     }

@@ -38,6 +38,7 @@ function clientOf(input: {
     pluginId,
     apiVersion,
     entryPath: path.join(FIXTURES, input.entry),
+    dataDir: FIXTURES,
     launch: launchOf(pluginId, input.workerApiVersion ?? apiVersion, input.entry),
     logger: createTestLogger(),
     readyTimeoutMs: input.readyTimeoutMs ?? 5_000,
@@ -96,6 +97,22 @@ describe('Host 插件 Worker 握手', () => {
     expect(error.code).toBe('extensions.host_plugin_crashed')
     expect(client.status.state).toBe('failed')
   })
+  test('drain：无调用立即结束；超时未结束的调用取消为 host_plugin_cancelled', async () => {
+    const client = clientOf({ entry: 'plugin-tools.ts' })
+    await client.start()
+    expect(await client.drain(100)).toBe(true)
+
+    const slow = client
+      .executeTool({ toolName: 'slow_tool', input: null, timeoutMs: 30_000 })
+      .catch((e: unknown) => e)
+    await Bun.sleep(100)
+    expect(await client.drain(100)).toBe(false)
+
+    const error = await slow
+    expect((error as AppError).code).toBe('extensions.host_plugin_cancelled')
+    await client.stop('测试结束')
+  })
+
   test('工具调用：结果透传，进度按 callId 回传', async () => {
     const progress: string[] = []
     const client = clientOf({ entry: 'plugin-tools.ts', progress })

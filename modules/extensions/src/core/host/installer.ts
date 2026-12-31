@@ -5,6 +5,7 @@ import { AppError } from '@poietica/foundation'
 import { extensionsErrors } from '../../contract'
 import { HOST_PLUGIN_MANIFEST_FILE, type HostPluginManifest, parseHostPluginManifest } from './manifest'
 import {
+  artifactOf,
   type HostPluginRecord,
   type HostPluginRegistry,
   readHostPluginRegistry,
@@ -12,10 +13,17 @@ import {
   writeHostPluginRegistry,
 } from './registry'
 
-export interface HostPluginInstallInput {
+export interface HostPluginStageInput {
   readonly sourceDir: string
   readonly pluginsDir: string
   readonly registryFile: string
+  readonly now: () => string
+}
+
+export interface HostPluginRollbackInput {
+  readonly pluginsDir: string
+  readonly registryFile: string
+  readonly pluginId: string
   readonly now: () => string
 }
 
@@ -31,6 +39,12 @@ export interface HostPluginUninstallInput {
   readonly pluginsDir: string
   readonly registryFile: string
   readonly pluginId: string
+}
+
+export interface StagedHostPlugin {
+  readonly record: HostPluginRecord
+  readonly manifest: HostPluginManifest
+  readonly previousRecord: HostPluginRecord | null
 }
 
 function invalid(detail: string): never {
@@ -105,7 +119,11 @@ async function readManifestAt(dir: string): Promise<HostPluginManifest> {
   return parseHostPluginManifest(raw)
 }
 
-export async function installHostPlugin(input: HostPluginInstallInput): Promise<HostPluginRecord> {
+export function hostPluginDataDirOf(pluginsDir: string, pluginId: string): string {
+  return path.join(pluginsDir, 'data', pluginId)
+}
+
+export async function stageHostPlugin(input: HostPluginStageInput): Promise<StagedHostPlugin> {
   const source = await realpath(input.sourceDir).catch(() => {
     throw new AppError(extensionsErrors.host_plugin_install_failed, `源目录不可读：${input.sourceDir}`)
   })
@@ -134,16 +152,74 @@ export async function installHostPlugin(input: HostPluginInstallInput): Promise<
       digest,
       installedAt: existing?.installedAt ?? now,
       lastUpdated: now,
-      enabled: false,
+      enabled: existing?.enabled ?? false,
+      previous: existing === undefined ? null : artifactOf(existing),
     }
-    const next: HostPluginRegistry = {
-      version: 1,
-      plugins: [...registry.plugins.filter((row) => row.id !== record.id), record],
-    }
-    await writeHostPluginRegistry(input.registryFile, next)
-    return record
+    await mkdir(hostPluginDataDirOf(input.pluginsDir, manifest.id), { recursive: true })
+    return { record, manifest, previousRecord: existing ?? null }
   } finally {
     await rm(staging, { recursive: true, force: true })
+  }
+}
+
+export async function commitHostPlugin(input: {
+  readonly pluginsDir: string
+  readonly registryFile: string
+  readonly staged: StagedHostPlugin
+}): Promise<HostPluginRecord> {
+  const record = input.staged.record
+  const registry = await readHostPluginRegistry(input.registryFile)
+  const next: HostPluginRegistry = {
+    version: 1,
+    plugins: [...registry.plugins.filter((row) => row.id !== record.id), record],
+  }
+  await writeHostPluginRegistry(input.registryFile, next)
+  await pruneVersions(input.pluginsDir, record)
+  return record
+}
+
+export async function discardHostPlugin(input: {
+  readonly pluginsDir: string
+  readonly staged: StagedHostPlugin
+}): Promise<void> {
+  await rm(input.staged.record.installPath, { recursive: true, force: true })
+}
+
+export async function rollbackHostPlugin(input: HostPluginRollbackInput): Promise<HostPluginRecord> {
+  const registry = await readHostPluginRegistry(input.registryFile)
+  const record = recordOf(registry, input.pluginId)
+  if (record === undefined) {
+    throw new AppError(extensionsErrors.host_plugin_not_found, `没有这个 Host 插件：${input.pluginId}`)
+  }
+  const previous = record.previous
+  if (previous === null) {
+    throw new AppError(extensionsErrors.host_plugin_update_failed, `没有可回退的版本：${input.pluginId}`)
+  }
+  const nextRecord: HostPluginRecord = {
+    ...record,
+    version: previous.version,
+    installPath: previous.installPath,
+    digest: previous.digest,
+    previous: null,
+    lastUpdated: input.now(),
+  }
+  const next: HostPluginRegistry = {
+    version: 1,
+    plugins: registry.plugins.map((row) => (row.id === nextRecord.id ? nextRecord : row)),
+  }
+  await writeHostPluginRegistry(input.registryFile, next)
+  if (record.installPath !== previous.installPath) await rm(record.installPath, { recursive: true, force: true })
+  return nextRecord
+}
+
+async function pruneVersions(pluginsDir: string, record: HostPluginRecord): Promise<void> {
+  const root = path.join(pluginsDir, 'installed', record.id)
+  const keep = new Set([path.basename(record.installPath)])
+  if (record.previous !== null) keep.add(path.basename(record.previous.installPath))
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    if (!entry.isDirectory() || keep.has(entry.name)) continue
+    await rm(path.join(root, entry.name), { recursive: true, force: true })
   }
 }
 

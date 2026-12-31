@@ -13,6 +13,8 @@ export const extensionsErrors = defineErrors('extensions', {
   host_plugin_install_failed: '插件安装失败',
   host_plugin_registry_corrupt: 'Host 插件注册表损坏',
   host_plugin_load_failed: '插件加载失败',
+  host_plugin_update_failed: '插件更新失败，继续使用旧版本',
+  host_plugin_cancelled: '插件更新，调用已取消',
   host_plugin_timeout: '插件响应超时',
   host_plugin_crashed: '插件进程崩溃',
   host_plugin_unavailable: '插件不可用',

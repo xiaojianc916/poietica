@@ -157,6 +157,10 @@ export class PluginsSession {
     await this.#mutate('hostPlugins.setEnabled', { pluginId: plugin.id, enabled })
   }
 
+  async reloadHost(plugin: HostPluginView): Promise<void> {
+    await this.#mutate('hostPlugins.reload', { pluginId: plugin.id })
+  }
+
   async uninstallHost(plugin: HostPluginView): Promise<void> {
     await this.#mutate('hostPlugins.uninstall', { pluginId: plugin.id })
   }
@@ -312,6 +316,7 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
             filtered={() => needle() !== ''}
             busy={() => session.busy()}
             onToggle={(plugin, enabled) => void session.setHostEnabled(plugin, enabled)}
+            onReload={(plugin) => void session.reloadHost(plugin)}
             onUninstall={(plugin) => hostUninstalling.set(plugin)}
           />
           <View
@@ -325,7 +330,7 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
             }}
           >
             <Text style={{ flexShrink: 1, fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
-              Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。
+              Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。选同一 id 的更高版本目录即为更新，新版本启动失败时继续使用旧版本。
             </Text>
             <Button
               variant="secondary"
@@ -338,7 +343,7 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
                 })
               }}
             >
-              安装本地插件
+              安装或更新本地插件
             </Button>
           </View>
         </SettingsGroup>
@@ -447,9 +452,9 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
       >
         <AlertDialogContent testID="host-plugins-install-dialog" size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>{`安装 ${hostInstalling()?.split(/[\\/]/).pop() ?? ''}？`}</AlertDialogTitle>
+            <AlertDialogTitle>{`安装或更新 ${hostInstalling()?.split(/[\\/]/).pop() ?? ''}？`}</AlertDialogTitle>
             <AlertDialogDescription>
-              只复制目录中的文件，不执行安装脚本；安装后默认停用。Host 插件代码以当前用户权限运行，可读取工作区文件，只安装你信任的来源。
+              只复制目录中的文件，不执行安装脚本；新装默认停用，更新已启用的插件会在新版本就绪后切换，失败保留旧版本。Host 插件代码以当前用户权限运行，可读取工作区文件，只安装你信任的来源。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -582,6 +587,7 @@ function HostRows(props: {
   readonly filtered: () => boolean
   readonly busy: () => boolean
   readonly onToggle: (plugin: HostPluginView, enabled: boolean) => void
+  readonly onReload: (plugin: HostPluginView) => void
   readonly onUninstall: (plugin: HostPluginView) => void
 }) {
   if (!props.loaded()) return <PlaceholderRow text="正在读取 Host 插件…" />
@@ -602,6 +608,15 @@ function HostRows(props: {
             <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
               {`工具 ${String(plugin().tools.length)}`}
             </Text>
+            <Button
+              variant="ghost"
+              size="xs"
+              testID={`host-plugins-reload-${plugin().id}`}
+              disabled={props.busy() || !plugin().enabled}
+              onPress={() => props.onReload(plugin())}
+            >
+              重新加载
+            </Button>
             <Button
               variant="destructive"
               size="xs"

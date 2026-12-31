@@ -1,5 +1,5 @@
 {
-  "version": 112,
+  "version": 113,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -9954,7 +9954,7 @@
       "name": "hostPlugins.install",
       "owner": "core",
       "timeoutMs": 120000,
-      "description": "从本地目录安装 Host 插件，只复制文件，不执行插件代码",
+      "description": "从本地目录安装或更新 Host 插件，只复制文件；已启用的插件先启动新版本，就绪后切换，失败保留旧版本",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10156,6 +10156,109 @@
         },
         "required": [
           "plugins"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hostPlugins.reload",
+      "owner": "core",
+      "timeoutMs": 60000,
+      "description": "按已安装文件重启 Host 插件；新 Worker 就绪后切换，失败保留旧 Worker；插件未启用 → extensions.host_plugin_disabled",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "pluginId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "description": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "installed",
+              "disabled",
+              "starting",
+              "active",
+              "reloading",
+              "degraded",
+              "failed"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "apiVersion",
+          "description",
+          "publisher",
+          "enabled",
+          "status",
+          "tools",
+          "commands",
+          "events",
+          "source",
+          "error"
         ],
         "additionalProperties": false
       }
@@ -37392,6 +37495,10 @@
       "message": "该版本插件已安装"
     },
     {
+      "code": "extensions.host_plugin_cancelled",
+      "message": "插件更新，调用已取消"
+    },
+    {
       "code": "extensions.host_plugin_crashed",
       "message": "插件进程崩溃"
     },
@@ -37430,6 +37537,10 @@
     {
       "code": "extensions.host_plugin_unavailable",
       "message": "插件不可用"
+    },
+    {
+      "code": "extensions.host_plugin_update_failed",
+      "message": "插件更新失败，继续使用旧版本"
     },
     {
       "code": "extensions.invalid_skill_package",
