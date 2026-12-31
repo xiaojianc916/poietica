@@ -9,16 +9,13 @@
       "path": "../foundation"
     },
     {
-      "path": "../process-kit"
+      "path": "../process"
     },
     {
       "path": "../rpc"
     },
     {
       "path": "../runtime-protocol"
-    },
-    {
-      "path": "../sandbox-win"
     }
   ]
 }

@@ -1,5 +1,6 @@
 import type { Disposable, Event } from '@poietica/foundation'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
+import type { SandboxOptions } from '@poietica/process/windows-job'
 import { jsonValue } from '@poietica/rpc'
 import type {
   AgentEngine,
@@ -29,7 +30,6 @@ import {
   arpPortEventParams,
   arpToolExecuteParams,
 } from '@poietica/runtime-protocol'
-import type { SandboxOptions } from '@poietica/sandbox-win'
 import { z } from 'zod'
 import { type RuntimeLaunch, RuntimeProcess, type RuntimeProcessOptions } from './runtime-process'
 import { ArpSession } from './session'

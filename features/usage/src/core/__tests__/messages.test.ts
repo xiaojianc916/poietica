@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import { migrations } from '../migrations'
 import { createUsageRepo } from '../repo'
 

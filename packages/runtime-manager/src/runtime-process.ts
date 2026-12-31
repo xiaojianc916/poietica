@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import { AppError, type Logger, SystemErrorCode, withTimeout } from '@poietica/foundation'
-import { killTree, looksLikeCrashOutput } from '@poietica/process-kit'
+import { killTree, looksLikeCrashOutput } from '@poietica/process'
+import { isSandboxedChild, type SandboxedChild, type SandboxOptions, spawnSandboxed } from '@poietica/process/windows-job'
 import { type InboundContext, jsonValue, RpcPeer, type Transport } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { ARP_VERSION, arpMethods } from '@poietica/runtime-protocol'
-import { isSandboxedChild, type SandboxedChild, type SandboxOptions, spawnSandboxed } from '@poietica/sandbox-win'
 
 export interface RuntimeLaunch {
   readonly command: string

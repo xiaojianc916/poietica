@@ -1,4 +1,4 @@
-import { basename } from '@poietica/diff'
+import { basename } from '@poietica/git/diff'
 
 const VERBS: Readonly<Record<string, string>> = {
   apply_patch: '编辑',

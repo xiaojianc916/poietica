@@ -6,7 +6,7 @@ import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { dataLayout } from '@poietica/runtime-layout'
 import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
 import { coreModules } from '../modules'
 

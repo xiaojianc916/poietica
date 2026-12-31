@@ -10,7 +10,7 @@ import { jsonValue, RpcPeer, type Transport } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { buildCoreLaunch, type CoreLaunch, type DataLayout, dataLayout } from '@poietica/runtime-layout'
 import { ARP_VERSION } from '@poietica/runtime-protocol'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import type { BenchConfig, Scenario } from '../harness'
 
 const ROOT = path.resolve(import.meta.dir, '../../..')

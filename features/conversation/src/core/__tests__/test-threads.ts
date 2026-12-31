@@ -1,7 +1,7 @@
 import { createSubmissionsRepository, SubmissionService, TurnService } from '@poietica/feature-runs/core'
 import { createReclaimRepository, createThreadsRepository, ThreadService } from '@poietica/feature-threads/core'
 import type { Clock } from '@poietica/foundation'
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import { createTestLogger } from '@poietica/test-kit'
 
 export function createTestThreads(db: ModuleDatabase, clock: Clock): ThreadService {

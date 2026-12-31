@@ -1,5 +1,5 @@
 import type { Clock } from '@poietica/foundation'
-import type { Database } from '@poietica/storage-sqlite'
+import type { Database } from '@poietica/storage/sqlite'
 
 export interface IdempotencyService {
   get<T = unknown>(scope: string, key: string): T | null

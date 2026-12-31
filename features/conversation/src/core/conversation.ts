@@ -23,7 +23,7 @@ import type {
   SideTopic,
   UsageSample,
 } from '@poietica/runtime-protocol'
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import type { ConversationRuntime } from './runtime'
 import type { SideDelta } from './side-topic-hub'
 

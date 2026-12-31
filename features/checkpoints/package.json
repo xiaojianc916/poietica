@@ -13,7 +13,7 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/process-kit": "workspace:*",
+    "@poietica/process": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { isSandboxedChild, type SandboxedChild, sandboxSelfCheck, spawnSandboxed } from '../index'
+import { isSandboxedChild, type SandboxedChild, sandboxSelfCheck, spawnSandboxed } from '../windows-job'
 
 describe('sandbox-win', () => {
   test('off 直接放行；restricted 明确报未实现，不静默降级', async () => {

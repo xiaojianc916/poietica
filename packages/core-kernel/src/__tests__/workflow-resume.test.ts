@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import { fakeClock } from '@poietica/test-kit'
 import { resumeWorkflows } from '../workflow-resume'
 import { createWorkflowService } from '../workflows'

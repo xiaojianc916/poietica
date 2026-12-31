@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { stringifyYamlConfig } from '@oh-my-pi/pi-utils'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
-import { writeFileAtomic } from '@poietica/fs-kit'
 import type { CustomProviderDef, ProviderApi } from '@poietica/runtime-protocol'
 import { ProviderApi as ProviderApiSchema } from '@poietica/runtime-protocol'
+import { writeFileAtomic } from '@poietica/storage/files'
 
 interface ModelsFile {
   readonly [key: string]: unknown

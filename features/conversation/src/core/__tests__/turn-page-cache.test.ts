@@ -4,7 +4,7 @@ import { createJournalRepository, journalMigrations } from '@poietica/feature-jo
 import type { JournalService } from '@poietica/feature-journal/core-api'
 import { TurnService } from '@poietica/feature-runs/core'
 import { systemClock } from '@poietica/foundation'
-import { openDatabase, runMigrations } from '@poietica/storage-sqlite'
+import { openDatabase, runMigrations } from '@poietica/storage/sqlite'
 import { createTestLogger } from '@poietica/test-kit'
 
 const AT = '2026-11-08T00:00:00.000Z'

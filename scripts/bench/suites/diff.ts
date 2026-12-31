@@ -1,4 +1,4 @@
-import { computeFile, parseUnifiedPatch, wholeFile } from '@poietica/diff'
+import { computeFile, parseUnifiedPatch, wholeFile } from '@poietica/git/diff'
 import type { BenchConfig, Scenario } from '../harness'
 
 function patchOf(files: number, lines: number, changes: number): string {

@@ -1,4 +1,4 @@
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 
 export interface FileRow {
   sha256: string

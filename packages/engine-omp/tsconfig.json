@@ -9,9 +9,6 @@
       "path": "../foundation"
     },
     {
-      "path": "../fs-kit"
-    },
-    {
       "path": "../omp-types"
     },
     {
@@ -25,6 +22,9 @@
     },
     {
       "path": "../runtime-protocol"
+    },
+    {
+      "path": "../storage"
     }
   ]
 }

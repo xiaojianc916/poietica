@@ -266,7 +266,7 @@ export class ThreadService implements ThreadsService {
     }
     const [markdown, { writeFileAtomic }] = await Promise.all([
       this.p.runtime.sessionFiles.exportMarkdown(row.sessionFile),
-      import('@poietica/fs-kit'),
+      import('@poietica/storage/files'),
     ])
     await writeFileAtomic(targetPath, markdown)
     return { path: targetPath }

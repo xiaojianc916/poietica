@@ -18,7 +18,7 @@
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
-    "@poietica/diff": "workspace:*",
+    "@poietica/git": "workspace:*",
     "@poietica/feature-attachments": "workspace:*",
     "@poietica/feature-checkpoints": "workspace:*",
     "@poietica/feature-composer": "workspace:*",
@@ -28,10 +28,9 @@
     "@poietica/feature-timeline": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/fs-kit": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "@poietica/product-model": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 import type { Clock } from '@poietica/foundation'
 import { AppError } from '@poietica/foundation'
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import type { SettingContext, SettingDefinition, SettingScope, SettingView } from '../contract/entities'
 import { settingsErrors } from '../contract/errors'
 import type { SettingsProvider, SettingsService, SettingWrite } from '../core-api'

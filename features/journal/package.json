@@ -11,7 +11,7 @@
     "@poietica/agent-model": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*"
+    "@poietica/storage": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0"

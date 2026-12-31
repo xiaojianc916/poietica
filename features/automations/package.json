@@ -21,7 +21,7 @@
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "croner": "catalog:",
     "zod": "catalog:"
   },

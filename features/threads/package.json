@@ -14,7 +14,7 @@
     "@poietica/foundation": "workspace:*",
     "@poietica/product-model": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*"
+    "@poietica/storage": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0"

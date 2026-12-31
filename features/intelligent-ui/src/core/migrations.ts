@@ -1,4 +1,4 @@
-import type { Migration } from '@poietica/storage-sqlite'
+import type { Migration } from '@poietica/storage/sqlite'
 
 export const migrations: readonly Migration[] = [
   {

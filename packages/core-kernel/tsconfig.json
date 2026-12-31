@@ -18,7 +18,7 @@
       "path": "../runtime-protocol"
     },
     {
-      "path": "../storage-sqlite"
+      "path": "../storage"
     },
     {
       "path": "../test-kit"

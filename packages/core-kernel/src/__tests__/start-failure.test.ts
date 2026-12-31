@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { CORE_EXIT_CODES } from '@poietica/runtime-layout'
-import { DataTooNewError, MigrationError } from '@poietica/storage-sqlite'
+import { DataTooNewError, MigrationError } from '@poietica/storage/sqlite'
 import { coreStartFailureExitCode } from '../start-failure'
 
 describe('启动失败 → Core 退出码（R-08-8）', () => {

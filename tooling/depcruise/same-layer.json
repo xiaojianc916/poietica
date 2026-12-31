@@ -2,7 +2,7 @@
   "runtime-protocol": ["agent-model"],
   "agent-model": ["omp-types"],
   "engine-omp": ["engine-testkit"],
-  "git": ["process-kit"],
+  "git": ["process"],
   "rpc": ["contract-kit"],
   "product-model": ["agent-model", "runtime-protocol"]
 }

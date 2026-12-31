@@ -5,11 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./diff": "./src/diff/index.ts",
     "./worktree": "./src/worktree.ts"
   },
   "dependencies": {
     "@poietica/foundation": "workspace:*",
-    "@poietica/process-kit": "workspace:*"
+    "@poietica/process": "workspace:*",
+    "diff": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:"

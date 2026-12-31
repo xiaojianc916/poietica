@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AgentEvent, CommittedAgentEvent } from '@poietica/agent-model'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import { type CreateJournalOptions, createJournalRepository, journalMigrations } from '../index'
 
 const at = '2026-11-26T00:00:00.000Z'

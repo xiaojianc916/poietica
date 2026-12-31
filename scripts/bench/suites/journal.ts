@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AgentEvent, CommittedAgentEvent } from '@poietica/agent-model'
 import { createJournalRepository, journalMigrations } from '@poietica/feature-journal/core'
-import { type ModuleDatabase, openDatabase, runMigrations } from '@poietica/storage-sqlite'
+import { type ModuleDatabase, openDatabase, runMigrations } from '@poietica/storage/sqlite'
 import type { BenchConfig, Scenario } from '../harness'
 
 const AT = '2026-12-19T00:00:00.000Z'

@@ -12,7 +12,7 @@
       "path": "../../../../packages/git"
     },
     {
-      "path": "../../../../packages/storage-sqlite"
+      "path": "../../../../packages/storage"
     },
     {
       "path": "../contract"

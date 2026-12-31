@@ -1,4 +1,4 @@
-import { RunError, type RunResult, run, which } from '@poietica/process-kit'
+import { RunError, type RunResult, run, which } from '@poietica/process'
 import { GitCommandError, GitNotFoundError, GitRefusedError, NotARepositoryError } from './errors'
 import { BRANCH_FORMAT, type BranchEntry, type PorcelainStatus, parseForEachRef, parsePorcelainV2 } from './parse'
 

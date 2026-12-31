@@ -1,10 +1,14 @@
 {
-  "name": "@poietica/sandbox-win",
+  "name": "@poietica/process",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./windows-job": "./src/windows-job.ts"
+  },
+  "dependencies": {
+    "@poietica/foundation": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "catalog:",

@@ -1,4 +1,4 @@
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import { type Automation, type AutomationDraft, type AutomationRun, ScheduleRule } from '../contract/entities'
 
 export const RUN_HISTORY_LIMIT = 50

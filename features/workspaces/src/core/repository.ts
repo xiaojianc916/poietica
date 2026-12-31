@@ -1,4 +1,4 @@
-import type { ModuleDatabase, SqlValue } from '@poietica/storage-sqlite'
+import type { ModuleDatabase, SqlValue } from '@poietica/storage/sqlite'
 import type { Workspace } from '../contract'
 
 export interface WorkspaceRow {

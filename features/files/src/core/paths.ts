@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError } from '@poietica/foundation'
-import { isInside } from '@poietica/fs-kit'
+import { isInside } from '@poietica/storage/files'
 import { filesErrors } from '../contract/errors'
 
 export interface ResolvedPath {

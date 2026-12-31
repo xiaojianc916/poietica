@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { isInside } from '@poietica/fs-kit'
 import type { DataLayout } from '@poietica/runtime-layout'
+import { isInside } from '@poietica/storage/files'
 
 export interface IsolationSelfCheck {
   readonly ok: boolean

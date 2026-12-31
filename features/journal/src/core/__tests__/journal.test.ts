@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { AgentEvent } from '@poietica/agent-model'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import { createJournalRepository, journalMigrations } from '../index'
 
 const at = '2026-11-08T00:00:00.000Z'

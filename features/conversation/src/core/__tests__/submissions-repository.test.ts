@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { createSubmissionsRepository } from '@poietica/feature-runs/core'
 import type { SubmissionRow } from '@poietica/feature-runs/core-api'
 import { createThreadsRepository } from '@poietica/feature-threads/core'
-import { openDatabase } from '@poietica/storage-sqlite'
+import { openDatabase } from '@poietica/storage/sqlite'
 import { migrations } from '../migrations'
 
 function fresh() {

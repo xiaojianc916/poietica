@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { run, which } from '@poietica/process-kit'
+import { run, which } from '@poietica/process'
 import { applyPatch, createWorktree, listWorktrees, removeWorktree, worktreeDiff } from '../worktree'
 
 const roots: string[] = []

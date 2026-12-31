@@ -8,7 +8,6 @@ import {
   TextField,
   textSelectionMenu,
 } from '@poietica/design-system'
-import { basename } from '@poietica/diff'
 import {
   Composer,
   type ComposerAttachment,
@@ -19,6 +18,7 @@ import {
   type PaletteMcpServer,
   type PaletteSkill,
 } from '@poietica/feature-composer/ui'
+import { basename } from '@poietica/git/diff'
 import type { JSX } from 'nsh'
 import { computed, effect, Image, List, type ListRef, pixelRatio, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'

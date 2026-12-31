@@ -5,11 +5,9 @@
   "agent-model": 1,
   "runtime-protocol": 1,
   "runtime-layout": 2,
-  "process-kit": 2,
-  "sandbox-win": 2,
-  "fs-kit": 2,
   "logging": 2,
-  "storage-sqlite": 2,
+  "storage": 2,
+  "process": 2,
   "git": 2,
   "test-kit": 2,
   "engine-omp": 3,
@@ -21,6 +19,5 @@
   "omp-types": 1,
   "runtime-kernel": 2,
   "runtime-manager": 3,
-  "diff": 1,
   "product-model": 1
 }

@@ -16,10 +16,10 @@
       "path": "../packages/core-kernel"
     },
     {
-      "path": "../packages/fs-kit"
+      "path": "../packages/runtime-layout"
     },
     {
-      "path": "../packages/runtime-layout"
+      "path": "../packages/storage"
     }
   ]
 }

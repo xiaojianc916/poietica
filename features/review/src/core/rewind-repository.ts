@@ -1,4 +1,4 @@
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 
 export interface RevertedTurnsRepository {
   markReverted(threadId: string, turn: number, at?: number): void

@@ -9,16 +9,13 @@
       "path": "../../../../packages/foundation"
     },
     {
-      "path": "../../../../packages/fs-kit"
-    },
-    {
       "path": "../../../../packages/product-model"
     },
     {
       "path": "../../../../packages/runtime-protocol"
     },
     {
-      "path": "../../../../packages/storage-sqlite"
+      "path": "../../../../packages/storage"
     },
     {
       "path": "../core-api"

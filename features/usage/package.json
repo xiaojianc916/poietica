@@ -14,7 +14,7 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/design-system": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "zod": "catalog:"

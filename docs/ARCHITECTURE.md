@@ -75,7 +75,7 @@ L0  foundation
 | 日志                                          | Core / Runtime   | `logs/core-YYYY-MM-DD.jsonl`、`logs/runtime-<pid>-YYYY-MM-DD.jsonl`，按本地日历日分文件并保留最近 7 天；客户端日志经 nsh 平台输出 |
 | 内置默认配置                                  | 仓库 `config/`   | 只读 JSON，构建期导入                                                                                                             |
 
-- 数据路径只来自 `DataLayout`（`packages/runtime-layout`），Core 由 `--data-root` 指定数据根。SQL 只写在功能 `core/` 的仓储文件与 `migrations.ts` 中；JSON 文件统一经 `@poietica/fs-kit` 的 `createJsonDocument`。
+- 数据路径只来自 `DataLayout`（`packages/runtime-layout`），Core 由 `--data-root` 指定数据根。SQL 只写在功能 `core/` 的仓储文件与 `migrations.ts` 中；JSON 文件统一经 `@poietica/storage/files` 的 `createJsonDocument`。
 - 每份事实只存一处：对话正文只在 omp 会话文件；线程标题的事实是 omp 会话名，`threads.title` 是可重建索引；派生产物不作为独立事实（ADR-002）。
 - Journal 的保留期限、时间线独立索引重建、VACUUM 与检查点保留策略见 `docs/refactor-log.md` 待决问题（ADR-005、ADR-010）。
 - 日志是诊断索引，不承载会话事实；级别语义、记录 schema 与脱敏边界见 `packages/logging/README.md`。

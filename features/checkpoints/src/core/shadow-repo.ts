@@ -3,7 +3,7 @@ import { appendFile, mkdir, readFile, rename, rm, stat, unlink, writeFile } from
 import path from 'node:path'
 import { AppError, type Logger } from '@poietica/foundation'
 import { pathKey } from '@poietica/foundation/platform'
-import { RunError, type RunOptions, type RunResult, run, which } from '@poietica/process-kit'
+import { RunError, type RunOptions, type RunResult, run, which } from '@poietica/process'
 
 export interface ShadowRepo {
   readonly root: string

@@ -16,7 +16,7 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/git": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

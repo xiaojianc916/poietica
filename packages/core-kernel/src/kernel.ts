@@ -21,7 +21,7 @@ import {
   openDatabase,
   planMigrations,
   runMigrations,
-} from '@poietica/storage-sqlite'
+} from '@poietica/storage/sqlite'
 import { createAgentToolRegistry } from './agent-tools'
 import { type BuiltinSkillSpec, createBuiltinSkillRegistry, materializeBuiltinSkills } from './builtin-skills'
 import { describeCoreModules } from './descriptor'

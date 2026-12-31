@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { run } from '@poietica/process-kit'
+import { run } from '@poietica/process'
 import { GitCommandError, GitNotFoundError, GitRefusedError, NotARepositoryError } from '../errors'
 import { assertSafeRefName, createGit } from '../git'
 

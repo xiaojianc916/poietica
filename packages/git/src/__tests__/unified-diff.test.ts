@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { computeFile, patchOf } from '../unified-diff'
+import { computeFile, patchOf } from '../diff/unified-diff'
 
 describe('computeFile', () => {
   test('只带 3 行上下文时，前面那些行是一条展不开的折叠带', () => {

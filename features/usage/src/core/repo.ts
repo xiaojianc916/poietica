@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { UsageSample } from '@poietica/runtime-protocol'
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 
 const THINKING_SUFFIX = /:(?:minimal|low|medium|high|xhigh|max|off|auto)$/
 

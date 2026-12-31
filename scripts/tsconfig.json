@@ -25,10 +25,10 @@
       "path": "../packages/agent-model"
     },
     {
-      "path": "../packages/diff"
+      "path": "../packages/foundation"
     },
     {
-      "path": "../packages/foundation"
+      "path": "../packages/git"
     },
     {
       "path": "../packages/rpc"
@@ -40,7 +40,7 @@
       "path": "../packages/runtime-protocol"
     },
     {
-      "path": "../packages/storage-sqlite"
+      "path": "../packages/storage"
     },
     {
       "path": "../packages/test-kit"

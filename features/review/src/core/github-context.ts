@@ -1,5 +1,5 @@
 import type { Logger } from '@poietica/foundation'
-import { run, which } from '@poietica/process-kit'
+import { run, which } from '@poietica/process'
 import type { GithubRepository } from '../contract/entities'
 
 const REPOSITORY_TTL_MS = 15_000

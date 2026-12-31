@@ -15,7 +15,7 @@
     "@poietica/feature-conversation": "workspace:*",
     "@poietica/feature-runs": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/storage-sqlite": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "chart.js": "catalog:",
     "d3": "catalog:",
     "kubai-icons": "catalog:",

@@ -3,6 +3,7 @@ import type { CoreContainment } from '@poietica/core-kernel'
 import type { PolicyPreset } from '@poietica/feature-policy/contract'
 import { type Logger, systemClock } from '@poietica/foundation'
 import { createLogger, dailyJsonlFileSink } from '@poietica/logging'
+import { type SandboxLevel, type SandboxOptions, sandboxSelfCheck } from '@poietica/process/windows-job'
 import { PROTOCOL_VERSION } from '@poietica/protocol/version'
 import { createStdioTransport } from '@poietica/rpc/stdio'
 import { CORE_EXIT_CODES, type DataLayout, dataLayout, parseCoreArgs } from '@poietica/runtime-layout'
@@ -11,7 +12,6 @@ import {
   prepareIsolation,
   runIsolationSelfCheck,
 } from '@poietica/runtime-protocol-omp/bootstrap/core'
-import { type SandboxLevel, type SandboxOptions, sandboxSelfCheck } from '@poietica/sandbox-win'
 import { CORE_VERSION } from './version'
 
 export async function serve(): Promise<void> {

@@ -18,7 +18,7 @@
     "@poietica/design-system": "workspace:*",
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
-    "@poietica/fs-kit": "workspace:*",
+    "@poietica/storage": "workspace:*",
     "@poietica/git": "workspace:*",
     "zod": "catalog:"
   },

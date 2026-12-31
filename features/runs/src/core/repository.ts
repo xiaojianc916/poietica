@@ -1,5 +1,5 @@
 import type { SubmissionAttachment, SubmissionOrigin } from '@poietica/product-model'
-import type { ModuleDatabase } from '@poietica/storage-sqlite'
+import type { ModuleDatabase } from '@poietica/storage/sqlite'
 import type { SubmissionRow, SubmissionsRepository } from '../core-api'
 
 interface Raw {

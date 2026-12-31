@@ -12,7 +12,7 @@ import {
   parseNumstat,
   toChangeLists,
 } from '@poietica/git'
-import type { RunResult } from '@poietica/process-kit'
+import type { RunResult } from '@poietica/process'
 import type { GitStatus, ReviewFile } from '../contract/entities'
 import { reviewErrors } from '../contract/errors'
 

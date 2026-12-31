@@ -12,7 +12,7 @@
       "path": "../../../../packages/runtime-protocol"
     },
     {
-      "path": "../../../../packages/storage-sqlite"
+      "path": "../../../../packages/storage"
     },
     {
       "path": "../../../conversation/src/core-api"

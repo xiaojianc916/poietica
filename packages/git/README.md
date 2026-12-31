@@ -1,6 +1,6 @@
 # @poietica/git
 
-Git 封装（L2）：经 `@poietica/process-kit` 调用系统 Git，解析输出并监听工作区变化。
+Git 封装（L2）：经 `@poietica/process` 调用系统 Git，解析输出并监听工作区变化。
 
 ## 关键导出
 

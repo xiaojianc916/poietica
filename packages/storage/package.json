@@ -1,16 +1,18 @@
 {
-  "name": "@poietica/fs-kit",
+  "name": "@poietica/storage",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    "./files": "./src/files/index.ts",
+    "./sqlite": "./src/sqlite/index.ts"
   },
   "dependencies": {
     "@poietica/foundation": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/bun": "catalog:",
     "@types/node": "catalog:"
   }
 }

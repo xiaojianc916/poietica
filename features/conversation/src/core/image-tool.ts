@@ -5,7 +5,7 @@ import { attachmentsErrors } from '@poietica/feature-attachments/contract'
 import { type AttachmentsService, IMAGE_HEADER_BYTES, imageInfoOf } from '@poietica/feature-attachments/core-api'
 import { ownerKeyOf } from '@poietica/feature-threads/core-api'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
-import { isInside } from '@poietica/fs-kit'
+import { isInside } from '@poietica/storage/files'
 import { z } from 'zod'
 import { SHOW_IMAGE_SKILL_NAME } from './image-skill'
 

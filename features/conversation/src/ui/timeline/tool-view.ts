@@ -1,4 +1,4 @@
-import { computeFile, diffStatOf, parseUnifiedPatch, patchOf } from '@poietica/diff'
+import { computeFile, diffStatOf, parseUnifiedPatch, patchOf } from '@poietica/git/diff'
 import { hasAnsi } from './ansi-text'
 import type { ToolRow } from './model'
 
