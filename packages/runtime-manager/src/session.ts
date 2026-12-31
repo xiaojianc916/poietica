@@ -16,7 +16,13 @@ import type {
   SlashCommand,
   SubmitInput,
 } from '@poietica/runtime-protocol'
-import { arpMethods, arpSessionSnapshotResult } from '@poietica/runtime-protocol'
+import {
+  arpMethods,
+  arpSessionControlsResult,
+  arpSessionInteractionsResult,
+  arpSessionQueueResult,
+  arpSessionSnapshotResult,
+} from '@poietica/runtime-protocol'
 
 type Request = (method: string, params: unknown, timeoutMs?: number) => Promise<unknown>
 
@@ -108,8 +114,10 @@ export class ArpSession implements EngineSession {
     return this.request(arpMethods.sessionCall, { key: this.key, method, args }, timeoutMs)
   }
 
-  private fire(method: string, args: readonly unknown[]): void {
-    void this.call(method, args).catch(this.onError)
+  private async controlsCall(method: string, args: readonly unknown[]): Promise<Controls> {
+    const result = arpSessionControlsResult.parse(await this.call(method, args))
+    this.controlsValue = result.controls
+    return this.controlsValue
   }
 
   async submit(input: SubmitInput): Promise<void> {
@@ -121,14 +129,18 @@ export class ArpSession implements EngineSession {
   queue(): QueueSnapshot {
     return this.queueValue
   }
-  withdraw(queueItemId: string): void {
-    this.fire('withdraw', [queueItemId])
+  async withdraw(queueItemId: string): Promise<QueueSnapshot> {
+    const result = arpSessionQueueResult.parse(await this.call('withdraw', [queueItemId]))
+    this.queueValue = result.queue
+    return this.queueValue
   }
   async moveQueued(queueItemId: string, deliverAs: 'steer' | 'followUp'): Promise<void> {
     await this.call('moveQueued', [queueItemId, deliverAs])
   }
-  setQueueModes(modes: Partial<QueueSnapshot['modes']>): void {
-    this.fire('setQueueModes', [modes])
+  async setQueueModes(modes: Partial<QueueSnapshot['modes']>): Promise<QueueSnapshot> {
+    const result = arpSessionQueueResult.parse(await this.call('setQueueModes', [modes]))
+    this.queueValue = result.queue
+    return this.queueValue
   }
   controls(): Controls {
     return this.controlsValue
@@ -136,11 +148,11 @@ export class ArpSession implements EngineSession {
   async setModel(model: ModelRef): Promise<void> {
     await this.call('setModel', [model])
   }
-  setThinking(level: string): void {
-    this.fire('setThinking', [level])
+  setThinking(level: string): Promise<Controls> {
+    return this.controlsCall('setThinking', [level])
   }
-  setPosture(posture: Posture): void {
-    this.fire('setPosture', [posture])
+  setPosture(posture: Posture): Promise<Controls> {
+    return this.controlsCall('setPosture', [posture])
   }
   async setPlanMode(enabled: boolean): Promise<void> {
     await this.call('setPlanMode', [enabled])
@@ -166,8 +178,10 @@ export class ArpSession implements EngineSession {
   interactions(): readonly Interaction[] {
     return this.interactionsValue
   }
-  respond(interactionId: string, answer: InteractionAnswer): void {
-    this.fire('respond', [interactionId, answer])
+  async respond(interactionId: string, answer: InteractionAnswer): Promise<readonly Interaction[]> {
+    const result = arpSessionInteractionsResult.parse(await this.call('respond', [interactionId, answer]))
+    this.interactionsValue = [...result.interactions]
+    return this.interactionsValue
   }
   async page(agentId: string, beforeTurnId: string | null, options?: PageOptions): Promise<TranscriptPage> {
     return (await this.call('page', [agentId, beforeTurnId, options])) as TranscriptPage
@@ -184,9 +198,8 @@ export class ArpSession implements EngineSession {
   async askSide(question: string, topicId: string | null): Promise<SideTopic> {
     return (await this.call('askSide', [question, topicId])) as SideTopic
   }
-  cancelSide(topicId: string | null): boolean {
-    this.fire('cancelSide', [topicId])
-    return true
+  async cancelSide(topicId: string | null): Promise<boolean> {
+    return (await this.call('cancelSide', [topicId])) as boolean
   }
   async sideTopics(): Promise<readonly SideTopic[]> {
     return (await this.call('sideTopics', [])) as readonly SideTopic[]

@@ -230,7 +230,7 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       const interaction = (requested as Extract<EngineSessionEvent, { type: 'interactionRequested' }>).interaction
       expect(interaction.kind).toBe('approval')
       await record.waitFor((events) => shape(events).includes('state:awaiting'), '没有进入 awaiting')
-      session.respond(interaction.id, { kind: 'approval', decision: 'approve', scope: 'once', feedback: null })
+      await session.respond(interaction.id, { kind: 'approval', decision: 'approve', scope: 'once', feedback: null })
       await record.waitFor((events) => shape(events).includes('state:idle'), '答复后没有结束')
       expect(shape(record.events)).toContain('interactionResolved')
       expect(writeCalls.count).toBe(1)
@@ -239,14 +239,7 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
 
     test('C-INTERACTION-EXPIRED', async () => {
       const session = await openNew()
-      const error = (() => {
-        try {
-          session.respond('does-not-exist', { kind: 'dismiss' })
-        } catch (e) {
-          return e
-        }
-        return undefined
-      })()
+      const error = await session.respond('does-not-exist', { kind: 'dismiss' }).catch((e: unknown) => e)
       expect(error).toBeInstanceOf(AppError)
       expect((error as AppError).code).toBe(EngineErrorCode.interactionExpired)
     })
@@ -264,7 +257,7 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       )
       const item = session.queue().items.find((i) => i.text === 'later')
       expect(item).toBeDefined()
-      session.withdraw(item!.id)
+      await session.withdraw(item!.id)
       await record.waitFor(
         (events) =>
           events.filter((e) => e.type === 'queue').length >= 2 &&
@@ -316,14 +309,7 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
         '队列里没有 later',
       )
 
-      const error = (() => {
-        try {
-          session.withdraw('does-not-exist')
-        } catch (e) {
-          return e
-        }
-        return undefined
-      })()
+      const error = await session.withdraw('does-not-exist').catch((e: unknown) => e)
       expect(error).toBeInstanceOf(AppError)
       expect((error as AppError).code).toBe('kernel.not_found')
       expect(session.queue().items).toHaveLength(1)
@@ -714,8 +700,8 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       const refused = await session.askSide('follow', 'no-such-topic').catch((error: unknown) => error)
       expect(refused).toBeInstanceOf(AppError)
       expect((refused as AppError).code).toBe(EngineErrorCode.sideTopicUnknown)
-      expect(session.cancelSide(null)).toBe(false)
-      expect(session.cancelSide('no-such-topic')).toBe(false)
+      expect(await session.cancelSide(null)).toBe(false)
+      expect(await session.cancelSide('no-such-topic')).toBe(false)
       expect(await session.sideTopics()).toEqual([])
     })
 
@@ -724,13 +710,13 @@ export function runEngineConformance(name: string, make: () => Promise<Conforman
       const record = recorder(session)
       target.script([[{ kind: 'text', text: 'never mind' }]])
       const topic = await session.askSide('stop me', null)
-      expect(session.cancelSide('another-topic')).toBe(false)
-      expect(session.cancelSide(topic.id)).toBe(true)
+      expect(await session.cancelSide('another-topic')).toBe(false)
+      expect(await session.cancelSide(topic.id)).toBe(true)
       await record.waitFor((events) => sideSettled(events, topic.id), '停止后没有收口')
       const stopped = lastSideTopic(record.events, topic.id)
       expect(stopped === undefined ? undefined : latestSideTurn(stopped).status).toBe('cancelled')
       expect(session.isBusy()).toBe(false)
-      expect(session.cancelSide(null)).toBe(false)
+      expect(await session.cancelSide(null)).toBe(false)
       target.script([[{ kind: 'text', text: 'again' }]])
       const next = await session.askSide('again?', null)
       await record.waitFor((events) => sideSettled(events, next.id), '再问没有答完')

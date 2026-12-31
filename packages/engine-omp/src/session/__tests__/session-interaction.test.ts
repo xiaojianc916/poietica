@@ -153,14 +153,7 @@ describe('交互经 OmpSession 上屏', () => {
 
   test('对不存在的交互答复抛 engine.interaction_expired', async () => {
     const { session } = await open('ask')
-    const error = (() => {
-      try {
-        session.respond('nope', { kind: 'dismiss' })
-      } catch (e) {
-        return e
-      }
-      return undefined
-    })()
+    const error = await session.respond('nope', { kind: 'dismiss' }).catch((e: unknown) => e)
     expect(error).toBeDefined()
     expect(String((error as { code?: string }).code)).toBe('engine.interaction_expired')
   })

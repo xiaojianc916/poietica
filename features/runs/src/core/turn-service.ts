@@ -222,27 +222,26 @@ export class TurnService {
 
   async queue(threadId: string): Promise<QueueView> {
     const live = this.p.pool.peek(threadId)
-    if (live !== undefined) return this.queueViewOf(threadId, live)
+    if (live !== undefined) return this.queueViewOf(threadId, live.queue())
     this.p.threads.requireRow(threadId)
     return this.p.submissions.queueViewOf(threadId, IDLE_QUEUE)
   }
 
-  private queueViewOf(threadId: string, session: EngineSession): QueueView {
-    return this.p.submissions.queueViewOf(threadId, session.queue())
+  private queueViewOf(threadId: string, snapshot: QueueSnapshot): QueueView {
+    return this.p.submissions.queueViewOf(threadId, snapshot)
   }
 
   async withdraw(threadId: string, itemId: string): Promise<QueueView> {
     const session = this.p.pool.peek(threadId)
     if (session === undefined) throw new AppError(SystemErrorCode.notFound, '队列里没有这一项')
-    session.withdraw(itemId)
-    return this.queueViewOf(threadId, session)
+    return this.queueViewOf(threadId, await session.withdraw(itemId))
   }
 
   async move(threadId: string, itemId: string, deliverAs: 'steer' | 'followUp'): Promise<QueueView> {
     const session = this.p.pool.peek(threadId)
     if (session === undefined) throw new AppError(SystemErrorCode.notFound, '队列里没有这一项')
     await session.moveQueued(itemId, deliverAs)
-    return this.queueViewOf(threadId, session)
+    return this.queueViewOf(threadId, session.queue())
   }
 
   async cancelSubagent(threadId: string, agentId: string): Promise<boolean> {
@@ -261,8 +260,7 @@ export class TurnService {
 
   async setQueueModes(threadId: string, modes: Partial<QueueSnapshot['modes']>): Promise<QueueView> {
     const session = await this.p.pool.acquire(threadId)
-    session.setQueueModes(modes)
-    return this.queueViewOf(threadId, session)
+    return this.queueViewOf(threadId, await session.setQueueModes(modes))
   }
 
   async controls(threadId: string): Promise<Controls> {
@@ -325,15 +323,14 @@ export class TurnService {
 
   async setThinking(threadId: string, level: string): Promise<Controls> {
     const session = await this.p.pool.acquire(threadId)
-    session.setThinking(level)
-    return session.controls()
+    return await session.setThinking(level)
   }
 
   async setPostureAction(threadId: string, posture: Posture): Promise<Controls> {
     const session = await this.p.pool.acquire(threadId)
-    session.setPosture(posture)
+    const controls = await session.setPosture(posture)
     this.p.threads.setPosture(threadId, posture)
-    return session.controls()
+    return controls
   }
 
   async setPlanMode(threadId: string, enabled: boolean): Promise<Controls> {
@@ -383,8 +380,8 @@ export class TurnService {
     return await session.askSide(question, topicId)
   }
 
-  cancelSide(threadId: string, topicId: string | null): boolean {
-    return this.p.pool.peek(threadId)?.cancelSide(topicId) ?? false
+  async cancelSide(threadId: string, topicId: string | null): Promise<boolean> {
+    return (await this.p.pool.peek(threadId)?.cancelSide(topicId)) ?? false
   }
 
   async sideTopics(threadId: string): Promise<readonly SideTopic[]> {
@@ -400,7 +397,7 @@ export class TurnService {
     if (session === undefined) {
       throw new AppError(TurnErrorCode.interactionNotFound, '这个请求已经失效')
     }
-    session.respond(interactionId, answer)
+    await session.respond(interactionId, answer)
   }
 
   stateOf(threadId: string): TurnState['state'] {

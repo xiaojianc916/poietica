@@ -259,7 +259,7 @@ describe('排队 / 插话链路', () => {
 
     const before = f.session.queue().items
     const target = before.find((item) => item.text === 'F1')!
-    f.session.withdraw(target.id)
+    await f.session.withdraw(target.id)
     expect(f.steering).toEqual(['S1'])
     expect(f.followUp).toEqual(['F2'])
     const after = f.session.queue().items
@@ -310,12 +310,7 @@ describe('排队 / 插话链路', () => {
     const item = f.session.queue().items.find((entry) => entry.text === '已经取走')!
     f.steering.splice(f.steering.indexOf('已经取走'), 1)
 
-    let error: unknown
-    try {
-      f.session.withdraw(item.id)
-    } catch (cause) {
-      error = cause
-    }
+    const error: unknown = await f.session.withdraw(item.id).catch((cause: unknown) => cause)
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe('engine.queue_item_consumed')
     expect(settled(f.events)).toEqual([['c2', 'delivered']])

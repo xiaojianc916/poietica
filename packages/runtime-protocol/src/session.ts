@@ -91,13 +91,13 @@ export interface EngineSession {
   submit(input: SubmitInput): Promise<void>
   cancel(): Promise<void>
   queue(): QueueSnapshot
-  withdraw(queueItemId: string): void
+  withdraw(queueItemId: string): Promise<QueueSnapshot>
   moveQueued(queueItemId: string, deliverAs: 'steer' | 'followUp'): Promise<void>
-  setQueueModes(modes: Partial<QueueSnapshot['modes']>): void
+  setQueueModes(modes: Partial<QueueSnapshot['modes']>): Promise<QueueSnapshot>
   controls(): Controls
   setModel(model: ModelRef): Promise<void>
-  setThinking(level: string): void
-  setPosture(posture: Posture): void
+  setThinking(level: string): Promise<Controls>
+  setPosture(posture: Posture): Promise<Controls>
   setPlanMode(enabled: boolean): Promise<void>
   setGoal(goal: string | null): Promise<void>
   pauseGoal(): Promise<void>
@@ -106,13 +106,13 @@ export interface EngineSession {
   commands(): Promise<readonly SlashCommand[]>
   runCommand(text: string): Promise<void>
   interactions(): readonly Interaction[]
-  respond(interactionId: string, answer: InteractionAnswer): void
+  respond(interactionId: string, answer: InteractionAnswer): Promise<readonly Interaction[]>
   page(agentId: string, beforeTurnId: string | null, options?: PageOptions): Promise<TranscriptPage>
   cancelSubagent(agentId: string): Promise<boolean>
   steerSubagent(agentId: string, text: string): Promise<void>
   cancelBackgroundTask(taskId: string): Promise<boolean>
   askSide(question: string, topicId: string | null): Promise<SideTopic>
-  cancelSide(topicId: string | null): boolean
+  cancelSide(topicId: string | null): Promise<boolean>
   sideTopics(): Promise<readonly SideTopic[]>
   dispose(): Promise<void>
 }

@@ -54,10 +54,10 @@ describe('OmpSession 的控件', () => {
     await session.setModel({ provider: 'a', id: 'b' })
     expect(seen.at(-1)?.controls.model.current).toEqual({ provider: 'a', id: 'b' })
 
-    session.setThinking('max')
+    await session.setThinking('max')
     expect(seen.at(-1)?.controls.thinking.current).toBe('max')
 
-    session.setPosture('full-access')
+    await session.setPosture('full-access')
     expect(seen.at(-1)?.controls.posture).toBe('full-access')
 
     await session.setPlanMode(true)
@@ -98,15 +98,15 @@ describe('OmpSession 的控件', () => {
       },
     })
     await session.setModel({ provider: 'deepseek', id: 'v4-flash' })
-    session.setThinking('max')
+    await session.setThinking('max')
     expect(models).toEqual([{ provider: 'deepseek', id: 'v4-flash' }])
     expect(levels).toEqual(['max'])
   })
 
-  test('姿态的写入落在会话设置上，且映射到 omp 的 approvalMode', () => {
+  test('姿态的写入落在会话设置上，且映射到 omp 的 approvalMode', async () => {
     const settings = Settings.isolated()
     const session = sessionOf({ setApprovalMode: (posture) => applyPosture(settings, posture) })
-    session.setPosture('auto-edit')
+    await session.setPosture('auto-edit')
     expect(readSetting(settings, 'tools.approvalMode')).toBe('write')
     expect(session.controls().posture).toBe('auto-edit')
   })

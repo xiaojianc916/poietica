@@ -757,11 +757,22 @@ export class ThreadSession {
   async respond(answer: InteractionAnswer): Promise<void> {
     const interaction = this.approval()
     if (interaction === null) return
-    await this.#core.request('interactions.respond', {
-      threadId: this.threadId,
-      interactionId: interaction.interactionId,
-      answer,
-    })
+    try {
+      await this.#core.request('interactions.respond', {
+        threadId: this.threadId,
+        interactionId: interaction.interactionId,
+        answer,
+      })
+    } catch (error) {
+      if (this.#closed) return
+      // 答复没有送达时卡片保持 pending，用户能看到同一个请求并重试。
+      this.error.set(`答复没有送达：${errorMessageOf(error)}`)
+      this.#log.warn('interaction respond failed', {
+        threadId: this.threadId,
+        interactionId: interaction.interactionId,
+        error: errorMessageOf(error),
+      })
+    }
   }
 
   async withdraw(itemId: string): Promise<WithdrawnMessage | null> {

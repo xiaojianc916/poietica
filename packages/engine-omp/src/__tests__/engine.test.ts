@@ -5,6 +5,16 @@ import { EngineErrorCode, type EngineSession, type EngineToolSpec } from '@poiet
 import { z } from 'zod'
 import { OmpEngine } from '../engine'
 
+const controlsStub: ReturnType<EngineSession['controls']> = {
+  model: { current: null, choices: [] },
+  thinking: { current: null, choices: [] },
+  posture: 'ask',
+  planMode: false,
+  goal: null,
+  available: { plan: true, goal: true },
+  context: null,
+}
+
 function stubSession(): EngineSession {
   return {
     sessionId: 's1',
@@ -15,22 +25,14 @@ function stubSession(): EngineSession {
     submit: async () => undefined,
     cancel: async () => undefined,
     queue: () => ({ items: [], modes: { steer: 'all', followUp: 'all' } }),
-    withdraw: () => undefined,
+    withdraw: async () => ({ items: [], modes: { steer: 'all', followUp: 'all' } }),
     moveQueued: async () => undefined,
-    setQueueModes: () => undefined,
-    controls: () => ({
-      model: { current: null, choices: [] },
-      thinking: { current: null, choices: [] },
-      posture: 'ask',
-      planMode: false,
-      goal: null,
-      available: { plan: true, goal: true },
-      context: null,
-    }),
+    setQueueModes: async () => ({ items: [], modes: { steer: 'all', followUp: 'all' } }),
+    controls: () => controlsStub,
     setModel: async () => undefined,
     rename: async () => undefined,
-    setThinking: () => undefined,
-    setPosture: () => undefined,
+    setThinking: async () => controlsStub,
+    setPosture: async () => controlsStub,
     setPlanMode: async () => undefined,
     setGoal: async () => undefined,
     pauseGoal: async () => undefined,
@@ -44,9 +46,9 @@ function stubSession(): EngineSession {
     askSide: async () => {
       throw new AppError(EngineErrorCode.sideUnavailable, '替身不答侧边提问')
     },
-    cancelSide: () => false,
+    cancelSide: async () => false,
     sideTopics: async () => [],
-    respond: () => undefined,
+    respond: async () => [],
     page: async () => ({
       items: [],
       tasks: [],

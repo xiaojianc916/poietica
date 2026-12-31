@@ -120,7 +120,7 @@ export interface TurnService {
   commandCatalog(workspaceId: string | undefined): Promise<readonly SlashCommand[]>
   runCommand(threadId: string, text: string): Promise<void>
   askSide(threadId: string, question: string, topicId: string | null): Promise<SideTopic>
-  cancelSide(threadId: string, topicId: string | null): boolean
+  cancelSide(threadId: string, topicId: string | null): Promise<boolean>
   sideTopics(threadId: string): Promise<readonly SideTopic[]>
   respond(threadId: string, interactionId: string, answer: InteractionAnswer): Promise<void>
   stateOf(threadId: string): TurnState['state']

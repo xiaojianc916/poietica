@@ -14,7 +14,12 @@ import { createTestSubmissionService, createTestThreads, createTestTurnService }
 
 const USAGE: ContextUsage = { usedTokens: 1200, windowTokens: 8000, breakdown: null, session: null }
 
-async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) {
+async function makeCore(
+  options: {
+    readonly contextUsage?: ContextUsage
+    readonly refusedControls?: readonly ('setPosture' | 'setThinking' | 'respond' | 'withdraw')[]
+  } = {},
+) {
   const db = openDatabase(':memory:')
   const moduleDb = db.forModule('conversation')
   for (const m of migrations) moduleDb.exec(m.sql)
@@ -24,6 +29,7 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
     clock,
     thinkingLevels: ['low', 'high'],
     ...(options.contextUsage === undefined ? {} : { contextUsage: options.contextUsage }),
+    ...(options.refusedControls === undefined ? {} : { refusedControls: options.refusedControls }),
   })
   engine.freezeTools()
   const states: { threadId: string; state: string }[] = []
@@ -90,6 +96,29 @@ async function makeCore(options: { readonly contextUsage?: ContextUsage } = {}) 
   }
   return { core, engine, turn, finish }
 }
+
+describe('控制命令等 Runtime 确认后才落库', () => {
+  test('改姿态被 Runtime 拒绝：调用方收到错误，线程表仍是旧姿态', async () => {
+    const t = await makeCore({ refusedControls: ['setPosture'] })
+    const row = t.core.threads.create({ workspaceId: 'ws1', posture: 'ask' })
+    await t.turn(row.id, '先跑一轮')
+
+    await expect(t.core.turns.setPostureAction(row.id, 'full-access')).rejects.toBeDefined()
+    expect(t.core.threads.requireRow(row.id).posture).toBe('ask')
+    expect(t.core.turns.peek(row.id)?.controls().posture).toBe('ask')
+    await t.finish()
+  })
+
+  test('改思考深度成功：返回的是 Runtime 应用后的控件表', async () => {
+    const t = await makeCore()
+    const row = t.core.threads.create({ workspaceId: 'ws1', thinking: 'low' })
+    await t.turn(row.id, '先跑一轮')
+
+    const controls = await t.core.turns.setThinking(row.id, 'high')
+    expect(controls.thinking.current).toBe('high')
+    await t.finish()
+  })
+})
 
 describe('看对话不开会话（性能方案 P4）', () => {
   test('还没落过盘的线程：四个读都不开会话；控件表是按行上初始三格的草稿表', async () => {

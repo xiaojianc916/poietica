@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Controls, Interaction, QueueSnapshot, SessionState } from './values'
 
-export const ARP_VERSION = 3
+export const ARP_VERSION = 4
 
 export const arpMethods = {
   hello: 'runtime.hello',
@@ -90,6 +90,15 @@ export const arpSessionSnapshotResult = z.object({
   interactions: z.array(Interaction),
 })
 export type ArpSessionSnapshotResult = z.infer<typeof arpSessionSnapshotResult>
+
+export const arpSessionControlsResult = z.object({ controls: Controls })
+export type ArpSessionControlsResult = z.infer<typeof arpSessionControlsResult>
+
+export const arpSessionQueueResult = z.object({ queue: QueueSnapshot })
+export type ArpSessionQueueResult = z.infer<typeof arpSessionQueueResult>
+
+export const arpSessionInteractionsResult = z.object({ interactions: z.array(Interaction) })
+export type ArpSessionInteractionsResult = z.infer<typeof arpSessionInteractionsResult>
 
 export const arpSessionCallParams = z.object({
   key: z.string().min(1),

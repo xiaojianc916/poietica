@@ -34,6 +34,14 @@ function parse<T>(schema: z.ZodType<T>, params: unknown): T {
   return result.data
 }
 
+const CONTROL_SNAPSHOT: Readonly<Record<string, 'controls' | 'queue' | 'interactions' | undefined>> = {
+  setPosture: 'controls',
+  setThinking: 'controls',
+  withdraw: 'queue',
+  setQueueModes: 'queue',
+  respond: 'interactions',
+}
+
 export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
   const sessions = new Map<string, { session: EngineSession; dispose: () => void }>()
   const tools = new Map<string, { dispose: () => void }>()
@@ -199,7 +207,12 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
         if (typeof method !== 'function') {
           throw new AppError(SystemErrorCode.methodNotFound, `会话方法不存在：${input.method}`)
         }
-        return (await Reflect.apply(method, held.session, input.args)) ?? {}
+        await Reflect.apply(method, held.session, input.args)
+        // 控制类方法返回应用后的权威快照：Core 只按这个结果落库与回显，不猜本地缓存。
+        if (CONTROL_SNAPSHOT[input.method] === 'controls') return { controls: held.session.controls() }
+        if (CONTROL_SNAPSHOT[input.method] === 'queue') return { queue: held.session.queue() }
+        if (CONTROL_SNAPSHOT[input.method] === 'interactions') return { interactions: held.session.interactions() }
+        return {}
       },
       [arpMethods.sessionClose]: async (params) => {
         const input = parse(arpSessionOpenParams.pick({ key: true }), params)

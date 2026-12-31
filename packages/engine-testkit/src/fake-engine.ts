@@ -77,6 +77,8 @@ export interface FakeEngineOptions {
   readonly autoTitle?: (text: string) => string | null | undefined
   readonly mcpCatalog?: readonly z.infer<typeof McpCatalogEntry>[]
   readonly storedApiKeys?: readonly ApiKeyEntry[]
+  /** 让指定控制命令像真实 Worker 那样拒绝执行，用来验证 Core 不在失败后提交状态。 */
+  readonly refusedControls?: readonly ('setPosture' | 'setThinking' | 'respond' | 'withdraw')[]
 }
 
 export interface FakeToolCall {
@@ -178,6 +180,7 @@ class FakeSession implements EngineSession {
       readonly names: Map<string, string>
       readonly posture: Posture
       readonly contextUsage: () => ContextUsage | null
+      readonly refusedControls: ReadonlySet<string>
       readonly autoTitle?: (text: string) => string | null | undefined
     },
   ) {
@@ -587,12 +590,14 @@ class FakeSession implements EngineSession {
     }
   }
 
-  withdraw(queueItemId: string): void {
+  async withdraw(queueItemId: string): Promise<QueueSnapshot> {
+    this.refuseControl('withdraw')
     const at = this.ledger.findIndex((e) => e.id === queueItemId)
     if (at < 0) throw new AppError(SystemErrorCode.notFound, '队列里没有这一项')
     const [entry] = this.ledger.splice(at, 1)
     this.emit({ type: 'queue', queue: this.queue() })
     if (entry?.ref !== undefined) this.emit({ type: 'queueSettled', ref: entry.ref, outcome: 'withdrawn' })
+    return this.queue()
   }
 
   async moveQueued(queueItemId: string, deliverAs: 'steer' | 'followUp'): Promise<void> {
@@ -604,9 +609,10 @@ class FakeSession implements EngineSession {
     this.emit({ type: 'queue', queue: this.queue() })
   }
 
-  setQueueModes(modes: Partial<QueueSnapshot['modes']>): void {
+  async setQueueModes(modes: Partial<QueueSnapshot['modes']>): Promise<QueueSnapshot> {
     Object.assign(this.modes, modes)
     this.emit({ type: 'queue', queue: this.queue() })
+    return this.queue()
   }
 
   controls(): Controls {
@@ -655,16 +661,26 @@ class FakeSession implements EngineSession {
     this.controlsChanged()
   }
 
-  setThinking(level: string): void {
+  async setThinking(level: string): Promise<Controls> {
     this.assertLive()
+    this.refuseControl('setThinking')
     this.thinking = level
     this.controlsChanged()
+    return this.controls()
   }
 
-  setPosture(posture: Posture): void {
+  async setPosture(posture: Posture): Promise<Controls> {
     this.assertLive()
+    this.refuseControl('setPosture')
     this.posture = posture
     this.controlsChanged()
+    return this.controls()
+  }
+
+  private refuseControl(method: string): void {
+    if (this.o.refusedControls.has(method)) {
+      throw new AppError(SystemErrorCode.internal, `替身拒绝执行 ${method}`)
+    }
   }
 
   async setPlanMode(enabled: boolean): Promise<void> {
@@ -728,13 +744,15 @@ class FakeSession implements EngineSession {
     return [...this.outstanding]
   }
 
-  respond(interactionId: string, answer: InteractionAnswer): void {
+  async respond(interactionId: string, answer: InteractionAnswer): Promise<readonly Interaction[]> {
     this.assertLive()
+    this.refuseControl('respond')
     const settle = this.pending.get(interactionId)
     if (settle === undefined) {
       throw new AppError(EngineErrorCode.interactionExpired, '该请求已失效')
     }
     settle(answer)
+    return this.interactions()
   }
 
   async page(agentId: string, beforeTurnId: string | null): Promise<TranscriptPage> {
@@ -843,7 +861,7 @@ class FakeSession implements EngineSession {
     if (topic !== null) this.emit({ type: 'sideTopic', topic })
   }
 
-  cancelSide(topicId: string | null): boolean {
+  async cancelSide(topicId: string | null): Promise<boolean> {
     const run = this.side
     if (run === null || (topicId !== null && run.topicId !== topicId)) return false
     run.cancelled = true
@@ -1009,6 +1027,7 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
         names: sessionNames,
         posture: spec.posture ?? opts.posture ?? 'ask',
         contextUsage: () => opts.contextUsage ?? null,
+        refusedControls: new Set(opts.refusedControls ?? []),
         ...(opts.autoTitle === undefined ? {} : { autoTitle: opts.autoTitle }),
       })
       sessions.add(session)

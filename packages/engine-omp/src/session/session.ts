@@ -514,8 +514,9 @@ export class OmpSession implements EngineSession {
     }
   }
 
-  withdraw(queueItemId: string): void {
+  async withdraw(queueItemId: string): Promise<QueueSnapshot> {
     this.withdrawEntry(queueItemId, true)
+    return this.queue()
   }
 
   private withdrawEntry(queueItemId: string, settle: boolean): QueueEntry {
@@ -544,11 +545,12 @@ export class OmpSession implements EngineSession {
     await this.enqueue(entry.input, deliverAs)
   }
 
-  setQueueModes(modes: Partial<QueueSnapshot['modes']>): void {
+  async setQueueModes(modes: Partial<QueueSnapshot['modes']>): Promise<QueueSnapshot> {
     Object.assign(this.modes, modes)
     if (modes.steer !== undefined) this.o.setQueueMode('steer', modes.steer)
     if (modes.followUp !== undefined) this.o.setQueueMode('followUp', modes.followUp)
     this.emitQueue()
+    return this.queue()
   }
 
   controls(): Controls {
@@ -605,18 +607,20 @@ export class OmpSession implements EngineSession {
     this.emitControls()
   }
 
-  setThinking(level: string): void {
+  async setThinking(level: string): Promise<Controls> {
     this.assertLive()
     this.o.setThinkingOnSession(level)
     this.thinkingValue = level
     this.emitControls()
+    return this.controls()
   }
 
-  setPosture(posture: Posture): void {
+  async setPosture(posture: Posture): Promise<Controls> {
     this.assertLive()
     this.postureValue = posture
     this.o.setApprovalMode(posture)
     this.emitControls()
+    return this.controls()
   }
 
   async setPlanMode(enabled: boolean): Promise<void> {
@@ -721,13 +725,14 @@ export class OmpSession implements EngineSession {
     return this.o.broker.pending()
   }
 
-  respond(interactionId: string, answer: InteractionAnswer): void {
+  async respond(interactionId: string, answer: InteractionAnswer): Promise<readonly Interaction[]> {
     this.assertLive()
     if (answer.kind === 'approval' && answer.decision === 'approve' && answer.scope === 'session') {
       const request = this.o.broker.pending().find((entry) => entry.id === interactionId)
       if (request?.kind === 'approval') this.o.grantTool(request.tool)
     }
     this.o.broker.answer(interactionId, answer)
+    return this.interactions()
   }
 
   async page(agentId: string, beforeTurnId: string | null, options?: PageOptions): Promise<TranscriptPage> {
@@ -848,7 +853,7 @@ export class OmpSession implements EngineSession {
     return await this.o.side.ask(question, topicId)
   }
 
-  cancelSide(topicId: string | null): boolean {
+  async cancelSide(topicId: string | null): Promise<boolean> {
     if (this.disposed) return false
     return this.o.side.cancel(topicId)
   }
