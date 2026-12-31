@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createSecretVault, type SecretCipher, type SecretVaultLogger } from '../index'
@@ -86,6 +86,55 @@ describe('凭据库（nsh 宿主，ADR-008）', () => {
       expect(await reader.lease('model-api-keys')).toEqual({ good: 'sk-good' })
       expect(records.some((record) => (record as { message?: string }).message?.includes('decrypt'))).toBe(true)
       expect(JSON.stringify(records)).not.toContain('sk-bad')
+    } finally {
+      dispose()
+    }
+  })
+
+  test('凭据库损坏：读、写、删都报 secrets.vault_corrupt，原文件一个字节不动', async () => {
+    const { file, dispose } = tempFile()
+    try {
+      const { logger } = recordingLogger()
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, '{"version":1,"entries":{"model-api-keys":')
+      const vault = createSecretVault({ file, cipher: fakeCipher(), logger })
+      await expect(vault.lease('model-api-keys')).rejects.toMatchObject({ code: 'secrets.vault_corrupt' })
+      await expect(vault.put('model-api-keys', 'openai', 'sk-x')).rejects.toMatchObject({
+        code: 'secrets.vault_corrupt',
+      })
+      await expect(vault.delete('model-api-keys', 'openai')).rejects.toMatchObject({ code: 'secrets.vault_corrupt' })
+      expect(readFileSync(file, 'utf8')).toBe('{"version":1,"entries":{"model-api-keys":')
+    } finally {
+      dispose()
+    }
+  })
+
+  test('更新版本的凭据库：拒绝改写并保留原文件', async () => {
+    const { file, dispose } = tempFile()
+    try {
+      const { logger } = recordingLogger()
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, '{"version":2,"entries":{}}')
+      const vault = createSecretVault({ file, cipher: fakeCipher(), logger })
+      await expect(vault.put('model-api-keys', 'openai', 'sk-x')).rejects.toMatchObject({
+        code: 'secrets.vault_version_unsupported',
+      })
+      expect(readFileSync(file, 'utf8')).toBe('{"version":2,"entries":{}}')
+    } finally {
+      dispose()
+    }
+  })
+
+  test('读取失败不当作空库：只有文件不存在才算新库', async () => {
+    const { file, dispose } = tempFile()
+    try {
+      const { logger } = recordingLogger()
+      mkdirSync(file, { recursive: true })
+      const vault = createSecretVault({ file, cipher: fakeCipher(), logger })
+      await expect(vault.lease('model-api-keys')).rejects.toMatchObject({ code: 'secrets.vault_unreadable' })
+      await expect(vault.put('model-api-keys', 'openai', 'sk-x')).rejects.toMatchObject({
+        code: 'secrets.vault_unreadable',
+      })
     } finally {
       dispose()
     }
