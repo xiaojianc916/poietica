@@ -1,4 +1,4 @@
-import { hairline, Icon, SettingsSelect, TextField } from '@poietica/design-system'
+import { hairline, Icon, SettingsSelect, TextField } from '@poietica/ui/controls'
 import type { JSX } from 'nsh'
 import { reduceMotion, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'

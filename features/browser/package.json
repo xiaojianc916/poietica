@@ -14,7 +14,7 @@
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/design-system": "workspace:*",
+    "@poietica/ui": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

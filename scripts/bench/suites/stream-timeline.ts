@@ -1,6 +1,6 @@
 import type { AgentEvent } from '@poietica/agent-model'
 import { TimelineChannel } from '@poietica/feature-timeline/core'
-import { fakeClock } from '@poietica/test-kit'
+import { fakeClock } from '@poietica/testing/core'
 import type { BenchConfig, Scenario } from '../harness'
 
 const AT = '2026-12-19T00:00:00.000Z'

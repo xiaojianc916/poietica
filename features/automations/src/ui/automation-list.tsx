@@ -1,4 +1,4 @@
-import { Icon, Segmented } from '@poietica/design-system'
+import { Icon, Segmented } from '@poietica/ui/controls'
 import { signal, Text, token, View } from 'nsh'
 import {
   AlertDialog,

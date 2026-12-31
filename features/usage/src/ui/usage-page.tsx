@@ -1,4 +1,4 @@
-import { hairline, Segmented, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/design-system'
+import { hairline, Segmented, SettingsContent, SettingsGroup, SettingsPage } from '@poietica/ui/controls'
 import { computed, signal, Text, token, View } from 'nsh'
 import { Cell, Grid, Line, Plot, PlotAxis } from 'nsh/base/plot'
 import {

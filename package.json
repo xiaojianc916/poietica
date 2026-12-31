@@ -101,7 +101,7 @@
     "@poietica/rpc": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "dependency-cruiser": "catalog:",
     "typescript": "catalog:",
     "@swc/core": "catalog:"

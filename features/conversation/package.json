@@ -17,7 +17,7 @@
     "@poietica/agent-model": "workspace:*",
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/design-system": "workspace:*",
+    "@poietica/ui": "workspace:*",
     "@poietica/git": "workspace:*",
     "@poietica/feature-attachments": "workspace:*",
     "@poietica/feature-checkpoints": "workspace:*",
@@ -34,9 +34,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/runtime-protocol-testkit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:"
   },
   "poietica": {

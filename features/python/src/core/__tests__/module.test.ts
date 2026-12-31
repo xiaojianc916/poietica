@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
-import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
+import { createFakeEngine } from '@poietica/testing/runtime'
 import { pythonContract } from '../../contract'
 import { createPythonModule, type PythonModuleOverrides } from '../index'
 import { PYTHON_INSTALLER } from '../release'

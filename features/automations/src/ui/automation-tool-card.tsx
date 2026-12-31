@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '@poietica/design-system'
+import { Icon, type IconName } from '@poietica/ui/controls'
 import { reduceMotion, Text, type TextStyle, token, View, type ViewStyle } from 'nsh'
 import { Button } from 'nsh-ui'
 import { describeMoment } from './automation-view'

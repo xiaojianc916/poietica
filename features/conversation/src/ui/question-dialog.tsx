@@ -1,4 +1,4 @@
-import { Icon, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/ui/controls'
 import { batch, effect, type KeyEvent, keymap, reduceMotion, Scroll, signal, Text, token, View, windowSize } from 'nsh'
 import { Button } from 'nsh-ui'
 import type { ThreadSession } from './timeline/thread-session'

@@ -1,4 +1,4 @@
-import { Icon, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/ui/controls'
 import { signal, Text, token, View } from 'nsh'
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-ui'
 

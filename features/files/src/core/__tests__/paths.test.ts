@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { type TempDir, tempDir } from '@poietica/test-kit'
+import { type TempDir, tempDir } from '@poietica/testing/core'
 import { resolveLexical, resolveReal } from '../paths'
 
 function codeOf(run: () => unknown): string {

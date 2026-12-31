@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import type { LinkRow } from './model'

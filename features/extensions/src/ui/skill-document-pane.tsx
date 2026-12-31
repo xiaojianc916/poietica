@@ -1,4 +1,4 @@
-import { hairline, Icon, MarkdownProse } from '@poietica/design-system'
+import { hairline, Icon, MarkdownProse } from '@poietica/ui/controls'
 import { type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { documentPath, type SkillDocumentView } from './skill-document'

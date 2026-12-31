@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { AgentEvent } from '@poietica/agent-model'
 import { BATCH_WINDOW_MS, TimelineChannel, TimelineHub } from '@poietica/feature-timeline/core'
-import { fakeClock } from '@poietica/test-kit'
+import { fakeClock } from '@poietica/testing/core'
 
 const at = '2026-01-01T00:00:00.000Z'
 

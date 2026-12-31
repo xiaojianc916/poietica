@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import {
   effect,
   LayoutAnimation,

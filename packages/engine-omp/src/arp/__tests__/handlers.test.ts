@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { arpMethods } from '@poietica/runtime-protocol'
-import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
-import { tempDir } from '@poietica/test-kit'
+import { tempDir } from '@poietica/testing/core'
+import { createFakeEngine } from '@poietica/testing/runtime'
 import { createArpHandlers } from '../handlers'
 
 describe('omp ARP handlers', () => {

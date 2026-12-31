@@ -1,4 +1,4 @@
-import { Icon, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/ui/controls'
 import { effect, Overlay, signal, Text, token, View, type ViewRef, type ViewStyle } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
 import { ShimmerText } from './timeline/shimmer-text'

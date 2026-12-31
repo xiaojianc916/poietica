@@ -1,4 +1,4 @@
-import { copyFeedback, Icon } from '@poietica/design-system'
+import { copyFeedback, Icon } from '@poietica/ui/controls'
 import type { JSX } from 'nsh'
 import { reduceMotion, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'

@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@poietica/runtime-kernel": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@types/node": "catalog:"
   }
 }

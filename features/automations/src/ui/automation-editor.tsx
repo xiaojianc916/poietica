@@ -1,4 +1,3 @@
-import { Icon, Segmented, TextField } from '@poietica/design-system'
 import {
   Composer,
   type ControlsPayload,
@@ -7,6 +6,7 @@ import {
   sessionControlRows,
 } from '@poietica/feature-composer/ui'
 import { errorMessageOf } from '@poietica/foundation'
+import { Icon, Segmented, TextField } from '@poietica/ui/controls'
 import { effect, type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'
 import {
   AlertDialog,

@@ -1,15 +1,16 @@
 {
-  "name": "@poietica/runtime-protocol-testkit",
+  "name": "@poietica/testing",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    "./core": "./src/core/index.ts",
+    "./runtime": "./src/runtime/index.ts"
   },
   "dependencies": {
-    "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/foundation": "workspace:*",
     "@poietica/agent-model": "workspace:*",
+    "@poietica/foundation": "workspace:*",
+    "@poietica/runtime-protocol": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

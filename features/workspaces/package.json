@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
-    "@poietica/design-system": "workspace:*",
+    "@poietica/ui": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/git": "workspace:*",
@@ -20,7 +20,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/test-kit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:"
   },
   "poietica": {

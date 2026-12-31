@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { AppError } from '@poietica/foundation'
 import type { EngineToolContext, EngineToolSpec } from '@poietica/runtime-protocol'
-import { tempDir } from '@poietica/test-kit'
+import { tempDir } from '@poietica/testing/core'
 import { resolveViewSource } from '../html-source'
 import { registerIntelligentUiTools } from '../tool'
 

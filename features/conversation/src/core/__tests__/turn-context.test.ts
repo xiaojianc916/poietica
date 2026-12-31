@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { TURN_CONTEXT_MAX, TurnContextHub } from '@poietica/feature-runs/core'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 
 describe('TurnContextHub', () => {
   test('按提供方 id 排序收齐；空话与 null 不带；回执逐个回调', () => {

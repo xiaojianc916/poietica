@@ -1,4 +1,4 @@
-import { copyFeedback, hairline, Icon, Segmented, TextField } from '@poietica/design-system'
+import { copyFeedback, hairline, Icon, Segmented, TextField } from '@poietica/ui/controls'
 import { computed, linkedSignal, openUrl, reduceMotion, signal, Text, token, View } from 'nsh'
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from 'nsh-ui'
 import type { ModelsSession } from './models-session'

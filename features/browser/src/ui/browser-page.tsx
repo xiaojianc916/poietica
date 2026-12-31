@@ -1,5 +1,5 @@
-import { hairline, Icon, TextField } from '@poietica/design-system'
 import { pickerRuntime } from '@poietica/feature-browser/picker-runtime'
+import { hairline, Icon, TextField } from '@poietica/ui/controls'
 import {
   colorScheme,
   computed,

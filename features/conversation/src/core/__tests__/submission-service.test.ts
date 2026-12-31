@@ -11,7 +11,7 @@ import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
 import { type Clock, systemClock } from '@poietica/foundation'
 import type { EngineSession, SubmitInput } from '@poietica/runtime-protocol'
 import { openDatabase } from '@poietica/storage/sqlite'
-import { createTestLogger, fakeClock, waitFor } from '@poietica/test-kit'
+import { createTestLogger, fakeClock, waitFor } from '@poietica/testing/core'
 import { migrations } from '../migrations'
 
 function serviceOf(

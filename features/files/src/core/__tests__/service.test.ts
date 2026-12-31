@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { type TempDir, tempDir } from '@poietica/test-kit'
+import { type TempDir, tempDir } from '@poietica/testing/core'
 import { createFilesService, type FilesGit, LIST_LIMIT, matchPaths, TEXT_LIMIT } from '../service'
 
 function fakeGit(o: { ignored?: readonly string[]; files?: readonly string[] | null } = {}) {

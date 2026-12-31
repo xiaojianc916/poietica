@@ -1,4 +1,4 @@
-import { BrandMark, Icon } from '@poietica/design-system'
+import { BrandMark, Icon } from '@poietica/ui/controls'
 import { signal, token } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, Spinner } from 'nsh-ui'
 

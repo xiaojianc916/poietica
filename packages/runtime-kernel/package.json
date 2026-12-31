@@ -12,6 +12,6 @@
     "@poietica/runtime-protocol": "workspace:*"
   },
   "devDependencies": {
-    "@poietica/test-kit": "workspace:*"
+    "@poietica/testing": "workspace:*"
   }
 }

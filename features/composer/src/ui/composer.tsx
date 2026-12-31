@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { effect, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
   createRichEditor,

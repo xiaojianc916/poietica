@@ -9,6 +9,6 @@
     "./ui/slash": "./src/ui/slash-model.ts"
   },
   "dependencies": {
-    "@poietica/design-system": "workspace:*"
+    "@poietica/ui": "workspace:*"
   }
 }

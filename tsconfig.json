@@ -185,13 +185,7 @@
       "path": "packages/core-kernel"
     },
     {
-      "path": "packages/design-system"
-    },
-    {
       "path": "packages/engine-omp"
-    },
-    {
-      "path": "packages/engine-testkit"
     },
     {
       "path": "packages/foundation"
@@ -236,10 +230,10 @@
       "path": "packages/storage"
     },
     {
-      "path": "packages/test-kit"
+      "path": "packages/testing"
     },
     {
-      "path": "packages/workbench"
+      "path": "packages/ui"
     },
     {
       "path": "scripts"

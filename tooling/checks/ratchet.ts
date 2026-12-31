@@ -37,8 +37,8 @@ const PLATFORM_MODULES: readonly string[] = [
 const PLATFORM_DATA = new Set([
   'features/policy/src/core/policy.ts',
   'features/platform/src/contract/entities.ts',
-  'packages/design-system/src/file-type-mark.tsx',
-  'packages/design-system/src/file-marks.generated.ts',
+  'packages/ui/src/controls/file-type-mark.tsx',
+  'packages/ui/src/controls/file-marks.generated.ts',
 ])
 
 const DEEP_OMP = /(['"`])@oh-my-pi\/[\w.-]+\/[^'"`\s]+\1/g

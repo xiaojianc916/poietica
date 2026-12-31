@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { signal, Text, token, View } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
 import type { BrowserRuntime } from './browser-runtime'

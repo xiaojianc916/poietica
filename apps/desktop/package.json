@@ -12,7 +12,7 @@
     "dist": "bun run build && bun run package"
   },
   "devDependencies": {
-    "@poietica/design-system": "workspace:*",
+    "@poietica/ui": "workspace:*",
     "@poietica/feature-agent-settings": "workspace:*",
     "@poietica/feature-attachments": "workspace:*",
     "@poietica/feature-automations": "workspace:*",
@@ -33,7 +33,6 @@
     "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
-    "@poietica/workbench": "workspace:*",
     "@poietica/feature-secrets": "workspace:*",
     "@poietica/logging": "workspace:*",
     "@poietica/protocol": "workspace:*",

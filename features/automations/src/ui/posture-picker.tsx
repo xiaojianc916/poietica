@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { signal, Text, token } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from 'nsh-ui'
 import type { PostureView } from './automation-view'

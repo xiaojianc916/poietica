@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { AppError } from '@poietica/foundation'
 import { createGit } from '@poietica/git'
-import { createTestLogger, tempDir } from '@poietica/test-kit'
+import { createTestLogger, tempDir } from '@poietica/testing/core'
 import { createReviewService } from '../service'
 
 setDefaultTimeout(30_000)

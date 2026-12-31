@@ -76,16 +76,16 @@ describe('depcruise 配置的自检', () => {
     expect(violationsOf(result, 'omp-confined')).toEqual(['packages/foundation/src/illegal.ts'])
   })
 
-  test('真实解析：workbench 与 core-kernel 不认识功能', async () => {
+  test('真实解析：外壳 ui 与 core-kernel 不认识功能', async () => {
     const result = await cruiseFixture('packages', {
       '../features/demo/src/index.ts': 'export const demo = true\n',
-      'workbench/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
+      'ui/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
       'core-kernel/src/illegal.ts': "import { demo } from '../../../features/demo/src/index'\nvoid demo\n",
     })
 
     expect(violationsOf(result, 'workbench-agnostic').sort()).toEqual([
       'packages/core-kernel/src/illegal.ts',
-      'packages/workbench/src/illegal.ts',
+      'packages/ui/src/illegal.ts',
     ])
   })
 

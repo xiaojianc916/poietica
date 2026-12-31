@@ -9,7 +9,7 @@ import {
   pathTreeRows,
   scrollbarTheme,
   TextField,
-} from '@poietica/design-system'
+} from '@poietica/ui/controls'
 import {
   Clipboard,
   computed,

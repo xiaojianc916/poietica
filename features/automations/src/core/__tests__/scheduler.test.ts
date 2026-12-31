@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 import type { AutomationDraft } from '../../contract/entities'
 import { DISPATCH_RETRY_BASE_MS } from '../repository'
 import { createRunner } from '../runner'

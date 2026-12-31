@@ -1,5 +1,5 @@
-import { copyFeedback, Icon, SELECTION_CONTEXT_MENU, TextField, textSelectionMenu } from '@poietica/design-system'
 import { ComposerPalette, ModelPicker, type PaletteGroup, type PaletteRow } from '@poietica/feature-composer/ui'
+import { copyFeedback, Icon, SELECTION_CONTEXT_MENU, TextField, textSelectionMenu } from '@poietica/ui/controls'
 import {
   computed,
   effect,

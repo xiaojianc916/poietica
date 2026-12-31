@@ -1,4 +1,4 @@
-import { Banner } from '@poietica/design-system'
+import { Banner } from '@poietica/ui/controls'
 import type { UpdateController } from './update-controller'
 import { UPDATE_ACTION_LABELS, type UpdateBannerAction, updateBannerNotice } from './update-model'
 

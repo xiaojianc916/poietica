@@ -18,8 +18,7 @@ const SKIP_DIRS = new Set([
 
 const UI_PREFIXES = [
   'features/',
-  'packages/design-system/src/',
-  'packages/workbench/src/',
+  'packages/ui/src/',
   'apps/desktop/src/',
 ] as const
 

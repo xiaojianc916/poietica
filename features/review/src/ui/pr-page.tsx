@@ -1,5 +1,5 @@
-import { Icon, liveNow, TextField, textSelectionMenu } from '@poietica/design-system'
 import { errorMessageOf, relativeTime } from '@poietica/foundation'
+import { Icon, liveNow, TextField, textSelectionMenu } from '@poietica/ui/controls'
 import { Clipboard, computed, type JSX, List, linkedSignal, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import {

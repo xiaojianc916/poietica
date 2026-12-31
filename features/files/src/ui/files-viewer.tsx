@@ -1,4 +1,4 @@
-import { hairline, Icon, MarkdownProse } from '@poietica/design-system'
+import { hairline, Icon, MarkdownProse } from '@poietica/ui/controls'
 import { computed, Image, linkedSignal, openUrl, Scroll, signal, Text, token, View, WebView } from 'nsh'
 import { DiffView, Editor } from 'nsh/base'
 import { Button } from 'nsh-ui'

@@ -89,8 +89,8 @@ module.exports = {
     {
       name: 'workbench-agnostic',
       severity: 'error',
-      comment: '内核与外壳不认识任何具体功能（workbench、*-kernel 不得依赖 @poietica/feature-*）',
-      from: { path: '^packages/(workbench|core-kernel)/' },
+      comment: '内核与外壳不认识任何具体功能（ui、*-kernel 不得依赖 @poietica/feature-*）',
+      from: { path: '^packages/(ui|core-kernel)/' },
       to: { path: '^features/' },
     },
     {
@@ -102,9 +102,9 @@ module.exports = {
     {
       name: 'features-no-shell',
       severity: 'error',
-      comment: '功能包不得依赖 workbench、protocol、apps',
+      comment: '功能包不得依赖外壳骨架（ui/workbench）、protocol、apps',
       from: { path: '^features/' },
-      to: { path: '^(packages/(workbench|protocol)/|apps/)' },
+      to: { path: '^(packages/ui/src/workbench/|packages/(workbench|protocol)/|apps/)' },
     },
     {
       name: 'feature-cross-impl',

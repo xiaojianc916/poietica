@@ -1,4 +1,4 @@
-import { hairline, Icon, SettingsGroup, SettingsRow, SettingsSelect } from '@poietica/design-system'
+import { hairline, Icon, SettingsGroup, SettingsRow, SettingsSelect } from '@poietica/ui/controls'
 import { effect, reduceMotion, signal, Text, token, View } from 'nsh'
 import { Collapsible } from 'nsh/base'
 import { Button, Spinner } from 'nsh-ui'

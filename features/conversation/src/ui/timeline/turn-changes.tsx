@@ -1,4 +1,4 @@
-import { FileTypeMark, hairline, Icon } from '@poietica/design-system'
+import { FileTypeMark, hairline, Icon } from '@poietica/ui/controls'
 import { signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import {

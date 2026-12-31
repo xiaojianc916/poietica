@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync } from 'node:fs'
 import { openDatabase } from '@poietica/storage/sqlite'
-import { tempDir } from '@poietica/test-kit'
+import { tempDir } from '@poietica/testing/core'
 import type { CoreModule, CoreModuleContext } from '../module'
 import { memoryLayout } from '../testing/memory-layout'
 import { alphaContract, handleAlpha, makeKernel } from './helpers'

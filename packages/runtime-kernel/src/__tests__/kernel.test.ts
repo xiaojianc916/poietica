@@ -3,7 +3,7 @@ import type { AppError } from '@poietica/foundation'
 import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { ARP_VERSION, arpErrors, arpMethods } from '@poietica/runtime-protocol'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 import { createRuntimeKernel } from '../index'
 
 function pair(handlers?: Record<string, (p: unknown) => unknown>, onShutdown?: (reason: string) => void) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { AgentEvent } from '@poietica/agent-model'
-import { createTestLogger, fakeClock } from '@poietica/test-kit'
+import { createTestLogger, fakeClock } from '@poietica/testing/core'
 import { reconcileInterruptedRuns } from '../reconcile'
 
 function started(runId: string): AgentEvent {

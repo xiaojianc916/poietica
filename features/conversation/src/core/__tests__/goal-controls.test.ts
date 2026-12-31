@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
-import { tempDir } from '@poietica/test-kit'
+import { tempDir } from '@poietica/testing/core'
 import { conversationContract } from '../../contract'
 import { harness } from './helpers'
 

@@ -1,4 +1,4 @@
-import { hairline } from '@poietica/design-system'
+import { hairline } from '@poietica/ui/controls'
 import { effect, type JSX, reduceMotion, Scroll, signal, Text, token, View, windowSize } from 'nsh'
 import { Popover } from 'nsh/base'
 import { Button, Tooltip } from 'nsh-ui'

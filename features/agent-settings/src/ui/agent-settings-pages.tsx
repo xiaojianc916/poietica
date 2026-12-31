@@ -7,7 +7,7 @@ import {
   SettingsRow,
   SettingsSelect,
   TextField,
-} from '@poietica/design-system'
+} from '@poietica/ui/controls'
 import { effect, linkedSignal, signal, Text, token, View } from 'nsh'
 import { Button, Spinner, Switch } from 'nsh-ui'
 import type {

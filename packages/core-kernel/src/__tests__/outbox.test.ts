@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { openDatabase } from '@poietica/storage/sqlite'
-import { fakeClock } from '@poietica/test-kit'
+import { fakeClock } from '@poietica/testing/core'
 import { createOutbox } from '../outbox'
 
 describe('kernel outbox', () => {

@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { computed, Image, type JSX, Scroll, signal, Text, token, View } from 'nsh'
 import { Button, Tooltip } from 'nsh-ui'
 import type { OpenLightbox } from './lightbox-model'

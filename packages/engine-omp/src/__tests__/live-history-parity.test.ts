@@ -13,7 +13,7 @@ import {
 import { noopLogger } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'
 import type { EngineSessionEvent, EngineToolSpec } from '@poietica/runtime-protocol'
-import type { ScenarioStep } from '@poietica/runtime-protocol-testkit'
+import type { ScenarioStep } from '@poietica/testing/runtime'
 import { z } from 'zod'
 import { createOmpEngineForTest } from '../testing'
 import { testLayout } from './omp-home'

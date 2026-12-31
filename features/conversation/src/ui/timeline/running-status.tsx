@@ -1,4 +1,4 @@
-import { AgentLoader, liveSecond } from '@poietica/design-system'
+import { AgentLoader, liveSecond } from '@poietica/ui/controls'
 import { computed, Text, token, View } from 'nsh'
 import type { InteractionJSON, Row } from './model'
 import { runningLoaderStatus } from './running-status-model'

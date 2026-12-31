@@ -40,9 +40,8 @@
     "@poietica/runtime-protocol-omp": "workspace:*"
   },
   "devDependencies": {
-    "@poietica/runtime-protocol-testkit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
     "@types/bun": "catalog:"
   }
 }

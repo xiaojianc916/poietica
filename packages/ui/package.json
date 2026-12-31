@@ -1,0 +1,10 @@
+{
+  "name": "@poietica/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./controls": "./src/controls/index.ts",
+    "./workbench": "./src/workbench/index.ts"
+  }
+}

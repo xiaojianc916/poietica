@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { AppError } from '@poietica/foundation'
 import { openDatabase } from '@poietica/storage/sqlite'
-import { fakeClock } from '@poietica/test-kit'
+import { fakeClock } from '@poietica/testing/core'
 import { settingsErrors } from '../../contract/errors'
 import { migrations } from '../migrations'
 import { createSettingsService } from '../service'

@@ -3,7 +3,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ARP_VERSION } from '@poietica/runtime-protocol'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 import { RuntimeProcess } from '../index'
 
 const worker = path.join(import.meta.dir, 'fixtures', 'worker.ts')

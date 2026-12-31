@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { signal, Text, token, View } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
 import type { SessionConfigControl } from './controls'

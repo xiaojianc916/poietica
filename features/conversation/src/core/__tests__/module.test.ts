@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { AgentEvent } from '@poietica/agent-model'
 import { workspacesContract } from '@poietica/feature-workspaces/contract'
-import type { ScenarioScript } from '@poietica/runtime-protocol-testkit'
-import { tempDir, waitFor } from '@poietica/test-kit'
+import { tempDir, waitFor } from '@poietica/testing/core'
+import type { ScenarioScript } from '@poietica/testing/runtime'
 import { conversationContract } from '../../contract'
 import { harness } from './helpers'
 

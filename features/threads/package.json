@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/design-system": "workspace:*",
+    "@poietica/ui": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/product-model": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",

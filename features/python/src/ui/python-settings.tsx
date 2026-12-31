@@ -1,4 +1,4 @@
-import { hairline, Icon, SettingsGroup, SettingsRow } from '@poietica/design-system'
+import { hairline, Icon, SettingsGroup, SettingsRow } from '@poietica/ui/controls'
 import { Animated, createAnimatedValue, Easing, effect, signal, Text, token, View } from 'nsh'
 import { Button, Progress, Spinner } from 'nsh-ui'
 

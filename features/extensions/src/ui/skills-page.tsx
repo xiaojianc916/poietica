@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import {
   copyFeedback,
   hairline,
@@ -6,8 +7,7 @@ import {
   SettingsPage,
   SettingsSelect,
   TextField,
-} from '@poietica/design-system'
-import { errorMessageOf } from '@poietica/foundation'
+} from '@poietica/ui/controls'
 import { effect, keymap, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
   AlertDialog,

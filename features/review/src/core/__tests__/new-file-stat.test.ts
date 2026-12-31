@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createGit } from '@poietica/git'
-import { createTestLogger, tempDir } from '@poietica/test-kit'
+import { createTestLogger, tempDir } from '@poietica/testing/core'
 import { createReviewService } from '../service'
 
 function hasGit(): boolean {

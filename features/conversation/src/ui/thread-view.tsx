@@ -1,14 +1,4 @@
 import {
-  BrandMark,
-  FileTypeMark,
-  Icon,
-  MarkdownProse,
-  SELECTION_CONTEXT_MENU,
-  scrollbarTheme,
-  TextField,
-  textSelectionMenu,
-} from '@poietica/design-system'
-import {
   Composer,
   type ComposerAttachment,
   type ComposerCommand,
@@ -19,6 +9,16 @@ import {
   type PaletteSkill,
 } from '@poietica/feature-composer/ui'
 import { basename } from '@poietica/git/diff'
+import {
+  BrandMark,
+  FileTypeMark,
+  Icon,
+  MarkdownProse,
+  SELECTION_CONTEXT_MENU,
+  scrollbarTheme,
+  TextField,
+  textSelectionMenu,
+} from '@poietica/ui/controls'
 import type { JSX } from 'nsh'
 import { computed, effect, Image, List, type ListRef, pixelRatio, Scroll, signal, Text, token, View } from 'nsh'
 import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'

@@ -16,7 +16,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/test-kit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:"
   },
   "poietica": {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { type AppError, SystemErrorCode } from '@poietica/foundation'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 import { createEventHub, defineCoreEvent } from '../events'
 
 const alphaTick = defineCoreEvent<{ n: number }>('alpha', 'tick')

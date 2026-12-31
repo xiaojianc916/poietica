@@ -1,4 +1,4 @@
-import { hairline, Icon, TextField } from '@poietica/design-system'
+import { hairline, Icon, TextField } from '@poietica/ui/controls'
 import { type JSX, signal, Text, token, View } from 'nsh'
 import { type CalendarEntry, DatePicker } from 'nsh/base'
 import {

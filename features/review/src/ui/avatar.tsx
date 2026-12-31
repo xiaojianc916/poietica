@@ -1,4 +1,4 @@
-import { hairline } from '@poietica/design-system'
+import { hairline } from '@poietica/ui/controls'
 import { Image, type JSX, signal, Text, token, View } from 'nsh'
 
 export interface PrAvatarProps {

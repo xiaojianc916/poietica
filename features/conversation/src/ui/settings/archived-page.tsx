@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import {
   hairline,
   Icon,
@@ -7,8 +8,7 @@ import {
   SettingsRow,
   SettingsSelect,
   TextField,
-} from '@poietica/design-system'
-import { errorMessageOf } from '@poietica/foundation'
+} from '@poietica/ui/controls'
 import { effect, signal, Text, token, View } from 'nsh'
 import {
   AlertDialog,

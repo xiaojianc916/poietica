@@ -1,4 +1,4 @@
-import { AgentFace, agentColor } from '@poietica/design-system'
+import { AgentFace, agentColor } from '@poietica/ui/controls'
 import { Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import type { DelegateRow } from './delegate'

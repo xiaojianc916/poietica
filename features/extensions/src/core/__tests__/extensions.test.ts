@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
 import workspaces from '@poietica/feature-workspaces/core'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
-import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
+import { createFakeEngine } from '@poietica/testing/runtime'
 import { extensionsContract } from '../../contract'
 import extensions from '../index'
 

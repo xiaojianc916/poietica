@@ -15,7 +15,7 @@
     "@oh-my-pi/pi-tui": "catalog:",
     "@oh-my-pi/pi-utils": "catalog:",
     "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/runtime-protocol-testkit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/storage": "workspace:*",
     "@poietica/runtime-layout": "workspace:*",
@@ -27,6 +27,6 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "@poietica/test-kit": "workspace:*"
+    "@poietica/testing": "workspace:*"
   }
 }

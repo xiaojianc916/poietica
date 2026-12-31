@@ -5,8 +5,8 @@ import { appContract } from '@poietica/protocol'
 import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { dataLayout } from '@poietica/runtime-layout'
-import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
-import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
+import { createTestLogger, fakeClock, tempDir } from '@poietica/testing/core'
+import { createFakeEngine } from '@poietica/testing/runtime'
 import { coreModules, featureDescriptors } from '../modules'
 
 describe('Core 装配清单（真实模块 + 真实描述符）', () => {

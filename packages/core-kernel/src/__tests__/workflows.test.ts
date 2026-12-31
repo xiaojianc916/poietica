@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { openDatabase } from '@poietica/storage/sqlite'
-import { fakeClock } from '@poietica/test-kit'
+import { fakeClock } from '@poietica/testing/core'
 import { createWorkflowService } from '../workflows'
 
 describe('kernel workflows', () => {

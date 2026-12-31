@@ -1,4 +1,3 @@
-import { Icon, SIDEBAR_ROW } from '@poietica/design-system'
 import {
   batch,
   effect,
@@ -14,6 +13,7 @@ import {
 } from 'nsh'
 import { TitleBar } from 'nsh/base'
 import { Button } from 'nsh-ui'
+import { Icon, SIDEBAR_ROW } from '../controls'
 
 const SIDEBAR_MIN = 220
 const SIDEBAR_MAX = 360

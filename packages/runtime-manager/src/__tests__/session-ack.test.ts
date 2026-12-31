@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import path from 'node:path'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 import { ArpSession, RuntimeProcess } from '../index'
 
 const worker = path.join(import.meta.dir, 'fixtures', 'worker.ts')

@@ -1,4 +1,4 @@
-import { Icon } from '@poietica/design-system'
+import { Icon } from '@poietica/ui/controls'
 import { Scroll, Text, token, View } from 'nsh'
 import type { SessionConfigControl } from './controls'
 import type { PaletteGroup, PaletteRow } from './palette-model'

@@ -1,4 +1,4 @@
-import { Icon, TextField } from '@poietica/design-system'
+import { Icon, TextField } from '@poietica/ui/controls'
 import {
   colorScheme,
   effect,

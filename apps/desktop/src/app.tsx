@@ -1,10 +1,10 @@
-import { appScrollbarTheme, Banner } from '@poietica/design-system'
 import { BrowserRuntime } from '@poietica/feature-browser/ui/runtime'
 import type { ThreadSession } from '@poietica/feature-conversation/ui'
 import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/feature-preferences/ui/keymap-commands'
 import { Sidebar } from '@poietica/feature-threads/ui'
 import { WorkspaceDialog } from '@poietica/feature-workspaces/ui'
-import { CHROME_HEIGHT, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/workbench'
+import { appScrollbarTheme, Banner } from '@poietica/ui/controls'
+import { CHROME_HEIGHT, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/ui/workbench'
 import {
   appInfo,
   ErrorBoundary,

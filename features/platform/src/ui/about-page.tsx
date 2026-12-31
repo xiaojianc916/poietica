@@ -6,7 +6,7 @@ import {
   SettingsPage,
   SettingsRow,
   ToggleRow,
-} from '@poietica/design-system'
+} from '@poietica/ui/controls'
 import { appInfo, effect, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 

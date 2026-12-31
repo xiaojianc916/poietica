@@ -1,5 +1,5 @@
-import { Icon, liveSecond } from '@poietica/design-system'
 import type { SessionGoalStatus, SessionGoalView } from '@poietica/feature-composer/ui'
+import { Icon, liveSecond } from '@poietica/ui/controls'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'

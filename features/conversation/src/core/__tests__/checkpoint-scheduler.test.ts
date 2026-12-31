@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { AgentEvent } from '@poietica/agent-model'
 import { createCheckpointService } from '@poietica/feature-checkpoints/core'
 import type { CheckpointService } from '@poietica/feature-checkpoints/core-api'
-import { createTestLogger, waitFor } from '@poietica/test-kit'
+import { createTestLogger, waitFor } from '@poietica/testing/core'
 import { createCheckpointScheduler } from '../checkpoint-scheduler'
 
 const roots: string[] = []

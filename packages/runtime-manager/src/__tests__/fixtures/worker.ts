@@ -2,7 +2,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { createStdioTransport } from '@poietica/rpc/stdio'
 import { createRuntimeKernel } from '@poietica/runtime-kernel'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 
 const FIXTURE_CONTROLS = {
   model: { current: null, choices: [] },

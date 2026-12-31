@@ -5,9 +5,9 @@ import { appContract } from '@poietica/protocol'
 import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { dataLayout } from '@poietica/runtime-layout'
-import { createFakeEngine } from '@poietica/runtime-protocol-testkit'
 import { openDatabase } from '@poietica/storage/sqlite'
-import { createTestLogger, fakeClock, tempDir } from '@poietica/test-kit'
+import { createTestLogger, fakeClock, tempDir } from '@poietica/testing/core'
+import { createFakeEngine } from '@poietica/testing/runtime'
 import { coreModules } from '../modules'
 
 async function boot(dataDir: string) {

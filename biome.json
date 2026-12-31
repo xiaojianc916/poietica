@@ -186,7 +186,7 @@
       "includes": [
         "packages/foundation/src/last-resort.ts",
         "packages/logging/src/console-sink.ts",
-        "packages/test-kit/src/test-logger.ts"
+        "packages/testing/src/core/test-logger.ts"
       ],
       "linter": {
         "rules": {

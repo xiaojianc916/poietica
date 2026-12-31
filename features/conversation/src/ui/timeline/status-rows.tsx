@@ -1,4 +1,4 @@
-import { copyFeedback, hairline, Icon, textSelectionMenu } from '@poietica/design-system'
+import { copyFeedback, hairline, Icon, textSelectionMenu } from '@poietica/ui/controls'
 import { type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { Button } from 'nsh-ui'

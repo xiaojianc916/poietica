@@ -1,7 +1,7 @@
-import { Icon, type IconName } from '@poietica/design-system'
 import { type JSX, reduceMotion, signal, Text, token, View } from 'nsh'
 import { Tab, Tabs } from 'nsh/base'
 import { Button, DropdownMenu, DropdownMenuItem, Tooltip } from 'nsh-ui'
+import { Icon, type IconName } from '../controls'
 
 const STRIP_HEIGHT = 40
 const CARD_RADIUS = 16

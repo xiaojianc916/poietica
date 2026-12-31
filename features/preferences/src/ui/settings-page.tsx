@@ -5,7 +5,7 @@ import {
   SettingsRow,
   SettingsSelect,
   ToggleRow,
-} from '@poietica/design-system'
+} from '@poietica/ui/controls'
 import { type JSX, keymap } from 'nsh'
 import { Button } from 'nsh-ui'
 import { Preferences, type PreferencesPatch } from '../contract/entities'

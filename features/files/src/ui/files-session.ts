@@ -1,5 +1,5 @@
-import { pathTreeItems, pathTreeRows } from '@poietica/design-system'
 import { errorMessageOf } from '@poietica/foundation'
+import { pathTreeItems, pathTreeRows } from '@poietica/ui/controls'
 import { batch, signal, untracked } from 'nsh'
 import type { TreeItem } from 'nsh/base'
 

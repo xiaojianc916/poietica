@@ -83,7 +83,7 @@ function partDeps(part: FeaturePart | 'contract'): { deps: Record<string, string
     case 'core':
       return { deps: { '@poietica/core-kernel': 'workspace:*' }, dev: { '@types/bun': 'catalog:' } }
     case 'ui':
-      return { deps: { '@poietica/design-system': 'workspace:*' }, dev: {} }
+      return { deps: { '@poietica/ui/controls': 'workspace:*' }, dev: {} }
   }
 }
 

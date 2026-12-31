@@ -2,7 +2,7 @@ import { type Contract, composeContracts, type NotificationName, type Notificati
 import { createTypedClient, RpcPeer, type TypedRpcClient } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import type { AgentEngine } from '@poietica/runtime-protocol'
-import { createTestLogger, type FakeClock, fakeClock, type TempDir, tempDir } from '@poietica/test-kit'
+import { createTestLogger, type FakeClock, fakeClock, type TempDir, tempDir } from '@poietica/testing/core'
 import { type CoreKernel, createCoreKernel } from '../kernel'
 import type { CoreModule } from '../module'
 import { memoryLayout } from './memory-layout'

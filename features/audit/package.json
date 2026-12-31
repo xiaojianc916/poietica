@@ -15,8 +15,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@poietica/runtime-protocol-testkit": "workspace:*",
-    "@poietica/test-kit": "workspace:*",
+    "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:"
   },
   "poietica": {

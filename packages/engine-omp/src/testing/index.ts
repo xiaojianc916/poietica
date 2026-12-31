@@ -3,7 +3,7 @@ import type { MockContent, MockResponse } from '@oh-my-pi/pi-ai/providers/mock'
 import { type Logger, noopLogger } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime-layout'
 import type { AgentEngine } from '@poietica/runtime-protocol'
-import type { ScenarioStep } from '@poietica/runtime-protocol-testkit'
+import type { ScenarioStep } from '@poietica/testing/runtime'
 import { createOmpEngineWith } from '../create-engine'
 import { OMP_VERSION } from '../omp-version'
 

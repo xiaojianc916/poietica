@@ -1,4 +1,4 @@
-import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/design-system'
+import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/ui/controls'
 import {
   Animated,
   Canvas,

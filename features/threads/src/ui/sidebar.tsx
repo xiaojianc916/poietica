@@ -1,5 +1,5 @@
-import { Icon, type IconName, liveNow, SIDEBAR_ROW, StateDot, TextField } from '@poietica/design-system'
 import { relativeTime } from '@poietica/foundation'
+import { Icon, type IconName, liveNow, SIDEBAR_ROW, StateDot, TextField } from '@poietica/ui/controls'
 import {
   type ContextMenuEvent,
   computed,

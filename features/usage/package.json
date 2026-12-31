@@ -12,7 +12,7 @@
   "dependencies": {
     "@poietica/contract-kit": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
-    "@poietica/design-system": "workspace:*",
+    "@poietica/ui": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
     "@poietica/storage": "workspace:*",
     "@poietica/feature-conversation": "workspace:*",

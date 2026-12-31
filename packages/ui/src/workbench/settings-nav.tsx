@@ -1,6 +1,6 @@
-import { Icon, type IconName } from '@poietica/design-system'
 import { Text, token, View } from 'nsh'
 import { Button, ScrollArea } from 'nsh-ui'
+import { Icon, type IconName } from '../controls'
 
 export interface SettingsNavPage {
   readonly id: string

@@ -1,4 +1,4 @@
-import { AgentFace, agentColor, hairline, Icon, TextField } from '@poietica/design-system'
+import { AgentFace, agentColor, hairline, Icon, TextField } from '@poietica/ui/controls'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { ThreadView } from './thread-view'

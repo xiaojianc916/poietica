@@ -1,4 +1,4 @@
-import { FileTree, hairline, Icon, type IconName, TextField } from '@poietica/design-system'
+import { FileTree, hairline, Icon, type IconName, TextField } from '@poietica/ui/controls'
 import { Clipboard, effect, linkedSignal, signal, Text, token, View } from 'nsh'
 import {
   Button,

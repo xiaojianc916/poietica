@@ -3,7 +3,7 @@ import { defineContract, defineErrors, defineMethod, defineNotification } from '
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { Router, RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
-import { createTestLogger } from '@poietica/test-kit'
+import { createTestLogger } from '@poietica/testing/core'
 import { z } from 'zod'
 import { createCoreRpcBinding } from '../rpc-binding'
 

@@ -1,4 +1,4 @@
-import { hairline, Icon, type IconName, Segmented, SettingsContent, TextField } from '@poietica/design-system'
+import { hairline, Icon, type IconName, Segmented, SettingsContent, TextField } from '@poietica/ui/controls'
 import { effect, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { Collapsible } from 'nsh/base'
 import {

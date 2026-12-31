@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { fakeClock } from '@poietica/test-kit'
+import { fakeClock } from '@poietica/testing/core'
 import { createWriteLeaseService } from '../lease'
 
 describe('写租约', () => {
