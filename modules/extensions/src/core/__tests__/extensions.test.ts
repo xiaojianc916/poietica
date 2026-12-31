@@ -130,7 +130,10 @@ describe('extensions core', () => {
         },
       },
     }
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: engine as never })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: engine as never,
+    })
     const api = h.client(extensionsContract)
     const err = await api.call('skills.install', { source: { kind: 'zip', path: 'D:/x.zip' } }).catch((e: unknown) => e)
     expect((err as AppError).code).toBe('extensions.invalid_skill_package')
@@ -148,7 +151,10 @@ describe('extensions core', () => {
         },
       },
     }
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: engine as never })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: engine as never,
+    })
     const api = h.client(extensionsContract)
     const err = await api.call('plugins.uninstall', { pluginId: 'x@y' }).catch((e: unknown) => e)
     expect((err as AppError).code).toBe('extensions.plugin_not_found')
@@ -308,7 +314,10 @@ describe('extensions core', () => {
   })
 
   test('安装插件把引擎写入的清单项交回并广播变化', async () => {
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: createFakeEngine() })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: createFakeEngine(),
+    })
     const api = h.client(extensionsContract)
 
     const installed = await api.call('plugins.install', { pluginId: 'acme@market' })
@@ -335,7 +344,10 @@ describe('extensions core', () => {
   })
 
   test('添加插件市场后出现在市场列表', async () => {
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: createFakeEngine() })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: createFakeEngine(),
+    })
     const api = h.client(extensionsContract)
 
     await api.call('plugins.addMarketplace', { source: 'D:/market' })
@@ -347,7 +359,10 @@ describe('extensions core', () => {
   })
 
   test('刷新不存在的插件市场 → extensions.marketplace_not_found', async () => {
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: createFakeEngine() })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: createFakeEngine(),
+    })
     const api = h.client(extensionsContract)
 
     const err = await api.call('plugins.refreshMarketplace', { name: 'missing' }).catch((e: unknown) => e)
@@ -357,7 +372,10 @@ describe('extensions core', () => {
   })
 
   test('hostPlugins：安装本地目录后进清单并广播变化，启停写回状态', async () => {
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: createFakeEngine() })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: createFakeEngine(),
+    })
     const api = h.client(extensionsContract)
     const source = path.join(h.dataRoot, 'host-plugin-src')
     await mkdir(path.join(source, 'dist'), { recursive: true })
@@ -399,11 +417,14 @@ describe('extensions core', () => {
     expect(alias).toBeDefined()
     const spec = engine.toolSpecs().get(alias ?? '')
     expect(spec?.approval).toBe('read')
-    const result = await spec?.execute({ text: 'now' }, {
-      cwd: h.dataRoot,
-      sessionKey: 'host-plugin-test',
-      signal: new AbortController().signal,
-    })
+    const result = await spec?.execute(
+      { text: 'now' },
+      {
+        cwd: h.dataRoot,
+        sessionKey: 'host-plugin-test',
+        signal: new AbortController().signal,
+      },
+    )
     expect(result?.text).toBe('sync:now')
 
     await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: false })
@@ -459,7 +480,9 @@ describe('extensions core', () => {
     expect(await run()).toBe('sync2:now')
 
     await api.call('hostPlugins.setEnabled', { pluginId: 'com.acme.host-demo', enabled: false })
-    const disabledReload = await api.call('hostPlugins.reload', { pluginId: 'com.acme.host-demo' }).catch((error: unknown) => error)
+    const disabledReload = await api
+      .call('hostPlugins.reload', { pluginId: 'com.acme.host-demo' })
+      .catch((error: unknown) => error)
     expect((disabledReload as AppError).code).toBe('extensions.host_plugin_disabled')
 
     await h.dispose()
@@ -522,18 +545,24 @@ describe('extensions core', () => {
     let received: unknown[] = []
     while (Date.now() < deadline) {
       const text = await readFile(eventsFile, 'utf8').catch(() => '')
-      received = text.split('\n').filter((line) => line !== '').map((line) => JSON.parse(line))
+      received = text
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line))
       if (received.length > 0) break
       await Bun.sleep(20)
     }
     expect(received).toEqual([{ threadId: 'thread-1', outcome: 'completed', error: null }])
 
     const echoAlias = [...engine.toolSpecs().keys()].find((name) => name.includes('events_echo')) ?? ''
-    const echoed = await engine.toolSpecs().get(echoAlias)?.execute({}, {
-      cwd: h.dataRoot,
-      sessionKey: 'host-events',
-      signal: new AbortController().signal,
-    })
+    const echoed = await engine.toolSpecs().get(echoAlias)?.execute(
+      {},
+      {
+        cwd: h.dataRoot,
+        sessionKey: 'host-events',
+        signal: new AbortController().signal,
+      },
+    )
     expect(JSON.parse(echoed?.text ?? '[]')).toEqual(received)
 
     await h.dispose()
@@ -550,7 +579,10 @@ describe('extensions core', () => {
         },
       },
     }
-    const h = await createCoreHarness({ modules: [workspacesModule, conversationStub, extensions], engine: engine as never })
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: engine as never,
+    })
     const api = h.client(extensionsContract)
 
     const err = await api.call('mcp.catalog', { query: 'slack' }).catch((e: unknown) => e)

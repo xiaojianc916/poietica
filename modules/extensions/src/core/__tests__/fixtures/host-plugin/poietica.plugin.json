@@ -17,9 +17,7 @@
               "type": "string"
             }
           },
-          "required": [
-            "text"
-          ],
+          "required": ["text"],
           "additionalProperties": false
         },
         "classification": "read"
@@ -52,9 +50,7 @@
         "tool": "sync_project"
       }
     ],
-    "events": [
-      "conversation.turnSettled"
-    ],
+    "events": ["conversation.turnSettled"],
     "settingsSchema": {
       "type": "object",
       "properties": {

@@ -148,11 +148,7 @@ export class HostPluginWorkerClient {
     return false
   }
 
-  async #call(
-    peer: RpcPeer,
-    params: unknown,
-    request: HostPluginToolRequest,
-  ): Promise<HostWorkerToolResultValue> {
+  async #call(peer: RpcPeer, params: unknown, request: HostPluginToolRequest): Promise<HostWorkerToolResultValue> {
     const signal =
       request.signal === undefined
         ? this.#drainAbort.signal

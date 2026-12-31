@@ -103,10 +103,7 @@ async function readManifestAt(dir: string): Promise<HostPluginManifest> {
     text = await readFile(path.join(dir, HOST_PLUGIN_MANIFEST_FILE), 'utf8')
   } catch (error) {
     if ((error as { code?: unknown }).code === 'ENOENT') {
-      throw new AppError(
-        extensionsErrors.host_plugin_install_failed,
-        `目录里没有 ${HOST_PLUGIN_MANIFEST_FILE}：${dir}`,
-      )
+      throw new AppError(extensionsErrors.host_plugin_install_failed, `目录里没有 ${HOST_PLUGIN_MANIFEST_FILE}：${dir}`)
     }
     throw error
   }

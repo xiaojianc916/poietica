@@ -1,5 +1,12 @@
 import { errorMessageOf } from '@poietica/foundation'
-import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow, SettingsSelect, TextField } from '@poietica/ui/controls'
+import {
+  SettingsContent,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsSelect,
+  TextField,
+} from '@poietica/ui/controls'
 import { effect, type JSX, signal, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'
 import {
@@ -45,13 +52,7 @@ export interface PluginMarketplaceView {
 }
 
 export type HostPluginStatusView =
-  | 'installed'
-  | 'disabled'
-  | 'starting'
-  | 'active'
-  | 'reloading'
-  | 'degraded'
-  | 'failed'
+  'installed' | 'disabled' | 'starting' | 'active' | 'reloading' | 'degraded' | 'failed'
 
 export interface HostPluginView {
   readonly id: string
@@ -272,9 +273,7 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
       (entry) => marketNeedle() === '' || entry.name.toLowerCase().includes(marketNeedle()),
     )
   const hostShown = () =>
-    (session.hostPlugins() ?? []).filter(
-      (plugin) => needle() === '' || plugin.name.toLowerCase().includes(needle()),
-    )
+    (session.hostPlugins() ?? []).filter((plugin) => needle() === '' || plugin.name.toLowerCase().includes(needle()))
 
   return (
     <SettingsContent testID="settings-plugins" title="插件">
@@ -400,7 +399,8 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
             }}
           >
             <Text style={{ flexShrink: 1, fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
-              Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。选同一 id 的更高版本目录即为更新，新版本启动失败时继续使用旧版本。
+              Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。选同一 id
+              的更高版本目录即为更新，新版本启动失败时继续使用旧版本。
             </Text>
             <Button
               variant="secondary"
@@ -524,7 +524,8 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
           <AlertDialogHeader>
             <AlertDialogTitle>{`安装或更新 ${hostInstalling()?.split(/[\\/]/).pop() ?? ''}？`}</AlertDialogTitle>
             <AlertDialogDescription>
-              只复制目录中的文件，不执行安装脚本；新装默认停用，更新已启用的插件会在新版本就绪后切换，失败保留旧版本。Host 插件代码以当前用户权限运行，可读取工作区文件，只安装你信任的来源。
+              只复制目录中的文件，不执行安装脚本；新装默认停用，更新已启用的插件会在新版本就绪后切换，失败保留旧版本。Host
+              插件代码以当前用户权限运行，可读取工作区文件，只安装你信任的来源。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -556,7 +557,9 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
           <DialogContent testID="host-plugins-settings-dialog" closeButton>
             <DialogHeader>
               <DialogTitle>{`${session.hostSettings()?.name ?? ''} 设置`}</DialogTitle>
-              <DialogDescription>设置按插件命名空间保存；保存后启用中的插件按新设置重启，失败时旧设置继续生效。</DialogDescription>
+              <DialogDescription>
+                设置按插件命名空间保存；保存后启用中的插件按新设置重启，失败时旧设置继续生效。
+              </DialogDescription>
             </DialogHeader>
             <View style={{ gap: 10 }}>
               <Each of={session.hostSettings()?.fields ?? []} key={(field) => field.key}>
@@ -635,27 +638,27 @@ function InstalledRows(props: {
   }
   return (
     <Each of={props.shown()} key={(plugin) => plugin.id}>
-        {(plugin) => (
-          <SettingsRow
-            label={plugin().name}
-            description={`OMP · ${plugin().version === '' ? '未标注版本' : `v${plugin().version}`} · ${plugin().source}`}
-            divided={props.shown().indexOf(plugin()) > 0}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Button variant="destructive" size="xs" disabled={props.busy()} onPress={() => props.onUninstall(plugin())}>
-                卸载
-              </Button>
-              <Switch
-                testID={`plugins-enabled-${plugin().id}`}
-                size="sm"
-                checked={plugin().enabled}
-                disabled={props.busy()}
-                accessibilityLabel={`启用 ${plugin().name}`}
-                onChange={({ checked }) => props.onToggle(plugin(), checked)}
-              />
-            </View>
-          </SettingsRow>
-        )}
+      {(plugin) => (
+        <SettingsRow
+          label={plugin().name}
+          description={`OMP · ${plugin().version === '' ? '未标注版本' : `v${plugin().version}`} · ${plugin().source}`}
+          divided={props.shown().indexOf(plugin()) > 0}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Button variant="destructive" size="xs" disabled={props.busy()} onPress={() => props.onUninstall(plugin())}>
+              卸载
+            </Button>
+            <Switch
+              testID={`plugins-enabled-${plugin().id}`}
+              size="sm"
+              checked={plugin().enabled}
+              disabled={props.busy()}
+              accessibilityLabel={`启用 ${plugin().name}`}
+              onChange={({ checked }) => props.onToggle(plugin(), checked)}
+            />
+          </View>
+        </SettingsRow>
+      )}
     </Each>
   )
 }
@@ -670,22 +673,17 @@ function MarketplaceRows(props: {
   if (props.marketplaces().length === 0) return <PlaceholderRow text="尚未添加插件市场" />
   return (
     <Each of={props.marketplaces()} key={(marketplace) => marketplace.name}>
-        {(marketplace) => (
-          <SettingsRow
-            label={marketplace().name}
-            description={`${SOURCE_TYPE_LABEL[marketplace().sourceType]} · ${marketplace().sourceUri}`}
-            divided={props.marketplaces().indexOf(marketplace()) > 0}
-          >
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={props.busy()}
-              onPress={() => props.onRefresh(marketplace().name)}
-            >
-              刷新目录
-            </Button>
-          </SettingsRow>
-        )}
+      {(marketplace) => (
+        <SettingsRow
+          label={marketplace().name}
+          description={`${SOURCE_TYPE_LABEL[marketplace().sourceType]} · ${marketplace().sourceUri}`}
+          divided={props.marketplaces().indexOf(marketplace()) > 0}
+        >
+          <Button variant="ghost" size="xs" disabled={props.busy()} onPress={() => props.onRefresh(marketplace().name)}>
+            刷新目录
+          </Button>
+        </SettingsRow>
+      )}
     </Each>
   )
 }
@@ -705,21 +703,21 @@ function MarketRows(props: {
   }
   return (
     <Each of={props.shown()} key={(entry) => entry.id}>
-        {(entry) => (
-          <SettingsRow
-            label={entry().name}
-            description={`${entry().version === '' ? '未标注版本' : `v${entry().version}`} · ${entry().description}`}
-            divided={props.shown().indexOf(entry()) > 0}
-          >
-            {entry().installed ? (
-              <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>已安装</Text>
-            ) : (
-              <Button variant="secondary" size="xs" disabled={props.busy()} onPress={() => props.onInstall(entry())}>
-                安装
-              </Button>
-            )}
-          </SettingsRow>
-        )}
+      {(entry) => (
+        <SettingsRow
+          label={entry().name}
+          description={`${entry().version === '' ? '未标注版本' : `v${entry().version}`} · ${entry().description}`}
+          divided={props.shown().indexOf(entry()) > 0}
+        >
+          {entry().installed ? (
+            <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>已安装</Text>
+          ) : (
+            <Button variant="secondary" size="xs" disabled={props.busy()} onPress={() => props.onInstall(entry())}>
+              安装
+            </Button>
+          )}
+        </SettingsRow>
+      )}
     </Each>
   )
 }
@@ -772,12 +770,7 @@ function HostRows(props: {
             >
               重新加载
             </Button>
-            <Button
-              variant="destructive"
-              size="xs"
-              disabled={props.busy()}
-              onPress={() => props.onUninstall(plugin())}
-            >
+            <Button variant="destructive" size="xs" disabled={props.busy()} onPress={() => props.onUninstall(plugin())}>
               卸载
             </Button>
             <Switch

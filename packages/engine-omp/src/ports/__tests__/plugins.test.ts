@@ -100,9 +100,18 @@ describe('omp 插件 DTO', () => {
       await mkdir(declared, { recursive: true })
       await writeFile(
         path.join(declared, 'package.json'),
-        JSON.stringify({ name: 'acme-helper', version: '1.2.3', description: '包描述', omp: { description: '清单描述' } }),
+        JSON.stringify({
+          name: 'acme-helper',
+          version: '1.2.3',
+          description: '包描述',
+          omp: { description: '清单描述' },
+        }),
       )
-      expect(await manifestFactsAt(declared)).toEqual({ name: 'acme-helper', version: '1.2.3', description: '清单描述' })
+      expect(await manifestFactsAt(declared)).toEqual({
+        name: 'acme-helper',
+        version: '1.2.3',
+        description: '清单描述',
+      })
 
       const plain = path.join(dir.path, 'plain')
       await mkdir(plain, { recursive: true })

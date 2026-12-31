@@ -262,10 +262,9 @@ describe('Host 插件安装与注册表', () => {
       )
 
       expect(record).toMatchObject({ version: '1.2.0', enabled: true, previous: { version: '1.1.0' } })
-      expect(await readdir(path.join(root.path, 'plugins', 'installed', 'com.acme.sync')).then((rows) => rows.sort())).toEqual([
-        '1.1.0',
-        '1.2.0',
-      ])
+      expect(
+        await readdir(path.join(root.path, 'plugins', 'installed', 'com.acme.sync')).then((rows) => rows.sort()),
+      ).toEqual(['1.1.0', '1.2.0'])
       expect((await service.list())[0]).toMatchObject({ version: '1.2.0', enabled: true })
     } finally {
       await root.dispose()

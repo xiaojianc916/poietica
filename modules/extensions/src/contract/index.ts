@@ -164,8 +164,7 @@ export const extensionsContract = defineContract({
       params: z.object({ source: z.string().min(1) }),
       result: HostPluginInfo,
       timeoutMs: 120_000,
-      description:
-        '从本地目录安装或更新 Host 插件，只复制文件；已启用的插件先启动新版本，就绪后切换，失败保留旧版本',
+      description: '从本地目录安装或更新 Host 插件，只复制文件；已启用的插件先启动新版本，就绪后切换，失败保留旧版本',
     }),
     defineMethod({
       name: 'hostPlugins.settings',
@@ -183,7 +182,8 @@ export const extensionsContract = defineContract({
       params: z.object({ pluginId: z.string().min(1), settings: z.record(z.string(), z.unknown()) }),
       result: HostPluginInfo,
       timeoutMs: 60_000,
-      description: '按 settingsSchema 校验并保存插件设置；已启用的插件按新设置重启，设置无效 → extensions.host_plugin_invalid_settings',
+      description:
+        '按 settingsSchema 校验并保存插件设置；已启用的插件按新设置重启，设置无效 → extensions.host_plugin_invalid_settings',
     }),
     defineMethod({
       name: 'hostPlugins.reload',
@@ -191,7 +191,8 @@ export const extensionsContract = defineContract({
       params: z.object({ pluginId: z.string().min(1) }),
       result: HostPluginInfo,
       timeoutMs: 60_000,
-      description: '按已安装文件重启 Host 插件；新 Worker 就绪后切换，失败保留旧 Worker；插件未启用 → extensions.host_plugin_disabled',
+      description:
+        '按已安装文件重启 Host 插件；新 Worker 就绪后切换，失败保留旧 Worker；插件未启用 → extensions.host_plugin_disabled',
     }),
     defineMethod({
       name: 'hostPlugins.uninstall',

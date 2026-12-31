@@ -8,6 +8,60 @@
 
 当前无待决问题；本轮未实现的长期事项已在「偏差与裁决 · 产品与运行时裁决」中明确取舍。
 
+## 05 卷 §19 完成审计
+
+逐项给出判定与证据；证据列指向当前代码、测试或记录。
+
+### 架构
+
+| 条目                                                                  | 结果 | 证据                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 54 个旧 workspace 均有去向，旧空包已删除                              | 通过 | ADR-014 记录基础包 26 → 14 与业务域合并；根 package.json 的 workspaces 只有 packages/_、modules/_、apps/*、config，共 13 个包、11 个域、2 个应用；tooling/checks/manifest-coverage.ts 在 lint 中核对每个带 src/core 与 src/contract 的域都已装配 |
+| 无 Domain 依赖环                                                      | 通过 | bun run lint 的 depcruise 输出 no dependency violations；packages/core-kernel/src/**tests**/module-graph.test.ts 覆盖缺失依赖与成环                                                                                                              |
+| 无手工 tier 与重复生成元数据                                          | 通过 | 模块代码中没有 tier 元数据；ADR-016 记录 tier 与描述符字段已删除，层级只在 tooling/depcruise/feature-tiers.json 作为依赖巡航配置                                                                                                                 |
+| Core composition 可显式阅读                                           | 通过 | apps/core/src/composition/modules.ts 逐个列出模块；packages/api/src/contracts.ts 列出契约                                                                                                                                                        |
+| Desktop 只有一个 Core RPC 实现                                        | 通过 | 全量 grep 只有 apps/desktop/src/core/core-connection.ts 构造 RpcPeer                                                                                                                                                                             |
+| Runtime 无任意反射 RPC，runtime 与 engine-omp 单向依赖                | 通过 | depcruise 用例「只有 engine-omp 能 import omp 实现」；apps/desktop 没有 @poietica/runtime 根入口或 engine-omp 引用                                                                                                                               |
+| Desktop 不经 Runtime 总入口引入 manager/OMP；无重复 Controller 转发层 | 通过 | apps/desktop/src 只有 WorkspaceController 与 UpdateController 两个类，其余为会话与渲染部件                                                                                                                                                       |
+| AppData 不再是全局协调中心，App.tsx 是唯一 Shell                      | 通过 | E2/E4：工作区切换、代次与作用域归 workspaces/workspace-controller.ts，跨域对象构造归 bootstrap/create-app.ts，AppData 只持有应用与工作区作用域的 Domain UI 会话与共享状态；页面会话在 E3 已归页面组件                                            |
+
+### 兼容
+
+| 条目                                       | 结果 | 证据                                                                                                                                                                                   |
+| ------------------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 机械迁移前后 Contract snapshot 一致        | 通过 | 快照测试守护 packages/api/src/**tests**/contract.snapshot.json；重构期间的形状变化都在本页记录并显式提升 PROTOCOL_VERSION（当前 115）                                                  |
+| 旧数据库 fixture 可打开且 migration 不重复 | 通过 | packages/storage/src/sqlite/**tests**/migrations.test.ts（DB-5 重复执行、DB-7 整批回滚、DB-8 更新版本、DB-10 漂移）与 packages/core-kernel/src/**tests**/kernel-data-evolution.test.ts |
+| 用户数据目录未随源码目录改变               | 通过 | packages/runtime/src/layout/data-layout.ts 的数据根仍是 %APPDATA%/Poietica，resolveDataRoot 只接受显式覆盖                                                                             |
+| nsh OTA 与 Core 版本错配会被阻止           | 通过 | packages/api/src/**tests**/version.test.ts（T-PROTO-HANDSHAKE：双向错配与缺版本都判不兼容）                                                                                            |
+
+### 安全与可靠性
+
+| 条目                                    | 结果 | 证据                                                                                                                                                                                                             |
+| --------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 复合命令不能借安全前缀放行              | 通过 | modules/agent/src/core/policy/**tests**/policy.test.ts「复合命令不因只读前缀放行：连接符、管道、重定向、换行、子表达式都转审批」                                                                                 |
+| 权限收紧撤销旧授权                      | 通过 | 本次补齐：packages/engine-omp/src/session/posture.ts 在换姿态时移除上一档按会话放行的工具并保留 deny 与 ask；controls.test.ts「姿态收紧时不再沿用上一档按会话放行的工具」                                        |
+| 姿态与审批控制等待真实 ACK              | 通过 | 控件变化先写入引擎设置再 emit（OmpSession.setPosture → setApprovalMode → applyPosture）；cold-reads.test.ts「改姿态被 Runtime 拒绝：调用方收到错误，线程表仍是旧姿态」                                           |
+| 凭据库损坏不会被空库覆盖                | 通过 | apps/desktop/src/host/secrets/**tests**/vault.test.ts（损坏时读、写、删都报 secrets.vault_corrupt 且原文件不动；只有文件不存在才算新库）                                                                         |
+| Job Object 状态准确展示，不冒充安全沙箱 | 通过 | packages/process/src/**tests**/windows-job.test.ts（restricted 明确报未实现，不静默降级）；modules/system/src/ui/diagnostics/about-page.tsx 显示「Job Object（进程树资源上限）」与未启用原因                     |
+| 插件崩溃、超时、禁用和更新回滚符合契约  | 通过 | modules/extensions/src/core/host/**tests**/worker.test.ts（握手、超时、崩溃、drain 取消）与 modules/extensions/src/core/**tests**/extensions.test.ts（更新切换、候选失败保留旧版本、reload、设置重启、事件投递） |
+
+### 插件
+
+| 条目                                                                   | 结果           | 证据                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OMP 插件有完整 Desktop 管理入口                                        | 通过           | 设置页「插件」的 OMP 已安装、市场、市场插件、Host 插件四个分区，含安装、卸载、启停、刷新、来源与状态                                                                                     |
+| OMP 与 Host 插件不重复安装与市场逻辑                                   | 通过           | OMP 走 plugins._（引擎插件目录与 omp 市场），Host 走 hostPlugins._（本地目录安装、无市场）；两套清单与状态分开展示                                                                       |
+| 当前会话生效状态明确                                                   | 通过           | OMP 分区写明「改动对之后新建的会话生效」；Host 分区写明「启用后其工具注册到会话，停用立即拒绝新调用」；运行状态单列 active、starting、failed                                             |
+| Host Worker 无任意 Core/DB/Host RPC                                    | 通过           | modules/extensions/src/worker/protocol.ts 只有 hello、ready、failed、log、init、shutdown、execute、progress、event；Worker 经 stdio 只连 Core 的这一个 RpcPeer，不接触数据库与 Host 调用 |
+| nsh 富 UI 门禁未通过前不启用                                           | 通过（不启用） | ADR-017：nsh 0.12 无独立 AppView、按视图 native registry、显式 grant 与 limits、签名 UI 包与撤销；只交付工具、命令与设置                                                                 |
+| 干净 CI 先 nsh check 再 Bun typecheck；Core 经 windows.assets 进完整包 | 通过           | .github/workflows/gate.yml 与 ci.yml 都在 typecheck 前安装 nsh 并运行 bun run check:nsh；apps/desktop/nsh.json 的 windows.assets 指向 assets/core，OTA 只更新 TSX                        |
+| 签名 UI 包接受后的修复遵守 build 防回滚                                | 不适用         | 没有签名 UI 包（ADR-017）；应用自身发布走 nsh update-manifest 与 build 号递增                                                                                                            |
+| 没有插件依赖求解器、任意 UI 注入或内置模块全面插件化                   | 通过           | Host 清单只声明工具、命令、事件与设置 schema；插件不能注入视图或替换内置模块；没有依赖解析代码                                                                                           |
+
+### 仍需实机确认（不阻塞代码审计）
+
+06 卷「必须实机确认」列出的项目属于发布机验证，本机无法给出证据：nsh 0.12 的 Release 资产打包与执行、Dev 外部命令授权、Windows 签名包验证、Git 可用环境下的 checkpoint 全组回归、新 TSX 与旧 Core 的 OTA 错配实测。这些与 §19 的代码与测试条目分开记录。
+
 ## 偏差与裁决
 
 ### G6：Host 插件 UI 裁决（2026-12-31）

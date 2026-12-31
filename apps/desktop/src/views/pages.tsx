@@ -317,9 +317,7 @@ function keymapOf(data: AppData) {
 function AgentSettingsRoute(props: { readonly data: AppData; readonly page: string }) {
   const session = ownedSession(() => new AgentSettingsSession(props.data.core))
   if (props.page === 'agent-settings.capabilities') return <CapabilitiesPage session={session} />
-  return (
-    <AgentSettingsPage session={session} section={props.page === 'agent-settings.memory' ? 'memory' : 'persona'} />
-  )
+  return <AgentSettingsPage session={session} section={props.page === 'agent-settings.memory' ? 'memory' : 'persona'} />
 }
 
 function skillsOf(data: AppData) {

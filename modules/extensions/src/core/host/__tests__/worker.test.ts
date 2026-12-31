@@ -102,9 +102,7 @@ describe('Host 插件 Worker 握手', () => {
     await client.start()
     expect(await client.drain(100)).toBe(true)
 
-    const slow = client
-      .executeTool({ toolName: 'slow_tool', input: null, timeoutMs: 30_000 })
-      .catch((e: unknown) => e)
+    const slow = client.executeTool({ toolName: 'slow_tool', input: null, timeoutMs: 30_000 }).catch((e: unknown) => e)
     await Bun.sleep(100)
     expect(await client.drain(100)).toBe(false)
 

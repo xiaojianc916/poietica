@@ -702,9 +702,7 @@
     "web_search",
     "write"
   ],
-  "commands": [
-    "init"
-  ],
+  "commands": ["init"],
   "events": [
     "advisor_catchup_end",
     "advisor_catchup_start",

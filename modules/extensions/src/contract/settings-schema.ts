@@ -39,7 +39,9 @@ function stringOrNull(value: unknown): string | null {
 function specOf(raw: unknown): PropertySpec {
   const spec = objectOf(raw)
   const type = stringOrNull(spec.type)
-  const enumValues = Array.isArray(spec.enum) ? spec.enum.filter((entry): entry is string => typeof entry === 'string') : null
+  const enumValues = Array.isArray(spec.enum)
+    ? spec.enum.filter((entry): entry is string => typeof entry === 'string')
+    : null
   return {
     type,
     enumValues: enumValues === null || enumValues.length === 0 ? null : enumValues,

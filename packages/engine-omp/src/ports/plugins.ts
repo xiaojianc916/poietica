@@ -18,12 +18,7 @@ import {
   readMarketplacesRegistry,
 } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/marketplace'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type {
-  MarketplaceEntry,
-  PluginInfo,
-  PluginMarketplaceInfo,
-  PluginsPort,
-} from '@poietica/runtime/contract'
+import type { MarketplaceEntry, PluginInfo, PluginMarketplaceInfo, PluginsPort } from '@poietica/runtime/contract'
 import type { z } from 'zod'
 import { toEngineError } from '../errors'
 

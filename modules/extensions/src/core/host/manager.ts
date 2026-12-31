@@ -205,9 +205,7 @@ export class HostPluginManager {
       if (generation === this.#generations.get(pluginId)) {
         this.#runtime.set(
           pluginId,
-          previous === undefined
-            ? { state: 'failed', error: errorMessageOf(error) }
-            : { state: 'active', error: null },
+          previous === undefined ? { state: 'failed', error: errorMessageOf(error) } : { state: 'active', error: null },
         )
       }
       throw error

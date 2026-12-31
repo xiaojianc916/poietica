@@ -63,7 +63,9 @@ export default defineCoreModule({
       }),
     )
 
-    ctx.disposables.add(ctx.events.on(turnSettled, (payload) => hostPlugins.publish('conversation.turnSettled', payload)))
+    ctx.disposables.add(
+      ctx.events.on(turnSettled, (payload) => hostPlugins.publish('conversation.turnSettled', payload)),
+    )
     ctx.disposables.add(
       ctx.events.on(submissionFailed, (payload) => hostPlugins.publish('conversation.submissionFailed', payload)),
     )
