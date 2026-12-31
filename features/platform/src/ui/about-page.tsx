@@ -47,6 +47,7 @@ const CORE_STATE_TEXT: Readonly<Record<string, string>> = {
   restarting: '正在重新连接',
   failed: '引擎不可用',
   stopped: '已停止',
+  incompatible: '版本不匹配，请安装完整安装包',
 }
 
 export function AboutPage(props: AboutPageProps) {

@@ -1,6 +1,7 @@
 import { themeNow, tokensCss } from '@poietica/feature-intelligent-ui/ui'
 import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/feature-preferences/contract'
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
+import { coreHandshakeVerdict } from '@poietica/protocol/version'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
 import { moveToTrash } from 'nsh/desktop'
@@ -13,7 +14,7 @@ import { stdinSlices } from './stdin-slices'
 import { HostStorage, type StorageClearKind } from './storage'
 import { nativeStorageBackend } from './storage-native'
 
-export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped'
+export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped' | 'incompatible'
 
 interface CoreFrame {
   method?: string
@@ -48,6 +49,7 @@ export class CoreClient {
   #child: ReturnType<typeof process.spawn> | undefined
   #nextId = 1000
   #closed = false
+  #incompatible = false
   #attempt = 0
   #retry: ReturnType<typeof setTimeout> | undefined
   readonly #log: Logger
@@ -120,6 +122,9 @@ export class CoreClient {
     const local = this.#localRequest(method, params)
     if (local !== undefined) return Promise.resolve(local) as Promise<T>
     if (this.#closed) return Promise.reject(new Error('core client disposed'))
+    if (this.#incompatible) {
+      return Promise.reject(new Error('core protocol mismatch: 请安装与界面版本一致的完整安装包'))
+    }
     const child = this.#child
     if (child === undefined) return Promise.reject(new Error('core is not running'))
     const id = this.#nextId++
@@ -378,9 +383,20 @@ export class CoreClient {
     if (method === undefined) return
     if (method === 'core.ready') {
       const info = (payload ?? envelope.params ?? {}) as { coreVersion?: string; protocolVersion?: number }
+      const verdict = coreHandshakeVerdict({
+        coreVersion: info.coreVersion ?? '',
+        protocolVersion: info.protocolVersion ?? Number.NaN,
+      })
+      this.version.set(verdict.label)
+      if (!verdict.compatible) {
+        // 协议不一致时不进 ready：不建立业务会话，也不让界面把错误版本的 Core 当成可用。
+        this.#incompatible = true
+        this.status.set('incompatible')
+        this.#log.error('core protocol mismatch', { detail: verdict.label })
+        return
+      }
       this.#attempt = 0
       this.attempt.set(0)
-      this.version.set(`${info.coreVersion ?? ''} / protocol ${info.protocolVersion ?? '?'}`)
       this.status.set('ready')
     }
     if (typeof envelope.id !== 'number') {
