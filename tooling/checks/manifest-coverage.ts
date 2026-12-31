@@ -3,7 +3,7 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
 const FEATURES = path.join(ROOT, 'features')
-const PROTOCOL = path.join(ROOT, 'packages/api/src/contracts.generated.ts')
+const PROTOCOL = path.join(ROOT, 'packages/api/src/contracts.ts')
 
 interface Entrypoint {
   readonly sub: 'core'
@@ -71,11 +71,11 @@ const contractFeatures = new Set(
 )
 for (const feature of contractFeatures) {
   if (!registered.has(feature))
-    problems.push(`features/${feature}: 有 contract，但没有登记进 packages/protocol/src/contracts.generated.ts`)
+    problems.push(`features/${feature}: 有 contract，但没有登记进 packages/api/src/contracts.ts`)
 }
 for (const feature of registered) {
   if (!contractFeatures.has(feature)) {
-    problems.push(`packages/protocol: 登记了 @poietica/feature-${feature}/contract，但该功能的 contract 入口不存在`)
+    problems.push(`packages/api: 登记了 @poietica/feature-${feature}/contract，但该功能的 contract 入口不存在`)
   }
 }
 

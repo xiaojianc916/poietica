@@ -1,5 +1,3 @@
-// 由 tooling/assembly/contracts.ts 生成；不要手改。
-
 import { agentSettingsContract } from '@poietica/feature-agent-settings/contract'
 import { attachmentsContract } from '@poietica/feature-attachments/contract'
 import { auditContract } from '@poietica/feature-audit/contract'

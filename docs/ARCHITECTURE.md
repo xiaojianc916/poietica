@@ -41,7 +41,7 @@ L0  foundation
 - 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。依赖只能来自本包 `package.json` 的声明。
 - 强制手段有三层：bun isolated linker 与 `manifest-deps`；tsconfig 运行时预设与项目引用（`bun run refs`）；dependency-cruiser（`tooling/depcruise/config.cjs`）。`bun run lint` 同时执行 biome、`no-biome-ignore`、`editor-project-map`、`manifest-coverage`、`style-boundaries`、`check:omp-doc`、`assembly --check`、`check:omp-upgrade`、`check:ratchet`。
-- Core 模块清单在 `apps/core/src/composition/modules.ts` 显式列出，启动顺序由 `dependsOn` 决定；`manifest-coverage` 核对每个带 `src/core` 入口的功能都已进入清单。契约汇总由 `bun run assembly:contracts` 生成 `packages/api/src/contracts.generated.ts`，不手改。
+- Core 模块清单在 `apps/core/src/composition/modules.ts` 显式列出，启动顺序由 `dependsOn` 决定；契约汇总在 `packages/api/src/contracts.ts` 显式列出。`manifest-coverage` 核对每个带 `src/core` / `src/contract` 入口的功能都已登记。
 - 内置只读默认配置放在 `config/`，通过 `@poietica/config/<文件>.json` 在构建期导入。
 
 ## 4. 契约与协议
@@ -112,7 +112,7 @@ L0  foundation
 2. 写 `contract/` 的 zod 实体、方法和通知，错误码用 `defineErrors`；形状变化提升 `PROTOCOL_VERSION`。
 3. 实现 `core/`：服务、`repository.ts`（写 SQL 的唯一位置）、`migrations.ts`、RPC handler。
 4. 实现 `ui/`，在 `apps/desktop/src/views/pages.tsx` 装配；在 `apps/core/package.json` 与 `apps/desktop/package.json` 加入功能包依赖。
-5. 运行 `bun install` → `bun run assembly:contracts` → `bun run refs` → `bun run protocol:snapshot` → `bun run all`；界面改动运行 `bun run nsh:test`。
+5. 运行 `bun install` → `bun run refs` → `bun run protocol:snapshot` → `bun run all`；界面改动运行 `bun run nsh:test`。
 6. 有偏差或未决问题记入 `docs/refactor-log.md`。
 
 **加或删 RPC 方法**：改 `contract` → 实现或移除 handler → 提升 `PROTOCOL_VERSION` → `bun run protocol:snapshot` → `bun run all`。
