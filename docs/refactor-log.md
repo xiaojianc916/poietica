@@ -24,6 +24,15 @@
 - **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（924 pass / 1 skip）。
 
+### D2：Agent 域合并（2026-12-31）
+
+- **原 workspace**：`features/models`、`features/agent-settings`、`features/policy`（3 → 1）。
+- **新 Domain 路径**：`features/agent`（`@poietica/feature-agent`），子入口 `contract`（models / agent-settings / policy 三个契约聚合）、`services`（原 `policy/core-api`）、`core`、`ui` 与 `ui/roles`、`ui/session`、`ui/settings`、`ui/settings-session`。
+- **保留的 Core Module ID**：`models`、`agent-settings`、`policy`；迁移 owner、表与设置键（`policy.preset`）不变。启动顺序变为 models → agent-settings → journal → policy。
+- **依赖方向**：`policy` 继续通过 `journal` 的公开服务写审计，Agent 单向依赖 Conversation 的 journal；Conversation 不反向 import Agent Core。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api` 的三条依赖合并为 `@poietica/feature-agent`；feature tiers 里 `agent` 记为 4 级（依赖 journal 1 级与 system 0 级）。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun test`（921 pass / 1 skip）。
+
 ### D1：System 域合并（2026-12-31）
 
 - **原 workspace**：`features/settings`、`features/preferences`、`features/secrets`、`features/platform`、`features/python`（5 → 1）。

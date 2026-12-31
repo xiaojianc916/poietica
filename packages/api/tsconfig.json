@@ -3,7 +3,7 @@
   "include": ["src"],
   "references": [
     {
-      "path": "../../features/agent-settings/src/contract"
+      "path": "../../features/agent/src/contract"
     },
     {
       "path": "../../features/attachments/src/contract"
@@ -31,12 +31,6 @@
     },
     {
       "path": "../../features/intelligent-ui/src/contract"
-    },
-    {
-      "path": "../../features/models/src/contract"
-    },
-    {
-      "path": "../../features/policy/src/contract"
     },
     {
       "path": "../../features/review/src/contract"

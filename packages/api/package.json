@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "@poietica/rpc": "workspace:*",
-    "@poietica/feature-agent-settings": "workspace:*",
     "@poietica/feature-attachments": "workspace:*",
     "@poietica/feature-audit": "workspace:*",
     "@poietica/feature-automations": "workspace:*",
@@ -19,13 +18,14 @@
     "@poietica/feature-extensions": "workspace:*",
     "@poietica/feature-files": "workspace:*",
     "@poietica/feature-intelligent-ui": "workspace:*",
-    "@poietica/feature-models": "workspace:*",
-    "@poietica/feature-policy": "workspace:*",
     "@poietica/feature-review": "workspace:*",
     "@poietica/feature-system": "workspace:*",
     "@poietica/feature-terminal": "workspace:*",
     "@poietica/feature-usage": "workspace:*",
-    "@poietica/feature-workspaces": "workspace:*"
+    "@poietica/feature-workspaces": "workspace:*",
+    "@poietica/feature-agent": "workspace:*"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@poietica/feature-agent": "workspace:*"
+  }
 }

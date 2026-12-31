@@ -1,0 +1,65 @@
+import { defineCoreModule } from '@poietica/core-kernel'
+import { JournalServiceToken } from '@poietica/feature-journal/core-api'
+import { SettingsServiceToken } from '@poietica/feature-system/services'
+import { policyContract } from '../../contract/policy'
+import { type PolicyCheckInput, PolicyServiceToken } from '../../services'
+import { createPolicyAudit } from './audit'
+import { evaluateClassification, evaluatePolicy } from './policy'
+
+export default defineCoreModule({
+  id: 'policy',
+  contract: policyContract,
+  dependsOn: ['settings', 'journal'],
+  settings: ['policy.preset'],
+  setup(ctx) {
+    ctx.services.get(SettingsServiceToken).register({
+      key: 'policy.preset',
+      label: '工具策略',
+      description: '产品工具执行前的默认裁决档位',
+      type: 'select',
+      scopes: ['global'],
+      defaultValue: 'auto-edit',
+      options: [
+        { value: 'ask', label: '每次询问' },
+        { value: 'auto-edit', label: '工作区自动' },
+        { value: 'full-access', label: '完全访问' },
+      ],
+      restart: false,
+    })
+    const audit = createPolicyAudit({
+      journal: ctx.services.get(JournalServiceToken),
+      logger: ctx.logger,
+      now: () => ctx.clock.now(),
+    })
+
+    const check = (input: PolicyCheckInput) => {
+      const decision =
+        input.classification === undefined
+          ? evaluatePolicy(input.preset, input.toolName, input.context)
+          : evaluateClassification(input.preset, input.classification, input.context)
+      audit.decided({
+        sessionKey: input.sessionKey,
+        toolName: input.toolName,
+        decision,
+        ...(input.context?.workspaceRoot === undefined ? {} : { workspaceRoot: input.context.workspaceRoot }),
+        ...(input.toolCallId === undefined ? {} : { toolCallId: input.toolCallId }),
+      })
+      ctx.logger.info('policy decision', {
+        event: 'policy.decided',
+        traceId: input.sessionKey,
+        toolName: input.toolName,
+        action: decision.action,
+        rule: decision.rule,
+        risk: decision.classification.risk,
+        ...(input.toolCallId === undefined ? {} : { toolCallId: input.toolCallId }),
+      })
+      return decision
+    }
+
+    ctx.services.provide(PolicyServiceToken, { check })
+
+    ctx.rpc.handle('policy.check', ({ sessionKey, preset, toolName, context }) =>
+      check({ sessionKey, preset, toolName, ...(context === undefined ? {} : { context }) }),
+    )
+  },
+})

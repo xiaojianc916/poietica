@@ -1,4 +1,4 @@
-import { agentSettingsContract } from '@poietica/feature-agent-settings/contract'
+import { agentSettingsContract, modelsContract, policyContract } from '@poietica/feature-agent/contract'
 import { attachmentsContract } from '@poietica/feature-attachments/contract'
 import { auditContract } from '@poietica/feature-audit/contract'
 import { automationsContract } from '@poietica/feature-automations/contract'
@@ -8,8 +8,6 @@ import { conversationContract } from '@poietica/feature-conversation/contract'
 import { extensionsContract } from '@poietica/feature-extensions/contract'
 import { filesContract } from '@poietica/feature-files/contract'
 import { intelligentUiContract } from '@poietica/feature-intelligent-ui/contract'
-import { modelsContract } from '@poietica/feature-models/contract'
-import { policyContract } from '@poietica/feature-policy/contract'
 import { reviewContract } from '@poietica/feature-review/contract'
 import {
   platformContract,

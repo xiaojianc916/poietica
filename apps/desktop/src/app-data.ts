@@ -1,4 +1,6 @@
-import { AgentSettingsSession } from '@poietica/feature-agent-settings/ui/session'
+import { ModelRolesSession } from '@poietica/feature-agent/ui/roles'
+import { ModelsSession } from '@poietica/feature-agent/ui/session'
+import { AgentSettingsSession } from '@poietica/feature-agent/ui/settings-session'
 import type { DraftAttachmentView } from '@poietica/feature-attachments/ui'
 import type { AutomationOpenRequest } from '@poietica/feature-automations/ui'
 import { AutomationsSession } from '@poietica/feature-automations/ui/session'
@@ -50,8 +52,6 @@ import {
   type StandaloneInput,
   standaloneHtml,
 } from '@poietica/feature-intelligent-ui/ui'
-import { ModelRolesSession } from '@poietica/feature-models/ui/roles'
-import { ModelsSession } from '@poietica/feature-models/ui/session'
 import { PrSession } from '@poietica/feature-review/ui/pr'
 import { ReviewSession } from '@poietica/feature-review/ui/session'
 import type { Preferences, PreferencesPatch } from '@poietica/feature-system/contract'

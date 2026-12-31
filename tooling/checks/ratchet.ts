@@ -35,7 +35,7 @@ const PLATFORM_MODULES: readonly string[] = [
 ]
 
 const PLATFORM_DATA = new Set([
-  'features/policy/src/core/policy.ts',
+  'features/agent/src/core/policy/policy.ts',
   'features/system/src/contract/diagnostics/entities.ts',
   'packages/ui/src/controls/file-type-mark.tsx',
   'packages/ui/src/controls/file-marks.generated.ts',

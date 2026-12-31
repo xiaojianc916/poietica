@@ -1,4 +1,6 @@
-import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent-settings/ui'
+import { ModelsPage } from '@poietica/feature-agent/ui'
+import { ModelRolesGroup } from '@poietica/feature-agent/ui/roles'
+import { AgentSettingsPage, CapabilitiesPage } from '@poietica/feature-agent/ui/settings'
 import { AutomationsPage } from '@poietica/feature-automations/ui'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/feature-automations/ui/tool-card'
 import { BrowserPage } from '@poietica/feature-browser/ui'
@@ -15,8 +17,6 @@ import {
   type IntelligentUiState,
   type StandaloneInput,
 } from '@poietica/feature-intelligent-ui/ui'
-import { ModelsPage } from '@poietica/feature-models/ui'
-import { ModelRolesGroup } from '@poietica/feature-models/ui/roles'
 import { CodeReviewPage } from '@poietica/feature-review/ui/pr'
 import type { Preferences } from '@poietica/feature-system/contract'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/feature-system/ui'

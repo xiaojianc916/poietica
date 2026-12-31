@@ -8,10 +8,13 @@
       "path": "apps/desktop"
     },
     {
-      "path": "features/agent-settings/src/contract"
+      "path": "features/agent/src/contract"
     },
     {
-      "path": "features/agent-settings/src/core"
+      "path": "features/agent/src/core"
+    },
+    {
+      "path": "features/agent/src/services"
     },
     {
       "path": "features/attachments/src/contract"
@@ -87,21 +90,6 @@
     },
     {
       "path": "features/journal/src/core-api"
-    },
-    {
-      "path": "features/models/src/contract"
-    },
-    {
-      "path": "features/models/src/core"
-    },
-    {
-      "path": "features/policy/src/contract"
-    },
-    {
-      "path": "features/policy/src/core"
-    },
-    {
-      "path": "features/policy/src/core-api"
     },
     {
       "path": "features/review/src/contract"

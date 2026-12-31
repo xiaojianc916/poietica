@@ -6,7 +6,13 @@
   "include": ["src", "scripts"],
   "references": [
     {
-      "path": "../../features/agent-settings/src/core"
+      "path": "../../features/agent/src/contract"
+    },
+    {
+      "path": "../../features/agent/src/core"
+    },
+    {
+      "path": "../../features/agent/src/services"
     },
     {
       "path": "../../features/attachments/src/core"
@@ -37,18 +43,6 @@
     },
     {
       "path": "../../features/journal/src/core"
-    },
-    {
-      "path": "../../features/models/src/core"
-    },
-    {
-      "path": "../../features/policy/src/contract"
-    },
-    {
-      "path": "../../features/policy/src/core"
-    },
-    {
-      "path": "../../features/policy/src/core-api"
     },
     {
       "path": "../../features/review/src/core"
