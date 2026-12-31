@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn as nodeSpawn } from 'node:child_process'
-import { AppError, errorMessageOf, type Logger, SystemErrorCode, withTimeout } from '@poietica/foundation'
+import { AppError, createId, errorMessageOf, type Logger, SystemErrorCode, withTimeout } from '@poietica/foundation'
 import { jsonValue, RpcPeer } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { extensionsErrors } from '../../contract'
@@ -12,6 +12,10 @@ import {
   HostWorkerLog,
   type HostWorkerLogRecord,
   HostWorkerReady,
+  HostWorkerToolExecute,
+  HostWorkerToolProgress,
+  HostWorkerToolResult,
+  type HostWorkerToolResultValue,
 } from '../../worker/protocol'
 
 export type HostPluginWorkerState = 'idle' | 'starting' | 'active' | 'failed' | 'stopped'
@@ -34,6 +38,20 @@ export interface HostPluginWorkerOptions {
   readonly readyTimeoutMs?: number
   readonly onLog?: (record: HostWorkerLogRecord) => void
   readonly onState?: (status: HostPluginWorkerStatus) => void
+  readonly onToolProgress?: (record: {
+    readonly callId: string
+    readonly message: string
+    readonly percent?: number | undefined
+  }) => void
+}
+
+export interface HostPluginToolRequest {
+  readonly toolName: string
+  readonly input: unknown
+  readonly sessionKey?: string
+  readonly workspaceRoot?: string
+  readonly timeoutMs: number
+  readonly signal?: AbortSignal
 }
 
 const DEFAULT_READY_TIMEOUT_MS = 10_000
@@ -84,6 +102,40 @@ export class HostPluginWorkerClient {
       await task
     } finally {
       if (this.#starting === task) this.#starting = null
+    }
+  }
+
+  async executeTool(request: HostPluginToolRequest): Promise<HostWorkerToolResultValue> {
+    const peer = this.#peer
+    if (peer === null || this.#state !== 'active') {
+      throw new AppError(extensionsErrors.host_plugin_unavailable, `插件未运行：${this.o.pluginId}`)
+    }
+    const callId = createId()
+    const params = HostWorkerToolExecute.parse({
+      callId,
+      toolName: request.toolName,
+      input: request.input,
+      ...(request.sessionKey === undefined ? {} : { sessionKey: request.sessionKey }),
+      ...(request.workspaceRoot === undefined ? {} : { workspaceRoot: request.workspaceRoot }),
+    })
+    try {
+      const raw = await withTimeout(
+        peer.request(HOST_WORKER_METHODS.execute, params, {
+          timeoutMs: request.timeoutMs,
+          ...(request.signal === undefined ? {} : { signal: request.signal }),
+        }),
+        request.timeoutMs,
+        () => new AppError(extensionsErrors.host_plugin_timeout, `${request.toolName} 超时（${request.timeoutMs}ms）`),
+      )
+      return HostWorkerToolResult.parse(jsonValue(raw))
+    } catch (error) {
+      if (error instanceof AppError && error.code === SystemErrorCode.coreUnavailable) {
+        throw new AppError(extensionsErrors.host_plugin_crashed, this.#error ?? '插件进程已退出')
+      }
+      if (error instanceof AppError && error.code === SystemErrorCode.timeout) {
+        throw new AppError(extensionsErrors.host_plugin_timeout, error.message)
+      }
+      throw error
     }
   }
 
@@ -154,17 +206,12 @@ export class HostPluginWorkerClient {
       logger: this.o.logger,
       defaultTimeoutMs: this.o.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS,
       onNotification: (method, params) => {
-        if (generation !== this.#generation) return
         const payload = jsonValue(params)
-        if (method === HOST_WORKER_METHODS.hello) resolveHello(payload)
-        else if (method === HOST_WORKER_METHODS.ready) resolveReady(payload)
-        else if (method === HOST_WORKER_METHODS.failed) {
-          this.#startupFailure = new AppError(extensionsErrors.host_plugin_load_failed, failureMessageOf(payload))
-          rejectFailed(this.#startupFailure)
-        } else if (method === HOST_WORKER_METHODS.log) {
-          const parsed = HostWorkerLog.safeParse(payload)
-          if (parsed.success) this.o.onLog?.(parsed.data)
-        }
+        this.#onNotification(generation, method, payload, {
+          hello: resolveHello,
+          ready: resolveReady,
+          fail: rejectFailed,
+        })
       },
     })
     this.#peer = peer
@@ -177,22 +224,7 @@ export class HostPluginWorkerClient {
         timeoutMs,
         () => new AppError(extensionsErrors.host_plugin_timeout, '插件握手超时'),
       )
-      const helloInfo = HostWorkerHello.parse(jsonValue(helloRaw))
-      if (helloInfo.protocolVersion !== HOST_WORKER_PROTOCOL_VERSION) {
-        throw new AppError(
-          extensionsErrors.host_plugin_load_failed,
-          `插件协议版本 ${helloInfo.protocolVersion}，需要 ${HOST_WORKER_PROTOCOL_VERSION}`,
-        )
-      }
-      if (helloInfo.pluginId !== this.o.pluginId) {
-        throw new AppError(extensionsErrors.host_plugin_load_failed, `插件进程报告的 id 是 ${helloInfo.pluginId}`)
-      }
-      if (helloInfo.apiVersion !== this.o.apiVersion) {
-        throw new AppError(
-          extensionsErrors.host_plugin_incompatible_api,
-          `插件进程报告的 API 版本是 ${helloInfo.apiVersion}`,
-        )
-      }
+      this.#assertHello(helloRaw)
       const init = HostWorkerInit.parse({
         protocolVersion: HOST_WORKER_PROTOCOL_VERSION,
         pluginId: this.o.pluginId,
@@ -218,6 +250,60 @@ export class HostPluginWorkerClient {
       await this.stop('启动失败')
       this.#setState('failed', appError.message)
       throw appError
+    }
+  }
+
+  #onNotification(
+    generation: number,
+    method: string,
+    payload: unknown,
+    gates: {
+      readonly hello: (value: unknown) => void
+      readonly ready: (value: unknown) => void
+      readonly fail: (error: AppError) => void
+    },
+  ): void {
+    if (generation !== this.#generation) return
+    if (method === HOST_WORKER_METHODS.hello) {
+      gates.hello(payload)
+      return
+    }
+    if (method === HOST_WORKER_METHODS.ready) {
+      gates.ready(payload)
+      return
+    }
+    if (method === HOST_WORKER_METHODS.failed) {
+      this.#startupFailure = new AppError(extensionsErrors.host_plugin_load_failed, failureMessageOf(payload))
+      gates.fail(this.#startupFailure)
+      return
+    }
+    if (method === HOST_WORKER_METHODS.log) {
+      const parsed = HostWorkerLog.safeParse(payload)
+      if (parsed.success) this.o.onLog?.(parsed.data)
+      return
+    }
+    if (method === HOST_WORKER_METHODS.progress) {
+      const parsed = HostWorkerToolProgress.safeParse(payload)
+      if (parsed.success) this.o.onToolProgress?.(parsed.data)
+    }
+  }
+
+  #assertHello(raw: unknown): void {
+    const helloInfo = HostWorkerHello.parse(jsonValue(raw))
+    if (helloInfo.protocolVersion !== HOST_WORKER_PROTOCOL_VERSION) {
+      throw new AppError(
+        extensionsErrors.host_plugin_load_failed,
+        `插件协议版本 ${helloInfo.protocolVersion}，需要 ${HOST_WORKER_PROTOCOL_VERSION}`,
+      )
+    }
+    if (helloInfo.pluginId !== this.o.pluginId) {
+      throw new AppError(extensionsErrors.host_plugin_load_failed, `插件进程报告的 id 是 ${helloInfo.pluginId}`)
+    }
+    if (helloInfo.apiVersion !== this.o.apiVersion) {
+      throw new AppError(
+        extensionsErrors.host_plugin_incompatible_api,
+        `插件进程报告的 API 版本是 ${helloInfo.apiVersion}`,
+      )
     }
   }
 

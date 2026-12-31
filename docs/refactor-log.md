@@ -10,6 +10,13 @@
 
 ## 偏差与裁决
 
+### G3b：Worker 工具执行通道（2026-12-31）
+
+- **协议**：新增 `tool.execute` 与 `tool.progress`，执行参数、进度与结果都有 Schema；`callId` 关联进度，取消经 RPC 的 `$/cancelRequest` 传到工具处理函数的 signal。
+- **Worker 侧**：工具结果接受字符串或 `{ text, details?, isError? }`，其余拒绝；未注册工具报 `method_not_found`；处理函数抛错按 RPC 错误回传。
+- **Core 客户端**：`executeTool` 只在 active 状态可调用；超时映射 `host_plugin_timeout`，进程退出映射 `host_plugin_crashed`，插件停用后映射 `host_plugin_unavailable`。
+- **验证**：集成用例启动真实子进程覆盖结果透传、`isError`、工具抛错、调用超时与停用后拒绝五条路径；`bun run typecheck`、`bun run lint`、`bun test modules/extensions/src/core/host`（15 pass）。
+
 ### G3a：冻结后的动态工具注册（2026-12-31）
 
 - 引擎契约新增 `registerDynamicTool`：工具表冻结后仍可注册与撤销，供 Host 插件在运行期提供工具；冻结前调用等价于普通注册，冻结后原 `registerTool` 仍抛 `engine.tools_frozen`，一致性用例继续覆盖该约束。

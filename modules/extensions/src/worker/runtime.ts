@@ -8,10 +8,15 @@ import {
   HostWorkerInit,
   HostWorkerLog,
   HostWorkerShutdown,
+  HostWorkerToolExecute,
+  HostWorkerToolProgress,
+  HostWorkerToolResult,
+  type HostWorkerToolResultValue,
 } from './protocol'
 
 export interface HostToolCall {
   readonly callId: string
+  readonly signal: AbortSignal
   progress(event: { readonly message: string; readonly percent?: number }): void
 }
 
@@ -44,6 +49,15 @@ export interface HostWorkerProcess {
   readonly input: TextReadable
   readonly writeFrame: (frame: string) => void
   readonly stderr: (text: string) => void
+}
+
+function normalizeToolResult(value: unknown): HostWorkerToolResultValue {
+  if (typeof value === 'string') return { text: value }
+  const parsed = HostWorkerToolResult.safeParse(value)
+  if (!parsed.success) {
+    throw new AppError(SystemErrorCode.invalidParams, '工具返回值必须是字符串或包含 text 的对象')
+  }
+  return parsed.data
 }
 
 function definitionOf(module: unknown): HostPluginDefinition {
@@ -82,7 +96,7 @@ export async function runHostPluginWorker(proc: HostWorkerProcess): Promise<numb
     transport,
     logger: noopLogger,
     defaultTimeoutMs: 30_000,
-    onRequest: async (method, params) => {
+    onRequest: async (method, params, ctx) => {
       if (method === HOST_WORKER_METHODS.init) {
         if (initialized) throw new AppError(SystemErrorCode.invalidParams, '重复的 host.init')
         initialized = true
@@ -94,6 +108,21 @@ export async function runHostPluginWorker(proc: HostWorkerProcess): Promise<numb
         HostWorkerShutdown.parse(jsonValue(params))
         await definition?.deactivate?.()
         return {}
+      }
+      if (method === HOST_WORKER_METHODS.execute) {
+        const input = HostWorkerToolExecute.parse(jsonValue(params))
+        const handler = tools.get(input.toolName)
+        if (handler === undefined) {
+          throw new AppError(SystemErrorCode.methodNotFound, `没有这个工具：${input.toolName}`)
+        }
+        const result = await handler(input.input, {
+          callId: input.callId,
+          signal: ctx.signal,
+          progress: (event) => {
+            peer.notify(HOST_WORKER_METHODS.progress, HostWorkerToolProgress.parse({ callId: input.callId, ...event }))
+          },
+        })
+        return normalizeToolResult(result)
       }
       throw new AppError(SystemErrorCode.methodNotFound, `未知方法：${method}`)
     },

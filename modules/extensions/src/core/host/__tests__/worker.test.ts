@@ -30,6 +30,7 @@ function clientOf(input: {
   readonly readyTimeoutMs?: number
   readonly states?: HostPluginWorkerStatus[]
   readonly logs?: string[]
+  readonly progress?: string[]
 }): HostPluginWorkerClient {
   const pluginId = input.pluginId ?? 'com.acme.sync'
   const apiVersion = input.apiVersion ?? 1
@@ -42,6 +43,7 @@ function clientOf(input: {
     readyTimeoutMs: input.readyTimeoutMs ?? 5_000,
     onState: (status) => input.states?.push(status),
     onLog: (record) => input.logs?.push(`${record.level}:${record.message}`),
+    onToolProgress: (record) => input.progress?.push(record.message),
   })
 }
 
@@ -93,5 +95,33 @@ describe('Host 插件 Worker 握手', () => {
     const error = await runToFailure(client)
     expect(error.code).toBe('extensions.host_plugin_crashed')
     expect(client.status.state).toBe('failed')
+  })
+  test('工具调用：结果透传，进度按 callId 回传', async () => {
+    const progress: string[] = []
+    const client = clientOf({ entry: 'plugin-tools.ts', progress })
+    await client.start()
+
+    const echoed = await client.executeTool({ toolName: 'echo_tool', input: { a: 1 }, timeoutMs: 2_000 })
+    expect(echoed).toEqual({ text: 'echo:{"a":1}' })
+
+    const failed = await client.executeTool({ toolName: 'fail_tool', input: null, timeoutMs: 2_000 })
+    expect(failed).toMatchObject({ text: '业务失败', isError: true })
+
+    const thrown = await client
+      .executeTool({ toolName: 'throw_tool', input: null, timeoutMs: 2_000 })
+      .catch((e: unknown) => e)
+    expect((thrown as AppError).message).toContain('工具内部错误')
+
+    const slow = await client
+      .executeTool({ toolName: 'slow_tool', input: null, timeoutMs: 100 })
+      .catch((e: unknown) => e)
+    expect((slow as AppError).code).toBe('extensions.host_plugin_timeout')
+    expect(progress).toContain('开始')
+
+    await client.stop('测试结束')
+    const unavailable = await client
+      .executeTool({ toolName: 'echo_tool', input: null, timeoutMs: 100 })
+      .catch((e: unknown) => e)
+    expect((unavailable as AppError).code).toBe('extensions.host_plugin_unavailable')
   })
 })
