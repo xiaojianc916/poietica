@@ -1,4 +1,4 @@
-import type { CheckpointService, CheckpointTurnSpan } from '@poietica/feature-checkpoints/core-api'
+import type { CheckpointService, CheckpointTurnSpan } from '@poietica/feature-workspace/services'
 import { AppError, type Logger } from '@poietica/foundation'
 import type { TurnChanges, TurnChangesEntry, TurnFilePatch, TurnRewindPreview } from '../contract'
 import { reviewErrors } from '../contract/errors'

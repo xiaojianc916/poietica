@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
+import type { WorkspacesService } from '@poietica/feature-workspace/services'
 import { type Clock, systemClock } from '@poietica/foundation'
 import type { EngineSession, SubmitInput } from '@poietica/runtime/contract'
 import { openDatabase } from '@poietica/storage/sqlite'

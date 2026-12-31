@@ -1,6 +1,6 @@
 import { type CoreHarness, createCoreHarness } from '@poietica/core-kernel/testing'
-import { checkpointsTestModule } from '@poietica/feature-checkpoints/testing'
-import workspaces from '@poietica/feature-workspaces/core'
+import { workspacesModule } from '@poietica/feature-workspace/core'
+import { checkpointsTestModule } from '@poietica/feature-workspace/testing'
 import type { EngineSession, OpenSessionSpec } from '@poietica/runtime/contract'
 import { fakeClock } from '@poietica/testing/core'
 import { createFakeEngine, type FakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
@@ -26,7 +26,7 @@ export async function harness(
     ...(opts.autoTitle === undefined ? {} : { autoTitle: opts.autoTitle }),
   })
   const h = await createCoreHarness({
-    modules: [journal, attachments, workspaces, checkpointsTestModule, runs, threads, timeline, conversation],
+    modules: [journal, attachments, workspacesModule, checkpointsTestModule, runs, threads, timeline, conversation],
     engine,
     clock,
     outboxDispatch: opts.outboxDispatch ?? false,

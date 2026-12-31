@@ -43,7 +43,7 @@ import {
 } from '@poietica/feature-conversation/ui/composer'
 import { SkillsSession } from '@poietica/feature-extensions/ui'
 import { McpSession } from '@poietica/feature-extensions/ui/mcp'
-import { FilesSession } from '@poietica/feature-files/ui/session'
+import { UsageSession } from '@poietica/feature-insights/ui/session'
 import {
   type CaptureRect,
   captureAreaOf,
@@ -59,13 +59,13 @@ import { PythonSession } from '@poietica/feature-system/ui/python'
 import { StorageSession } from '@poietica/feature-system/ui/storage'
 import { spawnLocalShell } from '@poietica/feature-terminal/ui'
 import { TerminalRuntime } from '@poietica/feature-terminal/ui/runtime'
-import { UsageSession } from '@poietica/feature-usage/ui/session'
 import {
   deliverCurrentWorkspace,
   discardCurrentWorkspace,
   isolateCurrentWorkspace,
   type WorkspaceCommandHost,
-} from '@poietica/feature-workspaces/ui/commands'
+} from '@poietica/feature-workspace/ui/commands'
+import { FilesSession } from '@poietica/feature-workspace/ui/session'
 import { errorMessageOf } from '@poietica/foundation'
 import { type Accessor, announce, batch, Clipboard, setColorScheme, signal } from 'nsh'
 import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'

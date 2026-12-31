@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { defineCoreModule } from '@poietica/core-kernel'
-import { CheckpointServiceToken } from '@poietica/feature-checkpoints/core-api'
-import {
+import { CheckpointServiceToken, 
   WORKSPACE_REMOVED_TOPIC,
   WorkspacesServiceToken,
   WriteLeaseServiceToken,
-  workspaceRemovedPayload,
-} from '@poietica/feature-workspaces/core-api'
+  workspaceRemovedPayload,} from '@poietica/feature-workspace/services'
 import { conversationContract } from '../../contract/conversation'
 import { AttachmentsServiceToken } from '../../services/attachments'
 import {

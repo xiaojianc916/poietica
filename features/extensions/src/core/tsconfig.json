@@ -12,7 +12,7 @@
       "path": "../../../system/src/contract"
     },
     {
-      "path": "../../../workspaces/src/core-api"
+      "path": "../../../workspace/src/services"
     },
     {
       "path": "../contract"

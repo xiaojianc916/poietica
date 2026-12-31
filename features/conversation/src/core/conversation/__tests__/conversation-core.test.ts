@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { Workspace } from '@poietica/feature-workspaces/contract'
-import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
+import type { Workspace } from '@poietica/feature-workspace/contract'
+import type { WorkspacesService } from '@poietica/feature-workspace/services'
 import { AppError, createId, systemClock } from '@poietica/foundation'
 import { EngineErrorCode } from '@poietica/runtime/contract'
 import type { AgentEvent } from '@poietica/runtime/model'

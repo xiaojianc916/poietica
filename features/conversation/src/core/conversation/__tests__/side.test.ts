@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { workspacesContract } from '@poietica/feature-workspaces/contract'
+import { workspacesContract } from '@poietica/feature-workspace/contract'
 import { AppError } from '@poietica/foundation'
 import { tempDir } from '@poietica/testing/core'
 import { say } from '@poietica/testing/runtime'

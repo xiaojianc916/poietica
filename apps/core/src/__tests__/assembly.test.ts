@@ -16,6 +16,9 @@ describe('Core 装配（显式清单 + 真实模块）', () => {
       'preferences',
       'platform',
       'python',
+      'workspaces',
+      'files',
+      'checkpoints',
       'models',
       'agent-settings',
       'journal',
@@ -24,17 +27,14 @@ describe('Core 装配（显式清单 + 真实模块）', () => {
       'threads',
       'runs',
       'timeline',
-      'workspaces',
-      'checkpoints',
       'conversation',
+      'usage',
       'audit',
       'automations',
       'browser',
       'extensions',
-      'files',
       'intelligent-ui',
       'review',
-      'usage',
     ])
   })
 

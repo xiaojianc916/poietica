@@ -1,4 +1,4 @@
-import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
+import type { WorkspacesService } from '@poietica/feature-workspace/services'
 import type { Clock, Logger } from '@poietica/foundation'
 import type { QueueView, Thread, TurnState } from '@poietica/product-model'
 import type {

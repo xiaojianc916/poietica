@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
-import { checkpointsTestModule } from '@poietica/feature-checkpoints/testing'
 import { conversationContract } from '@poietica/feature-conversation/contract'
 import {
   attachmentsModule,
@@ -10,8 +9,9 @@ import {
   threadsModule,
   timelineModule,
 } from '@poietica/feature-conversation/core'
-import { workspacesContract } from '@poietica/feature-workspaces/contract'
-import workspaces from '@poietica/feature-workspaces/core'
+import { workspacesContract } from '@poietica/feature-workspace/contract'
+import { workspacesModule } from '@poietica/feature-workspace/core'
+import { checkpointsTestModule } from '@poietica/feature-workspace/testing'
 import { fakeClock, tempDir } from '@poietica/testing/core'
 import { createFakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
 import { automationsContract } from '../../contract'
@@ -23,7 +23,7 @@ async function harness(script?: ScenarioScript, outboxDispatch = false) {
   const h = await createCoreHarness({
     modules: [
       journalModule,
-      workspaces,
+      workspacesModule,
       attachmentsModule,
       checkpointsTestModule,
       runsModule,

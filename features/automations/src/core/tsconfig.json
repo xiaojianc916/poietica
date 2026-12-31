@@ -18,7 +18,7 @@
       "path": "../../../conversation/src/services"
     },
     {
-      "path": "../../../workspaces/src/core-api"
+      "path": "../../../workspace/src/services"
     },
     {
       "path": "../contract"

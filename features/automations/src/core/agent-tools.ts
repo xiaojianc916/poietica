@@ -1,6 +1,6 @@
 import type { AgentToolRegistry } from '@poietica/core-kernel'
 import type { ConversationService } from '@poietica/feature-conversation/services'
-import type { WorkspacesService } from '@poietica/feature-workspaces/core-api'
+import type { WorkspacesService } from '@poietica/feature-workspace/services'
 import { AppError, type Clock, SystemErrorCode } from '@poietica/foundation'
 import type { Controls, ModelRef, Posture, RuntimeServices } from '@poietica/runtime/contract'
 import { z } from 'zod'

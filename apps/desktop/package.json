@@ -16,12 +16,9 @@
     "@poietica/feature-automations": "workspace:*",
     "@poietica/feature-browser": "workspace:*",
     "@poietica/feature-extensions": "workspace:*",
-    "@poietica/feature-files": "workspace:*",
     "@poietica/feature-intelligent-ui": "workspace:*",
     "@poietica/feature-review": "workspace:*",
     "@poietica/feature-terminal": "workspace:*",
-    "@poietica/feature-usage": "workspace:*",
-    "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "@poietica/logging": "workspace:*",
@@ -29,6 +26,8 @@
     "@poietica/rpc": "workspace:*",
     "@poietica/feature-system": "workspace:*",
     "@poietica/feature-agent": "workspace:*",
-    "@poietica/feature-conversation": "workspace:*"
+    "@poietica/feature-conversation": "workspace:*",
+    "@poietica/feature-workspace": "workspace:*",
+    "@poietica/feature-insights": "workspace:*"
   }
 }

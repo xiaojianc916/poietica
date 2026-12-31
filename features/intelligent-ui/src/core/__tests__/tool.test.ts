@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { type CoreHarness, createCoreHarness } from '@poietica/core-kernel/testing'
-import { checkpointsTestModule } from '@poietica/feature-checkpoints/testing'
 import { conversationContract } from '@poietica/feature-conversation/contract'
 import {
   attachmentsModule,
@@ -10,8 +9,9 @@ import {
   threadsModule,
   timelineModule,
 } from '@poietica/feature-conversation/core'
-import { workspacesContract } from '@poietica/feature-workspaces/contract'
-import workspaces from '@poietica/feature-workspaces/core'
+import { workspacesContract } from '@poietica/feature-workspace/contract'
+import { workspacesModule } from '@poietica/feature-workspace/core'
+import { checkpointsTestModule } from '@poietica/feature-workspace/testing'
 import type { AppError } from '@poietica/foundation'
 import type { EngineToolContext, EngineToolSpec } from '@poietica/runtime/contract'
 import { fakeClock, tempDir } from '@poietica/testing/core'
@@ -146,7 +146,7 @@ describe('intelligent_ui 经真内核', () => {
       modules: [
         journalModule,
         attachmentsModule,
-        workspaces,
+        workspacesModule,
         checkpointsTestModule,
         runsModule,
         threadsModule,
@@ -254,7 +254,7 @@ describe('intelligent_ui 经真内核', () => {
       modules: [
         journalModule,
         attachmentsModule,
-        workspaces,
+        workspacesModule,
         checkpointsTestModule,
         runsModule,
         threadsModule,

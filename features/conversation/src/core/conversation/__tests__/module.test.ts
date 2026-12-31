@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { workspacesContract } from '@poietica/feature-workspaces/contract'
+import { workspacesContract } from '@poietica/feature-workspace/contract'
 import type { AgentEvent } from '@poietica/runtime/model'
 import { tempDir, waitFor } from '@poietica/testing/core'
 import type { ScenarioScript } from '@poietica/testing/runtime'

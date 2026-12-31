@@ -29,18 +29,15 @@
         "@poietica/api": "workspace:*",
         "@poietica/core-kernel": "workspace:*",
         "@poietica/feature-agent": "workspace:*",
-        "@poietica/feature-audit": "workspace:*",
         "@poietica/feature-automations": "workspace:*",
         "@poietica/feature-browser": "workspace:*",
-        "@poietica/feature-checkpoints": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
         "@poietica/feature-extensions": "workspace:*",
-        "@poietica/feature-files": "workspace:*",
+        "@poietica/feature-insights": "workspace:*",
         "@poietica/feature-intelligent-ui": "workspace:*",
         "@poietica/feature-review": "workspace:*",
         "@poietica/feature-system": "workspace:*",
-        "@poietica/feature-usage": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/logging": "workspace:*",
         "@poietica/process": "workspace:*",
@@ -65,13 +62,12 @@
         "@poietica/feature-browser": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
         "@poietica/feature-extensions": "workspace:*",
-        "@poietica/feature-files": "workspace:*",
+        "@poietica/feature-insights": "workspace:*",
         "@poietica/feature-intelligent-ui": "workspace:*",
         "@poietica/feature-review": "workspace:*",
         "@poietica/feature-system": "workspace:*",
         "@poietica/feature-terminal": "workspace:*",
-        "@poietica/feature-usage": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/logging": "workspace:*",
         "@poietica/rpc": "workspace:*",
@@ -102,28 +98,13 @@
         "@types/node": "catalog:",
       },
     },
-    "features/audit": {
-      "name": "@poietica/feature-audit",
-      "version": "0.0.0",
-      "dependencies": {
-        "@poietica/core-kernel": "workspace:*",
-        "@poietica/feature-conversation": "workspace:*",
-        "@poietica/rpc": "workspace:*",
-        "@poietica/runtime": "workspace:*",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@poietica/testing": "workspace:*",
-        "@types/bun": "catalog:",
-      },
-    },
     "features/automations": {
       "name": "@poietica/feature-automations",
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/runtime": "workspace:*",
@@ -133,8 +114,8 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/feature-checkpoints": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
       },
@@ -153,27 +134,12 @@
         "@types/node": "catalog:",
       },
     },
-    "features/checkpoints": {
-      "name": "@poietica/feature-checkpoints",
-      "version": "0.0.0",
-      "dependencies": {
-        "@poietica/core-kernel": "workspace:*",
-        "@poietica/foundation": "workspace:*",
-        "@poietica/process": "workspace:*",
-        "@poietica/rpc": "workspace:*",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@types/bun": "catalog:",
-      },
-    },
     "features/conversation": {
       "name": "@poietica/feature-conversation",
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
-        "@poietica/feature-checkpoints": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/git": "workspace:*",
         "@poietica/product-model": "workspace:*",
@@ -195,7 +161,7 @@
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
         "@poietica/feature-system": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/runtime": "workspace:*",
@@ -207,15 +173,15 @@
         "@types/bun": "catalog:",
       },
     },
-    "features/files": {
-      "name": "@poietica/feature-files",
+    "features/insights": {
+      "name": "@poietica/feature-insights",
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-conversation": "workspace:*",
         "@poietica/foundation": "workspace:*",
-        "@poietica/git": "workspace:*",
         "@poietica/rpc": "workspace:*",
+        "@poietica/runtime": "workspace:*",
         "@poietica/storage": "workspace:*",
         "@poietica/ui": "workspace:*",
         "zod": "catalog:",
@@ -223,7 +189,6 @@
       "devDependencies": {
         "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
-        "@types/node": "catalog:",
       },
     },
     "features/intelligent-ui": {
@@ -242,9 +207,8 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/feature-checkpoints": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/runtime": "workspace:*",
         "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
@@ -259,9 +223,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
-        "@poietica/feature-checkpoints": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/git": "workspace:*",
         "@poietica/process": "workspace:*",
@@ -305,30 +268,14 @@
         "@types/node": "catalog:",
       },
     },
-    "features/usage": {
-      "name": "@poietica/feature-usage",
-      "version": "0.0.0",
-      "dependencies": {
-        "@poietica/core-kernel": "workspace:*",
-        "@poietica/feature-conversation": "workspace:*",
-        "@poietica/foundation": "workspace:*",
-        "@poietica/rpc": "workspace:*",
-        "@poietica/runtime": "workspace:*",
-        "@poietica/storage": "workspace:*",
-        "@poietica/ui": "workspace:*",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@types/bun": "catalog:",
-      },
-    },
-    "features/workspaces": {
-      "name": "@poietica/feature-workspaces",
+    "features/workspace": {
+      "name": "@poietica/feature-workspace",
       "version": "0.0.0",
       "dependencies": {
         "@poietica/core-kernel": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/git": "workspace:*",
+        "@poietica/process": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/storage": "workspace:*",
         "@poietica/ui": "workspace:*",
@@ -337,6 +284,7 @@
       "devDependencies": {
         "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
+        "@types/node": "catalog:",
       },
     },
     "packages/api": {
@@ -344,19 +292,16 @@
       "version": "0.0.0",
       "dependencies": {
         "@poietica/feature-agent": "workspace:*",
-        "@poietica/feature-audit": "workspace:*",
         "@poietica/feature-automations": "workspace:*",
         "@poietica/feature-browser": "workspace:*",
-        "@poietica/feature-checkpoints": "workspace:*",
         "@poietica/feature-conversation": "workspace:*",
         "@poietica/feature-extensions": "workspace:*",
-        "@poietica/feature-files": "workspace:*",
+        "@poietica/feature-insights": "workspace:*",
         "@poietica/feature-intelligent-ui": "workspace:*",
         "@poietica/feature-review": "workspace:*",
         "@poietica/feature-system": "workspace:*",
         "@poietica/feature-terminal": "workspace:*",
-        "@poietica/feature-usage": "workspace:*",
-        "@poietica/feature-workspaces": "workspace:*",
+        "@poietica/feature-workspace": "workspace:*",
         "@poietica/rpc": "workspace:*",
       },
       "devDependencies": {
@@ -644,19 +589,15 @@
 
     "@poietica/feature-agent": ["@poietica/feature-agent@workspace:features/agent"],
 
-    "@poietica/feature-audit": ["@poietica/feature-audit@workspace:features/audit"],
-
     "@poietica/feature-automations": ["@poietica/feature-automations@workspace:features/automations"],
 
     "@poietica/feature-browser": ["@poietica/feature-browser@workspace:features/browser"],
-
-    "@poietica/feature-checkpoints": ["@poietica/feature-checkpoints@workspace:features/checkpoints"],
 
     "@poietica/feature-conversation": ["@poietica/feature-conversation@workspace:features/conversation"],
 
     "@poietica/feature-extensions": ["@poietica/feature-extensions@workspace:features/extensions"],
 
-    "@poietica/feature-files": ["@poietica/feature-files@workspace:features/files"],
+    "@poietica/feature-insights": ["@poietica/feature-insights@workspace:features/insights"],
 
     "@poietica/feature-intelligent-ui": ["@poietica/feature-intelligent-ui@workspace:features/intelligent-ui"],
 
@@ -666,9 +607,7 @@
 
     "@poietica/feature-terminal": ["@poietica/feature-terminal@workspace:features/terminal"],
 
-    "@poietica/feature-usage": ["@poietica/feature-usage@workspace:features/usage"],
-
-    "@poietica/feature-workspaces": ["@poietica/feature-workspaces@workspace:features/workspaces"],
+    "@poietica/feature-workspace": ["@poietica/feature-workspace@workspace:features/workspace"],
 
     "@poietica/foundation": ["@poietica/foundation@workspace:packages/foundation"],
 

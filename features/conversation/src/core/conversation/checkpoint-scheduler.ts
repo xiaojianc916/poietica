@@ -1,5 +1,5 @@
-import type { Checkpoint } from '@poietica/feature-checkpoints/contract'
-import type { CheckpointService } from '@poietica/feature-checkpoints/core-api'
+import type { Checkpoint } from '@poietica/feature-workspace/contract'
+import type { CheckpointService } from '@poietica/feature-workspace/services'
 import type { Logger } from '@poietica/foundation'
 import { type AgentEvent, turnOrdinal } from '@poietica/runtime/model'
 import type { JournalService } from '../../services/journal'

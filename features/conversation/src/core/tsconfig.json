@@ -21,13 +21,10 @@
       "path": "../../../../packages/storage"
     },
     {
-      "path": "../../../checkpoints/src/contract"
+      "path": "../../../workspace/src/contract"
     },
     {
-      "path": "../../../checkpoints/src/core-api"
-    },
-    {
-      "path": "../../../workspaces/src/core-api"
+      "path": "../../../workspace/src/services"
     },
     {
       "path": "../contract"

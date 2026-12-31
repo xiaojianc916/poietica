@@ -9,8 +9,7 @@ import { Home, ThreadView, type ToolCardRenderer } from '@poietica/feature-conve
 import { ArchivedPage } from '@poietica/feature-conversation/ui/archived'
 import { SkillsPage } from '@poietica/feature-extensions/ui'
 import { McpPage } from '@poietica/feature-extensions/ui/mcp'
-import { FilesDockPlaceholder } from '@poietica/feature-files/ui/dock'
-import { FilesPanel } from '@poietica/feature-files/ui/panel'
+import { UsagePage } from '@poietica/feature-insights/ui'
 import {
   type CardBanner,
   IntelligentUiCard,
@@ -25,7 +24,8 @@ import { KeymapPage } from '@poietica/feature-system/ui/keymap'
 import { KEYMAP_COMMANDS } from '@poietica/feature-system/ui/keymap-commands'
 import { PythonKernelGroup } from '@poietica/feature-system/ui/python'
 import { StoragePage } from '@poietica/feature-system/ui/storage'
-import { UsagePage } from '@poietica/feature-usage/ui'
+import { FilesDockPlaceholder } from '@poietica/feature-workspace/ui/dock'
+import { FilesPanel } from '@poietica/feature-workspace/ui/panel'
 import { errorMessageOf } from '@poietica/foundation'
 import { type JSX, openUrl, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'

@@ -6,16 +6,10 @@
       "path": "../../features/agent/src/contract"
     },
     {
-      "path": "../../features/audit/src/contract"
-    },
-    {
       "path": "../../features/automations/src/contract"
     },
     {
       "path": "../../features/browser/src/contract"
-    },
-    {
-      "path": "../../features/checkpoints/src/contract"
     },
     {
       "path": "../../features/conversation/src/contract"
@@ -24,7 +18,7 @@
       "path": "../../features/extensions/src/contract"
     },
     {
-      "path": "../../features/files/src/contract"
+      "path": "../../features/insights/src/contract"
     },
     {
       "path": "../../features/intelligent-ui/src/contract"
@@ -39,10 +33,7 @@
       "path": "../../features/terminal/src/contract"
     },
     {
-      "path": "../../features/usage/src/contract"
-    },
-    {
-      "path": "../../features/workspaces/src/contract"
+      "path": "../../features/workspace/src/contract"
     },
     {
       "path": "../rpc"

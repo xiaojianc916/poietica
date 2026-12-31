@@ -12,7 +12,7 @@ import {
   WORKSPACE_REMOVED_TOPIC,
   WorkspacesServiceToken,
   workspaceRemovedPayload,
-} from '@poietica/feature-workspaces/core-api'
+} from '@poietica/feature-workspace/services'
 import { localTimeZone } from '@poietica/foundation'
 import { automationsContract } from '../contract'
 import { registerAgentTools } from './agent-tools'

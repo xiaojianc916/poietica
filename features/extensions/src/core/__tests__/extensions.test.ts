@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { createCoreHarness } from '@poietica/core-kernel/testing'
-import workspaces from '@poietica/feature-workspaces/core'
+import { workspacesModule } from '@poietica/feature-workspace/core'
 import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { createFakeEngine } from '@poietica/testing/runtime'
 import { extensionsContract } from '../../contract'
@@ -45,7 +45,7 @@ describe('extensions core', () => {
         },
       },
     }
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: engine as never })
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: engine as never })
     const api = h.client(extensionsContract)
     const err = await api.call('skills.install', { source: { kind: 'zip', path: 'D:/x.zip' } }).catch((e: unknown) => e)
     expect((err as AppError).code).toBe('extensions.invalid_skill_package')
@@ -63,7 +63,7 @@ describe('extensions core', () => {
         },
       },
     }
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: engine as never })
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: engine as never })
     const api = h.client(extensionsContract)
     const err = await api.call('plugins.uninstall', { pluginId: 'x@y' }).catch((e: unknown) => e)
     expect((err as AppError).code).toBe('extensions.plugin_not_found')
@@ -85,7 +85,7 @@ describe('extensions core', () => {
       },
     }
     const h = await createCoreHarness({
-      modules: [workspaces, extensions],
+      modules: [workspacesModule, extensions],
       engine: engine as never,
       hostHandlers: {
         'shell.trashItem': (params: unknown) => {
@@ -107,7 +107,7 @@ describe('extensions core', () => {
     const base = createFakeEngine()
     const engine = { ...base, skills: { ...base.skills, list: async () => [BUILTIN_SKILL] } }
     const h = await createCoreHarness({
-      modules: [workspaces, extensions],
+      modules: [workspacesModule, extensions],
       engine: engine as never,
       hostHandlers: {
         'shell.trashItem': (params: unknown) => {
@@ -138,7 +138,7 @@ describe('extensions core', () => {
       },
     }
     const h = await createCoreHarness({
-      modules: [workspaces, extensions],
+      modules: [workspacesModule, extensions],
       engine: engine as never,
       hostHandlers: {
         'shell.trashItem': () => {
@@ -168,7 +168,7 @@ describe('extensions core', () => {
       config: { type: 'stdio', command: 'npx' },
     }
     const base = createFakeEngine({ mcpCatalog: [entry] })
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: base })
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: base })
     const api = h.client(extensionsContract)
 
     expect((await api.call('mcp.catalog', { query: '   ' })).entries).toEqual([])
@@ -190,7 +190,7 @@ describe('extensions core', () => {
         },
       },
     }
-    const h = await createCoreHarness({ modules: [workspaces, extensions], engine: engine as never })
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: engine as never })
     const api = h.client(extensionsContract)
 
     const err = await api.call('mcp.catalog', { query: 'slack' }).catch((e: unknown) => e)

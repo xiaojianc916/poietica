@@ -15,16 +15,10 @@
       "path": "../../features/agent/src/services"
     },
     {
-      "path": "../../features/audit/src/core"
-    },
-    {
       "path": "../../features/automations/src/core"
     },
     {
       "path": "../../features/browser/src/core"
-    },
-    {
-      "path": "../../features/checkpoints/src/core"
     },
     {
       "path": "../../features/conversation/src/core"
@@ -33,7 +27,7 @@
       "path": "../../features/extensions/src/core"
     },
     {
-      "path": "../../features/files/src/core"
+      "path": "../../features/insights/src/core"
     },
     {
       "path": "../../features/intelligent-ui/src/core"
@@ -48,10 +42,7 @@
       "path": "../../features/system/src/services"
     },
     {
-      "path": "../../features/usage/src/core"
-    },
-    {
-      "path": "../../features/workspaces/src/core"
+      "path": "../../features/workspace/src/core"
     },
     {
       "path": "../../packages/api"

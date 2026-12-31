@@ -1,0 +1,27 @@
+{
+  "extends": "../../../../tooling/tsconfig/bun.json",
+  "include": ["."],
+  "references": [
+    {
+      "path": "../../../../packages/core-kernel"
+    },
+    {
+      "path": "../../../../packages/foundation"
+    },
+    {
+      "path": "../../../../packages/git"
+    },
+    {
+      "path": "../../../../packages/process"
+    },
+    {
+      "path": "../../../../packages/storage"
+    },
+    {
+      "path": "../contract"
+    },
+    {
+      "path": "../services"
+    }
+  ]
+}

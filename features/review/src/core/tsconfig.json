@@ -18,13 +18,10 @@
       "path": "../../../../packages/storage"
     },
     {
-      "path": "../../../checkpoints/src/core-api"
-    },
-    {
       "path": "../../../conversation/src/services"
     },
     {
-      "path": "../../../workspaces/src/core-api"
+      "path": "../../../workspace/src/services"
     },
     {
       "path": "../contract"

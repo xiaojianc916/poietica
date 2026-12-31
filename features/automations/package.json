@@ -16,18 +16,18 @@
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
-    "@poietica/feature-workspaces": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "@poietica/storage": "workspace:*",
     "croner": "catalog:",
     "zod": "catalog:",
-    "@poietica/feature-conversation": "workspace:*"
+    "@poietica/feature-conversation": "workspace:*",
+    "@poietica/feature-workspace": "workspace:*"
   },
   "devDependencies": {
-    "@poietica/feature-checkpoints": "workspace:*",
     "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:",
-    "@poietica/feature-conversation": "workspace:*"
+    "@poietica/feature-conversation": "workspace:*",
+    "@poietica/feature-workspace": "workspace:*"
   }
 }

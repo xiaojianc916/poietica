@@ -43,7 +43,7 @@
     "features/extensions/src/ui/mcp-config.ts": 6,
     "features/intelligent-ui/src/ui/bridge.ts": 16,
     "features/intelligent-ui/src/ui/card.tsx": 1,
-    "features/workspaces/src/ui/workspace-commands.ts": 1
+    "features/workspace/src/ui/commands.ts": 1
   },
   "platform-branch": {}
 }

@@ -17,12 +17,6 @@
       "path": "features/agent/src/services"
     },
     {
-      "path": "features/audit/src/contract"
-    },
-    {
-      "path": "features/audit/src/core"
-    },
-    {
       "path": "features/automations/src/contract"
     },
     {
@@ -33,18 +27,6 @@
     },
     {
       "path": "features/browser/src/core"
-    },
-    {
-      "path": "features/checkpoints/src/contract"
-    },
-    {
-      "path": "features/checkpoints/src/core"
-    },
-    {
-      "path": "features/checkpoints/src/core-api"
-    },
-    {
-      "path": "features/checkpoints/src/testing"
     },
     {
       "path": "features/conversation/src/contract"
@@ -65,10 +47,10 @@
       "path": "features/extensions/src/core"
     },
     {
-      "path": "features/files/src/contract"
+      "path": "features/insights/src/contract"
     },
     {
-      "path": "features/files/src/core"
+      "path": "features/insights/src/core"
     },
     {
       "path": "features/intelligent-ui/scripts"
@@ -101,19 +83,16 @@
       "path": "features/terminal/src/contract"
     },
     {
-      "path": "features/usage/src/contract"
+      "path": "features/workspace/src/contract"
     },
     {
-      "path": "features/usage/src/core"
+      "path": "features/workspace/src/core"
     },
     {
-      "path": "features/workspaces/src/contract"
+      "path": "features/workspace/src/services"
     },
     {
-      "path": "features/workspaces/src/core"
-    },
-    {
-      "path": "features/workspaces/src/core-api"
+      "path": "features/workspace/src/testing"
     },
     {
       "path": "packages/api"

@@ -1,6 +1,6 @@
 import { defineCoreModule } from '@poietica/core-kernel'
 import { platformContract } from '@poietica/feature-system/contract'
-import { WorkspacesServiceToken } from '@poietica/feature-workspaces/core-api'
+import { WorkspacesServiceToken } from '@poietica/feature-workspace/services'
 import { AppError, isAppError, SystemErrorCode } from '@poietica/foundation'
 import { extensionsContract, extensionsErrors } from '../contract'
 

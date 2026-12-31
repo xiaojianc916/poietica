@@ -21,8 +21,6 @@
     "@poietica/feature-conversation": "workspace:*"
   },
   "devDependencies": {
-    "@poietica/feature-checkpoints": "workspace:*",
-    "@poietica/feature-workspaces": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:",
@@ -30,6 +28,7 @@
     "chart.js": "catalog:",
     "d3": "catalog:",
     "kubai-icons": "catalog:",
-    "@poietica/feature-conversation": "workspace:*"
+    "@poietica/feature-conversation": "workspace:*",
+    "@poietica/feature-workspace": "workspace:*"
   }
 }

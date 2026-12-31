@@ -1,16 +1,13 @@
 {
   "system": 0,
-  "workspaces": 1,
+  "workspace": 1,
   "conversation": 3,
   "agent": 4,
+  "insights": 4,
   "automations": 4,
   "browser": 4,
   "extensions": 4,
   "intelligent-ui": 4,
   "review": 4,
-  "terminal": 4,
-  "usage": 4,
-  "files": 4,
-  "checkpoints": 1,
-  "audit": 4
+  "terminal": 4
 }
