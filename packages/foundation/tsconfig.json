@@ -1,5 +1,6 @@
 {
   "extends": "../../tooling/tsconfig/neutral.json",
   "include": ["src"],
+  "exclude": ["src/platform", "**/__tests__/**", "**/*.test.ts", "**/*.test.tsx", ".tsbuild"],
   "references": []
 }

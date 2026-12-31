@@ -212,9 +212,6 @@
       "path": "packages/omp-types"
     },
     {
-      "path": "packages/platform-kit"
-    },
-    {
       "path": "packages/process-kit"
     },
     {
@@ -246,9 +243,6 @@
     },
     {
       "path": "packages/storage-sqlite"
-    },
-    {
-      "path": "packages/stream-kit"
     },
     {
       "path": "packages/test-kit"

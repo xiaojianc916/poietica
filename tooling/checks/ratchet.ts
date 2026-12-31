@@ -30,7 +30,7 @@ const SKIP_DIRS = new Set([
 
 const PLATFORM_MODULES: readonly string[] = [
   'packages/sandbox-win',
-  'packages/platform-kit',
+  'packages/foundation/src/platform',
   'apps/desktop/src/host/platform.ts',
 ]
 

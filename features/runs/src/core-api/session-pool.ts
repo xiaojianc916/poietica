@@ -1,4 +1,5 @@
-import { type Clock, type Disposable, defineServiceToken, type Logger } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
+import type { Clock, Disposable, Logger } from '@poietica/foundation'
 import type { EngineSession, EngineSessionEvent, OpenSessionSpec, RuntimeServices } from '@poietica/runtime-protocol'
 
 export interface SessionPoolDeps {

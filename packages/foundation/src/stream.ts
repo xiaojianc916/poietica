@@ -1,4 +1,5 @@
-import type { Clock, Disposable } from '@poietica/foundation'
+import type { Clock } from './clock'
+import type { Disposable } from './disposable'
 
 export interface StreamBatch<T> {
   readonly seq: number

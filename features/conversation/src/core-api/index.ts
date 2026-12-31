@@ -1,5 +1,5 @@
 import { type CoreEvent, defineCoreEvent } from '@poietica/core-kernel/events'
-import { defineServiceToken } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { ModelRef, Posture, UsageSample } from '@poietica/runtime-protocol'
 import { z } from 'zod'
 import type { Thread } from '../contract'

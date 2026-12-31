@@ -3,12 +3,10 @@ import type { AppContract } from '@poietica/contract-kit'
 import {
   AppError,
   type Clock,
-  createServiceRegistry,
   Deferred,
   DisposableStore,
   type Logger,
   SystemErrorCode,
-  sortModules,
   withTimeout,
 } from '@poietica/foundation'
 import { type InboundContext, Router, RpcPeer, type Transport } from '@poietica/rpc'
@@ -42,9 +40,11 @@ import type {
   OutboxHandlerRegistry,
   WorkflowHandlerRegistry,
 } from './module'
+import { sortModules } from './module-graph'
 import { createOutbox } from './outbox'
 import { createOutboxDispatcher, type OutboxDispatcher, type OutboxHandler } from './outbox-dispatcher'
 import { createCoreRpcBinding, createHostCaller } from './rpc-binding'
+import { createServiceRegistry } from './services/registry'
 import { resumeWorkflows, type WorkflowHandler } from './workflow-resume'
 import { createWorkflowService, type WorkflowService } from './workflows'
 

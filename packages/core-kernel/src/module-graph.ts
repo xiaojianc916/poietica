@@ -1,4 +1,4 @@
-import { AppError, SystemErrorCode } from './errors'
+import { AppError, SystemErrorCode } from '@poietica/foundation'
 
 export interface ModuleNode {
   readonly id: string

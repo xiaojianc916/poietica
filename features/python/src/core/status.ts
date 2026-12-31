@@ -1,4 +1,4 @@
-import { pathKey } from '@poietica/platform-kit'
+import { pathKey } from '@poietica/foundation/platform'
 import type { PythonStatus } from '../contract'
 import { compareVersions, type PythonCandidate } from './detect'
 import { MIN_PYTHON_VERSION } from './release'

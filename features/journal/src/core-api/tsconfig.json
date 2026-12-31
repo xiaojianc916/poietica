@@ -6,7 +6,7 @@
       "path": "../../../../packages/agent-model"
     },
     {
-      "path": "../../../../packages/foundation"
+      "path": "../../../../packages/core-kernel"
     }
   ]
 }

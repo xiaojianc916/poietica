@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { isWindows, windowsCommands } from '@poietica/platform-kit'
+import { isWindows, windowsCommands } from '@poietica/foundation/platform'
 
 export interface ProcessInfo {
   readonly pid: number

@@ -152,6 +152,7 @@ module.exports = {
           '^features/[^/]+/src/contract/',
           '^packages/(contract-kit|foundation|agent-model|runtime-protocol|product-model)/',
           '^packages/core-kernel/src/events-def\\.ts$',
+          '^packages/core-kernel/src/services/',
           `${NM}zod/`,
         ],
       },

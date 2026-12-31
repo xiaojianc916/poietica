@@ -1,4 +1,4 @@
-import { defineServiceToken } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { ThreadsRepository } from './types'
 
 export type { ThreadRow, ThreadsRepository } from './types'

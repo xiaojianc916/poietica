@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { windowsCommands } from '@poietica/platform-kit'
+import { windowsCommands } from '@poietica/foundation/platform'
 
 const TASKKILL = windowsCommands.taskkill()
 

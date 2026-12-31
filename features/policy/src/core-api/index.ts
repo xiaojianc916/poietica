@@ -1,4 +1,4 @@
-import { defineServiceToken } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { PolicyContext, PolicyDecision, PolicyPreset, ToolClassification } from '../contract/entities'
 
 export interface PolicyCheckInput {

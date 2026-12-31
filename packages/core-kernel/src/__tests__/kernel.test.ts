@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { AppError, defineServiceToken, SystemErrorCode } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
+import { AppError, SystemErrorCode } from '@poietica/foundation'
 import { defineCoreModule } from '../module'
 import { alphaContract, alphaModule, handleAlpha, makeKernel } from './helpers'
 

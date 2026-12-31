@@ -1,12 +1,12 @@
 import type { AgentEvent } from '@poietica/agent-model'
 import type { Clock, Disposable } from '@poietica/foundation'
-import { StreamChannel } from '@poietica/stream-kit'
+import { StreamChannel } from '@poietica/foundation'
 
 export {
   DEFAULT_BATCH_WINDOW_MS as BATCH_WINDOW_MS,
   DEFAULT_RING_CAPACITY as RING_CAPACITY,
   DEFAULT_RING_MAX_CHARS as RING_MAX_CHARS,
-} from '@poietica/stream-kit'
+} from '@poietica/foundation'
 
 export const TOOL_UPDATE_INTERVAL_MS = 100
 

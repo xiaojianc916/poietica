@@ -32,7 +32,6 @@
     "@poietica/product-model": "workspace:*",
     "@poietica/runtime-protocol": "workspace:*",
     "@poietica/storage-sqlite": "workspace:*",
-    "@poietica/stream-kit": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -3,7 +3,7 @@
   "include": ["src"],
   "references": [
     {
-      "path": "../platform-kit"
+      "path": "../foundation"
     }
   ]
 }

@@ -19,10 +19,8 @@
   "workbench": 5,
   "protocol": 5,
   "omp-types": 1,
-  "stream-kit": 1,
   "runtime-kernel": 2,
   "runtime-manager": 3,
   "diff": 1,
-  "product-model": 1,
-  "platform-kit": 1
+  "product-model": 1
 }

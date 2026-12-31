@@ -1,5 +1,5 @@
 import type { TranscriptPage } from '@poietica/agent-model'
-import { defineServiceToken } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
 import {
   type QueueView,
   type SubmissionAttachment,

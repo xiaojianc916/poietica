@@ -27,9 +27,6 @@
       "path": "../../../../packages/storage-sqlite"
     },
     {
-      "path": "../../../../packages/stream-kit"
-    },
-    {
       "path": "../../../attachments/src/contract"
     },
     {

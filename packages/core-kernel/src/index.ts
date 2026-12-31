@@ -23,6 +23,7 @@ export {
   type ModuleKind,
   type ModuleProcess,
 } from './module'
+export { type ModuleNode, sortModules } from './module-graph'
 export { createOutbox, type EnqueueInput, type OutboxRecord, type OutboxService } from './outbox'
 export {
   createOutboxDispatcher,
@@ -31,6 +32,13 @@ export {
   type OutboxHandler,
 } from './outbox-dispatcher'
 export { type CoreRpcBinding, createCoreRpcBinding, createHostCaller, type HostCaller } from './rpc-binding'
+export {
+  createServiceRegistry,
+  KERNEL_OWNER,
+  type ModuleServices,
+  type ServiceRegistry,
+} from './services/registry'
+export { defineServiceToken, type ServiceToken } from './services/token'
 export { coreStartFailureExitCode } from './start-failure'
 export { type ResumeWorkflowsOptions, resumeWorkflows, type WorkflowHandler } from './workflow-resume'
 export { createWorkflowService, type WorkflowRecord, type WorkflowService, type WorkflowState } from './workflows'

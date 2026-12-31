@@ -6,9 +6,6 @@
       "path": "../../../../packages/core-kernel"
     },
     {
-      "path": "../../../../packages/foundation"
-    },
-    {
       "path": "../../../../packages/runtime-protocol"
     },
     {

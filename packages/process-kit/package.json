@@ -10,6 +10,6 @@
     "@types/node": "catalog:"
   },
   "dependencies": {
-    "@poietica/platform-kit": "workspace:*"
+    "@poietica/foundation": "workspace:*"
   }
 }

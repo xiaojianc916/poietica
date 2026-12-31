@@ -8,8 +8,15 @@ export { createId } from './id'
 export { lastResort } from './last-resort'
 export { LineSplitter, type LineSplitterOptions } from './line-splitter'
 export { LOG_LEVELS, type Logger, type LogLevel, noopLogger } from './logger'
-export { type ModuleNode, sortModules } from './module-graph'
 export { relativeTime } from './relative-time'
-export { createServiceRegistry, KERNEL_OWNER, type ModuleServices, type ServiceRegistry } from './service-registry'
-export { defineServiceToken, type ServiceToken } from './service-token'
+export {
+  DEFAULT_BATCH_WINDOW_MS,
+  DEFAULT_RING_CAPACITY,
+  DEFAULT_RING_MAX_CHARS,
+  randomEpochBase,
+  type StreamBatch,
+  StreamChannel,
+  type StreamChannelOptions,
+  type StreamSink,
+} from './stream'
 export { localTimeZone } from './time-zone'

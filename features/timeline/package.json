@@ -12,8 +12,7 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/product-model": "workspace:*",
-    "@poietica/runtime-protocol": "workspace:*",
-    "@poietica/stream-kit": "workspace:*"
+    "@poietica/runtime-protocol": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0"

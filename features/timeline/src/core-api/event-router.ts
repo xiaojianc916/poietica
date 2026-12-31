@@ -1,5 +1,5 @@
 import type { AgentEvent } from '@poietica/agent-model'
-import { defineServiceToken } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
 import type { ControlsSnapshot, QueueView, Thread } from '@poietica/product-model'
 import type {
   CommandOutputTone,

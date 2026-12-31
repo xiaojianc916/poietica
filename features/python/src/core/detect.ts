@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { pathKey, windowsCommands, windowsExecutable } from '@poietica/platform-kit'
+import { pathKey, windowsCommands, windowsExecutable } from '@poietica/foundation/platform'
 
 export interface CommandBytes {
   readonly stdout: Uint8Array

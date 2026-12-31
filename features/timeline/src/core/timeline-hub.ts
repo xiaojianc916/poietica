@@ -1,6 +1,6 @@
 import type { AgentEvent } from '@poietica/agent-model'
 import type { Clock } from '@poietica/foundation'
-import { randomEpochBase } from '@poietica/stream-kit'
+import { randomEpochBase } from '@poietica/foundation'
 import type { TimelineEventsNotice, TimelineResetNotice, TimelineService, TimelineSink } from '../core-api'
 import { TimelineChannel } from './timeline-channel'
 

@@ -1,5 +1,5 @@
-import { AppError, SystemErrorCode } from './errors'
-import type { ServiceToken } from './service-token'
+import { AppError, SystemErrorCode } from '@poietica/foundation'
+import type { ServiceToken } from './token'
 
 export const KERNEL_OWNER = 'kernel'
 

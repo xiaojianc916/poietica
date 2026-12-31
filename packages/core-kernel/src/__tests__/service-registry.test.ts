@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { AppError } from '../errors'
-import { createServiceRegistry, KERNEL_OWNER } from '../service-registry'
-import { defineServiceToken } from '../service-token'
+import { AppError } from '@poietica/foundation'
+import { createServiceRegistry, KERNEL_OWNER } from '../services/registry'
+import { defineServiceToken } from '../services/token'
 
 const code = (e: unknown): string => (e instanceof AppError ? e.code : 'not-app-error')
 

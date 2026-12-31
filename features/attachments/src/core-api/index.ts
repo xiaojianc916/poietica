@@ -1,4 +1,4 @@
-import { defineServiceToken } from '@poietica/foundation'
+import { defineServiceToken } from '@poietica/core-kernel/services'
 
 export { IMAGE_HEADER_BYTES, type ImageInfo, imageInfoOf } from './image-meta'
 

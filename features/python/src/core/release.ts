@@ -1,4 +1,4 @@
-import { windowsExecutable } from '@poietica/platform-kit'
+import { windowsExecutable } from '@poietica/foundation/platform'
 import { PYTHON_INSTALLER_SHA256 } from './release.generated'
 
 export const PYTHON_VERSION = '3.15.2'

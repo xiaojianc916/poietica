@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError, type Logger } from '@poietica/foundation'
-import { pathKey } from '@poietica/platform-kit'
+import { pathKey } from '@poietica/foundation/platform'
 import { RunError, type RunOptions, type RunResult, run, which } from '@poietica/process-kit'
 
 export interface ShadowRepo {

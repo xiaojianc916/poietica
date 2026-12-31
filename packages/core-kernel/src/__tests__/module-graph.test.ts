@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { AppError } from '../errors'
+import type { AppError } from '@poietica/foundation'
 import { sortModules } from '../module-graph'
 
 const node = (id: string, dependsOn?: string[]): { id: string; dependsOn?: string[] } =>

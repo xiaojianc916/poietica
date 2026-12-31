@@ -210,7 +210,6 @@
         "@poietica/contract-kit": "workspace:*",
         "@poietica/core-kernel": "workspace:*",
         "@poietica/foundation": "workspace:*",
-        "@poietica/platform-kit": "workspace:*",
         "@poietica/process-kit": "workspace:*",
         "zod": "catalog:",
       },
@@ -247,7 +246,6 @@
         "@poietica/product-model": "workspace:*",
         "@poietica/runtime-protocol": "workspace:*",
         "@poietica/storage-sqlite": "workspace:*",
-        "@poietica/stream-kit": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -411,7 +409,6 @@
         "@poietica/core-kernel": "workspace:*",
         "@poietica/design-system": "workspace:*",
         "@poietica/foundation": "workspace:*",
-        "@poietica/platform-kit": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -520,7 +517,6 @@
         "@poietica/foundation": "workspace:*",
         "@poietica/product-model": "workspace:*",
         "@poietica/runtime-protocol": "workspace:*",
-        "@poietica/stream-kit": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -651,6 +647,9 @@
       "dependencies": {
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@types/node": "catalog:",
+      },
     },
     "packages/fs-kit": {
       "name": "@poietica/fs-kit",
@@ -692,18 +691,11 @@
         "@oh-my-pi/pi-tui": "catalog:",
       },
     },
-    "packages/platform-kit": {
-      "name": "@poietica/platform-kit",
-      "version": "0.0.0",
-      "devDependencies": {
-        "@types/node": "catalog:",
-      },
-    },
     "packages/process-kit": {
       "name": "@poietica/process-kit",
       "version": "0.0.0",
       "dependencies": {
-        "@poietica/platform-kit": "workspace:*",
+        "@poietica/foundation": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "catalog:",
@@ -820,13 +812,6 @@
       "version": "0.0.0",
       "devDependencies": {
         "@types/bun": "catalog:",
-      },
-    },
-    "packages/stream-kit": {
-      "name": "@poietica/stream-kit",
-      "version": "0.0.0",
-      "dependencies": {
-        "@poietica/foundation": "workspace:*",
       },
     },
     "packages/test-kit": {
@@ -1050,8 +1035,6 @@
 
     "@poietica/omp-types": ["@poietica/omp-types@workspace:packages/omp-types"],
 
-    "@poietica/platform-kit": ["@poietica/platform-kit@workspace:packages/platform-kit"],
-
     "@poietica/process-kit": ["@poietica/process-kit@workspace:packages/process-kit"],
 
     "@poietica/product-model": ["@poietica/product-model@workspace:packages/product-model"],
@@ -1075,8 +1058,6 @@
     "@poietica/sandbox-win": ["@poietica/sandbox-win@workspace:packages/sandbox-win"],
 
     "@poietica/storage-sqlite": ["@poietica/storage-sqlite@workspace:packages/storage-sqlite"],
-
-    "@poietica/stream-kit": ["@poietica/stream-kit@workspace:packages/stream-kit"],
 
     "@poietica/test-kit": ["@poietica/test-kit@workspace:packages/test-kit"],
 
