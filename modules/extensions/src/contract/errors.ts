@@ -12,5 +12,9 @@ export const extensionsErrors = defineErrors('extensions', {
   host_plugin_not_found: 'Host 插件不存在',
   host_plugin_install_failed: '插件安装失败',
   host_plugin_registry_corrupt: 'Host 插件注册表损坏',
+  host_plugin_load_failed: '插件加载失败',
+  host_plugin_timeout: '插件响应超时',
+  host_plugin_crashed: '插件进程崩溃',
+  host_plugin_unavailable: '插件不可用',
   mcp_name_conflict: 'MCP 服务器名称已存在',
 })

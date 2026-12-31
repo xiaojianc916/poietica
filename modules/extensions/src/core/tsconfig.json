@@ -9,6 +9,9 @@
       "path": "../../../../packages/foundation"
     },
     {
+      "path": "../../../../packages/rpc"
+    },
+    {
       "path": "../../../system/src/contract"
     },
     {
@@ -16,6 +19,9 @@
     },
     {
       "path": "../contract"
+    },
+    {
+      "path": "../worker"
     }
   ]
 }

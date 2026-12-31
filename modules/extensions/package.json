@@ -6,6 +6,7 @@
   "exports": {
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
+    "./worker": "./src/worker/main.ts",
     "./ui": "./src/ui/skills-page.tsx",
     "./ui/mcp": "./src/ui/mcp-page.tsx",
     "./ui/plugins": "./src/ui/plugins-page.tsx"

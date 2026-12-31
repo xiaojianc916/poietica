@@ -1,5 +1,5 @@
 {
-  "version": 110,
+  "version": 111,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -37384,6 +37384,10 @@
       "message": "该版本插件已安装"
     },
     {
+      "code": "extensions.host_plugin_crashed",
+      "message": "插件进程崩溃"
+    },
+    {
       "code": "extensions.host_plugin_incompatible_api",
       "message": "插件 API 版本不兼容"
     },
@@ -37396,12 +37400,24 @@
       "message": "插件清单无效"
     },
     {
+      "code": "extensions.host_plugin_load_failed",
+      "message": "插件加载失败"
+    },
+    {
       "code": "extensions.host_plugin_not_found",
       "message": "Host 插件不存在"
     },
     {
       "code": "extensions.host_plugin_registry_corrupt",
       "message": "Host 插件注册表损坏"
+    },
+    {
+      "code": "extensions.host_plugin_timeout",
+      "message": "插件响应超时"
+    },
+    {
+      "code": "extensions.host_plugin_unavailable",
+      "message": "插件不可用"
     },
     {
       "code": "extensions.invalid_skill_package",

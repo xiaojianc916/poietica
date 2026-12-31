@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### G2：Host 插件 Worker 与握手（2026-12-31）
+
+- **Worker 协议 v1**：`plugin.hello` / `plugin.ready` / `plugin.failed` / `plugin.log` 与 `host.init` / `host.shutdown`，沿用 rpc 帧协议；插件进程 stdout 只承载协议帧，插件自身的 console 输出与意外写入转到 stderr。
+- **入口**：新增 `@poietica/domain-extensions/worker` 子入口与 `poietica-core plugin-worker` 子命令；开发与测试环境按 bun 运行时启动同一入口，生产环境启动 Core 自身可执行文件。
+- **Core 客户端**：spawn → hello 校验协议、插件 id 与 API 版本 → `host.init`（事件白名单与设置快照）→ `plugin.ready`（工具清单）→ active；启动超时、激活抛错与进程崩溃分别映射为 `extensions.host_plugin_timeout` / `host_plugin_load_failed` / `host_plugin_crashed`，停止时先发 `host.shutdown`，超时后强杀。
+- **契约**：新增 4 个 Host 插件运行期错误码，`PROTOCOL_VERSION` 110 → 111。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（949 pass / 1 skip）；Worker 集成用例启动真实子进程覆盖握手成功、激活抛错、就绪超时、API 不兼容与中途退出五条路径。
+
 ### G：Host 插件 V1 清单与安装（2026-12-31）
 
 - **契约**：Extensions 增加 `hostPlugins.list` / `install` / `uninstall` / `setEnabled`、`hostPlugins.changed` 与 `HostPluginInfo`，新增 6 个稳定的 `extensions.host_plugin_*` 错误码；`PROTOCOL_VERSION` 109 → 110。
