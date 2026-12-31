@@ -69,6 +69,7 @@ export interface TurnServicePorts {
 export interface TurnService {
   configure(ports: TurnServicePorts): void
   peek(threadId: string): EngineSession | undefined
+  forgetThread(threadId: string): void
   open(threadId: string): Promise<void>
   close(threadId: string): Promise<void>
   invalidateSessions(): Promise<void>

@@ -3,6 +3,7 @@ import {
   prependOlder,
   reduceAll,
   snapshotOf,
+  type ThreadState,
   type TranscriptPage,
   turnOrdinal,
 } from '@poietica/agent-model'
@@ -29,9 +30,18 @@ interface TurnServiceBaseDeps {
 }
 
 const IDLE_QUEUE: QueueSnapshot = { items: [], modes: { steer: 'all', followUp: 'all' } }
+const JOURNAL_READ_LIMIT = 100_000
+const JOURNAL_PAGE_SIZE = 20
+const JOURNAL_CACHE_LIMIT = 8
+
+interface JournalCacheEntry {
+  readonly state: ThreadState
+  readonly seq: number
+}
 
 export class TurnService {
   private p!: TurnServicePorts
+  private readonly journalCache = new Map<string, JournalCacheEntry>()
   constructor(private readonly d: TurnServiceBaseDeps) {}
 
   configure(ports: TurnServicePorts): void {
@@ -40,6 +50,13 @@ export class TurnService {
 
   peek(threadId: string): EngineSession | undefined {
     return this.p.pool.peek(threadId)
+  }
+
+  forgetThread(threadId: string): void {
+    const prefix = `${threadId}\u0000`
+    for (const key of [...this.journalCache.keys()]) {
+      if (key.startsWith(prefix)) this.journalCache.delete(key)
+    }
   }
 
   async open(threadId: string): Promise<void> {
@@ -130,16 +147,77 @@ export class TurnService {
     const { sessionFile } = this.p.threads.requireRow(threadId)
     if (sessionFile === null) return this.emptyPage()
     if (agentId === 'main') {
-      const latest = this.p.journal.latestSeq(threadId, agentId)
-      if (latest > 0) {
-        const events = this.p.journal.read(threadId, agentId, 0, 100_000)
-        if (events.at(-1)?.seq === latest) {
-          const fromJournal = pageFromJournal(events, beforeTurnId)
-          if (fromJournal !== null) return fromJournal
-        }
-      }
+      const fromJournal = this.journalPage(threadId, agentId, beforeTurnId)
+      if (fromJournal !== null) return fromJournal
     }
     return await this.p.runtime.sessionFiles.readPage(sessionFile, agentId, beforeTurnId, options)
+  }
+
+  private journalPage(threadId: string, agentId: string, beforeTurnId: string | null): TranscriptPage | null {
+    const key = `${threadId}\u0000${agentId}`
+    const latest = this.p.journal.latestSeq(threadId, agentId)
+    if (latest === 0) {
+      this.journalCache.delete(key)
+      return null
+    }
+    const cached = this.journalCache.get(key)
+    const entry = this.journalEntryFor(threadId, agentId, cached, latest)
+    if (entry === null) {
+      this.journalCache.delete(key)
+      return null
+    }
+    this.rememberJournalEntry(key, entry)
+    return pageFromThreadState(entry.state, beforeTurnId)
+  }
+
+  private journalEntryFor(
+    threadId: string,
+    agentId: string,
+    cached: JournalCacheEntry | undefined,
+    latest: number,
+  ): JournalCacheEntry | null {
+    if (cached !== undefined) {
+      if (cached.seq === latest) return cached
+      if (cached.seq < latest) {
+        const caught = this.catchUpJournalEntry(threadId, agentId, cached, latest)
+        if (caught !== null) return caught
+      }
+    }
+    return this.loadJournalEntry(threadId, agentId, latest)
+  }
+
+  private loadJournalEntry(threadId: string, agentId: string, latest: number): JournalCacheEntry | null {
+    const events = this.p.journal.read(threadId, agentId, 0, JOURNAL_READ_LIMIT)
+    if (events.at(-1)?.seq !== latest) return null
+    return { seq: latest, state: reduceAll(EMPTY_THREAD_STATE, events) }
+  }
+
+  private catchUpJournalEntry(
+    threadId: string,
+    agentId: string,
+    cached: JournalCacheEntry,
+    latest: number,
+  ): JournalCacheEntry | null {
+    let seq = cached.seq
+    let state = cached.state
+    while (seq < latest) {
+      const events = this.p.journal.read(threadId, agentId, seq, JOURNAL_READ_LIMIT)
+      const last = events.at(-1)?.seq
+      if (last === undefined || last <= seq) return null
+      state = reduceAll(state, events)
+      seq = last
+    }
+    return seq === latest ? { seq, state } : null
+  }
+
+  private rememberJournalEntry(key: string, entry: JournalCacheEntry): void {
+    this.journalCache.delete(key)
+    this.journalCache.set(key, entry)
+    while (this.journalCache.size > JOURNAL_CACHE_LIMIT) {
+      const oldest = this.journalCache.keys().next().value
+      if (oldest === undefined) break
+      this.journalCache.delete(oldest)
+    }
   }
 
   async queue(threadId: string): Promise<QueueView> {
@@ -346,10 +424,18 @@ type JournalTurn = Extract<TranscriptPage['items'][number], { kind: 'turn' }>
 export function pageFromJournal(
   events: readonly import('@poietica/agent-model').AgentEvent[],
   beforeTurnId: string | null,
-  pageSize = 20,
+  pageSize = JOURNAL_PAGE_SIZE,
 ): TranscriptPage | null {
   if (events.length === 0) return null
-  const snapshot = snapshotOf(reduceAll(EMPTY_THREAD_STATE, events))
+  return pageFromThreadState(reduceAll(EMPTY_THREAD_STATE, events), beforeTurnId, pageSize)
+}
+
+function pageFromThreadState(
+  state: ThreadState,
+  beforeTurnId: string | null,
+  pageSize = JOURNAL_PAGE_SIZE,
+): TranscriptPage | null {
+  const snapshot = snapshotOf(state)
   const turns = snapshot.items.filter((item): item is JournalTurn => item.kind === 'turn')
   const window = journalWindow(turns, beforeTurnId, pageSize)
   if (window === null) return null

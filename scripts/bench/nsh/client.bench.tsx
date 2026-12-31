@@ -96,3 +96,12 @@ test('bench thread transcript', async () => {
   await app.wait(100)
   emit('thread.stream', deltaOf(beforeStream, app.workCounts()))
 })
+
+test('bench long thread transcript', async () => {
+  const app = await open('../../apps/desktop/__poietica_bench_long_thread.tsx', OPEN)
+  await app.waitFor('id:thread', { timeout: 10000 })
+  await app.waitFor('text:/最后一条助手回复/', { timeout: 10000 })
+  await app.waitFor('text:/就绪 ready c3 cmd1 q1/', { timeout: 10000 })
+  await app.wait(100)
+  emit('thread.mountLong', countersOf(app.workCounts()))
+})

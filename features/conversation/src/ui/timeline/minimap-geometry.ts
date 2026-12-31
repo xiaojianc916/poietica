@@ -58,6 +58,12 @@ export function railViewportHeight(count: number): number {
   return Math.min(count * RAIL_PITCH_PX, RAIL_VISIBLE_TURNS * RAIL_PITCH_PX)
 }
 
+export function railScrollTop(index: number, count: number): number {
+  const height = railViewportHeight(count)
+  const max = Math.max(0, count * RAIL_PITCH_PX - height)
+  return Math.min(max, Math.max(0, railCentre(index) - height / 2))
+}
+
 export function railTop(outerHeight: number, count: number): number {
   return Math.max(RAIL_INSET_PX, (outerHeight - railViewportHeight(count)) / 2)
 }

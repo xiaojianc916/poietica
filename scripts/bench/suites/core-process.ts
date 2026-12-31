@@ -1,16 +1,20 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import type { CommittedAgentEvent } from '@poietica/agent-model'
+import { createJournalRepository } from '@poietica/feature-journal/core'
+import { createThreadsRepository } from '@poietica/feature-threads/core'
 import { noopLogger } from '@poietica/foundation'
 import { jsonValue, RpcPeer, type Transport } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { buildCoreLaunch, type CoreLaunch, type DataLayout, dataLayout } from '@poietica/runtime-layout'
 import { ARP_VERSION } from '@poietica/runtime-protocol'
+import { openDatabase } from '@poietica/storage-sqlite'
 import type { BenchConfig, Scenario } from '../harness'
 
 const ROOT = path.resolve(import.meta.dir, '../../..')
-const CORE_EXE = path.join(ROOT, 'apps/core/dist/poietica.exe')
+const CORE_EXE = process.env.POIETICA_BENCH_CORE_EXE ?? path.join(ROOT, 'apps/core/dist/poietica.exe')
 
 const DEFAULT_PREFS = {
   theme: 'system',
@@ -293,6 +297,138 @@ function processSamples(config: BenchConfig, full: number): number {
   return config.quick ? 1 : full
 }
 
+const BENCH_AT = '2026-12-19T00:00:00.000Z'
+const LONG_THREAD_TURNS = 120
+const LONG_THREAD_TOOLS = 4
+const LONG_THREAD_OUTPUT_BYTES = 4096
+const LONG_THREAD_SPILL_EVERY = 12
+
+function longThreadTurn(ordinal: number): CommittedAgentEvent[] {
+  const turnId = `t${String(ordinal)}`
+  const events: CommittedAgentEvent[] = [
+    {
+      type: 'run.started',
+      durability: 'committed',
+      schema: 1,
+      at: BENCH_AT,
+      runId: turnId,
+      run: {
+        kind: 'turn',
+        turnId,
+        ordinal,
+        state: 'running',
+        origin: { kind: 'user' },
+        prompt: `第 ${String(ordinal)} 轮问题：请检查并验证模块行为。`,
+      },
+    },
+  ]
+  for (let stepIndex = 0; stepIndex < LONG_THREAD_TOOLS + 1; stepIndex += 1) {
+    const stepId = `${turnId}.${String(stepIndex)}`
+    events.push({
+      type: 'step.started',
+      durability: 'committed',
+      schema: 1,
+      at: BENCH_AT,
+      turnId,
+      step: { kind: 'step', stepId, turnId, ordinal: stepIndex, state: 'running' },
+    })
+    if (stepIndex === LONG_THREAD_TOOLS) {
+      events.push({
+        type: 'item.completed',
+        durability: 'committed',
+        schema: 1,
+        at: BENCH_AT,
+        turnId,
+        stepId,
+        frame: {
+          kind: 'text',
+          role: 'assistant',
+          frameId: `${stepId}.text`,
+          text: `第 ${String(ordinal)} 轮回复内容。`,
+        },
+      })
+      continue
+    }
+    events.push({
+      type: 'item.completed',
+      durability: 'committed',
+      schema: 1,
+      at: BENCH_AT,
+      turnId,
+      stepId,
+      frame: { kind: 'thinking', frameId: `${stepId}.think`, text: `思考第 ${String(stepIndex)} 步怎么做。` },
+    })
+    const size = ordinal % LONG_THREAD_SPILL_EVERY === 0 ? 96 * 1024 : LONG_THREAD_OUTPUT_BYTES
+    events.push({
+      type: 'item.completed',
+      durability: 'committed',
+      schema: 1,
+      at: BENCH_AT,
+      turnId,
+      stepId,
+      frame: {
+        kind: 'tool',
+        frameId: `tool.${turnId}.${String(stepIndex)}`,
+        toolCallId: `call-${turnId}-${String(stepIndex)}`,
+        name: 'bash',
+        state: 'done',
+        input: { command: 'bun run all' },
+        output: { content: 'x'.repeat(size), details: { exitCode: 0 } },
+      } as never,
+    })
+  }
+  events.push({
+    type: 'run.completed',
+    durability: 'committed',
+    schema: 1,
+    at: BENCH_AT,
+    runId: turnId,
+    outcome: 'completed',
+  })
+  return events
+}
+
+async function seedLongThread(fixture: ProcessFixture): Promise<string> {
+  const bootstrap = startCore(fixture)
+  await bootstrap.whenReady()
+  const workspace = await bootstrap.request<Record<string, unknown>>('workspaces.add', { path: fixture.workspaceDir })
+  const workspaceId = workspace.id
+  if (typeof workspaceId !== 'string') throw new Error('workspaces.add 没有返回工作区 ID')
+  const thread = await bootstrap.request<Record<string, unknown>>('threads.create', { workspaceId })
+  const threadId = thread.id
+  if (typeof threadId !== 'string') throw new Error('threads.create 没有返回线程 ID')
+  await bootstrap.stop()
+  const sessionFile = path.join(fixture.layout.ompAgentDir, 'sessions', 'bench', `${threadId}.jsonl`)
+  mkdirSync(path.dirname(sessionFile), { recursive: true })
+  writeFileSync(sessionFile, '', 'utf8')
+  const db = openDatabase(fixture.layout.dbFile)
+  try {
+    createThreadsRepository(db.forModule('conversation')).update(threadId, {
+      sessionId: `bench-${threadId}`,
+      sessionFile,
+    })
+    const journal = createJournalRepository(db.forModule('journal'), { blobsDir: fixture.layout.journalBlobsDir })
+    for (let ordinal = 1; ordinal <= LONG_THREAD_TURNS; ordinal += 1) {
+      journal.appendAndStamp(threadId, 'main', longThreadTurn(ordinal))
+    }
+  } finally {
+    db.close()
+  }
+  return threadId
+}
+
+async function openLongThreadFixture(): Promise<{
+  readonly fixture: ProcessFixture
+  readonly threadId: string
+  readonly handle: CoreProcess
+}> {
+  const fixture = prepareFixture()
+  const threadId = await seedLongThread(fixture)
+  const handle = startCore(fixture)
+  await handle.whenReady()
+  return { fixture, threadId, handle }
+}
+
 export function coreProcessScenarios(config: BenchConfig): Scenario[] {
   const startupSamples = processSamples(config, 3)
   const rpcSamples = processSamples(config, 3)
@@ -501,6 +637,102 @@ export function coreProcessScenarios(config: BenchConfig): Scenario[] {
             })
             if (!Array.isArray(page.items)) throw new Error('session.page 返回结构异常')
             await handle.request('session.close', { key })
+            return 1
+          },
+          async dispose() {
+            await handle.stop()
+            fixture.dispose()
+          },
+        }
+      },
+    },
+    {
+      suite: 'process',
+      id: 'core-rpc-thread-open-first',
+      title: 'Core RPC 首次打开长对话',
+      workload: `${LONG_THREAD_TURNS} 轮历史，timeline.subscribe 冷读`,
+      unit: '请求',
+      iterations: 1,
+      warmup: 0,
+      samples: processSamples(config, 3),
+      async create() {
+        const { fixture, threadId, handle } = await openLongThreadFixture()
+        return {
+          async run() {
+            const snapshot = await handle.request<{ page?: { items?: unknown } }>('timeline.subscribe', {
+              threadId,
+              agentId: 'main',
+            })
+            if (!Array.isArray(snapshot.page?.items) || snapshot.page.items.length === 0) {
+              throw new Error('timeline.subscribe 返回空页')
+            }
+            return 1
+          },
+          async dispose() {
+            await handle.stop()
+            fixture.dispose()
+          },
+        }
+      },
+    },
+    {
+      suite: 'process',
+      id: 'core-rpc-thread-reopen',
+      title: 'Core RPC 重新打开长对话',
+      workload: `${LONG_THREAD_TURNS} 轮线程已打开一次，反复 timeline.subscribe`,
+      unit: '请求',
+      iterations: config.quick ? 3 : 8,
+      warmup: 0,
+      samples: processSamples(config, 3),
+      async create() {
+        const { fixture, threadId, handle } = await openLongThreadFixture()
+        await handle.request('timeline.subscribe', { threadId, agentId: 'main' })
+        await handle.request('timeline.unsubscribe', { threadId, agentId: 'main' })
+        return {
+          async run() {
+            const snapshot = await handle.request<{ page?: { items?: unknown } }>('timeline.subscribe', {
+              threadId,
+              agentId: 'main',
+            })
+            if (!Array.isArray(snapshot.page?.items) || snapshot.page.items.length === 0) {
+              throw new Error('timeline.subscribe 返回空页')
+            }
+            await handle.request('timeline.unsubscribe', { threadId, agentId: 'main' })
+            return 1
+          },
+          async dispose() {
+            await handle.stop()
+            fixture.dispose()
+          },
+        }
+      },
+    },
+    {
+      suite: 'process',
+      id: 'core-rpc-thread-page-older',
+      title: 'Core RPC 翻看长对话历史',
+      workload: `${LONG_THREAD_TURNS} 轮线程，timeline.page 逐页往前`,
+      unit: '请求',
+      iterations: config.quick ? 4 : 10,
+      warmup: 0,
+      samples: processSamples(config, 3),
+      async create() {
+        const { fixture, threadId, handle } = await openLongThreadFixture()
+        await handle.request('timeline.subscribe', { threadId, agentId: 'main' })
+        let cursor = LONG_THREAD_TURNS + 1
+        return {
+          async run() {
+            const page = await handle.request<{ items?: unknown[] }>('timeline.page', {
+              threadId,
+              agentId: 'main',
+              beforeTurnId: `t${String(cursor)}`,
+            })
+            const items = page.items
+            if (!Array.isArray(items) || items.length === 0) throw new Error('timeline.page 返回空页')
+            const firstTurn = items.find((item) => (item as { kind?: string }).kind === 'turn') as
+              { ordinal?: number } | undefined
+            cursor =
+              firstTurn?.ordinal !== undefined && firstTurn.ordinal > 1 ? firstTurn.ordinal : LONG_THREAD_TURNS + 1
             return 1
           },
           async dispose() {

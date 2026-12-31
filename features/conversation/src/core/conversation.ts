@@ -105,6 +105,7 @@ export class ConversationCore {
       onThreadRemoved: (threadId) => {
         this.router.forget(threadId)
         this.submissions.forget(threadId)
+        this.turns.forgetThread(threadId)
       },
       ...(d.enqueueThreadRemoved === undefined ? {} : { onThreadDeleted: d.enqueueThreadRemoved }),
     })

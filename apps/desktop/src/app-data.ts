@@ -1912,7 +1912,8 @@ export class AppData {
     this.#disposeSubagentSessions()
     this.#disposeSession()
     const thread = this.threads().find((row) => row.id === threadId)
-    if (thread !== undefined && this.activeWorkspaceId() !== thread.workspaceId) {
+    const workspaceChanged = thread !== undefined && this.activeWorkspaceId() !== thread.workspaceId
+    if (workspaceChanged) {
       this.#applyWorkspace(thread.workspaceId)
     }
     const session = new ThreadSession(this.core, threadId, logger, this.#draftStore.attachmentPreviewOf)
@@ -1923,11 +1924,14 @@ export class AppData {
       this.turnChanges.set([])
       this.surface.set('home')
     })
-    void this.refreshTurnChanges(threadId)
+    const started = session.start()
     this.#syncSubagentPanes(threadId)
     this.#dock.remember(threadId)
-    this.#git.reconcile()
-    await session.start()
+    if (workspaceChanged) this.#git.reconcile()
+    await started
+    if (this.activeThreadId() === threadId && this.session() === session) {
+      void this.refreshTurnChanges(threadId)
+    }
   }
 
   async closeThread(): Promise<void> {

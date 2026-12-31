@@ -5,10 +5,10 @@ import {
   createAnimatedValue,
   Easing,
   effect,
+  List,
+  type ListRef,
   pixelRatio,
   reduceMotion,
-  Scroll,
-  type ScrollRef,
   signal,
   Text,
   token,
@@ -22,6 +22,7 @@ import {
   railCentre,
   railPointerAnchor,
   railRunIn,
+  railScrollTop,
   railTop,
   railViewportHeight,
   railWeightOf,
@@ -85,16 +86,17 @@ function MinimapRail(props: ConversationMinimapProps) {
   })
   const colors = computed((): RailColors => railColors())
   const outerHeight = signal(0)
-  const scrollY = signal(0)
+  const initialIndex = Math.floor(railScrollTop(activeIndex(), marks().length) / RAIL_PITCH_PX)
+  const scrollY = signal(initialIndex * RAIL_PITCH_PX)
   const aimed = signal<number | null>(null)
   const shown = signal(-1)
-  const scroller = signal<ScrollRef | null>(null)
+  const scroller = signal<ListRef | null>(null)
 
   effect(() => {
     const index = activeIndex()
-    const height = railViewportHeight(marks().length)
-    const top = Math.max(0, railCentre(index) - height / 2)
-    scroller()?.scrollTo({ x: 0, y: top, animated: false })
+    const count = marks().length
+    if (index >= count) return
+    scroller()?.scrollToIndex({ index, viewPosition: 0.5, animated: false })
   })
 
   const pointerAnchor = computed((): number | null => {
@@ -165,33 +167,33 @@ function MinimapRail(props: ConversationMinimapProps) {
           pointerEvents: 'auto',
         }}
       >
-        <Scroll
+        <List
           testID="minimap-scroller"
           ref={(node) => scroller.set(node)}
           scrollbar={false}
+          estimatedItemSize={RAIL_PITCH_PX}
+          initialScrollIndex={initialIndex}
+          each={marks()}
+          keyExtractor={(mark) => mark.turnId}
           onScroll={(event) => scrollY.set(event.offset.y)}
           style={{ width: railWidth(pixelRatio()), height: railViewportHeight(marks().length) }}
         >
-          <View>
-            <Each of={marks()} key={(mark) => mark.turnId}>
-              {(mark, index) => (
-                <MinimapTick
-                  mark={mark}
-                  index={index}
-                  count={() => marks().length}
-                  colors={colors}
-                  active={() => index() === activeIndex()}
-                  busy={() => mark().admissionId === props.busyId()}
-                  aimed={() => shownIndex() === index()}
-                  anchor={weightAnchor}
-                  onAim={(anchor) => aimed.set(anchor)}
-                  onShow={() => shown.set(index())}
-                  onSelect={() => props.onSelect(mark())}
-                />
-              )}
-            </Each>
-          </View>
-        </Scroll>
+          {(mark, index) => (
+            <MinimapTick
+              mark={mark}
+              index={index}
+              count={() => marks().length}
+              colors={colors}
+              active={() => index() === activeIndex()}
+              busy={() => mark().admissionId === props.busyId()}
+              aimed={() => shownIndex() === index()}
+              anchor={weightAnchor}
+              onAim={(anchor) => aimed.set(anchor)}
+              onShow={() => shown.set(index())}
+              onSelect={() => props.onSelect(mark())}
+            />
+          )}
+        </List>
       </View>
 
       <PreviewCard mark={previewOf} colors={colors} top={cardY} visible={() => shownIndex() >= 0} />

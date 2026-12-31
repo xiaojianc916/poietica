@@ -18,6 +18,7 @@ const MEASUREMENT_META: Readonly<Record<string, MeasurementMeta>> = {
   'sidebar.scroll': { title: '侧栏列表滚动', workload: '向下滚动 800 pt' },
   'sidebar.search': { title: '侧栏搜索过滤', workload: '粘贴“会话 1199”' },
   'thread.mount': { title: '长对话挂载', workload: '30 轮，每轮思考/工具/回复' },
+  'thread.mountLong': { title: '超长对话挂载', workload: '120 轮，每轮思考/工具/回复' },
   'thread.scroll': { title: '长对话回滚', workload: '向上滚动 1600 pt' },
   'thread.stream': { title: '流式增量更新', workload: '4 次注入 × 40 条文本增量' },
 }
@@ -28,6 +29,7 @@ const EXPECTED_MEASUREMENTS = [
   'sidebar.scroll',
   'sidebar.search',
   'thread.mount',
+  'thread.mountLong',
   'thread.scroll',
   'thread.stream',
 ] as const
@@ -88,13 +90,14 @@ function writeShims(): void {
     ['apps/desktop/__poietica_bench_home.tsx', "import '../../scripts/bench/nsh/home-app.tsx'\n"],
     ['apps/desktop/__poietica_bench_sidebar.tsx', "import '../../scripts/bench/nsh/sidebar-app.tsx'\n"],
     ['apps/desktop/__poietica_bench_thread.tsx', "import '../../scripts/bench/nsh/thread-app.tsx'\n"],
+    ['apps/desktop/__poietica_bench_long_thread.tsx', "import '../../scripts/bench/nsh/long-thread-app.tsx'\n"],
     [TEST_SHIM, "import '../../scripts/bench/nsh/client.bench.tsx'\n"],
   ]
   for (const [relative, content] of shims) writeFileSync(path.join(ROOT, relative), content, 'utf8')
 }
 
 function removeShims(): void {
-  for (const name of ['home.tsx', 'sidebar.tsx', 'thread.tsx', 'client.test.tsx']) {
+  for (const name of ['home.tsx', 'sidebar.tsx', 'thread.tsx', 'long_thread.tsx', 'client.test.tsx']) {
     rmSync(path.join(ROOT, 'apps/desktop', `${SHIM_PREFIX}${name}`), {
       force: true,
       maxRetries: 10,

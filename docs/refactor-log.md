@@ -10,6 +10,32 @@
 
 ## 偏差与裁决
 
+### 打开对话性能优化（2026-12-31）
+
+- **Core 冷读快照缓存**：`TurnService` 按 `(threadId, agentId)` 缓存 Journal 折叠后的 `ThreadState`（最多 8 条，按最近使用淘汰）；重复 `timeline.subscribe` 与 `timeline.page` 直接复用缓存，新事件只读取 `seq` 之后的增量并折叠进缓存。Journal 为空、水位落后或清空时丢弃缓存，按原逻辑回退 omp 会话文件；线程移除时通过 `forgetThread` 清理缓存。活会话仍走 `live.page`，缓存只服务冷读路径。页切片逻辑抽成 `pageFromThreadState`，`pageFromJournal` 复用同一实现。
+- **轮次导轨虚拟化**：`ConversationMinimap` 的刻度容器由 `Scroll` 加全量 `Each` 改为 nsh `List`（固定行高 `RAIL_PITCH_PX`、`initialScrollIndex` 定位当前轮、`scrollToIndex` 居中），只挂载可视区域与缓冲刻度；新增 `railScrollTop` 负责居中与两端钳制。
+- **桌面端打开顺序**：`openThread` 先发出 `timeline.subscribe`，会话就绪后再在当前会话仍匹配时触发 `review.turnChanges`；`git.reconcile()` 只在跨工作区打开时调用，同一工作区内切换对话不再重复请求 `git.status` / `git.review` / `git.branches`。
+- **偏差**：`scripts/bench` 新增 `POIETICA_BENCH_CORE_EXE`，开发实例占用 `apps/core/dist` 时可用探针版产物跑进程基准；`process` 套件新增 120 轮线程首次打开、重开与翻页场景（每轮 4 次工具调用、4 KiB 输出，每 12 轮 96 KiB 外置，共 1920 事件），`nsh` 套件新增 120 轮对话挂载场景（`thread-bench.tsx` 抽出参数化入口）。
+- **前后对比**（进程基准 `bun run bench -- --quick --runs 3 --only process`，改动前后连续 A/B 采样中位）：
+
+  | 场景                             | 改动前   | 改动后   | 变化                       |
+  | -------------------------------- | -------- | -------- | -------------------------- |
+  | 首次打开 120 轮对话（subscribe） | 35.24 ms | 37.45 ms | 基本持平（采样波动范围内） |
+  | 重新打开 120 轮对话（subscribe） | 24.65 ms | 8.54 ms  | −65.4%                     |
+  | 翻看更早历史（timeline.page）    | 20.71 ms | 6.63 ms  | −68.0%                     |
+
+- **前后对比**（界面无头基准 `bun run bench -- --quick --only nsh`，两次采样中位；120 轮场景每轮思考/工具/回复）：
+
+  | 场景                   | 改动前 ops | 改动后 ops | 改动前 mountItems | 改动后 mountItems | 改动前 layouts | 改动后 layouts |
+  | ---------------------- | ---------- | ---------- | ----------------- | ----------------- | -------------- | -------------- |
+  | 长对话挂载（30 轮）    | 2543       | 2506       | 2334              | 2390              | 1101           | 1138           |
+  | 超长对话挂载（120 轮） | 4213       | 2686       | 3130              | 2512              | 1201           | 1186           |
+  | 长对话回滚             | 166        | 171        | 595               | 624               | 61             | 67             |
+
+  120 轮挂载的 ops −36.2%、mountItems −19.7%，挂载成本不再随轮次数量线性增长；30 轮挂载与回滚差异在采样波动范围内。
+
+- **验证**：`bun test features/conversation features/runs features/timeline features/threads`（126 pass）、`bun run all`（911 pass / 1 skip）、`bun run nsh check apps/desktop`；临时 nsh 测试验证 120 轮导轨虚拟化、当前轮定位与滚动（验证后删除）。
+
 ### 界面性能优化（2026-12-31）
 
 按 nsh 性能规则（状态写入、行函数开销、信号读取范围、List 虚拟化、闭包捕获、处理函数与缓存失效、动画有界性）检查无头基准与高频交互路径：

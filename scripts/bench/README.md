@@ -17,19 +17,19 @@ bun run bench -- --compare artifacts/bench/baseline.json --max-regression 10
 前置条件：
 
 - Bun 1.5.0+。
-- `process` 套件需要先构建 Core：`bun run core:build`，产物位于 `apps/core/dist/`。
+- `process` 套件需要先构建 Core：`bun run core:build`，产物位于 `apps/core/dist/`；开发实例占用默认产物时可用 `POIETICA_BENCH_CORE_EXE` 指向 `apps/core/dist-probe/poietica.exe`（先运行 `bun run apps/core/scripts/build.ts --probe`）。
 - `nsh` 套件需要 nsh CLI（默认 `%LOCALAPPDATA%\nsh\nsh\bin\nsh.exe`，可用 `NSH_BIN` 覆盖）。
 
 ## 套件
 
-| 套件      | 对象                                                | 场景                                                                                                                                                                                |
-| --------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rpc`     | `@poietica/rpc` 帧编解码                            | 4 KiB 响应帧编解码；512 KiB 客户端请求行编解码；256 KiB Core→客户端字节帧按 4 KiB 分块解码；1 MiB 字节帧延迟解析与物化载荷                                                          |
-| `stream`  | `TimelineChannel` / `StreamChannel`                 | 每批 16 条连续文本增量合并；每批 100 条同帧运行中工具快照限流；2000 批环形缓冲全量补发                                                                                              |
-| `journal` | `@poietica/feature-journal/core` + 真实 SQLite 文件 | 瞬态 `item.delta` 写路径（不落库）；同帧运行快照去重；已提交事件批量落库；500 条页读取；200 条 32 KiB 历史运行快照压缩                                                              |
-| `diff`    | `@poietica/diff`                                    | 合成多文件统一补丁解析（词级强调开/关）；两版文本行差异；整文件行切分                                                                                                               |
-| `process` | `poietica.exe serve` / `poietica.exe runtime`       | Core 冷启动与热启动到 `core.ready`；优雅关停；`workspaces.list` 往返；500 线程 `threads.list`；Runtime 启动到 `runtime.hello`；空会话 `session.open + session.page + session.close` |
-| `nsh`     | nsh 无头引擎（`nsh test --trace`、`workCounts()`）  | 首页挂载；8 工作区 × 1200 线程侧栏挂载、滚动、搜索；30 轮对话挂载、回滚与 4×40 条流式文本增量注入                                                                                   |
+| 套件      | 对象                                                | 场景                                                                                                                                                                                                                                                       |
+| --------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rpc`     | `@poietica/rpc` 帧编解码                            | 4 KiB 响应帧编解码；512 KiB 客户端请求行编解码；256 KiB Core→客户端字节帧按 4 KiB 分块解码；1 MiB 字节帧延迟解析与物化载荷                                                                                                                                 |
+| `stream`  | `TimelineChannel` / `StreamChannel`                 | 每批 16 条连续文本增量合并；每批 100 条同帧运行中工具快照限流；2000 批环形缓冲全量补发                                                                                                                                                                     |
+| `journal` | `@poietica/feature-journal/core` + 真实 SQLite 文件 | 瞬态 `item.delta` 写路径（不落库）；同帧运行快照去重；已提交事件批量落库；500 条页读取；200 条 32 KiB 历史运行快照压缩                                                                                                                                     |
+| `diff`    | `@poietica/diff`                                    | 合成多文件统一补丁解析（词级强调开/关）；两版文本行差异；整文件行切分                                                                                                                                                                                      |
+| `process` | `poietica.exe serve` / `poietica.exe runtime`       | Core 冷启动与热启动到 `core.ready`；优雅关停；`workspaces.list` 往返；500 线程 `threads.list`；Runtime 启动到 `runtime.hello`；空会话 `session.open + session.page + session.close`；120 轮线程 `timeline.subscribe` 首次打开、重开与 `timeline.page` 翻页 |
+| `nsh`     | nsh 无头引擎（`nsh test --trace`、`workCounts()`）  | 首页挂载；8 工作区 × 1200 线程侧栏挂载、滚动、搜索；30 轮与 120 轮对话挂载、回滚与 4×40 条流式文本增量注入                                                                                                                                                 |
 
 `process` 套件每个样本使用独立临时用户目录与数据根，按 `buildCoreLaunch` 构造隔离环境与目录；宿主请求由基准脚本应答 `prefs.get` / `secrets.lease` 等只读或空应答。启动测量覆盖进程 `spawn` 到 `core.ready` 通知；线程列表场景在计时外先通过真实 RPC 写入 500 个线程。
 
@@ -49,7 +49,7 @@ bun run bench -- --compare artifacts/bench/baseline.json --max-regression 10
 - `report.ts`：终端表格与 JSON 结果结构。
 - `index.ts`：命令行、环境信息、套件编排、基线与回归检查。
 - `suites/*.ts`：各套件实现。
-- `nsh/`：无头界面夹具与测试（`client.bench.tsx`、`home-app.tsx`、`sidebar-app.tsx`、`thread-app.tsx`）；该目录被 `scripts/tsconfig.json` 排除，由 nsh bundler 编译。
+- `nsh/`：无头界面夹具与测试（`client.bench.tsx`、`home-app.tsx`、`sidebar-app.tsx`、`thread-app.tsx`、`long-thread-app.tsx`、`thread-bench.tsx`）；该目录被 `scripts/tsconfig.json` 排除，由 nsh bundler 编译。
 
 ## 边界
 

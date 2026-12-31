@@ -16,6 +16,9 @@
       "path": "../features/journal/src/core"
     },
     {
+      "path": "../features/threads/src/core"
+    },
+    {
       "path": "../features/timeline/src/core"
     },
     {

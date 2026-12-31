@@ -135,7 +135,11 @@ describe('中途插话的回合不收起', () => {
     const steps = [
       { startedAt: '2026-12-28T00:00:00.000Z', endedAt: '2026-12-28T00:00:10.000Z', frames: [toolFrame('t1:s0:t0')] },
       { startedAt: '2026-12-28T00:00:30.000Z', endedAt: '2026-12-28T00:00:40.000Z', frames: [toolFrame('t1:s1:t0')] },
-      { startedAt: '2026-12-28T00:00:50.000Z', endedAt: '2026-12-28T00:00:50.000Z', frames: [userFrame('t1:s2:f0', '插话')] },
+      {
+        startedAt: '2026-12-28T00:00:50.000Z',
+        endedAt: '2026-12-28T00:00:50.000Z',
+        frames: [userFrame('t1:s2:f0', '插话')],
+      },
     ]
     const page = {
       items: [
