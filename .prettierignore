@@ -1,5 +1,5 @@
 # bun fmt 的排除清单；这些路径要么是生成物，要么必须保持逐字不变。
-packages/protocol/src/__tests__/contract.snapshot.json
+packages/api/src/__tests__/contract.snapshot.json
 features/intelligent-ui/src/contract/vendor.generated.ts
 **/*.snap
 **/*.svg
