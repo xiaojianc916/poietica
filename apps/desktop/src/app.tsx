@@ -1,4 +1,3 @@
-import { BrowserRuntime } from '@poietica/domain-browser/ui/runtime'
 import type { ThreadSession } from '@poietica/domain-conversation/ui'
 import { Sidebar } from '@poietica/domain-conversation/ui/sidebar'
 import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/domain-system/ui/keymap-commands'
@@ -32,13 +31,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from 'nsh-ui'
-import { sharedAppData } from './app-data'
+import { sharedApp } from './bootstrap/create-app'
 import { logger } from './host/log'
 import { savedWindow } from './host/saved-window'
 import { createWindowStateWriter, windowStateFileOf } from './host/window-state'
 import { applicationMenuOf, keymapAction } from './keymap-actions'
 import { UpdateBanner } from './update-banner'
-import { UpdateController } from './update-controller'
 import { DockHost, dockFullscreenFor, dockOpenFor } from './views/dock'
 import { MainView } from './views/pages'
 
@@ -69,9 +67,7 @@ const SETTINGS_PAGES: readonly SettingsNavPage[] = [
 ]
 
 export function PoieticaApp() {
-  const data = sharedAppData()
-  const updates = new UpdateController({ error: (message) => data.notify(message, 'error') })
-  const browsers = new BrowserRuntime()
+  const { data, updates, browsers } = sharedApp()
   const windowStateFile = windowStateFileOf(data.dataRoot)
   const windowStateWriter = createWindowStateWriter(windowStateFile)
   const windowStateOffs: (() => void)[] = []

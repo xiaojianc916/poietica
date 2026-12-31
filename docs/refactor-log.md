@@ -10,6 +10,14 @@
 
 ## 偏差与裁决
 
+### E2/E4：工作区控制器与启动组合（2026-12-31）
+
+- **WorkspaceController**（`apps/desktop/src/workspaces/workspace-controller.ts`）：持有当前工作区信号、切换代次、作用域 disposable 与失效判定。切换或清空时递增代次并销毁作用域；`isCurrent(generation)` 供异步读取在返回后判断是否还属于当前工作区。
+- **旧响应丢弃**：AppData 的装饰面板刷新与命令目录刷新在发起时记录代次，返回后代次不符即丢弃，旧工作区的慢响应不再覆盖新状态；Git 事实原本已按工作区 id 复核，保持不变。切换时作用域销毁会重置 Git 监听，确认新工作区后重新对账。
+- **职责边界**：Review / PR / Files 会话在工作区切换时只收到 `setWorkspace`，文件浏览方法仍留在 Workspace Domain UI 与 `FilesSession`，控制器不转发 Explorer 方法。
+- **启动组合**（`apps/desktop/src/bootstrap/`）：新增 `app-context.ts` 描述跨域共享对象（AppData、UpdateController、BrowserRuntime），`create-app.ts` 负责构造并复用唯一实例；`app.tsx` 只保留 Shell 组合、窗口状态与全局 effect，`AppData` 不再自带共享单例。
+- **验证**：`bun run check:nsh`、`bun run typecheck`、`bun run lint`、`bun test`（桌面壳层用例由 `bun run nsh:test` 承担，当前仓库没有该目录的测试文件）。
+
 ### G4b：Host 插件低频白名单事件（2026-12-31）
 
 - **白名单**：只放行 `conversation.turnSettled` 与 `conversation.submissionFailed` 两个低频领域事实；清单声明其他名称或通配符按清单无效拒绝安装，不再接受任意事件字符串。

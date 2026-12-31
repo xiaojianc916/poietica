@@ -69,6 +69,7 @@ import { DraftStore, HOME_ATTACHMENT_KEY } from './draft-store'
 import { GitFacts } from './git-facts'
 import { commandNoticeOf } from './host/command-output'
 import { logger } from './host/log'
+import { WorkspaceController, type WorkspaceScope } from './workspaces/workspace-controller'
 
 export type { DockPaneId, SubagentPaneId } from './dock-state'
 export { HOME_ATTACHMENT_KEY } from './draft-store'
@@ -163,7 +164,7 @@ export class AppData {
   readonly #automationRequest = signal<AutomationOpenRequest | null>(null)
   readonly automationRequest = (): AutomationOpenRequest | null => this.#automationRequest()
   readonly surface = signal<Surface>('home')
-  readonly activeWorkspaceId = signal<string | null>(null)
+  readonly activeWorkspaceId: Accessor<string | null>
   readonly addWorkspaceOpen = signal(false)
   readonly settingsPage = signal('preferences.general')
   readonly dockOpen: Accessor<boolean>
@@ -208,6 +209,7 @@ export class AppData {
   readonly #subagentSessions = new Map<string, ThreadSession>()
   readonly #dock: DockState
   readonly #draftStore: DraftStore
+  readonly #workspace: WorkspaceController
   readonly #git: GitFacts
   readonly #unsubscribes: (() => void)[] = []
   #noticeSeq = 0
@@ -227,6 +229,11 @@ export class AppData {
     this.status = this.core.status
     this.version = this.core.version
     this.side = new SideSession(this.core)
+    this.#workspace = new WorkspaceController({
+      onSelected: (scope) => this.#onWorkspaceSelected(scope),
+      onCleared: () => this.#onWorkspaceCleared(),
+    })
+    this.activeWorkspaceId = this.#workspace.activeWorkspaceId
     this.#git = new GitFacts({
       request: (method, params) => this.core.request(method, params),
       currentWorkspace: () => this.currentWorkspace(),
@@ -234,6 +241,7 @@ export class AppData {
     })
     this.gitFacts = this.#git.facts
     this.gitBusy = this.#git.busy
+    this.#workspace.addScoped({ dispose: () => this.#git.resetWatch() })
     this.#dock = new DockState()
     this.dockOpen = this.#dock.isOpen
     this.dockPanes = this.#dock.panesOf
@@ -320,6 +328,7 @@ export class AppData {
   dispose(): void {
     this.#disposed = true
     this.#refreshSeqs.clear()
+    this.#workspace.dispose()
     this.endTitling()
     for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
     this.#disposeSubagentSessions()
@@ -385,6 +394,7 @@ export class AppData {
   }
 
   async refreshPaletteToolkit(): Promise<void> {
+    const generation = this.#workspace.generation
     const seq = this.#beginRefresh('paletteToolkit')
     try {
       const workspace = this.currentWorkspace()
@@ -398,7 +408,7 @@ export class AppData {
           servers: readonly { name: string; state: string; toolCount: number; error: string | null }[]
         }>('mcp.status'),
       ])
-      if (!this.#isCurrentRefresh('paletteToolkit', seq)) return
+      if (!this.#isCurrentRefresh('paletteToolkit', seq) || !this.#workspace.isCurrent(generation)) return
       this.paletteSkills.set(
         skills.skills
           .filter((skill) => skill.enabled)
@@ -947,9 +957,10 @@ export class AppData {
     return this.workspaces()[0] ?? null
   }
 
-  #applyWorkspace(workspaceId: string): void {
+  #onWorkspaceSelected(scope: WorkspaceScope): void {
+    const workspaceId = scope.workspaceId
+    if (workspaceId === null) return
     batch(() => {
-      this.activeWorkspaceId.set(workspaceId)
       this.review()?.setWorkspace(workspaceId)
       this.pr()?.setWorkspace(workspaceId)
       this.files()?.setWorkspace(workspaceId)
@@ -958,9 +969,14 @@ export class AppData {
     void this.refreshCommandCatalog()
   }
 
+  #onWorkspaceCleared(): void {
+    this.#git.reconcile()
+    void this.refreshPaletteToolkit()
+    void this.refreshCommandCatalog()
+  }
+
   selectWorkspace = (workspaceId: string): void => {
-    if (this.activeWorkspaceId() === workspaceId) return
-    this.#applyWorkspace(workspaceId)
+    if (!this.#workspace.select(workspaceId)) return
     this.#git.reconcile()
   }
 
@@ -995,7 +1011,7 @@ export class AppData {
     }
     try {
       await this.core.request('workspaces.remove', { workspaceId })
-      if (this.activeWorkspaceId() === workspaceId) this.activeWorkspaceId.set(null)
+      if (this.activeWorkspaceId() === workspaceId) this.#workspace.clear()
       await Promise.all([this.refreshWorkspaces(), this.refreshThreads()])
       this.error.set(null)
     } catch (error) {
@@ -1022,10 +1038,7 @@ export class AppData {
       refresh: () => this.refreshWorkspaces(),
       select: (workspaceId) => this.selectWorkspace(workspaceId),
       clearSelection: () => {
-        this.activeWorkspaceId.set(null)
-        this.#git.reconcile()
-        void this.refreshPaletteToolkit()
-        void this.refreshCommandCatalog()
+        this.#workspace.clear()
       },
       report: (message) => this.error.set(message),
     }
@@ -1119,6 +1132,7 @@ export class AppData {
   }
 
   async refreshCommandCatalog(): Promise<void> {
+    const generation = this.#workspace.generation
     const seq = this.#beginRefresh('commandCatalog')
     const workspaceId = this.currentWorkspace()?.id
     try {
@@ -1126,7 +1140,7 @@ export class AppData {
         'commands.catalog',
         workspaceId === undefined ? {} : { workspaceId },
       )
-      if (!this.#isCurrentRefresh('commandCatalog', seq)) return
+      if (!this.#isCurrentRefresh('commandCatalog', seq) || !this.#workspace.isCurrent(generation)) return
       this.commandCatalog.set(result.commands)
     } catch (error) {
       if (!this.#isCurrentRefresh('commandCatalog', seq)) return
@@ -1813,7 +1827,7 @@ export class AppData {
     const thread = this.threads().find((row) => row.id === threadId)
     const workspaceChanged = thread !== undefined && this.activeWorkspaceId() !== thread.workspaceId
     if (workspaceChanged) {
-      this.#applyWorkspace(thread.workspaceId)
+      this.#workspace.select(thread.workspaceId)
     }
     const session = new ThreadSession(this.core, threadId, logger, this.#draftStore.attachmentPreviewOf)
     batch(() => {
@@ -2120,16 +2134,6 @@ export class AppData {
   #disposeSession(): void {
     this.session()?.dispose()
   }
-}
-
-const sharedAppInstance = signal<AppData | null>(null)
-
-export function sharedAppData(): AppData {
-  const held = sharedAppInstance()
-  if (held !== null) return held
-  const created = new AppData()
-  sharedAppInstance.set(created)
-  return created
 }
 
 interface TimelinePageLike {
