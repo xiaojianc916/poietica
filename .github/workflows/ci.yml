@@ -37,7 +37,7 @@ jobs:
       - name: nsh check
         run: bun run check:nsh
       - name: Check
-        run: bun run  all
+        run: bun run all
 
   # P3.9：构建 Core 可执行文件并跑探针。check 绿了才做，因为探针本身就要求全仓类型与依赖规则成立。
   core-build:
