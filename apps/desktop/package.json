@@ -36,6 +36,7 @@
     "@poietica/workbench": "workspace:*",
     "@poietica/feature-secrets": "workspace:*",
     "@poietica/logging": "workspace:*",
-    "@poietica/protocol": "workspace:*"
+    "@poietica/protocol": "workspace:*",
+    "@poietica/rpc": "workspace:*"
   }
 }

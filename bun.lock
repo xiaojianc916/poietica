@@ -101,6 +101,7 @@
         "@poietica/foundation": "workspace:*",
         "@poietica/logging": "workspace:*",
         "@poietica/protocol": "workspace:*",
+        "@poietica/rpc": "workspace:*",
         "@poietica/runtime-layout": "workspace:*",
         "@poietica/workbench": "workspace:*",
       },

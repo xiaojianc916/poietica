@@ -71,11 +71,11 @@ import { type Accessor, announce, batch, Clipboard, setColorScheme, signal } fro
 import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
 import { NativeCapture, NativeShell } from 'poietica-native'
+import { CoreConnection, type CoreStatus } from './core/core-connection'
 import { type DockPaneId, DockState, type SubagentPaneId } from './dock-state'
 import { DraftStore, HOME_ATTACHMENT_KEY } from './draft-store'
 import { GitFacts } from './git-facts'
 import { commandNoticeOf } from './host/command-output'
-import { CoreClient, type CoreStatus } from './host/core-client'
 import { logger } from './host/log'
 
 export type { DockPaneId, SubagentPaneId } from './dock-state'
@@ -155,7 +155,7 @@ export interface ModelRow {
 export type Surface = 'home' | 'models' | 'review' | 'files' | 'usage' | 'browser' | 'automations' | 'settings'
 
 export class AppData {
-  readonly core: CoreClient
+  readonly core: CoreConnection
   readonly status: () => CoreStatus
   readonly version: () => string
   readonly threads = signal<readonly ThreadRow[]>([])
@@ -239,7 +239,7 @@ export class AppData {
   #titlingTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(dataRoot?: string) {
-    this.core = new CoreClient({ dataRoot, log: logger })
+    this.core = new CoreConnection({ dataRoot, log: logger })
     this.status = this.core.status
     this.version = this.core.version
     this.side = new SideSession(this.core)

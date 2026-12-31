@@ -1,41 +1,32 @@
+/*
+ * Core 连接：nsh 进程、通用 RPC 对端、宿主状态与本地应答。
+ * 帧、分片、请求与通知语义来自 @poietica/rpc；进程细节在 CoreProcess，流适配在 NshTransport。
+ */
+
 import { themeNow, tokensCss } from '@poietica/feature-intelligent-ui/ui'
 import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/feature-preferences/contract'
 import { createSecretVault, type SecretVault } from '@poietica/feature-secrets/vault'
 import { coreHandshakeVerdict } from '@poietica/protocol/version'
+import { RpcPeer } from '@poietica/rpc'
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
 import { moveToTrash } from 'nsh/desktop'
 import path from 'path'
-import { dataRootOfEnv } from './data-root'
-import type { Logger } from './log'
-import { spawnCore } from './platform'
-import { dpapiCipher } from './secret-cipher'
-import { stdinSlices } from './stdin-slices'
-import { HostStorage, type StorageClearKind } from './storage'
-import { nativeStorageBackend } from './storage-native'
+import { dataRootOfEnv } from '../host/data-root'
+import type { Logger } from '../host/log'
+import { dpapiCipher } from '../host/secret-cipher'
+import { HostStorage, type StorageClearKind } from '../host/storage'
+import { nativeStorageBackend } from '../host/storage-native'
+import { CoreProcess } from './core-process'
+import { NshTransport } from './nsh-transport'
 
 export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped' | 'incompatible'
 
-interface CoreFrame {
-  method?: string
-  id?: unknown
-  params?: unknown
-  result?: unknown
-  error?: { code?: number; message?: string; data?: unknown }
-}
-
-interface Pending {
-  resolve: (value: unknown) => void
-  reject: (error: Error) => void
-  timer: ReturnType<typeof setTimeout>
-}
-
-export class CoreClient {
+export class CoreConnection {
   readonly status: Signal<CoreStatus>
   readonly version: Signal<string>
   readonly attempt: Signal<number>
   readonly #dataRoot: string
-  readonly #pending = new Map<number, Pending>()
   readonly #listeners = new Map<string, Set<(params: unknown) => void>>()
   #prefs: Preferences = Preferences.parse({})
   readonly #uiState = new Map<string, unknown>()
@@ -43,14 +34,15 @@ export class CoreClient {
   readonly #hostFile: string
   readonly #vault: SecretVault
   readonly #storage: HostStorage
+  readonly #process = new CoreProcess()
+  #transport: NshTransport | undefined
+  #peer: RpcPeer | undefined
   #saveTimer: ReturnType<typeof setTimeout> | undefined
   #savedPayload = ''
   #budgetTimer: ReturnType<typeof setTimeout> | undefined
-  #child: ReturnType<typeof process.spawn> | undefined
-  #nextId = 1000
   #closed = false
-  #incompatible = false
   #attempt = 0
+  #incompatible = false
   #retry: ReturnType<typeof setTimeout> | undefined
   readonly #log: Logger
 
@@ -98,12 +90,8 @@ export class CoreClient {
     if (this.#saveTimer !== undefined) clearTimeout(this.#saveTimer)
     if (this.#budgetTimer !== undefined) clearTimeout(this.#budgetTimer)
     void this.#saveHostState()
-    this.#child?.kill()
-    for (const pending of this.#pending.values()) {
-      clearTimeout(pending.timer)
-      pending.reject(new Error('core client disposed'))
-    }
-    this.#pending.clear()
+    this.#teardown('disposed')
+    this.#process.kill()
     this.#listeners.clear()
     this.status.set('stopped')
   }
@@ -125,70 +113,9 @@ export class CoreClient {
     if (this.#incompatible) {
       return Promise.reject(new Error('core protocol mismatch: 请安装与界面版本一致的完整安装包'))
     }
-    const child = this.#child
-    if (child === undefined) return Promise.reject(new Error('core is not running'))
-    const id = this.#nextId++
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.#pending.delete(id)
-        reject(new Error(`core request timed out: ${method}`))
-      }, 30_000)
-      this.#pending.set(id, {
-        resolve: (value) => resolve(value as T),
-        reject,
-        timer,
-      })
-      const line = `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`
-      if (line.length <= 256 * 1024) {
-        child.write(line)
-      } else {
-        void this.#writeLarge(child, line, id, reject)
-      }
-    })
-  }
-
-  async #writeLarge(
-    child: ReturnType<typeof process.spawn>,
-    line: string,
-    id: number,
-    reject: (reason: unknown) => void,
-  ): Promise<void> {
-    for (const slice of stdinSlices(line)) {
-      if (!(await this.#writeSlice(child, slice, id, reject))) return
-      await new Promise<void>((resolve) => setTimeout(resolve, 0))
-    }
-  }
-
-  async #writeSlice(
-    child: ReturnType<typeof process.spawn>,
-    slice: string,
-    id: number,
-    reject: (reason: unknown) => void,
-  ): Promise<boolean> {
-    let attempts = 0
-    for (;;) {
-      try {
-        child.write(slice)
-        return true
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        if (attempts >= 200 || !/queue/i.test(message)) {
-          this.#failLargeWrite(id, reject, error)
-          return false
-        }
-        attempts += 1
-        await new Promise<void>((resolve) => setTimeout(resolve, 10))
-      }
-    }
-  }
-
-  #failLargeWrite(id: number, reject: (reason: unknown) => void, error: unknown): void {
-    const pending = this.#pending.get(id)
-    if (pending !== undefined) {
-      clearTimeout(pending.timer)
-      this.#pending.delete(id)
-    }
-    reject(error)
+    const peer = this.#peer
+    if (peer === undefined) return Promise.reject(new Error('core is not running'))
+    return peer.request(method, params, { timeoutMs: REQUEST_TIMEOUT_MS }) as Promise<T>
   }
 
   #localRequest(method: string, params: unknown): unknown {
@@ -352,44 +279,38 @@ export class CoreClient {
   }
 
   #spawn(): void {
-    const child = spawnCore(this.#dataRoot)
-    this.#child = child
+    const transport = new NshTransport(this.#process, this.#log, (error) => {
+      this.#log.warn('core 通道不可用，按进程退出处理', { error: String(error) })
+      this.#teardown('写入失败')
+      this.#process.kill()
+    })
+    this.#transport = transport
+    this.#peer = new RpcPeer({
+      name: 'desktop-core',
+      transport,
+      logger: this.#log,
+      onRequest: (method, params) => this.#hostCall(method, params),
+      onNotification: (method, params) => this.#onNotification(method, params),
+    })
     this.status.set(this.#attempt === 0 ? 'starting' : 'restarting')
     this.attempt.set(this.#attempt)
-    child.on('stdout', (line) => this.#onLine(line))
-    child.on('stderr', (line) => this.#log.warn('core stderr', line.slice(0, 300)))
-    child.on('exit', (result) => this.#onExit(result.code ?? result.signal ?? '?'))
+    this.#process.start(this.#dataRoot, {
+      onLine: (line) => transport.pushLine(line),
+      onStderr: (line) => this.#log.warn('core stderr', line.slice(0, 300)),
+      onExit: (reason) => this.#onExit(reason),
+    })
   }
 
-  #onLine(line: string): void {
+  #onNotification(method: string, params: unknown): void {
     if (this.#closed) return
-    const frameText = line.charCodeAt(0) === 0x1e ? line.slice(1) : line
-    const separator = frameText.indexOf('\u001f')
-    const envelopeText = separator === -1 ? frameText : frameText.slice(0, separator)
-    let envelope: CoreFrame
-    try {
-      envelope = JSON.parse(envelopeText) as CoreFrame
-    } catch {
-      this.#log.warn('core bad frame', envelopeText.slice(0, 200))
-      return
-    }
-    const payload = separator === -1 ? undefined : JSON.parse(frameText.slice(separator + 1))
-    if (envelope.method !== undefined) this.#onRequest(envelope, payload)
-    else if (typeof envelope.id === 'number') this.#onResponse(envelope, payload as CoreFrame | undefined)
-  }
-
-  #onRequest(envelope: CoreFrame, payload: unknown): void {
-    const method = envelope.method
-    if (method === undefined) return
     if (method === 'core.ready') {
-      const info = (payload ?? envelope.params ?? {}) as { coreVersion?: string; protocolVersion?: number }
+      const info = (params ?? {}) as { coreVersion?: string; protocolVersion?: number }
       const verdict = coreHandshakeVerdict({
         coreVersion: info.coreVersion ?? '',
         protocolVersion: info.protocolVersion ?? Number.NaN,
       })
       this.version.set(verdict.label)
       if (!verdict.compatible) {
-        // 协议不一致时不进 ready：不建立业务会话，也不让界面把错误版本的 Core 当成可用。
         this.#incompatible = true
         this.status.set('incompatible')
         this.#log.error('core protocol mismatch', { detail: verdict.label })
@@ -399,32 +320,7 @@ export class CoreClient {
       this.attempt.set(0)
       this.status.set('ready')
     }
-    if (typeof envelope.id !== 'number') {
-      for (const listener of this.#listeners.get(method) ?? []) listener(payload ?? envelope.params)
-      return
-    }
-    const id = envelope.id
-    void Promise.resolve()
-      .then(() => this.#hostCall(method, payload ?? envelope.params))
-      .then(
-        (result) => this.#writeCore({ jsonrpc: '2.0', id, result: result ?? null }),
-        (error: unknown) => this.#writeCore({ jsonrpc: '2.0', id, error: errorObjectOf(error) }),
-      )
-  }
-
-  #writeCore(message: unknown): void {
-    if (this.#closed) return
-    this.#child?.write(`${JSON.stringify(message)}\n`)
-  }
-
-  #onResponse(envelope: CoreFrame, payload: CoreFrame | undefined): void {
-    const pending = this.#pending.get(envelope.id as number)
-    if (pending === undefined) return
-    this.#pending.delete(envelope.id as number)
-    clearTimeout(pending.timer)
-    const error = payload?.error ?? envelope.error
-    if (error !== undefined) pending.reject(new Error(error.message ?? 'core request failed'))
-    else pending.resolve(payload ?? envelope.result)
+    for (const listener of this.#listeners.get(method) ?? []) listener(params)
   }
 
   async #hostCall(method: string, params: unknown): Promise<unknown> {
@@ -465,16 +361,20 @@ export class CoreClient {
     }
   }
 
-  #onExit(reason: number | string): void {
+  #teardown(reason: string): void {
+    const transport = this.#transport
+    const peer = this.#peer
+    this.#transport = undefined
+    this.#peer = undefined
+    transport?.close(reason)
+    peer?.dispose()
+  }
+
+  #onExit(reason: string): void {
     if (this.#closed) return
-    this.#child = undefined
-    for (const pending of this.#pending.values()) {
-      clearTimeout(pending.timer)
-      pending.reject(new Error('core exited'))
-    }
-    this.#pending.clear()
+    this.#teardown('core exited')
     this.#attempt += 1
-    if (this.#attempt > 5) {
+    if (this.#attempt > RESTART_LIMIT) {
       this.status.set('failed')
       return
     }
@@ -482,19 +382,6 @@ export class CoreClient {
     this.#retry = setTimeout(() => this.#spawn(), Math.min(4000, 250 * 2 ** this.#attempt))
     this.#log.warn('core exited; restarting', { reason, attempt: this.#attempt })
   }
-}
-
-function errorObjectOf(error: unknown): {
-  code: number
-  message: string
-  data?: { code: string; message: string }
-} {
-  const message = error instanceof Error ? error.message : String(error)
-  const code = (error as { code?: unknown } | null)?.code
-  if (typeof code === 'string' && code !== '') {
-    return { code: -32000, message, data: { code, message } }
-  }
-  return { code: -32000, message }
 }
 
 function recordOf(value: unknown, key: string): Record<string, unknown> | undefined {
@@ -538,6 +425,8 @@ function mergePreferences(current: Preferences, patch: PreferencesPatch): Prefer
 const BUDGET_DELAY_MS = 60_000
 const HOST_STATE_READ_ATTEMPTS = 3
 const HOST_STATE_RETRY_DELAY_MS = 25
+const REQUEST_TIMEOUT_MS = 30_000
+const RESTART_LIMIT = 5
 
 let hostStateQueue: Promise<void> = Promise.resolve()
 

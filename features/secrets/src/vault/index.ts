@@ -1,4 +1,4 @@
-// nsh 标准模块名不带 node: 前缀（与 apps/desktop/src/host/core-client.ts 同一运行环境）。
+// nsh 标准模块名不带 node: 前缀（与 apps/desktop/src/core/core-connection.ts 同一运行环境）。
 import { mkdir, readFile, rename, writeFile } from 'fs/promises'
 import path from 'path'
 export interface SecretVaultLogger {
