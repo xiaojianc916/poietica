@@ -10,6 +10,13 @@
 
 ## 偏差与裁决
 
+### E：页面状态归位 Domain UI（2026-12-31）
+
+- 模型、用量、存储、Python、模型角色、MCP、插件、agent 设置与已归档页面的会话改由页面组件在挂载时创建、卸载时 dispose；AppData 不再持有这些会话与 `ensure*` 方法，设置导航也不再预建页面会话。
+- 用量页在路由挂载时启动会话（页面自身不加载）；agent 设置会话自行订阅 `agentSettings.changed`，不再由 AppData 代为刷新。
+- 归档与取消归档不再手动刷新已归档页：页面挂载时读取最新列表；技能会话保留在应用作用域，因为右坞技能文档面板与命令面板都要读它；自动化、文件、审查与 PR 会话同样保留在应用作用域。
+- 验证：`bun run typecheck`、`bun run check:nsh`、`bun test`（934 pass / 1 skip）。
+
 ### F：OMP 插件管理入口（2026-12-31）
 
 - **契约**：Extensions 增加 `plugins.marketplaces`、`plugins.addMarketplace`、`plugins.refreshMarketplace` 与 `PluginMarketplaceInfo`，新增错误码 `extensions.marketplace_not_found`；`PROTOCOL_VERSION` 108 → 109 并重新生成契约快照。

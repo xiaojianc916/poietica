@@ -38,6 +38,7 @@ export interface CapabilitiesView {
 
 export interface AgentSettingsCore {
   request<T>(method: string, params?: unknown): Promise<T>
+  on?(method: string, listener: (params: unknown) => void): () => void
 }
 
 export class AgentSettingsSession {
@@ -46,14 +47,17 @@ export class AgentSettingsSession {
   readonly error = signal<string | null>(null)
   readonly saving = signal<string | null>(null)
   readonly #core: AgentSettingsCore
+  readonly #unsubscribes: (() => void)[] = []
   #closed = false
 
   constructor(core: AgentSettingsCore) {
     this.#core = core
+    if (core.on !== undefined) this.#unsubscribes.push(core.on('agentSettings.changed', () => void this.loadCatalog()))
   }
 
   dispose(): void {
     this.#closed = true
+    for (const unsubscribe of this.#unsubscribes.splice(0)) unsubscribe()
   }
 
   async loadCatalog(): Promise<void> {

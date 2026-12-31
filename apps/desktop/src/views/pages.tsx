@@ -1,16 +1,19 @@
 import { ModelsPage } from '@poietica/domain-agent/ui'
-import { ModelRolesGroup } from '@poietica/domain-agent/ui/roles'
+import { ModelRolesGroup, ModelRolesSession } from '@poietica/domain-agent/ui/roles'
+import { ModelsSession } from '@poietica/domain-agent/ui/session'
 import { AgentSettingsPage, CapabilitiesPage } from '@poietica/domain-agent/ui/settings'
+import { AgentSettingsSession } from '@poietica/domain-agent/ui/settings-session'
 import { AutomationsPage } from '@poietica/domain-automations/ui'
 import { AUTOMATION_TOOL_NAME, AutomationToolCard } from '@poietica/domain-automations/ui/tool-card'
 import { BrowserPage } from '@poietica/domain-browser/ui'
 import type { BrowserRuntime } from '@poietica/domain-browser/ui/runtime'
 import { Home, ThreadView, type ToolCardRenderer } from '@poietica/domain-conversation/ui'
-import { ArchivedPage } from '@poietica/domain-conversation/ui/archived'
+import { ArchivedPage, ArchivedSession } from '@poietica/domain-conversation/ui/archived'
 import { SkillsPage } from '@poietica/domain-extensions/ui'
-import { McpPage } from '@poietica/domain-extensions/ui/mcp'
-import { PluginsPage } from '@poietica/domain-extensions/ui/plugins'
+import { McpPage, McpSession } from '@poietica/domain-extensions/ui/mcp'
+import { PluginsPage, PluginsSession } from '@poietica/domain-extensions/ui/plugins'
 import { UsagePage } from '@poietica/domain-insights/ui'
+import { UsageSession } from '@poietica/domain-insights/ui/session'
 import {
   type CardBanner,
   IntelligentUiCard,
@@ -23,12 +26,12 @@ import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/domain-sy
 import { AboutPage } from '@poietica/domain-system/ui/about'
 import { KeymapPage } from '@poietica/domain-system/ui/keymap'
 import { KEYMAP_COMMANDS } from '@poietica/domain-system/ui/keymap-commands'
-import { PythonKernelGroup } from '@poietica/domain-system/ui/python'
-import { StoragePage } from '@poietica/domain-system/ui/storage'
+import { PythonKernelGroup, PythonSession } from '@poietica/domain-system/ui/python'
+import { StoragePage, StorageSession } from '@poietica/domain-system/ui/storage'
 import { FilesDockPlaceholder } from '@poietica/domain-workspace/ui/dock'
 import { FilesPanel } from '@poietica/domain-workspace/ui/panel'
 import { errorMessageOf } from '@poietica/foundation'
-import { type JSX, openUrl, Text, token, View } from 'nsh'
+import { effect, type JSX, openUrl, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'
 import { type AppData, HOME_ATTACHMENT_KEY, type Surface } from '../app-data'
 import { logger } from '../host/log'
@@ -91,11 +94,11 @@ function pageOf(
   pointer: () => { readonly x: number; readonly y: number } | null,
 ): JSX.Element {
   if (route.kind === 'thread') return threadOf(data, route.threadId ?? '')
-  if (route.kind === 'models') return modelsOf(data)
+  if (route.kind === 'models') return <ModelsRoute data={data} />
   if (route.kind === 'settings') return settingsOf(data)
   if (route.kind === 'review') return reviewOf(data)
   if (route.kind === 'files') return filesOf(data)
-  if (route.kind === 'usage') return usageOf(data)
+  if (route.kind === 'usage') return <UsageRoute data={data} />
   if (route.kind === 'browser') return browserOf(data, browsers, pointer)
   if (route.kind === 'automations') return automationsOf(data)
   return homeOf(data, pointer)
@@ -241,9 +244,15 @@ function threadOf(data: AppData, threadId: string) {
   )
 }
 
-function modelsOf(data: AppData) {
-  const session = data.modelsPage()
-  if (session === null) return centered('正在读取模型…')
+function ownedSession<T extends { dispose(): void }>(create: () => T): T {
+  const session = create()
+  effect(() => () => session.dispose())
+  return session
+}
+
+function ModelsRoute(props: { readonly data: AppData }) {
+  const data = props.data
+  const session = ownedSession(() => new ModelsSession(data.core))
   return (
     <ModelsPage
       session={session}
@@ -264,24 +273,31 @@ function settingsOf(data: AppData) {
 
 function settingsPageOf(data: AppData, prefs: Preferences) {
   const page = data.settingsPage()
-  if (page === 'models.catalog') return modelsOf(data)
-  if (page === 'usage.overview') return usageOf(data)
+  if (page === 'models.catalog') return <ModelsRoute data={data} />
+  if (page === 'usage.overview') return <UsageRoute data={data} />
   if (page === 'preferences.keymap') return keymapOf(data)
-  if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
+  if (page.startsWith('agent-settings.')) return <AgentSettingsRoute data={data} page={page} />
   if (page === 'extensions.skills') return skillsOf(data)
-  if (page === 'extensions.mcp') return mcpOf(data)
-  if (page === 'extensions.plugins') return pluginsOf(data)
-  if (page === 'conversation.archived') return archivedOf(data)
-  if (page === 'platform.storage') return storageOf(data)
+  if (page === 'extensions.mcp') return <McpRoute data={data} />
+  if (page === 'extensions.plugins') return <PluginsRoute data={data} />
+  if (page === 'conversation.archived') return <ArchivedRoute data={data} />
+  if (page === 'platform.storage') return <StorageRoute data={data} />
   if (page === 'platform.about') return aboutOf(data)
   if (page === 'preferences.appearance') return appearanceOf(data, prefs)
+  return <GeneralSettingsRoute data={data} prefs={prefs} />
+}
+
+function GeneralSettingsRoute(props: { readonly data: AppData; readonly prefs: Preferences }) {
+  const data = props.data
+  const roles = ownedSession(() => new ModelRolesSession(data.core))
+  const python = ownedSession(() => new PythonSession(data.core))
   return (
     <GeneralSettingsPage
-      preferences={data.preferences() ?? prefs}
+      preferences={data.preferences() ?? props.prefs}
       onUpdate={(patch) => void data.updatePreferences(patch)}
       sections={[
-        { id: 'models.roles', node: <ModelRolesGroup session={data.ensureModelRoles()} /> },
-        { id: 'python.runtime', node: <PythonKernelGroup session={data.ensurePython()} /> },
+        { id: 'models.roles', node: <ModelRolesGroup session={roles} /> },
+        { id: 'python.runtime', node: <PythonKernelGroup session={python} /> },
       ]}
     />
   )
@@ -298,11 +314,12 @@ function keymapOf(data: AppData) {
   )
 }
 
-function agentSettingsOf(data: AppData, page: string) {
-  const session = data.agentSettings()
-  if (session === null) return centered('正在读取 agent 设置…')
-  if (page === 'agent-settings.capabilities') return <CapabilitiesPage session={session} />
-  return <AgentSettingsPage session={session} section={page === 'agent-settings.memory' ? 'memory' : 'persona'} />
+function AgentSettingsRoute(props: { readonly data: AppData; readonly page: string }) {
+  const session = ownedSession(() => new AgentSettingsSession(props.data.core))
+  if (props.page === 'agent-settings.capabilities') return <CapabilitiesPage session={session} />
+  return (
+    <AgentSettingsPage session={session} section={props.page === 'agent-settings.memory' ? 'memory' : 'persona'} />
+  )
 }
 
 function skillsOf(data: AppData) {
@@ -324,19 +341,19 @@ function skillsOf(data: AppData) {
   )
 }
 
-function mcpOf(data: AppData) {
-  const session = data.mcp()
-  return session === null ? centered('正在读取 MCP…') : <McpPage session={session} />
+function McpRoute(props: { readonly data: AppData }) {
+  const session = ownedSession(() => new McpSession(props.data.core))
+  return <McpPage session={session} />
 }
 
-function pluginsOf(data: AppData) {
-  const session = data.plugins()
-  return session === null ? centered('正在读取插件…') : <PluginsPage session={session} />
+function PluginsRoute(props: { readonly data: AppData }) {
+  const session = ownedSession(() => new PluginsSession(props.data.core))
+  return <PluginsPage session={session} />
 }
 
-function archivedOf(data: AppData) {
-  const session = data.archived()
-  if (session === null) return centered('正在读取已归档对话…')
+function ArchivedRoute(props: { readonly data: AppData }) {
+  const data = props.data
+  const session = ownedSession(() => new ArchivedSession(data.core))
   return (
     <ArchivedPage
       session={session}
@@ -345,9 +362,9 @@ function archivedOf(data: AppData) {
   )
 }
 
-function storageOf(data: AppData) {
-  const session = data.storage()
-  return session === null ? centered('正在读取存储占用…') : <StoragePage session={session} />
+function StorageRoute(props: { readonly data: AppData }) {
+  const session = ownedSession(() => new StorageSession(props.data.core))
+  return <StoragePage session={session} />
 }
 
 function aboutOf(data: AppData) {
@@ -416,13 +433,15 @@ function filesOf(data: AppData) {
   )
 }
 
-function usageOf(data: AppData) {
-  const usage = data.usage()
-  return usage === null ? (
-    centered('正在读取用量…')
-  ) : (
+function UsageRoute(props: { readonly data: AppData }) {
+  const data = props.data
+  const session = ownedSession(() => new UsageSession(data.core))
+  effect(() => {
+    void session.start()
+  })
+  return (
     <UsagePage
-      session={usage}
+      session={session}
       threadTimes={() => data.threads().map((thread) => thread.updatedAt)}
       modelNames={() => new Map(data.models().map((model) => [`${model.provider}/${model.id}`, model.name]))}
     />

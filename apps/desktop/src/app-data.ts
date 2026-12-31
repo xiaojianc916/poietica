@@ -1,6 +1,3 @@
-import { ModelRolesSession } from '@poietica/domain-agent/ui/roles'
-import { ModelsSession } from '@poietica/domain-agent/ui/session'
-import { AgentSettingsSession } from '@poietica/domain-agent/ui/settings-session'
 import type { AutomationOpenRequest } from '@poietica/domain-automations/ui'
 import { AutomationsSession } from '@poietica/domain-automations/ui/session'
 import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/domain-automations/ui/view'
@@ -23,7 +20,6 @@ import {
   type TurnRewindPreview,
   type WithdrawnMessage,
 } from '@poietica/domain-conversation/ui'
-import { ArchivedSession } from '@poietica/domain-conversation/ui/archived'
 import type { DraftAttachmentView } from '@poietica/domain-conversation/ui/attachment-draft'
 import {
   type ComposerCommand,
@@ -42,9 +38,6 @@ import {
   sessionConfigControlsOf,
 } from '@poietica/domain-conversation/ui/composer'
 import { SkillsSession } from '@poietica/domain-extensions/ui'
-import { McpSession } from '@poietica/domain-extensions/ui/mcp'
-import { PluginsSession } from '@poietica/domain-extensions/ui/plugins'
-import { UsageSession } from '@poietica/domain-insights/ui/session'
 import {
   type CaptureRect,
   captureAreaOf,
@@ -56,8 +49,6 @@ import {
 import { PrSession } from '@poietica/domain-review/ui/pr'
 import { ReviewSession } from '@poietica/domain-review/ui/session'
 import type { Preferences, PreferencesPatch } from '@poietica/domain-system/contract'
-import { PythonSession } from '@poietica/domain-system/ui/python'
-import { StorageSession } from '@poietica/domain-system/ui/storage'
 import { spawnLocalShell } from '@poietica/domain-terminal/ui'
 import { TerminalRuntime } from '@poietica/domain-terminal/ui/runtime'
 import {
@@ -202,16 +193,7 @@ export class AppData {
   readonly pr = signal<PrSession | null>(null)
   readonly automations = signal<AutomationsSession | null>(null)
   readonly files = signal<FilesSession | null>(null)
-  readonly usage = signal<UsageSession | null>(null)
-  readonly agentSettings = signal<AgentSettingsSession | null>(null)
-  readonly archived = signal<ArchivedSession | null>(null)
-  readonly storage = signal<StorageSession | null>(null)
-  readonly python = signal<PythonSession | null>(null)
-  readonly modelRoles = signal<ModelRolesSession | null>(null)
-  readonly modelsPage = signal<ModelsSession | null>(null)
   readonly skills = signal<SkillsSession | null>(null)
-  readonly mcp = signal<McpSession | null>(null)
-  readonly plugins = signal<PluginsSession | null>(null)
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
   readonly postureIntent = signal<string | null>(null)
@@ -331,7 +313,6 @@ export class AppData {
           this.keymap.set(overrides)
         }
       }),
-      this.core.on('agentSettings.changed', () => void this.agentSettings()?.loadCatalog()),
     )
     await this.core.start()
   }
@@ -348,16 +329,7 @@ export class AppData {
     this.pr()?.dispose()
     this.automations()?.dispose()
     this.files()?.dispose()
-    this.usage()?.dispose()
-    this.agentSettings()?.dispose()
-    this.archived()?.dispose()
-    this.storage()?.dispose()
-    this.python()?.dispose()
-    this.modelRoles()?.dispose()
-    this.modelsPage()?.dispose()
     this.skills()?.dispose()
-    this.mcp()?.dispose()
-    this.plugins()?.dispose()
     this.terminals.dispose()
     this.core.dispose()
   }
@@ -835,11 +807,9 @@ export class AppData {
   }
 
   navigate(surface: Surface): void {
-    if (surface === 'models') this.ensureModels()
     if (surface === 'review') this.#ensureReview()
     if (surface === 'automations') this.#ensureAutomations()
     if (surface === 'files') this.#ensureFiles()
-    if (surface === 'usage') this.ensureUsage()
     const threadId = this.activeThreadId()
     const closesThread = surface !== 'home' && threadId !== null
     if (closesThread) {
@@ -858,17 +828,6 @@ export class AppData {
     if (closesThread) this.#syncSubagentPanes(null)
   }
 
-  ensureUsage(): void {
-    const held = this.usage()
-    if (held !== null) {
-      void held.refresh()
-      return
-    }
-    const session = new UsageSession(this.core)
-    this.usage.set(session)
-    void session.start()
-  }
-
   ensurePr(workspaceId: string): PrSession {
     const held = this.pr()
     if (held !== null) {
@@ -881,75 +840,11 @@ export class AppData {
     return session
   }
 
-  ensureArchived(): ArchivedSession {
-    const held = this.archived()
-    if (held !== null) return held
-    const session = new ArchivedSession(this.core)
-    this.archived.set(session)
-    return session
-  }
-
-  ensureMcp(): McpSession {
-    const held = this.mcp()
-    if (held !== null) return held
-    const session = new McpSession(this.core)
-    this.mcp.set(session)
-    return session
-  }
-
-  ensurePlugins(): PluginsSession {
-    const held = this.plugins()
-    if (held !== null) return held
-    const session = new PluginsSession(this.core)
-    this.plugins.set(session)
-    return session
-  }
-
   ensureSkills(): SkillsSession {
     const held = this.skills()
     if (held !== null) return held
     const session = new SkillsSession(this.core)
     this.skills.set(session)
-    return session
-  }
-
-  ensureModels(): ModelsSession {
-    const held = this.modelsPage()
-    if (held !== null) return held
-    const session = new ModelsSession(this.core)
-    this.modelsPage.set(session)
-    return session
-  }
-
-  ensureModelRoles(): ModelRolesSession {
-    const held = this.modelRoles()
-    if (held !== null) return held
-    const session = new ModelRolesSession(this.core)
-    this.modelRoles.set(session)
-    return session
-  }
-
-  ensurePython(): PythonSession {
-    const held = this.python()
-    if (held !== null) return held
-    const session = new PythonSession(this.core)
-    this.python.set(session)
-    return session
-  }
-
-  ensureStorage(): StorageSession {
-    const held = this.storage()
-    if (held !== null) return held
-    const session = new StorageSession(this.core)
-    this.storage.set(session)
-    return session
-  }
-
-  ensureAgentSettings(): AgentSettingsSession {
-    const held = this.agentSettings()
-    if (held !== null) return held
-    const session = new AgentSettingsSession(this.core)
-    this.agentSettings.set(session)
     return session
   }
 
@@ -1533,14 +1428,7 @@ export class AppData {
   }
 
   #ensureSettingsPage(pageId: string): void {
-    if (pageId === 'models.catalog') this.ensureModels()
-    if (pageId === 'usage.overview') this.ensureUsage()
-    if (pageId.startsWith('agent-settings.')) this.ensureAgentSettings()
-    if (pageId === 'conversation.archived') this.ensureArchived()
     if (pageId === 'extensions.skills') this.ensureSkills()
-    if (pageId === 'extensions.mcp') this.ensureMcp()
-    if (pageId === 'extensions.plugins') this.ensurePlugins()
-    if (pageId === 'platform.storage') this.ensureStorage()
   }
 
   async intelligentUiLoadState(threadId: string, callId: string): Promise<IntelligentUiState | null> {
@@ -1762,7 +1650,6 @@ export class AppData {
       await this.core.request('threads.setArchived', { threadId, archived: true })
       if (this.activeThreadId() === threadId) await this.closeThread()
       await this.refreshThreads()
-      await this.archived()?.load()
       this.notify('会话已归档，可', 'success', {
         holdMs: 3000,
         actions: [
@@ -1783,7 +1670,6 @@ export class AppData {
     try {
       await this.core.request('threads.setArchived', { threadId, archived: false })
       await this.refreshThreads()
-      await this.archived()?.load()
     } catch (error) {
       logger.warn('conversation action failed', { action: 'unarchive', threadId, error: errorMessageOf(error) })
     }
