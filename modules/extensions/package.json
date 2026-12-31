@@ -7,7 +7,8 @@
     "./contract": "./src/contract/index.ts",
     "./core": "./src/core/index.ts",
     "./ui": "./src/ui/skills-page.tsx",
-    "./ui/mcp": "./src/ui/mcp-page.tsx"
+    "./ui/mcp": "./src/ui/mcp-page.tsx",
+    "./ui/plugins": "./src/ui/plugins-page.tsx"
   },
   "dependencies": {
     "@poietica/rpc": "workspace:*",

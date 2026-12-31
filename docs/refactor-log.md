@@ -10,6 +10,15 @@
 
 ## 偏差与裁决
 
+### F：OMP 插件管理入口（2026-12-31）
+
+- **契约**：Extensions 增加 `plugins.marketplaces`、`plugins.addMarketplace`、`plugins.refreshMarketplace` 与 `PluginMarketplaceInfo`，新增错误码 `extensions.marketplace_not_found`；`PROTOCOL_VERSION` 108 → 109 并重新生成契约快照。
+- **引擎端口**：`PluginsPort` 增加三个市场方法；`list()` 合并 npm 插件与市场安装插件（项目档覆盖用户档时只保留项目项），`install`/`uninstall`/`setEnabled` 按注册 id 分发到 `MarketplaceManager` 或 `PluginManager`；npm 路径改动后调用 `clearPluginRootsAndCaches`，让新建会话读到新启停与卸载结果；市场目录按 `name@marketplace` 生成可安装 id，单个市场目录读取失败时跳过并记日志。
+- **Desktop**：设置页新增「插件」（`extensions.plugins`），包含已安装列表（启停、卸载确认、版本与来源路径）、插件市场列表与添加/刷新、市场插件搜索与安装确认；`plugins.changed` 触发页面重载与命令目录刷新。
+- **生效语义**：omp 19.8.6 在会话创建时读取启停清单，未提供 `/reload-plugins`；页面标注改动对新建会话生效，运行中的会话继续使用已加载插件，以满足 reload-required 的显式提示。
+- **升级门禁**：`check:omp-upgrade` 纳入插件 API 导出、`PluginManager` 与 `MarketplaceManager` 原型方法；`packages/engine-omp/src/ports/__tests__/plugins.test.ts` 覆盖 DTO 映射与清单读取。
+- **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（934 pass / 1 skip）。
+
 ### 深度重构：安全修复与包合并（2026-12-31）
 
 按外部审查方案执行的第一批结构性改动。原则是线上协议与数据库事实不变，源码按耦合强弱重新成包。

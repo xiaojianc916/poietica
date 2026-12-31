@@ -179,6 +179,98 @@ describe('extensions core', () => {
     await h.dispose()
   })
 
+  test('plugins.list 原样交回引擎的插件清单', async () => {
+    const plugin = {
+      id: 'acme@market',
+      name: 'Acme',
+      version: '1.0.0',
+      description: '示例插件',
+      enabled: true,
+      source: 'D:/data/omp/plugins/acme',
+    }
+    const h = await createCoreHarness({
+      modules: [workspacesModule, extensions],
+      engine: createFakeEngine({ plugins: [plugin] }),
+    })
+    const api = h.client(extensionsContract)
+
+    expect((await api.call('plugins.list', {})).plugins).toEqual([plugin])
+
+    await h.dispose()
+  })
+
+  test('启停插件写入引擎并广播 plugins.changed', async () => {
+    const plugin = {
+      id: 'acme@market',
+      name: 'Acme',
+      version: '1.0.0',
+      description: '',
+      enabled: true,
+      source: 'D:/data/omp/plugins/acme',
+    }
+    const h = await createCoreHarness({
+      modules: [workspacesModule, extensions],
+      engine: createFakeEngine({ plugins: [plugin] }),
+    })
+    const api = h.client(extensionsContract)
+
+    await api.call('plugins.setEnabled', { pluginId: plugin.id, enabled: false })
+
+    expect((await api.call('plugins.list', {})).plugins).toEqual([{ ...plugin, enabled: false }])
+    expect(h.notifications(extensionsContract, 'plugins.changed')).toHaveLength(1)
+
+    await h.dispose()
+  })
+
+  test('安装插件把引擎写入的清单项交回并广播变化', async () => {
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: createFakeEngine() })
+    const api = h.client(extensionsContract)
+
+    const installed = await api.call('plugins.install', { pluginId: 'acme@market' })
+
+    expect(installed.id).toBe('acme@market')
+    expect((await api.call('plugins.list', {})).plugins.map((plugin) => plugin.id)).toEqual(['acme@market'])
+    expect(h.notifications(extensionsContract, 'plugins.changed')).toHaveLength(1)
+
+    await h.dispose()
+  })
+
+  test('市场插件按可安装 id 交回，关键词过滤交给引擎', async () => {
+    const entry = { id: 'acme@market', name: 'acme', version: '1.0.0', description: '', installed: false }
+    const h = await createCoreHarness({
+      modules: [workspacesModule, extensions],
+      engine: createFakeEngine({ marketplace: [entry] }),
+    })
+    const api = h.client(extensionsContract)
+
+    expect((await api.call('plugins.marketplace', { query: null })).entries).toEqual([entry])
+    expect((await api.call('plugins.marketplace', { query: 'zzz' })).entries).toEqual([])
+
+    await h.dispose()
+  })
+
+  test('添加插件市场后出现在市场列表', async () => {
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: createFakeEngine() })
+    const api = h.client(extensionsContract)
+
+    await api.call('plugins.addMarketplace', { source: 'D:/market' })
+
+    const marketplaces = (await api.call('plugins.marketplaces', {})).marketplaces
+    expect(marketplaces.map((marketplace) => marketplace.name)).toEqual(['D:/market'])
+
+    await h.dispose()
+  })
+
+  test('刷新不存在的插件市场 → extensions.marketplace_not_found', async () => {
+    const h = await createCoreHarness({ modules: [workspacesModule, extensions], engine: createFakeEngine() })
+    const api = h.client(extensionsContract)
+
+    const err = await api.call('plugins.refreshMarketplace', { name: 'missing' }).catch((e: unknown) => e)
+
+    expect((err as AppError).code).toBe('extensions.marketplace_not_found')
+    await h.dispose()
+  })
+
   test('目录取不到时抛给调用方，不假装成「没有结果」', async () => {
     const base = createFakeEngine()
     const engine = {

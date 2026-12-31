@@ -14,6 +14,7 @@ import type {
   ModelRef,
   ModelRoleInfo,
   PluginInfo,
+  PluginMarketplaceInfo,
   ProviderApi,
   ProviderInfo,
   SettingDescriptor,
@@ -136,6 +137,9 @@ export interface McpPort {
 export interface PluginsPort {
   list(): Promise<z.infer<typeof PluginInfo>[]>
   marketplace(query: string | null): Promise<z.infer<typeof MarketplaceEntry>[]>
+  marketplaces(): Promise<z.infer<typeof PluginMarketplaceInfo>[]>
+  addMarketplace(source: string): Promise<z.infer<typeof PluginMarketplaceInfo>>
+  refreshMarketplace(name: string): Promise<z.infer<typeof PluginMarketplaceInfo>>
   install(id: string): Promise<z.infer<typeof PluginInfo>>
   uninstall(id: string): Promise<void>
   setEnabled(id: string, enabled: boolean): Promise<void>

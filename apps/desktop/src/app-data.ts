@@ -43,6 +43,7 @@ import {
 } from '@poietica/domain-conversation/ui/composer'
 import { SkillsSession } from '@poietica/domain-extensions/ui'
 import { McpSession } from '@poietica/domain-extensions/ui/mcp'
+import { PluginsSession } from '@poietica/domain-extensions/ui/plugins'
 import { UsageSession } from '@poietica/domain-insights/ui/session'
 import {
   type CaptureRect,
@@ -210,6 +211,7 @@ export class AppData {
   readonly modelsPage = signal<ModelsSession | null>(null)
   readonly skills = signal<SkillsSession | null>(null)
   readonly mcp = signal<McpSession | null>(null)
+  readonly plugins = signal<PluginsSession | null>(null)
   readonly draftControls = signal<readonly SessionConfigControl[]>([])
   readonly draftControlsPending = signal(true)
   readonly postureIntent = signal<string | null>(null)
@@ -318,6 +320,7 @@ export class AppData {
       this.core.on('workspaces.changed', () => void this.refreshWorkspaces()),
       this.core.on('skills.changed', () => void this.refreshPaletteToolkit()),
       this.core.on('mcp.statusChanged', () => void this.refreshPaletteToolkit()),
+      this.core.on('plugins.changed', () => void this.refreshCommandCatalog()),
       this.core.on('models.changed', () => void Promise.allSettled([this.refreshProviders(), this.refreshModels()])),
       this.core.on('controls.draftChanged', () => void this.refreshDraftControls()),
       this.core.on('prefs.changed', (params) => this.applyPreferences(params as Preferences)),
@@ -354,6 +357,7 @@ export class AppData {
     this.modelsPage()?.dispose()
     this.skills()?.dispose()
     this.mcp()?.dispose()
+    this.plugins()?.dispose()
     this.terminals.dispose()
     this.core.dispose()
   }
@@ -890,6 +894,14 @@ export class AppData {
     if (held !== null) return held
     const session = new McpSession(this.core)
     this.mcp.set(session)
+    return session
+  }
+
+  ensurePlugins(): PluginsSession {
+    const held = this.plugins()
+    if (held !== null) return held
+    const session = new PluginsSession(this.core)
+    this.plugins.set(session)
     return session
   }
 
@@ -1527,6 +1539,7 @@ export class AppData {
     if (pageId === 'conversation.archived') this.ensureArchived()
     if (pageId === 'extensions.skills') this.ensureSkills()
     if (pageId === 'extensions.mcp') this.ensureMcp()
+    if (pageId === 'extensions.plugins') this.ensurePlugins()
     if (pageId === 'platform.storage') this.ensureStorage()
   }
 

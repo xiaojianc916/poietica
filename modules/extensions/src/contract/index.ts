@@ -5,6 +5,7 @@ import {
   McpServerInfo,
   McpStatus,
   PluginInfo,
+  PluginMarketplaceInfo,
   SkillInfo,
 } from '@poietica/runtime/contract'
 import { z } from 'zod'
@@ -104,6 +105,29 @@ export const extensionsContract = defineContract({
       params: z.object({ query: z.string().nullable() }),
       result: z.object({ entries: z.array(MarketplaceEntry) }),
       description: '查 omp 市场',
+    }),
+    defineMethod({
+      name: 'plugins.marketplaces',
+      owner: 'core',
+      params: empty,
+      result: z.object({ marketplaces: z.array(PluginMarketplaceInfo) }),
+      description: '列出已注册的插件市场',
+    }),
+    defineMethod({
+      name: 'plugins.addMarketplace',
+      owner: 'core',
+      params: z.object({ source: z.string().min(1) }),
+      result: PluginMarketplaceInfo,
+      timeoutMs: 300_000,
+      description: '添加插件市场（GitHub 仓库、Git 地址或本地目录）',
+    }),
+    defineMethod({
+      name: 'plugins.refreshMarketplace',
+      owner: 'core',
+      params: z.object({ name: z.string().min(1) }),
+      result: PluginMarketplaceInfo,
+      timeoutMs: 300_000,
+      description: '刷新插件市场目录，名字不存在 → extensions.marketplace_not_found',
     }),
     defineMethod({
       name: 'plugins.install',

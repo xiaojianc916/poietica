@@ -18,6 +18,13 @@ function translatePluginError(e: unknown): never {
   throw e
 }
 
+function translateMarketplaceError(e: unknown): never {
+  if (isAppError(e) && e.code === SystemErrorCode.notFound) {
+    throw new AppError(extensionsErrors.marketplace_not_found, '插件市场不存在')
+  }
+  throw e
+}
+
 export default defineCoreModule({
   id: 'extensions',
   contract: extensionsContract,
@@ -113,6 +120,19 @@ export default defineCoreModule({
     ctx.rpc.handle('plugins.marketplace', async (p) => {
       const entries = await pluginsPort.marketplace(p.query)
       return { entries }
+    })
+
+    ctx.rpc.handle('plugins.marketplaces', async () => {
+      const marketplaces = await pluginsPort.marketplaces()
+      return { marketplaces }
+    })
+
+    ctx.rpc.handle('plugins.addMarketplace', async (p) => {
+      return pluginsPort.addMarketplace(p.source)
+    })
+
+    ctx.rpc.handle('plugins.refreshMarketplace', async (p) => {
+      return pluginsPort.refreshMarketplace(p.name).catch(translateMarketplaceError)
     })
 
     ctx.rpc.handle('plugins.install', async (p) => {

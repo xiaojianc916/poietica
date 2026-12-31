@@ -301,6 +301,12 @@ export const MarketplaceEntry = z.object({
   description: z.string(),
   installed: z.boolean(),
 })
+export const PluginMarketplaceInfo = z.object({
+  name: z.string(),
+  sourceType: z.enum(['github', 'git', 'url', 'local']),
+  sourceUri: z.string(),
+  updatedAt: z.string(),
+})
 export const SlashCommand = z.object({
   name: z.string().min(1),
   aliases: z.array(z.string()),

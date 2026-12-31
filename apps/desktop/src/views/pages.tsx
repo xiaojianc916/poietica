@@ -9,6 +9,7 @@ import { Home, ThreadView, type ToolCardRenderer } from '@poietica/domain-conver
 import { ArchivedPage } from '@poietica/domain-conversation/ui/archived'
 import { SkillsPage } from '@poietica/domain-extensions/ui'
 import { McpPage } from '@poietica/domain-extensions/ui/mcp'
+import { PluginsPage } from '@poietica/domain-extensions/ui/plugins'
 import { UsagePage } from '@poietica/domain-insights/ui'
 import {
   type CardBanner,
@@ -269,6 +270,7 @@ function settingsPageOf(data: AppData, prefs: Preferences) {
   if (page.startsWith('agent-settings.')) return agentSettingsOf(data, page)
   if (page === 'extensions.skills') return skillsOf(data)
   if (page === 'extensions.mcp') return mcpOf(data)
+  if (page === 'extensions.plugins') return pluginsOf(data)
   if (page === 'conversation.archived') return archivedOf(data)
   if (page === 'platform.storage') return storageOf(data)
   if (page === 'platform.about') return aboutOf(data)
@@ -325,6 +327,11 @@ function skillsOf(data: AppData) {
 function mcpOf(data: AppData) {
   const session = data.mcp()
   return session === null ? centered('正在读取 MCP…') : <McpPage session={session} />
+}
+
+function pluginsOf(data: AppData) {
+  const session = data.plugins()
+  return session === null ? centered('正在读取插件…') : <PluginsPage session={session} />
 }
 
 function archivedOf(data: AppData) {

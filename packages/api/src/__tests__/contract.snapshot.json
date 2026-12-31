@@ -1,5 +1,5 @@
 {
-  "version": 108,
+  "version": 109,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -11766,6 +11766,56 @@
       }
     },
     {
+      "name": "plugins.addMarketplace",
+      "owner": "core",
+      "timeoutMs": 300000,
+      "description": "添加插件市场（GitHub 仓库、Git 地址或本地目录）",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "github",
+              "git",
+              "url",
+              "local"
+            ]
+          },
+          "sourceUri": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sourceType",
+          "sourceUri",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "plugins.install",
       "owner": "core",
       "timeoutMs": 300000,
@@ -11931,6 +11981,110 @@
         },
         "required": [
           "entries"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plugins.marketplaces",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "列出已注册的插件市场",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "marketplaces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "sourceType": {
+                  "type": "string",
+                  "enum": [
+                    "github",
+                    "git",
+                    "url",
+                    "local"
+                  ]
+                },
+                "sourceUri": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "sourceType",
+                "sourceUri",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "marketplaces"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plugins.refreshMarketplace",
+      "owner": "core",
+      "timeoutMs": 300000,
+      "description": "刷新插件市场目录，名字不存在 → extensions.marketplace_not_found",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "github",
+              "git",
+              "url",
+              "local"
+            ]
+          },
+          "sourceUri": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sourceType",
+          "sourceUri",
+          "updatedAt"
         ],
         "additionalProperties": false
       }
@@ -36961,6 +37115,10 @@
     {
       "code": "extensions.invalid_skill_package",
       "message": "目录或 zip 中没有 SKILL.md"
+    },
+    {
+      "code": "extensions.marketplace_not_found",
+      "message": "插件市场不存在"
     },
     {
       "code": "extensions.mcp_name_conflict",

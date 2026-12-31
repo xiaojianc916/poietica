@@ -30,6 +30,7 @@ import {
   type ModelRef,
   type OpenSessionSpec,
   type PluginInfo,
+  type PluginMarketplaceInfo,
   type Posture,
   type ProviderInfo,
   type QueueSnapshot,
@@ -66,6 +67,7 @@ type McpServerInfoValue = z.infer<typeof McpServerInfo>
 type McpStatusValue = z.infer<typeof McpStatus>
 type McpCatalogEntryValue = z.infer<typeof McpCatalogEntry>
 type PluginInfoValue = z.infer<typeof PluginInfo>
+type PluginMarketplaceInfoValue = z.infer<typeof PluginMarketplaceInfo>
 type MarketplaceEntryValue = z.infer<typeof MarketplaceEntry>
 
 export interface FakeEngineOptions {
@@ -76,6 +78,9 @@ export interface FakeEngineOptions {
   readonly contextUsage?: ContextUsage | null
   readonly autoTitle?: (text: string) => string | null | undefined
   readonly mcpCatalog?: readonly z.infer<typeof McpCatalogEntry>[]
+  readonly plugins?: readonly z.infer<typeof PluginInfo>[]
+  readonly marketplace?: readonly z.infer<typeof MarketplaceEntry>[]
+  readonly marketplaces?: readonly z.infer<typeof PluginMarketplaceInfo>[]
   readonly storedApiKeys?: readonly ApiKeyEntry[]
   /** 让指定控制命令像真实 Worker 那样拒绝执行，用来验证 Core 不在失败后提交状态。 */
   readonly refusedControls?: readonly ('setPosture' | 'setThinking' | 'respond' | 'withdraw')[]
@@ -944,7 +949,9 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
   let skills: SkillInfoValue[] = []
   let mcpServers: McpServerInfoValue[] = []
   const mcpCatalog: McpCatalogEntryValue[] = [...(opts.mcpCatalog ?? [])]
-  let plugins: PluginInfoValue[] = []
+  let plugins: PluginInfoValue[] = [...(opts.plugins ?? [])]
+  const marketplaceEntries: MarketplaceEntryValue[] = [...(opts.marketplace ?? [])]
+  let marketplaceRows: PluginMarketplaceInfoValue[] = [...(opts.marketplaces ?? [])]
   let capabilities: CapabilitiesValue = { computerUse: false, browserControl: false }
   let defaultModelRef: ModelRef | null = null
   let defaultSuffix: string | null = null
@@ -1314,8 +1321,22 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       async list() {
         return plugins
       },
-      async marketplace(): Promise<MarketplaceEntryValue[]> {
-        return []
+      async marketplace(query): Promise<MarketplaceEntryValue[]> {
+        const needle = query === null ? null : query.trim().toLowerCase()
+        return marketplaceEntries.filter((entry) => needle === null || entry.name.toLowerCase().includes(needle))
+      },
+      async marketplaces(): Promise<PluginMarketplaceInfoValue[]> {
+        return marketplaceRows
+      },
+      async addMarketplace(source) {
+        const row: PluginMarketplaceInfoValue = { name: source, sourceType: 'local', sourceUri: source, updatedAt: '' }
+        marketplaceRows = [...marketplaceRows, row]
+        return row
+      },
+      async refreshMarketplace(name) {
+        const row = marketplaceRows.find((entry) => entry.name === name)
+        if (row === undefined) throw new AppError(SystemErrorCode.notFound, `没有这个插件市场：${name}`)
+        return row
       },
       async install(id) {
         const plugin: PluginInfoValue = {

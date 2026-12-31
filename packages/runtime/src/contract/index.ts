@@ -109,6 +109,7 @@ export {
   ModelRef,
   ModelRoleInfo,
   PluginInfo,
+  PluginMarketplaceInfo,
   Posture,
   ProviderApi,
   ProviderInfo,
