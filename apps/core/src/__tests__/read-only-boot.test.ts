@@ -8,7 +8,7 @@ import { dataLayout } from '@poietica/runtime/layout'
 import { openDatabase } from '@poietica/storage/sqlite'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
-import { coreModules } from '../modules'
+import { coreModules } from '../composition/modules'
 
 async function boot(dataDir: string) {
   const [coreSide, hostSide] = transportPair()

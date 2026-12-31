@@ -10,34 +10,12 @@ import type { OutboxService } from './outbox'
 import type { CoreRpcBinding, HostCaller } from './rpc-binding'
 import type { ModuleServices } from './services/registry'
 
-export type ModuleKind = 'domain' | 'capability' | 'agent-runtime' | 'agent-tool' | 'integration' | 'surface'
-export type ModuleProcess = 'core' | 'host' | 'ui'
-
-export interface CoreModuleDescriptor {
-  readonly id: string
-  readonly kind: ModuleKind
-  readonly tier: number
-  readonly processes: readonly ModuleProcess[]
-  readonly module: CoreModule
-}
-
-export interface CoreModuleDescriptorView extends CoreModuleDescriptor {
-  readonly rpc: {
-    readonly methods: readonly string[]
-    readonly notifications: readonly string[]
-  }
-  readonly events: readonly string[]
-  readonly tables: readonly string[]
-  readonly settings: readonly string[]
-}
-
 export interface OutboxHandlerRegistry {
   register(topic: string, handle: (payload: unknown) => void | Promise<void>): void
 }
 
 export interface CoreModule<C extends Contract = Contract> {
   readonly id: string
-  readonly kind?: ModuleKind
   readonly tablePrefix?: string
   readonly contract?: C
   readonly dependsOn?: readonly string[]

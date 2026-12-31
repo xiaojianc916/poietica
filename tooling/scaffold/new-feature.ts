@@ -31,7 +31,7 @@ if (!(id in tiers)) {
 syncReferences()
 console.log(`已创建 features/${id}。下一步：
   1. bun install
-  2. 提升 packages/protocol/src/version.ts 的 PROTOCOL_VERSION
+  2. 提升 packages/api/src/version.ts 的 PROTOCOL_VERSION
   3. 在 apps/core / apps/desktop 的 package.json 中加入 "@poietica/feature-${id}": "workspace:*"
-  4. bun run assembly:contracts && bun run assembly:core
-  5. bun run refs`)
+  4. 有 core 子入口时把模块加进 apps/core/src/composition/modules.ts
+  5. bun run assembly:contracts && bun run refs`)

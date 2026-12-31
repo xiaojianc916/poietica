@@ -1,36 +1,44 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { appContract } from '@poietica/api'
-import { createCoreKernel } from '@poietica/core-kernel'
+import { createCoreKernel, sortModules } from '@poietica/core-kernel'
 import { RpcPeer } from '@poietica/rpc'
 import { transportPair } from '@poietica/rpc/testing'
 import { dataLayout } from '@poietica/runtime/layout'
 import { createTestLogger, fakeClock, tempDir } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
-import { coreModules, featureDescriptors } from '../modules'
+import { coreModules } from '../composition/modules'
 
-describe('Core 装配清单（真实模块 + 真实描述符）', () => {
-  test('每个模块都有描述符，级别与依赖方向自洽', () => {
-    const byId = new Map<string, { readonly tier: number }>(
-      Object.values(featureDescriptors).map((descriptor) => [descriptor.id, descriptor]),
-    )
-    expect(byId.size).toBe(coreModules.length)
-    for (const module of coreModules) {
-      const descriptor = byId.get(module.id)
-      expect({ id: module.id, described: descriptor !== undefined }).toEqual({ id: module.id, described: true })
-      for (const dependency of module.dependsOn ?? []) {
-        const upstream = byId.get(dependency)
-        if (upstream === undefined) continue
-        expect({
-          module: module.id,
-          dependency,
-          ok: upstream.tier < (descriptor?.tier ?? 0),
-        }).toEqual({ module: module.id, dependency, ok: true })
-      }
-    }
+describe('Core 装配（显式清单 + 真实模块）', () => {
+  test('启动顺序由 dependsOn 唯一决定', () => {
+    expect(sortModules(coreModules).map((module) => module.id)).toEqual([
+      'settings',
+      'agent-settings',
+      'attachments',
+      'journal',
+      'audit',
+      'threads',
+      'runs',
+      'timeline',
+      'workspaces',
+      'checkpoints',
+      'conversation',
+      'automations',
+      'browser',
+      'extensions',
+      'files',
+      'intelligent-ui',
+      'models',
+      'platform',
+      'policy',
+      'preferences',
+      'python',
+      'review',
+      'usage',
+    ])
   })
 
-  test('真实装配能启动到 core.ready（依赖顺序与描述符一致）', async () => {
+  test('真实装配能启动到 core.ready', async () => {
     const dir = await tempDir('core-assembly-')
     const [coreSide, hostSide] = transportPair()
     const log = createTestLogger()
@@ -45,7 +53,6 @@ describe('Core 装配清单（真实模块 + 真实描述符）', () => {
     })
     const kernel = createCoreKernel({
       modules: coreModules,
-      moduleDescriptors: Object.values(featureDescriptors),
       engine: createFakeEngine({ clock: fakeClock() }),
       databaseFile: join(dir.path, 'core.db'),
       layout: dataLayout(dir.path),

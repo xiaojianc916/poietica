@@ -15,8 +15,5 @@
   },
   "devDependencies": {
     "@types/bun": "^1.5.0"
-  },
-  "poietica": {
-    "kind": "domain"
   }
 }

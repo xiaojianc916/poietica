@@ -5,7 +5,6 @@ export {
   createBuiltinSkillRegistry,
   materializeBuiltinSkills,
 } from './builtin-skills'
-export { describeCoreModules } from './descriptor'
 export { type CoreEvent, type CoreEventBus, createEventHub, defineCoreEvent, type EventHub } from './events'
 export { type CoreKernel, type CoreKernelOptions, createCoreKernel } from './kernel'
 export {
@@ -13,12 +12,8 @@ export {
   type CoreDataMode,
   type CoreModule,
   type CoreModuleContext,
-  type CoreModuleDescriptor,
-  type CoreModuleDescriptorView,
   type CoreRuntimeInfo,
   defineCoreModule,
-  type ModuleKind,
-  type ModuleProcess,
 } from './module'
 export { type ModuleNode, sortModules } from './module-graph'
 export { createOutbox, type EnqueueInput, type OutboxRecord, type OutboxService } from './outbox'

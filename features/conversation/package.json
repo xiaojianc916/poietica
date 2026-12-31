@@ -36,8 +36,5 @@
     "@poietica/testing": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "@types/bun": "catalog:"
-  },
-  "poietica": {
-    "kind": "domain"
   }
 }

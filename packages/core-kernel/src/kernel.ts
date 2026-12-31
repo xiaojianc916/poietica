@@ -24,17 +24,8 @@ import {
 } from '@poietica/storage/sqlite'
 import { createAgentToolRegistry } from './agent-tools'
 import { type BuiltinSkillSpec, createBuiltinSkillRegistry, materializeBuiltinSkills } from './builtin-skills'
-import { describeCoreModules } from './descriptor'
 import { createEventHub } from './events'
-import type {
-  CoreContainment,
-  CoreDataMode,
-  CoreModule,
-  CoreModuleContext,
-  CoreModuleDescriptor,
-  CoreModuleDescriptorView,
-  OutboxHandlerRegistry,
-} from './module'
+import type { CoreContainment, CoreDataMode, CoreModule, CoreModuleContext, OutboxHandlerRegistry } from './module'
 import { sortModules } from './module-graph'
 import { createOutbox } from './outbox'
 import { createOutboxDispatcher, type OutboxDispatcher, type OutboxHandler } from './outbox-dispatcher'
@@ -55,7 +46,6 @@ export interface CoreKernelOptions {
   readonly engineVersion: string
   readonly strict: boolean
   readonly containment?: CoreContainment
-  readonly moduleDescriptors?: readonly CoreModuleDescriptor[]
   readonly backupKeep?: number
   readonly outboxDispatch?: boolean
   readonly runtime: {
@@ -68,7 +58,6 @@ export interface CoreKernel {
   shutdown(reason: string): Promise<void>
   onExit(fn: (code: number) => void): void
   readonly services: { get: CoreModuleContext['services']['get'] }
-  readonly descriptors: readonly CoreModuleDescriptorView[]
 }
 
 type KernelState = 'created' | 'starting' | 'ready' | 'stopping' | 'stopped'
@@ -91,42 +80,6 @@ function createRuntimeServices(engine: AgentEngine): RuntimeServices {
     mcp: engine.mcp,
     plugins: engine.plugins,
     browser: { relay: () => engine.browserRelay() },
-  }
-}
-
-function descriptorOf(byId: ReadonlyMap<string, CoreModuleDescriptor>, module: CoreModule): CoreModuleDescriptor {
-  const descriptor = byId.get(module.id)
-  if (descriptor === undefined) {
-    throw new AppError(SystemErrorCode.moduleGraphInvalid, `模块 ${module.id} 没有描述符`)
-  }
-  if (descriptor.module !== module) {
-    throw new AppError(SystemErrorCode.moduleGraphInvalid, `模块 ${module.id} 的描述符指向另一份实现`)
-  }
-  if (module.kind !== undefined && module.kind !== descriptor.kind) {
-    throw new AppError(
-      SystemErrorCode.moduleGraphInvalid,
-      `模块 ${module.id} 声明为 ${module.kind}，描述符却是 ${descriptor.kind}`,
-    )
-  }
-  if (!descriptor.processes.includes('core')) {
-    throw new AppError(SystemErrorCode.moduleGraphInvalid, `模块 ${module.id} 没有声明 core 进程`)
-  }
-  return descriptor
-}
-
-function assertTierOrder(
-  byId: ReadonlyMap<string, CoreModuleDescriptor>,
-  module: CoreModule,
-  descriptor: CoreModuleDescriptor,
-): void {
-  for (const dependency of module.dependsOn ?? []) {
-    const upstream = byId.get(dependency)
-    if (upstream !== undefined && upstream.tier >= descriptor.tier) {
-      throw new AppError(
-        SystemErrorCode.moduleGraphInvalid,
-        `模块 ${module.id}（第 ${descriptor.tier} 级）不能依赖同级或更高的 ${dependency}（第 ${upstream.tier} 级）`,
-      )
-    }
   }
 }
 
@@ -212,18 +165,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     }
   }
 
-  function validateDescriptors(sorted: readonly CoreModule[]): void {
-    const descriptors = opts.moduleDescriptors
-    if (descriptors === undefined || descriptors.length === 0) return
-    const byId = new Map(descriptors.map((descriptor) => [descriptor.id, descriptor]))
-    for (const module of sorted) {
-      assertTierOrder(byId, module, descriptorOf(byId, module))
-    }
-    if (byId.size !== sorted.length) {
-      throw new AppError(SystemErrorCode.moduleGraphInvalid, '描述符数量与模块清单不一致')
-    }
-  }
-
   function assertAllCoreMethodsHandled(): void {
     const missing: string[] = []
     for (const [name, def] of opts.appContract.methods) {
@@ -295,7 +236,6 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
     })
     const sorted = sortModules(opts.modules)
     validateModules(sorted)
-    validateDescriptors(sorted)
     db = openStorage(sorted)
     const outbox = createOutbox(db, { clock: opts.clock, readonly: dataMode.mode === 'readOnly' })
     const outboxHandlerMap = new Map<string, OutboxHandler[]>()
@@ -574,6 +514,5 @@ export function createCoreKernel(opts: CoreKernelOptions): CoreKernel {
         opts.modules.map((m) => m.id),
       ).get,
     },
-    descriptors: opts.moduleDescriptors === undefined ? [] : describeCoreModules(opts.moduleDescriptors),
   }
 }

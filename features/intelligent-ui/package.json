@@ -35,8 +35,5 @@
     "chart.js": "catalog:",
     "d3": "catalog:",
     "kubai-icons": "catalog:"
-  },
-  "poietica": {
-    "kind": "agent-tool"
   }
 }

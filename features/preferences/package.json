@@ -11,9 +11,6 @@
     "./ui/keymap-model": "./src/ui/keymap-model.ts",
     "./ui/keymap-commands": "./src/ui/keymap-commands.ts"
   },
-  "poietica": {
-    "kind": "domain"
-  },
   "dependencies": {
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",

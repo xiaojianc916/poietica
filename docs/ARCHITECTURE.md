@@ -18,7 +18,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 
 ## 2. Core 内核与模块
 
-- 模块由 `defineCoreModule({ id, kind?, contract?, dependsOn?, events?, settings?, migrations?, setup(ctx) })` 定义。内核按 `dependsOn` 拓扑装配，校验依赖无环、`owner='core'` 的方法都有实现、表名以模块前缀（id 中的 `-` 换 `_`）开头。
+- 模块由 `defineCoreModule({ id, contract?, dependsOn?, events?, settings?, migrations?, setup(ctx) })` 定义。内核按 `dependsOn` 拓扑装配，校验依赖无环、`owner='core'` 的方法都有实现、表名以模块前缀（id 中的 `-` 换 `_`）开头。
 - `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`。
 - 启动顺序：解析参数与 `DataLayout` → 隔离自检 → 创建日志 → 连接 Runtime → `createCoreKernel` → 迁移 → 模块 `setup` → 冻结工具表 → `onReady` → `core.ready`。`setup` 只做注册与装配，耗时初始化放 `onReady`；订阅、定时器与子进程挂到 `ctx.disposables` 或 `onShutdown`。
 - 迁移只操作本功能前缀对象，每个模块只保留一条 `init` 迁移描述当前 schema，结构变化直接改写并重建本地库（ADR-004）。只读模式（`ctx.runtime.dataMode`）下不写库、不启动写入任务。
@@ -41,7 +41,7 @@ L0  foundation
 - 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `core-api` 只依赖 contract-kit、foundation、agent-model、runtime-protocol、product-model、`core-kernel/events`、zod 与功能契约。
 - 平台包、内核与 workbench 不依赖功能（`protocol` 例外，且只 import 功能的 `contract`）；功能包不依赖 workbench、protocol、apps。依赖只能来自本包 `package.json` 的声明。
 - 强制手段有三层：bun isolated linker 与 `manifest-deps`；tsconfig 运行时预设与项目引用（`bun run refs`）；dependency-cruiser（`tooling/depcruise/config.cjs`）。`bun run lint` 同时执行 biome、`no-biome-ignore`、`editor-project-map`、`manifest-coverage`、`style-boundaries`、`check:omp-doc`、`assembly --check`、`check:omp-upgrade`、`check:ratchet`。
-- 装配清单由脚本生成，不手改：`bun run assembly:contracts` 生成 `packages/api/src/contracts.generated.ts`，`bun run assembly:core` 生成 `apps/core/src/modules.generated.ts`；`apps/core/src/modules.ts` 仅转出这两份生成清单。
+- Core 模块清单在 `apps/core/src/composition/modules.ts` 显式列出，启动顺序由 `dependsOn` 决定；`manifest-coverage` 核对每个带 `src/core` 入口的功能都已进入清单。契约汇总由 `bun run assembly:contracts` 生成 `packages/api/src/contracts.generated.ts`，不手改。
 - 内置只读默认配置放在 `config/`，通过 `@poietica/config/<文件>.json` 在构建期导入。
 
 ## 4. 契约与协议
@@ -112,7 +112,7 @@ L0  foundation
 2. 写 `contract/` 的 zod 实体、方法和通知，错误码用 `defineErrors`；形状变化提升 `PROTOCOL_VERSION`。
 3. 实现 `core/`：服务、`repository.ts`（写 SQL 的唯一位置）、`migrations.ts`、RPC handler。
 4. 实现 `ui/`，在 `apps/desktop/src/views/pages.tsx` 装配；在 `apps/core/package.json` 与 `apps/desktop/package.json` 加入功能包依赖。
-5. 运行 `bun install` → `bun run assembly:contracts` → `bun run assembly:core` → `bun run refs` → `bun run protocol:snapshot` → `bun run all`；界面改动运行 `bun run nsh:test`。
+5. 运行 `bun install` → `bun run assembly:contracts` → `bun run refs` → `bun run protocol:snapshot` → `bun run all`；界面改动运行 `bun run nsh:test`。
 6. 有偏差或未决问题记入 `docs/refactor-log.md`。
 
 **加或删 RPC 方法**：改 `contract` → 实现或移除 handler → 提升 `PROTOCOL_VERSION` → `bun run protocol:snapshot` → `bun run all`。

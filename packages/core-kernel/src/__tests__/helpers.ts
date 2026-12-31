@@ -12,7 +12,7 @@ import { transportPair } from '@poietica/rpc/testing'
 import { createTestLogger, fakeClock, type TestLogger, tempDir } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
 import { z } from 'zod'
-import { type CoreKernel, type CoreKernelOptions, createCoreKernel } from '../kernel'
+import { type CoreKernel, createCoreKernel } from '../kernel'
 import type { CoreModule } from '../module'
 import { memoryLayout } from '../testing/memory-layout'
 
@@ -174,7 +174,6 @@ export interface MakeKernelOptions {
   readonly dataDir?: string
   readonly coreVersion?: string
   readonly outboxDispatch?: boolean
-  readonly moduleDescriptors?: CoreKernelOptions['moduleDescriptors']
 }
 
 export async function makeKernel(modules: readonly CoreModule[], opts: MakeKernelOptions = {}): Promise<KernelHarness> {
@@ -215,7 +214,6 @@ export async function makeKernel(modules: readonly CoreModule[], opts: MakeKerne
     engineVersion: '0.0.0-test',
     strict: opts.strict ?? true,
     outboxDispatch: opts.outboxDispatch ?? false,
-    ...(opts.moduleDescriptors === undefined ? {} : { moduleDescriptors: opts.moduleDescriptors }),
     runtime: { setLogLevel: () => undefined },
   })
   const channel = {

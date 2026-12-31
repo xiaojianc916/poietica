@@ -10,7 +10,7 @@ interface Entrypoint {
   readonly manifest: string
 }
 
-const ENTRYPOINTS: readonly Entrypoint[] = [{ sub: 'core', manifest: 'apps/core/src/modules.generated.ts' }]
+const ENTRYPOINTS: readonly Entrypoint[] = [{ sub: 'core', manifest: 'apps/core/src/composition/modules.ts' }]
 
 const indexOf = (featureDir: string, sub: string): string | null => {
   for (const ext of ['ts', 'tsx']) {

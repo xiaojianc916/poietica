@@ -24,7 +24,7 @@
 
 五条结构性约束：
 
-1. **一个功能只在一个地方**：增删功能 = 增删 `features/<x>/` 目录，装配清单由 `bun run assembly:contracts` / `bun run assembly:core` 生成。
+1. **一个功能只在一个地方**：增删功能 = 增删 `features/<x>/` 目录，契约汇总由 `bun run assembly:contracts` 生成，Core 模块清单在 `apps/core/src/composition/modules.ts` 显式列出。
 2. **内核与外壳不认识功能**：`core-kernel`、`design-system`、`workbench` 不依赖具体功能包。
 3. **业务不认识 omp**：只有 `packages/engine-omp` 能 import `@oh-my-pi/*`，业务只认 `@poietica/runtime/contract`。
 4. **边界由工具链强制**：tsconfig 运行时预设、bun isolated linker 与 dependency-cruiser 共同约束分层与子入口。
@@ -53,7 +53,7 @@ config/                内置只读默认配置
 docs/                  架构、ADR、设计规范、omp SDK 参考、重构日志
 ```
 
-功能包在 `src/` 下按子入口拆分，子入口用 `package.json` 的 `exports` 暴露；装配清单 `*.generated.ts` 由 `bun run assembly:contracts` / `bun run assembly:core` 生成。
+功能包在 `src/` 下按子入口拆分，子入口用 `package.json` 的 `exports` 暴露；契约汇总 `packages/api/src/contracts.generated.ts` 由 `bun run assembly:contracts` 生成，Core 模块清单显式维护。
 
 ## 开发
 

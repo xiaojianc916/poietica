@@ -48,24 +48,18 @@ export async function serve(): Promise<void> {
   const sandbox = await resolveSandbox(logger)
   const enginePromise = createRealEngine(layout, logger, args.logLevel, sandbox.options)
   void enginePromise.catch(() => undefined)
-  const [
-    { createCoreKernel },
-    { appContract },
-    { PolicyServiceToken },
-    { SettingsServiceToken },
-    { coreModules, featureDescriptors },
-  ] = await Promise.all([
-    import('@poietica/core-kernel'),
-    import('@poietica/api'),
-    import('@poietica/feature-policy/core-api'),
-    import('@poietica/feature-settings/core-api'),
-    import('./modules'),
-  ])
+  const [{ createCoreKernel }, { appContract }, { PolicyServiceToken }, { SettingsServiceToken }, { coreModules }] =
+    await Promise.all([
+      import('@poietica/core-kernel'),
+      import('@poietica/api'),
+      import('@poietica/feature-policy/core-api'),
+      import('@poietica/feature-settings/core-api'),
+      import('./composition/modules'),
+    ])
   const engine = await enginePromise
   let strayCount = 0
   const kernel = createCoreKernel({
     modules: coreModules,
-    moduleDescriptors: Object.values(featureDescriptors),
     engine,
     layout,
     logger,

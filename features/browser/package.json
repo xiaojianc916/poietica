@@ -20,8 +20,5 @@
   "devDependencies": {
     "@types/bun": "catalog:",
     "@types/node": "catalog:"
-  },
-  "poietica": {
-    "kind": "domain"
   }
 }

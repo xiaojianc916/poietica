@@ -17,8 +17,5 @@
   "devDependencies": {
     "@poietica/testing": "workspace:*",
     "@types/bun": "^1.5.0"
-  },
-  "poietica": {
-    "kind": "domain"
   }
 }
