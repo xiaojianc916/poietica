@@ -5,7 +5,9 @@
 
 import { type Disposable, Emitter, type Logger } from '@poietica/foundation'
 import { encodeLine, FrameDecoder, type RpcMessage, type Transport } from '@poietica/rpc'
-import type { CoreProcess } from './core-process'
+export interface FrameWriter {
+  write(text: string): Promise<void>
+}
 
 export class NshTransport implements Transport {
   readonly #messages = new Emitter<RpcMessage>()
@@ -14,7 +16,7 @@ export class NshTransport implements Transport {
   #closed: string | null = null
 
   constructor(
-    private readonly process: CoreProcess,
+    private readonly process: FrameWriter,
     private readonly log: Logger,
     private readonly onSendError: (error: unknown) => void,
   ) {

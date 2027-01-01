@@ -7,7 +7,7 @@ import { coreHandshakeVerdict } from '@poietica/api/version'
 import { themeNow, tokensCss } from '@poietica/domain-intelligent-ui/ui'
 import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/domain-system/contract'
 import { RpcPeer } from '@poietica/rpc'
-import { mkdir, readFile, rename, writeFile } from 'fs/promises'
+import { mkdir, readFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
 import { moveToTrash } from 'nsh/desktop'
 import path from 'path'
@@ -18,6 +18,7 @@ import { createSecretVault, type SecretVault } from '../host/secrets/vault'
 import { HostStorage, type StorageClearKind } from '../host/storage'
 import { nativeStorageBackend } from '../host/storage-native'
 import { CoreProcess } from './core-process'
+import { type HostState, HostStateFile } from './host-state'
 import { NshTransport } from './nsh-transport'
 
 export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped' | 'incompatible'
@@ -31,14 +32,13 @@ export class CoreConnection {
   #prefs: Preferences = Preferences.parse({})
   readonly #uiState = new Map<string, unknown>()
   readonly #keymap: Record<string, string | null> = {}
-  readonly #hostFile: string
+  readonly #hostStateFile: HostStateFile
   readonly #vault: SecretVault
   readonly #storage: HostStorage
   readonly #process = new CoreProcess()
   #transport: NshTransport | undefined
   #peer: RpcPeer | undefined
   #saveTimer: ReturnType<typeof setTimeout> | undefined
-  #savedPayload = ''
   #budgetTimer: ReturnType<typeof setTimeout> | undefined
   #closed = false
   #attempt = 0
@@ -52,7 +52,7 @@ export class CoreConnection {
     this.attempt = signal(0)
     this.#dataRoot = options.dataRoot ?? dataRootOfEnv()
     const root = this.#dataRoot
-    this.#hostFile = path.join(root, 'host.json')
+    this.#hostStateFile = new HostStateFile({ file: path.join(root, 'host.json'), log: options.log })
     this.#log = options.log
     this.#vault = createSecretVault({
       file: path.join(root, 'secrets', 'vault.json'),
@@ -79,7 +79,7 @@ export class CoreConnection {
   async start(): Promise<void> {
     this.#closed = false
     await mkdir(path.join(this.#dataRoot, 'core', 'cwd'), { recursive: true })
-    await this.#loadHostState()
+    this.#applyHostState(await this.#hostStateFile.load())
     this.#spawn()
     this.#scheduleBudgets()
   }
@@ -180,54 +180,13 @@ export class CoreConnection {
     return this.#prefs
   }
 
-  async #loadHostState(): Promise<void> {
-    await hostStateQueue
-    for (let attempt = 1; ; attempt += 1) {
-      let text: string
-      try {
-        text = await readFile(this.#hostFile, 'utf8')
-      } catch (error) {
-        if (isMissingFileError(error)) return
-        if (attempt >= HOST_STATE_READ_ATTEMPTS) {
-          this.#log.warn('host state load failed', { error: String(error) })
-          return
-        }
-        await new Promise((resolve) => setTimeout(resolve, HOST_STATE_RETRY_DELAY_MS))
-        continue
-      }
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(text)
-      } catch (error) {
-        this.#log.warn('host state parse failed', { error: String(error) })
-        return
-      }
-      if (parsed !== null && typeof parsed === 'object') {
-        this.#applyHostState(parsed)
-        this.#savedPayload = serializeHostState(this.#hostState())
-      }
-      return
-    }
-  }
-
-  #applyHostState(parsed: object): void {
-    const prefs = Preferences.safeParse(Reflect.get(parsed, 'prefs'))
-    if (prefs.success) {
-      this.#prefs = prefs.data
-      this.#emitLocal('prefs.changed', this.#prefs)
-    }
-    const uiState = Reflect.get(parsed, 'uiState')
-    if (uiState !== null && typeof uiState === 'object') {
-      for (const [key, value] of Object.entries(uiState)) {
-        if (UiStateKey.safeParse(key).success) this.#uiState.set(key, value)
-      }
-    }
-    const keymap = Reflect.get(parsed, 'keymap')
-    if (keymap !== null && typeof keymap === 'object') {
-      for (const [key, value] of Object.entries(keymap)) {
-        this.#keymap[key] = typeof value === 'string' ? value : null
-      }
-    }
+  #applyHostState(state: HostState): void {
+    this.#prefs = state.prefs
+    this.#emitLocal('prefs.changed', this.#prefs)
+    this.#uiState.clear()
+    for (const [key, value] of Object.entries(state.uiState)) this.#uiState.set(key, value)
+    for (const key of Object.keys(this.#keymap)) delete this.#keymap[key]
+    for (const [key, value] of Object.entries(state.keymap)) this.#keymap[key] = value
   }
 
   #hostState(): HostState {
@@ -244,20 +203,7 @@ export class CoreConnection {
   }
 
   #saveHostState(): Promise<void> {
-    const run = async (): Promise<void> => {
-      const text = serializeHostState(this.#hostState())
-      if (text === this.#savedPayload) return
-      try {
-        const temp = `${this.#hostFile}.tmp`
-        await writeFile(temp, text)
-        await rename(temp, this.#hostFile)
-        this.#savedPayload = text
-      } catch (error) {
-        this.#log.warn('host state save failed', { error: String(error) })
-      }
-    }
-    hostStateQueue = hostStateQueue.then(run, run)
-    return hostStateQueue
+    return this.#hostStateFile.save(this.#hostState())
   }
 
   #emitLocal(method: string, params: unknown): void {
@@ -400,16 +346,6 @@ function storageClearKindOf(value: unknown): StorageClearKind {
   throw new Error(`unknown storage target: ${String(value)}`)
 }
 
-interface HostState {
-  readonly prefs: Preferences
-  readonly uiState: Record<string, unknown>
-  readonly keymap: Record<string, string | null>
-}
-
-function serializeHostState(state: HostState): string {
-  return JSON.stringify(state, null, 2)
-}
-
 function mergePreferences(current: Preferences, patch: PreferencesPatch): Preferences {
   return {
     theme: patch.theme ?? current.theme,
@@ -423,18 +359,8 @@ function mergePreferences(current: Preferences, patch: PreferencesPatch): Prefer
 }
 
 const BUDGET_DELAY_MS = 60_000
-const HOST_STATE_READ_ATTEMPTS = 3
-const HOST_STATE_RETRY_DELAY_MS = 25
 const REQUEST_TIMEOUT_MS = 30_000
 const RESTART_LIMIT = 5
-
-let hostStateQueue: Promise<void> = Promise.resolve()
-
-function isMissingFileError(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code
-  if (code === 'ENOENT') return true
-  return /ENOENT|os error 2\b|找不到/i.test(String(error))
-}
 
 function webviewDirOf(): string | null {
   const cacheDir = process.cacheDir
