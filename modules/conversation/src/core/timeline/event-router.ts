@@ -212,7 +212,7 @@ export class EventRouter implements EventRouterContract {
     const outcome: 'completed' | 'cancelled' | 'failed' =
       error !== null ? 'failed' : rt.cancelRequested ? 'cancelled' : 'completed'
     rt.startedAt = null
-    this.d.emitTurnSettled({ threadId, outcome, error })
+    this.d.emitTurnSettled({ threadId, clientTurnId: this.d.submissions.activeClientTurnId(threadId), outcome, error })
     this.d.submissions.settleUnstarted(
       threadId,
       error ??

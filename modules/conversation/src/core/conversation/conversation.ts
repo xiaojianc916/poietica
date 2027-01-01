@@ -76,6 +76,7 @@ export interface ConversationCoreDeps {
   readonly emitSubmissionRemoved: (p: { threadId: string; clientTurnId: string }) => void
   readonly emitTurnSettled: (p: {
     threadId: string
+    clientTurnId: string | null
     outcome: 'completed' | 'cancelled' | 'failed'
     error: { code: string; message: string } | null
   }) => void

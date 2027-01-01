@@ -34,6 +34,12 @@ describe('schedule rule', () => {
     expect(computeRuleNext(daily, 'America/New_York', Date.UTC(2026, 2, 7, 15, 0))).toBe(Date.UTC(2026, 2, 8, 13, 0))
   })
 
+  test('DST 春季不存在的墙钟时刻落在跳时后的第一个真实瞬间', () => {
+    const anchorAt = Date.UTC(2026, 0, 1, 7, 30)
+    const daily = rule({ unit: 'daily', anchorAt, hour: 2, minute: 30 })
+    expect(computeRuleNext(daily, 'America/New_York', Date.UTC(2026, 2, 7, 8, 0))).toBe(Date.UTC(2026, 2, 8, 7, 0))
+  })
+
   test('间隔规则从 cron 取时分与星期，间隔由 interval 决定', () => {
     const anchorAt = Date.UTC(2026, 0, 5, 1, 30)
     const fields = fieldsFromCron('30 9 * * 1,3,5', anchorAt, SH)

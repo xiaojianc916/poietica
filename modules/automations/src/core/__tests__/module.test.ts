@@ -93,7 +93,7 @@ describe('automations core 模块', () => {
     await dir.dispose()
   })
 
-  test('到期的任务由 30 秒 tick 启动一次运行，并留下 running 记录', async () => {
+  test('到期的任务由定时器启动一次运行，并留下 running 记录', async () => {
     const { h, dir, ws, clock } = await harness()
     const api = h.client(automationsContract)
     const automation = await api.call('automations.create', {
@@ -159,6 +159,29 @@ describe('automations core 模块', () => {
     )!
     expect(secondRun.outcome).toBe('succeeded')
 
+    await h.dispose()
+    await dir.dispose()
+  })
+
+  test('运行结束未调用 automation_report 时，自动记录最终助手回复为摘要', async () => {
+    const script: ScenarioScript = () => [{ kind: 'text', text: '巡检完成，发现 1 项异常' }]
+    const { h, dir, ws, clock } = await harness(script, true)
+    const api = h.client(automationsContract)
+    const automation = await api.call('automations.create', {
+      title: '巡检',
+      prompt: '检查一下',
+      schedule: { cron: null, at: null, timeZone: 'UTC' },
+      workspaceId: ws.id,
+      posture: 'auto-edit',
+      model: null,
+      thinking: null,
+    })
+    const run = await api.call('automations.runNow', { automationId: automation.id })
+    await runBeats(clock, 30)
+    const settled = (await api.call('automations.runs', { automationId: automation.id, limit: 10 })).runs.find(
+      (candidate) => candidate.id === run.id,
+    )
+    expect(settled).toMatchObject({ outcome: 'succeeded', summary: '巡检完成，发现 1 项异常' })
     await h.dispose()
     await dir.dispose()
   })

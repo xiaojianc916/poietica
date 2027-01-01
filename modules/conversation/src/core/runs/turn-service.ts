@@ -16,11 +16,20 @@ import {
   reduceAll,
   snapshotOf,
   type ThreadState,
+  type TranscriptFrame,
   type TranscriptPage,
+  type TranscriptTurn,
   turnOrdinal,
 } from '@poietica/runtime/model'
-import type { QueueView, SubmissionOrigin, SubmissionView } from '../../contract/conversation'
-import { controlsFromSnapshot, DEFAULT_POSTURE, type TurnState } from '../../contract/conversation'
+import {
+  controlsFromSnapshot,
+  DEFAULT_POSTURE,
+  MAIN_AGENT_ID,
+  type QueueView,
+  type SubmissionOrigin,
+  type SubmissionView,
+  type TurnState,
+} from '../../contract/conversation'
 import type { TurnServicePorts } from '../../services/runs'
 import { TurnErrorCode } from '../../services/runs'
 
@@ -33,6 +42,41 @@ const IDLE_QUEUE: QueueSnapshot = { items: [], modes: { steer: 'all', followUp: 
 const JOURNAL_READ_LIMIT = 100_000
 const JOURNAL_PAGE_SIZE = 20
 const JOURNAL_CACHE_LIMIT = 8
+
+interface ReplyState {
+  run: 'none' | 'assistant' | 'aside'
+  text: string
+}
+
+function appendAssistantText(reply: ReplyState, text: string): void {
+  if (reply.run !== 'assistant') {
+    reply.run = 'assistant'
+    reply.text = text
+    return
+  }
+  if (text !== '') reply.text = reply.text === '' ? text : `${reply.text}\n\n${text}`
+}
+
+function applyReplyFrame(reply: ReplyState, frame: TranscriptFrame): void {
+  if (frame.kind === 'text' && frame.role === 'assistant') {
+    appendAssistantText(reply, frame.text)
+    return
+  }
+  if (frame.kind === 'notice') {
+    if (reply.run === 'assistant') reply.run = 'aside'
+    return
+  }
+  reply.run = 'none'
+  reply.text = ''
+}
+
+export function finalReplyTextOfTurn(turn: TranscriptTurn): string | null {
+  const reply: ReplyState = { run: 'none', text: '' }
+  for (const step of turn.steps) {
+    for (const frame of step.frames) applyReplyFrame(reply, frame)
+  }
+  return reply.run === 'none' || reply.text === '' ? null : reply.text
+}
 
 interface JournalCacheEntry {
   readonly state: ThreadState
@@ -93,8 +137,29 @@ export class TurnService {
     this.p.submissions.cancelUnhanded(threadId)
     const session = this.p.pool.peek(threadId)
     if (session === undefined) return
+    if (session.state() === 'idle') return
     this.p.router.requestCancel(threadId)
     await session.cancel()
+  }
+
+  async cancelOwned(threadId: string, clientTurnId: string): Promise<boolean> {
+    if (this.p.submissions.activeClientTurnId(threadId) !== clientTurnId) return false
+    this.p.submissions.cancelUnhandedTurn(threadId, clientTurnId)
+    const session = this.p.pool.peek(threadId)
+    if (session === undefined || session.state() === 'idle') return true
+    this.p.router.requestCancel(threadId)
+    await session.cancel()
+    return true
+  }
+
+  async finalReply(threadId: string, clientTurnId: string): Promise<string | null> {
+    const turnId = this.p.submissions.turnIdOf(clientTurnId)
+    const page = await this.page(threadId, MAIN_AGENT_ID, null)
+    const turn = page.items.find(
+      (item): item is TranscriptTurn =>
+        item.kind === 'turn' && (item.turnId === turnId || item.clientTurnId === clientTurnId),
+    )
+    return turn === undefined ? null : finalReplyTextOfTurn(turn)
   }
 
   submissionsOf(threadId: string): SubmissionView[] {

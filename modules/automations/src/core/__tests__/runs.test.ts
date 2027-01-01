@@ -1,12 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError } from '@poietica/foundation'
-import {
-  APPROVAL_TIMEOUT_MESSAGE,
-  BUSY_THREAD_MESSAGE,
-  framePrompt,
-  REPORT_INSTRUCTION,
-  RUN_TIMEOUT_MESSAGE,
-} from '../runner'
+import { DEFAULT_RUN_TIMEOUT_SECONDS } from '../../contract/entities'
+import { attemptTokenOf, BUSY_THREAD_MESSAGE, framePrompt, REPORT_INSTRUCTION, timeoutMessageOf } from '../runner'
 import { MISSED_MESSAGE } from '../scheduler'
 import { buildCore, fullDraft } from './helpers'
 
@@ -36,7 +31,12 @@ describe('R-14 运行与调度', () => {
     const a = service.create(fullDraft({ threadMode: 'continue' }))
     const first = await service.runNow(a.id)
     expect(repo.get(a.id)!.threadId).toBe(first.threadId)
-    runner.onTurnSettled({ threadId: first.threadId!, outcome: 'completed', error: null })
+    await runner.onTurnSettled({
+      threadId: first.threadId!,
+      clientTurnId: attemptTokenOf(first),
+      outcome: 'completed',
+      error: null,
+    })
     const second = await service.runNow(a.id)
     expect(second.threadId).toBe(first.threadId)
     expect(conversation.created).toHaveLength(1)
@@ -48,7 +48,12 @@ describe('R-14 运行与调度', () => {
     const { service, runner, conversation, db } = buildCore()
     const a = service.create(fullDraft({ threadMode: 'continue' }))
     const first = await service.runNow(a.id)
-    runner.onTurnSettled({ threadId: first.threadId!, outcome: 'completed', error: null })
+    await runner.onTurnSettled({
+      threadId: first.threadId!,
+      clientTurnId: attemptTokenOf(first),
+      outcome: 'completed',
+      error: null,
+    })
     conversation.setState(first.threadId!, 'running')
     const second = await service.runNow(a.id)
     expect(second.outcome).toBe('skipped')
@@ -58,25 +63,34 @@ describe('R-14 运行与调度', () => {
     db.close()
   })
 
-  test('S5 运行满 60 分钟：收成 failed 并停会话；之后的 turnSettled 不改写结局', async () => {
+  test('S5 运行满默认 10 分钟：收成 failed 并停会话；之后的 turnSettled 不改写结局', async () => {
     const { service, runner, conversation, repo, clock, attentions, db } = buildCore()
     const a = service.create(fullDraft())
     const run = await service.runNow(a.id)
     conversation.setState(run.threadId!, 'running')
-    clock.advance(59 * MINUTE)
+    clock.advance(DEFAULT_RUN_TIMEOUT_SECONDS * 1000 - 1000)
     expect(repo.getRun(run.id)!.outcome).toBe('running')
-    clock.advance(MINUTE + POLL)
+    clock.advance(1000 + POLL)
     const settled = repo.getRun(run.id)!
     expect(settled.outcome).toBe('failed')
-    expect(settled.message).toBe(RUN_TIMEOUT_MESSAGE)
+    expect(settled.message).toBe(timeoutMessageOf(DEFAULT_RUN_TIMEOUT_SECONDS))
     expect(conversation.cancelled).toEqual([run.threadId!])
-    expect(attentions.at(-1)).toMatchObject({ runId: run.id, title: '「晨会动态」运行失败', body: RUN_TIMEOUT_MESSAGE })
-    runner.onTurnSettled({ threadId: run.threadId!, outcome: 'cancelled', error: null })
+    expect(attentions.at(-1)).toMatchObject({
+      runId: run.id,
+      title: '「晨会动态」运行失败',
+      body: timeoutMessageOf(DEFAULT_RUN_TIMEOUT_SECONDS),
+    })
+    await runner.onTurnSettled({
+      threadId: run.threadId!,
+      clientTurnId: attemptTokenOf(run),
+      outcome: 'cancelled',
+      error: null,
+    })
     expect(repo.getRun(run.id)!.outcome).toBe('failed')
     db.close()
   })
 
-  test('S6 等批准：进入时通知一次；等的时间不算运行时长；等满 2 小时收成 failed', async () => {
+  test('S6 等批准：进入时通知一次；等待时间计入任务时限，到时限收成 failed', async () => {
     const { service, conversation, repo, clock, attentions, db } = buildCore()
     const a = service.create(fullDraft())
     const run = await service.runNow(a.id)
@@ -84,13 +98,33 @@ describe('R-14 运行与调度', () => {
     clock.advance(POLL)
     expect(repo.getRun(run.id)!.outcome).toBe('awaiting')
     expect(attentions.map((x) => x.title)).toEqual(['「晨会动态」等待你批准'])
-    clock.advance(90 * MINUTE)
+    clock.advance(DEFAULT_RUN_TIMEOUT_SECONDS * 1000 - 2 * POLL)
     expect(attentions).toHaveLength(1)
     expect(repo.getRun(run.id)!.outcome).toBe('awaiting')
-    clock.advance(30 * MINUTE + POLL)
+    clock.advance(2 * POLL)
     expect(repo.getRun(run.id)!.outcome).toBe('failed')
-    expect(repo.getRun(run.id)!.message).toBe(APPROVAL_TIMEOUT_MESSAGE)
+    expect(repo.getRun(run.id)!.message).toBe(timeoutMessageOf(DEFAULT_RUN_TIMEOUT_SECONDS))
     expect(conversation.cancelled).toEqual([run.threadId!])
+    db.close()
+  })
+
+  test('S6b 时限为 0 不限时；提高时限会延长正在进行的运行', async () => {
+    const { service, conversation, repo, clock, db } = buildCore()
+    const unlimited = service.create(fullDraft({ title: '不限时', timeoutSeconds: 0 }))
+    const free = await service.runNow(unlimited.id)
+    conversation.setState(free.threadId!, 'awaiting')
+    clock.advance(3 * 60 * MINUTE)
+    expect(repo.getRun(free.id)!.outcome).toBe('awaiting')
+
+    const limited = service.create(fullDraft({ title: '可延长', timeoutSeconds: 600 }))
+    const run = await service.runNow(limited.id)
+    conversation.setState(run.threadId!, 'running')
+    clock.advance(500 * 1000)
+    service.update(limited.id, { timeoutSeconds: 3600 })
+    clock.advance(200 * 1000)
+    expect(repo.getRun(run.id)!.outcome).toBe('running')
+    clock.advance(3600 * 1000)
+    expect(repo.getRun(run.id)).toMatchObject({ outcome: 'failed', message: timeoutMessageOf(3600) })
     db.close()
   })
 
@@ -99,7 +133,12 @@ describe('R-14 运行与调度', () => {
     const a = service.create(fullDraft())
     const run = await service.runNow(a.id)
     service.report(run.threadId!, 'CI 挂了 2 个', true)
-    runner.onTurnSettled({ threadId: run.threadId!, outcome: 'completed', error: null })
+    await runner.onTurnSettled({
+      threadId: run.threadId!,
+      clientTurnId: attemptTokenOf(run),
+      outcome: 'completed',
+      error: null,
+    })
     expect(repo.getRun(run.id)).toMatchObject({ outcome: 'succeeded', summary: 'CI 挂了 2 个', attention: true })
     expect(attentions.at(-1)).toMatchObject({
       title: '「晨会动态」需要你关注',
@@ -126,6 +165,20 @@ describe('R-14 运行与调度', () => {
     const [run] = repo.runs(a.id, 10)
     expect(run).toMatchObject({ trigger: 'catch_up', scheduledFor: missedAt })
     expect(repo.get(a.id)!.nextRunAt).toBeGreaterThan(clock.now())
+    db.close()
+  })
+
+  test('S10b 一次性任务错过且从未执行：catchUp 开启时补跑一次，完成后停用', async () => {
+    const { service, scheduler, repo, clock, db } = buildCore()
+    const a = service.create(
+      fullDraft({ schedule: { cron: null, at: clock.now() + MINUTE, timeZone: 'UTC' }, catchUp: true }),
+    )
+    const due = a.nextRunAt!
+    clock.advance(10 * MINUTE)
+    scheduler.repairOnStartup()
+    await scheduler.tick()
+    expect(repo.runs(a.id, 10)[0]).toMatchObject({ trigger: 'catch_up', scheduledFor: due, outcome: 'running' })
+    expect(repo.get(a.id)).toMatchObject({ enabled: false, nextRunAt: null })
     db.close()
   })
 

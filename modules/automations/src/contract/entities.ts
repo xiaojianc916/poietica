@@ -36,6 +36,18 @@ export type ThreadMode = z.infer<typeof ThreadMode>
 export const NotifyPolicy = z.enum(['always', 'attention', 'never'])
 export type NotifyPolicy = z.infer<typeof NotifyPolicy>
 
+export const DEFAULT_RUN_TIMEOUT_SECONDS = 600
+export const MIN_RUN_TIMEOUT_SECONDS = 30
+export const MAX_RUN_TIMEOUT_SECONDS = 24 * 60 * 60
+
+export const RunTimeoutSeconds = z
+  .number()
+  .int()
+  .refine(
+    (seconds) => seconds === 0 || (seconds >= MIN_RUN_TIMEOUT_SECONDS && seconds <= MAX_RUN_TIMEOUT_SECONDS),
+    `timeoutSeconds 须为 0（不限时）或 ${MIN_RUN_TIMEOUT_SECONDS}-${MAX_RUN_TIMEOUT_SECONDS} 秒`,
+  )
+
 const automationFields = {
   title: z.string().trim().min(1).max(80),
   prompt: z.string().trim().min(1).max(20_000),
@@ -50,6 +62,7 @@ const automationFields = {
   catchUp: z.boolean(),
   maxRuns: z.number().int().positive().nullable().optional(),
   endAt: z.number().int().nullable().optional(),
+  timeoutSeconds: RunTimeoutSeconds.nullable().optional(),
 }
 
 export const AutomationDraft = z.object({
@@ -98,6 +111,7 @@ export type AutomationRun = z.infer<typeof AutomationRun>
 
 export const Automation = AutomationDraft.extend({
   schedule: Schedule.extend({ rule: ScheduleRule.nullable() }),
+  timeoutSeconds: RunTimeoutSeconds,
   maxRuns: z.number().int().positive().nullable(),
   endAt: z.number().int().nullable(),
   id: z.string(),

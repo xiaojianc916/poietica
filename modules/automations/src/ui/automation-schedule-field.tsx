@@ -36,7 +36,7 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   unreadable: '无法识别这段 crontab 表达式。',
   time_zone: '任务记着的时区无效。',
   in_past: '这个时间已经过去了。',
-  conflict: '周期计划与一次性时间只能二选一。',
+  conflict: 'cron、自定义间隔与一次性时间只能保留一种。',
 }
 
 type FieldKind = 'once' | 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'interval' | 'custom'

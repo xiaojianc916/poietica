@@ -92,9 +92,9 @@ const NOTIFY_TEXT: Readonly<Record<string, string>> = {
 
 const POSTURE_TEXT: Readonly<Record<string, string>> = {
   'read-only': '只读',
-  ask: '每次询问',
-  'auto-edit': '自动编辑',
-  'full-access': '完全放行',
+  ask: '请求批准',
+  'auto-edit': '帮我批准',
+  'full-access': '完全访问权限',
 }
 
 const THINKING_TEXT: Readonly<Record<string, string>> = {

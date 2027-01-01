@@ -438,7 +438,7 @@ function automationsOf(data: AppData) {
     <AutomationsPage
       session={automations}
       workspaces={data.localWorkspaces().map((workspace) => ({ id: workspace.id, name: workspace.name }))}
-      activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      activeWorkspaceId={data.activeLocalWorkspaceId()}
       onOpenThread={(threadId) => void data.openThread(threadId)}
       onAddWorkspace={() => data.openAddWorkspace()}
       request={() => data.automationRequest()}

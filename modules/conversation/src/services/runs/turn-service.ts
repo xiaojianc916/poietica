@@ -83,6 +83,8 @@ export interface TurnService {
     origin?: SubmissionOrigin | undefined
   }): Promise<{ submission: SubmissionView }>
   cancel(threadId: string): Promise<void>
+  cancelOwned(threadId: string, clientTurnId: string): Promise<boolean>
+  finalReply(threadId: string, clientTurnId: string): Promise<string | null>
   submissionsOf(threadId: string): SubmissionView[]
   page(
     threadId: string,

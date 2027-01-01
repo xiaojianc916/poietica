@@ -1,6 +1,14 @@
 import type { ConversationService } from '@poietica/conversation/services'
 import { AppError, type Clock, createId, type Logger } from '@poietica/foundation'
-import type { Automation, AutomationDraft, AutomationRun, Schedule } from '../contract/entities'
+import type { WorkspacesService } from '@poietica/workspace/services'
+import {
+  type Automation,
+  type AutomationDraft,
+  type AutomationRun,
+  MAX_RUN_TIMEOUT_SECONDS,
+  MIN_RUN_TIMEOUT_SECONDS,
+  type Schedule,
+} from '../contract/entities'
 import { automationsErrors } from '../contract/errors'
 import type { AutomationsRepository } from './repository'
 import { AUTOMATION_CREATE_LIMIT } from './repository'
@@ -39,24 +47,42 @@ function assertLimits(draft: AutomationDraft, now: number): void {
   }
 }
 
+function assertTimeout(seconds: number | null | undefined): void {
+  if (seconds === undefined || seconds === null || seconds === 0) return
+  if (!Number.isInteger(seconds) || seconds < MIN_RUN_TIMEOUT_SECONDS || seconds > MAX_RUN_TIMEOUT_SECONDS) {
+    throw new AppError(
+      automationsErrors.invalid_timeout,
+      `单次运行时限须为 0 或 ${MIN_RUN_TIMEOUT_SECONDS}-${MAX_RUN_TIMEOUT_SECONDS} 秒`,
+    )
+  }
+}
+
+function pick<T>(value: T | undefined, fallback: T): T {
+  return value === undefined ? fallback : value
+}
+
+function mergedThreadId(current: Automation, patch: AutomationPatch, workspaceId: string): string | null {
+  if (patch.threadId !== undefined) return patch.threadId
+  return workspaceId === current.workspaceId ? current.threadId : null
+}
+
 function mergePatch(current: Automation, patch: AutomationPatch): AutomationDraft {
-  const workspaceId = patch.workspaceId ?? current.workspaceId
-  const threadId =
-    patch.threadId !== undefined ? patch.threadId : workspaceId !== current.workspaceId ? null : current.threadId
+  const workspaceId = pick(patch.workspaceId, current.workspaceId)
   return {
-    title: patch.title ?? current.title,
-    prompt: patch.prompt ?? current.prompt,
-    schedule: patch.schedule ?? current.schedule,
+    title: pick(patch.title, current.title),
+    prompt: pick(patch.prompt, current.prompt),
+    schedule: pick(patch.schedule, current.schedule),
     workspaceId,
-    posture: patch.posture ?? current.posture,
-    model: patch.model === undefined ? current.model : patch.model,
-    thinking: patch.thinking === undefined ? current.thinking : patch.thinking,
-    threadMode: patch.threadMode ?? current.threadMode,
-    threadId,
-    notify: patch.notify ?? current.notify,
-    catchUp: patch.catchUp ?? current.catchUp,
-    maxRuns: patch.maxRuns !== undefined ? patch.maxRuns : current.maxRuns,
-    endAt: patch.endAt !== undefined ? patch.endAt : current.endAt,
+    posture: pick(patch.posture, current.posture),
+    model: pick(patch.model, current.model),
+    thinking: pick(patch.thinking, current.thinking),
+    threadMode: pick(patch.threadMode, current.threadMode),
+    threadId: mergedThreadId(current, patch, workspaceId),
+    notify: pick(patch.notify, current.notify),
+    catchUp: pick(patch.catchUp, current.catchUp),
+    maxRuns: pick(patch.maxRuns, current.maxRuns),
+    endAt: pick(patch.endAt, current.endAt),
+    timeoutSeconds: pick(patch.timeoutSeconds, current.timeoutSeconds),
   }
 }
 
@@ -64,10 +90,26 @@ export function createAutomationsService(d: {
   readonly repo: AutomationsRepository
   readonly runner: Runner
   readonly conversation: Pick<ConversationService, 'get'>
+  readonly workspaces: Pick<WorkspacesService, 'get'>
   readonly clock: Clock
   readonly logger: Logger
+  readonly onScheduleChanged?: () => void
 }): AutomationsService {
   const { clock, conversation, repo, runner } = d
+  const scheduleChanged = d.onScheduleChanged ?? ((): void => undefined)
+
+  const assertWorkspace = (workspaceId: string): void => {
+    const workspace = d.workspaces.get(workspaceId)
+    if (workspace === null) {
+      throw new AppError(automationsErrors.invalid_workspace, '所选工作区不存在')
+    }
+    if (workspace.mode !== 'local') {
+      throw new AppError(automationsErrors.invalid_workspace, '定时任务必须选择本地工作区')
+    }
+    if (!workspace.exists) {
+      throw new AppError(automationsErrors.invalid_workspace, '所选工作区文件夹已不存在')
+    }
+  }
 
   function require_(id: string): Automation {
     const automation = repo.get(id)
@@ -84,6 +126,7 @@ export function createAutomationsService(d: {
     const issue = result.problem === null || result.problem === 'in_past' ? null : PROBLEM_TEXT[result.problem]
     repo.setNextRun(id, result.next, now)
     repo.setIssue(id, issue, now)
+    scheduleChanged()
     return require_(id)
   }
 
@@ -113,6 +156,8 @@ export function createAutomationsService(d: {
       }
       assertSchedule(draft.schedule, now, false)
       assertLimits(draft, now)
+      assertTimeout(draft.timeoutSeconds)
+      assertWorkspace(draft.workspaceId)
       const created = repo.create(createId(), normalizeThread(draft), now)
       return recompute(created.id)
     },
@@ -121,6 +166,8 @@ export function createAutomationsService(d: {
       const now = clock.now()
       assertSchedule(next.schedule, now, patch.schedule === undefined)
       if (patch.endAt !== undefined) assertLimits(next, now)
+      assertTimeout(next.timeoutSeconds)
+      assertWorkspace(next.workspaceId)
       const updated = repo.update(id, normalizeThread(next), now)
       if (updated === null) {
         throw new AppError(automationsErrors.not_found, '定时任务不存在')
@@ -138,6 +185,7 @@ export function createAutomationsService(d: {
       }
       repo.releaseClaim(id, clock.now())
       repo.remove(id)
+      scheduleChanged()
     },
     setEnabled(id, enabled) {
       const automation = require_(id)

@@ -40,7 +40,15 @@ export default defineCoreModule({
       emitChanged: () => ctx.rpc.emit('automations.changed', {}),
     })
     const scheduler = createScheduler({ repo, runner, clock: ctx.clock, logger: ctx.logger })
-    const service = createAutomationsService({ repo, runner, conversation, clock: ctx.clock, logger: ctx.logger })
+    const service = createAutomationsService({
+      repo,
+      runner,
+      conversation,
+      workspaces,
+      clock: ctx.clock,
+      logger: ctx.logger,
+      onScheduleChanged: () => scheduler.refresh(),
+    })
 
     registerHandlers(ctx, service)
     registerAgentTools({
@@ -54,7 +62,7 @@ export default defineCoreModule({
     })
 
     ctx.outboxHandlers.register(TURN_SETTLED_TOPIC, (payload) => {
-      runner.onTurnSettled(turnSettledPayload.parse(payload))
+      return runner.onTurnSettled(turnSettledPayload.parse(payload))
     })
 
     ctx.outboxHandlers.register(SUBMISSION_FAILED_TOPIC, (payload) => {

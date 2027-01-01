@@ -1,5 +1,11 @@
 import type { ModuleDatabase } from '@poietica/storage/sqlite'
-import { type Automation, type AutomationDraft, type AutomationRun, ScheduleRule } from '../contract/entities'
+import {
+  type Automation,
+  type AutomationDraft,
+  type AutomationRun,
+  DEFAULT_RUN_TIMEOUT_SECONDS,
+  ScheduleRule,
+} from '../contract/entities'
 
 export const RUN_HISTORY_LIMIT = 50
 
@@ -17,6 +23,7 @@ interface AutomationRow {
   readonly runAt: number | null
   readonly scheduleRule: string | null
   readonly timeZone: string
+  readonly timeoutSeconds: number
   readonly maxRuns: number | null
   readonly endAt: number | null
   readonly workspaceId: string
@@ -58,6 +65,7 @@ interface RunRow {
 }
 
 const AUTOMATION_COLUMNS = `id, title, prompt, cron, run_at AS runAt, schedule_rule AS scheduleRule,
+  timeout_seconds AS timeoutSeconds,
   time_zone AS timeZone, max_runs AS maxRuns, end_at AS endAt,
   workspace_id AS workspaceId, posture, model_provider AS modelProvider, model_id AS modelId, thinking,
   thread_mode AS threadMode, thread_id AS threadId, notify, catch_up AS catchUp,
@@ -85,6 +93,7 @@ function toAutomation(row: AutomationRow, lastRun: AutomationRun | null): Automa
     title: row.title,
     prompt: row.prompt,
     schedule: { cron: row.cron, at: row.runAt, timeZone: row.timeZone, rule: ruleOf(row.scheduleRule) },
+    timeoutSeconds: row.timeoutSeconds,
     workspaceId: row.workspaceId,
     posture: row.posture as Automation['posture'],
     model: row.modelProvider === null || row.modelId === null ? null : { provider: row.modelProvider, id: row.modelId },
@@ -148,6 +157,7 @@ export interface AutomationsRepository {
   remove(id: string): void
   removeByWorkspace(workspaceId: string): void
   claimDue(now: number): Automation[]
+  nextWakeAt(): number | null
   releaseClaim(id: string, now: number): void
   clearClaims(now: number): void
   markDispatched(id: string, input: { readonly dispatchedAt: number; readonly nextRunAt: number | null }): void
@@ -206,10 +216,10 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
     create(id, draft, now) {
       db.prepare(
         `INSERT INTO automations_automations
-          (id, title, prompt, cron, run_at, schedule_rule, time_zone, max_runs, end_at, workspace_id, posture,
+          (id, title, prompt, cron, run_at, schedule_rule, timeout_seconds, time_zone, max_runs, end_at, workspace_id, posture,
            model_provider, model_id, thinking, thread_mode, thread_id, notify, catch_up, enabled, next_run_at, issue,
            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?)`,
       ).run(
         id,
         draft.title,
@@ -217,6 +227,7 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
         draft.schedule.cron,
         draft.schedule.at,
         draft.schedule.rule == null ? null : JSON.stringify(draft.schedule.rule),
+        draft.timeoutSeconds ?? DEFAULT_RUN_TIMEOUT_SECONDS,
         draft.schedule.timeZone,
         draft.maxRuns ?? null,
         draft.endAt ?? null,
@@ -238,7 +249,7 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
       const result = db
         .prepare(
           `UPDATE automations_automations SET
-             title = ?, prompt = ?, cron = ?, run_at = ?, schedule_rule = ?, time_zone = ?, max_runs = ?, end_at = ?,
+             title = ?, prompt = ?, cron = ?, run_at = ?, schedule_rule = ?, timeout_seconds = ?, time_zone = ?, max_runs = ?, end_at = ?,
              workspace_id = ?, posture = ?, model_provider = ?, model_id = ?, thinking = ?, thread_mode = ?,
              thread_id = ?, notify = ?, catch_up = ?, updated_at = ?
            WHERE id = ?`,
@@ -249,6 +260,7 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
           draft.schedule.cron,
           draft.schedule.at,
           draft.schedule.rule == null ? null : JSON.stringify(draft.schedule.rule),
+          draft.timeoutSeconds ?? DEFAULT_RUN_TIMEOUT_SECONDS,
           draft.schedule.timeZone,
           draft.maxRuns ?? null,
           draft.endAt ?? null,
@@ -333,6 +345,23 @@ export function createAutomationsRepository(db: ModuleDatabase): AutomationsRepo
         }
         return claimed
       })
+    },
+    nextWakeAt() {
+      const row = db
+        .prepare<{ wake: number | null }>(
+          `SELECT MIN(
+             CASE
+               WHEN claimed_at IS NOT NULL THEN claimed_at + ?
+               WHEN retry_at IS NOT NULL THEN retry_at
+               ELSE next_run_at
+             END
+           ) AS wake
+           FROM automations_automations
+           WHERE enabled = 1 AND issue IS NULL
+             AND (claimed_at IS NOT NULL OR retry_at IS NOT NULL OR next_run_at IS NOT NULL)`,
+        )
+        .get(CLAIM_STALE_MS) as { wake: number | null } | null
+      return row?.wake ?? null
     },
     releaseClaim(id, now) {
       db.prepare(clearClaimSql).run(now, id)

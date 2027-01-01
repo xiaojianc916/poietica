@@ -557,6 +557,7 @@ describe('extensions core', () => {
 
     h.kernel.services.get(TurnEventsToken).emitTurnSettled({
       threadId: 'thread-1',
+      clientTurnId: null,
       outcome: 'completed',
       error: null,
     })
@@ -573,7 +574,7 @@ describe('extensions core', () => {
       if (received.length > 0) break
       await Bun.sleep(20)
     }
-    expect(received).toEqual([{ threadId: 'thread-1', outcome: 'completed', error: null }])
+    expect(received).toEqual([{ threadId: 'thread-1', clientTurnId: null, outcome: 'completed', error: null }])
 
     const echoAlias = [...engine.toolSpecs().keys()].find((name) => name.includes('events_echo')) ?? ''
     const echoed = await engine.toolSpecs().get(echoAlias)?.execute(

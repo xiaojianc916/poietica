@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { nextAfter, preview } from '../schedule'
+import { nextAfter, nextOf, preview, previewOf } from '../schedule'
 
 const millis = (iso: string): number => Date.parse(iso)
 
@@ -19,5 +19,15 @@ describe('schedule（legacy crates/automation/src/schedule.rs 全部用例）', 
     expect(nextAfter('30 2 * * *', 'Europe/Stockholm', millis('2025-03-30T00:59:59Z')).next).toBe(
       millis('2025-03-30T01:00:00.000Z'),
     )
+  })
+
+  test('手动计划无下一次；任意两种计划同时出现都判冲突', () => {
+    const now = millis('2026-01-04T10:00:00+08:00')
+    expect(nextOf({ cron: null, at: null, timeZone: 'UTC', rule: null }, now)).toEqual({ next: null, problem: null })
+    const rule = { unit: 'minute' as const, interval: 30, hour: 0, minute: 0, anchorAt: now }
+    expect(nextOf({ cron: '0 9 * * *', at: null, timeZone: 'UTC', rule }, now).problem).toBe('conflict')
+    expect(nextOf({ cron: '0 9 * * *', at: now + 1, timeZone: 'UTC', rule: null }, now).problem).toBe('conflict')
+    expect(nextOf({ cron: null, at: now + 1, timeZone: 'UTC', rule }, now).problem).toBe('conflict')
+    expect(previewOf({ cron: '0 9 * * *', at: null, timeZone: 'UTC', rule }, now, 3).problem).toBe('conflict')
   })
 })

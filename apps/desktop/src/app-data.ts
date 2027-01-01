@@ -1,6 +1,6 @@
 import type { AutomationOpenRequest } from '@poietica/automations/ui'
 import { AutomationsSession } from '@poietica/automations/ui/session'
-import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/automations/ui/view'
+import { DEFAULT_SCHEDULE, DEFAULT_TIMEOUT_SECONDS, localTimeZone } from '@poietica/automations/ui/view'
 import { deliverPickedElement, type PickedElementView } from '@poietica/browser/ui/pick'
 import {
   availableCommands,
@@ -1753,6 +1753,11 @@ export class AppData {
     const thread = this.threads().find((row) => row.id === threadId)
     if (thread === undefined) return
     const prompt = await this.#firstUserPrompt(threadId)
+    const threadWorkspace = this.workspaces().find((workspace) => workspace.id === thread.workspaceId)
+    const workspaceId =
+      threadWorkspace?.mode === 'worktree'
+        ? (threadWorkspace.sourceWorkspaceId ?? this.activeLocalWorkspaceId() ?? '')
+        : thread.workspaceId
     this.#automationRequestSeq += 1
     this.#automationRequest.set({
       id: this.#automationRequestSeq,
@@ -1760,7 +1765,7 @@ export class AppData {
         title: thread.title === '' ? '未命名定时任务' : thread.title.slice(0, 80),
         prompt: prompt ?? '',
         schedule: { cron: DEFAULT_SCHEDULE, at: null, timeZone: localTimeZone() },
-        workspaceId: thread.workspaceId,
+        workspaceId,
         posture: postureOf(thread.posture),
         model: null,
         thinking: null,
@@ -1768,6 +1773,7 @@ export class AppData {
         threadId: null,
         notify: 'attention',
         catchUp: true,
+        timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
       },
     })
     this.navigate('automations')

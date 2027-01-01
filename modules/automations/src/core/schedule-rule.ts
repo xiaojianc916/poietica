@@ -112,8 +112,35 @@ function offsetOf(epoch: number, timeZone: string): number {
 function epochOfWall(wall: WallTime, timeZone: string): number {
   const asUtc = utcMs(wall.year, wall.month, wall.day, wall.hour, wall.minute)
   const first = asUtc - offsetOf(asUtc, timeZone)
+  if (sameWall(wallOf(first, timeZone), wall)) return first
   const second = asUtc - offsetOf(first, timeZone)
-  return second === first ? first : second
+  if (sameWall(wallOf(second, timeZone), wall)) return second
+  let lo = Math.min(first, second) - 3_600_000
+  let hi = Math.max(first, second) + 3_600_000
+  while (!(wallMs(wallOf(lo, timeZone)) < asUtc && wallMs(wallOf(hi, timeZone)) >= asUtc)) {
+    lo -= MS_PER_DAY
+    hi += MS_PER_DAY
+  }
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (wallMs(wallOf(mid, timeZone)) >= asUtc) hi = mid
+    else lo = mid
+  }
+  return hi
+}
+
+function sameWall(left: WallTime, right: WallTime): boolean {
+  return (
+    left.year === right.year &&
+    left.month === right.month &&
+    left.day === right.day &&
+    left.hour === right.hour &&
+    left.minute === right.minute
+  )
+}
+
+function wallMs(wall: WallTime): number {
+  return utcMs(wall.year, wall.month, wall.day, wall.hour, wall.minute)
 }
 
 function addDays(wall: WallTime, days: number): WallTime {

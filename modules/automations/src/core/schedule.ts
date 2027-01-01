@@ -65,9 +65,9 @@ export function preview(
 
 export function nextOf(schedule: Schedule, now: number): ScheduleResult {
   if (!validTimeZone(schedule.timeZone)) return { next: null, problem: 'time_zone' }
-  if (schedule.at !== null && (schedule.cron !== null || schedule.rule != null)) {
-    return { next: null, problem: 'conflict' }
-  }
+  const modes = Number(schedule.cron !== null) + Number(schedule.at !== null) + Number((schedule.rule ?? null) !== null)
+  if (modes > 1) return { next: null, problem: 'conflict' }
+  if (modes === 0) return { next: null, problem: null }
   if (schedule.rule != null) {
     const next = computeRuleNext(schedule.rule, schedule.timeZone, now)
     return next === null ? { next: null, problem: 'never_runs' } : { next, problem: null }
@@ -82,8 +82,11 @@ export function previewOf(
   now: number,
   count: number,
 ): { times: number[]; problem: ScheduleProblem | null } {
+  if (!validTimeZone(schedule.timeZone)) return { times: [], problem: 'time_zone' }
+  const modes = Number(schedule.cron !== null) + Number(schedule.at !== null) + Number((schedule.rule ?? null) !== null)
+  if (modes > 1) return { times: [], problem: 'conflict' }
+  if (modes === 0) return { times: [], problem: null }
   if (schedule.at === null && schedule.rule != null) {
-    if (!validTimeZone(schedule.timeZone)) return { times: [], problem: 'time_zone' }
     const times: number[] = []
     let cursor = now
     for (let i = 0; i < count; i++) {
@@ -95,7 +98,6 @@ export function previewOf(
     return { times, problem: null }
   }
   if (schedule.at === null) {
-    if (!validTimeZone(schedule.timeZone)) return { times: [], problem: 'time_zone' }
     return preview(schedule.cron, schedule.timeZone, now, count)
   }
   const r = nextOf(schedule, now)
@@ -108,5 +110,9 @@ export const PROBLEM_TEXT: Record<ScheduleProblem, string> = {
   too_frequent: '最小调度粒度为一分钟：秒字段只能命中一个值',
   time_zone: '不是有效的 IANA 时区',
   in_past: '一次性任务的运行时间已经过去',
-  conflict: '周期计划与一次性时间只能二选一',
+  conflict: 'cron、自定义间隔与一次性时间只能保留一种',
+}
+
+export function isOnceSchedule(schedule: Pick<Schedule, 'cron' | 'at' | 'rule'>): boolean {
+  return schedule.at !== null && schedule.cron === null && (schedule.rule ?? null) === null
 }

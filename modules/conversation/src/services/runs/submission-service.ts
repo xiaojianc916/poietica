@@ -92,11 +92,14 @@ export interface SubmissionService {
   stampPage(threadId: string, page: TranscriptPage): TranscriptPage
   queueViewOf(threadId: string, snapshot: QueueSnapshot): QueueView
   clientTurnIdOf(threadId: string, turnId: string): string | null
+  turnIdOf(clientTurnId: string): string | null
   claimPendingTurn(threadId: string): string | null
   markTurn(threadId: string, clientTurnId: string, turnId: string): void
   settleUnstarted(threadId: string, error: { code: string; message: string }): void
   releaseWriteLease(threadId: string): void
   cancelUnhanded(threadId: string): void
+  cancelUnhandedTurn(threadId: string, expected?: string): void
+  activeClientTurnId(threadId: string): string | null
   recoverOnStart(): void
   forget(threadId: string): void
   has(threadId: string): boolean

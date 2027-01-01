@@ -35,6 +35,7 @@ export {
   PLAN_DISABLED,
   PLAN_ENABLED,
   POSTURE_TO_CONTROL,
+  permissionControlOf,
   postureOfControl,
   type SessionConfigChoice,
   type SessionConfigControl,

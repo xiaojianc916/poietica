@@ -18,7 +18,7 @@ export function conversationService(core: ConversationCore): ConversationService
     async submit(input) {
       await core.turns.submit({
         threadId: input.threadId,
-        clientTurnId: createId(),
+        clientTurnId: input.clientTurnId ?? createId(),
         text: input.text,
         attachmentIds: [],
         skills: [],
@@ -28,6 +28,12 @@ export function conversationService(core: ConversationCore): ConversationService
     },
     async cancel(threadId) {
       await core.turns.cancel(threadId)
+    },
+    async cancelTurn(threadId, clientTurnId) {
+      return core.turns.cancelOwned(threadId, clientTurnId)
+    },
+    async finalReply(threadId, clientTurnId) {
+      return core.turns.finalReply(threadId, clientTurnId)
     },
     get(threadId) {
       const row = core.threads.row(threadId)

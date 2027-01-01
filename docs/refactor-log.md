@@ -64,6 +64,21 @@
 
 ## 偏差与裁决
 
+### 自动化核心对齐 Alma 定时任务（2027-01-01）
+
+- **参考范围**：`yetone/alma` 提交 `7cc4ecb` 的 `electron/services/cronService.ts`、`server-go/internal/cron/schedule.go`、`cronops.go`、`desktop-native/internal/api/cron.go` 与 `website/docs-src/zh/features/scheduled-tasks.md`。
+- **调度**：移除 30 秒轮询，改为按仓库最早唤醒时刻（`retry_at`、`next_run_at`、认领过期时间）重排单次定时器；增删改、启停、结算均立即重排。等待超过 `2_147_483_647` 毫秒分块重排，避免长延时溢出。修掉 `cron` 与 `schedule.rule` 同时存在时未判冲突的漏洞。
+- **夏令时**：自定义规则的目标墙钟落在春季跳时缺口时，改为落在跳时后的第一个有效瞬间；秋季回拨仍取第一次出现的时刻。
+- **恢复**：启动修复读取对应计划时刻的运行台账，一次性任务从未派发且 `catchUp` 开启时补跑一次并停用；已派发或关闭补跑时记 `skipped` 并停用。周期任务仍按 `catchUp` 补跑或跳过。
+- **归属**：`ConversationService.submit` 接受调用方 `clientTurnId`，`TurnSettled` 回传 `clientTurnId`，新增 `cancelTurn(threadId, clientTurnId)` 只取消仍归属该提交的回合。自动化用 `<runId>:<attempts>` 结算、处理提交失败与超时取消，避免共享对话里误结算或误取消用户后续回合。写租约持有者不再被当作活动回合标识，另设活动回合映射覆盖无写租约端口的情形。
+- **孤儿回收**：运行所在对话持续 idle 5 分钟仍未收到结束事件时收成 `failed` 并释放运行位；对话被删除时收成 `cancelled`。
+- **结果落账**：对话核心新增 `ConversationService.finalReply(threadId, clientTurnId)`，按提交记录定位回合，并复用时间线尾部回复语义提取最后工具/思考之后的助手文本；运行器在回合完成时读取回复，未调用 `automation_report` 时截取 500 字写入 `summary`（不切断 UTF-16 代理对），已有汇报摘要保持优先；读取失败记日志且运行照常收口。
+- **运行时限**：新增任务级 `timeoutSeconds`（缺省 600，30-86400，0 不限时），墙钟计时从触发开始，等待批准计入时限；每次轮询读取当前任务时限，调高立即可延长在跑运行。移除独立的 2 小时批准超时与 60 分钟活跃计时。`PROTOCOL_VERSION` 118 → 119，`automation.invalid_timeout` 为新错误码，契约快照已重生成。
+- **迁移纠偏**：首版实现直接改写 `automations` 的 v1 `init` 并新增列，已有本地库因迁移指纹不一致报 `SchemaDriftError`，Core 无法启动。恢复 v1 `init` 原文，追加 v2 `add_timeout_seconds`（`ALTER TABLE ... ADD COLUMN timeout_seconds INTEGER NOT NULL DEFAULT 600`），已有库原地升级；新增 `migrations.test.ts` 覆盖 v1 → v2 升级与旧任务保留。
+- **工作区校验**：自动化页原先用 `currentWorkspace()` 初始化，而列表只列本地工作区；激活工作树时传入的 worktree ID 不在列表中，导致 Composer 显示“选择工作区”却仍能通过非空判断并落库。页面改用 `activeLocalWorkspaceId()`，从工作树对话生成草稿时回退到源本地工作区；编辑器要求所选 ID 存在于本地列表。服务层创建与更新统一校验工作区存在、为本地工作区且目录可用，失败返回新错误码 `automations.invalid_workspace`（`PROTOCOL_VERSION` 119 → 120）；运行前工作区失效沿用既有行为：本次记 `failed`、不建对话、任务保留下次计划再试。
+- **未对齐项**：Poietica 无 Telegram/Discord 等外部投递渠道，保留应用内 `automations.attention`；自动化对话保留在线程列表；生成阶段失败不自动重跑（agent 回合可能已产生工具副作用，重复执行会重复副作用），仍由下一计划时刻重试；历史保留 50 条（Alma 为 100 条）。
+- **验证**：`bun test modules/automations/src`、`bun test modules/conversation/src/core/conversation/__tests__/conversation-core.test.ts`、`bun test`、`bun test packages/api`、`bun run typecheck`、`bun run check:nsh`、`bun run lint`。
+
 ### ARP 显式方法分派（2027-01-01）
 
 - `engine.call` / `session.call` 保留外层方法名，方法参数改为固定枚举加参数数组；`packages/runtime/src/contract/arp-calls.ts` 为每个允许的方法定义参数与结果 Schema，`packages/engine-omp/src/arp/calls.ts` 将方法逐项绑定到 `AgentEngine` / `EngineSession`，移除 `Reflect.get/apply` 与任意 `path`。

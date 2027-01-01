@@ -1,5 +1,5 @@
 {
-  "version": 118,
+  "version": 120,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -1217,6 +1217,18 @@
                 "type": "null"
               }
             ]
+          },
+          "timeoutSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1464,6 +1476,11 @@
               }
             ]
           },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "string"
           },
@@ -1666,6 +1683,7 @@
           "catchUp",
           "maxRuns",
           "endAt",
+          "timeoutSeconds",
           "id",
           "enabled",
           "createdAt",
@@ -1938,6 +1956,11 @@
               }
             ]
           },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "string"
           },
@@ -2140,6 +2163,7 @@
           "catchUp",
           "maxRuns",
           "endAt",
+          "timeoutSeconds",
           "id",
           "enabled",
           "createdAt",
@@ -2409,6 +2433,11 @@
                     }
                   ]
                 },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "id": {
                   "type": "string"
                 },
@@ -2611,6 +2640,7 @@
                 "catchUp",
                 "maxRuns",
                 "endAt",
+                "timeoutSeconds",
                 "id",
                 "enabled",
                 "createdAt",
@@ -3371,6 +3401,11 @@
               }
             ]
           },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "string"
           },
@@ -3573,6 +3608,7 @@
           "catchUp",
           "maxRuns",
           "endAt",
+          "timeoutSeconds",
           "id",
           "enabled",
           "createdAt",
@@ -3816,6 +3852,18 @@
                 ]
               },
               "endAt": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "timeoutSeconds": {
                 "anyOf": [
                   {
                     "type": "integer",
@@ -4073,6 +4121,11 @@
               }
             ]
           },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "id": {
             "type": "string"
           },
@@ -4275,6 +4328,7 @@
           "catchUp",
           "maxRuns",
           "endAt",
+          "timeoutSeconds",
           "id",
           "enabled",
           "createdAt",
@@ -39395,6 +39449,14 @@
     {
       "code": "automations.invalid_thread",
       "message": "续用的对话不可用"
+    },
+    {
+      "code": "automations.invalid_timeout",
+      "message": "单次运行时限必须为 0（不限时）或 30 到 86400 秒"
+    },
+    {
+      "code": "automations.invalid_workspace",
+      "message": "所选工作区不可用于定时任务"
     },
     {
       "code": "automations.not_found",

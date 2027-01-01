@@ -48,6 +48,7 @@ export class SubmissionService implements SubmissionServiceContract {
   private readonly turnIds = new Map<string, Map<string, string | null>>()
   private readonly queuedContexts = new Map<string, QueuedContext>()
   private readonly leaseHolders = new Map<string, string>()
+  private readonly activeTurns = new Map<string, string>()
   private readonly leaseIds = new Map<string, string>()
   private readonly leaseWorkspaces = new Map<string, string>()
   private readonly leaseWaiters = new Map<string, Set<() => void>>()
@@ -187,6 +188,10 @@ export class SubmissionService implements SubmissionServiceContract {
     })
   }
 
+  turnIdOf(clientTurnId: string): string | null {
+    return this.d.repo.get(clientTurnId)?.turnId ?? null
+  }
+
   claimPendingTurn(threadId: string): string | null {
     const id = this.pendingTurn.get(threadId)
     if (id === undefined) return null
@@ -218,6 +223,7 @@ export class SubmissionService implements SubmissionServiceContract {
   }
 
   releaseWriteLease(threadId: string): void {
+    this.activeTurns.delete(threadId)
     const leaseId = this.leaseIds.get(threadId)
     const workspaceId = this.leaseWorkspaces.get(threadId)
     this.leaseHolders.delete(threadId)
@@ -228,9 +234,19 @@ export class SubmissionService implements SubmissionServiceContract {
   }
 
   cancelUnhanded(threadId: string): void {
+    this.cancelUnhandedTurn(threadId)
+  }
+
+  activeClientTurnId(threadId: string): string | null {
+    return this.activeTurns.get(threadId) ?? this.pendingTurn.get(threadId) ?? null
+  }
+
+  cancelUnhandedTurn(threadId: string, expected?: string): void {
     const id = this.pendingTurn.get(threadId)
     if (id === undefined || this.handed.has(id)) return
+    if (expected !== undefined && id !== expected) return
     this.pendingTurn.delete(threadId)
+    if (this.activeTurns.get(threadId) === id) this.activeTurns.delete(threadId)
     this.wakeTurnWaiters(threadId)
     const row = this.d.repo.get(id)
     if (row === null || row.status !== 'pending') return
@@ -338,7 +354,10 @@ export class SubmissionService implements SubmissionServiceContract {
       if (!this.rowPending(row)) return
       deliveredAs = this.deliveryKind(session, row)
     }
-    if (deliveredAs === 'turn') this.pendingTurn.set(row.threadId, row.clientTurnId)
+    if (deliveredAs === 'turn') {
+      this.pendingTurn.set(row.threadId, row.clientTurnId)
+      this.activeTurns.set(row.threadId, row.clientTurnId)
+    }
 
     const context = this.contextFor(row, deliveredAs)
     if (deliveredAs === 'turn') {
@@ -526,6 +545,7 @@ export class SubmissionService implements SubmissionServiceContract {
       this.wakeTurnWaiters(threadId)
     }
     if (this.leaseHolders.get(threadId) === clientTurnId) this.releaseWriteLease(threadId)
+    if (this.activeTurns.get(threadId) === clientTurnId) this.activeTurns.delete(threadId)
     const row = this.d.repo.get(clientTurnId)
     if (row === null) return
     const mapped = toAppError(cause)

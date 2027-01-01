@@ -1,3 +1,7 @@
+import { DEFAULT_RUN_TIMEOUT_SECONDS, MAX_RUN_TIMEOUT_SECONDS, MIN_RUN_TIMEOUT_SECONDS } from '../contract/entities'
+
+export const DEFAULT_TIMEOUT_SECONDS = DEFAULT_RUN_TIMEOUT_SECONDS
+
 export interface ScheduleRuleView {
   readonly unit: 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly'
   readonly interval: number
@@ -56,6 +60,7 @@ export interface AutomationView {
   readonly threadId: string | null
   readonly notify: NotifyView
   readonly catchUp: boolean
+  readonly timeoutSeconds: number
   readonly enabled: boolean
   readonly createdAt: number
   readonly updatedAt: number
@@ -331,6 +336,7 @@ export interface AutomationDraftView {
   readonly threadId: string | null
   readonly notify: NotifyView
   readonly catchUp: boolean
+  readonly timeoutSeconds: number
 }
 
 export function draftOf(automation: AutomationView): AutomationDraftView {
@@ -346,6 +352,7 @@ export function draftOf(automation: AutomationView): AutomationDraftView {
     threadId: automation.threadId,
     notify: automation.notify,
     catchUp: automation.catchUp,
+    timeoutSeconds: automation.timeoutSeconds,
   }
 }
 
@@ -365,8 +372,22 @@ export function sameDraft(left: AutomationDraftView, right: AutomationDraftView)
     left.threadMode === right.threadMode &&
     left.threadId === right.threadId &&
     left.notify === right.notify &&
-    left.catchUp === right.catchUp
+    left.catchUp === right.catchUp &&
+    left.timeoutSeconds === right.timeoutSeconds
   )
+}
+
+export function parseTimeoutSeconds(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const seconds = Number(trimmed)
+  if (seconds === 0) return 0
+  return seconds >= MIN_RUN_TIMEOUT_SECONDS && seconds <= MAX_RUN_TIMEOUT_SECONDS ? seconds : null
+}
+
+export function timeoutNoteOf(text: string): string {
+  if (parseTimeoutSeconds(text) !== null) return '0 表示不限时；默认 600 秒'
+  return `需为 0 或 ${MIN_RUN_TIMEOUT_SECONDS}-${MAX_RUN_TIMEOUT_SECONDS} 的整数`
 }
 
 export function localTimeZone(): string {
@@ -390,6 +411,7 @@ export function blankDraftOf(workspaceId: string | null): AutomationDraftView {
     threadId: null,
     notify: 'attention',
     catchUp: true,
+    timeoutSeconds: DEFAULT_RUN_TIMEOUT_SECONDS,
   }
 }
 

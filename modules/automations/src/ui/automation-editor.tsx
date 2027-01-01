@@ -1,6 +1,9 @@
 import {
   Composer,
   type ControlsPayload,
+  PermissionPicker,
+  permissionControlOf,
+  postureOfControl,
   type SessionConfigControl,
   sessionConfigControlsOf,
   sessionControlRows,
@@ -33,10 +36,11 @@ import {
   formatDateTime,
   hasPlan,
   isDraftDirty,
+  parseTimeoutSeconds,
   type ScheduleView,
+  timeoutNoteOf,
 } from './automation-view'
 import type { AutomationsSession } from './automations-session'
-import { PosturePicker } from './posture-picker'
 
 export type { AutomationDraftView, AutomationRunView, AutomationView, ScheduleView } from './automation-view'
 
@@ -59,14 +63,14 @@ const NOTIFY_OPTIONS = [
 ] as const
 
 const THREAD_HELP: Readonly<Record<'new' | 'continue', string>> = {
-  new: '每次运行开一条新对话，互不影响。',
-  continue: '首次运行新建对话，此后均在该对话中续跑并继承上下文。该对话正忙时，本次运行跳过并记入运行记录。',
+  new: '每次运行新建对话。',
+  continue: '续用同一对话并保留上下文；正忙时跳过。',
 }
 
 const NOTIFY_HELP: Readonly<Record<'attention' | 'always' | 'never', string>> = {
-  attention: '失败、等待你批准、超时，或 agent 汇报需要你看时，发系统通知。',
-  always: '每次运行结束都发系统通知。',
-  never: '不发系统通知；结果只记在历史里。',
+  attention: '失败、等待批准、超时或需关注时通知。',
+  always: '每次运行结束都通知。',
+  never: '不通知，只记录历史。',
 }
 
 const FORM_GAP = 28
@@ -99,6 +103,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
   const threadMode = signal(start.threadMode)
   const notify = signal(start.notify)
   const catchUp = signal(start.catchUp)
+  const timeoutText = signal(String(start.timeoutSeconds))
   const workspaceId = signal(start.workspaceId)
   const enabled = signal(automation()?.enabled ?? true)
   const view = signal<EditorView>('settings')
@@ -122,13 +127,15 @@ export function AutomationEditor(props: AutomationEditorProps) {
     threadId: threadMode() === 'new' ? null : (baseline?.threadId ?? null),
     notify: notify(),
     catchUp: catchUp(),
+    timeoutSeconds: parseTimeoutSeconds(timeoutText()) ?? start.timeoutSeconds,
   })
 
   const dirty = () => isDraftDirty(next(), baseline, blank)
   const ready = () =>
     title().trim() !== '' &&
     prompt().trim() !== '' &&
-    workspaceId().trim() !== '' &&
+    props.workspaces.some((workspace) => workspace.id === workspaceId()) &&
+    parseTimeoutSeconds(timeoutText()) !== null &&
     preview() !== null &&
     preview()?.problem === null
   const hasSchedule = () => hasPlan(schedule())
@@ -268,6 +275,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
                 threadMode={threadMode}
                 notify={notify}
                 catchUp={catchUp}
+                timeoutText={timeoutText}
                 workspaceId={workspaceId}
                 workspaces={props.workspaces}
                 session={props.session}
@@ -342,6 +350,7 @@ function SettingsForm(props: {
   readonly threadMode: Signal<'new' | 'continue'>
   readonly notify: Signal<'attention' | 'always' | 'never'>
   readonly catchUp: Signal<boolean>
+  readonly timeoutText: Signal<string>
   readonly workspaceId: Signal<string>
   readonly workspaces: readonly { readonly id: string; readonly name: string }[]
   readonly session: AutomationsSession
@@ -423,7 +432,16 @@ function SettingsForm(props: {
             }
             if (controlId === 'thought') props.thinking.set(value)
           }}
-          leading={<PosturePicker posture={props.posture()} onChange={(value) => props.posture.set(value)} />}
+          leading={
+            <PermissionPicker
+              controls={() => [permissionControlOf(props.posture())]}
+              pending={() => false}
+              onSelect={(_controlId, value) => {
+                const next = postureOfControl(value)
+                if (next !== undefined) props.posture.set(next)
+              }}
+            />
+          }
           onSelectWorkspace={(id) => props.workspaceId.set(id)}
           onAddWorkspace={props.onAddWorkspace}
         />
@@ -433,10 +451,12 @@ function SettingsForm(props: {
         catchUp={() => props.catchUp()}
         hasSchedule={() => props.hasSchedule()}
         notify={() => props.notify()}
+        timeoutText={() => props.timeoutText()}
         threadId={props.baselineThreadId}
         threadMode={() => props.threadMode()}
         onCatchUpChange={(value) => props.catchUp.set(value)}
         onNotifyChange={(value) => props.notify.set(value)}
+        onTimeoutTextChange={(value) => props.timeoutText.set(value)}
         onThreadModeChange={(value) => props.threadMode.set(value)}
         onOpenThread={props.onOpenThread}
       />
@@ -669,25 +689,34 @@ function OptionRow(props: {
   readonly link?: { readonly label: string; readonly onPress: () => void } | undefined
 }) {
   return (
-    <View style={{ gap: 6, paddingHorizontal: 16, paddingVertical: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text style={{ fontSize: 12, lineHeight: 16, color: token('foreground') }}>{props.label}</Text>
-        <View style={{ flex: 1 }} />
-        {props.children}
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+            {props.help}
+          </Text>
+          {props.link === undefined ? null : (
+            <Button
+              variant="ghost"
+              class="h-auto justify-start p-0 font-normal"
+              accessibilityLabel={props.link.label}
+              onPress={props.link.onPress}
+            >
+              <Text style={{ fontSize: 12, lineHeight: 18, color: token('foreground') }}>{props.link.label}</Text>
+            </Button>
+          )}
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Text style={{ fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>{props.help}</Text>
-        {props.link === undefined ? null : (
-          <Button
-            variant="ghost"
-            class="h-auto justify-start p-0 font-normal"
-            accessibilityLabel={props.link.label}
-            onPress={props.link.onPress}
-          >
-            <Text style={{ fontSize: 12, lineHeight: 20, color: token('foreground') }}>{props.link.label}</Text>
-          </Button>
-        )}
-      </View>
+      {props.children}
     </View>
   )
 }
@@ -698,9 +727,11 @@ function RunOptionsField(props: {
   readonly notify: () => 'attention' | 'always' | 'never'
   readonly catchUp: () => boolean
   readonly hasSchedule: () => boolean
+  readonly timeoutText: () => string
   readonly onThreadModeChange: (mode: 'new' | 'continue') => void
   readonly onNotifyChange: (notify: 'attention' | 'always' | 'never') => void
   readonly onCatchUpChange: (value: boolean) => void
+  readonly onTimeoutTextChange: (value: string) => void
   readonly onOpenThread: (threadId: string) => void
 }) {
   return (
@@ -745,7 +776,7 @@ function RunOptionsField(props: {
         {props.hasSchedule() ? (
           <>
             <View style={{ height: 1, backgroundColor: token('divider-subtle') }} />
-            <OptionRow label="错过补跑" help="应用没开着时错过的那一次，下次启动后补跑一次（错过多次也只补一次）。">
+            <OptionRow label="错过补跑" help="应用未运行时错过的任务，启动后补跑一次。">
               <Switch
                 testID="automation-catch-up"
                 size="md"
@@ -756,6 +787,33 @@ function RunOptionsField(props: {
             </OptionRow>
           </>
         ) : null}
+        <View style={{ height: 1, backgroundColor: token('divider-subtle') }} />
+        <OptionRow label="单次运行时限" help={timeoutNoteOf(props.timeoutText())}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <TextField
+              variant="bare"
+              testID="automation-timeout"
+              accessibilityLabel="单次运行时限（秒）"
+              value={props.timeoutText()}
+              onChange={({ value }) => props.onTimeoutTextChange(value)}
+              style={{
+                width: 64,
+                height: 28,
+                minHeight: 28,
+                paddingHorizontal: 8,
+                textAlign: 'right',
+                fontSize: 12,
+                lineHeight: 16,
+                fontVariant: ['tabular-nums'],
+                borderRadius: token('radius-md'),
+                borderCurve: 'continuous',
+                backgroundColor: token('sidebar-accent'),
+                color: token('foreground'),
+              }}
+            />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>秒</Text>
+          </View>
+        </OptionRow>
       </View>
     </Field>
   )

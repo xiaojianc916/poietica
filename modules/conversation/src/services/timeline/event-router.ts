@@ -49,6 +49,7 @@ export interface RouterSubmissionsPort {
   queueViewOf(threadId: string, snapshot: import('@poietica/runtime/contract').QueueSnapshot): QueueView
   settleQueued(threadId: string, clientTurnId: string, outcome: import('@poietica/runtime/contract').QueueOutcome): void
   settleUnstarted(threadId: string, error: { code: string; message: string }): void
+  activeClientTurnId(threadId: string): string | null
 }
 
 export interface EventRouterDeps {
@@ -68,6 +69,7 @@ export interface EventRouterDeps {
   readonly emitInteractionResolved: (p: { threadId: string; interactionId: string }) => void
   readonly emitTurnSettled: (p: {
     threadId: string
+    clientTurnId: string | null
     outcome: 'completed' | 'cancelled' | 'failed'
     error: { code: string; message: string } | null
   }) => void

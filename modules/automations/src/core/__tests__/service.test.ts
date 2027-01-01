@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
+import { AppError } from '@poietica/foundation'
 import { createTestLogger } from '@poietica/testing/core'
+import type { WorkspacesService } from '@poietica/workspace/services'
 import type { AutomationDraft } from '../../contract/entities'
+import { DEFAULT_RUN_TIMEOUT_SECONDS } from '../../contract/entities'
 import { createRunner } from '../runner'
 import { createAutomationsService } from '../service'
-import { unitDeps } from './helpers'
+import { stubWorkspaces, testWorkspace, unitDeps } from './helpers'
 
 function draftOf(overrides: Partial<AutomationDraft> = {}): AutomationDraft {
   return {
@@ -22,8 +25,8 @@ function draftOf(overrides: Partial<AutomationDraft> = {}): AutomationDraft {
   }
 }
 
-function build() {
-  const d = unitDeps()
+function build(workspaces?: WorkspacesService) {
+  const d = unitDeps(workspaces === undefined ? {} : { workspaces })
   const logger = createTestLogger()
   const runner = createRunner({
     repo: d.repo,
@@ -37,8 +40,24 @@ function build() {
   })
   return {
     ...d,
-    service: createAutomationsService({ repo: d.repo, runner, conversation: d.conversation, clock: d.clock, logger }),
+    service: createAutomationsService({
+      repo: d.repo,
+      runner,
+      conversation: d.conversation,
+      workspaces: d.workspaces,
+      clock: d.clock,
+      logger,
+    }),
     runner,
+  }
+}
+
+function codeOf(fn: () => unknown): string | null {
+  try {
+    fn()
+    return null
+  } catch (e) {
+    return e instanceof AppError ? e.code : String(e)
   }
 }
 
@@ -118,5 +137,44 @@ describe('automations service', () => {
     expect(cleared.schedule.cron).toBe('0 10 * * *')
     expect(cleared.nextRunAt).not.toBeNull()
     db.close()
+  })
+
+  test('单次运行时限：缺省 600 秒；0 不限时；null 恢复缺省；越界拒绝且不落库', () => {
+    const { service, db } = build()
+    const created = service.create(draftOf())
+    expect(created.timeoutSeconds).toBe(DEFAULT_RUN_TIMEOUT_SECONDS)
+    expect(service.create(draftOf({ timeoutSeconds: 0 })).timeoutSeconds).toBe(0)
+    const custom = service.create(draftOf({ timeoutSeconds: 3600 }))
+    expect(service.update(custom.id, { timeoutSeconds: null }).timeoutSeconds).toBe(DEFAULT_RUN_TIMEOUT_SECONDS)
+    const err = (() => {
+      try {
+        service.update(created.id, { timeoutSeconds: 10 })
+        return null
+      } catch (e) {
+        return e as { code?: string }
+      }
+    })()
+    expect(err?.code).toBe('automations.invalid_timeout')
+    expect(service.get(created.id).timeoutSeconds).toBe(DEFAULT_RUN_TIMEOUT_SECONDS)
+    db.close()
+  })
+
+  test('工作区校验：不存在、目录缺失、工作树工作区都拒绝创建与更新', () => {
+    const missing = build()
+    expect(codeOf(() => missing.service.create(draftOf({ workspaceId: 'nope' })))).toBe('automations.invalid_workspace')
+    const valid = missing.service.create(draftOf())
+    expect(codeOf(() => missing.service.update(valid.id, { workspaceId: 'nope' }))).toBe(
+      'automations.invalid_workspace',
+    )
+    expect(missing.repo.get(valid.id)!.workspaceId).toBe('ws1')
+    missing.db.close()
+
+    const gone = build(stubWorkspaces([{ ...testWorkspace('gone'), exists: false }]))
+    expect(codeOf(() => gone.service.create(draftOf({ workspaceId: 'gone' })))).toBe('automations.invalid_workspace')
+    gone.db.close()
+
+    const worktree = build(stubWorkspaces([{ ...testWorkspace('wt'), mode: 'worktree', sourceWorkspaceId: 'ws1' }]))
+    expect(codeOf(() => worktree.service.create(draftOf({ workspaceId: 'wt' })))).toBe('automations.invalid_workspace')
+    worktree.db.close()
   })
 })

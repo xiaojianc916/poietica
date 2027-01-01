@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { AppError, createId, systemClock } from '@poietica/foundation'
 import { EngineErrorCode } from '@poietica/runtime/contract'
-import type { AgentEvent } from '@poietica/runtime/model'
+import { type AgentEvent, frameId, type TranscriptTurn } from '@poietica/runtime/model'
 import { type Database, type ModuleDatabase, openDatabase } from '@poietica/storage/sqlite'
 import { createTestLogger, tempDir, waitFor } from '@poietica/testing/core'
 import { createFakeEngine, type FakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
@@ -11,6 +11,7 @@ import type { QueueView } from '../../../contract/conversation'
 import type { AttachmentsService } from '../../../services/attachments'
 import type { JournalService } from '../../../services/journal'
 import { SessionPool } from '../../runs'
+import { finalReplyTextOfTurn } from '../../runs/turn-service'
 import { createThreadsRepository } from '../../threads'
 import { EventRouter, TimelineHub } from '../../timeline'
 import { ConversationCore } from '../conversation'
@@ -81,7 +82,7 @@ async function makeCore(
     },
   }
 
-  const settled: { threadId: string; outcome: string }[] = []
+  const settled: { threadId: string; clientTurnId: string | null; outcome: string }[] = []
   const messages: { threadId: string; at: number }[] = []
   const removed: string[] = []
   const submissionChanges: string[] = []
@@ -132,7 +133,7 @@ async function makeCore(
         code: p.error.code,
       }),
     enqueueThreadRemoved: () => undefined,
-    emitTurnSettled: (p) => settled.push({ threadId: p.threadId, outcome: p.outcome }),
+    emitTurnSettled: (p) => settled.push({ threadId: p.threadId, clientTurnId: p.clientTurnId, outcome: p.outcome }),
     emitUsageSampled: () => undefined,
     emitUserMessage: (p) => messages.push(p),
   })
@@ -192,6 +193,100 @@ describe('conversation core（不经内核的直连测试）', () => {
     await core.turns.cancel(row.id)
     await new Promise((r) => setTimeout(r, 40))
     expect(settled.some((s) => s.outcome === 'cancelled')).toBe(true)
+    await shutdown(core, db, dir)
+  })
+
+  test('CV-10 按 clientTurnId 取消只作用于归属回合，结束事件回传同一标识', async () => {
+    const { core, settled, dir, db } = await makeCore({ runtime: createFakeEngine({ script: BUSY_SCRIPT }) })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    const clientTurnId = createId()
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId,
+      text: '开始',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    await new Promise((r) => setTimeout(r, 5))
+
+    expect(await core.turns.cancelOwned(row.id, 'another-turn')).toBe(false)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(settled).toHaveLength(0)
+
+    expect(await core.turns.cancelOwned(row.id, clientTurnId)).toBe(true)
+    await new Promise((r) => setTimeout(r, 40))
+    expect(settled.find((s) => s.outcome === 'cancelled')?.clientTurnId).toBe(clientTurnId)
+    await shutdown(core, db, dir)
+  })
+
+  test('CV-10 最终回复只取最后工具与思考之后的尾部助手文本', async () => {
+    const turn: TranscriptTurn = {
+      kind: 'turn',
+      turnId: 't1',
+      ordinal: 1,
+      state: 'completed',
+      origin: { kind: 'user' },
+      steps: [
+        {
+          kind: 'step',
+          stepId: 't1.1',
+          turnId: 't1',
+          ordinal: 1,
+          state: 'completed',
+          frames: [{ kind: 'text', frameId: frameId('t1.1', 1), role: 'assistant', text: '过程旁白' }],
+        },
+        {
+          kind: 'step',
+          stepId: 't1.2',
+          turnId: 't1',
+          ordinal: 2,
+          state: 'completed',
+          frames: [
+            {
+              kind: 'tool',
+              frameId: frameId('t1.2', 1),
+              toolCallId: 'c1',
+              name: 'probe',
+              state: 'done',
+            },
+          ],
+        },
+        {
+          kind: 'step',
+          stepId: 't1.3',
+          turnId: 't1',
+          ordinal: 3,
+          state: 'completed',
+          frames: [
+            { kind: 'thinking', frameId: frameId('t1.3', 1), text: '整理结论' },
+            { kind: 'text', frameId: frameId('t1.3', 2), role: 'assistant', text: '最终结论：两项需要处理' },
+          ],
+        },
+      ],
+    }
+    expect(finalReplyTextOfTurn(turn)).toBe('最终结论：两项需要处理')
+  })
+
+  test('CV-10 finalReply 按 clientTurnId 返回该回合的最后回复', async () => {
+    const engine = createFakeEngine({
+      script: () => [{ kind: 'text', text: '最终结论：两项需要处理' }],
+    })
+    const { core, settled, dir, db } = await makeCore({ runtime: engine })
+    const row = core.threads.create({ workspaceId: 'ws1' })
+    const clientTurnId = createId()
+    await core.turns.submit({
+      threadId: row.id,
+      clientTurnId,
+      text: '开始',
+      attachmentIds: [],
+      skills: [],
+      deliverAs: 'turn',
+    })
+    await new Promise((r) => setTimeout(r, 60))
+    expect(settled.find((s) => s.clientTurnId === clientTurnId)?.outcome).toBe('completed')
+    expect(await core.turns.finalReply(row.id, clientTurnId)).toBe('最终结论：两项需要处理')
+    expect(await core.turns.finalReply(row.id, 'not-this-turn')).toBeNull()
     await shutdown(core, db, dir)
   })
 

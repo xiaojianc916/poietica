@@ -3,9 +3,9 @@ import { createTestLogger } from '@poietica/testing/core'
 import type { AutomationDraft } from '../../contract/entities'
 import { DISPATCH_RETRY_BASE_MS } from '../repository'
 import { createRunner } from '../runner'
-import { createScheduler } from '../scheduler'
+import { createScheduler, scheduledRunId } from '../scheduler'
 import { createAutomationsService } from '../service'
-import { type UnitDeps, unitDeps } from './helpers'
+import { testWorkspace, type UnitDeps, unitDeps } from './helpers'
 
 const MINUTE = 60_000
 
@@ -46,13 +46,89 @@ function build(overrides: { readonly workspaces?: UnitDeps['workspaces'] } = {})
     repo: d.repo,
     runner,
     conversation: d.conversation,
+    workspaces,
     clock: d.clock,
     logger,
+    onScheduleChanged: () => scheduler.refresh(),
   })
   return { ...d, logger, runner, scheduler, service, runs }
 }
 
 describe('scheduler', () => {
+  test('start 按 next_run_at 精确定时；创建更早任务会立即重排唤醒时刻', async () => {
+    const { repo, scheduler, service, clock, conversation, db } = build()
+    const dispose = scheduler.start()
+    const late = service.create(draftOf({ schedule: { cron: '0 9 * * *', at: null, timeZone: 'UTC' } }))
+    const soonAt = clock.now() + 60_000
+    const soon = service.create(draftOf({ title: '一分钟内', schedule: { cron: null, at: soonAt, timeZone: 'UTC' } }))
+    expect(late.nextRunAt!).toBeGreaterThan(soonAt)
+
+    await clock.advanceAsync(60_000 - 1)
+    expect(conversation.created).toHaveLength(0)
+    await clock.advanceAsync(1)
+    expect(conversation.created).toHaveLength(1)
+    expect(conversation.created[0]!.title).toBe('一分钟内')
+    expect(repo.runs(soon.id, 10)[0]!.trigger).toBe('schedule')
+    expect(repo.runs(late.id, 10)).toHaveLength(0)
+    dispose.dispose()
+    db.close()
+  })
+
+  test('删除最后一个任务后撤销定时器', async () => {
+    const { scheduler, service, clock, db } = build()
+    const dispose = scheduler.start()
+    const a = service.create(draftOf())
+    expect(clock.pendingTimers()).toBe(1)
+    await service.remove(a.id)
+    expect(clock.pendingTimers()).toBe(0)
+    dispose.dispose()
+    db.close()
+  })
+
+  test('超过定时器单次上限的一次性任务分段等待，不会提前触发', async () => {
+    const { repo, scheduler, service, clock, conversation, db } = build()
+    const dispose = scheduler.start()
+    const thirtyDays = 30 * 24 * 60 * 60 * 1000
+    const a = service.create(draftOf({ schedule: { cron: null, at: clock.now() + thirtyDays, timeZone: 'UTC' } }))
+    await clock.advanceAsync(thirtyDays - 1)
+    expect(conversation.created).toHaveLength(0)
+    await clock.advanceAsync(1)
+    expect(conversation.created).toHaveLength(1)
+    expect(repo.runs(a.id, 10)[0]!.outcome).toBe('running')
+    dispose.dispose()
+    db.close()
+  })
+
+  test('启动修复：一次性任务已经派发但运行未收口，不再补跑', async () => {
+    const { repo, scheduler, service, clock, conversation, db } = build()
+    const a = service.create(
+      draftOf({ schedule: { cron: null, at: clock.now() + MINUTE, timeZone: 'UTC' }, catchUp: true }),
+    )
+    const due = a.nextRunAt!
+    repo.insertRunIfAbsent({
+      id: scheduledRunId(a.id, due),
+      automationId: a.id,
+      threadId: 'thread-before-crash',
+      trigger: 'schedule',
+      scheduledFor: due,
+      startedAt: due,
+      settledAt: null,
+      outcome: 'running',
+      message: null,
+      summary: null,
+      attention: false,
+      dispatchStatus: 'dispatched',
+      attempts: 1,
+    })
+    clock.advance(10 * MINUTE)
+    scheduler.repairOnStartup()
+    expect(repo.get(a.id)).toMatchObject({ enabled: false, nextRunAt: null })
+    expect(repo.runs(a.id, 10)[0]).toMatchObject({ outcome: 'skipped', message: '错过：计划时间应用没有运行' })
+    await scheduler.tick()
+    expect(conversation.created).toHaveLength(0)
+    db.close()
+  })
+
   test('同一任务不并发运行：到期时已有运行中记录，记一条 skipped 并推进 next_run_at（审查 R-14）', async () => {
     const { repo, scheduler, service, clock, conversation, db } = build()
     const automation = service.create(draftOf())
@@ -113,16 +189,19 @@ describe('scheduler', () => {
   })
 
   test('工作区不可用：运行直接 failed，任务不挂 issue（下一次到点照常再试，审查 R-14）', async () => {
+    let unavailable = false
     const { repo, service, db, runs } = build({
       workspaces: {
-        get: () => null,
-        requireUsable() {
-          throw new Error('工作区文件夹已不存在')
+        get: (id) => (unavailable ? null : id === 'ws1' ? testWorkspace() : null),
+        requireUsable(id) {
+          if (unavailable) throw new Error('工作区文件夹已不存在')
+          return testWorkspace(id)
         },
-        list: () => [],
+        list: () => (unavailable ? [] : [testWorkspace()]),
       },
     })
     const automation = service.create(draftOf())
+    unavailable = true
     const run = await service.runNow(automation.id)
     expect(run.outcome).toBe('failed')
     expect(run.message).toBe('工作区文件夹已不存在')
@@ -161,6 +240,7 @@ describe('scheduler', () => {
       repo: base.repo,
       runner,
       conversation: flaky,
+      workspaces: base.workspaces,
       clock: base.clock,
       logger,
     })

@@ -51,18 +51,25 @@ export function stubWorkspaces(workspaces: readonly Workspace[] = [testWorkspace
 
 export function stubConversation(): ConversationService & {
   readonly created: { workspaceId: string; title: string }[]
-  readonly submitted: { threadId: string; text: string }[]
+  readonly submitted: { threadId: string; text: string; clientTurnId: string }[]
   readonly cancelled: string[]
+  readonly cancelledTokens: string[]
   setState(threadId: string, state: Thread['state']): void
+  activate(threadId: string, clientTurnId: string): void
+  setReply(threadId: string, clientTurnId: string, text: string): void
 } {
   const threads = new Map<string, Thread>()
+  const activeTurns = new Map<string, string>()
   const created: { workspaceId: string; title: string }[] = []
-  const submitted: { threadId: string; text: string }[] = []
+  const submitted: { threadId: string; text: string; clientTurnId: string }[] = []
   const cancelled: string[] = []
+  const cancelledTokens: string[] = []
+  const replies = new Map<string, string>()
   return {
     created,
     submitted,
     cancelled,
+    cancelledTokens,
     createThread(init) {
       const id = createId()
       const thread: Thread = {
@@ -89,15 +96,34 @@ export function stubConversation(): ConversationService & {
       return thread
     },
     async submit(input) {
-      submitted.push(input)
+      const clientTurnId = input.clientTurnId ?? createId()
+      activeTurns.set(input.threadId, clientTurnId)
+      submitted.push({ threadId: input.threadId, text: input.text, clientTurnId })
     },
     async cancel(threadId) {
       cancelled.push(threadId)
+      activeTurns.delete(threadId)
+    },
+    async cancelTurn(threadId, clientTurnId) {
+      if (activeTurns.get(threadId) !== clientTurnId) return false
+      cancelled.push(threadId)
+      cancelledTokens.push(clientTurnId)
+      activeTurns.delete(threadId)
+      return true
+    },
+    async finalReply(threadId, clientTurnId) {
+      return replies.get(`${threadId}:${clientTurnId}`) ?? null
     },
     get: (threadId) => threads.get(threadId) ?? null,
     setState(threadId, state) {
       const thread = threads.get(threadId)
       if (thread !== undefined) threads.set(threadId, { ...thread, state })
+    },
+    activate(threadId, clientTurnId) {
+      activeTurns.set(threadId, clientTurnId)
+    },
+    setReply(threadId, clientTurnId, text) {
+      replies.set(`${threadId}:${clientTurnId}`, text)
     },
   }
 }
@@ -156,13 +182,15 @@ export function buildCore(o: { readonly workspaces?: WorkspacesService } = {}) {
       changed++
     },
   })
+  const scheduler = createScheduler({ repo: d.repo, runner, clock: d.clock, logger })
   const service = createAutomationsService({
     repo: d.repo,
     runner,
     conversation: d.conversation,
+    workspaces: d.workspaces,
     clock: d.clock,
     logger,
+    onScheduleChanged: () => scheduler.refresh(),
   })
-  const scheduler = createScheduler({ repo: d.repo, runner, clock: d.clock, logger })
   return { ...d, logger, runner, service, scheduler, updates, attentions, changed: () => changed }
 }

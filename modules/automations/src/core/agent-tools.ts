@@ -11,9 +11,9 @@ import type { AutomationPatch, AutomationsService } from './service'
 import { isoIn, parseIsoWithOffset } from './time'
 
 const POSTURE_TEXT: Readonly<Record<Posture, string>> = {
-  ask: 'ask：每次改文件、跑命令都要用户批准（无人值守时会卡住等批准）',
-  'auto-edit': 'auto-edit（默认）：工作区内改文件不问；跑命令等仍要批准',
-  'full-access': 'full-access：不问任何批准，完全访问',
+  ask: 'ask（请求批准）：每次改文件、跑命令都要用户批准（无人值守时会卡住等批准）',
+  'auto-edit': 'auto-edit（帮我批准，默认）：工作区内改文件不问；跑命令等仍要批准',
+  'full-access': 'full-access（完全访问权限）：不问任何批准，完全访问',
 }
 
 const scheduleParam = z
@@ -88,6 +88,14 @@ const settingsShape = {
     .boolean()
     .optional()
     .describe('If the app was not running at a scheduled time, run once when it starts again (default true).'),
+  timeoutSeconds: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe(
+      'Wall-clock limit for one run in seconds: 0 = no limit, otherwise 30-86400; null or omitted = default 600. The limit starts when the run is triggered and also covers time spent waiting for approval.',
+    ),
 }
 
 const limitShape = {
@@ -235,6 +243,7 @@ export function registerAgentTools(d: {
     threadId: a.threadId,
     notify: a.notify,
     catchUp: a.catchUp,
+    timeoutSeconds: a.timeoutSeconds,
     runCount: a.runCount,
     maxRuns: a.maxRuns,
     endAt: iso(a.endAt, a.schedule.timeZone),
@@ -350,6 +359,13 @@ export function registerAgentTools(d: {
 
   const currentWorkspaceOf = (sessionKey: string): string | null => conversation.get(sessionKey)?.workspaceId ?? null
 
+  const localWorkspaceOf = (workspaceId: string | null): string | null => {
+    if (workspaceId === null) return null
+    const workspace = workspaces.get(workspaceId)
+    if (workspace === null) return null
+    return workspace.mode === 'worktree' ? workspace.sourceWorkspaceId : workspace.id
+  }
+
   const threadOf = (
     thread: SettingsParams['thread'],
     sessionKey: string,
@@ -401,6 +417,7 @@ export function registerAgentTools(d: {
       threadId: thread?.threadId,
       notify: params.notify,
       catchUp: params.catchUp,
+      timeoutSeconds: params.timeoutSeconds,
       ...patchLimitsOf(params, current),
     }
   }
@@ -415,12 +432,15 @@ export function registerAgentTools(d: {
     async execute(params: z.output<typeof optionsParams>, ctx) {
       const timeZone = d.localTimeZone()
       const controls = await agentRuntime.draftControls(params.model === undefined ? {} : { model: params.model })
-      const current = currentWorkspaceOf(ctx.sessionKey)
+      const current = localWorkspaceOf(currentWorkspaceOf(ctx.sessionKey))
       return json({
         now: isoIn(d.clock.now(), timeZone),
         timeZone,
         currentWorkspaceId: current,
-        workspaces: workspaces.list().map((w) => ({ id: w.id, name: w.name, path: w.path, usable: w.exists })),
+        workspaces: workspaces
+          .list()
+          .filter((w) => w.mode === 'local')
+          .map((w) => ({ id: w.id, name: w.name, path: w.path, usable: w.exists })),
         models: controls.model.choices.map((c) => ({ provider: c.ref.provider, id: c.ref.id, label: c.label })),
         defaultModel: controls.model.current,
         thinkingLevels: controls.thinking.choices,
@@ -477,7 +497,7 @@ export function registerAgentTools(d: {
     async execute(params: z.output<typeof createParams>, ctx) {
       try {
         assertNotInRun(ctx.sessionKey)
-        const workspaceId = params.workspaceId ?? currentWorkspaceOf(ctx.sessionKey)
+        const workspaceId = params.workspaceId ?? localWorkspaceOf(currentWorkspaceOf(ctx.sessionKey))
         if (workspaceId === null) invalid('找不到当前对话所在的工作区：请传 workspaceId（见 automation_options）')
         workspaces.requireUsable(workspaceId)
         const model = params.model ?? null
@@ -496,6 +516,7 @@ export function registerAgentTools(d: {
           threadId: thread?.threadId ?? null,
           notify: params.notify ?? 'attention',
           catchUp: params.catchUp ?? true,
+          timeoutSeconds: params.timeoutSeconds ?? null,
           ...limitsOf(params),
         })
         return json(await detailOf(created, ctx.sessionKey))

@@ -98,6 +98,20 @@ export function postureOfControl(value: string): ControlsPayload['posture'] | un
   return (Object.keys(POSTURE_TO_CONTROL) as ControlsPayload['posture'][]).find((p) => POSTURE_TO_CONTROL[p] === value)
 }
 
+export function permissionControlOf(posture: ControlsPayload['posture']): SessionConfigControl {
+  return {
+    id: 'permission',
+    label: '姿态',
+    purpose: 'permission',
+    current: POSTURE_TO_CONTROL[posture] ?? 'manual',
+    choices: [
+      { value: 'manual', label: '请求批准' },
+      { value: 'yolo', label: '帮我批准' },
+      { value: 'auto', label: '完全访问权限' },
+    ],
+  }
+}
+
 function modelThinkingControlsOf(controls: ControlsPayload): readonly SessionConfigControl[] {
   const modelCurrent =
     controls.model.current === null ? '' : `${controls.model.current.provider}/${controls.model.current.id}`
@@ -125,17 +139,7 @@ function modelThinkingControlsOf(controls: ControlsPayload): readonly SessionCon
 export function sessionConfigControlsOf(controls: ControlsPayload | null | undefined): readonly SessionConfigControl[] {
   if (controls?.model === undefined || controls?.thinking === undefined) return []
   const modelThinking = modelThinkingControlsOf(controls)
-  const permission: SessionConfigControl = {
-    id: 'permission',
-    label: '姿态',
-    purpose: 'permission',
-    current: POSTURE_TO_CONTROL[controls.posture] ?? 'manual',
-    choices: [
-      { value: 'manual', label: '请求批准' },
-      { value: 'yolo', label: '帮我批准' },
-      { value: 'auto', label: '完全访问权限' },
-    ],
-  }
+  const permission = permissionControlOf(controls.posture)
   const controlsOut: SessionConfigControl[] = [...modelThinking, permission]
   if (controls.available?.plan === true) {
     controlsOut.push({

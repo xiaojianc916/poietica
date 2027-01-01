@@ -1,19 +1,50 @@
 import type { ConversationService, SubmissionFailed, ThreadRemoved, TurnSettled } from '@poietica/conversation/services'
 import { AppError, type Clock, createId, type Disposable, type Logger } from '@poietica/foundation'
 import type { WorkspacesService } from '@poietica/workspace/services'
-import type { Automation, AutomationAttention, AutomationRun, RunTrigger } from '../contract/entities'
+import {
+  type Automation,
+  type AutomationAttention,
+  type AutomationRun,
+  DEFAULT_RUN_TIMEOUT_SECONDS,
+  type RunTrigger,
+} from '../contract/entities'
 import { automationsErrors } from '../contract/errors'
 import { noticeOf } from './notice'
 import type { AutomationsRepository } from './repository'
 import { wallTime } from './time'
 
 const AWAITING_POLL_MS = 5_000
-export const RUN_TIMEOUT_MS = 60 * 60_000
-export const APPROVAL_TIMEOUT_MS = 2 * 60 * 60_000
+export const ORPHANED_RUN_IDLE_MS = 5 * 60_000
+export const AUTO_SUMMARY_LIMIT = 500
 
-export const RUN_TIMEOUT_MESSAGE = '运行超过 60 分钟，已停止'
-export const APPROVAL_TIMEOUT_MESSAGE = '等待批准超过 2 小时，已停止本次运行'
 export const BUSY_THREAD_MESSAGE = '续用的对话正在进行中，这一次跳过'
+export const ORPHANED_RUN_MESSAGE = '运行所在对话持续空闲且未收到结束事件，已释放运行位'
+
+export function formatTimeout(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const rest = total % 60
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${hours} 小时`)
+  if (minutes > 0) parts.push(`${minutes} 分钟`)
+  if (rest > 0) parts.push(`${rest} 秒`)
+  return parts.length === 0 ? '0 秒' : parts.join(' ')
+}
+
+export function timeoutMessageOf(seconds: number): string {
+  return `运行超过 ${formatTimeout(seconds)}，已停止`
+}
+
+export function summaryFromReply(text: string): string | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  if (trimmed.length <= AUTO_SUMMARY_LIMIT) return trimmed
+  let end = AUTO_SUMMARY_LIMIT - 1
+  const last = trimmed.charCodeAt(end - 1)
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1
+  return `${trimmed.slice(0, end).trimEnd()}…`
+}
 
 export interface StartOptions {
   readonly runId?: string
@@ -24,12 +55,16 @@ export interface Runner {
   start(a: Automation, trigger: RunTrigger, scheduledFor: number | null, options?: StartOptions): Promise<AutomationRun>
   skip(a: Automation, trigger: RunTrigger, scheduledFor: number | null, message: string): AutomationRun
   report(threadId: string, summary: string, attention: boolean): AutomationRun[]
-  onTurnSettled(e: TurnSettled): void
+  onTurnSettled(e: TurnSettled): Promise<void>
   onSubmissionFailed(e: SubmissionFailed): void
   onThreadRemoved(e: ThreadRemoved): void
   cancel(runId: string): Promise<void>
   isRunning(automationId: string): boolean
   dispose(): void
+}
+
+export function attemptTokenOf(run: Pick<AutomationRun, 'id' | 'attempts'>): string {
+  return `${run.id}:${run.attempts}`
 }
 
 export const REPORT_INSTRUCTION =
@@ -57,9 +92,8 @@ type PickedThread =
 interface Watch {
   readonly timer: Disposable
   readonly threadId: string
-  lastPollAt: number
-  activeMs: number
-  awaitingSince: number | null
+  awaitingNotified: boolean
+  idleSince: number | null
 }
 
 export function createRunner(d: {
@@ -104,9 +138,10 @@ export function createRunner(d: {
     outcome: AutomationRun['outcome'],
     message: string | null,
     dispatchStatus: AutomationRun['dispatchStatus'] = run.dispatchStatus,
+    summary: string | null = run.summary,
   ): AutomationRun => {
     stopWatching(run.id)
-    const settled: AutomationRun = { ...run, outcome, message, settledAt: clock.now(), dispatchStatus }
+    const settled: AutomationRun = { ...run, outcome, message, summary, settledAt: clock.now(), dispatchStatus }
     publish(settled)
     announce(settled, 'settled')
     return settled
@@ -115,24 +150,14 @@ export function createRunner(d: {
   const timeOut = (run: AutomationRun, message: string): void => {
     settle(run, 'failed', message)
     if (run.threadId === null) return
-    conversation.cancel(run.threadId).catch((e: unknown) => {
+    conversation.cancelTurn(run.threadId, attemptTokenOf(run)).catch((e: unknown) => {
       logger.warn('automation timeout cancel failed', { runId: run.id, error: String(e) })
     })
   }
 
-  const checkAwaiting = (w: Watch, run: AutomationRun, now: number): void => {
-    if (w.awaitingSince === null) {
-      w.awaitingSince = now
-      announce(run, 'awaiting')
-      return
-    }
-    if (now - w.awaitingSince >= APPROVAL_TIMEOUT_MS) timeOut(run, APPROVAL_TIMEOUT_MESSAGE)
-  }
-
-  const checkRunning = (w: Watch, run: AutomationRun, elapsed: number): void => {
-    w.awaitingSince = null
-    w.activeMs += elapsed
-    if (w.activeMs >= RUN_TIMEOUT_MS) timeOut(run, RUN_TIMEOUT_MESSAGE)
+  const checkTimeout = (run: AutomationRun, now: number): void => {
+    const limit = repo.get(run.automationId)?.timeoutSeconds ?? DEFAULT_RUN_TIMEOUT_SECONDS
+    if (limit > 0 && now - run.startedAt >= limit * 1000) timeOut(run, timeoutMessageOf(limit))
   }
 
   const moveTo = (run: AutomationRun, outcome: 'running' | 'awaiting'): AutomationRun => {
@@ -140,6 +165,18 @@ export function createRunner(d: {
     const moved: AutomationRun = { ...run, outcome }
     publish(moved)
     return moved
+  }
+
+  const transition = (w: Watch, run: AutomationRun, state: 'running' | 'awaiting'): AutomationRun => {
+    if (state === 'awaiting') {
+      if (w.awaitingNotified) return run
+      w.awaitingNotified = true
+      const moved = moveTo(run, 'awaiting')
+      announce(moved, 'awaiting')
+      return moved
+    }
+    w.awaitingNotified = false
+    return moveTo(run, 'running')
   }
 
   const poll = (runId: string): void => {
@@ -150,22 +187,33 @@ export function createRunner(d: {
       return
     }
     const now = clock.now()
-    const elapsed = now - w.lastPollAt
-    w.lastPollAt = now
-    const state = conversation.get(w.threadId)?.state ?? 'idle'
-    if (state === 'idle') return
-    if (state === 'awaiting') checkAwaiting(w, moveTo(current, 'awaiting'), now)
-    else checkRunning(w, moveTo(current, 'running'), elapsed)
+    const thread = conversation.get(w.threadId)
+    if (thread === null) {
+      settle(current, 'cancelled', '运行所在的对话已被删除')
+      return
+    }
+    const state = thread.state
+    if (state === 'idle') {
+      w.awaitingNotified = false
+      w.idleSince ??= now
+      if (now - w.idleSince >= ORPHANED_RUN_IDLE_MS) {
+        settle(current, 'failed', ORPHANED_RUN_MESSAGE)
+        return
+      }
+      checkTimeout(current, now)
+      return
+    }
+    w.idleSince = null
+    checkTimeout(transition(w, current, state), now)
   }
 
-  const watch = (runId: string, threadId: string, startedAt: number): void => {
+  const watch = (runId: string, threadId: string): void => {
     if (watches.has(runId)) return
     watches.set(runId, {
       timer: clock.setInterval(() => poll(runId), AWAITING_POLL_MS),
       threadId,
-      lastPollAt: startedAt,
-      activeMs: 0,
-      awaitingSince: null,
+      awaitingNotified: false,
+      idleSince: null,
     })
   }
 
@@ -273,13 +321,36 @@ export function createRunner(d: {
 
   const workspaceProblemOf = (a: Automation): string | null => {
     try {
-      workspaces.requireUsable(a.workspaceId)
+      const workspace = workspaces.requireUsable(a.workspaceId)
+      if (workspace.mode !== 'local') return '定时任务必须选择本地工作区'
       return null
     } catch (e) {
       const message = Error.isError(e) ? e.message : String(e)
       logger.warn('automation workspace unavailable', { automationId: a.id, error: message })
       return message
     }
+  }
+
+  const readReply = async (threadId: string, clientTurnId: string): Promise<string | null> => {
+    try {
+      return await conversation.finalReply(threadId, clientTurnId)
+    } catch (e) {
+      logger.warn('automation final reply read failed', {
+        event: 'automations.reply.read_failed',
+        threadId,
+        clientTurnId,
+        error: e,
+      })
+      return null
+    }
+  }
+
+  const settleSettledTurn = (runId: string, e: TurnSettled, derived: string | null): void => {
+    const run = repo.getRun(runId)
+    if (run === null || (run.outcome !== 'running' && run.outcome !== 'awaiting')) return
+    const summary = run.summary === null ? derived : run.summary
+    const message = e.outcome === 'failed' ? (e.error?.message ?? '运行失败') : null
+    settle(run, OUTCOME_OF[e.outcome], message, run.dispatchStatus, summary)
   }
 
   const assertNotRunning = (a: Automation, existing: AutomationRun | null): void => {
@@ -321,13 +392,13 @@ export function createRunner(d: {
     threadId: string,
     trigger: RunTrigger,
     scheduledFor: number | null,
-    startedAt: number,
   ): Promise<AutomationRun> => {
     try {
       await conversation.submit({
         threadId,
         text: framePrompt(a, trigger, scheduledFor),
         origin: 'automation',
+        clientTurnId: attemptTokenOf(run),
       })
     } catch (e) {
       return settle({ ...run, threadId }, 'failed', Error.isError(e) ? e.message : String(e), 'failed_to_dispatch')
@@ -336,7 +407,7 @@ export function createRunner(d: {
     if (current === null) return repo.getRun(run.id) ?? run
     const dispatched: AutomationRun = { ...current, threadId, dispatchStatus: 'dispatched' }
     publish(dispatched)
-    watch(run.id, threadId, startedAt)
+    watch(run.id, threadId)
     return dispatched
   }
 
@@ -358,7 +429,7 @@ export function createRunner(d: {
         return dispatchFailure(a, trigger, scheduledFor, picked.threadId, startedAt, init, BUSY_THREAD_MESSAGE)
       }
       const run = insertRun(a, trigger, scheduledFor, picked.threadId, startedAt, init)
-      return deliver(a, run, picked.threadId, trigger, scheduledFor, startedAt)
+      return deliver(a, run, picked.threadId, trigger, scheduledFor)
     },
     skip: (a, trigger, scheduledFor, message) => skip(a, trigger, scheduledFor, message),
     report(threadId, summary, attention) {
@@ -378,6 +449,7 @@ export function createRunner(d: {
     onSubmissionFailed(e) {
       if (e.deliverAs !== 'turn') return
       for (const run of repo.openRunsByThread(e.threadId)) {
+        if (attemptTokenOf(run) !== e.clientTurnId) continue
         settle(run, 'failed', `没能开始运行：${e.error.message}`)
       }
     },
@@ -386,18 +458,24 @@ export function createRunner(d: {
         settle(run, 'cancelled', '运行所在的对话已被删除')
       }
     },
-    onTurnSettled(e) {
-      for (const run of repo.openRunsByThread(e.threadId)) {
-        settle(run, OUTCOME_OF[e.outcome], e.outcome === 'failed' ? (e.error?.message ?? '运行失败') : null)
-      }
+    async onTurnSettled(e) {
+      if (e.clientTurnId === null) return
+      const matched = repo.openRunsByThread(e.threadId).filter((run) => attemptTokenOf(run) === e.clientTurnId)
+      if (matched.length === 0) return
+      const reply = e.outcome === 'completed' ? await readReply(e.threadId, e.clientTurnId) : null
+      const derived = reply === null ? null : summaryFromReply(reply)
+      for (const run of matched) settleSettledTurn(run.id, e, derived)
     },
     async cancel(runId) {
       const run = repo.getRun(runId)
       if (run === null) {
         throw new AppError(automationsErrors.run_not_found, '运行记录不存在')
       }
-      if (run.threadId === null) return
-      await conversation.cancel(run.threadId)
+      if (run.outcome !== 'running' && run.outcome !== 'awaiting') return
+      const accepted = run.threadId === null ? false : await conversation.cancelTurn(run.threadId, attemptTokenOf(run))
+      const current = repo.getRun(runId)
+      if (current === null || (current.outcome !== 'running' && current.outcome !== 'awaiting')) return
+      settle(current, 'cancelled', accepted ? '已取消这次运行' : '运行已不在进行中')
     },
     isRunning(automationId) {
       return repo.openRun(automationId) !== null

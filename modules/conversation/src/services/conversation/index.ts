@@ -13,14 +13,22 @@ export interface ConversationService {
     model: ModelRef | null
     thinking: string | null
   }): Thread
-  submit(input: { threadId: string; text: string; origin?: 'user' | 'automation' }): Promise<void>
+  submit(input: {
+    threadId: string
+    text: string
+    origin?: 'user' | 'automation'
+    clientTurnId?: string
+  }): Promise<void>
   cancel(threadId: string): Promise<void>
+  cancelTurn(threadId: string, clientTurnId: string): Promise<boolean>
+  finalReply(threadId: string, clientTurnId: string): Promise<string | null>
   get(threadId: string): Thread | null
 }
 export const ConversationServiceToken = defineServiceToken<ConversationService>('conversation', 'ConversationService')
 
 export interface TurnSettled {
   readonly threadId: string
+  readonly clientTurnId: string | null
   readonly outcome: 'completed' | 'cancelled' | 'failed'
   readonly error: { code: string; message: string } | null
 }
@@ -75,6 +83,7 @@ export const USER_MESSAGE_SUBMITTED_TOPIC = 'conversation.userMessageSubmitted'
 
 export const turnSettledPayload = z.object({
   threadId: z.string(),
+  clientTurnId: z.string().nullable().default(null),
   outcome: z.enum(['completed', 'cancelled', 'failed']),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
 })

@@ -51,6 +51,19 @@ describe('R-14 契约与数据模型', () => {
     db.close()
   })
 
+  test('D9 cron 与自定义间隔同时存在 → invalid_schedule，预览返回 conflict', () => {
+    const { service, clock, db } = buildCore()
+    const schedule = {
+      cron: '0 9 * * *',
+      at: null,
+      timeZone: 'UTC',
+      rule: { unit: 'minute' as const, interval: 30, hour: 0, minute: 0, anchorAt: clock.now() },
+    }
+    expect(codeOf(() => service.create(fullDraft({ schedule })))).toBe('automations.invalid_schedule')
+    expect(service.previewSchedule(schedule, 3)).toEqual({ times: [], problem: 'conflict' })
+    db.close()
+  })
+
   test('D8 换工作区而没指定续用哪条：原来的续用对话作废（下次运行新建）', () => {
     const { service, conversation, db } = buildCore({
       workspaces: stubWorkspaces([testWorkspace('ws1'), testWorkspace('ws2', 'D:/ws2')]),
