@@ -1,13 +1,15 @@
 import './omp-resolve-compat'
 import { tmpdir } from 'node:os'
+import { getModelDbPath } from '@oh-my-pi/pi-utils'
 import { AppError, type Logger, SystemErrorCode } from '@poietica/foundation'
 import type { DataLayout } from '@poietica/runtime/layout'
 import { reclaimBrowserRunCaches } from './bootstrap/run-cache'
 import { OmpEngine } from './engine'
-import { disableForeignProviders } from './foreign-providers'
+import { disableUnsupportedProviders } from './foreign-providers'
 import { resolveSessionModel } from './model-resolve'
 import { draftControlsOf } from './ports/draft-controls'
 import { registryPortOf } from './ports/model-helpers'
+import { modelsFilePath } from './ports/models-file'
 import { ompPorts } from './ports/omp-ports'
 import { McpWorkspaces } from './session/mcp-workspaces'
 import { blobMediaRef } from './session/media-store'
@@ -76,9 +78,11 @@ const MODEL_REFRESH_IDLE_MS = 2_000
 /**
  * omp 知识 #16：Core 的编译参数必须与 omp 官方一致（apps/core/scripts/build.ts）。
  * 创建顺序就是正确性：ensureTheme（omp 知识 #3）→ Settings.init 后 initializeWithSettings
- * → 禁用外来 provider（omp 知识 #10）→ 产品默认只在从未配置过时写一次（omp 知识 #11）→
+ * → 禁用外来与隐式本地发现 provider（omp 知识 #10）→ 产品默认只在从未配置过时写一次（omp 知识 #11）→
  * browser.relayUrl 只写运行时覆盖层 → 模型注册表先补本地目录、联网发现放后台（不要 await
- * refresh：缓存过期时它会当场等网络）→ MCP 工作区（omp 知识 #22）→ 工具表、SessionFactory、6 个端口。
+ * refresh：缓存过期时它会当场等网络；注册表绑定 Settings 并固定 models.yml/models.db 路径，
+ * 使 disabledProviders 对 getDiscoverableProviders 生效）→ MCP 工作区（omp 知识 #22）→ 工具表、
+ * SessionFactory、6 个端口。
  */
 export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineTestSeams | null): Promise<OmpEngine> {
   // omp 知识 #3
@@ -99,9 +103,9 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
   const mediaRef = blobMediaRef(o.layout.ompBlobsDir)
   // omp 知识 #10：先绑定再禁用。capability 的开关只在绑定过 Settings 之后才读写它；没有这一步，
   omp.initializeWithSettings(root)
-  const disabled = await disableForeignProviders(root, () => root.flush(), omp.disableProvider)
+  const disabled = await disableUnsupportedProviders(root, () => root.flush(), omp.disableProvider)
   if (disabled.length > 0) {
-    o.logger.info('foreign providers disabled', { event: 'engine.providers.disabled', count: disabled.length })
+    o.logger.info('unsupported providers disabled', { event: 'engine.providers.disabled', count: disabled.length })
   }
   // omp 知识 #11：只有这一格从来没被谁配过才落一次默认值
   const unset = PRODUCT_DEFAULTS.filter(([path]) => !isConfiguredSetting(root, path))
@@ -119,7 +123,10 @@ export async function createOmpEngineWith(o: CreateEngineOptions, seams: EngineT
 
   overrideSetting(root, 'title.icons', 'boring')
   const authStorage = await omp.discoverAuthStorage()
-  const registry = new omp.ModelRegistry(authStorage)
+  const registry = new omp.ModelRegistry(authStorage, modelsFilePath(o.layout.ompAgentDir), {
+    settings: root,
+    cacheDbPath: getModelDbPath(o.layout.ompAgentDir),
+  })
   await registry.hydrateCredentialScopedModelCaches()
   let modelRefreshTimer: ReturnType<typeof setTimeout> | undefined
   const scheduleModelRefresh = (): void => {
