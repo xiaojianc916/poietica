@@ -14,11 +14,15 @@ export const migrations: readonly Migration[] = [
   mode           TEXT NOT NULL DEFAULT 'local',
   source_path    TEXT,
   base_ref       TEXT,
-  branch         TEXT,
-  source_workspace_id TEXT,
-  repository_root     TEXT,
-  base_commit         TEXT
+  branch         TEXT
 );
 CREATE INDEX workspaces_workspaces_by_opened ON workspaces_workspaces (last_opened_at DESC);`,
+  },
+  {
+    version: 2,
+    name: 'worktrees',
+    sql: `ALTER TABLE workspaces_workspaces ADD COLUMN source_workspace_id TEXT;
+ALTER TABLE workspaces_workspaces ADD COLUMN repository_root TEXT;
+ALTER TABLE workspaces_workspaces ADD COLUMN base_commit TEXT;`,
   },
 ]

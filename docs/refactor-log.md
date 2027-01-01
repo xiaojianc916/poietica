@@ -64,9 +64,14 @@
 
 ## 偏差与裁决
 
+### 定时任务数据库只读修复（2027-01-01）
+
+- **现象**：清理提交 `ee9d2bc4` 将 automations、workspace、conversation 的 v2 追加迁移并入 v1 并删除迁移用例；已有本地库的 `kernel_migrations` 已记录 v2，新构建只知 v1，`planMigrations` 判定 `tooNew`，Core 以只读方式打开数据库，删除与暂停定时任务均报 `dataReadOnly`。
+- **修复**：恢复三个模块的 v1 原文与 v2 追加迁移，已删除的迁移用例保持删除；恢复后的 checksum 与数据库记录一致。已发布的迁移只追加不修改（ADR-004）。
+
 ### 旧路径与重复实现清理（2027-01-01）
 
-- **迁移**：automations、workspace、conversation 的追加迁移并入各自的单条 `init`（新库直接建终态表结构），删除 automations 的旧库升级用例；项目没有真实用户，不再保留从已发布 schema 升级的路径。
+- **迁移**：曾将 automations、workspace、conversation 的追加迁移并入各自的单条 `init`；其中迁移合并因已有本地库的迁移记录为 v2 已回滚，automations 的旧库升级用例保持删除，见上条。
 - **工具链**：删除 `core-api` 子入口兼容判定、脚手架模板与 `tooling/depcruise` 规则中的旧别名；删除引用已删除目录与 `tooling/pixel` 的图标生成脚本；检查器的 UI 路径与异常名单改到 `packages/ui/src/`；`nsh` 解释器改由 `Bun.which` 与官方路径解析。
 - **官方能力**：模型启用筛选用 omp 官方的 `filterAvailableModelsByEnabledPatterns`（复用 `models.ts` 已有的 `config/model-resolver` 深层导入，不新增深层导入边）；思考档位后缀解析与入口页档位钳制保留本地实现，因为替换为官方 helper 会改变 `off` / `auto` 的展示语义；脚本输出守卫改用 `@poietica/foundation/platform` 的唯一实现。
 - **复用**：路径比较（`resolvePathKey` / `samePath`）与 stdout 守卫下沉到 `foundation/platform`；字节/Token 格式化、共享时钟按调用方需要合并；其余仅在单一界面内成立的组合与视觉差异不强行合并。
