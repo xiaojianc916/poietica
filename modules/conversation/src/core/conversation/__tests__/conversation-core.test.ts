@@ -33,7 +33,20 @@ async function makeCore(
   const workspaces: WorkspacesService = {
     get: (id) =>
       id === 'ws1'
-        ? ({ id: 'ws1', path: dir.path, name: 'ws1', createdAt: 0, lastOpenedAt: 0, exists: true } satisfies Workspace)
+        ? ({
+            id: 'ws1',
+            path: dir.path,
+            name: 'ws1',
+            createdAt: 0,
+            lastOpenedAt: 0,
+            exists: true,
+            mode: 'local',
+            sourceWorkspaceId: null,
+            repositoryRoot: null,
+            from: null,
+            baseCommit: null,
+            branch: null,
+          } satisfies Workspace)
         : null,
     requireUsable(id) {
       const ws = this.get(id)

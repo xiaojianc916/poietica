@@ -113,12 +113,6 @@ export function keymapAction(
       }
     case 'workspaces.open':
       return () => void data.openWorkspaceFromDialog()
-    case 'workspaces.isolate':
-      return () => void data.isolateWorkspace()
-    case 'workspaces.deliver':
-      return () => void data.deliverWorkspace()
-    case 'workspaces.discard':
-      return () => void data.discardWorkspace()
     case 'platform.openDevtools':
       return () => {
         if (appInfo().development) setFpsEnabled(!fpsEnabled())

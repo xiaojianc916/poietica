@@ -15,7 +15,6 @@ export interface DataLayout {
   readonly coreCwd: string
   readonly relayTokenFile: string
   readonly attachmentsDir: string
-  readonly worktreesDir: string
   readonly checkpointsDir: string
   readonly ompRoot: string
   readonly ompAgentDir: string
@@ -55,7 +54,6 @@ export function dataLayout(root: string): DataLayout {
     coreCwd: path.join(coreDir, 'cwd'),
     relayTokenFile: path.join(coreDir, 'relay.token'),
     attachmentsDir: path.join(r, 'attachments'),
-    worktreesDir: path.join(r, 'worktrees'),
     checkpointsDir: path.join(r, 'checkpoints'),
     ompRoot,
     ompAgentDir: path.join(ompRoot, 'agent'),

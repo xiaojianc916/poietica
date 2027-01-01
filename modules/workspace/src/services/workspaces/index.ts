@@ -18,3 +18,4 @@ export interface WorkspaceRemoved {
 }
 
 export * from './lease'
+export * from './worktrees'

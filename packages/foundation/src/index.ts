@@ -1,5 +1,16 @@
 export { assertNever, InvariantError, invariant } from './assert'
 export { Deferred, mapLimited, withTimeout } from './async'
+export {
+  type BranchNameProblem,
+  branchLabel,
+  branchNameProblem,
+  isRemoteRef,
+  LOCAL_REF_PREFIX,
+  localRefOf,
+  REMOTE_REF_PREFIX,
+  WORKTREE_DIRECTORY,
+  WORKTREE_NAME_PREFIX,
+} from './branch-name'
 export { type Clock, systemClock } from './clock'
 export { type Disposable, DisposableStore, toDisposable } from './disposable'
 export { AppError, errorMessageOf, isAppError, SerializedAppError, SystemErrorCode, toAppError } from './errors'

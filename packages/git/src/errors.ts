@@ -23,3 +23,30 @@ export class GitCommandError extends Error {
 export class GitRefusedError extends Error {
   override readonly name = 'GitRefusedError'
 }
+export type WorktreeErrorCode =
+  | 'WORKTREE_INVALID_ARGUMENT'
+  | 'WORKTREE_ALREADY_EXISTS'
+  | 'WORKTREE_LOCKED'
+  | 'WORKTREE_NOT_FOUND'
+  | 'WORKTREE_NOT_ENTERED'
+  | 'WORKTREE_COMMAND_FAILED'
+  | 'WORKTREE_OUTPUT_TOO_LARGE'
+  | 'WORKTREE_TIMEOUT'
+  | 'WORKTREE_HOST_UNSUPPORTED'
+  | 'WORKTREE_UNAVAILABLE'
+  | 'WORKTREE_NOT_A_CHECKOUT'
+  | 'WORKTREE_SESSION_STARTED'
+  | 'WORKTREE_SESSION_BUSY'
+  | 'WORKTREE_NOT_WAITING'
+  | 'WORKTREE_NO_SESSION_WORKTREE'
+
+export class WorktreeError extends Error {
+  override readonly name = 'WorktreeError'
+  constructor(
+    message: string,
+    readonly code: WorktreeErrorCode,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
+  }
+}

@@ -29,6 +29,7 @@ import { BranchPicker, WorkspacePicker } from './pickers'
 import { type ComposerDraftRead, composerExtensions, insertPromptChip, readComposerDraft } from './prompt-chip'
 import { type ComposerCommand, slashStateOf } from './slash-model'
 import { slashPaletteGroups } from './slash-palette'
+import { type ComposerWorktreeProps, WorktreeToggle } from './worktree-toggle'
 
 export interface ComposerAttachment {
   readonly id: string
@@ -91,6 +92,7 @@ export interface ComposerProps {
   readonly addHidden?: boolean
   readonly gaugeHidden?: boolean
   readonly submitHidden?: boolean
+  readonly worktree?: ComposerWorktreeProps
 }
 
 const NO_CONTROLS: readonly SessionConfigControl[] = []
@@ -677,6 +679,7 @@ export function Composer(props: ComposerProps) {
             onAddWorkspace={props.onAddWorkspace}
             onSelectBranch={props.onSelectBranch}
             onCreateBranch={props.onCreateBranch}
+            worktree={props.worktree}
           />
         </View>
       )}
@@ -906,6 +909,7 @@ function ContextBar(props: {
   readonly onAddWorkspace: (() => void) | undefined
   readonly onSelectBranch: ((branch: string) => void) | undefined
   readonly onCreateBranch: ((branch: string) => void) | undefined
+  readonly worktree: ComposerWorktreeProps | undefined
 }) {
   return (
     <>
@@ -935,6 +939,12 @@ function ContextBar(props: {
           onSwitch={(branch) => props.onSelectBranch?.(branch)}
           onCreate={(branch) => props.onCreateBranch?.(branch)}
         />
+      )}
+      {props.worktree === undefined ? null : (
+        <>
+          <View style={{ flex: 1 }} />
+          <WorktreeToggle worktree={props.worktree} />
+        </>
       )}
     </>
   )

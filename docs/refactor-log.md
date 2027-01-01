@@ -588,3 +588,12 @@
 - 修复「正在读取…」不结束：NSH 组件只在首帧执行，旧实现在组件体用 `if (!loaded()) return` 占位，数据返回后不会重渲染；改为在 JSX 绑定中按信号条件渲染。`PluginsSession.load()` 改为 `Promise.allSettled` 分别更新四项数据并合并错误，单个接口失败时其余区块仍可用，同时用请求序号防止旧响应覆盖新响应。
 - 契约删除 `github.access`，`PROTOCOL_VERSION` 115 → 116。
 - 添加插件市场弹窗按参考图重做：风险提示条、来源输入与拖放提示、`选择目录` 与 `添加插件市场` 按钮、风险确认勾选；未填来源或未勾选风险确认时提交按钮禁用，关闭弹窗恢复初始状态。
+
+### 工作区副本重构为工作树（2027-01-01）
+
+- 按 DSH 的 worktree 服务与会话工作树流程重构：Git 引擎落在 `@poietica/git/worktree`（创建、恢复、缺失检查、保守清理、分支清单、远程地址归约、名称生成与过滤器禁用），工作区模块提供 `worktrees.*` 契约与服务，对话模块承载线程级请求、创建暂留与失败重试、目录缺失恢复、回到源工作区、归档清理。
+- 删除 `workspaces.createIsolated` / `workspaces.deliver` / `workspaces.discard`、隔离副本菜单与快捷键入口；隔离工作区相关错误码同步移除。
+- 输入框灰色上下文栏最右侧新增 DSH 风格「新建工作树」开关：未选时显示当前分支，勾选后从当前分支或菜单选定的本地 / 远程分支创建，支持搜索基础分支、命名对话框、前缀偏好持久化；线程创建失败 / 缺失时在输入框上方显示创建进度与恢复卡片。
+- 协议版本 117 → 118；新增 `worktrees.inspectCheckout` / `worktrees.bases` / `worktrees.validateName` 与线程工作树方法，移除旧隔离方法，契约快照同步。
+- 为保留已有本地数据，`workspaces` 与 `conversation` 追加 v2 增量迁移补齐工作树字段（未改写已执行的 init 指纹）；`DataLayout.worktreesDir` 移除，工作树统一位于源仓库 `.agents/worktrees/`。
+

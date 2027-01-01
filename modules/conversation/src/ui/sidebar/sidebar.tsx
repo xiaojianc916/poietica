@@ -25,7 +25,6 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
 } from 'nsh-ui'
 import { HelpMenu, type UpdatePhase } from './help-menu'
 
@@ -79,7 +78,6 @@ export interface SidebarWorkspace {
   readonly id: string
   readonly name: string
   readonly exists?: boolean
-  readonly mode?: 'local' | 'isolated'
 }
 
 type SidebarRow =
@@ -98,9 +96,6 @@ export interface SidebarProps {
   readonly onAddWorkspace?: () => void
   readonly onCreateThreadIn?: (workspaceId: string) => void
   readonly onRemoveWorkspace?: (workspaceId: string) => void
-  readonly onIsolateWorkspace?: (workspaceId: string) => void
-  readonly onDeliverWorkspace?: (workspaceId: string) => void
-  readonly onDiscardWorkspace?: (workspaceId: string) => void
   readonly onRename?: (threadId: string, title: string) => void
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
@@ -396,9 +391,6 @@ export function Sidebar(props: SidebarProps) {
               onSelectWorkspace={props.onSelectWorkspace}
               onCreateThreadIn={props.onCreateThreadIn}
               onRemoveWorkspace={props.onRemoveWorkspace}
-              onIsolateWorkspace={props.onIsolateWorkspace}
-              onDeliverWorkspace={props.onDeliverWorkspace}
-              onDiscardWorkspace={props.onDiscardWorkspace}
               onSetPinned={props.onSetPinned}
               onArchive={props.onArchive}
               onDelete={props.onDelete}
@@ -551,9 +543,6 @@ function SidebarCell(props: {
   readonly onSelectWorkspace?: (workspaceId: string) => void
   readonly onCreateThreadIn?: (workspaceId: string) => void
   readonly onRemoveWorkspace?: (workspaceId: string) => void
-  readonly onIsolateWorkspace?: (workspaceId: string) => void
-  readonly onDeliverWorkspace?: (workspaceId: string) => void
-  readonly onDiscardWorkspace?: (workspaceId: string) => void
   readonly onSetPinned?: (threadId: string, pinned: boolean) => void
   readonly onArchive?: (threadId: string) => void
   readonly onDelete?: (threadId: string) => void
@@ -600,9 +589,6 @@ function SidebarCell(props: {
             onPress={() => props.onSelectWorkspace?.(held().id)}
             onCreate={() => props.onCreateThreadIn?.(held().id)}
             onRemove={props.onRemoveWorkspace === undefined ? undefined : () => props.onRemoveWorkspace?.(held().id)}
-            onIsolate={props.onIsolateWorkspace === undefined ? undefined : () => props.onIsolateWorkspace?.(held().id)}
-            onDeliver={props.onDeliverWorkspace === undefined ? undefined : () => props.onDeliverWorkspace?.(held().id)}
-            onDiscard={props.onDiscardWorkspace === undefined ? undefined : () => props.onDiscardWorkspace?.(held().id)}
           />
         )}
       </If>
@@ -1056,24 +1042,12 @@ function WorkspaceHeader(props: {
   readonly onPress: () => void
   readonly onCreate: () => void
   readonly onRemove?: () => void
-  readonly onIsolate?: () => void
-  readonly onDeliver?: () => void
-  readonly onDiscard?: () => void
 }) {
   const label = (): string => {
     const workspace = props.workspace()
     return workspace.exists === false ? `${workspace.name}（目录缺失）` : workspace.name
   }
-  const isolated = (): boolean => props.workspace().mode === 'isolated'
-  const hasMenu = (): boolean =>
-    props.onRemove !== undefined ||
-    props.onIsolate !== undefined ||
-    props.onDeliver !== undefined ||
-    props.onDiscard !== undefined
-  const showLocalActions = (): boolean => !isolated() && props.onIsolate !== undefined
-  const showIsolatedActions = (): boolean =>
-    isolated() && (props.onDeliver !== undefined || props.onDiscard !== undefined)
-  const showRemove = (): boolean => props.onRemove !== undefined && (!isolated() || props.onDiscard === undefined)
+  const hasMenu = (): boolean => props.onRemove !== undefined
   return (
     <View
       testID={`workspace-${props.workspace().id}`}
@@ -1165,38 +1139,7 @@ function WorkspaceHeader(props: {
               </Button>
             }
           >
-            <If when={showLocalActions()}>
-              <DropdownMenuItem
-                testID={`workspace-isolate-${props.workspace().id}`}
-                onSelect={() => props.onIsolate?.()}
-              >
-                <Icon name="GitBranch" color={token('muted-foreground')} size={14} />
-                创建隔离副本
-              </DropdownMenuItem>
-            </If>
-            <If when={isolated() && props.onDeliver !== undefined}>
-              <DropdownMenuItem
-                testID={`workspace-deliver-${props.workspace().id}`}
-                onSelect={() => props.onDeliver?.()}
-              >
-                <Icon name="GitMerge" color={token('muted-foreground')} size={14} />
-                交付到主仓库
-              </DropdownMenuItem>
-            </If>
-            <If when={isolated() && props.onDiscard !== undefined}>
-              <DropdownMenuItem
-                testID={`workspace-discard-${props.workspace().id}`}
-                variant="destructive"
-                onSelect={() => props.onDiscard?.()}
-              >
-                <Icon name="Trash" color={token('destructive')} size={14} />
-                丢弃隔离副本
-              </DropdownMenuItem>
-            </If>
-            <If when={showRemove() && (showLocalActions() || showIsolatedActions())}>
-              <DropdownMenuSeparator />
-            </If>
-            <If when={showRemove()}>
+            <If when={props.onRemove !== undefined}>
               <DropdownMenuItem
                 testID={`workspace-remove-${props.workspace().id}`}
                 variant="destructive"

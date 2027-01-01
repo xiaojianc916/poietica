@@ -7,9 +7,9 @@ import { fakeClock, tempDir } from '@poietica/testing/core'
 import type { WorkspaceRemoved } from '../../../services/workspaces'
 import { migrations } from '../migrations'
 import { createWorkspacesRepository } from '../repository'
-import { createWorkspacesService, type WorkspacesWorktreePort } from '../service'
+import { createWorkspacesService } from '../service'
 
-async function make(worktree?: WorkspacesWorktreePort) {
+async function make() {
   const db = openDatabase(':memory:')
   for (const m of migrations) db.forModule('workspaces').exec(m.sql)
   const clock = fakeClock()
@@ -29,12 +29,20 @@ async function make(worktree?: WorkspacesWorktreePort) {
     fs: {
       isDirectory: (p) => fs.existsSync(p) && fs.statSync(p).isDirectory(),
     },
-    ...(worktree === undefined ? {} : { worktree, worktreesDir: path.join(root.path, 'worktrees') }),
   })
   return { service, clock, root, changed, removed, db }
 }
 
-describe('workspaces 服务（07 页 §3G）', () => {
+function appErrorOf(action: () => unknown): AppError | null {
+  try {
+    action()
+    return null
+  } catch (error) {
+    return error instanceof AppError ? error : null
+  }
+}
+
+describe('workspaces 服务', () => {
   test('同一目录以不同大小写 add 两次 → 返回同一 id，last_opened_at 被更新', async () => {
     const { service, clock, root, db } = await make()
     const dir = path.join(root.path, 'Proj')
@@ -44,6 +52,14 @@ describe('workspaces 服务（07 页 §3G）', () => {
     const b = service.add(dir.toUpperCase())
     expect(b.id).toBe(a.id)
     expect(b.lastOpenedAt).toBeGreaterThan(a.lastOpenedAt)
+    expect(a).toMatchObject({
+      mode: 'local',
+      sourceWorkspaceId: null,
+      repositoryRoot: null,
+      from: null,
+      baseCommit: null,
+      branch: null,
+    })
     expect(service.list().length).toBe(1)
     db.close()
     await root.dispose()
@@ -53,21 +69,12 @@ describe('workspaces 服务（07 页 §3G）', () => {
     const { service, root, db } = await make()
     const file = path.join(root.path, 'a.txt')
     fs.writeFileSync(file, 'x')
-    const err = (() => {
-      try {
-        service.add(file)
-        return null
-      } catch (e) {
-        return e
-      }
-    })()
-    expect(err).toBeInstanceOf(AppError)
-    expect((err as AppError).code).toBe('workspaces.not_a_directory')
+    expect(appErrorOf(() => service.add(file))?.code).toBe('workspaces.not_a_directory')
     db.close()
     await root.dispose()
   })
 
-  test('移除工作区 → 目录与其中文件都还在（工作区只有一种，移除一律不动磁盘）', async () => {
+  test('移除本地工作区只删记录，目录与其中文件保留', async () => {
     const { service, removed, root, db } = await make()
     const dir = path.join(root.path, 'keep')
     await fs.promises.mkdir(dir, { recursive: true })
@@ -87,79 +94,40 @@ describe('workspaces 服务（07 页 §3G）', () => {
     await fs.promises.mkdir(dir, { recursive: true })
     const ws = service.add(dir)
     fs.rmdirSync(dir)
-    const err = (() => {
-      try {
-        service.requireUsable(ws.id)
-        return null
-      } catch (e) {
-        return e
-      }
-    })()
-    expect((err as AppError).code).toBe('workspaces.directory_missing')
+    expect(appErrorOf(() => service.requireUsable(ws.id))?.code).toBe('workspaces.directory_missing')
     db.close()
     await root.dispose()
   })
 
-  test('隔离工作区：创建 worktree、交付补丁、丢弃时回收', async () => {
-    const created: unknown[] = []
-    const removed: unknown[] = []
-    const worktree: WorkspacesWorktreePort = {
-      create: async (input) => {
-        created.push(input)
-        return { path: input.path, branch: input.branch, base: input.base ?? 'HEAD' }
-      },
-      remove: async (input) => {
-        removed.push(input)
-      },
-      list: async () => [],
-      diff: async () => 'diff --git a/a b/a\n',
-      apply: async () => ({ applied: true }),
-    }
-    const { service, root, db } = await make(worktree)
-    const source = path.join(root.path, 'repo')
-    await fs.promises.mkdir(source, { recursive: true })
-    const local = service.add(source)
-
-    const isolated = await service.createIsolated({ sourceWorkspaceId: local.id })
-    expect(isolated).toMatchObject({
-      mode: 'isolated',
-      sourcePath: local.path,
-      baseRef: 'HEAD',
-      name: 'repo（隔离）',
+  test('重命名本地工作区；工作树工作区由对话管理，拒绝改名和删除', async () => {
+    const { service, root, db } = await make()
+    const dir = path.join(root.path, 'named')
+    await fs.promises.mkdir(dir, { recursive: true })
+    const ws = service.add(dir, '旧名字')
+    expect(service.rename(ws.id, '新名字').name).toBe('新名字')
+    const repo = createWorkspacesRepository(db.forModule('workspaces'))
+    repo.insert({
+      id: 'wt-1',
+      path: path.join(root.path, 'wt-1'),
+      pathKey: path.join(root.path, 'wt-1').toLowerCase(),
+      name: 'feature',
+      createdAt: 0,
+      lastOpenedAt: 0,
+      mode: 'worktree',
+      sourceWorkspaceId: ws.id,
+      repositoryRoot: dir,
+      from: null,
+      baseCommit: 'a'.repeat(40),
+      branch: 'feature',
     })
-    expect(created[0]).toMatchObject({ repoPath: local.path, branch: isolated.branch })
-
-    expect(await service.deliver(isolated.id)).toEqual({ applied: true })
-    await service.discard(isolated.id)
-    expect(removed[0]).toMatchObject({ repoPath: local.path, path: isolated.path })
-    expect(service.get(isolated.id)).toBeNull()
-
-    db.close()
-    await root.dispose()
-  })
-
-  test('启动对账：worktreesDir 里没有记录的孤儿被回收；缺失的隔离目录只报数', async () => {
-    const removed: unknown[] = []
-    let entries: { path: string }[] = []
-    const worktree: WorkspacesWorktreePort = {
-      create: async (input) => ({ path: input.path, branch: input.branch, base: 'HEAD' }),
-      remove: async (input) => {
-        removed.push(input)
-      },
-      list: async () => entries,
-      diff: async () => '',
-      apply: async () => ({ applied: true }),
+    expect(appErrorOf(() => service.rename('wt-1', 'x'))?.code).toBe('workspaces.worktree_managed')
+    let removeCode: string | undefined
+    try {
+      await service.remove('wt-1')
+    } catch (error) {
+      removeCode = error instanceof AppError ? error.code : undefined
     }
-    const { service, root, db } = await make(worktree)
-    const source = path.join(root.path, 'repo')
-    await fs.promises.mkdir(source, { recursive: true })
-    service.add(source)
-    const orphan = path.join(root.path, 'worktrees', 'orphan')
-    entries = [{ path: orphan }]
-
-    expect(await service.reconcileWorktrees()).toEqual({ orphans: 1, missing: 0 })
-    expect(removed[0]).toMatchObject({ path: orphan })
-
+    expect(removeCode).toBe('workspaces.worktree_managed')
     db.close()
     await root.dispose()
   })

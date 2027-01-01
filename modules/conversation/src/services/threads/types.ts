@@ -4,6 +4,18 @@ import type { ModelRef, Posture } from '@poietica/runtime/contract'
 export interface ThreadRow {
   id: string
   workspaceId: string
+  sourceWorkspaceId: string
+  worktreeRequested: boolean
+  worktreeFrom: string | null
+  worktreeName: string | null
+  worktreePath: string | null
+  worktreeBranch: string | null
+  worktreeBaseCommit: string | null
+  worktreeRepositoryRoot: string | null
+  worktreeWorkspaceId: string | null
+  worktreeLocked: boolean
+  worktreeOwned: boolean
+  worktreeRestoring: boolean
   title: string
   titleSource: 'pending' | 'auto' | 'user'
   posture: Posture

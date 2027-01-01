@@ -56,6 +56,7 @@ import {
   type PaletteSkill,
 } from './composer'
 import { composerExtensions, promptDocOf } from './composer/prompt-chip'
+import { WorktreeProgress, type WorktreeProgressActions } from './composer/worktree-progress'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QuestionDialog } from './question-dialog'
@@ -230,6 +231,8 @@ export interface ThreadViewProps {
   readonly onRemoveAttachment?: (attachmentId: string) => void
   readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
   readonly onDropFiles?: (uris: readonly string[]) => void
+  readonly worktree?: () => import('@poietica/product-model/worktree').WorktreeUiState | null
+  readonly worktreeActions?: WorktreeProgressActions
 }
 
 export function ThreadView(props: ThreadViewProps) {
@@ -791,6 +794,9 @@ export function ThreadView(props: ThreadViewProps) {
                 />
               </View>
               <ExtraBars session={session()} onOpenImages={openImages} onRestoreWithdrawn={props.onRestoreWithdrawn} />
+              {props.worktree !== undefined && props.worktreeActions !== undefined ? (
+                <WorktreeProgress worktree={props.worktree} actions={props.worktreeActions} />
+              ) : null}
               <View style={{ width: '100%', display: questionPending() ? 'none' : 'flex' }}>
                 {error() === null ? null : (
                   <Text

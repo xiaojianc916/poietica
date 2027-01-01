@@ -9,6 +9,9 @@
       "path": "../../../../packages/foundation"
     },
     {
+      "path": "../../../../packages/git"
+    },
+    {
       "path": "../../../../packages/product-model"
     },
     {

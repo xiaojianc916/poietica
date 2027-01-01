@@ -9,7 +9,7 @@ export interface ThreadsRuntimePort {
 }
 
 export interface ThreadsWorkspacesPort {
-  requireUsable(id: string): { readonly path: string }
+  requireUsable(id: string): { readonly path: string; readonly mode?: 'local' | 'worktree' }
 }
 
 export interface ThreadsAttachmentsPort {
@@ -36,6 +36,9 @@ export interface ThreadServicePorts {
   readonly emitThreadRemoved: (threadId: string) => void
   readonly onThreadRemoved: (threadId: string) => void
   readonly onThreadDeleted?: (threadId: string) => void
+  readonly onThreadArchived?: (row: import('./types').ThreadRow) => void
+  readonly onThreadUnarchived?: (row: import('./types').ThreadRow) => void
+  readonly onThreadDeletedRow?: (row: import('./types').ThreadRow) => void
 }
 
 export interface ThreadsService {
@@ -53,6 +56,7 @@ export interface ThreadsService {
     thinking?: string | undefined
     title?: string
     origin?: 'user' | 'automation'
+    worktree?: { readonly from: string | null; readonly name?: string | null | undefined } | undefined
   }): ThreadRow
   rename(id: string, title: string): Promise<ThreadRow>
   setPinned(id: string, pinned: boolean): ThreadRow
@@ -81,4 +85,6 @@ export const ThreadsErrorCode = {
   notFound: 'conversation.thread_not_found',
   busy: 'conversation.thread_busy',
   empty: 'conversation.thread_empty',
+  worktreeNotLocal: 'conversation.worktree_not_local',
+  worktreeInvalidArgument: 'conversation.worktree_invalid_argument',
 } as const

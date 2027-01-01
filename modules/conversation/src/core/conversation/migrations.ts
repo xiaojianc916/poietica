@@ -54,4 +54,21 @@ CREATE TABLE conversation_reclaim (
   updated_at   INTEGER NOT NULL
 );`,
   },
+  {
+    version: 2,
+    name: 'worktrees',
+    sql: `ALTER TABLE conversation_threads ADD COLUMN source_workspace_id TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_requested INTEGER NOT NULL DEFAULT 0 CHECK (worktree_requested IN (0, 1));
+ALTER TABLE conversation_threads ADD COLUMN worktree_from TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_name TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_path TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_branch TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_base_commit TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_repository_root TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_workspace_id TEXT;
+ALTER TABLE conversation_threads ADD COLUMN worktree_locked INTEGER NOT NULL DEFAULT 0 CHECK (worktree_locked IN (0, 1));
+ALTER TABLE conversation_threads ADD COLUMN worktree_owned INTEGER NOT NULL DEFAULT 1 CHECK (worktree_owned IN (0, 1));
+ALTER TABLE conversation_threads ADD COLUMN worktree_restoring INTEGER NOT NULL DEFAULT 0 CHECK (worktree_restoring IN (0, 1));
+CREATE INDEX conversation_threads_by_source ON conversation_threads (source_workspace_id, archived, pinned DESC, updated_at DESC);`,
+  },
 ]

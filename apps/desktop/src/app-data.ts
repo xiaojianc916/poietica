@@ -50,14 +50,15 @@ import { ReviewSession } from '@poietica/domain-review/ui/session'
 import type { Preferences, PreferencesPatch } from '@poietica/domain-system/contract'
 import { spawnLocalShell } from '@poietica/domain-terminal/ui'
 import { TerminalRuntime } from '@poietica/domain-terminal/ui/runtime'
-import {
-  deliverWorkspace as deliverWorkspaceCommand,
-  discardWorkspace as discardWorkspaceCommand,
-  isolateWorkspace as isolateWorkspaceCommand,
-  type WorkspaceCommandHost,
-} from '@poietica/domain-workspace/ui/commands'
 import { FilesSession } from '@poietica/domain-workspace/ui/session'
-import { errorMessageOf } from '@poietica/foundation'
+import { errorMessageOf, localRefOf } from '@poietica/foundation'
+import type {
+  WorktreeBases,
+  WorktreeCleanup,
+  WorktreeNameCheck,
+  WorktreeUiCheckout,
+  WorktreeUiState,
+} from '@poietica/product-model/worktree'
 import { type Accessor, announce, batch, Clipboard, setColorScheme, signal } from 'nsh'
 import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
@@ -83,6 +84,8 @@ export interface ThreadRow {
   readonly id: string
   readonly title: string
   readonly workspaceId: string
+  readonly sourceWorkspaceId: string
+  readonly worktree: import('@poietica/product-model/worktree').SessionWorktree | null
   readonly pinned: boolean
   readonly archived: boolean
   readonly updatedAt: number
@@ -131,7 +134,12 @@ export interface WorkspaceRow {
   readonly path: string
   readonly exists: boolean
   readonly lastOpenedAt: number
-  readonly mode?: 'local' | 'isolated'
+  readonly mode: 'local' | 'worktree'
+  readonly sourceWorkspaceId: string | null
+  readonly repositoryRoot: string | null
+  readonly from: string | null
+  readonly baseCommit: string | null
+  readonly branch: string | null
 }
 
 export interface ModelRow {
@@ -154,6 +162,10 @@ export class AppData {
   readonly providers = signal<readonly ProviderRow[]>([])
   readonly providersLoaded = signal(false)
   readonly workspaces = signal<readonly WorkspaceRow[]>([])
+  readonly worktreeInspect = signal<WorktreeUiCheckout>({ state: 'pending' })
+  readonly worktreeRequest = signal<{ readonly from: string | null; readonly name: string | null } | null>(null)
+  readonly worktreeNamePrefixed = signal(true)
+  readonly threadWorktree = signal<WorktreeUiState | null>(null)
   readonly models = signal<readonly ModelRow[]>([])
   readonly preferences = signal<Preferences | null>(null)
   readonly error = signal<string | null>(null)
@@ -296,6 +308,22 @@ export class AppData {
         }
       }),
       this.core.on('threads.updated', (params) => this.#applyThreadUpdate(params as ThreadRow)),
+      this.core.on('threads.worktreeChanged', (params) => {
+        const changed = params as { threadId?: string; state?: WorktreeUiState }
+        if (
+          changed.threadId !== undefined &&
+          changed.state !== undefined &&
+          changed.threadId === this.activeThreadId()
+        ) {
+          this.threadWorktree.set(changed.state)
+        }
+      }),
+      this.core.on('threads.worktreeCleanupChanged', (params) => {
+        const changed = params as { threadId?: string; cleanup?: WorktreeCleanup }
+        if (changed.cleanup?.status === 'failed') {
+          this.notify('工作树清理失败，分支与提交已保留，请检查工作树', 'error')
+        }
+      }),
       this.core.on('threads.removed', (params) => {
         const removed = params as { threadId?: string }
         if (removed.threadId !== undefined) {
@@ -352,6 +380,7 @@ export class AppData {
       this.refreshDrafts(),
       this.refreshDraftAttachments(),
       this.refreshMascot(),
+      this.refreshHomeWorktreePrefs(),
       this.refreshKeymap(),
       this.refreshPostureIntent().then(() => this.refreshDraftControls()),
     ])
@@ -425,6 +454,7 @@ export class AppData {
 
   async refreshGitFacts(): Promise<void> {
     await this.#git.refresh()
+    void this.refreshWorktreeInspect()
   }
 
   switchGitBranch = async (branch: string): Promise<boolean> => this.#git.switchBranch(branch)
@@ -588,8 +618,22 @@ export class AppData {
       this.threads.set(next)
       if (finished) this.doneUnread.update((set) => new Set([...set, thread.id]))
     })
+    if (thread.id === this.activeThreadId() && previous.workspaceId !== thread.workspaceId) {
+      void this.#applyThreadWorkspace(thread.id, thread.workspaceId)
+    }
     const titling = this.titlingThreadId()
     if (titling === thread.id && thread.title !== this.#titlingBaseTitle) this.endTitling()
+  }
+
+  async #applyThreadWorkspace(threadId: string, workspaceId: string): Promise<void> {
+    await this.refreshWorkspaces()
+    if (this.activeThreadId() !== threadId) return
+    if (this.activeWorkspaceId() !== workspaceId) {
+      this.#workspace.select(workspaceId)
+      this.#git.reconcile()
+      await this.refreshGitFacts()
+    }
+    void this.refreshThreadWorktree(threadId)
   }
 
   async refreshThreads(): Promise<void> {
@@ -655,6 +699,7 @@ export class AppData {
       this.workspaces.set(result.workspaces)
       this.#git.reconcile()
       void this.refreshCommandCatalog()
+      void this.refreshWorktreeInspect()
     } catch (error) {
       if (!this.#isCurrentRefresh('workspaces', seq)) return
       this.error.set(`workspaces: ${errorMessageOf(error)}`)
@@ -938,7 +983,15 @@ export class AppData {
       const found = this.workspaces().find((workspace) => workspace.id === active)
       if (found !== undefined) return found
     }
-    return this.workspaces()[0] ?? null
+    return this.workspaces().find((workspace) => workspace.mode === 'local') ?? this.workspaces()[0] ?? null
+  }
+
+  localWorkspaces = (): readonly WorkspaceRow[] => this.workspaces().filter((workspace) => workspace.mode === 'local')
+
+  activeLocalWorkspaceId = (): string | null => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) return null
+    return workspace.mode === 'worktree' ? workspace.sourceWorkspaceId : workspace.id
   }
 
   #onWorkspaceSelected(scope: WorkspaceScope): void {
@@ -947,13 +1000,17 @@ export class AppData {
     batch(() => {
       this.review()?.setWorkspace(workspaceId)
       this.files()?.setWorkspace(workspaceId)
+      this.worktreeRequest.set(null)
     })
     void this.refreshPaletteToolkit()
     void this.refreshCommandCatalog()
+    void this.refreshWorktreeInspect()
   }
 
   #onWorkspaceCleared(): void {
     this.#git.reconcile()
+    this.worktreeRequest.set(null)
+    this.worktreeInspect.set({ state: 'pending' })
     void this.refreshPaletteToolkit()
     void this.refreshCommandCatalog()
   }
@@ -1002,33 +1059,190 @@ export class AppData {
     }
   }
 
-  async isolateWorkspace(workspaceId?: string): Promise<void> {
-    await isolateWorkspaceCommand(this.#workspaceCommands(), this.#workspaceTarget(workspaceId))
+  async refreshWorktreeInspect(): Promise<void> {
+    const workspace = this.currentWorkspace()
+    const seq = this.#beginRefresh('worktreeInspect')
+    if (workspace === null) {
+      this.worktreeInspect.set({ state: 'none' })
+      return
+    }
+    try {
+      const checkout = await this.core.request<WorktreeUiCheckout>('worktrees.inspectCheckout', {
+        workspaceId: workspace.id,
+      })
+      if (!this.#isCurrentRefresh('worktreeInspect', seq) || this.currentWorkspace()?.id !== workspace.id) return
+      this.worktreeInspect.set(checkout)
+    } catch (error) {
+      if (!this.#isCurrentRefresh('worktreeInspect', seq)) return
+      this.worktreeInspect.set({ state: 'failed', message: errorMessageOf(error) })
+    }
   }
 
-  async deliverWorkspace(workspaceId?: string): Promise<void> {
-    await deliverWorkspaceCommand(this.#workspaceCommands(), this.#workspaceTarget(workspaceId))
+  toggleHomeWorktree = (checked: boolean): void => {
+    if (!checked) {
+      this.worktreeRequest.set(null)
+      return
+    }
+    const branch = this.gitFacts()?.status.branch ?? null
+    const from = branch === null ? null : localRefOf(branch)
+    this.worktreeRequest.set({ from, name: null })
   }
 
-  async discardWorkspace(workspaceId?: string): Promise<void> {
-    await discardWorkspaceCommand(this.#workspaceCommands(), this.#workspaceTarget(workspaceId))
+  chooseHomeWorktreeBase = (ref: string): void => {
+    const request = this.worktreeRequest()
+    if (request === null) return
+    this.worktreeRequest.set({ from: ref, name: request.name })
   }
 
-  #workspaceTarget(workspaceId?: string): WorkspaceRow | null {
-    if (workspaceId === undefined) return this.currentWorkspace()
-    return this.workspaces().find((workspace) => workspace.id === workspaceId) ?? null
+  submitHomeWorktreeName = async (
+    name: string | null,
+  ): Promise<'accepted' | 'invalid-name' | 'branch-exists' | 'failed'> => {
+    const request = this.worktreeRequest()
+    const workspace = this.currentWorkspace()
+    if (request === null || workspace === null) return 'failed'
+    if (name !== null) {
+      try {
+        const checked = await this.core.request<WorktreeNameCheck>('worktrees.validateName', {
+          workspaceId: workspace.id,
+          name,
+        })
+        if (!checked.valid) return 'invalid-name'
+        if (checked.exists) return 'branch-exists'
+      } catch (error) {
+        logger.warn('worktree name validation failed', { error: errorMessageOf(error) })
+        return 'failed'
+      }
+    }
+    this.worktreeRequest.set({ from: request.from, name })
+    return 'accepted'
   }
 
-  #workspaceCommands(): WorkspaceCommandHost {
-    return {
-      current: () => this.currentWorkspace(),
-      request: <T>(method: string, params: Record<string, unknown>) => this.core.request<T>(method, params),
-      refresh: () => this.refreshWorkspaces(),
-      select: (workspaceId) => this.selectWorkspace(workspaceId),
-      clearSelection: () => {
-        this.#workspace.clear()
-      },
-      report: (message) => this.error.set(message),
+  homeWorktreeBases = async (query: string, signal?: AbortSignal): Promise<WorktreeBases> => {
+    const workspace = this.currentWorkspace()
+    if (workspace === null) throw new Error('先选择一个工作区')
+    const result = await this.core.request<WorktreeBases>('worktrees.bases', { workspaceId: workspace.id, query })
+    if (signal?.aborted === true) throw new Error('已取消')
+    return result
+  }
+
+  setWorktreeNamePrefixed = (prefixed: boolean): void => {
+    this.worktreeNamePrefixed.set(prefixed)
+    void this.core
+      .request('uiState.set', { key: 'worktree.namePrefixed', value: prefixed })
+      .catch((error: unknown) =>
+        logger.warn('worktree prefix preference save failed', { error: errorMessageOf(error) }),
+      )
+  }
+
+  async refreshHomeWorktreePrefs(): Promise<void> {
+    try {
+      const result = await this.core.request<{ value: unknown }>('uiState.get', { key: 'worktree.namePrefixed' })
+      if (typeof result.value === 'boolean') this.worktreeNamePrefixed.set(result.value)
+    } catch (error) {
+      logger.warn('worktree prefix preference read failed', { error: errorMessageOf(error) })
+    }
+  }
+
+  async refreshThreadWorktree(threadId?: string | null): Promise<void> {
+    const target = threadId === undefined ? this.activeThreadId() : threadId
+    if (target === null) {
+      this.threadWorktree.set(null)
+      return
+    }
+    const seq = this.#beginRefresh('threadWorktree')
+    try {
+      const state = await this.core.request<WorktreeUiState>('threads.worktreeState', { threadId: target })
+      if (!this.#isCurrentRefresh('threadWorktree', seq) || this.activeThreadId() !== target) return
+      this.threadWorktree.set(state)
+    } catch (error) {
+      if (!this.#isCurrentRefresh('threadWorktree', seq)) return
+      logger.warn('thread worktree state read failed', { threadId: target, error: errorMessageOf(error) })
+    }
+  }
+
+  async retryThreadWorktree(fetch: boolean): Promise<void> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    try {
+      await this.core.request('threads.retryWorktree', { threadId, fetch })
+    } catch (error) {
+      this.notify(`工作树重试失败：${errorMessageOf(error)}`, 'error')
+    }
+  }
+
+  stopThreadWorktreeCreation = (): void => {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    void this.core.request('threads.stopWorktreeCreation', { threadId }).catch((error: unknown) => {
+      this.notify(`无法停止工作树创建：${errorMessageOf(error)}`, 'error')
+    })
+  }
+
+  withdrawThreadWorktree = (): void => {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    void this.core.request('threads.cancelWorktree', { threadId }).catch((error: unknown) => {
+      this.notify(`无法撤回工作树请求：${errorMessageOf(error)}`, 'error')
+    })
+  }
+
+  renameThreadWorktree = async (
+    name: string | null,
+  ): Promise<'accepted' | 'invalid-name' | 'branch-exists' | 'failed'> => {
+    const threadId = this.activeThreadId()
+    const thread = this.activeThread()
+    if (threadId === null || thread === null) return 'failed'
+    const from = this.threadWorktree()?.worktree.request?.from ?? null
+    if (name !== null) {
+      try {
+        const checked = await this.core.request<WorktreeNameCheck>('worktrees.validateName', {
+          workspaceId: thread.sourceWorkspaceId,
+          name,
+        })
+        if (!checked.valid) return 'invalid-name'
+        if (checked.exists) return 'branch-exists'
+      } catch (error) {
+        logger.warn('worktree rename validation failed', { error: errorMessageOf(error) })
+        return 'failed'
+      }
+    }
+    try {
+      await this.core.request('threads.requestWorktree', { threadId, from, name })
+      await this.core.request('threads.retryWorktree', { threadId, fetch: true })
+      return 'accepted'
+    } catch (error) {
+      this.notify(`无法更改工作树分支：${errorMessageOf(error)}`, 'error')
+      return 'failed'
+    }
+  }
+
+  async restoreThreadWorktree(): Promise<string | undefined> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return '对话不存在'
+    try {
+      await this.core.request('threads.restoreWorktree', { threadId })
+      this.notify('工作树已恢复', 'success')
+      return undefined
+    } catch (error) {
+      return errorMessageOf(error)
+    }
+  }
+
+  async continueInProject(): Promise<void> {
+    const threadId = this.activeThreadId()
+    if (threadId === null) return
+    try {
+      await this.core.request('threads.continueInProject', { threadId })
+      await this.refreshThreads()
+      await this.refreshWorkspaces()
+      const thread = this.threads().find((row) => row.id === threadId)
+      if (thread !== undefined && this.activeThreadId() === threadId) {
+        this.#workspace.select(thread.workspaceId)
+        this.#git.reconcile()
+        await this.refreshGitFacts()
+      }
+    } catch (error) {
+      this.notify(`无法在源工作区继续：${errorMessageOf(error)}`, 'error')
     }
   }
 
@@ -1098,13 +1312,16 @@ export class AppData {
     const postureValue = draftControls.find((control) => control.id === 'permission')?.current
     const posture = postureValue === undefined ? undefined : postureOfControl(postureValue)
     const planOn = draftControls.some((control) => control.id === PLAN_CONTROL_ID && control.current === PLAN_ENABLED)
+    const worktree = this.worktreeRequest()
     try {
       const thread = await this.core.request<ThreadRow>('threads.create', {
         workspaceId: workspace.id,
         ...(posture === undefined ? {} : { posture }),
         ...(model === undefined ? {} : { model }),
         ...(thinking === '' ? {} : { thinking }),
+        ...(worktree === null ? {} : { worktree: { from: worktree.from, name: worktree.name } }),
       })
+      this.worktreeRequest.set(null)
       await this.openThread(thread.id)
       const session = this.session()
       if (session === null) {
@@ -1823,12 +2040,14 @@ export class AppData {
       this.activeThreadId.set(threadId)
       this.session.set(session)
       this.turnChanges.set([])
+      this.threadWorktree.set(null)
       this.surface.set('home')
     })
     const started = session.start()
     this.#syncSubagentPanes(threadId)
     this.#dock.remember(threadId)
     if (workspaceChanged) this.#git.reconcile()
+    void this.refreshThreadWorktree(threadId)
     await started
     if (this.activeThreadId() === threadId && this.session() === session) {
       void this.refreshTurnChanges(threadId)
@@ -1837,6 +2056,7 @@ export class AppData {
 
   async closeThread(): Promise<void> {
     const threadId = this.activeThreadId()
+    const workspace = this.currentWorkspace()
     this.#dock.remember(threadId)
     this.#disposeSubagentSessions()
     this.#disposeSession()
@@ -1846,9 +2066,14 @@ export class AppData {
       this.turnChanges.set([])
       this.activeThreadId.set(null)
       this.session.set(null)
+      this.threadWorktree.set(null)
       this.surface.set('home')
     })
     this.#syncSubagentPanes(null)
+    if (workspace !== null && workspace.mode === 'worktree' && workspace.sourceWorkspaceId !== null) {
+      this.#workspace.select(workspace.sourceWorkspaceId)
+      this.#git.reconcile()
+    }
   }
 
   draft = (): string => this.#draftStore.draft()

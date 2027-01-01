@@ -1,4 +1,5 @@
 import type { CoreModuleContext } from '@poietica/core-kernel'
+import { AppError } from '@poietica/foundation'
 import { MAIN_AGENT_ID } from '@poietica/product-model'
 import type { conversationContract } from '../../contract/conversation'
 import type { TimelineService } from '../../services/timeline'
@@ -10,6 +11,10 @@ import { wireCatchUp, wirePage, wireSnapshot } from './wire'
 
 export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: TimelineService): void {
   const { threads, turns, submissions } = core
+  const worktrees = (): NonNullable<ConversationCore['worktrees']> => {
+    if (core.worktrees === undefined) throw new AppError('conversation.worktree_unavailable', '工作树服务暂不可用')
+    return core.worktrees
+  }
 
   ctx.rpc.handle('threads.list', (p) => ({ threads: threads.list(p) }))
   ctx.rpc.handle('threads.get', ({ threadId }) => threads.threadOf(threads.requireRow(threadId)))
@@ -40,6 +45,33 @@ export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: Timeline
     threads.exportThread(threadId, format, targetPath),
   )
   ctx.rpc.handle('threads.share', ({ threadId }) => threads.shareThread(threadId))
+
+  ctx.rpc.handle('threads.worktreeState', ({ threadId }) => worktrees().stateOf(threadId, true))
+  ctx.rpc.handle('threads.requestWorktree', async ({ threadId, from, name }) => {
+    await worktrees().requestWorktree(threadId, from, name)
+    return {}
+  })
+  ctx.rpc.handle('threads.cancelWorktree', ({ threadId }) => {
+    worktrees().cancelWorktree(threadId)
+    return {}
+  })
+  ctx.rpc.handle('threads.stopWorktreeCreation', ({ threadId }) => {
+    worktrees().stopWorktreeCreation(threadId)
+    return {}
+  })
+  ctx.rpc.handle('threads.retryWorktree', ({ threadId, fetch }) => {
+    worktrees().retryWorktree(threadId, fetch)
+    return {}
+  })
+  ctx.rpc.handle('threads.restoreWorktree', async ({ threadId }) => {
+    await worktrees().restoreWorktree(threadId)
+    return {}
+  })
+  ctx.rpc.handle('threads.continueInProject', async ({ threadId }) => {
+    await worktrees().continueInProject(threadId)
+    return {}
+  })
+  ctx.rpc.handle('threads.worktreeCleanup', ({ threadId, revision }) => worktrees().cleanupOf(threadId, revision))
 
   ctx.rpc.handle('turns.submit', (p) => turns.submit(p))
   ctx.rpc.handle('submissions.retry', ({ clientTurnId }) => ({ submission: submissions.retry(clientTurnId) }))

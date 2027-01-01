@@ -1,5 +1,23 @@
-import type { Thread } from '@poietica/product-model'
+import type { SessionWorktree, Thread } from '@poietica/product-model'
 import type { ThreadRow } from './types'
+
+export function worktreeOfRow(row: ThreadRow): SessionWorktree | null {
+  if (
+    row.worktreePath === null ||
+    row.worktreeBranch === null ||
+    row.worktreeBaseCommit === null ||
+    row.worktreeRepositoryRoot === null
+  ) {
+    return null
+  }
+  return {
+    path: row.worktreePath,
+    branch: row.worktreeBranch,
+    from: row.worktreeFrom,
+    baseCommit: row.worktreeBaseCommit,
+    repositoryRoot: row.worktreeRepositoryRoot,
+  }
+}
 
 export function threadOf(
   row: ThreadRow,
@@ -9,6 +27,8 @@ export function threadOf(
   return {
     id: row.id,
     workspaceId: row.workspaceId,
+    sourceWorkspaceId: row.sourceWorkspaceId,
+    worktree: worktreeOfRow(row),
     title: row.title,
     titleSource: row.titleSource,
     posture: row.posture,

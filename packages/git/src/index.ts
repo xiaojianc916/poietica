@@ -1,4 +1,11 @@
-export { GitCommandError, GitNotFoundError, GitRefusedError, NotARepositoryError } from './errors'
+export {
+  GitCommandError,
+  GitNotFoundError,
+  GitRefusedError,
+  NotARepositoryError,
+  WorktreeError,
+  type WorktreeErrorCode,
+} from './errors'
 export { assertSafeRefName, type CreateGitOptions, createGit, type Git, type GitRunOptions } from './git'
 export {
   BRANCH_FORMAT,

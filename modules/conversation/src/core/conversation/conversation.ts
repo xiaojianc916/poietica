@@ -1,4 +1,4 @@
-import type { WorkspacesService } from '@poietica/domain-workspace/services'
+import type { WorkspacesService, WorktreesService } from '@poietica/domain-workspace/services'
 import type { Clock, Logger } from '@poietica/foundation'
 import type { QueueView, Thread, TurnState } from '@poietica/product-model'
 import type {
@@ -24,6 +24,7 @@ import type {
 } from '../../services/runs'
 import type { ThreadRow, ThreadsRepository, ThreadsService } from '../../services/threads'
 import type { CreateEventRouter, EventRouter, TimelineService } from '../../services/timeline'
+import { WorktreeCoordinator } from '../worktrees/coordinator'
 import type { ConversationRuntime } from './runtime'
 import type { SideDelta } from './side-topic-hub'
 
@@ -40,6 +41,7 @@ export interface ConversationCoreDeps {
   readonly checkpoints?: SubmissionCheckpointsPort
   readonly hub: TimelineService
   readonly workspaces: WorkspacesService
+  readonly worktrees?: WorktreesService
   readonly attachments: AttachmentsService
   readonly writeLease?: SubmissionWriteLeasePort
   readonly clock: Clock
@@ -48,6 +50,14 @@ export interface ConversationCoreDeps {
   readonly enqueueThreadRemoved?: (threadId: string) => void
   readonly emitThreadUpdated: (thread: Thread) => void
   readonly emitThreadRemoved: (threadId: string) => void
+  readonly emitWorktreeChanged?: (p: {
+    readonly threadId: string
+    readonly state: import('@poietica/product-model').WorktreeUiState
+  }) => void
+  readonly emitWorktreeCleanup?: (p: {
+    readonly threadId: string
+    readonly cleanup: import('@poietica/product-model').WorktreeCleanup
+  }) => void
   readonly emitTurnState: (state: TurnState) => void
   readonly emitTurnDropped: (p: { threadId: string; clientTurnId: string | null; text: string }) => void
   readonly emitQueue: (p: { threadId: string; queue: QueueView }) => void
@@ -86,11 +96,29 @@ export class ConversationCore {
   readonly threads: ThreadsService
   readonly turns: TurnService
   readonly submissions: SubmissionService
+  readonly worktrees: WorktreeCoordinator | undefined
 
   constructor(d: ConversationCoreDeps) {
     const repo = d.repo
 
     this.threads = d.threads
+    this.worktrees =
+      d.worktrees === undefined
+        ? undefined
+        : new WorktreeCoordinator({
+            repo,
+            workspaces: d.workspaces,
+            worktrees: d.worktrees,
+            clock: d.clock,
+            logger: d.logger,
+            threadOf: (row) => this.threads.threadOf(row),
+            emitThreadUpdated: d.emitThreadUpdated,
+            emitWorktreeChanged: d.emitWorktreeChanged ?? (() => undefined),
+            emitWorktreeCleanup: d.emitWorktreeCleanup ?? (() => undefined),
+            onWorkspaceChanged: async (threadId) => {
+              await this.pool.release(threadId)
+            },
+          })
     this.threads.configure({
       runtime: { sessionFiles: d.runtime.sessionFiles },
       workspaces: d.workspaces,
@@ -103,11 +131,21 @@ export class ConversationCore {
       emitThreadUpdated: d.emitThreadUpdated,
       emitThreadRemoved: d.emitThreadRemoved,
       onThreadRemoved: (threadId) => {
+        this.worktrees?.forgetThread(threadId)
         this.router.forget(threadId)
         this.submissions.forget(threadId)
         this.turns.forgetThread(threadId)
       },
       ...(d.enqueueThreadRemoved === undefined ? {} : { onThreadDeleted: d.enqueueThreadRemoved }),
+      onThreadArchived: (row) => {
+        this.worktrees?.onThreadArchived(row)
+      },
+      onThreadUnarchived: (row) => {
+        void this.worktrees?.onThreadUnarchived(row)
+      },
+      onThreadDeletedRow: (row) => {
+        this.worktrees?.onThreadDeleted(row)
+      },
     })
 
     this.pool = d.createSessionPool({
@@ -135,6 +173,9 @@ export class ConversationCore {
     this.submissions = d.submissionsService
     this.submissions.configure({
       workspaces: d.workspaces,
+      ...(this.worktrees === undefined
+        ? {}
+        : { worktrees: { beforeDelivery: (threadId: string) => this.worktrees!.beforeDelivery(threadId) } }),
       attachments: d.attachments,
       ...(d.checkpoints === undefined ? {} : { checkpoints: d.checkpoints }),
       ...(d.writeLease === undefined ? {} : { writeLease: d.writeLease }),
@@ -208,6 +249,7 @@ export class ConversationCore {
 
   async dispose(): Promise<void> {
     await this.pool.dispose()
+    await this.worktrees?.dispose()
   }
 
   onEvent(threadId: string, event: EngineSessionEvent): void {

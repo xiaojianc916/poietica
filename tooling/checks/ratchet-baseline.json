@@ -42,8 +42,7 @@
     "modules/conversation/src/ui/timeline/tool-view.ts": 3,
     "modules/extensions/src/ui/mcp-config.ts": 6,
     "modules/intelligent-ui/src/ui/bridge.ts": 16,
-    "modules/intelligent-ui/src/ui/card.tsx": 1,
-    "modules/workspace/src/ui/commands.ts": 1
+    "modules/intelligent-ui/src/ui/card.tsx": 1
   },
   "platform-branch": {}
 }

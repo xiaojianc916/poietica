@@ -225,11 +225,11 @@ export function PoieticaApp() {
               when={data.surface() === 'settings'}
               else={
                 <Sidebar
-                  workspaces={data.workspaces()}
+                  workspaces={data.localWorkspaces()}
                   threads={data.threads().map((thread) => ({
                     id: thread.id,
                     title: thread.title,
-                    workspaceId: thread.workspaceId,
+                    workspaceId: thread.sourceWorkspaceId,
                     archived: thread.archived,
                     pinned: thread.pinned,
                     updatedAt: thread.updatedAt,
@@ -239,7 +239,7 @@ export function PoieticaApp() {
                     doneUnread: data.doneUnread().has(thread.id),
                   }))}
                   activeThreadId={data.activeThreadId()}
-                  activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+                  activeWorkspaceId={data.activeLocalWorkspaceId()}
                   surface={data.surface()}
                   automationCount={() => data.automationEnabledCount()}
                   onOpenThread={(threadId) => void data.openThread(threadId)}
@@ -251,9 +251,6 @@ export function PoieticaApp() {
                     const workspace = data.workspaces().find((row) => row.id === workspaceId)
                     if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
                   }}
-                  onIsolateWorkspace={(workspaceId) => void data.isolateWorkspace(workspaceId)}
-                  onDeliverWorkspace={(workspaceId) => void data.deliverWorkspace(workspaceId)}
-                  onDiscardWorkspace={(workspaceId) => void data.discardWorkspace(workspaceId)}
                   onRename={(threadId, title) => void data.renameThread(threadId, title)}
                   onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
                   onArchive={(threadId) => void data.archiveThread(threadId)}

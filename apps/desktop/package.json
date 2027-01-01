@@ -28,6 +28,7 @@
     "@poietica/domain-agent": "workspace:*",
     "@poietica/domain-conversation": "workspace:*",
     "@poietica/domain-workspace": "workspace:*",
+    "@poietica/product-model": "workspace:*",
     "@poietica/domain-insights": "workspace:*"
   }
 }

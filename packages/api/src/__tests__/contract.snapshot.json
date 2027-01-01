@@ -1,5 +1,5 @@
 {
-  "version": 117,
+  "version": 118,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -15950,10 +15950,60 @@
       }
     },
     {
+      "name": "threads.cancelWorktree",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "撤回尚未创建的工作树请求，等待中的消息在当前检出继续",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "threads.close",
       "owner": "core",
       "timeoutMs": 30000,
       "description": "提示会话池可以驱逐这个线程的会话",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.continueInProject",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "把对话从缺失的工作树移回源工作区；工作树与分支保留",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -16013,6 +16063,36 @@
           },
           "thinking": {
             "type": "string"
+          },
+          "worktree": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "from"
+            ]
           }
         },
         "required": [
@@ -16029,6 +16109,56 @@
           },
           "workspaceId": {
             "type": "string"
+          },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "type": "string"
@@ -16119,6 +16249,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -16243,6 +16375,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -16332,6 +16514,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -16378,6 +16562,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -16467,6 +16701,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -16519,6 +16755,56 @@
                 },
                 "workspaceId": {
                   "type": "string"
+                },
+                "sourceWorkspaceId": {
+                  "type": "string"
+                },
+                "worktree": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "branch": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "from": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "baseCommit": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "repositoryRoot": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "branch",
+                        "from",
+                        "baseCommit",
+                        "repositoryRoot"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "title": {
                   "type": "string"
@@ -16609,6 +16895,8 @@
               "required": [
                 "id",
                 "workspaceId",
+                "sourceWorkspaceId",
+                "worktree",
                 "title",
                 "titleSource",
                 "posture",
@@ -16662,6 +16950,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -16751,6 +17089,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -16801,6 +17141,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -16890,6 +17280,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -16904,6 +17296,109 @@
           "createdAt",
           "updatedAt"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.requestWorktree",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "在第一条消息开始前，请求在该对话的新工作树中运行",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "from",
+          "name"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.restoreWorktree",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "在记录的目录恢复已删除的工作树：分支还在就检出分支，否则从基准提交重建",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.retryWorktree",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "对等待中的消息再次尝试创建工作树；fetch 为 false 时使用上次获取的远程分支",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fetch": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "fetch"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
@@ -16940,6 +17435,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -17029,6 +17574,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -17079,6 +17626,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -17168,6 +17765,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -17217,6 +17816,478 @@
         "required": [
           "url",
           "truncated"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.stopWorktreeCreation",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "停止等待中的工作树创建尝试，消息继续等待重试或撤回",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.worktreeCleanup",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "读取或等待这个对话归档后的工作树清理结果",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "revision"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "scheduled",
+                  "retained",
+                  "removed",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "revision",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    {
+      "name": "threads.worktreeState",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "读取对话工作树的状态：请求、创建进度、失败、缺失与恢复",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "checkout": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "pending"
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "message"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "ready"
+                  },
+                  "checkout": {
+                    "type": "object",
+                    "properties": {
+                      "branch": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "commit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "branch",
+                      "commit"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "state",
+                  "checkout"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "worktree": {
+            "type": "object",
+            "properties": {
+              "editable": {
+                "type": "boolean"
+              },
+              "namePrefix": {
+                "type": "string"
+              },
+              "request": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "branch": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "from": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "baseCommit": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "repositoryRoot": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "branch",
+                      "from",
+                      "baseCommit",
+                      "repositoryRoot"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creation": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "enum": [
+                          "fetch",
+                          "prepare",
+                          "checkout"
+                        ]
+                      },
+                      "branch": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fetch": {
+                        "type": "boolean"
+                      },
+                      "held": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "branch",
+                      "from",
+                      "fetch",
+                      "held"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "failure": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "branch": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fetch": {
+                        "type": "boolean"
+                      },
+                      "phase": {
+                        "type": "string",
+                        "enum": [
+                          "fetch",
+                          "prepare",
+                          "checkout"
+                        ]
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "exists": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "branch",
+                      "from",
+                      "fetch",
+                      "phase",
+                      "message",
+                      "exists"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "missing": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "branchExists": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "branchExists"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "restoration": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "enum": [
+                          "prepare",
+                          "checkout"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "phase"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "waiting": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "creation",
+                      "restoration"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "blocker": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "not-git"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "editable",
+              "namePrefix",
+              "request",
+              "created",
+              "creation",
+              "failure",
+              "missing",
+              "restoration",
+              "waiting",
+              "blocker"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "directory",
+          "checkout",
+          "worktree"
         ],
         "additionalProperties": false
       }
@@ -28088,7 +29159,7 @@
       "name": "workspaces.add",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "添加一个文件夹工作区；已存在则返回已有记录并更新最近打开时间",
+      "description": "添加一个本地工作区；已存在则返回已有记录并更新最近打开时间",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28137,102 +29208,28 @@
             "type": "string",
             "enum": [
               "local",
-              "isolated"
+              "worktree"
             ]
           },
-          "sourcePath": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "baseRef": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "branch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "path",
-          "name",
-          "createdAt",
-          "lastOpenedAt",
-          "exists"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "workspaces.createIsolated",
-      "owner": "core",
-      "timeoutMs": 30000,
-      "description": "从本地工作区创建一个隔离 worktree 工作区；失败不留下半截记录",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
           "sourceWorkspaceId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "branch": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "sourceWorkspaceId"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "path": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "lastOpenedAt": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "exists": {
-            "type": "boolean"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "local",
-              "isolated"
-            ]
-          },
-          "sourcePath": {
             "type": [
               "string",
               "null"
             ]
           },
-          "baseRef": {
+          "repositoryRoot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseCommit": {
             "type": [
               "string",
               "null"
@@ -28251,87 +29248,14 @@
           "name",
           "createdAt",
           "lastOpenedAt",
-          "exists"
+          "exists",
+          "mode",
+          "sourceWorkspaceId",
+          "repositoryRoot",
+          "from",
+          "baseCommit",
+          "branch"
         ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "workspaces.deliver",
-      "owner": "core",
-      "timeoutMs": 30000,
-      "description": "把隔离工作区相对基线的补丁应用到主仓库；冲突返回原因，不半写",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "workspaceId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "workspaceId"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "applied": {
-                "type": "boolean",
-                "const": true
-              }
-            },
-            "required": [
-              "applied"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "applied": {
-                "type": "boolean",
-                "const": false
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "applied",
-              "reason"
-            ],
-            "additionalProperties": false
-          }
-        ]
-      }
-    },
-    {
-      "name": "workspaces.discard",
-      "owner": "core",
-      "timeoutMs": 30000,
-      "description": "丢弃隔离工作区（删 worktree 与记录）",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "workspaceId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "workspaceId"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {},
         "additionalProperties": false
       }
     },
@@ -28339,7 +29263,7 @@
       "name": "workspaces.list",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "列出全部工作区（按最近打开排序）",
+      "description": "列出全部工作区（本地工作区与工作树工作区，按最近打开排序）",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28381,16 +29305,28 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "isolated"
+                    "worktree"
                   ]
                 },
-                "sourcePath": {
+                "sourceWorkspaceId": {
                   "type": [
                     "string",
                     "null"
                   ]
                 },
-                "baseRef": {
+                "repositoryRoot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "baseCommit": {
                   "type": [
                     "string",
                     "null"
@@ -28409,7 +29345,13 @@
                 "name",
                 "createdAt",
                 "lastOpenedAt",
-                "exists"
+                "exists",
+                "mode",
+                "sourceWorkspaceId",
+                "repositoryRoot",
+                "from",
+                "baseCommit",
+                "branch"
               ],
               "additionalProperties": false
             }
@@ -28425,7 +29367,7 @@
       "name": "workspaces.remove",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "移除工作区（folder 类型不删除文件夹）",
+      "description": "移除本地工作区（不删除文件夹）",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28450,7 +29392,7 @@
       "name": "workspaces.rename",
       "owner": "core",
       "timeoutMs": 30000,
-      "description": "重命名工作区",
+      "description": "重命名本地工作区",
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -28499,16 +29441,28 @@
             "type": "string",
             "enum": [
               "local",
-              "isolated"
+              "worktree"
             ]
           },
-          "sourcePath": {
+          "sourceWorkspaceId": {
             "type": [
               "string",
               "null"
             ]
           },
-          "baseRef": {
+          "repositoryRoot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseCommit": {
             "type": [
               "string",
               "null"
@@ -28527,7 +29481,13 @@
           "name",
           "createdAt",
           "lastOpenedAt",
-          "exists"
+          "exists",
+          "mode",
+          "sourceWorkspaceId",
+          "repositoryRoot",
+          "from",
+          "baseCommit",
+          "branch"
         ],
         "additionalProperties": false
       }
@@ -28554,6 +29514,303 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "worktrees.bases",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "列出可作为新工作树起点的分支：当前分支、远程默认分支、其他本地分支与远程分支",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "query"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "ref",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "remote": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "ref",
+                "name",
+                "remote"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "local": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "ref",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "remotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repository": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "branches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "repository",
+                "branches"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "current",
+          "defaults",
+          "local",
+          "remotes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "worktrees.inspectCheckout",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "读取工作区当前检出的分支与提交，判断能否从这里新建工作树",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "workspaceId"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "pending"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "none"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "failed"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "ready"
+              },
+              "checkout": {
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "commit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "branch",
+                  "commit"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "state",
+              "checkout"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "worktrees.validateName",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "按 Git 规则校验新分支名，并检查本地是否已存在同名分支",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
+        ]
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "exists": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "exists"
+        ],
         "additionalProperties": false
       }
     }
@@ -31083,6 +32340,56 @@
           "workspaceId": {
             "type": "string"
           },
+          "sourceWorkspaceId": {
+            "type": "string"
+          },
+          "worktree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "baseCommit": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repositoryRoot": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path",
+                  "branch",
+                  "from",
+                  "baseCommit",
+                  "repositoryRoot"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -31172,6 +32479,8 @@
         "required": [
           "id",
           "workspaceId",
+          "sourceWorkspaceId",
+          "worktree",
           "title",
           "titleSource",
           "posture",
@@ -31185,6 +32494,433 @@
           "archived",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.worktreeChanged",
+      "owner": "core",
+      "description": "对话工作树状态变化",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "directory": {
+                "type": "string"
+              },
+              "checkout": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "const": "pending"
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "const": "none"
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "const": "ready"
+                      },
+                      "checkout": {
+                        "type": "object",
+                        "properties": {
+                          "branch": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "commit": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "branch",
+                          "commit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "checkout"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "worktree": {
+                "type": "object",
+                "properties": {
+                  "editable": {
+                    "type": "boolean"
+                  },
+                  "namePrefix": {
+                    "type": "string"
+                  },
+                  "request": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "created": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "branch": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "from": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "baseCommit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "repositoryRoot": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "branch",
+                          "from",
+                          "baseCommit",
+                          "repositoryRoot"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "creation": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "phase": {
+                            "type": "string",
+                            "enum": [
+                              "fetch",
+                              "prepare",
+                              "checkout"
+                            ]
+                          },
+                          "branch": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fetch": {
+                            "type": "boolean"
+                          },
+                          "held": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "phase",
+                          "branch",
+                          "from",
+                          "fetch",
+                          "held"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "failure": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "branch": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fetch": {
+                            "type": "boolean"
+                          },
+                          "phase": {
+                            "type": "string",
+                            "enum": [
+                              "fetch",
+                              "prepare",
+                              "checkout"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "exists": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "branch",
+                          "from",
+                          "fetch",
+                          "phase",
+                          "message",
+                          "exists"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "missing": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "branchExists": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "branchExists"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "restoration": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "phase": {
+                            "type": "string",
+                            "enum": [
+                              "prepare",
+                              "checkout"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "phase"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "waiting": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "creation",
+                          "restoration"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "blocker": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "not-git"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "editable",
+                  "namePrefix",
+                  "request",
+                  "created",
+                  "creation",
+                  "failure",
+                  "missing",
+                  "restoration",
+                  "waiting",
+                  "blocker"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "directory",
+              "checkout",
+              "worktree"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "threadId",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "threads.worktreeCleanupChanged",
+      "owner": "core",
+      "description": "归档或删除对话后的工作树清理状态变化",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cleanup": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "scheduled",
+                  "retained",
+                  "removed",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "revision",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "threadId",
+          "cleanup"
         ],
         "additionalProperties": false
       }
@@ -37560,16 +39296,28 @@
                   "type": "string",
                   "enum": [
                     "local",
-                    "isolated"
+                    "worktree"
                   ]
                 },
-                "sourcePath": {
+                "sourceWorkspaceId": {
                   "type": [
                     "string",
                     "null"
                   ]
                 },
-                "baseRef": {
+                "repositoryRoot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "baseCommit": {
                   "type": [
                     "string",
                     "null"
@@ -37588,7 +39336,13 @@
                 "name",
                 "createdAt",
                 "lastOpenedAt",
-                "exists"
+                "exists",
+                "mode",
+                "sourceWorkspaceId",
+                "repositoryRoot",
+                "from",
+                "baseCommit",
+                "branch"
               ],
               "additionalProperties": false
             }
@@ -37701,6 +39455,62 @@
     {
       "code": "conversation.thread_start_failed",
       "message": "无法开始新的对话"
+    },
+    {
+      "code": "conversation.worktree_already_exists",
+      "message": "分支或工作树目录已经存在"
+    },
+    {
+      "code": "conversation.worktree_command_failed",
+      "message": "Git 命令执行失败"
+    },
+    {
+      "code": "conversation.worktree_invalid_argument",
+      "message": "工作树请求无效"
+    },
+    {
+      "code": "conversation.worktree_locked",
+      "message": "工作树登记被锁定"
+    },
+    {
+      "code": "conversation.worktree_no_worktree",
+      "message": "这条对话没有已创建的工作树"
+    },
+    {
+      "code": "conversation.worktree_not_a_checkout",
+      "message": "当前工作区不在 Git 仓库中"
+    },
+    {
+      "code": "conversation.worktree_not_local",
+      "message": "只能从本地工作区新建工作树"
+    },
+    {
+      "code": "conversation.worktree_not_waiting",
+      "message": "没有消息在等待重试工作树"
+    },
+    {
+      "code": "conversation.worktree_output_too_large",
+      "message": "Git 命令输出超过上限"
+    },
+    {
+      "code": "conversation.worktree_restore_failed",
+      "message": "恢复工作树失败"
+    },
+    {
+      "code": "conversation.worktree_session_busy",
+      "message": "工作树正在处理其他操作，请稍后重试"
+    },
+    {
+      "code": "conversation.worktree_session_started",
+      "message": "对话已开始，无法再更改工作树选项"
+    },
+    {
+      "code": "conversation.worktree_timeout",
+      "message": "Git 命令超时"
+    },
+    {
+      "code": "conversation.worktree_unavailable",
+      "message": "工作树服务暂不可用"
     },
     {
       "code": "extensions.host_plugin_already_installed",
@@ -38003,10 +39813,6 @@
       "message": "工作区文件夹已不存在"
     },
     {
-      "code": "workspaces.isolation_unavailable",
-      "message": "当前版本没有装配隔离工作区"
-    },
-    {
       "code": "workspaces.not_a_directory",
       "message": "所选路径不是文件夹"
     },
@@ -38015,16 +39821,44 @@
       "message": "工作区不存在"
     },
     {
-      "code": "workspaces.not_isolated",
-      "message": "只有隔离工作区可以交付或丢弃"
+      "code": "workspaces.worktree_already_exists",
+      "message": "分支或工作树目录已经存在"
     },
     {
-      "code": "workspaces.not_local",
-      "message": "只能从本地工作区创建隔离副本"
+      "code": "workspaces.worktree_command_failed",
+      "message": "Git 命令执行失败"
     },
     {
-      "code": "workspaces.worktree_failed",
-      "message": "创建隔离工作区失败"
+      "code": "workspaces.worktree_invalid_argument",
+      "message": "工作树名称、起始提交或恢复记录无效"
+    },
+    {
+      "code": "workspaces.worktree_locked",
+      "message": "工作树登记被锁定，先解锁再恢复"
+    },
+    {
+      "code": "workspaces.worktree_managed",
+      "message": "工作树由对话管理，不能作为工作区修改或移除"
+    },
+    {
+      "code": "workspaces.worktree_not_a_checkout",
+      "message": "当前工作区不在 Git 仓库中"
+    },
+    {
+      "code": "workspaces.worktree_not_found",
+      "message": "没有找到这个工作树"
+    },
+    {
+      "code": "workspaces.worktree_output_too_large",
+      "message": "Git 命令输出超过上限"
+    },
+    {
+      "code": "workspaces.worktree_timeout",
+      "message": "Git 命令超时"
+    },
+    {
+      "code": "workspaces.worktree_unavailable",
+      "message": "工作树服务暂不可用"
     }
   ]
 }

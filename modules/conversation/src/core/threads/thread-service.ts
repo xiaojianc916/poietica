@@ -1,4 +1,4 @@
-import { AppError, type Clock, createId, type Logger, mapLimited } from '@poietica/foundation'
+import { AppError, branchNameProblem, type Clock, createId, type Logger, mapLimited } from '@poietica/foundation'
 import type { Thread, TurnState } from '@poietica/product-model'
 import type { EngineSession, ModelRef, OpenSessionSpec, Posture } from '@poietica/runtime/contract'
 import {
@@ -71,12 +71,29 @@ export class ThreadService implements ThreadsService {
     thinking?: string | undefined
     title?: string
     origin?: 'user' | 'automation'
+    worktree?: { readonly from: string | null; readonly name?: string | null | undefined } | undefined
   }): ThreadRow {
-    this.p.workspaces.requireUsable(init.workspaceId)
+    const workspace = this.p.workspaces.requireUsable(init.workspaceId)
+    if (workspace.mode === 'worktree') {
+      throw new AppError(ThreadsErrorCode.worktreeNotLocal, '只能从本地工作区新建工作树')
+    }
+    const worktree = validateWorktreeInit(init.worktree)
     const now = this.d.clock.now()
     const row: ThreadRow = {
       id: createId(),
       workspaceId: init.workspaceId,
+      sourceWorkspaceId: init.workspaceId,
+      worktreeRequested: worktree.requested,
+      worktreeFrom: worktree.from,
+      worktreeName: worktree.name,
+      worktreePath: null,
+      worktreeBranch: null,
+      worktreeBaseCommit: null,
+      worktreeRepositoryRoot: null,
+      worktreeWorkspaceId: null,
+      worktreeLocked: false,
+      worktreeOwned: true,
+      worktreeRestoring: false,
       title: init.title ?? PENDING_TITLE,
       titleSource: init.title === undefined ? 'pending' : 'user',
       posture: init.posture ?? 'auto-edit',
@@ -115,7 +132,10 @@ export class ThreadService implements ThreadsService {
   setArchived(id: string, archived: boolean): ThreadRow {
     const row = this.requireRow(id)
     this.d.repo.update(id, { archived })
-    return this.emitUpdated({ ...row, archived })
+    const next = this.emitUpdated({ ...row, archived })
+    if (archived) this.p.onThreadArchived?.(next)
+    else this.p.onThreadUnarchived?.(next)
+    return next
   }
 
   setPosture(id: string, posture: Posture): void {
@@ -238,6 +258,7 @@ export class ThreadService implements ThreadsService {
       sessionId: forked.sessionId,
       sessionFile: forked.sessionFile,
       forkedFrom: row.id,
+      worktreeOwned: row.worktreePath === null ? row.worktreeOwned : false,
       pinned: false,
       archived: false,
       createdAt: now,
@@ -300,6 +321,7 @@ export class ThreadService implements ThreadsService {
       if (sessionFile !== null) this.d.reclaim.enqueue(sessionFile, row.id, this.d.clock.now())
       this.p.onThreadDeleted?.(row.id)
     })
+    this.p.onThreadDeletedRow?.(current)
     this.p.hub.disposeThread(row.id)
     this.p.onThreadRemoved(row.id)
     try {
@@ -362,4 +384,21 @@ export class ThreadService implements ThreadsService {
     this.p.emitThreadUpdated(this.threadOf(row))
     return row
   }
+}
+function validateWorktreeInit(
+  init: { readonly from: string | null; readonly name?: string | null | undefined } | undefined,
+): {
+  readonly requested: boolean
+  readonly from: string | null
+  readonly name: string | null
+} {
+  if (init === undefined) return { requested: false, from: null, name: null }
+  if (init.from === '') {
+    throw new AppError(ThreadsErrorCode.worktreeInvalidArgument, '工作树起始分支不能为空')
+  }
+  const name = init.name ?? null
+  if (name !== null && (branchNameProblem(name) !== null || name.startsWith('-'))) {
+    throw new AppError(ThreadsErrorCode.worktreeInvalidArgument, '工作树分支名不符合 Git 规则')
+  }
+  return { requested: true, from: init.from, name }
 }

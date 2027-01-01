@@ -9,6 +9,7 @@ import {
   type PaletteSkill,
   type SessionConfigControl,
 } from './composer'
+import type { ComposerWorktreeProps } from './composer/worktree-toggle'
 import { ImageLightbox } from './image-lightbox'
 import type { LightboxRequest, OpenLightbox } from './lightbox-model'
 import { Mascot, type MascotPointer } from './mascot/mascot'
@@ -41,6 +42,7 @@ export interface HomeProps {
   readonly draftRevision?: () => number
   readonly onDraftChange?: (text: string) => void
   readonly focusRequest?: () => number
+  readonly worktree?: ComposerWorktreeProps
   readonly attachments?: () => readonly ComposerAttachment[]
   readonly onAddAttachments?: () => void
   readonly onRemoveAttachment?: (attachmentId: string) => void
@@ -118,6 +120,7 @@ export function Home(props: HomeProps) {
               onOpenImage={openImages}
               onPasteAttachments={props.onPasteAttachments}
               onDropFiles={props.onDropFiles}
+              worktree={props.worktree}
             />
           </View>
         </View>

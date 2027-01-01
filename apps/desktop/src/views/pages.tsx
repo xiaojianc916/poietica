@@ -214,6 +214,17 @@ function threadOf(data: AppData, threadId: string) {
       }}
       onPasteAttachments={(files, tooLarge) => void data.addActivePastedAttachments(files, tooLarge)}
       onDropFiles={(uris) => void data.addActiveDroppedAttachments(uris)}
+      worktree={() => data.threadWorktree()}
+      worktreeActions={{
+        retry: (fetch) => void data.retryThreadWorktree(fetch),
+        stop: () => data.stopThreadWorktreeCreation(),
+        withdraw: () => data.withdrawThreadWorktree(),
+        rename: (name) => data.renameThreadWorktree(name),
+        restore: () => data.restoreThreadWorktree(),
+        leave: () => void data.continueInProject(),
+        prefix: () => data.worktreeNamePrefixed(),
+        onPrefixChange: (prefixed) => data.setWorktreeNamePrefixed(prefixed),
+      }}
       onRename={(title) => {
         const thread = data.activeThread()
         if (thread !== null) void data.renameThread(thread.id, title)
@@ -426,7 +437,7 @@ function automationsOf(data: AppData) {
   ) : (
     <AutomationsPage
       session={automations}
-      workspaces={data.workspaces().map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+      workspaces={data.localWorkspaces().map((workspace) => ({ id: workspace.id, name: workspace.name }))}
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}
       onOpenThread={(threadId) => void data.openThread(threadId)}
       onAddWorkspace={() => data.openAddWorkspace()}
@@ -445,8 +456,18 @@ function homeOf(data: AppData, pointer: () => { readonly x: number; readonly y: 
       providerConfigured={data.providers().map((provider) => provider.configured)}
       providersReady={data.providersLoaded()}
       workspaceName={data.currentWorkspace()?.name ?? null}
-      workspaces={data.workspaces()}
+      workspaces={data.localWorkspaces().map((workspace) => ({ id: workspace.id, name: workspace.name }))}
       activeWorkspaceId={data.currentWorkspace()?.id ?? null}
+      worktree={{
+        checkout: () => data.worktreeInspect(),
+        request: () => data.worktreeRequest(),
+        prefix: () => data.worktreeNamePrefixed(),
+        bases: (query, signal) => data.homeWorktreeBases(query, signal),
+        onToggle: (checked) => data.toggleHomeWorktree(checked),
+        onChooseBase: (ref) => data.chooseHomeWorktreeBase(ref),
+        onSubmitName: (name) => data.submitHomeWorktreeName(name),
+        onPrefixChange: (prefixed) => data.setWorktreeNamePrefixed(prefixed),
+      }}
       controls={() => data.draftControls()}
       controlsPending={() => data.draftControlsPending()}
       slashCommands={() => data.homeSlashCommands()}

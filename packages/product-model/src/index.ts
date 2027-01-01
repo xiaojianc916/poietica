@@ -1,6 +1,7 @@
 import { ModelRef, Posture, QueueSnapshot, SessionState } from '@poietica/runtime/contract'
 import { type TranscriptPage, transcriptPageSchema } from '@poietica/runtime/model'
 import { z } from 'zod'
+import { SessionWorktree } from './worktree'
 
 export const ThreadId = z.string().min(1)
 export const MAIN_AGENT_ID = 'main'
@@ -15,6 +16,8 @@ export type PendingInteraction = z.infer<typeof PendingInteraction>
 export const Thread = z.object({
   id: ThreadId,
   workspaceId: z.string(),
+  sourceWorkspaceId: z.string(),
+  worktree: SessionWorktree.nullable(),
   title: z.string(),
   titleSource: z.enum(['pending', 'auto', 'user']),
   posture: Posture,
@@ -115,7 +118,14 @@ export const ThreadInit = z.object({
   posture: Posture.optional(),
   model: ModelRef.optional(),
   thinking: z.string().optional(),
+  worktree: z
+    .object({
+      from: z.string().min(1).nullable(),
+      name: z.string().min(1).nullable().optional(),
+    })
+    .optional(),
 })
 export type ThreadInit = z.infer<typeof ThreadInit>
 
 export * from './controls'
+export * from './worktree'

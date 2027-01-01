@@ -72,7 +72,9 @@ export class SubmissionService implements SubmissionServiceContract {
     if (existing !== null) return submissionOf(existing)
 
     const thread = this.p.requireThread(input.threadId)
-    this.p.workspaces.requireUsable(thread.workspaceId)
+    if (thread.worktreePath === undefined || thread.worktreePath === null) {
+      this.p.workspaces.requireUsable(thread.workspaceId)
+    }
     const attachments = this.p.attachments.describe(input.attachmentIds)
 
     const at = this.d.clock.now()
@@ -321,6 +323,11 @@ export class SubmissionService implements SubmissionServiceContract {
     const ids = row.attachments.map((a) => a.id)
     const resolved = this.p.attachments.resolve(ids)
 
+    if (this.p.worktrees !== undefined) {
+      await this.p.worktrees.beforeDelivery(row.threadId)
+      if (!this.rowPending(row)) return
+    }
+
     const session = await this.openSession(row)
     if (session === null) return
     if (!this.rowPending(row)) return
@@ -401,7 +408,7 @@ export class SubmissionService implements SubmissionServiceContract {
         return true
       }
       if (this.d.clock.now() >= deadline) {
-        throw new AppError('workspaces.write_busy', '这个工作区正被另一条对话写入，请等它结束或换到隔离工作区', {
+        throw new AppError('workspaces.write_busy', '这个工作区正被另一条对话写入，请等它结束或新建工作树', {
           holderThreadId: result.holder.threadId,
         })
       }

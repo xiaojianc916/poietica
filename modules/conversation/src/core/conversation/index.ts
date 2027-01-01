@@ -4,6 +4,7 @@ import {
   CheckpointServiceToken,
   WORKSPACE_REMOVED_TOPIC,
   WorkspacesServiceToken,
+  WorktreesServiceToken,
   WriteLeaseServiceToken,
   workspaceRemovedPayload,
 } from '@poietica/domain-workspace/services'
@@ -71,6 +72,7 @@ export default defineCoreModule({
     const turnContext = ctx.services.get(TurnContextRegistryToken)
     const checkpoints = ctx.services.get(CheckpointServiceToken)
     const workspaces = ctx.services.get(WorkspacesServiceToken)
+    const worktrees = ctx.services.get(WorktreesServiceToken)
     const writeLease = ctx.services.get(WriteLeaseServiceToken)
     const journal = ctx.services.get(JournalServiceToken)
     const checkpointScheduler = createCheckpointScheduler({
@@ -97,6 +99,7 @@ export default defineCoreModule({
       onRunCompleted: checkpointScheduler.onRunCompleted,
       hub,
       workspaces,
+      worktrees,
       writeLease,
       attachments,
       clock: ctx.clock,
@@ -110,6 +113,8 @@ export default defineCoreModule({
       },
       readOnly: ctx.runtime.dataMode.mode === 'readOnly',
       emitThreadUpdated: (thread) => ctx.rpc.emit('threads.updated', thread),
+      emitWorktreeChanged: (p) => ctx.rpc.emit('threads.worktreeChanged', p),
+      emitWorktreeCleanup: (p) => ctx.rpc.emit('threads.worktreeCleanupChanged', p),
       emitThreadRemoved: (threadId) => {
         checkpointScheduler.forgetThread(threadId)
         ctx.rpc.emit('threads.removed', { threadId })

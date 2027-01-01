@@ -7,5 +7,6 @@
 - 所有快照、当前态比对与恢复按工作区串行；单条 git 命令 30 秒超时，每次 `add` 前把超过 60 秒的 `index.lock` 当作被杀掉的 git 遗留并删除；git 调用固定关闭 `core.autocrlf` / `core.safecrlf` / `core.quotepath`，使用 `GIT_LITERAL_PATHSPECS=1`。
 - 恢复按显式路径执行：先在影子索引里拍下当前状态（不记日志），并追加一条 `reason=revert` 日志记录作为可撤销的恢复前快照；当前树与 `expect`（轮次结束检查点）比对，目标路径有外部改动时整次拒绝（`checkpoints.conflict`）；否则按路径从目标树恢复，目标树里不存在而当前树里存在的路径删除，忽略文件与大文件保持原样。review 的回合改动与撤销只读检查点，不再维护工具级文件账本。
 - 每个工作区一个内存写租约（`WriteLeaseService`，默认 TTL 60 秒，当前无续租）：同一时刻只允许一个线程持有，同线程重入，过期自动释放；轮次收口、提交失败或线程删除时释放。另一条线程抢同一本地工作区会收到 `workspaces.write_busy`。
-- 隔离工作区：`workspaces.createIsolated` 从本地工作区建 git worktree（`worktrees/`），`workspaces.deliver` 把相对基线的补丁用 `git apply --3way` 应用到主工作区，`discard` / `remove` 回收 worktree 与分支。启动对账回收孤儿 worktree；目录缺失只统计并由界面提示。
+- 工作树：对话可在第一条消息前请求工作树；交付前在源仓库 `.agents/worktrees/<分支>` 创建自忽略目录与分支，检出提交由 `rev-parse` 固定并禁用 clean / smudge / process 过滤器；创建失败保留请求，可改名重试或撤回后在源工作区继续；工作树目录缺失时消息等待恢复或回到源工作区；归档或删除对话时仅对干净且无未归档线程引用的自有工作树执行非 force 移除，分支保留。工作区模块不再提供手动隔离副本、补丁交付与丢弃入口。
+- 数据迁移：为保留已有线程与工作区记录，`workspaces` 与 `conversation` 追加 v2 增量迁移补齐工作树字段，未改写已执行的 `init`。
 - 未做：逐文件三方合并界面；日志裁剪只删索引记录，git 对象不主动回收。

@@ -70,6 +70,7 @@
         "@poietica/domain-workspace": "workspace:*",
         "@poietica/foundation": "workspace:*",
         "@poietica/logging": "workspace:*",
+        "@poietica/product-model": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/runtime": "workspace:*",
         "@poietica/ui": "workspace:*",
@@ -276,6 +277,7 @@
         "@poietica/foundation": "workspace:*",
         "@poietica/git": "workspace:*",
         "@poietica/process": "workspace:*",
+        "@poietica/product-model": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/storage": "workspace:*",
         "@poietica/ui": "workspace:*",
@@ -391,6 +393,7 @@
       "name": "@poietica/product-model",
       "version": "0.0.0",
       "dependencies": {
+        "@poietica/foundation": "workspace:*",
         "@poietica/runtime": "workspace:*",
         "zod": "catalog:",
       },

@@ -6,6 +6,8 @@ import {
   ThreadInit,
   TimelineSnapshot,
   TurnState,
+  WorktreeCleanup,
+  WorktreeUiState,
 } from '@poietica/product-model'
 import { defineContract, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import {
@@ -143,6 +145,67 @@ export const conversationContract = defineContract({
       result: z.object({ url: z.string(), truncated: z.boolean() }),
       timeoutMs: 120_000,
       description: '用 omp 的分享功能生成一条可打开查看的会话链接（加密快照）',
+    }),
+
+    defineMethod({
+      name: 'threads.worktreeState',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1) }),
+      result: WorktreeUiState,
+      description: '读取对话工作树的状态：请求、创建进度、失败、缺失与恢复',
+    }),
+    defineMethod({
+      name: 'threads.requestWorktree',
+      owner: 'core',
+      params: z.object({
+        threadId: z.string().min(1),
+        from: z.string().min(1).nullable(),
+        name: z.string().min(1).nullable(),
+      }),
+      result: empty,
+      description: '在第一条消息开始前，请求在该对话的新工作树中运行',
+    }),
+    defineMethod({
+      name: 'threads.cancelWorktree',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1) }),
+      result: empty,
+      description: '撤回尚未创建的工作树请求，等待中的消息在当前检出继续',
+    }),
+    defineMethod({
+      name: 'threads.stopWorktreeCreation',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1) }),
+      result: empty,
+      description: '停止等待中的工作树创建尝试，消息继续等待重试或撤回',
+    }),
+    defineMethod({
+      name: 'threads.retryWorktree',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1), fetch: z.boolean() }),
+      result: empty,
+      description: '对等待中的消息再次尝试创建工作树；fetch 为 false 时使用上次获取的远程分支',
+    }),
+    defineMethod({
+      name: 'threads.restoreWorktree',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1) }),
+      result: empty,
+      description: '在记录的目录恢复已删除的工作树：分支还在就检出分支，否则从基准提交重建',
+    }),
+    defineMethod({
+      name: 'threads.continueInProject',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1) }),
+      result: empty,
+      description: '把对话从缺失的工作树移回源工作区；工作树与分支保留',
+    }),
+    defineMethod({
+      name: 'threads.worktreeCleanup',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1), revision: z.number().int().nullable() }),
+      result: WorktreeCleanup.nullable(),
+      description: '读取或等待这个对话归档后的工作树清理结果',
     }),
 
     defineMethod({
@@ -444,6 +507,18 @@ export const conversationContract = defineContract({
       owner: 'core',
       params: z.object({ threadId: z.string().min(1) }),
       description: '线程被删除',
+    }),
+    defineNotification({
+      name: 'threads.worktreeChanged',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1), state: WorktreeUiState }),
+      description: '对话工作树状态变化',
+    }),
+    defineNotification({
+      name: 'threads.worktreeCleanupChanged',
+      owner: 'core',
+      params: z.object({ threadId: z.string().min(1), cleanup: WorktreeCleanup }),
+      description: '归档或删除对话后的工作树清理状态变化',
     }),
     defineNotification({ name: 'turns.state', owner: 'core', params: TurnState, description: '线程运行状态' }),
     defineNotification({

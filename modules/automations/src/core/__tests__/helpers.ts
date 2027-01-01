@@ -27,6 +27,12 @@ export function testWorkspace(id = 'ws1', path = 'D:/ws'): Workspace {
     createdAt: 0,
     lastOpenedAt: 0,
     exists: true,
+    mode: 'local',
+    sourceWorkspaceId: null,
+    repositoryRoot: null,
+    from: null,
+    baseCommit: null,
+    branch: null,
   }
 }
 
@@ -62,6 +68,8 @@ export function stubConversation(): ConversationService & {
       const thread: Thread = {
         id,
         workspaceId: init.workspaceId,
+        sourceWorkspaceId: init.workspaceId,
+        worktree: null,
         title: init.title,
         titleSource: 'user',
         posture: init.posture,

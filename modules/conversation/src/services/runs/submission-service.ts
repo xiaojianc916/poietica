@@ -44,14 +44,20 @@ export interface SubmissionWriteLeasePort {
   release(leaseId: string): void
 }
 
+export interface SubmissionWorktreesPort {
+  beforeDelivery(threadId: string): Promise<void>
+}
+
 export interface SubmissionServicePorts {
   readonly workspaces: SubmissionWorkspacesPort
+  readonly worktrees?: SubmissionWorktreesPort
   readonly attachments: SubmissionAttachmentsPort
   readonly checkpoints?: SubmissionCheckpointsPort
   readonly writeLease?: SubmissionWriteLeasePort
   readonly requireThread: (threadId: string) => {
     readonly id: string
     readonly workspaceId: string
+    readonly worktreePath?: string | null
   }
   readonly autoTitle: (threadId: string, text: string) => void
   readonly markActivity: (threadId: string) => void
