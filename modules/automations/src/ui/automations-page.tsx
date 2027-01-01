@@ -1,7 +1,7 @@
 import { effect, Scroll, signal, Text, token, View } from 'nsh'
 import { AutomationEditor } from './automation-editor'
 import { AutomationList } from './automation-list'
-import { type AutomationDraftView, localTimeZone } from './automation-view'
+import { type AutomationDraftView, blankDraftOf } from './automation-view'
 import type { AutomationsSession } from './automations-session'
 import type { AutomationTemplateView } from './templates'
 
@@ -36,28 +36,15 @@ export function AutomationsPage(props: AutomationsPageProps) {
     screen.set({ kind: 'edit', automationId })
   }
 
-  const blankDraft = (): AutomationDraftView => ({
-    title: '',
-    prompt: '',
-    schedule: { cron: null, at: null, timeZone: localTimeZone() },
-    workspaceId: props.activeWorkspaceId ?? '',
-    posture: 'auto-edit',
-    model: null,
-    thinking: null,
-    threadMode: 'new',
-    threadId: null,
-    notify: 'attention',
-    catchUp: true,
-  })
-
-  const startBlank = (): void => openEditor('new', blankDraft())
+  const startBlank = (): void => openEditor('new', blankDraftOf(props.activeWorkspaceId))
 
   const startTemplate = (template: AutomationTemplateView): void => {
+    const blank = blankDraftOf(props.activeWorkspaceId)
     openEditor('new', {
-      ...blankDraft(),
+      ...blank,
       title: template.title,
       prompt: template.prompt,
-      schedule: { cron: template.schedule, at: null, timeZone: localTimeZone() },
+      schedule: { cron: template.schedule, at: null, timeZone: blank.schedule.timeZone },
     })
   }
 

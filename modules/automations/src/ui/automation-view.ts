@@ -376,3 +376,27 @@ export function localTimeZone(): string {
     return 'UTC'
   }
 }
+
+export function blankDraftOf(workspaceId: string | null): AutomationDraftView {
+  return {
+    title: '',
+    prompt: '',
+    schedule: { cron: null, at: null, timeZone: localTimeZone() },
+    workspaceId: workspaceId ?? '',
+    posture: 'auto-edit',
+    model: null,
+    thinking: null,
+    threadMode: 'new',
+    threadId: null,
+    notify: 'attention',
+    catchUp: true,
+  }
+}
+
+export function isDraftDirty(
+  next: AutomationDraftView,
+  saved: AutomationDraftView | null,
+  blank: AutomationDraftView,
+): boolean {
+  return !sameDraft(next, saved ?? blank)
+}

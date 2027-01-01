@@ -28,12 +28,12 @@ import { AutomationScheduleField } from './automation-schedule-field'
 import {
   type AutomationDraftView,
   type AutomationView,
+  blankDraftOf,
   draftOf,
   formatDateTime,
   hasPlan,
-  localTimeZone,
+  isDraftDirty,
   type ScheduleView,
-  sameDraft,
 } from './automation-view'
 import type { AutomationsSession } from './automations-session'
 import { PosturePicker } from './posture-picker'
@@ -86,21 +86,9 @@ export function AutomationEditor(props: AutomationEditorProps) {
   const automation = (): AutomationView | null =>
     props.automationId === 'new' ? null : props.session.automation(props.automationId)
 
+  const blank = blankDraftOf(props.activeWorkspaceId)
   const baseline = automation() === null ? null : draftOf(automation() as AutomationView)
-  const start: AutomationDraftView = props.pendingDraft ??
-    baseline ?? {
-      title: '',
-      prompt: '',
-      schedule: { cron: null, at: null, timeZone: localTimeZone() },
-      workspaceId: props.activeWorkspaceId ?? '',
-      posture: 'auto-edit',
-      model: null,
-      thinking: null,
-      threadMode: 'new',
-      threadId: null,
-      notify: 'attention',
-      catchUp: true,
-    }
+  const start: AutomationDraftView = props.pendingDraft ?? baseline ?? blank
 
   const title = signal(start.title)
   const prompt = signal(start.prompt)
@@ -136,7 +124,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
     catchUp: catchUp(),
   })
 
-  const dirty = () => (automation() === null ? true : baseline === null || !sameDraft(next(), baseline))
+  const dirty = () => isDraftDirty(next(), baseline, blank)
   const ready = () =>
     title().trim() !== '' &&
     prompt().trim() !== '' &&
