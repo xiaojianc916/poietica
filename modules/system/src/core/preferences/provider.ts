@@ -1,8 +1,8 @@
 import type { HostCaller } from '@poietica/core-kernel'
-import type { PreferencesPatch, SettingView } from '@poietica/domain-system/contract'
-import { Preferences } from '@poietica/domain-system/contract'
-import type { SettingsProvider } from '@poietica/domain-system/services'
 import { AppError } from '@poietica/foundation'
+import type { PreferencesPatch, SettingView } from '@poietica/system/contract'
+import { Preferences } from '@poietica/system/contract'
+import type { SettingsProvider } from '@poietica/system/services'
 import { preferencesContract } from '../../contract/preferences'
 
 type Field = {

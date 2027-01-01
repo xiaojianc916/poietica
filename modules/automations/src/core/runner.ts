@@ -1,11 +1,6 @@
-import type {
-  ConversationService,
-  SubmissionFailed,
-  ThreadRemoved,
-  TurnSettled,
-} from '@poietica/domain-conversation/services'
-import type { WorkspacesService } from '@poietica/domain-workspace/services'
+import type { ConversationService, SubmissionFailed, ThreadRemoved, TurnSettled } from '@poietica/conversation/services'
 import { AppError, type Clock, createId, type Disposable, type Logger } from '@poietica/foundation'
+import type { WorkspacesService } from '@poietica/workspace/services'
 import type { Automation, AutomationAttention, AutomationRun, RunTrigger } from '../contract/entities'
 import { automationsErrors } from '../contract/errors'
 import { noticeOf } from './notice'

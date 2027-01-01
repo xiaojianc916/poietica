@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/domain-browser",
+  "name": "@poietica/browser",
   "version": "0.0.0",
   "private": true,
   "type": "module",

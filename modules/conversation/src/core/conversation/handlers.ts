@@ -1,7 +1,7 @@
 import type { CoreModuleContext } from '@poietica/core-kernel'
 import { AppError } from '@poietica/foundation'
-import { MAIN_AGENT_ID } from '@poietica/product-model'
 import type { conversationContract } from '../../contract/conversation'
+import { MAIN_AGENT_ID } from '../../contract/conversation'
 import type { TimelineService } from '../../services/timeline'
 import type { ConversationCore } from './conversation'
 

@@ -1,4 +1,4 @@
-import type { TurnContextPart, TurnContextProvider } from '@poietica/domain-conversation/services'
+import type { TurnContextPart, TurnContextProvider } from '@poietica/conversation/services'
 import type { StateRow, StatesRepo } from './repo'
 
 const STATES_PER_TURN = 8

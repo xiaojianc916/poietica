@@ -1,4 +1,4 @@
-import type { StatusGitData } from '@poietica/domain-conversation/ui'
+import type { StatusGitData } from '@poietica/conversation/ui'
 import { errorMessageOf } from '@poietica/foundation'
 import { signal } from 'nsh'
 import { logger } from './host/log'

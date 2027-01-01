@@ -1,6 +1,4 @@
 import { AppError, type Clock, type Logger, SystemErrorCode } from '@poietica/foundation'
-import type { QueueView, SubmissionOrigin, SubmissionView } from '@poietica/product-model'
-import { controlsFromSnapshot, DEFAULT_POSTURE, type TurnState } from '@poietica/product-model'
 import {
   type Controls,
   EngineErrorCode,
@@ -21,6 +19,8 @@ import {
   type TranscriptPage,
   turnOrdinal,
 } from '@poietica/runtime/model'
+import type { QueueView, SubmissionOrigin, SubmissionView } from '../../contract/conversation'
+import { controlsFromSnapshot, DEFAULT_POSTURE, type TurnState } from '../../contract/conversation'
 import type { TurnServicePorts } from '../../services/runs'
 import { TurnErrorCode } from '../../services/runs'
 

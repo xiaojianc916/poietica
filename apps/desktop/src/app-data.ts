@@ -1,7 +1,7 @@
-import type { AutomationOpenRequest } from '@poietica/domain-automations/ui'
-import { AutomationsSession } from '@poietica/domain-automations/ui/session'
-import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/domain-automations/ui/view'
-import { deliverPickedElement, type PickedElementView } from '@poietica/domain-browser/ui/pick'
+import type { AutomationOpenRequest } from '@poietica/automations/ui'
+import { AutomationsSession } from '@poietica/automations/ui/session'
+import { DEFAULT_SCHEDULE, localTimeZone } from '@poietica/automations/ui/view'
+import { deliverPickedElement, type PickedElementView } from '@poietica/browser/ui/pick'
 import {
   availableCommands,
   type CommandContext,
@@ -19,8 +19,8 @@ import {
   type TurnChangesView,
   type TurnRewindPreview,
   type WithdrawnMessage,
-} from '@poietica/domain-conversation/ui'
-import type { DraftAttachmentView } from '@poietica/domain-conversation/ui/attachment-draft'
+} from '@poietica/conversation/ui'
+import type { DraftAttachmentView } from '@poietica/conversation/ui/attachment-draft'
 import {
   type ComposerCommand,
   type ComposerDelivery,
@@ -36,8 +36,9 @@ import {
   postureOfControl,
   type SessionConfigControl,
   sessionConfigControlsOf,
-} from '@poietica/domain-conversation/ui/composer'
-import { SkillsSession } from '@poietica/domain-extensions/ui'
+} from '@poietica/conversation/ui/composer'
+import { SkillsSession } from '@poietica/extensions/ui'
+import { errorMessageOf } from '@poietica/foundation'
 import {
   type CaptureRect,
   captureAreaOf,
@@ -45,19 +46,18 @@ import {
   type IntelligentUiState,
   type StandaloneInput,
   standaloneHtml,
-} from '@poietica/domain-intelligent-ui/ui'
-import { ReviewSession } from '@poietica/domain-review/ui/session'
-import type { Preferences, PreferencesPatch } from '@poietica/domain-system/contract'
-import { spawnLocalShell } from '@poietica/domain-terminal/ui'
-import { TerminalRuntime } from '@poietica/domain-terminal/ui/runtime'
-import { FilesSession } from '@poietica/domain-workspace/ui/session'
-import { errorMessageOf } from '@poietica/foundation'
+} from '@poietica/intelligent-ui/ui'
+import { ReviewSession } from '@poietica/review/ui/session'
+import type { Preferences, PreferencesPatch } from '@poietica/system/contract'
+import { spawnLocalShell } from '@poietica/terminal/ui'
+import { TerminalRuntime } from '@poietica/terminal/ui/runtime'
 import type {
   WorktreeCleanup,
   WorktreeNameCheck,
   WorktreeUiCheckout,
   WorktreeUiState,
-} from '@poietica/product-model/worktree'
+} from '@poietica/workspace/contract'
+import { FilesSession } from '@poietica/workspace/ui/session'
 import { type Accessor, announce, batch, Clipboard, setColorScheme, signal } from 'nsh'
 import { FileDialog, openPath, revealPath, windowState } from 'nsh/desktop'
 import path from 'path'
@@ -84,7 +84,7 @@ export interface ThreadRow {
   readonly title: string
   readonly workspaceId: string
   readonly sourceWorkspaceId: string
-  readonly worktree: import('@poietica/product-model/worktree').SessionWorktree | null
+  readonly worktree: import('@poietica/workspace/contract').SessionWorktree | null
   readonly pinned: boolean
   readonly archived: boolean
   readonly updatedAt: number

@@ -1,4 +1,4 @@
-import { Preferences } from '@poietica/domain-system/contract'
+import { Preferences } from '@poietica/system/contract'
 import { readFile, rename, writeFile } from 'fs/promises'
 import type { Logger } from '../host/log'
 

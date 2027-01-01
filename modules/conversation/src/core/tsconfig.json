@@ -12,9 +12,6 @@
       "path": "../../../../packages/git"
     },
     {
-      "path": "../../../../packages/product-model"
-    },
-    {
       "path": "../../../../packages/rpc"
     },
     {

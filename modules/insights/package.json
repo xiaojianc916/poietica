@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/domain-insights",
+  "name": "@poietica/insights",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "@poietica/runtime": "workspace:*",
     "@poietica/storage": "workspace:*",
     "@poietica/ui": "workspace:*",
-    "@poietica/domain-conversation": "workspace:*",
+    "@poietica/conversation": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

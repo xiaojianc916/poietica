@@ -1,4 +1,4 @@
-import { pickerRuntime } from '@poietica/domain-browser/picker-runtime'
+import { pickerRuntime } from '@poietica/browser/picker-runtime'
 import { hairline, Icon, TextField } from '@poietica/ui/controls'
 import {
   colorScheme,

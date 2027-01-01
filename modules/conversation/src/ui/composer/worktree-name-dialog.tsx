@@ -1,4 +1,4 @@
-import { type BranchNameProblem, branchLabel, branchNameProblem } from '@poietica/product-model/worktree'
+import { type BranchNameProblem, branchLabel, branchNameProblem } from '@poietica/workspace/contract'
 import { signal, Text, token, View } from 'nsh'
 import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from 'nsh-ui'
 

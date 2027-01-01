@@ -1,4 +1,4 @@
-import type { KeymapCommand } from '@poietica/domain-system/ui/keymap-model'
+import type { KeymapCommand } from '@poietica/system/ui/keymap-model'
 
 export const KEYMAP_COMMANDS: readonly KeymapCommand[] = [
   { id: 'conversation.newThread', title: '新建对话', category: '对话', defaultKey: 'Ctrl+N' },

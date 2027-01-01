@@ -9,10 +9,10 @@
       "path": "../../../../packages/foundation"
     },
     {
-      "path": "../../../../packages/product-model"
+      "path": "../../../../packages/runtime"
     },
     {
-      "path": "../../../../packages/runtime"
+      "path": "../../../workspace/src/contract"
     },
     {
       "path": "../contract"

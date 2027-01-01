@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { workspacesContract } from '@poietica/domain-workspace/contract'
 import { AppError } from '@poietica/foundation'
 import { tempDir } from '@poietica/testing/core'
 import { say } from '@poietica/testing/runtime'
+import { workspacesContract } from '@poietica/workspace/contract'
 import { conversationContract } from '../../../contract/conversation'
 import { BUSY_SCRIPT, harness } from './helpers'
 

@@ -1,5 +1,4 @@
 import path from 'node:path'
-import type { WorkspacesService, WorktreesService } from '@poietica/domain-workspace/services'
 import {
   AppError,
   branchNameProblem,
@@ -16,11 +15,12 @@ import type {
   SessionWorktreeFailure,
   SessionWorktreeRestoration,
   SessionWorktreeState,
-  Thread,
   WorktreeCleanup,
   WorktreeUiCheckout,
   WorktreeUiState,
-} from '@poietica/product-model'
+} from '@poietica/workspace/contract'
+import type { WorkspacesService, WorktreesService } from '@poietica/workspace/services'
+import type { Thread } from '../../contract/conversation'
 import { type ThreadRow, ThreadsErrorCode, type ThreadsRepository } from '../../services/threads'
 import { worktreeOfRow } from '../../services/threads/thread-of'
 

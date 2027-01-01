@@ -1,5 +1,5 @@
-import type { ControlsSnapshot } from '@poietica/product-model'
 import type { ModuleDatabase, SqlValue } from '@poietica/storage/sqlite'
+import type { ControlsSnapshot } from '../../contract/conversation'
 import type { ThreadsRepository } from '../../services/threads'
 import type { ThreadRow } from '../../services/threads/types'
 

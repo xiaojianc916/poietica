@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/domain-extensions",
+  "name": "@poietica/extensions",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -18,9 +18,9 @@
     "@poietica/foundation": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "zod": "catalog:",
-    "@poietica/domain-conversation": "workspace:*",
-    "@poietica/domain-system": "workspace:*",
-    "@poietica/domain-workspace": "workspace:*"
+    "@poietica/conversation": "workspace:*",
+    "@poietica/system": "workspace:*",
+    "@poietica/workspace": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",

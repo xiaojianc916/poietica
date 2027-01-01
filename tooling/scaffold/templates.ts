@@ -118,7 +118,7 @@ export function renderFeature(id: string, parts: readonly FeaturePart[]): FileMa
   const sortKeys = (o: Record<string, string>) =>
     Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
   files[`${base}/package.json`] = json({
-    name: `@poietica/domain-${id}`,
+    name: `@poietica/${id}`,
     version: '0.0.0',
     private: true,
     type: 'module',
@@ -127,6 +127,6 @@ export function renderFeature(id: string, parts: readonly FeaturePart[]): FileMa
     devDependencies: sortKeys(dev),
   })
   files[`${base}/README.md`] =
-    `# @poietica/domain-${id}\n\n（一段话：这个功能做什么；子入口：${all.join('、')}；对外 API。详见架构文档 07 页。）\n`
+    `# @poietica/${id}\n\n（一段话：这个功能做什么；子入口：${all.join('、')}；对外 API。详见架构文档 07 页。）\n`
   return files
 }

@@ -1,5 +1,5 @@
 import { defineCoreModule } from '@poietica/core-kernel'
-import { SettingsServiceToken } from '@poietica/domain-system/services'
+import { SettingsServiceToken } from '@poietica/system/services'
 import { createPreferencesProvider } from './provider'
 
 export default defineCoreModule({

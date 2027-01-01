@@ -34,15 +34,16 @@ const conventionalEntry = (featureDir: string, sub: string): string | null => {
   return null
 }
 
-const importedFeatures = (file: string, sub: string): Set<string> => {
-  const text = readFileSync(file, 'utf8')
-  const pattern = new RegExp(`from\\s+['"]@poietica/domain-([^/'"]+)/${sub}['"]`, 'g')
-  return new Set([...text.matchAll(pattern)].map((m) => m[1] as string))
-}
-
 const features = [...new Bun.Glob('*/package.json').scanSync({ cwd: FEATURES, onlyFiles: true })]
   .map((file) => path.dirname(file))
   .sort()
+const featureSet = new Set(features)
+
+const importedFeatures = (file: string, sub: string): Set<string> => {
+  const text = readFileSync(file, 'utf8')
+  const pattern = new RegExp(`from\\s+['"]@poietica/([^/'"]+)/${sub}['"]`, 'g')
+  return new Set([...text.matchAll(pattern)].map((m) => m[1] as string).filter((name) => featureSet.has(name)))
+}
 
 const problems: string[] = []
 
@@ -74,7 +75,7 @@ for (const { sub, manifest } of ENTRYPOINTS) {
   }
   for (const feature of listed) {
     if (!present.has(feature)) {
-      problems.push(`${manifest}: 装配了 @poietica/domain-${feature}/${sub}，但该功能没有 ./${sub} 入口`)
+      problems.push(`${manifest}: 装配了 @poietica/${feature}/${sub}，但该功能没有 ./${sub} 入口`)
     }
   }
 }
@@ -89,7 +90,7 @@ for (const feature of contractFeatures) {
 }
 for (const feature of registered) {
   if (!contractFeatures.has(feature)) {
-    problems.push(`packages/api: 登记了 @poietica/domain-${feature}/contract，但该功能的 contract 入口不存在`)
+    problems.push(`packages/api: 登记了 @poietica/${feature}/contract，但该功能的 contract 入口不存在`)
   }
 }
 

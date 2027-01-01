@@ -1,4 +1,5 @@
 import { errorMessageOf } from '@poietica/foundation'
+import { hairline, Icon, StateDot } from '@poietica/ui/controls'
 import {
   branchLabel,
   type MissingSessionWorktree,
@@ -7,8 +8,7 @@ import {
   type SessionWorktreeFailure,
   type SessionWorktreeRestoration,
   type WorktreeUiState,
-} from '@poietica/product-model/worktree'
-import { hairline, Icon, StateDot } from '@poietica/ui/controls'
+} from '@poietica/workspace/contract'
 import { signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { WorktreeNameDialog, type WorktreeRequestResult } from './worktree-name-dialog'

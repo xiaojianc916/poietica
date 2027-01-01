@@ -1,4 +1,4 @@
-# @poietica/domain-automations
+# @poietica/automations
 
 按 cron 或一次性时间，在指定工作区无人值守地发起对话，并记录结局与提醒。
 

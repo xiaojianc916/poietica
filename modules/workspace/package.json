@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/domain-workspace",
+  "name": "@poietica/workspace",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,6 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/git": "workspace:*",
-    "@poietica/product-model": "workspace:*",
     "@poietica/process": "workspace:*",
     "@poietica/storage": "workspace:*",
     "@poietica/ui": "workspace:*",

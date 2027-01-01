@@ -1,5 +1,5 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
-import type { SubmissionAttachment, SubmissionOrigin, SubmissionView } from '@poietica/product-model'
+import type { SubmissionAttachment, SubmissionOrigin, SubmissionView } from '../../contract/conversation'
 
 export interface SubmissionRow {
   clientTurnId: string

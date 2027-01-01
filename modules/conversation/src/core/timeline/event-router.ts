@@ -1,6 +1,6 @@
-import { MAIN_AGENT_ID, snapshotOf, submissionErrorText, type TurnState } from '@poietica/product-model'
 import type { EngineSessionEvent } from '@poietica/runtime/contract'
 import type { AgentEvent } from '@poietica/runtime/model'
+import { MAIN_AGENT_ID, snapshotOf, submissionErrorText, type TurnState } from '../../contract/conversation'
 import type { EventRouter as EventRouterContract, EventRouterDeps } from '../../services/timeline'
 
 interface Runtime {

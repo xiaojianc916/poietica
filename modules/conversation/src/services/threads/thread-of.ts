@@ -1,4 +1,5 @@
-import type { SessionWorktree, Thread } from '@poietica/product-model'
+import type { SessionWorktree } from '@poietica/workspace/contract'
+import type { Thread } from '../../contract/conversation'
 import type { ThreadRow } from './types'
 
 export function worktreeOfRow(row: ThreadRow): SessionWorktree | null {

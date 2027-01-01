@@ -1,14 +1,3 @@
-import {
-  MissingSessionWorktree,
-  WorktreeBaseBranch,
-  WorktreeBases,
-  WorktreeCreatePhase,
-  WorktreeNameCheck,
-  WorktreeRemoteBranches,
-  WorktreeRemoteDefault,
-  WorktreeRestorePhase,
-  WorktreeUiCheckout,
-} from '@poietica/product-model/worktree'
 import { z } from 'zod'
 
 export const WorkspaceId = z.string().min(1)
@@ -28,15 +17,3 @@ export const Workspace = z.object({
   branch: z.string().nullable(),
 })
 export type Workspace = z.infer<typeof Workspace>
-
-export {
-  MissingSessionWorktree,
-  WorktreeBaseBranch,
-  WorktreeBases,
-  WorktreeCreatePhase,
-  WorktreeNameCheck,
-  WorktreeRemoteBranches,
-  WorktreeRemoteDefault,
-  WorktreeRestorePhase,
-  WorktreeUiCheckout,
-}

@@ -1,4 +1,5 @@
 import type { Disposable } from '@poietica/foundation'
+import type { z } from 'zod'
 import type {
   Controls,
   EngineSession,
@@ -15,14 +16,9 @@ import type {
   SlashCommand,
   SubmitInput,
 } from '../contract'
-import {
-  arpMethods,
-  arpSessionControlsResult,
-  arpSessionInteractionsResult,
-  arpSessionQueueResult,
-  arpSessionSnapshotResult,
-} from '../contract'
+import { type ArpSessionCallMethod, arpMethods, arpSessionCallSchemas, arpSessionSnapshotResult } from '../contract'
 import type { TranscriptPage } from '../model'
+import { serializeCallArgs } from './call-args'
 
 type Request = (method: string, params: unknown, timeoutMs?: number) => Promise<unknown>
 
@@ -110,12 +106,21 @@ export class ArpSession implements EngineSession {
     for (const listener of [...this.listeners]) listener(event)
   }
 
-  private call(method: string, args: readonly unknown[], timeoutMs = 30_000): Promise<unknown> {
-    return this.request(arpMethods.sessionCall, { key: this.key, method, args }, timeoutMs)
+  private async call<K extends ArpSessionCallMethod>(
+    method: K,
+    args: readonly unknown[],
+    timeoutMs = 30_000,
+  ): Promise<z.output<(typeof arpSessionCallSchemas)[K]['result']>> {
+    const raw = await this.request(
+      arpMethods.sessionCall,
+      { key: this.key, method, args: serializeCallArgs(args) },
+      timeoutMs,
+    )
+    return arpSessionCallSchemas[method].result.parse(raw) as z.output<(typeof arpSessionCallSchemas)[K]['result']>
   }
 
-  private async controlsCall(method: string, args: readonly unknown[]): Promise<Controls> {
-    const result = arpSessionControlsResult.parse(await this.call(method, args))
+  private async updateControls(method: 'setThinking' | 'setPosture', args: readonly unknown[]): Promise<Controls> {
+    const result = await this.call(method, args)
     this.controlsValue = result.controls
     return this.controlsValue
   }
@@ -130,7 +135,7 @@ export class ArpSession implements EngineSession {
     return this.queueValue
   }
   async withdraw(queueItemId: string): Promise<QueueSnapshot> {
-    const result = arpSessionQueueResult.parse(await this.call('withdraw', [queueItemId]))
+    const result = await this.call('withdraw', [queueItemId])
     this.queueValue = result.queue
     return this.queueValue
   }
@@ -138,7 +143,7 @@ export class ArpSession implements EngineSession {
     await this.call('moveQueued', [queueItemId, deliverAs])
   }
   async setQueueModes(modes: Partial<QueueSnapshot['modes']>): Promise<QueueSnapshot> {
-    const result = arpSessionQueueResult.parse(await this.call('setQueueModes', [modes]))
+    const result = await this.call('setQueueModes', [modes])
     this.queueValue = result.queue
     return this.queueValue
   }
@@ -149,10 +154,10 @@ export class ArpSession implements EngineSession {
     await this.call('setModel', [model])
   }
   setThinking(level: string): Promise<Controls> {
-    return this.controlsCall('setThinking', [level])
+    return this.updateControls('setThinking', [level])
   }
   setPosture(posture: Posture): Promise<Controls> {
-    return this.controlsCall('setPosture', [posture])
+    return this.updateControls('setPosture', [posture])
   }
   async setPlanMode(enabled: boolean): Promise<void> {
     await this.call('setPlanMode', [enabled])
@@ -170,7 +175,7 @@ export class ArpSession implements EngineSession {
     await this.call('rename', [title])
   }
   async commands(): Promise<readonly SlashCommand[]> {
-    return (await this.call('commands', [])) as readonly SlashCommand[]
+    return this.call('commands', [])
   }
   async runCommand(text: string): Promise<void> {
     await this.call('runCommand', [text], 0)
@@ -179,30 +184,30 @@ export class ArpSession implements EngineSession {
     return this.interactionsValue
   }
   async respond(interactionId: string, answer: InteractionAnswer): Promise<readonly Interaction[]> {
-    const result = arpSessionInteractionsResult.parse(await this.call('respond', [interactionId, answer]))
+    const result = await this.call('respond', [interactionId, answer])
     this.interactionsValue = [...result.interactions]
     return this.interactionsValue
   }
   async page(agentId: string, beforeTurnId: string | null, options?: PageOptions): Promise<TranscriptPage> {
-    return (await this.call('page', [agentId, beforeTurnId, options])) as TranscriptPage
+    return this.call('page', [agentId, beforeTurnId, options])
   }
   async cancelSubagent(agentId: string): Promise<boolean> {
-    return (await this.call('cancelSubagent', [agentId])) as boolean
+    return this.call('cancelSubagent', [agentId])
   }
   async steerSubagent(agentId: string, text: string): Promise<void> {
     await this.call('steerSubagent', [agentId, text])
   }
   async cancelBackgroundTask(taskId: string): Promise<boolean> {
-    return (await this.call('cancelBackgroundTask', [taskId])) as boolean
+    return this.call('cancelBackgroundTask', [taskId])
   }
   async askSide(question: string, topicId: string | null): Promise<SideTopic> {
-    return (await this.call('askSide', [question, topicId])) as SideTopic
+    return this.call('askSide', [question, topicId])
   }
   async cancelSide(topicId: string | null): Promise<boolean> {
-    return (await this.call('cancelSide', [topicId])) as boolean
+    return this.call('cancelSide', [topicId])
   }
   async sideTopics(): Promise<readonly SideTopic[]> {
-    return (await this.call('sideTopics', [])) as readonly SideTopic[]
+    return this.call('sideTopics', [])
   }
   async dispose(): Promise<void> {
     if (this.disposed) return

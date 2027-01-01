@@ -5,6 +5,7 @@ import { jsonValue } from '@poietica/rpc'
 import { z } from 'zod'
 import type {
   AgentEngine,
+  ArpEngineCallMethod,
   ArpPolicyDecision,
   ArpPolicyPreset,
   CommandCatalogOptions,
@@ -19,6 +20,7 @@ import type {
   SlashCommand,
 } from '../contract'
 import {
+  arpEngineCallSchemas,
   arpEngineSnapshotResult,
   arpEventMethod,
   arpEventParams,
@@ -30,7 +32,9 @@ import {
   arpPortEventMethod,
   arpPortEventParams,
   arpToolExecuteParams,
+  type McpStatus,
 } from '../contract'
+import { serializeCallArgs } from './call-args'
 import { type RuntimeLaunch, RuntimeProcess, type RuntimeProcessOptions } from './runtime-process'
 import { ArpSession } from './session'
 
@@ -180,11 +184,11 @@ export class ArpEngine implements AgentEngine {
   }
 
   draftControls(init?: DraftControlInit): Promise<Controls> {
-    return this.call(['draftControls'], [init]) as Promise<Controls>
+    return this.call('draftControls', [init])
   }
 
   commandCatalog(cwd: string | null, options?: CommandCatalogOptions): Promise<readonly SlashCommand[]> {
-    return this.call(['commandCatalog'], [cwd, options]) as Promise<readonly SlashCommand[]>
+    return this.call('commandCatalog', [cwd, options])
   }
 
   registerTool(spec: EngineToolSpec): Disposable {
@@ -209,39 +213,98 @@ export class ArpEngine implements AgentEngine {
   }
 
   freezeTools(): void {
-    this.freeze ??= this.call(['freezeTools'], []).catch((error: unknown) => {
+    this.freeze ??= this.call('freezeTools', []).catch((error: unknown) => {
       this.freeze = undefined
       throw error
     })
   }
 
   get sessionFiles(): AgentEngine['sessionFiles'] {
-    return this.port('sessionFiles') as AgentEngine['sessionFiles']
+    return {
+      exists: (sessionFile) => this.call('sessionFiles.exists', [sessionFile]),
+      readPage: (sessionFile, agentId, beforeTurnId, options) =>
+        this.call('sessionFiles.readPage', [sessionFile, agentId, beforeTurnId, options]),
+      sideTopics: (sessionFile) => this.call('sessionFiles.sideTopics', [sessionFile]),
+      fork: (sessionFile, keepTurns, title) => this.call('sessionFiles.fork', [sessionFile, keepTurns, title]),
+      rename: (sessionFile, title) => this.callVoid('sessionFiles.rename', [sessionFile, title]),
+      delete: (sessionFile) => this.callVoid('sessionFiles.delete', [sessionFile]),
+      exportHtml: (sessionFile, outFile) => this.callVoid('sessionFiles.exportHtml', [sessionFile, outFile]),
+      exportMarkdown: (sessionFile) => this.call('sessionFiles.exportMarkdown', [sessionFile]),
+      share: (sessionFile) => this.call('sessionFiles.share', [sessionFile]),
+      collectGarbage: () => this.call('sessionFiles.collectGarbage', []),
+    }
   }
   get models(): AgentEngine['models'] {
-    const base = this.port('models') as AgentEngine['models']
-    return new Proxy(base, {
-      get: (target, prop, receiver) =>
-        prop === 'login'
-          ? (providerId: string, io: LoginIO) => this.login(providerId, io)
-          : Reflect.get(target, prop, receiver),
-    })
+    return {
+      providers: () => this.call('models.providers', []),
+      models: () => this.call('models.models', []),
+      setApiKey: (provider, key) => this.callVoid('models.setApiKey', [provider, key]),
+      loadApiKeys: (entries) => this.callVoid('models.loadApiKeys', [entries]),
+      clearApiKey: (provider) => this.callVoid('models.clearApiKey', [provider]),
+      storedApiKeys: () => this.call('models.storedApiKeys', []),
+      loginProviders: () => this.call('models.loginProviders', []),
+      logout: (provider) => this.callVoid('models.logout', [provider]),
+      login: (providerId, io) => this.login(providerId, io),
+      setModelEnabled: (ref, enabled) => this.callVoid('models.setModelEnabled', [ref, enabled]),
+      defaultModel: () => this.call('models.defaultModel', []),
+      defaultSelection: () => this.call('models.defaultSelection', []),
+      setDefaultModel: (ref, thinking) => this.callVoid('models.setDefaultModel', [ref, thinking]),
+      defaultThinking: () => this.call('models.defaultThinking', []),
+      setDefaultThinking: (level) => this.callVoid('models.setDefaultThinking', [level]),
+      modelRoles: () => this.call('models.modelRoles', []),
+      setModelRole: (role, selector) => this.callVoid('models.setModelRole', [role, selector]),
+      upsertCustomProvider: (def) => this.callVoid('models.upsertCustomProvider', [def]),
+      removeCustomProvider: (id) => this.callVoid('models.removeCustomProvider', [id]),
+      onDidChange: this.portEvent<void>('models', 'change'),
+      onDidChangeDefaults: this.portEvent<void>('models', 'defaults'),
+    }
   }
   get settings(): AgentEngine['settings'] {
-    const proxy = this.port('settings') as AgentEngine['settings']
-    return new Proxy(proxy, {
-      get: (target, prop, receiver) =>
-        prop === 'groupOrder' ? this.snapshot.groupOrder : Reflect.get(target, prop, receiver),
-    })
+    return {
+      catalog: () => this.call('settings.catalog', []),
+      groupOrder: this.snapshot.groupOrder,
+      set: (settingPath, value) => this.callVoid('settings.set', [settingPath, value]),
+      reset: (settingPath) => this.callVoid('settings.reset', [settingPath]),
+      injectSecret: (settingPath, value) => this.callVoid('settings.injectSecret', [settingPath, value]),
+      capabilities: () => this.call('settings.capabilities', []),
+      setCapability: (name, enabled) => this.callVoid('settings.setCapability', [name, enabled]),
+      getPythonInterpreter: () => this.call('settings.getPythonInterpreter', []),
+      setPythonInterpreter: (exePath) => this.callVoid('settings.setPythonInterpreter', [exePath]),
+      onDidChange: this.portEvent<{ readonly paths: readonly string[] }>('settings', 'change'),
+    }
   }
   get skills(): AgentEngine['skills'] {
-    return this.port('skills') as AgentEngine['skills']
+    return {
+      list: (cwd) => this.call('skills.list', [cwd]),
+      setEnabled: (id, enabled) => this.callVoid('skills.setEnabled', [id, enabled]),
+      installFromDirectory: (dir) => this.call('skills.installFromDirectory', [dir]),
+      installFromZip: (zipFile) => this.call('skills.installFromZip', [zipFile]),
+      forget: (id) => this.callVoid('skills.forget', [id]),
+      read: (id) => this.call('skills.read', [id]),
+    }
   }
   get mcp(): AgentEngine['mcp'] {
-    return this.port('mcp') as AgentEngine['mcp']
+    return {
+      list: () => this.call('mcp.list', []),
+      upsert: (server) => this.callVoid('mcp.upsert', [server]),
+      remove: (name) => this.callVoid('mcp.remove', [name]),
+      status: () => this.call('mcp.status', []),
+      catalog: (query) => this.call('mcp.catalog', [query]),
+      onDidChangeStatus: this.portEvent<z.infer<typeof McpStatus>[]>('mcp', 'status'),
+    }
   }
   get plugins(): AgentEngine['plugins'] {
-    return this.port('plugins') as AgentEngine['plugins']
+    return {
+      list: () => this.call('plugins.list', []),
+      marketplace: (query) => this.call('plugins.marketplace', [query]),
+      discover: (refresh) => this.call('plugins.discover', [refresh]),
+      marketplaces: () => this.call('plugins.marketplaces', []),
+      addMarketplace: (source) => this.call('plugins.addMarketplace', [source]),
+      refreshMarketplace: (name) => this.call('plugins.refreshMarketplace', [name]),
+      install: (id) => this.call('plugins.install', [id]),
+      uninstall: (id) => this.callVoid('plugins.uninstall', [id]),
+      setEnabled: (id, enabled) => this.callVoid('plugins.setEnabled', [id, enabled]),
+    }
   }
 
   browserRelay(): ReturnType<AgentEngine['browserRelay']> {
@@ -289,8 +352,16 @@ export class ArpEngine implements AgentEngine {
     await this.runtime.stop()
   }
 
-  private call(path: readonly string[], args: readonly unknown[]): Promise<unknown> {
-    return this.runtime.request(arpMethods.engineCall, { path, args: cleanArgs(args) })
+  private async call<K extends ArpEngineCallMethod>(
+    method: K,
+    args: readonly unknown[],
+  ): Promise<z.output<(typeof arpEngineCallSchemas)[K]['result']>> {
+    const raw = await this.runtime.request(arpMethods.engineCall, { method, args: serializeCallArgs(args) })
+    return arpEngineCallSchemas[method].result.parse(raw) as z.output<(typeof arpEngineCallSchemas)[K]['result']>
+  }
+
+  private async callVoid(method: ArpEngineCallMethod, args: readonly unknown[]): Promise<void> {
+    await this.call(method, args)
   }
 
   private onRuntimeLost(): void {
@@ -320,7 +391,7 @@ export class ArpEngine implements AgentEngine {
       await this.runtime.request(arpMethods.engineRegisterTool, toolParams(spec))
     }
     if (!this.#recoveryActive(epoch)) return
-    this.freeze = this.call(['freezeTools'], []).catch((error: unknown) => {
+    this.freeze = this.call('freezeTools', []).catch((error: unknown) => {
       this.freeze = undefined
       throw error
     })
@@ -374,33 +445,15 @@ export class ArpEngine implements AgentEngine {
     for (const listener of this.portListeners.get(key) ?? []) listener(parsed.data.data)
   }
 
-  private portEvent(name: string, event: string): Event<never> {
+  private portEvent<T>(name: string, event: string): Event<T> {
     const key = `${name}:${event}`
     return (listener) => {
       const listeners = this.portListeners.getOrInsertComputed(key, () => new Set<(data: unknown) => void>())
-      listeners.add(listener as (data: unknown) => void)
-      return { dispose: () => listeners.delete(listener as (data: unknown) => void) }
+      const handle = listener as (data: unknown) => void
+      listeners.add(handle)
+      return { dispose: () => listeners.delete(handle) }
     }
   }
-
-  private port(name: string): object {
-    return new Proxy(
-      {},
-      {
-        get: (_target, prop) => {
-          if (typeof prop !== 'string') return undefined
-          if (prop === 'onDidChange') return this.portEvent(name, 'change')
-          if (prop === 'onDidChangeDefaults') return this.portEvent(name, 'defaults')
-          if (prop === 'onDidChangeStatus') return this.portEvent(name, 'status')
-          return (...args: unknown[]) => this.call([name, prop], args)
-        },
-      },
-    )
-  }
-}
-
-function cleanArgs(args: readonly unknown[]): unknown[] {
-  return args.map((arg) => (typeof arg === 'function' || arg instanceof AbortSignal ? undefined : arg))
 }
 
 async function handleLoginRequest(

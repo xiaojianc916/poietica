@@ -9,6 +9,9 @@
       "path": "../../modules/system/src/contract"
     },
     {
+      "path": "../../modules/workspace/src/contract"
+    },
+    {
       "path": "../../packages/api"
     },
     {
@@ -16,9 +19,6 @@
     },
     {
       "path": "../../packages/logging"
-    },
-    {
-      "path": "../../packages/product-model"
     },
     {
       "path": "../../packages/rpc"

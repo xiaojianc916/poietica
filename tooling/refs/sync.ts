@@ -104,9 +104,8 @@ function resolveSpecifier(root: string, fromFile: string, spec: string): string 
   const m = /^@poietica\/([^/]+)(?:\/(.+))?$/.exec(spec)
   if (m === null) return null
   const [, name, sub] = m as unknown as [string, string, string | undefined]
-  const pkgDir = name.startsWith('domain-')
-    ? path.join(root, 'modules', name.slice('domain-'.length))
-    : path.join(root, 'packages', name)
+  const moduleDir = path.join(root, 'modules', name)
+  const pkgDir = existsSync(path.join(moduleDir, 'package.json')) ? moduleDir : path.join(root, 'packages', name)
   const pkgFile = path.join(pkgDir, 'package.json')
   if (!existsSync(pkgFile)) return null
   const exportsMap = readJson<{ exports?: Record<string, string | Record<string, string>> }>(pkgFile).exports ?? {}

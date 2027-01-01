@@ -3,13 +3,13 @@
   "include": ["."],
   "references": [
     {
-      "path": "../../../../packages/product-model"
-    },
-    {
       "path": "../../../../packages/rpc"
     },
     {
       "path": "../../../../packages/runtime"
+    },
+    {
+      "path": "../../../workspace/src/contract"
     }
   ]
 }

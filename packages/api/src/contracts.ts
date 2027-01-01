@@ -1,21 +1,21 @@
-import { agentSettingsContract, modelsContract, policyContract } from '@poietica/domain-agent/contract'
-import { automationsContract } from '@poietica/domain-automations/contract'
-import { browserContract } from '@poietica/domain-browser/contract'
-import { attachmentsContract, conversationContract } from '@poietica/domain-conversation/contract'
-import { extensionsContract } from '@poietica/domain-extensions/contract'
-import { auditContract, usageContract } from '@poietica/domain-insights/contract'
-import { intelligentUiContract } from '@poietica/domain-intelligent-ui/contract'
-import { reviewContract } from '@poietica/domain-review/contract'
+import { agentSettingsContract, modelsContract, policyContract } from '@poietica/agent/contract'
+import { automationsContract } from '@poietica/automations/contract'
+import { browserContract } from '@poietica/browser/contract'
+import { attachmentsContract, conversationContract } from '@poietica/conversation/contract'
+import { extensionsContract } from '@poietica/extensions/contract'
+import { auditContract, usageContract } from '@poietica/insights/contract'
+import { intelligentUiContract } from '@poietica/intelligent-ui/contract'
+import { reviewContract } from '@poietica/review/contract'
+import type { Contract } from '@poietica/rpc/contract'
 import {
   platformContract,
   preferencesContract,
   pythonContract,
   secretsContract,
   settingsContract,
-} from '@poietica/domain-system/contract'
-import { terminalContract } from '@poietica/domain-terminal/contract'
-import { checkpointsContract, filesContract, workspacesContract } from '@poietica/domain-workspace/contract'
-import type { Contract } from '@poietica/rpc/contract'
+} from '@poietica/system/contract'
+import { terminalContract } from '@poietica/terminal/contract'
+import { checkpointsContract, filesContract, workspacesContract } from '@poietica/workspace/contract'
 
 export const featureContracts: readonly Contract[] = [
   agentSettingsContract,

@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { createJournalRepository, createThreadsRepository } from '@poietica/domain-conversation/testing'
+import { createJournalRepository, createThreadsRepository } from '@poietica/conversation/testing'
 import { noopLogger } from '@poietica/foundation'
 import { jsonValue, RpcPeer, type Transport } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
@@ -617,7 +617,7 @@ export function coreProcessScenarios(config: BenchConfig): Scenario[] {
         const fixture = prepareFixture()
         const handle = startRuntime(fixture)
         await handle.hello()
-        await handle.request('engine.call', { path: ['freezeTools'], args: [] })
+        await handle.request('engine.call', { method: 'freezeTools', args: [] })
         return {
           async run(iteration) {
             const key = `bench-thread-${iteration}`

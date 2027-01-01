@@ -1,7 +1,7 @@
-import type { Checkpoint } from '@poietica/domain-workspace/contract'
-import type { CheckpointService } from '@poietica/domain-workspace/services'
 import type { Logger } from '@poietica/foundation'
 import { type AgentEvent, turnOrdinal } from '@poietica/runtime/model'
+import type { Checkpoint } from '@poietica/workspace/contract'
+import type { CheckpointService } from '@poietica/workspace/services'
 import type { JournalService } from '../../services/journal'
 
 interface ThreadLookup {

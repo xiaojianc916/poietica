@@ -4,9 +4,9 @@
  */
 
 import { coreHandshakeVerdict } from '@poietica/api/version'
-import { themeNow, tokensCss } from '@poietica/domain-intelligent-ui/ui'
-import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/domain-system/contract'
+import { themeNow, tokensCss } from '@poietica/intelligent-ui/ui'
 import { RpcPeer } from '@poietica/rpc'
+import { Preferences, type PreferencesPatch, UiStateKey } from '@poietica/system/contract'
 import { mkdir, readFile } from 'fs/promises'
 import { appInfo, type Signal, signal } from 'nsh'
 import { moveToTrash } from 'nsh/desktop'

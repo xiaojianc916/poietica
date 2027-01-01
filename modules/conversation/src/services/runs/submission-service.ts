@@ -1,13 +1,13 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
+import type { EngineSession, QueueOutcome, QueueSnapshot } from '@poietica/runtime/contract'
+import type { TranscriptPage } from '@poietica/runtime/model'
 import {
   type QueueView,
   type SubmissionAttachment,
   type SubmissionOrigin,
   type SubmissionView,
   submissionErrorText,
-} from '@poietica/product-model'
-import type { EngineSession, QueueOutcome, QueueSnapshot } from '@poietica/runtime/contract'
-import type { TranscriptPage } from '@poietica/runtime/model'
+} from '../../contract/conversation'
 import type { CollectedContext } from './turn-context'
 
 export interface SubmissionWorkspacesPort {

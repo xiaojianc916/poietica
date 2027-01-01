@@ -4,7 +4,7 @@ import {
   type SessionConfigControl,
   sessionConfigControlsOf,
   sessionControlRows,
-} from '@poietica/domain-conversation/ui/composer'
+} from '@poietica/conversation/ui/composer'
 import { errorMessageOf } from '@poietica/foundation'
 import { Icon, Segmented, TextField } from '@poietica/ui/controls'
 import { effect, type JSX, Scroll, type Signal, signal, Text, token, View } from 'nsh'

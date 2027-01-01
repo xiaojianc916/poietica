@@ -1,6 +1,4 @@
-import type { WorkspacesService, WorktreesService } from '@poietica/domain-workspace/services'
 import type { Clock, Logger } from '@poietica/foundation'
-import type { QueueView, Thread, TurnState } from '@poietica/product-model'
 import type {
   CommandOutputTone,
   ContextUsage,
@@ -11,6 +9,8 @@ import type {
   UsageSample,
 } from '@poietica/runtime/contract'
 import type { ModuleDatabase } from '@poietica/storage/sqlite'
+import type { WorkspacesService, WorktreesService } from '@poietica/workspace/services'
+import type { QueueView, Thread, TurnState } from '../../contract/conversation'
 import type { AttachmentsService } from '../../services/attachments'
 import type { JournalService } from '../../services/journal'
 import type {
@@ -52,11 +52,11 @@ export interface ConversationCoreDeps {
   readonly emitThreadRemoved: (threadId: string) => void
   readonly emitWorktreeChanged?: (p: {
     readonly threadId: string
-    readonly state: import('@poietica/product-model').WorktreeUiState
+    readonly state: import('@poietica/workspace/contract').WorktreeUiState
   }) => void
   readonly emitWorktreeCleanup?: (p: {
     readonly threadId: string
-    readonly cleanup: import('@poietica/product-model').WorktreeCleanup
+    readonly cleanup: import('@poietica/workspace/contract').WorktreeCleanup
   }) => void
   readonly emitTurnState: (state: TurnState) => void
   readonly emitTurnDropped: (p: { threadId: string; clientTurnId: string | null; text: string }) => void

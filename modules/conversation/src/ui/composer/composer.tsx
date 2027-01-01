@@ -1,5 +1,5 @@
-import type { WorktreeUiCheckout } from '@poietica/product-model/worktree'
 import { Icon } from '@poietica/ui/controls'
+import type { WorktreeUiCheckout } from '@poietica/workspace/contract'
 import { effect, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
   createRichEditor,

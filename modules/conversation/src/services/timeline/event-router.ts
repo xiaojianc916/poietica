@@ -1,5 +1,4 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
-import type { ControlsSnapshot, QueueView, Thread } from '@poietica/product-model'
 import type {
   CommandOutputTone,
   ContextUsage,
@@ -10,6 +9,7 @@ import type {
   UsageSample,
 } from '@poietica/runtime/contract'
 import type { AgentEvent } from '@poietica/runtime/model'
+import type { ControlsSnapshot, QueueView, Thread } from '../../contract/conversation'
 import type { TimelineEventsNotice, TimelineService } from './service'
 
 export interface SideDelta {
@@ -59,7 +59,7 @@ export interface EventRouterDeps {
   readonly clock: import('@poietica/foundation').Clock
   readonly threads: RouterThreadsPort
   readonly emitThreadUpdated: (thread: Thread) => void
-  readonly emitTurnState: (state: import('@poietica/product-model').TurnState) => void
+  readonly emitTurnState: (state: import('../../contract/conversation').TurnState) => void
   readonly emitTurnDropped: (p: { threadId: string; clientTurnId: string | null; text: string }) => void
   readonly emitQueue: (p: { threadId: string; queue: QueueView }) => void
   readonly emitControls: (p: { threadId: string; controls: Controls }) => void

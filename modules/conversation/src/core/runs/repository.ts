@@ -1,5 +1,5 @@
-import type { SubmissionAttachment, SubmissionOrigin } from '@poietica/product-model'
 import type { ModuleDatabase } from '@poietica/storage/sqlite'
+import type { SubmissionAttachment, SubmissionOrigin } from '../../contract/conversation'
 import type { SubmissionRow, SubmissionsRepository } from '../../services/runs'
 
 interface Raw {

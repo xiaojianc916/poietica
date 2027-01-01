@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createCoreHarness } from '@poietica/core-kernel/testing'
-import { conversationContract } from '@poietica/domain-conversation/contract'
+import { conversationContract } from '@poietica/conversation/contract'
 import {
   attachmentsModule,
   conversationModule,
@@ -8,12 +7,13 @@ import {
   runsModule,
   threadsModule,
   timelineModule,
-} from '@poietica/domain-conversation/core'
-import { workspacesContract } from '@poietica/domain-workspace/contract'
-import { workspacesModule } from '@poietica/domain-workspace/core'
-import { checkpointsTestModule } from '@poietica/domain-workspace/testing'
+} from '@poietica/conversation/core'
+import { createCoreHarness } from '@poietica/core-kernel/testing'
 import { fakeClock, tempDir } from '@poietica/testing/core'
 import { createFakeEngine, type ScenarioScript } from '@poietica/testing/runtime'
+import { workspacesContract } from '@poietica/workspace/contract'
+import { workspacesModule } from '@poietica/workspace/core'
+import { checkpointsTestModule } from '@poietica/workspace/testing'
 import { automationsContract } from '../../contract'
 import automations from '../index'
 

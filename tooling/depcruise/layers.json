@@ -10,6 +10,5 @@
   "engine-omp": 3,
   "core-kernel": 3,
   "ui": 5,
-  "api": 5,
-  "product-model": 2
+  "api": 5
 }

@@ -32,6 +32,6 @@ syncReferences()
 console.log(`已创建 modules/${id}。下一步：
   1. bun install
   2. 提升 packages/api/src/version.ts 的 PROTOCOL_VERSION
-  3. 在 apps/core / apps/desktop 的 package.json 中加入 "@poietica/domain-${id}": "workspace:*"
+  3. 在 apps/core / apps/desktop 的 package.json 中加入 "@poietica/${id}": "workspace:*"
   4. 有 core 子入口时把模块加进 apps/core/src/composition/modules.ts
   5. bun run refs`)

@@ -28,9 +28,9 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 
 ```
 L5  api · ui · apps/core · apps/desktop
-L4  modules/*（业务域包，@poietica/domain-*）
+L4  modules/*（业务域包，@poietica/*）
 L3  core-kernel · engine-omp · testing
-L2  runtime · storage · process · git · logging · product-model
+L2  runtime · storage · process · git · logging
 L1  rpc · foundation/platform（同包子入口）
 L0  foundation
 ```
@@ -38,7 +38,7 @@ L0  foundation
 - 包只能依赖更低层（`tooling/depcruise/layers.json`，同层白名单在 `tooling/depcruise/same-layer.json`）。业务域按 `tooling/depcruise/feature-tiers.json` 只依赖更低级别：0 平台（system）、1 工作区、3 主干（conversation）、4 插件（agent、insights 等）。
 - 域包 `modules/<domain>/src/` 的子入口：`contract`（跨进程 zod 契约）、`services`（Core 进程内服务令牌、查询与命令接口）、`core`（Bun 实现，导出该域的 CoreModule 集合）、`ui`（nsh 界面）；按需暴露专用子入口（如 `./ui/*`、`./testing`）。跨域协作只能经 `contract` / `services` / `ui`，只有 `core` 可跨域 import `services`，不得跨域 import 实现。
 - 只有 `packages/engine-omp` 与 `packages/runtime/src/omp-types` 可 import `@oh-my-pi/*`（`apps/core/scripts` 构建脚本除外），也只有 `apps/core` 依赖 `engine-omp`。业务只依赖 `@poietica/runtime/contract`，omp 公开类型经 `@poietica/runtime/omp-types` 导出；`@poietica/runtime` 不提供根 barrel，Desktop 只引用 `layout` 子入口。
-- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `services` 只依赖 `@poietica/rpc/contract`、`@poietica/foundation`、`@poietica/runtime/contract`、`@poietica/runtime/model`、`@poietica/product-model`、`core-kernel/events`、`core-kernel/services`、zod 与域契约。
+- 子入口运行时约束：`core` 不使用 react / electron / zustand；`ui` 不使用 electron / react / zustand / node-pty / `bun:`；`contract` 与 `services` 只依赖 `@poietica/rpc/contract`、`@poietica/foundation`、`@poietica/runtime/contract`、`@poietica/runtime/model`、`core-kernel/events`、`core-kernel/services`、zod 与域契约。
 - 平台包、内核与 workbench 不依赖业务域（`api` 例外，且只 import 域 `contract`）；域包不依赖 workbench、api、apps。依赖只能来自本包 `package.json` 的声明。
 - 强制手段有三层：bun isolated linker 与 `manifest-deps`；tsconfig 运行时预设与项目引用（`bun run refs`）；dependency-cruiser（`tooling/depcruise/config.cjs`）。`bun run lint` 同时执行 biome、`no-biome-ignore`、`editor-project-map`、`manifest-coverage`、`style-boundaries`、`check:omp-doc`、`assembly --check`、`check:omp-upgrade`、`check:ratchet`。
 - Core 模块清单在 `apps/core/src/composition/modules.ts` 显式列出，启动顺序由 `dependsOn` 决定；契约汇总在 `packages/api/src/contracts.ts` 显式列出。`manifest-coverage` 核对每个带 `src/core` / `src/contract` 入口的域都已登记。

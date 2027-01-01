@@ -1,12 +1,12 @@
 import { AppError, type Clock, type Disposable, type Logger, toAppError } from '@poietica/foundation'
+import type { EngineSession, QueueOutcome, QueueSnapshot } from '@poietica/runtime/contract'
+import type { TranscriptPage } from '@poietica/runtime/model'
 import {
   attachmentOwnerKeyOf,
   type QueueView,
   type SubmissionOrigin,
   type SubmissionView,
-} from '@poietica/product-model'
-import type { EngineSession, QueueOutcome, QueueSnapshot } from '@poietica/runtime/contract'
-import type { TranscriptPage } from '@poietica/runtime/model'
+} from '../../contract/conversation'
 import {
   type CollectedContext,
   SubmissionErrorCode,

@@ -96,7 +96,7 @@
     "dependency-cruiser": "catalog:",
     "typescript": "catalog:",
     "@swc/core": "catalog:",
-    "@poietica/domain-conversation": "workspace:*"
+    "@poietica/conversation": "workspace:*"
   },
   "overrides": {
     "@oh-my-pi/pi-ai": "19.8.6",

@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/domain-intelligent-ui",
+  "name": "@poietica/intelligent-ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "d3": "catalog:",
     "kubai-icons": "catalog:",
     "zod": "catalog:",
-    "@poietica/domain-conversation": "workspace:*"
+    "@poietica/conversation": "workspace:*"
   },
   "devDependencies": {
     "@poietica/runtime": "workspace:*",
@@ -28,7 +28,7 @@
     "chart.js": "catalog:",
     "d3": "catalog:",
     "kubai-icons": "catalog:",
-    "@poietica/domain-conversation": "workspace:*",
-    "@poietica/domain-workspace": "workspace:*"
+    "@poietica/conversation": "workspace:*",
+    "@poietica/workspace": "workspace:*"
   }
 }

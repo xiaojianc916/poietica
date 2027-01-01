@@ -1,10 +1,10 @@
-import { defineCoreModule } from '@poietica/core-kernel'
 import {
   USAGE_SAMPLED_TOPIC,
   USER_MESSAGE_SUBMITTED_TOPIC,
   usageSampledPayload,
   userMessageSubmittedPayload,
-} from '@poietica/domain-conversation/services'
+} from '@poietica/conversation/services'
+import { defineCoreModule } from '@poietica/core-kernel'
 import { usageContract } from '../../contract/usage'
 import { migrations } from './migrations'
 import { createUsageRepo, localDay } from './repo'

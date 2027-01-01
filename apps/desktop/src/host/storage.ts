@@ -1,7 +1,7 @@
-import { type StorageEntry, type StorageEntryId, StorageUsage } from '@poietica/domain-system/contract'
 import { localLogDate, logDateOfName } from '@poietica/logging/log-date'
 import { type DataLayout, dataLayout } from '@poietica/runtime/layout/data-layout'
 import { CHROMIUM_CODE_CACHE_BYTES, CHROMIUM_HTTP_CACHE_BYTES } from '@poietica/runtime/layout/storage-budget'
+import { type StorageEntry, type StorageEntryId, StorageUsage } from '@poietica/system/contract'
 import { mkdir, readdir, readFile, rename, writeFile } from 'fs/promises'
 import path from 'path'
 import type { Logger } from './log'

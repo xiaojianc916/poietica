@@ -1,4 +1,4 @@
-# @poietica/domain-intelligent-ui
+# @poietica/intelligent-ui
 
 对话内智能界面：agent 写一段 HTML，在对话里渲染成可交互界面；界面能把用户的选择写成状态、登记调整控件，并在下一句话时交给模型。
 

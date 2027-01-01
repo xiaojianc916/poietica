@@ -1,4 +1,4 @@
-# @poietica/domain-extensions
+# @poietica/extensions
 
 技能（SKILL.md）、MCP 服务器与插件三类扩展的产品侧管理；安装、启停与状态经引擎端口落到 omp。
 

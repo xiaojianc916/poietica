@@ -1,14 +1,3 @@
-import {
-  QueueView,
-  SubmissionOrigin,
-  SubmissionView,
-  Thread,
-  ThreadInit,
-  TimelineSnapshot,
-  TurnState,
-  WorktreeCleanup,
-  WorktreeUiState,
-} from '@poietica/product-model'
 import { defineContract, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import {
   CommandOutputTone,
@@ -23,10 +12,21 @@ import {
   SlashCommand,
 } from '@poietica/runtime/contract'
 import { agentEventSchema, transcriptPageSchema } from '@poietica/runtime/model'
+import { WorktreeCleanup, WorktreeUiState } from '@poietica/workspace/contract'
 import { z } from 'zod'
+import {
+  QueueView,
+  SubmissionOrigin,
+  SubmissionView,
+  Thread,
+  ThreadInit,
+  TimelineSnapshot,
+  TurnState,
+} from '../entities'
 import { conversationErrors } from './errors'
 
-export * from '@poietica/product-model'
+export * from '../controls'
+export * from '../entities'
 export { conversationErrors } from './errors'
 
 const empty = z.object({})

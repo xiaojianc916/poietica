@@ -1,4 +1,4 @@
-import { BrowserRuntime } from '@poietica/domain-browser/ui/runtime'
+import { BrowserRuntime } from '@poietica/browser/ui/runtime'
 import { AppData } from '../app-data'
 import { UpdateController } from '../update-controller'
 import type { AppContext } from './app-context'

@@ -1,13 +1,5 @@
 import { defineServiceToken } from '@poietica/core-kernel/services'
 import type {
-  ControlsSnapshot,
-  QueueView,
-  SubmissionOrigin,
-  SubmissionView,
-  Thread,
-  TurnState,
-} from '@poietica/product-model'
-import type {
   Controls,
   EngineSession,
   InteractionAnswer,
@@ -19,6 +11,14 @@ import type {
   SlashCommand,
 } from '@poietica/runtime/contract'
 import type { AgentEvent } from '@poietica/runtime/model'
+import type {
+  ControlsSnapshot,
+  QueueView,
+  SubmissionOrigin,
+  SubmissionView,
+  Thread,
+  TurnState,
+} from '../../contract/conversation'
 import type { SessionPool } from './session-pool'
 import type { SubmissionService } from './submission-service'
 

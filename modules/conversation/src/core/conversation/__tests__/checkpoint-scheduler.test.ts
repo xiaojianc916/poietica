@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { CheckpointService } from '@poietica/domain-workspace/services'
-import { createCheckpointService } from '@poietica/domain-workspace/testing'
 import type { AgentEvent } from '@poietica/runtime/model'
 import { createTestLogger, waitFor } from '@poietica/testing/core'
+import type { CheckpointService } from '@poietica/workspace/services'
+import { createCheckpointService } from '@poietica/workspace/testing'
 import { createCheckpointScheduler } from '../checkpoint-scheduler'
 
 const roots: string[] = []

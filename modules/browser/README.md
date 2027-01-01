@@ -1,4 +1,4 @@
-# @poietica/domain-browser
+# @poietica/browser
 
 内置浏览器：右坞或整页里的 WebView 面板，支持多标签、地址栏、缩放与页面元素拾取；agent 的 browser 工具经 omp relay 驱动外部 Chromium。
 

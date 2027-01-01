@@ -20,7 +20,7 @@
 ## 项目结构
 
 - Windows 本地 AI agent 桌面应用。`apps/desktop` 为 nsh 原生客户端（TSX，原生能力在 `ext/poietica-native`），`apps/core` 由 Bun AOT 编译为单个可执行文件 `poietica.exe`（`serve` 模式为 Core，`runtime` 模式为 Runtime），两者通过 stdio JSON-RPC 通信。
-- Core 由 `core-kernel` 装配模块；业务域放在 `modules/<domain>/src/`，包名 `@poietica/domain-<domain>`，子入口包括 `contract`、`services`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，`packages/api/src/contracts.ts` 与 `apps/core/src/composition/modules.ts` 是显式装配入口，新增域需登记。
+- Core 由 `core-kernel` 装配模块；业务域放在 `modules/<domain>/src/`，包名 `@poietica/<domain>`，子入口包括 `contract`、`services`、`core`、`ui`；`packages/*` 为平台包，`apps/*` 只负责组装，`packages/api/src/contracts.ts` 与 `apps/core/src/composition/modules.ts` 是显式装配入口，新增域需登记。
 - 通用 UI 控件来自 `nsh-ui`（`apps/desktop/nsh.json` 声明），功能与外壳直接导入；`packages/ui/src/controls` 只保留 `nsh-ui` 之外的领域组件、重复组合与文本选区菜单接线，不另写 `nsh-ui` 已有控件的包装（见 `docs/design/README.md`）。
 - 引擎为 omp（`@oh-my-pi/*`），只经 `@poietica/runtime/contract` 接入，唯一实现为 `packages/engine-omp`；omp 随包发布，数据位于 `%APPDATA%\Poietica\omp\`，与系统全局 omp 隔离。
 

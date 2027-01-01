@@ -1,5 +1,5 @@
 {
-  "name": "@poietica/domain-automations",
+  "name": "@poietica/automations",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -21,13 +21,13 @@
     "@poietica/storage": "workspace:*",
     "croner": "catalog:",
     "zod": "catalog:",
-    "@poietica/domain-conversation": "workspace:*",
-    "@poietica/domain-workspace": "workspace:*"
+    "@poietica/conversation": "workspace:*",
+    "@poietica/workspace": "workspace:*"
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:",
-    "@poietica/domain-conversation": "workspace:*",
-    "@poietica/domain-workspace": "workspace:*"
+    "@poietica/conversation": "workspace:*",
+    "@poietica/workspace": "workspace:*"
   }
 }

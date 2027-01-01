@@ -1,4 +1,3 @@
-import { defineCoreModule } from '@poietica/core-kernel'
 import {
   ConversationServiceToken,
   SUBMISSION_FAILED_TOPIC,
@@ -7,13 +6,10 @@ import {
   TURN_SETTLED_TOPIC,
   threadRemovedPayload,
   turnSettledPayload,
-} from '@poietica/domain-conversation/services'
-import {
-  WORKSPACE_REMOVED_TOPIC,
-  WorkspacesServiceToken,
-  workspaceRemovedPayload,
-} from '@poietica/domain-workspace/services'
+} from '@poietica/conversation/services'
+import { defineCoreModule } from '@poietica/core-kernel'
 import { localTimeZone } from '@poietica/foundation'
+import { WORKSPACE_REMOVED_TOPIC, WorkspacesServiceToken, workspaceRemovedPayload } from '@poietica/workspace/services'
 import { automationsContract } from '../contract'
 import { registerAgentTools } from './agent-tools'
 import { registerHandlers } from './handlers'

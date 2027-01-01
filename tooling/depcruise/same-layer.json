@@ -1,7 +1,6 @@
 {
   "git": ["process"],
   "runtime": ["process"],
-  "product-model": ["runtime"],
   "core-kernel": ["testing"],
   "engine-omp": ["testing"]
 }

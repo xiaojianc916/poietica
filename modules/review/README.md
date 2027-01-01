@@ -1,4 +1,4 @@
-# @poietica/domain-review
+# @poietica/review
 
 右坞「审查」面板看工作树，并记录每轮对话的文件改动。
 

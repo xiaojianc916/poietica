@@ -1,5 +1,5 @@
-import type { CheckpointService, CheckpointTurnSpan } from '@poietica/domain-workspace/services'
 import { AppError, type Logger } from '@poietica/foundation'
+import type { CheckpointService, CheckpointTurnSpan } from '@poietica/workspace/services'
 import type { TurnChanges, TurnChangesEntry, TurnFilePatch, TurnRewindPreview } from '../contract'
 import { reviewErrors } from '../contract/errors'
 import type { RevertedTurnsRepository } from './rewind-repository'

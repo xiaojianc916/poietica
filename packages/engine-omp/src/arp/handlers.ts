@@ -16,6 +16,7 @@ import {
   arpSessionPageParams,
 } from '@poietica/runtime/contract'
 import { z } from 'zod'
+import { arpEngineCallDispatch, arpSessionCallDispatch } from './calls'
 
 export interface ArpHandlersDeps {
   readonly engine: AgentEngine
@@ -34,12 +35,10 @@ function parse<T>(schema: z.ZodType<T>, params: unknown): T {
   return result.data
 }
 
-const CONTROL_SNAPSHOT: Readonly<Record<string, 'controls' | 'queue' | 'interactions' | undefined>> = {
-  setPosture: 'controls',
-  setThinking: 'controls',
-  withdraw: 'queue',
-  setQueueModes: 'queue',
-  respond: 'interactions',
+function parseResult<T>(schema: z.ZodType<T>, value: unknown, method: string): T {
+  const result = schema.safeParse(value)
+  if (!result.success) throw new AppError(SystemErrorCode.internal, `ARP 结果无效：${method}`)
+  return result.data
 }
 
 export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
@@ -147,20 +146,10 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
       }),
       [arpMethods.engineCall]: async (params) => {
         const input = parse(arpEngineCallParams, params)
-        let target: unknown = d.engine
-        for (const segment of input.path.slice(0, -1)) {
-          if (typeof target !== 'object' || target === null) {
-            throw new AppError(SystemErrorCode.methodNotFound, `ARP 路径不存在：${input.path.join('.')}`)
-          }
-          target = Reflect.get(target, segment)
-        }
-        const name = input.path.at(-1)!
-        const method = typeof target === 'object' && target !== null ? Reflect.get(target, name) : undefined
-        if (typeof method !== 'function') {
-          throw new AppError(SystemErrorCode.methodNotFound, `ARP 方法不存在：${input.path.join('.')}`)
-        }
-        const result = await Reflect.apply(method, target, input.args)
-        return result === undefined ? {} : result
+        const call = arpEngineCallDispatch[input.method]
+        const args = parse(call.params, input.args) as readonly unknown[]
+        const result = await call.invoke(d.engine, args)
+        return parseResult(call.result, result, input.method)
       },
       [arpMethods.sessionOpen]: async (params) => {
         const input = parse(arpSessionOpenParams, params)
@@ -202,22 +191,12 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
       },
       [arpMethods.sessionCall]: async (params) => {
         const input = parse(arpSessionCallParams, params)
-        if (input.method === 'subscribe' || input.method === 'dispose') {
-          throw new AppError(SystemErrorCode.invalidParams, `session.call 不接受 ${input.method}`)
-        }
+        const call = arpSessionCallDispatch[input.method]
+        const args = parse(call.params, input.args) as readonly unknown[]
         const held = sessions.get(input.key)
         if (held === undefined) throw new AppError(SystemErrorCode.notFound, `会话未打开：${input.key}`)
-        const method = Reflect.get(held.session, input.method)
-        if (typeof method !== 'function') {
-          throw new AppError(SystemErrorCode.methodNotFound, `会话方法不存在：${input.method}`)
-        }
-        const result = await Reflect.apply(method, held.session, input.args)
-        // 控制类方法返回应用后的权威快照：Core 只按这个结果落库与回显，不猜本地缓存。
-        if (CONTROL_SNAPSHOT[input.method] === 'controls') return { controls: held.session.controls() }
-        if (CONTROL_SNAPSHOT[input.method] === 'queue') return { queue: held.session.queue() }
-        if (CONTROL_SNAPSHOT[input.method] === 'interactions') return { interactions: held.session.interactions() }
-        // 其余方法（commands、sideTopics、askSide 等）的返回值就是结果本身，丢掉会让调用方拿到空对象。
-        return result === undefined ? {} : result
+        const result = await call.invoke(held.session, args)
+        return parseResult(call.result, result, input.method)
       },
       [arpMethods.sessionClose]: async (params) => {
         const input = parse(arpSessionOpenParams.pick({ key: true }), params)

@@ -1,4 +1,4 @@
-# @poietica/domain-conversation
+# @poietica/conversation
 
 Agent 对话主干：线程、提交、时间线、运行控制与交互，统一接到 omp 会话。
 
@@ -28,7 +28,7 @@ Agent 对话主干：线程、提交、时间线、运行控制与交互，统�
 
 ## 对外接口
 
-`ConversationServiceToken` 供 Core 内其它功能建线程、提交一句、取消与读取线程；轮次上下文登记处归 runs（`@poietica/domain-runs/core-api` 的 `TurnContextRegistryToken`），提供方在每次交接时同步交出下一句的上下文。界面入口通过 `ui` 导出并在 `apps/desktop/src/app.tsx` 装配。
+`ConversationServiceToken` 供 Core 内其它功能建线程、提交一句、取消与读取线程；轮次上下文登记处归 runs（`@poietica/runs/core-api` 的 `TurnContextRegistryToken`），提供方在每次交接时同步交出下一句的上下文。界面入口通过 `ui` 导出并在 `apps/desktop/src/app.tsx` 装配。
 
 错误码包括 `conversation.thread_not_found`、`thread_busy`、`thread_empty`、`interaction_not_found`、`thread_start_failed`，以及提交结局 `submit_dropped`、`submit_cancelled`、`core_restarted`。
 

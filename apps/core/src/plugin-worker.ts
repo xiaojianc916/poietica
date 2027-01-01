@@ -1,3 +1,3 @@
-import { runPluginWorkerCli } from '@poietica/domain-extensions/worker'
+import { runPluginWorkerCli } from '@poietica/extensions/worker'
 
 await runPluginWorkerCli()

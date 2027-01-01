@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { type CoreHarness, createCoreHarness } from '@poietica/core-kernel/testing'
-import { conversationContract } from '@poietica/domain-conversation/contract'
+import { conversationContract } from '@poietica/conversation/contract'
 import {
   attachmentsModule,
   conversationModule,
@@ -8,14 +7,15 @@ import {
   runsModule,
   threadsModule,
   timelineModule,
-} from '@poietica/domain-conversation/core'
-import { workspacesContract } from '@poietica/domain-workspace/contract'
-import { workspacesModule } from '@poietica/domain-workspace/core'
-import { checkpointsTestModule } from '@poietica/domain-workspace/testing'
+} from '@poietica/conversation/core'
+import { type CoreHarness, createCoreHarness } from '@poietica/core-kernel/testing'
 import type { AppError } from '@poietica/foundation'
 import type { EngineToolContext, EngineToolSpec } from '@poietica/runtime/contract'
 import { fakeClock, tempDir } from '@poietica/testing/core'
 import { createFakeEngine } from '@poietica/testing/runtime'
+import { workspacesContract } from '@poietica/workspace/contract'
+import { workspacesModule } from '@poietica/workspace/core'
+import { checkpointsTestModule } from '@poietica/workspace/testing'
 import { INTELLIGENT_UI_GUIDE_MODULES, INTELLIGENT_UI_HTML_MAX, intelligentUiContract } from '../../contract'
 import { chartParams } from '../chart'
 import intelligentUi from '../index'

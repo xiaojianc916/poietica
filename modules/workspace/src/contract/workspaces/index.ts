@@ -1,10 +1,12 @@
 import { defineContract, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import { z } from 'zod'
-import { Workspace, WorkspaceId, WorktreeBases, WorktreeNameCheck, WorktreeUiCheckout } from './entities'
+import { Workspace, WorkspaceId } from './entities'
 import { workspacesErrors } from './errors'
+import { WorktreeBases, WorktreeNameCheck, WorktreeUiCheckout } from './worktree'
 
 export * from './entities'
 export { workspacesErrors } from './errors'
+export * from './worktree'
 
 const empty = z.object({})
 

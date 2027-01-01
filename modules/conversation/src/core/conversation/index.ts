@@ -7,7 +7,7 @@ import {
   WorktreesServiceToken,
   WriteLeaseServiceToken,
   workspaceRemovedPayload,
-} from '@poietica/domain-workspace/services'
+} from '@poietica/workspace/services'
 import { conversationContract } from '../../contract/conversation'
 import { AttachmentsServiceToken } from '../../services/attachments'
 import {

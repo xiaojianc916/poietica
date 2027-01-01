@@ -1,4 +1,4 @@
-# @poietica/domain-terminal
+# @poietica/terminal
 
 右坞「终端」：在活动工作区运行系统 shell，每终端占右坞标签条一格。
 

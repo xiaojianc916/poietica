@@ -44,7 +44,7 @@ try {
     engineVersion: string
   }
   if (hello.protocolVersion !== ARP_VERSION) throw new Error(`协议版本不一致：${hello.protocolVersion}`)
-  await peer.request('engine.call', { path: ['freezeTools'], args: [] })
+  await peer.request('engine.call', { method: 'freezeTools', args: [] })
   const opened = jsonValue(
     await peer.request('session.open', {
       key: 'probe-thread',

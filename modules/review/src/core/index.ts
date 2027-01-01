@@ -1,18 +1,18 @@
-import { defineCoreModule } from '@poietica/core-kernel'
 import {
   ConversationServiceToken,
   THREAD_REMOVED_TOPIC,
   threadRemovedPayload,
   turnCheckpointed,
-} from '@poietica/domain-conversation/services'
+} from '@poietica/conversation/services'
+import { defineCoreModule } from '@poietica/core-kernel'
+import { AppError } from '@poietica/foundation'
+import { createGit } from '@poietica/git'
 import {
   CheckpointServiceToken,
   WORKSPACE_REMOVED_TOPIC,
   WorkspacesServiceToken,
   workspaceRemovedPayload,
-} from '@poietica/domain-workspace/services'
-import { AppError } from '@poietica/foundation'
-import { createGit } from '@poietica/git'
+} from '@poietica/workspace/services'
 import { reviewContract } from '../contract'
 import { reviewErrors } from '../contract/errors'
 import { migrations } from './migrations'

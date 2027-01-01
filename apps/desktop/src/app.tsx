@@ -1,9 +1,9 @@
-import type { ThreadSession } from '@poietica/domain-conversation/ui'
-import { Sidebar } from '@poietica/domain-conversation/ui/sidebar'
-import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/domain-system/ui/keymap-commands'
-import { WorkspaceDialog } from '@poietica/domain-workspace/ui'
+import type { ThreadSession } from '@poietica/conversation/ui'
+import { Sidebar } from '@poietica/conversation/ui/sidebar'
+import { KEYMAP_COMMANDS, keyBindingsOf } from '@poietica/system/ui/keymap-commands'
 import { appScrollbarTheme, Banner } from '@poietica/ui/controls'
 import { CHROME_HEIGHT, SettingsNavigation, type SettingsNavPage, WindowShell } from '@poietica/ui/workbench'
+import { WorkspaceDialog } from '@poietica/workspace/ui'
 import {
   appInfo,
   ErrorBoundary,

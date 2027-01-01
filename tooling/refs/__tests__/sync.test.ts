@@ -33,10 +33,10 @@ function fixture(): void {
   put('packages/core-kernel/tsconfig.json', ts(['src']))
   put('packages/core-kernel/src/index.ts', "import { x } from '@poietica/foundation'\nexport { x }")
   put('packages/core-kernel/src/events-def.ts', 'export {}')
-  put('packages/core-kernel/src/__tests__/k.test.ts', "import '@poietica/domain-demo/contract'")
+  put('packages/core-kernel/src/__tests__/k.test.ts', "import '@poietica/demo/contract'")
   put(
     'modules/demo/package.json',
-    pkg('@poietica/domain-demo', { './contract': './src/contract/index.ts', './core-api': './src/core-api/index.ts' }),
+    pkg('@poietica/demo', { './contract': './src/contract/index.ts', './core-api': './src/core-api/index.ts' }),
   )
   put('modules/demo/src/contract/tsconfig.json', ts(['.']))
   put('modules/demo/src/contract/index.ts', "import type { x } from '@poietica/foundation'\nexport type Y = typeof x")

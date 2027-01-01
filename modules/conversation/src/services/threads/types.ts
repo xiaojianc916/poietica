@@ -1,5 +1,5 @@
-import type { ControlsSnapshot } from '@poietica/product-model'
 import type { ModelRef, Posture } from '@poietica/runtime/contract'
+import type { ControlsSnapshot } from '../../contract/conversation'
 
 export interface ThreadRow {
   id: string

@@ -89,7 +89,7 @@ module.exports = {
     {
       name: 'workbench-agnostic',
       severity: 'error',
-      comment: '内核与外壳不认识任何具体功能（ui、*-kernel 不得依赖 @poietica/domain-*）',
+      comment: '内核与外壳不认识任何具体功能（ui、*-kernel 不得依赖 @poietica/*）',
       from: { path: '^packages/(ui|core-kernel)/' },
       to: { path: '^modules/' },
     },
@@ -150,7 +150,7 @@ module.exports = {
         pathNot: [
           '^modules/$1/src/(contract|core-api|services)/',
           '^modules/[^/]+/src/contract/',
-          '^packages/(foundation|product-model)/',
+          '^packages/foundation/',
           '^packages/runtime/src/(contract|model)/',
           '^packages/rpc/src/contract/',
           '^packages/core-kernel/src/events-def\\.ts$',

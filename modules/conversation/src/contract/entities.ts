@@ -1,7 +1,7 @@
 import { ModelRef, Posture, QueueSnapshot, SessionState } from '@poietica/runtime/contract'
 import { type TranscriptPage, transcriptPageSchema } from '@poietica/runtime/model'
+import { SessionWorktree } from '@poietica/workspace/contract'
 import { z } from 'zod'
-import { SessionWorktree } from './worktree'
 
 export const ThreadId = z.string().min(1)
 export const MAIN_AGENT_ID = 'main'
@@ -126,6 +126,3 @@ export const ThreadInit = z.object({
     .optional(),
 })
 export type ThreadInit = z.infer<typeof ThreadInit>
-
-export * from './controls'
-export * from './worktree'

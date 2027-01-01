@@ -231,7 +231,7 @@ export interface ThreadViewProps {
   readonly onRemoveAttachment?: (attachmentId: string) => void
   readonly onPasteAttachments?: (files: readonly ComposerPastedFile[], tooLarge: readonly string[]) => void
   readonly onDropFiles?: (uris: readonly string[]) => void
-  readonly worktree?: () => import('@poietica/product-model/worktree').WorktreeUiState | null
+  readonly worktree?: () => import('@poietica/workspace/contract').WorktreeUiState | null
   readonly worktreeActions?: WorktreeProgressActions
 }
 

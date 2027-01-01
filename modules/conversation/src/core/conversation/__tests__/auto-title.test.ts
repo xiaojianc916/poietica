@@ -6,7 +6,7 @@ import { harness } from './helpers'
 async function started(autoTitle?: (text: string) => string | null | undefined) {
   const { h, engine } = await harness(autoTitle === undefined ? {} : { autoTitle })
   const api = h.client(conversationContract)
-  const workspaces = h.client((await import('@poietica/domain-workspace/contract')).workspacesContract)
+  const workspaces = h.client((await import('@poietica/workspace/contract')).workspacesContract)
   const { tempDir } = await import('@poietica/testing/core')
   const dir = await tempDir('conv-title-')
   const ws = await workspaces.call('workspaces.add', { path: dir.path })

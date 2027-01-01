@@ -64,6 +64,11 @@
 
 ## 偏差与裁决
 
+### ARP 显式方法分派（2027-01-01）
+
+- `engine.call` / `session.call` 保留外层方法名，方法参数改为固定枚举加参数数组；`packages/runtime/src/contract/arp-calls.ts` 为每个允许的方法定义参数与结果 Schema，`packages/engine-omp/src/arp/calls.ts` 将方法逐项绑定到 `AgentEngine` / `EngineSession`，移除 `Reflect.get/apply` 与任意 `path`。
+- 请求与响应在两端按方法 Schema 校验；旧的 `path` 报文、未知方法、非法参数与非法结果均返回协议错误。`ARP_VERSION` 5 → 6。
+
 ### OMP 插件自动发现（2027-01-01）
 
 - omp 没有中心插件仓库，用户不添加市场时插件页为空。改为从 npm 按关键字自动发现：`omp-plugin`、`omp-extension`、`omp-package`、`oh-my-pi-plugin` 四个查询并发请求 `registry.npmjs.org/-/v1/search`，合并去重并过滤不含关键字的条目，结果在引擎内缓存 10 分钟；单个查询失败时保留其余查询的结果。
@@ -146,7 +151,7 @@
 ### G2：Host 插件 Worker 与握手（2026-12-31）
 
 - **Worker 协议 v1**：`plugin.hello` / `plugin.ready` / `plugin.failed` / `plugin.log` 与 `host.init` / `host.shutdown`，沿用 rpc 帧协议；插件进程 stdout 只承载协议帧，插件自身的 console 输出与意外写入转到 stderr。
-- **入口**：新增 `@poietica/domain-extensions/worker` 子入口与 `poietica-core plugin-worker` 子命令；开发与测试环境按 bun 运行时启动同一入口，生产环境启动 Core 自身可执行文件。
+- **入口**：新增 `@poietica/extensions/worker` 子入口与 `poietica-core plugin-worker` 子命令；开发与测试环境按 bun 运行时启动同一入口，生产环境启动 Core 自身可执行文件。
 - **Core 客户端**：spawn → hello 校验协议、插件 id 与 API 版本 → `host.init`（事件白名单与设置快照）→ `plugin.ready`（工具清单）→ active；启动超时、激活抛错与进程崩溃分别映射为 `extensions.host_plugin_timeout` / `host_plugin_load_failed` / `host_plugin_crashed`，停止时先发 `host.shutdown`，超时后强杀。
 - **契约**：新增 4 个 Host 插件运行期错误码，`PROTOCOL_VERSION` 110 → 111。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（949 pass / 1 skip）；Worker 集成用例启动真实子进程覆盖握手成功、激活抛错、就绪超时、API 不兼容与中途退出五条路径。
@@ -191,8 +196,8 @@
 
 ### D7：features → modules 与包名统一（2026-12-31）
 
-- 目录 `features/*` 机械改名为 `modules/*`，包名 `@poietica/feature-*` 统一为 `@poietica/domain-*`（11 个域：system、workspace、conversation、agent、insights、automations、browser、extensions、intelligent-ui、review、terminal）。
-- 工具链同步：工作区 glob、`tsconfig.tests.json`、dependency-cruiser 的路径与包名、`manifest-coverage`、`ratchet` 扫描根与基线、`refs` 的包目录解析、脚手架与 biome 覆盖路径、AGENTS/README/ARCHITECTURE 都指向 `modules/` 与 `@poietica/domain-*`。
+- 目录 `features/*` 机械改名为 `modules/*`，包名 `@poietica/feature-*` 统一为 `@poietica/*`（11 个域：system、workspace、conversation、agent、insights、automations、browser、extensions、intelligent-ui、review、terminal）。
+- 工具链同步：工作区 glob、`tsconfig.tests.json`、dependency-cruiser 的路径与包名、`manifest-coverage`、`ratchet` 扫描根与基线、`refs` 的包目录解析、脚手架与 biome 覆盖路径、AGENTS/README/ARCHITECTURE 都指向 `modules/` 与 `@poietica/*`。
 - 说明：Windows 上 `features` 目录被进程占用，整目录改名失败，改为按 git 跟踪文件逐个 `git mv` 到 `modules/`，历史保留；空目录随后删除。
 
 ### D5：Insights 域合并（2026-12-31）
@@ -210,26 +215,26 @@
 - **保留的 Core Module ID**：`attachments`、`threads`、`runs`、`timeline`、`journal`、`conversation`；各自 migration owner、表名、Outbox topic 与设置键不变。契约 id 仍为 `conversation` 与 `attachments`，方法名不变，RPC 快照未改。
 - **启动顺序**：`conversationCoreModules` 按 attachments → threads → runs → timeline → journal → conversation 展开，解析后 conversation 仍排在 workspaces、checkpoints 之后。
 - **偏差**：原计划 D3b 要求域内不再经 Token 互相获取、改由 Domain composition 直接构造。本轮先完成合并与 `core-api → services` 的更名，域内仍保留既有 Token 与模块 setup 装配；跨包 Token 已不存在，直接构造留待后续单独提交，避免在同一次迁移里改动会话运行路径。
-- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent`、`audit`、`automations`、`intelligent-ui`、`review`、`usage` 与基准脚本的旧包依赖合并为 `@poietica/domain-conversation`；feature tiers 里只保留 `conversation`（3 级）。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent`、`audit`、`automations`、`intelligent-ui`、`review`、`usage` 与基准脚本的旧包依赖合并为 `@poietica/conversation`；feature tiers 里只保留 `conversation`（3 级）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun run check:nsh`、`bun test`（922 pass / 1 skip）。
 
 ### D2：Agent 域合并（2026-12-31）
 
 - **原 workspace**：`modules/models`、`modules/agent-settings`、`modules/policy`（3 → 1）。
-- **新 Domain 路径**：`modules/agent`（`@poietica/domain-agent`），子入口 `contract`（models / agent-settings / policy 三个契约聚合）、`services`（原 `policy/core-api`）、`core`、`ui` 与 `ui/roles`、`ui/session`、`ui/settings`、`ui/settings-session`。
+- **新 Domain 路径**：`modules/agent`（`@poietica/agent`），子入口 `contract`（models / agent-settings / policy 三个契约聚合）、`services`（原 `policy/core-api`）、`core`、`ui` 与 `ui/roles`、`ui/session`、`ui/settings`、`ui/settings-session`。
 - **保留的 Core Module ID**：`models`、`agent-settings`、`policy`；迁移 owner、表与设置键（`policy.preset`）不变。启动顺序变为 models → agent-settings → journal → policy。
 - **依赖方向**：`policy` 继续通过 `journal` 的公开服务写审计，Agent 单向依赖 Conversation 的 journal；Conversation 不反向 import Agent Core。
-- **依赖边**：`apps/core`、`apps/desktop`、`packages/api` 的三条依赖合并为 `@poietica/domain-agent`；feature tiers 里 `agent` 记为 4 级（依赖 journal 1 级与 system 0 级）。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api` 的三条依赖合并为 `@poietica/agent`；feature tiers 里 `agent` 记为 4 级（依赖 journal 1 级与 system 0 级）。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun test`（921 pass / 1 skip）。
 
 ### D1：System 域合并（2026-12-31）
 
 - **原 workspace**：`modules/settings`、`modules/preferences`、`modules/secrets`、`modules/platform`、`modules/python`（5 → 1）。
-- **新 Domain 路径**：`modules/system`（`@poietica/domain-system`），子入口 `contract`（settings / preferences / secrets / python / diagnostics 五个契约聚合）、`services`、`core`、`ui` 与 `ui/keymap*`、`ui/python`、`ui/about`、`ui/storage`。
+- **新 Domain 路径**：`modules/system`（`@poietica/system`），子入口 `contract`（settings / preferences / secrets / python / diagnostics 五个契约聚合）、`services`、`core`、`ui` 与 `ui/keymap*`、`ui/python`、`ui/about`、`ui/storage`。
 - **保留的 Core Module ID**：`settings`、`preferences`、`platform`、`python`；各自保留 migration owner 与 SQL，表名不变。`platform` 模块与契约 id 不变（目录改叫 diagnostics），避免改 migration owner 与 RPC 方法。
 - **保留的 Contract id 与方法**：`settings`、`preferences`、`secrets`、`python`、`platform` 五个契约原样聚合，方法名与通知名不变；RPC 快照未改。
 - **凭据库**：`modules/secrets/src/vault` 的 nsh 文件实现与 `secret-cipher` 一起移到 `apps/desktop/src/host/secrets/{vault,cipher}.ts`，测试跟到 `apps/desktop/src/host/secrets/__tests__/vault.test.ts`；System Contract 只留 DTO 与错误码。
-- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent-settings`、`extensions`、`models`、`policy` 对五个旧包的依赖合并为 `@poietica/domain-system`；`feature-tiers` 里 system 记为 0 级。`settings/core-api` 更名为 `system/services`，依赖巡航与装配检查同时接受 `core-api` 与 `services`，其余域在 D3b/D7 跟进。
+- **依赖边**：`apps/core`、`apps/desktop`、`packages/api`、`agent-settings`、`extensions`、`models`、`policy` 对五个旧包的依赖合并为 `@poietica/system`；`feature-tiers` 里 system 记为 0 级。`settings/core-api` 更名为 `system/services`，依赖巡航与装配检查同时接受 `core-api` 与 `services`，其余域在 D3b/D7 跟进。
 - **启动顺序**：system 的四个模块在清单里成组前置，解析后的顺序为 settings → preferences → platform → python → 其余，依赖关系不变；`apps/core` 的启动顺序快照同步更新。
 - **验证**：`bun run typecheck`、`bun run lint`、`bun test`（921 pass / 1 skip）、RPC 快照测试通过。
 
@@ -596,4 +601,3 @@
 - 输入框灰色上下文栏最右侧新增 DSH 风格「新建工作树」开关：未选时显示当前分支，勾选后从当前分支或菜单选定的本地 / 远程分支创建，支持搜索基础分支、命名对话框、前缀偏好持久化；线程创建失败 / 缺失时在输入框上方显示创建进度与恢复卡片。
 - 协议版本 117 → 118；新增 `worktrees.inspectCheckout` / `worktrees.bases` / `worktrees.validateName` 与线程工作树方法，移除旧隔离方法，契约快照同步。
 - 为保留已有本地数据，`workspaces` 与 `conversation` 追加 v2 增量迁移补齐工作树字段（未改写已执行的 init 指纹）；`DataLayout.worktreesDir` 移除，工作树统一位于源仓库 `.agents/worktrees/`。
-

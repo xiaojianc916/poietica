@@ -1,4 +1,4 @@
-import type { ConversationService } from '@poietica/domain-conversation/services'
+import type { ConversationService } from '@poietica/conversation/services'
 import { AppError, type Clock, createId, type Logger } from '@poietica/foundation'
 import type { Automation, AutomationDraft, AutomationRun, Schedule } from '../contract/entities'
 import { automationsErrors } from '../contract/errors'

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Controls, Interaction, QueueSnapshot, SessionState } from './values'
 
-export const ARP_VERSION = 5
+export const ARP_VERSION = 6
 
 export const arpMethods = {
   hello: 'runtime.hello',
@@ -91,28 +91,6 @@ export const arpSessionSnapshotResult = z.object({
   interactions: z.array(Interaction),
 })
 export type ArpSessionSnapshotResult = z.infer<typeof arpSessionSnapshotResult>
-
-export const arpSessionControlsResult = z.object({ controls: Controls })
-export type ArpSessionControlsResult = z.infer<typeof arpSessionControlsResult>
-
-export const arpSessionQueueResult = z.object({ queue: QueueSnapshot })
-export type ArpSessionQueueResult = z.infer<typeof arpSessionQueueResult>
-
-export const arpSessionInteractionsResult = z.object({ interactions: z.array(Interaction) })
-export type ArpSessionInteractionsResult = z.infer<typeof arpSessionInteractionsResult>
-
-export const arpSessionCallParams = z.object({
-  key: z.string().min(1),
-  method: z.string().min(1),
-  args: z.array(z.unknown()),
-})
-export type ArpSessionCallParams = z.infer<typeof arpSessionCallParams>
-
-export const arpEngineCallParams = z.object({
-  path: z.array(z.string().min(1)).min(1),
-  args: z.array(z.unknown()),
-})
-export type ArpEngineCallParams = z.infer<typeof arpEngineCallParams>
 
 export const arpEngineSnapshotResult = z.object({
   groupOrder: z.array(z.string()),
