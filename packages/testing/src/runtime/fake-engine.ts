@@ -80,6 +80,7 @@ export interface FakeEngineOptions {
   readonly mcpCatalog?: readonly z.infer<typeof McpCatalogEntry>[]
   readonly plugins?: readonly z.infer<typeof PluginInfo>[]
   readonly marketplace?: readonly z.infer<typeof MarketplaceEntry>[]
+  readonly discoveredPlugins?: readonly z.infer<typeof MarketplaceEntry>[]
   readonly marketplaces?: readonly z.infer<typeof PluginMarketplaceInfo>[]
   readonly storedApiKeys?: readonly ApiKeyEntry[]
   /** 让指定控制命令像真实 Worker 那样拒绝执行，用来验证 Core 不在失败后提交状态。 */
@@ -953,6 +954,7 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
   let plugins: PluginInfoValue[] = [...(opts.plugins ?? [])]
   const marketplaceEntries: MarketplaceEntryValue[] = [...(opts.marketplace ?? [])]
   let marketplaceRows: PluginMarketplaceInfoValue[] = [...(opts.marketplaces ?? [])]
+  const discoveredEntries: MarketplaceEntryValue[] = [...(opts.discoveredPlugins ?? [])]
   let capabilities: CapabilitiesValue = { computerUse: false, browserControl: false }
   let defaultModelRef: ModelRef | null = null
   let defaultSuffix: string | null = null
@@ -1336,6 +1338,10 @@ export function createFakeEngine(opts: FakeEngineOptions = {}): FakeEngine {
       },
       async marketplaces(): Promise<PluginMarketplaceInfoValue[]> {
         return marketplaceRows
+      },
+      async discover(refresh) {
+        void refresh
+        return discoveredEntries
       },
       async addMarketplace(source) {
         const row: PluginMarketplaceInfoValue = { name: source, sourceType: 'local', sourceUri: source, updatedAt: '' }

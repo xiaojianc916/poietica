@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import path from 'node:path'
 import type { InstalledPlugin } from '@oh-my-pi/pi-coding-agent/extensibility/plugins'
 import type {
@@ -7,7 +8,7 @@ import type {
   MarketplaceRegistryEntry,
 } from '@oh-my-pi/pi-coding-agent/extensibility/plugins/marketplace'
 import { tempDir } from '@poietica/testing/core'
-import { manifestFactsAt, marketplaceInfoOf, marketplacePluginInfo, npmPluginInfo } from '../plugins'
+import { manifestFactsAt, marketplaceInfoOf, marketplacePluginInfo, npmPluginInfo, searchOmpPlugins } from '../plugins'
 
 const NPM_ROW: InstalledPlugin = {
   name: '@acme/tools',
@@ -119,6 +120,112 @@ describe('omp 插件 DTO', () => {
       expect(await manifestFactsAt(plain)).toEqual({ description: '包描述' })
     } finally {
       await dir.dispose()
+    }
+  })
+})
+
+interface NpmTestReply {
+  readonly status?: number
+  readonly body: unknown
+}
+
+async function serveNpm(
+  handler: (text: string) => NpmTestReply,
+): Promise<{ readonly base: string; readonly close: () => Promise<void> }> {
+  return new Promise((resolve) => {
+    const server = createServer((request, response) => {
+      const cors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-headers': 'accept',
+      }
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, cors)
+        response.end()
+        return
+      }
+      const text = new URL(request.url ?? '/', 'http://127.0.0.1').searchParams.get('text') ?? ''
+      const reply = handler(text)
+      response.writeHead(reply.status ?? 200, { ...cors, 'content-type': 'application/json' })
+      response.end(JSON.stringify(reply.body))
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      resolve({
+        base: `http://127.0.0.1:${String(port)}`,
+        close: () => new Promise((done) => server.close(() => done())),
+      })
+    })
+  })
+}
+
+describe('OMP 插件发现', () => {
+  test('按关键字查询 npm、合并去重并丢弃不含发现关键字的条目', async () => {
+    const requested: string[] = []
+    const byKeyword: Record<string, readonly unknown[]> = {
+      'keywords:omp-plugin': [
+        { package: { name: 'omp-one', version: '1.0.0', description: '插件一', keywords: ['omp-plugin'] } },
+        { package: { name: 'omp-two', version: '2.0.0', keywords: ['omp-plugin', 'other'] } },
+        { package: { name: 'not-a-plugin', version: '0.1.0', keywords: ['other'] } },
+      ],
+      'keywords:omp-extension': [
+        { package: { name: '@scope/omp-three', version: '3.0.0', description: '插件三', keywords: ['omp-extension'] } },
+      ],
+      'keywords:omp-package': [
+        { package: { name: 'omp-one', version: '1.0.0', description: '插件一', keywords: ['omp-plugin'] } },
+        { package: { name: 'omp-four', version: '4.0.0', description: '插件四', keywords: ['omp-package'] } },
+      ],
+    }
+    const npm = await serveNpm((text) => {
+      requested.push(text)
+      return { body: { objects: byKeyword[text] ?? [] } }
+    })
+    try {
+      const rows = await searchOmpPlugins(npm.base)
+      expect(rows).toEqual([
+        { id: 'omp-one', name: 'omp-one', version: '1.0.0', description: '插件一' },
+        { id: 'omp-two', name: 'omp-two', version: '2.0.0', description: '' },
+        { id: '@scope/omp-three', name: 'omp-three', version: '3.0.0', description: '插件三' },
+        { id: 'omp-four', name: 'omp-four', version: '4.0.0', description: '插件四' },
+      ])
+      expect(requested.sort()).toEqual([
+        'keywords:oh-my-pi-plugin',
+        'keywords:omp-extension',
+        'keywords:omp-package',
+        'keywords:omp-plugin',
+      ])
+    } finally {
+      await npm.close()
+    }
+  })
+
+  test('部分关键字查询失败仍返回其它关键字的结果', async () => {
+    const npm = await serveNpm((text) => {
+      if (text !== 'keywords:omp-plugin') return { status: 503, body: { error: 'unavailable' } }
+      return {
+        body: {
+          objects: [
+            { package: { name: 'omp-one', version: '1.0.0', description: '插件一', keywords: ['omp-plugin'] } },
+          ],
+        },
+      }
+    })
+    try {
+      const rows = await searchOmpPlugins(npm.base)
+      expect(rows.map((row) => row.id)).toEqual(['omp-one'])
+    } finally {
+      await npm.close()
+    }
+  })
+
+  test('全部关键字查询失败时抛错', async () => {
+    const npm = await serveNpm(() => ({ status: 503, body: { error: 'unavailable' } }))
+    try {
+      const error = await searchOmpPlugins(npm.base).catch((caught: unknown) => caught)
+      expect(String(error)).toContain('npm registry responded 503')
+    } finally {
+      await npm.close()
     }
   })
 })

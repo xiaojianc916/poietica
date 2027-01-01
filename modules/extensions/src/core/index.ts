@@ -151,6 +151,11 @@ export default defineCoreModule({
       return { marketplaces }
     })
 
+    ctx.rpc.handle('plugins.discover', async (p) => {
+      const entries = await pluginsPort.discover(p.refresh ?? false)
+      return { entries }
+    })
+
     ctx.rpc.handle('plugins.addMarketplace', async (p) => {
       return pluginsPort.addMarketplace(p.source)
     })

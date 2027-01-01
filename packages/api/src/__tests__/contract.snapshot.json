@@ -1,5 +1,5 @@
 {
-  "version": 116,
+  "version": 117,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -12334,6 +12334,62 @@
           "sourceType",
           "sourceUri",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plugins.discover",
+      "owner": "core",
+      "timeoutMs": 30000,
+      "description": "按 npm 关键字自动发现 OMP 插件",
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "refresh": {
+            "type": "boolean"
+          }
+        }
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "installed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "version",
+                "description",
+                "installed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "entries"
         ],
         "additionalProperties": false
       }

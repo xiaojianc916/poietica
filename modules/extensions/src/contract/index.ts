@@ -114,6 +114,14 @@ export const extensionsContract = defineContract({
       description: '列出已注册的插件市场',
     }),
     defineMethod({
+      name: 'plugins.discover',
+      owner: 'core',
+      params: z.object({ refresh: z.boolean().optional() }),
+      result: z.object({ entries: z.array(MarketplaceEntry) }),
+      timeoutMs: 30_000,
+      description: '按 npm 关键字自动发现 OMP 插件',
+    }),
+    defineMethod({
       name: 'plugins.addMarketplace',
       owner: 'core',
       params: z.object({ source: z.string().min(1) }),

@@ -44,6 +44,24 @@ function createLegacyPiEmptyRegistryPlugin(): unknown {
   }
 }
 
+function createOmpBunCliShimPlugin(): unknown {
+  const shim = path.join(ROOT, 'packages/engine-omp/src/omp-bun-cli-shim.ts')
+  return {
+    name: 'poietica:omp-bun-cli-shim',
+    setup(build: {
+      onResolve: (
+        o: { filter: RegExp },
+        cb: (args: { path: string; importer: string }) => { path: string } | undefined,
+      ) => void
+    }) {
+      build.onResolve({ filter: /^\.\.?\/bun-cli$/ }, (args) => {
+        if (!/[\\/]extensibility[\\/]plugins[\\/]/.test(args.importer)) return undefined
+        return { path: shim }
+      })
+    },
+  }
+}
+
 async function ompBuildPlugins(): Promise<{ plugins: unknown[]; docs: string }> {
   const jsonParse = (await import(path.join(ompRoot, 'scripts/json-parse-plugin.ts'))) as {
     createJsonParsePlugin: () => unknown
@@ -52,7 +70,7 @@ async function ompBuildPlugins(): Promise<{ plugins: unknown[]; docs: string }> 
     buildDocsIndexPayload: () => Promise<{ payload: string }>
   }
   return {
-    plugins: [jsonParse.createJsonParsePlugin(), createLegacyPiEmptyRegistryPlugin()],
+    plugins: [jsonParse.createJsonParsePlugin(), createLegacyPiEmptyRegistryPlugin(), createOmpBunCliShimPlugin()],
     docs: await docsPayload(docsIndex),
   }
 }

@@ -183,6 +183,7 @@ function makeEngine(over: Partial<ConstructorParameters<typeof OmpEngine>[0]> = 
     plugins: {
       list: async () => [],
       marketplace: async () => [],
+      discover: async () => [],
       marketplaces: async () => [],
       addMarketplace: async (source) => ({ name: source, sourceType: 'local', sourceUri: source, updatedAt: '' }),
       refreshMarketplace: async (name) => ({ name, sourceType: 'local', sourceUri: '', updatedAt: '' }),

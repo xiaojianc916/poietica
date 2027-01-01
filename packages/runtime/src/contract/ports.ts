@@ -137,6 +137,7 @@ export interface McpPort {
 export interface PluginsPort {
   list(): Promise<z.infer<typeof PluginInfo>[]>
   marketplace(query: string | null): Promise<z.infer<typeof MarketplaceEntry>[]>
+  discover(refresh: boolean): Promise<z.infer<typeof MarketplaceEntry>[]>
   marketplaces(): Promise<z.infer<typeof PluginMarketplaceInfo>[]>
   addMarketplace(source: string): Promise<z.infer<typeof PluginMarketplaceInfo>>
   refreshMarketplace(name: string): Promise<z.infer<typeof PluginMarketplaceInfo>>

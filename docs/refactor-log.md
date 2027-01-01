@@ -64,6 +64,13 @@
 
 ## 偏差与裁决
 
+### OMP 插件自动发现（2027-01-01）
+
+- omp 没有中心插件仓库，用户不添加市场时插件页为空。改为从 npm 按关键字自动发现：`omp-plugin`、`omp-extension`、`omp-package`、`oh-my-pi-plugin` 四个查询并发请求 `registry.npmjs.org/-/v1/search`，合并去重并过滤不含关键字的条目，结果在引擎内缓存 10 分钟；单个查询失败时保留其余查询的结果。
+- 新增 `plugins.discover` 契约方法（`PROTOCOL_VERSION` 116 → 117），返回项复用 `MarketplaceEntry` 形状，`id` 为 npm 包名；`plugins.install` 对无法解析为 `name@marketplace` 的 id 走 `PluginManager.install`，已注册市场 id 仍走 `MarketplaceManager`。
+- 插件页市场视图把该发现作为内置默认市场「OMP 插件市场」置顶展示，复用现有插件卡片、详情、启停与安装确认；安装状态按已安装 npm 插件实时计算。发现为空时不再显示「还没有插件市场」空状态，自定义市场仍可从顶部「添加」菜单录入。该发现只覆盖 npm 上的 OMP 插件，不索引 Claude Code 市场目录。市场列表改为 nsh `List`（`viewport="parent"`、双列、`estimatedItemSize=64`、按 id 复用单元格）；先渲染 24 条，滚动接近底部时 `onLoadMore` 追加下一批 24 条（内存分页），搜索词变化重置分页；行组件读取列表传入的取值函数以适配单元格回收。
+- 编译版 Core 不含 Bun 命令行，omp 的 `runBunCli` 以 `BUN_BE_BUN=1` 重入 `process.execPath` 会失败。构建时把 `extensibility/plugins/bun-cli` 重定向到 `packages/engine-omp/src/omp-bun-cli-shim.ts`，改由真实 bun 执行 `bun install/update/uninstall`，按 `POIETICA_BUN_PATH`、PATH、常见安装目录和可执行文件同目录查找并清除子进程的 `BUN_BE_BUN`；找不到 bun 时返回明确错误。npm 全局安装的 `bun.cmd` 会被解析到同目录 `node_modules/bun/bin/bun.exe`。
+
 ### G6：Host 插件 UI 裁决（2026-12-31）
 
 - 按 ADR-017：nsh 0.12.0 没有独立 AppView、按视图 native registry、显式 grant/limits、签名 UI 包与撤销，五项门禁无法验证，插件 UI 不启用。

@@ -358,6 +358,27 @@ describe('extensions core', () => {
     await h.dispose()
   })
 
+  test('plugins.discover 返回自动发现的 OMP 插件，可直接安装', async () => {
+    const entry = {
+      id: '@acme/omp-helper',
+      name: '@acme/omp-helper',
+      version: '1.2.0',
+      description: '自动发现',
+      installed: false,
+    }
+    const h = await createCoreHarness({
+      modules: [workspacesModule, conversationStub, extensions],
+      engine: createFakeEngine({ discoveredPlugins: [entry] }),
+    })
+    const api = h.client(extensionsContract)
+
+    expect((await api.call('plugins.discover', {})).entries).toEqual([entry])
+    const installed = await api.call('plugins.install', { pluginId: entry.id })
+    expect(installed.id).toBe(entry.id)
+
+    await h.dispose()
+  })
+
   test('刷新不存在的插件市场 → extensions.marketplace_not_found', async () => {
     const h = await createCoreHarness({
       modules: [workspacesModule, conversationStub, extensions],

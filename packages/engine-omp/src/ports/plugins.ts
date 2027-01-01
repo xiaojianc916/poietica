@@ -37,6 +37,96 @@ export interface PluginManifestFacts {
   readonly description?: string
 }
 
+const OMP_DISCOVERY_KEYWORDS = ['omp-plugin', 'omp-extension', 'omp-package', 'oh-my-pi-plugin'] as const
+const OMP_DISCOVERY_TTL_MS = 10 * 60 * 1000
+const OMP_DISCOVERY_PAGE_SIZE = 250
+const NPM_REGISTRY_URL = 'https://registry.npmjs.org'
+
+export interface DiscoveredOmpPlugin {
+  readonly id: string
+  readonly name: string
+  readonly version: string
+  readonly description: string
+}
+
+interface NpmSearchResult {
+  readonly objects?: readonly { readonly package?: NpmSearchPackage }[]
+}
+
+interface NpmSearchPackage {
+  readonly name?: unknown
+  readonly version?: unknown
+  readonly description?: unknown
+  readonly keywords?: unknown
+}
+
+let discoveryCache: { readonly at: number; readonly rows: readonly DiscoveredOmpPlugin[] } | null = null
+
+function packageKeywords(pkg: NpmSearchPackage): readonly string[] {
+  return Array.isArray(pkg.keywords)
+    ? pkg.keywords.filter((keyword): keyword is string => typeof keyword === 'string')
+    : []
+}
+
+function isOmpPlugin(pkg: NpmSearchPackage): boolean {
+  return packageKeywords(pkg).some((keyword) => (OMP_DISCOVERY_KEYWORDS as readonly string[]).includes(keyword))
+}
+
+function displayNameOf(id: string): string {
+  const slash = id.indexOf('/')
+  return id.startsWith('@') && slash > 0 ? id.slice(slash + 1) : id
+}
+
+function toDiscovered(id: string, pkg: NpmSearchPackage): DiscoveredOmpPlugin {
+  return {
+    id,
+    name: displayNameOf(id),
+    version: typeof pkg.version === 'string' ? pkg.version : '',
+    description: typeof pkg.description === 'string' ? pkg.description : '',
+  }
+}
+
+function discoverRowsOf(result: NpmSearchResult, seen: Set<string>): DiscoveredOmpPlugin[] {
+  const rows: DiscoveredOmpPlugin[] = []
+  for (const object of result.objects ?? []) {
+    const pkg = object.package
+    if (pkg === undefined) continue
+    if (typeof pkg.name !== 'string' || pkg.name === '') continue
+    if (seen.has(pkg.name) || !isOmpPlugin(pkg)) continue
+    seen.add(pkg.name)
+    rows.push(toDiscovered(pkg.name, pkg))
+  }
+  return rows
+}
+
+async function askNpmSearch(base: string, keyword: string): Promise<NpmSearchResult> {
+  const query = `keywords:${keyword}`
+  const url = `${base}/-/v1/search?text=${encodeURIComponent(query)}&size=${OMP_DISCOVERY_PAGE_SIZE}`
+  const response = await fetch(url, {
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(8_000),
+  })
+  if (!response.ok) throw new Error(`npm registry responded ${String(response.status)}`)
+  return (await response.json()) as NpmSearchResult
+}
+
+export async function searchOmpPlugins(registryUrl: string = NPM_REGISTRY_URL): Promise<DiscoveredOmpPlugin[]> {
+  const base = registryUrl.replace(/\/+$/, '')
+  const settled = await Promise.allSettled(OMP_DISCOVERY_KEYWORDS.map((keyword) => askNpmSearch(base, keyword)))
+  const rows: DiscoveredOmpPlugin[] = []
+  const seen = new Set<string>()
+  let failure: unknown = null
+  for (const result of settled) {
+    if (result.status === 'rejected') {
+      failure = result.reason
+      continue
+    }
+    rows.push(...discoverRowsOf(result.value, seen))
+  }
+  if (rows.length === 0 && failure !== null) throw failure
+  return rows
+}
+
 export function npmPluginInfo(plugin: InstalledPlugin): PluginInfoValue {
   return {
     id: plugin.name,
@@ -140,6 +230,19 @@ export class OmpPluginsPort implements PluginsPort {
     }
   }
 
+  async discover(refresh: boolean): Promise<MarketplaceEntryValue[]> {
+    try {
+      const now = Date.now()
+      if (refresh || discoveryCache === null || now - discoveryCache.at >= OMP_DISCOVERY_TTL_MS) {
+        discoveryCache = { at: now, rows: await searchOmpPlugins() }
+      }
+      const installed = new Set((await this.#manager().list()).map((plugin) => plugin.name))
+      return discoveryCache.rows.map((row) => ({ ...row, installed: installed.has(row.id) }))
+    } catch (error) {
+      throw toEngineError(error)
+    }
+  }
+
   async addMarketplace(source: string): Promise<PluginMarketplaceInfoValue> {
     try {
       return marketplaceInfoOf(await (await this.#marketplace()).addMarketplace(source))
@@ -164,6 +267,12 @@ export class OmpPluginsPort implements PluginsPort {
     try {
       const parsed = parsePluginId(id)
       if (parsed === null) {
+        const installed = await this.#manager().install(id)
+        clearPluginRootsAndCaches()
+        return npmPluginInfo(installed)
+      }
+      const registry = await readMarketplacesRegistry(getMarketplacesRegistryPath())
+      if (!registry.marketplaces.some((entry) => entry.name === parsed.marketplace)) {
         throw new AppError(SystemErrorCode.invalidParams, `插件 id 必须是 name@marketplace：${id}`)
       }
       await (await this.#marketplace()).installPlugin(parsed.name, parsed.marketplace)

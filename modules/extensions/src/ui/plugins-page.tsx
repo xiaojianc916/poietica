@@ -1,6 +1,6 @@
 import { errorMessageOf } from '@poietica/foundation'
 import { hairline, Icon, type IconName, SettingsSelect, TextField } from '@poietica/ui/controls'
-import { effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
+import { effect, type JSX, List, Scroll, signal, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'
 import {
   AlertDialog,
@@ -154,6 +154,7 @@ type PluginsTab = 'market' | 'installed'
 
 type PluginSelection =
   | { readonly kind: 'market'; readonly id: string }
+  | { readonly kind: 'discovered'; readonly id: string }
   | { readonly kind: 'omp'; readonly id: string }
   | { readonly kind: 'host'; readonly id: string }
 
@@ -189,6 +190,7 @@ function matchesQuery(values: readonly string[], needle: string): boolean {
 
 function selectionExists(session: PluginsSession, current: PluginSelection): boolean {
   if (current.kind === 'market') return (session.entries() ?? []).some((entry) => entry.id === current.id)
+  if (current.kind === 'discovered') return (session.discovered() ?? []).some((entry) => entry.id === current.id)
   if (current.kind === 'omp') return (session.plugins() ?? []).some((plugin) => plugin.id === current.id)
   return (session.hostPlugins() ?? []).some((plugin) => plugin.id === current.id)
 }
@@ -213,6 +215,7 @@ export class PluginsSession {
   readonly hostPlugins = signal<readonly HostPluginView[] | null>(null)
   readonly marketplaces = signal<readonly PluginMarketplaceView[] | null>(null)
   readonly entries = signal<readonly MarketplacePluginView[] | null>(null)
+  readonly discovered = signal<readonly MarketplacePluginView[] | null>(null)
   readonly hostSettings = signal<HostSettingsView | null>(null)
   readonly hostSettingsValues = signal<Readonly<Record<string, string | boolean>>>({})
   readonly hostSettingsError = signal<string | null>(null)
@@ -272,6 +275,9 @@ export class PluginsSession {
           this.entries.set(value.entries)
         },
       ),
+      run(this.#core.request<{ entries: readonly MarketplacePluginView[] }>('plugins.discover', {}), (value) => {
+        this.discovered.set(value.entries)
+      }),
     ])
   }
 
@@ -293,6 +299,10 @@ export class PluginsSession {
 
   async refreshMarketplace(name: string): Promise<void> {
     await this.#mutate('plugins.refreshMarketplace', { name })
+  }
+
+  async refreshDiscovery(): Promise<void> {
+    await this.#mutate('plugins.discover', { refresh: true })
   }
 
   async installHost(source: string): Promise<boolean> {
@@ -878,22 +888,8 @@ function PluginBrowser(props: {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <TabsList variant="default" size="sm" accessibilityLabel="插件分类">
-            <TabsTrigger
-              value="market"
-              count={props.session.entries() === null ? null : String((props.session.entries() ?? []).length)}
-            >
-              插件市场
-            </TabsTrigger>
-            <TabsTrigger
-              value="installed"
-              count={
-                props.session.plugins() === null || props.session.hostPlugins() === null
-                  ? null
-                  : String((props.session.plugins() ?? []).length + (props.session.hostPlugins() ?? []).length)
-              }
-            >
-              已安装
-            </TabsTrigger>
+            <TabsTrigger value="market">插件市场</TabsTrigger>
+            <TabsTrigger value="installed">已安装</TabsTrigger>
           </TabsList>
           <View style={{ flex: 1, minWidth: 0 }} />
           <View style={{ width: 280, maxWidth: '100%' }}>
@@ -915,7 +911,6 @@ function PluginBrowser(props: {
               query={props.query}
               onOpen={props.onOpen}
               onInstall={props.onInstall}
-              onAddMarketplace={props.onAddMarketplace}
             />
           </TabsContent>
           <TabsContent value="installed">
@@ -937,11 +932,13 @@ function MarketPanel(props: {
   readonly query: () => string
   readonly onOpen: (selection: PluginSelection) => void
   readonly onInstall: (entry: MarketplacePluginView) => void
-  readonly onAddMarketplace: () => void
 }) {
   const needle = () => props.query().trim().toLowerCase()
   const marketplaces = () => props.session.marketplaces() ?? []
   const entries = () => props.session.entries() ?? []
+  const discovered = () => props.session.discovered() ?? []
+  const discoveredShown = () =>
+    discovered().filter((entry) => matchesQuery([entry.name, entry.description, entry.id], needle()))
   const shown = () => entries().filter((entry) => matchesQuery([entry.name, entry.description, entry.id], needle()))
   const groups = () =>
     marketplaces()
@@ -952,96 +949,186 @@ function MarketPanel(props: {
       .filter((group) => group.entries.length > 0 || needle() === '')
   const loaded = () => props.session.marketplaces() !== null && props.session.entries() !== null
   const filtered = () => needle() !== ''
+  const hasMatches = () => discoveredShown().length > 0 || shown().length > 0
   const installedOf = (entry: MarketplacePluginView): PluginView | null =>
     (props.session.plugins() ?? []).find((plugin) => plugin.id === entry.id) ?? null
   return (
     <View style={{ gap: 28 }}>
       <If when={loaded()} else={props.session.failure() === null ? <LoadingBlock text="正在读取插件市场…" /> : null}>
         <If
-          when={marketplaces().length > 0}
-          else={
-            <EmptyState
-              title="还没有插件市场"
-              description="添加 GitHub 仓库、Git 地址或本地目录作为插件来源。"
-              actionLabel="添加插件市场"
-              onAction={props.onAddMarketplace}
-            />
-          }
+          when={hasMatches() || !filtered()}
+          else={<EmptyState title="没有匹配的插件" description="换一个名称或说明中的关键词试试。" />}
         >
-          <If
-            when={shown().length > 0 || !filtered()}
-            else={<EmptyState title="没有匹配的插件" description="换一个名称或说明中的关键词试试。" />}
-          >
-            <Each of={groups()} key={(group) => group.marketplace.name}>
-              {(group) => (
-                <View style={{ gap: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
-                      {group().marketplace.name}
-                    </Text>
-                    <Badge variant="secondary">{SOURCE_TYPE_LABEL[group().marketplace.sourceType]}</Badge>
-                    <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-                      {`${String(group().entries.length)} 个插件`}
-                    </Text>
-                    <View style={{ flex: 1, minWidth: 0 }} />
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      testID={`plugins-marketplace-refresh-${group().marketplace.name}`}
-                      disabled={props.session.busy()}
-                      onPress={() => void props.session.refreshMarketplace(group().marketplace.name)}
-                    >
-                      <Icon name="RotateCw" color={token('muted-foreground')} size={13} />
-                      刷新
-                    </Button>
-                  </View>
-                  <Text style={{ fontSize: 11, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
-                    {group().marketplace.sourceUri}
+          <DiscoveryGroup
+            session={props.session}
+            query={props.query}
+            entries={discoveredShown}
+            installedOf={installedOf}
+            onOpen={(entry) => props.onOpen({ kind: 'discovered', id: entry.id })}
+            onInstall={props.onInstall}
+          />
+          <Each of={groups()} key={(group) => group.marketplace.name}>
+            {(group) => (
+              <View style={{ gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
+                    {group().marketplace.name}
                   </Text>
-                  <If
-                    when={group().entries.length > 0}
-                    else={
-                      <Text
-                        style={{
-                          paddingVertical: 16,
-                          fontSize: 12,
-                          lineHeight: 18,
-                          color: token('muted-foreground'),
-                        }}
-                      >
-                        这个市场里还没有插件。
-                      </Text>
-                    }
+                  <Badge variant="secondary">{SOURCE_TYPE_LABEL[group().marketplace.sourceType]}</Badge>
+                  <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+                    {`${String(group().entries.length)} 个插件`}
+                  </Text>
+                  <View style={{ flex: 1, minWidth: 0 }} />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    testID={`plugins-marketplace-refresh-${group().marketplace.name}`}
+                    disabled={props.session.busy()}
+                    onPress={() => void props.session.refreshMarketplace(group().marketplace.name)}
                   >
-                    <View
+                    <Icon name="RotateCw" color={token('muted-foreground')} size={13} />
+                    刷新
+                  </Button>
+                </View>
+                <Text style={{ fontSize: 11, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
+                  {group().marketplace.sourceUri}
+                </Text>
+                <If
+                  when={group().entries.length > 0}
+                  else={
+                    <Text
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                        gap: 4,
-                        marginTop: 2,
+                        paddingVertical: 16,
+                        fontSize: 12,
+                        lineHeight: 18,
+                        color: token('muted-foreground'),
                       }}
                     >
-                      <Each of={group().entries} key={(entry) => entry.id}>
-                        {(entry) => (
-                          <MarketRow
-                            entry={entry()}
-                            plugin={() => installedOf(entry())}
-                            busy={() => props.session.busy()}
-                            onOpen={() => props.onOpen({ kind: 'market', id: entry().id })}
-                            onInstall={() => props.onInstall(entry())}
-                            onToggle={(enabled) => {
-                              const plugin = installedOf(entry())
-                              if (plugin !== null) void props.session.setEnabled(plugin, enabled)
-                            }}
-                          />
-                        )}
-                      </Each>
-                    </View>
-                  </If>
-                </View>
-              )}
-            </Each>
-          </If>
+                      这个市场里还没有插件。
+                    </Text>
+                  }
+                >
+                  <View
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                      gap: 4,
+                      marginTop: 2,
+                    }}
+                  >
+                    <Each of={group().entries} key={(entry) => entry.id}>
+                      {(entry) => (
+                        <MarketRow
+                          entry={entry}
+                          plugin={() => installedOf(entry())}
+                          busy={() => props.session.busy()}
+                          onOpen={() => props.onOpen({ kind: 'market', id: entry().id })}
+                          onInstall={() => props.onInstall(entry())}
+                          onToggle={(enabled) => {
+                            const plugin = installedOf(entry())
+                            if (plugin !== null) void props.session.setEnabled(plugin, enabled)
+                          }}
+                        />
+                      )}
+                    </Each>
+                  </View>
+                </If>
+              </View>
+            )}
+          </Each>
+        </If>
+      </If>
+    </View>
+  )
+}
+const DISCOVERY_PAGE_SIZE = 24
+
+function DiscoveryGroup(props: {
+  readonly session: PluginsSession
+  readonly query: () => string
+  readonly entries: () => readonly MarketplacePluginView[]
+  readonly installedOf: (entry: MarketplacePluginView) => PluginView | null
+  readonly onOpen: (entry: MarketplacePluginView) => void
+  readonly onInstall: (entry: MarketplacePluginView) => void
+}) {
+  const loading = () => props.session.discovered() === null
+  const visible = signal(DISCOVERY_PAGE_SIZE)
+  let lastQuery = props.query()
+  effect(() => {
+    const next = props.query()
+    if (next === lastQuery) return
+    lastQuery = next
+    visible.set(DISCOVERY_PAGE_SIZE)
+  })
+  const shown = () => props.entries().slice(0, visible())
+  const loadMore = (): void => {
+    const total = props.entries().length
+    if (visible() >= total) return
+    visible.set(Math.min(visible() + DISCOVERY_PAGE_SIZE, total))
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
+          OMP 插件市场
+        </Text>
+        <Badge variant="secondary">内置</Badge>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+          {loading() ? '' : `${String(props.entries().length)} 个插件`}
+        </Text>
+        <View style={{ flex: 1, minWidth: 0 }} />
+        <Button
+          variant="ghost"
+          size="xs"
+          testID="plugins-discovery-refresh"
+          disabled={props.session.busy()}
+          onPress={() => void props.session.refreshDiscovery()}
+        >
+          <Icon name="RotateCw" color={token('muted-foreground')} size={13} />
+          刷新
+        </Button>
+      </View>
+      <If
+        when={!loading()}
+        else={
+          <Text style={{ paddingVertical: 16, fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+            正在发现 OMP 插件…
+          </Text>
+        }
+      >
+        <If
+          when={props.entries().length > 0}
+          else={
+            <Text style={{ paddingVertical: 16, fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+              npm 上暂未发现匹配的 OMP 插件。
+            </Text>
+          }
+        >
+          <List
+            each={shown()}
+            viewport="parent"
+            numColumns={2}
+            estimatedItemSize={64}
+            keyExtractor={(entry) => entry.id}
+            contentStyle={{ rowGap: 4, columnGap: 4 }}
+            onLoadMore={loadMore}
+            loadMoreThreshold={0.5}
+            testID="plugins-discovery-list"
+          >
+            {(entry) => (
+              <MarketRow
+                entry={entry}
+                plugin={() => props.installedOf(entry())}
+                busy={() => props.session.busy()}
+                onOpen={() => props.onOpen(entry())}
+                onInstall={() => props.onInstall(entry())}
+                onToggle={(enabled) => {
+                  const plugin = props.installedOf(entry())
+                  if (plugin !== null) void props.session.setEnabled(plugin, enabled)
+                }}
+              />
+            )}
+          </List>
         </If>
       </If>
     </View>
@@ -1144,6 +1231,14 @@ function PluginDetail(props: {
       (props.session.marketplaces() ?? []).find((item) => item.name === marketplaceOf(entry.id)) ?? null
     return { entry, plugin, marketplace }
   }
+  const discovered = () => {
+    const current = props.selection()
+    if (current.kind !== 'discovered') return null
+    const entry = (props.session.discovered() ?? []).find((item) => item.id === current.id)
+    if (entry === undefined) return null
+    const plugin = (props.session.plugins() ?? []).find((item) => item.id === entry.id) ?? null
+    return { entry, plugin, marketplace: null }
+  }
   const omp = () => {
     const current = props.selection()
     if (current.kind !== 'omp') return null
@@ -1168,6 +1263,22 @@ function PluginDetail(props: {
           {(facts) => (
             <MarketDetail
               facts={facts}
+              session={props.session}
+              onInstall={props.onInstall}
+              onUninstall={props.onUninstallOmp}
+            />
+          )}
+        </If>
+      </If>
+      <If when={props.selection().kind === 'discovered'}>
+        <If when={discovered()} else={<LoadingBlock text="正在读取插件…" />}>
+          {(facts) => (
+            <MarketDetail
+              facts={facts}
+              origin={() => ({
+                market: 'npm（自动发现）',
+                source: `https://www.npmjs.com/package/${facts().entry.id}`,
+              })}
               session={props.session}
               onInstall={props.onInstall}
               onUninstall={props.onUninstallOmp}
@@ -1208,6 +1319,7 @@ function MarketDetail(props: {
     readonly plugin: PluginView | null
     readonly marketplace: PluginMarketplaceView | null
   }
+  readonly origin?: () => { readonly market: string; readonly source: string }
   readonly session: PluginsSession
   readonly onInstall: (entry: MarketplacePluginView) => void
   readonly onUninstall: (plugin: PluginView) => void
@@ -1216,8 +1328,8 @@ function MarketDetail(props: {
   const plugin = () => props.facts().plugin
   const marketplace = () => props.facts().marketplace
   const versionLabel = () => (entry().version === '' ? '未标注版本' : `v${entry().version}`)
-  const marketName = () => marketplace()?.name ?? marketplaceOf(entry().id)
-  const sourceUri = () => marketplace()?.sourceUri ?? '未知来源'
+  const marketName = () => props.origin?.().market ?? marketplace()?.name ?? marketplaceOf(entry().id)
+  const sourceUri = () => props.origin?.().source ?? marketplace()?.sourceUri ?? '未知来源'
   return (
     <View style={{ gap: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
@@ -1512,7 +1624,7 @@ function HostDetail(props: {
 }
 
 function MarketRow(props: {
-  readonly entry: MarketplacePluginView
+  readonly entry: () => MarketplacePluginView
   readonly plugin: () => PluginView | null
   readonly busy: () => boolean
   readonly onOpen: () => void
@@ -1521,7 +1633,7 @@ function MarketRow(props: {
 }) {
   return (
     <View
-      testID={`plugin-entry-${props.entry.id}`}
+      testID={`plugin-entry-${props.entry().id}`}
       hoverStyle={{ backgroundColor: token('control-hover') }}
       style={{
         minHeight: 64,
@@ -1537,7 +1649,8 @@ function MarketRow(props: {
       <Button
         variant="ghost"
         class="h-auto justify-start p-0 font-normal"
-        accessibilityLabel={`查看 ${props.entry.name}`}
+        accessibilityLabel={`查看 ${props.entry().name}`}
+        hoverStyle={{ backgroundColor: 'transparent' }}
         onPress={props.onOpen}
         style={{
           flex: 1,
@@ -1549,23 +1662,25 @@ function MarketRow(props: {
           borderCurve: 'continuous',
         }}
       >
-        <PluginGlyph name={props.entry.name} size={40} />
+        <PluginGlyph name={props.entry().name} size={40} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <Text
               style={{
                 fontSize: 13,
                 lineHeight: 17,
                 fontWeight: '600',
                 numberOfLines: 1,
+                flexShrink: 1,
+                minWidth: 0,
                 color: token('foreground'),
               }}
             >
-              {props.entry.name}
+              {props.entry().name}
             </Text>
-            {props.entry.version === '' ? null : (
-              <Text style={{ fontSize: 11, lineHeight: 15, color: token('muted-foreground') }}>
-                {`v${props.entry.version}`}
+            {props.entry().version === '' ? null : (
+              <Text style={{ fontSize: 11, lineHeight: 15, flexShrink: 0, color: token('muted-foreground') }}>
+                {`v${props.entry().version}`}
               </Text>
             )}
           </View>
@@ -1577,24 +1692,24 @@ function MarketRow(props: {
               color: token('muted-foreground'),
             }}
           >
-            {props.entry.description === '' ? '暂无说明' : props.entry.description}
+            {props.entry().description === '' ? '暂无说明' : props.entry().description}
           </Text>
         </View>
       </Button>
-      {props.entry.installed ? (
+      {props.entry().installed ? (
         <Switch
           size="sm"
-          testID={`plugins-enabled-${props.entry.id}`}
+          testID={`plugins-enabled-${props.entry().id}`}
           checked={props.plugin()?.enabled === true}
           disabled={props.plugin() === null || props.busy()}
-          accessibilityLabel={`启用 ${props.entry.name}`}
+          accessibilityLabel={`启用 ${props.entry().name}`}
           onChange={({ checked }) => props.onToggle(checked)}
         />
       ) : (
         <Button
           variant="secondary"
           size="xs"
-          testID={`plugins-install-${props.entry.id}`}
+          testID={`plugins-install-${props.entry().id}`}
           disabled={props.busy()}
           onPress={props.onInstall}
         >
@@ -1646,6 +1761,7 @@ function InstalledRow(props: {
         variant="ghost"
         class="h-auto justify-start p-0 font-normal"
         accessibilityLabel={`查看 ${row().name}`}
+        hoverStyle={{ backgroundColor: 'transparent' }}
         onPress={props.onOpen}
         style={{
           flex: 1,
@@ -1659,20 +1775,22 @@ function InstalledRow(props: {
       >
         <PluginGlyph name={row().name} size={36} icon={row().kind === 'host' ? 'Plug' : 'Layers'} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <Text
               style={{
                 fontSize: 13,
                 lineHeight: 17,
                 fontWeight: '550',
                 numberOfLines: 1,
+                flexShrink: 1,
+                minWidth: 0,
                 color: token('foreground'),
               }}
             >
               {row().name}
             </Text>
             {row().version === '' ? null : (
-              <Text style={{ fontSize: 11, lineHeight: 15, color: token('muted-foreground') }}>
+              <Text style={{ fontSize: 11, lineHeight: 15, flexShrink: 0, color: token('muted-foreground') }}>
                 {`v${row().version}`}
               </Text>
             )}
