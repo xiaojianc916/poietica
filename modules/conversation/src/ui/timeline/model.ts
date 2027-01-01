@@ -17,6 +17,21 @@ export function skillNamesOf(origin: TurnOriginJSON | undefined): readonly strin
   return origin?.skillActivations?.map((activation) => activation.skillName) ?? []
 }
 
+export function automationPromptOf(text: string): string {
+  let body = text.replaceAll('\r\n', '\n').trim()
+  if (body.startsWith('【定时任务】')) {
+    const head = body.indexOf('\n\n')
+    if (head !== -1) body = body.slice(head + 2)
+  }
+  const tail = body.lastIndexOf('\n\n')
+  if (tail !== -1) {
+    const last = body.slice(tail + 2).trim()
+    if (last.startsWith('（') && last.includes('automation_report') && last.endsWith('）')) body = body.slice(0, tail)
+  }
+  const trimmed = body.trim()
+  return trimmed === '' ? text.trim() : trimmed
+}
+
 export interface ToolFrame {
   readonly kind: 'tool'
   readonly frameId: string
@@ -636,11 +651,12 @@ function slotOf(blocks: readonly { readonly start: number | undefined }[], at: n
 
 function userRowOf(turn: TurnJSON): Row | undefined {
   if ((turn.prompt === undefined || turn.prompt === '') && (turn.attachmentIds?.length ?? 0) === 0) return undefined
+  const prompt = turn.prompt ?? ''
   return {
     kind: 'user',
     key: `turn:${turn.turnId}`,
     turn: turn.ordinal,
-    text: turn.prompt ?? '',
+    text: turn.origin.kind === 'cron' ? automationPromptOf(prompt) : prompt,
     ...(turn.clientTurnId === undefined ? {} : { clientTurnId: turn.clientTurnId }),
     ...(turn.attachmentIds === undefined ? {} : { attachmentIds: turn.attachmentIds }),
     skills: skillNamesOf(turn.origin),
@@ -669,6 +685,10 @@ export function interjectedIn(rows: readonly Row[]): boolean {
   return false
 }
 
+export function sealCanCollapse(outcome: SealRow['outcome'], rows: readonly Row[]): boolean {
+  return outcome === 'completed' && !interjectedIn(rows)
+}
+
 function sealOf(turn: TurnJSON, rows: readonly Row[], outcome: SealRow['outcome']): SealRow | undefined {
   const hasProcess = rows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
   if (!hasProcess) return undefined
@@ -679,7 +699,7 @@ function sealOf(turn: TurnJSON, rows: readonly Row[], outcome: SealRow['outcome'
     turnId: turn.turnId,
     outcome,
     hasProcess,
-    canCollapse: !interjectedIn(rows),
+    canCollapse: sealCanCollapse(outcome, rows),
     ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
     ...(turn.endedAt === undefined ? {} : { endedAt: turn.endedAt }),
     ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),
@@ -687,14 +707,13 @@ function sealOf(turn: TurnJSON, rows: readonly Row[], outcome: SealRow['outcome'
 }
 
 export function submissionRow(submission: SubmissionJSON): UserRow | undefined {
-  if (submission.origin === 'automation') return undefined
   const visible = submission.deliverAs === 'turn' ? submission.status !== 'queued' : submission.status === 'failed'
   if (!visible) return undefined
   return {
     kind: 'user',
     key: `submission:${submission.clientTurnId}`,
     turn: 0,
-    text: submission.text,
+    text: submission.origin === 'automation' ? automationPromptOf(submission.text) : submission.text,
     clientTurnId: submission.clientTurnId,
     undelivered: submission.status === 'failed',
     skills: submission.skills,

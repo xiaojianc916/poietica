@@ -30,7 +30,6 @@ function BenchSidebar() {
       activeThreadId="t0"
       activeWorkspaceId="ws-0"
       surface="home"
-      automationCount={() => 3}
       onOpenThread={noop}
       onNewThread={noop}
       onSelectWorkspace={noop}

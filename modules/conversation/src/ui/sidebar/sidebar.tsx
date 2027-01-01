@@ -109,7 +109,6 @@ export interface SidebarProps {
   readonly onNavigate?: (
     surface: 'plugins' | 'automations' | 'files' | 'usage' | 'browser' | 'models' | 'settings',
   ) => void
-  readonly automationCount?: () => number
 }
 
 type GroupBy = 'workspace' | 'flat'
@@ -324,7 +323,6 @@ export function Sidebar(props: SidebarProps) {
           {(row) => (
             <NavItem
               row={row()}
-              count={row().id === 'automations' ? props.automationCount : undefined}
               active={
                 row().id === 'new'
                   ? activeId() === null && (props.surface ?? 'home') === 'home'
@@ -648,11 +646,9 @@ function ThreadRow(props: {
 
 function NavItem(props: {
   readonly row: NavRow
-  readonly count?: () => number
   readonly active: boolean
   readonly onPress: () => void
 }) {
-  const count = () => (props.count === undefined ? 0 : props.count())
   return (
     <Button
       variant="ghost"
@@ -676,21 +672,6 @@ function NavItem(props: {
     >
       <Icon name={props.row.icon} color={token('muted-foreground')} />
       {props.row.label}
-      <If when={count() > 0}>
-        <View style={{ marginLeft: 'auto', flexShrink: 0 }}>
-          <Text
-            testID={`nav-count-${props.row.id}`}
-            style={{
-              fontSize: 12,
-              lineHeight: 16,
-              fontVariant: ['tabular-nums'],
-              color: token('muted-foreground'),
-            }}
-          >
-            {String(count())}
-          </Text>
-        </View>
-      </If>
     </Button>
   )
 }
@@ -1261,8 +1242,6 @@ function ThreadLeadMark(props: { readonly thread: () => SidebarThread }) {
   const running = (): boolean =>
     pending() === null && (props.thread().state === 'running' || props.thread().state === 'awaiting')
   const done = (): boolean => pending() === null && !running() && props.thread().doneUnread === true
-  const automation = (): boolean =>
-    pending() === null && !running() && !done() && props.thread().origin === 'automation'
 
   return (
     <>
@@ -1287,11 +1266,6 @@ function ThreadLeadMark(props: { readonly thread: () => SidebarThread }) {
           style={{ position: 'absolute', left: 11, top: 11, width: 10, height: 10 }}
         >
           <StateDot state="done" testID="thread-status-done" />
-        </View>
-      </If>
-      <If when={automation()}>
-        <View accessibilityLabel="定时任务" style={{ position: 'absolute', left: 8, top: 8, width: 16, height: 16 }}>
-          <Icon name="AlarmClock" color={token('cp-ink-subtle')} />
         </View>
       </If>
     </>

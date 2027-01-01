@@ -128,4 +128,49 @@ describe('omp 的系统通知不上屏（R-25）', () => {
     expect(text).not.toContain('Late diagnostics')
     expect(text).not.toContain('keep going')
   })
+
+  test('developer 角色的被动上下文不上屏：TTSR 规则提醒不再画成助手正文', () => {
+    const reminder = [
+      '<system-reminder reason="rule_violation" rule="ts-promise-with-resolvers" path="builtin-defaults:ts-promise-with-resolvers.md">',
+      'Built-in style rule matched a pattern in tool-call arguments → tool ran.',
+      '',
+      'Basic operation',
+      '',
+      '```typescript',
+      'const { promise, resolve } = Promise.withResolvers<void>()',
+      '```',
+      '</system-reminder>',
+    ].join('\n')
+    const messages: OmpMessage[] = [
+      user('优化项目的性能，给出前后对比', 0),
+      done(toolCall('w1', 'write', { path: 'scripts/bench/_probe.ts' }, 1_000), 2_000),
+      resultAt('w1', 'Successfully wrote 3887 bytes', 2_500),
+      { role: 'developer', timestamp: T0 + 3_000, content: [{ type: 'text', text: reminder }] },
+      done(assistant('性能提升了 12%', 4_000), 5_000),
+    ]
+    const page = projectHistoryPage(messages, null)
+    expect(page.items.length).toBe(1)
+    expect(prompts(page)).toEqual(['优化项目的性能，给出前后对比'])
+    expect(assistantTexts(page)).toEqual(['性能提升了 12%'])
+    const text = allText(page)
+    expect(text).not.toContain('system-reminder')
+    expect(text).not.toContain('Promise.withResolvers')
+    expect(shape(page)).toEqual([
+      { prompt: '优化项目的性能，给出前后对比', frames: ['tool:write', 'assistant:性能提升了 12%'] },
+    ])
+  })
+
+  test('回合末尾的 developer 旁注不进入帧列表，也不新开一轮', () => {
+    const messages: OmpMessage[] = [
+      user('继续', 0),
+      done(assistant('做完了', 1_000), 2_000),
+      { role: 'developer', timestamp: T0 + 3_000, content: '<system-reminder>\ntodo 未完成\n</system-reminder>' },
+      user('下一步', 4_000),
+      done(assistant('好的', 5_000), 6_000),
+    ]
+    const page = projectHistoryPage(messages, null)
+    expect(prompts(page)).toEqual(['继续', '下一步'])
+    expect(assistantTexts(page)).toEqual(['做完了', '好的'])
+    expect(allText(page)).not.toContain('todo 未完成')
+  })
 })

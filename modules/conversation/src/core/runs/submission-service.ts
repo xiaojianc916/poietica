@@ -159,7 +159,8 @@ export class SubmissionService implements SubmissionServiceContract {
       const clientTurnId = map.get(item.turnId)
       if (clientTurnId === undefined) return item
       touched = true
-      return { ...item, clientTurnId }
+      const row = this.d.repo.get(clientTurnId)
+      return { ...item, clientTurnId, ...(row?.origin === 'automation' ? { origin: { kind: 'cron' as const } } : {}) }
     })
     return touched ? { ...page, items } : page
   }

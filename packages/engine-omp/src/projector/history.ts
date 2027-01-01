@@ -273,6 +273,7 @@ function interjects(open: OpenTurn, message: OmpMessage): boolean {
 function roleOf(message: OmpMessage): 'prompt' | 'continuation' | 'compaction' | 'heard' | 'skip' | null {
   if (isGoalContinuationMessage(message)) return 'continuation'
   if (message.role === 'toolResult') return 'heard'
+  if (message.role === 'developer') return 'heard'
   if (!isVisible(message)) return 'skip'
   if (isHarnessNotice(message)) return 'heard'
   if (message.role === 'user' || isUserSkillMessage(message)) return 'prompt'

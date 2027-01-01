@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { type Clock, systemClock } from '@poietica/foundation'
 import type { EngineSession, SubmitInput } from '@poietica/runtime/contract'
+import type { TranscriptPage } from '@poietica/runtime/model'
 import { openDatabase } from '@poietica/storage/sqlite'
 import { createTestLogger, fakeClock, waitFor } from '@poietica/testing/core'
 import type { WorkspacesService } from '@poietica/workspace/services'
@@ -373,5 +374,34 @@ describe('R1 排队上下文在失败路径收口', () => {
       ['c2', 'followUp'],
     ])
     expect(ctx.repo.get('c2')?.status).toBe('queued')
+  })
+})
+
+describe('历史页还原提交来历', () => {
+  test('automation 提交对应的回合还原为 cron，人工提交保持 user', () => {
+    const { service, repo } = serviceOf()
+    repo.insert({ ...rowOf('a1', 't1'), origin: 'automation', status: 'started' })
+    repo.insert({ ...rowOf('u1', 't2'), status: 'started' })
+    const page: TranscriptPage = {
+      items: [
+        { kind: 'turn', turnId: 't1', ordinal: 1, state: 'completed', origin: { kind: 'user' }, prompt: 'x', steps: [] },
+        { kind: 'turn', turnId: 't2', ordinal: 2, state: 'completed', origin: { kind: 'user' }, prompt: 'y', steps: [] },
+      ],
+      tasks: [],
+      interactions: [],
+      attachments: [],
+      todos: [],
+      prompts: [],
+      meta: {},
+      hasMoreOlder: false,
+    }
+    const stamped = service.stampPage('t1', page)
+    const first = stamped.items[0]
+    const second = stamped.items[1]
+    expect(first?.kind === 'turn' ? [first.clientTurnId, first.origin] : undefined).toEqual(['a1', { kind: 'cron' }])
+    expect(second?.kind === 'turn' ? [second.clientTurnId, second.origin] : undefined).toEqual([
+      'u1',
+      { kind: 'user' },
+    ])
   })
 })

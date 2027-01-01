@@ -321,3 +321,69 @@ describe('中途插话的回合不收起', () => {
     expect(visibleRows(state.rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1', 't1:s0:t0', 't1:s0:f0'])
   })
 })
+
+describe('已停止与处理失败的回合不折叠', () => {
+  function sealedTurn(state: 'cancelled' | 'failed') {
+    return {
+      items: [
+        {
+          kind: 'turn' as const,
+          turnId: 't1',
+          ordinal: 1,
+          state,
+          origin: { kind: 'user' },
+          prompt: '优化项目的性能，给出前后对比',
+          startedAt: '2026-12-28T00:00:00.000Z',
+          endedAt: '2026-12-28T00:00:05.000Z',
+          steps: [{ stepId: 't1:s0', state: 'completed', frames: [toolFrame('t1:s0:t0')] }],
+        },
+      ],
+    }
+  }
+
+  test('已停止：封条不可收起，过程行保持可见', () => {
+    const rows = rowsFromPage(sealedTurn('cancelled'))
+    expect(sealOf(rows).outcome).toBe('aborted')
+    expect(sealOf(rows).canCollapse).toBe(false)
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1', 't1:s0:t0'])
+  })
+
+  test('处理失败：封条不可收起，过程行保持可见', () => {
+    const rows = rowsFromPage(sealedTurn('failed'))
+    expect(sealOf(rows).outcome).toBe('error')
+    expect(sealOf(rows).canCollapse).toBe(false)
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1', 't1:s0:t0'])
+  })
+
+  test('实时事件：已停止的封条不可收起', () => {
+    let state = emptyState()
+    state = applyEvent(state, {
+      type: 'run.started',
+      durability: 'committed',
+      run: {
+        kind: 'turn',
+        turnId: 't1',
+        ordinal: 1,
+        state: 'running',
+        origin: { kind: 'user' },
+        prompt: '优化项目的性能，给出前后对比',
+        steps: [],
+      },
+    })
+    state = applyEvent(state, {
+      type: 'item.completed',
+      durability: 'committed',
+      turnId: 't1',
+      frame: toolFrame('t1:s0:t0'),
+    })
+    state = applyEvent(state, {
+      type: 'run.completed',
+      durability: 'committed',
+      runId: 't1',
+      outcome: 'cancelled',
+    })
+    expect(sealOf(state.rows).outcome).toBe('aborted')
+    expect(sealOf(state.rows).canCollapse).toBe(false)
+    expect(visibleRows(state.rows, {}).map((row) => row.key)).toEqual(['turn:t1', 'seal:t1', 't1:s0:t0'])
+  })
+})

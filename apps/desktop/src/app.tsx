@@ -241,7 +241,6 @@ export function PoieticaApp() {
                   activeThreadId={data.activeThreadId()}
                   activeWorkspaceId={data.activeLocalWorkspaceId()}
                   surface={data.surface()}
-                  automationCount={() => data.automationEnabledCount()}
                   onOpenThread={(threadId) => void data.openThread(threadId)}
                   onNewThread={() => void data.closeThread()}
                   onSelectWorkspace={(workspaceId) => data.selectWorkspace(workspaceId)}

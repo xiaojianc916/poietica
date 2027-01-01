@@ -13,7 +13,15 @@ import type {
   TurnOutlineJSON,
   TurnState,
 } from './model'
-import { compactionRowOf, interjectedIn, noticeRowOf, type PageJSON, rowsFromPage, skillNamesOf } from './model'
+import {
+  automationPromptOf,
+  compactionRowOf,
+  noticeRowOf,
+  type PageJSON,
+  rowsFromPage,
+  sealCanCollapse,
+  skillNamesOf,
+} from './model'
 
 export interface TimelineEvent {
   readonly type: string
@@ -163,11 +171,12 @@ function turnOf(state: TranscriptState, turnId: string | undefined): number {
 
 function userRowOf(run: TurnJSON): Row | undefined {
   if ((run.prompt === undefined || run.prompt === '') && (run.attachmentIds?.length ?? 0) === 0) return undefined
+  const prompt = run.prompt ?? ''
   return {
     kind: 'user',
     key: `turn:${run.turnId}`,
     turn: run.ordinal,
-    text: run.prompt ?? '',
+    text: run.origin.kind === 'cron' ? automationPromptOf(prompt) : prompt,
     ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
     ...(run.attachmentIds === undefined ? {} : { attachmentIds: run.attachmentIds }),
     skills: skillNamesOf(run.origin),
@@ -332,7 +341,7 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
     turnId,
     outcome,
     hasProcess,
-    canCollapse: !interjectedIn(turnRows),
+    canCollapse: sealCanCollapse(outcome, turnRows),
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(endedAt === undefined ? {} : { endedAt }),
     ...(durationMs === undefined ? {} : { durationMs }),
