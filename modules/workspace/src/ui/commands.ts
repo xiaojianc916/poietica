@@ -1,4 +1,5 @@
 import { errorMessageOf } from '@poietica/foundation'
+
 export interface WorkspaceEntry {
   readonly id: string
   readonly name: string
@@ -17,18 +18,19 @@ export interface WorkspaceCommandHost {
 
 export type DeliverResult = { readonly applied: true } | { readonly applied: false; readonly reason: string }
 
-export function canIsolateCurrent(host: WorkspaceCommandHost): boolean {
-  const workspace = host.current()
+export function canIsolate(workspace: WorkspaceEntry | null): boolean {
   return workspace !== null && workspace.mode !== 'isolated'
 }
 
-export function canDeliverCurrent(host: WorkspaceCommandHost): boolean {
-  return host.current()?.mode === 'isolated'
+export function canDeliver(workspace: WorkspaceEntry | null): boolean {
+  return workspace?.mode === 'isolated'
 }
 
-export async function isolateCurrentWorkspace(host: WorkspaceCommandHost): Promise<WorkspaceEntry | null> {
-  const workspace = host.current()
-  if (workspace === null || workspace.mode === 'isolated') return null
+export async function isolateWorkspace(
+  host: WorkspaceCommandHost,
+  workspace: WorkspaceEntry | null,
+): Promise<WorkspaceEntry | null> {
+  if (workspace === null || !canIsolate(workspace)) return null
   try {
     const created = await host.request<WorkspaceEntry>('workspaces.createIsolated', { sourceWorkspaceId: workspace.id })
     await host.refresh()
@@ -40,9 +42,8 @@ export async function isolateCurrentWorkspace(host: WorkspaceCommandHost): Promi
   }
 }
 
-export async function deliverCurrentWorkspace(host: WorkspaceCommandHost): Promise<boolean> {
-  const workspace = host.current()
-  if (workspace?.mode !== 'isolated') return false
+export async function deliverWorkspace(host: WorkspaceCommandHost, workspace: WorkspaceEntry | null): Promise<boolean> {
+  if (workspace === null || !canDeliver(workspace)) return false
   try {
     const result = await host.request<DeliverResult>('workspaces.deliver', { workspaceId: workspace.id })
     if (!result.applied) {
@@ -56,12 +57,11 @@ export async function deliverCurrentWorkspace(host: WorkspaceCommandHost): Promi
   }
 }
 
-export async function discardCurrentWorkspace(host: WorkspaceCommandHost): Promise<boolean> {
-  const workspace = host.current()
-  if (workspace?.mode !== 'isolated') return false
+export async function discardWorkspace(host: WorkspaceCommandHost, workspace: WorkspaceEntry | null): Promise<boolean> {
+  if (workspace === null || workspace.mode !== 'isolated') return false
   try {
     await host.request('workspaces.discard', { workspaceId: workspace.id })
-    host.clearSelection()
+    if (host.current()?.id === workspace.id) host.clearSelection()
     await host.refresh()
     return true
   } catch (error) {

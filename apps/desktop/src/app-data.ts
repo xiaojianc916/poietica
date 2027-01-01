@@ -51,9 +51,9 @@ import type { Preferences, PreferencesPatch } from '@poietica/domain-system/cont
 import { spawnLocalShell } from '@poietica/domain-terminal/ui'
 import { TerminalRuntime } from '@poietica/domain-terminal/ui/runtime'
 import {
-  deliverCurrentWorkspace,
-  discardCurrentWorkspace,
-  isolateCurrentWorkspace,
+  deliverWorkspace as deliverWorkspaceCommand,
+  discardWorkspace as discardWorkspaceCommand,
+  isolateWorkspace as isolateWorkspaceCommand,
   type WorkspaceCommandHost,
 } from '@poietica/domain-workspace/ui/commands'
 import { FilesSession } from '@poietica/domain-workspace/ui/session'
@@ -1002,16 +1002,21 @@ export class AppData {
     }
   }
 
-  async isolateWorkspace(): Promise<void> {
-    await isolateCurrentWorkspace(this.#workspaceCommands())
+  async isolateWorkspace(workspaceId?: string): Promise<void> {
+    await isolateWorkspaceCommand(this.#workspaceCommands(), this.#workspaceTarget(workspaceId))
   }
 
-  async deliverWorkspace(): Promise<void> {
-    await deliverCurrentWorkspace(this.#workspaceCommands())
+  async deliverWorkspace(workspaceId?: string): Promise<void> {
+    await deliverWorkspaceCommand(this.#workspaceCommands(), this.#workspaceTarget(workspaceId))
   }
 
-  async discardWorkspace(): Promise<void> {
-    await discardCurrentWorkspace(this.#workspaceCommands())
+  async discardWorkspace(workspaceId?: string): Promise<void> {
+    await discardWorkspaceCommand(this.#workspaceCommands(), this.#workspaceTarget(workspaceId))
+  }
+
+  #workspaceTarget(workspaceId?: string): WorkspaceRow | null {
+    if (workspaceId === undefined) return this.currentWorkspace()
+    return this.workspaces().find((workspace) => workspace.id === workspaceId) ?? null
   }
 
   #workspaceCommands(): WorkspaceCommandHost {

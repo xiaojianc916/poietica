@@ -251,6 +251,9 @@ export function PoieticaApp() {
                     const workspace = data.workspaces().find((row) => row.id === workspaceId)
                     if (workspace !== undefined) pendingWorkspaceDelete.set({ id: workspace.id, name: workspace.name })
                   }}
+                  onIsolateWorkspace={(workspaceId) => void data.isolateWorkspace(workspaceId)}
+                  onDeliverWorkspace={(workspaceId) => void data.deliverWorkspace(workspaceId)}
+                  onDiscardWorkspace={(workspaceId) => void data.discardWorkspace(workspaceId)}
                   onRename={(threadId, title) => void data.renameThread(threadId, title)}
                   onSetPinned={(threadId, pinned) => void data.setThreadPinned(threadId, pinned)}
                   onArchive={(threadId) => void data.archiveThread(threadId)}
