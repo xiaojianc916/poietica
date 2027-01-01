@@ -20,7 +20,6 @@ import {
   type IntelligentUiState,
   type StandaloneInput,
 } from '@poietica/domain-intelligent-ui/ui'
-import { CodeReviewPage } from '@poietica/domain-review/ui/pr'
 import type { Preferences } from '@poietica/domain-system/contract'
 import { AppearanceSettingsPage, GeneralSettingsPage } from '@poietica/domain-system/ui'
 import { AboutPage } from '@poietica/domain-system/ui/about'
@@ -96,7 +95,7 @@ function pageOf(
   if (route.kind === 'thread') return threadOf(data, route.threadId ?? '')
   if (route.kind === 'models') return <ModelsRoute data={data} />
   if (route.kind === 'settings') return settingsOf(data)
-  if (route.kind === 'review') return reviewOf(data)
+  if (route.kind === 'plugins') return <PluginsRoute data={data} />
   if (route.kind === 'files') return filesOf(data)
   if (route.kind === 'usage') return <UsageRoute data={data} />
   if (route.kind === 'browser') return browserOf(data, browsers, pointer)
@@ -279,7 +278,6 @@ function settingsPageOf(data: AppData, prefs: Preferences) {
   if (page.startsWith('agent-settings.')) return <AgentSettingsRoute data={data} page={page} />
   if (page === 'extensions.skills') return skillsOf(data)
   if (page === 'extensions.mcp') return <McpRoute data={data} />
-  if (page === 'extensions.plugins') return <PluginsRoute data={data} />
   if (page === 'conversation.archived') return <ArchivedRoute data={data} />
   if (page === 'platform.storage') return <StorageRoute data={data} />
   if (page === 'platform.about') return aboutOf(data)
@@ -389,31 +387,6 @@ function appearanceOf(data: AppData, prefs: Preferences) {
       onUiState={(key, value) => data.setMascotUiState(key, value)}
       onUpdate={(patch) => void data.updatePreferences(patch)}
     />
-  )
-}
-
-function reviewOf(data: AppData) {
-  return (
-    <If when={data.currentWorkspace()} else={noWorkspaceView()}>
-      {(workspace) => (
-        <CodeReviewPage
-          session={data.ensurePr(workspace().id)}
-          onSendToAgent={(text) => data.setDraft(text)}
-          onOpenExternal={(url) => void openUrl(url)}
-        />
-      )}
-    </If>
-  )
-}
-
-function noWorkspaceView() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 }}>
-      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: token('foreground') }}>还没有工作区</Text>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
-        先添加一个工作区，这里会展示它远端仓库上的 pull request。
-      </Text>
-    </View>
   )
 }
 

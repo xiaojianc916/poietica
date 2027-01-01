@@ -41,14 +41,6 @@ export const ReviewFile = z.object({
 })
 export type ReviewFile = z.infer<typeof ReviewFile>
 
-export const GithubRepository = z.object({
-  owner: z.string(),
-  name: z.string(),
-  fullName: z.string(),
-  url: z.string(),
-})
-export type GithubRepository = z.infer<typeof GithubRepository>
-
 export const TurnFileChange = z.object({
   path: z.string(),
   added: z.number().int(),

@@ -46,7 +46,6 @@ import {
   type StandaloneInput,
   standaloneHtml,
 } from '@poietica/domain-intelligent-ui/ui'
-import { PrSession } from '@poietica/domain-review/ui/pr'
 import { ReviewSession } from '@poietica/domain-review/ui/session'
 import type { Preferences, PreferencesPatch } from '@poietica/domain-system/contract'
 import { spawnLocalShell } from '@poietica/domain-terminal/ui'
@@ -145,7 +144,7 @@ export interface ModelRow {
   readonly vision: boolean
 }
 
-export type Surface = 'home' | 'models' | 'review' | 'files' | 'usage' | 'browser' | 'automations' | 'settings'
+export type Surface = 'home' | 'models' | 'plugins' | 'files' | 'usage' | 'browser' | 'automations' | 'settings'
 
 export class AppData {
   readonly core: CoreConnection
@@ -191,7 +190,6 @@ export class AppData {
   readonly renameRequest = signal(0)
   readonly reviewCommitRequest = signal(0)
   readonly review = signal<ReviewSession | null>(null)
-  readonly pr = signal<PrSession | null>(null)
   readonly automations = signal<AutomationsSession | null>(null)
   readonly files = signal<FilesSession | null>(null)
   readonly skills = signal<SkillsSession | null>(null)
@@ -335,7 +333,6 @@ export class AppData {
     this.#disposeSession()
     this.side.dispose()
     this.review()?.dispose()
-    this.pr()?.dispose()
     this.automations()?.dispose()
     this.files()?.dispose()
     this.skills()?.dispose()
@@ -817,7 +814,6 @@ export class AppData {
   }
 
   navigate(surface: Surface): void {
-    if (surface === 'review') this.#ensureReview()
     if (surface === 'automations') this.#ensureAutomations()
     if (surface === 'files') this.#ensureFiles()
     const threadId = this.activeThreadId()
@@ -836,18 +832,6 @@ export class AppData {
       }
     })
     if (closesThread) this.#syncSubagentPanes(null)
-  }
-
-  ensurePr(workspaceId: string): PrSession {
-    const held = this.pr()
-    if (held !== null) {
-      held.setWorkspace(workspaceId)
-      return held
-    }
-    const session = new PrSession(this.core)
-    session.setWorkspace(workspaceId)
-    this.pr.set(session)
-    return session
   }
 
   ensureSkills(): SkillsSession {
@@ -962,7 +946,6 @@ export class AppData {
     if (workspaceId === null) return
     batch(() => {
       this.review()?.setWorkspace(workspaceId)
-      this.pr()?.setWorkspace(workspaceId)
       this.files()?.setWorkspace(workspaceId)
     })
     void this.refreshPaletteToolkit()

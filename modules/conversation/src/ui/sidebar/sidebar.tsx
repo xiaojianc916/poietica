@@ -36,7 +36,7 @@ interface NavRow {
 
 const NAV_ROWS: readonly NavRow[] = [
   { id: 'new', label: '新建对话', icon: 'SquarePen' },
-  { id: 'review', label: '代码审查', icon: 'GitPullRequest' },
+  { id: 'plugins', label: '插件', icon: 'Layers' },
   { id: 'automations', label: '自动化', icon: 'AlarmClock' },
 ]
 
@@ -107,7 +107,7 @@ export interface SidebarProps {
   readonly onOpenDevtools?: () => void
   readonly onOpenUrl?: (url: string) => void
   readonly onNavigate?: (
-    surface: 'review' | 'automations' | 'files' | 'usage' | 'browser' | 'models' | 'settings',
+    surface: 'plugins' | 'automations' | 'files' | 'usage' | 'browser' | 'models' | 'settings',
   ) => void
   readonly automationCount?: () => number
 }
@@ -333,7 +333,7 @@ export function Sidebar(props: SidebarProps) {
               onPress={() => {
                 const id = row().id
                 if (id === 'new') props.onNewThread()
-                else if (id === 'review' || id === 'automations') props.onNavigate?.(id)
+                else if (id === 'plugins' || id === 'automations') props.onNavigate?.(id)
               }}
             />
           )}

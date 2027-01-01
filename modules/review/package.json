@@ -8,8 +8,7 @@
     "./core": "./src/core/index.ts",
     "./ui": "./src/ui/review-dock.tsx",
     "./ui/session": "./src/ui/review-session.ts",
-    "./ui/dock": "./src/ui/review-dock.tsx",
-    "./ui/pr": "./src/ui/pr-page.tsx"
+    "./ui/dock": "./src/ui/review-dock.tsx"
   },
   "dependencies": {
     "@poietica/rpc": "workspace:*",
@@ -19,7 +18,6 @@
     "@poietica/git": "workspace:*",
     "@poietica/process": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "tanstack-query-nsh": "catalog:",
     "zod": "catalog:",
     "@poietica/domain-conversation": "workspace:*",
     "@poietica/domain-workspace": "workspace:*"

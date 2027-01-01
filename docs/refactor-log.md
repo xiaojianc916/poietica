@@ -573,3 +573,11 @@
 - `AlertDialogAction` 先发 `onOpenChange({ open: false, reason: 'select' })` 再调用 `onPress`，确认弹窗在 `onOpenChange` 中忽略 `select`，由动作回调自行清理状态；`nsh-ui` `Spinner` 无 `color` 属性，颜色改用 `text-*` 类；`DropdownMenu` 没有 `offset`、`spacing`、`closeOnPressOutside` 属性，对应样式交给 `nsh-ui` 令牌。
 - `tooling/depcruise/config.cjs` 的 `not-to-unresolvable` 白名单加入 `nsh-ui`；`modules/terminal` 不再使用 `@poietica/design-system`，移除该依赖。
 - 顺带把 `modules/conversation/src/ui/timeline/tool-view.ts` 的 `hasPatchHeader` 改为常量数组判断，避免 `english-ui-text` 只减不增闸门计数（行为不变）。
+
+### 删除代码审查页并迁移插件入口（2027-01-01）
+
+- 删除侧栏「代码审查」入口、`review` surface、`PrSession`、GitHub PR 页面与网络依赖（`pr-page.tsx`、`pr-list.ts`、`github-client.ts`、`github-model.ts`、`avatar.tsx`、`github-context.ts`、`github.access` 契约、`tanstack-query-nsh` 与 `capabilities.network`）；右坞「审查」工作树面板与回合改动 / 撤销保留。
+- 设置页「插件」迁为顶层侧栏入口；插件页按参考布局重做：顶部刷新与「添加」菜单（添加插件市场、安装本地 Host 插件），插件市场 / 已安装两个视图；插件市场按来源分组展示可安装插件并就地刷新，已安装合并为一个列表并用 OMP / Host 标记区分，插件详情页承载启停、卸载、Host 设置与重载。
+- 修复「正在读取…」不结束：NSH 组件只在首帧执行，旧实现在组件体用 `if (!loaded()) return` 占位，数据返回后不会重渲染；改为在 JSX 绑定中按信号条件渲染。`PluginsSession.load()` 改为 `Promise.allSettled` 分别更新四项数据并合并错误，单个接口失败时其余区块仍可用，同时用请求序号防止旧响应覆盖新响应。
+- 契约删除 `github.access`，`PROTOCOL_VERSION` 115 → 116。
+- 添加插件市场弹窗按参考图重做：风险提示条、来源输入与拖放提示、`选择目录` 与 `添加插件市场` 按钮、风险确认勾选；未填来源或未勾选风险确认时提交按钮禁用，关闭弹窗恢复初始状态。

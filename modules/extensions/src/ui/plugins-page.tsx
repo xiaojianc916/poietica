@@ -1,13 +1,6 @@
 import { errorMessageOf } from '@poietica/foundation'
-import {
-  SettingsContent,
-  SettingsGroup,
-  SettingsPage,
-  SettingsRow,
-  SettingsSelect,
-  TextField,
-} from '@poietica/ui/controls'
-import { effect, type JSX, signal, Text, token, View } from 'nsh'
+import { hairline, Icon, type IconName, SettingsSelect, TextField } from '@poietica/ui/controls'
+import { effect, type JSX, Scroll, signal, Text, token, View } from 'nsh'
 import { FileDialog } from 'nsh/desktop'
 import {
   AlertDialog,
@@ -18,13 +11,27 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Badge,
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuItem,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from 'nsh-ui'
 
 export interface PluginView {
@@ -108,6 +115,99 @@ const HOST_STATUS_LABEL: Readonly<Record<HostPluginStatusView, string>> = {
   failed: '加载失败',
 }
 
+const HOST_STATUS_SHORT: Readonly<Record<HostPluginStatusView, string>> = {
+  installed: '已安装',
+  disabled: '已停用',
+  starting: '启动中',
+  active: '已启用',
+  reloading: '重新加载中',
+  degraded: '已降级',
+  failed: '加载失败',
+}
+
+const HOST_STATUS_TONE: Readonly<Record<HostPluginStatusView, 'secondary' | 'success' | 'warning' | 'destructive'>> = {
+  installed: 'secondary',
+  disabled: 'secondary',
+  starting: 'warning',
+  active: 'success',
+  reloading: 'warning',
+  degraded: 'warning',
+  failed: 'destructive',
+}
+
+const GLYPH_ICONS: readonly IconName[] = [
+  'Package',
+  'Layers',
+  'Component',
+  'Plug',
+  'Sparkles',
+  'Code',
+  'Sliders',
+  'ShieldCheck',
+  'Globe',
+  'Zap',
+]
+
+const GLYPH_COLORS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6'] as const
+
+type PluginsTab = 'market' | 'installed'
+
+type PluginSelection =
+  | { readonly kind: 'market'; readonly id: string }
+  | { readonly kind: 'omp'; readonly id: string }
+  | { readonly kind: 'host'; readonly id: string }
+
+interface InstalledEntry {
+  readonly kind: 'omp' | 'host'
+  readonly id: string
+  readonly name: string
+  readonly version: string
+  readonly description: string
+  readonly source: string
+  readonly enabled: boolean
+  readonly status: HostPluginStatusView | null
+  readonly omp: PluginView | null
+  readonly host: HostPluginView | null
+}
+
+function glyphHashOf(name: string): number {
+  let hash = 0
+  for (let index = 0; index < name.length; index += 1) {
+    hash = (hash * 31 + name.charCodeAt(index)) >>> 0
+  }
+  return hash
+}
+
+function marketplaceOf(entryId: string): string {
+  const at = entryId.lastIndexOf('@')
+  return at < 0 ? '' : entryId.slice(at + 1)
+}
+
+function matchesQuery(values: readonly string[], needle: string): boolean {
+  return needle === '' || values.some((value) => value.toLowerCase().includes(needle))
+}
+
+function selectionExists(session: PluginsSession, current: PluginSelection): boolean {
+  if (current.kind === 'market') return (session.entries() ?? []).some((entry) => entry.id === current.id)
+  if (current.kind === 'omp') return (session.plugins() ?? []).some((plugin) => plugin.id === current.id)
+  return (session.hostPlugins() ?? []).some((plugin) => plugin.id === current.id)
+}
+
+function sourceFromDropUri(uri: string): string | null {
+  if (!uri.startsWith('file:')) return uri === '' ? null : uri
+  let value = uri.slice('file:'.length)
+  try {
+    value = decodeURIComponent(value)
+  } catch {}
+  if (/^\/[A-Za-z]:/.test(value)) value = value.slice(1)
+  return value === '' ? null : value
+}
+
+function hostIssueOf(status: HostPluginStatusView | null): HostPluginStatusView | null {
+  if (status === 'starting' || status === 'reloading' || status === 'degraded' || status === 'failed') return status
+  return null
+}
+
 export class PluginsSession {
   readonly plugins = signal<readonly PluginView[] | null>(null)
   readonly hostPlugins = signal<readonly HostPluginView[] | null>(null)
@@ -120,6 +220,7 @@ export class PluginsSession {
   readonly busy = signal(false)
   readonly #core: PluginsCore
   readonly #unsubscribes: (() => void)[] = []
+  #loadSequence = 0
   #closed = false
 
   constructor(core: PluginsCore) {
@@ -136,22 +237,42 @@ export class PluginsSession {
   }
 
   async load(): Promise<void> {
-    try {
-      const [plugins, hostPlugins, marketplaces, entries] = await Promise.all([
-        this.#core.request<{ plugins: readonly PluginView[] }>('plugins.list'),
-        this.#core.request<{ plugins: readonly HostPluginView[] }>('hostPlugins.list'),
-        this.#core.request<{ marketplaces: readonly PluginMarketplaceView[] }>('plugins.marketplaces'),
-        this.#core.request<{ entries: readonly MarketplacePluginView[] }>('plugins.marketplace', { query: null }),
-      ])
-      if (this.#closed) return
-      this.plugins.set(plugins.plugins)
-      this.hostPlugins.set(hostPlugins.plugins)
-      this.marketplaces.set(marketplaces.marketplaces)
-      this.entries.set(entries.entries)
-      this.failure.set(null)
-    } catch (error) {
-      if (!this.#closed) this.failure.set(errorMessageOf(error))
+    const sequence = ++this.#loadSequence
+    const failures: string[] = []
+    const current = (): boolean => !this.#closed && sequence === this.#loadSequence
+    const report = (): void => {
+      this.failure.set(failures.length === 0 ? null : [...new Set(failures)].join('；'))
     }
+    const run = <T,>(request: Promise<T>, apply: (value: T) => void): Promise<void> =>
+      request.then(
+        (value) => {
+          if (!current()) return
+          apply(value)
+          report()
+        },
+        (error: unknown) => {
+          if (!current()) return
+          failures.push(errorMessageOf(error))
+          report()
+        },
+      )
+    await Promise.all([
+      run(this.#core.request<{ plugins: readonly PluginView[] }>('plugins.list'), (value) => {
+        this.plugins.set(value.plugins)
+      }),
+      run(this.#core.request<{ plugins: readonly HostPluginView[] }>('hostPlugins.list'), (value) => {
+        this.hostPlugins.set(value.plugins)
+      }),
+      run(this.#core.request<{ marketplaces: readonly PluginMarketplaceView[] }>('plugins.marketplaces'), (value) => {
+        this.marketplaces.set(value.marketplaces)
+      }),
+      run(
+        this.#core.request<{ entries: readonly MarketplacePluginView[] }>('plugins.marketplace', { query: null }),
+        (value) => {
+          this.entries.set(value.entries)
+        },
+      ),
+    ])
   }
 
   async setEnabled(plugin: PluginView, enabled: boolean): Promise<void> {
@@ -252,9 +373,13 @@ export class PluginsSession {
 
 export function PluginsPage(props: { readonly session: PluginsSession }) {
   const session = props.session
+  const tab = signal<PluginsTab>('market')
   const query = signal('')
-  const marketQuery = signal('')
-  const source = signal('')
+  const selected = signal<PluginSelection | null>(null)
+  const addingMarketplace = signal(false)
+  const marketplaceSource = signal('')
+  const marketplaceRiskAccepted = signal(false)
+  const marketplaceDragOver = signal(false)
   const uninstalling = signal<PluginView | null>(null)
   const installing = signal<MarketplacePluginView | null>(null)
   const hostInstalling = signal<string | null>(null)
@@ -264,160 +389,89 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
     void session.load()
   })
 
-  const plugins = () => session.plugins() ?? []
-  const needle = () => query().trim().toLowerCase()
-  const shown = () => plugins().filter((plugin) => needle() === '' || plugin.name.toLowerCase().includes(needle()))
-  const marketNeedle = () => marketQuery().trim().toLowerCase()
-  const entries = () =>
-    (session.entries() ?? []).filter(
-      (entry) => marketNeedle() === '' || entry.name.toLowerCase().includes(marketNeedle()),
-    )
-  const hostShown = () =>
-    (session.hostPlugins() ?? []).filter((plugin) => needle() === '' || plugin.name.toLowerCase().includes(needle()))
+  effect(() => {
+    const current = selected()
+    if (current !== null && !selectionExists(session, current)) selected.set(null)
+  })
+
+  const submitMarketplace = (): void => {
+    const target = marketplaceSource().trim()
+    if (target === '' || !marketplaceRiskAccepted() || session.busy()) return
+    void session.addMarketplace(target).then((added) => {
+      if (!added) return
+      marketplaceSource.set('')
+      marketplaceRiskAccepted.set(false)
+      marketplaceDragOver.set(false)
+      addingMarketplace.set(false)
+    })
+  }
+
+  const pickMarketplaceFolder = (): void => {
+    void FileDialog.openFolder({ title: '选择插件市场目录' }).then((dir) => {
+      if (dir !== null) marketplaceSource.set(dir)
+    })
+  }
+
+  const closeMarketplaceDialog = (): void => {
+    addingMarketplace.set(false)
+    marketplaceSource.set('')
+    marketplaceRiskAccepted.set(false)
+    marketplaceDragOver.set(false)
+  }
+
+  const pickHostFolder = (): void => {
+    void FileDialog.openFolder({ title: '选择 Host 插件目录' }).then((dir) => {
+      if (dir !== null) hostInstalling.set(dir)
+    })
+  }
 
   return (
-    <SettingsContent testID="settings-plugins" title="插件">
-      <SettingsPage>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
-            {`OMP 插件 ${String(plugins().length)}`}
-          </Text>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <TextField
-              testID="plugins-search"
-              value={query()}
-              placeholder="过滤已装的插件"
-              onChange={({ value }) => query.set(value)}
-            />
-          </View>
-          <Button variant="secondary" size="sm" testID="plugins-refresh" onPress={() => void session.load()}>
-            刷新
-          </Button>
-        </View>
-
-        <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
-          启停、安装与卸载写入用户范围的插件目录，列表里的来源是安装路径。改动对之后新建的会话生效，正在运行的会话继续使用已加载的插件。
-        </Text>
-
-        {session.failure() === null ? null : (
-          <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
-            {session.failure()}
-          </Text>
-        )}
-
-        <SettingsGroup title="已安装">
-          <InstalledRows
-            loaded={() => session.plugins() !== null}
-            shown={shown}
-            filtered={() => needle() !== ''}
-            busy={() => session.busy()}
-            onToggle={(plugin, enabled) => void session.setEnabled(plugin, enabled)}
-            onUninstall={(plugin) => uninstalling.set(plugin)}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup title="插件市场">
-          <MarketplaceRows
-            loaded={() => session.marketplaces() !== null}
-            marketplaces={() => session.marketplaces() ?? []}
-            busy={() => session.busy()}
-            onRefresh={(name) => void session.refreshMarketplace(name)}
-          />
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingVertical: 11,
-              paddingHorizontal: 14,
-            }}
-          >
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <TextField
-                testID="plugins-marketplace-source"
-                value={source()}
-                placeholder="GitHub 仓库、Git 地址或本地目录"
-                onChange={({ value }) => source.set(value)}
+    <View testID="plugins-page" style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
+      <Scroll style={{ flex: 1, minHeight: 0 }}>
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 768,
+            alignSelf: 'center',
+            paddingTop: 40,
+            paddingHorizontal: 32,
+            paddingBottom: 64,
+          }}
+        >
+          <If
+            when={selected()}
+            else={
+              <PluginBrowser
+                session={session}
+                tab={tab}
+                query={query}
+                onTab={(next) => {
+                  tab.set(next)
+                  query.set('')
+                }}
+                onQuery={(value) => query.set(value)}
+                onOpen={(next) => selected.set(next)}
+                onInstall={(entry) => installing.set(entry)}
+                onAddMarketplace={() => addingMarketplace.set(true)}
+                onInstallLocal={pickHostFolder}
               />
-            </View>
-            <Button
-              variant="secondary"
-              size="sm"
-              testID="plugins-marketplace-add"
-              disabled={source().trim() === '' || session.busy()}
-              onPress={() => {
-                const target = source().trim()
-                if (target === '') return
-                void session.addMarketplace(target).then((added) => {
-                  if (added) source.set('')
-                })
-              }}
-            >
-              添加市场
-            </Button>
-          </View>
-        </SettingsGroup>
-
-        <SettingsGroup title="市场插件">
-          <View style={{ paddingVertical: 11, paddingHorizontal: 14 }}>
-            <TextField
-              testID="plugins-marketplace-search"
-              value={marketQuery()}
-              placeholder="按名称过滤市场插件"
-              onChange={({ value }) => marketQuery.set(value)}
-            />
-          </View>
-          <MarketRows
-            loaded={() => session.entries() !== null}
-            shown={entries}
-            hasMarketplaces={() => (session.marketplaces() ?? []).length > 0}
-            filtered={() => marketNeedle() !== ''}
-            busy={() => session.busy()}
-            onInstall={(entry) => installing.set(entry)}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup title="Host 插件">
-          <HostRows
-            loaded={() => session.hostPlugins() !== null}
-            shown={hostShown}
-            filtered={() => needle() !== ''}
-            busy={() => session.busy()}
-            onToggle={(plugin, enabled) => void session.setHostEnabled(plugin, enabled)}
-            onReload={(plugin) => void session.reloadHost(plugin)}
-            onSettings={(plugin) => void session.openHostSettings(plugin)}
-            onUninstall={(plugin) => hostUninstalling.set(plugin)}
-          />
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              paddingVertical: 11,
-              paddingHorizontal: 14,
-            }}
+            }
           >
-            <Text style={{ flexShrink: 1, fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
-              Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。选同一 id
-              的更高版本目录即为更新，新版本启动失败时继续使用旧版本。
-            </Text>
-            <Button
-              variant="secondary"
-              size="sm"
-              testID="host-plugins-install"
-              disabled={session.busy()}
-              onPress={() => {
-                void FileDialog.openFolder({ title: '选择 Host 插件目录' }).then((dir) => {
-                  if (dir !== null) hostInstalling.set(dir)
-                })
-              }}
-            >
-              安装或更新本地插件
-            </Button>
-          </View>
-        </SettingsGroup>
-      </SettingsPage>
+            {(selection) => (
+              <PluginDetail
+                session={session}
+                selection={selection}
+                onBack={() => selected.set(null)}
+                onInstall={(entry) => installing.set(entry)}
+                onUninstallOmp={(plugin) => uninstalling.set(plugin)}
+                onUninstallHost={(plugin) => hostUninstalling.set(plugin)}
+                onReloadHost={(plugin) => void session.reloadHost(plugin)}
+                onSettingsHost={(plugin) => void session.openHostSettings(plugin)}
+              />
+            )}
+          </If>
+        </View>
+      </Scroll>
 
       <AlertDialog
         open={uninstalling() !== null}
@@ -546,6 +600,21 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
         </AlertDialogContent>
       </AlertDialog>
 
+      <AddMarketplaceDialog
+        open={addingMarketplace}
+        source={marketplaceSource}
+        riskAccepted={marketplaceRiskAccepted}
+        dragOver={marketplaceDragOver}
+        busy={session.busy}
+        failure={session.failure}
+        onSource={(value) => marketplaceSource.set(value)}
+        onRisk={(checked) => marketplaceRiskAccepted.set(checked)}
+        onDragOver={(over) => marketplaceDragOver.set(over)}
+        onSubmit={submitMarketplace}
+        onPickFolder={pickMarketplaceFolder}
+        onClose={closeMarketplaceDialog}
+      />
+
       {session.hostSettings() === null ? null : (
         <Dialog
           open
@@ -582,6 +651,7 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
                     ) : (
                       <TextField
                         testID={`host-plugins-settings-field-${field().key}`}
+                        accessibilityLabel={field().label}
                         value={String(session.hostSettingsValues()[field().key] ?? '')}
                         onChange={({ value }) => session.setHostSettingsField(field().key, value)}
                       />
@@ -620,171 +690,1145 @@ export function PluginsPage(props: { readonly session: PluginsSession }) {
           </DialogContent>
         </Dialog>
       )}
-    </SettingsContent>
+    </View>
   )
 }
 
-function InstalledRows(props: {
-  readonly loaded: () => boolean
-  readonly shown: () => readonly PluginView[]
-  readonly filtered: () => boolean
+function AddMarketplaceDialog(props: {
+  readonly open: () => boolean
+  readonly source: () => string
+  readonly riskAccepted: () => boolean
+  readonly dragOver: () => boolean
   readonly busy: () => boolean
-  readonly onToggle: (plugin: PluginView, enabled: boolean) => void
-  readonly onUninstall: (plugin: PluginView) => void
+  readonly failure: () => string | null
+  readonly onSource: (value: string) => void
+  readonly onRisk: (checked: boolean) => void
+  readonly onDragOver: (over: boolean) => void
+  readonly onSubmit: () => void
+  readonly onPickFolder: () => void
+  readonly onClose: () => void
 }) {
-  if (!props.loaded()) return <PlaceholderRow text="正在读取插件…" />
-  if (props.shown().length === 0) {
-    return <PlaceholderRow text={props.filtered() ? '没有匹配的插件' : '尚未安装 OMP 插件'} />
-  }
   return (
-    <Each of={props.shown()} key={(plugin) => plugin.id}>
-      {(plugin) => (
-        <SettingsRow
-          label={plugin().name}
-          description={`OMP · ${plugin().version === '' ? '未标注版本' : `v${plugin().version}`} · ${plugin().source}`}
-          divided={props.shown().indexOf(plugin()) > 0}
+    <Dialog
+      open={props.open()}
+      accessibilityLabel="添加插件市场"
+      onOpenChange={(event) => {
+        if (!event.open) props.onClose()
+      }}
+    >
+      <DialogContent testID="plugins-add-marketplace-dialog" closeButton style={{ width: 480, maxWidth: '100%' }}>
+        <DialogHeader>
+          <DialogTitle>添加插件市场</DialogTitle>
+        </DialogHeader>
+        <View
+          style={{ gap: 12 }}
+          onFileDragEnter={() => props.onDragOver(true)}
+          onFileDragLeave={() => props.onDragOver(false)}
+          onFileDrop={(event) => {
+            props.onDragOver(false)
+            const uri = event.uris.find((item) => item.startsWith('file:')) ?? event.uris[0]
+            if (uri === undefined) return
+            const value = sourceFromDropUri(uri)
+            if (value !== null) props.onSource(value)
+          }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Button variant="destructive" size="xs" disabled={props.busy()} onPress={() => props.onUninstall(plugin())}>
-              卸载
-            </Button>
-            <Switch
-              testID={`plugins-enabled-${plugin().id}`}
+          <View
+            role="alert"
+            style={{
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              borderWidth: hairline(),
+              borderColor: `color-mix(in srgb, ${token('warning')} 35%, transparent)`,
+              borderRadius: token('radius-lg'),
+              borderCurve: 'continuous',
+              backgroundColor: `color-mix(in srgb, ${token('warning')} 16%, ${token('card')})`,
+            }}
+          >
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('caution-ink') }}>
+              非官方插件市场可能包含恶意插件，损害设备。先核实来源并做好风险防范，再添加。
+            </Text>
+          </View>
+          <TextField
+            testID="plugins-marketplace-source"
+            accessibilityLabel="插件市场来源"
+            autoFocus={props.open()}
+            value={props.source()}
+            placeholder="GitHub 仓库、Git URL、文件或目录"
+            onChange={({ value }) => props.onSource(value)}
+            onSubmit={props.onSubmit}
+          />
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 17,
+              color: props.dragOver() ? token('primary') : token('muted-foreground'),
+            }}
+          >
+            {props.dragOver() ? '松开以填入拖入的路径。' : '拖入文件或文件夹，或选择目录。'}
+          </Text>
+          <Checkbox
+            testID="plugins-marketplace-risk"
+            size="sm"
+            checked={props.riskAccepted()}
+            onChange={({ checked }) => props.onRisk(checked)}
+            class="flex-row items-start gap-2"
+            labelClass="flex-1 min-w-0"
+          >
+            <Text style={{ fontSize: 12, lineHeight: 18, color: token('foreground') }}>
+              我已了解风险，并已核实来源、做好风险防范。
+            </Text>
+          </Checkbox>
+          {props.failure() === null ? null : (
+            <Text role="alert" style={{ fontSize: 12, lineHeight: 17.4, color: token('destructive') }}>
+              {props.failure()}
+            </Text>
+          )}
+          <DialogFooter>
+            <Button
+              variant="secondary"
               size="sm"
-              checked={plugin().enabled}
-              disabled={props.busy()}
-              accessibilityLabel={`启用 ${plugin().name}`}
-              onChange={({ checked }) => props.onToggle(plugin(), checked)}
+              testID="plugins-marketplace-pick-directory"
+              onPress={props.onPickFolder}
+            >
+              <Icon name="FolderOpen" color={token('foreground')} size={14} />
+              选择目录
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              testID="plugins-marketplace-add"
+              disabled={props.source().trim() === '' || !props.riskAccepted() || props.busy()}
+              onPress={props.onSubmit}
+            >
+              添加插件市场
+            </Button>
+          </DialogFooter>
+        </View>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PluginBrowser(props: {
+  readonly session: PluginsSession
+  readonly tab: () => PluginsTab
+  readonly query: () => string
+  readonly onTab: (tab: PluginsTab) => void
+  readonly onQuery: (value: string) => void
+  readonly onOpen: (selection: PluginSelection) => void
+  readonly onInstall: (entry: MarketplacePluginView) => void
+  readonly onAddMarketplace: () => void
+  readonly onInstallLocal: () => void
+}) {
+  return (
+    <View style={{ gap: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+        <View style={{ minWidth: 0 }}>
+          <Text style={{ fontSize: 30, lineHeight: 36, fontWeight: '600', color: token('foreground') }}>插件</Text>
+          <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 20, color: token('muted-foreground') }}>
+            浏览插件市场，管理已安装的插件。
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <Button
+            variant="ghost"
+            iconOnly
+            testID="plugins-refresh"
+            accessibilityLabel="刷新插件列表"
+            class="size-8 rounded-md p-0 hover:bg-sidebar-accent active:bg-sidebar-accent"
+            onPress={() => void props.session.load()}
+            style={{ width: 32, height: 32, borderRadius: token('radius-md'), borderCurve: 'continuous' }}
+          >
+            <Icon name="RotateCw" color={token('muted-foreground')} />
+          </Button>
+          <DropdownMenu
+            align="end"
+            trigger={
+              <Button variant="default" size="sm" testID="plugins-add-menu" style={{ gap: 4 }}>
+                <Icon name="Plus" color={token('primary-foreground')} size={14} />
+                添加
+                <Icon name="ChevronDown" color={token('primary-foreground')} size={14} />
+              </Button>
+            }
+          >
+            <DropdownMenuItem onSelect={props.onAddMarketplace} testID="plugins-add-marketplace-open">
+              <Icon name="Plus" color={token('muted-foreground')} size={14} />
+              添加插件市场…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={props.onInstallLocal} testID="host-plugins-install">
+              <Icon name="FolderOpen" color={token('muted-foreground')} size={14} />
+              安装本地 Host 插件…
+            </DropdownMenuItem>
+          </DropdownMenu>
+        </View>
+      </View>
+
+      {props.session.failure() === null ? null : (
+        <View style={{ marginTop: 16 }}>
+          <FailureBar text={props.session.failure() ?? ''} onRetry={() => void props.session.load()} />
+        </View>
+      )}
+
+      <Tabs
+        value={props.tab()}
+        onChange={(event) => {
+          if (event.value === 'market' || event.value === 'installed') props.onTab(event.value)
+        }}
+        class="mt-6"
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <TabsList variant="default" size="sm" accessibilityLabel="插件分类">
+            <TabsTrigger
+              value="market"
+              count={props.session.entries() === null ? null : String((props.session.entries() ?? []).length)}
+            >
+              插件市场
+            </TabsTrigger>
+            <TabsTrigger
+              value="installed"
+              count={
+                props.session.plugins() === null || props.session.hostPlugins() === null
+                  ? null
+                  : String((props.session.plugins() ?? []).length + (props.session.hostPlugins() ?? []).length)
+              }
+            >
+              已安装
+            </TabsTrigger>
+          </TabsList>
+          <View style={{ flex: 1, minWidth: 0 }} />
+          <View style={{ width: 280, maxWidth: '100%' }}>
+            <TextField
+              testID="plugins-search"
+              accessibilityLabel="搜索插件"
+              value={props.query()}
+              placeholder="搜索插件"
+              leading={<Icon name="Search" color={token('muted-foreground')} size={14} />}
+              onChange={({ value }) => props.onQuery(value)}
             />
           </View>
-        </SettingsRow>
-      )}
-    </Each>
+        </View>
+
+        <View style={{ marginTop: 24 }}>
+          <TabsContent value="market">
+            <MarketPanel
+              session={props.session}
+              query={props.query}
+              onOpen={props.onOpen}
+              onInstall={props.onInstall}
+              onAddMarketplace={props.onAddMarketplace}
+            />
+          </TabsContent>
+          <TabsContent value="installed">
+            <InstalledPanel
+              session={props.session}
+              query={props.query}
+              onOpen={props.onOpen}
+              onGoMarket={() => props.onTab('market')}
+            />
+          </TabsContent>
+        </View>
+      </Tabs>
+    </View>
   )
 }
 
-function MarketplaceRows(props: {
-  readonly loaded: () => boolean
-  readonly marketplaces: () => readonly PluginMarketplaceView[]
-  readonly busy: () => boolean
-  readonly onRefresh: (name: string) => void
+function MarketPanel(props: {
+  readonly session: PluginsSession
+  readonly query: () => string
+  readonly onOpen: (selection: PluginSelection) => void
+  readonly onInstall: (entry: MarketplacePluginView) => void
+  readonly onAddMarketplace: () => void
 }) {
-  if (!props.loaded()) return <PlaceholderRow text="正在读取插件市场…" />
-  if (props.marketplaces().length === 0) return <PlaceholderRow text="尚未添加插件市场" />
+  const needle = () => props.query().trim().toLowerCase()
+  const marketplaces = () => props.session.marketplaces() ?? []
+  const entries = () => props.session.entries() ?? []
+  const shown = () => entries().filter((entry) => matchesQuery([entry.name, entry.description, entry.id], needle()))
+  const groups = () =>
+    marketplaces()
+      .map((marketplace) => ({
+        marketplace,
+        entries: shown().filter((entry) => marketplaceOf(entry.id) === marketplace.name),
+      }))
+      .filter((group) => group.entries.length > 0 || needle() === '')
+  const loaded = () => props.session.marketplaces() !== null && props.session.entries() !== null
+  const filtered = () => needle() !== ''
+  const installedOf = (entry: MarketplacePluginView): PluginView | null =>
+    (props.session.plugins() ?? []).find((plugin) => plugin.id === entry.id) ?? null
   return (
-    <Each of={props.marketplaces()} key={(marketplace) => marketplace.name}>
-      {(marketplace) => (
-        <SettingsRow
-          label={marketplace().name}
-          description={`${SOURCE_TYPE_LABEL[marketplace().sourceType]} · ${marketplace().sourceUri}`}
-          divided={props.marketplaces().indexOf(marketplace()) > 0}
+    <View style={{ gap: 28 }}>
+      <If when={loaded()} else={props.session.failure() === null ? <LoadingBlock text="正在读取插件市场…" /> : null}>
+        <If
+          when={marketplaces().length > 0}
+          else={
+            <EmptyState
+              title="还没有插件市场"
+              description="添加 GitHub 仓库、Git 地址或本地目录作为插件来源。"
+              actionLabel="添加插件市场"
+              onAction={props.onAddMarketplace}
+            />
+          }
         >
-          <Button variant="ghost" size="xs" disabled={props.busy()} onPress={() => props.onRefresh(marketplace().name)}>
-            刷新目录
-          </Button>
-        </SettingsRow>
-      )}
-    </Each>
+          <If
+            when={shown().length > 0 || !filtered()}
+            else={<EmptyState title="没有匹配的插件" description="换一个名称或说明中的关键词试试。" />}
+          >
+            <Each of={groups()} key={(group) => group.marketplace.name}>
+              {(group) => (
+                <View style={{ gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 15, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>
+                      {group().marketplace.name}
+                    </Text>
+                    <Badge variant="secondary">{SOURCE_TYPE_LABEL[group().marketplace.sourceType]}</Badge>
+                    <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+                      {`${String(group().entries.length)} 个插件`}
+                    </Text>
+                    <View style={{ flex: 1, minWidth: 0 }} />
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      testID={`plugins-marketplace-refresh-${group().marketplace.name}`}
+                      disabled={props.session.busy()}
+                      onPress={() => void props.session.refreshMarketplace(group().marketplace.name)}
+                    >
+                      <Icon name="RotateCw" color={token('muted-foreground')} size={13} />
+                      刷新
+                    </Button>
+                  </View>
+                  <Text style={{ fontSize: 11, lineHeight: 16, numberOfLines: 1, color: token('muted-foreground') }}>
+                    {group().marketplace.sourceUri}
+                  </Text>
+                  <If
+                    when={group().entries.length > 0}
+                    else={
+                      <Text
+                        style={{
+                          paddingVertical: 16,
+                          fontSize: 12,
+                          lineHeight: 18,
+                          color: token('muted-foreground'),
+                        }}
+                      >
+                        这个市场里还没有插件。
+                      </Text>
+                    }
+                  >
+                    <View
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                        gap: 4,
+                        marginTop: 2,
+                      }}
+                    >
+                      <Each of={group().entries} key={(entry) => entry.id}>
+                        {(entry) => (
+                          <MarketRow
+                            entry={entry()}
+                            plugin={() => installedOf(entry())}
+                            busy={() => props.session.busy()}
+                            onOpen={() => props.onOpen({ kind: 'market', id: entry().id })}
+                            onInstall={() => props.onInstall(entry())}
+                            onToggle={(enabled) => {
+                              const plugin = installedOf(entry())
+                              if (plugin !== null) void props.session.setEnabled(plugin, enabled)
+                            }}
+                          />
+                        )}
+                      </Each>
+                    </View>
+                  </If>
+                </View>
+              )}
+            </Each>
+          </If>
+        </If>
+      </If>
+    </View>
   )
 }
 
-function MarketRows(props: {
-  readonly loaded: () => boolean
-  readonly shown: () => readonly MarketplacePluginView[]
-  readonly hasMarketplaces: () => boolean
-  readonly filtered: () => boolean
-  readonly busy: () => boolean
+function InstalledPanel(props: {
+  readonly session: PluginsSession
+  readonly query: () => string
+  readonly onOpen: (selection: PluginSelection) => void
+  readonly onGoMarket: () => void
+}) {
+  const needle = () => props.query().trim().toLowerCase()
+  const rows = (): InstalledEntry[] => {
+    const omp: InstalledEntry[] = (props.session.plugins() ?? []).map((plugin) => ({
+      kind: 'omp',
+      id: plugin.id,
+      name: plugin.name,
+      version: plugin.version,
+      description: plugin.description,
+      source: plugin.source,
+      enabled: plugin.enabled,
+      status: null,
+      omp: plugin,
+      host: null,
+    }))
+    const host: InstalledEntry[] = (props.session.hostPlugins() ?? []).map((plugin) => ({
+      kind: 'host',
+      id: plugin.id,
+      name: plugin.name,
+      version: plugin.version,
+      description: plugin.description,
+      source: plugin.source,
+      enabled: plugin.enabled,
+      status: plugin.status,
+      omp: null,
+      host: plugin,
+    }))
+    return [...omp, ...host].filter((row) =>
+      matchesQuery([row.name, row.description, row.id, row.source, row.kind === 'host' ? 'Host' : 'OMP'], needle()),
+    )
+  }
+  const loaded = () => props.session.plugins() !== null || props.session.hostPlugins() !== null
+  const filtered = () => needle() !== ''
+  return (
+    <View style={{ gap: 16 }}>
+      <If when={loaded()} else={props.session.failure() === null ? <LoadingBlock text="正在读取已安装插件…" /> : null}>
+        <If
+          when={rows().length > 0}
+          else={
+            <EmptyState
+              title={filtered() ? '没有匹配的已安装插件' : '尚未安装插件'}
+              description={filtered() ? '换一个关键词试试。' : '从插件市场安装插件，或从“添加”菜单安装本地 Host 插件。'}
+              actionLabel={filtered() ? undefined : '浏览插件市场'}
+              onAction={filtered() ? undefined : props.onGoMarket}
+            />
+          }
+        >
+          <View style={listBoxStyle()}>
+            <Each of={rows()} key={(row) => `${row.kind}:${row.id}`}>
+              {(row, index) => (
+                <InstalledRow
+                  row={row}
+                  divided={() => index() > 0}
+                  busy={() => props.session.busy()}
+                  onOpen={() => props.onOpen({ kind: row().kind, id: row().id })}
+                  onToggle={(enabled) => {
+                    const held = row()
+                    if (held.kind === 'omp' && held.omp !== null) void props.session.setEnabled(held.omp, enabled)
+                    if (held.kind === 'host' && held.host !== null)
+                      void props.session.setHostEnabled(held.host, enabled)
+                  }}
+                />
+              )}
+            </Each>
+          </View>
+        </If>
+      </If>
+    </View>
+  )
+}
+
+function PluginDetail(props: {
+  readonly session: PluginsSession
+  readonly selection: () => PluginSelection
+  readonly onBack: () => void
+  readonly onInstall: (entry: MarketplacePluginView) => void
+  readonly onUninstallOmp: (plugin: PluginView) => void
+  readonly onUninstallHost: (plugin: HostPluginView) => void
+  readonly onReloadHost: (plugin: HostPluginView) => void
+  readonly onSettingsHost: (plugin: HostPluginView) => void
+}) {
+  const market = () => {
+    const current = props.selection()
+    if (current.kind !== 'market') return null
+    const entry = (props.session.entries() ?? []).find((item) => item.id === current.id)
+    if (entry === undefined) return null
+    const plugin = (props.session.plugins() ?? []).find((item) => item.id === entry.id) ?? null
+    const marketplace =
+      (props.session.marketplaces() ?? []).find((item) => item.name === marketplaceOf(entry.id)) ?? null
+    return { entry, plugin, marketplace }
+  }
+  const omp = () => {
+    const current = props.selection()
+    if (current.kind !== 'omp') return null
+    return (props.session.plugins() ?? []).find((item) => item.id === current.id) ?? null
+  }
+  const host = () => {
+    const current = props.selection()
+    if (current.kind !== 'host') return null
+    return (props.session.hostPlugins() ?? []).find((item) => item.id === current.id) ?? null
+  }
+  return (
+    <View style={{ gap: 20 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Button variant="ghost" size="sm" onPress={props.onBack}>
+          <Icon name="ArrowLeft" color={token('muted-foreground')} size={14} />
+          返回
+        </Button>
+      </View>
+
+      <If when={props.selection().kind === 'market'}>
+        <If when={market()} else={<LoadingBlock text="正在读取插件…" />}>
+          {(facts) => (
+            <MarketDetail
+              facts={facts}
+              session={props.session}
+              onInstall={props.onInstall}
+              onUninstall={props.onUninstallOmp}
+            />
+          )}
+        </If>
+      </If>
+      <If when={props.selection().kind === 'omp'}>
+        <If when={omp()} else={<LoadingBlock text="正在读取插件…" />}>
+          {(plugin) => <OmpDetail plugin={plugin} session={props.session} onUninstall={props.onUninstallOmp} />}
+        </If>
+      </If>
+      <If when={props.selection().kind === 'host'}>
+        <If when={host()} else={<LoadingBlock text="正在读取插件…" />}>
+          {(plugin) => (
+            <HostDetail
+              plugin={plugin}
+              session={props.session}
+              onUninstall={props.onUninstallHost}
+              onReload={props.onReloadHost}
+              onSettings={props.onSettingsHost}
+            />
+          )}
+        </If>
+      </If>
+    </View>
+  )
+}
+
+function marketStatusOf(entry: MarketplacePluginView, plugin: PluginView | null): string {
+  if (!entry.installed) return '尚未安装'
+  return plugin?.enabled === true ? '已安装并启用；新会话可用' : '已安装，当前停用'
+}
+
+function MarketDetail(props: {
+  readonly facts: () => {
+    readonly entry: MarketplacePluginView
+    readonly plugin: PluginView | null
+    readonly marketplace: PluginMarketplaceView | null
+  }
+  readonly session: PluginsSession
+  readonly onInstall: (entry: MarketplacePluginView) => void
+  readonly onUninstall: (plugin: PluginView) => void
+}) {
+  const entry = () => props.facts().entry
+  const plugin = () => props.facts().plugin
+  const marketplace = () => props.facts().marketplace
+  const versionLabel = () => (entry().version === '' ? '未标注版本' : `v${entry().version}`)
+  const marketName = () => marketplace()?.name ?? marketplaceOf(entry().id)
+  const sourceUri = () => marketplace()?.sourceUri ?? '未知来源'
+  return (
+    <View style={{ gap: 24 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+        <PluginGlyph name={entry().name} size={56} />
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: '650', color: token('foreground') }}>
+              {entry().name}
+            </Text>
+            {entry().version === '' ? null : <Badge variant="secondary">{`v${entry().version}`}</Badge>}
+            <Badge variant={entry().installed ? 'success' : 'secondary'}>
+              {entry().installed ? '已安装' : '未安装'}
+            </Badge>
+          </View>
+          <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>
+            {entry().description === '' ? '暂无说明。' : entry().description}
+          </Text>
+          <MarketActions
+            facts={props.facts}
+            session={props.session}
+            onInstall={props.onInstall}
+            onUninstall={props.onUninstall}
+          />
+        </View>
+      </View>
+
+      <DetailSection title="信息">
+        <InfoRow label="类型" value="OMP 插件" />
+        <InfoRow label="来源市场" value={marketName()} />
+        <InfoRow label="版本" value={versionLabel()} />
+        <InfoRow label="来源" value={sourceUri()} />
+        <InfoRow label="状态" value={marketStatusOf(entry(), plugin())} />
+        {plugin() === null ? null : <InfoRow label="安装位置" value={plugin()?.source ?? ''} />}
+      </DetailSection>
+
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+        OMP 插件与代理进程同权限运行。启停改动对之后新建的会话生效，正在运行的会话继续使用已加载的插件。
+      </Text>
+    </View>
+  )
+}
+
+function MarketActions(props: {
+  readonly facts: () => {
+    readonly entry: MarketplacePluginView
+    readonly plugin: PluginView | null
+    readonly marketplace: PluginMarketplaceView | null
+  }
+  readonly session: PluginsSession
+  readonly onInstall: (entry: MarketplacePluginView) => void
+  readonly onUninstall: (plugin: PluginView) => void
+}) {
+  const entry = () => props.facts().entry
+  const plugin = () => props.facts().plugin
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+      {entry().installed ? (
+        <InstalledMarketActions entry={entry} plugin={plugin} session={props.session} onUninstall={props.onUninstall} />
+      ) : (
+        <UninstalledMarketActions entry={entry} session={props.session} onInstall={props.onInstall} />
+      )}
+    </View>
+  )
+}
+
+function InstalledMarketActions(props: {
+  readonly entry: () => MarketplacePluginView
+  readonly plugin: () => PluginView | null
+  readonly session: PluginsSession
+  readonly onUninstall: (plugin: PluginView) => void
+}) {
+  const enabled = () => props.plugin()?.enabled === true
+  const uninstall = (): void => {
+    const held = props.plugin()
+    if (held !== null) props.onUninstall(held)
+  }
+  const toggle = (checked: boolean): void => {
+    const held = props.plugin()
+    if (held !== null) void props.session.setEnabled(held, checked)
+  }
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Switch
+        size="sm"
+        testID={`plugins-enabled-${props.entry().id}`}
+        checked={enabled()}
+        disabled={props.plugin() === null || props.session.busy()}
+        accessibilityLabel={`启用 ${props.entry().name}`}
+        onChange={({ checked }) => toggle(checked)}
+      />
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+        {enabled() ? '已启用' : '已停用'}
+      </Text>
+      <View style={{ flex: 1, minWidth: 0 }} />
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={props.plugin() === null || props.session.busy()}
+        onPress={uninstall}
+      >
+        卸载
+      </Button>
+    </View>
+  )
+}
+
+function UninstalledMarketActions(props: {
+  readonly entry: () => MarketplacePluginView
+  readonly session: PluginsSession
   readonly onInstall: (entry: MarketplacePluginView) => void
 }) {
-  if (!props.loaded()) return <PlaceholderRow text="正在读取市场插件…" />
-  if (!props.hasMarketplaces()) return <PlaceholderRow text="添加插件市场后可浏览其中的插件" />
-  if (props.shown().length === 0) {
-    return <PlaceholderRow text={props.filtered() ? '没有匹配的市场插件' : '市场里暂无插件'} />
-  }
   return (
-    <Each of={props.shown()} key={(entry) => entry.id}>
-      {(entry) => (
-        <SettingsRow
-          label={entry().name}
-          description={`${entry().version === '' ? '未标注版本' : `v${entry().version}`} · ${entry().description}`}
-          divided={props.shown().indexOf(entry()) > 0}
-        >
-          {entry().installed ? (
-            <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>已安装</Text>
-          ) : (
-            <Button variant="secondary" size="xs" disabled={props.busy()} onPress={() => props.onInstall(entry())}>
-              安装
-            </Button>
-          )}
-        </SettingsRow>
-      )}
-    </Each>
+    <>
+      <Button
+        variant="default"
+        size="sm"
+        testID={`plugins-install-${props.entry().id}`}
+        disabled={props.session.busy()}
+        onPress={() => props.onInstall(props.entry())}
+      >
+        安装
+      </Button>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>安装到用户范围的插件目录</Text>
+    </>
   )
 }
 
-function HostRows(props: {
-  readonly loaded: () => boolean
-  readonly shown: () => readonly HostPluginView[]
-  readonly filtered: () => boolean
-  readonly busy: () => boolean
-  readonly onToggle: (plugin: HostPluginView, enabled: boolean) => void
+function OmpDetail(props: {
+  readonly plugin: () => PluginView
+  readonly session: PluginsSession
+  readonly onUninstall: (plugin: PluginView) => void
+}) {
+  return (
+    <View style={{ gap: 24 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+        <PluginGlyph name={props.plugin().name} size={56} icon="Layers" />
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: '650', color: token('foreground') }}>
+              {props.plugin().name}
+            </Text>
+            {props.plugin().version === '' ? null : <Badge variant="secondary">{`v${props.plugin().version}`}</Badge>}
+            <Badge variant={props.plugin().enabled ? 'success' : 'secondary'}>
+              {props.plugin().enabled ? '已启用' : '已停用'}
+            </Badge>
+          </View>
+          <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>
+            {props.plugin().description === '' ? '暂无说明。' : props.plugin().description}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <Switch
+              size="sm"
+              testID={`plugins-enabled-${props.plugin().id}`}
+              checked={props.plugin().enabled}
+              disabled={props.session.busy()}
+              accessibilityLabel={`启用 ${props.plugin().name}`}
+              onChange={({ checked }) => void props.session.setEnabled(props.plugin(), checked)}
+            />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+              {props.plugin().enabled ? '已启用' : '已停用'}
+            </Text>
+            <View style={{ flex: 1, minWidth: 0 }} />
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={props.session.busy()}
+              onPress={() => props.onUninstall(props.plugin())}
+            >
+              卸载
+            </Button>
+          </View>
+        </View>
+      </View>
+
+      <DetailSection title="信息">
+        <InfoRow label="类型" value="OMP 插件" />
+        <InfoRow label="标识" value={props.plugin().id} />
+        <InfoRow label="版本" value={props.plugin().version === '' ? '未标注版本' : `v${props.plugin().version}`} />
+        <InfoRow label="状态" value={props.plugin().enabled ? '已启用；新会话可用' : '已停用'} />
+        <InfoRow label="安装位置" value={props.plugin().source} />
+      </DetailSection>
+
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+        启停、安装与卸载写入用户范围的插件目录，改动对之后新建的会话生效，正在运行的会话继续使用已加载的插件。
+      </Text>
+    </View>
+  )
+}
+
+function HostDetail(props: {
+  readonly plugin: () => HostPluginView
+  readonly session: PluginsSession
+  readonly onUninstall: (plugin: HostPluginView) => void
   readonly onReload: (plugin: HostPluginView) => void
   readonly onSettings: (plugin: HostPluginView) => void
-  readonly onUninstall: (plugin: HostPluginView) => void
 }) {
-  if (!props.loaded()) return <PlaceholderRow text="正在读取 Host 插件…" />
-  if (props.shown().length === 0) {
-    return <PlaceholderRow text={props.filtered() ? '没有匹配的 Host 插件' : '尚未安装 Host 插件'} />
-  }
+  const plugin = () => props.plugin()
   return (
-    <Each of={props.shown()} key={(plugin) => plugin.id}>
-      {(plugin) => (
-        <SettingsRow
-          label={plugin().name}
-          description={`Host · v${plugin().version} · ${HOST_STATUS_LABEL[plugin().status]}${
-            plugin().error === null ? '' : ` · ${plugin().error}`
-          }`}
-          divided={props.shown().indexOf(plugin()) > 0}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 11, lineHeight: 15.4, color: token('muted-foreground') }}>
-              {`工具 ${String(plugin().tools.length)}`}
+    <View style={{ gap: 24 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+        <PluginGlyph name={plugin().name} size={56} icon="Plug" />
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: '650', color: token('foreground') }}>
+              {plugin().name}
+            </Text>
+            <Badge variant="secondary">{`v${plugin().version}`}</Badge>
+            <Badge variant={HOST_STATUS_TONE[plugin().status]}>{HOST_STATUS_SHORT[plugin().status]}</Badge>
+          </View>
+          <Text style={{ fontSize: 13, lineHeight: 20, color: token('muted-foreground') }}>
+            {plugin().description === '' ? '暂无说明。' : plugin().description}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+            <Switch
+              size="sm"
+              testID={`host-plugins-enabled-${plugin().id}`}
+              checked={plugin().enabled}
+              disabled={props.session.busy()}
+              accessibilityLabel={`启用 ${plugin().name}`}
+              onChange={({ checked }) => void props.session.setHostEnabled(plugin(), checked)}
+            />
+            <Text style={{ fontSize: 12, lineHeight: 16, color: token('muted-foreground') }}>
+              {plugin().enabled ? '已启用' : '已停用'}
             </Text>
             {plugin().hasSettings ? (
               <Button
-                variant="ghost"
-                size="xs"
+                variant="secondary"
+                size="sm"
                 testID={`host-plugins-settings-${plugin().id}`}
-                disabled={props.busy()}
+                disabled={props.session.busy()}
                 onPress={() => props.onSettings(plugin())}
               >
                 设置
               </Button>
             ) : null}
             <Button
-              variant="ghost"
-              size="xs"
+              variant="secondary"
+              size="sm"
               testID={`host-plugins-reload-${plugin().id}`}
-              disabled={props.busy() || !plugin().enabled}
+              disabled={props.session.busy() || !plugin().enabled}
               onPress={() => props.onReload(plugin())}
             >
               重新加载
             </Button>
-            <Button variant="destructive" size="xs" disabled={props.busy()} onPress={() => props.onUninstall(plugin())}>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={props.session.busy()}
+              onPress={() => props.onUninstall(plugin())}
+            >
               卸载
             </Button>
-            <Switch
-              testID={`host-plugins-enabled-${plugin().id}`}
-              size="sm"
-              checked={plugin().enabled}
-              disabled={props.busy()}
-              accessibilityLabel={`启用 ${plugin().name}`}
-              onChange={({ checked }) => props.onToggle(plugin(), checked)}
-            />
           </View>
-        </SettingsRow>
+        </View>
+      </View>
+
+      {plugin().error === null ? null : (
+        <View role="alert">
+          <FailureBar text={plugin().error ?? ''} onRetry={() => props.onReload(plugin())} />
+        </View>
       )}
-    </Each>
+
+      <DetailSection title="信息">
+        <InfoRow label="类型" value="Host 插件" />
+        <InfoRow label="标识" value={plugin().id} />
+        <InfoRow label="版本" value={`v${plugin().version}`} />
+        <InfoRow label="API 版本" value={`v${String(plugin().apiVersion)}`} />
+        <InfoRow label="发布者" value={plugin().publisher === '' ? '未标注' : plugin().publisher} />
+        <InfoRow label="状态" value={HOST_STATUS_LABEL[plugin().status]} />
+        <InfoRow label="安装位置" value={plugin().source} />
+      </DetailSection>
+
+      <DetailSection title="能力">
+        {plugin().tools.length === 0 && plugin().commands.length === 0 && plugin().events.length === 0 ? (
+          <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+            未声明工具、命令或事件。
+          </Text>
+        ) : (
+          <>
+            {plugin().tools.length === 0 ? null : <InfoRow label="工具" value={plugin().tools.join('、')} />}
+            {plugin().commands.length === 0 ? null : <InfoRow label="命令" value={plugin().commands.join('、')} />}
+            {plugin().events.length === 0 ? null : <InfoRow label="事件" value={plugin().events.join('、')} />}
+          </>
+        )}
+      </DetailSection>
+
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>
+        Host 插件在独立进程中运行，启用后其工具注册到会话，停用立即拒绝新调用。设置按插件命名空间保存。
+      </Text>
+    </View>
+  )
+}
+
+function MarketRow(props: {
+  readonly entry: MarketplacePluginView
+  readonly plugin: () => PluginView | null
+  readonly busy: () => boolean
+  readonly onOpen: () => void
+  readonly onInstall: () => void
+  readonly onToggle: (enabled: boolean) => void
+}) {
+  return (
+    <View
+      testID={`plugin-entry-${props.entry.id}`}
+      hoverStyle={{ backgroundColor: token('control-hover') }}
+      style={{
+        minHeight: 64,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
+      }}
+    >
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
+        accessibilityLabel={`查看 ${props.entry.name}`}
+        onPress={props.onOpen}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
+        }}
+      >
+        <PluginGlyph name={props.entry.name} size={40} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text
+              style={{
+                fontSize: 13,
+                lineHeight: 17,
+                fontWeight: '600',
+                numberOfLines: 1,
+                color: token('foreground'),
+              }}
+            >
+              {props.entry.name}
+            </Text>
+            {props.entry.version === '' ? null : (
+              <Text style={{ fontSize: 11, lineHeight: 15, color: token('muted-foreground') }}>
+                {`v${props.entry.version}`}
+              </Text>
+            )}
+          </View>
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 16,
+              numberOfLines: 1,
+              color: token('muted-foreground'),
+            }}
+          >
+            {props.entry.description === '' ? '暂无说明' : props.entry.description}
+          </Text>
+        </View>
+      </Button>
+      {props.entry.installed ? (
+        <Switch
+          size="sm"
+          testID={`plugins-enabled-${props.entry.id}`}
+          checked={props.plugin()?.enabled === true}
+          disabled={props.plugin() === null || props.busy()}
+          accessibilityLabel={`启用 ${props.entry.name}`}
+          onChange={({ checked }) => props.onToggle(checked)}
+        />
+      ) : (
+        <Button
+          variant="secondary"
+          size="xs"
+          testID={`plugins-install-${props.entry.id}`}
+          disabled={props.busy()}
+          onPress={props.onInstall}
+        >
+          安装
+        </Button>
+      )}
+    </View>
+  )
+}
+
+function InstalledRow(props: {
+  readonly row: () => InstalledEntry
+  readonly divided: () => boolean
+  readonly busy: () => boolean
+  readonly onOpen: () => void
+  readonly onToggle: (enabled: boolean) => void
+}) {
+  const row = () => props.row()
+  return (
+    <View
+      testID={`plugin-installed-${row().id}`}
+      hoverStyle={{ backgroundColor: token('control-hover') }}
+      style={{
+        position: 'relative',
+        minHeight: 58,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: token('radius-md'),
+        borderCurve: 'continuous',
+      }}
+    >
+      {props.divided() ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 14,
+            right: 14,
+            height: hairline(),
+            backgroundColor: token('settings-divider'),
+            pointerEvents: 'none',
+          }}
+        />
+      ) : null}
+      <Button
+        variant="ghost"
+        class="h-auto justify-start p-0 font-normal"
+        accessibilityLabel={`查看 ${row().name}`}
+        onPress={props.onOpen}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          borderRadius: token('radius-md'),
+          borderCurve: 'continuous',
+        }}
+      >
+        <PluginGlyph name={row().name} size={36} icon={row().kind === 'host' ? 'Plug' : 'Layers'} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text
+              style={{
+                fontSize: 13,
+                lineHeight: 17,
+                fontWeight: '550',
+                numberOfLines: 1,
+                color: token('foreground'),
+              }}
+            >
+              {row().name}
+            </Text>
+            {row().version === '' ? null : (
+              <Text style={{ fontSize: 11, lineHeight: 15, color: token('muted-foreground') }}>
+                {`v${row().version}`}
+              </Text>
+            )}
+            <Badge variant="secondary">{row().kind === 'host' ? 'Host' : 'OMP'}</Badge>
+            {hostIssueOf(row().status) === null ? null : (
+              <Badge variant={HOST_STATUS_TONE[row().status ?? 'installed']}>
+                {HOST_STATUS_SHORT[row().status ?? 'installed']}
+              </Badge>
+            )}
+          </View>
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 16,
+              numberOfLines: 1,
+              color: token('muted-foreground'),
+            }}
+          >
+            {row().description === '' ? row().source : row().description}
+          </Text>
+        </View>
+      </Button>
+      <Switch
+        size="sm"
+        testID={`plugin-enabled-${row().kind}-${row().id}`}
+        checked={row().enabled}
+        disabled={props.busy()}
+        accessibilityLabel={`启用 ${row().name}`}
+        onChange={({ checked }) => props.onToggle(checked)}
+      />
+    </View>
+  )
+}
+
+function PluginGlyph(props: { readonly name: string; readonly size?: number; readonly icon?: IconName }) {
+  const size = props.size ?? 36
+  const hash = glyphHashOf(props.name)
+  const icon = props.icon ?? GLYPH_ICONS[hash % GLYPH_ICONS.length] ?? 'Package'
+  const color = GLYPH_COLORS[hash % GLYPH_COLORS.length] ?? 'chart-1'
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        flexShrink: 0,
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: token('muted'),
+      }}
+    >
+      <Icon name={icon} color={token(color)} size={Math.round(size * 0.48)} />
+    </View>
+  )
+}
+
+function EmptyState(props: {
+  readonly title: string
+  readonly description: string
+  readonly actionLabel?: string
+  readonly onAction?: () => void
+}) {
+  return (
+    <Empty
+      style={{
+        minHeight: 200,
+        paddingVertical: 28,
+        paddingHorizontal: 24,
+        borderWidth: hairline(),
+        borderStyle: 'dashed',
+        borderColor: token('border'),
+        borderRadius: token('radius-xl'),
+        borderCurve: 'continuous',
+        backgroundColor: token('card'),
+      }}
+    >
+      <EmptyHeader>
+        <EmptyTitle>{props.title}</EmptyTitle>
+        <EmptyDescription>{props.description}</EmptyDescription>
+      </EmptyHeader>
+      {props.actionLabel === undefined || props.onAction === undefined ? null : (
+        <EmptyContent>
+          <Button variant="secondary" size="sm" onPress={props.onAction}>
+            {props.actionLabel}
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
+  )
+}
+
+function LoadingBlock(props: { readonly text: string }) {
+  return (
+    <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
+      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{props.text}</Text>
+    </View>
+  )
+}
+
+function FailureBar(props: { readonly text: string; readonly onRetry: () => void }) {
+  return (
+    <View
+      role="alert"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderWidth: hairline(),
+        borderColor: token('destructive'),
+        borderRadius: token('radius-lg'),
+        borderCurve: 'continuous',
+        backgroundColor: token('card'),
+      }}
+    >
+      <Icon name="CircleAlert" color={token('destructive')} size={16} />
+      <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 17, color: token('destructive') }}>
+        {props.text}
+      </Text>
+      <Button variant="ghost" size="xs" onPress={props.onRetry}>
+        重试
+      </Button>
+    </View>
+  )
+}
+
+function DetailSection(props: { readonly title: string; readonly children: JSX.Element }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: token('foreground') }}>{props.title}</Text>
+      <View style={{ height: hairline(), backgroundColor: token('divider') }} />
+      <View style={{ gap: 8 }}>{props.children}</View>
+    </View>
+  )
+}
+
+function InfoRow(props: { readonly label: string; readonly value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+      <Text
+        style={{
+          width: 110,
+          flexShrink: 0,
+          fontSize: 12,
+          lineHeight: 18,
+          color: token('muted-foreground'),
+        }}
+      >
+        {props.label}
+      </Text>
+      <Text style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 18, color: token('foreground') }}>
+        {props.value}
+      </Text>
+    </View>
   )
 }
 
@@ -797,12 +1841,16 @@ function Field(props: { readonly label: string; readonly children: JSX.Element }
   )
 }
 
-function PlaceholderRow(props: { readonly text: string }) {
-  return (
-    <View style={{ paddingVertical: 14, paddingHorizontal: 14 }}>
-      <Text style={{ fontSize: 12, lineHeight: 18, color: token('muted-foreground') }}>{props.text}</Text>
-    </View>
-  )
+function listBoxStyle() {
+  return {
+    paddingVertical: 6,
+    borderWidth: hairline(),
+    borderColor: token('card-frame'),
+    borderRadius: token('radius-lg'),
+    borderCurve: 'continuous' as const,
+    backgroundColor: token('card'),
+    overflow: 'hidden' as const,
+  }
 }
 
 function initialSettingsValues(

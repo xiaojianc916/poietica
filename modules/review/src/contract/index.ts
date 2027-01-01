@@ -1,14 +1,6 @@
 import { defineContract, defineMethod, defineNotification } from '@poietica/rpc/contract'
 import { z } from 'zod'
-import {
-  GitBranch,
-  GithubRepository,
-  GitStatus,
-  ReviewFile,
-  TurnChanges,
-  TurnFilePatch,
-  TurnRewindPreview,
-} from './entities'
+import { GitBranch, GitStatus, ReviewFile, TurnChanges, TurnFilePatch, TurnRewindPreview } from './entities'
 import { reviewErrors } from './errors'
 
 export * from './entities'
@@ -18,7 +10,7 @@ const empty = z.object({})
 
 export const reviewContract = defineContract({
   id: 'review',
-  namespaces: ['git', 'github', 'review'],
+  namespaces: ['git', 'review'],
   methods: [
     defineMethod({
       name: 'git.status',
@@ -118,15 +110,6 @@ export const reviewContract = defineContract({
       params: z.object({ workspaceId: z.string().min(1) }),
       result: empty,
       description: '结束监听（引用计数归零才真的停）',
-    }),
-
-    defineMethod({
-      name: 'github.access',
-      owner: 'core',
-      params: z.object({ workspaceId: z.string().min(1), refreshToken: z.boolean().optional() }),
-      result: z.object({ token: z.string().nullable(), repository: GithubRepository.nullable() }),
-      timeoutMs: 30_000,
-      description: '工作区 GitHub 访问上下文：凭据令牌与远端仓库；网络请求由客户端用 nsh fetch 发起',
     }),
 
     defineMethod({

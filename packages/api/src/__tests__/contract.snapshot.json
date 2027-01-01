@@ -1,5 +1,5 @@
 {
-  "version": 115,
+  "version": 116,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -9877,76 +9877,6 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "github.access",
-      "owner": "core",
-      "timeoutMs": 30000,
-      "description": "工作区 GitHub 访问上下文：凭据令牌与远端仓库；网络请求由客户端用 nsh fetch 发起",
-      "params": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "workspaceId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "refreshToken": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ]
-      },
-      "result": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "repository": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "owner": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "fullName": {
-                    "type": "string"
-                  },
-                  "url": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "owner",
-                  "name",
-                  "fullName",
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "token",
-          "repository"
-        ],
         "additionalProperties": false
       }
     },

@@ -15,7 +15,6 @@ import { AppError } from '@poietica/foundation'
 import { createGit } from '@poietica/git'
 import { reviewContract } from '../contract'
 import { reviewErrors } from '../contract/errors'
-import { createGithubContext } from './github-context'
 import { migrations } from './migrations'
 import { createTurnRewind } from './rewind'
 import { createRevertedTurnsRepository } from './rewind-repository'
@@ -34,13 +33,6 @@ export default defineCoreModule({
     const service: ReviewService = createReviewService({
       gitFor: (cwd) => createGit({ cwd }),
       logger: ctx.logger,
-    })
-    const github = createGithubContext({
-      logger: ctx.logger,
-      remotes: (cwd) =>
-        createGit({ cwd })
-          .run(['remote', '-v'], { okExitCodes: [0, 128], timeoutMs: 10_000 })
-          .then((result) => (result.exitCode === 0 ? result.stdout : '')),
     })
     const watcher = createReviewWatcher({
       start: repositoryWatcher((error) => {
@@ -94,8 +86,6 @@ export default defineCoreModule({
       watcher.watch(p.workspaceId, pathOf(p.workspaceId))
       return {}
     })
-    ctx.rpc.handle('github.access', (p) => github.access(pathOf(p.workspaceId), p.refreshToken === true))
-
     const rootOfThread = (threadId: string): string => {
       const thread = conversation.get(threadId)
       if (thread === null) {
