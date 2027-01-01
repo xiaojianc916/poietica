@@ -1,5 +1,5 @@
-import { type JSX, token } from 'nsh'
-import { ToggleGroup, ToggleGroupItem } from 'nsh-ui'
+import type { JSX } from 'nsh'
+import { Tabs, TabsList, TabsTrigger } from 'nsh-ui'
 
 export interface SegmentedOption<T extends string> {
   readonly value: T
@@ -17,34 +17,34 @@ export interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>(props: SegmentedProps<T>): JSX.Element {
   return (
-    <ToggleGroup
+    <Tabs
       testID={props.testID}
-      variant="outline"
-      size="sm"
-      accessibilityLabel={props.accessibilityLabel}
-      value={[props.value]}
-      onChange={({ value }) => {
-        const next = value[0]
-        if (next !== undefined) props.onChange?.({ value: next as T })
-      }}
-      class="self-start rounded-full bg-toggle-outline p-0.75"
-      style={{ borderRadius: token('radius-full'), borderCurve: 'circular' }}
+      value={props.value}
+      onChange={({ value }) => props.onChange?.({ value: value as T })}
+      class="self-start"
     >
-      <Each of={props.options} key={(option) => option.value}>
-        {(option) => (
-          <ToggleGroupItem
-            value={option().value}
-            testID={
-              props.itemTestID?.(option().value) ??
-              (props.testID === undefined ? undefined : `${props.testID}-${option().value}`)
-            }
-            class="rounded-full"
-            labelClass="text-xs font-normal"
-          >
-            {option().label}
-          </ToggleGroupItem>
-        )}
-      </Each>
-    </ToggleGroup>
+      <TabsList
+        variant="default"
+        size="sm"
+        role="radiogroup"
+        accessibilityLabel={props.accessibilityLabel}
+        style={{ borderCurve: 'circular' }}
+      >
+        <Each of={props.options} key={(option) => option.value}>
+          {(option) => (
+            <TabsTrigger
+              value={option().value}
+              testID={
+                props.itemTestID?.(option().value) ??
+                (props.testID === undefined ? undefined : `${props.testID}-${option().value}`)
+              }
+              labelClass="text-xs font-normal"
+            >
+              {option().label}
+            </TabsTrigger>
+          )}
+        </Each>
+      </TabsList>
+    </Tabs>
   )
 }
