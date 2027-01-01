@@ -303,8 +303,9 @@ export class LiveProjector {
     text: string,
     images: readonly ImageAttachmentInput[] = [],
     files: readonly FileAttachmentInput[] = [],
+    skills: readonly string[] = [],
   ): AgentEvent[] {
-    if (!this.turnOpen) return this.userTurn({ text, images, files })
+    if (!this.turnOpen) return this.userTurn({ text, images, files, skills })
     const attachments = [...images.map(attachmentOf), ...files.map(fileAttachmentOf)]
     const attachmentIds = attachments.map((attachment) => attachment.attachmentId)
     const sealed = this.sealStream()
@@ -322,7 +323,7 @@ export class LiveProjector {
       role: 'user' as const,
       frameId: id,
       text,
-      origin: { kind: 'user' as const },
+      origin: userOrigin(skills),
       ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
     }
     return [

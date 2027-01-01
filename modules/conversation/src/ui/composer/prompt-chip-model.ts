@@ -12,6 +12,13 @@ export interface PromptDocNode {
   readonly content?: readonly PromptDocNode[]
 }
 
+export interface PromptDocJSON {
+  type: string
+  attrs?: PromptDocNode['attrs']
+  content?: PromptDocJSON[]
+  text?: string
+}
+
 export interface ComposerDraftRead {
   readonly text: string
   readonly skills: readonly string[]
@@ -85,4 +92,18 @@ export function readComposerDraft(editor: ComposerEditorRead): ComposerDraftRead
     mcp: [...buckets.mcp],
     files: [...buckets.file],
   }
+}
+
+export function promptDocOf(text: string, skills: readonly string[]): PromptDocJSON {
+  const leading: PromptDocJSON[] = []
+  for (const name of skills) {
+    leading.push({ type: PROMPT_CHIP_NODE, attrs: chipAttrs(CHIP_KIND_SKILL, name, name) })
+    leading.push({ type: 'text', text: ' ' })
+  }
+  const paragraphs = text.split('\n').map((line, index): PromptDocJSON => {
+    const content: PromptDocJSON[] = index === 0 ? [...leading] : []
+    if (line !== '') content.push({ type: 'text', text: line })
+    return content.length === 0 ? { type: 'paragraph' } : { type: 'paragraph', content }
+  })
+  return { type: 'doc', content: paragraphs }
 }

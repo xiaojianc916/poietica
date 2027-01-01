@@ -13,7 +13,7 @@ import type {
   TurnOutlineJSON,
   TurnState,
 } from './model'
-import { compactionRowOf, interjectedIn, noticeRowOf, type PageJSON, rowsFromPage } from './model'
+import { compactionRowOf, interjectedIn, noticeRowOf, type PageJSON, rowsFromPage, skillNamesOf } from './model'
 
 export interface TimelineEvent {
   readonly type: string
@@ -170,7 +170,7 @@ function userRowOf(run: TurnJSON): Row | undefined {
     text: run.prompt ?? '',
     ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
     ...(run.attachmentIds === undefined ? {} : { attachmentIds: run.attachmentIds }),
-    skills: [],
+    skills: skillNamesOf(run.origin),
     files: [],
     images: [],
   }
@@ -218,7 +218,7 @@ function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolea
             turn,
             text: frame.text,
             ...(frame.attachmentIds === undefined ? {} : { attachmentIds: frame.attachmentIds }),
-            skills: [],
+            skills: skillNamesOf(frame.origin),
             files: [],
             images: [],
           }

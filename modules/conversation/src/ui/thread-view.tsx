@@ -10,8 +10,21 @@ import {
   textSelectionMenu,
 } from '@poietica/ui/controls'
 import type { JSX } from 'nsh'
-import { computed, effect, Image, List, type ListRef, pixelRatio, Scroll, signal, Text, token, View } from 'nsh'
-import { DiffView, type DiffViewStyles, TextView, type TextViewCodeBlock } from 'nsh/base'
+import {
+  cleanup,
+  computed,
+  effect,
+  Image,
+  List,
+  type ListRef,
+  pixelRatio,
+  Scroll,
+  signal,
+  Text,
+  token,
+  View,
+} from 'nsh'
+import { createRichEditor, DiffView, type DiffViewStyles, RichEditor, TextView, type TextViewCodeBlock } from 'nsh/base'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,6 +55,7 @@ import {
   type PaletteMcpServer,
   type PaletteSkill,
 } from './composer'
+import { composerExtensions, promptDocOf } from './composer/prompt-chip'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
 import { QuestionDialog } from './question-dialog'
@@ -2311,7 +2325,7 @@ function UserImageTiles(props: {
 }
 
 function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) {
-  if (props.row.text === '' && props.row.files.length === 0) return null
+  if (props.row.text === '' && props.row.files.length === 0 && props.row.skills.length === 0) return null
   const scrolls = props.row.text.split('\n').length > USER_SAID_LINES
   const said = (
     <View selectable contextMenu={SELECTION_CONTEXT_MENU}>
@@ -2335,7 +2349,9 @@ function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) 
         borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
       }}
     >
-      {props.row.text === '' ? null : scrolls ? (
+      {props.row.skills.length > 0 ? (
+        <UserPromptRich text={props.row.text} skills={props.row.skills} scrolls={scrolls} />
+      ) : props.row.text === '' ? null : scrolls ? (
         <Scroll scrollbar={scrollbarTheme(false)} style={{ maxHeight: USER_SAID_MAX, paddingRight: 8 }}>
           {said}
         </Scroll>
@@ -2359,6 +2375,30 @@ function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) 
         </View>
       )}
     </View>
+  )
+}
+
+function UserPromptRich(props: {
+  readonly text: string
+  readonly skills: readonly string[]
+  readonly scrolls: boolean
+}) {
+  const editor = createRichEditor({
+    doc: promptDocOf(props.text, props.skills),
+    extensions: composerExtensions(),
+    editable: false,
+  })
+  cleanup(() => editor.dispose())
+  return (
+    <RichEditor
+      editor={editor}
+      editable={false}
+      style={props.scrolls ? { maxHeight: USER_SAID_MAX } : undefined}
+      styles={{
+        root: { fontSize: 14, color: token('cp-timeline-body-ink') },
+        content: { padding: 0, lineHeight: 23.1 },
+      }}
+    />
   )
 }
 

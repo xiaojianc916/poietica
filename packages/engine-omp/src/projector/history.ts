@@ -417,6 +417,7 @@ function interjectionOps(
   mediaRef: MediaRef,
 ): AgentEvent[] {
   const at = stampOf(message)
+  const skills = skillNamesOf(message)
   const attached = [...imagesOf(message.content, at, mediaRef), ...filesOf(message, at)]
   const attachmentIds = attached.map((op) => op.attachment.attachmentId)
   const frame = {
@@ -424,7 +425,7 @@ function interjectionOps(
     role: 'user' as const,
     frameId: id,
     text: promptTextOf(message),
-    origin: { kind: 'user' as const },
+    origin: userOrigin(skills),
     ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
   }
   return [

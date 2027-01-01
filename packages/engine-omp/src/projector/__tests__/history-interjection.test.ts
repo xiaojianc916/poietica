@@ -135,3 +135,35 @@ describe('实时与重开一致', () => {
     expect(userFrames(history)).toEqual(userFrames(live))
   })
 })
+
+describe('重开页面的技能来源恢复', () => {
+  const skillPrompt = (text: string, args: string, at: number): OmpMessage => ({
+    role: 'custom',
+    customType: 'skill-prompt',
+    attribution: 'user',
+    display: true,
+    timestamp: T0 + at,
+    content: [{ type: 'text', text }],
+    details: { name: 'review', args },
+  })
+
+  test('首轮技能消息：回合头带技能激活', () => {
+    const page = projectHistoryPage([skillPrompt('技能正文', '看看这段', 0), done(assistant('好', 20), 30)], null)
+    const turn = page.items[0]
+    expect(turn?.kind === 'turn' ? turn.origin : undefined).toEqual({
+      kind: 'user',
+      skillActivations: [{ skillName: 'review' }],
+    })
+    expect(turn?.kind === 'turn' ? turn.prompt : undefined).toBe('看看这段')
+  })
+
+  test('轮中技能插话：用户帧带技能激活', () => {
+    const page = projectHistoryPage(
+      [user('打底', 0), done(assistant('先做', 10), 50), skillPrompt('技能正文', '再画一个', 20), assistant('好', 60)],
+      null,
+    )
+    expect(userFrames(page)).toEqual([
+      { text: '再画一个', origin: { kind: 'user', skillActivations: [{ skillName: 'review' }] } },
+    ])
+  })
+})

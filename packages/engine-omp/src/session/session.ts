@@ -766,7 +766,9 @@ export class OmpSession implements EngineSession {
       return
     }
     const entry = this.takeConsumed((e) => !e.skill && e.wireText === wireText)
-    if (entry !== null) this.timeline(this.o.projector.steeredFrame(entry.text, entry.images, entry.files))
+    if (entry !== null) {
+      this.timeline(this.o.projector.steeredFrame(entry.text, entry.images, entry.files, entry.input.skills))
+    }
   }
 
   onSkillMessageStart(): void {
@@ -775,7 +777,9 @@ export class OmpSession implements EngineSession {
       return
     }
     const entry = this.takeConsumed((e) => e.skill)
-    if (entry !== null) this.timeline(this.o.projector.steeredFrame(entry.text, entry.images, entry.files))
+    if (entry !== null) {
+      this.timeline(this.o.projector.steeredFrame(entry.text, entry.images, entry.files, entry.input.skills))
+    }
   }
 
   private takeConsumed(match: (entry: QueueEntry) => boolean): QueueEntry | null {

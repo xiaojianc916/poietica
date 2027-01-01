@@ -3,6 +3,20 @@ export interface AgentRefJSON {
   readonly role?: 'child' | 'member'
 }
 
+export interface TranscriptSkillActivationJSON {
+  readonly skillName: string
+  readonly skillArgs?: string
+}
+
+export interface TurnOriginJSON {
+  readonly kind: string
+  readonly skillActivations?: readonly TranscriptSkillActivationJSON[]
+}
+
+export function skillNamesOf(origin: TurnOriginJSON | undefined): readonly string[] {
+  return origin?.skillActivations?.map((activation) => activation.skillName) ?? []
+}
+
 export interface ToolFrame {
   readonly kind: 'tool'
   readonly frameId: string
@@ -24,6 +38,7 @@ interface TextFrame {
   readonly role: 'user' | 'assistant'
   readonly text: string
   readonly attachmentIds?: readonly string[]
+  readonly origin?: TurnOriginJSON
 }
 
 interface ThinkingFrame {
@@ -78,7 +93,7 @@ export interface TurnJSON {
   readonly turnId: string
   readonly ordinal: number
   readonly state: TurnState
-  readonly origin: { readonly kind: string }
+  readonly origin: TurnOriginJSON
   readonly prompt?: string
   readonly triggerPromptId?: string
   readonly clientTurnId?: string
@@ -487,7 +502,7 @@ function frameRow(turn: number, frame: Frame): Row | null | undefined {
             turn,
             text: frame.text,
             ...(frame.attachmentIds === undefined ? {} : { attachmentIds: frame.attachmentIds }),
-            skills: [],
+            skills: skillNamesOf(frame.origin),
             files: [],
             images: [],
           }
@@ -628,7 +643,7 @@ function userRowOf(turn: TurnJSON): Row | undefined {
     text: turn.prompt ?? '',
     ...(turn.clientTurnId === undefined ? {} : { clientTurnId: turn.clientTurnId }),
     ...(turn.attachmentIds === undefined ? {} : { attachmentIds: turn.attachmentIds }),
-    skills: [],
+    skills: skillNamesOf(turn.origin),
     files: [],
     images: [],
   }

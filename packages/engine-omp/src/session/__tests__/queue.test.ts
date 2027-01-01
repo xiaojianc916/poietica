@@ -205,6 +205,20 @@ function textFrames(events: readonly EngineSessionEvent[]): { readonly role: str
   return frames
 }
 
+function userFramesOf(events: readonly EngineSessionEvent[]): { readonly text: string; readonly origin: unknown }[] {
+  const state = materialize(reduceAll(EMPTY_THREAD_STATE, eventsOf(events)))
+  const frames: { readonly text: string; readonly origin: unknown }[] = []
+  for (const item of state.items) {
+    if (item.kind !== 'turn') continue
+    for (const step of item.steps) {
+      for (const frame of step.frames) {
+        if (frame.kind === 'text' && frame.role === 'user') frames.push({ text: frame.text, origin: frame.origin })
+      }
+    }
+  }
+  return frames
+}
+
 function textsOf(frames: readonly { readonly role: string; readonly text: string }[], text: string): number {
   return frames.filter((frame) => frame.text === text).length
 }
@@ -283,6 +297,25 @@ describe('排队 / 插话链路', () => {
     expect(f.calls[0]?.options?.streamingBehavior).toBe('steer')
     expect(f.steering).toEqual(['带技能的一句'])
     expect(f.followUp).toEqual([])
+    await f.session.cancel()
+  })
+
+  test('忙时带技能的插话：技能消息开始时画出的用户帧带技能来源', async () => {
+    const f = await fixture()
+    await f.session.submit(submit('打底'))
+    await f.session.submit(submit('再画一个', 'steer', { skills: ['review'] }))
+    f.messageStart({
+      role: 'custom',
+      customType: 'skill-prompt',
+      attribution: 'user',
+      display: true,
+      content: [{ type: 'text', text: '技能正文' }],
+      details: { name: 'review', args: '再画一个' },
+    })
+    expect(userFramesOf(f.events)).toContainEqual({
+      text: '再画一个',
+      origin: { kind: 'user', skillActivations: [{ skillName: 'review' }] },
+    })
     await f.session.cancel()
   })
 

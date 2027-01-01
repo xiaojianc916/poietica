@@ -123,4 +123,23 @@ describe('LiveProjector', () => {
     })
     expect(turn?.kind === 'turn' && turn.prompt).toBe('看看这段')
   })
+
+  test('带技能的插话帧与未开轮时的新轮都保留技能来源', () => {
+    const p = projector()
+    const frames = framesOf(
+      fold([...p.userTurn({ text: '打底' }), ...p.steeredFrame('再画一个', [], [], ['kubai-icons'])]),
+    )
+    const frame = frames.find((candidate) => candidate.kind === 'text' && candidate.role === 'user')
+    expect(frame?.kind === 'text' && frame.role === 'user' ? frame.origin : undefined).toEqual({
+      kind: 'user',
+      skillActivations: [{ skillName: 'kubai-icons' }],
+    })
+
+    const q = projector()
+    const turn = materialize(fold(q.steeredFrame('第一句', [], [], ['kubai-icons']))).items[0]
+    expect(turn?.kind === 'turn' ? turn.origin : undefined).toEqual({
+      kind: 'user',
+      skillActivations: [{ skillName: 'kubai-icons' }],
+    })
+  })
 })
