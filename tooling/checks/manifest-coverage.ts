@@ -12,7 +12,7 @@ interface Entrypoint {
 
 const ENTRYPOINTS: readonly Entrypoint[] = [{ sub: 'core', manifest: 'apps/core/src/composition/modules.ts' }]
 
-const SUBENTRIES = ['contract', 'core', 'core-api', 'services'] as const
+const SUBENTRIES = ['contract', 'core', 'services'] as const
 
 type Exports = Record<string, string | Record<string, string>>
 

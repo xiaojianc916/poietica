@@ -14,9 +14,6 @@
     "@poietica/ui": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "chart.js": "catalog:",
-    "d3": "catalog:",
-    "kubai-icons": "catalog:",
     "zod": "catalog:",
     "@poietica/conversation": "workspace:*"
   },
@@ -28,7 +25,6 @@
     "chart.js": "catalog:",
     "d3": "catalog:",
     "kubai-icons": "catalog:",
-    "@poietica/conversation": "workspace:*",
     "@poietica/workspace": "workspace:*"
   }
 }

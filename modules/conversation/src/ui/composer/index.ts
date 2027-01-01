@@ -1,3 +1,4 @@
+export { formatTokens } from '../format'
 export {
   Composer,
   type ComposerAttachment,
@@ -21,7 +22,6 @@ export {
   type ControlsPayload,
   cacheHitRate,
   chosen,
-  formatTokens,
   GAUGE_ROWS,
   type GaugeLayout,
   GOAL_CONTROL_ID,

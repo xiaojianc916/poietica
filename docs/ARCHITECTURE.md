@@ -11,7 +11,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 | Runtime | 同一 `poietica.exe` 的 `runtime` 模式（`poietica.exe runtime --data-root <绝对路径>`） | `engine-omp` 与 omp 引擎、worker 线程与子进程、浏览器 relay；通过 ARP 暴露会话、模型、设置、工具、交互与策略能力。                                                                                                                 |
 
 - 客户端 → Core：stdio JSON-RPC 2.0，帧格式与请求状态机来自 `@poietica/rpc`（`RpcPeer` / `FrameDecoder`）；`apps/desktop/src/core/nsh-transport.ts` 只做 nsh 子进程流与通用 Transport 的适配，`core-process.ts` 负责启动、退出与按 256 KiB 切片写入（适配 nsh stdin 队列上限）。
-- Core → Runtime：ARP（`packages/runtime/src/contract/arp.ts`，当前版本 4），stdio JSON-RPC 2.0。`packages/runtime/src/manager` 负责拉起、握手、资源约束、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
+- Core → Runtime：ARP（`packages/runtime/src/contract/arp.ts`，当前版本 6），stdio JSON-RPC 2.0。`packages/runtime/src/manager` 负责拉起、握手、资源约束、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
 - 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreConnection` 本地处理（`apps/desktop/src/core/core-connection.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
 - 客户端当前不发起外部 HTTP 请求，`apps/desktop/nsh.json` 不声明 `capabilities.network`；Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
 - Core 退出或崩溃后由客户端按退避重启；Core 就绪时发送 `core.ready`（带 Core 版本与协议版本），客户端在每次就绪后重新拉取数据与订阅。
@@ -22,7 +22,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 - `ctx` 提供：`logger`、`clock`、`layout`、`db`、`outbox` / `outboxHandlers`、`agentRuntime`（按能力分组的引擎门面）、`rpc`（`handle` 注册方法、`emit` 发通知）、`host`（调用 `owner='host'` 的方法）、`services`、`events`、`agentTools`、`runtime`（版本、数据模式、日志级别）、`lifecycle.onReady/onShutdown`、`disposables`；`onReady` 第二个参数声明 `core` 或 `degradable`。
 - 启动顺序：解析参数与 `DataLayout` → 隔离自检 → 创建日志 → 连接 Runtime → `createCoreKernel` → 迁移 → 模块 `setup` → 冻结工具表 → `onReady` → `core.ready`。`setup` 只做注册与装配，耗时初始化放 `onReady`；订阅、定时器与子进程挂到 `ctx.disposables` 或 `onShutdown`。`onReady` 分核心级与可降级：核心级失败中止启动（`kernel.startup_failed`，退出码 5），可降级失败只发 `core.notice`；只读数据模式下跳过核心级步骤。关闭时先停 outbox 分发器并等待进行中的一轮投递，再排空在途请求与执行 `onShutdown`。
 - 迁移只操作本功能前缀对象，每个模块只保留一条 `init` 迁移描述当前 schema，结构变化直接改写并重建本地库（ADR-004）。只读模式（`ctx.runtime.dataMode`）下不写库、不启动写入任务。
-- 跨模块协作使用 `core-api` 服务令牌与 `ctx.events`；跨进程事实走契约方法与通知。通知可能有损，UI 与模块状态依靠重读、outbox 与启动对账恢复（ADR-011）。
+- 跨模块协作使用 `services` 服务令牌与 `ctx.events`；跨进程事实走契约方法与通知。通知可能有损，UI 与模块状态依靠重读、outbox 与启动对账恢复（ADR-011）。
 
 ## 3. 分层与依赖边界
 
@@ -47,7 +47,7 @@ L0  foundation
 ## 4. 契约与协议
 
 - 契约用 `defineContract` / `defineMethod` 与 zod 定义。方法名与通知名为 `<命名空间>.<动作>`；`owner` 取 `core` 或 `host`；错误码为 `<契约 id>.<snake_case>`，系统级错误码为 `kernel.*`。`composeContracts` 校验命名空间、方法与通知名全局唯一，以及错误码前缀。
-- 先写契约再写实现。任何契约形状变化都提升 `packages/api/src/version.ts` 的 `PROTOCOL_VERSION`（当前 116），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
+- 先写契约再写实现。任何契约形状变化都提升 `packages/api/src/version.ts` 的 `PROTOCOL_VERSION`（当前 120），并运行 `bun run protocol:snapshot` 更新快照；内核启动时检查 `owner='core'` 方法与实现是否齐全。
 - 通知有损：Core 重启前后发出的通知不会补发，UI 状态必须能靠重读一次恢复。时间线流使用 `epoch` + `seq` 补齐协议：`timeline.subscribe` 返回快照、epoch、seq 与待显示提交，`timeline.ops` 推送增量，`timeline.catchUp` 补发，缺号无法补齐时整页重取，`timeline.reset` 要求重置。其他流式数据使用 `@poietica/foundation` 的 `StreamChannel` 或每次整读（ADR-006）。
 
 ## 5. 引擎、策略与沙箱
@@ -62,18 +62,18 @@ L0  foundation
 
 ## 6. 数据与存储
 
-| 数据                                          | 主人             | 落点                                                                                                                              |
-| --------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 对话正文                                      | omp              | `omp/agent/sessions/*.jsonl`，唯一事实来源                                                                                        |
-| 线程、工作区、附件元数据、自动化、用量等      | 各功能 `core`    | `core/poietica.db`（SQLite），每个功能只建自己前缀的表                                                                            |
-| Journal 事件与分段                            | journal          | 同一 SQLite 的 `journal_events` / `journal_segments`；超过 64 KiB 的工具帧外置到 `core/journal-blobs/<sha 前 2 位>/<sha>.json`    |
-| 附件内容                                      | attachments      | `attachments/<sha 前 2 位>/<sha>`                                                                                                 |
-| 检查点                                        | checkpoints      | `checkpoints/<工作区哈希>/`（影子 git 对象库与检查点日志，ADR-010）                                                               |
-| 工作树                                        | conversation / workspaces | 源仓库 `.agents/worktrees/<分支>`（元数据在 SQLite，归档时保守清理）                                                                 |
-| Host 状态（偏好、界面状态、快捷键、窗口状态） | 客户端           | 客户端数据目录的 `host.json` 等文件                                                                                               |
-| 凭据                                          | secrets / 客户端 | `secrets/vault.json`，Windows DPAPI 加密，仅存密文                                                                                |
-| 日志                                          | Core / Runtime   | `logs/core-YYYY-MM-DD.jsonl`、`logs/runtime-<pid>-YYYY-MM-DD.jsonl`，按本地日历日分文件并保留最近 7 天；客户端日志经 nsh 平台输出 |
-| 内置默认配置                                  | 仓库 `config/`   | 只读 JSON，构建期导入                                                                                                             |
+| 数据                                          | 主人                      | 落点                                                                                                                              |
+| --------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 对话正文                                      | omp                       | `omp/agent/sessions/*.jsonl`，唯一事实来源                                                                                        |
+| 线程、工作区、附件元数据、自动化、用量等      | 各功能 `core`             | `core/poietica.db`（SQLite），每个功能只建自己前缀的表                                                                            |
+| Journal 事件与分段                            | journal                   | 同一 SQLite 的 `journal_events` / `journal_segments`；超过 64 KiB 的工具帧外置到 `core/journal-blobs/<sha 前 2 位>/<sha>.json`    |
+| 附件内容                                      | attachments               | `attachments/<sha 前 2 位>/<sha>`                                                                                                 |
+| 检查点                                        | checkpoints               | `checkpoints/<工作区哈希>/`（影子 git 对象库与检查点日志，ADR-010）                                                               |
+| 工作树                                        | conversation / workspaces | 源仓库 `.agents/worktrees/<分支>`（元数据在 SQLite，归档时保守清理）                                                              |
+| Host 状态（偏好、界面状态、快捷键、窗口状态） | 客户端                    | 客户端数据目录的 `host.json` 等文件                                                                                               |
+| 凭据                                          | secrets / 客户端          | `secrets/vault.json`，Windows DPAPI 加密，仅存密文                                                                                |
+| 日志                                          | Core / Runtime            | `logs/core-YYYY-MM-DD.jsonl`、`logs/runtime-<pid>-YYYY-MM-DD.jsonl`，按本地日历日分文件并保留最近 7 天；客户端日志经 nsh 平台输出 |
+| 内置默认配置                                  | 仓库 `config/`            | 只读 JSON，构建期导入                                                                                                             |
 
 - 数据路径只来自 `DataLayout`（`@poietica/runtime/layout`），Core 由 `--data-root` 指定数据根。SQL 只写在功能 `core/` 的仓储文件与 `migrations.ts` 中；JSON 文件统一经 `@poietica/storage/files` 的 `createJsonDocument`。
 - 每份事实只存一处：对话正文只在 omp 会话文件；线程标题的事实是 omp 会话名，`threads.title` 是可重建索引；派生产物不作为独立事实（ADR-002）。
@@ -108,7 +108,7 @@ L0  foundation
 
 **加功能**：
 
-1. `bun run new:feature <id> --parts core,core-api,ui --tier <0-4>`（`contract` 总是生成；级别缺省 4）。
+1. `bun run new:feature <id> --parts core,services,ui --tier <0-4>`（`contract` 总是生成；级别缺省 4）。
 2. 写 `contract/` 的 zod 实体、方法和通知，错误码用 `defineErrors`；形状变化提升 `PROTOCOL_VERSION`。
 3. 实现 `core/`：服务、`repository.ts`（写 SQL 的唯一位置）、`migrations.ts`、RPC handler。
 4. 实现 `ui/`，在 `apps/desktop/src/views/pages.tsx` 装配；在 `apps/core/package.json` 与 `apps/desktop/package.json` 加入功能包依赖。

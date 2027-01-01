@@ -22,7 +22,6 @@
     "@poietica/rpc": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "catalog:",
-    "@poietica/testing": "workspace:*"
+    "@types/bun": "catalog:"
   }
 }

@@ -36,6 +36,17 @@ export function pathKey(value: string): string {
   return isWindows ? value.toLowerCase().replace(/^\\\\\?\\/, '') : value
 }
 
+export function resolvePathKey(value: string): string {
+  const resolved = path.resolve(value)
+  return isWindows ? resolved.toLowerCase() : resolved
+}
+
+export function samePath(left: string, right: string): boolean {
+  return resolvePathKey(left) === resolvePathKey(right)
+}
+
+export { installStdoutGuard } from './stdout-guard'
+
 export interface ShellSpec {
   readonly file: string
   readonly args: readonly string[]

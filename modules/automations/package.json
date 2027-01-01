@@ -26,8 +26,6 @@
   },
   "devDependencies": {
     "@poietica/testing": "workspace:*",
-    "@types/bun": "catalog:",
-    "@poietica/conversation": "workspace:*",
-    "@poietica/workspace": "workspace:*"
+    "@types/bun": "catalog:"
   }
 }

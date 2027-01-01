@@ -16,7 +16,6 @@ const parts = (values.parts ?? '')
   .map((s) => s.trim())
   .filter((s) => s.length > 0) as FeaturePart[]
 for (const p of parts) if (!FEATURE_PARTS.includes(p)) fail(`未知子入口：${p}（可选：${FEATURE_PARTS.join(', ')}）`)
-if (parts.includes('core-api') && !parts.includes('core')) fail('有 core-api 就必须有 core')
 const tier = Number(values.tier)
 if (!Number.isInteger(tier) || tier < 0 || tier > 4)
   fail('--tier 必须是 0–4（见 tooling/depcruise/feature-tiers.json.md）')

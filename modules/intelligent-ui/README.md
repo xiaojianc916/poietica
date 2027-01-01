@@ -10,4 +10,4 @@
 
 随包库许可：d3（ISC）、Chart.js（MIT）、Kubai Icons（MIT），版本见 contract 的 `INTELLIGENT_UI_LIBRARIES`，与本包 `package.json` 一致。
 
-功能分级 4（插件）：依赖 conversation（`core-api`）与 runs（`core-api`）；conversation 不认识它，工具卡通过装配层注入的 `ToolCardRenderer` 渲染。
+功能分级 4（插件）：依赖 conversation 的 `contract` 与 `services`；conversation 不认识它，工具卡通过装配层注入的 `ToolCardRenderer` 渲染。

@@ -2,6 +2,7 @@ import { copyFeedback, hairline, Icon, textSelectionMenu } from '@poietica/ui/co
 import { type JSX, reduceMotion, Scroll, signal, Text, token, View } from 'nsh'
 import { TextView } from 'nsh/base'
 import { Button } from 'nsh-ui'
+import { formatTokens } from '../format'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
 import { ShimmerText } from './shimmer-text'
@@ -13,14 +14,6 @@ const PANEL_MAX = 224
 const GLYPH_GAP = 4
 const PROSE_GAP = 11.55
 const COPY_MS = 2200
-
-function formatTokens(value: number): string {
-  const scaled = (candidate: number): string =>
-    candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
-  if (value < 1_000) return String(value)
-  if (value < 1_000_000) return `${scaled(value / 1_000)}K`
-  return `${scaled(value / 1_000_000)}M`
-}
 
 export interface CollapsibleStatusProps<R> {
   readonly row: R

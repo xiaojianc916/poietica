@@ -15,20 +15,20 @@ import type {
 } from '@poietica/runtime/contract'
 import type { z } from 'zod'
 import { toEngineError } from '../errors'
+import { filterEnabledModels } from '../model-resolve'
 import { readSetting, type SettingsScope, unsetGlobalSetting, writeGlobalSetting } from '../settings-access'
-import { THINKING_ORDER } from './draft-controls'
 import { loginAuthText, loginProgressText, loginPromptText } from './login-text'
 import {
   aliasOf,
   canonicalModelRef,
   canonicalModels,
   ENABLED_MODELS_PATH,
-  enabledMatcher,
   nextEnabledPatterns,
   type OmpModelLike,
   type RegistryPort,
   splitThinkingSuffixes,
   stringArrayOf,
+  THINKING_ORDER,
 } from './model-helpers'
 import type { CustomProvidersFile } from './models-file'
 import { roleFallbackOf } from './role-catalog'
@@ -138,12 +138,16 @@ export class OmpModelsPort implements ModelsPort {
 
   async models(): Promise<z.infer<typeof ModelInfo>[]> {
     try {
-      const matcher = enabledMatcher(stringArrayOf(readSetting(this.d.root, ENABLED_MODELS_PATH)))
-      return canonicalModels(this.d.registry.all()).map((model) => ({
+      const all = canonicalModels(this.d.registry.all())
+      const patterns = stringArrayOf(readSetting(this.d.root, ENABLED_MODELS_PATH))
+      const allowed = new Set(
+        filterEnabledModels(all, patterns, this.d.root).map((model) => aliasOf(model).toLowerCase()),
+      )
+      return all.map((model) => ({
         provider: model.provider,
         id: model.id,
         name: model.name ?? model.id,
-        enabled: matcher({ provider: model.provider, id: model.id }),
+        enabled: allowed.has(aliasOf(model).toLowerCase()),
         contextWindow: model.contextWindow ?? null,
         reasoning: model.reasoning === true,
         vision: model.input?.includes('image') === true,

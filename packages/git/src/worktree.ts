@@ -9,6 +9,7 @@ import {
   WORKTREE_DIRECTORY,
   WORKTREE_NAME_PREFIX,
 } from '@poietica/foundation'
+import { samePath } from '@poietica/foundation/platform'
 import { run, which } from '@poietica/process'
 import { WorktreeError } from './errors'
 
@@ -176,15 +177,6 @@ export function generatedWorktreeName(prefix: string, sessionId: string): string
   return uuid === undefined
     ? `${prefix}${randomBytes(4).toString('hex')}`
     : `${prefix}${uuid.slice(0, 8).toLowerCase()}-${randomBytes(2).toString('hex')}`
-}
-
-function pathKey(value: string): string {
-  const resolved = path.resolve(value)
-  return path.sep === '\\' ? resolved.toLowerCase() : resolved
-}
-
-function samePath(left: string, right: string): boolean {
-  return pathKey(left) === pathKey(right)
 }
 
 function within(root: string, target: string): boolean {

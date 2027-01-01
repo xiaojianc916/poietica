@@ -1,3 +1,4 @@
+import { localTimeZone } from '@poietica/foundation'
 import { DEFAULT_RUN_TIMEOUT_SECONDS, MAX_RUN_TIMEOUT_SECONDS, MIN_RUN_TIMEOUT_SECONDS } from '../contract/entities'
 
 export const DEFAULT_TIMEOUT_SECONDS = DEFAULT_RUN_TIMEOUT_SECONDS
@@ -388,14 +389,6 @@ export function parseTimeoutSeconds(text: string): number | null {
 export function timeoutNoteOf(text: string): string {
   if (parseTimeoutSeconds(text) !== null) return '0 表示不限时；默认 600 秒'
   return `需为 0 或 ${MIN_RUN_TIMEOUT_SECONDS}-${MAX_RUN_TIMEOUT_SECONDS} 的整数`
-}
-
-export function localTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone
-  } catch {
-    return 'UTC'
-  }
 }
 
 export function blankDraftOf(workspaceId: string | null): AutomationDraftView {

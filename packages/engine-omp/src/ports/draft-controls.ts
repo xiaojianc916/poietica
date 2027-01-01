@@ -1,8 +1,9 @@
 import type { Controls, ModelRef, Posture } from '@poietica/runtime/contract'
+import { filterEnabledModels } from '../model-resolve'
 import { availabilityOf } from '../session/plan-goal'
 import { readSetting, type SettingsScope } from '../settings-access'
 import type { OmpModelLike, RegistryPort } from './model-helpers'
-import { aliasOf, ENABLED_MODELS_PATH, enabledMatcher, stringArrayOf } from './model-helpers'
+import { aliasOf, ENABLED_MODELS_PATH, stringArrayOf, THINKING_ORDER } from './model-helpers'
 
 function labelOfLevel(level: string): string {
   return level.charAt(0).toUpperCase() + level.slice(1)
@@ -18,8 +19,6 @@ function globalThinkingDefault(root: SettingsScope): string | null {
 function inLadder(level: string | null | undefined, levels: readonly string[]): string | null {
   return level === null || level === undefined || !levels.includes(level) ? null : level
 }
-
-export const THINKING_ORDER: readonly string[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 export function clampToLadder(level: string | null | undefined, levels: readonly string[]): string | null {
   if (level === null || level === undefined || level === '' || levels.length === 0) return null
@@ -47,8 +46,11 @@ export function draftControlsOf(input: {
   readonly thinking: string | null
   readonly hidden?: readonly string[]
 }): Controls {
-  const matcher = enabledMatcher(stringArrayOf(readSetting(input.root, ENABLED_MODELS_PATH)))
-  const available = input.registry.available().filter((model) => matcher({ provider: model.provider, id: model.id }))
+  const available = filterEnabledModels(
+    input.registry.available(),
+    stringArrayOf(readSetting(input.root, ENABLED_MODELS_PATH)),
+    input.root,
+  )
   const hidden = new Set(input.hidden ?? [])
   const fallback = available.find((model) => !hidden.has(aliasOf(model))) ?? available[0]
 

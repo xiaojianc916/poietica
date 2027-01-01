@@ -64,6 +64,14 @@
 
 ## 偏差与裁决
 
+### 旧路径与重复实现清理（2027-01-01）
+
+- **迁移**：automations、workspace、conversation 的追加迁移并入各自的单条 `init`（新库直接建终态表结构），删除 automations 的旧库升级用例；项目没有真实用户，不再保留从已发布 schema 升级的路径。
+- **工具链**：删除 `core-api` 子入口兼容判定、脚手架模板与 `tooling/depcruise` 规则中的旧别名；删除引用已删除目录与 `tooling/pixel` 的图标生成脚本；检查器的 UI 路径与异常名单改到 `packages/ui/src/`；`nsh` 解释器改由 `Bun.which` 与官方路径解析。
+- **官方能力**：模型启用筛选用 omp 官方的 `filterAvailableModelsByEnabledPatterns`（复用 `models.ts` 已有的 `config/model-resolver` 深层导入，不新增深层导入边）；思考档位后缀解析与入口页档位钳制保留本地实现，因为替换为官方 helper 会改变 `off` / `auto` 的展示语义；脚本输出守卫改用 `@poietica/foundation/platform` 的唯一实现。
+- **复用**：路径比较（`resolvePathKey` / `samePath`）与 stdout 守卫下沉到 `foundation/platform`；字节/Token 格式化、共享时钟按调用方需要合并；其余仅在单一界面内成立的组合与视觉差异不强行合并。
+- **依赖**：删除未使用的 `@oh-my-pi/pi-tui`；`zod` 归到 core-kernel 的开发依赖；intelligent-ui 的随包库只在构建脚本使用，移出运行依赖；清理残留的 `packages/workbuddy-client` 缓存目录。
+
 ### 自动化核心对齐 Alma 定时任务（2027-01-01）
 
 - **参考范围**：`yetone/alma` 提交 `7cc4ecb` 的 `electron/services/cronService.ts`、`server-go/internal/cron/schedule.go`、`cronops.go`、`desktop-native/internal/api/cron.go` 与 `website/docs-src/zh/features/scheduled-tasks.md`。

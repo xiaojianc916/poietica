@@ -17,13 +17,13 @@ const SKIP_DIRS = new Set([
 ])
 
 const COLOR_EXCEPTIONS: Readonly<Record<string, string>> = {
-  'packages/design-system/src/agent-face.tsx': 'agent 身份配色是数据色，不随主题变化',
+  'packages/ui/src/controls/agent-face.tsx': 'agent 身份配色是数据色，不随主题变化',
   'modules/intelligent-ui/src/ui/token-css.ts': 'WebView 文档的 CSS 令牌桥',
   'modules/intelligent-ui/src/ui/shell.ts': 'WebView 文档的基础样式表',
   'modules/browser/src/ui/picker-runtime.ts': '注入 WebView 页面的元素拾取样式',
 }
 
-const UI_PREFIXES = ['modules/', 'packages/design-system/src/', 'packages/workbench/src/', 'apps/desktop/src/'] as const
+const UI_PREFIXES = ['modules/', 'packages/ui/src/', 'apps/desktop/src/'] as const
 const LITERAL_COLOR = /(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\()/
 const PALETTE_CLASS =
   /\b(?:bg|text|border|ring|fill|stroke)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/

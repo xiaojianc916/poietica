@@ -1,14 +1,8 @@
 import { Canvas, linkedSignal, Text, token, View } from 'nsh'
 import { Popover } from 'nsh/base'
 import { Button } from 'nsh-ui'
-import {
-  type ContextBreakdownView,
-  formatTokens,
-  GAUGE_ROWS,
-  gaugeLayout,
-  levelOf,
-  type SessionUsageView,
-} from './controls'
+import { formatTokens } from '../format'
+import { type ContextBreakdownView, GAUGE_ROWS, gaugeLayout, levelOf, type SessionUsageView } from './controls'
 
 const RADIUS = 5.5
 const _CIRCUMFERENCE = 2 * Math.PI * RADIUS

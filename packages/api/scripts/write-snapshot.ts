@@ -22,7 +22,7 @@ if (existsSync(file)) {
     JSON.stringify([next.methods, next.notifications, next.errors])
   if (shapeChanged && current.version === next.version) {
     process.stderr.write(
-      `契约形状变了，但 PROTOCOL_VERSION 仍是 ${PROTOCOL_VERSION}：先提升 packages/protocol/src/version.ts，再重新生成快照。\n`,
+      `契约形状变了，但 PROTOCOL_VERSION 仍是 ${PROTOCOL_VERSION}：先提升 packages/api/src/version.ts，再重新生成快照。\n`,
     )
     process.exit(1)
   }

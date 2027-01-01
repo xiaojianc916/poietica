@@ -1,6 +1,6 @@
-// 由 tooling/nsh/file-marks.ts 生成；不要手改。
+// Material Icon Theme 字形栅格化缓存；不要手改。
 //
-// Material Icon Theme 的字形（MIT，见 packages/design-system/src/mark/file-marks/LICENSE），
+// Material Icon Theme 的字形（MIT），
 // 按 1x / 1.5x / 2x 三档内嵌为 data URI：nsh 只打包应用目录内的文件，跨包资产只能这样带。
 
 export const FILE_MARKS = {

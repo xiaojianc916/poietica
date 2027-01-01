@@ -1,6 +1,6 @@
-// 由 tooling/nsh/brand-marks.ts 生成；不要手改。
+// 商标标记栅格化缓存；不要手改。
 //
-// 商标标记（实心、不可重绘）：形状的唯一产地是 mark/local-glyphs.tsx，这里只存栅格化结果。
+// 商标标记（实心、不可重绘）：这里只存栅格化结果。
 // 与 icons 同三档，由 BrandMark 按 pixelRatio 选。
 
 export const BRAND_MARKS = {

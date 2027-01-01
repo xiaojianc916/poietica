@@ -384,8 +384,24 @@ describe('历史页还原提交来历', () => {
     repo.insert({ ...rowOf('u1', 't2'), status: 'started' })
     const page: TranscriptPage = {
       items: [
-        { kind: 'turn', turnId: 't1', ordinal: 1, state: 'completed', origin: { kind: 'user' }, prompt: 'x', steps: [] },
-        { kind: 'turn', turnId: 't2', ordinal: 2, state: 'completed', origin: { kind: 'user' }, prompt: 'y', steps: [] },
+        {
+          kind: 'turn',
+          turnId: 't1',
+          ordinal: 1,
+          state: 'completed',
+          origin: { kind: 'user' },
+          prompt: 'x',
+          steps: [],
+        },
+        {
+          kind: 'turn',
+          turnId: 't2',
+          ordinal: 2,
+          state: 'completed',
+          origin: { kind: 'user' },
+          prompt: 'y',
+          steps: [],
+        },
       ],
       tasks: [],
       interactions: [],
@@ -399,9 +415,6 @@ describe('历史页还原提交来历', () => {
     const first = stamped.items[0]
     const second = stamped.items[1]
     expect(first?.kind === 'turn' ? [first.clientTurnId, first.origin] : undefined).toEqual(['a1', { kind: 'cron' }])
-    expect(second?.kind === 'turn' ? [second.clientTurnId, second.origin] : undefined).toEqual([
-      'u1',
-      { kind: 'user' },
-    ])
+    expect(second?.kind === 'turn' ? [second.clientTurnId, second.origin] : undefined).toEqual(['u1', { kind: 'user' }])
   })
 })

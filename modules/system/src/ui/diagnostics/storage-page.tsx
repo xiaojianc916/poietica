@@ -1,4 +1,4 @@
-import { SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/ui/controls'
+import { formatBytes, SettingsContent, SettingsGroup, SettingsPage, SettingsRow } from '@poietica/ui/controls'
 import {
   Animated,
   Canvas,
@@ -489,14 +489,6 @@ function segmentsOf(usage: StorageUsage | null): readonly Segment[] {
 function seriesColor(series: number): string {
   if (series < 0) return token('divider')
   return token(SERIES_KEYS[series % SERIES_KEYS.length] ?? 'chart-1')
-}
-
-const BYTES_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
-
-function formatBytes(value: number): string {
-  if (value < 1024) return `${BYTES_FORMAT.format(value)}\u00A0B`
-  if (value < 1024 * 1024) return `${BYTES_FORMAT.format(value / 1024)}\u00A0KB`
-  return `${BYTES_FORMAT.format(value / (1024 * 1024))}\u00A0MB`
 }
 
 function splitUnit(text: string): { value: string; unit: string } {

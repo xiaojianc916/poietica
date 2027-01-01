@@ -17,6 +17,18 @@ export const migrations: readonly Migration[] = [
   initial_model_id       TEXT,
   initial_thinking       TEXT,
   forked_from            TEXT,
+  source_workspace_id    TEXT,
+  worktree_requested     INTEGER NOT NULL DEFAULT 0 CHECK (worktree_requested IN (0, 1)),
+  worktree_from          TEXT,
+  worktree_name          TEXT,
+  worktree_path          TEXT,
+  worktree_branch        TEXT,
+  worktree_base_commit   TEXT,
+  worktree_repository_root TEXT,
+  worktree_workspace_id  TEXT,
+  worktree_locked        INTEGER NOT NULL DEFAULT 0 CHECK (worktree_locked IN (0, 1)),
+  worktree_owned         INTEGER NOT NULL DEFAULT 1 CHECK (worktree_owned IN (0, 1)),
+  worktree_restoring     INTEGER NOT NULL DEFAULT 0 CHECK (worktree_restoring IN (0, 1)),
   pinned                 INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
   archived               INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
   created_at             INTEGER NOT NULL,
@@ -27,6 +39,7 @@ export const migrations: readonly Migration[] = [
 );
 CREATE INDEX conversation_threads_by_workspace ON conversation_threads (workspace_id, archived, pinned DESC, updated_at DESC);
 CREATE UNIQUE INDEX conversation_threads_by_session_file ON conversation_threads (session_file) WHERE session_file IS NOT NULL;
+CREATE INDEX conversation_threads_by_source ON conversation_threads (source_workspace_id, archived, pinned DESC, updated_at DESC);
 CREATE TABLE conversation_submissions (
   client_turn_id   TEXT PRIMARY KEY,
   thread_id        TEXT NOT NULL REFERENCES conversation_threads (id) ON DELETE CASCADE,
@@ -53,22 +66,5 @@ CREATE TABLE conversation_reclaim (
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
 );`,
-  },
-  {
-    version: 2,
-    name: 'worktrees',
-    sql: `ALTER TABLE conversation_threads ADD COLUMN source_workspace_id TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_requested INTEGER NOT NULL DEFAULT 0 CHECK (worktree_requested IN (0, 1));
-ALTER TABLE conversation_threads ADD COLUMN worktree_from TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_name TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_path TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_branch TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_base_commit TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_repository_root TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_workspace_id TEXT;
-ALTER TABLE conversation_threads ADD COLUMN worktree_locked INTEGER NOT NULL DEFAULT 0 CHECK (worktree_locked IN (0, 1));
-ALTER TABLE conversation_threads ADD COLUMN worktree_owned INTEGER NOT NULL DEFAULT 1 CHECK (worktree_owned IN (0, 1));
-ALTER TABLE conversation_threads ADD COLUMN worktree_restoring INTEGER NOT NULL DEFAULT 0 CHECK (worktree_restoring IN (0, 1));
-CREATE INDEX conversation_threads_by_source ON conversation_threads (source_workspace_id, archived, pinned DESC, updated_at DESC);`,
   },
 ]

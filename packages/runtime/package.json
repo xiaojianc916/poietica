@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@oh-my-pi/pi-coding-agent": "catalog:",
-    "@oh-my-pi/pi-tui": "catalog:",
     "@poietica/foundation": "workspace:*",
     "@poietica/process": "workspace:*",
     "@poietica/rpc": "workspace:*",

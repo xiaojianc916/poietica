@@ -1,9 +1,10 @@
-let installed: ((frame: string) => void) | null = null
+let installed = false
 
 type Write = typeof process.stdout.write
 
 export function installStdoutGuard(target: NodeJS.WriteStream = process.stdout): (frame: string) => void {
-  if (installed !== null) throw new Error('installStdoutGuard 只能调用一次')
+  if (installed) throw new Error('installStdoutGuard 只能调用一次')
+  installed = true
   const realWrite = target.write.bind(target) as Write
   const toStderr = (chunk: string): void => {
     process.stderr.write(chunk)
@@ -14,14 +15,12 @@ export function installStdoutGuard(target: NodeJS.WriteStream = process.stdout):
     else if (typeof callback === 'function') (callback as () => void)()
     return true
   }) as Write
-  const format = (args: readonly unknown[]): string =>
-    `${args.map((a) => (typeof a === 'string' ? a : Bun.inspect(a))).join(' ')}\n`
   for (const name of ['log', 'info', 'debug', 'trace', 'dir', 'table'] as const) {
-    console[name] = ((...args: unknown[]) => toStderr(format(args))) as never
+    console[name] = ((...args: unknown[]) => {
+      toStderr(`${args.map((value) => (typeof value === 'string' ? value : String(value))).join(' ')}\n`)
+    }) as never
   }
-  const writeFrame = (frame: string): void => {
+  return (frame) => {
     realWrite(frame)
   }
-  installed = writeFrame
-  return writeFrame
 }

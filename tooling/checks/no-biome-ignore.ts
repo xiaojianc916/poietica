@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
-const SELF = 'tooling/checks/no-抑制注释.ts'
 const NEEDLE = 'biome' + '-ignore'
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -20,7 +19,6 @@ const SKIP_DIRS = new Set([
 const files: string[] = []
 for (const entry of new Bun.Glob('**/*.{ts,tsx,js,jsx,mjs,cjs}').scanSync({ cwd: ROOT, onlyFiles: true })) {
   const rel = entry.replace(/\\/g, '/')
-  if (rel === SELF) continue
   if (rel.split('/').some((part: string) => SKIP_DIRS.has(part))) continue
   files.push(path.join(ROOT, entry))
 }

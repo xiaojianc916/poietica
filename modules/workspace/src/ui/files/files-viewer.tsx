@@ -1,11 +1,10 @@
-import { hairline, Icon, MarkdownProse } from '@poietica/ui/controls'
+import { formatBytes, hairline, Icon, MarkdownProse } from '@poietica/ui/controls'
 import { computed, Image, linkedSignal, openUrl, Scroll, signal, Text, token, View, WebView } from 'nsh'
 import { DiffView, Editor } from 'nsh/base'
 import { Button } from 'nsh-ui'
 import type { FilesSession, TurnDiffView } from './files-session'
 import { type DelimitedTable, parseDelimited, previewKindOf, resolveDocumentLink } from './preview-format'
 
-const BYTES_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
 const ROW_NUMBER_WIDTH = 44
 const CELL_MIN_WIDTH = 72
 const CELL_MAX_WIDTH = 320
@@ -515,10 +514,4 @@ const LANGUAGES: Readonly<Record<string, string>> = {
 function languageOf(path: string): string {
   const dot = path.lastIndexOf('.')
   return dot === -1 ? 'text' : (LANGUAGES[path.slice(dot + 1).toLowerCase()] ?? 'text')
-}
-
-function formatBytes(value: number): string {
-  if (value < 1024) return `${BYTES_FORMAT.format(value)}\u00A0B`
-  if (value < 1024 * 1024) return `${BYTES_FORMAT.format(value / 1024)}\u00A0KB`
-  return `${BYTES_FORMAT.format(value / (1024 * 1024))}\u00A0MB`
 }

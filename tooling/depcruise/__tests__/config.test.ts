@@ -89,18 +89,18 @@ describe('depcruise 配置的自检', () => {
     ])
   })
 
-  test('真实解析：core-api 只在 core 子入口跨功能可用，ui / contract 被拒', async () => {
+  test('真实解析：services 只在 core 子入口跨功能可用，ui / contract 被拒', async () => {
     const importFrom = (specifier: string) => `import { FakeServiceToken } from '${specifier}'\nvoid FakeServiceToken\n`
     const result = await cruiseFixture('modules', {
-      'attachments/src/core-api/index.ts': 'export const FakeServiceToken = true\n',
-      'conversation/src/core/legal.ts': importFrom('../../../attachments/src/core-api'),
-      'conversation/src/core-api/own.ts': importFrom('../contract'),
-      'conversation/src/ui/illegal.ts': importFrom('../../../attachments/src/core-api'),
-      'conversation/src/contract/illegal.ts': importFrom('../../../attachments/src/core-api'),
+      'attachments/src/services/index.ts': 'export const FakeServiceToken = true\n',
+      'conversation/src/core/legal.ts': importFrom('../../../attachments/src/services'),
+      'conversation/src/services/own.ts': importFrom('../contract'),
+      'conversation/src/ui/illegal.ts': importFrom('../../../attachments/src/services'),
+      'conversation/src/contract/illegal.ts': importFrom('../../../attachments/src/services'),
       'conversation/src/contract/index.ts': 'export const Dummy = true\n',
     })
 
-    expect(violationsOf(result, 'feature-core-api-cross-process').sort()).toEqual([
+    expect(violationsOf(result, 'feature-services-cross-process').sort()).toEqual([
       'modules/conversation/src/contract/illegal.ts',
       'modules/conversation/src/ui/illegal.ts',
     ])

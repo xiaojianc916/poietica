@@ -46,7 +46,6 @@
         "@poietica/workspace": "workspace:*",
       },
       "devDependencies": {
-        "@poietica/agent": "workspace:*",
         "@poietica/storage": "workspace:*",
         "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
@@ -114,9 +113,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/conversation": "workspace:*",
         "@poietica/testing": "workspace:*",
-        "@poietica/workspace": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
@@ -201,13 +198,9 @@
         "@poietica/rpc": "workspace:*",
         "@poietica/storage": "workspace:*",
         "@poietica/ui": "workspace:*",
-        "chart.js": "catalog:",
-        "d3": "catalog:",
-        "kubai-icons": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/conversation": "workspace:*",
         "@poietica/runtime": "workspace:*",
         "@poietica/testing": "workspace:*",
         "@poietica/workspace": "workspace:*",
@@ -303,9 +296,6 @@
         "@poietica/terminal": "workspace:*",
         "@poietica/workspace": "workspace:*",
       },
-      "devDependencies": {
-        "@poietica/agent": "workspace:*",
-      },
     },
     "packages/core-kernel": {
       "name": "@poietica/core-kernel",
@@ -316,11 +306,10 @@
         "@poietica/runtime": "workspace:*",
         "@poietica/storage": "workspace:*",
         "@poietica/testing": "workspace:*",
-        "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/engine-omp": {
@@ -339,7 +328,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@poietica/testing": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
@@ -399,7 +387,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@oh-my-pi/pi-coding-agent": "catalog:",
-        "@oh-my-pi/pi-tui": "catalog:",
         "@poietica/foundation": "workspace:*",
         "@poietica/process": "workspace:*",
         "@poietica/rpc": "workspace:*",

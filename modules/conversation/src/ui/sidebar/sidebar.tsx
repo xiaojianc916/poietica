@@ -644,11 +644,7 @@ function ThreadRow(props: {
   )
 }
 
-function NavItem(props: {
-  readonly row: NavRow
-  readonly active: boolean
-  readonly onPress: () => void
-}) {
+function NavItem(props: { readonly row: NavRow; readonly active: boolean; readonly onPress: () => void }) {
   return (
     <Button
       variant="ghost"

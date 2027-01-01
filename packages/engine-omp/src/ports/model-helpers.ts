@@ -31,27 +31,6 @@ export function aliasOf(model: { readonly provider: string; readonly id: string 
   return `${model.provider}/${model.id}`
 }
 
-export function enabledMatcher(patterns: readonly string[]): (ref: ModelRef) => boolean {
-  if (patterns.length === 0) return () => true
-  const exact = new Set<string>()
-  const globs: Bun.Glob[] = []
-  for (const pattern of patterns) {
-    if (pattern.includes('*') || pattern.includes('?') || pattern.includes('[')) globs.push(globOf(pattern))
-    else exact.add(pattern.toLowerCase())
-  }
-  return (ref) => {
-    const alias = aliasOf(ref)
-    if (exact.has(alias.toLowerCase()) || exact.has(ref.id.toLowerCase())) return true
-    const bare = ref.id.toLowerCase()
-    const full = alias.toLowerCase()
-    return globs.some((glob) => glob.match(full) || glob.match(bare))
-  }
-}
-
-function globOf(pattern: string): Bun.Glob {
-  return new Bun.Glob(pattern.toLowerCase())
-}
-
 export function stringArrayOf(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
@@ -70,6 +49,8 @@ export function nextEnabledPatterns(
   const base = patterns.length === 0 ? available.filter((item) => item !== alias) : patterns
   return base.filter((item) => item !== alias)
 }
+
+export const THINKING_ORDER: readonly string[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 const THINKING_SUFFIX_PATTERN = /:(?:minimal|low|medium|high|xhigh|max|off|auto)$/
 

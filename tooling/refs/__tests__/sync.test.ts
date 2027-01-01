@@ -36,13 +36,13 @@ function fixture(): void {
   put('packages/core-kernel/src/__tests__/k.test.ts', "import '@poietica/demo/contract'")
   put(
     'modules/demo/package.json',
-    pkg('@poietica/demo', { './contract': './src/contract/index.ts', './core-api': './src/core-api/index.ts' }),
+    pkg('@poietica/demo', { './contract': './src/contract/index.ts', './services': './src/services/index.ts' }),
   )
   put('modules/demo/src/contract/tsconfig.json', ts(['.']))
   put('modules/demo/src/contract/index.ts', "import type { x } from '@poietica/foundation'\nexport type Y = typeof x")
-  put('modules/demo/src/core-api/tsconfig.json', ts(['.']))
+  put('modules/demo/src/services/tsconfig.json', ts(['.']))
   put(
-    'modules/demo/src/core-api/index.ts',
+    'modules/demo/src/services/index.ts',
     "import type { Y } from '../contract'\nimport '@poietica/core-kernel/events'\nimport 'zod'\nexport type Z = Y",
   )
 }
@@ -51,7 +51,7 @@ test('listProjects 找到全部项目', () => {
   fixture()
   expect(listProjects(root)).toEqual([
     'modules/demo/src/contract',
-    'modules/demo/src/core-api',
+    'modules/demo/src/services',
     'packages/core-kernel',
     'packages/foundation',
     'tooling',
@@ -63,7 +63,7 @@ test('computeReferences：包、子入口、相对路径；忽略测试与第三
   const refs = computeReferences(root)
   expect(refs.get('packages/core-kernel')).toEqual(['../foundation'])
   expect(refs.get('modules/demo/src/contract')).toEqual(['../../../../packages/foundation'])
-  expect(refs.get('modules/demo/src/core-api')).toEqual(['../../../../packages/core-kernel', '../contract'])
+  expect(refs.get('modules/demo/src/services')).toEqual(['../../../../packages/core-kernel', '../contract'])
   expect(refs.get('packages/foundation')).toEqual([])
 })
 

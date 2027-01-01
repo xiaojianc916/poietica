@@ -1,6 +1,6 @@
 import type { AutomationOpenRequest } from '@poietica/automations/ui'
 import { AutomationsSession } from '@poietica/automations/ui/session'
-import { DEFAULT_SCHEDULE, DEFAULT_TIMEOUT_SECONDS, localTimeZone } from '@poietica/automations/ui/view'
+import { DEFAULT_SCHEDULE, DEFAULT_TIMEOUT_SECONDS } from '@poietica/automations/ui/view'
 import { deliverPickedElement, type PickedElementView } from '@poietica/browser/ui/pick'
 import {
   availableCommands,
@@ -38,7 +38,7 @@ import {
   sessionConfigControlsOf,
 } from '@poietica/conversation/ui/composer'
 import { SkillsSession } from '@poietica/extensions/ui'
-import { errorMessageOf } from '@poietica/foundation'
+import { errorMessageOf, localTimeZone } from '@poietica/foundation'
 import {
   type CaptureRect,
   captureAreaOf,

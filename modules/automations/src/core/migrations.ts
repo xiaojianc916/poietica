@@ -34,6 +34,7 @@ export const migrations: readonly Migration[] = [
   schedule_rule     TEXT,
   max_runs          INTEGER,
   end_at            INTEGER,
+  timeout_seconds   INTEGER NOT NULL DEFAULT 600,
   CHECK ((model_provider IS NULL) = (model_id IS NULL))
 );
 CREATE INDEX automations_automations_due ON automations_automations (enabled, next_run_at) WHERE issue IS NULL;
@@ -57,10 +58,5 @@ CREATE TABLE automations_runs (
 CREATE INDEX automations_runs_by_automation ON automations_runs (automation_id, started_at DESC);
 CREATE INDEX automations_runs_open ON automations_runs (outcome) WHERE outcome IN ('running', 'awaiting');
 CREATE INDEX automations_runs_by_thread ON automations_runs (thread_id) WHERE thread_id IS NOT NULL;`,
-  },
-  {
-    version: 2,
-    name: 'add_timeout_seconds',
-    sql: `ALTER TABLE automations_automations ADD COLUMN timeout_seconds INTEGER NOT NULL DEFAULT 600;`,
   },
 ]

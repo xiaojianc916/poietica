@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AppError, type Logger } from '@poietica/foundation'
-import { pathKey } from '@poietica/foundation/platform'
+import { resolvePathKey, samePath } from '@poietica/foundation/platform'
 import { RunError, type RunOptions, type RunResult, run, which } from '@poietica/process'
 
 export interface ShadowRepo {
@@ -41,14 +41,6 @@ interface GitLocation {
 }
 
 const GIT_CONFIG = ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'core.quotepath=false'] as const
-
-function normalizeRoot(workspaceRoot: string): string {
-  return pathKey(path.resolve(workspaceRoot))
-}
-
-function samePath(left: string, right: string): boolean {
-  return normalizeRoot(left) === normalizeRoot(right)
-}
 
 function toPosix(value: string): string {
   return value.split(path.sep).join('/')
@@ -100,7 +92,7 @@ export function createShadowStore(o: ShadowStoreOptions): ShadowStore {
   }
 
   const shadowKey = (workspaceRoot: string): string =>
-    new Bun.CryptoHasher('sha1').update(normalizeRoot(workspaceRoot)).digest('hex').slice(0, 20)
+    new Bun.CryptoHasher('sha1').update(resolvePathKey(workspaceRoot)).digest('hex').slice(0, 20)
 
   const shadowDirOf = (workspaceRoot: string): string => path.join(o.dir, shadowKey(workspaceRoot))
 
@@ -253,7 +245,7 @@ export function createShadowStore(o: ShadowStoreOptions): ShadowStore {
   }
 
   const remember = (root: string, repo: ShadowRepo): void => {
-    const key = normalizeRoot(root)
+    const key = resolvePathKey(root)
     if (repos.size >= o.maxCachedRepos && !repos.has(key)) {
       const oldest = repos.keys().next().value
       if (oldest !== undefined) repos.delete(oldest)
@@ -263,7 +255,7 @@ export function createShadowStore(o: ShadowStoreOptions): ShadowStore {
 
   const open = async (workspaceRoot: string): Promise<ShadowRepo | null> => {
     const root = path.resolve(workspaceRoot)
-    const key = normalizeRoot(root)
+    const key = resolvePathKey(root)
     const cached = repos.get(key)
     if (cached !== undefined) return cached
     const pending = opening.get(key)

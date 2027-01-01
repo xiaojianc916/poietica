@@ -1,4 +1,4 @@
-import { installStdoutGuard } from '../../bootstrap/stdout-guard'
+import { installStdoutGuard } from '@poietica/foundation/platform'
 
 const writeFrame = installStdoutGuard()
 console.log('from-console-log')

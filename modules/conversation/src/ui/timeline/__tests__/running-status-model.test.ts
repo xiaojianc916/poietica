@@ -48,7 +48,15 @@ describe('运行状态', () => {
 
   test('压缩上下文与重试运行中保持各自状态', () => {
     const compaction: CompactionRow = { kind: 'compaction', key: 'c', turn: 1, state: 'running', handoff: false }
-    const retry: RetryRow = { kind: 'retry', key: 'r', turn: 1, state: 'running', attempt: 2, maxAttempts: 3, errors: [] }
+    const retry: RetryRow = {
+      kind: 'retry',
+      key: 'r',
+      turn: 1,
+      state: 'running',
+      attempt: 2,
+      maxAttempts: 3,
+      errors: [],
+    }
     expect(runningLoaderStatus(last(compaction), null)).toEqual({ state: 'working', label: 'Compacting context' })
     expect(runningLoaderStatus(last(retry), null)).toEqual({ state: 'working', label: 'Retrying 2/3' })
   })

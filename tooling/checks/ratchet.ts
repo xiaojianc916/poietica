@@ -72,11 +72,7 @@ function countMatches(line: string, re: RegExp): number {
 }
 
 function isUiFile(rel: string): boolean {
-  return (
-    /^modules\/[^/]+\/src\/ui\//.test(rel) ||
-    /^packages\/ui-[^/]+\//.test(rel) ||
-    /^apps\/desktop\/src\/renderer\//.test(rel)
-  )
+  return /^modules\/[^/]+\/src\/ui\//.test(rel) || /^packages\/ui\//.test(rel) || /^apps\/desktop\/src\/ui\//.test(rel)
 }
 
 function platformExempt(rel: string): boolean {

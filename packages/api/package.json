@@ -20,8 +20,5 @@
     "@poietica/conversation": "workspace:*",
     "@poietica/workspace": "workspace:*",
     "@poietica/insights": "workspace:*"
-  },
-  "devDependencies": {
-    "@poietica/agent": "workspace:*"
   }
 }

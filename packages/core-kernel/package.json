@@ -14,11 +14,10 @@
     "@poietica/runtime": "workspace:*",
     "@poietica/foundation": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "@poietica/testing": "workspace:*",
-    "zod": "catalog:"
+    "@poietica/testing": "workspace:*"
   },
   "devDependencies": {
-    "@poietica/testing": "workspace:*",
-    "@types/bun": "catalog:"
+    "@types/bun": "catalog:",
+    "zod": "catalog:"
   }
 }

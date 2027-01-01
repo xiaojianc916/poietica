@@ -1,3 +1,5 @@
+import { formatTokens } from '../format'
+
 export type SessionConfigPurpose = 'model' | 'thought' | 'permission' | 'mode' | 'other'
 
 export interface SessionConfigChoice {
@@ -224,14 +226,6 @@ export function sessionControlRows(controls: readonly SessionConfigControl[]): r
   return [...controls]
     .filter((control) => ORDER.includes(control.purpose))
     .sort((left, right) => rank(left.purpose) - rank(right.purpose))
-}
-
-export function formatTokens(value: number): string {
-  const scaled = (candidate: number) =>
-    candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
-  if (value < 1_000) return String(value)
-  if (value < 1_000_000) return `${scaled(value / 1_000)}K`
-  return `${scaled(value / 1_000_000)}M`
 }
 
 const PERCENT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, style: 'percent' })

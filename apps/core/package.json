@@ -27,7 +27,6 @@
   "devDependencies": {
     "@poietica/testing": "workspace:*",
     "@poietica/storage": "workspace:*",
-    "@types/bun": "catalog:",
-    "@poietica/agent": "workspace:*"
+    "@types/bun": "catalog:"
   }
 }

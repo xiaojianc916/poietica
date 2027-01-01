@@ -1,9 +1,9 @@
 import path from 'node:path'
 import { AppError, type Clock, createId, SystemErrorCode } from '@poietica/foundation'
+import { resolvePathKey as pathKey } from '@poietica/foundation/platform'
 import type { Workspace } from '../../contract/workspaces'
 import { workspacesErrors } from '../../contract/workspaces/errors'
 import type { WorkspaceRemoved } from '../../services/workspaces'
-import { pathKey } from './path-key'
 import { type WorkspaceRow, type WorkspacesRepository, workspaceOf } from './repository'
 
 export interface WorkspacesService {

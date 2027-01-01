@@ -1,4 +1,5 @@
 import { AppError, createId, errorMessageOf, WORKTREE_DIRECTORY, WORKTREE_NAME_PREFIX } from '@poietica/foundation'
+import { resolvePathKey as pathKey } from '@poietica/foundation/platform'
 import {
   checkWorktreeMissing,
   createWorktree,
@@ -15,7 +16,6 @@ import type { Workspace } from '../../contract/workspaces'
 import { workspacesErrors } from '../../contract/workspaces/errors'
 import type { WorkspacesService } from '../../services/workspaces'
 import type { WorktreesService } from '../../services/workspaces/worktrees'
-import { pathKey } from './path-key'
 import { type WorkspaceRow, type WorkspacesRepository, workspaceOf } from './repository'
 
 interface WorktreesServiceDeps {
