@@ -65,6 +65,59 @@ describe('回合收起时的行可见性', () => {
     })
     expect(isProcessRow(failed)).toBe(true)
   })
+
+  test('收起时隐藏工具调用之间的助手文字，只保留末尾的最终答复', () => {
+    const rows: Row[] = [
+      { kind: 'user', key: 'u1', turn: 1, text: '修图标', skills: [], files: [], images: [] },
+      seal(1),
+      tool('t1', 1),
+      { kind: 'assistant', key: 'narration-1', turn: 1, text: '24px 下两处问题', streaming: false },
+      tool('t2', 1),
+      { kind: 'assistant', key: 'narration-2', turn: 1, text: '修杯身轮廓和蒸汽的主次：', streaming: false },
+      tool('t3', 1),
+      { kind: 'assistant', key: 'final', turn: 1, text: '已经修好', streaming: false },
+    ]
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['u1', 'seal:t1', 'final'])
+    expect(visibleRows(rows, { 1: true }).map((row) => row.key)).toEqual([
+      'u1',
+      'seal:t1',
+      't1',
+      'narration-1',
+      't2',
+      'narration-2',
+      't3',
+      'final',
+    ])
+  })
+
+  test('回合以过程结束时收起后不保留任何助手文字', () => {
+    const rows: Row[] = [
+      { kind: 'user', key: 'u1', turn: 1, text: '修图标', skills: [], files: [], images: [] },
+      seal(1),
+      tool('t1', 1),
+      { kind: 'assistant', key: 'narration', turn: 1, text: '开始修改', streaming: false },
+      tool('t2', 1),
+    ]
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['u1', 'seal:t1'])
+  })
+
+  test('最终答复之后的提示行不影响判定，答复之间的内联图片仍保留', () => {
+    const image: ToolRow = tool('image', 1, {
+      name: 'show_image',
+      image: { attachmentId: 'att-1', name: 'chart.png', mime: 'image/png', src: 'file:///chart.png', pending: false },
+    })
+    const rows: Row[] = [
+      { kind: 'user', key: 'u1', turn: 1, text: '画图', skills: [], files: [], images: [] },
+      seal(1),
+      { kind: 'assistant', key: 'narration', turn: 1, text: '先画一张', streaming: false },
+      tool('t1', 1),
+      { kind: 'assistant', key: 'final-1', turn: 1, text: '结果如下：', streaming: false },
+      image,
+      { kind: 'assistant', key: 'final-2', turn: 1, text: '已完成', streaming: false },
+      { kind: 'notice', key: 'n1', turn: 1, level: 'error', text: '收尾提示' },
+    ]
+    expect(visibleRows(rows, {}).map((row) => row.key)).toEqual(['u1', 'seal:t1', 'final-1', 'image', 'final-2', 'n1'])
+  })
 })
 
 function toolFrame(frameId: string): Frame {
