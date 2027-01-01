@@ -64,6 +64,47 @@ describe('omp ARP over runtime-kernel', () => {
     }
   })
 
+  test('session.call 交回方法返回值：命令表与侧问查询不是空对象', async () => {
+    const engine = createFakeEngine()
+    engine.freezeTools()
+    const [workerSide, coreSide] = transportPair()
+    const arp = createArpHandlers({ engine, callCore: async () => ({}), emit: () => undefined })
+    const kernel = createRuntimeKernel({
+      transport: workerSide,
+      logger: createTestLogger(),
+      info: { runtimeVersion: 'test', engineVersion: 'fake' },
+      handlers: arp.handlers,
+    })
+    const core = new RpcPeer({ name: 'arp-return-core', transport: coreSide, logger: createTestLogger() })
+    const dir = await tempDir('omp-arp-return-')
+    try {
+      await core.request(arpMethods.sessionOpen, {
+        key: 'k',
+        cwd: dir.path,
+        sessionFile: null,
+        posture: 'auto-edit',
+        model: null,
+        thinking: null,
+      })
+      const commands = await core.request(arpMethods.sessionCall, { key: 'k', method: 'commands', args: [] })
+      expect(Array.isArray(commands)).toBe(true)
+      const topics = await core.request(arpMethods.sessionCall, { key: 'k', method: 'sideTopics', args: [] })
+      expect(topics).toEqual([])
+      const cancelled = await core.request(arpMethods.sessionCall, {
+        key: 'k',
+        method: 'cancelSide',
+        args: [null],
+      })
+      expect(cancelled).toBe(false)
+      await core.request(arpMethods.sessionClose, { key: 'k' })
+    } finally {
+      core.dispose()
+      kernel.peer.dispose()
+      await arp.dispose()
+      await dir.dispose()
+    }
+  })
+
   test('hello 后直接调 session.*，事件通道保持空闲', async () => {
     const engine = createFakeEngine()
     engine.freezeTools()

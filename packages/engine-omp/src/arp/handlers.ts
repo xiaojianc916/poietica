@@ -211,12 +211,13 @@ export function createArpHandlers(d: ArpHandlersDeps): ArpHandlers {
         if (typeof method !== 'function') {
           throw new AppError(SystemErrorCode.methodNotFound, `会话方法不存在：${input.method}`)
         }
-        await Reflect.apply(method, held.session, input.args)
+        const result = await Reflect.apply(method, held.session, input.args)
         // 控制类方法返回应用后的权威快照：Core 只按这个结果落库与回显，不猜本地缓存。
         if (CONTROL_SNAPSHOT[input.method] === 'controls') return { controls: held.session.controls() }
         if (CONTROL_SNAPSHOT[input.method] === 'queue') return { queue: held.session.queue() }
         if (CONTROL_SNAPSHOT[input.method] === 'interactions') return { interactions: held.session.interactions() }
-        return {}
+        // 其余方法（commands、sideTopics、askSide 等）的返回值就是结果本身，丢掉会让调用方拿到空对象。
+        return result === undefined ? {} : result
       },
       [arpMethods.sessionClose]: async (params) => {
         const input = parse(arpSessionOpenParams.pick({ key: true }), params)
