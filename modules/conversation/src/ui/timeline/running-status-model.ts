@@ -1,5 +1,4 @@
 import type { CompactionRow, InteractionJSON, RetryRow, Row, ToolRow } from './model'
-import { toolSubject } from './tool-line'
 
 export type RunningLoaderState = 'thinking' | 'working' | 'waiting'
 
@@ -53,17 +52,8 @@ const TOOL_ACTIONS: Readonly<Record<string, string>> = {
   write: 'Writing',
 }
 
-const ACTION_LIMIT = 44
-
-function actionLabel(action: string, subject: string | undefined): string {
-  const clean = subject === undefined ? '' : subject.replace(/\s+/g, ' ').trim()
-  const line = clean === '' ? action : `${action} ${clean}`
-  return line.length > ACTION_LIMIT ? `${line.slice(0, ACTION_LIMIT - 1)}…` : line
-}
-
 function toolLabel(row: ToolRow): string {
-  const action = TOOL_ACTIONS[row.name.toLowerCase()] ?? `Running ${row.name}`
-  return actionLabel(action, toolSubject(row.input))
+  return TOOL_ACTIONS[row.name.toLowerCase()] ?? `Running ${row.name}`
 }
 
 function toolStatus(row: ToolRow): RunningLoaderStatus {

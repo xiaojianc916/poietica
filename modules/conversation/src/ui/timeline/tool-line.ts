@@ -87,10 +87,6 @@ export function readFilePathOf(input: unknown): string | undefined {
   return path === '' ? undefined : path
 }
 
-export function toolSubject(input: unknown): string | undefined {
-  return subjectOf(input)
-}
-
 export function toolVerb(name: string): string {
   return VERBS[name] ?? name
 }
