@@ -222,9 +222,9 @@ function threadOf(data: AppData, threadId: string) {
         const thread = data.activeThread()
         if (thread !== null) void data.setThreadPinned(thread.id, pinned)
       }}
-      onShare={() => {
+      onShare={async () => {
         const thread = data.activeThread()
-        if (thread !== null) void data.shareThread(thread.id)
+        if (thread !== null) await data.shareThread(thread.id)
       }}
       onExport={() => {
         const thread = data.activeThread()

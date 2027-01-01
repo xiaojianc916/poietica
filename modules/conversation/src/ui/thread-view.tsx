@@ -212,7 +212,7 @@ export interface ThreadViewProps {
   readonly onRename?: (title: string) => void
   readonly onSetPinned?: (pinned: boolean) => void
   readonly onExport?: () => void
-  readonly onShare?: () => void
+  readonly onShare?: () => void | Promise<void>
   readonly onCopySessionId?: () => void
   readonly onCreateAutomation?: () => void
   readonly renameRequest?: () => number

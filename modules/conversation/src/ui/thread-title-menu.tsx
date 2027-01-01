@@ -1,6 +1,6 @@
 import { Icon, TextField } from '@poietica/ui/controls'
 import { effect, Overlay, signal, Text, token, View, type ViewRef, type ViewStyle } from 'nsh'
-import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from 'nsh-ui'
+import { Button, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator, Spinner } from 'nsh-ui'
 import { ShimmerText } from './timeline/shimmer-text'
 
 export interface ThreadTitleMenuProps {
@@ -10,7 +10,7 @@ export interface ThreadTitleMenuProps {
   readonly onRename?: (title: string) => void
   readonly onSetPinned?: (pinned: boolean) => void
   readonly onExport?: () => void
-  readonly onShare?: () => void
+  readonly onShare?: () => void | Promise<void>
   readonly onCopySessionId?: () => void
   readonly onCreateAutomation?: () => void
   readonly renameRequest?: () => number
@@ -20,6 +20,7 @@ export interface ThreadTitleMenuProps {
 export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
   const menuOpen = signal(false)
   const renaming = signal(false)
+  const sharing = signal(false)
   const draft = signal('')
   let renameTimer: ReturnType<typeof setTimeout> | undefined
   let menuAnchor: ViewRef | null = null
@@ -42,6 +43,17 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
     renaming.set(false)
     const next = draft().trim()
     if (next !== '') props.onRename?.(next)
+  }
+
+  const share = async (): Promise<void> => {
+    if (sharing() || props.onShare === undefined) return
+    sharing.set(true)
+    try {
+      await props.onShare()
+    } finally {
+      sharing.set(false)
+      menuOpen.set(false)
+    }
   }
 
   let handledRename = 0
@@ -120,6 +132,7 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
         />
         <DropdownMenu
           testID="thread-title-actions"
+          open={menuOpen()}
           placement="bottom"
           align="start"
           contentStyle={{ minWidth: 184 }}
@@ -178,12 +191,21 @@ export function ThreadTitleMenu(props: ThreadTitleMenuProps) {
             />
           </If>
           <If when={props.onShare !== undefined}>
-            <MenuAction
+            <DropdownMenuItem
               testID="thread-title-share"
-              icon="Link2"
-              label="复制对话链接…"
-              onSelect={() => props.onShare?.()}
-            />
+              disabled={sharing()}
+              closeOnSelect={false}
+              accessibilityLabel={sharing() ? '正在生成对话链接' : '复制对话链接…'}
+              onSelect={() => {
+                void share()
+              }}
+            >
+              <Icon name="Link2" color={token('muted-foreground')} />
+              复制对话链接…
+              <If when={sharing()}>
+                <Spinner testID="thread-title-share-spinner" class="size-4 text-muted-foreground" />
+              </If>
+            </DropdownMenuItem>
           </If>
           <If when={props.onCopySessionId !== undefined && props.sessionId !== null}>
             <MenuAction
@@ -296,7 +318,7 @@ function TitleText(props: { readonly title: string; readonly titling: () => bool
 
 function MenuAction(props: {
   readonly testID: string
-  readonly icon: 'Pin' | 'PinOff' | 'Pencil' | 'Download' | 'Link2' | 'Copy' | 'AlarmClock'
+  readonly icon: 'Pin' | 'PinOff' | 'Pencil' | 'Download' | 'Copy' | 'AlarmClock'
   readonly label: string
   readonly onSelect: () => void
 }) {
