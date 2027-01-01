@@ -7,8 +7,21 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '../..')
-const NSH_BIN = process.env.NSH_BIN ?? `${process.env.LOCALAPPDATA}\\nsh\\nsh\\bin\\nsh.exe`
 const TSC = path.join(ROOT, 'node_modules', '.bin', 'tsc.exe')
+
+// 官方安装脚本（v0.12.0 起）把 CLI 放在 %LOCALAPPDATA%\nsh\bin；本机经 nsh 自更新升级的安装仍留在 %LOCALAPPDATA%\nsh\nsh\bin。
+function resolveNshBin(): string {
+  const fromEnv = process.env.NSH_BIN
+  if (fromEnv !== undefined && fromEnv !== '') return fromEnv
+  const installRoot = path.join(process.env.LOCALAPPDATA ?? '', 'nsh')
+  const current = path.join(installRoot, 'bin', 'nsh.exe')
+  const legacy = path.join(installRoot, 'nsh', 'bin', 'nsh.exe')
+  if (existsSync(current)) return current
+  if (existsSync(legacy)) return legacy
+  return current
+}
+
+const NSH_BIN = resolveNshBin()
 
 function run(command: string, args: readonly string[]): number {
   const child = Bun.spawnSync([command, ...args], {

@@ -46,7 +46,7 @@ jobs:
         run: |
           $env:NSH_VERSION = "v0.12.0"
           irm https://nsh.dev/install.ps1 | iex
-          "$env:LOCALAPPDATA\nsh\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           nsh --version
 
       # 干净环境先由 nsh 生成 .nsh 声明；少了这一步，typecheck 会在缺声明时给出与本地不一致的结果。
