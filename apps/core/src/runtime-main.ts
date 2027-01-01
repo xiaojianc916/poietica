@@ -72,6 +72,7 @@ export async function runRuntimeMode(launchEnv: LaunchEnv): Promise<never> {
             event: 'runtime.stray_stdin',
             bytes: Buffer.byteLength(line),
             count: strayCount,
+            text: line.slice(0, 200),
           })
         }
       },

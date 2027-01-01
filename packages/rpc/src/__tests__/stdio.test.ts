@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { decodeMessage } from '../frame'
+import { decodeMessage, encodeFrame, encodeLine } from '../frame'
 import type { RpcMessage } from '../messages'
 import { createChildProcessTransport, createStdioTransport } from '../stdio'
 
@@ -15,6 +15,23 @@ describe('createStdioTransport（Core 侧）', () => {
     transport.send(message('a.b'))
     expect(frames[0]).toBe('\x1e{"jsonrpc":"2.0","method":"a.b"}\x1f{}\n')
     expect(decodeMessage(frames[0]!.slice(1, -1))).toEqual(message('a.b'))
+  })
+
+  test('stdin 只认裸 JSON 行：桌面写入 encodeLine 的输出能被解出，带前缀会被当成杂散', () => {
+    const input = new PassThrough()
+    const received: RpcMessage[] = []
+    const strays: string[] = []
+    const transport = createStdioTransport({
+      input,
+      writeFrame: () => {},
+      onStray: (text) => strays.push(text),
+    })
+    transport.onMessage((m) => received.push(m))
+    input.write(encodeLine(message('a.b')))
+    input.write(encodeFrame(message('c.d')))
+    input.end()
+    expect(received).toEqual([message('a.b')])
+    expect(strays).toHaveLength(1)
   })
 
   test('stdin end() → onClose("stdin closed")', async () => {

@@ -4,7 +4,7 @@
  */
 
 import { type Disposable, Emitter, type Logger } from '@poietica/foundation'
-import { encodeFrame, FrameDecoder, type RpcMessage, type Transport } from '@poietica/rpc'
+import { encodeLine, FrameDecoder, type RpcMessage, type Transport } from '@poietica/rpc'
 import type { CoreProcess } from './core-process'
 
 export class NshTransport implements Transport {
@@ -29,9 +29,10 @@ export class NshTransport implements Transport {
     this.#decoder.push(`${line}\n`)
   }
 
+  // Core 侧的 stdio 解码不接受帧前缀，写进去的必须是裸 JSON 行；前缀只出现在 Core 的输出里。
   send(message: RpcMessage): void {
     if (this.#closed !== null) return
-    this.process.write(encodeFrame(message)).catch((error: unknown) => {
+    this.process.write(encodeLine(message)).catch((error: unknown) => {
       if (this.#closed !== null) return
       this.log.warn('core 写入失败', { error: String(error) })
       this.onSendError(error)

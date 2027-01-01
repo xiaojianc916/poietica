@@ -75,6 +75,7 @@ export async function serve(): Promise<void> {
             event: 'core.stray_stdin',
             bytes: Buffer.byteLength(line),
             count: strayCount,
+            text: line.slice(0, 200),
           })
         }
       },
