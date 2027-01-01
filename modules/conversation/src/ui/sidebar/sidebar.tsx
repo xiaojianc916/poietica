@@ -36,7 +36,7 @@ interface NavRow {
 
 const NAV_ROWS: readonly NavRow[] = [
   { id: 'new', label: '新建对话', icon: 'SquarePen' },
-  { id: 'plugins', label: '插件', icon: 'Layers' },
+  { id: 'plugins', label: '插件', icon: 'Orbit' },
   { id: 'automations', label: '自动化', icon: 'AlarmClock' },
 ]
 
