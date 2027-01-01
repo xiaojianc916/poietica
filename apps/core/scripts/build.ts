@@ -202,5 +202,6 @@ if (!probe) {
   rmSync(desktopCoreDir, { recursive: true, force: true })
   mkdirSync(desktopCoreDir, { recursive: true })
   for (const name of emitted) copyFileSync(path.join(outDir, name), path.join(desktopCoreDir, name))
+  writeFileSync(path.join(desktopCoreDir, '.gitkeep'), '')
   console.log(`[build] 已同步到 ${path.relative(ROOT, desktopCoreDir)}（${emitted.length} 个文件）`)
 }

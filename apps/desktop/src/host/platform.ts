@@ -1,18 +1,17 @@
 /*
  * 外壳的平台启动细节：Core 是独立的 Windows 可执行文件，nsh 的 process.spawn 不经过 shell。
- * 发布版 Core 位于随包资源的 nsh/assets/core，经 asset:/ 解析；开发版直接运行构建产物。
+ * 发布版 Core 位于随包资源的 nsh/assets/core，经 asset:/ 解析；开发版的 assets 由 HTTP 提供，
+ * asset:/ 不能启动，只能按裸程序名启动 PATH 里的构建产物（bun run dev 把 apps/core/dist 放到 PATH 最前，
+ * nsh.json 的 process.execute 只授权这个文件名，仓库里不出现个人绝对路径）。
  * 只有这个文件允许出现 .exe / Windows 路径（check:ratchet 的 platform-branch 白名单）。
  * nsh 运行时不认 node: 前缀，path 用裸模块名（见 biome.json 对本文件的例外）。
  */
 
 import { appInfo } from 'nsh'
 import path from 'path'
-import { dataRootOfEnv } from './data-root'
 
-// 开发版运行数据根下 dev-core 的副本（bun run dev 负责同步构建产物），发布版用随包资产。
-// nsh.json 用 ${homeDir} 声明同一条路径，仓库因此不含个人绝对路径。
 export function coreExePath(): string {
-  return appInfo().development ? path.join(dataRootOfEnv(), 'dev-core', 'poietica-dev.exe') : 'asset:/core/poietica.exe'
+  return appInfo().development ? 'poietica.exe' : 'asset:/core/poietica.exe'
 }
 
 // 显式 cwd：nsh 的 process.spawn 不给 cwd 时会用它自己的应用数据目录（开发版是 %APPDATA%\<app id>）
