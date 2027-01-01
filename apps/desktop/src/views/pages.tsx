@@ -461,12 +461,7 @@ function homeOf(data: AppData, pointer: () => { readonly x: number; readonly y: 
       worktree={{
         checkout: () => data.worktreeInspect(),
         request: () => data.worktreeRequest(),
-        prefix: () => data.worktreeNamePrefixed(),
-        bases: (query, signal) => data.homeWorktreeBases(query, signal),
         onToggle: (checked) => data.toggleHomeWorktree(checked),
-        onChooseBase: (ref) => data.chooseHomeWorktreeBase(ref),
-        onSubmitName: (name) => data.submitHomeWorktreeName(name),
-        onPrefixChange: (prefixed) => data.setWorktreeNamePrefixed(prefixed),
       }}
       controls={() => data.draftControls()}
       controlsPending={() => data.draftControlsPending()}

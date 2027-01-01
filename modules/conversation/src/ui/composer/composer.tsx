@@ -1,3 +1,4 @@
+import type { WorktreeUiCheckout } from '@poietica/product-model/worktree'
 import { Icon } from '@poietica/ui/controls'
 import { effect, type JSX, keymap, Overlay, reduceMotion, signal, Text, token, View, type ViewRef } from 'nsh'
 import {
@@ -8,7 +9,7 @@ import {
   RichEditorPlugin,
   type RichEditorRef,
 } from 'nsh/base'
-import { Button } from 'nsh-ui'
+import { Button, Checkbox, Tooltip } from 'nsh-ui'
 import { openComposerContextMenu } from './composer-context-menu'
 import {
   ComposerPalette,
@@ -29,7 +30,6 @@ import { BranchPicker, WorkspacePicker } from './pickers'
 import { type ComposerDraftRead, composerExtensions, insertPromptChip, readComposerDraft } from './prompt-chip'
 import { type ComposerCommand, slashStateOf } from './slash-model'
 import { slashPaletteGroups } from './slash-palette'
-import { type ComposerWorktreeProps, WorktreeToggle } from './worktree-toggle'
 
 export interface ComposerAttachment {
   readonly id: string
@@ -96,6 +96,40 @@ export interface ComposerProps {
 }
 
 const NO_CONTROLS: readonly SessionConfigControl[] = []
+
+export interface ComposerWorktreeProps {
+  readonly checkout: () => WorktreeUiCheckout
+  readonly request: () => { readonly from: string | null; readonly name: string | null } | null
+  readonly onToggle: (checked: boolean) => void
+}
+
+function WorktreeToggle(props: { readonly worktree: ComposerWorktreeProps }) {
+  const checkout = (): WorktreeUiCheckout => props.worktree.checkout()
+  const requested = (): boolean => props.worktree.request() !== null
+  return (
+    <If when={checkout().state === 'ready'}>
+      <View testID="composer-worktree" style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
+        <View
+          tooltip={
+            <Tooltip>在独立的工作树中运行本对话：发送后基于当前 Git 分支新建分支，修改和提交不影响工作区目录</Tooltip>
+          }
+        >
+          <Checkbox
+            testID="composer-worktree-toggle"
+            size="sm"
+            checked={requested()}
+            disabled={checkout().state !== 'ready'}
+            onChange={({ checked }) => props.worktree.onToggle(checked)}
+            class="h-auto px-1 font-normal"
+            labelClass="items-center gap-1.5"
+          >
+            <Text style={{ fontSize: 13, lineHeight: 19.5, color: token('muted-foreground') }}>新建工作树</Text>
+          </Checkbox>
+        </View>
+      </View>
+    </If>
+  )
+}
 
 export function Composer(props: ComposerProps) {
   const hasText = signal(false)

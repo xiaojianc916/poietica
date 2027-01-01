@@ -5,6 +5,7 @@ export {
   type ComposerImagePreview,
   type ComposerPastedFile,
   type ComposerProps,
+  type ComposerWorktreeProps,
 } from './composer'
 export {
   ComposerPalette,

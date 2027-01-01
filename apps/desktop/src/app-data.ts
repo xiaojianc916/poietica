@@ -51,9 +51,8 @@ import type { Preferences, PreferencesPatch } from '@poietica/domain-system/cont
 import { spawnLocalShell } from '@poietica/domain-terminal/ui'
 import { TerminalRuntime } from '@poietica/domain-terminal/ui/runtime'
 import { FilesSession } from '@poietica/domain-workspace/ui/session'
-import { errorMessageOf, localRefOf } from '@poietica/foundation'
+import { errorMessageOf } from '@poietica/foundation'
 import type {
-  WorktreeBases,
   WorktreeCleanup,
   WorktreeNameCheck,
   WorktreeUiCheckout,
@@ -457,9 +456,17 @@ export class AppData {
     void this.refreshWorktreeInspect()
   }
 
-  switchGitBranch = async (branch: string): Promise<boolean> => this.#git.switchBranch(branch)
+  switchGitBranch = async (branch: string): Promise<boolean> => {
+    const switched = await this.#git.switchBranch(branch)
+    if (switched) void this.refreshWorktreeInspect()
+    return switched
+  }
 
-  createGitBranch = async (branch: string): Promise<boolean> => this.#git.createBranch(branch)
+  createGitBranch = async (branch: string): Promise<boolean> => {
+    const created = await this.#git.createBranch(branch)
+    if (created) void this.refreshWorktreeInspect()
+    return created
+  }
 
   commitGit = async (message: string, stageAll: boolean, push: boolean): Promise<void> => {
     await this.#git.commit(message, stageAll, push)
@@ -543,6 +550,7 @@ export class AppData {
   async switchBranch(branch: string): Promise<void> {
     try {
       await this.#git.requestSwitchBranch(branch)
+      void this.refreshWorktreeInspect()
     } catch (error) {
       this.error.set(`切换分支失败：${errorMessageOf(error)}`)
     }
@@ -551,6 +559,7 @@ export class AppData {
   async createBranch(branch: string): Promise<void> {
     try {
       await this.#git.requestCreateBranch(branch)
+      void this.refreshWorktreeInspect()
     } catch (error) {
       this.error.set(`新建分支失败：${errorMessageOf(error)}`)
     }
@@ -1079,50 +1088,7 @@ export class AppData {
   }
 
   toggleHomeWorktree = (checked: boolean): void => {
-    if (!checked) {
-      this.worktreeRequest.set(null)
-      return
-    }
-    const branch = this.gitFacts()?.status.branch ?? null
-    const from = branch === null ? null : localRefOf(branch)
-    this.worktreeRequest.set({ from, name: null })
-  }
-
-  chooseHomeWorktreeBase = (ref: string): void => {
-    const request = this.worktreeRequest()
-    if (request === null) return
-    this.worktreeRequest.set({ from: ref, name: request.name })
-  }
-
-  submitHomeWorktreeName = async (
-    name: string | null,
-  ): Promise<'accepted' | 'invalid-name' | 'branch-exists' | 'failed'> => {
-    const request = this.worktreeRequest()
-    const workspace = this.currentWorkspace()
-    if (request === null || workspace === null) return 'failed'
-    if (name !== null) {
-      try {
-        const checked = await this.core.request<WorktreeNameCheck>('worktrees.validateName', {
-          workspaceId: workspace.id,
-          name,
-        })
-        if (!checked.valid) return 'invalid-name'
-        if (checked.exists) return 'branch-exists'
-      } catch (error) {
-        logger.warn('worktree name validation failed', { error: errorMessageOf(error) })
-        return 'failed'
-      }
-    }
-    this.worktreeRequest.set({ from: request.from, name })
-    return 'accepted'
-  }
-
-  homeWorktreeBases = async (query: string, signal?: AbortSignal): Promise<WorktreeBases> => {
-    const workspace = this.currentWorkspace()
-    if (workspace === null) throw new Error('先选择一个工作区')
-    const result = await this.core.request<WorktreeBases>('worktrees.bases', { workspaceId: workspace.id, query })
-    if (signal?.aborted === true) throw new Error('已取消')
-    return result
+    this.worktreeRequest.set(checked ? { from: null, name: null } : null)
   }
 
   setWorktreeNamePrefixed = (prefixed: boolean): void => {

@@ -5,11 +5,11 @@ import {
   type ComposerAttachment,
   type ComposerCommand,
   type ComposerPastedFile,
+  type ComposerWorktreeProps,
   type PaletteMcpServer,
   type PaletteSkill,
   type SessionConfigControl,
 } from './composer'
-import type { ComposerWorktreeProps } from './composer/worktree-toggle'
 import { ImageLightbox } from './image-lightbox'
 import type { LightboxRequest, OpenLightbox } from './lightbox-model'
 import { Mascot, type MascotPointer } from './mascot/mascot'
