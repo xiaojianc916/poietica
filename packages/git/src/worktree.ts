@@ -1,4 +1,5 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { AppError } from '@poietica/foundation'
 import { assertSafeRefName, createGit } from './git'
@@ -65,17 +66,70 @@ export async function worktreeDiff(input: { readonly path: string; readonly base
   return (await git.run(['diff', '--no-color', '--binary', input.base], { timeoutMs: 120_000 })).stdout
 }
 
+export type ApplyPatchResult = { readonly applied: true } | { readonly applied: false; readonly reason: string }
+
 export async function applyPatch(input: {
   readonly repoPath: string
   readonly patch: string
-}): Promise<{ readonly applied: true } | { readonly applied: false; readonly reason: string }> {
+}): Promise<ApplyPatchResult> {
+  if (input.patch.trim() === '') return { applied: true }
   const git = createGit({ cwd: input.repoPath })
+  const tempRoot = await mkdtemp(path.join(tmpdir(), 'poietica-apply-'))
+  const mergeDir = path.join(tempRoot, 'tree')
+  let added = false
   try {
-    await git.run(['apply', '--3way', '--binary', '-'], { input: input.patch, timeoutMs: 120_000 })
+    await git.run(['worktree', 'add', '--detach', '--quiet', mergeDir, 'HEAD'])
+    added = true
+    const mergeGit = createGit({ cwd: mergeDir })
+    try {
+      await mergeGit.run(['apply', '--3way', '--binary', '-'], { input: input.patch, timeoutMs: 120_000 })
+    } catch (error) {
+      return { applied: false, reason: errorMessageOf(error) }
+    }
+    await mergeGit.run(['add', '-A'])
+    const patch = (await mergeGit.run(['diff', '--cached', '--binary', '--no-color', 'HEAD'])).stdout
+    if (patch === '') return { applied: true }
+    const affected = parsePaths(
+      (await mergeGit.run(['diff', '--cached', '--name-only', '-z', '--no-renames', 'HEAD'])).stdout,
+    )
+    const status = await git.run(['--literal-pathspecs', 'status', '--porcelain=v1', '-z', '--', ...affected])
+    if (status.stdout !== '') {
+      return { applied: false, reason: `目标工作区存在未提交修改：${parseStatusPaths(status.stdout).join('、')}` }
+    }
+    try {
+      await git.run(['apply', '--binary', '--index', '-'], { input: patch, timeoutMs: 120_000 })
+    } catch (error) {
+      return { applied: false, reason: errorMessageOf(error) }
+    }
     return { applied: true }
   } catch (error) {
-    return { applied: false, reason: Error.isError(error) ? error.message : String(error) }
+    return { applied: false, reason: errorMessageOf(error) }
+  } finally {
+    if (added) await git.run(['worktree', 'remove', '--force', mergeDir]).catch(() => undefined)
+    await git.run(['worktree', 'prune']).catch(() => undefined)
+    await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+
+function errorMessageOf(error: unknown): string {
+  return Error.isError(error) ? error.message : String(error)
+}
+
+function parsePaths(output: string): string[] {
+  return output.split('\0').filter((entry) => entry !== '')
+}
+
+function parseStatusPaths(output: string): string[] {
+  const tokens = output.split('\0').filter((entry) => entry !== '')
+  const paths: string[] = []
+  for (let index = 0; index < tokens.length; index += 1) {
+    const record = tokens[index] as string
+    if (record.length < 4) continue
+    const status = record.slice(0, 2)
+    paths.push(record.slice(3))
+    if (status.includes('R') || status.includes('C')) index += 1
+  }
+  return paths
 }
 
 function parseWorktree(block: string): WorktreeEntry | null {
