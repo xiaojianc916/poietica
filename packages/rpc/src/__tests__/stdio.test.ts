@@ -99,3 +99,41 @@ describe('createChildProcessTransport（Host 侧）', () => {
     stdout.end()
   })
 })
+
+describe('Transport 写失败', () => {
+  test('createStdioTransport：writeFrame 抛错 → 关闭并记录 send failed，不向调用方抛出', () => {
+    const input = new PassThrough()
+    const reasons: string[] = []
+    const transport = createStdioTransport({
+      input,
+      writeFrame: () => {
+        throw new Error('pipe broken')
+      },
+      onStray: () => {},
+    })
+    transport.onClose((reason) => reasons.push(reason))
+    expect(() => transport.send(message('a.b'))).not.toThrow()
+    expect(reasons).toEqual(['send failed: pipe broken'])
+  })
+
+  test('createChildProcessTransport：stdin.write 抛错 → 关闭 stdin 并记录 send failed，不向调用方抛出', async () => {
+    const stdin = new PassThrough()
+    const stdout = new PassThrough()
+    stdin.write = (() => {
+      throw new Error('write failed')
+    }) as typeof stdin.write
+    let ended = false
+    stdin.on('finish', () => {
+      ended = true
+    })
+    const child = Object.assign(new EventEmitter(), { stdin, stdout })
+    const reasons: string[] = []
+    const transport = createChildProcessTransport(child, { onStray: () => {} })
+    transport.onClose((reason) => reasons.push(reason))
+    expect(() => transport.send(message('a.b'))).not.toThrow()
+    await Bun.sleep(1)
+    expect(reasons).toEqual(['send failed: write failed'])
+    expect(ended).toBe(true)
+    stdout.end()
+  })
+})

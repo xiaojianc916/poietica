@@ -1,4 +1,11 @@
-import { AppError, type Disposable, type Logger, SystemErrorCode, toAppError } from '@poietica/foundation'
+import {
+  AppError,
+  type Disposable,
+  errorMessageOf,
+  type Logger,
+  SystemErrorCode,
+  toAppError,
+} from '@poietica/foundation'
 import { jsonValue } from './frame'
 import {
   CANCEL_METHOD,
@@ -81,8 +88,8 @@ export class RpcPeer implements Disposable {
     return new Promise<unknown>((resolve, reject) => {
       const timeoutMs = opts.timeoutMs ?? this.o.defaultTimeoutMs ?? 30_000
       const onAbort = (): void => {
-        this.sendCancel(id)
         this.settle(id, new AppError(SystemErrorCode.cancelled, '请求已取消'))
+        this.sendCancel(id)
       }
       const p: Pending = {
         resolve,
@@ -90,8 +97,8 @@ export class RpcPeer implements Disposable {
         timer:
           timeoutMs > 0
             ? setTimeout(() => {
-                this.sendCancel(id)
                 this.settle(id, new AppError(SystemErrorCode.timeout, `${method} 超时（${timeoutMs}ms）`))
+                this.sendCancel(id)
               }, timeoutMs)
             : undefined,
         cleanup: () => opts.signal?.removeEventListener('abort', onAbort),
@@ -100,13 +107,18 @@ export class RpcPeer implements Disposable {
       }
       this.pending.set(id, p)
       opts.signal?.addEventListener('abort', onAbort, { once: true })
-      this.o.transport.send({
-        jsonrpc: '2.0',
-        id,
-        method,
-        params,
-        ...(opts.meta === undefined ? {} : { meta: opts.meta }),
-      })
+      try {
+        this.o.transport.send({
+          jsonrpc: '2.0',
+          id,
+          method,
+          params,
+          ...(opts.meta === undefined ? {} : { meta: opts.meta }),
+        })
+      } catch (error) {
+        this.settle(id, new AppError(SystemErrorCode.io, `请求发送失败：${errorMessageOf(error)}`))
+        this.failTransport('request', error)
+      }
     })
   }
 
@@ -121,7 +133,7 @@ export class RpcPeer implements Disposable {
         ...(this.tracePayloads ? { params } : {}),
       })
     }
-    this.o.transport.send({ jsonrpc: '2.0', method, params })
+    this.trySend({ jsonrpc: '2.0', method, params }, 'notification')
   }
 
   dispose(): void {
@@ -173,7 +185,14 @@ export class RpcPeer implements Disposable {
       rpcId: m.id,
       ...(this.tracePayloads ? { params: m.params } : {}),
     })
-    void this.handleRequest(m.id, m.method, m.params, m.meta)
+    void this.handleRequest(m.id, m.method, m.params, m.meta).catch((error: unknown) => {
+      this.o.logger.warn('rpc inbound failed', {
+        event: 'rpc.inbound_failed',
+        method: m.method,
+        rpcId: m.id,
+        error: String(error),
+      })
+    })
   }
 
   private receiveNotification(m: NotificationMessage): void {
@@ -213,13 +232,13 @@ export class RpcPeer implements Disposable {
     try {
       if (this.o.onRequest === undefined) throw new AppError(SystemErrorCode.methodNotFound, `未知方法 ${method}`)
       const result = await this.o.onRequest(method, params, { id, signal: ac.signal, meta })
-      if (this.closed === null) this.o.transport.send({ jsonrpc: '2.0', id, result: result ?? null })
+      const sent = this.closed === null && this.trySend({ jsonrpc: '2.0', id, result: result ?? null }, 'response')
       this.o.logger.debug('rpc handled', {
         event: 'rpc.handled',
         method,
         rpcId: id,
         durationMs: Date.now() - startedAt,
-        status: 'completed',
+        status: sent ? 'completed' : 'failed',
       })
     } catch (e) {
       const err = ac.signal.aborted ? new AppError(SystemErrorCode.cancelled, '请求已取消') : toAppError(e)
@@ -232,10 +251,32 @@ export class RpcPeer implements Disposable {
           error: e,
         })
       }
-      if (this.closed === null) this.o.transport.send({ jsonrpc: '2.0', id, error: toErrorObject(err) })
+      this.trySend({ jsonrpc: '2.0', id, error: toErrorObject(err) }, 'error response')
     } finally {
       this.inbound.delete(id)
     }
+  }
+
+  private trySend(message: RpcMessage, context: string): boolean {
+    if (this.closed !== null) return false
+    try {
+      this.o.transport.send(message)
+      return true
+    } catch (error) {
+      this.failTransport(context, error)
+      return false
+    }
+  }
+
+  private failTransport(context: string, error: unknown): void {
+    const reason = `send failed: ${errorMessageOf(error)}`
+    this.o.logger.warn('rpc send failed', { event: 'rpc.send_failed', context, error: String(error) })
+    try {
+      this.o.transport.close(reason)
+    } catch (closeError) {
+      this.o.logger.warn('rpc transport close failed', { event: 'rpc.close_failed', error: String(closeError) })
+    }
+    this.handleClose(reason)
   }
 
   private handleClose(reason: string): void {

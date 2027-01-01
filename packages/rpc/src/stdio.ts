@@ -1,3 +1,4 @@
+import { errorMessageOf } from '@poietica/foundation'
 import { encodeFrame, encodeLine, FrameDecoder } from './frame'
 import { FrameByteDecoder } from './frame-bytes'
 import type { Transport } from './transport'
@@ -39,7 +40,12 @@ export function createStdioTransport(o: {
   o.input.on('error', (error) => core.markClosed(`stdin error: ${error.message}`))
   return {
     send(message) {
-      if (!core.closed) o.writeFrame(encodeFrame(message))
+      if (core.closed) return
+      try {
+        o.writeFrame(encodeFrame(message))
+      } catch (error) {
+        core.markClosed(`send failed: ${errorMessageOf(error)}`)
+      }
     },
     onMessage: (listener) => core.onMessage(listener),
     onClose: (listener) => core.onClose(listener),
@@ -61,14 +67,23 @@ export function createChildProcessTransport(
   stdout.on('data', (chunk) => decoder.push(chunk))
   stdin.on('error', () => undefined)
   child.once('exit', (code, signal) => core.markClosed(`exit ${code ?? signal ?? 'unknown'}`))
+  const close = (reason: string): void => {
+    if (!core.markClosed(reason)) return
+    try {
+      stdin.end()
+    } catch {}
+  }
   return {
     send(message) {
-      if (!core.closed) stdin.write(encodeLine(message))
+      if (core.closed) return
+      try {
+        stdin.write(encodeLine(message))
+      } catch (error) {
+        close(`send failed: ${errorMessageOf(error)}`)
+      }
     },
     onMessage: (listener) => core.onMessage(listener),
     onClose: (listener) => core.onClose(listener),
-    close(reason) {
-      if (core.markClosed(reason)) stdin.end()
-    },
+    close,
   }
 }
