@@ -20,6 +20,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
   Button,
   DropdownMenu,
   DropdownMenuItem,
@@ -200,10 +206,34 @@ export function AutomationEditor(props: AutomationEditorProps) {
   return (
     <View testID="automation-editor" style={{ flex: 1, minHeight: 0, backgroundColor: token('background') }}>
       <Breadcrumb
-        title={automation() === null ? '新建任务' : (automation()?.title ?? '')}
-        saving={saving()}
-        onBack={requestBack}
-      />
+        testID="automation-breadcrumb"
+        accessibilityLabel="面包屑"
+        style={{ flexShrink: 0, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}
+      >
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink
+              testID="automation-breadcrumb-back"
+              accessibilityLabel="返回自动化"
+              accessibilityState={{ disabled: saving() }}
+              focusable={!saving()}
+              onPress={() => {
+                if (!saving()) requestBack()
+              }}
+              style={{
+                opacity: saving() ? 0.5 : 1,
+                pointerEvents: saving() ? 'none' : 'auto',
+              }}
+            >
+              自动化
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>{automation() === null ? '新建任务' : (automation()?.title ?? '')}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       <Scroll style={{ flex: 1, minHeight: 0 }}>
         <View style={{ width: '100%', maxWidth: 768, alignSelf: 'center', paddingHorizontal: 32, paddingBottom: 64 }}>
           <Text style={{ marginTop: 24, fontSize: 24, lineHeight: 32, fontWeight: '600', color: token('foreground') }}>
@@ -512,39 +542,6 @@ function EditorAlerts(props: {
         </Text>
       )}
     </>
-  )
-}
-
-function Breadcrumb(props: { readonly title: string; readonly saving: boolean; readonly onBack: () => void }) {
-  return (
-    <View
-      testID="automation-breadcrumb"
-      style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 8 }}
-    >
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal"
-        testID="automation-breadcrumb-back"
-        accessibilityLabel="返回自动化"
-        disabled={props.saving}
-        hoverStyle={{ backgroundColor: token('sidebar-accent') }}
-        onPress={() => {
-          if (!props.saving) props.onBack()
-        }}
-        style={{
-          paddingHorizontal: 8,
-          paddingVertical: 4,
-          borderRadius: token('radius-md'),
-          borderCurve: 'continuous',
-        }}
-      >
-        <Text style={{ fontSize: 14, lineHeight: 20, color: token('muted-foreground') }}>自动化</Text>
-      </Button>
-      <Icon name="ChevronRight" color={token('cp-ink-subtle')} size={14} />
-      <Text style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, numberOfLines: 1, color: token('foreground') }}>
-        {props.title}
-      </Text>
-    </View>
   )
 }
 

@@ -27,7 +27,7 @@ const POSTURES: readonly PostureOption[] = [
     detail: '仅对检测到的风险操作请求批准',
     pill: '帮我批准',
     alert: false,
-    icon: 'ShieldAlert',
+    icon: 'ShieldCheck',
   },
   {
     value: 'auto',
@@ -35,7 +35,7 @@ const POSTURES: readonly PostureOption[] = [
     detail: '可不受限制地访问互联网和您电脑上的任何文件',
     pill: '完全访问',
     alert: true,
-    icon: 'ShieldCheck',
+    icon: 'ShieldAlert',
   },
 ]
 
