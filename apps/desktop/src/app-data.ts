@@ -1,7 +1,9 @@
 import type { AutomationOpenRequest } from '@poietica/automations/ui'
 import { AutomationsSession } from '@poietica/automations/ui/session'
 import { DEFAULT_SCHEDULE, DEFAULT_TIMEOUT_SECONDS } from '@poietica/automations/ui/view'
+import { BrowserAgentHost } from '@poietica/browser/ui/agent-host'
 import { deliverPickedElement, type PickedElementView } from '@poietica/browser/ui/pick'
+import { BrowserRuntime } from '@poietica/browser/ui/runtime'
 import {
   availableCommands,
   type CommandContext,
@@ -155,6 +157,8 @@ export type Surface = 'home' | 'models' | 'plugins' | 'files' | 'usage' | 'brows
 
 export class AppData {
   readonly core: CoreConnection
+  readonly browsers: BrowserRuntime
+  readonly browserHost: BrowserAgentHost
   readonly status: () => CoreStatus
   readonly version: () => string
   readonly threads = signal<readonly ThreadRow[]>([])
@@ -234,7 +238,10 @@ export class AppData {
   #titlingTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(dataRoot?: string) {
-    this.core = new CoreConnection({ dataRoot, log: logger })
+    this.browsers = new BrowserRuntime()
+    this.browserHost = new BrowserAgentHost(this.browsers)
+    this.browserHost.setReveal(() => this.revealBrowser())
+    this.core = new CoreConnection({ dataRoot, log: logger, browserHost: this.browserHost })
     this.status = this.core.status
     this.version = this.core.version
     this.side = new SideSession(this.core)
@@ -923,6 +930,14 @@ export class AppData {
     this.#dock.show(threadId, panel)
     if (panel === 'files') this.#ensureFiles()
     if (panel === 'review') this.#ensureReview()
+  }
+
+  revealBrowser(): void {
+    if (this.activeThreadId() === null) {
+      if (this.surface() !== 'browser') this.navigate('browser')
+      return
+    }
+    this.openDockPanel('browser')
   }
 
   openFilePreview = (path: string): void => {

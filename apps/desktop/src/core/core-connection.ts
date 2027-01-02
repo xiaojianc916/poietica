@@ -23,6 +23,10 @@ import { NshTransport } from './nsh-transport'
 
 export type CoreStatus = 'starting' | 'ready' | 'restarting' | 'failed' | 'stopped' | 'incompatible'
 
+export interface BrowserHostHandler {
+  handle(method: string, params: unknown): Promise<unknown>
+}
+
 export class CoreConnection {
   readonly status: Signal<CoreStatus>
   readonly version: Signal<string>
@@ -45,8 +49,10 @@ export class CoreConnection {
   #incompatible = false
   #retry: ReturnType<typeof setTimeout> | undefined
   readonly #log: Logger
+  readonly #browserHost: BrowserHostHandler | undefined
 
-  constructor(options: { dataRoot?: string; log: Logger }) {
+  constructor(options: { dataRoot?: string; log: Logger; browserHost?: BrowserHostHandler }) {
+    this.#browserHost = options.browserHost
     this.status = signal<CoreStatus>('starting')
     this.version = signal('')
     this.attempt = signal(0)
@@ -303,6 +309,9 @@ export class CoreConnection {
       case 'intelligentUi.look':
         return { css: tokensCss(), theme: themeNow() }
       default:
+        if (method.startsWith('browser.host.') && this.#browserHost !== undefined) {
+          return await this.#browserHost.handle(method, params)
+        }
         throw new Error(`unhandled host call: ${method}`)
     }
   }

@@ -1,4 +1,4 @@
-import { signal, type WebViewNavigation } from 'nsh'
+import { signal, type WebViewNavigation, type WebViewRef } from 'nsh'
 import { normalizeUrl } from './address'
 import { decodePickerMessage, type PickedElementView } from './picker-message'
 import { clampZoom } from './zoom'
@@ -15,6 +15,7 @@ export interface BrowserTab {
   readonly editing: boolean
   readonly zoom: number
   readonly navSeq: number
+  readonly loadSeq: number
 }
 
 export interface ClosedBrowserTab {
@@ -52,11 +53,42 @@ export class BrowserRuntime {
   #serial = 0
   #pickSeq = 0
   #pickToken: string | null = null
+  readonly #views = new Map<string, WebViewRef>()
+  readonly #listeners = new Set<(tabId: string | null) => void>()
 
   readonly active = (): BrowserTab | null => {
     const id = this.activeId()
     if (id === null) return null
     return this.tabs().find((tab) => tab.id === id) ?? null
+  }
+
+  tab(id: string): BrowserTab | null {
+    return this.tabs().find((tab) => tab.id === id) ?? null
+  }
+
+  onChange(listener: (tabId: string | null) => void): () => void {
+    this.#listeners.add(listener)
+    return () => {
+      this.#listeners.delete(listener)
+    }
+  }
+
+  #notify(tabId: string | null): void {
+    for (const listener of [...this.#listeners]) listener(tabId)
+  }
+
+  bindView(id: string, view: WebViewRef | null): void {
+    if (view === null) {
+      if (!this.#views.delete(id)) return
+    } else {
+      if (this.#views.get(id) === view) return
+      this.#views.set(id, view)
+    }
+    this.#notify(id)
+  }
+
+  viewOf(id: string | null): WebViewRef | null {
+    return id === null ? null : (this.#views.get(id) ?? null)
   }
 
   newTab(): string {
@@ -75,9 +107,11 @@ export class BrowserRuntime {
       editing: false,
       zoom: 0,
       navSeq: 0,
+      loadSeq: 0,
     }
     this.tabs.update((held) => [...held, tab])
     this.activeId.set(id)
+    this.#notify(id)
     return id
   }
 
@@ -85,6 +119,7 @@ export class BrowserRuntime {
     if (!this.tabs().some((tab) => tab.id === id)) return
     if (this.pickingTabId() !== null && this.pickingTabId() !== id) this.cancelPick()
     this.activeId.set(id)
+    this.#notify(id)
   }
 
   close(id: string): void {
@@ -93,6 +128,7 @@ export class BrowserRuntime {
     if (closing === undefined || held.length === this.tabs().length) return
     if (this.pickingTabId() === id) this.cancelPick()
     if (this.drivenTabs().includes(id)) this.drivenTabs.set(this.drivenTabs().filter((tabId) => tabId !== id))
+    this.#views.delete(id)
     if (closing.url !== '') {
       this.recentlyClosed.update((recent) =>
         [{ url: closing.url, title: closing.title }, ...recent].slice(0, RECENTLY_CLOSED_MAX),
@@ -100,6 +136,7 @@ export class BrowserRuntime {
     }
     this.tabs.set(held)
     if (this.activeId() === id) this.activeId.set(held.at(-1)?.id ?? null)
+    this.#notify(id)
   }
 
   reopenClosed(index: number): string | null {
@@ -118,6 +155,7 @@ export class BrowserRuntime {
 
   #patch(id: string, patch: Partial<BrowserTab>): void {
     this.tabs.update((held) => held.map((tab) => (tab.id === id ? { ...tab, ...patch } : tab)))
+    this.#notify(id)
   }
 
   setAddress(id: string, address: string): void {
@@ -128,11 +166,13 @@ export class BrowserRuntime {
     this.#patch(id, { editing })
   }
 
-  go(id: string, raw: string): void {
+  go(id: string, raw: string, source: 'user' | 'agent' = 'user'): void {
     const tab = this.tabs().find((candidate) => candidate.id === id)
     const url = normalizeUrl(raw)
     if (tab === undefined || url === '') return
     if (this.pickingTabId() === id) this.cancelPick()
+    if (source === 'agent') this.markDriven(id)
+    else this.clearDriven(id)
     this.#patch(id, {
       address: url,
       url,
@@ -144,9 +184,11 @@ export class BrowserRuntime {
     })
   }
 
-  reload(id: string): void {
+  reload(id: string, source: 'user' | 'agent' = 'user'): void {
     if (!this.tabs().some((tab) => tab.id === id)) return
     if (this.pickingTabId() === id) this.cancelPick()
+    if (source === 'agent') this.markDriven(id)
+    else this.clearDriven(id)
     this.#patch(id, { loading: true, error: null })
   }
 
@@ -169,6 +211,7 @@ export class BrowserRuntime {
   onNavigation(id: string, nav: WebViewNavigation): void {
     const tab = this.tabs().find((candidate) => candidate.id === id)
     if (tab === undefined) return
+    const finished = tab.loading && !nav.loading
     this.#patch(id, {
       ...(nav.url === '' ? {} : { url: nav.url }),
       ...(nav.url === '' || tab.editing === true ? {} : { address: nav.url }),
@@ -177,11 +220,14 @@ export class BrowserRuntime {
       ...(nav.loading ? { error: null } : {}),
       canGoBack: nav.canGoBack,
       canGoForward: nav.canGoForward,
+      ...(finished ? { loadSeq: tab.loadSeq + 1 } : {}),
     })
   }
 
   onError(id: string, message: string): void {
-    this.#patch(id, { loading: false, error: message })
+    const tab = this.tabs().find((candidate) => candidate.id === id)
+    if (tab === undefined) return
+    this.#patch(id, { loading: false, error: message, loadSeq: tab.loadSeq + 1 })
   }
 
   setZoom(id: string, level: number): void {
@@ -215,6 +261,18 @@ export class BrowserRuntime {
     const current = this.drivenTabs()
     if (next.length === current.length && next.every((id, index) => id === current[index])) return
     this.drivenTabs.set(next)
+    this.#notify(null)
+  }
+
+  markDriven(id: string): void {
+    if (!this.tabs().some((tab) => tab.id === id)) return
+    if (this.drivenTabs().includes(id)) return
+    this.setDriven([...this.drivenTabs(), id])
+  }
+
+  clearDriven(id: string): void {
+    if (!this.drivenTabs().includes(id)) return
+    this.setDriven(this.drivenTabs().filter((tabId) => tabId !== id))
   }
 
   driven(): boolean {
@@ -224,6 +282,7 @@ export class BrowserRuntime {
   startPick(): boolean {
     const tab = this.active()
     if (tab === null || tab.url === '') return false
+    this.clearDriven(tab.id)
     this.#pickSeq += 1
     const token = crypto.randomUUID()
     this.#pickToken = token

@@ -12,7 +12,7 @@ Poietica 是 Windows 本地 AI agent 桌面应用。客户端 `apps/desktop` 是
 
 - 客户端 → Core：stdio JSON-RPC 2.0，帧格式与请求状态机来自 `@poietica/rpc`（`RpcPeer` / `FrameDecoder`）；`apps/desktop/src/core/nsh-transport.ts` 只做 nsh 子进程流与通用 Transport 的适配，`core-process.ts` 负责启动、退出与按 256 KiB 切片写入（适配 nsh stdin 队列上限）。
 - Core → Runtime：ARP（`packages/runtime/src/contract/arp.ts`，当前版本 6），stdio JSON-RPC 2.0。`packages/runtime/src/manager` 负责拉起、握手、资源约束、崩溃退避重启与版本不一致时的 Worker 重启。Core 必须连接独立 Runtime 进程。
-- 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreConnection` 本地处理（`apps/desktop/src/core/core-connection.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现。
+- 契约中 `owner='host'` 的偏好、界面状态、快捷键、凭据与部分系统能力由客户端 `CoreConnection` 本地处理（`apps/desktop/src/core/core-connection.ts`）；Core 启动时会反向调用 `secrets.lease`，由客户端凭据库应答（无条目时返回空集合）。窗口、对话框、终端与浏览器由 nsh 客户端直接调用原生 API 实现；内置浏览器的 agent 操作由 Core 的 `browser_*` 工具经 `browser.host.*` 回到客户端，用 nsh WebView 的 `evaluate` 与 `sendInput` 执行。
 - 客户端当前不发起外部 HTTP 请求，`apps/desktop/nsh.json` 不声明 `capabilities.network`；Python 安装包下载与 omp 引擎流量留在 Bun 后端或引擎进程。
 - Core 退出或崩溃后由客户端按退避重启；Core 就绪时发送 `core.ready`（带 Core 版本与协议版本），客户端在每次就绪后重新拉取数据与订阅。
 

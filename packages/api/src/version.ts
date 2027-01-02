@@ -1,4 +1,4 @@
-export const PROTOCOL_VERSION = 122
+export const PROTOCOL_VERSION = 123
 
 export interface CoreHandshake {
   readonly coreVersion: string

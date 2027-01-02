@@ -1,4 +1,3 @@
-import { pickerRuntime } from '@poietica/browser/picker-runtime'
 import { hairline, Icon, TextField } from '@poietica/ui/controls'
 import {
   colorScheme,
@@ -20,6 +19,7 @@ import { AgentGlow, type AgentGlowPoint, type AgentGlowRect } from './agent-glow
 import type { BrowserRuntime, BrowserTab } from './browser-runtime'
 import { BrowserOverflowMenu } from './overflow-menu'
 import type { PickedElementView } from './picker-message'
+import { pickerRuntimeSource } from './picker-runtime-source'
 import { zoomScript } from './zoom'
 
 export interface BrowserPageProps {
@@ -91,7 +91,6 @@ function createBrowserGlow(
 
 export function BrowserPage(props: BrowserPageProps) {
   const runtime = props.runtime
-  const views = signal<ReadonlyMap<string, WebViewRef>>(new Map())
   const glow = createBrowserGlow(runtime, props.pointer)
   let addressRef: { focus(): void; blur(): void } | null = null
   let blurTimer: ReturnType<typeof setTimeout> | undefined
@@ -113,16 +112,7 @@ export function BrowserPage(props: BrowserPageProps) {
     const tab = active()
     return tab === null || tab.url === ''
   }
-  const bindView = (id: string, view: WebViewRef | null): void => {
-    views.update((held) => {
-      if (view === null ? !held.has(id) : held.get(id) === view) return held
-      const next = new Map(held)
-      if (view === null) next.delete(id)
-      else next.set(id, view)
-      return next
-    })
-  }
-  const viewOf = (id: string | null): WebViewRef | null => (id === null ? null : (views().get(id) ?? null))
+  const viewOf = (id: string | null): WebViewRef | null => runtime.viewOf(id)
 
   let initialized = false
   effect(() => {
@@ -199,6 +189,7 @@ export function BrowserPage(props: BrowserPageProps) {
     if (tab === null) return
     const view = viewOf(tab.id)
     if (tab.loading) {
+      runtime.clearDriven(tab.id)
       runtime.stop(tab.id)
       view?.stopLoading()
       return
@@ -255,7 +246,9 @@ export function BrowserPage(props: BrowserPageProps) {
           disabled={!canDrive() || active()?.canGoBack !== true}
           onPress={() => {
             const tab = active()
-            if (tab !== null) viewOf(tab.id)?.goBack()
+            if (tab === null) return
+            runtime.clearDriven(tab.id)
+            viewOf(tab.id)?.goBack()
           }}
         />
         <ToolbarButton
@@ -265,7 +258,9 @@ export function BrowserPage(props: BrowserPageProps) {
           disabled={!canDrive() || active()?.canGoForward !== true}
           onPress={() => {
             const tab = active()
-            if (tab !== null) viewOf(tab.id)?.goForward()
+            if (tab === null) return
+            runtime.clearDriven(tab.id)
+            viewOf(tab.id)?.goForward()
           }}
         />
         <ToolbarButton
@@ -338,7 +333,6 @@ export function BrowserPage(props: BrowserPageProps) {
                 runtime={runtime}
                 tab={tab}
                 active={runtime.activeId() === tab().id}
-                onView={bindView}
                 onPickElement={props.onPickElement}
                 onReport={props.onReport}
               />
@@ -380,7 +374,6 @@ interface BrowserTabPaneProps {
   readonly runtime: BrowserRuntime
   readonly tab: () => BrowserTab
   readonly active: boolean
-  readonly onView: (id: string, view: WebViewRef | null) => void
   readonly onPickElement?: (picked: PickedElementView) => void
   readonly onReport?: (message: string, cause?: unknown) => void
 }
@@ -446,11 +439,11 @@ function BrowserTabPane(props: BrowserTabPaneProps) {
       theme: colorScheme() === 'dark' ? 'dark' : 'light',
       postMessage: true,
     }
-    ref.injectJavaScript(`(${pickerRuntime.toString()})(${JSON.stringify(args)});`)
+    ref.injectJavaScript(`(${pickerRuntimeSource()})(${JSON.stringify(args)});`)
   })
 
   effect(() => () => {
-    props.onView(tabId, null)
+    runtime.bindView(tabId, null)
   })
 
   return (
@@ -467,7 +460,7 @@ function BrowserTabPane(props: BrowserTabPaneProps) {
           testID="browser-webview"
           ref={(ref) => {
             view.set(ref)
-            props.onView(tabId, ref)
+            runtime.bindView(tabId, ref)
           }}
           src={source()}
           style={{ flex: 1, minHeight: 0 }}

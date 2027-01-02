@@ -9,15 +9,18 @@
     "./picker-runtime": "./src/ui/picker-runtime.ts",
     "./ui": "./src/ui/browser-page.tsx",
     "./ui/runtime": "./src/ui/browser-runtime.ts",
+    "./ui/agent-host": "./src/ui/agent/agent-host.ts",
     "./ui/pick": "./src/ui/pick-delivery.ts"
   },
   "dependencies": {
+    "@poietica/foundation": "workspace:*",
     "@poietica/rpc": "workspace:*",
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@poietica/testing": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:"
   }

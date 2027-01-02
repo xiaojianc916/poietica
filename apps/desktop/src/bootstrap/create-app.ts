@@ -1,4 +1,3 @@
-import { BrowserRuntime } from '@poietica/browser/ui/runtime'
 import { AppData } from '../app-data'
 import { UpdateController } from '../update-controller'
 import type { AppContext } from './app-context'
@@ -10,7 +9,7 @@ export function createApp(): AppContext {
   return {
     data,
     updates: new UpdateController({ error: (message) => data.notify(message, 'error') }),
-    browsers: new BrowserRuntime(),
+    browsers: data.browsers,
   }
 }
 

@@ -1,5 +1,5 @@
 {
   "extends": "../../tooling/tsconfig/nsh.json",
-  "include": ["src/ui"],
-  "exclude": ["src/ui/**/__tests__/**", "src/ui/**/*.test.ts", "src/ui/**/*.test.tsx", ".tsbuild"]
+  "include": ["src/ui", "src/agent"],
+  "exclude": ["src/ui/**/__tests__/**", "src/agent/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", ".tsbuild"]
 }

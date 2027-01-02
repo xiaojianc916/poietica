@@ -48,7 +48,8 @@
     "picker": true,
     "clipboard": true,
     "webview": {
-      "hosts": ["*"]
+      "hosts": ["*"],
+      "input": true
     },
     "fs": {
       "read": ["${dataDir}", "${homeDir}"],

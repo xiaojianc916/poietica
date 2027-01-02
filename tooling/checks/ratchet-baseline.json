@@ -38,7 +38,6 @@
     "modules/conversation/src/ui/composer/prompt-chip-model.ts": 2,
     "modules/conversation/src/ui/lightbox-model.ts": 4,
     "modules/conversation/src/ui/timeline/model.ts": 3,
-    "modules/conversation/src/ui/timeline/shimmer-text.tsx": 1,
     "modules/conversation/src/ui/timeline/tool-view.ts": 3,
     "modules/extensions/src/ui/mcp-config.ts": 6,
     "modules/intelligent-ui/src/ui/bridge.ts": 16,

@@ -21,9 +21,24 @@ const CATEGORIES = new Map<string, ToolClassification>([
   ...['read', 'grep', 'glob', 'find'].map(
     (name) => [name, { category: 'file.read' as const, risk: 'low' as const, checkpoint: false }] as const,
   ),
-  ...['fetch', 'search', 'browser', 'web_search', 'generate_image'].map(
-    (name) => [name, { category: 'network' as const, risk: 'medium' as const, checkpoint: false }] as const,
-  ),
+  ...[
+    'fetch',
+    'search',
+    'browser',
+    'web_search',
+    'generate_image',
+    'browser_tabs',
+    'browser_open',
+    'browser_navigate',
+    'browser_close_tab',
+    'browser_snapshot',
+    'browser_click',
+    'browser_type',
+    'browser_press',
+    'browser_scroll',
+    'browser_eval',
+    'browser_wait',
+  ].map((name) => [name, { category: 'network' as const, risk: 'medium' as const, checkpoint: false }] as const),
   ['task', { category: 'agent', risk: 'high', checkpoint: false }],
   ...[
     'todo',
