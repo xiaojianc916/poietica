@@ -12,6 +12,7 @@ import {
   prepareIsolation,
   runIsolationSelfCheck,
 } from '@poietica/runtime-protocol-omp/bootstrap/core'
+import { claimCoreInstance } from './core-instance'
 import { CORE_VERSION } from './version'
 
 export async function serve(): Promise<void> {
@@ -40,6 +41,10 @@ export async function serve(): Promise<void> {
     dataRoot: layout.root,
     strict: args.strict,
   })
+  const { retiredPid } = await claimCoreInstance(layout.coreDir)
+  if (retiredPid !== null) {
+    logger.warn('retired previous core process tree', { event: 'core.previous_retired', pid: retiredPid })
+  }
   const check = await runIsolationSelfCheck(layout)
   if (!check.ok) {
     logger.error('isolation self-check failed', { event: 'core.isolation_violated', violations: check.violations })
@@ -124,7 +129,6 @@ export async function serve(): Promise<void> {
       }
     })
   }
-  await Bun.write(path.join(layout.coreDir, 'core.pid'), String(process.pid))
 }
 
 interface PolicyToolContext {

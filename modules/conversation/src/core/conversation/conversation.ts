@@ -202,6 +202,8 @@ export class ConversationCore {
         setPosture: (threadId, posture) => this.threads.setPosture(threadId, posture),
         setTitleFromSession: (threadId, title, source, sessionFile) =>
           this.threads.setTitleFromSession(threadId, title, source, sessionFile),
+        rebindSession: (threadId, sessionId, from, to) =>
+          this.threads.rebindSession(threadId, sessionId, from, to),
       },
       emitThreadUpdated: d.emitThreadUpdated,
       emitTurnState: d.emitTurnState,

@@ -92,6 +92,9 @@ export class EventRouter implements EventRouterContract {
          */
         this.d.threads.setTitleFromSession(threadId, event.title, event.source, event.sessionFile)
         break
+      case 'sessionMoved':
+        this.d.threads.rebindSession(threadId, event.sessionId, event.from, event.to)
+        break
       case 'commandOutput':
         this.d.emitCommandOutput({ threadId, text: event.text, tone: event.tone })
         break

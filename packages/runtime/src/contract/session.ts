@@ -70,6 +70,12 @@ export type EngineSessionEvent =
       readonly source: 'auto' | 'user'
       readonly sessionFile: string
     }
+  | {
+      readonly type: 'sessionMoved'
+      readonly sessionId: string
+      readonly from: string
+      readonly to: string
+    }
   | { readonly type: 'commandsChanged' }
   | { readonly type: 'commandOutput'; readonly text: string; readonly tone: CommandOutputTone }
   | { readonly type: 'sideTopic'; readonly topic: SideTopic }

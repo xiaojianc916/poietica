@@ -230,6 +230,14 @@ export class ThreadService implements ThreadsService {
     if (row !== null) this.emitUpdated(row)
   }
 
+  /** omp 会话续档（换到新文件）：线程行跟着绑定，之后的冷读与重开都落在新文件上。 */
+  rebindSession(threadId: string, sessionId: string, from: string, to: string): void {
+    const row = this.d.repo.get(threadId)
+    if (row === null || row.sessionFile !== from || from === to) return
+    this.d.repo.update(threadId, { sessionId, sessionFile: to })
+    this.emitUpdated({ ...row, sessionId, sessionFile: to })
+  }
+
   async delete(threadId: string): Promise<void> {
     const row = this.requireRow(threadId)
     if (await this.#isBusy(threadId)) {

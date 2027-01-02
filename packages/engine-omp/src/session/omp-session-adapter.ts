@@ -81,6 +81,7 @@ interface OmpAgentSessionLike {
     getCwd(): string
     getSessionName?(): string | undefined
     onSessionNameChanged?(cb: () => void): () => void
+    onPersistenceNotice?(cb: (notice: { readonly reason: string; readonly from: string; readonly to: string }) => void): () => void
     readonly titleSource?: 'auto' | 'user' | undefined
     setSessionName?(name: string, source: 'auto' | 'user'): Promise<boolean>
     getUsageStatistics?(): OmpUsageStatisticsLike
@@ -466,6 +467,12 @@ export async function wrapOmpSession(input: WrapOmpSessionInput): Promise<Engine
     ),
     toSub(session.subscribe((event) => handleOmpEvent(event, pump))),
     toSub(session.subscribeCommandMetadataChanged?.(() => ompSession.commandsChanged()) ?? (() => undefined)),
+    toSub(
+      session.sessionManager?.onPersistenceNotice?.((notice) => {
+        const current = session.sessionManager?.getSessionId?.() ?? session.sessionId
+        ompSession.emitSessionMoved({ sessionId: current, from: notice.from, to: notice.to })
+      }) ?? (() => undefined),
+    ),
   ]
   if (input.subagentBus !== null) {
     subscriptions.push(

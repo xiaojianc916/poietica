@@ -137,8 +137,8 @@ function imageInputsOf(images: readonly LoadedImage[], mediaRef: MediaRef): Imag
 }
 
 export class OmpSession implements EngineSession {
-  readonly sessionId: string
-  readonly sessionFile: string
+  private sessionIdValue: string
+  private sessionFileValue: string
   private readonly events: Emitter<EngineSessionEvent>
   private readonly ledger: QueueEntry[] = []
   private readonly consumed: QueueEntry[] = []
@@ -166,8 +166,8 @@ export class OmpSession implements EngineSession {
     private readonly o: OmpSessionHost,
     ids: { readonly sessionId: string; readonly sessionFile: string },
   ) {
-    this.sessionId = ids.sessionId
-    this.sessionFile = ids.sessionFile
+    this.sessionIdValue = ids.sessionId
+    this.sessionFileValue = ids.sessionFile
     this.events = new Emitter<EngineSessionEvent>({
       onListenerError: (error) => {
         this.listenerFailures += 1
@@ -188,6 +188,14 @@ export class OmpSession implements EngineSession {
 
   attach(subscriptions: readonly { dispose(): void }[]): void {
     this.subscriptions.push(...subscriptions)
+  }
+
+  get sessionId(): string {
+    return this.sessionIdValue
+  }
+
+  get sessionFile(): string {
+    return this.sessionFileValue
   }
 
   state(): SessionState {
@@ -878,6 +886,13 @@ export class OmpSession implements EngineSession {
       return
     }
     this.emit({ type: 'sessionTitle', title, source, sessionFile: this.sessionFile })
+  }
+
+  /** omp 把会话文件挪到续档（contested/replaced/open-elsewhere）后，线程绑定跟着换到新文件与新会话 id。 */
+  emitSessionMoved(input: { readonly sessionId: string; readonly from: string; readonly to: string }): void {
+    this.sessionIdValue = input.sessionId
+    this.sessionFileValue = input.to
+    this.emit({ type: 'sessionMoved', sessionId: input.sessionId, from: input.from, to: input.to })
   }
 
   async rename(title: string): Promise<void> {

@@ -29,6 +29,7 @@ export interface RouterThreadsPort {
   threadOf(row: RouterThreadRow): Thread
   setPosture(threadId: string, posture: Posture): void
   setTitleFromSession(threadId: string, title: string, source: 'auto' | 'user', sessionFile: string): void
+  rebindSession(threadId: string, sessionId: string, from: string, to: string): void
 }
 
 export interface RouterRepositoryPort {

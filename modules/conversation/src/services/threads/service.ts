@@ -65,6 +65,7 @@ export interface ThreadsService {
   markActivity(threadId: string): void
   autoTitle(threadId: string, text: string): void
   setTitleFromSession(threadId: string, title: string, source: 'auto' | 'user', sessionFile: string): void
+  rebindSession(threadId: string, sessionId: string, from: string, to: string): void
   describe(threadId: string): OpenSessionSpec
   onOpened(threadId: string, session: EngineSession): void
   onReleased(threadId: string): void
