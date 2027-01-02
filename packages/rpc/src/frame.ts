@@ -6,15 +6,21 @@ export const PAYLOAD_SEPARATOR = '\x1f'
 
 const utf8Decoder = new TextDecoder()
 
+export interface RawJsonText {
+  text(): string
+}
+
 export class RawJson {
   private parsed: { readonly value: unknown } | undefined
   private textCache: string | undefined
 
-  constructor(private readonly source: string | Uint8Array) {}
+  constructor(private readonly source: string | Uint8Array | RawJsonText) {}
 
   get text(): string {
     if (this.textCache === undefined) {
-      this.textCache = typeof this.source === 'string' ? this.source : utf8Decoder.decode(this.source)
+      const source = this.source
+      this.textCache =
+        typeof source === 'string' ? source : source instanceof Uint8Array ? utf8Decoder.decode(source) : source.text()
     }
     return this.textCache
   }

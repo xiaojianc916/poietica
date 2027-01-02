@@ -37,6 +37,7 @@ export class TimelineChannel {
         reset: (p) => sink.reset({ epoch: p.epoch }),
       },
       coalesce: coalesceDeltas,
+      sizeOf: charsOfEvents,
     })
   }
 
@@ -50,12 +51,20 @@ export class TimelineChannel {
 
   push(events: readonly AgentEvent[]): void {
     if (events.length === 0) return
-    const accepted: AgentEvent[] = []
-    for (const event of events) {
+    let accepted: AgentEvent[] | undefined
+    for (let index = 0; index < events.length; index += 1) {
+      const event = events[index] as AgentEvent
       const kept = this.accept(event)
-      if (kept !== undefined) accepted.push(kept)
+      if (accepted !== undefined) {
+        if (kept !== undefined) accepted.push(kept)
+        continue
+      }
+      if (kept !== event) {
+        accepted = events.slice(0, index)
+        if (kept !== undefined) accepted.push(kept)
+      }
     }
-    this.stream.push(accepted)
+    this.stream.push(accepted ?? events)
   }
 
   flush(): void {
@@ -137,23 +146,79 @@ export class TimelineChannel {
 
 function coalesceDeltas(events: readonly AgentEvent[]): readonly AgentEvent[] {
   const out: AgentEvent[] = []
-  for (const event of events) {
-    const last = out.at(-1)
-    if (
-      event.type === 'item.delta' &&
-      event.offset !== undefined &&
-      event.text !== undefined &&
-      last?.type === 'item.delta' &&
-      last.frameId === event.frameId &&
-      last.channel === event.channel &&
-      last.offset !== undefined &&
-      last.text !== undefined &&
-      last.offset + last.text.length === event.offset
-    ) {
-      out[out.length - 1] = { ...last, text: last.text + event.text }
+  let index = 0
+  while (index < events.length) {
+    const first = events[index] as AgentEvent
+    if (!isAppendDelta(first)) {
+      out.push(first)
+      index += 1
       continue
     }
-    out.push(event)
+    let end = index
+    let last = first
+    let parts: string[] | undefined
+    while (end + 1 < events.length) {
+      const next = events[end + 1] as AgentEvent
+      if (
+        !isAppendDelta(next) ||
+        next.frameId !== first.frameId ||
+        next.channel !== first.channel ||
+        next.offset !== last.offset + (last.text as string).length
+      ) {
+        break
+      }
+      if (parts === undefined) parts = [first.text as string]
+      parts.push(next.text as string)
+      last = next
+      end += 1
+    }
+    out.push(parts === undefined ? first : { ...first, text: parts.join('') })
+    index = end + 1
   }
   return out
+}
+
+function isAppendDelta(event: AgentEvent): event is Extract<AgentEvent, { type: 'item.delta' }> & {
+  readonly offset: number
+  readonly text: string
+} {
+  return event.type === 'item.delta' && event.offset !== undefined && event.text !== undefined
+}
+
+function charsOfEvents(events: readonly AgentEvent[]): number {
+  let total = 0
+  for (const event of events) total += jsonChars(event)
+  return total
+}
+
+function jsonChars(value: unknown): number {
+  if (typeof value === 'string') return value.length + 2
+  if (value === null || typeof value !== 'object') return primitiveChars(value)
+  return Array.isArray(value) ? arrayChars(value) : objectChars(value as Record<string, unknown>)
+}
+
+function primitiveChars(value: unknown): number {
+  return typeof value === 'number' || typeof value === 'boolean' ? 8 : 0
+}
+
+function omitted(value: unknown): boolean {
+  return value === undefined || typeof value === 'function' || typeof value === 'symbol'
+}
+
+function arrayChars(items: readonly unknown[]): number {
+  let total = 2
+  for (const item of items) {
+    if (!omitted(item)) total += jsonChars(item) + 1
+  }
+  return total
+}
+
+function objectChars(record: Record<string, unknown>): number {
+  let total = 2
+  for (const key in record) {
+    const item = record[key]
+    if (omitted(item)) continue
+    total += key.length + 4 + jsonChars(item)
+  }
+  return total
 }

@@ -166,6 +166,7 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     `SELECT 1 AS one FROM journal_events
      WHERE thread_id = ? AND agent_id = ? AND type = 'item.started' AND item_id = ? LIMIT 1`,
   )
+  const snapshotKeys = new Set<string>()
 
   const latestSeq = (threadId: string, agentId: string): number => latest.get(threadId, agentId)?.seq ?? 0
 
@@ -278,11 +279,12 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
 
   const skipSnapshot = (threadId: string, agentId: string, event: AgentEvent): boolean => {
     if (isInputPreview(event)) return true
-    return (
-      isRunningToolSnapshot(event) &&
-      event.itemId !== undefined &&
-      hasSnapshot.get(threadId, agentId, event.itemId) !== null
-    )
+    if (!isRunningToolSnapshot(event) || event.itemId === undefined) return false
+    const key = snapshotKeyOf(threadId, agentId, event.itemId)
+    if (snapshotKeys.has(key)) return true
+    if (hasSnapshot.get(threadId, agentId, event.itemId) === null) return false
+    snapshotKeys.add(key)
+    return true
   }
 
   const appendAndStamp = (threadId: string, agentId: string, events: readonly AgentEvent[]): readonly AgentEvent[] => {
@@ -292,19 +294,25 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
     if (!events.some((event) => event.durability === 'committed' && !skipSnapshot(threadId, agentId, event))) {
       return events.map((event) => ({ ...event, threadId, agentId }))
     }
-    return db.transaction(() => {
+    const stamped = db.transaction(() => {
       let cursor: AppendCursor | undefined
-      const stamped: AgentEvent[] = []
+      const output: AgentEvent[] = []
       for (const event of events) {
         if (event.durability !== 'committed' || skipSnapshot(threadId, agentId, event)) {
-          stamped.push({ ...event, threadId, agentId })
+          output.push({ ...event, threadId, agentId })
           continue
         }
         cursor ??= openCursor(threadId, agentId)
-        stamped.push(stampCommitted(threadId, agentId, cursor, event))
+        output.push(stampCommitted(threadId, agentId, cursor, event))
       }
-      return stamped
+      return output
     })
+    for (const event of stamped) {
+      if (event.seq !== undefined && event.type === 'item.started' && event.itemId !== undefined) {
+        snapshotKeys.add(snapshotKeyOf(threadId, agentId, event.itemId))
+      }
+    }
+    return stamped
   }
 
   function writeCommitted(
@@ -495,10 +503,16 @@ export function createJournalRepository(db: ModuleDatabase, options: CreateJourn
       return db.transaction(() => {
         const changes = clearEvents.run(threadId).changes
         clearSegments.run(threadId)
+        const prefix = `${threadId}\u0000`
+        for (const key of snapshotKeys) if (key.startsWith(prefix)) snapshotKeys.delete(key)
         return changes
       })
     },
   }
+}
+
+function snapshotKeyOf(threadId: string, agentId: string, itemId: string): string {
+  return `${threadId}\u0000${agentId}\u0000${itemId}`
 }
 
 export const journalMigrations = [

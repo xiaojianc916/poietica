@@ -152,7 +152,7 @@ export function mergeOlderState(current: TranscriptState, older: TranscriptState
 }
 
 function upsert(rows: readonly Row[], row: Row): Row[] {
-  const at = rows.findIndex((candidate) => candidate.key === row.key)
+  const at = rowIndex(rows, row.key)
   if (at === -1) return [...rows, row]
   const next = rows.slice()
   next[at] = row
@@ -265,7 +265,12 @@ function textDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
   }
   const row = state.rows[at]
   if (row === undefined || (row.kind !== 'assistant' && row.kind !== 'thinking')) return state
-  const nextText = event.offset === undefined ? text : `${row.text.slice(0, event.offset)}${text}`
+  const nextText =
+    event.offset === undefined
+      ? text
+      : event.offset === row.text.length
+        ? row.text + text
+        : `${row.text.slice(0, event.offset)}${text}`
   const next = state.rows.slice()
   next[at] = { ...row, text: nextText, streaming: true }
   return { ...state, rows: next }
@@ -279,7 +284,13 @@ function toolDelta(state: TranscriptState, event: TimelineEvent): TranscriptStat
   const next = state.rows.slice()
   if (event.channel === 'tool_output') {
     const base = typeof row.output === 'string' ? row.output : ''
-    next[at] = { ...row, output: event.offset === undefined ? text : `${base.slice(0, event.offset)}${text}` }
+    const output =
+      event.offset === undefined
+        ? text
+        : event.offset === base.length
+          ? base + text
+          : `${base.slice(0, event.offset)}${text}`
+    next[at] = { ...row, output }
   } else {
     next[at] = { ...row, progress: { kind: event.channel ?? 'progress', text } }
   }
@@ -315,47 +326,115 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
   if (turnId === undefined) return state
   const turn = state.turns.get(turnId)
   if (turn === undefined) return state
-  const turnRows = state.rows.filter((row) => row.turn === turn)
-  const hasProcess = turnRows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
-  if (!hasProcess) return state
+  const turnRows = turnRowsOf(state.rows, turn)
+  if (!hasProcessOf(turnRows.rows)) return state
   const key = `seal:${turnId}`
   const outcome = outcomeOfRun(event.outcome)
-  const settled = state.rows.map((row) => {
-    if (row.turn !== turn) return row
-    if (row.kind === 'tool' && row.state === 'running')
-      return { ...row, state: outcome === 'error' ? 'error' : 'done' } as const
-    if ((row.kind === 'thinking' || row.kind === 'assistant') && row.streaming)
-      return { ...row, streaming: false } as const
-    return row
-  })
-  const existing = settled.findIndex((row) => row.key === key)
-  const oldSeal = existing === -1 ? undefined : settled[existing]
+  const existing = existingSealIndex(turnRows, key)
+  const oldSeal = existing === -1 ? undefined : state.rows[existing]
   const elapsedSeal = oldSeal?.kind === 'seal' ? oldSeal : undefined
-  const durationMs = event.durationMs ?? elapsedSeal?.durationMs
-  const startedAt = state.turnStarts.get(turnId) ?? elapsedSeal?.startedAt
-  const endedAt = event.endedAt ?? elapsedSeal?.endedAt
-  const seal: SealRow = {
+  const seal = sealRowOf(state, event, turnId, turn, outcome, turnRows.rows, elapsedSeal)
+  const settled = settleTurnRows(state.rows, turnRows.indices, outcome)
+  if (existing !== -1) {
+    settled[existing] = seal
+    return { ...state, rows: settled }
+  }
+
+  insertSeal(settled, turnRows, turnId, seal)
+  return { ...state, rows: settled }
+}
+
+interface TurnRows {
+  readonly indices: readonly number[]
+  readonly rows: readonly Row[]
+}
+
+function turnRowsOf(rows: readonly Row[], turn: number): TurnRows {
+  const indices: number[] = []
+  const found: Row[] = []
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]
+    if (row === undefined) continue
+    if (row.turn === turn) {
+      indices.push(index)
+      found.push(row)
+    } else if (row.turn > 0 && row.turn < turn) {
+      break
+    }
+  }
+  indices.reverse()
+  found.reverse()
+  return { indices, rows: found }
+}
+
+function hasProcessOf(rows: readonly Row[]): boolean {
+  return rows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
+}
+
+function turnRowIndex(turnRows: TurnRows, relative: number): number {
+  return relative === -1 ? -1 : (turnRows.indices[relative] ?? -1)
+}
+
+function existingSealIndex(turnRows: TurnRows, key: string): number {
+  return turnRowIndex(
+    turnRows,
+    turnRows.rows.findIndex((row) => row.key === key),
+  )
+}
+
+function insertSeal(settled: Row[], turnRows: TurnRows, turnId: string, seal: SealRow): void {
+  const userAt = turnRowIndex(
+    turnRows,
+    turnRows.rows.findIndex((row) => row.key === `turn:${turnId}`),
+  )
+  const firstOfTurn = turnRows.indices[0] ?? settled.length
+  const at = userAt === -1 ? firstOfTurn : userAt + 1
+  settled.splice(at, 0, seal)
+}
+
+function sealRowOf(
+  state: TranscriptState,
+  event: TimelineEvent,
+  turnId: string,
+  turn: number,
+  outcome: SealRow['outcome'],
+  turnRows: readonly Row[],
+  elapsed: SealRow | undefined,
+): SealRow {
+  const durationMs = event.durationMs ?? elapsed?.durationMs
+  const startedAt = state.turnStarts.get(turnId) ?? elapsed?.startedAt
+  const endedAt = event.endedAt ?? elapsed?.endedAt
+  return {
     kind: 'seal',
-    key,
+    key: `seal:${turnId}`,
     turn,
     turnId,
     outcome,
-    hasProcess,
+    hasProcess: true,
     canCollapse: sealCanCollapse(outcome, turnRows),
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(endedAt === undefined ? {} : { endedAt }),
     ...(durationMs === undefined ? {} : { durationMs }),
   }
-  if (existing !== -1) {
-    const rows = settled.slice()
-    rows[existing] = seal
-    return { ...state, rows }
-  }
+}
 
-  const userAt = settled.findIndex((row) => row.key === `turn:${turnId}`)
-  const firstOfTurn = settled.findIndex((row) => row.turn === turn)
-  const at = userAt !== -1 ? userAt + 1 : firstOfTurn !== -1 ? firstOfTurn : settled.length
-  return { ...state, rows: [...settled.slice(0, at), seal, ...settled.slice(at)] }
+function settleTurnRows(rows: readonly Row[], indices: readonly number[], outcome: SealRow['outcome']): Row[] {
+  const settled = rows.slice()
+  for (const index of indices) {
+    const row = settled[index]
+    if (row !== undefined) settled[index] = settleTurnRow(row, outcome)
+  }
+  return settled
+}
+
+function settleTurnRow(row: Row, outcome: SealRow['outcome']): Row {
+  if (row.kind === 'tool' && row.state === 'running') {
+    return { ...row, state: outcome === 'error' ? 'error' : 'done' }
+  }
+  if ((row.kind === 'thinking' || row.kind === 'assistant') && row.streaming) {
+    return { ...row, streaming: false }
+  }
+  return row
 }
 
 function outcomeOfRun(outcome: string | undefined): SealRow['outcome'] {
@@ -490,18 +569,31 @@ export function applyEvents(state: TranscriptState, events: readonly TimelineEve
       next = applyEvent(next, event)
       continue
     }
-    let merged = event
-    let end = index
-    while (end + 1 < events.length) {
-      const following = events[end + 1]
-      if (following === undefined || !continuesAppend(merged, following)) break
-      merged = { ...merged, text: `${merged.text ?? ''}${following.text ?? ''}` }
-      end += 1
-    }
-    next = applyEvent(next, merged)
-    index = end
+    const merged = mergeAppendRun(events, index, event)
+    next = applyEvent(next, merged.event)
+    index = merged.end
   }
   return next
+}
+
+function mergeAppendRun(
+  events: readonly TimelineEvent[],
+  start: number,
+  first: TimelineEvent,
+): { readonly event: TimelineEvent; readonly end: number } {
+  let end = start
+  let length = first.text?.length ?? 0
+  let parts: string[] | undefined
+  while (end + 1 < events.length) {
+    const following = events[end + 1]
+    if (following === undefined || !continuesAppend(first, following, length)) break
+    if (parts === undefined) parts = [first.text ?? '']
+    parts.push(following.text ?? '')
+    length += following.text?.length ?? 0
+    end += 1
+  }
+  const event = parts === undefined ? first : { ...first, text: parts.join('') }
+  return { event, end }
 }
 
 function isAppendEvent(event: TimelineEvent): boolean {
@@ -513,14 +605,14 @@ function isAppendEvent(event: TimelineEvent): boolean {
   )
 }
 
-function continuesAppend(merged: TimelineEvent, following: TimelineEvent): boolean {
-  if (!isAppendEvent(following) || following.type !== merged.type) return false
-  if (merged.type === 'task.output') {
-    if (following.taskId !== merged.taskId) return false
-  } else if (following.frameId !== merged.frameId || following.channel !== merged.channel) {
+function continuesAppend(origin: TimelineEvent, following: TimelineEvent, length: number): boolean {
+  if (!isAppendEvent(following) || following.type !== origin.type) return false
+  if (origin.type === 'task.output') {
+    if (following.taskId !== origin.taskId) return false
+  } else if (following.frameId !== origin.frameId || following.channel !== origin.channel) {
     return false
   }
-  return (merged.offset ?? 0) + (merged.text?.length ?? 0) === following.offset
+  return (origin.offset ?? 0) + length === following.offset
 }
 
 export function replyTurnTouched(event: TimelineEvent, state: TranscriptState): number | 'all' | null {

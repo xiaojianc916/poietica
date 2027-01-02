@@ -34,7 +34,9 @@ export class StreamChannel<T> implements Disposable {
   private seq = 0
   private pending: T[] = []
   private timer: Disposable | undefined
-  private readonly ring: RingEntry<T>[] = []
+  private ring: (RingEntry<T> | undefined)[] = []
+  private ringHead = 0
+  private ringCount = 0
   private ringChars = 0
   private readonly batchWindowMs: number
   private readonly ringCapacity: number
@@ -67,7 +69,7 @@ export class StreamChannel<T> implements Disposable {
 
   push(items: readonly T[]): void {
     if (items.length === 0) return
-    this.pending.push(...items)
+    for (const item of items) this.pending.push(item)
     this.timer ??= this.clock.setTimeout(() => {
       this.emit()
     }, this.batchWindowMs)
@@ -92,13 +94,17 @@ export class StreamChannel<T> implements Disposable {
   } {
     this.flush()
     if (epoch !== this.epoch) return { batches: [], latestSeq: this.seq, complete: false }
-    const first = this.ring[0]
+    const first = this.ringCount === 0 ? undefined : this.ring[this.ringHead]
     if (sinceSeq < this.seq && (first === undefined || first.seq > sinceSeq + 1)) {
       return { batches: [], latestSeq: this.seq, complete: false }
     }
     const batches: StreamBatch<T>[] = []
-    for (const entry of this.ring) {
-      if (entry.seq > sinceSeq) batches.push({ seq: entry.seq, items: entry.items })
+    const ring = this.ring
+    const capacity = ring.length
+    for (let index = 0; index < this.ringCount; index += 1) {
+      const position = this.ringHead + index
+      const entry = ring[position < capacity ? position : position - capacity]
+      if (entry !== undefined && entry.seq > sinceSeq) batches.push({ seq: entry.seq, items: entry.items })
     }
     return { batches, latestSeq: this.seq, complete: true }
   }
@@ -112,7 +118,9 @@ export class StreamChannel<T> implements Disposable {
 
   dropHistory(): void {
     this.flush()
-    this.ring.length = 0
+    this.ring = []
+    this.ringHead = 0
+    this.ringCount = 0
     this.ringChars = 0
   }
 
@@ -127,19 +135,50 @@ export class StreamChannel<T> implements Disposable {
     const items = this.coalesce(this.pending)
     this.pending = []
     const entry: RingEntry<T> = { seq: ++this.seq, items, chars: this.sizeOf(items) }
-    this.ring.push(entry)
-    this.ringChars += entry.chars
-    while (this.ring.length > this.ringCapacity || (this.ringChars > this.maxChars && this.ring.length > 1)) {
-      this.ringChars -= this.ring.shift()?.chars ?? 0
-    }
+    this.appendRing(entry)
     this.sink.batch({ epoch: this.epoch, seq: entry.seq, items: entry.items })
+  }
+
+  private appendRing(entry: RingEntry<T>): void {
+    if (this.ringCount === this.ring.length) {
+      if (this.ring.length < this.ringCapacity) this.growRing()
+      else this.evictRing()
+    }
+    this.ring[(this.ringHead + this.ringCount) % this.ring.length] = entry
+    this.ringCount += 1
+    this.ringChars += entry.chars
+    while (this.ringCount > this.ringCapacity || (this.ringChars > this.maxChars && this.ringCount > 1)) {
+      this.evictRing()
+    }
+  }
+
+  private growRing(): void {
+    const previous = this.ring.length
+    const target = Math.max(1, Math.min(this.ringCapacity, previous === 0 ? 64 : previous * 2))
+    const next: (RingEntry<T> | undefined)[] = new Array(target)
+    for (let index = 0; index < this.ringCount; index += 1) {
+      next[index] = this.ring[(this.ringHead + index) % previous]
+    }
+    this.ring = next
+    this.ringHead = 0
+  }
+
+  private evictRing(): void {
+    if (this.ringCount === 0) return
+    const removed = this.ring[this.ringHead]
+    this.ring[this.ringHead] = undefined
+    this.ringHead = (this.ringHead + 1) % this.ring.length
+    this.ringCount -= 1
+    this.ringChars -= removed?.chars ?? 0
   }
 
   private discard(): void {
     this.timer?.dispose()
     this.timer = undefined
     this.pending = []
-    this.ring.length = 0
+    this.ring = []
+    this.ringHead = 0
+    this.ringCount = 0
     this.ringChars = 0
   }
 }

@@ -197,37 +197,26 @@ export function wholeFile(path: string, text: string): DiffFile {
 }
 
 export function parseUnifiedPatch(patch: string, emphasis: boolean): readonly DiffFile[] {
-  const files: DiffFile[] = []
+  if (!hasSectionHeader(patch)) return []
+  return parsePatch(patch).map((parsed) => {
+    const path = sidePath(parsed.newFileName) ?? sidePath(parsed.oldFileName) ?? ''
+    return fileOf(path, parsed.hunks, parsed.isBinary === true, emphasis)
+  })
+}
 
-  for (const section of sectionsOf(patch)) {
-    const [parsed] = parsePatch(section)
-    const path = sidePath(parsed?.newFileName) ?? sidePath(parsed?.oldFileName) ?? ''
-
-    files.push(fileOf(path, parsed?.hunks ?? [], parsed?.isBinary === true, emphasis))
+function hasSectionHeader(patch: string): boolean {
+  let at = 0
+  while (at <= patch.length) {
+    const found = patch.indexOf(HEADER, at)
+    if (found === -1) return false
+    if (found === 0 || isLineBreak(patch.charCodeAt(found - 1))) return true
+    at = found + 1
   }
-
-  return files
+  return false
 }
 
 function isLineBreak(code: number): boolean {
   return code === 10 || code === 13 || code === 0x2028 || code === 0x2029
-}
-
-function sectionsOf(patch: string): readonly string[] {
-  const sections: string[] = []
-  let start = -1
-  let at = 0
-  while (at <= patch.length) {
-    const found = patch.indexOf(HEADER, at)
-    if (found === -1) break
-    if (found === 0 || isLineBreak(patch.charCodeAt(found - 1))) {
-      if (start !== -1) sections.push(patch.slice(start, found))
-      start = found
-    }
-    at = found + 1
-  }
-  if (start !== -1) sections.push(patch.slice(start))
-  return sections
 }
 
 export function diffStatOf(files: readonly DiffFile[]): DiffStat | null {
@@ -271,7 +260,7 @@ function flatten(hunks: readonly Hunk[], count: Count): readonly Item[] {
     let newLine = hunk.newStart
 
     for (const line of hunk.lines) {
-      const mark = line.slice(0, 1)
+      const mark = line[0]
       const text = line.slice(1)
 
       if (mark === '\\') {
@@ -358,7 +347,7 @@ function fold(items: readonly Item[]): readonly DiffRow[] {
 }
 
 function emphasised(rows: readonly DiffRow[]): readonly DiffRow[] {
-  const held = [...rows]
+  const held = rows as DiffRow[]
   let index = 0
 
   while (index < held.length) {

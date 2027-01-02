@@ -1,4 +1,4 @@
-import { assembleMessage, isDecodeFailure, RawJson } from './frame'
+import { assembleMessage, isDecodeFailure, RawJson, type RawJsonText } from './frame'
 import type { RpcMessage } from './messages'
 
 const NL = 0x0a
@@ -15,8 +15,7 @@ export class FrameByteDecoder {
   private prefixAt = -1
   private sepAt = -1
   private envelope: unknown = undefined
-  private lineSample: string | undefined
-  private frameSample: string | undefined
+  private frameFrom = 0
   private discarding = false
 
   constructor(
@@ -69,14 +68,13 @@ export class FrameByteDecoder {
     this.sepAt = sepAt
     const prefixAt = this.prefixAt
     this.prefixAt = -1
-    this.frameSample = rangeSample(this.parts, prefixAt + 1, this.length)
-    this.lineSample = rangeSample(this.parts, 0, this.length)
+    this.frameFrom = prefixAt + 1
     if (prefixAt > 0) this.onStray(rangeText(this.parts, 0, prefixAt))
     let envelope: unknown
     try {
       envelope = JSON.parse(rangeText(this.parts, prefixAt + 1, sepAt))
     } catch {
-      this.onStray(`[bad frame] ${this.frameSample}`)
+      this.onStray(`[bad frame] ${rangeSample(this.parts, prefixAt + 1, this.length)}`)
       this.discarding = true
       this.parts = []
       this.length = 0
@@ -90,19 +88,20 @@ export class FrameByteDecoder {
     const length = this.length
     const sepAt = this.sepAt
     const envelope = this.envelope
-    const frameSample = this.frameSample
+    const frameFrom = this.frameFrom
     const discarding = this.discarding
     this.reset()
     if (discarding) return
-    const bytes = parts.length === 1 ? (parts[0] as Uint8Array) : concat(parts, length)
     if (sepAt === -1) {
-      this.handleLine(bytes)
+      this.handleLine(parts.length === 1 ? (parts[0] as Uint8Array) : concat(parts, length))
       return
     }
-    const end = bytes.length > 0 && bytes[bytes.length - 1] === CR ? bytes.length - 1 : bytes.length
-    const payload = bytes.subarray(sepAt + 1, end)
+    const last = parts[parts.length - 1]
+    const end = length > 0 && last !== undefined && last[last.length - 1] === CR ? length - 1 : length
+    const single = parts.length === 1 ? (parts[0] as Uint8Array) : undefined
+    const payload = single !== undefined ? single.subarray(sepAt + 1, end) : new SegmentedPayload(parts, sepAt + 1, end)
     const message = assembleMessage(envelope, new RawJson(payload), true)
-    if (isDecodeFailure(message)) this.onStray(`[not jsonrpc] ${frameSample ?? ''}`)
+    if (isDecodeFailure(message)) this.onStray(`[not jsonrpc] ${rangeSample(parts, frameFrom, length)}`)
     else this.onMessage(message)
   }
 
@@ -134,7 +133,8 @@ export class FrameByteDecoder {
 
   private overflow(tail: Uint8Array): void {
     const first = this.parts[0] ?? tail
-    this.onStray(`[frame overflow] ${this.lineSample ?? sample(first, 0, first.length)}`)
+    const preview = this.sepAt === -1 ? sample(first, 0, first.length) : rangeSample(this.parts, 0, this.length)
+    this.onStray(`[frame overflow] ${preview}`)
     this.reset()
     this.discarding = true
   }
@@ -145,14 +145,37 @@ export class FrameByteDecoder {
     this.prefixAt = -1
     this.sepAt = -1
     this.envelope = undefined
-    this.lineSample = undefined
-    this.frameSample = undefined
+    this.frameFrom = 0
     this.discarding = false
   }
 }
 
 const utf8Decoder = new TextDecoder()
 const utf8Encoder = new TextEncoder()
+
+class SegmentedPayload implements RawJsonText {
+  constructor(
+    private readonly parts: readonly Uint8Array[],
+    private readonly from: number,
+    private readonly to: number,
+  ) {}
+
+  text(): string {
+    const decoder = new TextDecoder()
+    let decoded = ''
+    let base = 0
+    for (const part of this.parts) {
+      const end = base + part.length
+      if (end > this.from && base < this.to) {
+        const start = Math.max(this.from, base) - base
+        const stop = Math.min(this.to, end) - base
+        decoded += decoder.decode(part.subarray(start, stop), { stream: true })
+      }
+      base = end
+    }
+    return decoded + decoder.decode()
+  }
+}
 
 function text(bytes: Uint8Array, from: number, to: number): string {
   return to <= from ? '' : utf8Decoder.decode(bytes.subarray(from, to))
