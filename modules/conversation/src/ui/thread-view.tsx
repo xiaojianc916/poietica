@@ -79,6 +79,7 @@ import { ReplyActionHost, RetryTurn } from './timeline/reply-actions'
 import { endsInError, latestReplyTurn, type ReplyPlan } from './timeline/reply-plan'
 import { RollingThought } from './timeline/rolling-thought'
 import { RunningStatus } from './timeline/running-status'
+import { CLOSED_SEAL, SealView } from './timeline/seal-view'
 import { ShimmerText } from './timeline/shimmer-text'
 import { ShowImageBlock } from './timeline/show-image-block'
 import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
@@ -127,8 +128,6 @@ interface ToolUIState {
 }
 
 const CLOSED_TOOL: ToolUIState = { open: false }
-
-const CLOSED_SEAL = false
 
 const EMPTY_REPLY_PLANS: ReadonlyMap<number, ReplyPlan> = new Map()
 
@@ -1890,7 +1889,11 @@ function ProcessGroupRow(
       </If>
 
       <If when={group().tools.length > 0 && state().open}>
-        <Scroll testID={`group-members-${testKey()}`} fadingEdgeLength={24} style={{ marginTop: 2, maxHeight: 232, width: '100%' }}>
+        <Scroll
+          testID={`group-members-${testKey()}`}
+          fadingEdgeLength={24}
+          style={{ marginTop: 2, maxHeight: 232, width: '100%' }}
+        >
           <View style={{ gap: 2 }}>
             <Each of={group().tools} key={(tool) => tool.key}>
               {(tool) => (
@@ -2198,108 +2201,6 @@ function AssistantMessageRow(props: {
       />
     </View>
   )
-}
-
-function SealView(props: {
-  readonly row: SealRow
-  readonly sealOpen: () => Readonly<Record<number, boolean>>
-  readonly hoveredTool: () => string | null
-  readonly onToggleSeal: (turn: number) => void
-  readonly onHoverTool: (key: string | null) => void
-}) {
-  const canCollapse = () => props.row.canCollapse
-  const open = () => !canCollapse() || (props.sealOpen()[props.row.turn] ?? CLOSED_SEAL)
-  const hovered = () => canCollapse() && props.hoveredTool() === props.row.key
-  const id = () => props.row.key.split(':').join('-')
-  return (
-    <View
-      testID={`seal-${id()}`}
-      style={{
-        marginTop: 16,
-        paddingBottom: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: token('cp-turn-seal-rule'),
-      }}
-    >
-      <If
-        when={canCollapse()}
-        else={
-          <View
-            testID={`seal-label-${id()}`}
-            style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' }}
-          >
-            <Text style={{ fontSize: 14, lineHeight: 17.5, color: token('cp-ink-subtle') }}>
-              {sealLabel(props.row)}
-            </Text>
-          </View>
-        }
-      >
-        <Button
-          variant="ghost"
-          class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
-          testID={`seal-label-${id()}`}
-          focusable
-          accessibilityLabel={sealLabel(props.row)}
-          accessibilityState={{ expanded: open() }}
-          onPress={() => {
-            props.onToggleSeal(props.row.turn)
-          }}
-          onMouseEnter={() => {
-            props.onHoverTool(props.row.key)
-          }}
-          onMouseLeave={() => props.onHoverTool(null)}
-          style={{ minHeight: 16, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
-        >
-          <View>
-            <Text
-              style={{
-                fontSize: 14,
-                lineHeight: 17.5,
-                color: hovered() ? token('foreground') : token('cp-ink-subtle'),
-              }}
-            >
-              {sealLabel(props.row)}
-            </Text>
-          </View>
-          <View
-            style={{
-              width: 16,
-              height: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              rotate: open() ? 0 : -90,
-            }}
-          >
-            <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
-          </View>
-        </Button>
-      </If>
-    </View>
-  )
-}
-
-function sealLabel(row: SealRow): string {
-  if (row.outcome === 'aborted') return '已停止'
-  if (row.outcome === 'error') return '处理失败'
-  const durationMs = row.durationMs ?? elapsedMs(row.startedAt, row.endedAt)
-  if (durationMs === undefined) return '已完成'
-  const total = Math.max(1, Math.floor(durationMs / 1000))
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor(total / 60) % 60
-  const seconds = total % 60
-  const parts: string[] = []
-  if (hours > 0) parts.push(`${hours}小时`)
-  if (total >= 60) parts.push(`${minutes}分`)
-  parts.push(`${seconds}秒`)
-  return `已完成，用时 ${parts.join('')}`
-}
-
-function elapsedMs(start: string | undefined, end: string | undefined): number | undefined {
-  if (start === undefined || end === undefined) return undefined
-  const from = Date.parse(start)
-  const to = Date.parse(end)
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined
-  return Math.max(0, to - from)
 }
 
 function ToolGlyphIcon(props: { readonly glyph: ToolGlyph; readonly color: string }) {

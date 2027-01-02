@@ -1,3 +1,8 @@
+import type { SealRow } from './seal'
+import { sealOutcomeOf, sealRowOf } from './seal'
+
+export type { SealRow }
+
 export interface AgentRefJSON {
   readonly agentId: string
   readonly role?: 'child' | 'member'
@@ -411,19 +416,6 @@ export interface InteractionRow {
   readonly request: unknown
 }
 
-export interface SealRow {
-  readonly kind: 'seal'
-  readonly key: string
-  readonly turn: number
-  readonly turnId: string
-  readonly outcome: 'completed' | 'aborted' | 'error'
-  readonly startedAt?: string
-  readonly endedAt?: string
-  readonly durationMs?: number
-  readonly hasProcess: boolean
-  readonly canCollapse: boolean
-}
-
 export type Row =
   | UserRow
   | AssistantRow
@@ -596,9 +588,17 @@ function rowsOfTurn(turn: TurnJSON, markers: readonly MarkerJSON[]): Row[] {
   const user = userRowOf(turn)
   if (user !== undefined) rows.push(user)
   const frameRows = frameRowsOf(turn, markers)
-  const outcome = outcomeOf(turn.state)
+  const outcome = sealOutcomeOf(turn.state)
   if (outcome !== undefined) {
-    const seal = sealOf(turn, frameRows, outcome)
+    const seal = sealRowOf({
+      turnId: turn.turnId,
+      turn: turn.ordinal,
+      outcome,
+      rows: frameRows,
+      ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
+      ...(turn.endedAt === undefined ? {} : { endedAt: turn.endedAt }),
+      ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),
+    })
     if (seal !== undefined) rows.push(seal)
   }
   rows.push(...frameRows)
@@ -668,47 +668,6 @@ function userRowOf(turn: TurnJSON): Row | undefined {
     skills: skillNamesOf(turn.origin),
     files: [],
     images: [],
-  }
-}
-
-function outcomeOf(state: TurnJSON['state']): SealRow['outcome'] | undefined {
-  if (state === 'completed') return 'completed'
-  if (state === 'cancelled') return 'aborted'
-  if (state === 'failed') return 'error'
-  return undefined
-}
-
-// 中途插话指用户的话出现在本轮已有产出之后；有插话的回合过程里夹着用户的话，不收起
-export function interjectedIn(rows: readonly Row[]): boolean {
-  let worked = false
-  for (const row of rows) {
-    if (row.kind === 'assistant' || row.kind === 'thinking' || row.kind === 'tool') {
-      worked = true
-      continue
-    }
-    if (worked && row.kind === 'user') return true
-  }
-  return false
-}
-
-export function sealCanCollapse(outcome: SealRow['outcome'], rows: readonly Row[]): boolean {
-  return outcome === 'completed' && !interjectedIn(rows)
-}
-
-function sealOf(turn: TurnJSON, rows: readonly Row[], outcome: SealRow['outcome']): SealRow | undefined {
-  const hasProcess = rows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
-  if (!hasProcess) return undefined
-  return {
-    kind: 'seal',
-    key: `seal:${turn.turnId}`,
-    turn: turn.ordinal,
-    turnId: turn.turnId,
-    outcome,
-    hasProcess,
-    canCollapse: sealCanCollapse(outcome, rows),
-    ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
-    ...(turn.endedAt === undefined ? {} : { endedAt: turn.endedAt }),
-    ...(turn.durationMs === undefined ? {} : { durationMs: turn.durationMs }),
   }
 }
 

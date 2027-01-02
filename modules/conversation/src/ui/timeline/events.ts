@@ -13,15 +13,8 @@ import type {
   TurnOutlineJSON,
   TurnState,
 } from './model'
-import {
-  automationPromptOf,
-  compactionRowOf,
-  noticeRowOf,
-  type PageJSON,
-  rowsFromPage,
-  sealCanCollapse,
-  skillNamesOf,
-} from './model'
+import { automationPromptOf, compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage, skillNamesOf } from './model'
+import { sealOutcomeOf, sealRowOf, turnStateOfSeal } from './seal'
 
 export interface TimelineEvent {
   readonly type: string
@@ -307,34 +300,41 @@ function rowIndex(rows: readonly Row[], key: string): number {
 function runCompletedEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const turnId = event.runId
   if (turnId === undefined) return state
+  const outcome = sealOutcomeOf(event.outcome) ?? 'completed'
   const marked: TranscriptState = {
     ...state,
-    turnStates: new Map(state.turnStates).set(turnId, turnStateOfOutcome(event.outcome)),
+    turnStates: new Map(state.turnStates).set(turnId, turnStateOfSeal(outcome)),
     turnUsage: event.usage === undefined ? state.turnUsage : new Map(state.turnUsage).set(turnId, event.usage),
   }
-  return sealEvent(marked, event)
+  return sealEvent(marked, event, turnId, outcome)
 }
 
-function turnStateOfOutcome(outcome: string | undefined): TurnState {
-  if (outcome === 'failed' || outcome === 'error') return 'failed'
-  if (outcome === 'interrupted' || outcome === 'aborted' || outcome === 'cancelled') return 'cancelled'
-  return 'completed'
-}
-
-function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
-  const turnId = event.runId
-  if (turnId === undefined) return state
+function sealEvent(
+  state: TranscriptState,
+  event: TimelineEvent,
+  turnId: string,
+  outcome: SealRow['outcome'],
+): TranscriptState {
   const turn = state.turns.get(turnId)
   if (turn === undefined) return state
   const turnRows = turnRowsOf(state.rows, turn)
-  if (!hasProcessOf(turnRows.rows)) return state
-  const key = `seal:${turnId}`
-  const outcome = outcomeOfRun(event.outcome)
-  const existing = existingSealIndex(turnRows, key)
+  const existing = existingSealIndex(turnRows, `seal:${turnId}`)
   const oldSeal = existing === -1 ? undefined : state.rows[existing]
   const elapsedSeal = oldSeal?.kind === 'seal' ? oldSeal : undefined
-  const seal = sealRowOf(state, event, turnId, turn, outcome, turnRows.rows, elapsedSeal)
-  const settled = settleTurnRows(state.rows, turnRows.indices, outcome)
+  const startedAt = state.turnStarts.get(turnId) ?? elapsedSeal?.startedAt
+  const endedAt = event.endedAt ?? elapsedSeal?.endedAt
+  const durationMs = event.durationMs ?? elapsedSeal?.durationMs
+  const seal = sealRowOf({
+    turnId,
+    turn,
+    outcome,
+    rows: turnRows.rows,
+    ...(startedAt === undefined ? {} : { startedAt }),
+    ...(endedAt === undefined ? {} : { endedAt }),
+    ...(durationMs === undefined ? {} : { durationMs }),
+  })
+  if (seal === undefined) return state
+  const settled = settledTurnRows(state.rows, turnRows.indices, outcome)
   if (existing !== -1) {
     settled[existing] = seal
     return { ...state, rows: settled }
@@ -342,6 +342,25 @@ function sealEvent(state: TranscriptState, event: TimelineEvent): TranscriptStat
 
   insertSeal(settled, turnRows, turnId, seal)
   return { ...state, rows: settled }
+}
+
+function settledTurnRows(rows: readonly Row[], indices: readonly number[], outcome: SealRow['outcome']): Row[] {
+  const settled = rows.slice()
+  for (const index of indices) {
+    const row = settled[index]
+    if (row !== undefined) settled[index] = settledTurnRow(row, outcome)
+  }
+  return settled
+}
+
+function settledTurnRow(row: Row, outcome: SealRow['outcome']): Row {
+  if (row.kind === 'tool' && row.state === 'running') {
+    return { ...row, state: outcome === 'error' ? 'error' : 'done' }
+  }
+  if ((row.kind === 'thinking' || row.kind === 'assistant') && row.streaming) {
+    return { ...row, streaming: false }
+  }
+  return row
 }
 
 interface TurnRows {
@@ -367,10 +386,6 @@ function turnRowsOf(rows: readonly Row[], turn: number): TurnRows {
   return { indices, rows: found }
 }
 
-function hasProcessOf(rows: readonly Row[]): boolean {
-  return rows.some((row) => row.kind === 'thinking' || row.kind === 'tool')
-}
-
 function turnRowIndex(turnRows: TurnRows, relative: number): number {
   return relative === -1 ? -1 : (turnRows.indices[relative] ?? -1)
 }
@@ -390,57 +405,6 @@ function insertSeal(settled: Row[], turnRows: TurnRows, turnId: string, seal: Se
   const firstOfTurn = turnRows.indices[0] ?? settled.length
   const at = userAt === -1 ? firstOfTurn : userAt + 1
   settled.splice(at, 0, seal)
-}
-
-function sealRowOf(
-  state: TranscriptState,
-  event: TimelineEvent,
-  turnId: string,
-  turn: number,
-  outcome: SealRow['outcome'],
-  turnRows: readonly Row[],
-  elapsed: SealRow | undefined,
-): SealRow {
-  const durationMs = event.durationMs ?? elapsed?.durationMs
-  const startedAt = state.turnStarts.get(turnId) ?? elapsed?.startedAt
-  const endedAt = event.endedAt ?? elapsed?.endedAt
-  return {
-    kind: 'seal',
-    key: `seal:${turnId}`,
-    turn,
-    turnId,
-    outcome,
-    hasProcess: true,
-    canCollapse: sealCanCollapse(outcome, turnRows),
-    ...(startedAt === undefined ? {} : { startedAt }),
-    ...(endedAt === undefined ? {} : { endedAt }),
-    ...(durationMs === undefined ? {} : { durationMs }),
-  }
-}
-
-function settleTurnRows(rows: readonly Row[], indices: readonly number[], outcome: SealRow['outcome']): Row[] {
-  const settled = rows.slice()
-  for (const index of indices) {
-    const row = settled[index]
-    if (row !== undefined) settled[index] = settleTurnRow(row, outcome)
-  }
-  return settled
-}
-
-function settleTurnRow(row: Row, outcome: SealRow['outcome']): Row {
-  if (row.kind === 'tool' && row.state === 'running') {
-    return { ...row, state: outcome === 'error' ? 'error' : 'done' }
-  }
-  if ((row.kind === 'thinking' || row.kind === 'assistant') && row.streaming) {
-    return { ...row, streaming: false }
-  }
-  return row
-}
-
-function outcomeOfRun(outcome: string | undefined): SealRow['outcome'] {
-  if (outcome === 'failed' || outcome === 'error') return 'error'
-  if (outcome === 'interrupted' || outcome === 'aborted' || outcome === 'cancelled') return 'aborted'
-  return 'completed'
 }
 
 function interactionEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {

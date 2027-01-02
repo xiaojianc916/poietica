@@ -1,71 +1,64 @@
 import type { Row, SealRow } from './model'
 
-const TRANSPARENT_KINDS = new Set<Row['kind']>(['notice', 'retry', 'link', 'interaction', 'compaction'])
+const INLINE_CONTENT_TOOLS = new Set(['intelligent_ui', 'intelligent_ui_chart'])
+const RETAINED_KINDS = new Set<Row['kind']>(['assistant', 'user', 'notice', 'retry', 'link', 'seal'])
+const BLURRED_KINDS = new Set<Row['kind']>(['notice', 'retry', 'link', 'interaction', 'compaction'])
 
 export function isInlineContentRow(row: Row): boolean {
   if (row.kind !== 'tool' || row.state === 'error') return false
-  return row.image !== undefined || row.name === 'intelligent_ui' || row.name === 'intelligent_ui_chart'
+  return row.image !== undefined || INLINE_CONTENT_TOOLS.has(row.name)
 }
 
 export function isProcessRow(row: Row): boolean {
   if (isInlineContentRow(row)) return false
-  return (
-    row.kind !== 'assistant' &&
-    row.kind !== 'user' &&
-    row.kind !== 'notice' &&
-    row.kind !== 'retry' &&
-    row.kind !== 'link'
-  )
+  return !RETAINED_KINDS.has(row.kind)
 }
 
-function finalReplyKeys(rows: readonly Row[], sealAt: number, turn: number): ReadonlySet<string> {
-  let end = sealAt + 1
+function finalReplyKeys(rows: readonly Row[], from: number, turn: number): ReadonlySet<string> {
+  let end = from
   while (end < rows.length && rows[end]?.turn === turn) end += 1
   const keys = new Set<string>()
-  for (let at = end - 1; at > sealAt; at -= 1) {
+  for (let at = end - 1; at >= from; at -= 1) {
     const row = rows[at]
     if (row === undefined) continue
     if (row.kind === 'assistant') {
       keys.add(row.key)
       continue
     }
-    if (isInlineContentRow(row) || TRANSPARENT_KINDS.has(row.kind)) continue
+    if (isInlineContentRow(row) || BLURRED_KINDS.has(row.kind)) continue
     break
   }
   return keys
-}
-
-interface CollapsedTurn {
-  readonly turn: number
-  readonly replies: ReadonlySet<string>
 }
 
 function collapsedSeal(row: SealRow, open: Readonly<Record<number, boolean>>): boolean {
   return row.canCollapse && open[row.turn] !== true
 }
 
-function visibleUnderCollapse(row: Row, replies: ReadonlySet<string>): boolean {
+function keptWhileCollapsed(row: Row, replies: ReadonlySet<string>): boolean {
   if (row.kind === 'assistant') return replies.has(row.key)
   return !isProcessRow(row)
 }
 
 export function visibleRows(rows: readonly Row[], open: Readonly<Record<number, boolean>>): readonly Row[] {
   const out: Row[] = []
-  let hiding: CollapsedTurn | null = null
-  for (let index = 0; index < rows.length; index += 1) {
+  let index = 0
+  while (index < rows.length) {
     const row = rows[index]
-    if (row === undefined) continue
-    if (row.kind === 'seal') {
-      out.push(row)
-      hiding = collapsedSeal(row, open) ? { turn: row.turn, replies: finalReplyKeys(rows, index, row.turn) } : null
+    if (row === undefined) {
+      index += 1
       continue
     }
-    if (hiding === null || row.turn !== hiding.turn) {
-      hiding = null
-      out.push(row)
-      continue
+    out.push(row)
+    index += 1
+    if (row.kind !== 'seal' || !collapsedSeal(row, open)) continue
+    const replies = finalReplyKeys(rows, index, row.turn)
+    while (index < rows.length) {
+      const next = rows[index]
+      if (next === undefined || next.turn !== row.turn || next.kind === 'seal') break
+      if (keptWhileCollapsed(next, replies)) out.push(next)
+      index += 1
     }
-    if (visibleUnderCollapse(row, hiding.replies)) out.push(row)
   }
   return out
 }
