@@ -139,11 +139,19 @@ export function PoieticaApp() {
     return () => Scrollbar.setTheme(null)
   })
 
+  // 完成通知只对应同一个会话自身的“运行中 → 空闲”，切换会话时重置基准。
+  let noticedSession: ThreadSession | null = null
   let settledRunning = false
   effect(() => {
-    const running = data.session()?.running() ?? false
+    const session = data.session()
+    const running = session?.running() ?? false
     const threadId = data.activeThreadId()
     const notify = data.preferences()?.general.notifyOnCompletion === true
+    if (session !== noticedSession) {
+      noticedSession = session
+      settledRunning = running
+      return
+    }
     if (settledRunning && !running && notify) {
       const id = threadId === null ? 'turn-done' : `thread:${threadId}`
       const threads = untracked(() => data.threads())

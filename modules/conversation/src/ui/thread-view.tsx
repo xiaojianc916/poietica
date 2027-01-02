@@ -1957,7 +1957,7 @@ function ProcessGroupRow(
       </If>
 
       <If when={group().tools.length > 0 && state().open}>
-        <Scroll testID={`group-members-${testKey()}`} style={{ marginTop: 2, maxHeight: 240, width: '100%' }}>
+        <Scroll testID={`group-members-${testKey()}`} style={{ marginTop: 2, maxHeight: 232, width: '100%' }}>
           <View style={{ gap: 2 }}>
             <Each of={group().tools} key={(tool) => tool.key}>
               {(tool) => (
