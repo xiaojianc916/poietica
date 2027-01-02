@@ -1,8 +1,8 @@
 {
   "name": "Poietica",
   "id": "Poietica",
-  "version": "0.7.5",
-  "build": 7,
+  "version": "0.7.6",
+  "build": 8,
   "icon": "assets/icon.png",
   "dependencies": {
     "poietica-native": {

@@ -23,7 +23,7 @@
     },
     "apps/core": {
       "name": "@poietica/app-core",
-      "version": "0.7.5",
+      "version": "0.7.6",
       "dependencies": {
         "@oh-my-pi/pi-coding-agent": "catalog:",
         "@poietica/agent": "workspace:*",
@@ -53,7 +53,7 @@
     },
     "apps/desktop": {
       "name": "@poietica/desktop",
-      "version": "0.7.5",
+      "version": "0.7.6",
       "devDependencies": {
         "@poietica/agent": "workspace:*",
         "@poietica/api": "workspace:*",
