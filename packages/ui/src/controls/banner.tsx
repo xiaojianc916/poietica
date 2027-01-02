@@ -88,6 +88,7 @@ export function Banner(props: BannerProps) {
   effect(() => scheduleBanner(stage, props, reduced()))
 
   const progress = (): number | undefined => props.progress?.()
+  const actions = (): readonly BannerAction[] => props.actions?.() ?? []
 
   return (
     <View
@@ -140,26 +141,38 @@ export function Banner(props: BannerProps) {
             }}
           >
             <Text style={{ fontSize: 14, lineHeight: 22, color: token('banner-label') }}>{props.text()}</Text>
-            <Each of={props.actions?.() ?? []} key={(action) => action.label}>
-              {(action) => (
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  {action().prefix === undefined ? null : (
-                    <Text style={{ fontSize: 14, lineHeight: 22, color: token('banner-label') }}>
-                      {action().prefix}
-                    </Text>
+            <If when={actions().length > 0}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  columnGap: 12,
+                  rowGap: 4,
+                }}
+              >
+                <Each of={actions()} key={(action) => action.label}>
+                  {(action) => (
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      {action().prefix === undefined ? null : (
+                        <Text style={{ fontSize: 14, lineHeight: 22, color: token('banner-label') }}>
+                          {action().prefix}
+                        </Text>
+                      )}
+                      <Button
+                        variant="link"
+                        size="xs"
+                        accessibilityLabel={action().label}
+                        onPress={() => action().onClick()}
+                        class="h-auto px-0 py-0"
+                      >
+                        {action().label}
+                      </Button>
+                    </View>
                   )}
-                  <Button
-                    variant="link"
-                    size="xs"
-                    accessibilityLabel={action().label}
-                    onPress={() => action().onClick()}
-                    class="h-auto px-0 py-0"
-                  >
-                    {action().label}
-                  </Button>
-                </View>
-              )}
-            </Each>
+                </Each>
+              </View>
+            </If>
           </View>
 
           <If when={progress() !== undefined}>
