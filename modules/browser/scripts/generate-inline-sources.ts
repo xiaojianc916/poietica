@@ -1,7 +1,22 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const here = import.meta.dir
+const ROOT = path.join(here, '../../..')
+
+function format(content: string, file: string): string {
+  const formatted = spawnSync(
+    process.execPath,
+    ['fmt', `--stdin-filepath=${path.relative(ROOT, file).replaceAll('\\', '/')}`],
+    { input: content, encoding: 'utf8' },
+  )
+  if (formatted.status !== 0) {
+    console.error(`bun fmt 格式化失败：${formatted.stderr}`)
+    process.exit(1)
+  }
+  return formatted.stdout
+}
 const SOURCES = [
   {
     input: path.join(here, '../src/agent/page-agent.ts'),
@@ -44,10 +59,10 @@ if (import.meta.main) {
     const base64 = Buffer.from(js, 'utf8').toString('base64')
     const content = [
       '// 由 scripts/generate-inline-sources.ts 从同目录源码生成，勿手改。',
-      "export const " + source.constant + " = '" + base64 + "'",
+      'export const ' + source.constant + " = '" + base64 + "'",
       '',
     ].join('\n')
-    writeFileSync(source.output, content, 'utf8')
+    writeFileSync(source.output, format(content, source.output), 'utf8')
     console.log('[browser] ' + source.name + ' 已生成：' + String(js.length) + ' 字符')
   }
 }

@@ -14,16 +14,16 @@
 
 ## 子入口
 
-| 入口             | 内容                                                                 |
-| ---------------- | -------------------------------------------------------------------- |
+| 入口             | 内容                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------- |
 | `contract`       | `browser.relayEndpoint`（core）与 10 个 `browser.host.*`（host）方法及共享 zod 结构 |
-| `core`           | 实现 `browser.relayEndpoint`，注册 11 个 `browser_*` 工具与 `builtin-browser` 技能 |
-| `agent`          | 内部目录（未导出）：`BrowserDriver` 与页面脚本 `browserPageAgent`    |
-| `ui/agent-host`  | `BrowserAgentHost`：把 `BrowserRuntime` 与 WebView ref 适配为 `BrowserDriver` |
-| `picker-runtime` | 页面内元素拾取脚本                                                   |
-| `ui`             | 浏览器面板、工具栏、地址栏、更多菜单与 agent 驱动光效                |
-| `ui/runtime`     | `BrowserRuntime` 与标签状态、缩放、拾取命令                          |
-| `ui/pick`        | 拾取结果的草稿交付                                                   |
+| `core`           | 实现 `browser.relayEndpoint`，注册 11 个 `browser_*` 工具与 `builtin-browser` 技能  |
+| `agent`          | 内部目录（未导出）：`BrowserDriver` 与页面脚本 `browserPageAgent`                   |
+| `ui/agent-host`  | `BrowserAgentHost`：把 `BrowserRuntime` 与 WebView ref 适配为 `BrowserDriver`       |
+| `picker-runtime` | 页面内元素拾取脚本                                                                  |
+| `ui`             | 浏览器面板、工具栏、地址栏、更多菜单与 agent 驱动光效                               |
+| `ui/runtime`     | `BrowserRuntime` 与标签状态、缩放、拾取命令                                         |
+| `ui/pick`        | 拾取结果的草稿交付                                                                  |
 
 ## 对外接口
 

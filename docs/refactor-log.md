@@ -54,7 +54,7 @@
 | 当前会话生效状态明确                                                   | 通过           | OMP 分区写明「改动对之后新建的会话生效」；Host 分区写明「启用后其工具注册到会话，停用立即拒绝新调用」；运行状态单列 active、starting、failed                                             |
 | Host Worker 无任意 Core/DB/Host RPC                                    | 通过           | modules/extensions/src/worker/protocol.ts 只有 hello、ready、failed、log、init、shutdown、execute、progress、event；Worker 经 stdio 只连 Core 的这一个 RpcPeer，不接触数据库与 Host 调用 |
 | nsh 富 UI 门禁未通过前不启用                                           | 通过（不启用） | ADR-017：nsh 0.12 无独立 AppView、按视图 native registry、显式 grant 与 limits、签名 UI 包与撤销；只交付工具、命令与设置                                                                 |
-| 干净 CI 先 nsh check 再 Bun typecheck；Core 经 windows.assets 进完整包 | 通过           | .github/workflows/gate.yml 与 ci.yml 都在 typecheck 前安装 nsh 并运行 bun run check:nsh；apps/desktop/nsh.json 的 windows.assets 指向 core，OTA 只更新 TSX                        |
+| 干净 CI 先 nsh check 再 Bun typecheck；Core 经 windows.assets 进完整包 | 通过           | .github/workflows/gate.yml 与 ci.yml 都在 typecheck 前安装 nsh 并运行 bun run check:nsh；apps/desktop/nsh.json 的 windows.assets 指向 core，OTA 只更新 TSX                               |
 | 签名 UI 包接受后的修复遵守 build 防回滚                                | 不适用         | 没有签名 UI 包（ADR-017）；应用自身发布走 nsh update-manifest 与 build 号递增                                                                                                            |
 | 没有插件依赖求解器、任意 UI 注入或内置模块全面插件化                   | 通过           | Host 清单只声明工具、命令、事件与设置 schema；插件不能注入视图或替换内置模块；没有依赖解析代码                                                                                           |
 
@@ -75,17 +75,18 @@
 - **界面事件归约**：`applyEvents` 的连续增量合并改为片段收集后一次拼接；`textDelta` / `toolDelta` 在 `offset` 等于当前文本长度时直接追加；`upsert` 与 `sealEvent` 从尾部扫描目标回合行，避免长对话每次收口遍历全部行。
 - **前后对比**（同机 CPU 时间或同进程交替采样，规避后台进程抢占；原始结果在 `artifacts/bench/ab/`）：
 
-  | 场景                                       | 优化前       | 优化后      | 变化    |
-  | ------------------------------------------ | ------------ | ----------- | ------- |
-  | RPC 字节帧 256 KiB，4 KiB 分块解码         | 0.0676 ms/帧 | 0.0088 ms/帧 | −87.0%  |
-  | RPC 字节帧 1 MiB，只解信封不物化载荷       | 0.0397 ms/帧 | 0.0346 ms/帧 | −12.7%  |
-  | 时间线 16 条连续增量合批（三次采样中位）   | 230 ns/事件  | 142 ns/事件  | −38.5%  |
-  | 时间线 100 条同帧运行快照/批（三次采样中位） | 2739 ns/快照 | 866 ns/快照  | −68.4%  |
-  | Journal 重复运行快照去重（16 次/批）       | 57.6 µs/批   | 12.8 µs/批   | −77.8%  |
-  | 界面 120 轮对话 `run.completed` 收口       | 0.0096 ms/次 | 0.0033 ms/次 | −65.7%  |
-  | 界面 120 轮对话工具帧更新                  | 0.0121 ms/次 | 0.0068 ms/次 | −43.8%  |
+  | 场景                                         | 优化前       | 优化后       | 变化   |
+  | -------------------------------------------- | ------------ | ------------ | ------ |
+  | RPC 字节帧 256 KiB，4 KiB 分块解码           | 0.0676 ms/帧 | 0.0088 ms/帧 | −87.0% |
+  | RPC 字节帧 1 MiB，只解信封不物化载荷         | 0.0397 ms/帧 | 0.0346 ms/帧 | −12.7% |
+  | 时间线 16 条连续增量合批（三次采样中位）     | 230 ns/事件  | 142 ns/事件  | −38.5% |
+  | 时间线 100 条同帧运行快照/批（三次采样中位） | 2739 ns/快照 | 866 ns/快照  | −68.4% |
+  | Journal 重复运行快照去重（16 次/批）         | 57.6 µs/批   | 12.8 µs/批   | −77.8% |
+  | 界面 120 轮对话 `run.completed` 收口         | 0.0096 ms/次 | 0.0033 ms/次 | −65.7% |
+  | 界面 120 轮对话工具帧更新                    | 0.0121 ms/次 | 0.0068 ms/次 | −43.8% |
 
   整文件切分、Journal 批量落库与页读取、界面 40 条增量批次等路径的变化在采样噪声内；`nsh` 无头基准因对话页处于 `error` 状态的既有问题无法运行，未纳入本次对比。
+
 - **验证**：`bun run typecheck`、`bun run lint`、`bun test`（1080 用例，1079 通过 / 1 跳过）。`bun run format:check` 仍报告 15 个既有未改动文件，本次改动文件均通过 `bun fmt --check` 与 Biome 检查。
 
 ### Core 随包路径统一（2027-01-02）

@@ -14,7 +14,9 @@ interface Fixture {
   readonly harness: TestHarness
   readonly core: CoreHarness
   readonly run: (name: string, args: unknown) => Promise<ToolResult>
-  readonly spec: (name: string) => { readonly parameters: { safeParse: (value: unknown) => { readonly success: boolean } } } | undefined
+  readonly spec: (
+    name: string,
+  ) => { readonly parameters: { safeParse: (value: unknown) => { readonly success: boolean } } } | undefined
 }
 
 const ctx = { cwd: 'C:/work', sessionKey: 'thread-1', signal: new AbortController().signal } as never
@@ -197,7 +199,10 @@ describe('内置浏览器页面操作边界', () => {
     const after = await f.run('browser_tabs', {})
     expect(after.details).toMatchObject({ activeId: 'tab-1' })
 
-    expect(f.spec('browser_open')?.parameters.safeParse({ url: 'https://app.test/one', newTab: true, tabId: 'tab-1' }).success).toBe(false)
+    expect(
+      f.spec('browser_open')?.parameters.safeParse({ url: 'https://app.test/one', newTab: true, tabId: 'tab-1' })
+        .success,
+    ).toBe(false)
 
     const closed = await f.run('browser_close_tab', { tabId: 'tab-2' })
     expect(closed.text).toBe('Closed tab tab-2.')

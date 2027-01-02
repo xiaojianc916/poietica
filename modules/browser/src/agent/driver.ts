@@ -189,7 +189,9 @@ function numberOf(value: unknown, fallback: number): number {
 }
 
 function scriptFor(op: string, args: Record<string, unknown>): string {
-  const payload = JSON.stringify(args).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  const payload = JSON.stringify(args)
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
   return '(' + browserPageAgentSource() + ')(' + JSON.stringify(op) + ', ' + payload + ')'
 }
 
@@ -230,7 +232,8 @@ export class BrowserDriver {
       'browser.host.history': async () => await this.#history(input as unknown as HistoryParams),
       'browser.host.close': async () => this.#close(textOf(input.tabId)),
       'browser.host.snapshot': async () => await this.#snapshot(input as unknown as SnapshotParams),
-      'browser.host.click': async () => await this.#click(input.tabId as string | null, targetOf(input.target), input.timeoutMs as number),
+      'browser.host.click': async () =>
+        await this.#click(input.tabId as string | null, targetOf(input.target), input.timeoutMs as number),
       'browser.host.type': async () =>
         await this.#type(
           input.tabId as string | null,
@@ -241,7 +244,12 @@ export class BrowserDriver {
           input.timeoutMs as number,
         ),
       'browser.host.press': async () =>
-        await this.#press(input.tabId as string | null, textOf(input.key), targetOrNull(input.target), input.timeoutMs as number),
+        await this.#press(
+          input.tabId as string | null,
+          textOf(input.key),
+          targetOrNull(input.target),
+          input.timeoutMs as number,
+        ),
       'browser.host.scroll': async () =>
         await this.#scroll(
           input.tabId as string | null,
@@ -250,7 +258,8 @@ export class BrowserDriver {
           targetOrNull(input.target),
           input.timeoutMs as number,
         ),
-      'browser.host.eval': async () => await this.#eval(input.tabId as string | null, textOf(input.code), input.timeoutMs as number),
+      'browser.host.eval': async () =>
+        await this.#eval(input.tabId as string | null, textOf(input.code), input.timeoutMs as number),
     }
     const route = routes[method]
     if (route === undefined) invalid('未知的内置浏览器宿主方法：' + method)
@@ -542,7 +551,9 @@ export class BrowserDriver {
     return { tab: this.#infoById(id), timedOut }
   }
 
-  async #history(p: HistoryParams): Promise<{ ok: boolean; error: string | null; tab: BrowserTabInfo; timedOut: boolean }> {
+  async #history(
+    p: HistoryParams,
+  ): Promise<{ ok: boolean; error: string | null; tab: BrowserTabInfo; timedOut: boolean }> {
     const tab = this.#resolve(p.tabId)
     const timeoutMs = clamp(p.timeoutMs, BROWSER_TOOL_TIMEOUT_MIN_MS, BROWSER_TOOL_TIMEOUT_MAX_MS)
     this.#revealTab(tab.id)
@@ -610,7 +621,8 @@ export class BrowserDriver {
     const outcome = await this.#runPage(tab.id, 'snapshot', args, timeoutMs)
     if (!outcome.ok) return { ok: false, error: outcome.error, snapshot: null, tab: this.#infoById(tab.id) }
     const parsed = browserSnapshotSchema.safeParse(outcome.data.snapshot)
-    if (!parsed.success) return { ok: false, error: '页面快照数据不符合预期', snapshot: null, tab: this.#infoById(tab.id) }
+    if (!parsed.success)
+      return { ok: false, error: '页面快照数据不符合预期', snapshot: null, tab: this.#infoById(tab.id) }
     return { ok: true, error: null, snapshot: parsed.data, tab: this.#infoById(tab.id) }
   }
 
@@ -622,7 +634,13 @@ export class BrowserDriver {
     const outcome = await this.#runPage(tabId, 'domClick', { target }, timeoutMs)
     if (!outcome.ok) return this.#clickFailure(tabId, outcome.error, false)
     await this.#settle(tabId, Math.min(timeoutMs, SETTLE_MAX_MS))
-    return { ok: true, error: null, detail: textOrNull(outcome.data.detail), trusted: false, tab: this.#infoById(tabId) }
+    return {
+      ok: true,
+      error: null,
+      detail: textOrNull(outcome.data.detail),
+      trusted: false,
+      tab: this.#infoById(tabId),
+    }
   }
 
   async #trustedClick(tabId: string, target: BrowserTarget, timeoutMs: number): Promise<ClickResult | null> {

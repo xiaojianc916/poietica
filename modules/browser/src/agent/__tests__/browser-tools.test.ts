@@ -307,7 +307,9 @@ describe('内置浏览器 agent 工具', () => {
     expect(selectType.isError).toBe(true)
     expect(selectType.text).toContain('Typing failed: 这不是可输入的元素')
 
-    const evaluated = await f.run('browser_eval', { code: '({ title: document.title, count: document.querySelectorAll(\'button\').length })' })
+    const evaluated = await f.run('browser_eval', {
+      code: "({ title: document.title, count: document.querySelectorAll('button').length })",
+    })
     expect(evaluated.text).toContain('"title": "Edge"')
     expect(evaluated.text).toContain('"count": 2')
   })

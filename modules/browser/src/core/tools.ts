@@ -176,7 +176,12 @@ function openText(timeoutMs: number, timedOut: boolean, tab: BrowserTabInfo): st
     'URL: ' + (tab.url === '' ? '(blank)' : tab.url),
   ]
   if (tab.error !== null) lines.push('Load error: ' + tab.error)
-  if (timedOut) lines.push('Timed out after ' + String(timeoutMs) + ' ms; the page may still be loading. Use browser_wait or browser_snapshot to check.')
+  if (timedOut)
+    lines.push(
+      'Timed out after ' +
+        String(timeoutMs) +
+        ' ms; the page may still be loading. Use browser_wait or browser_snapshot to check.',
+    )
   else if (tab.loading) lines.push('The page is still loading.')
   return lines.join('\n')
 }
@@ -188,14 +193,23 @@ function historyLabel(action: 'back' | 'forward' | 'reload' | 'stop'): string {
   return 'Stopped loading'
 }
 
-function historyText(action: 'back' | 'forward' | 'reload' | 'stop', timedOut: boolean, timeoutMs: number, tab: BrowserTabInfo): string {
+function historyText(
+  action: 'back' | 'forward' | 'reload' | 'stop',
+  timedOut: boolean,
+  timeoutMs: number,
+  tab: BrowserTabInfo,
+): string {
   const lines = [historyLabel(action) + ': ' + pageLabel(tab)]
   if (tab.error !== null) lines.push('Load error: ' + tab.error)
   if (timedOut) lines.push('Timed out after ' + String(timeoutMs) + ' ms; the page may still be loading.')
   return lines.join('\n')
 }
 
-function clickText(result: { readonly detail: string | null; readonly trusted: boolean; readonly tab: BrowserTabInfo }): string {
+function clickText(result: {
+  readonly detail: string | null
+  readonly trusted: boolean
+  readonly tab: BrowserTabInfo
+}): string {
   const how = result.trusted ? 'trusted input' : 'DOM event'
   const tab = result.tab
   let state = ' Now at: ' + (tab.url === '' ? '(blank)' : tab.url)
@@ -221,24 +235,38 @@ function typeText(result: {
     lines.push('Tab ' + tab.id + ': ' + (tab.url === '' ? '(blank)' : tab.url))
     return lines.join('\n')
   }
-  lines.push(tab.loading ? 'Submitted; page is loading: ' + tab.url : 'Submitted; now at: ' + (tab.url === '' ? '(blank)' : tab.url))
+  lines.push(
+    tab.loading
+      ? 'Submitted; page is loading: ' + tab.url
+      : 'Submitted; now at: ' + (tab.url === '' ? '(blank)' : tab.url),
+  )
   return lines.join('\n')
 }
 
-function pressText(key: string, result: { readonly detail: string | null; readonly trusted: boolean; readonly tab: BrowserTabInfo }): string {
+function pressText(
+  key: string,
+  result: { readonly detail: string | null; readonly trusted: boolean; readonly tab: BrowserTabInfo },
+): string {
   const how = result.trusted ? 'trusted input' : 'DOM events'
   const url = result.tab.url === '' ? '(blank)' : result.tab.url
   return 'Pressed ' + key + ' on ' + (result.detail ?? 'the focused element') + ' (' + how + '). Current page: ' + url
 }
 
-function scrollText(
-  direction: string,
-  targeted: boolean,
-  scroll: BrowserScrollInfo | null,
-): string {
+function scrollText(direction: string, targeted: boolean, scroll: BrowserScrollInfo | null): string {
   const action = targeted ? 'Scrolled the target element into view.' : 'Scrolled ' + direction + '.'
   if (scroll === null) return action
-  return action + ' Position (' + String(scroll.x) + ', ' + String(scroll.y) + ') of ' + String(scroll.width) + 'x' + String(scroll.height) + '.'
+  return (
+    action +
+    ' Position (' +
+    String(scroll.x) +
+    ', ' +
+    String(scroll.y) +
+    ') of ' +
+    String(scroll.width) +
+    'x' +
+    String(scroll.height) +
+    '.'
+  )
 }
 
 function evalText(value: unknown): string {
@@ -263,7 +291,7 @@ function waitExpression(params: WaitParams): string | null {
   const checks: string[] = []
   if (params.selector !== undefined) checks.push('!!document.querySelector(' + JSON.stringify(params.selector) + ')')
   if (params.text !== undefined) {
-    checks.push('!!document.body && (document.body.innerText || \'\').includes(' + JSON.stringify(params.text) + ')')
+    checks.push("!!document.body && (document.body.innerText || '').includes(" + JSON.stringify(params.text) + ')')
   }
   if (checks.length === 0) return null
   return '(() => { try { return { ok: ' + checks.join(' && ') + ' } } catch (error) { return { ok: false } } })()'
@@ -279,7 +307,12 @@ interface WaitProbe {
   readonly tab: BrowserTabInfo | null
 }
 
-async function waitProbe(host: HostCaller, targetId: string, params: WaitParams, expression: string | null): Promise<WaitProbe> {
+async function waitProbe(
+  host: HostCaller,
+  targetId: string,
+  params: WaitParams,
+  expression: string | null,
+): Promise<WaitProbe> {
   const listed = await host.call(browserContract, 'browser.host.list', {})
   const tab = listed.tabs.find((candidate) => candidate.id === targetId) ?? null
   if (tab === null) return { matched: false, tab: null }
@@ -332,9 +365,15 @@ const openParams = z
     url: z
       .string()
       .min(1)
-      .describe('Address to open: a full URL, or a host name (no scheme defaults to https; localhost and IP addresses to http).'),
+      .describe(
+        'Address to open: a full URL, or a host name (no scheme defaults to https; localhost and IP addresses to http).',
+      ),
     newTab: z.boolean().optional().describe('Open in a new tab instead of the active tab.'),
-    tabId: z.string().min(1).optional().describe('Open in this existing tab (from browser_tabs) instead of the active tab.'),
+    tabId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Open in this existing tab (from browser_tabs) instead of the active tab.'),
     timeoutMs: timeoutLoadParam,
   })
   .refine((value) => !(value.newTab === true && value.tabId !== undefined), {
@@ -342,7 +381,9 @@ const openParams = z
     path: ['tabId'],
   })
 const navigateParams = z.object({
-  action: z.enum(['back', 'forward', 'reload', 'stop']).describe('History action: back, forward, reload, or stop loading.'),
+  action: z
+    .enum(['back', 'forward', 'reload', 'stop'])
+    .describe('History action: back, forward, reload, or stop loading.'),
   tabId: tabParam,
   timeoutMs: timeoutLoadParam,
 })
@@ -352,10 +393,24 @@ const snapshotParams = z.object({
   mode: z
     .enum(['full', 'text', 'interactive'])
     .optional()
-    .describe('"full" (default): visible text plus interactive elements; "text": visible text only; "interactive": interactive elements only.'),
+    .describe(
+      '"full" (default): visible text plus interactive elements; "text": visible text only; "interactive": interactive elements only.',
+    ),
   selector: z.string().min(1).optional().describe('Limit the snapshot to the subtree of this CSS selector.'),
-  maxElements: z.number().int().min(1).max(400).optional().describe('Maximum interactive elements to list (default 120).'),
-  maxTextChars: z.number().int().min(200).max(60000).optional().describe('Maximum characters of page text (default 8000).'),
+  maxElements: z
+    .number()
+    .int()
+    .min(1)
+    .max(400)
+    .optional()
+    .describe('Maximum interactive elements to list (default 120).'),
+  maxTextChars: z
+    .number()
+    .int()
+    .min(200)
+    .max(60000)
+    .optional()
+    .describe('Maximum characters of page text (default 8000).'),
   includeHidden: z.boolean().optional().describe('Include hidden interactive elements (default false).'),
   viewportOnly: z.boolean().optional().describe('Only list elements currently inside the viewport (default false).'),
   timeoutMs: timeoutActionParam,
@@ -367,18 +422,37 @@ const typeParams = z
   .object({
     ...targetFields,
     text: z.string().describe('Text to enter into the field. Empty string clears the field when clear is true.'),
-    clear: z.boolean().optional().describe('Clear the field before typing (default true). Set false to append at the end.'),
+    clear: z
+      .boolean()
+      .optional()
+      .describe('Clear the field before typing (default true). Set false to append at the end.'),
     submit: z
       .boolean()
       .optional()
-      .describe('Submit after typing: click the form submit button / requestSubmit, or press Enter when there is no form.'),
+      .describe(
+        'Submit after typing: click the form submit button / requestSubmit, or press Enter when there is no form.',
+      ),
     tabId: tabParam,
     timeoutMs: timeoutActionParam,
   })
   .refine(hasTarget, { message: 'Provide one of ref, selector or text', path: ['ref'] })
 const pressParams = z.object({
   key: z
-    .enum(['Enter', 'Escape', 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Space'])
+    .enum([
+      'Enter',
+      'Escape',
+      'Tab',
+      'Backspace',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'PageUp',
+      'PageDown',
+      'Home',
+      'End',
+      'Space',
+    ])
     .describe('Key to press.'),
   ...targetFields,
   tabId: tabParam,
@@ -386,7 +460,13 @@ const pressParams = z.object({
 })
 const scrollParams = z.object({
   direction: z.enum(['up', 'down', 'left', 'right', 'top', 'bottom']).describe('Scroll direction.'),
-  amount: z.number().int().min(1).max(100000).optional().describe('Pixels to scroll (default about 80% of the viewport height).'),
+  amount: z
+    .number()
+    .int()
+    .min(1)
+    .max(100000)
+    .optional()
+    .describe('Pixels to scroll (default about 80% of the viewport height).'),
   ...targetFields,
   tabId: tabParam,
   timeoutMs: timeoutActionParam,
@@ -395,9 +475,17 @@ const evalParams = z.object({
   code: z
     .string()
     .min(1)
-    .describe('JavaScript to run in the page: an expression, or statements with await. The result must be JSON-serializable; DOM nodes are summarized.'),
+    .describe(
+      'JavaScript to run in the page: an expression, or statements with await. The result must be JSON-serializable; DOM nodes are summarized.',
+    ),
   tabId: tabParam,
-  timeoutMs: z.number().int().min(1000).max(60000).optional().describe('Script timeout in milliseconds (default 15000).'),
+  timeoutMs: z
+    .number()
+    .int()
+    .min(1000)
+    .max(60000)
+    .optional()
+    .describe('Script timeout in milliseconds (default 15000).'),
 })
 const waitParams = z
   .object({
@@ -469,7 +557,8 @@ export function registerBrowserTools(d: { readonly tools: AgentToolRegistry; rea
     name: 'browser_navigate',
     label: '内置浏览器历史导航',
     description:
-      'Go back, go forward, reload or stop the built-in browser tab. Back, forward and reload wait for the page to finish loading. ' + skillHint,
+      'Go back, go forward, reload or stop the built-in browser tab. Back, forward and reload wait for the page to finish loading. ' +
+      skillHint,
     parameters: navigateParams,
     approval: 'write',
     async execute(params: NavigateParams) {
@@ -497,7 +586,8 @@ export function registerBrowserTools(d: { readonly tools: AgentToolRegistry; rea
     name: 'browser_close_tab',
     label: '关闭内置浏览器标签页',
     description:
-      'Close one tab of the built-in browser by tab id. Only close tabs you opened or are sure the user no longer needs. ' + skillHint,
+      'Close one tab of the built-in browser by tab id. Only close tabs you opened or are sure the user no longer needs. ' +
+      skillHint,
     parameters: closeParams,
     approval: 'write',
     async execute(params: CloseParams) {

@@ -62,8 +62,18 @@ describe('McpPort', () => {
   test('停用后再启用：配置已存在时更新而不是重复新增', async () => {
     seed({ mcpServers: { demo: { type: 'stdio', command: 'node', args: ['old.js'] } } })
     const port = makePort()
-    await port.upsert({ name: 'demo', transport: 'stdio', enabled: false, config: { command: 'node', args: ['old.js'] } })
-    await port.upsert({ name: 'demo', transport: 'stdio', enabled: true, config: { command: 'node', args: ['new.js'] } })
+    await port.upsert({
+      name: 'demo',
+      transport: 'stdio',
+      enabled: false,
+      config: { command: 'node', args: ['old.js'] },
+    })
+    await port.upsert({
+      name: 'demo',
+      transport: 'stdio',
+      enabled: true,
+      config: { command: 'node', args: ['new.js'] },
+    })
     const written = readConfig()
     expect(written.disabledServers ?? []).not.toContain('demo')
     expect(written.mcpServers?.demo?.args).toEqual(['new.js'])

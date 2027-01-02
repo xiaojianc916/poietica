@@ -81,7 +81,9 @@ interface OmpAgentSessionLike {
     getCwd(): string
     getSessionName?(): string | undefined
     onSessionNameChanged?(cb: () => void): () => void
-    onPersistenceNotice?(cb: (notice: { readonly reason: string; readonly from: string; readonly to: string }) => void): () => void
+    onPersistenceNotice?(
+      cb: (notice: { readonly reason: string; readonly from: string; readonly to: string }) => void,
+    ): () => void
     readonly titleSource?: 'auto' | 'user' | undefined
     setSessionName?(name: string, source: 'auto' | 'user'): Promise<boolean>
     getUsageStatistics?(): OmpUsageStatisticsLike

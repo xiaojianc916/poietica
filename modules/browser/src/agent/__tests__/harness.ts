@@ -1,5 +1,12 @@
 /// <reference lib="dom" />
-import { BrowserDriver, type DriverEnv, type DriverRuntime, type DriverSendInput, type DriverTab, type DriverView } from '../driver'
+import {
+  BrowserDriver,
+  type DriverEnv,
+  type DriverRuntime,
+  type DriverSendInput,
+  type DriverTab,
+  type DriverView,
+} from '../driver'
 
 export interface Box {
   readonly x: number
@@ -152,12 +159,16 @@ export class TestPage implements DriverView {
       } catch {
         /* ignore */
       }
-      active.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }))
+      active.dispatchEvent(
+        new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }),
+      )
       return
     }
     if (active.isContentEditable) {
       active.textContent = (active.textContent ?? '') + text
-      active.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }))
+      active.dispatchEvent(
+        new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }),
+      )
     }
   }
 
@@ -167,7 +178,9 @@ export class TestPage implements DriverView {
     if (key === 'Enter') {
       const form = (active as HTMLInputElement).form
       if (form !== undefined && form !== null) {
-        const submitter = form.querySelector('button[type="submit"], input[type="submit"], button:not([type])') as HTMLElement | null
+        const submitter = form.querySelector(
+          'button[type="submit"], input[type="submit"], button:not([type])',
+        ) as HTMLElement | null
         if (submitter !== null) submitter.click()
         else form.requestSubmit()
         return

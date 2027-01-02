@@ -405,7 +405,9 @@ async function verifyCoreInPackage(packagedDir: string): Promise<void> {
   if (fault !== null) {
     throw new Abort(fault)
   }
-  console.log(`    已校验随包 Core 文件 ${Object.keys(digests).length} 个：${path.join(packagedDir, 'nsh', 'assets', 'core')}`)
+  console.log(
+    `    已校验随包 Core 文件 ${Object.keys(digests).length} 个：${path.join(packagedDir, 'nsh', 'assets', 'core')}`,
+  )
 }
 
 function zipPackage(packagedDir: string, archivePath: string): void {

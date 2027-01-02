@@ -52,7 +52,18 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
     file: 'button',
     color: 'button',
   }
-  const BLOCKED_INPUT_TYPES = ['checkbox', 'radio', 'file', 'submit', 'button', 'reset', 'image', 'range', 'color', 'hidden']
+  const BLOCKED_INPUT_TYPES = [
+    'checkbox',
+    'radio',
+    'file',
+    'submit',
+    'button',
+    'reset',
+    'image',
+    'range',
+    'color',
+    'hidden',
+  ]
   const KEY_META: Record<string, { key: string; code: string; keyCode: number }> = {
     Enter: { key: 'Enter', code: 'Enter', keyCode: 13 },
     Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
@@ -151,7 +162,14 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
     return style.opacity !== '0'
   }
 
-  function inViewportRect(rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }): boolean {
+  function inViewportRect(rect: {
+    left: number
+    top: number
+    right: number
+    bottom: number
+    width: number
+    height: number
+  }): boolean {
     if (rect.width <= 0 || rect.height <= 0) return false
     return rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth
   }
@@ -178,7 +196,13 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
     if (tag === 'select') return (el as HTMLSelectElement).multiple ? 'listbox' : 'combobox'
     if (tag === 'input') return inputRoleOf(el)
     if (/^h[1-6]$/.test(tag)) return 'heading'
-    const fixed: Record<string, string> = { button: 'button', summary: 'button', textarea: 'textbox', option: 'option', img: 'img' }
+    const fixed: Record<string, string> = {
+      button: 'button',
+      summary: 'button',
+      textarea: 'textbox',
+      option: 'option',
+      img: 'img',
+    }
     return fixed[tag] ?? null
   }
 
@@ -717,7 +741,15 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
   }
 
   function dispatchEnter(el: Element): boolean {
-    const init = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }
+    const init = {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 13,
+      which: 13,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    }
     const down = new KeyboardEvent('keydown', init)
     const proceed = el.dispatchEvent(down)
     if (proceed) {
@@ -725,7 +757,7 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
       const submitted = submitForm(el)
       const tag = el.localName
       if (!submitted && (tag === 'button' || (tag === 'a' && el.hasAttribute('href')))) {
-        (el as HTMLElement).click()
+        ;(el as HTMLElement).click()
       }
     }
     el.dispatchEvent(new KeyboardEvent('keyup', init))
@@ -806,7 +838,8 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
     if (list.length === 0) return
     const active = document.activeElement
     const index = active === null ? -1 : list.indexOf(active as HTMLElement)
-    const next = index === -1 ? (backward ? list.length - 1 : 0) : (index + (backward ? -1 : 1) + list.length) % list.length
+    const next =
+      index === -1 ? (backward ? list.length - 1 : 0) : (index + (backward ? -1 : 1) + list.length) % list.length
     try {
       list[next]?.focus()
     } catch {
@@ -940,7 +973,10 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
 
   function doScroll(a: Record<string, unknown>): unknown {
     const direction = str(a.direction)
-    const amount = typeof a.amount === 'number' && Number.isFinite(a.amount) ? Math.max(0, a.amount) : Math.round(window.innerHeight * 0.8)
+    const amount =
+      typeof a.amount === 'number' && Number.isFinite(a.amount)
+        ? Math.max(0, a.amount)
+        : Math.round(window.innerHeight * 0.8)
     if (a.target !== null && a.target !== undefined) {
       const el = resolveTarget(a.target)
       scrollIntoViewSafe(el)
@@ -1052,8 +1088,9 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
   async function evaluate(argsValue: Record<string, unknown>): Promise<unknown> {
     const code = str(argsValue.code)
     if (code.trim() === '') fail('bad_args', 'code 不能为空')
-    const AsyncFunction = Object.getPrototypeOf(async () => {})
-      .constructor as new (...parts: string[]) => (...values: unknown[]) => Promise<unknown>
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (
+      ...parts: string[]
+    ) => (...values: unknown[]) => Promise<unknown>
     let fn: (...values: unknown[]) => Promise<unknown>
     try {
       fn = new AsyncFunction('return (' + code + '\n)')
@@ -1093,7 +1130,8 @@ export function browserPageAgent(action: string, args: Record<string, unknown>):
 
   return run().catch((error: unknown) => {
     const held = error as AgentError | null
-    const message = held !== null && held !== undefined && typeof held.message === 'string' ? held.message : String(error)
+    const message =
+      held !== null && held !== undefined && typeof held.message === 'string' ? held.message : String(error)
     const code = held !== null && held !== undefined && typeof held.code === 'string' ? held.code : 'script_error'
     return { ok: false, error: message, code }
   })

@@ -32,7 +32,10 @@ describe('Windows 随包 Core 的资产路径', () => {
 })
 
 describe('corePackageFault', () => {
-  async function packageWith(files: Record<string, string>, duplicate = false): Promise<{ dir: string; digests: Record<string, string> }> {
+  async function packageWith(
+    files: Record<string, string>,
+    duplicate = false,
+  ): Promise<{ dir: string; digests: Record<string, string> }> {
     const dir = await mkdtemp(path.join(tmpdir(), 'poietica-core-package-'))
     const core = path.join(dir, 'nsh/assets/core')
     await mkdir(core, { recursive: true })
