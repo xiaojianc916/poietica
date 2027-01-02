@@ -278,6 +278,36 @@ describe('ModelsPort', () => {
     expect(await harness.port.defaultSelection()).toEqual({ model: null, thinking: null })
   })
 
+  test('magpie 默认选择器不带思考后缀时，默认档位来自 defaultThinkingLevel', async () => {
+    const harness = makePort([
+      ...MODELS,
+      {
+        provider: 'magpie',
+        id: 'auto/deepseek-v4.1-flash',
+        name: 'DeepSeek',
+        reasoning: true,
+        contextWindow: 1000000,
+        input: ['text'],
+        thinking: { efforts: ['low', 'high', 'max'] },
+      },
+    ])
+    const ref = { provider: 'magpie', id: 'auto/deepseek-v4.1-flash' }
+    setSetting(harness.settings, 'modelRoles', { default: 'magpie/auto/deepseek-v4.1-flash' })
+    setSetting(harness.settings, 'defaultThinkingLevel', 'max')
+    expect(await harness.port.defaultSelection()).toEqual({ model: ref, thinking: 'max' })
+    await harness.port.setDefaultModel(ref, 'low')
+    expect(readRole(harness.settings)).toBe('magpie/auto/deepseek-v4.1-flash')
+    expect((harness.settings.getGlobalSettings() as Record<string, unknown>).defaultThinkingLevel).toBe('low')
+    expect(await harness.port.defaultSelection()).toEqual({ model: ref, thinking: 'low' })
+    await harness.port.setDefaultModel(ref, 'auto')
+    expect(readRole(harness.settings)).toBe('magpie/auto/deepseek-v4.1-flash')
+    expect((harness.settings.getGlobalSettings() as Record<string, unknown>).defaultThinkingLevel).toBe('auto')
+    expect((await harness.port.defaultSelection()).thinking).toBeNull()
+    await harness.port.setDefaultModel(ref)
+    expect((harness.settings.getGlobalSettings() as Record<string, unknown>).defaultThinkingLevel).toBe('auto')
+    await expect(harness.port.setDefaultModel({ provider: 'openai', id: 'gpt-5' }, 'auto')).rejects.toThrow()
+  })
+
   test('upsertCustomProvider 写进 models.yml、让 registry 重读，并把 provider 认成自定义', async () => {
     const harness = makePort()
     await harness.port.upsertCustomProvider({

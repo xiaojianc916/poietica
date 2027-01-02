@@ -310,12 +310,13 @@ export class OmpModelsPort implements ModelsPort {
 
   async setDefaultModel(ref: ModelRef, thinking?: string | null): Promise<void> {
     try {
-      if (typeof thinking === 'string' && !THINKING_ORDER.includes(thinking)) {
-        throw new AppError(SystemErrorCode.invalidParams, `omp 不认这个思考档位：${thinking}`)
-      }
       const all = this.d.registry.all()
       const canonical = canonicalModelRef(ref, all)
-      if (canonical.provider === MAGPIE_PROVIDER) {
+      const isMagpie = canonical.provider === MAGPIE_PROVIDER
+      if (!isAllowedThinking(thinking, isMagpie)) {
+        throw new AppError(SystemErrorCode.invalidParams, `omp 不认这个思考档位：${thinking}`)
+      }
+      if (isMagpie) {
         const read = thinking === undefined ? this.#readDefault().explicit : thinking
         setModelRoleOf(this.d.root, DEFAULT_ROLE_KEY, aliasOf(canonical))
         if (read === null) unsetGlobalSetting(this.d.root, DEFAULT_THINKING_PATH)
@@ -448,7 +449,7 @@ export class OmpModelsPort implements ModelsPort {
             isLiteralModelId: (provider, id) =>
               all.some((model) => model.id === id && (provider === undefined || model.provider === provider)),
           })
-        : magpie.level
+        : (magpie.level ?? magpieDefaultThinking(this.d.root))
     const resolved = resolveModelRoleValue(lookup, all as never, { settings })
     return {
       model:
@@ -476,9 +477,19 @@ function magpieSelectorOf(
   const slash = selector.indexOf('/')
   if (slash <= 0 || selector.slice(0, slash) !== MAGPIE_PROVIDER) return null
   const { base, levels } = splitThinkingSuffixes(selector.slice(slash + 1))
-  if (levels.length === 0) return null
   if (!models.some((model) => model.provider === MAGPIE_PROVIDER && model.id === base)) return null
-  return { selector: `${MAGPIE_PROVIDER}/${base}`, level: levels[levels.length - 1] }
+  return { selector: `${MAGPIE_PROVIDER}/${base}`, level: levels.length === 0 ? undefined : levels[levels.length - 1] }
+}
+
+function isAllowedThinking(thinking: string | null | undefined, isMagpie: boolean): boolean {
+  if (typeof thinking !== 'string') return true
+  if (THINKING_ORDER.includes(thinking)) return true
+  return isMagpie && thinking === 'auto'
+}
+
+function magpieDefaultThinking(scope: SettingsScope): string | undefined {
+  const value = readSetting(scope, DEFAULT_THINKING_PATH)
+  return typeof value === 'string' && THINKING_ORDER.includes(value) ? value : undefined
 }
 
 function splitAlias(alias: string): ModelRef {
