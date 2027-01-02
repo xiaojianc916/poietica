@@ -181,7 +181,6 @@ export interface ThreadViewProps {
   readonly onPreviewRewind?: (turn: number) => Promise<TurnRewindPreview | null>
   readonly onApplyRewind?: (turn: number) => Promise<void>
   readonly onFork?: (keepTurns: number) => void
-  readonly onRewrite?: (turn: number) => void
   readonly onRetry?: () => void
   readonly workspaceName: string | null
   readonly error: string | null
@@ -658,7 +657,6 @@ export function ThreadView(props: ThreadViewProps) {
                 onRewindTurn={requestRewind}
                 onOpenTurnDiff={props.onOpenTurnDiff}
                 onFork={props.onFork}
-                onRewrite={props.onRewrite}
               />
             )}
           </List>
@@ -1724,7 +1722,6 @@ interface ToolRowProps extends ToolContentProps {
   readonly onRewindTurn: (turn: number) => void
   readonly onOpenTurnDiff?: (turn: number, path: string) => void
   readonly onFork?: (keepTurns: number) => void
-  readonly onRewrite?: (turn: number) => void
 }
 
 function rowTurnOf(row: TimelineRow): number {
@@ -1763,12 +1760,7 @@ function TranscriptRow(
     <View style={{ width: '100%', paddingHorizontal: GUTTER, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: GRID }}>
         <If when={host()} else={<TimelineRowContent {...props} />}>
-          <ReplyActionHost
-            plan={() => plan()!}
-            latest={() => props.latestReply() === turn()}
-            onFork={props.onFork}
-            onRewrite={props.onRewrite}
-          >
+          <ReplyActionHost plan={() => plan()!} latest={() => props.latestReply() === turn()} onFork={props.onFork}>
             {() => (
               <>
                 <TimelineRowContent {...props} />

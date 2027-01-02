@@ -16,7 +16,7 @@ export function modeGroup(controls: readonly SessionConfigControl[]): PaletteGro
       const choice = control.choices.find((candidate) => candidate.value === 'on')
       return {
         id: control.id,
-        icon: control.id === 'goal' ? 'Target' : 'Siren',
+        icon: control.id === 'goal' ? 'Dartboard' : 'Siren',
         label: control.label,
         ...(choice?.detail === undefined ? {} : { detail: choice.detail }),
         checked: on,

@@ -97,7 +97,7 @@ function GoalCapsule(props: GoalCapsuleProps) {
     const status = props.goal().status
     return (
       <Icon
-        name={status === 'complete' ? 'CircleCheck' : 'Target'}
+        name={status === 'complete' ? 'CircleCheck' : 'Dartboard'}
         size={16}
         color={status === 'complete' ? token('success') : token('cp-timeline-body-ink')}
       />

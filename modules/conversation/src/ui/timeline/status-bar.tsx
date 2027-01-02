@@ -669,7 +669,7 @@ function ActivityFallbackIcon(props: { readonly chip: () => ActivityChip }) {
   }
   return (
     <View style={{ position: 'relative', width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="Activity" size={16} color={token('cp-timeline-body-ink')} />
+      <Icon name="SquareTerminal" size={16} color={token('cp-timeline-body-ink')} />
       {completedBadge() ? (
         <View
           style={{

@@ -2292,27 +2292,6 @@ export class AppData {
     }
   }
 
-  async rewriteThread(turn: number): Promise<void> {
-    const threadId = this.activeThreadId()
-    if (threadId === null) return
-    const text = this.session()?.promptOfTurn(turn) ?? ''
-    try {
-      const forked = await this.core.request<{ readonly id: string }>('threads.fork', {
-        threadId,
-        keepTurns: Math.max(0, turn - 1),
-      })
-      await this.refreshThreads()
-      if (text !== '') {
-        this.#draftStore.seedDraft(forked.id, text)
-        this.turnChanges.set([])
-      }
-      await this.openThread(forked.id)
-      this.error.set(null)
-    } catch (error) {
-      this.error.set(`重写对话失败：${errorMessageOf(error)}`)
-    }
-  }
-
   retryActiveThread = (): void => {
     const session = this.session()
     if (session === null) return

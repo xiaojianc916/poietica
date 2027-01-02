@@ -322,11 +322,6 @@ export class ThreadSession {
     return out
   }
 
-  promptOfTurn = (turn: number): string => {
-    const row = this.rows().find((candidate) => candidate.kind === 'user' && candidate.turn === turn)
-    return row !== undefined && row.kind === 'user' ? row.text : ''
-  }
-
   outline = (): readonly TurnMarkView[] => {
     this.#turnVersion()
     const transcript = untracked(() => this.#transcript())

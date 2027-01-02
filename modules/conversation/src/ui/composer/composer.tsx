@@ -912,7 +912,7 @@ function ModeChip(props: { readonly control: SessionConfigControl; readonly onRe
       >
         <If
           when={hovering()}
-          else={<Icon name={props.control.id === 'goal' ? 'Target' : 'Siren'} color={token('muted-foreground')} />}
+          else={<Icon name={props.control.id === 'goal' ? 'Dartboard' : 'Siren'} color={token('muted-foreground')} />}
         >
           <View
             style={{

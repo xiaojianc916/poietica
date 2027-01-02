@@ -149,11 +149,6 @@ export class DraftStore {
     this.#revision.update((value) => value + 1)
   }
 
-  seedDraft(threadId: string, text: string): void {
-    this.#drafts.update((held) => new Map(held).set(threadId, text))
-    this.#draftVersion += 1
-  }
-
   forget(threadId: string): void {
     const drafts = this.#drafts()
     if (drafts.has(threadId)) {

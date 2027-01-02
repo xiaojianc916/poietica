@@ -16,6 +16,7 @@ import {
 } from 'nsh'
 import { Menu, type MenuItem } from 'nsh/desktop'
 import {
+  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -1196,19 +1197,17 @@ function ThreadItem(props: {
         <If when={!props.hovering()}>
           <If when={pending()}>
             {(current) => (
-              <Text
+              <View
                 style={{
                   position: 'absolute',
                   top: 0,
                   right: 0,
                   bottom: 0,
-                  fontSize: 12,
-                  lineHeight: ROW_ACTION,
-                  color: token('warning'),
+                  justifyContent: 'center',
                 }}
               >
-                {PENDING_COMPACT[current()]}
-              </Text>
+                <Badge variant="warning">{PENDING_COMPACT[current()]}</Badge>
+              </View>
             )}
           </If>
           <If when={pending() === null && elapsed() !== ''}>

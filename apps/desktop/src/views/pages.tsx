@@ -196,7 +196,6 @@ function threadOf(data: AppData, threadId: string) {
       onPreviewRewind={data.previewTurnRewind}
       onApplyRewind={data.applyTurnRewind}
       onFork={(keepTurns) => void data.forkThreadAt(keepTurns)}
-      onRewrite={(turn) => void data.rewriteThread(turn)}
       onRetry={() => data.retryActiveThread()}
       toolRenderer={combineToolRenderers(automationToolRenderer(data), intelligentUiRenderer(data, threadId))}
       slashCommands={() => data.threadSlashCommands()}

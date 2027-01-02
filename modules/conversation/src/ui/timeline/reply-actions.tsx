@@ -5,14 +5,12 @@ import { Button } from 'nsh-ui'
 import { type ReplyPlan, usageLabel } from './reply-plan'
 
 const FORK = '从这一运行分叉'
-const REWRITE = '从这一轮重写'
 const COPY_MS = 2000
 
 export interface ReplyActionHostProps {
   readonly plan: () => ReplyPlan
   readonly latest: () => boolean
   readonly onFork?: (keepTurns: number) => void
-  readonly onRewrite?: (turn: number) => void
   readonly children: () => JSX.Element
 }
 
@@ -45,18 +43,14 @@ export function ReplyActionHost(props: ReplyActionHostProps) {
         }}
       >
         <If when={visible()}>
-          <ReplyActionsRow plan={props.plan} onFork={props.onFork} onRewrite={props.onRewrite} />
+          <ReplyActionsRow plan={props.plan} onFork={props.onFork} />
         </If>
       </View>
     </View>
   )
 }
 
-function ReplyActionsRow(props: {
-  readonly plan: () => ReplyPlan
-  readonly onFork?: (keepTurns: number) => void
-  readonly onRewrite?: (turn: number) => void
-}) {
+function ReplyActionsRow(props: { readonly plan: () => ReplyPlan; readonly onFork?: (keepTurns: number) => void }) {
   const plan = () => props.plan()
   return (
     <View
@@ -71,8 +65,6 @@ function ReplyActionsRow(props: {
       <TurnActionButton
         testID={`reply-fork-${plan().turn}`}
         name={FORK}
-        icon="Split"
-        split
         turn={plan().keepTurns}
         unavailable={
           props.onFork === undefined
@@ -81,16 +73,6 @@ function ReplyActionsRow(props: {
         }
         onPress={props.onFork}
       />
-      {props.onRewrite === undefined ? null : (
-        <TurnActionButton
-          testID={`reply-rewrite-${plan().turn}`}
-          name={REWRITE}
-          icon="PencilLine"
-          turn={plan().keepTurns}
-          unavailable={plan().forkUnavailableReason ?? (plan().keepTurns === null ? '这一轮还不能分叉。' : null)}
-          onPress={props.onRewrite}
-        />
-      )}
       {usageLabel(plan().usage) === null ? null : (
         <Text
           testID={`reply-usage-${plan().turn}`}
@@ -134,8 +116,6 @@ function CopyReplyButton(props: { readonly textOf: () => string; readonly turn: 
 function TurnActionButton(props: {
   readonly testID: string
   readonly name: string
-  readonly icon: 'Split' | 'PencilLine'
-  readonly split?: boolean
   readonly turn: number | null
   readonly unavailable: string | null
   readonly onPress?: (turn: number) => void
@@ -161,8 +141,8 @@ function TurnActionButton(props: {
         ...actionButtonStyle(hovering() && !disabled()),
       }}
     >
-      <View style={props.split === true ? { rotate: 90 } : undefined}>
-        <Icon name={props.icon} size={14} color={ink()} />
+      <View style={{ rotate: 90 }}>
+        <Icon name="Split" size={14} color={ink()} />
       </View>
     </Button>
   )

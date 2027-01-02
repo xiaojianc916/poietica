@@ -134,7 +134,7 @@ export const TOOL_GLYPH_ICON_NAMES = {
   device: 'RotateCcw',
   execute: 'SquareTerminal',
   fetch: 'Globe',
-  goal: 'Target',
+  goal: 'Dartboard',
   image: 'Image',
   learning: 'BrainAi',
   memory: 'Brain',

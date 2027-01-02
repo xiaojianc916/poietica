@@ -6,7 +6,7 @@ export interface PaletteSlashAction {
 
 export interface PaletteRow {
   readonly id: string
-  readonly icon?: 'Paperclip' | 'Target' | 'Siren' | 'Zap' | 'Plug' | 'Circle' | 'SquarePen' | 'MessageSquareText'
+  readonly icon?: 'Paperclip' | 'Dartboard' | 'Siren' | 'Zap' | 'Plug' | 'Circle' | 'SquarePen' | 'MessageSquareText'
   readonly label: string
   readonly argument?: string
   readonly detail?: string
