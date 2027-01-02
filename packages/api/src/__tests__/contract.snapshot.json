@@ -1,5 +1,5 @@
 {
-  "version": 121,
+  "version": 122,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -21756,6 +21756,9 @@
                                             "prompt": {
                                               "type": "string"
                                             },
+                                            "context": {
+                                              "type": "string"
+                                            },
                                             "header": {
                                               "type": "string"
                                             },
@@ -22306,6 +22309,9 @@
                                               "minLength": 1
                                             },
                                             "prompt": {
+                                              "type": "string"
+                                            },
+                                            "context": {
                                               "type": "string"
                                             },
                                             "header": {
@@ -25650,6 +25656,9 @@
                               "prompt": {
                                 "type": "string"
                               },
+                              "context": {
+                                "type": "string"
+                              },
                               "header": {
                                 "type": "string"
                               },
@@ -27616,6 +27625,9 @@
                                     "minLength": 1
                                   },
                                   "prompt": {
+                                    "type": "string"
+                                  },
+                                  "context": {
                                     "type": "string"
                                   },
                                   "header": {
@@ -31051,6 +31063,9 @@
                           "type": "string"
                         },
                         "prompt": {
+                          "type": "string"
+                        },
+                        "context": {
                           "type": "string"
                         },
                         "header": {
@@ -36426,6 +36441,9 @@
                                       "prompt": {
                                         "type": "string"
                                       },
+                                      "context": {
+                                        "type": "string"
+                                      },
                                       "header": {
                                         "type": "string"
                                       },
@@ -36976,6 +36994,9 @@
                                         "minLength": 1
                                       },
                                       "prompt": {
+                                        "type": "string"
+                                      },
+                                      "context": {
                                         "type": "string"
                                       },
                                       "header": {

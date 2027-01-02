@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
+import { parseHtmlForm } from '@oh-my-pi/pi-coding-agent/tools/html-form/parse'
 import { approvalDetailOf, approvalToolOf } from '../approval'
 import { planInteraction, planOutcomeOf } from '../plan'
-import { askQuestionsOf, askResultOf } from '../questions'
+import { askQuestionsOf, askResultOf, formQuestionsOf, formResultOf } from '../questions'
 
 function submitOf(result: ReturnType<typeof askResultOf>) {
   if (result === undefined) throw new Error('应当得到答复，实际是「没答」')
@@ -95,6 +96,60 @@ describe('答复翻译', () => {
         answers: { q1: { selected: ['不存在'], custom: null }, q2: { selected: [], custom: null } },
       }),
     ).toBeUndefined()
+  })
+})
+
+const ASK_FORM_HTML = [
+  '<form>',
+  '<p>README 已改（旧包名分层表 → 现行 <code>api · ui · core-kernel</code>）。 <code>packages/product-model</code> 怎么处理？ </p>',
+  '<fieldset>',
+  '<legend>方案</legend>',
+  '<label><input type="radio" name="plan" value="dissolve" checked> <b>按计划拆掉</b>: <code>index.ts</code>/<code>controls.ts</code> 并入 <code>modules/conversation</code>（24 处内部 import 改相对路径）；删包与全部登记。验证：refs + typecheck</label>',
+  '<label><input type="radio" name="plan" value="keep"> <b>保留，只记录偏离</b>：零代码改动。</label>',
+  '<label><input type="radio" name="plan" value="docs-only"> <b>只补计划文档</b>：把漏画的行补上。</label>',
+  '</fieldset>',
+  '</form>',
+].join('')
+
+describe('HTML 表单转问题', () => {
+  test('字段带上字段之外的表单题干，选项显示完整标签而不是 value', () => {
+    const form = parseHtmlForm(ASK_FORM_HTML)
+    const asked = formQuestionsOf(form)
+
+    expect(asked).toHaveLength(1)
+    const question = asked[0]!
+    expect(question.prompt).toBe('方案')
+    expect(question.context).toBe(
+      'README 已改（旧包名分层表 → 现行 api · ui · core-kernel）。 packages/product-model 怎么处理？',
+    )
+    expect(question.options.map((option) => option.id)).toEqual(['dissolve', 'keep', 'docs-only'])
+    expect(question.options[0]?.label).toBe(
+      '按计划拆掉: index.ts/controls.ts 并入 modules/conversation（24 处内部 import 改相对路径）；删包与全部登记。验证：refs + typecheck',
+    )
+    expect(question.options[1]?.label).toBe('保留，只记录偏离：零代码改动。')
+    expect(question.options[2]?.label).toBe('只补计划文档：把漏画的行补上。')
+    expect(question.options[0]?.description).toBeNull()
+  })
+
+  test('选中项仍按 value 折回表单数据', () => {
+    const form = parseHtmlForm(ASK_FORM_HTML)
+
+    expect(formResultOf(form, { answers: { plan: { selected: ['keep'], custom: null } } })).toEqual({ plan: 'keep' })
+    expect(formResultOf(form, { answers: { plan: { selected: [], custom: '自定义方案' } } })).toEqual({
+      plan: '自定义方案',
+    })
+  })
+
+  test('文本字段同样带上字段之前的说明，字段无说明时为空', () => {
+    const form = parseHtmlForm(
+      '<form><p>先说明背景。</p><label>补充内容<input type="text" name="note"></label><label>另一个字段<input type="text" name="other"></label></form>',
+    )
+    const asked = formQuestionsOf(form)
+
+    expect(asked.map((question) => ({ prompt: question.prompt, context: question.context }))).toEqual([
+      { prompt: '补充内容', context: '先说明背景。' },
+      { prompt: '另一个字段', context: '' },
+    ])
   })
 })
 

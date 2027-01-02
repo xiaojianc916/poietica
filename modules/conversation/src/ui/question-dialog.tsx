@@ -21,6 +21,7 @@ interface QuestionOptionJSON {
 interface QuestionJSON {
   readonly id: string
   readonly prompt: string
+  readonly context?: string
   readonly header?: string
   readonly multiple: boolean
   readonly options: readonly QuestionOptionJSON[]
@@ -61,6 +62,7 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
   const pageLabel = (): string => `${String(Math.min(questionIndex() + 1, total))} / ${String(total)}`
   const titleHeader = (): string | undefined => currentQuestion()?.header
   const titleQuestion = (): string => currentQuestion()?.prompt ?? '需要确认'
+  const contextText = (): string => currentQuestion()?.context?.trim() ?? ''
   const primaryLabel = (): string =>
     questions.length === 0 || questionIndex() >= questions.length - 1 ? '提交' : '继续'
   const canPreviousPage = (): boolean => questions.length > 0 && questionIndex() > 0
@@ -361,6 +363,9 @@ export function QuestionDialog(props: { readonly session: ThreadSession; readonl
         <View style={{ flex: 'auto', minHeight: 0, flexDirection: 'column', gap: 12, padding: 12 }}>
           <Scroll testID="question-body" scrollbar style={{ flex: 'auto', minHeight: 0 }}>
             <View style={{ gap: 12, paddingRight: 4 }}>
+              <If when={contextText() !== ''}>
+                <QuestionContext text={contextText} />
+              </If>
               <View
                 style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}
               >
@@ -762,6 +767,20 @@ function PageButton(props: {
   )
 }
 
+function QuestionContext(props: { readonly text: () => string }) {
+  return (
+    <View testID="question-context" style={{ gap: 2 }}>
+      <Each of={props.text().split('\n')} key="index">
+        {(line) => (
+          <Text style={{ fontSize: BASE_FONT, lineHeight: 21, color: token('foreground') }}>
+            {line() === '' ? ' ' : line()}
+          </Text>
+        )}
+      </Each>
+    </View>
+  )
+}
+
 function initialDrafts(questions: readonly QuestionJSON[]): Record<string, AnswerDraft> {
   const drafts: Record<string, AnswerDraft> = {}
   for (const question of questions) drafts[question.id] = EMPTY_DRAFT
@@ -795,9 +814,11 @@ function questionOf(value: unknown): QuestionJSON | undefined {
   const prompt = stringField(value, 'prompt')
   if (id === undefined || prompt === undefined) return undefined
   const header = stringField(value, 'header')
+  const context = stringField(value, 'context')
   return {
     id,
     prompt,
+    ...(context === undefined ? {} : { context }),
     ...(header === undefined ? {} : { header }),
     multiple: booleanField(value, 'multiple') === true,
     options: questionOptionsOf(value),

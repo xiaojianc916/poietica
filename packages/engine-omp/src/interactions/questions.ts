@@ -1,4 +1,8 @@
-import { fieldQuestions as fieldQuestionsOf, type HtmlFormData } from '@oh-my-pi/pi-coding-agent/tools/html-form/data'
+import {
+  fieldContexts as fieldContextsOf,
+  fieldQuestions as fieldQuestionsOf,
+  type HtmlFormData,
+} from '@oh-my-pi/pi-coding-agent/tools/html-form/data'
 import type { Interaction } from '@poietica/runtime/contract'
 import type { ExtensionAskDialogResult, ExtensionAskDialogResultItem } from '@poietica/runtime/omp-types'
 import type { InteractionDraft } from './broker'
@@ -139,20 +143,26 @@ function noteOf(note: unknown): string | undefined {
 type ParsedForm = Parameters<typeof fieldQuestionsOf>[0]
 type FormField = ParsedForm['fields'][number]
 
-function fieldQuestionOf(question: string, field: FormField): EngineQuestionGroup {
+function fieldQuestionOf(question: string, context: string, field: FormField): EngineQuestionGroup {
   if (field.kind === 'text') {
-    return { id: field.name, prompt: question, multiple: false, allowCustom: true, options: [] }
+    return { id: field.name, prompt: question, context, multiple: false, allowCustom: true, options: [] }
   }
   return {
     id: field.name,
     prompt: question,
+    context,
     multiple: field.multi,
     allowCustom: field.other,
     options: field.options
       .filter((option) => !option.disabled)
       .map((option) => ({
         id: option.value,
-        label: option.value,
+        label:
+          option.label
+            .map((span) => span.text)
+            .join('')
+            .replace(/\s+/g, ' ')
+            .trim() || option.value,
         description: null,
       })),
   }
@@ -160,9 +170,10 @@ function fieldQuestionOf(question: string, field: FormField): EngineQuestionGrou
 
 export function formQuestionsOf(form: ParsedForm): EngineQuestionGroup[] {
   const questions = fieldQuestionsOf(form)
+  const contexts = fieldContextsOf(form)
   return form.fields
     .filter((field) => field.name !== '')
-    .map((field) => fieldQuestionOf(questions.get(field) ?? field.name, field))
+    .map((field) => fieldQuestionOf(questions.get(field) ?? field.name, contexts.get(field) ?? '', field))
 }
 
 export function formResultOf(form: ParsedForm, response: unknown): HtmlFormData | undefined {

@@ -64,6 +64,14 @@
 
 ## 偏差与裁决
 
+### AI 提问补齐表单题干与选项标签（2027-01-02）
+
+omp 19.8 的 `ask` 改为一张 HTML `<form>`，Poietica 仍沿用逐字段提问卡片，不引入 WebView 表单渲染。
+
+- **题干与选项**：`formQuestionsOf` 除 `fieldQuestions` 外读取 `fieldContexts`，`context` 随交互请求透传到卡片；选项标签取 `label` 的纯文本，`value` 只作为提交值与选项 ID；`PROTOCOL_VERSION` 121 → 122 并刷新契约快照。
+- **时间线**：`ask` 工具行的请求文本由 HTML 转成带段落与选项标记的可读文本，行标题改用题干首行摘要，不再展示转义后的 `html` 参数。
+- **偏差**：未渲染表单的完整 HTML（图片、表格排版、多字段同屏），多字段仍按分页逐题显示。
+
 ### 定时任务数据库只读修复（2027-01-01）
 
 - **现象**：清理提交 `ee9d2bc4` 将 automations、workspace、conversation 的 v2 追加迁移并入 v1 并删除迁移用例；已有本地库的 `kernel_migrations` 已记录 v2，新构建只知 v1，`planMigrations` 判定 `tooNew`，Core 以只读方式打开数据库，删除与暂停定时任务均报 `dataReadOnly`。

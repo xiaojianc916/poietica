@@ -1,7 +1,9 @@
 import { basename } from '@poietica/git/diff'
+import { askFormSummary } from './ask-form-text'
 
 const VERBS: Readonly<Record<string, string>> = {
   apply_patch: '编辑',
+  ask: '提问',
   ast_edit: '编辑',
   ast_grep: '搜索',
   bash: '运行',
@@ -93,6 +95,10 @@ export function toolVerb(name: string): string {
 
 export function toolLine(name: string, input: unknown): string {
   const verb = toolVerb(name)
+  if (name === 'ask') {
+    const summary = askFormSummary(input)
+    return summary === undefined ? verb : `${verb} ${summary}`
+  }
   if (name === 'read') {
     const path = readFilePathOf(input)
     if (path !== undefined) return `${verb} ${basename(path)}`

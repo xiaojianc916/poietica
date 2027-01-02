@@ -1,5 +1,6 @@
 import { computeFile, diffStatOf, parseUnifiedPatch, patchOf } from '@poietica/git/diff'
 import { hasAnsi } from './ansi-text'
+import { askFormText } from './ask-form-text'
 import type { ToolRow } from './model'
 
 export interface ToolDiffFile {
@@ -159,6 +160,8 @@ function stringField(value: unknown, ...keys: readonly string[]): string | undef
 
 function codeRequestOf(row: ToolRow): string | null {
   switch (row.name) {
+    case 'ask':
+      return askFormText(row.input) ?? bagOf(row.input)
     case 'bash':
       return commandRequestOf(row.input)
     case 'write':
