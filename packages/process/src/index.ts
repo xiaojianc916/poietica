@@ -1,4 +1,5 @@
 export { looksLikeCrashOutput } from './crash-output'
+export { waitForExit } from './exit'
 export { killTree } from './kill-tree'
 export { type ListProcessesOptions, listProcesses, type ProcessInfo } from './list-processes'
 export { RunError, type RunFailure, type RunOptions, type RunResult, run } from './run'

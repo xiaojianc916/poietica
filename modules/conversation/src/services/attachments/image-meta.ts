@@ -1,3 +1,5 @@
+import { skipMarkupProlog } from '@poietica/foundation'
+
 export interface ImageInfo {
   readonly mime: string
   readonly width?: number
@@ -210,22 +212,6 @@ function heifInfo(bytes: Uint8Array): ImageInfo | null {
   return null
 }
 
-function skipSvgProlog(text: string): string {
-  if (text.startsWith('<?')) {
-    const end = text.indexOf('?>', 2)
-    return end < 0 ? '' : text.slice(end + 2)
-  }
-  if (text.startsWith('<!--')) {
-    const end = text.indexOf('-->', 4)
-    return end < 0 ? '' : text.slice(end + 3)
-  }
-  if (text.slice(0, 9).toLowerCase() === '<!doctype') {
-    const end = text.indexOf('>', 9)
-    return end < 0 ? '' : text.slice(end + 1)
-  }
-  return text
-}
-
 function svgLength(raw: string | undefined): number | undefined {
   if (raw === undefined) return undefined
   const match = /^\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?\s*$/i.exec(raw)
@@ -260,7 +246,7 @@ function svgInfo(bytes: Uint8Array): ImageInfo | null {
   let rest = text
   let tag: string | null = null
   for (let step = 0; step < SVG_PROLOG_STEPS; step += 1) {
-    const next = skipSvgProlog(rest)
+    const next = skipMarkupProlog(rest)
     if (next === rest) {
       if (/^<svg[\s/>]/i.test(rest)) {
         const end = rest.indexOf('>')

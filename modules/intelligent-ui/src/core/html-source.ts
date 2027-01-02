@@ -1,7 +1,7 @@
 import type { Stats } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { AppError, SystemErrorCode } from '@poietica/foundation'
+import { AppError, SystemErrorCode, skipMarkupProlog } from '@poietica/foundation'
 import { INTELLIGENT_UI_HTML_MAX, INTELLIGENT_UI_IMAGE_MAX, INTELLIGENT_UI_PAGE_MAX } from '../contract'
 import { localImageRefs, viewportHeightUnitIn } from '../contract/html'
 
@@ -44,26 +44,10 @@ function isAbsoluteReference(value: string): boolean {
   return path.isAbsolute(value) || /^[a-z]:[\\/]/i.test(value)
 }
 
-function skipSvgProlog(text: string): string {
-  if (text.startsWith('<?')) {
-    const end = text.indexOf('?>', 2)
-    return end < 0 ? '' : text.slice(end + 2)
-  }
-  if (text.startsWith('<!--')) {
-    const end = text.indexOf('-->', 4)
-    return end < 0 ? '' : text.slice(end + 3)
-  }
-  if (text.slice(0, 9).toLowerCase() === '<!doctype') {
-    const end = text.indexOf('>', 9)
-    return end < 0 ? '' : text.slice(end + 1)
-  }
-  return text
-}
-
 function hasSvgRoot(text: string): boolean {
   let rest = text.trimStart()
   for (let step = 0; step < 64; step++) {
-    const next = skipSvgProlog(rest)
+    const next = skipMarkupProlog(rest)
     if (next === rest) return /^<svg[ \t\r\n/>]/.test(rest)
     if (next === '') return false
     rest = next.trimStart()

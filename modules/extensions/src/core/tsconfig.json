@@ -9,6 +9,9 @@
       "path": "../../../../packages/foundation"
     },
     {
+      "path": "../../../../packages/process"
+    },
+    {
       "path": "../../../../packages/rpc"
     },
     {

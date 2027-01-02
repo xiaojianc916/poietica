@@ -160,6 +160,7 @@
         "@poietica/conversation": "workspace:*",
         "@poietica/core-kernel": "workspace:*",
         "@poietica/foundation": "workspace:*",
+        "@poietica/process": "workspace:*",
         "@poietica/rpc": "workspace:*",
         "@poietica/runtime": "workspace:*",
         "@poietica/system": "workspace:*",

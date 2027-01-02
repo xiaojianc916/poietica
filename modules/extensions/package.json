@@ -16,6 +16,7 @@
     "@poietica/core-kernel": "workspace:*",
     "@poietica/ui": "workspace:*",
     "@poietica/foundation": "workspace:*",
+    "@poietica/process": "workspace:*",
     "@poietica/runtime": "workspace:*",
     "zod": "catalog:",
     "@poietica/conversation": "workspace:*",

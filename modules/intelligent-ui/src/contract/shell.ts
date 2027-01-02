@@ -288,10 +288,14 @@ export function inlineShellScript(token: string): string {
   return shellJs(token).replaceAll('</script', `<${String.fromCharCode(92)}/script`)
 }
 
+function shellDocument(body: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STANDALONE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body>${body}</body></html>`
+}
+
 export function shellHtml(token: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STANDALONE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body><script>${inlineShellScript(token)}</script></body></html>`
+  return shellDocument(`<script>${inlineShellScript(token)}</script>`)
 }
 
 export function shellPageHtml(): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STANDALONE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden;background:transparent}</style></head><body></body></html>`
+  return shellDocument('')
 }

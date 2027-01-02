@@ -19,6 +19,7 @@ export { createId } from './id'
 export { lastResort } from './last-resort'
 export { LineSplitter, type LineSplitterOptions } from './line-splitter'
 export { LOG_LEVELS, type Logger, type LogLevel, noopLogger } from './logger'
+export { skipMarkupProlog } from './markup'
 export { relativeTime } from './relative-time'
 export {
   DEFAULT_BATCH_WINDOW_MS,

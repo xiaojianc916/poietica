@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import { AppError, type Logger, SystemErrorCode, withTimeout } from '@poietica/foundation'
-import { killTree, looksLikeCrashOutput } from '@poietica/process'
+import { killTree, looksLikeCrashOutput, waitForExit } from '@poietica/process'
 import {
   isSandboxedChild,
   type SandboxedChild,
@@ -44,21 +44,6 @@ interface HelloInfo {
 const GRACEFUL_EXIT_MS = 1_500
 const FORCE_EXIT_MS = 500
 const DEFAULT_BACKOFF_MS = [500, 1_000, 2_000, 4_000, 8_000] as const
-
-function waitForExit(child: ChildProcess, ms: number): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
-  return new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => {
-      child.off('exit', onExit)
-      resolve(false)
-    }, ms)
-    const onExit = (): void => {
-      clearTimeout(timer)
-      resolve(true)
-    }
-    child.once('exit', onExit)
-  })
-}
 
 export class RuntimeProcess {
   private child: ChildProcess | undefined

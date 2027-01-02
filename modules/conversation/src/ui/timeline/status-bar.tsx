@@ -2,6 +2,7 @@ import { AgentFace, agentColor, FileTypeMark, hairline, Icon, liveSecond, TextFi
 import { effect, type JSX, keymap, Scroll, signal, Text, token, View } from 'nsh'
 import { Button, DropdownMenu, DropdownMenuItem } from 'nsh-ui'
 import type { SessionGoalView } from '../composer'
+import { formatDuration } from '../format'
 import { type AgentRow, agentRowsOf, type StatusChip, type StatusChipGit, statusChipsOf } from './agent-rows'
 import { GoalStatusChip } from './goal-status'
 import type { BackgroundTaskView, TaskState, TodoItemJSON } from './model'
@@ -1179,18 +1180,6 @@ function EndedTaskRow(props: { readonly item: () => Extract<EndedActivityItem, {
 
 function agentFaceColor(type: string | undefined): string {
   return type === undefined ? token('cp-ink-subtle') : agentColor(type)
-}
-
-function formatDuration(totalSeconds: number): string {
-  const total = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const rest = total % 60
-  const parts: string[] = []
-  if (hours > 0) parts.push(`${String(hours)}小时`)
-  if (minutes > 0) parts.push(`${String(minutes)}分`)
-  if (rest > 0 || parts.length === 0) parts.push(`${String(rest)}秒`)
-  return parts.join(' ')
 }
 
 function formatRunningElapsed(elapsedMs: number): string {

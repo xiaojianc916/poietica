@@ -505,7 +505,14 @@ export function noticeRowOf(turn: number, frame: NoticeFrame): Row | null | unde
   return { kind: 'notice', key: frame.frameId, turn, level: frame.level, text: frame.message }
 }
 
-function frameRow(turn: number, frame: Frame): Row | null | undefined {
+export interface FrameRowFlags {
+  readonly streaming: boolean
+  readonly failed: boolean
+}
+
+const STORED_FRAME_FLAGS: FrameRowFlags = { streaming: false, failed: false }
+
+export function frameRowOf(turn: number, frame: Frame, flags: FrameRowFlags): Row | null | undefined {
   switch (frame.kind) {
     case 'text':
       return frame.role === 'user'
@@ -519,11 +526,11 @@ function frameRow(turn: number, frame: Frame): Row | null | undefined {
             files: [],
             images: [],
           }
-        : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: false }
+        : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: flags.streaming }
     case 'thinking':
-      return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: false }
+      return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: flags.streaming }
     case 'tool':
-      return toolRow(turn, frame)
+      return toolRow(turn, frame, flags.failed)
     case 'notice':
       return noticeRowOf(turn, frame)
     case 'link':
@@ -531,14 +538,14 @@ function frameRow(turn: number, frame: Frame): Row | null | undefined {
   }
 }
 
-function toolRow(turn: number, frame: ToolFrame): ToolRow {
+function toolRow(turn: number, frame: ToolFrame, failed: boolean): ToolRow {
   return {
     kind: 'tool',
     key: frame.frameId,
     turn,
     toolCallId: frame.toolCallId,
     name: frame.name,
-    state: frame.state,
+    state: failed ? 'error' : frame.state,
     ...(frame.input === undefined ? {} : { input: frame.input }),
     ...(frame.inputPending === true ? { inputPending: true } : {}),
     ...(frame.output === undefined ? {} : { output: frame.output }),
@@ -618,7 +625,7 @@ function frameRowsOf(turn: TurnJSON, markers: readonly MarkerJSON[]): Row[] {
   const blocks = turn.steps.map((step) => ({
     start: timeOf(step.startedAt) ?? timeOf(step.endedAt),
     rows: step.frames.flatMap((frame): Row[] => {
-      const row = frameRow(turn.ordinal, frame)
+      const row = frameRowOf(turn.ordinal, frame, STORED_FRAME_FLAGS)
       return row === undefined || row === null ? [] : [row]
     }),
   }))
@@ -655,7 +662,7 @@ function slotOf(blocks: readonly { readonly start: number | undefined }[], at: n
   return slot
 }
 
-function userRowOf(turn: TurnJSON): Row | undefined {
+export function userRowOf(turn: TurnJSON): Row | undefined {
   if ((turn.prompt === undefined || turn.prompt === '') && (turn.attachmentIds?.length ?? 0) === 0) return undefined
   const prompt = turn.prompt ?? ''
   return {

@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import { AppError, createId, errorMessageOf, type Logger, SystemErrorCode, withTimeout } from '@poietica/foundation'
+import { waitForExit } from '@poietica/process'
 import { jsonValue, RpcPeer } from '@poietica/rpc'
 import { createChildProcessTransport } from '@poietica/rpc/stdio'
 import { extensionsErrors } from '../../contract'
@@ -59,21 +60,6 @@ export interface HostPluginToolRequest {
 const DEFAULT_READY_TIMEOUT_MS = 10_000
 const SHUTDOWN_TIMEOUT_MS = 1_500
 const FORCE_EXIT_WAIT_MS = 1_000
-
-function waitForExit(child: ChildProcess, ms: number): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
-  return new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => {
-      child.off('exit', onExit)
-      resolve(false)
-    }, ms)
-    const onExit = (): void => {
-      clearTimeout(timer)
-      resolve(true)
-    }
-    child.once('exit', onExit)
-  })
-}
 
 function delayOf(ms: number): Promise<false> {
   return new Promise<false>((resolve) => {

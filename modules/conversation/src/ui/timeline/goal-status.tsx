@@ -2,6 +2,7 @@ import { Icon, liveSecond } from '@poietica/ui/controls'
 import { effect, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import type { SessionGoalStatus, SessionGoalView } from '../composer'
+import { formatDuration } from '../format'
 import { StatusCapsule, type StatusCapsuleShared } from './status-capsule'
 
 const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
@@ -12,18 +13,6 @@ const STATUS_TEXT: Readonly<Record<SessionGoalStatus, string>> = {
 }
 
 const ERROR_LIFETIME_MS = 4_500
-
-function goalSpan(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds))
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const rest = total % 60
-  const parts: string[] = []
-  if (hours > 0) parts.push(`${String(hours)}小时`)
-  if (minutes > 0) parts.push(`${String(minutes)}分`)
-  if (rest > 0 || parts.length === 0) parts.push(`${String(rest)}秒`)
-  return parts.join(' ')
-}
 
 export interface GoalStatusChipProps {
   readonly shared: StatusCapsuleShared
@@ -63,7 +52,7 @@ function GoalCapsule(props: GoalCapsuleProps) {
     if (goal.status !== 'active') return base
     return base + Math.max(0, Math.floor((now() - goal.receivedAt) / 1000))
   }
-  const elapsed = (): string => goalSpan(elapsedSeconds())
+  const elapsed = (): string => formatDuration(elapsedSeconds())
   const secondary = (): string | undefined => {
     const goal = props.goal()
     if (goal.status === 'complete') return undefined

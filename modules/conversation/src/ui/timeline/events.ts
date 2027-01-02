@@ -7,13 +7,12 @@ import type {
   SealRow,
   TaskJSON,
   TodoJSON,
-  ToolRow,
   TranscriptUsageJSON,
   TurnJSON,
   TurnOutlineJSON,
   TurnState,
 } from './model'
-import { automationPromptOf, compactionRowOf, noticeRowOf, type PageJSON, rowsFromPage, skillNamesOf } from './model'
+import { compactionRowOf, frameRowOf, type PageJSON, rowsFromPage, userRowOf } from './model'
 import { sealOutcomeOf, sealRowOf, turnStateOfSeal } from './seal'
 
 export interface TimelineEvent {
@@ -162,27 +161,14 @@ function turnOf(state: TranscriptState, turnId: string | undefined): number {
   return state.turns.get(turnId) ?? 0
 }
 
-function userRowOf(run: TurnJSON): Row | undefined {
-  if ((run.prompt === undefined || run.prompt === '') && (run.attachmentIds?.length ?? 0) === 0) return undefined
-  const prompt = run.prompt ?? ''
-  return {
-    kind: 'user',
-    key: `turn:${run.turnId}`,
-    turn: run.ordinal,
-    text: run.origin.kind === 'cron' ? automationPromptOf(prompt) : prompt,
-    ...(run.clientTurnId === undefined ? {} : { clientTurnId: run.clientTurnId }),
-    ...(run.attachmentIds === undefined ? {} : { attachmentIds: run.attachmentIds }),
-    skills: skillNamesOf(run.origin),
-    files: [],
-    images: [],
-  }
-}
-
 function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptState {
   const frame = event.frame
   if (frame === undefined) return state
   const turn = turnOf(state, event.turnId)
-  const next = applyFrame(turn, frame, event.type === 'item.failed', event.type === 'item.started')
+  const next = frameRowOf(turn, frame, {
+    streaming: event.type === 'item.started',
+    failed: event.type === 'item.failed',
+  })
   if (next === undefined) return state
   if (next === null) return { ...state, rows: remove(state.rows, [frame.frameId]) }
   return {
@@ -190,49 +176,6 @@ function frameEvent(state: TranscriptState, event: TimelineEvent): TranscriptSta
     rows: upsert(state.rows, next),
     turnOfFrame:
       event.turnId === undefined ? state.turnOfFrame : new Map(state.turnOfFrame).set(frame.frameId, event.turnId),
-  }
-}
-
-function toolRowOf(turn: number, frame: Extract<Frame, { kind: 'tool' }>, failed: boolean): ToolRow {
-  return {
-    kind: 'tool',
-    key: frame.frameId,
-    turn,
-    toolCallId: frame.toolCallId,
-    name: frame.name,
-    state: failed ? 'error' : frame.state,
-    ...(frame.input === undefined ? {} : { input: frame.input }),
-    ...(frame.inputPending === true ? { inputPending: true } : {}),
-    ...(frame.output === undefined ? {} : { output: frame.output }),
-    ...(frame.error === undefined ? {} : { error: frame.error }),
-    ...(frame.progress === undefined ? {} : { progress: frame.progress }),
-    ...(frame.agentRefs === undefined ? {} : { agentRefs: frame.agentRefs }),
-  }
-}
-
-function applyFrame(turn: number, frame: Frame, failed: boolean, started: boolean): Row | null | undefined {
-  switch (frame.kind) {
-    case 'text':
-      return frame.role === 'user'
-        ? {
-            kind: 'user',
-            key: frame.frameId,
-            turn,
-            text: frame.text,
-            ...(frame.attachmentIds === undefined ? {} : { attachmentIds: frame.attachmentIds }),
-            skills: skillNamesOf(frame.origin),
-            files: [],
-            images: [],
-          }
-        : { kind: 'assistant', key: frame.frameId, turn, text: frame.text, streaming: started }
-    case 'thinking':
-      return { kind: 'thinking', key: frame.frameId, turn, text: frame.text, streaming: started }
-    case 'notice':
-      return noticeRowOf(turn, frame)
-    case 'tool':
-      return toolRowOf(turn, frame, failed)
-    case 'link':
-      return { kind: 'link', key: frame.frameId, turn, link: frame.link }
   }
 }
 
