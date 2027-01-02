@@ -86,7 +86,7 @@ import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
 import type { ThreadSession, WithdrawnMessage } from './timeline/thread-session'
 import { TOOL_MAX, ToolChevron, ToolDrawerFrame, ToolRowButton, ToolRowLabel } from './timeline/tool-frame'
-import { TOOL_GLYPH_ICON_NAMES, type ToolGlyph, type ToolGlyphIconName, toolGlyphOfRow } from './timeline/tool-glyph'
+import { TOOL_GLYPH_ICON_NAMES, type ToolGlyph, toolGlyphOfRow } from './timeline/tool-glyph'
 import { readFilePathOf, toolLine, toolVerb } from './timeline/tool-line'
 import { ToolTextPanel } from './timeline/tool-text-panel'
 import {
@@ -2209,10 +2209,6 @@ function AssistantMessageRow(props: {
 }
 
 function ToolGlyphIcon(props: { readonly glyph: ToolGlyph; readonly color: string }) {
-  const iconName = (): ToolGlyphIconName => (props.glyph === 'github' ? 'Unplug' : TOOL_GLYPH_ICON_NAMES[props.glyph])
-  return (
-    <If when={props.glyph === 'github'} else={<Icon name={iconName()} color={props.color} />}>
-      <BrandMark name="github" color={props.color} />
-    </If>
-  )
+  if (props.glyph === 'github') return <BrandMark name="github" color={props.color} />
+  return <Icon name={TOOL_GLYPH_ICON_NAMES[props.glyph]} color={props.color} />
 }

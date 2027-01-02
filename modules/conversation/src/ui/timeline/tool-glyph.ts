@@ -14,6 +14,7 @@ export type ToolGlyph =
   | 'goal'
   | 'image'
   | 'learning'
+  | 'mcp'
   | 'memory'
   | 'other'
   | 'plugin'
@@ -95,7 +96,7 @@ const SCHEME_GLYPHS: Readonly<Record<string, ToolGlyph>> = {
   http: 'fetch',
   https: 'fetch',
   issue: 'github',
-  mcp: 'plugin',
+  mcp: 'mcp',
   memory: 'memory',
   pr: 'github',
   proc: 'execute',
@@ -112,6 +113,7 @@ export function toolGlyphOf(name: string, scheme = ''): ToolGlyph {
   const lower = name.toLowerCase()
 
   if (lower.startsWith('browser_')) return 'browser'
+  if (lower.startsWith('mcp__')) return 'mcp'
 
   if (scheme === '' || !TRANSPORT_TOOLS.has(lower)) {
     return GLYPHS[lower] ?? 'plugin'
@@ -137,9 +139,10 @@ export const TOOL_GLYPH_ICON_NAMES = {
   goal: 'Dartboard',
   image: 'Image',
   learning: 'BrainAi',
+  mcp: 'Plug',
   memory: 'Brain',
   other: 'Layers',
-  plugin: 'Unplug',
+  plugin: 'Wrench',
   question: 'CircleHelp',
   read: 'BookOpenText',
   search: 'Search',
@@ -150,8 +153,6 @@ export const TOOL_GLYPH_ICON_NAMES = {
   write: 'Pencil',
   yield: 'CircleDotDashed',
 } as const satisfies Record<Exclude<ToolGlyph, 'github'>, string>
-
-export type ToolGlyphIconName = (typeof TOOL_GLYPH_ICON_NAMES)[Exclude<ToolGlyph, 'github'>]
 
 function fieldOf(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') return undefined
