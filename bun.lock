@@ -450,7 +450,7 @@
     "d3": "7.9.2",
     "dependency-cruiser": "18.9.0",
     "diff": "10.0.1",
-    "kubai-icons": "0.36.0",
+    "kubai-icons": "0.43.0",
     "typescript": "7.1.2",
     "zod": "4.6.7",
   },
@@ -839,7 +839,7 @@
 
     "kleur": ["kleur@3.0.3", "", {}, "sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w=="],
 
-    "kubai-icons": ["kubai-icons@0.36.0", "", {}, "sha512-j5UYGnTFMxBVE8c6M+WxZLE5yOxgf/rYuSCoUjxVa70chCyHCDK8cSsKSNs57qGe0vJ7HCNPLdyq9noQz04jBw=="],
+    "kubai-icons": ["kubai-icons@0.43.0", "", {}, "sha512-fhHC9kYAAH4zBUJCQ8IaP8tfJ9cgghC4H4qA/qyJarj64cNpz8wO3sAgTzdxKvpfUkJ4PH6AvB8bi5jRatvnyA=="],
 
     "lucide-react": ["lucide-react@1.84.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-kTIK/SVxMHW/d7hpjgleufRON3s6iWOvv7w9C8AeGQDYM4tDyWp58xltDHzlh7+x2uydNevrr7FgiAv0/dynLA=="],
 
