@@ -15,7 +15,7 @@ export interface ToolImage {
   readonly mimeType: string
 }
 
-export type ToolShape = 'diff' | 'result' | 'flow' | 'tabs'
+export type ToolShape = 'diff' | 'result' | 'flow'
 
 export interface ToolFacets {
   readonly shape: ToolShape
@@ -340,12 +340,7 @@ export function facetsOf(row: ToolRow): ToolFacets {
   if (RESULT_TOOLS.has(row.name)) {
     return { shape: 'result', request: null, response: output.text, images: output.images, diffs, patch }
   }
-  const shape: ToolShape = isKnownTool(row.name) ? 'flow' : 'tabs'
-  return { shape, request, response: output.text, images: output.images, diffs, patch }
-}
-
-function isKnownTool(name: string): boolean {
-  return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name) || name.startsWith('browser_')
+  return { shape: 'flow', request, response: output.text, images: output.images, diffs, patch }
 }
 
 export function facetsDiffStatOf(facets: ToolFacets): { readonly added: number; readonly removed: number } | null {
@@ -365,17 +360,3 @@ export function facetsDiffStatOf(facets: ToolFacets): { readonly added: number; 
 export function toolDiffStatOf(row: ToolRow): { readonly added: number; readonly removed: number } | null {
   return facetsDiffStatOf(facetsOf(row))
 }
-
-const FLOW_TOOLS: ReadonlySet<string> = new Set([
-  'ask',
-  'bash',
-  'eval',
-  'js',
-  'notebook',
-  'python',
-  'todo',
-  'task',
-  'think',
-  'write',
-  'show_image',
-])

@@ -27,9 +27,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Tabs,
-  TabsList,
-  TabsTrigger,
 } from 'nsh-ui'
 import {
   Composer,
@@ -127,10 +124,9 @@ const DRAWER_DIFF_STYLES: DiffViewStyles = { gutter: { backgroundColor: 'transpa
 
 interface ToolUIState {
   readonly open: boolean
-  readonly tab: 'request' | 'response'
 }
 
-const CLOSED_TOOL: ToolUIState = { open: false, tab: 'response' }
+const CLOSED_TOOL: ToolUIState = { open: false }
 
 const CLOSED_SEAL = false
 
@@ -268,12 +264,7 @@ export function ThreadView(props: ThreadViewProps) {
     const current = stateOf(key)
     if (current.open) followPaused.set(false)
     else pauseFollow()
-    toolState.update((all) => ({ ...all, [key]: { open: !current.open, tab: current.tab } }))
-  }
-  const chooseToolTab = (key: string, tab: 'request' | 'response') => {
-    pauseFollow()
-    const current = stateOf(key)
-    toolState.update((all) => ({ ...all, [key]: { open: current.open, tab } }))
+    toolState.update((all) => ({ ...all, [key]: { open: !current.open } }))
   }
   const changesOpen = signal<Readonly<Record<number, boolean>>>({})
   const rewinding = signal<number | null>(null)
@@ -642,7 +633,6 @@ export function ThreadView(props: ThreadViewProps) {
                 inlineImageRefs={inlineImageRefs}
                 onToggleSeal={toggleSeal}
                 onToggleTool={toggleTool}
-                onChooseToolTab={chooseToolTab}
                 onHoverTool={(key) => hoveredTool.set(key)}
                 toolRenderer={props.toolRenderer}
                 onOpenSubagent={props.onOpenSubagent}
@@ -1165,7 +1155,6 @@ interface ToolCardProps {
   readonly onOpenImage: OpenLightbox
   readonly onOpenLink?: (url: string) => void
   readonly onToggleTool: (key: string) => void
-  readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
   readonly toolRenderer?: ToolCardRenderer
   readonly onOpenSubagent?: ThreadViewProps['onOpenSubagent']
@@ -1261,10 +1250,8 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
         <ToolDrawer
           row={props.row}
           facets={props.facets()}
-          state={state()}
           onOpenImage={props.onOpenImage}
           onOpenLink={props.onOpenLink}
-          onChooseTab={props.onChooseToolTab}
         />
       ) : null}
     </>
@@ -1304,10 +1291,8 @@ function ReadToolCard(props: ToolCardProps & { readonly facets: () => ToolFacets
         <ToolDrawer
           row={props.row}
           facets={props.facets()}
-          state={state()}
           onOpenImage={props.onOpenImage}
           onOpenLink={props.onOpenLink}
-          onChooseTab={props.onChooseToolTab}
         />
       ) : null}
     </>
@@ -1564,10 +1549,8 @@ function FileDiffDrawer(props: { readonly testID: string; readonly patch: () => 
 function ToolDrawer(props: {
   readonly row: ToolRow
   readonly facets: ToolFacets
-  readonly state: ToolUIState
   readonly onOpenImage: OpenLightbox
   readonly onOpenLink?: (url: string) => void
-  readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
 }) {
   const emptyNote = () => (props.row.state === 'running' ? '正在运行…' : '这次调用没有返回内容。')
   const response = () => props.facets.response ?? emptyNote()
@@ -1576,15 +1559,6 @@ function ToolDrawer(props: {
     <ToolDrawerFrame testID={`tool-drawer-${props.row.key}`}>
       {props.facets.patch !== null ? (
         <PatchPanel patch={props.facets.patch} />
-      ) : props.facets.shape === 'tabs' ? (
-        <TabsDrawer
-          facets={props.facets}
-          state={props.state}
-          row={props.row}
-          onOpenImage={props.onOpenImage}
-          onOpenLink={props.onOpenLink}
-          onChooseTab={props.onChooseTab}
-        />
       ) : props.facets.shape === 'flow' ? (
         <>
           <ToolPanel
@@ -1615,44 +1589,6 @@ function ToolDrawer(props: {
         />
       )}
     </ToolDrawerFrame>
-  )
-}
-
-function TabsDrawer(props: {
-  readonly row: ToolRow
-  readonly facets: ToolFacets
-  readonly state: ToolUIState
-  readonly onOpenImage: OpenLightbox
-  readonly onOpenLink?: (url: string) => void
-  readonly onChooseTab: (key: string, tab: 'request' | 'response') => void
-}) {
-  const active = () => (props.facets.response === null ? 'request' : props.state.tab)
-  const emptyNote = () => (props.row.state === 'running' ? '正在运行…' : '这次调用没有返回内容。')
-  return (
-    <>
-      <Tabs
-        value={active()}
-        onChange={(event) => {
-          if (event.value === 'request' || event.value === 'response') {
-            props.onChooseTab(props.row.key, event.value)
-          }
-        }}
-        class="px-3 py-1.5"
-      >
-        <TabsList variant="default" size="sm" accessibilityLabel="工具调用详情">
-          <TabsTrigger value="request">输入</TabsTrigger>
-          <TabsTrigger value="response">输出</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      <ToolPanel
-        row={props.row}
-        part={active()}
-        text={active() === 'request' ? (props.facets.request ?? '') : (props.facets.response ?? emptyNote())}
-        images={active() === 'response' ? props.facets.images : undefined}
-        onOpenImage={props.onOpenImage}
-        onOpenLink={props.onOpenLink}
-      />
-    </>
   )
 }
 
@@ -1704,7 +1640,6 @@ interface ToolContentProps {
   readonly inlineImageRefs?: () => InlineImageRefs
   readonly onToggleSeal: (turn: number) => void
   readonly onToggleTool: (key: string) => void
-  readonly onChooseToolTab: (key: string, tab: 'request' | 'response') => void
   readonly onHoverTool: (key: string | null) => void
   readonly toolRenderer?: ToolCardRenderer
   readonly onOpenSubagent?: ThreadViewProps['onOpenSubagent']
@@ -1801,7 +1736,6 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
           inlineImageRefs={props.inlineImageRefs}
           onToggleSeal={props.onToggleSeal}
           onToggleTool={props.onToggleTool}
-          onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
           toolRenderer={props.toolRenderer}
           onOpenSubagent={props.onOpenSubagent}
@@ -1817,7 +1751,6 @@ function TimelineRowContent(props: ToolRowProps & { readonly row: TimelineRow })
         onOpenImage={props.onOpenImage}
         onOpenLink={props.onOpenLink}
         onToggleTool={props.onToggleTool}
-        onChooseToolTab={props.onChooseToolTab}
         onHoverTool={props.onHoverTool}
         sealOpen={props.sealOpen}
         onToggleSeal={props.onToggleSeal}
@@ -1970,7 +1903,6 @@ function ProcessGroupRow(
                   onOpenImage={props.onOpenImage}
                   onOpenLink={props.onOpenLink}
                   onToggleTool={props.onToggleTool}
-                  onChooseToolTab={props.onChooseToolTab}
                   onHoverTool={props.onHoverTool}
                   toolRenderer={props.toolRenderer}
                   onOpenSubagent={props.onOpenSubagent}
@@ -2038,7 +1970,6 @@ function RowBody(props: ToolContentProps & { readonly row: Row }) {
           onOpenImage={props.onOpenImage}
           onOpenLink={props.onOpenLink}
           onToggleTool={props.onToggleTool}
-          onChooseToolTab={props.onChooseToolTab}
           onHoverTool={props.onHoverTool}
           toolRenderer={props.toolRenderer}
           onOpenSubagent={props.onOpenSubagent}

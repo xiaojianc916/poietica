@@ -84,6 +84,19 @@ describe('编辑工具的文件改动解析', () => {
     expect(pruned?.patch.startsWith('--- src/pruned.ts\n+++ src/pruned.ts\n@@')).toBe(true)
   })
 
+  test('未列入已知集合的工具采用输入在上、输出在下的 flow 面板', () => {
+    const row = editRow({
+      name: 'goal',
+      input: { action: 'create', objective: '完成解谜游戏' },
+      output: 'Goal: 完成解谜游戏\nStatus: active',
+    })
+    const facets = facetsOf(row)
+
+    expect(facets.shape).toBe('flow')
+    expect(facets.request).toContain('"action": "create"')
+    expect(facets.response).toContain('Goal: 完成解谜游戏')
+  })
+
   test('运行中的单文件编辑从输入参数推导改动', () => {
     const row = editRow({
       name: 'edit',
