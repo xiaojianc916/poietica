@@ -94,6 +94,28 @@ export function readComposerDraft(editor: ComposerEditorRead): ComposerDraftRead
   }
 }
 
+const MCP_MENTION_SOURCE = '(^|\\s)@mcp:([A-Za-z0-9._-]+)'
+const MCP_MENTION_ANY = new RegExp(MCP_MENTION_SOURCE)
+const MCP_MENTION_ALL = new RegExp(MCP_MENTION_SOURCE, 'g')
+
+export function hasMcpMention(text: string): boolean {
+  return MCP_MENTION_ANY.test(text)
+}
+
+function promptNodesOf(line: string): PromptDocJSON[] {
+  const nodes: PromptDocJSON[] = []
+  let cursor = 0
+  for (const match of line.matchAll(MCP_MENTION_ALL)) {
+    const start = (match.index ?? 0) + (match[1] ?? '').length
+    const id = match[2] ?? ''
+    if (start > cursor) nodes.push({ type: 'text', text: line.slice(cursor, start) })
+    nodes.push({ type: PROMPT_CHIP_NODE, attrs: chipAttrs(CHIP_KIND_MCP, id, id) })
+    cursor = start + `@mcp:${id}`.length
+  }
+  if (cursor < line.length) nodes.push({ type: 'text', text: line.slice(cursor) })
+  return nodes
+}
+
 export function promptDocOf(text: string, skills: readonly string[]): PromptDocJSON {
   const leading: PromptDocJSON[] = []
   for (const name of skills) {
@@ -102,7 +124,7 @@ export function promptDocOf(text: string, skills: readonly string[]): PromptDocJ
   }
   const paragraphs = text.split('\n').map((line, index): PromptDocJSON => {
     const content: PromptDocJSON[] = index === 0 ? [...leading] : []
-    if (line !== '') content.push({ type: 'text', text: line })
+    content.push(...promptNodesOf(line))
     return content.length === 0 ? { type: 'paragraph' } : { type: 'paragraph', content }
   })
   return { type: 'doc', content: paragraphs }

@@ -38,7 +38,7 @@ import {
   type PaletteMcpServer,
   type PaletteSkill,
 } from './composer'
-import { composerExtensions, promptDocOf } from './composer/prompt-chip'
+import { composerExtensions, hasMcpMention, promptDocOf } from './composer/prompt-chip'
 import { WorktreeProgress, type WorktreeProgressActions } from './composer/worktree-progress'
 import { ImageLightbox } from './image-lightbox'
 import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLightbox } from './lightbox-model'
@@ -2064,11 +2064,6 @@ function UserImageTiles(props: {
 function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) {
   if (props.row.text === '' && props.row.files.length === 0 && props.row.skills.length === 0) return null
   const scrolls = props.row.text.split('\n').length > USER_SAID_LINES
-  const said = (
-    <View selectable contextMenu={SELECTION_CONTEXT_MENU}>
-      <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>{props.row.text}</Text>
-    </View>
-  )
   return (
     <View
       testID={`said-${props.saidKey}`}
@@ -2086,15 +2081,7 @@ function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) 
         borderStyle: props.row.undelivered === true ? 'dashed' : 'solid',
       }}
     >
-      {props.row.skills.length > 0 ? (
-        <UserPromptRich text={props.row.text} skills={props.row.skills} scrolls={scrolls} />
-      ) : props.row.text === '' ? null : scrolls ? (
-        <Scroll scrollbar={scrollbarTheme(false)} style={{ maxHeight: USER_SAID_MAX, paddingRight: 8 }}>
-          {said}
-        </Scroll>
-      ) : (
-        said
-      )}
+      <UserSaid row={props.row} scrolls={scrolls} />
       {props.row.files.length === 0 ? null : (
         <View
           testID={`said-attachments-${props.saidKey}`}
@@ -2112,6 +2099,24 @@ function UserBubble(props: { readonly row: UserRow; readonly saidKey: string }) 
         </View>
       )}
     </View>
+  )
+}
+
+function UserSaid(props: { readonly row: UserRow; readonly scrolls: boolean }) {
+  if (props.row.skills.length > 0 || hasMcpMention(props.row.text)) {
+    return <UserPromptRich text={props.row.text} skills={props.row.skills} scrolls={props.scrolls} />
+  }
+  if (props.row.text === '') return null
+  const said = (
+    <View selectable contextMenu={SELECTION_CONTEXT_MENU}>
+      <Text style={{ fontSize: 14, lineHeight: 23.1, color: token('cp-timeline-body-ink') }}>{props.row.text}</Text>
+    </View>
+  )
+  if (!props.scrolls) return said
+  return (
+    <Scroll scrollbar={scrollbarTheme(false)} style={{ maxHeight: USER_SAID_MAX, paddingRight: 8 }}>
+      {said}
+    </Scroll>
   )
 }
 

@@ -19,7 +19,7 @@ import {
   type PromptChipKind,
 } from './prompt-chip-model'
 
-export { type ComposerDraftRead, promptDocOf, readComposerDraft } from './prompt-chip-model'
+export { type ComposerDraftRead, hasMcpMention, promptDocOf, readComposerDraft } from './prompt-chip-model'
 
 const MOTION_MS = 140
 const MOTION_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
