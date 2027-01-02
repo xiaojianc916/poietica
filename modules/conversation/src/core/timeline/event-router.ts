@@ -30,6 +30,17 @@ export class EventRouter implements EventRouterContract {
     return this.runtime.has(threadId) || this.claimed.has(threadId)
   }
 
+  turnStateOf(threadId: string): TurnState {
+    const rt = this.runtime.get(threadId)
+    if (rt === undefined) return { threadId, state: 'idle', error: null, startedAt: null }
+    return {
+      threadId,
+      state: rt.state,
+      error: rt.error,
+      startedAt: rt.state === 'idle' ? null : rt.startedAt,
+    }
+  }
+
   onEvent(threadId: string, event: EngineSessionEvent): void {
     switch (event.type) {
       case 'timeline': {

@@ -1,6 +1,6 @@
 import type { NotificationParams, ResultOf } from '@poietica/rpc/contract'
 import type { AgentEvent, TranscriptPage } from '@poietica/runtime/model'
-import type { conversationContract } from '../../contract/conversation'
+import type { conversationContract, TurnState } from '../../contract/conversation'
 import type { TimelineEventsNotice, TimelineResetNotice } from '../../services/timeline'
 
 type EventsParams = NotificationParams<typeof conversationContract, 'timeline.events'>
@@ -26,8 +26,15 @@ export function wireSnapshot(
   epoch: number,
   seq: number,
   submissions: readonly import('../../contract/conversation').SubmissionView[],
+  turnState: TurnState,
 ): SnapshotResult {
-  return { page: page as unknown as SnapshotResult['page'], epoch, seq, submissions: [...submissions] }
+  return {
+    page: page as unknown as SnapshotResult['page'],
+    epoch,
+    seq,
+    submissions: [...submissions],
+    turnState,
+  }
 }
 
 export function wireCatchUp(r: {

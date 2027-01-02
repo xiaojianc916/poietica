@@ -1,5 +1,5 @@
 {
-  "version": 120,
+  "version": 121,
   "methods": [
     {
       "name": "agentSettings.capabilities",
@@ -28689,13 +28689,73 @@
               ],
               "additionalProperties": false
             }
+          },
+          "turnState": {
+            "type": "object",
+            "properties": {
+              "threadId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "idle",
+                  "running",
+                  "awaiting"
+                ]
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "threadId",
+              "state",
+              "error",
+              "startedAt"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "page",
           "epoch",
           "seq",
-          "submissions"
+          "submissions",
+          "turnState"
         ],
         "additionalProperties": false
       }

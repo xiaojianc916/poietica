@@ -96,6 +96,7 @@ interface Snapshot {
   readonly epoch: number
   readonly seq: number
   readonly submissions: readonly SubmissionJSON[]
+  readonly turnState: { readonly state: string; readonly startedAt: number | null }
 }
 
 interface EventBatch {
@@ -181,6 +182,7 @@ export class ThreadSession {
   #earlierQueue: Promise<void> = Promise.resolve()
   #startTask: Promise<void> | null = null
   #controlOpSeq = 0
+  #turnStateSeq = 0
   #submissions = signal<readonly SubmissionJSON[]>([])
   #interactions = signal<readonly InteractionJSON[]>([])
   #epoch = 0
@@ -922,8 +924,8 @@ export class ThreadSession {
       core.on('turns.state', (params) => {
         const state = params as { threadId?: string; state?: string; startedAt?: number | null }
         if (state.threadId !== this.threadId) return
-        this.running.set(state.state !== undefined && state.state !== 'idle')
-        this.startedAt.set(typeof state.startedAt === 'number' ? state.startedAt : null)
+        this.#turnStateSeq += 1
+        this.#applyTurnState(state)
       }),
       core.on('controls.changed', (params) => {
         const changed = params as { threadId?: string; controls?: ControlsPayload }
@@ -980,6 +982,7 @@ export class ThreadSession {
 
   async #subscribe(): Promise<void> {
     const seq = ++this.#subscribeSeq
+    const turnStateSeq = this.#turnStateSeq
     const snapshot = await this.#core.request<Snapshot>('timeline.subscribe', {
       threadId: this.threadId,
       agentId: this.agentId,
@@ -1004,6 +1007,7 @@ export class ThreadSession {
     this.#earlier = snapshot.page.hasMoreOlder === true ? earliestTurnId(state) : null
     this.#submissions.set(snapshot.submissions)
     this.#interactions.set(snapshot.page.interactions ?? [])
+    if (this.#turnStateSeq === turnStateSeq) this.#applyTurnState(snapshot.turnState)
     this.#pickApproval()
     this.#ensurePreviews()
     if (this.agentId === 'main') void this.#refreshQueue()
@@ -1137,6 +1141,11 @@ export class ThreadSession {
 
   #pickApproval(): void {
     this.approval.set(this.#interactions().find((item) => item.state === 'pending') ?? null)
+  }
+
+  #applyTurnState(state: { readonly state?: string; readonly startedAt?: number | null }): void {
+    this.running.set(state.state !== undefined && state.state !== 'idle')
+    this.startedAt.set(typeof state.startedAt === 'number' ? state.startedAt : null)
   }
 
   #upsertSubmission(submission: SubmissionJSON): void {

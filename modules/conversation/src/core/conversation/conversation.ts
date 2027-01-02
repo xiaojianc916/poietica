@@ -257,6 +257,10 @@ export class ConversationCore {
     this.router.onEvent(threadId, event)
   }
 
+  turnStateOf(threadId: string): TurnState {
+    return this.router.turnStateOf(threadId)
+  }
+
   hasThreadState(threadId: string): boolean {
     return this.router.has(threadId) || this.submissions.has(threadId)
   }

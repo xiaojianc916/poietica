@@ -9,7 +9,7 @@ import type {
   UsageSample,
 } from '@poietica/runtime/contract'
 import type { AgentEvent } from '@poietica/runtime/model'
-import type { ControlsSnapshot, QueueView, Thread } from '../../contract/conversation'
+import type { ControlsSnapshot, QueueView, Thread, TurnState } from '../../contract/conversation'
 import type { TimelineEventsNotice, TimelineService } from './service'
 
 export interface SideDelta {
@@ -87,6 +87,7 @@ export interface EventRouter {
   onEvent(threadId: string, event: EngineSessionEvent): void
   forget(threadId: string): void
   has(threadId: string): boolean
+  turnStateOf(threadId: string): TurnState
   requestCancel(threadId: string): void
 }
 

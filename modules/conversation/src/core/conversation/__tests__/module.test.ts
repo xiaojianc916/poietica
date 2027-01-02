@@ -4,7 +4,7 @@ import { tempDir, waitFor } from '@poietica/testing/core'
 import type { ScenarioScript } from '@poietica/testing/runtime'
 import { workspacesContract } from '@poietica/workspace/contract'
 import { conversationContract } from '../../../contract/conversation'
-import { harness } from './helpers'
+import { BUSY_SCRIPT, harness } from './helpers'
 
 async function started(script?: ScenarioScript, opts?: { outboxDispatch?: boolean }) {
   const { h, engine } = await harness({
@@ -161,6 +161,27 @@ describe('conversation core 模块', () => {
       .map((item) => (item.kind === 'turn' ? item.turnId : ''))
     expect(turnIds).toEqual([...new Set(turnIds)])
     expect(turnIds.length).toBe(2)
+    await finish()
+  })
+
+  test('打开进行中的线程：订阅快照携带当前回合状态', async () => {
+    const { api, thread, h, finish } = await started(BUSY_SCRIPT)
+    const idle = await api.call('timeline.subscribe', { threadId: thread.id, agentId: 'main' })
+    expect(idle.turnState).toEqual({ threadId: thread.id, state: 'idle', error: null, startedAt: null })
+    await submitTurn(api, thread.id, 'A1', '优化项目的性能，给出前后对比')
+    await waitFor(async () => {
+      await h.clock.advanceAsync(20)
+      return (await api.call('threads.get', { threadId: thread.id })).state === 'awaiting'
+    })
+    const latest = h
+      .notifications(conversationContract, 'turns.state')
+      .filter((item) => item.threadId === thread.id)
+      .at(-1)
+    if (latest === undefined) throw new Error('尚未产生回合状态通知')
+    expect(latest.state).toBe('awaiting')
+    const snapshot = await api.call('timeline.subscribe', { threadId: thread.id, agentId: 'main' })
+    expect(snapshot.page.items.some((item) => item.kind === 'turn')).toBe(true)
+    expect(snapshot.turnState).toEqual(latest)
     await finish()
   })
 

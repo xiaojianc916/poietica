@@ -104,6 +104,7 @@ export interface TimelineSnapshot {
   readonly epoch: number
   readonly seq: number
   readonly submissions: readonly SubmissionView[]
+  readonly turnState: TurnState
 }
 
 export const TimelineSnapshot: z.ZodType<TimelineSnapshot> = z.object({
@@ -111,6 +112,7 @@ export const TimelineSnapshot: z.ZodType<TimelineSnapshot> = z.object({
   epoch: z.number().int().positive(),
   seq: z.number().int().nonnegative(),
   submissions: z.array(SubmissionView),
+  turnState: TurnState,
 }) as unknown as z.ZodType<TimelineSnapshot>
 
 export const ThreadInit = z.object({

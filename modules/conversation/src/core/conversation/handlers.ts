@@ -89,10 +89,10 @@ export function registerHandlers(ctx: Ctx, core: ConversationCore, hub: Timeline
     const pos = hub.position(threadId, agentId)
     if (agentId !== MAIN_AGENT_ID) {
       const page = await turns.page(threadId, agentId, null)
-      return wireSnapshot(page, pos.epoch, pos.seq, [])
+      return wireSnapshot(page, pos.epoch, pos.seq, [], core.turnStateOf(threadId))
     }
     const page = submissions.stampPage(threadId, await turns.page(threadId, agentId, null))
-    return wireSnapshot(page, pos.epoch, pos.seq, turns.submissionsOf(threadId))
+    return wireSnapshot(page, pos.epoch, pos.seq, turns.submissionsOf(threadId), core.turnStateOf(threadId))
   })
   ctx.rpc.handle('timeline.unsubscribe', () => ({}))
   ctx.rpc.handle('timeline.page', async ({ threadId, agentId, beforeTurnId, throughTurnId }) => {
