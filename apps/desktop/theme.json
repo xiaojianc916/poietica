@@ -173,6 +173,7 @@
 
       "divider": "oklch(90.67% 0 0)",
       "divider-subtle": "oklch(97.91% 0 0)",
+      "table-divider": "oklch(94.61% 0 0)",
       "card-divider": "oklch(94.61% 0 0)",
       "card-frame": "oklch(94.61% 0 0)",
       "dock-rule": "oklch(94.61% 0 0)",
@@ -357,6 +358,7 @@
 
       "divider": "oklch(100% 0 0 / 16%)",
       "divider-subtle": "oklch(23.08% 0 0)",
+      "table-divider": "oklch(28.5% 0 0)",
       "card-divider": "oklch(100% 0 0 / 16%)",
       "card-frame": "oklch(28.5% 0 0)",
       "dock-rule": "oklch(81.72% 0 0 / 10%)",

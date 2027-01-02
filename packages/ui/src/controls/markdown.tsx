@@ -252,7 +252,7 @@ export function markdownProseStyles() {
     },
     tableRow: {
       borderTopWidth: 1,
-      borderTopColor: token('divider-subtle'),
+      borderTopColor: token('table-divider'),
       borderLeftWidth: 0,
       borderRightWidth: 0,
       borderBottomWidth: 0,
