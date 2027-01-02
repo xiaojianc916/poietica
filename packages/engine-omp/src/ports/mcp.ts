@@ -1,7 +1,6 @@
 import path from 'node:path'
 import { loadAllMCPConfigs } from '@oh-my-pi/pi-coding-agent/mcp/config'
 import {
-  addMCPServer,
   readMCPConfigFile,
   removeMCPServer,
   setServerDisabled,
@@ -69,9 +68,7 @@ export class OmpMcpPort implements McpPort {
       }
       const file = this.#configFile()
       const config = mcpConfigOf(server)
-      const known = (await loadAllMCPConfigs(process.cwd())).configs
-      if (server.name in known) await updateMCPServer(file, server.name, config)
-      else await addMCPServer(file, server.name, config)
+      await updateMCPServer(file, server.name, config)
       await setServerDisabled(file, server.name, !server.enabled)
       this.d.onConfigChanged?.()
       this.#fire()
