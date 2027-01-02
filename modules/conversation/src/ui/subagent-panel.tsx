@@ -1,5 +1,5 @@
 import { AgentFace, agentColor, hairline, Icon, TextField } from '@poietica/ui/controls'
-import { effect, signal, Text, token, View } from 'nsh'
+import { effect, reduceMotion, signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { ThreadView } from './thread-view'
 import { faceStatusOf } from './timeline/delegate'
@@ -78,6 +78,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
   }
 
   const running = (): boolean => props.status() === 'running'
+  const steerActive = (): boolean => busy() === null && draft().trim() !== ''
   const title = (): string => {
     const held = props.title()
     return held === '' ? props.agentId : held
@@ -224,10 +225,19 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 borderCurve: 'circular',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: busy() !== null || draft().trim() === '' ? token('cp-accent-idle') : token('primary'),
+                backgroundColor: steerActive() ? token('primary') : token('cp-accent-idle'),
               }}
             >
-              <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
+              <View
+                style={{
+                  opacity: steerActive() ? 1 : 0.5,
+                  transitionProperty: 'opacity',
+                  transitionDuration: reduceMotion() ? 0 : 140,
+                  transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+                }}
+              >
+                <Icon name="ArrowUp" color={token('primary-foreground')} size={14} />
+              </View>
             </Button>
           </View>
         </View>

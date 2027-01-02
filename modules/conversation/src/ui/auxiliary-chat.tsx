@@ -445,7 +445,16 @@ function SendButton(props: { readonly active: () => boolean; readonly onPress: (
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name="ArrowUp" color={token('primary-foreground')} />
+      <View
+        style={{
+          opacity: active() ? 1 : 0.5,
+          transitionProperty: 'opacity',
+          transitionDuration: reduceMotion() ? 0 : 140,
+          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        }}
+      >
+        <Icon name="ArrowUp" color={token('primary-foreground')} />
+      </View>
     </Button>
   )
 }

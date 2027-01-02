@@ -812,7 +812,16 @@ function SubmitButton(props: {
         transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       }}
     >
-      <Icon name={props.stop ? 'Square' : 'ArrowUp'} color={token('primary-foreground')} />
+      <View
+        style={{
+          opacity: props.active ? 1 : 0.5,
+          transitionProperty: 'opacity',
+          transitionDuration: reduceMotion() ? 0 : 140,
+          transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        }}
+      >
+        <Icon name={props.stop ? 'Square' : 'ArrowUp'} color={token('primary-foreground')} />
+      </View>
     </Button>
   )
 }
