@@ -194,6 +194,12 @@ function timeOf(value: string | undefined): number | undefined {
   return Number.isFinite(at) ? at : undefined
 }
 
+const ASSIGNMENT_PREAMBLE = /^\s*Complete\s+assignment\s+thoroughly\s*:\s*/i
+
+function taskSummary(value: string | undefined): string {
+  return (value ?? '').replace(ASSIGNMENT_PREAMBLE, '').replace(/\s+/g, ' ').trim()
+}
+
 export function subagentsOf(tasks: ReadonlyMap<string, TaskJSON>): readonly SubagentView[] {
   const out: SubagentView[] = []
   for (const task of tasks.values()) {
@@ -202,7 +208,7 @@ export function subagentsOf(tasks: ReadonlyMap<string, TaskJSON>): readonly Suba
     const endedAt = timeOf(task.endedAt)
     out.push({
       agentId: task.agentId ?? task.taskId,
-      description: task.description ?? task.taskId,
+      description: taskSummary(task.description) || task.taskId,
       status: task.state,
       ...(startedAt === undefined ? {} : { startedAt }),
       ...(endedAt === undefined ? {} : { endedAt }),

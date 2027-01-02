@@ -12,6 +12,7 @@ export interface SubagentLifecycleFrame {
 
 export interface SubagentProgressFrame {
   readonly task?: string
+  readonly assignment?: string
   readonly detached?: boolean
   readonly progress: {
     readonly id: string
@@ -27,6 +28,20 @@ export interface SubagentProgressFrame {
 function stringOf(source: Record<string, unknown>, key: string): string | undefined {
   const value = source[key]
   return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+const ASSIGNMENT_PREAMBLE = /^\s*Complete\s+assignment\s+thoroughly\s*:\s*/i
+
+function singleLine(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const line = value.replace(/\s+/g, ' ').trim()
+  return line === '' ? undefined : line
+}
+
+function taskSummary(assignment: string | undefined, task: string | undefined): string | undefined {
+  const brief = singleLine(assignment)
+  if (brief !== undefined) return brief
+  return task === undefined ? undefined : singleLine(task.replace(ASSIGNMENT_PREAMBLE, ''))
 }
 
 export function lifecycleFrameOf(data: unknown): SubagentLifecycleFrame | null {
@@ -57,8 +72,10 @@ export function progressFrameOf(data: unknown): SubagentProgressFrame | null {
     ? progress.recentOutput.filter((line): line is string => typeof line === 'string')
     : undefined
   const task = stringOf(frame, 'task')
+  const assignment = stringOf(frame, 'assignment')
   return {
     ...(task === undefined ? {} : { task }),
+    ...(assignment === undefined ? {} : { assignment }),
     ...(frame.detached === true ? { detached: true } : {}),
     progress: {
       id,
@@ -120,7 +137,7 @@ export class SubagentLedger {
       state,
       detached: frame.detached === true,
       agentId: frame.id,
-      description: frame.description ?? previous?.description ?? frame.id,
+      description: singleLine(frame.description) ?? previous?.description ?? frame.id,
       outputTail: previous?.outputTail ?? '',
       startedAt,
       ...(isTerminal(state) ? { endedAt: stamp } : {}),
@@ -139,7 +156,11 @@ export class SubagentLedger {
     if (previous !== undefined && isTerminal(previous.state)) return []
     const output = frame.progress?.recentOutput
     const outputTail = Array.isArray(output) ? output.join('\n') : (previous?.outputTail ?? '')
-    const description = frame.progress?.description ?? frame.progress?.lastIntent ?? frame.task ?? previous?.description
+    const description =
+      singleLine(frame.progress?.description) ??
+      singleLine(frame.progress?.lastIntent) ??
+      taskSummary(frame.assignment, frame.task) ??
+      previous?.description
     return this.commit({
       taskId: id,
       kind: 'subagent',

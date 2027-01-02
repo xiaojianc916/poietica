@@ -50,8 +50,13 @@ function describedIn(input: Bag, index: number): string | undefined {
   const mine = taskAt(input, index)
   const said = text(mine === undefined ? (input.description ?? input.task) : (mine.description ?? mine.task))
   if (said === undefined) return undefined
-  const cut = said.indexOf('\n')
-  return cut === -1 ? said : said.slice(0, cut)
+  return singleLine(said.split(/\r?\n/, 1)[0])
+}
+
+function singleLine(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const line = value.replace(/\s+/g, ' ').trim()
+  return line === '' ? undefined : line
 }
 
 export function delegateRowsOf(row: ToolRow, subagents: readonly SubagentView[]): readonly DelegateRow[] {
@@ -73,7 +78,7 @@ export function delegateRowsOf(row: ToolRow, subagents: readonly SubagentView[])
     return {
       agentId: ref.agentId,
       type: sayAgentType(typeNameIn(input, index) ?? ref.agentId),
-      description: listed?.description ?? describedIn(input, index) ?? ref.agentId,
+      description: singleLine(listed?.description) ?? describedIn(input, index) ?? ref.agentId,
       status,
     }
   })

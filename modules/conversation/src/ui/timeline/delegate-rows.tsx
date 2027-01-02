@@ -1,5 +1,5 @@
 import { AgentFace, agentColor } from '@poietica/ui/controls'
-import { Text, token, View } from 'nsh'
+import { signal, Text, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import type { DelegateRow } from './delegate'
 import { delegateRowsOf } from './delegate'
@@ -26,23 +26,32 @@ export function DelegateRows(props: DelegateRowsProps) {
   )
 }
 
+const DELEGATE_ROW_CLASS =
+  'h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent'
+
 function DelegateLine(props: {
   readonly line: () => DelegateRow
   readonly onOpenSubagent?: DelegateRowsProps['onOpenSubagent']
 }) {
   const openable = () => props.onOpenSubagent !== undefined && props.line().agentId !== ''
+  const hovering = signal(false)
+  const descriptionInk = (): string => (openable() && hovering() ? token('foreground') : token('cp-placeholder'))
   return (
     <Button
       variant="ghost"
-      class="h-auto justify-start p-0 font-normal"
+      class={DELEGATE_ROW_CLASS}
       testID={`delegate-${props.line().agentId}`}
       disabled={!openable()}
       accessibilityLabel={`${props.line().type}：${props.line().description}`}
+      onMouseEnter={() => hovering.set(true)}
+      onMouseLeave={() => hovering.set(false)}
       onPress={() => {
         const current = props.line()
         props.onOpenSubagent?.({ agentId: current.agentId, title: current.description, type: current.type })
       }}
       style={{
+        flex: '0 1 auto',
+        minWidth: 0,
         maxWidth: 608,
         minHeight: 24,
         flexDirection: 'row',
@@ -69,18 +78,19 @@ function DelegateLine(props: {
       >
         {props.line().type}
       </Text>
-      <Text
-        style={{
-          flexShrink: 1,
-          minWidth: 0,
-          fontSize: 14,
-          lineHeight: 24,
-          numberOfLines: 1,
-          color: token('cp-placeholder'),
-        }}
-      >
-        {props.line().description}
-      </Text>
+      <View style={{ flexShrink: 1, minWidth: 0 }}>
+        <Text
+          style={{
+            fontSize: 14,
+            lineHeight: 24,
+            numberOfLines: 1,
+            textOverflow: 'ellipsis',
+            color: descriptionInk(),
+          }}
+        >
+          {props.line().description}
+        </Text>
+      </View>
     </Button>
   )
 }
