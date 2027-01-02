@@ -684,3 +684,9 @@ omp 19.8 的 `ask` 改为一张 HTML `<form>`，Poietica 仍沿用逐字段提�
 - **nsh 函数源码约束与修正**：nsh 应用打包为 QuickJS 字节码后，函数 `toString()` 返回 `function … { [native code] }`，页面脚本不能靠 `fn.toString()` 注入（原元素拾取 `pickerRuntime.toString()` 同样受影响，静默失效）。改为运行期加载生成的内联 JS 源码字符串：`scripts/generate-inline-sources.ts` 用 `Bun.Transpiler` 把 `page-agent.ts` 与 `picker-runtime.ts` 转成 JS、Base64 写入 `*.source.generated.ts`，`agent/base64.ts` 解码后注入；`generated-sources.test.ts` 校验生成文件与源码一致且可求值。
 - **实测**：开发版 `bun run nsh:dev` 中通过对话让 agent 调用内置浏览器：`browser_open` 打开 example.com，`browser_snapshot` 正确读到标题与多语言正文；随后打开本地测试页（127.0.0.1:18765），`browser_type` 经可信输入写入 `hello 123`，`browser_click` 点击按钮，页面状态变为 `clicked:hello 123`，`browser_snapshot` 读到新状态；首次实测暴露了上述 `[native code]` 问题，修正后重测通过。
 - **验证**：`bun test modules/browser`（页面脚本、驱动与 Core 工具经真实内核与契约的集成测试 12 例）、`bun test modules/agent/src/core/policy packages/api`、`bun run typecheck`、`bun run check:nsh`、`bun run lint` 均通过。
+
+### 系统托盘（2027-01-02）
+
+- 客户端常驻系统托盘：`apps/desktop/src/tray.ts` 经 nsh 0.12 的 `Tray.set` 显示应用图标（`assets/icon.png`）、悬停提示 `Poietica` 与菜单「显示主窗口 / 退出 Poietica」；左键点击图标、或应用再次启动触发 `Application.on('reopen')` 时恢复并聚焦主窗口。托盘菜单由 `apps/desktop/src/host/tray-menu.ts` 的 `trayMenuOf` 生成。
+- 主窗口关闭改为隐藏到托盘：`<Window>` 设置 `closeOnPress={false}` 与 `onClosePress={hideMainWindow}`，应用保持运行；仅托盘菜单「退出 Poietica」经 `Application.quit()` 结束进程。`nsh.json` 的 `capabilities.application` 已授权菜单与托盘，无需新增权限。
+- **验证**：`bun run check:nsh`、`bun run nsh build apps/desktop`、`bun test apps/desktop/src/host/__tests__/tray-menu.test.ts`、`bun check -p tsconfig.tests.json`、`bun run lint` 通过；开发实例（`nsh run apps/desktop` 热更新后）的托盘图标经 `Shell_NotifyIconGetRect` 探针确认已注册并返回图标区域。

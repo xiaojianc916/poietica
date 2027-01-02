@@ -36,6 +36,7 @@ import { logger } from './host/log'
 import { savedWindow } from './host/saved-window'
 import { createWindowStateWriter, windowStateFileOf } from './host/window-state'
 import { applicationMenuOf, keymapAction } from './keymap-actions'
+import { hideMainWindow, installTray } from './tray'
 import { UpdateBanner } from './update-banner'
 import { DockHost, dockFullscreenFor, dockOpenFor } from './views/dock'
 import { MainView } from './views/pages'
@@ -105,6 +106,8 @@ export function PoieticaApp() {
       updates.dispose()
     }
   })
+
+  effect(() => installTray())
 
   effect(() => {
     const preferences = data.preferences()
@@ -217,6 +220,8 @@ export function PoieticaApp() {
       minSize={{ width: 960, height: 600 }}
       defaultPosition={savedWindow?.bounds.origin ?? 'center'}
       defaultMode={savedWindow?.mode ?? 'normal'}
+      closeOnPress={false}
+      onClosePress={hideMainWindow}
       ref={(node) => {
         for (const off of [
           node.on('boundsChange', () => savePlacement(node)),
