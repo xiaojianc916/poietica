@@ -33,9 +33,9 @@ coverage/
 # 打包输出（只限桌面应用；tooling/release/ 是源码，不可忽略）
 apps/desktop/release/
 
-# Core 构建产物同步到桌面应用资产目录（由 core:build 生成，目录本身保留）
-apps/desktop/assets/core/*
-!apps/desktop/assets/core/.gitkeep
+# Core 构建产物同步到桌面应用目录（由 core:build 生成，目录本身保留）
+apps/desktop/core/*
+!apps/desktop/core/.gitkeep
 
 # 发布签名私钥（root.secret 离线保管；keys/ 下 .pub 与 release.cert 可入库）
 keys/*.secret

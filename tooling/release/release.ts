@@ -25,6 +25,7 @@ import {
   type UpdaterManifest,
   WINDOWS_PLATFORM,
 } from './manifest'
+import { CORE_REQUIRED_FILES, corePackageFault } from './package-layout'
 import {
   type Bump,
   bumped,
@@ -41,7 +42,6 @@ const MAIN_BRANCH = 'main'
 const BUNDLE_DIR = 'apps/desktop/release'
 const CORE_DIST_DIR = 'apps/core/dist'
 const STAGE_DIR = 'dist-release'
-const CORE_REQUIRED_FILES = ['poietica.exe', 'pi_natives.win32-x64.node'] as const
 /* 本脚本由 bun 跑起来，process.execPath 就是那个 bun —— 不指望 PATH 上恰好还有一个。 */
 const BUN = process.execPath
 /* Windows 自带的 bsdtar 支持按扩展名（-a）打 zip，不必额外装打包工具。 */
@@ -382,32 +382,30 @@ function assertPackageLayout(packagedDir: string, name: string): void {
   }
 }
 
-async function coreDeliveryFiles(): Promise<string[]> {
+async function coreManifestDigests(): Promise<Record<string, string>> {
   const manifestPath = path.join(CORE_DIST_DIR, 'core-manifest.json')
   if (!existsSync(manifestPath)) {
     throw new Abort(`Core manifest 不存在：${manifestPath}（先跑 bun run core:build 与 core:verify-dist）`)
   }
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { sha256?: Record<string, unknown> }
-  const names = Object.keys(manifest.sha256 ?? {})
-  const missing = CORE_REQUIRED_FILES.filter((name) => !names.includes(name))
+  const digests: Record<string, string> = {}
+  for (const [name, digest] of Object.entries(manifest.sha256 ?? {})) {
+    if (typeof digest === 'string') digests[name] = digest
+  }
+  const missing = CORE_REQUIRED_FILES.filter((name) => !(name in digests))
   if (missing.length > 0) {
     throw new Abort(`Core manifest 缺少必需产物：${missing.join(', ')}（先跑 bun run core:build 与 core:verify-dist）`)
   }
-  return names.sort()
+  return digests
 }
 
-async function copyCoreIntoPackage(packagedDir: string): Promise<void> {
-  const target = path.join(packagedDir, 'nsh', 'assets', 'core')
-  await mkdir(target, { recursive: true })
-  const files = await coreDeliveryFiles()
-  for (const name of files) {
-    const source = path.join(CORE_DIST_DIR, name)
-    if (!existsSync(source)) {
-      throw new Abort(`Core 构建产物缺少必需文件：${source}（先跑 bun run core:build 与 core:verify-dist）`)
-    }
-    await copyFile(source, path.join(target, name))
+async function verifyCoreInPackage(packagedDir: string): Promise<void> {
+  const digests = await coreManifestDigests()
+  const fault = await corePackageFault(packagedDir, digests)
+  if (fault !== null) {
+    throw new Abort(fault)
   }
-  console.log(`    已随包复制 Core 文件 ${files.length} 个到 ${target}`)
+  console.log(`    已校验随包 Core 文件 ${Object.keys(digests).length} 个：${path.join(packagedDir, 'nsh', 'assets', 'core')}`)
 }
 
 function zipPackage(packagedDir: string, archivePath: string): void {
@@ -430,7 +428,7 @@ function findIscc(): string | null {
   return candidates.find((candidate) => existsSync(candidate)) ?? null
 }
 
-/* nsh package 在复制 Core 之前先编了一次安装器，那份没有 core/；Core 落位后按同一脚本重编。 */
+/* nsh package 打包时 dxil.dll 尚未复制进应用目录，安装器与归档里都没有它；复制后按同一脚本重编。 */
 function buildWindowsInstaller(name: string): string {
   const script = path.join(BUNDLE_DIR, `${name}.iss`)
   if (!existsSync(script)) {
@@ -508,7 +506,7 @@ async function buildAndStage(target: string, tag: string, current: string): Prom
   assertPackageLayout(packagedDir, config.name)
   /* 随包放一份新版 dxil.dll，避免系统 PATH 里的旧校验器让 wgpu/DXC 着色器管线创建失败。 */
   await copyFile('tooling/nsh/dxil.dll', path.join(packagedDir, 'dxil.dll'))
-  await copyCoreIntoPackage(packagedDir)
+  await verifyCoreInPackage(packagedDir)
   const archive = archiveName(config.name, target)
   zipPackage(packagedDir, path.join(BUNDLE_DIR, archive))
   const installer = buildWindowsInstaller(config.name)

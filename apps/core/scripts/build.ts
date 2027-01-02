@@ -214,9 +214,9 @@ console.log(
 )
 
 if (!probe) {
-  // nsh package 通过 nsh.json 的 windows.assets 把该目录装进应用目录、zip 与安装器；
+  // nsh package 通过 nsh.json 的 windows.assets 把该目录按 asset:/core/... 装进应用目录、zip 与安装器；
   // 仓库只提交空目录，二进制由这里同步，不入库。
-  const desktopCoreDir = path.join(ROOT, 'apps/desktop/assets/core')
+  const desktopCoreDir = path.join(ROOT, 'apps/desktop/core')
   rmSync(desktopCoreDir, { recursive: true, force: true })
   mkdirSync(desktopCoreDir, { recursive: true })
   for (const name of emitted) copyFileSync(path.join(outDir, name), path.join(desktopCoreDir, name))

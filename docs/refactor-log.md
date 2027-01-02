@@ -54,7 +54,7 @@
 | 当前会话生效状态明确                                                   | 通过           | OMP 分区写明「改动对之后新建的会话生效」；Host 分区写明「启用后其工具注册到会话，停用立即拒绝新调用」；运行状态单列 active、starting、failed                                             |
 | Host Worker 无任意 Core/DB/Host RPC                                    | 通过           | modules/extensions/src/worker/protocol.ts 只有 hello、ready、failed、log、init、shutdown、execute、progress、event；Worker 经 stdio 只连 Core 的这一个 RpcPeer，不接触数据库与 Host 调用 |
 | nsh 富 UI 门禁未通过前不启用                                           | 通过（不启用） | ADR-017：nsh 0.12 无独立 AppView、按视图 native registry、显式 grant 与 limits、签名 UI 包与撤销；只交付工具、命令与设置                                                                 |
-| 干净 CI 先 nsh check 再 Bun typecheck；Core 经 windows.assets 进完整包 | 通过           | .github/workflows/gate.yml 与 ci.yml 都在 typecheck 前安装 nsh 并运行 bun run check:nsh；apps/desktop/nsh.json 的 windows.assets 指向 assets/core，OTA 只更新 TSX                        |
+| 干净 CI 先 nsh check 再 Bun typecheck；Core 经 windows.assets 进完整包 | 通过           | .github/workflows/gate.yml 与 ci.yml 都在 typecheck 前安装 nsh 并运行 bun run check:nsh；apps/desktop/nsh.json 的 windows.assets 指向 core，OTA 只更新 TSX                        |
 | 签名 UI 包接受后的修复遵守 build 防回滚                                | 不适用         | 没有签名 UI 包（ADR-017）；应用自身发布走 nsh update-manifest 与 build 号递增                                                                                                            |
 | 没有插件依赖求解器、任意 UI 注入或内置模块全面插件化                   | 通过           | Host 清单只声明工具、命令、事件与设置 schema；插件不能注入视图或替换内置模块；没有依赖解析代码                                                                                           |
 
@@ -63,6 +63,12 @@
 06 卷「必须实机确认」列出的项目属于发布机验证，本机无法给出证据：nsh 0.12 的 Release 资产打包与执行、Dev 外部命令授权、Windows 签名包验证、Git 可用环境下的 checkpoint 全组回归、新 TSX 与旧 Core 的 OTA 错配实测。这些与 §19 的代码与测试条目分开记录。
 
 ## 偏差与裁决
+
+### Core 随包路径统一（2027-01-02）
+
+- `asset:/core/poietica.exe` 在 nsh 运行时以包的 `nsh/assets` 为根解析到 `nsh/assets/core/poietica.exe`。此前 `nsh.json` 的 `windows.assets` 写的是 `assets/core`，nsh 保留相对路径后产出 `nsh/assets/assets/core`，与 `release.ts` 的 `copyCoreIntoPackage()` 各放一份，zip 与安装器因此包含两套 Core（约 335 MiB）。
+- 源目录改为 `apps/desktop/core`，`windows.assets` 改为 `["core"]`，由 `nsh package` 直接产出 `nsh/assets/core`；`release.ts` 的复制改为按 `core-manifest.json` 校验随包文件哈希，并拒绝出现 `nsh/assets/assets/core` 重复副本。
+- `apps/core/scripts/build.ts` 的同步目标与 `.gitignore` 同步迁移到 `apps/desktop/core`。
 
 ### AI 提问补齐表单题干与选项标签（2027-01-02）
 
@@ -224,7 +230,7 @@ omp 19.8 的 `ask` 改为一张 HTML `<form>`，Poietica 仍沿用逐字段提�
 - **线协议**：ARP 版本 4（`session.call` 对控制方法返回 `{controls|queue|interactions}` 快照）；`PROTOCOL_VERSION` 108（`core.ready` 增加 `dataMode` 与 `containment`）。Core Module ID、表名、设置键、Outbox topic 均未改变。
 - **包合并**：54 个工作区收敛到 43（apps 2 + features 27 + packages 14）。`platform-kit`/`stream-kit` 并入 foundation；`module-graph` 与 `service-token`/`service-registry` 归 core-kernel（`./services` 子入口给功能 core-api）；`runtime-protocol`/`agent-model`/`runtime-manager`/`runtime-kernel`/`runtime-layout`/`omp-types` 合并为 `@poietica/runtime`（`contract`/`model`/`manager`/`kernel`/`layout`/`omp-types` 子入口，无根 barrel）；`contract-kit` 并入 `rpc/contract`，`protocol` 改名 `api`；`fs-kit`+`storage-sqlite` → `storage/files|sqlite`，`process-kit`+`sandbox-win` → `process`+`process/windows-job`，`diff` → `git/diff`；`design-system`+`workbench` → `ui/controls|workbench`；`test-kit`+`engine-testkit` → `testing/core|runtime`。
 - **依赖边界调整**：`packages/runtime/src/omp-types` 与 engine-omp 同为 `@oh-my-pi/*` 的唯一入口（纯类型叶子，避免 runtime ↔ engine-omp 环）；`product-model` 提到 L2，`testing` 提到 L3；同层白名单收敛为 `git→process`、`runtime→process`、`product-model→runtime`、`core-kernel→testing`、`engine-omp→testing`。
-- **nsh 启动**：`apps/desktop/nsh.json` 的 `capabilities.process.execute` 只授权裸程序名 `poietica.exe`，开发版由 `tooling/nsh/nsh.ts` 把 `apps/core/dist` 注入 PATH 最前，spawn 按名字解析到构建产物；`nsh run` 不再改写 `nsh.json`，强杀也不会留下个人绝对路径（旧版本残留的 `dev-core` 条目在下次启动时清掉）。开发版的 assets 由 HTTP 提供，`asset:/core/poietica.exe` 只在发布版可用。`core:build` 同步 `apps/desktop/assets/core` 时写回 `.gitkeep`，构建不再让工作树出现删除。压缩包与安装器仍由 `nsh package` 生成。
+- **nsh 启动**：`apps/desktop/nsh.json` 的 `capabilities.process.execute` 只授权裸程序名 `poietica.exe`，开发版由 `tooling/nsh/nsh.ts` 把 `apps/core/dist` 注入 PATH 最前，spawn 按名字解析到构建产物；`nsh run` 不再改写 `nsh.json`，强杀也不会留下个人绝对路径（旧版本残留的 `dev-core` 条目在下次启动时清掉）。开发版的 assets 由 HTTP 提供，`asset:/core/poietica.exe` 只在发布版可用。`core:build` 同步 `apps/desktop/core` 时写回 `.gitkeep`，构建不再让工作树出现删除。压缩包与安装器仍由 `nsh package` 生成。
 - **CI**：新增 `bun run check:nsh`（生成 `.nsh` → `tsc -b` 产出声明 → `nsh check apps/desktop`），CI 先跑它再跑 `bun run all`；nsh CLI 固定 0.12.0。
 - **与方案不一致**：`windows.assets` 只接受目录（源码事实，已按官方文档落地），`process.execute` 只接受字面量程序名或绝对路径，因此开发版 capability 必须在运行时生成；`workbuddy`、`workbuddy-client` 两个工作区不在审查方案的 54 个清单内，本轮保持原位。
 - **未完成**：ARP 反射方法表替换（B2）、业务域合并（D）、AppData 解聚（E）、OMP 插件管理界面（F）、Host Plugin V1（G）。

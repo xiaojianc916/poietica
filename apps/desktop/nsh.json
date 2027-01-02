@@ -38,7 +38,7 @@
     }
   },
   "windows": {
-    "assets": ["assets/core"]
+    "assets": ["core"]
   },
   "capabilities": {
     "windows": true,
