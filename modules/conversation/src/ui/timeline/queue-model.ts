@@ -98,7 +98,13 @@ export function nextLayer(
 
 export function queueView(rows: readonly QueueRow[], moving: QueueRow | undefined): readonly QueueRow[] {
   if (moving === undefined || rows.some((row) => row.text === moving.text)) return rows
-  return [...rows, { ...moving, ordinal: rows.length + 1, last: !rows.some((row) => row.last) }]
+  const at = Math.max(0, Math.min(moving.ordinal - 1, rows.length))
+  const merged = [
+    ...rows.slice(0, at),
+    { ...moving, ordinal: at + 1 },
+    ...rows.slice(at).map((row) => ({ ...row, ordinal: row.ordinal + 1 })),
+  ]
+  return merged.map((row, index) => ({ ...row, ordinal: index + 1, last: index === merged.length - 1 }))
 }
 
 export function withdrawnOf(item: QueueItemView): WithdrawnMessage {

@@ -2,14 +2,7 @@ import { Icon } from '@poietica/ui/controls'
 import { computed, Image, type JSX, Scroll, signal, Text, token, View } from 'nsh'
 import { Button, Tooltip } from 'nsh-ui'
 import type { OpenLightbox } from './lightbox-model'
-import {
-  nextLayer,
-  type QueueRow,
-  type QueueRowImage,
-  queueRows,
-  queueView,
-  type WithdrawnMessage,
-} from './timeline/queue-model'
+import { type QueueRow, type QueueRowImage, queueRows, queueView, type WithdrawnMessage } from './timeline/queue-model'
 import type { ThreadSession } from './timeline/thread-session'
 
 const GRID = 768
@@ -47,18 +40,18 @@ export function QueueBar(props: QueueBarProps) {
   const moving = signal<QueueRow | undefined>(undefined)
   const rows = computed(() => queueView(queueRows(props.session.queue()), moving()))
   const pending = (): boolean => moving() !== undefined
+  const first = (): QueueRow | undefined => rows()[0]
   const last = (): QueueRow | undefined => rows().find((row) => row.last)
   const many = (): boolean => rows().length > 1
   const expanded = (): boolean => !collapsed()
   const toggle = (): void => collapsed.update((value) => !value)
 
-  const pickDelivery = (deliverAs: 'steer' | 'followUp'): void => {
-    const current = last()
-    const target = nextLayer(current?.deliverAs, deliverAs)
-    if (pending() || current === undefined || target === null) return
+  const interject = (): void => {
+    const current = first()
+    if (pending() || current === undefined || current.deliverAs === 'steer') return
     moving.set(current)
     void props.session
-      .move(current.id, target)
+      .move(current.id, 'steer')
       .catch(() => undefined)
       .finally(() => {
         moving.set(undefined)
@@ -131,7 +124,9 @@ export function QueueBar(props: QueueBarProps) {
                   class="h-auto justify-start p-0 font-normal"
                   testID="queue-summary"
                   accessibilityLabel={`${String(rows().length)}\u00A0条排队消息`}
-                  accessibilityState={{ expanded: expanded() }}
+                  expandable
+                  expanded={expanded()}
+                  hoverStyle={{ backgroundColor: 'transparent' }}
                   onPress={toggle}
                   style={{
                     flex: 1,
@@ -159,15 +154,22 @@ export function QueueBar(props: QueueBarProps) {
                     {'\u00A0'}条排队消息
                   </Text>
                 </Button>
-                <QueueActions last={last} pending={pending} onPick={pickDelivery} onWithdraw={withdraw} />
+                <QueueActions
+                  steer={first}
+                  withdraw={last}
+                  pending={pending}
+                  onInterject={interject}
+                  onWithdraw={withdraw}
+                />
                 <Button
                   variant="ghost"
                   class="h-auto justify-start p-0 font-normal"
                   testID="queue-toggle"
                   accessibilityLabel={expanded() ? '收起排队消息' : '展开排队消息'}
-                  accessibilityState={{ expanded: expanded() }}
+                  expandable
+                  expanded={expanded()}
                   onPress={toggle}
-                  hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
+                  hoverStyle={{ backgroundColor: 'transparent' }}
                   style={actionStyle()}
                 >
                   <Icon name={expanded() ? 'ChevronDown' : 'ChevronUp'} size={14} color={token('muted-foreground')} />
@@ -246,7 +248,13 @@ export function QueueBar(props: QueueBarProps) {
                       </View>
 
                       <If when={!many() && row().last}>
-                        <QueueActions last={last} pending={pending} onPick={pickDelivery} onWithdraw={withdraw} />
+                        <QueueActions
+                          steer={() => row()}
+                          withdraw={() => row()}
+                          pending={pending}
+                          onInterject={interject}
+                          onWithdraw={withdraw}
+                        />
                       </If>
                     </View>
                   )}
@@ -261,12 +269,13 @@ export function QueueBar(props: QueueBarProps) {
 }
 
 function QueueActions(props: {
-  readonly last: () => QueueRow | undefined
+  readonly steer: () => QueueRow | undefined
+  readonly withdraw: () => QueueRow | undefined
   readonly pending: () => boolean
-  readonly onPick: (deliverAs: 'steer' | 'followUp') => void
+  readonly onInterject: () => void
   readonly onWithdraw: () => void
 }): JSX.Element {
-  const active = (): boolean => props.last()?.deliverAs === 'steer'
+  const active = (): boolean => props.steer()?.deliverAs === 'steer'
   return (
     <>
       <Button
@@ -277,9 +286,9 @@ function QueueActions(props: {
         accessibilityState={{ pressed: active(), disabled: props.pending() }}
         disabled={props.pending()}
         tooltip={<Tooltip>{STEER_LABEL}</Tooltip>}
-        hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
+        hoverStyle={{ backgroundColor: 'transparent' }}
         disabledStyle={{ opacity: 0.45 }}
-        onPress={() => props.onPick('steer')}
+        onPress={props.onInterject}
         style={actionStyle()}
       >
         <If when={active()} else={<Icon name="Zap" size={14} color={token('muted-foreground')} />}>
@@ -294,7 +303,7 @@ function QueueActions(props: {
         accessibilityState={{ disabled: props.pending() }}
         disabled={props.pending()}
         tooltip={<Tooltip>{WITHDRAW_LABEL}</Tooltip>}
-        hoverStyle={{ backgroundColor: token('cp-queue-hover') }}
+        hoverStyle={{ backgroundColor: 'transparent' }}
         disabledStyle={{ opacity: 0.45 }}
         onPress={props.onWithdraw}
         style={actionStyle()}
@@ -322,6 +331,7 @@ function QueueThumbnail(props: {
       class="h-auto justify-start p-0 font-normal"
       accessibilityLabel={label()}
       tooltip={<Tooltip>{label()}</Tooltip>}
+      hoverStyle={{ backgroundColor: 'transparent' }}
       onPress={props.onOpen}
       style={{
         position: 'relative',
