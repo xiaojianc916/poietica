@@ -8,8 +8,12 @@ import { createJournalRepository, journalMigrations } from '../../journal'
 import { TurnService } from '../../runs'
 
 const AT = '2026-11-08T00:00:00.000Z'
+const ENDED_AT = '2026-11-08T00:00:05.000Z'
 
-function eventsOfTurn(ordinal: number): CommittedAgentEvent[] {
+function eventsOfTurn(
+  ordinal: number,
+  outcome: 'completed' | 'cancelled' | 'failed' = 'completed',
+): CommittedAgentEvent[] {
   const turnId = `t${String(ordinal)}`
   const stepId = `${turnId}.1`
   const frameId = `${stepId}.f1`
@@ -46,7 +50,16 @@ function eventsOfTurn(ordinal: number): CommittedAgentEvent[] {
       stepId,
       frame: { kind: 'text', frameId, role: 'assistant', text: `答 ${String(ordinal)}` },
     },
-    { type: 'run.completed', durability: 'committed', schema: 1, at: AT, runId: turnId, outcome: 'completed' },
+    {
+      type: 'run.completed',
+      durability: 'committed',
+      schema: 1,
+      at: AT,
+      runId: turnId,
+      outcome,
+      endedAt: ENDED_AT,
+      ...(outcome === 'failed' ? { error: '处理失败' } : {}),
+    },
   ]
 }
 
@@ -87,7 +100,10 @@ function fallbackPage(): TranscriptPage {
   } as TranscriptPage
 }
 
-function makeService(journal: Pick<JournalService, 'latestSeq' | 'read' | 'appendAndStamp'>) {
+function makeService(
+  journal: Pick<JournalService, 'latestSeq' | 'read' | 'appendAndStamp'>,
+  live?: { readonly page: (agentId: string, beforeTurnId: string | null) => Promise<TranscriptPage> },
+) {
   const service = new TurnService({ clock: systemClock, logger: createTestLogger() })
   const fallbacks: string[] = []
   service.configure({
@@ -106,7 +122,7 @@ function makeService(journal: Pick<JournalService, 'latestSeq' | 'read' | 'appen
     },
     journal,
     repo: { controlsSnapshot: () => null } as never,
-    pool: { peek: () => undefined } as never,
+    pool: { peek: () => live } as never,
     router: { requestCancel: () => undefined },
     submissions: {} as never,
     workspaces: { requireUsable: () => ({ path: 'workspace' }) } as never,
@@ -142,8 +158,12 @@ function openJournal() {
   return { db, repository }
 }
 
-function seed(repository: JournalService, ordinal: number): readonly AgentEvent[] {
-  return repository.appendAndStamp('th1', 'main', eventsOfTurn(ordinal))
+function seed(
+  repository: JournalService,
+  ordinal: number,
+  outcome: 'completed' | 'cancelled' | 'failed' = 'completed',
+): readonly AgentEvent[] {
+  return repository.appendAndStamp('th1', 'main', eventsOfTurn(ordinal, outcome))
 }
 
 describe('冷读页缓存', () => {
@@ -220,3 +240,77 @@ describe('冷读页缓存', () => {
     expect(fallbacks).toHaveLength(2)
   })
 })
+
+function historyPage(states: Readonly<Record<string, 'completed' | 'running'>>): TranscriptPage {
+  return {
+    items: Object.entries(states).map(([turnId, state], index) => ({
+      kind: 'turn' as const,
+      turnId,
+      ordinal: Number(turnId.slice(1)),
+      state,
+      origin: { kind: 'user' as const },
+      prompt: `第 ${String(index + 1)} 轮`,
+      steps: [],
+    })),
+    tasks: [],
+    interactions: [],
+    attachments: [],
+    todos: [],
+    prompts: [],
+    meta: {},
+    hasMoreOlder: false,
+  } as TranscriptPage
+}
+
+describe('活会话历史页与 Journal 的回合状态', () => {
+  test('已停止的回合保持 cancelled 与 Journal 的结束时间，不被历史投影改写成 completed', async () => {
+    const { db, repository } = openJournal()
+    try {
+      seed(repository, 1, 'cancelled')
+      const { journal } = countingJournal(repository)
+      const live = { page: async () => historyPage({ t1: 'completed' }) }
+      const { service } = makeService(journal, live)
+
+      const page = await service.page('th1', 'main', null)
+      const turn = page.items.find((item) => item.kind === 'turn')
+      expect(turn?.kind === 'turn' && turn.state).toBe('cancelled')
+      expect(turn?.kind === 'turn' && turn.endedAt).toBe(ENDED_AT)
+    } finally {
+      db.close()
+    }
+  })
+
+  test('处理失败的回合同样保留 failed 与错误信息', async () => {
+    const { db, repository } = openJournal()
+    try {
+      seed(repository, 1, 'failed')
+      const { journal } = countingJournal(repository)
+      const live = { page: async () => historyPage({ t1: 'completed' }) }
+      const { service } = makeService(journal, live)
+
+      const page = await service.page('th1', 'main', null)
+      const turn = page.items.find((item) => item.kind === 'turn')
+      expect(turn?.kind === 'turn' && turn.state).toBe('failed')
+      expect(turn?.kind === 'turn' && turn.error).toBe('处理失败')
+    } finally {
+      db.close()
+    }
+  })
+
+  test('Journal 没有记录的活会话回合与运行中的回合保持活页状态', async () => {
+    const { db, repository } = openJournal()
+    try {
+      seed(repository, 1, 'completed')
+      const { journal } = countingJournal(repository)
+      const live = { page: async () => historyPage({ t1: 'completed', t2: 'running' }) }
+      const { service } = makeService(journal, live)
+
+      const page = await service.page('th1', 'main', null)
+      const turns = page.items.filter((item) => item.kind === 'turn')
+      expect(turns.map((item) => (item.kind === 'turn' ? item.state : ''))).toEqual(['completed', 'running'])
+    } finally {
+      db.close()
+    }
+  })
+})
+

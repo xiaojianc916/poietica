@@ -208,7 +208,10 @@ export class TurnService {
     options: { readonly throughTurnId: string } | undefined,
   ): Promise<TranscriptPage> {
     const live = this.p.pool.peek(threadId)
-    if (live !== undefined) return await live.page(agentId, beforeTurnId, options)
+    if (live !== undefined) {
+      const page = await live.page(agentId, beforeTurnId, options)
+      return agentId === 'main' ? this.reconcileTurnOutcomes(threadId, agentId, page) : page
+    }
     const { sessionFile } = this.p.threads.requireRow(threadId)
     if (sessionFile === null) return this.emptyPage()
     if (agentId === 'main') {
@@ -218,7 +221,7 @@ export class TurnService {
     return await this.p.runtime.sessionFiles.readPage(sessionFile, agentId, beforeTurnId, options)
   }
 
-  private journalPage(threadId: string, agentId: string, beforeTurnId: string | null): TranscriptPage | null {
+  private journalState(threadId: string, agentId: string): ThreadState | null {
     const key = `${threadId}\u0000${agentId}`
     const latest = this.p.journal.latestSeq(threadId, agentId)
     if (latest === 0) {
@@ -232,7 +235,49 @@ export class TurnService {
       return null
     }
     this.rememberJournalEntry(key, entry)
-    return pageFromThreadState(entry.state, beforeTurnId)
+    return entry.state
+  }
+
+  private journalPage(threadId: string, agentId: string, beforeTurnId: string | null): TranscriptPage | null {
+    const state = this.journalState(threadId, agentId)
+    return state === null ? null : pageFromThreadState(state, beforeTurnId)
+  }
+
+  /*
+   * omp 会话记录只保存消息，没有 Poietica 的回合结果；历史投影会把中断/取消/失败的回合一律当成
+   * completed，导致活会话页在被重订或重开时让“已停止”的封条变成可收起的“已完成”。回合结果以
+   * Journal 为准，活页只补充 Journal 没有的回合（如导入历史）与当前运行中的回合。
+   */
+  private reconcileTurnOutcomes(threadId: string, agentId: string, page: TranscriptPage): TranscriptPage {
+    const state = this.journalState(threadId, agentId)
+    if (state === null) return page
+    const known = new Map<string, TranscriptTurn>()
+    for (const item of state.committed.items) {
+      if (item.kind === 'turn') known.set(item.turnId, item)
+    }
+    let changed = false
+    const items = page.items.map((item) => {
+      if (item.kind !== 'turn') return item
+      const settled = known.get(item.turnId)
+      if (settled === undefined || settled.state === 'running' || settled.state === 'queued') return item
+      if (
+        item.state === settled.state &&
+        item.endedAt === settled.endedAt &&
+        item.durationMs === settled.durationMs &&
+        item.error === settled.error
+      ) {
+        return item
+      }
+      changed = true
+      return {
+        ...item,
+        state: settled.state,
+        ...(settled.endedAt === undefined ? {} : { endedAt: settled.endedAt }),
+        ...(settled.durationMs === undefined ? {} : { durationMs: settled.durationMs }),
+        ...(settled.error === undefined ? {} : { error: settled.error }),
+      }
+    })
+    return changed ? { ...page, items } : page
   }
 
   private journalEntryFor(
