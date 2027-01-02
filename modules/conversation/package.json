@@ -9,6 +9,7 @@
     "./core": "./src/core/modules.ts",
     "./testing": "./src/testing/index.ts",
     "./ui": "./src/ui/index.ts",
+    "./ui/tool": "./src/ui/tool.ts",
     "./ui/model": "./src/ui/timeline/model.ts",
     "./ui/group": "./src/ui/timeline/group.ts",
     "./ui/auxiliary": "./src/ui/auxiliary-chat.tsx",

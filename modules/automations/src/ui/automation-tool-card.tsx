@@ -1,5 +1,15 @@
+import {
+  TOOL_BODY_MAX,
+  TOOL_INDENT,
+  TOOL_MAX,
+  ToolChevron,
+  ToolDrawerFrame,
+  ToolRowButton,
+  ToolRowLabel,
+  ToolTextPanel,
+} from '@poietica/conversation/ui/tool'
 import { Icon, type IconName } from '@poietica/ui/controls'
-import { reduceMotion, Text, type TextStyle, token, View, type ViewStyle } from 'nsh'
+import { reduceMotion, Text, type TextStyle, token, View } from 'nsh'
 import { Button } from 'nsh-ui'
 import { describeMoment } from './automation-view'
 import {
@@ -15,9 +25,6 @@ import {
   toolCardOf,
 } from './tool-card-model'
 
-const TOOL_MAX = 608
-const TOOL_INDENT = 22
-const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
 const CARD_GAP = 6
 
 export interface AutomationToolRow {
@@ -99,6 +106,10 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
   const lit = () => props.hovered() && expandable()
   const rowInk = () => (lit() ? token('foreground') : token('cp-ink-subtle'))
   const now = () => props.now?.() ?? Date.now()
+  const attention = (): boolean => {
+    const body = model().body
+    return body.kind === 'report' && body.attention
+  }
 
   return (
     <View testID={`automation-tool-${testKey()}`} style={{ gap: 0 }}>
@@ -111,85 +122,51 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
           alignSelf: 'stretch',
         }}
       >
-        <Button
-          variant="ghost"
-          class="h-auto justify-start p-0 font-normal"
+        <ToolRowButton
           testID={`automation-row-${testKey()}`}
+          label={model().line}
+          expanded={expandable() && props.open()}
           disabled={!expandable()}
-          accessibilityLabel={model().line}
-          accessibilityState={{ expanded: expandable() && props.open() }}
           onPress={() => {
             if (expandable()) props.onToggle()
           }}
-          onMouseEnter={() => props.onHover(true)}
-          onMouseLeave={() => props.onHover(false)}
-          style={{
-            flex: '0 1 auto',
-            minWidth: 0,
-            minHeight: 24,
-            maxWidth: TOOL_MAX,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-          }}
+          onHover={props.onHover}
         >
-          <If
-            when={model().status === 'running'}
-            else={
-              <View style={{ width: 16, height: 24, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Icon name="AlarmClock" color={rowInk()} size={16} />
-              </View>
-            }
-          >
-            <View
-              style={{
-                width: 16,
-                height: 24,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                animationName: reduceMotion() ? 'none' : 'spin',
-                animationDuration: '1.2s',
-                animationIterationCount: 'infinite',
-              }}
-            >
-              <Icon name="LoaderCircle" color={rowInk()} size={16} />
-            </View>
-          </If>
-          <Text
+          <Icon name="AlarmClock" color={rowInk()} />
+          <ToolRowLabel
+            active={model().status === 'running'}
+            ink={rowInk()}
             testID={`automation-label-${testKey()}`}
-            style={{
-              flexShrink: 1,
-              minWidth: 0,
-              fontSize: 14,
-              lineHeight: 24,
-              numberOfLines: 1,
-              color: rowInk(),
-            }}
-          >
-            {model().line}
-          </Text>
-          <StatusChip model={model} ink={rowInk} />
-          <If when={expandable()}>
-            <View
-              testID={`automation-chevron-${testKey()}`}
-              style={{
-                width: 16,
-                height: 24,
-                flexShrink: 0,
-                alignItems: 'center',
-                justifyContent: 'center',
-                rotate: props.open() ? 0 : -90,
-                opacity: lit() || props.open() ? 1 : 0,
-                transitionProperty: 'all',
-                transitionDuration: reduceMotion() ? 0 : 140,
-                transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-              }}
-            >
-              <Icon name="ChevronDown" color={token('cp-ink-subtle')} size={16} />
+            text={model().line}
+          />
+          <If when={attention()}>
+            <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="TriangleAlert" size={14} color={token('warning')} />
+              <Text style={{ fontSize: 12, lineHeight: 18, color: token('warning') }}>需要你关注</Text>
             </View>
           </If>
-        </Button>
+          <If when={model().hint !== null}>
+            <Text
+              style={{
+                flexShrink: 0,
+                fontSize: 13,
+                lineHeight: 19.5,
+                opacity: 0.75,
+                fontVariant: ['tabular-nums'],
+                color: token('cp-ink-subtle'),
+              }}
+            >
+              {model().hint ?? ''}
+            </Text>
+          </If>
+          <If when={expandable()}>
+            <ToolChevron
+              testID={`automation-chevron-${testKey()}`}
+              open={props.open}
+              visible={() => lit() || props.open()}
+            />
+          </If>
+        </ToolRowButton>
 
         <If when={runThreadId() !== null}>
           <Button
@@ -265,66 +242,6 @@ export function AutomationToolCard(props: AutomationToolCardProps) {
   )
 }
 
-function StatusChip(props: { readonly model: () => ToolCardModel; readonly ink: () => string }) {
-  return (
-    <>
-      <If when={props.model().status === 'running'}>
-        <View
-          style={{
-            flexShrink: 0,
-            borderRadius: token('radius-full'),
-            borderCurve: 'circular',
-            paddingHorizontal: 8,
-            backgroundColor: tint(props.ink(), 8),
-          }}
-        >
-          <Text style={{ fontSize: 12, lineHeight: 19.2, color: props.ink() }}>进行中</Text>
-        </View>
-      </If>
-      <If when={props.model().status === 'failed'}>
-        <View
-          style={{
-            flexShrink: 0,
-            borderRadius: token('radius-full'),
-            borderCurve: 'circular',
-            paddingHorizontal: 8,
-            backgroundColor: tint(token('destructive'), 10),
-          }}
-        >
-          <Text style={{ fontSize: 12, lineHeight: 19.2, color: token('destructive') }}>失败</Text>
-        </View>
-      </If>
-      <If when={props.model().status === 'succeeded' && props.model().hint !== null}>
-        <Text
-          style={{
-            flexShrink: 0,
-            fontSize: 13,
-            lineHeight: 19.5,
-            opacity: 0.75,
-            fontVariant: ['tabular-nums'],
-            color: token('cp-ink-subtle'),
-          }}
-        >
-          {props.model().hint ?? ''}
-        </Text>
-      </If>
-    </>
-  )
-}
-
-function bodySurface(extra?: ViewStyle): ViewStyle {
-  return {
-    marginTop: CARD_GAP,
-    marginLeft: TOOL_INDENT,
-    maxWidth: TOOL_BODY_MAX,
-    borderRadius: token('radius-md'),
-    borderCurve: 'continuous',
-    backgroundColor: token('cp-timeline-drawer-surface'),
-    overflow: 'hidden',
-    ...extra,
-  }
-}
-
 function AutomationBody(props: {
   readonly model: () => ToolCardModel
   readonly exists: (automationId: string) => boolean
@@ -380,14 +297,13 @@ function AutomationCardBody(props: {
   const exists = (id: string): boolean => props.exists(id)
   const currentExists = () => exists(automation().id)
   return (
-    <View
+    <ToolDrawerFrame
       testID={`automation-body-${props.testKey()}`}
-      style={bodySurface({
-        paddingTop: 12,
-        paddingHorizontal: 14,
-        paddingBottom: 10,
+      style={{
+        paddingVertical: 10,
+        paddingHorizontal: 12,
         gap: CARD_GAP,
-      })}
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, minWidth: 0 }}>
         <Text
@@ -536,7 +452,7 @@ function AutomationCardBody(props: {
           </View>
         </If>
       </View>
-    </View>
+    </ToolDrawerFrame>
   )
 }
 
@@ -643,7 +559,7 @@ function ListBody(props: {
 }) {
   return (
     <If when={props.body().rows.length > 0} else={<EmptyNote text="还没有定时任务" testKey={props.testKey} />}>
-      <View testID={`automation-body-${props.testKey()}`} style={bodySurface({ padding: 4 })}>
+      <ToolDrawerFrame testID={`automation-body-${props.testKey()}`} style={{ padding: 4 }}>
         <Each of={props.body().rows} key={(row) => row.id}>
           {(row) => <ListRow row={row} onPress={() => props.onOpenAutomation(row().id)} />}
         </Each>
@@ -651,7 +567,7 @@ function ListBody(props: {
           <Text
             style={{
               paddingTop: 4,
-              paddingHorizontal: 10,
+              paddingHorizontal: 8,
               paddingBottom: 6,
               fontSize: 12,
               lineHeight: 18,
@@ -662,7 +578,7 @@ function ListBody(props: {
             {'\u00A0'}个
           </Text>
         </If>
-      </View>
+      </ToolDrawerFrame>
     </If>
   )
 }
@@ -685,7 +601,7 @@ function ListRow(props: { readonly row: () => CardListRow; readonly onPress: () 
         minHeight: 32,
         borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
-        paddingHorizontal: 10,
+        paddingHorizontal: 8,
         backgroundColor: 'transparent',
       }}
     >
@@ -747,11 +663,11 @@ function RunsBody(props: {
 }) {
   return (
     <If when={props.body().rows.length > 0} else={<EmptyNote text="还没有运行记录" testKey={props.testKey} />}>
-      <View testID={`automation-body-${props.testKey()}`} style={bodySurface({ padding: 4 })}>
+      <ToolDrawerFrame testID={`automation-body-${props.testKey()}`} style={{ padding: 4 }}>
         <Each of={props.body().rows} key={(row) => row.id}>
           {(row) => <RunRow row={row} onOpenThread={props.onOpenThread} />}
         </Each>
-      </View>
+      </ToolDrawerFrame>
     </If>
   )
 }
@@ -785,7 +701,7 @@ function RunRow(props: { readonly row: () => CardRunRow; readonly onOpenThread: 
         minHeight: 32,
         borderRadius: token('radius-sm'),
         borderCurve: 'continuous',
-        paddingHorizontal: 10,
+        paddingHorizontal: 8,
         backgroundColor: 'transparent',
       }}
     >
@@ -840,22 +756,8 @@ function ReportBody(props: {
   readonly testKey: () => string
 }) {
   return (
-    <View
-      testID={`automation-body-${props.testKey()}`}
-      style={bodySurface({
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        gap: 4,
-        boxShadow: props.body().attention ? `inset 2px 0 0 ${token('warning')}` : undefined,
-      })}
-    >
-      <If when={props.body().attention}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon name="TriangleAlert" size={14} color={token('warning')} />
-          <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '560', color: token('warning') }}>需要你关注</Text>
-        </View>
-      </If>
-      <Text style={{ fontSize: 13, lineHeight: 20.15, color: token('foreground') }}>{props.body().summary}</Text>
-    </View>
+    <ToolDrawerFrame testID={`automation-body-${props.testKey()}`}>
+      <ToolTextPanel id={`automation-report-${props.testKey()}`} text={props.body().summary} />
+    </ToolDrawerFrame>
   )
 }

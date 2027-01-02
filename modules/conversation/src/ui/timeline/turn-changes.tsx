@@ -61,6 +61,7 @@ export function TurnChangesBar(props: TurnChangesBarProps) {
         <Button
           variant="ghost"
           testID={`turn-changes-toggle-${view().turn}`}
+          expandable
           expanded={props.expanded()}
           accessibilityLabel={`${fileCountLabel(view().fileCount)}，${addedLabel(view().added)} ${removedLabel(view().removed)}`}
           class="min-w-0 flex-1 justify-start gap-1.5 rounded-md px-0 py-0 font-normal corner-squircle"

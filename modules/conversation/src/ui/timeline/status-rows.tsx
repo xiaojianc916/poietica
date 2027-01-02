@@ -5,11 +5,8 @@ import { Button } from 'nsh-ui'
 import { formatTokens } from '../format'
 import type { CompactionRow, NoticeRow, RetryRow } from './model'
 import { toolProseStyles } from './prose-styles'
-import { ShimmerText } from './shimmer-text'
+import { ToolChevron, ToolDrawerFrame, ToolRowButton, ToolRowLabel } from './tool-frame'
 
-const TOOL_MAX = 608
-const TOOL_INDENT = 22
-const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
 const PANEL_MAX = 224
 const GLYPH_GAP = 4
 const PROSE_GAP = 11.55
@@ -38,73 +35,26 @@ function StatusRowFrame(props: {
   const ink = () => (props.hovered && props.expandable ? token('foreground') : token('cp-ink-subtle'))
   return (
     <View style={{ paddingVertical: GLYPH_GAP }}>
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
+      <ToolRowButton
         testID={props.testID}
+        label={props.label}
+        expanded={props.expandable && props.open}
         disabled={!props.expandable}
-        accessibilityLabel={props.label}
-        accessibilityState={{ expanded: props.expandable && props.open }}
         onPress={() => {
           if (props.expandable) props.onToggle()
         }}
-        onMouseEnter={() => props.onHover(true)}
-        onMouseLeave={() => props.onHover(false)}
-        style={{
-          minHeight: 24,
-          maxWidth: TOOL_MAX,
-          alignSelf: 'flex-start',
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-        }}
+        onHover={props.onHover}
       >
         <Icon name={props.icon} color={ink()} />
-        <If
-          when={props.running}
-          else={
-            <Text
-              style={{
-                flexShrink: 1,
-                minWidth: 0,
-                fontSize: 14,
-                lineHeight: 24,
-                numberOfLines: 1,
-                color: ink(),
-              }}
-            >
-              {props.label}
-            </Text>
-          }
-        >
-          <ShimmerText
-            active
-            base={token('cp-ink-subtle')}
-            sweep={token('foreground')}
-            shrink
-            text={props.label}
-            textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
-          />
-        </If>
+        <ToolRowLabel active={props.running} ink={ink()} text={props.label} />
         {props.expandable ? (
-          <View
+          <ToolChevron
             testID={`${props.testID}-chevron`}
-            style={{
-              width: 16,
-              height: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: props.open || props.hovered ? 1 : 0,
-              rotate: props.open ? 0 : -90,
-              transitionProperty: 'all',
-              transitionDuration: reduceMotion() ? 0 : 140,
-              transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
-            }}
-          >
-            <Icon name="ChevronDown" color={ink()} />
-          </View>
+            open={() => props.open}
+            visible={() => props.open || props.hovered}
+          />
         ) : null}
-      </Button>
+      </ToolRowButton>
       {props.children}
     </View>
   )
@@ -112,22 +62,11 @@ function StatusRowFrame(props: {
 
 function StatusDrawer(props: { readonly testID: string; readonly children: JSX.Element }) {
   return (
-    <View
-      testID={props.testID}
-      style={{
-        marginTop: 6,
-        marginLeft: TOOL_INDENT,
-        maxWidth: TOOL_BODY_MAX,
-        borderRadius: token('radius-md'),
-        borderCurve: 'continuous',
-        backgroundColor: token('cp-timeline-drawer-surface'),
-        overflow: 'hidden',
-      }}
-    >
+    <ToolDrawerFrame testID={props.testID}>
       <Scroll style={{ maxHeight: PANEL_MAX }}>
         <View style={{ paddingVertical: 10, paddingHorizontal: 12 }}>{props.children}</View>
       </Scroll>
-    </View>
+    </ToolDrawerFrame>
   )
 }
 

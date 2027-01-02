@@ -7,24 +7,10 @@ import {
   SELECTION_CONTEXT_MENU,
   scrollbarTheme,
   TextField,
-  textSelectionMenu,
 } from '@poietica/ui/controls'
 import type { JSX } from 'nsh'
-import {
-  cleanup,
-  computed,
-  effect,
-  Image,
-  List,
-  type ListRef,
-  pixelRatio,
-  Scroll,
-  signal,
-  Text,
-  token,
-  View,
-} from 'nsh'
-import { createRichEditor, DiffView, type DiffViewStyles, RichEditor, TextView, type TextViewCodeBlock } from 'nsh/base'
+import { cleanup, computed, effect, List, type ListRef, pixelRatio, Scroll, signal, Text, token, View } from 'nsh'
+import { createRichEditor, DiffView, type DiffViewStyles, RichEditor, TextView } from 'nsh/base'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,8 +48,6 @@ import { imagesOfDocument, type LightboxImage, type LightboxRequest, type OpenLi
 import { QuestionDialog } from './question-dialog'
 import { QueueBar } from './queue-bar'
 import { ThreadTitleMenu } from './thread-title-menu'
-import { AnsiOutput } from './timeline/ansi-output'
-import { hasAnsi } from './timeline/ansi-text'
 import { ConversationMinimap } from './timeline/conversation-minimap'
 import { isDelegateCall } from './timeline/delegate'
 import { DelegateRows } from './timeline/delegate-rows'
@@ -86,7 +70,6 @@ import type {
   UserRow,
 } from './timeline/model'
 import type { TurnMarkView } from './timeline/outline'
-import { toolProseStyles } from './timeline/prose-styles'
 import {
   type RememberedReading,
   readingKeyOf,
@@ -104,8 +87,10 @@ import { ShowImageBlock } from './timeline/show-image-block'
 import { ConversationStatusBar, type StatusGitData } from './timeline/status-bar'
 import { CompactionRowView, ErrorNoticeView, RetryRowView } from './timeline/status-rows'
 import type { ThreadSession, WithdrawnMessage } from './timeline/thread-session'
+import { TOOL_MAX, ToolChevron, ToolDrawerFrame, ToolRowButton, ToolRowLabel } from './timeline/tool-frame'
 import { TOOL_GLYPH_ICON_NAMES, type ToolGlyph, type ToolGlyphIconName, toolGlyphOfRow } from './timeline/tool-glyph'
 import { readFilePathOf, toolLine, toolVerb } from './timeline/tool-line'
+import { ToolTextPanel } from './timeline/tool-text-panel'
 import {
   facetsDiffStatOf,
   facetsOf,
@@ -129,10 +114,6 @@ const FOLLOW_SETTLE_MS = 250
 const PROSE_GAP = 11.55
 const GLYPH_GAP = 4
 const DOCK_CLEARANCE = 160
-const TOOL_MAX = 608
-const TOOL_INDENT = 22
-const TOOL_BODY_MAX = TOOL_MAX - TOOL_INDENT
-const TOOL_OUTPUT_MAX = 224
 // 用户消息超过 7 行就在气泡里自己滚：上限由 7 行正文反推（7 × 23.1 ≈ 161.7），再小会让 8 行的话被裁掉一截却看不到滚动条。
 const USER_SAID_LINES = 7
 const USER_SAID_MAX = 168
@@ -1261,31 +1242,23 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
   const deleted = (): number => stat()?.removed ?? 0
   return (
     <>
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
+      <ToolRowButton
         testID={`tool-${props.row.key}`}
-        focusable
-        accessibilityLabel={toolLine(props.row.name, props.row.input)}
-        accessibilityState={{ expanded: open() }}
+        label={toolLine(props.row.name, props.row.input)}
+        expanded={open()}
         onPress={() => props.onToggleTool(props.row.key)}
-        onMouseEnter={() => props.onHoverTool(props.row.key)}
-        onMouseLeave={() => props.onHoverTool(null)}
-        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
       >
         <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
-        <ShimmerText
+        <ToolRowLabel
           active={props.row.state === 'running'}
-          base={props.row.state === 'running' ? token('cp-ink-subtle') : ink()}
-          sweep={token('foreground')}
-          shrink
+          ink={ink()}
           testID={`tool-label-${props.row.key}`}
           text={toolLine(props.row.name, props.row.input)}
-          textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
         />
         <DiffStat added={added} removed={deleted} />
         <ToolChevron testID={`tool-chevron-${props.row.key}`} open={open} visible={() => open() || hovered()} />
-      </Button>
+      </ToolRowButton>
       {open() ? (
         <ToolDrawer
           row={props.row}
@@ -1311,32 +1284,24 @@ function ReadToolCard(props: ToolCardProps & { readonly facets: () => ToolFacets
   const label = (): string => `${verb()} ${path()}`
   return (
     <>
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
+      <ToolRowButton
         testID={`tool-${props.row.key}`}
-        focusable
-        accessibilityLabel={label()}
-        accessibilityState={{ expanded: open() }}
+        label={label()}
+        expanded={open()}
         onPress={() => props.onToggleTool(props.row.key)}
-        onMouseEnter={() => props.onHoverTool(props.row.key)}
-        onMouseLeave={() => props.onHoverTool(null)}
-        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
       >
         <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
         <Text style={{ flexShrink: 0, fontSize: 14, lineHeight: 24, color: ink() }}>{verb()}</Text>
         <FileMark path={path} />
-        <ShimmerText
+        <ToolRowLabel
           active={running()}
-          base={running() ? token('cp-ink-subtle') : token('cp-timeline-body-ink')}
-          sweep={token('foreground')}
-          shrink
+          ink={token('cp-timeline-body-ink')}
           testID={`tool-file-${props.row.key}`}
           text={basename(path())}
-          textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
         />
         <ToolChevron testID={`tool-chevron-${props.row.key}`} open={open} visible={() => open() || hovered()} />
-      </Button>
+      </ToolRowButton>
       {open() ? (
         <ToolDrawer
           row={props.row}
@@ -1410,31 +1375,23 @@ function SingleFileEditRow(props: {
   const removed = (): number => props.file().removed
   return (
     <>
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
+      <ToolRowButton
         testID={`tool-${props.row.key}`}
-        focusable
-        accessibilityLabel={`${props.verb()} ${props.file().path}`}
-        accessibilityState={{ expanded: props.open() }}
+        label={`${props.verb()} ${props.file().path}`}
+        expanded={props.open()}
         onPress={props.onToggle}
-        onMouseEnter={() => props.onHover(true)}
-        onMouseLeave={() => props.onHover(false)}
-        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        onHover={props.onHover}
       >
         <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
         <View style={{ flexShrink: 0 }}>
           <Text style={{ fontSize: 14, lineHeight: 24, color: ink() }}>{props.verb()}</Text>
         </View>
         <FileMark path={() => props.file().path} />
-        <ShimmerText
+        <ToolRowLabel
           active={props.running()}
-          base={props.running() ? token('cp-ink-subtle') : token('cp-timeline-body-ink')}
-          sweep={token('foreground')}
-          shrink
+          ink={token('cp-timeline-body-ink')}
           testID={`tool-file-${props.row.key}`}
           text={basename(props.file().path)}
-          textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
         />
         <DiffStat added={added} removed={removed} />
         <ToolChevron
@@ -1442,7 +1399,7 @@ function SingleFileEditRow(props: {
           open={props.open}
           visible={() => props.open() || props.hovered()}
         />
-      </Button>
+      </ToolRowButton>
       <If when={props.open()}>
         <FileDiffDrawer
           testID={`tool-diff-${props.row.key}`}
@@ -1474,35 +1431,22 @@ function MultiFileEditRow(props: {
   const removed = (): number => props.files().reduce((sum, file) => sum + file.removed, 0)
   return (
     <>
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
+      <ToolRowButton
         testID={`tool-${props.row.key}`}
-        focusable
-        accessibilityLabel={label()}
-        accessibilityState={{ expanded: props.open() }}
+        label={label()}
+        expanded={props.open()}
         onPress={props.onToggle}
-        onMouseEnter={() => props.onHover(true)}
-        onMouseLeave={() => props.onHover(false)}
-        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        onHover={props.onHover}
       >
         <ToolGlyphIcon glyph={toolGlyphOfRow(props.row)} color={ink()} />
-        <ShimmerText
-          active={props.running()}
-          base={props.running() ? token('cp-ink-subtle') : ink()}
-          sweep={token('foreground')}
-          shrink
-          testID={`tool-label-${props.row.key}`}
-          text={label()}
-          textStyle={{ fontSize: 14, lineHeight: 24, numberOfLines: 1 }}
-        />
+        <ToolRowLabel active={props.running()} ink={ink()} testID={`tool-label-${props.row.key}`} text={label()} />
         <DiffStat added={added} removed={removed} />
         <ToolChevron
           testID={`tool-chevron-${props.row.key}`}
           open={props.open}
           visible={() => props.open() || props.hovered()}
         />
-      </Button>
+      </ToolRowButton>
       <If when={props.open()}>
         <Scroll testID={`tool-files-${props.row.key}`} style={{ marginTop: 2, maxHeight: 240, width: '100%' }}>
           <View style={{ gap: 2 }}>
@@ -1543,17 +1487,12 @@ function FileChangeItem(props: {
   const removed = (): number => props.file().removed
   return (
     <View>
-      <Button
-        variant="ghost"
-        class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
+      <ToolRowButton
         testID={`tool-file-${id()}`}
-        focusable
-        accessibilityLabel={`${props.verb()} ${props.file().path}`}
-        accessibilityState={{ expanded: open() }}
+        label={`${props.verb()} ${props.file().path}`}
+        expanded={open()}
         onPress={() => props.onToggleTool(key())}
-        onMouseEnter={() => props.onHoverTool(key())}
-        onMouseLeave={() => props.onHoverTool(null)}
-        style={{ minHeight: 24, maxWidth: TOOL_MAX, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        onHover={(hovering) => props.onHoverTool(hovering ? key() : null)}
       >
         <FileMark path={() => props.file().path} />
         <View style={{ flexShrink: 1, minWidth: 0 }}>
@@ -1570,7 +1509,7 @@ function FileChangeItem(props: {
         </View>
         <DiffStat added={added} removed={removed} />
         <ToolChevron testID={`tool-chevron-${id()}`} open={open} visible={() => open() || hovered()} />
-      </Button>
+      </ToolRowButton>
       <If when={open()}>
         <FileDiffDrawer testID={`tool-diff-${id()}`} patch={() => props.file().patch} path={() => props.file().path} />
       </If>
@@ -1603,44 +1542,9 @@ function DiffStat(props: { readonly added: () => number; readonly removed: () =>
   )
 }
 
-function ToolChevron(props: {
-  readonly testID: string
-  readonly open: () => boolean
-  readonly visible: () => boolean
-}) {
-  return (
-    <View
-      testID={props.testID}
-      style={{
-        width: 16,
-        height: 16,
-        flexShrink: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: props.visible() ? 1 : 0,
-        rotate: props.open() ? 0 : -90,
-      }}
-    >
-      <Icon name="ChevronDown" color={token('cp-ink-subtle')} />
-    </View>
-  )
-}
-
 function FileDiffDrawer(props: { readonly testID: string; readonly patch: () => string; readonly path: () => string }) {
   return (
-    <View
-      testID={props.testID}
-      style={{
-        marginTop: token('cp-control-gap'),
-        marginLeft: TOOL_INDENT,
-        maxWidth: TOOL_BODY_MAX,
-        borderRadius: token('radius-md'),
-        borderCurve: 'continuous',
-        backgroundColor: token('cp-timeline-drawer-surface'),
-        overflow: 'hidden',
-        paddingBottom: TOOL_DIFF_INSET,
-      }}
-    >
+    <ToolDrawerFrame testID={props.testID} style={{ paddingBottom: TOOL_DIFF_INSET }}>
       {/* DiffView 为补丁首个 hunk 头保留一行分隔行，上移并裁掉这一行，diff 从卡片顶部直接开始 */}
       <View style={{ marginTop: -TOOL_DIFF_ROW }}>
         <DiffView
@@ -1655,7 +1559,7 @@ function FileDiffDrawer(props: { readonly testID: string; readonly patch: () => 
           renderSeparator={() => <View />}
         />
       </View>
-    </View>
+    </ToolDrawerFrame>
   )
 }
 
@@ -1671,18 +1575,7 @@ function ToolDrawer(props: {
   const response = () => props.facets.response ?? emptyNote()
 
   return (
-    <View
-      testID={`tool-drawer-${props.row.key}`}
-      style={{
-        marginTop: token('cp-control-gap'),
-        marginLeft: TOOL_INDENT,
-        maxWidth: TOOL_BODY_MAX,
-        borderRadius: token('radius-md'),
-        borderCurve: 'continuous',
-        backgroundColor: token('cp-timeline-drawer-surface'),
-        overflow: 'hidden',
-      }}
-    >
+    <ToolDrawerFrame testID={`tool-drawer-${props.row.key}`}>
       {props.facets.patch !== null ? (
         <PatchPanel patch={props.facets.patch} />
       ) : props.facets.shape === 'tabs' ? (
@@ -1723,7 +1616,7 @@ function ToolDrawer(props: {
           onOpenLink={props.onOpenLink}
         />
       )}
-    </View>
+    </ToolDrawerFrame>
   )
 }
 
@@ -1765,27 +1658,6 @@ function TabsDrawer(props: {
   )
 }
 
-function renderWrappedToolCodeBlock(code: TextViewCodeBlock) {
-  return (
-    <TextView
-      document={{
-        blocks: [
-          {
-            type: 'codeBlock',
-            code: code.code,
-            ...(code.language === undefined ? {} : { language: code.language }),
-            wrap: true,
-          },
-        ],
-      }}
-      selectable
-      codeBlockLanguageLabel={false}
-      codeBlockScrollbar={false}
-      styles={toolProseStyles()}
-    />
-  )
-}
-
 function ToolPanel(props: {
   readonly row: ToolRow
   readonly part: string
@@ -1795,82 +1667,15 @@ function ToolPanel(props: {
   readonly onOpenLink?: (url: string) => void
   readonly seam?: boolean
 }) {
-  const menu = textSelectionMenu()
-  const slides = (): readonly LightboxImage[] =>
-    (props.images ?? []).map((image, at) => ({
-      src: `data:${image.mimeType};base64,${image.data}`,
-      alt: `截图 ${String(at + 1)}`,
-    }))
-  const panel = (
-    <Scroll testID={`tool-scroll-${props.row.key}-${props.part}`} style={{ maxHeight: TOOL_OUTPUT_MAX }}>
-      <View style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
-        <If
-          when={hasAnsi(props.text)}
-          else={
-            <TextView
-              testID={`tool-panel-${props.row.key}-${props.part}`}
-              markdown={props.text}
-              selectable
-              ref={menu.ref}
-              contextMenu={menu.contextMenu}
-              onContextMenuSelect={menu.onContextMenuSelect}
-              codeBlockLanguageLabel={false}
-              codeBlockScrollbar={false}
-              renderCodeBlock={renderWrappedToolCodeBlock}
-              onLinkPress={(event) => props.onOpenLink?.(event.url)}
-              styles={toolProseStyles()}
-            />
-          }
-        >
-          <AnsiOutput testID={`tool-ansi-${props.row.key}-${props.part}`} text={props.text} />
-        </If>
-        {props.images === undefined || props.images.length === 0 ? null : (
-          <View style={{ flexDirection: 'column', gap: 6, marginTop: 8 }}>
-            <Each of={props.images} key="index">
-              {(image, index) => (
-                <Button
-                  variant="ghost"
-                  class="h-auto justify-start p-0 font-normal hover:bg-transparent active:bg-transparent aria-expanded:bg-transparent"
-                  testID={`tool-image-${props.row.key}-${index()}`}
-                  focusable
-                  accessibilityLabel="查看截图"
-                  onPress={() => props.onOpenImage(slides(), index())}
-                  style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
-                >
-                  <Image
-                    src={`data:${image().mimeType};base64,${image().data}`}
-                    accessibilityLabel="截图"
-                    style={{
-                      maxWidth: '100%',
-                      maxHeight: TOOL_OUTPUT_MAX,
-                      borderRadius: token('radius-md'),
-                      borderCurve: 'continuous',
-                    }}
-                  />
-                </Button>
-              )}
-            </Each>
-          </View>
-        )}
-      </View>
-    </Scroll>
-  )
-  if (props.seam !== true) return panel
   return (
-    <View style={{ position: 'relative' }}>
-      {panel}
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 1,
-          backgroundColor: token('cp-timeline-seam'),
-          pointerEvents: 'none',
-        }}
-      />
-    </View>
+    <ToolTextPanel
+      id={`${props.row.key}-${props.part}`}
+      text={props.text}
+      images={props.images}
+      onOpenImage={props.onOpenImage}
+      onOpenLink={props.onOpenLink}
+      seam={props.seam}
+    />
   )
 }
 
