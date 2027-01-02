@@ -59,6 +59,7 @@ function familyOfTool(name: string): string {
     const server = lower.slice('mcp__'.length).split('__')[0] ?? ''
     if (server !== '') return `mcp:${server}`
   }
+  if (lower.startsWith('browser_')) return 'computer'
   return BY_NAME[lower] ?? `tool:${lower}`
 }
 
@@ -223,7 +224,7 @@ const FACET_COPY: Readonly<Record<string, string>> = {
 }
 
 function facetOf(name: string): { readonly id: string; readonly say: string } {
-  let id = name
+  let id = name.startsWith('browser_') ? 'browser' : name
   if (name === 'grep' || name === 'search' || name === 'ast_grep' || name === 'glob' || name === 'find') id = 'search'
   else if (name === 'bash' || name === 'eval' || name === 'python' || name === 'js' || name === 'notebook')
     id = 'execute'

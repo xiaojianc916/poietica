@@ -1,6 +1,7 @@
 import type { ToolRow } from './model'
 
 export type ToolGlyph =
+  | 'browser'
   | 'bug'
   | 'clock'
   | 'code'
@@ -32,7 +33,7 @@ const GLYPHS: Readonly<Record<string, ToolGlyph>> = {
   ast_edit: 'write',
   ast_grep: 'search',
   bash: 'execute',
-  browser: 'computer',
+  browser: 'browser',
   checkpoint: 'github',
   computer: 'computer',
   context_notes: 'other',
@@ -110,6 +111,8 @@ const TRANSPORT_TOOLS: ReadonlySet<string> = new Set(['read', 'write'])
 export function toolGlyphOf(name: string, scheme = ''): ToolGlyph {
   const lower = name.toLowerCase()
 
+  if (lower.startsWith('browser_')) return 'browser'
+
   if (scheme === '' || !TRANSPORT_TOOLS.has(lower)) {
     return GLYPHS[lower] ?? 'plugin'
   }
@@ -122,6 +125,7 @@ export function toolGlyphOf(name: string, scheme = ''): ToolGlyph {
 }
 
 export const TOOL_GLYPH_ICON_NAMES = {
+  browser: 'MousePointerClick',
   bug: 'Bug',
   clock: 'History',
   code: 'SquareCode',

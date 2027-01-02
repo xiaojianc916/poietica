@@ -345,7 +345,7 @@ export function facetsOf(row: ToolRow): ToolFacets {
 }
 
 function isKnownTool(name: string): boolean {
-  return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name)
+  return RESULT_TOOLS.has(name) || EDIT_TOOLS.has(name) || FLOW_TOOLS.has(name) || name.startsWith('browser_')
 }
 
 export function facetsDiffStatOf(facets: ToolFacets): { readonly added: number; readonly removed: number } | null {
