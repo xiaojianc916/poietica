@@ -42,6 +42,31 @@ describe('projectHistoryPage', () => {
     expect(tools).toEqual(['read:done'])
   })
 
+  test('工具调用的意图随之进入帧', () => {
+    const page = projectHistoryPage(
+      [
+        user('问题', 0),
+        {
+          role: 'assistant',
+          timestamp: T0,
+          content: [
+            { type: 'toolCall', id: 'c1', name: 'eval', arguments: { code: 'tabs()' }, intent: 'Reading tabs' },
+          ],
+        },
+        toolResult('c1', '结果'),
+      ],
+      null,
+    )
+    const intents = page.items.flatMap((item) =>
+      item.kind === 'turn'
+        ? item.steps.flatMap((step) =>
+            step.frames.flatMap((frame) => (frame.kind === 'tool' && frame.intent !== undefined ? [frame.intent] : [])),
+          )
+        : [],
+    )
+    expect(intents).toEqual(['Reading tabs'])
+  })
+
   test('display: false 的合成横幅不上屏', () => {
     const page = projectHistoryPage(
       [{ role: 'custom', timestamp: T0, content: '目标上下文', display: false }, user('问题', 10), assistant('答', 20)],

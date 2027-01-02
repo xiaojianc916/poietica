@@ -90,7 +90,13 @@ interface ScreenTurn {
 type ScreenBlock =
   | { readonly kind: 'text'; readonly text: string; readonly index: number }
   | { readonly kind: 'thinking'; readonly text: string; readonly index: number }
-  | { readonly kind: 'tool'; readonly callId: string; readonly name: string; readonly arguments: unknown }
+  | {
+      readonly kind: 'tool'
+      readonly callId: string
+      readonly name: string
+      readonly arguments: unknown
+      readonly intent?: string
+    }
 
 export function projectHistoryPage(
   messages: readonly OmpMessage[],
@@ -535,6 +541,7 @@ function toolEvent(
     name: block.name,
     state: result === undefined ? ('running' as const) : result.isError ? ('error' as const) : ('done' as const),
     input: block.arguments as OmpToolInputOf,
+    ...(block.intent === undefined ? {} : { intent: block.intent }),
     ...(result === undefined
       ? {}
       : {
@@ -569,11 +576,13 @@ function blockOf(block: Record<string, unknown>, index: number): ScreenBlock | u
     return { kind: 'thinking', text: block.thinking, index }
   }
   if (kind === 'toolCall' && typeof block.id === 'string' && block.id !== '') {
+    const intent = typeof block.intent === 'string' && block.intent !== '' ? block.intent : undefined
     return {
       kind: 'tool',
       callId: block.id,
       name: typeof block.name === 'string' ? block.name : '',
       arguments: block.arguments,
+      ...(intent === undefined ? {} : { intent }),
     }
   }
   return undefined

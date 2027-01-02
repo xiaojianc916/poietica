@@ -1230,7 +1230,7 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
     <>
       <ToolRowButton
         testID={`tool-${props.row.key}`}
-        label={toolLine(props.row.name, props.row.input)}
+        label={toolLine(props.row.name, props.row.input, props.row.intent)}
         expanded={open()}
         onPress={() => props.onToggleTool(props.row.key)}
         onHover={(hovering) => props.onHoverTool(hovering ? props.row.key : null)}
@@ -1240,7 +1240,7 @@ function PlainToolCard(props: ToolCardProps & { readonly facets: () => ToolFacet
           active={props.row.state === 'running'}
           ink={ink()}
           testID={`tool-label-${props.row.key}`}
-          text={toolLine(props.row.name, props.row.input)}
+          text={toolLine(props.row.name, props.row.input, props.row.intent)}
         />
         <DiffStat added={added} removed={deleted} />
         <ToolChevron testID={`tool-chevron-${props.row.key}`} open={open} visible={() => open() || hovered()} />
@@ -1858,7 +1858,9 @@ function ProcessGroupRow(
                 sweep={token('foreground')}
                 shrink
                 testID={`group-label-${testKey()}`}
-                text={liveTool() === null ? summary() : toolLine(liveTool()!.name, liveTool()!.input)}
+                text={
+                  liveTool() === null ? summary() : toolLine(liveTool()!.name, liveTool()!.input, liveTool()!.intent)
+                }
                 textStyle={{ fontSize: 14, lineHeight: 23.1, numberOfLines: 1 }}
               />
             </If>

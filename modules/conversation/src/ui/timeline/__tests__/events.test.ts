@@ -77,6 +77,25 @@ describe('时间线批量事件应用', () => {
     expect(row?.kind === 'assistant' ? row.text : null).toBe('第一段，第二段。')
   })
 
+  test('工具帧的意图进入工具行', () => {
+    const state = applyEvent(baseState(), {
+      type: 'item.started',
+      durability: 'committed',
+      turnId: 't1',
+      stepId: 't1.0',
+      frame: {
+        kind: 'tool',
+        frameId: 'tool2',
+        toolCallId: 'tool2',
+        name: 'eval',
+        state: 'running',
+        intent: 'List desktop windows',
+      },
+    })
+    const row = state.rows.find((candidate) => candidate.key === 'tool2')
+    expect(row?.kind === 'tool' ? row.intent : null).toBe('List desktop windows')
+  })
+
   test('偏移不连续、帧或通道不同以及思考增量按原顺序生效', () => {
     const events = [
       delta({ offset: 0, text: 'AB' }),

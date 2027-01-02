@@ -368,6 +368,7 @@ export interface ToolRow {
   readonly state: 'running' | 'done' | 'error'
   readonly input?: unknown
   readonly inputPending?: boolean
+  readonly intent?: string
   readonly output?: unknown
   readonly error?: string
   readonly progress?: { readonly kind: string; readonly text?: string; readonly percent?: number }
@@ -548,6 +549,7 @@ function toolRow(turn: number, frame: ToolFrame, failed: boolean): ToolRow {
     state: failed ? 'error' : frame.state,
     ...(frame.input === undefined ? {} : { input: frame.input }),
     ...(frame.inputPending === true ? { inputPending: true } : {}),
+    ...(frame.intent === undefined ? {} : { intent: frame.intent }),
     ...(frame.output === undefined ? {} : { output: frame.output }),
     ...(frame.error === undefined ? {} : { error: frame.error }),
     ...(frame.progress === undefined ? {} : { progress: frame.progress }),

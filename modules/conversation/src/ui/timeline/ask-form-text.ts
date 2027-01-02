@@ -5,7 +5,6 @@ const BLOCK_TAGS =
 const BLOCK_BREAK = new RegExp(`</?(?:${BLOCK_TAGS})\\b[^>]*>`, 'gi')
 const ANY_TAG = /<[^>]*>/g
 const ENTITY = /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi
-const SUMMARY_MAX = 60
 const SKIPPED_INPUT_TYPES: ReadonlySet<string> = new Set(['hidden', 'submit', 'reset', 'button', 'image', 'file'])
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
@@ -30,14 +29,6 @@ export function askFormText(input: unknown): string | null {
   if (typeof html === 'string') return htmlText(html)
   const questions = Reflect.get(input, 'questions')
   return Array.isArray(questions) ? legacyQuestionsText(questions) : null
-}
-
-export function askFormSummary(input: unknown): string | undefined {
-  const text = askFormText(input)
-  if (text === null) return undefined
-  const first = text.split(/\n+/)[0]?.trim() ?? ''
-  if (first === '') return undefined
-  return first.length > SUMMARY_MAX ? `${first.slice(0, SUMMARY_MAX - 1)}…` : first
 }
 
 function htmlText(html: string): string | null {

@@ -1,6 +1,3 @@
-import { basename } from '@poietica/git/diff'
-import { askFormSummary } from './ask-form-text'
-
 const VERBS: Readonly<Record<string, string>> = {
   apply_patch: '编辑',
   ask: '提问',
@@ -39,8 +36,6 @@ const VERBS: Readonly<Record<string, string>> = {
   write: '写入',
 }
 
-const SUBJECT_KEYS = ['file_path', 'path', 'command', 'cmd', 'pattern', 'query', 'url', 'objective', 'prompt'] as const
-
 const URL_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//
 const RANGE_LIST = /^(?:\d+(?:-\d*)?|-\d+)(?:,(?:\d+(?:-\d*)?|-\d+))*$/
 const PLAIN_SELECTOR = /^(?:raw|conflicts|img)$/i
@@ -49,14 +44,6 @@ function stringOf(value: unknown, key: string): string | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const found = Reflect.get(value, key)
   return typeof found === 'string' && found !== '' ? found : undefined
-}
-
-function subjectOf(input: unknown): string | undefined {
-  for (const key of SUBJECT_KEYS) {
-    const found = stringOf(input, key)
-    if (found !== undefined) return found
-  }
-  return undefined
 }
 
 function stripSelector(raw: string): string {
@@ -93,16 +80,28 @@ export function toolVerb(name: string): string {
   return VERBS[name] ?? name
 }
 
-export function toolLine(name: string, input: unknown): string {
-  const verb = toolVerb(name)
-  if (name === 'ask') {
-    const summary = askFormSummary(input)
-    return summary === undefined ? verb : `${verb} ${summary}`
+function firstLineOf(text: string): string | undefined {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed !== '') return trimmed
   }
-  if (name === 'read') {
-    const path = readFilePathOf(input)
-    if (path !== undefined) return `${verb} ${basename(path)}`
+  return undefined
+}
+
+/** 没有意图时的末位规则：参数里第一个可读的字符串，取首行，跳过标记语言。 */
+function primaryArgOf(input: unknown): string | undefined {
+  if (input === null || typeof input !== 'object') return undefined
+  for (const value of Object.values(input)) {
+    if (typeof value !== 'string' || value.trim() === '' || value.startsWith('<')) continue
+    const line = firstLineOf(value)
+    if (line !== undefined) return line
   }
-  const subject = subjectOf(input)
-  return subject === undefined ? verb : `${verb} ${subject}`
+  return undefined
+}
+
+export function toolLine(name: string, input: unknown, intent?: string): string {
+  const said = intent?.trim().replace(/\s*\.+$/, '')
+  if (said !== undefined && said !== '') return said
+  const subject = primaryArgOf(input)
+  return subject === undefined ? toolVerb(name) : `${toolVerb(name)} ${subject}`
 }
